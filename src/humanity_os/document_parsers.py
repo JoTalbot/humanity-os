@@ -31,6 +31,7 @@ class ParsedDocument:
     parser: str
     parser_version: str
     page_count: int | None = None
+    source_locators: list[dict] | None = None
 
 
 def _safe_filename(filename: str) -> tuple[str, str]:
@@ -78,13 +79,19 @@ def _parse_pdf(filename: str, data: bytes, source_hash: str) -> ParsedDocument:
         if page_count < 1 or page_count > MAX_PDF_PAGES:
             raise ValueError("PDF must contain between 1 and 100 pages")
         extracted: list[str] = []
+        locators: list[dict] = []
         total = 0
         for index, page in enumerate(reader.pages, start=1):
-            page_text = page.extract_text() or ""
-            page_text = page_text.replace("\x00", "")
-            if page_text.strip():
-                segment = f"[Page {index}]\n{page_text.strip()}"
-                total += len(segment) + 2
+            page_text = (page.extract_text() or "").replace("\x00", "").strip()
+            if page_text:
+                segment = f"[Page {index}]\n{page_text}"
+                start = total + (2 if extracted else 0)
+                end = start + len(segment)
+                locators.append({
+                    "kind": "pdf_page", "page": index,
+                    "start_offset": start, "end_offset": end,
+                })
+                total = end
                 if total > MAX_EXTRACTED_CHARS:
                     raise ValueError("Extracted text exceeds the 1,000,000 character limit")
                 extracted.append(segment)
@@ -102,6 +109,7 @@ def _parse_pdf(filename: str, data: bytes, source_hash: str) -> ParsedDocument:
         parser="pypdf",
         parser_version=PARSER_VERSION,
         page_count=page_count,
+        source_locators=locators,
     )
 
 
@@ -175,14 +183,33 @@ def _parse_docx(filename: str, data: bytes, source_hash: str) -> ParsedDocument:
     try:
         document = Document(io.BytesIO(data))
         parts: list[str] = []
-        for paragraph in document.paragraphs:
-            if paragraph.text.strip():
-                parts.append(paragraph.text)
-        for table in document.tables:
-            for row in table.rows:
+        locators: list[dict] = []
+        offset = 0
+
+        def append_part(value: str, locator: dict) -> None:
+            nonlocal offset
+            if not value.strip():
+                return
+            start = offset + (1 if parts else 0)
+            end = start + len(value)
+            locators.append({**locator, "start_offset": start, "end_offset": end})
+            parts.append(value)
+            offset = end
+
+        for paragraph_index, paragraph in enumerate(document.paragraphs):
+            append_part(paragraph.text, {"kind": "docx_paragraph", "paragraph": paragraph_index})
+        for table_index, table in enumerate(document.tables):
+            for row_index, row in enumerate(table.rows):
                 cells = [cell.text.strip() for cell in row.cells]
-                if any(cells):
-                    parts.append(" | ".join(cells))
+                append_part(
+                    " | ".join(cells),
+                    {
+                        "kind": "docx_table_row",
+                        "table": table_index,
+                        "row": row_index,
+                        "cells": [{"cell": index, "text": value} for index, value in enumerate(cells)],
+                    },
+                )
         text = _normalize_text("\n".join(parts))
     except ValueError:
         raise
@@ -196,6 +223,7 @@ def _parse_docx(filename: str, data: bytes, source_hash: str) -> ParsedDocument:
         source_sha256=source_hash,
         parser="python-docx",
         parser_version=PARSER_VERSION,
+        source_locators=locators,
     )
 
 
