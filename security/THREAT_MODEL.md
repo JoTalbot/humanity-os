@@ -34,7 +34,7 @@ Before broad public deployment: complete the configured automated RC validation,
 
 ## Document ingestion risks
 
-The current ingestion endpoint accepts only bounded UTF-8 `.txt`, `.md`, and `.markdown` content. It does not parse archives, PDFs, DOCX, images, macros, or HTML, and does not fetch remote URLs. Markdown must remain inert text and must not be rendered as trusted HTML. Document content and chunks are sensitive local data and are included in portable exports. Future binary parsers require decompression limits, parser sandboxing, malformed-file fuzzing, and separate security review.
+The ingestion API accepts bounded UTF-8 `.txt`, `.md`, and `.markdown` content plus authenticated PDF and DOCX uploads. Binary sources are capped at 10 MiB; PDFs are limited to 100 pages and 1,000,000 extracted characters; DOCX ZIP packages are preflighted for entry count, per-entry and total expanded size, compression ratio, unsafe paths, encrypted entries, embedded objects, macros, external relationships, and altChunk content. Original binary bytes, SHA-256, parser identity/version, PDF page count, and structured source locators are retained in the local workspace and portable exports. Markdown remains inert text and must not be rendered as trusted HTML. Binary parsing currently executes in the application process: these limits are not hard CPU, memory, or wall-clock limits and do not constitute a sandbox. Keep the service loopback-only and do not expose binary ingestion to untrusted remote users. A resource-limited isolated parser worker is tracked in [issue #34](https://github.com/JoTalbot/humanity-os/issues/34). OCR, images, archives as user-facing formats, macros, HTML rendering, and remote URL fetching are not supported.
 
 ## Explicit memory risks
 
