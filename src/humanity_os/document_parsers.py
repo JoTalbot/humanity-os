@@ -130,7 +130,10 @@ def _preflight_docx(data: bytes) -> None:
                     raise ValueError("DOCX package expands beyond the 25 MiB limit")
                 if entry.file_size and entry.compress_size == 0:
                     raise ValueError("DOCX package contains an invalid compressed entry")
-                if (\n                    entry.compress_size\n                    and entry.file_size / entry.compress_size > MAX_DOCX_COMPRESSION_RATIO\n                ):
+                if (
+                    entry.compress_size
+                    and entry.file_size / entry.compress_size > MAX_DOCX_COMPRESSION_RATIO
+                ):
                     raise ValueError("DOCX package compression ratio exceeds the safety limit")
                 if entry.compress_type not in {zipfile.ZIP_STORED, zipfile.ZIP_DEFLATED}:
                     raise ValueError("DOCX package uses an unsupported compression method")
@@ -146,7 +149,11 @@ def _preflight_docx(data: bytes) -> None:
             for name in names:
                 if name.endswith(".rels"):
                     relationship_xml = archive.read(name)
-                    relationship_xml = relationship_xml.lower()\n                    if b'targetmode="external"' in relationship_xml or b"targetmode='external'" in relationship_xml:
+                    relationship_xml = relationship_xml.lower()
+                    if (
+                        b'targetmode="external"' in relationship_xml
+                        or b"targetmode='external'" in relationship_xml
+                    ):
                         raise ValueError("DOCX external relationships are not supported")
                 if name.endswith(".xml"):
                     xml = archive.read(name)
