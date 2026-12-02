@@ -175,3 +175,19 @@ def test_real_bubblewrap_worker_parses_docx_when_host_allows_namespaces():
     parsed = isolated.parse_document_isolated("isolated.docx", output.getvalue())
     assert parsed.parser == "python-docx"
     assert "Isolated parser integration test." in parsed.text
+
+
+def test_worker_parse_error_remains_a_client_validation_error(monkeypatch):
+    class InvalidDocumentProcess:
+        pid = 43213
+        returncode = 5
+
+        def communicate(self, input, timeout):
+            return None
+
+    monkeypatch.setattr(isolated, "_sandbox_command", lambda _: ["bwrap"])
+    monkeypatch.setattr(
+        isolated.subprocess, "Popen", lambda *args, **kwargs: InvalidDocumentProcess()
+    )
+    with pytest.raises(ValueError, match="could not be parsed safely"):
+        isolated.parse_document_isolated("source.pdf", b"%PDF-1.7")
