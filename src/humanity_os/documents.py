@@ -52,6 +52,16 @@ class DocumentStore:
                 "CREATE INDEX IF NOT EXISTS idx_document_chunks_document "
                 "ON document_chunks(document_id, ordinal)"
             )
+            source_columns = {
+                row["name"] for row in connection.execute(
+                    "PRAGMA table_info(document_sources)"
+                ).fetchall()
+            }
+            if "source_locators_json" not in source_columns:
+                connection.execute(
+                    "ALTER TABLE document_sources ADD COLUMN source_locators_json "
+                    "TEXT NOT NULL DEFAULT '[]'"
+                )
             connection.execute(
                 """CREATE TABLE IF NOT EXISTS document_sources (
                     document_id TEXT PRIMARY KEY REFERENCES documents(id) ON DELETE CASCADE,
