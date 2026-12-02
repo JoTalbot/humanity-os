@@ -319,7 +319,10 @@ def test_restore_rejects_safety_backup_on_active_database_or_sidecar(
         KnowledgeStore(database).restore(source, str(database) + suffix)
 
     assert KnowledgeStore(database).list()[0].title == "Preserve"
-    assert not Path(str(database) + suffix).exists()
+    if suffix:
+        assert not Path(str(database) + suffix).exists()
+    else:
+        assert database.is_file()
 
 
 @pytest.mark.parametrize("suffix", ["", "-wal", "-shm", "-journal"])
