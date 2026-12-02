@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import base64
 import hashlib
+import json
 import re
 import sqlite3
 from datetime import UTC, datetime
@@ -176,7 +177,7 @@ class DocumentStore:
         if declared_media_type.split(";", 1)[0].strip().lower() != parsed.media_type:
             raise ValueError("Content-Type does not match the detected document format")
 
-        safe_name, normalized, _ = self._normalize(
+        _, normalized, _ = self._normalize(
             f"{Path(parsed.filename).stem}.txt", parsed.text
         )
         content_hash = hashlib.sha256(normalized.encode("utf-8")).hexdigest()
@@ -190,8 +191,6 @@ class DocumentStore:
                 f"{document_id}:{ordinal}:{start}:{end}:{chunk_hash}".encode()
             ).hexdigest()
             chunks.append((chunk_id, document_id, ordinal, start, end, chunk_hash, chunk_text))
-
-        import json
 
         try:
             with self._connect() as connection:
