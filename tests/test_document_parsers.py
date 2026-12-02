@@ -47,7 +47,7 @@ def test_parser_rejects_unsupported_extensions_and_mismatched_signatures():
         parse_document("notes.txt", b"plain text")
     with pytest.raises(ValueError, match="signature"):
         parse_document("fake.pdf", b"not a PDF")
-    with pytest.raises(ValueError, match="valid DOCX"):
+    with pytest.raises(ValueError, match="malformed or unreadable"):
         parse_document("fake.docx", b"not a ZIP package")
 
 
