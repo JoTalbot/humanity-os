@@ -31,7 +31,9 @@ def main() -> int:
         request = json.loads(request_bytes)
     except (UnicodeDecodeError, json.JSONDecodeError):
         return 2
-    if not isinstance(request, dict) or set(request) != {"filename"}:
+    if not isinstance(request, dict) or set(request) != {"protocol_version", "filename"}:
+        return 2
+    if type(request["protocol_version"]) is not int or request["protocol_version"] != 1:
         return 2
     filename = request["filename"]
     if not isinstance(filename, str) or len(filename) > 255:
@@ -50,6 +52,7 @@ def main() -> int:
 
         parsed = parse_document(filename, source)
         response = {
+            "protocol_version": 1,
             "filename": parsed.filename,
             "media_type": parsed.media_type,
             "text": parsed.text,
