@@ -1,8 +1,8 @@
 name: CI
 
 on:
-  # Keep feature-branch iteration fast. Run the full suite at PR milestones
-  # and before release, rather than on every development push.
+  # Keep feature-branch iteration fast. Full CI is run deliberately at
+  # milestone boundaries and before release, not on every development push.
   pull_request:
     branches: [main]
   push:
