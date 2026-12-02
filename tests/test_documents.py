@@ -157,7 +157,7 @@ def test_workspace_export_and_import_round_trip_document_content(tmp_path):
     ).json()
 
     exported = KnowledgeStore(source).export_workspace()
-    assert exported["schema_version"] == "1.4.0"
+    assert exported["schema_version"] == "1.5.0"
     assert len(exported["tables"]["documents"]) == 1
     assert len(exported["tables"]["document_chunks"]) == 1
     export_path = tmp_path / "workspace.json"
@@ -226,13 +226,17 @@ def test_binary_docx_upload_retains_original_and_round_trips_workspace(tmp_path)
     assert document["source"]["media_type"] == media_type
     assert document["source"]["parser"] == "python-docx"
     assert document["source"]["source_sha256"] == hashlib.sha256(binary).hexdigest()
+    assert document["source"]["source_locators"][0]["kind"] == "docx_paragraph"
+    locator = document["source"]["source_locators"][0]
+    assert document["chunks"][0]["content"][locator["start_offset"]:locator["end_offset"]].startswith("Binary source")
     assert "Binary source provenance survives export." in document["chunks"][0]["content"]
 
     exported = KnowledgeStore(database).export_workspace()
-    assert exported["schema_version"] == "1.4.0"
+    assert exported["schema_version"] == "1.5.0"
     assert len(exported["tables"]["document_sources"]) == 1
     source_row = exported["tables"]["document_sources"][0]
     assert base64.b64decode(source_row["source_bytes_base64"]) == binary
+    assert json.loads(source_row["source_locators_json"])[0]["kind"] == "docx_paragraph"
     export_path = tmp_path / "binary-export.json"
     export_path.write_text(json.dumps(exported), encoding="utf-8")
 
@@ -275,3 +279,24 @@ def test_binary_document_endpoint_requires_auth_and_checks_content_type(tmp_path
         headers={"Content-Type": "application/octet-stream"},
     )
     assert mismatch.status_code == 422
+
+
+def test_binary_duplicate_failure_is_atomic(tmp_path):
+    import io
+
+    from docx import Document
+
+    output = io.BytesIO()
+    source = Document()
+    source.add_paragraph("Atomic binary ingestion duplicate.")
+    source.save(output)
+    binary = output.getvalue()
+    store = DocumentStore(tmp_path / "atomic.sqlite3")
+    media_type = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+    store.create_binary("first.docx", binary, media_type)
+    with pytest.raises(ValueError, match="identical content"):
+        store.create_binary("second.docx", binary, media_type)
+    assert len(store.list()) == 1
+    with store._connect() as connection:
+        assert connection.execute("SELECT COUNT(*) FROM document_sources").fetchone()[0] == 1
+        assert connection.execute("SELECT COUNT(*) FROM document_chunks").fetchone()[0] > 0
