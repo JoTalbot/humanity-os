@@ -3,38 +3,49 @@
 ## Current source of truth
 
 - Repository: `JoTalbot/humanity-os`
-- Active development branch: `main`
-- Latest CI configuration commit: `dab8181dea6bef3879e56257525d9ceae06a3a1c` — `ci: update GitHub Actions to v7` (`actions/checkout@v7`, `actions/setup-python@v7`).
-- Latest repository-status documentation commit: `8fa254a3023f716ca7d18804d6052ab7a592ac16`.
-- The repository status note was added in `7a8f0fb66c1a5b66428e6417ef7ad8ad92f03b6f`; README links to it.
-- Latest feature-code commit in this inspection: `4610d7092f622562bfa9721feb0c6dad4650ebe0` — `fix: remove redundant lint suppression`, changing only `src/humanity_os/agent_runtime.py`.
-- Earlier main commits include `071f870` (CI lint fixes), `44e302e` (preserve HUMANITY ONE feature-branch history), and `33b4f08` (integrate the HUMANITY ONE 0.1 candidate).
+- Active branch: `main`
+- Current main HEAD at this inspection: `bb631d130ea6f9b75f77bab94fd48ac861142038` — `feat: complete PDF and DOCX document ingestion`.
+- The PDF/DOCX implementation is merged. It is not an outstanding design-only task.
 
-## Branch and pull-request inventory
+## Validation
 
-The latest GitHub branch search returned 19 branches: `main` plus 18 other refs. A fresh compare against `main` found 17 branches with zero unique commits (they are strictly behind). The two Dependabot branches each contain one workflow-only change: `actions/checkout@v7` or `actions/setup-python@v7`. Both changes have now been applied together on `main` in `dab8181`. Their PRs #31 and #30 were closed as redundant, not merged. The GitHub connector available in this session exposes branch search and ref update but no branch-delete operation, so the 18 stale refs still exist and the user's goal of physically leaving only `main` is not yet complete.
+- Main HEAD CI run: [run #774](https://github.com/JoTalbot/humanity-os/actions/runs/46908418404) — completed successfully.
+- The quality job completed Ruff, pytest, pip-audit, wheel/sdist build, distribution-content verification, and clean-virtual-environment application smoke test.
+- This validates the exact main HEAD above. Do not infer that manual operator acceptance or production readiness has been completed.
 
-Dependabot PRs #31 (`actions/checkout` 4 → 7) and #30 (`actions/setup-python` 5 → 7) are now closed because both updates were applied directly to `main`. The former HUMANITY ONE integration PR #29 is no longer open; its candidate was integrated into `main` in commit `33b4f08`.
+## Implemented product capabilities
 
-## Validation evidence
+HUMANITY ONE is a local-first, single-owner workspace with:
+- Authenticated owner sessions, CSRF protection, login throttling, and a loopback-only network boundary.
+- Knowledge records, evidence provenance, conflict review, reasoning snapshots, and source-aware retrieval.
+- Explicit memory proposals with separate owner approval, append-only lifecycle events, and workspace portability.
+- A constrained one-tool Agent Runtime with process identity, expiring leases, renewal, transactional recovery, and lease-fenced memory proposal side effects. This is not an OS sandbox or a multi-host runtime.
+- Provider-neutral model gateway and source-grounded answer flow. No provider is configured by default; outbound model traffic remains disabled unless a provider is explicitly injected and the request opts in.
+- TXT/Markdown ingestion and bounded PDF/DOCX ingestion. Binary originals, SHA-256, parser identity/version, PDF page count, and structured PDF page/DOCX paragraph/table locators are retained. Workspace export schema is 1.5.0 with import compatibility for earlier schemas.
 
-- GitHub reports no combined commit status checks and no workflow runs for the latest `main` commit `dab8181` at the time of inspection.
-- No workflow run is associated with this exact commit yet.
-- This is not evidence of a passing or failing test suite. The exact current HEAD has no verified CI result in this inspection.
-- Follow the milestone-based policy in [DEVELOPMENT_CADENCE.md](DEVELOPMENT_CADENCE.md): avoid routine full-suite runs after every small change; run focused checks for completed feature batches and full CI at the release-candidate milestone.
-- Manual operator acceptance remains deferred/unvalidated and is not a current development gate.
+## Document parser boundary
 
-## Product state and next engineering priorities
+PDF/DOCX uploads are authenticated and capped at 10 MiB. PDF parsing is limited to 100 pages and 1,000,000 extracted characters. DOCX archives have entry-count, expanded-size, per-entry, compression-ratio, path, and active-content preflight checks.
 
-HUMANITY ONE currently has a local-first knowledge workspace, source-aware TXT/Markdown document ingestion, explicit memory approval, bounded reasoning, a constrained one-tool local agent runtime, and a provider-neutral gateway/answer boundary. The default app has no configured model provider and makes no outbound model calls.
+Parsing still runs in the application process. These checks do not enforce hard CPU, memory, or wall-clock limits. Keep the service loopback-only; do not expose binary ingestion to untrusted remote users. The next engineering task is [issue #34: isolate PDF/DOCX parsing in a resource-limited worker](https://github.com/JoTalbot/humanity-os/issues/34). OCR for scanned PDFs is a separate later stage.
 
-The next work should be sequenced around concrete product gaps rather than broadening autonomy prematurely:
+## Branch inventory
 
-1. **Document formats:** define a separate, bounded PDF/DOCX ingestion design (parser selection, file-size/page limits, decompression/resource limits, text extraction provenance, and malformed-file behavior) before implementation. OCR remains a separate later decision.
-2. **Provider activation:** keep provider adapters disabled until owner-facing disclosure, data classification, secret injection, retention terms, timeouts, and explicit opt-in are implemented and documented.
-3. **Workspace usability:** improve source navigation and document review in the local UI without weakening the loopback-only or authentication boundaries.
-4. **Repository hygiene:** remove the 19 stale refs once a branch-delete-capable GitHub operation is available; all unique code/workflow changes found in the branch comparison have already been carried into `main`. Do not force-push or rewrite history as a shortcut.
+The branch search returned 20 refs: `main` plus 19 other branches. Comparing each branch against `main` found:
+- 17 branches with zero unique commits, strictly behind `main`.
+- `dependabot/github_actions/actions/checkout-7`: one unique workflow-only commit and 166 commits behind.
+- `feature/document-binary-ingestion`: 33 commits ahead and 2 behind, with a divergent history and file changes overlapping the merged document-ingestion work. Do not delete or merge it without reviewing that diff.
+- The available GitHub operations in this session can search and update refs but do not expose a branch-delete operation. Physical cleanup to leave only `main` is therefore not complete.
+
+There are no open pull requests at this inspection. Older branch refs are not equivalent to unmerged product work; compare their trees before any cleanup.
+
+## Remaining priorities
+
+1. **Parser isolation — issue #34.** Move PDF/DOCX parsing into a separate process with OS-enforced CPU, memory, file and wall-clock limits where supported. Fail closed on platforms without the required isolation.
+2. **OCR.** Treat scanned-PDF OCR as a separate optional pipeline after parser isolation, with explicit resource, provenance, and quality limits.
+3. **Workspace usability.** Improve source navigation and document review without weakening local-only access or owner approval.
+4. **Provider activation.** Keep real provider adapters disabled until owner-facing disclosure, data classification, secret injection, retention terms, timeout/quota policy, and explicit opt-in are implemented.
 
 ## Current limits
 
-This remains a single-owner, loopback-only local prototype. It is not a multi-user or production deployment. PDF/DOCX parsing, OCR, production model adapters, account recovery, MFA, multi-tenant isolation, remote deployment hardening, and ratified governance are not implemented. Provenance checks do not prove semantic entailment or factual truth.
+This remains a single-owner, loopback-only local prototype. It is not a multi-user or production deployment. Parser isolation, OCR, password recovery, MFA, multi-tenant isolation, safe remote deployment, backup encryption at the application layer, and ratified public governance are not complete. Citation provenance checks do not prove semantic entailment or factual truth. Manual operator acceptance remains deferred and unvalidated; it is not a current development gate.
