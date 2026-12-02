@@ -249,7 +249,6 @@ class DocumentStore:
                 (document_id,),
             ).fetchone()
         if source is not None:
-            import json
             result["source"] = dict(source)
             result["source"]["source_locators"] = json.loads(result["source"].pop("source_locators_json"))
         return result
