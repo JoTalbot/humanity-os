@@ -26,7 +26,7 @@ The optional `documents` dependency extra provides `pypdf` and `python-docx`. Th
 - DOCX ZIP preflight: at most 256 entries, 25 MiB total expanded size, 10 MiB per entry, compression ratio at most 100:1, no encrypted entries, unsafe paths, duplicate paths, embedded objects, ActiveX, macros, external relationships, or altChunk content.
 - Text-only extraction from DOCX paragraphs and tables. It does not execute macros, embedded objects, external links, or document scripts.
 - SHA-256 of the original source bytes in the parser result, alongside parser identity/version and extracted text.
-- Binary parsing uses protocol version 1 and is delegated to a separate worker through Linux bubblewrap. The worker receives a read-only source file and read-only application/runtime mounts, has a private network and PID namespace, no Linux capabilities, a minimal environment, and no access to the host home directories or application workspace.
+- Binary parsing uses protocol version 1 and is delegated to a separate worker through Linux bubblewrap. The worker receives a read-only source file and read-only application/runtime mounts, has a private network and PID namespace, no Linux capabilities, a minimal environment, and hidden host home directories and no writable access to the application workspace.
 
 Install parser dependencies with `python -m pip install -e '.[documents]'`. Development installs include the parser dependencies through `.[dev]`. On Linux, install bubblewrap (for Debian/Ubuntu: `sudo apt-get install bubblewrap`). The binary endpoint returns HTTP 503 and does not fall back to in-process parsing when Linux bubblewrap or the required namespaces are unavailable.
 
