@@ -82,7 +82,8 @@ def _parse_pdf(filename: str, data: bytes, source_hash: str) -> ParsedDocument:
         locators: list[dict] = []
         total = 0
         for index, page in enumerate(reader.pages, start=1):
-            page_text = (page.extract_text() or "").replace("\x00", "").strip()
+            page_text = (page.extract_text() or "").replace("\x00", "").replace("\r\n", "\n").replace("\r", "\n")
+            page_text = "\n".join(line.rstrip() for line in page_text.split("\n")).strip()
             if page_text:
                 segment = f"[Page {index}]\n{page_text}"
                 start = total + (2 if extracted else 0)
@@ -188,7 +189,9 @@ def _parse_docx(filename: str, data: bytes, source_hash: str) -> ParsedDocument:
 
         def append_part(value: str, locator: dict) -> None:
             nonlocal offset
-            if not value.strip():
+            value = value.replace("\r\n", "\n").replace("\r", "\n")
+            value = "\n".join(line.rstrip() for line in value.split("\n")).strip()
+            if not value:
                 return
             start = offset + (1 if parts else 0)
             end = start + len(value)
