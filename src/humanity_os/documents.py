@@ -1,12 +1,15 @@
 """Local, source-preserving text and Markdown document ingestion."""
 from __future__ import annotations
 
+import base64
 import hashlib
 import re
 import sqlite3
 from datetime import UTC, datetime
 from pathlib import Path
 from uuid import uuid4
+
+from humanity_os.document_parsers import MAX_SOURCE_BYTES, parse_document
 
 MAX_DOCUMENT_CHARS = 1_000_000
 CHUNK_SIZE = 1_200
@@ -48,6 +51,17 @@ class DocumentStore:
             connection.execute(
                 "CREATE INDEX IF NOT EXISTS idx_document_chunks_document "
                 "ON document_chunks(document_id, ordinal)"
+            )
+            connection.execute(
+                """CREATE TABLE IF NOT EXISTS document_sources (
+                    document_id TEXT PRIMARY KEY REFERENCES documents(id) ON DELETE CASCADE,
+                    source_sha256 TEXT NOT NULL,
+                    media_type TEXT NOT NULL,
+                    parser TEXT NOT NULL,
+                    parser_version TEXT NOT NULL,
+                    page_count INTEGER,
+                    source_bytes_base64 TEXT NOT NULL
+                )"""
             )
 
     def _connect(self) -> sqlite3.Connection:
@@ -143,6 +157,31 @@ class DocumentStore:
             raise ValueError("A document with identical content already exists") from exc
         return self.get(document_id)
 
+    def create_binary(self, filename: str, data: bytes, declared_media_type: str) -> dict:
+        """Parse and retain a bounded original PDF/DOCX with its extraction provenance."""
+        if not isinstance(data, bytes) or not data or len(data) > MAX_SOURCE_BYTES:
+            raise ValueError("Source file must contain 1 byte to 10 MiB")
+        parsed = parse_document(filename, data)
+        if declared_media_type.split(";", 1)[0].strip().lower() != parsed.media_type:
+            raise ValueError("Content-Type does not match the detected document format")
+        created = self.create(parsed.filename, parsed.text)
+        try:
+            with self._connect() as connection:
+                connection.execute(
+                    """INSERT INTO document_sources(
+                        document_id, source_sha256, media_type, parser,
+                        parser_version, page_count, source_bytes_base64
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?)""",
+                    (created["id"], parsed.source_sha256, parsed.media_type,
+                     parsed.parser, parsed.parser_version, parsed.page_count,
+                     base64.b64encode(data).decode("ascii")),
+                )
+        except Exception:
+            with self._connect() as connection:
+                connection.execute("DELETE FROM documents WHERE id = ?", (created["id"],))
+            raise
+        return self.get(created["id"])
+
     def get(self, document_id: str) -> dict | None:
         with self._connect() as connection:
             row = connection.execute(
@@ -160,6 +199,15 @@ class DocumentStore:
             ).fetchall()
         result = dict(row)
         result["chunks"] = [dict(item) for item in chunks]
+        with self._connect() as connection:
+            source = connection.execute(
+                """SELECT source_sha256, media_type AS source_media_type, parser,
+                          parser_version, page_count
+                   FROM document_sources WHERE document_id = ?""",
+                (document_id,),
+            ).fetchone()
+        if source is not None:
+            result["source"] = dict(source)
         return result
 
     def prepare_context(
