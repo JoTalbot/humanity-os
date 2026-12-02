@@ -2,11 +2,12 @@
 
 ## Purpose
 
-Document Intelligence makes private source material searchable while preserving exact provenance. The production ingestion path currently accepts UTF-8 plain text and Markdown. A bounded PDF/DOCX parser foundation now exists in `src/humanity_os/document_parsers.py`, but it is deliberately not exposed through the document API yet.
+Document Intelligence makes private source material searchable while preserving exact provenance. The ingestion path accepts UTF-8 plain text and Markdown, plus bounded PDF/DOCX binary uploads through the authenticated API. Original binary bytes and parser provenance are retained locally and included in workspace export schema 1.4.0.
 
 ## Supported contract today
 
 - `POST /v1/documents`: JSON body with `filename` and `content`.
+- `POST /v1/documents/file?filename=...`: raw PDF/DOCX request body; `Content-Type` must match the detected format.
 - `GET /v1/documents`: bounded metadata listing.
 - `GET /v1/documents/{document_id}`: metadata and ordered chunks.
 - `POST /v1/documents/search`: bounded lexical search with source references.
@@ -28,7 +29,7 @@ The optional `documents` dependency extra provides `pypdf` and `python-docx`. Th
 
 Install parser dependencies with `python -m pip install -e '.[documents]'`. Development installs include the parser dependencies through `.[dev]`.
 
-**Important:** parser primitives are not yet connected to `POST /v1/documents` or persisted in the workspace. Do not treat PDF/DOCX as supported upload formats yet. Before API activation, the workspace schema/export must preserve original source hash, parser/version, extraction metadata, and page/paragraph source locators alongside extracted text. This avoids pretending that offsets in extracted text are equivalent to offsets in the original binary document.
+**Provenance boundary:** original PDF/DOCX bytes, SHA-256, detected media type, parser identity/version, and PDF page count are stored in `document_sources` and carried by workspace export schema 1.4.0. PDF page labels remain in extracted text. DOCX paragraph/table structural locators are not yet emitted; extracted-text offsets must not be presented as stable Word page or layout coordinates.
 
 ## Parser limitations
 
@@ -40,7 +41,7 @@ Install parser dependencies with `python -m pip install -e '.[documents]'`. Deve
 
 ## Data and privacy
 
-Original text, metadata, and chunks are stored in the local SQLite workspace. Portable workspace export schema 1.3.0 includes document and chunk rows. Imports from schemas 1.0.0–1.2.0 remain supported and are upgraded with empty document tables where those records did not exist. The export integrity digest covers document content; it is not a signature or authenticity proof.
+Original text, metadata, and chunks are stored in the local SQLite workspace. Portable workspace export schema 1.4.0 includes document/chunk rows and original PDF/DOCX binary provenance; imports from 1.0.0–1.3.0 remain supported. Imports from schemas 1.0.0–1.2.0 remain supported and are upgraded with empty document tables where those records did not exist. The export integrity digest covers document content; it is not a signature or authenticity proof.
 
 No document content is sent to a model provider. The model gateway remains disabled by default. No embeddings, OCR, external fetch, indexing service, or network integration is used.
 
