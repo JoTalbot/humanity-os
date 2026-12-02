@@ -14,6 +14,7 @@ def _apply_limits() -> None:
         (resource.RLIMIT_AS, (768 * mib, 768 * mib)),
         (resource.RLIMIT_FSIZE, (8 * mib, 8 * mib)),
         (resource.RLIMIT_NOFILE, (32, 32)),
+        (resource.RLIMIT_NPROC, (16, 16)),
         (resource.RLIMIT_CORE, (0, 0)),
     )
     for resource_id, value in limits:
