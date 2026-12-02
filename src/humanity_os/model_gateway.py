@@ -27,6 +27,8 @@ class ModelGenerationRequest(BaseModel):
     def require_numeric_temperature_input(cls, value: object) -> object:
         if isinstance(value, bool) or not isinstance(value, (int, float)):
             raise ValueError("Temperature must be a finite number between 0 and 1")  # noqa: TRY004
+        if not math.isfinite(value):
+            raise ValueError("Temperature must be a finite number between 0 and 1")
         return value
 
     @field_validator("temperature")
