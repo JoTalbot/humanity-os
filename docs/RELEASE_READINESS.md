@@ -1,3 +1,20 @@
+# Current release-readiness snapshot — 2026-12-02
+
+- Repository: `JoTalbot/humanity-os`.
+- Main HEAD: `bb631d130ea6f9b75f77bab94fd48ac861142038`. Its successful CI run #774 validates only that exact main commit.
+- Current integration candidate: [PR #35](https://github.com/JoTalbot/humanity-os/pull/35), branch `docs/reconcile-document-intelligence-status`, head `656e4a3cc11a37c54e56f3cf11be9b28fdd20927`, base `main`.
+- Candidate topology: 36 commits ahead / 0 behind main at the last compare.
+- No workflow run or combined commit status is currently associated with the exact PR head. PR #35 is not merged and is not CI-validated. Do not treat main run #774 as validation for the candidate.
+- PR #35 contains the Linux bubblewrap parser worker, versioned worker protocol, OS resource limits, parent timeout, output/provenance validation, fail-closed behavior, tests, CI setup, and corrected documentation.
+- Binary parsing is intended for Linux hosts where bubblewrap can establish the required namespaces. Unsupported hosts return HTTP 503 for PDF/DOCX ingestion; TXT/Markdown ingestion remains available. The service remains loopback-only.
+- OCR, remote deployment, production model-provider activation, multi-tenant isolation, MFA, and account recovery remain incomplete.
+- Manual operator acceptance remains deferred and is not a current development gate. Independent security review is not a release gate.
+- No merge, release, publication, or deployment has been performed for PR #35.
+
+This snapshot supersedes older candidate/branch/HEAD claims in the historical notes below. Historical CI evidence applies only to the exact SHAs recorded with each run.
+
+---
+
 # Live candidate status — 2026-11-24 (measured against GitHub at this update)
 
 - Active candidate: PR #29, open Draft, branch `fix/agent-lease-side-effects-audit`, base `integration/humanity-one-0.1`.
