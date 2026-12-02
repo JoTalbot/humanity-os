@@ -35,6 +35,7 @@ from humanity_os.citation_verification import (
 from humanity_os.claim_assessments import ClaimAssessmentStore
 from humanity_os.claim_graph import ClaimGraphStore
 from humanity_os.documents import MAX_DOCUMENT_CHARS, DocumentStore
+from humanity_os.document_parsers import MAX_SOURCE_BYTES
 from humanity_os.evidence import EvidenceAssessmentStore
 from humanity_os.independence import (
     EvidenceIndependenceEngine,
@@ -711,6 +712,26 @@ def create_app(
     def create_document(payload: DocumentCreate) -> dict:
         try:
             return documents.create(payload.filename, payload.content)
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+    @app.post("/v1/documents/file", status_code=201)
+    async def create_binary_document(
+        request: Request,
+        filename: Annotated[str, Query(min_length=1, max_length=255)],
+    ) -> dict:
+        declared_type = request.headers.get("content-type", "").split(";", 1)[0].strip().lower()
+        body: list[bytes] = []
+        total = 0
+        async for part in request.stream():
+            total += len(part)
+            if total > MAX_SOURCE_BYTES:
+                raise HTTPException(status_code=413, detail="Source file exceeds the 10 MiB limit")
+            body.append(part)
+        try:
+            return documents.create_binary(filename, b"".join(body), declared_type)
+        except RuntimeError as exc:
+            raise HTTPException(status_code=503, detail=str(exc)) from exc
         except ValueError as exc:
             raise HTTPException(status_code=422, detail=str(exc)) from exc
 
