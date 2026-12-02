@@ -3,6 +3,8 @@ name: CI
 on:
   # Keep feature-branch iteration fast. Full CI is run deliberately at
   # milestone boundaries and before release, not on every development push.
+  pull_request:
+    branches: [main]
   push:
     branches: [main]
   workflow_dispatch:
