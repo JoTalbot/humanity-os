@@ -26,14 +26,16 @@ The optional `documents` dependency extra provides `pypdf` and `python-docx`. Th
 - DOCX ZIP preflight: at most 256 entries, 25 MiB total expanded size, 10 MiB per entry, compression ratio at most 100:1, no encrypted entries, unsafe paths, duplicate paths, embedded objects, ActiveX, macros, external relationships, or altChunk content.
 - Text-only extraction from DOCX paragraphs and tables. It does not execute macros, embedded objects, external links, or document scripts.
 - SHA-256 of the original source bytes in the parser result, alongside parser identity/version and extracted text.
+- Binary parsing uses protocol version 1 and is delegated to a separate worker through Linux bubblewrap. The worker receives a read-only source file and read-only application/runtime mounts, has a private network and PID namespace, no Linux capabilities, a minimal environment, and hidden host home directories and no writable access to the application workspace.
 
-Install parser dependencies with `python -m pip install -e '.[documents]'`. Development installs include the parser dependencies through `.[dev]`.
+Install parser dependencies with `python -m pip install -e '.[documents]'`. Development installs include the parser dependencies through `.[dev]`. On Linux, install bubblewrap (for Debian/Ubuntu: `sudo apt-get install bubblewrap`). The binary endpoint returns HTTP 503 and does not fall back to in-process parsing when Linux bubblewrap or the required namespaces are unavailable.
 
 **Provenance boundary:** original PDF/DOCX bytes, SHA-256, detected media type, parser identity/version, and PDF page count are stored in `document_sources` and carried by workspace export schema 1.5.0. PDF page ranges and DOCX paragraph/table-row ranges are stored as offsets into normalized extracted text, with PDF page numbers and DOCX paragraph/table/row indices. DOCX page numbers are not stable source locators; offsets must not be presented as Word page or rendered-layout coordinates.
 
 ## Parser limitations
 
-- PDF parsing can consume CPU and memory while decompressing hostile content. File, page, and text limits reduce exposure but are not a hard execution-time or memory sandbox. Never expose parser execution to untrusted remote users. An isolated worker with OS resource limits is required before remote deployment.
+- The parser worker applies OS limits of 12 CPU seconds, 768 MiB address space, 8 MiB output-file size, 32 open descriptors, 16 processes, and a 15-second parent-enforced wall-clock timeout. Bubblewrap provides a private network/PID namespace, read-only root/runtime/application mounts, hidden home/runtime directories, no capabilities, and a private temporary filesystem. Timeout or resource exhaustion terminates the worker; malformed or oversized output is rejected before persistence.
+- This is local process isolation, not a complete container/VM security boundary or protection against kernel vulnerabilities and every host-level information disclosure. Keep the service loopback-only. On unsupported platforms or hosts where bubblewrap cannot establish the required namespaces, binary parsing fails closed with HTTP 503; there is no unsandboxed fallback.
 - Image-only/scanned PDFs are rejected when no text is extractable. OCR is not included.
 - DOCX page numbers are not stable source locators; the parser currently preserves paragraph/table text only. Paragraph/table coordinates are used instead of inventing page numbers.
 - PDF layout, tables, columns, footnotes, reading order, and complex glyph encodings may not be faithfully represented by text extraction.
@@ -41,9 +43,9 @@ Install parser dependencies with `python -m pip install -e '.[documents]'`. Deve
 
 ## Data and privacy
 
-Original text, metadata, and chunks are stored in the local SQLite workspace. Portable workspace export schema 1.5.0 includes document/chunk rows and original PDF/DOCX binary provenance; imports from 1.0.0–1.3.0 remain supported. Imports from schemas 1.0.0–1.2.0 remain supported and are upgraded with empty document tables where those records did not exist. The export integrity digest covers document content; it is not a signature or authenticity proof.
+Original text, metadata, and chunks are stored in the local SQLite workspace. Portable workspace export schema 1.5.0 includes document/chunk rows and original PDF/DOCX binary provenance; imports from 1.0.0–1.4.0 remain supported. Imports from schemas 1.0.0–1.2.0 remain supported and are upgraded with empty document tables where those records did not exist. The export integrity digest covers document content; it is not a signature or authenticity proof.
 
-No document content is sent to a model provider. The model gateway remains disabled by default. No embeddings, OCR, external fetch, indexing service, or network integration is used.
+No document content is sent to a model provider. The model gateway remains disabled by default. The parser worker has no network namespace connectivity. No embeddings, OCR, external fetch, indexing service, or network integration is used.
 
 ## Operational limitations
 

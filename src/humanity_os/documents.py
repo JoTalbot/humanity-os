@@ -10,7 +10,8 @@ from datetime import UTC, datetime
 from pathlib import Path
 from uuid import uuid4
 
-from humanity_os.document_parsers import MAX_SOURCE_BYTES, parse_document
+from humanity_os.document_parsers import MAX_SOURCE_BYTES
+from humanity_os.isolated_document_parser import parse_document_isolated
 
 MAX_DOCUMENT_CHARS = 1_000_000
 CHUNK_SIZE = 1_200
@@ -173,7 +174,7 @@ class DocumentStore:
         """Atomically parse, persist, and retain a bounded original PDF/DOCX."""
         if not isinstance(data, bytes) or not data or len(data) > MAX_SOURCE_BYTES:
             raise ValueError("Source file must contain 1 byte to 10 MiB")
-        parsed = parse_document(filename, data)
+        parsed = parse_document_isolated(filename, data)
         if declared_media_type.split(";", 1)[0].strip().lower() != parsed.media_type:
             raise ValueError("Content-Type does not match the detected document format")
 

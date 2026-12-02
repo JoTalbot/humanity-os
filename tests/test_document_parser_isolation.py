@@ -1,0 +1,196 @@
+from __future__ import annotations
+
+import hashlib
+import json
+import shutil
+from pathlib import Path
+
+import pytest
+
+from humanity_os import isolated_document_parser as isolated
+from humanity_os.document_parsers import PARSER_VERSION
+
+
+def _valid_pdf_result(source: bytes = b"pdf bytes") -> bytes:
+    value = {
+        "protocol_version": 1,
+        "filename": "source.pdf",
+        "media_type": "application/pdf",
+        "text": "[Page 1]\nA grounded source.",
+        "source_sha256": hashlib.sha256(source).hexdigest(),
+        "parser": "pypdf",
+        "parser_version": PARSER_VERSION,
+        "page_count": 1,
+        "source_locators": [
+            {"kind": "pdf_page", "page": 1, "start_offset": 0, "end_offset": 27}
+        ],
+    }
+    value["text"] = "[Page 1]\nA grounded source."
+    value["source_locators"][0]["end_offset"] = len(value["text"])
+    return json.dumps(value).encode()
+
+
+def test_worker_result_validation_preserves_verified_source_metadata():
+    source = b"pdf bytes"
+    parsed = isolated._validate_worker_result(_valid_pdf_result(source), "source.pdf", source)
+    assert parsed.filename == "source.pdf"
+    assert parsed.parser == "pypdf"
+    assert parsed.source_sha256 == hashlib.sha256(source).hexdigest()
+    assert parsed.source_locators[0]["page"] == 1
+
+
+@pytest.mark.parametrize(
+    ("mutate", "message"),
+    [
+        (lambda value: value.update(source_sha256="0" * 64), "source hash"),
+        (lambda value: value.update(parser="unexpected"), "parser identity"),
+        (lambda value: value.update(protocol_version=2), "protocol version"),
+        (lambda value: value.update(text=""), "extracted text"),
+        (
+            lambda value: value["source_locators"][0].update(end_offset=9999),
+            "out-of-range",
+        ),
+        (lambda value: value.update(extra="untrusted"), "protocol"),
+    ],
+)
+def test_worker_result_rejects_untrusted_or_malformed_payloads(mutate, message):
+    source = b"pdf bytes"
+    value = json.loads(_valid_pdf_result(source))
+    mutate(value)
+    with pytest.raises(RuntimeError, match=message):
+        isolated._validate_worker_result(json.dumps(value).encode(), "source.pdf", source)
+
+
+def test_worker_result_rejects_oversized_response():
+    with pytest.raises(RuntimeError, match="oversized"):
+        isolated._validate_worker_result(
+            b" " * (isolated.MAX_WORKER_OUTPUT_BYTES + 1), "source.pdf", b"source"
+        )
+
+
+def test_parser_fails_closed_without_linux_bubblewrap(monkeypatch):
+    monkeypatch.setattr(isolated.platform, "system", lambda: "Linux")
+    monkeypatch.setattr(isolated.shutil, "which", lambda _: None)
+    with pytest.raises(RuntimeError, match="install bubblewrap"):
+        isolated.parse_document_isolated("source.pdf", b"%PDF-1.7")
+
+
+def test_parser_fails_closed_on_non_linux_hosts(monkeypatch):
+    monkeypatch.setattr(isolated.platform, "system", lambda: "Windows")
+    with pytest.raises(RuntimeError, match="Linux bubblewrap"):
+        isolated.parse_document_isolated("source.pdf", b"%PDF-1.7")
+
+
+def test_bubblewrap_command_enforces_network_and_filesystem_boundaries(monkeypatch, tmp_path):
+    monkeypatch.setattr(isolated.platform, "system", lambda: "Linux")
+    monkeypatch.setattr(isolated.shutil, "which", lambda _: "/usr/bin/bwrap")
+    monkeypatch.setattr(isolated.sys, "prefix", "/usr")
+    monkeypatch.setattr(isolated.sys, "executable", "/usr/bin/python3")
+    command = isolated._sandbox_command(tmp_path / "source")
+    assert "--unshare-net" in command
+    assert "--unshare-pid" in command
+    assert "--unshare-ipc" in command
+    assert "--cap-drop" in command and "ALL" in command
+    assert "--clearenv" in command
+    assert "--ro-bind" in command
+    assert "--tmpfs" in command
+    assert "/input/source" in command
+    assert "/app/document_parser_worker.py" in command
+    assert "source" not in command[-1]
+
+
+def test_worker_timeout_kills_and_reaps_process_group(monkeypatch):
+    killed = []
+
+    class TimedOutProcess:
+        pid = 43210
+        returncode = None
+
+        def communicate(self, input, timeout):
+            raise isolated.subprocess.TimeoutExpired("bwrap", timeout)
+
+        def wait(self):
+            self.returncode = -9
+            return self.returncode
+
+    monkeypatch.setattr(isolated, "_sandbox_command", lambda _: ["bwrap"])
+    monkeypatch.setattr(isolated.subprocess, "Popen", lambda *args, **kwargs: TimedOutProcess())
+    monkeypatch.setattr(isolated.os, "killpg", lambda pid, sig: killed.append((pid, sig)))
+    with pytest.raises(RuntimeError, match="15-second"):
+        isolated.parse_document_isolated("source.pdf", b"%PDF-1.7")
+    assert killed == [(43210, isolated.signal.SIGKILL)]
+
+
+def test_worker_rejects_nonzero_exit_and_cleans_temporary_input(monkeypatch, tmp_path):
+    observed = {}
+
+    class FailedProcess:
+        pid = 43211
+        returncode = 9
+
+        def communicate(self, input, timeout):
+            observed["request"] = input
+
+    def fake_popen(command, **kwargs):
+        observed["source_paths"] = [item for item in command if item.endswith("/source")]
+        observed["directory"] = observed["source_paths"][0].rsplit("/", 1)[0]
+        return FailedProcess()
+
+    monkeypatch.setattr(isolated, "_sandbox_command", lambda source: [
+        "bwrap", str(source)
+    ])
+    monkeypatch.setattr(isolated.subprocess, "Popen", fake_popen)
+    with pytest.raises(RuntimeError, match="resource limit"):
+        isolated.parse_document_isolated("source.pdf", b"%PDF-1.7")
+    assert observed["request"] == b'{"protocol_version":1,"filename":"source.pdf"}'
+    assert not Path(observed["directory"]).exists()
+
+
+def test_worker_output_overflow_is_rejected(monkeypatch):
+    class NoisyProcess:
+        pid = 43212
+        returncode = 0
+
+        def communicate(self, input, timeout):
+            output.write(b"x" * (isolated.MAX_WORKER_OUTPUT_BYTES + 1))
+
+    def fake_popen(command, **kwargs):
+        nonlocal output
+        output = kwargs["stdout"]
+        return NoisyProcess()
+
+    output = None
+    monkeypatch.setattr(isolated, "_sandbox_command", lambda _: ["bwrap"])
+    monkeypatch.setattr(isolated.subprocess, "Popen", fake_popen)
+    with pytest.raises(RuntimeError, match="output exceeded"):
+        isolated.parse_document_isolated("source.pdf", b"%PDF-1.7")
+
+
+@pytest.mark.skipif(not shutil.which("bwrap"), reason="bubblewrap is not installed")
+def test_real_bubblewrap_worker_parses_docx():
+    import io
+    from docx import Document
+
+    output = io.BytesIO()
+    document = Document()
+    document.add_paragraph("Isolated parser integration test.")
+    document.save(output)
+    parsed = isolated.parse_document_isolated("isolated.docx", output.getvalue())
+    assert parsed.parser == "python-docx"
+    assert "Isolated parser integration test." in parsed.text
+
+
+def test_worker_parse_error_remains_a_client_validation_error(monkeypatch):
+    class InvalidDocumentProcess:
+        pid = 43213
+        returncode = 5
+
+        def communicate(self, input, timeout):
+            return None
+
+    monkeypatch.setattr(isolated, "_sandbox_command", lambda _: ["bwrap"])
+    monkeypatch.setattr(
+        isolated.subprocess, "Popen", lambda *args, **kwargs: InvalidDocumentProcess()
+    )
+    with pytest.raises(ValueError, match="could not be parsed safely"):
+        isolated.parse_document_isolated("source.pdf", b"%PDF-1.7")

@@ -44,6 +44,17 @@ Generate a cryptographically random 256-bit token with `humanity-os --generate-a
 
 Authentication is fail-closed by default: if neither an owner password nor a bearer token is configured, every protected route returns `401`; `/health` remains available to loopback clients. Configure the owner password locally with the CLI before using the API. Once an owner password is set, protected routes require a valid owner session or configured bearer token. Cookie-authenticated state-changing requests require a valid CSRF token. The `allow_unauthenticated_local=True` app-factory option exists only for isolated automated tests and must never be enabled in a deployed service.
 
+## Isolated PDF/DOCX parsing
+
+Binary document parsing requires Linux and bubblewrap. On Debian/Ubuntu install it with:
+
+```bash
+sudo apt-get update
+sudo apt-get install -y bubblewrap
+```
+
+The worker fails closed if bubblewrap or the required namespaces are unavailable. It runs with a private network/PID namespace, read-only runtime/application filesystem, hidden host home directories, no capabilities, and OS CPU/address-space/file/descriptor/process limits. The parent enforces a 15-second timeout and validates the bounded worker response before opening the SQLite transaction. On unsupported platforms, text/Markdown ingestion remains available but PDF/DOCX ingestion returns HTTP 503. Do not replace this behavior with an in-process fallback.
+
 ## SQLite backup
 
 Create and verify a consistent snapshot:
@@ -83,7 +94,7 @@ pip-audit
 
 ## Portable workspace export and deletion
 
-The full export endpoint is `GET /v1/workspace/export`. It is protected by the normal owner-session or bearer-token boundary and returns format `humanity-os-workspace`, schema version `1.3.0`, a UTC export timestamp and a SHA-256 digest over the canonical document before the integrity block is added. The export includes domain tables and security audit metadata. It intentionally excludes owner password hashes, active session/CSRF token hashes, login-throttling buckets, environment bearer tokens, SQLite internals and derived indexes. Do not treat the legacy knowledge-only export as a complete workspace export.
+The full export endpoint is `GET /v1/workspace/export`. It is protected by the normal owner-session or bearer-token boundary and returns format `humanity-os-workspace`, schema version `1.5.0`, a UTC export timestamp and a SHA-256 digest over the canonical document before the integrity block is added. The export includes domain tables and security audit metadata. It intentionally excludes owner password hashes, active session/CSRF token hashes, login-throttling buckets, environment bearer tokens, SQLite internals and derived indexes. Do not treat the legacy knowledge-only export as a complete workspace export.
 
 Create a portable export from the machine running the service:
 
