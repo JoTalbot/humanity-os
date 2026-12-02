@@ -34,7 +34,7 @@ Install parser dependencies with `python -m pip install -e '.[documents]'`. Deve
 
 ## Parser limitations
 
-- The parser worker applies OS limits of 12 CPU seconds, 768 MiB address space, 8 MiB output-file size, 32 open descriptors, and a 15-second parent-enforced wall-clock timeout. Bubblewrap provides a private network/PID namespace, read-only root/runtime/application mounts, hidden home/runtime directories, no capabilities, and a private temporary filesystem. Timeout or resource exhaustion terminates the worker; malformed or oversized output is rejected before persistence.
+- The parser worker applies OS limits of 12 CPU seconds, 768 MiB address space, 8 MiB output-file size, 32 open descriptors, 16 processes, and a 15-second parent-enforced wall-clock timeout. Bubblewrap provides a private network/PID namespace, read-only root/runtime/application mounts, hidden home/runtime directories, no capabilities, and a private temporary filesystem. Timeout or resource exhaustion terminates the worker; malformed or oversized output is rejected before persistence.
 - This is local process isolation, not a complete container/VM security boundary or protection against kernel vulnerabilities and every host-level information disclosure. Keep the service loopback-only. On unsupported platforms or hosts where bubblewrap cannot establish the required namespaces, binary parsing fails closed with HTTP 503; there is no unsandboxed fallback.
 - Image-only/scanned PDFs are rejected when no text is extractable. OCR is not included.
 - DOCX page numbers are not stable source locators; the parser currently preserves paragraph/table text only. Paragraph/table coordinates are used instead of inventing page numbers.
