@@ -209,6 +209,8 @@ def parse_document_isolated(filename: str, data: bytes) -> ParsedDocument:
                 process.wait()
                 raise RuntimeError("Document parser exceeded its 15-second time limit") from exc
 
+            if process.returncode == 5:
+                raise ValueError("Document could not be parsed safely")
             if process.returncode != 0:
                 raise RuntimeError("Isolated document parser failed or exceeded an OS resource limit")
             output.seek(0)
