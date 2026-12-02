@@ -3,7 +3,7 @@
 - Repository: `JoTalbot/humanity-os`.
 - Main HEAD: `bb631d130ea6f9b75f77bab94fd48ac861142038`. Its successful CI run #774 validates only that exact main commit.
 - Current integration candidate: [PR #35](https://github.com/JoTalbot/humanity-os/pull/35), branch `docs/reconcile-document-intelligence-status`, head `656e4a3cc11a37c54e56f3cf11be9b28fdd20927`, base `main`.
-- Candidate topology: 36 commits ahead / 0 behind main at the last compare.
+- Candidate topology: 37 commits ahead / 0 behind main at the last compare.
 - No workflow run or combined commit status is currently associated with the exact PR head. PR #35 is not merged and is not CI-validated. Do not treat main run #774 as validation for the candidate.
 - PR #35 contains the Linux bubblewrap parser worker, versioned worker protocol, OS resource limits, parent timeout, output/provenance validation, fail-closed behavior, tests, CI setup, and corrected documentation.
 - Binary parsing is intended for Linux hosts where bubblewrap can establish the required namespaces. Unsupported hosts return HTTP 503 for PDF/DOCX ingestion; TXT/Markdown ingestion remains available. The service remains loopback-only.
