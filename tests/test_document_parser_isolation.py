@@ -13,6 +13,7 @@ from humanity_os.document_parsers import PARSER_VERSION
 
 def _valid_pdf_result(source: bytes = b"pdf bytes") -> bytes:
     value = {
+        "protocol_version": 1,
         "filename": "source.pdf",
         "media_type": "application/pdf",
         "text": "[Page 1]\nA grounded source.",
@@ -43,6 +44,7 @@ def test_worker_result_validation_preserves_verified_source_metadata():
     [
         (lambda value: value.update(source_sha256="0" * 64), "source hash"),
         (lambda value: value.update(parser="unexpected"), "parser identity"),
+        (lambda value: value.update(protocol_version=2), "protocol version"),
         (lambda value: value.update(text=""), "extracted text"),
         (
             lambda value: value["source_locators"][0].update(end_offset=9999),
@@ -140,7 +142,7 @@ def test_worker_rejects_nonzero_exit_and_cleans_temporary_input(monkeypatch, tmp
     monkeypatch.setattr(isolated.subprocess, "Popen", fake_popen)
     with pytest.raises(RuntimeError, match="resource limit"):
         isolated.parse_document_isolated("source.pdf", b"%PDF-1.7")
-    assert observed["request"] == b'{"filename":"source.pdf"}'
+    assert observed["request"] == b'{"protocol_version":1,"filename":"source.pdf"}'
     assert not Path(observed["directory"]).exists()
 
 
