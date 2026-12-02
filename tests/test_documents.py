@@ -226,7 +226,7 @@ def test_binary_docx_upload_retains_original_and_round_trips_workspace(tmp_path)
     )
     assert response.status_code == 201, response.text
     document = response.json()
-    assert document["source"]["media_type"] == media_type
+    assert document["source"]["source_media_type"] == media_type
     assert document["source"]["parser"] == "python-docx"
     assert document["source"]["source_sha256"] == hashlib.sha256(binary).hexdigest()
     locators = document["source"]["source_locators"]
