@@ -411,7 +411,7 @@ def test_agent_run_events_are_included_in_portable_export(tmp_path):
     )
     assert invocation.status_code == 201
     exported = KnowledgeStore(database).export_workspace()
-    assert exported["schema_version"] == "1.3.0"
+    assert exported["schema_version"] == "1.4.0"
     assert len(exported["tables"]["agent_runs"]) == 1
     assert len(exported["tables"]["agent_events"]) == 2
     assert "worker_id" not in exported["tables"]["agent_runs"][0]
