@@ -402,7 +402,6 @@ class KnowledgeStore:
 
             graph = ClaimGraphStore(self.database_path)
             from humanity_os.claim_assessments import ClaimAssessmentStore
-            from humanity_os.documents import DocumentStore
 
             ClaimAssessmentStore(self.database_path)
             ReasoningEngine(self.database_path, self, graph)
@@ -833,7 +832,7 @@ class KnowledgeStore:
             except (TypeError, json.JSONDecodeError) as exc:
                 raise ValueError("Document source locators are invalid JSON") from exc
             if not isinstance(locators, list):
-                raise ValueError("Document source locators must be a list")
+                raise TypeError("Document source locators must be a list")
             content_length = len(document_rows[document_id]["content"])
             for locator in locators:
                 if (
