@@ -10,6 +10,7 @@ from humanity_os.app import create_app
 from humanity_os.documents import CHUNK_SIZE, DocumentStore
 from humanity_os.store import KnowledgeStore
 
+
 @pytest.fixture(autouse=True)
 def use_in_process_parser_for_document_store_contract_tests(monkeypatch):
     """Keep persistence tests independent of host bubblewrap availability.
