@@ -4,14 +4,15 @@
 
 - Repository: `JoTalbot/humanity-os`
 - Active development branch: `main`
-- Latest verified `main` HEAD: `dab8181dea6bef3879e56257525d9ceae06a3a1c` — `ci: update GitHub Actions to v7`.
+- Latest CI configuration commit: `dab8181dea6bef3879e56257525d9ceae06a3a1c` — `ci: update GitHub Actions to v7` (`actions/checkout@v7`, `actions/setup-python@v7`).
+- Latest repository-status documentation commit: `8fa254a3023f716ca7d18804d6052ab7a592ac16`.
 - The repository status note was added in `7a8f0fb66c1a5b66428e6417ef7ad8ad92f03b6f`; README links to it.
 - Latest feature-code commit in this inspection: `4610d7092f622562bfa9721feb0c6dad4650ebe0` — `fix: remove redundant lint suppression`, changing only `src/humanity_os/agent_runtime.py`.
 - Earlier main commits include `071f870` (CI lint fixes), `44e302e` (preserve HUMANITY ONE feature-branch history), and `33b4f08` (integrate the HUMANITY ONE 0.1 candidate).
 
 ## Branch and pull-request inventory
 
-The GitHub branch search returned 20 branches: `main` plus 19 other refs. A fresh compare against `main` found 17 branches with zero unique commits (they are strictly behind). The two Dependabot branches each contain one workflow-only change: `actions/checkout@v7` or `actions/setup-python@v7`. Both changes have now been applied together on `main` in `dab8181`. Their PRs #31 and #30 were closed as redundant, not merged. The GitHub connector available in this session exposes branch search and ref update but no branch-delete operation, so the 19 stale refs still exist and the user's goal of physically leaving only `main` is not yet complete.
+The latest GitHub branch search returned 19 branches: `main` plus 18 other refs. A fresh compare against `main` found 17 branches with zero unique commits (they are strictly behind). The two Dependabot branches each contain one workflow-only change: `actions/checkout@v7` or `actions/setup-python@v7`. Both changes have now been applied together on `main` in `dab8181`. Their PRs #31 and #30 were closed as redundant, not merged. The GitHub connector available in this session exposes branch search and ref update but no branch-delete operation, so the 18 stale refs still exist and the user's goal of physically leaving only `main` is not yet complete.
 
 Dependabot PRs #31 (`actions/checkout` 4 → 7) and #30 (`actions/setup-python` 5 → 7) are now closed because both updates were applied directly to `main`. The former HUMANITY ONE integration PR #29 is no longer open; its candidate was integrated into `main` in commit `33b4f08`.
 
