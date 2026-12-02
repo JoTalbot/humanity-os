@@ -60,7 +60,8 @@ class DocumentStore:
                     parser TEXT NOT NULL,
                     parser_version TEXT NOT NULL,
                     page_count INTEGER,
-                    source_bytes_base64 TEXT NOT NULL
+                    source_bytes_base64 TEXT NOT NULL,
+                    source_locators_json TEXT NOT NULL DEFAULT '[]'
                 )"""
             )
 
@@ -158,34 +159,61 @@ class DocumentStore:
         return self.get(document_id)
 
     def create_binary(self, filename: str, data: bytes, declared_media_type: str) -> dict:
-        """Parse and retain a bounded original PDF/DOCX with its extraction provenance."""
+        """Atomically parse, persist, and retain a bounded original PDF/DOCX."""
         if not isinstance(data, bytes) or not data or len(data) > MAX_SOURCE_BYTES:
             raise ValueError("Source file must contain 1 byte to 10 MiB")
         parsed = parse_document(filename, data)
         if declared_media_type.split(";", 1)[0].strip().lower() != parsed.media_type:
             raise ValueError("Content-Type does not match the detected document format")
-        temporary_name = f"{Path(parsed.filename).stem}.txt"
-        created = self.create(temporary_name, parsed.text)
+
+        safe_name, normalized, _ = self._normalize(
+            f"{Path(parsed.filename).stem}.txt", parsed.text
+        )
+        content_hash = hashlib.sha256(normalized.encode("utf-8")).hexdigest()
+        document_id = str(uuid4())
+        created_at = datetime.now(UTC).isoformat()
+        chunks = []
+        for ordinal, (start, end) in enumerate(self._chunk_ranges(normalized)):
+            chunk_text = normalized[start:end]
+            chunk_hash = hashlib.sha256(chunk_text.encode("utf-8")).hexdigest()
+            chunk_id = hashlib.sha256(
+                f"{document_id}:{ordinal}:{start}:{end}:{chunk_hash}".encode()
+            ).hexdigest()
+            chunks.append((chunk_id, document_id, ordinal, start, end, chunk_hash, chunk_text))
+
+        import json
+
         try:
             with self._connect() as connection:
                 connection.execute(
-                    "UPDATE documents SET filename = ?, media_type = ? WHERE id = ?",
-                    (parsed.filename, parsed.media_type, created["id"]),
+                    """INSERT INTO documents(
+                        id, filename, media_type, content_hash, character_count,
+                        chunk_count, status, created_at, content
+                    ) VALUES (?, ?, ?, ?, ?, ?, 'ready', ?, ?)""",
+                    (document_id, parsed.filename, parsed.media_type, content_hash,
+                     len(normalized), len(chunks), created_at, normalized),
+                )
+                connection.executemany(
+                    """INSERT INTO document_chunks(
+                        id, document_id, ordinal, start_offset, end_offset,
+                        content_hash, content
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?)""",
+                    chunks,
                 )
                 connection.execute(
                     """INSERT INTO document_sources(
                         document_id, source_sha256, media_type, parser,
-                        parser_version, page_count, source_bytes_base64
-                    ) VALUES (?, ?, ?, ?, ?, ?, ?)""",
-                    (created["id"], parsed.source_sha256, parsed.media_type,
+                        parser_version, page_count, source_bytes_base64,
+                        source_locators_json
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
+                    (document_id, parsed.source_sha256, parsed.media_type,
                      parsed.parser, parsed.parser_version, parsed.page_count,
-                     base64.b64encode(data).decode("ascii")),
+                     base64.b64encode(data).decode("ascii"),
+                     json.dumps(parsed.source_locators or [], ensure_ascii=False)),
                 )
-        except Exception:
-            with self._connect() as connection:
-                connection.execute("DELETE FROM documents WHERE id = ?", (created["id"],))
-            raise
-        return self.get(created["id"])
+        except sqlite3.IntegrityError as exc:
+            raise ValueError("A document with identical content already exists") from exc
+        return self.get(document_id)
 
     def get(self, document_id: str) -> dict | None:
         with self._connect() as connection:
@@ -207,12 +235,14 @@ class DocumentStore:
         with self._connect() as connection:
             source = connection.execute(
                 """SELECT source_sha256, media_type AS source_media_type, parser,
-                          parser_version, page_count
+                          parser_version, page_count, source_locators_json
                    FROM document_sources WHERE document_id = ?""",
                 (document_id,),
             ).fetchone()
         if source is not None:
+            import json
             result["source"] = dict(source)
+            result["source"]["source_locators"] = json.loads(result["source"].pop("source_locators_json"))
         return result
 
     def prepare_context(
