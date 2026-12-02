@@ -17,8 +17,18 @@ def _apply_limits() -> None:
         (resource.RLIMIT_NPROC, (16, 16)),
         (resource.RLIMIT_CORE, (0, 0)),
     )
-    for resource_id, value in limits:
-        resource.setrlimit(resource_id, value)
+    for resource_id, requested in limits:
+        current_soft, current_hard = resource.getrlimit(resource_id)
+        requested_soft, requested_hard = requested
+        bounded_hard = (
+            requested_hard if current_hard == resource.RLIM_INFINITY
+            else min(requested_hard, current_hard)
+        )
+        bounded_soft = (
+            requested_soft if current_soft == resource.RLIM_INFINITY
+            else min(requested_soft, current_soft)
+        )
+        resource.setrlimit(resource_id, (min(bounded_soft, bounded_hard), bounded_hard))
 
 
 def main() -> int:
