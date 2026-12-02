@@ -3,7 +3,6 @@ from __future__ import annotations
 import hashlib
 import json
 import shutil
-import sys
 from pathlib import Path
 
 import pytest
@@ -173,9 +172,6 @@ def test_real_bubblewrap_worker_parses_docx_when_host_allows_namespaces():
     document = Document()
     document.add_paragraph("Isolated parser integration test.")
     document.save(output)
-    try:
-        parsed = isolated.parse_document_isolated("isolated.docx", output.getvalue())
-    except RuntimeError as exc:
-        pytest.skip(f"Host does not permit bubblewrap namespaces: {exc}")
+    parsed = isolated.parse_document_isolated("isolated.docx", output.getvalue())
     assert parsed.parser == "python-docx"
     assert "Isolated parser integration test." in parsed.text
