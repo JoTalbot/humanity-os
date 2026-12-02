@@ -31,13 +31,13 @@ Parsing still runs in the application process. These checks do not enforce hard 
 
 ## Branch inventory
 
-The branch search returned 20 refs: `main` plus 19 other branches. Comparing each branch against `main` found:
+The baseline branch search, before opening this documentation PR, returned 20 refs: `main` plus 19 other branches. The current documentation branch for PR #35 is an additional temporary ref. Comparing each branch against `main` found:
 - 17 branches with zero unique commits, strictly behind `main`.
 - `dependabot/github_actions/actions/checkout-7`: one unique workflow-only commit and 166 commits behind.
 - `feature/document-binary-ingestion`: 33 commits ahead and 2 behind, with a divergent history and file changes overlapping the merged document-ingestion work. Do not delete or merge it without reviewing that diff.
 - The available GitHub operations in this session can search and update refs but do not expose a branch-delete operation. Physical cleanup to leave only `main` is therefore not complete.
 
-There are no open pull requests at this inspection. Older branch refs are not equivalent to unmerged product work; compare their trees before any cleanup.
+At baseline inspection there were no open pull requests; this documentation correction is now tracked in [PR #35](https://github.com/JoTalbot/humanity-os/pull/35). Older branch refs are not equivalent to unmerged product work; compare their trees before any cleanup.
 
 ## Remaining priorities
 
