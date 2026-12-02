@@ -93,11 +93,14 @@ def _validate_worker_result(payload: bytes, filename: str, source: bytes) -> Par
         raise RuntimeError("Parser worker returned an invalid response") from exc
 
     expected_keys = {
-        "filename", "media_type", "text", "source_sha256", "parser",
+        "protocol_version", "filename", "media_type", "text", "source_sha256", "parser",
         "parser_version", "page_count", "source_locators",
     }
     if not isinstance(value, dict) or set(value) != expected_keys:
         raise RuntimeError("Parser worker response does not match the protocol")
+
+    if type(value["protocol_version"]) is not int or value["protocol_version"] != 1:
+        raise RuntimeError("Parser worker protocol version is unsupported")
 
     safe_filename, suffix = _safe_filename(filename)
     media_type = (
@@ -184,7 +187,9 @@ def parse_document_isolated(filename: str, data: bytes) -> ParsedDocument:
         source_path.write_bytes(data)
         os.chmod(source_path, 0o600)
         command = _sandbox_command(source_path)
-        request = json.dumps({"filename": safe_filename}, separators=(",", ":")).encode()
+        request = json.dumps(
+            {"protocol_version": 1, "filename": safe_filename}, separators=(",", ":")
+        ).encode()
 
         with tempfile.TemporaryFile(mode="w+b") as output:
             try:
