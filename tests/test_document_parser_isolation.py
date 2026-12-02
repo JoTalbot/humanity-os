@@ -87,6 +87,7 @@ def test_bubblewrap_command_enforces_network_and_filesystem_boundaries(monkeypat
     command = isolated._sandbox_command(tmp_path / "source")
     assert "--unshare-net" in command
     assert "--unshare-pid" in command
+    assert "--unshare-ipc" in command
     assert "--cap-drop" in command and "ALL" in command
     assert "--clearenv" in command
     assert "--ro-bind" in command
