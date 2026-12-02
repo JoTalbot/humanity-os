@@ -27,7 +27,7 @@ HUMANITY ONE is a local-first, single-owner workspace with:
 
 PDF/DOCX uploads are authenticated and capped at 10 MiB. PDF parsing is limited to 100 pages and 1,000,000 extracted characters. DOCX archives have entry-count, expanded-size, per-entry, compression-ratio, path, and active-content preflight checks.
 
-Parsing still runs in the application process. These checks do not enforce hard CPU, memory, or wall-clock limits. Keep the service loopback-only; do not expose binary ingestion to untrusted remote users. The next engineering task is [issue #34: isolate PDF/DOCX parsing in a resource-limited worker](https://github.com/JoTalbot/humanity-os/issues/34). OCR for scanned PDFs is a separate later stage.
+Parsing now runs in a separate Linux bubblewrap worker with a private network/PID namespace, read-only runtime/application mounts, hidden home directories, no capabilities, OS CPU/address-space/output-file/descriptor limits, and a 15-second parent-enforced timeout. The parent validates parser identity, source hash, text size, page count, locator kinds, and locator ranges before persistence. Unsupported hosts fail closed with HTTP 503. This is process isolation, not a complete container/VM boundary; keep the service loopback-only. OCR for scanned PDFs is a separate later stage.
 
 ## Branch inventory
 
@@ -41,7 +41,7 @@ At baseline inspection there were no open pull requests; this documentation corr
 
 ## Remaining priorities
 
-1. **Parser isolation — issue #34.** Move PDF/DOCX parsing into a separate process with OS-enforced CPU, memory, file and wall-clock limits where supported. Fail closed on platforms without the required isolation.
+1. **OCR.** Treat scanned-PDF OCR as a separate optional pipeline with explicit resource, provenance, and quality limits. Parser isolation is implemented in this branch and awaits CI.
 2. **OCR.** Treat scanned-PDF OCR as a separate optional pipeline after parser isolation, with explicit resource, provenance, and quality limits.
 3. **Workspace usability.** Improve source navigation and document review without weakening local-only access or owner approval.
 4. **Provider activation.** Keep real provider adapters disabled until owner-facing disclosure, data classification, secret injection, retention terms, timeout/quota policy, and explicit opt-in are implemented.
