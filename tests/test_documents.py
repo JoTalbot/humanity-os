@@ -391,3 +391,40 @@ def test_schema_1_4_binary_export_import_defaults_missing_locators(tmp_path):
     imported = DocumentStore(target).get(created["id"])
     assert imported["source"]["source_locators"] == []
     assert base64.b64decode(exported["tables"]["document_sources"][0]["source_bytes_base64"]) == binary
+
+
+def test_binary_parser_runtime_failure_leaves_database_empty(tmp_path, monkeypatch):
+    from humanity_os import documents
+
+    def fail_closed(filename, data):
+        raise RuntimeError("sandbox unavailable")
+
+    monkeypatch.setattr(documents, "parse_document_isolated", fail_closed)
+    store = DocumentStore(tmp_path / "parser-failure.sqlite3")
+    with pytest.raises(RuntimeError, match="sandbox unavailable"):
+        store.create_binary("source.pdf", b"%PDF-1.7", "application/pdf")
+    with store._connect() as connection:
+        assert connection.execute("SELECT COUNT(*) FROM documents").fetchone()[0] == 0
+        assert connection.execute("SELECT COUNT(*) FROM document_chunks").fetchone()[0] == 0
+        assert connection.execute("SELECT COUNT(*) FROM document_sources").fetchone()[0] == 0
+
+
+def test_binary_endpoint_returns_503_when_sandbox_is_unavailable(tmp_path, monkeypatch):
+    from humanity_os import documents
+
+    def fail_closed(filename, data):
+        raise RuntimeError("Binary document parsing is disabled: install bubblewrap")
+
+    monkeypatch.setattr(documents, "parse_document_isolated", fail_closed)
+    client = TestClient(
+        create_app(str(tmp_path / "sandbox-unavailable.sqlite3"), allow_unauthenticated_local=True),
+        client=("127.0.0.1", 50000),
+    )
+    response = client.post(
+        "/v1/documents/file",
+        params={"filename": "source.pdf"},
+        content=b"%PDF-1.7",
+        headers={"Content-Type": "application/pdf"},
+    )
+    assert response.status_code == 503
+    assert "bubblewrap" in response.json()["detail"]
