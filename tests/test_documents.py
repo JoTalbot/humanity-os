@@ -157,7 +157,7 @@ def test_workspace_export_and_import_round_trip_document_content(tmp_path):
     ).json()
 
     exported = KnowledgeStore(source).export_workspace()
-    assert exported["schema_version"] == "1.3.0"
+    assert exported["schema_version"] == "1.5.0"
     assert len(exported["tables"]["documents"]) == 1
     assert len(exported["tables"]["document_chunks"]) == 1
     export_path = tmp_path / "workspace.json"
@@ -194,3 +194,187 @@ def test_document_export_tampering_is_rejected_before_import(tmp_path):
     with pytest.raises(ValueError, match="integrity"):
         KnowledgeStore(target).import_workspace(export_path, tmp_path / "safety.sqlite3")
     assert not (tmp_path / "safety.sqlite3").exists()
+
+
+
+def test_binary_docx_upload_retains_original_and_round_trips_workspace(tmp_path):
+    import base64
+    import io
+    import sqlite3
+
+    from docx import Document
+
+    output = io.BytesIO()
+    source_doc = Document()
+    source_doc.add_paragraph("Binary source provenance survives export.")
+    table = source_doc.add_table(rows=1, cols=2)
+    table.cell(0, 0).text = "Table evidence"
+    table.cell(0, 1).text = "Cell provenance"
+    source_doc.save(output)
+    binary = output.getvalue()
+    database = tmp_path / "binary.sqlite3"
+    client = TestClient(
+        create_app(str(database), allow_unauthenticated_local=True),
+        client=("127.0.0.1", 50000),
+    )
+    media_type = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+    response = client.post(
+        "/v1/documents/file",
+        params={"filename": "source.docx"},
+        content=binary,
+        headers={"Content-Type": media_type},
+    )
+    assert response.status_code == 201, response.text
+    document = response.json()
+    assert document["source"]["source_media_type"] == media_type
+    assert document["source"]["parser"] == "python-docx"
+    assert document["source"]["source_sha256"] == hashlib.sha256(binary).hexdigest()
+    locators = document["source"]["source_locators"]
+    assert [item["kind"] for item in locators] == ["docx_paragraph", "docx_table_row"]
+    for locator in locators:
+        extracted = document["chunks"][0]["content"][locator["start_offset"]:locator["end_offset"]]
+        assert extracted
+    assert locators[0]["paragraph"] == 0
+    assert (locators[1]["table"], locators[1]["row"]) == (0, 0)
+    assert locators[1]["cells"][1]["text"] == "Cell provenance"
+    assert "Binary source provenance survives export." in document["chunks"][0]["content"]
+
+    exported = KnowledgeStore(database).export_workspace()
+    assert exported["schema_version"] == "1.5.0"
+    assert len(exported["tables"]["document_sources"]) == 1
+    source_row = exported["tables"]["document_sources"][0]
+    assert base64.b64decode(source_row["source_bytes_base64"]) == binary
+    assert [item["kind"] for item in json.loads(source_row["source_locators_json"])] == [
+        "docx_paragraph", "docx_table_row"
+    ]
+    export_path = tmp_path / "binary-export.json"
+    export_path.write_text(json.dumps(exported), encoding="utf-8")
+
+    target = tmp_path / "binary-target.sqlite3"
+    TestClient(
+        create_app(str(target), allow_unauthenticated_local=True),
+        client=("127.0.0.1", 50000),
+    )
+    KnowledgeStore(target).import_workspace(export_path, tmp_path / "binary-safety.sqlite3")
+    imported = DocumentStore(target).get(document["id"])
+    assert imported["source"]["source_sha256"] == document["source"]["source_sha256"]
+    with sqlite3.connect(target) as connection:
+        retained = connection.execute(
+            "SELECT source_bytes_base64 FROM document_sources WHERE document_id = ?",
+            (document["id"],),
+        ).fetchone()[0]
+    assert base64.b64decode(retained) == binary
+
+
+def test_binary_document_endpoint_requires_auth_and_checks_content_type(tmp_path):
+    strict = TestClient(
+        create_app(str(tmp_path / "strict-binary.sqlite3")),
+        client=("127.0.0.1", 50000),
+    )
+    assert strict.post(
+        "/v1/documents/file",
+        params={"filename": "fake.pdf"},
+        content=b"%PDF-1.7",
+        headers={"Content-Type": "application/pdf"},
+    ).status_code == 401
+
+    client = TestClient(
+        create_app(str(tmp_path / "local-binary.sqlite3"), allow_unauthenticated_local=True),
+        client=("127.0.0.1", 50000),
+    )
+    mismatch = client.post(
+        "/v1/documents/file",
+        params={"filename": "fake.pdf"},
+        content=b"%PDF-1.7",
+        headers={"Content-Type": "application/octet-stream"},
+    )
+    assert mismatch.status_code == 422
+
+
+def test_binary_duplicate_failure_is_atomic(tmp_path):
+    import io
+
+    from docx import Document
+
+    output = io.BytesIO()
+    source = Document()
+    source.add_paragraph("Atomic binary ingestion duplicate.")
+    source.save(output)
+    binary = output.getvalue()
+    store = DocumentStore(tmp_path / "atomic.sqlite3")
+    media_type = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+    store.create_binary("first.docx", binary, media_type)
+    with pytest.raises(ValueError, match="identical content"):
+        store.create_binary("second.docx", binary, media_type)
+    assert len(store.list()) == 1
+    with store._connect() as connection:
+        assert connection.execute("SELECT COUNT(*) FROM document_sources").fetchone()[0] == 1
+        assert connection.execute("SELECT COUNT(*) FROM document_chunks").fetchone()[0] > 0
+
+
+def test_document_sources_schema_migrates_existing_database(tmp_path):
+    import sqlite3
+
+    database = tmp_path / "legacy-document-sources.sqlite3"
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """CREATE TABLE documents (
+                id TEXT PRIMARY KEY, filename TEXT NOT NULL, media_type TEXT NOT NULL,
+                content_hash TEXT NOT NULL UNIQUE, character_count INTEGER NOT NULL,
+                chunk_count INTEGER NOT NULL, status TEXT NOT NULL, created_at TEXT NOT NULL,
+                content TEXT NOT NULL
+            )"""
+        )
+        connection.execute(
+            """CREATE TABLE document_chunks (
+                id TEXT PRIMARY KEY, document_id TEXT NOT NULL REFERENCES documents(id),
+                ordinal INTEGER NOT NULL, start_offset INTEGER NOT NULL, end_offset INTEGER NOT NULL,
+                content_hash TEXT NOT NULL, content TEXT NOT NULL, UNIQUE(document_id, ordinal)
+            )"""
+        )
+        connection.execute(
+            """CREATE TABLE document_sources (
+                document_id TEXT PRIMARY KEY REFERENCES documents(id),
+                source_sha256 TEXT NOT NULL, media_type TEXT NOT NULL, parser TEXT NOT NULL,
+                parser_version TEXT NOT NULL, page_count INTEGER, source_bytes_base64 TEXT NOT NULL
+            )"""
+        )
+    DocumentStore(database)
+    with sqlite3.connect(database) as connection:
+        columns = {row[1] for row in connection.execute("PRAGMA table_info(document_sources)")}
+    assert "source_locators_json" in columns
+
+
+def test_schema_1_4_binary_export_import_defaults_missing_locators(tmp_path):
+    import base64
+    import io
+
+    from docx import Document
+
+    output = io.BytesIO()
+    source_doc = Document()
+    source_doc.add_paragraph("Legacy schema binary source.")
+    source_doc.save(output)
+    binary = output.getvalue()
+    source_db = tmp_path / "legacy-source.sqlite3"
+    store = DocumentStore(source_db)
+    media_type = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+    created = store.create_binary("legacy.docx", binary, media_type)
+    exported = KnowledgeStore(source_db).export_workspace()
+    exported["schema_version"] = "1.4.0"
+    for row in exported["tables"]["document_sources"]:
+        row.pop("source_locators_json", None)
+    unsigned = {key: value for key, value in exported.items() if key != "integrity"}
+    canonical = json.dumps(
+        unsigned, ensure_ascii=False, sort_keys=True, separators=(",", ":")
+    ).encode("utf-8")
+    exported["integrity"]["canonical_document_sha256"] = hashlib.sha256(canonical).hexdigest()
+    export_path = tmp_path / "schema-1.4.json"
+    export_path.write_text(json.dumps(exported), encoding="utf-8")
+
+    target = tmp_path / "legacy-target.sqlite3"
+    DocumentStore(target)
+    KnowledgeStore(target).import_workspace(export_path, tmp_path / "legacy-safety.sqlite3")
+    imported = DocumentStore(target).get(created["id"])
+    assert imported["source"]["source_locators"] == []
+    assert base64.b64decode(exported["tables"]["document_sources"][0]["source_bytes_base64"]) == binary

@@ -1,12 +1,16 @@
 """Local, source-preserving text and Markdown document ingestion."""
 from __future__ import annotations
 
+import base64
 import hashlib
+import json
 import re
 import sqlite3
 from datetime import UTC, datetime
 from pathlib import Path
 from uuid import uuid4
+
+from humanity_os.document_parsers import MAX_SOURCE_BYTES, parse_document
 
 MAX_DOCUMENT_CHARS = 1_000_000
 CHUNK_SIZE = 1_200
@@ -49,6 +53,28 @@ class DocumentStore:
                 "CREATE INDEX IF NOT EXISTS idx_document_chunks_document "
                 "ON document_chunks(document_id, ordinal)"
             )
+            connection.execute(
+                """CREATE TABLE IF NOT EXISTS document_sources (
+                    document_id TEXT PRIMARY KEY REFERENCES documents(id) ON DELETE CASCADE,
+                    source_sha256 TEXT NOT NULL,
+                    media_type TEXT NOT NULL,
+                    parser TEXT NOT NULL,
+                    parser_version TEXT NOT NULL,
+                    page_count INTEGER,
+                    source_bytes_base64 TEXT NOT NULL,
+                    source_locators_json TEXT NOT NULL DEFAULT '[]'
+                )"""
+            )
+            source_columns = {
+                row["name"] for row in connection.execute(
+                    "PRAGMA table_info(document_sources)"
+                ).fetchall()
+            }
+            if "source_locators_json" not in source_columns:
+                connection.execute(
+                    "ALTER TABLE document_sources ADD COLUMN source_locators_json "
+                    "TEXT NOT NULL DEFAULT '[]'"
+                )
 
     def _connect(self) -> sqlite3.Connection:
         connection = sqlite3.connect(self.database_path, timeout=10)
@@ -143,6 +169,61 @@ class DocumentStore:
             raise ValueError("A document with identical content already exists") from exc
         return self.get(document_id)
 
+    def create_binary(self, filename: str, data: bytes, declared_media_type: str) -> dict:
+        """Atomically parse, persist, and retain a bounded original PDF/DOCX."""
+        if not isinstance(data, bytes) or not data or len(data) > MAX_SOURCE_BYTES:
+            raise ValueError("Source file must contain 1 byte to 10 MiB")
+        parsed = parse_document(filename, data)
+        if declared_media_type.split(";", 1)[0].strip().lower() != parsed.media_type:
+            raise ValueError("Content-Type does not match the detected document format")
+
+        _, normalized, _ = self._normalize(
+            f"{Path(parsed.filename).stem}.txt", parsed.text
+        )
+        content_hash = hashlib.sha256(normalized.encode("utf-8")).hexdigest()
+        document_id = str(uuid4())
+        created_at = datetime.now(UTC).isoformat()
+        chunks = []
+        for ordinal, (start, end) in enumerate(self._chunk_ranges(normalized)):
+            chunk_text = normalized[start:end]
+            chunk_hash = hashlib.sha256(chunk_text.encode("utf-8")).hexdigest()
+            chunk_id = hashlib.sha256(
+                f"{document_id}:{ordinal}:{start}:{end}:{chunk_hash}".encode()
+            ).hexdigest()
+            chunks.append((chunk_id, document_id, ordinal, start, end, chunk_hash, chunk_text))
+
+        try:
+            with self._connect() as connection:
+                connection.execute(
+                    """INSERT INTO documents(
+                        id, filename, media_type, content_hash, character_count,
+                        chunk_count, status, created_at, content
+                    ) VALUES (?, ?, ?, ?, ?, ?, 'ready', ?, ?)""",
+                    (document_id, parsed.filename, parsed.media_type, content_hash,
+                     len(normalized), len(chunks), created_at, normalized),
+                )
+                connection.executemany(
+                    """INSERT INTO document_chunks(
+                        id, document_id, ordinal, start_offset, end_offset,
+                        content_hash, content
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?)""",
+                    chunks,
+                )
+                connection.execute(
+                    """INSERT INTO document_sources(
+                        document_id, source_sha256, media_type, parser,
+                        parser_version, page_count, source_bytes_base64,
+                        source_locators_json
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
+                    (document_id, parsed.source_sha256, parsed.media_type,
+                     parsed.parser, parsed.parser_version, parsed.page_count,
+                     base64.b64encode(data).decode("ascii"),
+                     json.dumps(parsed.source_locators or [], ensure_ascii=False)),
+                )
+        except sqlite3.IntegrityError as exc:
+            raise ValueError("A document with identical content already exists") from exc
+        return self.get(document_id)
+
     def get(self, document_id: str) -> dict | None:
         with self._connect() as connection:
             row = connection.execute(
@@ -160,6 +241,16 @@ class DocumentStore:
             ).fetchall()
         result = dict(row)
         result["chunks"] = [dict(item) for item in chunks]
+        with self._connect() as connection:
+            source = connection.execute(
+                """SELECT source_sha256, media_type AS source_media_type, parser,
+                          parser_version, page_count, source_locators_json
+                   FROM document_sources WHERE document_id = ?""",
+                (document_id,),
+            ).fetchone()
+        if source is not None:
+            result["source"] = dict(source)
+            result["source"]["source_locators"] = json.loads(result["source"].pop("source_locators_json"))
         return result
 
     def prepare_context(

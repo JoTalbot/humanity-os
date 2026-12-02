@@ -635,6 +635,7 @@ class KnowledgeStore:
             "auth_audit_events": ("id", "occurred_at", "event_type", "subject"),
             "documents": ("id", "filename", "media_type", "content_hash", "character_count", "chunk_count", "status", "created_at", "content"),
             "document_chunks": ("id", "document_id", "ordinal", "start_offset", "end_offset", "content_hash", "content"),
+            "document_sources": ("document_id", "source_sha256", "media_type", "parser", "parser_version", "page_count", "source_bytes_base64", "source_locators_json"),
             "memory_proposals": ("id", "title", "content", "rationale", "source_document_id", "source_chunk_id", "status", "created_at", "reviewed_at", "approved_memory_id"),
             "memory_items": ("id", "proposal_id", "title", "content", "content_hash", "rationale", "source_document_id", "source_chunk_id", "status", "created_at", "updated_at"),
             "memory_events": ("id", "proposal_id", "memory_id", "event_type", "actor", "occurred_at", "details"),
@@ -689,7 +690,7 @@ class KnowledgeStore:
 
         document = {
             "format": "humanity-os-workspace",
-            "schema_version": "1.3.0",
+            "schema_version": "1.5.0",
             "exported_at": datetime.now(UTC).isoformat(),
             "data_policy": {
                 "included": "workspace domain records, document provenance, explicit memory lifecycle, immutable history, and security audit metadata",
@@ -744,7 +745,7 @@ class KnowledgeStore:
         if not isinstance(document, dict) or document.get("format") != "humanity-os-workspace":
             raise ValueError("Unsupported workspace export format")
         schema_version = document.get("schema_version")
-        if schema_version not in {"1.0.0", "1.1.0", "1.2.0", "1.3.0"}:
+        if schema_version not in {"1.0.0", "1.1.0", "1.2.0", "1.3.0", "1.4.0", "1.5.0"}:
             raise ValueError("Unsupported workspace export schema version")
         integrity = document.get("integrity")
         if not isinstance(integrity, dict) or integrity.get("algorithm") != "sha256":
@@ -773,12 +774,14 @@ class KnowledgeStore:
             "claim_assessments",
             "auth_audit_events",
         )
-        if schema_version in {"1.1.0", "1.2.0", "1.3.0"}:
+        if schema_version in {"1.1.0", "1.2.0", "1.3.0", "1.4.0", "1.5.0"}:
             table_names = (*table_names, "documents", "document_chunks")
-        if schema_version in {"1.2.0", "1.3.0"}:
+        if schema_version in {"1.2.0", "1.3.0", "1.4.0", "1.5.0"}:
             table_names = (*table_names, "memory_proposals", "memory_items", "memory_events")
-        if schema_version == "1.3.0":
+        if schema_version in {"1.3.0", "1.4.0", "1.5.0"}:
             table_names = (*table_names, "agent_runs", "agent_events")
+        if schema_version in {"1.4.0", "1.5.0"}:
+            table_names = (*table_names, "document_sources")
         if not isinstance(tables, dict) or set(tables) != set(table_names):
             raise ValueError(f"Workspace export table set does not match schema {schema_version}")
         if schema_version == "1.0.0":
@@ -787,6 +790,12 @@ class KnowledgeStore:
             tables = {**tables, "memory_proposals": [], "memory_items": [], "memory_events": []}
         if schema_version in {"1.0.0", "1.1.0", "1.2.0"}:
             tables = {**tables, "agent_runs": [], "agent_events": []}
+        if schema_version in {"1.0.0", "1.1.0", "1.2.0", "1.3.0"}:
+            tables = {**tables, "document_sources": []}
+        if schema_version == "1.4.0":
+            tables = {**tables, "document_sources": [
+                {**row, "source_locators_json": "[]"} for row in tables["document_sources"]
+            ]}
         if any(not isinstance(tables[name], list) for name in table_names):
             raise ValueError("Every exported table must contain a list of rows")
 
@@ -802,6 +811,40 @@ class KnowledgeStore:
                 or len(content) != document.get("character_count")
             ):
                 raise ValueError("Document content hash or character count is invalid")
+        sources_by_document = {
+            row.get("document_id"): row for row in tables["document_sources"] if isinstance(row, dict)
+        }
+        if len(sources_by_document) != len(tables["document_sources"]):
+            raise ValueError("Invalid document source row in workspace export")
+        for document_id, source in sources_by_document.items():
+            try:
+                source_bytes = base64.b64decode(source.get("source_bytes_base64", ""), validate=True)
+            except (ValueError, binascii.Error) as exc:
+                raise ValueError("Document source binary encoding is invalid") from exc
+            if (
+                document_id not in document_rows
+                or len(source_bytes) > 10 * 1024 * 1024
+                or hashlib.sha256(source_bytes).hexdigest() != source.get("source_sha256")
+            ):
+                raise ValueError("Document source provenance or binary hash is invalid")
+            try:
+                locators = json.loads(source.get("source_locators_json", "[]"))
+            except (TypeError, json.JSONDecodeError) as exc:
+                raise ValueError("Document source locators are invalid JSON") from exc
+            if not isinstance(locators, list):
+                raise TypeError("Document source locators must be a list")
+            content_length = len(document_rows[document_id]["content"])
+            for locator in locators:
+                if (
+                    not isinstance(locator, dict)
+                    or not isinstance(locator.get("start_offset"), int)
+                    or not isinstance(locator.get("end_offset"), int)
+                    or locator["start_offset"] < 0
+                    or locator["end_offset"] < locator["start_offset"]
+                    or locator["end_offset"] > content_length
+                    or locator.get("kind") not in {"pdf_page", "docx_paragraph", "docx_table_row"}
+                ):
+                    raise ValueError("Document source locator is outside extracted text bounds")
         chunks_by_document: dict[str, list[dict]] = {}
         for chunk in tables["document_chunks"]:
             if not isinstance(chunk, dict):
@@ -1028,6 +1071,7 @@ class KnowledgeStore:
             from humanity_os.reasoning import ReasoningEngine
 
             AuthStore(temporary)
+            DocumentStore(temporary)
             EvidenceAssessmentStore(temporary)
             graph = ClaimGraphStore(temporary)
             ClaimAssessmentStore(temporary)
