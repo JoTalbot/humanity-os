@@ -22,6 +22,7 @@ def _apply_limits() -> None:
 
 def main() -> int:
     _apply_limits()
+    sys.path.insert(0, os.path.dirname(__file__))
     request_bytes = sys.stdin.buffer.read(1025)
     if len(request_bytes) > 1024:
         return 2
@@ -63,6 +64,8 @@ def main() -> int:
         sys.stdout.buffer.write(encoded)
         sys.stdout.buffer.flush()
         return 0
+    except ValueError:
+        return 5
     except Exception:
         return 4
 
