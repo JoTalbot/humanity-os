@@ -343,3 +343,38 @@ def test_document_sources_schema_migrates_existing_database(tmp_path):
     with sqlite3.connect(database) as connection:
         columns = {row[1] for row in connection.execute("PRAGMA table_info(document_sources)")}
     assert "source_locators_json" in columns
+
+
+def test_schema_1_4_binary_export_import_defaults_missing_locators(tmp_path):
+    import base64
+    import io
+
+    from docx import Document
+
+    output = io.BytesIO()
+    source_doc = Document()
+    source_doc.add_paragraph("Legacy schema binary source.")
+    source_doc.save(output)
+    binary = output.getvalue()
+    source_db = tmp_path / "legacy-source.sqlite3"
+    store = DocumentStore(source_db)
+    media_type = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+    created = store.create_binary("legacy.docx", binary, media_type)
+    exported = KnowledgeStore(source_db).export_workspace()
+    exported["schema_version"] = "1.4.0"
+    for row in exported["tables"]["document_sources"]:
+        row.pop("source_locators_json", None)
+    unsigned = {key: value for key, value in exported.items() if key != "integrity"}
+    canonical = json.dumps(
+        unsigned, ensure_ascii=False, sort_keys=True, separators=(",", ":")
+    ).encode("utf-8")
+    exported["integrity"]["canonical_document_sha256"] = hashlib.sha256(canonical).hexdigest()
+    export_path = tmp_path / "schema-1.4.json"
+    export_path.write_text(json.dumps(exported), encoding="utf-8")
+
+    target = tmp_path / "legacy-target.sqlite3"
+    DocumentStore(target)
+    KnowledgeStore(target).import_workspace(export_path, tmp_path / "legacy-safety.sqlite3")
+    imported = DocumentStore(target).get(created["id"])
+    assert imported["source"]["source_locators"] == []
+    assert base64.b64decode(exported["tables"]["document_sources"][0]["source_bytes_base64"]) == binary
