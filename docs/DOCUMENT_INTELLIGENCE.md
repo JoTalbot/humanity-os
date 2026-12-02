@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Document Intelligence makes private source material searchable while preserving exact provenance. The ingestion path accepts UTF-8 plain text and Markdown, plus bounded PDF/DOCX binary uploads through the authenticated API. Original binary bytes and parser provenance are retained locally and included in workspace export schema 1.4.0.
+Document Intelligence makes private source material searchable while preserving exact provenance. The ingestion path accepts UTF-8 plain text and Markdown, plus bounded PDF/DOCX binary uploads through the authenticated API. Original binary bytes, parser provenance, and structured source locators are retained locally and included in workspace export schema 1.5.0.
 
 ## Supported contract today
 
@@ -29,19 +29,19 @@ The optional `documents` dependency extra provides `pypdf` and `python-docx`. Th
 
 Install parser dependencies with `python -m pip install -e '.[documents]'`. Development installs include the parser dependencies through `.[dev]`.
 
-**Provenance boundary:** original PDF/DOCX bytes, SHA-256, detected media type, parser identity/version, and PDF page count are stored in `document_sources` and carried by workspace export schema 1.4.0. PDF page labels remain in extracted text. DOCX paragraph/table structural locators are not yet emitted; extracted-text offsets must not be presented as stable Word page or layout coordinates.
+**Provenance boundary:** original PDF/DOCX bytes, SHA-256, detected media type, parser identity/version, and PDF page count are stored in `document_sources` and carried by workspace export schema 1.5.0. PDF page ranges and DOCX paragraph/table-row ranges are stored as offsets into normalized extracted text, with PDF page numbers and DOCX paragraph/table/row indices. DOCX page numbers are not stable source locators; offsets must not be presented as Word page or rendered-layout coordinates.
 
 ## Parser limitations
 
 - PDF parsing can consume CPU and memory while decompressing hostile content. File, page, and text limits reduce exposure but are not a hard execution-time or memory sandbox. Never expose parser execution to untrusted remote users. An isolated worker with OS resource limits is required before remote deployment.
 - Image-only/scanned PDFs are rejected when no text is extractable. OCR is not included.
-- DOCX page numbers are not stable source locators; the parser currently preserves paragraph/table text only. A future provenance schema should use paragraph/table coordinates, not invent page numbers.
+- DOCX page numbers are not stable source locators; the parser currently preserves paragraph/table text only. Paragraph/table coordinates are used instead of inventing page numbers.
 - PDF layout, tables, columns, footnotes, reading order, and complex glyph encodings may not be faithfully represented by text extraction.
 - No archives, legacy DOC, DOCM, XLSX, PPTX, images, HTML rendering, or executable attachments are supported.
 
 ## Data and privacy
 
-Original text, metadata, and chunks are stored in the local SQLite workspace. Portable workspace export schema 1.4.0 includes document/chunk rows and original PDF/DOCX binary provenance; imports from 1.0.0–1.3.0 remain supported. Imports from schemas 1.0.0–1.2.0 remain supported and are upgraded with empty document tables where those records did not exist. The export integrity digest covers document content; it is not a signature or authenticity proof.
+Original text, metadata, and chunks are stored in the local SQLite workspace. Portable workspace export schema 1.5.0 includes document/chunk rows and original PDF/DOCX binary provenance; imports from 1.0.0–1.3.0 remain supported. Imports from schemas 1.0.0–1.2.0 remain supported and are upgraded with empty document tables where those records did not exist. The export integrity digest covers document content; it is not a signature or authenticity proof.
 
 No document content is sent to a model provider. The model gateway remains disabled by default. No embeddings, OCR, external fetch, indexing service, or network integration is used.
 
