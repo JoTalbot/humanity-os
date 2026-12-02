@@ -157,7 +157,7 @@ def test_workspace_export_and_import_round_trip_document_content(tmp_path):
     ).json()
 
     exported = KnowledgeStore(source).export_workspace()
-    assert exported["schema_version"] == "1.3.0"
+    assert exported["schema_version"] == "1.4.0"
     assert len(exported["tables"]["documents"]) == 1
     assert len(exported["tables"]["document_chunks"]) == 1
     export_path = tmp_path / "workspace.json"
@@ -194,3 +194,84 @@ def test_document_export_tampering_is_rejected_before_import(tmp_path):
     with pytest.raises(ValueError, match="integrity"):
         KnowledgeStore(target).import_workspace(export_path, tmp_path / "safety.sqlite3")
     assert not (tmp_path / "safety.sqlite3").exists()
+
+
+
+def test_binary_docx_upload_retains_original_and_round_trips_workspace(tmp_path):
+    import base64
+    import io
+    import sqlite3
+
+    from docx import Document
+
+    output = io.BytesIO()
+    source_doc = Document()
+    source_doc.add_paragraph("Binary source provenance survives export.")
+    source_doc.save(output)
+    binary = output.getvalue()
+    database = tmp_path / "binary.sqlite3"
+    client = TestClient(
+        create_app(str(database), allow_unauthenticated_local=True),
+        client=("127.0.0.1", 50000),
+    )
+    media_type = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+    response = client.post(
+        "/v1/documents/file",
+        params={"filename": "source.docx"},
+        content=binary,
+        headers={"Content-Type": media_type},
+    )
+    assert response.status_code == 201, response.text
+    document = response.json()
+    assert document["source"]["media_type"] == media_type
+    assert document["source"]["parser"] == "python-docx"
+    assert document["source"]["source_sha256"] == hashlib.sha256(binary).hexdigest()
+    assert "Binary source provenance survives export." in document["chunks"][0]["content"]
+
+    exported = KnowledgeStore(database).export_workspace()
+    assert exported["schema_version"] == "1.4.0"
+    assert len(exported["tables"]["document_sources"]) == 1
+    source_row = exported["tables"]["document_sources"][0]
+    assert base64.b64decode(source_row["source_bytes_base64"]) == binary
+    export_path = tmp_path / "binary-export.json"
+    export_path.write_text(json.dumps(exported), encoding="utf-8")
+
+    target = tmp_path / "binary-target.sqlite3"
+    TestClient(
+        create_app(str(target), allow_unauthenticated_local=True),
+        client=("127.0.0.1", 50000),
+    )
+    KnowledgeStore(target).import_workspace(export_path, tmp_path / "binary-safety.sqlite3")
+    imported = DocumentStore(target).get(document["id"])
+    assert imported["source"]["source_sha256"] == document["source"]["source_sha256"]
+    with sqlite3.connect(target) as connection:
+        retained = connection.execute(
+            "SELECT source_bytes_base64 FROM document_sources WHERE document_id = ?",
+            (document["id"],),
+        ).fetchone()[0]
+    assert base64.b64decode(retained) == binary
+
+
+def test_binary_document_endpoint_requires_auth_and_checks_content_type(tmp_path):
+    strict = TestClient(
+        create_app(str(tmp_path / "strict-binary.sqlite3")),
+        client=("127.0.0.1", 50000),
+    )
+    assert strict.post(
+        "/v1/documents/file",
+        params={"filename": "fake.pdf"},
+        content=b"%PDF-1.7",
+        headers={"Content-Type": "application/pdf"},
+    ).status_code == 401
+
+    client = TestClient(
+        create_app(str(tmp_path / "local-binary.sqlite3"), allow_unauthenticated_local=True),
+        client=("127.0.0.1", 50000),
+    )
+    mismatch = client.post(
+        "/v1/documents/file",
+        params={"filename": "fake.pdf"},
+        content=b"%PDF-1.7",
+        headers={"Content-Type": "application/octet-stream"},
+    )
+    assert mismatch.status_code == 422
