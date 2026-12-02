@@ -77,7 +77,12 @@ def test_docx_rejects_external_relationships():
             if entry.filename == "word/_rels/document.xml.rels":
                 payload = payload.replace(
                     b"</Relationships>",
-                    b'<Relationship Id="rId999" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/hyperlink" Target="https://example.invalid/" TargetMode="External"/></Relationships>',
+                    (
+                        b'<Relationship Id="rId999" Type="http://schemas.openxmlformats.org/'
+                        b'officeDocument/2006/relationships/hyperlink" '
+                        b'Target="https://example.invalid/" TargetMode="External"/>'
+                        b"</Relationships>"
+                    ),
                 )
             rebuilt.writestr(entry, payload)
 
