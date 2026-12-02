@@ -38,5 +38,8 @@ The API includes source/evidence provenance and an explicit human-reviewed confl
 
 See `constitution/`, `architecture/`, `specifications/` (including the knowledge provenance contract), `security/`, `federation/`, `governance/`, `product/`, `roadmap/`, and `docs/`. Run locally with `python -m pip install -e '.[dev]'` then `humanity-os`.
 
-
 Citation validation is exposed through `/v1/answers/validate`. It verifies citation provenance against the supplied manifest and current local source records; it does not verify semantic support, truth, or entailment. The generated answer flow likewise reports provenance-resolved citations, not semantic proof that a cited passage supports each claim.
+
+## Development status
+
+See [the current repository status and next engineering priorities](docs/REPOSITORY_STATUS.md).
