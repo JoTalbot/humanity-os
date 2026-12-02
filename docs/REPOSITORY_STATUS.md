@@ -27,7 +27,7 @@ HUMANITY ONE is a local-first, single-owner workspace with:
 
 PDF/DOCX uploads are authenticated and capped at 10 MiB. PDF parsing is limited to 100 pages and 1,000,000 extracted characters. DOCX archives have entry-count, expanded-size, per-entry, compression-ratio, path, and active-content preflight checks.
 
-Parsing now runs in a separate Linux bubblewrap worker with a private network/PID namespace, read-only runtime/application mounts, hidden home directories, no capabilities, OS CPU/address-space/output-file/descriptor limits, and a 15-second parent-enforced timeout. The parent validates parser identity, source hash, text size, page count, locator kinds, and locator ranges before persistence. Unsupported hosts fail closed with HTTP 503. This is process isolation, not a complete container/VM boundary; keep the service loopback-only. OCR for scanned PDFs is a separate later stage.
+Parsing now runs in a separate Linux bubblewrap worker with a private network/PID namespace, read-only runtime/application mounts, hidden home directories, no capabilities, OS CPU/address-space/output-file/descriptor/process limits, and a 15-second parent-enforced timeout. The parent validates parser identity, source hash, text size, page count, locator kinds, and locator ranges before persistence. Unsupported hosts fail closed with HTTP 503. This is process isolation, not a complete container/VM boundary; keep the service loopback-only. OCR for scanned PDFs is a separate later stage.
 
 ## Branch inventory
 
