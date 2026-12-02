@@ -4,9 +4,10 @@
 
 - Repository: `JoTalbot/humanity-os`
 - Active development branch: `main`
-- Latest observed commit: `4610d7092f622562bfa9721feb0c6dad4650ebe0` — `fix: remove redundant lint suppression`
-- Previous main commits include `071f870` (CI lint fixes), `44e302e` (preserve HUMANITY ONE feature-branch history), and `33b4f08` (integrate the HUMANITY ONE 0.1 candidate).
-- The latest commit changes only `src/humanity_os/agent_runtime.py`, removing a redundant Ruff suppression.
+- Latest `main` HEAD after this documentation batch: `0d292669cff7cd91dcade1535bb8ba6c17ba5fe9` (README/status documentation only).
+- The repository status note was added in `7a8f0fb66c1a5b66428e6417ef7ad8ad92f03b6f`.
+- Latest implementation commit before the documentation batch: `4610d7092f622562bfa9721feb0c6dad4650ebe0` — `fix: remove redundant lint suppression`, changing only `src/humanity_os/agent_runtime.py`.
+- Earlier main commits include `071f870` (CI lint fixes), `44e302e` (preserve HUMANITY ONE feature-branch history), and `33b4f08` (integrate the HUMANITY ONE 0.1 candidate).
 
 ## Branch and pull-request inventory
 
@@ -20,8 +21,8 @@ The former HUMANITY ONE integration PR #29 is no longer open; its candidate was 
 
 ## Validation evidence
 
-- GitHub reports no combined commit status checks for `4610d709`.
-- No pull-request workflow runs are associated with that exact commit.
+- GitHub reports no combined commit status checks for implementation commit `4610d709` or documentation HEAD `0d29266`.
+- No pull-request workflow runs are associated with either exact commit.
 - This is not evidence of a passing or failing test suite. The exact current HEAD has no verified CI result in this inspection.
 - Follow the milestone-based policy in [DEVELOPMENT_CADENCE.md](DEVELOPMENT_CADENCE.md): avoid routine full-suite runs after every small change; run focused checks for completed feature batches and full CI at the release-candidate milestone.
 - Manual operator acceptance remains deferred/unvalidated and is not a current development gate.
