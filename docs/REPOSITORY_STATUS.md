@@ -11,6 +11,7 @@
 
 - Main HEAD CI run: [run #774](https://github.com/JoTalbot/humanity-os/actions/runs/46908418404) — completed successfully.
 - The quality job completed Ruff, pytest, pip-audit, wheel/sdist build, distribution-content verification, and clean-virtual-environment application smoke test.
+- PR #35 contains the isolated parser implementation, but no workflow run or combined status is attached to its latest head in this inspection; it is not CI-validated or merged.
 - This validates the exact main HEAD above. Do not infer that manual operator acceptance or production readiness has been completed.
 
 ## Implemented product capabilities
@@ -41,7 +42,7 @@ At baseline inspection there were no open pull requests; this documentation corr
 
 ## Remaining priorities
 
-1. **OCR.** Treat scanned-PDF OCR as a separate optional pipeline with explicit resource, provenance, and quality limits.
+1. **OCR.** Treat scanned-PDF OCR as a separate optional pipeline with explicit resource, provenance, and quality limits. Parser isolation is implemented on PR #35 and awaits CI validation.
 2. **Workspace usability.** Improve source navigation and document review without weakening local-only access or owner approval.
 4. **Provider activation.** Keep real provider adapters disabled until owner-facing disclosure, data classification, secret injection, retention terms, timeout/quota policy, and explicit opt-in are implemented.
 
