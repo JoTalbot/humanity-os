@@ -41,11 +41,10 @@ At baseline inspection there were no open pull requests; this documentation corr
 
 ## Remaining priorities
 
-1. **OCR.** Treat scanned-PDF OCR as a separate optional pipeline with explicit resource, provenance, and quality limits. Parser isolation is implemented in this branch and awaits CI.
-2. **OCR.** Treat scanned-PDF OCR as a separate optional pipeline after parser isolation, with explicit resource, provenance, and quality limits.
-3. **Workspace usability.** Improve source navigation and document review without weakening local-only access or owner approval.
+1. **OCR.** Treat scanned-PDF OCR as a separate optional pipeline with explicit resource, provenance, and quality limits.
+2. **Workspace usability.** Improve source navigation and document review without weakening local-only access or owner approval.
 4. **Provider activation.** Keep real provider adapters disabled until owner-facing disclosure, data classification, secret injection, retention terms, timeout/quota policy, and explicit opt-in are implemented.
 
 ## Current limits
 
-This remains a single-owner, loopback-only local prototype. It is not a multi-user or production deployment. Parser isolation, OCR, password recovery, MFA, multi-tenant isolation, safe remote deployment, backup encryption at the application layer, and ratified public governance are not complete. Citation provenance checks do not prove semantic entailment or factual truth. Manual operator acceptance remains deferred and unvalidated; it is not a current development gate.
+This remains a single-owner, loopback-only local prototype. It is not a multi-user or production deployment. OCR, password recovery, MFA, multi-tenant isolation, safe remote deployment, backup encryption at the application layer, and ratified public governance are not complete. Citation provenance checks do not prove semantic entailment or factual truth. Manual operator acceptance remains deferred and unvalidated; it is not a current development gate.
