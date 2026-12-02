@@ -2,28 +2,47 @@
 
 ## Purpose
 
-Document Intelligence makes private source material searchable while preserving exact provenance. This first slice is local-only and accepts UTF-8 plain text and Markdown.
+Document Intelligence makes private source material searchable while preserving exact provenance. The production ingestion path currently accepts UTF-8 plain text and Markdown. A bounded PDF/DOCX parser foundation now exists in `src/humanity_os/document_parsers.py`, but it is deliberately not exposed through the document API yet.
 
-## Supported contract
+## Supported contract today
 
 - `POST /v1/documents`: JSON body with `filename` and `content`.
 - `GET /v1/documents`: bounded metadata listing.
 - `GET /v1/documents/{document_id}`: metadata and ordered chunks.
 - `POST /v1/documents/search`: bounded lexical search with source references.
+- `POST /v1/documents/context`: bounded local context packet with source offsets.
 
 The API requires the existing authentication boundary. Requests are limited to 1,000,000 Unicode characters. Accepted suffixes are `.txt`, `.md`, and `.markdown`. Newline endings are normalized to LF. Identical normalized content is rejected rather than silently creating duplicate documents.
 
 Chunks target 1,200 characters with 150-character overlap and prefer newline boundaries. Every chunk stores a stable ID within its document, ordinal, exact half-open character offsets, and SHA-256 content hash. Search returns the document ID, chunk ID, offsets, filename, hashes, and bounded source excerpt. Search is lexical, not semantic, and does not establish relevance or truth.
+
+## PDF/DOCX parser foundation
+
+The optional `documents` dependency extra provides `pypdf` and `python-docx`. The parser module currently implements:
+
+- A 10 MiB source-file cap and 1,000,000-character extracted-text cap.
+- PDF signature validation, strict parsing, rejection of encrypted files, and a 1–100 page limit. Extracted text is labeled with its PDF page number.
+- DOCX ZIP preflight: at most 256 entries, 25 MiB total expanded size, 10 MiB per entry, compression ratio at most 100:1, no encrypted entries, unsafe paths, duplicate paths, embedded objects, ActiveX, macros, external relationships, or altChunk content.
+- Text-only extraction from DOCX paragraphs and tables. It does not execute macros, embedded objects, external links, or document scripts.
+- SHA-256 of the original source bytes in the parser result, alongside parser identity/version and extracted text.
+
+Install parser dependencies with `python -m pip install -e '.[documents]'`. Development installs include the parser dependencies through `.[dev]`.
+
+**Important:** parser primitives are not yet connected to `POST /v1/documents` or persisted in the workspace. Do not treat PDF/DOCX as supported upload formats yet. Before API activation, the workspace schema/export must preserve original source hash, parser/version, extraction metadata, and page/paragraph source locators alongside extracted text. This avoids pretending that offsets in extracted text are equivalent to offsets in the original binary document.
+
+## Parser limitations
+
+- PDF parsing can consume CPU and memory while decompressing hostile content. File, page, and text limits reduce exposure but are not a hard execution-time or memory sandbox. Never expose parser execution to untrusted remote users. An isolated worker with OS resource limits is required before remote deployment.
+- Image-only/scanned PDFs are rejected when no text is extractable. OCR is not included.
+- DOCX page numbers are not stable source locators; the parser currently preserves paragraph/table text only. A future provenance schema should use paragraph/table coordinates, not invent page numbers.
+- PDF layout, tables, columns, footnotes, reading order, and complex glyph encodings may not be faithfully represented by text extraction.
+- No archives, legacy DOC, DOCM, XLSX, PPTX, images, HTML rendering, or executable attachments are supported.
 
 ## Data and privacy
 
 Original text, metadata, and chunks are stored in the local SQLite workspace. Portable workspace export schema 1.3.0 includes document and chunk rows. Imports from schemas 1.0.0–1.2.0 remain supported and are upgraded with empty document tables where those records did not exist. The export integrity digest covers document content; it is not a signature or authenticity proof.
 
 No document content is sent to a model provider. The model gateway remains disabled by default. No embeddings, OCR, external fetch, indexing service, or network integration is used.
-
-## Deliberate exclusions
-
-PDF, DOCX, images, archives, OCR, macros, HTML rendering, and executable attachments are not supported. PDF/DOCX support requires dedicated parsers, decompression/resource limits, malformed-file testing, and security review. A filename extension is not a safe substitute for a parser. Markdown is stored as text and must never be rendered as trusted HTML.
 
 ## Operational limitations
 
