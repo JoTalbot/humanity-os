@@ -43,7 +43,7 @@ Install parser dependencies with `python -m pip install -e '.[documents]'`. Deve
 
 ## Data and privacy
 
-Original text, metadata, and chunks are stored in the local SQLite workspace. Portable workspace export schema 1.5.0 includes document/chunk rows and original PDF/DOCX binary provenance; imports from 1.0.0–1.3.0 remain supported. Imports from schemas 1.0.0–1.2.0 remain supported and are upgraded with empty document tables where those records did not exist. The export integrity digest covers document content; it is not a signature or authenticity proof.
+Original text, metadata, and chunks are stored in the local SQLite workspace. Portable workspace export schema 1.5.0 includes document/chunk rows and original PDF/DOCX binary provenance; imports from 1.0.0–1.4.0 remain supported. Imports from schemas 1.0.0–1.2.0 remain supported and are upgraded with empty document tables where those records did not exist. The export integrity digest covers document content; it is not a signature or authenticity proof.
 
 No document content is sent to a model provider. The model gateway remains disabled by default. The parser worker has no network namespace connectivity. No embeddings, OCR, external fetch, indexing service, or network integration is used.
 
