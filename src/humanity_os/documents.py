@@ -164,9 +164,14 @@ class DocumentStore:
         parsed = parse_document(filename, data)
         if declared_media_type.split(";", 1)[0].strip().lower() != parsed.media_type:
             raise ValueError("Content-Type does not match the detected document format")
-        created = self.create(parsed.filename, parsed.text)
+        temporary_name = f"{Path(parsed.filename).stem}.txt"
+        created = self.create(temporary_name, parsed.text)
         try:
             with self._connect() as connection:
+                connection.execute(
+                    "UPDATE documents SET filename = ?, media_type = ? WHERE id = ?",
+                    (parsed.filename, parsed.media_type, created["id"]),
+                )
                 connection.execute(
                     """INSERT INTO document_sources(
                         document_id, source_sha256, media_type, parser,
