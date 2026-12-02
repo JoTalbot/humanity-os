@@ -54,6 +54,7 @@ def _sandbox_command(source_path: Path) -> list[str]:
         "--new-session",
         "--unshare-net",
         "--unshare-pid",
+        "--unshare-ipc",
         "--ro-bind", "/", "/",
         "--dir", "/runtime",
         "--ro-bind", str(prefix), "/runtime",
