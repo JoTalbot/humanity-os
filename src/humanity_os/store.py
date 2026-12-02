@@ -827,7 +827,8 @@ class KnowledgeStore:
                 or len(source_bytes) > 10 * 1024 * 1024
                 or hashlib.sha256(source_bytes).hexdigest() != source.get("source_sha256")
             ):
-                raise ValueError("Document source provenance or binary hash is invalid")            try:
+                raise ValueError("Document source provenance or binary hash is invalid")
+            try:
                 locators = json.loads(source.get("source_locators_json", "[]"))
             except (TypeError, json.JSONDecodeError) as exc:
                 raise ValueError("Document source locators are invalid JSON") from exc
