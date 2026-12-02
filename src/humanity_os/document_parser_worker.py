@@ -1,0 +1,71 @@
+"""Bubblewrap child entry point for bounded PDF/DOCX extraction."""
+from __future__ import annotations
+
+import json
+import os
+import resource
+import sys
+
+
+def _apply_limits() -> None:
+    mib = 1024 * 1024
+    limits = (
+        (resource.RLIMIT_CPU, (12, 13)),
+        (resource.RLIMIT_AS, (768 * mib, 768 * mib)),
+        (resource.RLIMIT_FSIZE, (8 * mib, 8 * mib)),
+        (resource.RLIMIT_NOFILE, (32, 32)),
+        (resource.RLIMIT_CORE, (0, 0)),
+    )
+    for resource_id, value in limits:
+        resource.setrlimit(resource_id, value)
+
+
+def main() -> int:
+    _apply_limits()
+    request_bytes = sys.stdin.buffer.read(1025)
+    if len(request_bytes) > 1024:
+        return 2
+    try:
+        request = json.loads(request_bytes)
+    except (UnicodeDecodeError, json.JSONDecodeError):
+        return 2
+    if not isinstance(request, dict) or set(request) != {"filename"}:
+        return 2
+    filename = request["filename"]
+    if not isinstance(filename, str) or len(filename) > 255:
+        return 2
+
+    source_path = "/input/source"
+    try:
+        if not os.path.isfile(source_path) or os.path.getsize(source_path) > 10 * 1024 * 1024:
+            return 2
+        with open(source_path, "rb") as stream:
+            source = stream.read(10 * 1024 * 1024 + 1)
+        if not source or len(source) > 10 * 1024 * 1024:
+            return 2
+
+        from document_parsers import parse_document
+
+        parsed = parse_document(filename, source)
+        response = {
+            "filename": parsed.filename,
+            "media_type": parsed.media_type,
+            "text": parsed.text,
+            "source_sha256": parsed.source_sha256,
+            "parser": parsed.parser,
+            "parser_version": parsed.parser_version,
+            "page_count": parsed.page_count,
+            "source_locators": parsed.source_locators or [],
+        }
+        encoded = json.dumps(response, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+        if len(encoded) > 8 * 1024 * 1024:
+            return 3
+        sys.stdout.buffer.write(encoded)
+        sys.stdout.buffer.flush()
+        return 0
+    except Exception:
+        return 4
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
