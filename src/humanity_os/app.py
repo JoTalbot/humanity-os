@@ -719,6 +719,7 @@ def create_app(
     async def create_binary_document(
         request: Request,
         filename: Annotated[str, Query(min_length=1, max_length=255)],
+        ocr: Annotated[bool, Query()] = False,
     ) -> dict:
         declared_type = request.headers.get("content-type", "").split(";", 1)[0].strip().lower()
         body: list[bytes] = []
@@ -729,7 +730,7 @@ def create_app(
                 raise HTTPException(status_code=413, detail="Source file exceeds the 10 MiB limit")
             body.append(part)
         try:
-            return documents.create_binary(filename, b"".join(body), declared_type)
+            return documents.create_binary(filename, b"".join(body), declared_type, ocr_enabled=ocr)
         except RuntimeError as exc:
             raise HTTPException(status_code=503, detail=str(exc)) from exc
         except ValueError as exc:
