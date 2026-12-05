@@ -229,7 +229,7 @@ def test_worker_output_overflow_is_rejected(monkeypatch):
         return NoisyProcess()
 
     output = None
-    monkeypatch.setattr(isolated, "_sandbox_command", lambda _: ["bwrap"])
+    monkeypatch.setattr(isolated, "_sandbox_command", lambda *args, **kwargs: ["bwrap"])
     monkeypatch.setattr(isolated.subprocess, "Popen", fake_popen)
     with pytest.raises(RuntimeError, match="output exceeded"):
         isolated.parse_document_isolated("source.pdf", b"%PDF-1.7")
