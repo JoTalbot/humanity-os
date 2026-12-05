@@ -20,7 +20,10 @@ def use_in_process_parser_for_document_store_contract_tests(monkeypatch):
     """
     from humanity_os import document_parsers, documents
 
-    monkeypatch.setattr(\n        documents, "parse_document_isolated",\n        lambda filename, data, *, ocr_enabled=False: document_parsers.parse_document(filename, data),\n    )
+    monkeypatch.setattr(
+        documents, "parse_document_isolated",
+        lambda filename, data, *, ocr_enabled=False: document_parsers.parse_document(filename, data),
+    )
 
 
 
