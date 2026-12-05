@@ -4,11 +4,12 @@
 
 - Repository: `JoTalbot/humanity-os`.
 - Candidate: [PR #35](https://github.com/JoTalbot/humanity-os/pull/35), branch `docs/reconcile-document-intelligence-status`.
-- Current candidate HEAD: `71d92dc8583c147846017fe4bc874d045eb6667a` on `docs/reconcile-document-intelligence-status`.
-- PR #35 is open and GitHub reports it mergeable, **179 commits ahead / 0 behind** `main`; it is not merged.
+- Current candidate HEAD: `417a4f97c480d6a0bc3746158676c432e0d5bc61` on `docs/reconcile-document-intelligence-status`.
+- PR #35 is open and GitHub reports it mergeable, **181 commits ahead / 0 behind** `main`; it is not merged.
 - `main` remains unchanged at `bb631d130ea6f9b75f77bab94fd48ac861142038`.
-- Exact-current-HEAD CI passed: [push run](https://github.com/JoTalbot/humanity-os/actions/runs/47560196410) and [PR run](https://github.com/JoTalbot/humanity-os/actions/runs/47560201700).
+- Exact-current-HEAD CI passed: [push run](https://github.com/JoTalbot/humanity-os/actions/runs/47561088494) and [PR run](https://github.com/JoTalbot/humanity-os/actions/runs/47561093637).
 - The current quality job completed successfully: Ruff, Node syntax validation, pytest, pip-audit, wheel/sdist build, distribution-content verification, and clean-virtual-environment package smoke tests. The workflow metadata available here does not expose a reliable test count, so no count is asserted for this HEAD.
+- Branch audit: 18 of 20 other branches are behind `main` with no unique commits. `dependabot/github_actions/actions/checkout-7` has one unique commit; its checkout v7 update is already present in this candidate's CI workflow. `feature/document-binary-ingestion` has 33 unique commits and is 2 commits behind `main`; its 11 changed paths overlap files that have since evolved on this candidate. It was not blindly merged or deleted; semantic reconciliation is required before branch cleanup.
 
 ## Engineering milestones
 
