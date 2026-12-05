@@ -118,6 +118,27 @@ def test_tesseract_tsv_output_is_parsed_with_word_confidence(monkeypatch, tmp_pa
 
 
 
+
+def test_tesseract_output_is_bounded_before_tsv_parsing(monkeypatch, tmp_path):
+    from types import SimpleNamespace
+
+    from humanity_os import document_ocr
+
+    tessdata = tmp_path / "tessdata"
+    tessdata.mkdir()
+    monkeypatch.setattr(document_ocr, "TESSERACT_DATA", str(tessdata))
+    monkeypatch.setattr(Path, "is_file", lambda self: True)
+    monkeypatch.setattr(Path, "is_dir", lambda self: True)
+
+    def oversized_output(*args, **kwargs):
+        kwargs["stdout"].write(b"x" * (document_ocr.MAX_TSV_OUTPUT_BYTES + 1))
+        return SimpleNamespace(returncode=0)
+
+    monkeypatch.setattr(document_ocr.subprocess, "run", oversized_output)
+    with pytest.raises(RuntimeError, match="4 MiB"):
+        document_ocr._recognize_page(b"png")
+
+
 def test_pdf_ocr_pipeline_records_page_confidence_without_changing_source(monkeypatch):
     import sys
     from types import SimpleNamespace
