@@ -116,6 +116,105 @@ def test_tesseract_tsv_output_is_parsed_with_word_confidence(monkeypatch, tmp_pa
     assert confidence == 85.0
 
 
+
+def test_pdf_ocr_pipeline_records_page_confidence_without_changing_source(monkeypatch):
+    import io
+    import sys
+    from types import SimpleNamespace
+
+    from humanity_os import document_ocr
+
+    class SourcePage:
+        def extract_text(self):
+            return ""
+
+    class Bitmap:
+        width = 100
+        height = 100
+
+        def to_pil(self):
+            class Image:
+                def save(self, target, format):
+                    target.write(b"rendered-png")
+            return Image()
+
+    class RenderPage:
+        def render(self, scale):
+            assert scale == document_ocr.OCR_DPI_SCALE
+            return Bitmap()
+
+    class RenderedPdf:
+        def __init__(self, data):
+            self.pages = [RenderPage()]
+
+        def __len__(self):
+            return len(self.pages)
+
+        def __getitem__(self, index):
+            return self.pages[index]
+
+        def close(self):
+            pass
+
+    class Reader:
+        def __init__(self, stream, strict):
+            self.is_encrypted = False
+            self.pages = [SourcePage()]
+
+    monkeypatch.setattr(document_ocr, "PdfReader", Reader)
+    monkeypatch.setitem(sys.modules, "pypdfium2", SimpleNamespace(PdfDocument=RenderedPdf))
+    monkeypatch.setattr(document_ocr, "_recognize_page", lambda image: ("Scanned evidence", 92.5))
+    source = b"%PDF-1.7 source bytes"
+    parsed = document_ocr.parse_pdf_with_ocr("scan.pdf", source)
+    assert parsed.text == "[Page 1]\\nScanned evidence"
+    assert parsed.source_sha256 == hashlib.sha256(source).hexdigest()
+    assert parsed.parser == "pypdf+tesseract"
+    assert parsed.source_locators[0]["page"] == 1
+    assert parsed.source_locators[0]["ocr_confidence"] == 92.5
+
+
+def test_ocr_page_pixel_limit_is_enforced(monkeypatch):
+    import sys
+    from types import SimpleNamespace
+
+    from humanity_os import document_ocr
+
+    class SourcePage:
+        def extract_text(self):
+            return ""
+
+    class Bitmap:
+        width = 4000
+        height = 3000
+
+    class RenderPage:
+        def render(self, scale):
+            return Bitmap()
+
+    class RenderedPdf:
+        def __init__(self, data):
+            self.pages = [RenderPage()]
+
+        def __len__(self):
+            return len(self.pages)
+
+        def __getitem__(self, index):
+            return self.pages[index]
+
+        def close(self):
+            pass
+
+    class Reader:
+        def __init__(self, stream, strict):
+            self.is_encrypted = False
+            self.pages = [SourcePage()]
+
+    monkeypatch.setattr(document_ocr, "PdfReader", Reader)
+    monkeypatch.setitem(sys.modules, "pypdfium2", SimpleNamespace(PdfDocument=RenderedPdf))
+    with pytest.raises(ValueError, match="8-megapixel"):
+        document_ocr.parse_pdf_with_ocr("scan.pdf", b"%PDF-1.7 source bytes")
+
+
 def test_ocr_request_is_rejected_for_docx():
     with pytest.raises(ValueError, match="only for PDF"):
         isolated.parse_document_isolated("source.docx", b"docx", ocr_enabled=True)
