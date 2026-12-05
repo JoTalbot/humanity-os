@@ -26,3 +26,6 @@ The root page and static assets are exempt from API authentication only so the o
 ## Limitations
 
 This is an initial interface, not a complete product UI. The indexed source viewer is chunk/locator based; original PDF viewing uses the browser's built-in viewer and DOCX is downloaded, with no custom page thumbnails or annotation. It has no account recovery, MFA, multi-user roles, session management UI, offline service worker, advanced editor, pagination controls, or formal WCAG conformance audit. Browser security still depends on the local machine and operator. Do not expose the API or UI to a LAN or public internet.
+
+- Security tab: list active browser sessions using timestamps only, identify the current session without exposing session digests, revoke all other sessions, and change the owner password after verifying the current password. Password rotation revokes every session; the owner must sign in again.
+- Recent authentication/security audit events are visible to the authenticated owner. Session management is browser-session-only and does not expose bearer-token credentials.

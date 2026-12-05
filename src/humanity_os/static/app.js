@@ -127,7 +127,16 @@ async function loadMemory(){
  });
  renderList($("#memory-events"),events,"No memory events yet.",event=>itemCard(event.event_type.replaceAll("_"," "),event.details,event.actor+" · "+event.occurred_at));
 }
-async function refreshAll(){try{await Promise.all([loadNotes(),loadDocuments(),loadMemory(),loadModelCapabilities(),loadAgents()]);}catch(error){if(/Authentication required/i.test(error.message)){csrfToken=null;setSignedIn(false);}notify(error.message,true);}}
+async function loadSecurity(){
+ const [sessionsResult,eventsResult]=await Promise.all([api("/auth/sessions"),api("/auth/events?limit=30")]);
+ const sessions=sessionsResult.items||[];
+ renderList($("#sessions-list"),sessions,"No active browser sessions.",session=>
+  itemCard(session.is_current?"This browser session":"Other browser session",session.is_current?"Currently signed in":"Can be revoked from this browser", "Created "+session.created_at+" · expires "+session.expires_at));
+ $("#revoke-other-sessions").disabled=!sessions.some(session=>!session.is_current);
+ renderList($("#security-events"),eventsResult.items||[],"No security events recorded.",event=>
+  itemCard(event.event_type.replaceAll("_"," "),event.occurred_at,event.subject&&event.subject.startsWith("count:")?event.subject:"Local owner event"));
+}
+async function refreshAll(){try{await Promise.all([loadNotes(),loadDocuments(),loadMemory(),loadModelCapabilities(),loadAgents(),loadSecurity()]);}catch(error){if(/Authentication required/i.test(error.message)){csrfToken=null;setSignedIn(false);}notify(error.message,true);}}
 $("#login-form").addEventListener("submit",async event=>{event.preventDefault();try{const result=await api("/auth/login",{method:"POST",body:JSON.stringify({password:$("#password").value})});csrfToken=result.csrf_token;$("#password").value="";setSignedIn(true);await refreshAll();notify("Workspace unlocked.");}catch(error){notify(error.message,true);}});
 logoutButton.addEventListener("click",async()=>{try{await api("/auth/logout",{method:"POST"});csrfToken=null;setSignedIn(false);notify("Signed out.");}catch(error){notify(error.message,true);}});
 $("#note-form").addEventListener("submit",async event=>{event.preventDefault();try{await api("/v1/knowledge",{method:"POST",body:JSON.stringify({kind:"observation",title:$("#note-title").value,content:$("#note-content").value,visibility:"private"})});$("#note-form").reset();notify("Note saved.");await loadNotes();}catch(error){notify(error.message,true);}});
@@ -175,6 +184,20 @@ $("#agent-form").addEventListener("submit",async event=>{
 });
 $("#refresh-agents").addEventListener("click",()=>loadAgentRuns().catch(error=>notify(error.message,true)));
 $("#refresh-memory").addEventListener("click",()=>loadMemory().catch(error=>notify(error.message,true)));
-document.querySelectorAll("[data-tab],[data-open-tab]").forEach(button=>button.addEventListener("click",()=>{const tab=button.dataset.tab||button.dataset.openTab;document.querySelectorAll(".tab").forEach(item=>{const active=item.dataset.tab===tab;item.classList.toggle("active",active);if(active)item.setAttribute("aria-current","page");else item.removeAttribute("aria-current");});document.querySelectorAll(".tab-panel").forEach(panel=>panel.classList.toggle("hidden",panel.id!=="tab-"+tab));if(tab==="memory")loadMemory().catch(error=>notify(error.message,true));if(tab==="agents"){loadAgents().catch(error=>notify(error.message,true));}if(tab==="documents")loadDocuments().catch(error=>notify(error.message,true));if(tab==="notes")loadNotes().catch(error=>notify(error.message,true));}));
+$("#refresh-security").addEventListener("click",()=>loadSecurity().catch(error=>notify(error.message,true)));
+$("#revoke-other-sessions").addEventListener("click",async()=>{
+ if(!window.confirm("Sign out every other active browser session? This browser will remain signed in."))return;
+ try{const result=await api("/auth/sessions/others",{method:"DELETE"});notify("Revoked "+result.revoked+" other session(s).");await loadSecurity();}catch(error){notify(error.message,true);}
+});
+$("#password-change-form").addEventListener("submit",async event=>{
+ event.preventDefault();
+ const next=$("#new-password").value;
+ if(next!==$("#confirm-new-password").value){notify("The new passwords do not match.",true);return;}
+ try{
+  await api("/auth/password",{method:"POST",body:JSON.stringify({current_password:$("#current-password").value,new_password:next})});
+  csrfToken=null;$("#password-change-form").reset();setSignedIn(false);notify("Password changed. All sessions were revoked. Sign in with the new password.");
+ }catch(error){notify(error.message,true);}
+});
+document.querySelectorAll("[data-tab],[data-open-tab]").forEach(button=>button.addEventListener("click",()=>{const tab=button.dataset.tab||button.dataset.openTab;document.querySelectorAll(".tab").forEach(item=>{const active=item.dataset.tab===tab;item.classList.toggle("active",active);if(active)item.setAttribute("aria-current","page");else item.removeAttribute("aria-current");});document.querySelectorAll(".tab-panel").forEach(panel=>panel.classList.toggle("hidden",panel.id!=="tab-"+tab));if(tab==="memory")loadMemory().catch(error=>notify(error.message,true));if(tab==="agents"){loadAgents().catch(error=>notify(error.message,true));}if(tab==="documents")loadDocuments().catch(error=>notify(error.message,true));if(tab==="notes")loadNotes().catch(error=>notify(error.message,true));if(tab==="security")loadSecurity().catch(error=>notify(error.message,true));}));
 setSignedIn(false);
 })();

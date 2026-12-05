@@ -89,6 +89,12 @@ class LoginRequest(BaseModel):
     password: str = Field(min_length=1, max_length=1024)
 
 
+class PasswordChangeRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    current_password: str = Field(min_length=1, max_length=1024)
+    new_password: str = Field(min_length=12, max_length=1024)
+
+
 class MemoryProposalCreate(BaseModel):
     model_config = ConfigDict(extra="forbid")
     title: str = Field(min_length=1, max_length=200)
@@ -366,6 +372,37 @@ def create_app(
         before_id: Annotated[int | None, Query(ge=1)] = None,
     ) -> dict[str, list[dict]]:
         return {"items": auth.list_audit_events(limit=limit, before_id=before_id)}
+
+    @app.get("/auth/sessions")
+    def auth_sessions(request: Request) -> dict[str, list[dict]]:
+        current_token = request.state.auth_session_token
+        if not current_token:
+            raise HTTPException(status_code=403, detail="Browser session required")
+        return {"items": auth.list_sessions(current_token)}
+
+    @app.delete("/auth/sessions/others")
+    def revoke_other_auth_sessions(request: Request) -> dict[str, int]:
+        current_token = request.state.auth_session_token
+        if not current_token:
+            raise HTTPException(status_code=403, detail="Browser session required")
+        return {"revoked": auth.revoke_other_sessions(current_token)}
+
+    @app.post("/auth/password")
+    def change_auth_password(
+        payload: PasswordChangeRequest, request: Request, response: Response
+    ) -> dict[str, bool]:
+        if not request.state.auth_session_token:
+            raise HTTPException(status_code=403, detail="Browser session required")
+        try:
+            auth.change_owner_password(payload.current_password, payload.new_password)
+        except PermissionError as exc:
+            raise HTTPException(status_code=403, detail=str(exc)) from exc
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+        response.delete_cookie(
+            SESSION_COOKIE, path="/", httponly=True, samesite="strict"
+        )
+        return {"changed": True}
 
     @app.post("/auth/logout", status_code=204)
     def logout(request: Request, response: Response) -> Response:

@@ -244,6 +244,61 @@ class AuthStore:
             ).fetchone()
         return row is not None and secrets.compare_digest(row["csrf_hash"], self._digest(csrf))
 
+    def list_sessions(self, current_token: str) -> list[dict]:
+        """List active session timestamps without exposing token or CSRF digests."""
+        now = datetime.now(UTC).isoformat()
+        current_digest = self._digest(current_token)
+        with self._connect() as connection:
+            connection.execute("DELETE FROM auth_sessions WHERE expires_at <= ?", (now,))
+            rows = connection.execute(
+                """SELECT token_hash, created_at, expires_at
+                   FROM auth_sessions ORDER BY created_at DESC"""
+            ).fetchall()
+        return [
+            {
+                "created_at": row["created_at"],
+                "expires_at": row["expires_at"],
+                "is_current": secrets.compare_digest(row["token_hash"], current_digest),
+            }
+            for row in rows
+        ]
+
+    def revoke_other_sessions(self, current_token: str) -> int:
+        """Revoke every active session except the authenticated browser session."""
+        current_digest = self._digest(current_token)
+        with self._connect() as connection:
+            connection.execute("BEGIN IMMEDIATE")
+            cursor = connection.execute(
+                "DELETE FROM auth_sessions WHERE token_hash != ?", (current_digest,)
+            )
+            revoked = cursor.rowcount
+        if revoked:
+            self.record_audit_event("other_sessions_revoked", f"count:{revoked}")
+        return revoked
+
+    def change_owner_password(self, current_password: str, new_password: str) -> None:
+        """Atomically verify and rotate the owner credential, revoking all sessions."""
+        if len(new_password) < 12:
+            raise ValueError("Owner password must contain at least 12 characters")
+        new_hash = _password_hasher.hash(new_password)
+        with self._connect() as connection:
+            connection.execute("BEGIN IMMEDIATE")
+            row = connection.execute(
+                "SELECT password_hash FROM owner_identity WHERE id = 1"
+            ).fetchone()
+            if row is None:
+                raise PermissionError("Owner password is not configured")
+            try:
+                _password_hasher.verify(row["password_hash"], current_password)
+            except (VerifyMismatchError, InvalidHashError) as exc:
+                raise PermissionError("Current password is incorrect") from exc
+            connection.execute(
+                "UPDATE owner_identity SET password_hash = ?, updated_at = ? WHERE id = 1",
+                (new_hash, datetime.now(UTC).isoformat()),
+            )
+            connection.execute("DELETE FROM auth_sessions")
+        self.record_audit_event("owner_password_changed")
+
     def revoke_session(self, token: str) -> None:
         with self._connect() as connection:
             cursor = connection.execute(
