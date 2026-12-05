@@ -37,6 +37,9 @@ async function openDocumentSource(documentId,selectedChunkId=null){
   $("#source-view-title").textContent=doc.filename;
   const source=doc.source||{};
   $("#source-view-meta").textContent=doc.media_type+" · "+doc.character_count+" characters · SHA-256 "+doc.content_hash+(source.parser?" · parser "+source.parser+" "+source.parser_version:"")+(source.page_count?" · "+source.page_count+" pages":"");
+  const originalButton=$("#open-original-source");
+  originalButton.classList.toggle("hidden",!source.parser);
+  originalButton.onclick=()=>window.open("/v1/documents/"+encodeURIComponent(documentId)+"/source","_blank","noopener");
   const locators=source.source_locators||[];
   renderList($("#document-source-chunks"),doc.chunks||[],"This document has no indexed source chunks.",chunk=>{
    const card=element("article","item source-chunk"+(chunk.id===selectedChunkId?" source-chunk-selected":""));
@@ -60,7 +63,7 @@ async function openDocumentSource(documentId,selectedChunkId=null){
 function sourceAction(documentId,chunkId){
  return actionButton("Open source passage",()=>openDocumentSource(documentId,chunkId));
 }
-async function loadDocuments(){const result=await api("/v1/documents?limit=50");const items=result.items||[];$("#document-count").textContent=String(items.length);renderList($("#documents-list"),items,"No documents yet.",doc=>{const card=itemCard(doc.filename,doc.character_count+" characters · "+doc.chunk_count+" chunks",doc.media_type+" · SHA-256 "+doc.content_hash);const actions=element("div","item-actions");actions.append(actionButton("Open source",()=>openDocumentSource(doc.id)));card.append(actions);return card;});}
+async function loadDocuments(){const result=await api("/v1/documents?limit=50");const items=result.items||[];$("#document-count").textContent=String(items.length);renderList($("#documents-list"),items,"No documents yet.",doc=>{const card=itemCard(doc.filename,doc.character_count+" characters · "+doc.chunk_count+" chunks",doc.media_type+" · SHA-256 "+doc.content_hash);const actions=element("div","item-actions");actions.append(actionButton("Open source",()=>openDocumentSource(doc.id)));actions.append(actionButton("Delete document",async()=>{if(!window.confirm("Delete this document and its original file? Linked memory will remain, but its source citations will be detached and recorded in memory history."))return;try{await api("/v1/documents/"+encodeURIComponent(doc.id)+"?detach_memory_sources=true",{method:"DELETE"});notify("Document and original source deleted. Linked memory provenance detached.");$("#document-source-view").classList.add("hidden");await loadDocuments();}catch(error){notify(error.message,true);}},true));card.append(actions);return card;});}
 async function loadModelCapabilities(){
  const capabilities=await api("/v1/models/capabilities");
  const configured=capabilities.provider_configured;
