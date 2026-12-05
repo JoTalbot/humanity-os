@@ -85,6 +85,7 @@ def test_worker_result_rejects_invalid_ocr_confidence():
     value["source_locators"][0].update({
         "kind": "pdf_page_ocr",
         "ocr_engine": "tesseract",
+        "ocr_renderer": "pdfium",
         "ocr_languages": "eng+ukr",
         "ocr_confidence": 101,
     })
