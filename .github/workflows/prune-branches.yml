@@ -1,0 +1,92 @@
+name: Keep main as the only branch
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm:
+        description: Type DELETE_NON_MAIN_BRANCHES to delete every branch except main
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  prune:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Verify explicit confirmation and delete all non-main branches
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CONFIRM: ${{ inputs.confirm }}
+          REPOSITORY: ${{ github.repository }}
+        run: |
+          python - <<'PY'
+          import json
+          import os
+          import sys
+          import time
+          from urllib.error import HTTPError
+          from urllib.parse import quote
+          from urllib.request import Request, urlopen
+
+          repository = os.environ["REPOSITORY"]
+          token = os.environ["GH_TOKEN"]
+          if os.environ["CONFIRM"] != "DELETE_NON_MAIN_BRANCHES":
+              raise SystemExit("Confirmation mismatch; no branches were deleted.")
+
+          api = f"https://api.github.com/repos/{repository}"
+          headers = {
+              "Accept": "application/vnd.github+json",
+              "Authorization": f"Bearer {token}",
+              "X-GitHub-Api-Version": "2022-11-28",
+          }
+
+          def request(url, method="GET"):
+              req = Request(url, headers=headers, method=method)
+              with urlopen(req, timeout=30) as response:
+                  body = response.read()
+                  return response.status, json.loads(body) if body else None
+
+          _, repo_info = request(api)
+          if repo_info.get("default_branch") != "main":
+              raise SystemExit(
+                  f"Refusing cleanup: default branch is {repo_info.get('default_branch')!r}, not 'main'."
+              )
+
+          branches = []
+          page = 1
+          while True:
+              _, batch = request(f"{api}/branches?per_page=100&page={page}")
+              branches.extend(batch)
+              if len(batch) < 100:
+                  break
+              page += 1
+
+          names = sorted({item["name"] for item in branches})
+          if "main" not in names:
+              raise SystemExit("Refusing cleanup: main branch was not found.")
+
+          targets = [name for name in names if name != "main"]
+          print(f"Preserving main. Non-main branches to delete: {len(targets)}")
+          failures = []
+          for name in targets:
+              ref = quote(f"heads/{name}", safe="")
+              try:
+                  status, _ = request(f"{api}/git/refs/{ref}", method="DELETE")
+                  print(f"Deleted {name}: HTTP {status}")
+              except HTTPError as exc:
+                  failures.append((name, exc.code, exc.read().decode("utf-8", "replace")))
+                  print(f"FAILED {name}: HTTP {exc.code}", file=sys.stderr)
+
+          if failures:
+              for name, code, detail in failures:
+                  print(f"{name}: {code} {detail}", file=sys.stderr)
+              raise SystemExit(f"{len(failures)} branch deletion(s) failed.")
+
+          _, remaining = request(f"{api}/branches?per_page=100&page=1")
+          remaining_names = sorted(item["name"] for item in remaining)
+          if remaining_names != ["main"]:
+              raise SystemExit(f"Cleanup incomplete; remaining branches: {remaining_names}")
+          print("Verified: main is the only remaining branch.")
+          PY
