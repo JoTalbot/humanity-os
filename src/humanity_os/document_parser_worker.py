@@ -1,4 +1,4 @@
-"""Bubblewrap child entry point for bounded PDF/DOCX extraction."""
+"""Bubblewrap child entry point for bounded PDF/DOCX extraction and opt-in OCR."""
 from __future__ import annotations
 
 import json
@@ -41,12 +41,18 @@ def main() -> int:
         request = json.loads(request_bytes)
     except (UnicodeDecodeError, json.JSONDecodeError):
         return 2
-    if not isinstance(request, dict) or set(request) != {"protocol_version", "filename"}:
+    if (
+        not isinstance(request, dict)
+        or set(request) != {"protocol_version", "filename", "ocr_enabled"}
+    ):
         return 2
-    if type(request["protocol_version"]) is not int or request["protocol_version"] != 1:
+    if type(request["protocol_version"]) is not int or request["protocol_version"] != 2:
         return 2
     filename = request["filename"]
-    if not isinstance(filename, str) or len(filename) > 255:
+    ocr_enabled = request["ocr_enabled"]
+    if not isinstance(filename, str) or len(filename) > 255 or type(ocr_enabled) is not bool:
+        return 2
+    if ocr_enabled and not filename.lower().endswith(".pdf"):
         return 2
 
     source_path = "/input/source"
@@ -58,11 +64,16 @@ def main() -> int:
         if not source or len(source) > 10 * 1024 * 1024:
             return 2
 
-        from document_parsers import parse_document
+        if ocr_enabled:
+            from document_ocr import parse_pdf_with_ocr
 
-        parsed = parse_document(filename, source)
+            parsed = parse_pdf_with_ocr(filename, source)
+        else:
+            from document_parsers import parse_document
+
+            parsed = parse_document(filename, source)
         response = {
-            "protocol_version": 1,
+            "protocol_version": 2,
             "filename": parsed.filename,
             "media_type": parsed.media_type,
             "text": parsed.text,
