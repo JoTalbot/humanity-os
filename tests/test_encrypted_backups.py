@@ -111,3 +111,31 @@ def test_encrypted_restore_preserves_encrypted_pre_restore_backup(tmp_path):
     assert [record.title for record in KnowledgeStore(database).list()] == ["Before"]
     decrypt_backup_file(encrypted_safety, safety_plaintext, "correct horse battery staple")
     assert KnowledgeStore.verify_backup(safety_plaintext) == 2
+
+
+def test_encrypted_restore_rejects_invalid_snapshot_without_replacing_active_state(tmp_path):
+    from humanity_os.backup_encryption import restore_encrypted_backup
+    from humanity_os.models import KnowledgeRecord
+    from humanity_os.store import KnowledgeStore
+
+    database = tmp_path / "active.sqlite3"
+    invalid_snapshot = tmp_path / "not-a-database.sqlite3"
+    encrypted_source = tmp_path / "invalid-source.hosb"
+    encrypted_safety = tmp_path / "pre-restore.hosb"
+    safety_plaintext = tmp_path / "safety-decrypted.sqlite3"
+    store = KnowledgeStore(database)
+    store.create(KnowledgeRecord(kind="concept", title="Keep", content="Must survive"))
+    invalid_snapshot.write_bytes(b"not a sqlite database")
+    encrypt_backup_file(invalid_snapshot, encrypted_source, "correct horse battery staple")
+
+    with pytest.raises(Exception):
+        restore_encrypted_backup(
+            database,
+            encrypted_source,
+            encrypted_safety,
+            "correct horse battery staple",
+        )
+
+    assert [record.title for record in KnowledgeStore(database).list()] == ["Keep"]
+    decrypt_backup_file(encrypted_safety, safety_plaintext, "correct horse battery staple")
+    assert KnowledgeStore.verify_backup(safety_plaintext) == 1
