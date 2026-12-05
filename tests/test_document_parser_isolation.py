@@ -98,7 +98,7 @@ def test_tesseract_tsv_output_is_parsed_with_word_confidence(monkeypatch, tmp_pa
 
     tessdata = tmp_path / "tessdata"
     tessdata.mkdir()
-    monkeypatch.setattr(document_ocr, "TESSDATA_DIR", tessdata)
+    monkeypatch.setattr(document_ocr, "TESSERACT_DATA", str(tessdata))
     monkeypatch.setattr(Path, "is_file", lambda self: True)
     monkeypatch.setattr(Path, "is_dir", lambda self: True)
     tsv = (
