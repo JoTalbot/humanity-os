@@ -256,6 +256,103 @@ class DocumentStore:
             result["source"]["source_locators"] = json.loads(result["source"].pop("source_locators_json"))
         return result
 
+    def get_source_file(self, document_id: str) -> dict | None:
+        """Return verified original binary bytes for one PDF/DOCX document."""
+        with self._connect() as connection:
+            row = connection.execute(
+                """SELECT d.filename, s.media_type, s.source_sha256, s.source_bytes_base64
+                   FROM documents d JOIN document_sources s ON s.document_id = d.id
+                   WHERE d.id = ?""",
+                (document_id,),
+            ).fetchone()
+        if row is None:
+            return None
+        try:
+            source_bytes = base64.b64decode(row["source_bytes_base64"], validate=True)
+        except (ValueError, base64.binascii.Error) as exc:
+            raise RuntimeError("Stored document source has invalid binary encoding") from exc
+        if (
+            not source_bytes
+            or len(source_bytes) > MAX_SOURCE_BYTES
+            or hashlib.sha256(source_bytes).hexdigest() != row["source_sha256"]
+        ):
+            raise RuntimeError("Stored document source failed its integrity check")
+        return {
+            "filename": row["filename"],
+            "media_type": row["media_type"],
+            "content": source_bytes,
+            "sha256": row["source_sha256"],
+        }
+
+    def delete(self, document_id: str) -> bool:
+        """Delete one document and atomically detach any approved-memory provenance."""
+        with self._connect() as connection:
+            connection.execute("BEGIN IMMEDIATE")
+            exists = connection.execute(
+                "SELECT 1 FROM documents WHERE id = ?", (document_id,)
+            ).fetchone()
+            if exists is None:
+                return False
+
+            tables = {
+                row["name"] for row in connection.execute(
+                    "SELECT name FROM sqlite_master WHERE type = 'table'"
+                ).fetchall()
+            }
+            if {"memory_proposals", "memory_items", "memory_events"}.issubset(tables):
+                references = connection.execute(
+                    """SELECT p.id AS proposal_id, m.id AS memory_id,
+                              p.source_chunk_id AS proposal_chunk_id,
+                              m.source_chunk_id AS memory_chunk_id
+                       FROM memory_proposals p
+                       LEFT JOIN memory_items m ON m.proposal_id = p.id
+                       WHERE p.source_document_id = ? OR m.source_document_id = ?
+                       ORDER BY p.id""",
+                    (document_id, document_id),
+                ).fetchall()
+                for reference in references:
+                    connection.execute(
+                        """UPDATE memory_proposals
+                           SET source_document_id = NULL, source_chunk_id = NULL
+                           WHERE id = ? AND source_document_id = ?""",
+                        (reference["proposal_id"], document_id),
+                    )
+                    if reference["memory_id"] is not None:
+                        connection.execute(
+                            """UPDATE memory_items
+                               SET source_document_id = NULL, source_chunk_id = NULL
+                               WHERE id = ? AND source_document_id = ?""",
+                            (reference["memory_id"], document_id),
+                        )
+                    occurred_at = datetime.now(UTC).isoformat()
+                    connection.execute(
+                        """INSERT INTO memory_events(
+                            id, proposal_id, memory_id, event_type, actor, occurred_at, details
+                        ) VALUES (?, ?, ?, 'source_detached', 'owner', ?, ?)""",
+                        (
+                            str(uuid4()),
+                            reference["proposal_id"],
+                            reference["memory_id"],
+                            occurred_at,
+                            json.dumps(
+                                {
+                                    "document_id": document_id,
+                                    "source_chunk_ids": sorted({
+                                        value for value in (
+                                            reference["proposal_chunk_id"],
+                                            reference["memory_chunk_id"],
+                                        ) if value is not None
+                                    }),
+                                },
+                                sort_keys=True,
+                            ),
+                        ),
+                    )
+            result = connection.execute(
+                "DELETE FROM documents WHERE id = ?", (document_id,)
+            )
+            return result.rowcount > 0
+
     def prepare_context(
         self,
         query: str,
