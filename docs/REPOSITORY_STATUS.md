@@ -6,8 +6,8 @@
 - PR #35 was squash-merged into `main`: [merge commit e88da3c7f9a31c1ed753b617c0712920784339b6](https://github.com/JoTalbot/humanity-os/commit/e88da3c7f9a31c1ed753b617c0712920784339b6).
 - The integration includes isolated PDF/DOCX ingestion, opt-in OCR pipeline, source lifecycle, authentication/session controls, AGPL licensing, WCAG 2.2 AA target, and the owner-approved deferrals.
 - Follow-up main commits added the packaged AGPL license notice and UI legal footer, plus an end-to-end assertion for the legal notice.
-- Latest known main commit at this update: `22596154ed28cc97eb41d8bcb38920943d65a3a1`.
-- No current-HEAD CI run was returned by the connected GitHub action query for that latest commit. Earlier candidate CI passed before the final license/UI changes; those later changes still require exact-HEAD CI confirmation.
+- Latest main update adds `.github/workflows/prune-branches.yml`, a manually dispatched owner-confirmed workflow that deletes every branch except `main` and verifies the result.
+- Exact latest-main CI has not yet been confirmed through the connected run query; run the existing CI workflow manually from Actions if the push-triggered run does not appear.
 
 ## Owner decisions
 
