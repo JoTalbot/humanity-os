@@ -52,7 +52,7 @@ async function openDocumentSource(documentId,selectedChunkId=null){
   viewer.classList.remove("hidden");
   viewer.scrollIntoView({behavior:window.matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth",block:"start"});
   if(selectedChunkId){
-   const selected=$("#source-chunk-"+CSS.escape(selectedChunkId));
+   const selected=document.getElementById("source-chunk-"+selectedChunkId);
    if(selected){selected.scrollIntoView({behavior:"auto",block:"center"});selected.querySelector("pre")?.focus({preventScroll:true});}
   }
  }catch(error){notify(error.message,true);}
