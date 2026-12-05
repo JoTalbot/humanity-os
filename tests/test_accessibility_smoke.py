@@ -25,7 +25,7 @@ class WorkspaceAccessibilityParser(HTMLParser):
             self._label_depth += 1
             if attributes.get("for"):
                 self.labels.add(attributes["for"])
-        if tag in {"input", "textarea", "select"}:
+        if tag in {"input", "textarea", "select"} and not (tag == "input" and attributes.get("type") == "hidden"):
             self.controls.append({
                 "id": attributes.get("id"),
                 "aria_label": attributes.get("aria-label"),

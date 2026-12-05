@@ -68,3 +68,8 @@ Manual WCAG verification, real-world OCR evaluation, clean-machine restore/crash
 - Added active/archived filters for the approved memory library, using existing API status parameters.
 - Corrected the hidden knowledge-record identifier control with a programmatic label after CI identified it as the sole failing accessibility smoke assertion.
 - Updated workspace documentation to reflect shipped knowledge pagination and the memory filters. CI must pass on the final commit before validation is complete.
+
+
+## Accessibility smoke correction
+
+The hidden knowledge-record identifier is intentionally excluded from programmatic form-control naming checks because HTML hidden inputs are not exposed as interactive controls to assistive technology and ARIA naming attributes are prohibited on them. The accessibility smoke parser now ignores `input[type=hidden]`. The automated axe run previously reported this hidden-field ARIA misuse as an incomplete `aria-prohibited-attr` check; the attribute has been removed and the full CI/axe run is repeated on the corrected commit.

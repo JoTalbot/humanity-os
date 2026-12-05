@@ -18,7 +18,7 @@ def test_workspace_ui_and_assets_are_served_without_unlocking_api(tmp_path):
     assert 'id="notes-prev"' in home.text
     assert 'id="notes-next"' in home.text
     assert 'id="note-edit-form"' in home.text
-    assert 'aria-label="Record identifier"' in home.text
+    assert 'id="note-edit-id" type="hidden"' in home.text
     assert 'id="proposal-status-filter"' in home.text
     assert 'id="memory-status-filter"' in home.text
     assert 'id="note-history-panel"' in home.text
