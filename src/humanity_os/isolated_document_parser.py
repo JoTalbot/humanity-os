@@ -1,9 +1,4 @@
-"""Resource-limited, network-isolated PDF/DOCX parsing.
-
-Binary parsing is disabled unless Linux bubblewrap can create a private mount,
-PID, and network namespace. The worker receives only a read-only source file,
-a read-only application/runtime view, a small environment, and bounded output.
-"""
+"""Resource-limited, network-isolated PDF/DOCX parsing and opt-in OCR."""
 from __future__ import annotations
 
 import hashlib
@@ -29,15 +24,21 @@ from humanity_os.document_parsers import (
 MAX_WORKER_OUTPUT_BYTES = 8 * 1024 * 1024
 MAX_WORKER_LOCATORS = 20_000
 WORKER_TIMEOUT_SECONDS = 15
+TESSDATA_DIR = Path("/usr/share/tesseract-ocr/5/tessdata")
 
 
-def _sandbox_command(source_path: Path) -> list[str]:
+def _sandbox_command(source_path: Path, *, ocr_enabled: bool = False) -> list[str]:
     """Build a bubblewrap command; raise rather than falling back unsandboxed."""
     if platform.system() != "Linux":
         raise RuntimeError("Binary document parsing is disabled: Linux bubblewrap is required")
     bwrap = shutil.which("bwrap")
     if not bwrap:
         raise RuntimeError("Binary document parsing is disabled: install bubblewrap to enable isolation")
+    if ocr_enabled:
+        if shutil.which("tesseract") != "/usr/bin/tesseract" or not TESSDATA_DIR.is_dir():
+            raise RuntimeError(
+                "OCR is unavailable: install Tesseract with English and Ukrainian language data"
+            )
 
     prefix = Path(sys.prefix).absolute()
     executable = Path(sys.executable).absolute()
@@ -62,6 +63,10 @@ def _sandbox_command(source_path: Path) -> list[str]:
         "--dir", "/runtime",
         "--ro-bind", str(prefix), "/runtime",
         "--ro-bind", str(base_prefix), str(base_prefix),
+        *(
+            ["--ro-bind", "/usr", "/usr"]
+            if ocr_enabled and base_prefix != Path("/usr") else []
+        ),
         *[
             argument
             for mount in (Path("/lib"), Path("/lib64"), Path("/usr/lib"))
@@ -87,6 +92,10 @@ def _sandbox_command(source_path: Path) -> list[str]:
         "--setenv", "TMPDIR", "/tmp",
         "--setenv", "PATH", "/runtime/bin:/usr/bin:/bin",
         "--setenv", "LANG", "C.UTF-8",
+        *(
+            ["--setenv", "TESSDATA_PREFIX", str(TESSDATA_DIR)]
+            if ocr_enabled else []
+        ),
         "/runtime/" + relative_executable.as_posix(),
         "-I",
         worker_path,
@@ -94,7 +103,9 @@ def _sandbox_command(source_path: Path) -> list[str]:
     return command
 
 
-def _validate_worker_result(payload: bytes, filename: str, source: bytes) -> ParsedDocument:
+def _validate_worker_result(
+    payload: bytes, filename: str, source: bytes
+) -> ParsedDocument:
     if not payload or len(payload) > MAX_WORKER_OUTPUT_BYTES:
         raise RuntimeError("Parser worker returned an empty or oversized response")
     try:
@@ -108,8 +119,7 @@ def _validate_worker_result(payload: bytes, filename: str, source: bytes) -> Par
     }
     if not isinstance(value, dict) or set(value) != expected_keys:
         raise RuntimeError("Parser worker response does not match the protocol")
-
-    if type(value["protocol_version"]) is not int or value["protocol_version"] != 1:
+    if type(value["protocol_version"]) is not int or value["protocol_version"] != 2:
         raise RuntimeError("Parser worker protocol version is unsupported")
 
     safe_filename, suffix = _safe_filename(filename)
@@ -117,10 +127,10 @@ def _validate_worker_result(payload: bytes, filename: str, source: bytes) -> Par
         "application/pdf" if suffix == ".pdf"
         else "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
     )
-    parser = "pypdf" if suffix == ".pdf" else "python-docx"
+    allowed_parsers = {"pypdf", "pypdf+tesseract"} if suffix == ".pdf" else {"python-docx"}
     if value["filename"] != safe_filename or value["media_type"] != media_type:
         raise RuntimeError("Parser worker returned mismatched source metadata")
-    if value["parser"] != parser or value["parser_version"] != PARSER_VERSION:
+    if value["parser"] not in allowed_parsers or value["parser_version"] != PARSER_VERSION:
         raise RuntimeError("Parser worker returned an unexpected parser identity")
     if value["source_sha256"] != hashlib.sha256(source).hexdigest():
         raise RuntimeError("Parser worker source hash does not match the uploaded bytes")
@@ -150,8 +160,20 @@ def _validate_worker_result(payload: bytes, filename: str, source: bytes) -> Par
         kind = locator.get("kind")
         if suffix == ".pdf":
             page = locator.get("page")
-            if kind != "pdf_page" or type(page) is not int or not 1 <= page <= page_count:
+            if type(page) is not int or not 1 <= page <= page_count:
                 raise RuntimeError("Parser worker returned an invalid PDF locator")
+            if kind == "pdf_page_ocr":
+                confidence = locator.get("ocr_confidence")
+                if (
+                    locator.get("ocr_engine") != "tesseract"
+                    or locator.get("ocr_languages") != "eng+ukr"
+                    or isinstance(confidence, bool)
+                    or not isinstance(confidence, (int, float))
+                    or not 0 <= confidence <= 100
+                ):
+                    raise RuntimeError("Parser worker returned invalid OCR provenance")
+            elif kind != "pdf_page":
+                raise RuntimeError("Parser worker returned an unsupported PDF locator")
         elif kind == "docx_paragraph":
             if type(locator.get("paragraph")) is not int or locator["paragraph"] < 0:
                 raise RuntimeError("Parser worker returned an invalid DOCX paragraph locator")
@@ -178,16 +200,22 @@ def _validate_worker_result(payload: bytes, filename: str, source: bytes) -> Par
         media_type=media_type,
         text=text,
         source_sha256=value["source_sha256"],
-        parser=parser,
+        parser=value["parser"],
         parser_version=PARSER_VERSION,
         page_count=page_count,
         source_locators=locators,
     )
 
 
-def parse_document_isolated(filename: str, data: bytes) -> ParsedDocument:
-    """Parse one bounded source in bubblewrap or fail closed."""
-    safe_filename, _ = _safe_filename(filename)
+def parse_document_isolated(
+    filename: str, data: bytes, *, ocr_enabled: bool = False
+) -> ParsedDocument:
+    """Parse one bounded source in bubblewrap; OCR requires explicit opt-in."""
+    safe_filename, suffix = _safe_filename(filename)
+    if type(ocr_enabled) is not bool:
+        raise TypeError("ocr_enabled must be a boolean")
+    if ocr_enabled and suffix != ".pdf":
+        raise ValueError("OCR is supported only for PDF files")
     if not isinstance(data, bytes) or not data or len(data) > MAX_SOURCE_BYTES:
         raise ValueError("Source file must contain 1 byte to 10 MiB")
 
@@ -196,9 +224,14 @@ def parse_document_isolated(filename: str, data: bytes) -> ParsedDocument:
         source_path = Path(directory) / "source"
         source_path.write_bytes(data)
         os.chmod(source_path, 0o600)
-        command = _sandbox_command(source_path)
+        command = _sandbox_command(source_path, ocr_enabled=ocr_enabled)
         request = json.dumps(
-            {"protocol_version": 1, "filename": safe_filename}, separators=(",", ":")
+            {
+                "protocol_version": 2,
+                "filename": safe_filename,
+                "ocr_enabled": ocr_enabled,
+            },
+            separators=(",", ":"),
         ).encode()
 
         with tempfile.TemporaryFile(mode="w+b") as output:
