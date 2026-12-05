@@ -1,51 +1,43 @@
 # Repository status — 2026-12-05
 
-## Current source of truth
+## Source of truth
 
-- Repository: `JoTalbot/humanity-os`.
-- Active integration candidate: [PR #35](https://github.com/JoTalbot/humanity-os/pull/35), branch `docs/reconcile-document-intelligence-status`, base `main`.
-- Current candidate HEAD: `71d92dc8583c147846017fe4bc874d045eb6667a` on `docs/reconcile-document-intelligence-status`.
-- Candidate is **179 commits ahead / 0 behind** `main`; compare status is `ahead`, with merge base `bb631d130ea6f9b75f77bab94fd48ac861142038`.
-- `main` remains unchanged at `bb631d130ea6f9b75f77bab94fd48ac861142038`.
-- PR #35 is open and GitHub reports it mergeable; it is not merged. No merge, tag, public release, publication, or deployment has been performed.
-- Exact-current-HEAD CI: [push run](https://github.com/JoTalbot/humanity-os/actions/runs/47560196410) and [PR run](https://github.com/JoTalbot/humanity-os/actions/runs/47560201700), both successful. The quality job completed Ruff, Node syntax validation, pytest, pip-audit, wheel/sdist build, distribution-content verification, and clean-virtual-environment package smoke tests.
+- Default branch: `main`.
+- PR #35 was squash-merged into `main`: [merge commit e88da3c7f9a31c1ed753b617c0712920784339b6](https://github.com/JoTalbot/humanity-os/commit/e88da3c7f9a31c1ed753b617c0712920784339b6).
+- The integration includes isolated PDF/DOCX ingestion, opt-in OCR pipeline, source lifecycle, authentication/session controls, AGPL licensing, WCAG 2.2 AA target, and the owner-approved deferrals.
+- Follow-up main commits added the packaged AGPL license notice and UI legal footer, plus an end-to-end assertion for the legal notice.
+- Latest known main commit at this update: `22596154ed28cc97eb41d8bcb38920943d65a3a1`.
+- No current-HEAD CI run was returned by the connected GitHub action query for that latest commit. Earlier candidate CI passed before the final license/UI changes; those later changes still require exact-HEAD CI confirmation.
 
-## Readiness
+## Owner decisions
 
-**Engineering readiness: 90%. Final public release readiness: blocked.**
+- Project-wide license: **GNU AGPL-3.0-or-later**. Copyright stays with each author/contributor; contributions are licensed, not assigned. The license does not prevent forks or lawful commercial use, and does not grant project trademarks.
+- Accessibility target: **WCAG 2.2 AA**, approved by the owner. The target and verification plan are documented in [ACCESSIBILITY.md](ACCESSIBILITY.md). Conformance is not claimed until checks are completed.
+- Representative real-world OCR evaluation: explicitly deferred by the owner; not a current completion gate.
+- Clean-machine encrypted-backup restore and crash-recovery exercise: explicitly deferred by the owner; not a current completion gate.
 
-The 75% and 90% engineering milestones have been reached on the candidate branch. The latest exact-HEAD CI reports **276 tests passed, 1 warning**, Ruff and JavaScript syntax checks passed, pip-audit found no known vulnerabilities, wheel and source distribution builds passed, distribution contents were verified, and a clean-virtual-environment package/CLI/UI smoke test passed.
+## Branch inventory
 
-The 90% figure is an engineering milestone estimate, not a claim that the product is legally cleared, validated on representative private scans, accessibility-certified, or ready for public distribution.
+GitHub currently reports 21 branches: `main` plus 20 non-main branches.
 
-## Completed engineering work
-
-- Single-owner local workspace with Argon2id authentication, opaque sessions, CSRF protection, login throttling, loopback-only API enforcement, session inventory/revocation, and password rotation.
-- Workspace portability, integrity checks, provenance/history handling, explicit owner-controlled memory lifecycle, and constrained local Agent Runtime.
-- Bounded PDF/DOCX parsing in a no-network Linux bubblewrap worker; optional PDFium/Tesseract OCR is opt-in and isolated.
-- Document-original retrieval with SHA-256 verification, transactional document deletion, explicit memory-source detachment, and append-only audit history.
-- Offline OCR evaluator with Unicode normalization, per-page CER/WER, per-language reporting, manifest path containment, and resource bounds.
-- Generated English OCR fixture threshold test. This proves the pipeline and evaluator execute; it is not representative real-scanner validation.
-- Automated accessibility smoke tests for labels, landmarks, unique IDs, named buttons, focus styling, and reduced motion. These do not constitute a formal WCAG audit.
-- Password-encrypted SQLite backup create/verify/restore using scrypt and AES-256-GCM. Encrypted restore creates an encrypted pre-restore safety copy; wrong passphrases and tampering fail closed. A regression confirms that an authenticated but invalid SQLite payload cannot replace the active workspace and that the encrypted safety copy remains recoverable.
-- Tag-triggered release workflow checks version/tag agreement, a real license file and resolved metadata, tag ancestry on `main`, full quality/security gates, distributions, Twine validation, and SHA-256 checksums before GitHub Release publication.
-
-## Final release gates
-
-1. **License and governance decision:** `LICENSE-DECISION.md` explicitly says no license is asserted. There is no `LICENSE` file and `pyproject.toml` still has placeholder license metadata. Code, documentation/specification licensing, contributor rights, trademarks, stewardship, and governance require an explicit owner decision and appropriate legal/IP review. The release workflow intentionally blocks publication until this is resolved.
-2. **Real-world OCR evidence:** a private, representative English/Ukrainian corpus with human-checked page transcripts is required. Run `humanity-os-ocr-eval`, review critical fields, and record device/scan conditions and per-language results. No such corpus is present in the repository or CI.
-3. **Accessibility conformance:** choose a formal target (WCAG 2.2 AA is a reasonable starting point) and complete a manual/assistive-technology audit. Current smoke tests are not certification.
-4. **Operational recovery evidence:** execute a clean Linux restore and crash-recovery exercise with disposable data on the supported runtime. CI tests cover backup/restore logic, but do not replace an operator recovery exercise.
-5. **Integration and publication:** after the preceding gates are resolved, review and merge PR #35, tag a commit on `main` matching `pyproject.toml`, and require the release workflow to pass. No tag or release currently exists.
+- 18 non-main branches have no unique commits relative to `main` and are stale.
+- `dependabot/github_actions/actions/checkout-7` has one unique commit; the checkout v7 workflow change is already included in `main`.
+- `feature/document-binary-ingestion` has 33 unique commits and is two commits behind `main`; its 11 changed paths overlap code that evolved in the merged implementation. It was not blindly merged.
+- PR #35's head branch remains after merge.
+- The connected GitHub actions available for this session do not expose branch deletion. No branch has been deleted in this batch. The requested single-branch cleanup is therefore not complete.
 
 ## Product boundary for 0.1
 
 - Single-owner, local-only workspace; loopback-only API. No external provider is configured by default.
 - Linux is the supported runtime for isolated PDF/DOCX/OCR parsing; bubblewrap is required and unsupported hosts fail closed.
-- MFA, multi-user isolation, remote password recovery, remote deployment, and external provider activation are outside the 0.1 scope.
-- Backup passphrases are owner-held and cannot be recovered by HUMANITY OS. Store them separately in a trusted password manager.
-- Manual operator acceptance remains deferred by owner and is not treated as a routine development gate; the clean restore/crash-recovery evidence above remains a release-readiness gate.
+- MFA, multi-user isolation, remote password recovery, and remote deployment are outside the 0.1 scope.
+- Backup passphrases are owner-held and cannot be recovered by HUMANITY OS.
 
-## Release decision
+## Remaining work
 
-The **90% engineering milestone is complete**. The final public release is **not ready**. Licensing/governance, representative OCR validation, formal accessibility conformance, and operational recovery evidence remain substantive gates. Do not add a placeholder license, fabricate OCR evidence, or claim a certification to make the release workflow green.
+1. Run full CI on the exact latest `main` HEAD after license/UI changes.
+2. Finish WCAG 2.2 AA verification and fix any findings; do not claim conformance prematurely.
+3. Delete all 20 non-main branches after preserving the merged source of truth. The connected GitHub tool currently lacks a delete-ref action.
+4. Create and validate a versioned release only after the exact-HEAD checks and accessibility verification pass.
+
+OCR real-world evaluation and clean-machine restore/crash-recovery validation remain deferred by owner instruction and should not be resumed until explicitly requested.
