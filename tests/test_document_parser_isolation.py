@@ -138,6 +138,9 @@ def test_pdf_ocr_pipeline_records_page_confidence_without_changing_source(monkey
             return Image()
 
     class RenderPage:
+        def get_size(self):
+            return (100, 100)
+
         def render(self, scale):
             assert scale == document_ocr.OCR_DPI_SCALE
             return Bitmap()
@@ -187,6 +190,9 @@ def test_ocr_page_pixel_limit_is_enforced(monkeypatch):
         height = 3000
 
     class RenderPage:
+        def get_size(self):
+            return (4000, 3000)
+
         def render(self, scale):
             return Bitmap()
 
