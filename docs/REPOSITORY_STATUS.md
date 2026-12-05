@@ -1,4 +1,4 @@
-# Repository status — 2026-12-05
+# Repository status — 2026-12-06
 
 ## Source of truth
 
@@ -43,3 +43,12 @@ Automated accessibility checks are retained as engineering evidence, not a claim
 2. Verify the published release artifacts and SHA-256 checksums.
 
 Manual WCAG verification, real-world OCR evaluation, clean-machine restore/crash-recovery validation, and independent security review are not current release gates under the owner's explicit decisions.
+
+
+## Post-release development — 2026-12-06
+
+- Release `v0.1.0` is published and verified; the Release workflow and CI both passed on `89187ec43dcde39bbd0adf9373f5dd06c2c2effe`.
+- The repository remains public, with `main` as the only branch, no open PRs, and no open issues at the latest repository check.
+- The next product increment improves the local Notes workspace with API-backed cursor pagination (30 records per page), previous/next navigation, and search-reset behavior. Pagination uses the existing opaque server cursor and does not fetch the full knowledge store into the browser.
+- Owner-deferred work remains deferred: independent security review, manual WCAG verification, representative OCR evaluation, and clean-machine encrypted-backup restore/crash-recovery exercise.
+- Release `v0.1.0` is complete; this post-release increment is ongoing product development, not a claim that the overall platform is finished.
