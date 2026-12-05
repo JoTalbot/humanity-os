@@ -73,3 +73,13 @@ Manual WCAG verification, real-world OCR evaluation, clean-machine restore/crash
 ## Accessibility smoke correction
 
 The hidden knowledge-record identifier is intentionally excluded from programmatic form-control naming checks because HTML hidden inputs are not exposed as interactive controls to assistive technology and ARIA naming attributes are prohibited on them. The accessibility smoke parser now ignores `input[type=hidden]`. The automated axe run previously reported this hidden-field ARIA misuse as an incomplete `aria-prohibited-attr` check; the attribute has been removed and the full CI/axe run is repeated on the corrected commit.
+
+
+## Verification and branch inventory — 2026-12-06 (refreshed)
+
+- Current `main` head for the 0.2 memory-pagination batch is `7fffbd9b0cdeeaee74c83c659d04559c8f9b9d42`.
+- Exact-head CI run [#47576389632](https://github.com/JoTalbot/humanity-os/actions/runs/47576389632) completed successfully. All 13 job steps passed, including the automated axe WCAG 2.2 A/AA browser audit. This is automated evidence, not certification or a manual conformance audit.
+- The current branch search returns four branches: `main` and three Dependabot branches for cryptography, pypdf, and pypdfium2. Each Dependabot branch is one commit ahead and 13 commits behind `main`, with only a dependency constraint change in `pyproject.toml`; none is currently a safe fast-forward candidate. The earlier statement that only `main` remained is stale.
+- The repository issue/PR search returned no open items in this check. The three stale Dependabot branches remain present; branch deletion was not performed in this batch.
+- The 0.3 collaborative-workspace architecture proposal is now documented in `docs/COLLABORATIVE_WORKSPACES.md`. It is design-only and explicitly records the decisions that need owner approval before multi-user implementation.
+- Owner-deferred manual WCAG verification, independent security review, representative OCR evaluation, and clean-machine restore/crash-recovery exercise remain outside current development gates.
