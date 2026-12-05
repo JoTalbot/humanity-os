@@ -60,3 +60,11 @@ Manual WCAG verification, real-world OCR evaluation, clean-machine restore/crash
 - Edits use the existing authenticated update endpoint and retain immutable revision snapshots; the history panel renders stored snapshots as plain text.
 - Deletion is confirmation-gated and explicitly notes that revision history is removed with the record.
 - Added UI assertions and API coverage for revision history retrieval. CI is required on the resulting main commit before marking this increment validated.
+
+
+## Memory workflow usability increment
+
+- Added status filters for pending, approved, and rejected memory proposals; approve/reject controls are only rendered for pending proposals.
+- Added active/archived filters for the approved memory library, using existing API status parameters.
+- Corrected the hidden knowledge-record identifier control with a programmatic label after CI identified it as the sole failing accessibility smoke assertion.
+- Updated workspace documentation to reflect shipped knowledge pagination and the memory filters. CI must pass on the final commit before validation is complete.

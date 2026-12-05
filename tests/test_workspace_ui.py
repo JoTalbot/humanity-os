@@ -18,6 +18,9 @@ def test_workspace_ui_and_assets_are_served_without_unlocking_api(tmp_path):
     assert 'id="notes-prev"' in home.text
     assert 'id="notes-next"' in home.text
     assert 'id="note-edit-form"' in home.text
+    assert 'aria-label="Record identifier"' in home.text
+    assert 'id="proposal-status-filter"' in home.text
+    assert 'id="memory-status-filter"' in home.text
     assert 'id="note-history-panel"' in home.text
     assert client.get("/static/styles.css").status_code == 200
     assert client.get("/static/app.js").status_code == 200
@@ -47,6 +50,8 @@ def test_workspace_ui_contains_no_remote_assets_or_persistent_token_storage(tmp_
     assert "credentials:" in script and "\"same-origin\"" in script
     assert "X-CSRF-Token" in script
     assert 'api("/v1/memory/proposals"' in script
+    assert '$("#proposal-status-filter").addEventListener("change"' in script
+    assert '$("#memory-status-filter").addEventListener("change"' in script
     assert 'allow_provider_processing:true' in script
     assert 'api("/v1/models/capabilities")' in script
     assert 'api("/v1/agents/"+encodeURIComponent' in script

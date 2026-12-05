@@ -13,7 +13,7 @@ The FastAPI application serves a responsive single-page interface at `/` and sta
 - Source navigation from document-library entries, search matches, prepared-context citations, and generated-answer citations. The viewer opens the exact indexed chunk, shows its character range, and maps overlapping PDF pages / DOCX paragraphs / table rows from stored parser provenance.
 - Open original PDF files in the browser viewer or download original DOCX files through an authenticated, hash-verified, no-store endpoint.
 - Explicit document deletion with confirmation. If memory references the document, the UI explains that memory text remains while source links are detached and audited.
-- Memory proposal review, explicit approval/rejection, approved memory archive/restore and lifecycle event inspection.
+- Memory proposal review with pending/approved/rejected filters, explicit approval/rejection, active/archived memory library filters, archive/restore and lifecycle event inspection.
 - Security tab with active browser-session inventory, current-session identification, revocation of all other sessions, password change after current-password verification, and recent authentication event history.
 - Responsive layouts for desktop and mobile, semantic headings/labels, keyboard focus indicators, live status announcements and reduced-motion handling.
 
@@ -33,7 +33,7 @@ The interface must conform to WCAG 2.2 AA. Current implementation includes seman
 
 ## Limitations
 
-This is an initial interface, not a complete product UI. The indexed source viewer is chunk/locator based; original PDF viewing uses the browser's built-in viewer and DOCX is downloaded, with no custom page thumbnails or annotation. Account recovery, MFA, multi-user roles, offline service worker, advanced editor, pagination controls, and a formal WCAG conformance audit are not implemented. Browser security still depends on the local machine and operator. Do not expose the API or UI to a LAN or public internet.
+This is an initial interface, not a complete product UI. The indexed source viewer is chunk/locator based; original PDF viewing uses the browser's built-in viewer and DOCX is downloaded, with no custom page thumbnails or annotation. Account recovery, MFA, multi-user roles, offline service worker, advanced rich-text editor and a formal WCAG conformance audit are not implemented. Knowledge pagination is available in the Notes workspace. Browser security still depends on the local machine and operator. Do not expose the API or UI to a LAN or public internet.
 
 
 ## Knowledge list pagination
@@ -44,3 +44,8 @@ The Notes workspace requests 30 knowledge records per page and follows the API-p
 ## Knowledge record editing and history
 
 The Notes list exposes Edit, History, and Delete actions per record. Editing uses the existing authenticated `PUT /v1/knowledge/{id}` API and creates an immutable revision; the form exposes the record kind, title, content, and visibility. The History panel reads the API revision snapshots in descending order and renders snapshot content as text, not HTML. Deletion requires browser confirmation and clearly warns that the record and its revision history are removed together.
+
+
+## Memory review filters
+
+The proposal queue can be filtered by pending, approved, or rejected status. Only pending proposals expose approve/reject actions. The memory library can be filtered between active and archived items; archive/restore remains an explicit owner action. These filters call the existing status-filtered API endpoints and do not change lifecycle state by themselves.

@@ -111,15 +111,18 @@ async function loadAgentRuns(){
   itemCard(run.agent_id+" · "+run.tool_name,run.status,run.started_at+" · run "+run.id+" · "+(run.error_code||"no error")));
 }
 async function loadMemory(){
- const values=await Promise.all([api("/v1/memory/proposals?status=pending_review&limit=50"),api("/v1/memories?limit=100"),api("/v1/memory/events")]);
- const proposals=values[0].items||[];const memories=values[1].items||[];const events=values[2].items||[];$("#proposal-count").textContent=String(proposals.length);
- renderList($("#overview-memory"),proposals.slice(0,3),"No pending proposals.",p=>itemCard(p.title,p.content.slice(0,140),"Pending review · "+p.id));
+ const proposalStatus=$("#proposal-status-filter").value;const memoryStatus=$("#memory-status-filter").value;
+ const values=await Promise.all([api("/v1/memory/proposals?status="+encodeURIComponent(proposalStatus)+"&limit=50"),api("/v1/memories?status="+encodeURIComponent(memoryStatus)+"&limit=100"),api("/v1/memory/events")]);
+ const proposals=values[0].items||[];const memories=values[1].items||[];const events=values[2].items||[];$("#proposal-count").textContent=String((await api("/v1/memory/proposals?status=pending_review&limit=50")).items?.length||0);
+ renderList($("#overview-memory"),proposalStatus==="pending_review"?proposals.slice(0,3):[],"No pending proposals.",p=>itemCard(p.title,p.content.slice(0,140),"Pending review · "+p.id));
  renderList($("#proposals-list"),proposals,"No pending proposals.",proposal=>{
   const card=itemCard(proposal.title,proposal.content,proposal.rationale);
   if(proposal.source_document_id)card.append(element("div","item-meta","Source: "+proposal.source_document_id+" · chunk "+proposal.source_chunk_id));
   const actions=element("div","item-actions");
-  actions.append(actionButton("Approve memory",async()=>{try{await api("/v1/memory/proposals/"+encodeURIComponent(proposal.id)+"/approve",{method:"POST"});notify("Memory approved.");await loadMemory();}catch(error){notify(error.message,true);}}));
-  actions.append(actionButton("Reject",async()=>{try{await api("/v1/memory/proposals/"+encodeURIComponent(proposal.id)+"/reject",{method:"POST"});notify("Proposal rejected.");await loadMemory();}catch(error){notify(error.message,true);}},true));
+  if(proposal.status==="pending_review"){
+   actions.append(actionButton("Approve memory",async()=>{try{await api("/v1/memory/proposals/"+encodeURIComponent(proposal.id)+"/approve",{method:"POST"});notify("Memory approved.");await loadMemory();}catch(error){notify(error.message,true);}}));
+   actions.append(actionButton("Reject",async()=>{try{await api("/v1/memory/proposals/"+encodeURIComponent(proposal.id)+"/reject",{method:"POST"});notify("Proposal rejected.");await loadMemory();}catch(error){notify(error.message,true);}},true));
+  }
   card.append(actions);return card;
  });
  renderList($("#memories-list"),memories,"No approved memories yet.",memory=>{
@@ -191,6 +194,8 @@ $("#agent-form").addEventListener("submit",async event=>{
 });
 $("#refresh-agents").addEventListener("click",()=>loadAgentRuns().catch(error=>notify(error.message,true)));
 $("#refresh-memory").addEventListener("click",()=>loadMemory().catch(error=>notify(error.message,true)));
+$("#proposal-status-filter").addEventListener("change",()=>loadMemory().catch(error=>notify(error.message,true)));
+$("#memory-status-filter").addEventListener("change",()=>loadMemory().catch(error=>notify(error.message,true)));
 $("#refresh-security").addEventListener("click",()=>loadSecurity().catch(error=>notify(error.message,true)));
 $("#revoke-other-sessions").addEventListener("click",async()=>{
  if(!window.confirm("Sign out every other active browser session? This browser will remain signed in."))return;
