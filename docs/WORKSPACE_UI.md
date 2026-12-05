@@ -10,6 +10,8 @@ The FastAPI application serves a responsive single-page interface at \`/\` and s
 - Knowledge note creation, listing and lexical search.
 - Bounded TXT/Markdown document ingestion and source-chunk search.
 - Source navigation from document-library entries, search matches, prepared-context citations, and generated-answer citations. The viewer opens the exact indexed chunk, shows its character range, and maps overlapping PDF pages / DOCX paragraphs / table rows from stored parser provenance.
+- Open original PDF files in the browser viewer or download original DOCX files through an authenticated, hash-verified, no-store endpoint.
+- Explicit document deletion with confirmation. If memory references the document, the UI explains that memory text remains while source links are detached and audited.
 - Memory proposal review, explicit approval/rejection, approved memory archive/restore and lifecycle event inspection.
 - Responsive layouts for desktop and mobile, semantic headings/labels, keyboard focus indicators, live status announcements and reduced-motion handling.
 
@@ -23,4 +25,4 @@ The root page and static assets are exempt from API authentication only so the o
 
 ## Limitations
 
-This is an initial interface, not a complete product UI. Source navigation is chunk-based rather than a visual PDF/DOCX renderer; it does not provide original-file download, annotation, or page thumbnails. It has no account recovery, MFA, multi-user roles, session management UI, offline service worker, advanced editor, pagination controls, or formal WCAG conformance audit. Browser security still depends on the local machine and operator. Do not expose the API or UI to a LAN or public internet.
+This is an initial interface, not a complete product UI. The indexed source viewer is chunk/locator based; original PDF viewing uses the browser's built-in viewer and DOCX is downloaded, with no custom page thumbnails or annotation. It has no account recovery, MFA, multi-user roles, session management UI, offline service worker, advanced editor, pagination controls, or formal WCAG conformance audit. Browser security still depends on the local machine and operator. Do not expose the API or UI to a LAN or public internet.
