@@ -62,11 +62,11 @@ def _sandbox_command(source_path: Path, *, ocr_enabled: bool = False) -> list[st
         "--unshare-ipc",
         "--dir", "/runtime",
         "--ro-bind", str(prefix), "/runtime",
-        "--ro-bind", str(base_prefix), str(base_prefix),
         *(
             ["--ro-bind", "/usr", "/usr"]
             if ocr_enabled and base_prefix != Path("/usr") else []
         ),
+        "--ro-bind", str(base_prefix), str(base_prefix),
         *[
             argument
             for mount in (Path("/lib"), Path("/lib64"), Path("/usr/lib"))
@@ -150,6 +150,7 @@ def _validate_worker_result(
     if not isinstance(locators, list) or not locators or len(locators) > MAX_WORKER_LOCATORS:
         raise RuntimeError("Parser worker returned invalid source locators")
     previous_end = 0
+    has_ocr_locator = False
     for locator in locators:
         if not isinstance(locator, dict):
             raise TypeError("Parser worker returned an invalid source locator")
@@ -163,6 +164,9 @@ def _validate_worker_result(
             if type(page) is not int or not 1 <= page <= page_count:
                 raise RuntimeError("Parser worker returned an invalid PDF locator")
             if kind == "pdf_page_ocr":
+                has_ocr_locator = True
+                if value["parser"] != "pypdf+tesseract":
+                    raise RuntimeError("OCR locator does not match parser identity")
                 confidence = locator.get("ocr_confidence")
                 if (
                     locator.get("ocr_engine") != "tesseract"
