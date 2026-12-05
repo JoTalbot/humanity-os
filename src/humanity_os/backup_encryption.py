@@ -57,15 +57,14 @@ def encrypt_backup_file(source: str | Path, destination: str | Path, passphrase:
     encryptor.authenticate_additional_data(header)
     target_file = _open_new(target_path)
     try:
-        with target_file:
-            with source_path.open("rb") as source_file:
-                target_file.write(header)
-                while chunk := source_file.read(_CHUNK_BYTES):
-                    target_file.write(encryptor.update(chunk))
-                target_file.write(encryptor.finalize())
-                target_file.write(encryptor.tag)
-                target_file.flush()
-                os.fsync(target_file.fileno())
+        with target_file, source_path.open("rb") as source_file:
+            target_file.write(header)
+            while chunk := source_file.read(_CHUNK_BYTES):
+                target_file.write(encryptor.update(chunk))
+            target_file.write(encryptor.finalize())
+            target_file.write(encryptor.tag)
+            target_file.flush()
+            os.fsync(target_file.fileno())
         return target_path
     except Exception:
         target_path.unlink(missing_ok=True)
@@ -93,28 +92,28 @@ def decrypt_backup_file(source: str | Path, destination: str | Path, passphrase:
         nonce = header[salt_start + _SALT_BYTES :]
         source_file.seek(file_size - _TAG_BYTES)
         tag = source_file.read(_TAG_BYTES)
-        ciphertext_size = file_size - prefix_size - _TAG_BYTES
-        source_file.seek(prefix_size)
-        key = _derive_key(passphrase, salt)
-        decryptor = Cipher(algorithms.AES(key), modes.GCM(nonce, tag)).decryptor()
-        decryptor.authenticate_additional_data(header)
-        target_file = _open_new(target_path)
-        try:
-            with target_file:
-                remaining = ciphertext_size
-                while remaining:
-                    chunk = source_file.read(min(_CHUNK_BYTES, remaining))
-                    if not chunk:
-                        raise ValueError("Encrypted backup is truncated")
-                    remaining -= len(chunk)
-                    target_file.write(decryptor.update(chunk))
-                target_file.write(decryptor.finalize())
-                target_file.flush()
-                os.fsync(target_file.fileno())
-            return target_path
-        except InvalidTag as exc:
-            target_path.unlink(missing_ok=True)
-            raise ValueError("Backup authentication failed: wrong passphrase or damaged file") from exc
-        except Exception:
-            target_path.unlink(missing_ok=True)
-            raise
+    ciphertext_size = file_size - prefix_size - _TAG_BYTES
+    key = _derive_key(passphrase, salt)
+    decryptor = Cipher(algorithms.AES(key), modes.GCM(nonce, tag)).decryptor()
+    decryptor.authenticate_additional_data(header)
+    target_file = _open_new(target_path)
+    try:
+        with target_file, source_path.open("rb") as source_file:
+            source_file.seek(prefix_size)
+            remaining = ciphertext_size
+            while remaining:
+                chunk = source_file.read(min(_CHUNK_BYTES, remaining))
+                if not chunk:
+                    raise ValueError("Encrypted backup is truncated")
+                remaining -= len(chunk)
+                target_file.write(decryptor.update(chunk))
+            target_file.write(decryptor.finalize())
+            target_file.flush()
+            os.fsync(target_file.fileno())
+        return target_path
+    except InvalidTag as exc:
+        target_path.unlink(missing_ok=True)
+        raise ValueError("Backup authentication failed: wrong passphrase or damaged file") from exc
+    except Exception:
+        target_path.unlink(missing_ok=True)
+        raise
