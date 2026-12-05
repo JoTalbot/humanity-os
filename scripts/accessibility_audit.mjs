@@ -11,6 +11,10 @@ const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
 const failures = [];
 
 async function audit(label) {
+  await page.locator("#status-message").evaluate((element) => {
+    element.style.transition = "none";
+    if (element.classList.contains("visible")) element.style.opacity = "1";
+  });
   const result = await page.evaluate(async () => {
     const report = await axe.run(document, {
       runOnly: {
