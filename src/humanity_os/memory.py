@@ -205,7 +205,7 @@ class MemoryStore:
 
     @staticmethod
     def _encode_cursor(timestamp: str, record_id: str) -> str:
-        raw = f"{timestamp}|{record_id}".encode("utf-8")
+        raw = f"{timestamp}|{record_id}".encode()
         return base64.urlsafe_b64encode(raw).decode("ascii").rstrip("=")
 
     @staticmethod
