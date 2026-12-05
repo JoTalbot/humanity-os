@@ -1,4 +1,4 @@
-> **Status: DEFERRED by owner (2026-11-18).** This runbook is retained as reference documentation only. Do not execute or schedule this manual acceptance procedure during the current development phase. Backup/restore/import operator evidence is not a current development or release-readiness gate. The scenarios remain unvalidated, not passed. Resume this procedure only after a separate owner decision.
+> **Status: DEFERRED by owner (2026-11-18).** The broad manual product-acceptance procedure below remains reference documentation only; do not execute or schedule it during the current development phase. This deferral does not waive the narrower release gate for a disposable clean-Linux encrypted-backup restore and crash-recovery exercise, which is tracked in [Release Readiness](RELEASE_READINESS.md). The broad scenarios below remain unvalidated, not passed. Resume the full procedure only after a separate owner decision.
 
 # HUMANITY ONE 0.1 — Operator Acceptance Runbook
 
@@ -13,7 +13,7 @@ Record the date, OS and version, architecture, Python version (3.11+), install m
 For a candidate-branch acceptance run, clone the exact branch under test and record its commit SHA:
 
 ```bash
-git clone --branch fix/agent-lease-side-effects-audit --single-branch \
+git clone --branch docs/reconcile-document-intelligence-status --single-branch \
   https://github.com/JoTalbot/humanity-os.git
 cd humanity-os
 git rev-parse HEAD

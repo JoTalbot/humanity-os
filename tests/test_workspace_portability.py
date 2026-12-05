@@ -339,3 +339,127 @@ def test_backup_rejects_destination_on_active_database_or_sidecar(tmp_path, suff
         store.backup(str(database) + suffix)
 
     assert store.list()[0].title == "Protect active database"
+
+
+def test_authenticated_owner_journey_covers_workspace_and_portability(tmp_path):
+    """Exercise the complete local owner journey through the real ASGI boundary."""
+    from humanity_os.auth import AuthStore
+
+    database = tmp_path / "owner-journey.sqlite3"
+    AuthStore(database).set_owner_password("correct horse battery staple")
+    app = create_app(str(database))
+    client = TestClient(app, client=("127.0.0.1", 50000))
+
+    assert client.get("/v1/knowledge").status_code == 401
+    login = client.post("/auth/login", json={"password": "correct horse battery staple"})
+    assert login.status_code == 200
+    csrf = login.json()["csrf_token"]
+    assert client.cookies.get("humanity_session")
+    headers = {"X-CSRF-Token": csrf}
+
+    note = client.post(
+        "/v1/knowledge",
+        headers=headers,
+        json={
+            "kind": "observation",
+            "title": "Owner journey note",
+            "content": "Keep the workspace local and under owner control.",
+            "visibility": "private",
+        },
+    )
+    assert note.status_code == 201
+    assert note.json()["visibility"] == "private"
+
+    document = client.post(
+        "/v1/documents",
+        headers=headers,
+        json={
+            "filename": "observatory.txt",
+            "content": (
+                "The observatory archive states that the blue lantern was installed "
+                "in Kyiv in 2024 as part of the north entrance restoration."
+            ),
+        },
+    )
+    assert document.status_code == 201
+    source_document = document.json()
+    source_chunk = source_document["chunks"][0]
+
+    context = client.post(
+        "/v1/answers/context",
+        headers=headers,
+        json={"query": "blue lantern Kyiv", "max_chunks": 3, "max_context_chars": 2000},
+    )
+    assert context.status_code == 200
+    packet = context.json()
+    assert packet["status"] == "context_only"
+    assert packet["sources"]
+    assert packet["sources"][0]["document_id"] == source_document["id"]
+    assert packet["manifest_sha256"]
+
+    proposal = client.post(
+        "/v1/memory/proposals",
+        headers=headers,
+        json={
+            "title": "Blue lantern installation",
+            "content": "The observatory archive records the blue lantern installation in Kyiv in 2024.",
+            "rationale": "A durable fact explicitly selected by the owner.",
+            "source_document_id": source_document["id"],
+            "source_chunk_id": source_chunk["id"],
+        },
+    )
+    assert proposal.status_code == 201
+    proposal_id = proposal.json()["id"]
+    assert proposal.json()["status"] == "pending_review"
+    assert client.get("/v1/memories").json()["items"] == []
+
+    approved = client.post(
+        f"/v1/memory/proposals/{proposal_id}/approve", headers=headers
+    )
+    assert approved.status_code == 201
+    memory_id = approved.json()["id"]
+    assert approved.json()["status"] == "active"
+
+    archived = client.post(f"/v1/memories/{memory_id}/archive", headers=headers)
+    assert archived.status_code == 200
+    assert archived.json()["status"] == "archived"
+    restored = client.post(f"/v1/memories/{memory_id}/restore", headers=headers)
+    assert restored.status_code == 200
+    assert restored.json()["status"] == "active"
+
+    capabilities = client.get("/v1/models/capabilities")
+    assert capabilities.status_code == 200
+    assert capabilities.json()["provider_configured"] is False
+    no_provider = client.post(
+        "/v1/documents/answer",
+        headers=headers,
+        json={"query": "blue lantern Kyiv", "allow_provider_processing": True},
+    )
+    assert no_provider.status_code == 503
+
+    exported = client.get("/v1/workspace/export")
+    assert exported.status_code == 200
+    assert exported.headers["cache-control"] == "no-store"
+    workspace = exported.json()
+    assert workspace["schema_version"] == "1.5.0"
+    assert len(workspace["tables"]["knowledge"]) == 1
+    assert len(workspace["tables"]["documents"]) == 1
+    assert len(workspace["tables"]["document_sources"]) == 0
+    assert len(workspace["tables"]["memory_proposals"]) == 1
+    assert len(workspace["tables"]["memory_items"]) == 1
+    assert {event["event_type"] for event in workspace["tables"]["memory_events"]} >= {
+        "proposal_created",
+        "proposal_approved",
+        "memory_archived",
+        "memory_restored",
+    }
+    exported_text = json.dumps(workspace, ensure_ascii=False)
+    assert "correct horse battery staple" not in exported_text
+    assert csrf not in exported_text
+    assert client.cookies.get("humanity_session") not in exported_text
+    assert "owner_identity" not in workspace["tables"]
+    assert "auth_sessions" not in workspace["tables"]
+    assert "auth_login_limits" not in workspace["tables"]
+
+    assert client.post("/auth/logout", headers=headers).status_code == 204
+    assert client.get("/v1/knowledge").status_code == 401

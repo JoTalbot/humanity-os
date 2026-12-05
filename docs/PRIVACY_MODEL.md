@@ -21,7 +21,7 @@ The project's mission and humanity-ownership direction do not establish a legal 
 
 ## Data flow boundaries
 
-- The 0.1 application does not upload workspace content to a HUMANITY OS cloud service. Document ingestion is limited to bounded UTF-8 text and Markdown; it does not fetch URLs, execute Markdown/HTML, or call model providers.
+- The 0.1 application does not upload workspace content to a HUMANITY OS cloud service. Document ingestion accepts bounded UTF-8 text/Markdown and bounded PDF/DOCX binaries; parsing is isolated locally. It does not fetch URLs or execute Markdown/HTML. Model-provider processing remains disabled unless a provider is explicitly injected and an individual request opts in.
 - The authenticated `/v1/answers/context` endpoint assembles bounded evidence from local chunks only. The `/v1/answers/validate` endpoint compares cited excerpts with the local source records; it does not persist answer text or assert semantic correctness. It returns source IDs, hashes and offsets; it does not call a model, persist prompts, or write memory. Retrieved text is untrusted data and may contain prompt injection. See [ANSWER_CONTEXT.md](ANSWER_CONTEXT.md).
 - Memory proposals are not durable memory. Only a separate authenticated owner approval request creates an active memory item; model generation and document retrieval have no approval path. See [EXPLICIT_MEMORY.md](EXPLICIT_MEMORY.md).
 - The model gateway contract is present, but no provider is configured by default and no network-backed provider is included. Any future provider connection must be explicit, documented, opt-in, and disclose the exact data sent. See [MODEL_GATEWAY.md](MODEL_GATEWAY.md).
@@ -33,7 +33,7 @@ The project's mission and humanity-ownership direction do not establish a legal 
 
 ## Export and import
 
-The versioned workspace export schema 1.3.0 contains domain records, provenance, text/Markdown document content and chunks, pending memory proposals, approved memory and lifecycle events, Agent Runtime run/event metadata, append-only history, reasoning records and security audit metadata. Exports from schemas 1.0.0–1.2.0 remain importable. Document text is included in plaintext and must be protected like other private workspace content. It excludes owner identity/password hashes, session and CSRF hashes, login throttling buckets, environment bearer tokens, derived indexes and SQLite implementation metadata.
+The versioned workspace export schema 1.5.0 contains domain records, provenance, text/Markdown content, extracted PDF/DOCX text and chunks, original binary bytes, parser metadata and source locators, pending memory proposals, approved memory and lifecycle events, Agent Runtime run/event metadata, append-only history, reasoning records and security audit metadata. Exports from schemas 1.0.0–1.4.0 remain importable. All source content is included in plaintext and must be protected like other private workspace content. SQLite backups can additionally be wrapped in a password-derived AES-256-GCM envelope using scrypt; the passphrase is not stored or recoverable by the application. Encrypted backup authentication detects wrong passphrases and file modification. Encrypted restore also writes an authenticated encrypted pre-restore safety backup before replacing the active database. It excludes owner identity/password hashes, session and CSRF hashes, login throttling buckets, environment bearer tokens, derived indexes and SQLite implementation metadata.
 
 The export's SHA-256 digest detects accidental modification; it is not a signature, encryption, identity proof or authenticity guarantee. Anyone with access to an export can read its included personal content. Store exports encrypted and restrict access.
 
@@ -41,9 +41,9 @@ Portable import validates the version, exact table set, table columns, row shape
 
 ## Deletion and retention
 
-Workspace deletion is an offline CLI operation requiring explicit confirmation and a verified pre-deletion safety backup. The service must be stopped. The command removes the active SQLite database and its WAL/SHM sidecars after checkpointing the WAL.
+Workspace deletion is an offline CLI operation requiring explicit confirmation and a verified pre-deletion safety backup. The service must be stopped. The command removes the active SQLite database and its WAL/SHM sidecars after checkpointing the WAL. Authenticated per-document deletion removes the active document text, chunks, and original binary; when approved/pending memory cites a document, the owner must explicitly confirm provenance detachment, which preserves memory content and records an append-only event.
 
-This is not total erasure. The safety backup is deliberately retained, and portable exports, copied databases, snapshots, provider backups, host logs and storage-media remnants are outside the application's deletion boundary. See [DATA_RETENTION.md](DATA_RETENTION.md) for operator guidance. 0.1 does not enforce automatic retention expiry or cryptographic erasure.
+This is not total erasure. The safety backup is deliberately retained, and portable exports, copied databases, snapshots, provider backups, host logs and storage-media remnants are outside the application's deletion boundary. Per-record knowledge deletion also retains immutable revision snapshots by design; use full workspace deletion when the intended operation is removal of the entire active local dataset. See [DATA_RETENTION.md](DATA_RETENTION.md) for operator guidance. 0.1 does not enforce automatic retention expiry or cryptographic erasure.
 
 ## User rights and governance limitations
 

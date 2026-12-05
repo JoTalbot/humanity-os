@@ -20,13 +20,13 @@ This policy describes what the local prototype retains and what its export and d
 
 For a single-owner local node, the suggested starting policy is:
 
-- Keep routine encrypted backups for 30 days.
+- Keep routine encrypted backups for 30 days. HUMANITY OS supports password-encrypted SQLite backup files; keep the passphrase separately in a trusted password manager.
 - Keep at least one verified offline backup while the workspace is in active use.
 - Keep a pre-import or pre-deletion safety backup until the owner has verified the resulting state and explicitly decides whether to retain or delete that recovery copy.
 - Remove obsolete portable exports and backups manually after confirming that another required recovery copy exists.
 - Review external snapshots and provider retention separately; deleting the active database does not delete those copies.
 
-These are recommendations, not enforced defaults. HUMANITY OS 0.1 performs no automatic backup expiry or retention-based deletion.
+These are recommendations, not enforced defaults. HUMANITY OS 0.1 performs no automatic backup expiry or retention-based deletion. Use `humanity-os --encrypted-backup-to PATH` to create an authenticated encrypted backup and `--verify-encrypted-backup PATH` to authenticate and validate it. The passphrase is not recoverable by the application. Encrypted restore creates an encrypted pre-restore safety backup at the supplied `--safety-backup` path before replacing the active database.
 
 ## Deletion boundaries
 
@@ -40,10 +40,14 @@ The project does not claim cryptographic erasure, physical-media sanitization or
 
 A future release may add a reviewed retention configuration and auditable backup inventory. Automatic deletion must not be introduced until retention defaults, recovery guarantees, backup discovery and owner approval behavior have explicit contracts and tests.
 
-## Document content
+## Document content and deletion
 
-Text and Markdown document originals and extracted chunks are stored in the active SQLite database and included in portable workspace exports (schema 1.3.0). Export files and safety backups therefore contain the full document text. The current prototype has no per-document deletion or automatic retention expiry; protect and dispose of the database, exports and backups as sensitive personal data.
+Text/Markdown content, extracted PDF/DOCX text and chunks, parser locators, and retained PDF/DOCX originals are stored in the active SQLite database and included in portable workspace exports (schema 1.5.0). Export files and safety backups therefore contain full source material.
+
+The authenticated `DELETE /v1/documents/{document_id}` operation removes the document, its chunks, and its retained original binary from the active workspace transactionally. A knowledge-record DELETE remains a different operation: immutable revision snapshots are retained, and a record referenced by a conflict cannot be deleted until that conflict is resolved. If pending or approved memory references the document, deletion is refused by default. The owner must explicitly pass `detach_memory_sources=true`; this preserves the memory text, clears its document/chunk citation fields, and appends a `source_detached` event to memory history. The detachment event is portable and does not imply that the source still exists.
+
+Deletion affects only the active workspace database. Existing JSON exports, SQLite backups, copied databases, snapshots, and storage-media remnants are not erased. This is not cryptographic erasure. No automatic document retention expiry is implemented; protect and dispose of all copies as sensitive personal data.
 
 ## Explicit memory
 
-Pending memory proposals, approved memory items and append-only lifecycle events are stored in the local SQLite database and included in workspace exports (schema 1.3.0). Archiving changes visibility in the memory lifecycle but does not erase content or event history. The current prototype has no memory deletion or automatic expiry workflow.
+Pending memory proposals, approved memory items and append-only lifecycle events are stored in the local SQLite database and included in workspace exports (schema 1.5.0). Archiving changes visibility in the memory lifecycle but does not erase content or event history. Document-source detachment is separately audited and preserves memory text. The current prototype has no independent memory-item deletion or automatic expiry workflow.

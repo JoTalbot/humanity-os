@@ -11,6 +11,22 @@ from humanity_os.documents import CHUNK_SIZE, DocumentStore
 from humanity_os.store import KnowledgeStore
 
 
+@pytest.fixture(autouse=True)
+def use_in_process_parser_for_document_store_contract_tests(monkeypatch):
+    """Keep persistence tests independent of host bubblewrap availability.
+
+    The worker boundary and fail-closed behavior are covered in
+    test_document_parser_isolation.py; these tests focus on storage semantics.
+    """
+    from humanity_os import document_parsers, documents
+
+    monkeypatch.setattr(
+        documents, "parse_document_isolated",
+        lambda filename, data, *, ocr_enabled=False: document_parsers.parse_document(filename, data),
+    )
+
+
+
 def test_text_document_is_chunked_with_exact_source_offsets(tmp_path):
     database = tmp_path / "workspace.sqlite3"
     store = DocumentStore(database)
@@ -145,6 +161,98 @@ def test_document_api_is_authenticated_by_default_and_supports_search(tmp_path):
     assert client.post(
         "/v1/documents", json={"filename": "scan.pdf", "content": "binary omitted"}
     ).status_code == 422
+
+
+
+def test_pdf_upload_ocr_is_explicit_and_persists_page_confidence(tmp_path, monkeypatch):
+    from humanity_os import documents
+    from humanity_os.document_parsers import PARSER_VERSION, ParsedDocument
+
+    calls = []
+
+    def fake_parser(filename, data, *, ocr_enabled=False):
+        calls.append(ocr_enabled)
+        parser = "pypdf+tesseract" if ocr_enabled else "pypdf"
+        text = "[Page 1]\\nOCR evidence." if ocr_enabled else "[Page 1]\\nNative evidence."
+        locator = {
+            "kind": "pdf_page_ocr" if ocr_enabled else "pdf_page",
+            "page": 1,
+            "start_offset": 0,
+            "end_offset": len(text),
+        }
+        if ocr_enabled:
+            locator.update({
+                "ocr_engine": "tesseract",
+                "ocr_renderer": "pdfium",
+                "ocr_languages": "eng+ukr",
+                "ocr_confidence": 91.25,
+            })
+        return ParsedDocument(
+            filename=filename,
+            media_type="application/pdf",
+            text=text,
+            source_sha256=hashlib.sha256(data).hexdigest(),
+            parser=parser,
+            parser_version=PARSER_VERSION,
+            page_count=1,
+            source_locators=[locator],
+        )
+
+    monkeypatch.setattr(documents, "parse_document_isolated", fake_parser)
+    client = TestClient(
+        create_app(str(tmp_path / "ocr.sqlite3"), allow_unauthenticated_local=True),
+        client=("127.0.0.1", 50000),
+    )
+    response = client.post(
+        "/v1/documents/file",
+        params={"filename": "scan.pdf", "ocr": "true"},
+        content=b"%PDF-1.7 fake",
+        headers={"Content-Type": "application/pdf"},
+    )
+    assert response.status_code == 201, response.text
+    assert calls == [True]
+    source = response.json()["source"]
+    assert source["parser"] == "pypdf+tesseract"
+    assert source["source_locators"][0]["page"] == 1
+    assert source["source_locators"][0]["ocr_confidence"] == 91.25
+
+
+def test_pdf_upload_ocr_defaults_to_disabled(tmp_path, monkeypatch):
+    from humanity_os import documents
+    from humanity_os.document_parsers import PARSER_VERSION, ParsedDocument
+
+    calls = []
+
+    def fake_parser(filename, data, *, ocr_enabled=False):
+        calls.append(ocr_enabled)
+        text = "[Page 1]\\nNative PDF text."
+        return ParsedDocument(
+            filename=filename,
+            media_type="application/pdf",
+            text=text,
+            source_sha256=hashlib.sha256(data).hexdigest(),
+            parser="pypdf",
+            parser_version=PARSER_VERSION,
+            page_count=1,
+            source_locators=[{
+                "kind": "pdf_page", "page": 1,
+                "start_offset": 0, "end_offset": len(text),
+            }],
+        )
+
+    monkeypatch.setattr(documents, "parse_document_isolated", fake_parser)
+    client = TestClient(
+        create_app(str(tmp_path / "no-ocr.sqlite3"), allow_unauthenticated_local=True),
+        client=("127.0.0.1", 50000),
+    )
+    response = client.post(
+        "/v1/documents/file",
+        params={"filename": "native.pdf"},
+        content=b"%PDF-1.7 fake",
+        headers={"Content-Type": "application/pdf"},
+    )
+    assert response.status_code == 201, response.text
+    assert calls == [False]
 
 
 def test_workspace_export_and_import_round_trip_document_content(tmp_path):
@@ -378,3 +486,196 @@ def test_schema_1_4_binary_export_import_defaults_missing_locators(tmp_path):
     imported = DocumentStore(target).get(created["id"])
     assert imported["source"]["source_locators"] == []
     assert base64.b64decode(exported["tables"]["document_sources"][0]["source_bytes_base64"]) == binary
+
+
+def test_binary_parser_runtime_failure_leaves_database_empty(tmp_path, monkeypatch):
+    from humanity_os import documents
+
+    def fail_closed(filename, data, *, ocr_enabled=False):
+        raise RuntimeError("sandbox unavailable")
+
+    monkeypatch.setattr(documents, "parse_document_isolated", fail_closed)
+    store = DocumentStore(tmp_path / "parser-failure.sqlite3")
+    with pytest.raises(RuntimeError, match="sandbox unavailable"):
+        store.create_binary("source.pdf", b"%PDF-1.7", "application/pdf")
+    with store._connect() as connection:
+        assert connection.execute("SELECT COUNT(*) FROM documents").fetchone()[0] == 0
+        assert connection.execute("SELECT COUNT(*) FROM document_chunks").fetchone()[0] == 0
+        assert connection.execute("SELECT COUNT(*) FROM document_sources").fetchone()[0] == 0
+
+
+def test_binary_endpoint_returns_503_when_sandbox_is_unavailable(tmp_path, monkeypatch):
+    from humanity_os import documents
+
+    def fail_closed(filename, data, *, ocr_enabled=False):
+        raise RuntimeError("Binary document parsing is disabled: install bubblewrap")
+
+    monkeypatch.setattr(documents, "parse_document_isolated", fail_closed)
+    client = TestClient(
+        create_app(str(tmp_path / "sandbox-unavailable.sqlite3"), allow_unauthenticated_local=True),
+        client=("127.0.0.1", 50000),
+    )
+    response = client.post(
+        "/v1/documents/file",
+        params={"filename": "source.pdf"},
+        content=b"%PDF-1.7",
+        headers={"Content-Type": "application/pdf"},
+    )
+    assert response.status_code == 503
+    assert "bubblewrap" in response.json()["detail"]
+
+
+def test_original_binary_source_is_verified_and_served_with_safe_disposition(tmp_path):
+    import base64
+    import hashlib
+    import io
+
+    from docx import Document
+
+    database = tmp_path / "originals.sqlite3"
+    store = DocumentStore(database)
+    pdf_bytes = b"%PDF-1.7\\nsource fixture"
+    pdf = store.create("source.txt", "PDF source fixture")
+    with store._connect() as connection:
+        connection.execute("UPDATE documents SET filename = 'source.pdf' WHERE id = ?", (pdf["id"],))
+        connection.execute(
+            """INSERT INTO document_sources(
+                document_id, source_sha256, media_type, parser, parser_version,
+                page_count, source_bytes_base64, source_locators_json
+            ) VALUES (?, ?, 'application/pdf', 'test-fixture', '1', 1, ?, '[]')""",
+            (
+                pdf["id"],
+                hashlib.sha256(pdf_bytes).hexdigest(),
+                base64.b64encode(pdf_bytes).decode("ascii"),
+            ),
+        )
+
+    docx_output = io.BytesIO()
+    word = Document()
+    word.add_paragraph("Original Word document.")
+    word.save(docx_output)
+    docx_bytes = docx_output.getvalue()
+    docx = store.create_binary(
+        "source.docx",
+        docx_bytes,
+        "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    )
+
+    client = TestClient(
+        create_app(str(database), allow_unauthenticated_local=True),
+        client=("127.0.0.1", 50000),
+    )
+    pdf_response = client.get(f"/v1/documents/{pdf['id']}/source")
+    assert pdf_response.status_code == 200
+    assert pdf_response.content == pdf_bytes
+    assert pdf_response.headers["content-type"] == "application/pdf"
+    assert pdf_response.headers["content-disposition"].startswith("inline;")
+    assert pdf_response.headers["x-content-type-options"] == "nosniff"
+    assert pdf_response.headers["cache-control"] == "no-store"
+
+    docx_response = client.get(f"/v1/documents/{docx['id']}/source")
+    assert docx_response.status_code == 200
+    assert docx_response.content == docx_bytes
+    assert docx_response.headers["content-disposition"].startswith("attachment;")
+
+    with store._connect() as connection:
+        connection.execute(
+            "UPDATE document_sources SET source_bytes_base64 = ? WHERE document_id = ?",
+            ("bm90LXRoZS1vcmlnaW5hbA==", pdf["id"]),
+        )
+    corrupted = client.get(f"/v1/documents/{pdf['id']}/source")
+    assert corrupted.status_code == 500
+    assert "integrity" in corrupted.json()["detail"].lower()
+
+
+def test_document_delete_removes_text_chunks_and_original_binary(tmp_path):
+    import io
+
+    from docx import Document
+
+    database = tmp_path / "delete-document.sqlite3"
+    store = DocumentStore(database)
+    output = io.BytesIO()
+    word = Document()
+    word.add_paragraph("Delete this original document.")
+    word.save(output)
+    created = store.create_binary(
+        "delete.docx",
+        output.getvalue(),
+        "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    )
+    client = TestClient(
+        create_app(str(database), allow_unauthenticated_local=True),
+        client=("127.0.0.1", 50000),
+    )
+
+    deleted = client.delete(f"/v1/documents/{created['id']}")
+    assert deleted.status_code == 204
+    assert client.get(f"/v1/documents/{created['id']}").status_code == 404
+    assert client.get(f"/v1/documents/{created['id']}/source").status_code == 404
+    assert client.post(
+        "/v1/documents/search", json={"query": "Delete original"}
+    ).json()["items"] == []
+    with store._connect() as connection:
+        assert connection.execute("SELECT COUNT(*) FROM documents").fetchone()[0] == 0
+        assert connection.execute("SELECT COUNT(*) FROM document_chunks").fetchone()[0] == 0
+        assert connection.execute("SELECT COUNT(*) FROM document_sources").fetchone()[0] == 0
+
+
+def test_document_delete_requires_explicit_memory_source_detachment_and_exports_event(tmp_path):
+    database = tmp_path / "detach-document.sqlite3"
+    app = create_app(str(database), allow_unauthenticated_local=True)
+    client = TestClient(app, client=("127.0.0.1", 50000))
+    document = client.post(
+        "/v1/documents",
+        json={"filename": "linked.txt", "content": "A source used by durable memory."},
+    ).json()
+    chunk_id = document["chunks"][0]["id"]
+    proposal = client.post(
+        "/v1/memory/proposals",
+        json={
+            "title": "Linked memory",
+            "content": "A durable memory supported by a local document.",
+            "rationale": "Preserve the owner-approved knowledge.",
+            "source_document_id": document["id"],
+            "source_chunk_id": chunk_id,
+        },
+    ).json()
+    memory = client.post(f"/v1/memory/proposals/{proposal['id']}/approve").json()
+
+    refused = client.delete(f"/v1/documents/{document['id']}")
+    assert refused.status_code == 409
+    assert client.get(f"/v1/documents/{document['id']}").status_code == 200
+
+    deleted = client.delete(
+        f"/v1/documents/{document['id']}?detach_memory_sources=true"
+    )
+    assert deleted.status_code == 204
+    detached_proposal = client.get(
+        f"/v1/memory/proposals/{proposal['id']}"
+    ).json()
+    detached_memory = client.get(f"/v1/memories/{memory['id']}").json()
+    assert detached_proposal["source_document_id"] is None
+    assert detached_proposal["source_chunk_id"] is None
+    assert detached_memory["source_document_id"] is None
+    assert detached_memory["source_chunk_id"] is None
+
+    events = client.get("/v1/memory/events", params={"proposal_id": proposal["id"]}).json()["items"]
+    detachment = [event for event in events if event["event_type"] == "source_detached"]
+    assert len(detachment) == 1
+    details = json.loads(detachment[0]["details"])
+    assert details["document_id"] == document["id"]
+    assert chunk_id in details["source_chunk_ids"]
+
+    exported = KnowledgeStore(database).export_workspace()
+    export_path = tmp_path / "detached-workspace.json"
+    export_path.write_text(json.dumps(exported, ensure_ascii=False), encoding="utf-8")
+    target = tmp_path / "imported.sqlite3"
+    KnowledgeStore(target).import_workspace(export_path, tmp_path / "pre-import.sqlite3")
+    imported_app = create_app(str(target), allow_unauthenticated_local=True)
+    imported_client = TestClient(imported_app, client=("127.0.0.1", 50000))
+    imported_events = imported_client.get(
+        "/v1/memory/events", params={"proposal_id": proposal["id"]}
+    ).json()["items"]
+    assert any(event["event_type"] == "source_detached" for event in imported_events)
+    assert imported_client.get(f"/v1/documents/{document['id']}").status_code == 404

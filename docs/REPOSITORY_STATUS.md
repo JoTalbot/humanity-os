@@ -1,40 +1,51 @@
-# Repository status — 2026-12-02
+# Repository status — 2026-12-05
 
 ## Current source of truth
 
-- Repository: `JoTalbot/humanity-os`
-- Active development branch: `main`
-- Latest CI configuration commit: `dab8181dea6bef3879e56257525d9ceae06a3a1c` — `ci: update GitHub Actions to v7` (`actions/checkout@v7`, `actions/setup-python@v7`).
-- Latest repository-status documentation commit: `8fa254a3023f716ca7d18804d6052ab7a592ac16`.
-- The repository status note was added in `7a8f0fb66c1a5b66428e6417ef7ad8ad92f03b6f`; README links to it.
-- Latest feature-code commit in this inspection: `4610d7092f622562bfa9721feb0c6dad4650ebe0` — `fix: remove redundant lint suppression`, changing only `src/humanity_os/agent_runtime.py`.
-- Earlier main commits include `071f870` (CI lint fixes), `44e302e` (preserve HUMANITY ONE feature-branch history), and `33b4f08` (integrate the HUMANITY ONE 0.1 candidate).
+- Repository: `JoTalbot/humanity-os`.
+- Active integration candidate: [PR #35](https://github.com/JoTalbot/humanity-os/pull/35), branch `docs/reconcile-document-intelligence-status`, base `main`.
+- Current candidate HEAD: `71d92dc8583c147846017fe4bc874d045eb6667a` on `docs/reconcile-document-intelligence-status`.
+- Candidate is **179 commits ahead / 0 behind** `main`; compare status is `ahead`, with merge base `bb631d130ea6f9b75f77bab94fd48ac861142038`.
+- `main` remains unchanged at `bb631d130ea6f9b75f77bab94fd48ac861142038`.
+- PR #35 is open and GitHub reports it mergeable; it is not merged. No merge, tag, public release, publication, or deployment has been performed.
+- Exact-current-HEAD CI: [push run](https://github.com/JoTalbot/humanity-os/actions/runs/47560196410) and [PR run](https://github.com/JoTalbot/humanity-os/actions/runs/47560201700), both successful. The quality job completed Ruff, Node syntax validation, pytest, pip-audit, wheel/sdist build, distribution-content verification, and clean-virtual-environment package smoke tests.
 
-## Branch and pull-request inventory
+## Readiness
 
-The latest GitHub branch search returned 19 branches: `main` plus 18 other refs. A fresh compare against `main` found 17 branches with zero unique commits (they are strictly behind). The two Dependabot branches each contain one workflow-only change: `actions/checkout@v7` or `actions/setup-python@v7`. Both changes have now been applied together on `main` in `dab8181`. Their PRs #31 and #30 were closed as redundant, not merged. The GitHub connector available in this session exposes branch search and ref update but no branch-delete operation, so the 18 stale refs still exist and the user's goal of physically leaving only `main` is not yet complete.
+**Engineering readiness: 90%. Final public release readiness: blocked.**
 
-Dependabot PRs #31 (`actions/checkout` 4 → 7) and #30 (`actions/setup-python` 5 → 7) are now closed because both updates were applied directly to `main`. The former HUMANITY ONE integration PR #29 is no longer open; its candidate was integrated into `main` in commit `33b4f08`.
+The 75% and 90% engineering milestones have been reached on the candidate branch. The latest exact-HEAD CI reports **276 tests passed, 1 warning**, Ruff and JavaScript syntax checks passed, pip-audit found no known vulnerabilities, wheel and source distribution builds passed, distribution contents were verified, and a clean-virtual-environment package/CLI/UI smoke test passed.
 
-## Validation evidence
+The 90% figure is an engineering milestone estimate, not a claim that the product is legally cleared, validated on representative private scans, accessibility-certified, or ready for public distribution.
 
-- GitHub reports no combined commit status checks and no workflow runs for the latest `main` commit `dab8181` at the time of inspection.
-- No workflow run is associated with this exact commit yet.
-- This is not evidence of a passing or failing test suite. The exact current HEAD has no verified CI result in this inspection.
-- Follow the milestone-based policy in [DEVELOPMENT_CADENCE.md](DEVELOPMENT_CADENCE.md): avoid routine full-suite runs after every small change; run focused checks for completed feature batches and full CI at the release-candidate milestone.
-- Manual operator acceptance remains deferred/unvalidated and is not a current development gate.
+## Completed engineering work
 
-## Product state and next engineering priorities
+- Single-owner local workspace with Argon2id authentication, opaque sessions, CSRF protection, login throttling, loopback-only API enforcement, session inventory/revocation, and password rotation.
+- Workspace portability, integrity checks, provenance/history handling, explicit owner-controlled memory lifecycle, and constrained local Agent Runtime.
+- Bounded PDF/DOCX parsing in a no-network Linux bubblewrap worker; optional PDFium/Tesseract OCR is opt-in and isolated.
+- Document-original retrieval with SHA-256 verification, transactional document deletion, explicit memory-source detachment, and append-only audit history.
+- Offline OCR evaluator with Unicode normalization, per-page CER/WER, per-language reporting, manifest path containment, and resource bounds.
+- Generated English OCR fixture threshold test. This proves the pipeline and evaluator execute; it is not representative real-scanner validation.
+- Automated accessibility smoke tests for labels, landmarks, unique IDs, named buttons, focus styling, and reduced motion. These do not constitute a formal WCAG audit.
+- Password-encrypted SQLite backup create/verify/restore using scrypt and AES-256-GCM. Encrypted restore creates an encrypted pre-restore safety copy; wrong passphrases and tampering fail closed. A regression confirms that an authenticated but invalid SQLite payload cannot replace the active workspace and that the encrypted safety copy remains recoverable.
+- Tag-triggered release workflow checks version/tag agreement, a real license file and resolved metadata, tag ancestry on `main`, full quality/security gates, distributions, Twine validation, and SHA-256 checksums before GitHub Release publication.
 
-HUMANITY ONE currently has a local-first knowledge workspace, source-aware TXT/Markdown document ingestion, explicit memory approval, bounded reasoning, a constrained one-tool local agent runtime, and a provider-neutral gateway/answer boundary. The default app has no configured model provider and makes no outbound model calls.
+## Final release gates
 
-The next work should be sequenced around concrete product gaps rather than broadening autonomy prematurely:
+1. **License and governance decision:** `LICENSE-DECISION.md` explicitly says no license is asserted. There is no `LICENSE` file and `pyproject.toml` still has placeholder license metadata. Code, documentation/specification licensing, contributor rights, trademarks, stewardship, and governance require an explicit owner decision and appropriate legal/IP review. The release workflow intentionally blocks publication until this is resolved.
+2. **Real-world OCR evidence:** a private, representative English/Ukrainian corpus with human-checked page transcripts is required. Run `humanity-os-ocr-eval`, review critical fields, and record device/scan conditions and per-language results. No such corpus is present in the repository or CI.
+3. **Accessibility conformance:** choose a formal target (WCAG 2.2 AA is a reasonable starting point) and complete a manual/assistive-technology audit. Current smoke tests are not certification.
+4. **Operational recovery evidence:** execute a clean Linux restore and crash-recovery exercise with disposable data on the supported runtime. CI tests cover backup/restore logic, but do not replace an operator recovery exercise.
+5. **Integration and publication:** after the preceding gates are resolved, review and merge PR #35, tag a commit on `main` matching `pyproject.toml`, and require the release workflow to pass. No tag or release currently exists.
 
-1. **Document formats:** define a separate, bounded PDF/DOCX ingestion design (parser selection, file-size/page limits, decompression/resource limits, text extraction provenance, and malformed-file behavior) before implementation. OCR remains a separate later decision.
-2. **Provider activation:** keep provider adapters disabled until owner-facing disclosure, data classification, secret injection, retention terms, timeouts, and explicit opt-in are implemented and documented.
-3. **Workspace usability:** improve source navigation and document review in the local UI without weakening the loopback-only or authentication boundaries.
-4. **Repository hygiene:** remove the 19 stale refs once a branch-delete-capable GitHub operation is available; all unique code/workflow changes found in the branch comparison have already been carried into `main`. Do not force-push or rewrite history as a shortcut.
+## Product boundary for 0.1
 
-## Current limits
+- Single-owner, local-only workspace; loopback-only API. No external provider is configured by default.
+- Linux is the supported runtime for isolated PDF/DOCX/OCR parsing; bubblewrap is required and unsupported hosts fail closed.
+- MFA, multi-user isolation, remote password recovery, remote deployment, and external provider activation are outside the 0.1 scope.
+- Backup passphrases are owner-held and cannot be recovered by HUMANITY OS. Store them separately in a trusted password manager.
+- Manual operator acceptance remains deferred by owner and is not treated as a routine development gate; the clean restore/crash-recovery evidence above remains a release-readiness gate.
 
-This remains a single-owner, loopback-only local prototype. It is not a multi-user or production deployment. PDF/DOCX parsing, OCR, production model adapters, account recovery, MFA, multi-tenant isolation, remote deployment hardening, and ratified governance are not implemented. Provenance checks do not prove semantic entailment or factual truth.
+## Release decision
+
+The **90% engineering milestone is complete**. The final public release is **not ready**. Licensing/governance, representative OCR validation, formal accessibility conformance, and operational recovery evidence remain substantive gates. Do not add a placeholder license, fabricate OCR evidence, or claim a certification to make the release workflow green.

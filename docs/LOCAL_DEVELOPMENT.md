@@ -44,6 +44,17 @@ Generate a cryptographically random 256-bit token with `humanity-os --generate-a
 
 Authentication is fail-closed by default: if neither an owner password nor a bearer token is configured, every protected route returns `401`; `/health` remains available to loopback clients. Configure the owner password locally with the CLI before using the API. Once an owner password is set, protected routes require a valid owner session or configured bearer token. Cookie-authenticated state-changing requests require a valid CSRF token. The `allow_unauthenticated_local=True` app-factory option exists only for isolated automated tests and must never be enabled in a deployed service.
 
+## Isolated PDF/DOCX parsing
+
+Binary document parsing requires Linux and bubblewrap. On Debian/Ubuntu install it with:
+
+```bash
+sudo apt-get update
+sudo apt-get install -y bubblewrap tesseract-ocr tesseract-ocr-ukr fonts-dejavu-core
+```
+
+The worker fails closed if bubblewrap or the required namespaces are unavailable. Explicit OCR (`?ocr=true`) additionally requires Tesseract with English and Ukrainian language data at `/usr/share/tesseract-ocr/5/tessdata`; PDFium and Pillow are installed by the `documents` and `dev` extras. It runs with a private network/PID namespace, read-only runtime/application filesystem, hidden host home directories, no capabilities, and OS CPU/address-space/file/descriptor/process limits. The parent enforces a 15-second timeout and validates the bounded worker response before opening the SQLite transaction. On unsupported platforms, text/Markdown ingestion remains available but PDF/DOCX ingestion returns HTTP 503. Do not replace this behavior with an in-process fallback.
+
 ## SQLite backup
 
 Create and verify a consistent snapshot:
@@ -83,7 +94,7 @@ pip-audit
 
 ## Portable workspace export and deletion
 
-The full export endpoint is `GET /v1/workspace/export`. It is protected by the normal owner-session or bearer-token boundary and returns format `humanity-os-workspace`, schema version `1.3.0`, a UTC export timestamp and a SHA-256 digest over the canonical document before the integrity block is added. The export includes domain tables and security audit metadata. It intentionally excludes owner password hashes, active session/CSRF token hashes, login-throttling buckets, environment bearer tokens, SQLite internals and derived indexes. Do not treat the legacy knowledge-only export as a complete workspace export.
+The full export endpoint is `GET /v1/workspace/export`. It is protected by the normal owner-session or bearer-token boundary and returns format `humanity-os-workspace`, schema version `1.5.0`, a UTC export timestamp and a SHA-256 digest over the canonical document before the integrity block is added. The export includes domain tables and security audit metadata. It intentionally excludes owner password hashes, active session/CSRF token hashes, login-throttling buckets, environment bearer tokens, SQLite internals and derived indexes. Do not treat the legacy knowledge-only export as a complete workspace export.
 
 Create a portable export from the machine running the service:
 
@@ -118,3 +129,28 @@ The command creates and verifies a separate non-overwriting SQLite safety backup
 Full CI is intentionally not run after every feature-branch push. The complete workflow runs on pushes to `main` or on an explicit manual dispatch. During feature work, prefer a focused test selection only when a feature batch is complete or a critical invariant changes. Documentation-only changes do not require pytest.
 
 The full workflow still includes Ruff, pytest, `pip-audit`, wheel/sdist packaging checks and a clean-virtual-environment application smoke test. Run it at substantial integration milestones and against the exact HUMANITY ONE 0.1 RC candidate. See [DEVELOPMENT_CADENCE.md](DEVELOPMENT_CADENCE.md) for the policy and test-selection matrix.
+
+
+## Password-encrypted SQLite backups
+
+Create an encrypted backup (the command asks for a passphrase twice and verifies the resulting archive):
+
+```bash
+humanity-os --encrypted-backup-to "$HOME/.humanity-os/backups/workspace.hosb"
+```
+
+Verify the encrypted archive without retaining a plaintext copy:
+
+```bash
+humanity-os --verify-encrypted-backup "$HOME/.humanity-os/backups/workspace.hosb"
+```
+
+Restore an encrypted archive while the application is stopped:
+
+```bash
+humanity-os --restore-encrypted-backup "$HOME/.humanity-os/backups/workspace.hosb" \
+  --safety-backup "$HOME/.humanity-os/backups/pre-restore.hosb" \
+  --confirm-restore
+```
+
+The restore command asks for the passphrase and authenticates the archive before changing the active database. It creates an authenticated encrypted pre-restore safety backup at the supplied path before replacing the active database. The backup passphrase is never stored by HUMANITY OS. Losing it makes the archive unrecoverable. Store it separately in a trusted password manager, and test recovery using disposable data before relying on the archive.

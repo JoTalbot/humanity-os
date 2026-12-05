@@ -25,7 +25,8 @@ Approved memory content is immutable in this milestone. A material change requir
 3. Approval is a separate authenticated HTTP request.
 4. Only pending proposals can be approved or rejected, once.
 5. Every proposal, approval, rejection, archive, and restore is recorded in an append-only event table.
-6. Portable export schema 1.3.0 includes proposals, approved memories, memory lifecycle events, and Agent Runtime run/event metadata; imports from schemas 1.0.0–1.2.0 remain supported. Import validates proposal-to-memory linkage and content hashes.
+6. Portable export schema 1.5.0 includes proposals, approved memories, memory lifecycle events, Agent Runtime run/event metadata, and binary document provenance; imports from schemas 1.0.0–1.4.0 remain supported. Import validates proposal-to-memory linkage and content hashes.
+7. If an owner explicitly deletes a document cited by a proposal or memory item, source IDs are detached while memory content remains; an append-only `source_detached` event records the document and affected chunks. This event survives portable export/import.
 7. Legacy export schemas 1.0.0 and 1.1.0 remain importable with empty memory tables.
 
 ## Privacy and limitations
