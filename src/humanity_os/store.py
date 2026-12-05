@@ -941,6 +941,7 @@ class KnowledgeStore:
                 "proposal_rejected",
                 "memory_archived",
                 "memory_restored",
+                "source_detached",
             } or event.get("actor") != "owner":
                 raise ValueError("Memory event has an unsupported type or actor")
             try:
