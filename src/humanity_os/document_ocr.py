@@ -8,6 +8,7 @@ from __future__ import annotations
 import csv
 import hashlib
 import io
+import math
 import subprocess
 from pathlib import Path
 
@@ -104,6 +105,11 @@ def parse_pdf_with_ocr(filename: str, data: bytes) -> ParsedDocument:
                     raise ValueError("OCR is limited to 10 scanned pages per document")
                 image_page = rendered[index]
                 page_width, page_height = image_page.get_size()
+                if (
+                    not math.isfinite(page_width) or not math.isfinite(page_height)
+                    or page_width <= 0 or page_height <= 0
+                ):
+                    raise ValueError("PDF page dimensions are invalid")
                 estimated_pixels = (
                     int(page_width * OCR_DPI_SCALE) * int(page_height * OCR_DPI_SCALE)
                 )
