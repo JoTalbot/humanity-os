@@ -10,6 +10,8 @@ Document Intelligence makes private source material searchable while preserving 
 - `POST /v1/documents/file?filename=...`: raw PDF/DOCX request body; `Content-Type` must match the detected format. Add `&ocr=true` to explicitly enable OCR for scanned PDF pages.
 - `GET /v1/documents`: bounded metadata listing.
 - `GET /v1/documents/{document_id}`: metadata and ordered chunks.
+- `GET /v1/documents/{document_id}/source`: verified original PDF inline or DOCX attachment, with no-store and nosniff headers.
+- `DELETE /v1/documents/{document_id}`: owner-authenticated document deletion; if memory references exist, the request must explicitly set `detach_memory_sources=true`.
 - `POST /v1/documents/search`: bounded lexical search with source references.
 - `POST /v1/documents/context`: bounded local context packet with source offsets.
 
@@ -48,6 +50,8 @@ Original text, metadata, and chunks are stored in the local SQLite workspace. Po
 
 No document content is sent to a model provider. The model gateway remains disabled by default. The parser and OCR worker have no network namespace connectivity. OCR runs only when explicitly requested and entirely inside the no-network worker. No embeddings, external fetch, indexing service, or network integration is used.
 
-## Operational limitations
+## Source deletion and limitations
 
-This is an early local prototype. There is no document deletion endpoint, retention scheduler, malware scanning, encryption-at-rest guarantee, multi-user authorization, or independent security certification. Operators must protect the database, portable exports, and backups as sensitive personal data.
+Document deletion removes the extracted text, chunks, and retained original binary from the active SQLite workspace in one transaction. If pending or approved memory references the document, deletion is refused unless the owner explicitly confirms `detach_memory_sources=true`; memory content remains, its document/chunk references are cleared, and an append-only `source_detached` event records the document and affected chunk IDs. The event is included in portable exports. This does not erase copies in earlier exports, backups, snapshots, or filesystem storage.
+
+The UI opens original PDFs using the browser's PDF viewer and downloads DOCX originals; the indexed text/locator viewer remains the common fallback and is not a page-image renderer. There is no retention scheduler, malware scanning, encryption-at-rest guarantee, multi-user authorization, or independent security certification. Operators must protect the database, portable exports, and backups as sensitive personal data.
