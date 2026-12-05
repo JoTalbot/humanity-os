@@ -284,7 +284,7 @@ class DocumentStore:
             "sha256": row["source_sha256"],
         }
 
-    def delete(self, document_id: str) -> bool:
+    def delete(self, document_id: str, *, detach_memory_sources: bool = False) -> bool:
         """Delete one document and atomically detach any approved-memory provenance."""
         with self._connect() as connection:
             connection.execute("BEGIN IMMEDIATE")
@@ -310,6 +310,10 @@ class DocumentStore:
                        ORDER BY p.id""",
                     (document_id, document_id),
                 ).fetchall()
+                if references and not detach_memory_sources:
+                    raise ValueError(
+                        "Document is cited by memory; repeat deletion with explicit source detachment"
+                    )
                 for reference in references:
                     connection.execute(
                         """UPDATE memory_proposals
