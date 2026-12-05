@@ -4,17 +4,18 @@
 
 - Repository: `JoTalbot/humanity-os`.
 - Integration candidate: PR #35, branch `docs/reconcile-document-intelligence-status`, base `main`.
-- The current OCR implementation is being developed on this candidate; its exact HEAD and CI state are recorded after the feature batch completes.
+- Validated implementation HEAD: `f2901df82d57b4a4f43b62ab4057f8c706cd5cbe`.
+- At that implementation checkpoint, the candidate was **105 commits ahead / 0 behind** `main`.
 - `main` remains unchanged at `bb631d130ea6f9b75f77bab94fd48ac861142038`.
-- PR #35 remains open and unmerged. No merge, release, publication, or deployment is authorized or performed.
+- PR #35 remains open and unmerged. No merge, release, publication, or deployment has been performed.
 
 ## Validation
 
-- The earlier isolated-parser implementation passed CI at [run #779](https://github.com/JoTalbot/humanity-os/actions/runs/47528594141). The OCR increment is a new code change and must be validated on its own exact HEAD.
-- The workflow passed Ruff, pytest, pip-audit, wheel/sdist build, distribution-content verification, and clean-virtual-environment installation/application smoke checks.
-- The sandbox filesystem review finding is fixed: the worker no longer mounts the host root filesystem. It receives explicit read-only Python runtime, system-library, application, and input mounts. A regression test rejects a root bind.
-- The related inline review thread is resolved.
-- Do not treat the earlier successful run as validation of the OCR increment. Manual operator acceptance remains deferred and production readiness is not established.
+- Exact implementation HEAD CI [run #835](https://github.com/JoTalbot/humanity-os/actions/runs/47546696857) completed successfully.
+- Ruff passed; pytest passed **253 tests**; pip-audit passed; wheel and source distribution builds passed; distribution-content verification and clean-virtual-environment install/application smoke test passed.
+- CI ran the real bubblewrap OCR integration test using a generated scanned PDF. The OCR result, page locator, source hash, and confidence metadata were verified.
+- The sandbox filesystem review finding remains fixed: the worker does not mount the host root. It uses explicit read-only runtime/system/application/input mounts; the regression test rejects a root bind.
+- CI validates the exact implementation SHA above. It does not validate representative real-world scan accuracy, manual operator acceptance, or production readiness.
 
 ## Implemented product capabilities
 
