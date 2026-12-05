@@ -78,7 +78,7 @@ def parse_pdf_with_ocr(filename: str, data: bytes) -> ParsedDocument:
     try:
         import pypdfium2 as pdfium
     except ImportError as exc:
-        raise RuntimeError("OCR requires the optional PyMuPDF dependency") from exc
+        raise RuntimeError("OCR requires the optional PDFium dependency") from exc
 
     try:
         reader = PdfReader(io.BytesIO(data), strict=True)
