@@ -142,7 +142,7 @@ def _validate_worker_result(payload: bytes, filename: str, source: bytes) -> Par
     previous_end = 0
     for locator in locators:
         if not isinstance(locator, dict):
-            raise RuntimeError("Parser worker returned an invalid source locator")
+            raise TypeError("Parser worker returned an invalid source locator")
         start, end = locator.get("start_offset"), locator.get("end_offset")
         if type(start) is not int or type(end) is not int or not previous_end <= start < end <= len(text):
             raise RuntimeError("Parser worker returned an out-of-range source locator")
