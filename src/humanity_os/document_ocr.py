@@ -76,7 +76,7 @@ def parse_pdf_with_ocr(filename: str, data: bytes) -> ParsedDocument:
     if not data.startswith(b"%PDF-"):
         raise ValueError("File signature does not match PDF")
     try:
-        import fitz
+        import pypdfium2 as pdfium
     except ImportError as exc:
         raise RuntimeError("OCR requires the optional PyMuPDF dependency") from exc
 
@@ -87,8 +87,8 @@ def parse_pdf_with_ocr(filename: str, data: bytes) -> ParsedDocument:
         page_count = len(reader.pages)
         if page_count < 1 or page_count > MAX_PDF_PAGES:
             raise ValueError("PDF must contain between 1 and 100 pages")
-        rendered = fitz.open(stream=data, filetype="pdf")
-        if rendered.page_count != page_count:
+        rendered = pdfium.PdfDocument(data)
+        if len(rendered) != page_count:
             raise ValueError("PDF page count changed during OCR preflight")
 
         parts: list[str] = []
@@ -102,13 +102,13 @@ def parse_pdf_with_ocr(filename: str, data: bytes) -> ParsedDocument:
                 ocr_pages += 1
                 if ocr_pages > MAX_OCR_PAGES:
                     raise ValueError("OCR is limited to 10 scanned pages per document")
-                image_page = rendered.load_page(index)
-                pixmap = image_page.get_pixmap(
-                    matrix=fitz.Matrix(OCR_DPI_SCALE, OCR_DPI_SCALE), alpha=False
-                )
-                if pixmap.width * pixmap.height > MAX_OCR_PIXELS_PER_PAGE:
+                image_page = rendered[index]
+                bitmap = image_page.render(scale=OCR_DPI_SCALE)
+                if bitmap.width * bitmap.height > MAX_OCR_PIXELS_PER_PAGE:
                     raise ValueError("Rendered OCR page exceeds the 8-megapixel limit")
-                page_text, ocr_confidence = _recognize_page(pixmap.tobytes("png"))
+                image = io.BytesIO()
+                bitmap.to_pil().save(image, format="PNG")
+                page_text, ocr_confidence = _recognize_page(image.getvalue())
             page_text = "\n".join(
                 line.rstrip() for line in page_text.replace("\r", "\n").split("\n")
             ).strip()
