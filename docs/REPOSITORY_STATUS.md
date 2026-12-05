@@ -1,63 +1,51 @@
-## Repository status — 2026-12-05
+# Repository status — 2026-12-05
 
 ## Current source of truth
 
 - Repository: `JoTalbot/humanity-os`.
-- Integration candidate: [PR #35](https://github.com/JoTalbot/humanity-os/pull/35), branch `docs/reconcile-document-intelligence-status`, base `main`.
-- Latest implementation checkpoint: `1817fa25bbe9375ba547d41f57d1c13711e7c649`, **158 commits ahead / 0 behind** `main`.
+- Active integration candidate: [PR #35](https://github.com/JoTalbot/humanity-os/pull/35), branch `docs/reconcile-document-intelligence-status`, base `main`.
+- Exact candidate HEAD: `1cce8a976478f48aadadc08f7dab80e3bda570eb`.
+- Candidate topology: **174 commits ahead / 0 behind** `main`.
 - `main` remains unchanged at `bb631d130ea6f9b75f77bab94fd48ac861142038`.
-- PR #35 remains open, unmerged, and mergeable. No merge, release, publication, or deployment has been performed.
+- PR #35 is open and mergeable, not merged. No merge, tag, public release, publication, or deployment has been performed.
+- Exact-HEAD CI: [push run #956](https://github.com/JoTalbot/humanity-os/actions/runs/47555932293) and [PR run #957](https://github.com/JoTalbot/humanity-os/actions/runs/47555935539), both successful.
 
-## Latest completed batch
+## Readiness
 
-- Added authenticated original-source retrieval for PDF/DOCX. The stored binary is decoded and SHA-256 verified before response; PDF is inline, DOCX is an attachment, responses are no-store and nosniff.
-- Added atomic document deletion across extracted text, chunks, and original binary.
-- Memory-linked documents cannot be deleted without explicit `detach_memory_sources=true`. Confirmed detachment clears the source IDs but preserves memory content and appends a portable `source_detached` lifecycle event.
-- Added source retrieval, integrity-failure, document deletion, provenance detachment, and export/import regressions.
-- Added an end-to-end authenticated owner journey covering CSRF, knowledge, documents, source context, explicit memory approval, archive/restore, no-provider behavior, export secret exclusion, and logout.
-- Added owner security controls: active browser-session inventory without secret disclosure, CSRF-protected revocation of other sessions, atomic current-password-verified rotation, full session revocation after rotation, and security-event visibility.
-- Added four focused authentication-management regressions.
-- Updated Document Intelligence, privacy, retention, workspace UI, acceptance, and release-readiness documentation.
+**Engineering readiness: 90%. Final public release readiness: blocked.**
 
-## Exact CI evidence
+The 75% and 90% engineering milestones have been reached on the candidate branch. The latest exact-HEAD CI reports **275 tests passed, 1 warning**, Ruff and JavaScript syntax checks passed, pip-audit found no known vulnerabilities, wheel and source distribution builds passed, distribution contents were verified, and a clean-virtual-environment package/CLI/UI smoke test passed.
 
-- [CI run #924](https://github.com/JoTalbot/humanity-os/actions/runs/47551269776) and [PR CI run #925](https://github.com/JoTalbot/humanity-os/actions/runs/47551274883) passed on exact implementation HEAD `1817fa25bbe9375ba547d41f57d1c13711e7c649`: Ruff, Node syntax check, **261 passed / 1 warning**, pip-audit with no known vulnerabilities, wheel/sdist builds, distribution-content verification, and clean-virtual-environment packaged-app smoke test.
-- The isolated scanned-PDF OCR integration test remains part of the suite. Its generated fixture does not establish real-world OCR quality.
-- The parser worker does not mount the host root filesystem; it uses explicit read-only mounts and bounded process resources.
+The 90% figure is an engineering milestone estimate, not a claim that the product is legally cleared, validated on representative private scans, accessibility-certified, or ready for public distribution.
 
-## Readiness boundary
+## Completed engineering work
 
-The local 0.1 feature implementation is CI-validated. It is not a production-ready or certified release. Open decisions include encrypted backup/key recovery, legal stewardship and licensing, governance, retention guarantees, formal accessibility target/audit, password recovery/MFA/multi-user support, real-world OCR evaluation, and cross-platform clean-machine recovery. Manual operator acceptance remains deferred by owner and is not a current development gate. Remote deployment and external provider activation are outside the authorized scope.
+- Single-owner local workspace with Argon2id authentication, opaque sessions, CSRF protection, login throttling, loopback-only API enforcement, session inventory/revocation, and password rotation.
+- Workspace portability, integrity checks, provenance/history handling, explicit owner-controlled memory lifecycle, and constrained local Agent Runtime.
+- Bounded PDF/DOCX parsing in a no-network Linux bubblewrap worker; optional PDFium/Tesseract OCR is opt-in and isolated.
+- Document-original retrieval with SHA-256 verification, transactional document deletion, explicit memory-source detachment, and append-only audit history.
+- Offline OCR evaluator with Unicode normalization, per-page CER/WER, per-language reporting, manifest path containment, and resource bounds.
+- Generated English OCR fixture threshold test. This proves the pipeline and evaluator execute; it is not representative real-scanner validation.
+- Automated accessibility smoke tests for labels, landmarks, unique IDs, named buttons, focus styling, and reduced motion. These do not constitute a formal WCAG audit.
+- Password-encrypted SQLite backup create/verify/restore using scrypt and AES-256-GCM. Encrypted restore creates an encrypted pre-restore safety copy; wrong passphrases and tampering fail closed.
+- Tag-triggered release workflow checks version/tag agreement, a real license file and resolved metadata, tag ancestry on `main`, full quality/security gates, distributions, Twine validation, and SHA-256 checksums before GitHub Release publication.
 
-## Implemented product capabilities
+## Final release gates
 
-HUMANITY ONE is a local-first, single-owner workspace with:
-- Authenticated owner sessions, CSRF protection, login throttling, browser session inventory/revocation, current-password-verified password rotation, and a loopback-only network boundary.
-- Knowledge records, evidence provenance, conflict review, reasoning snapshots, and source-aware retrieval.
-- Explicit memory proposals with separate owner approval, append-only lifecycle events, and workspace portability.
-- A constrained one-tool Agent Runtime with process identity, expiring leases, renewal, transactional recovery, and lease-fenced memory proposal side effects. This is not an OS sandbox or a multi-host runtime.
-- A provider-neutral model gateway and source-grounded answer flow. No provider is configured by default; outbound model traffic remains disabled unless a provider is explicitly injected and the request opts in.
-- TXT/Markdown ingestion and bounded PDF/DOCX ingestion. Binary originals, SHA-256, parser identity/version, PDF page count, and structured PDF page/DOCX paragraph/table locators are retained. Workspace export schema is 1.5.0.
+1. **License and governance decision:** `LICENSE-DECISION.md` explicitly says no license is asserted. There is no `LICENSE` file and `pyproject.toml` still has placeholder license metadata. Code, documentation/specification licensing, contributor rights, trademarks, stewardship, and governance require an explicit owner decision and appropriate legal/IP review. The release workflow intentionally blocks publication until this is resolved.
+2. **Real-world OCR evidence:** a private, representative English/Ukrainian corpus with human-checked page transcripts is required. Run `humanity-os-ocr-eval`, review critical fields, and record device/scan conditions and per-language results. No such corpus is present in the repository or CI.
+3. **Accessibility conformance:** choose a formal target (WCAG 2.2 AA is a reasonable starting point) and complete a manual/assistive-technology audit. Current smoke tests are not certification.
+4. **Operational recovery evidence:** execute a clean Linux restore and crash-recovery exercise with disposable data on the supported runtime. CI tests cover backup/restore logic, but do not replace an operator recovery exercise.
+5. **Integration and publication:** after the preceding gates are resolved, review and merge PR #35, tag a commit on `main` matching `pyproject.toml`, and require the release workflow to pass. No tag or release currently exists.
 
-## Document parser boundary
+## Product boundary for 0.1
 
-PDF/DOCX uploads are authenticated and capped at 10 MiB. PDF parsing is limited to 100 pages and 1,000,000 extracted characters. DOCX archives have entry-count, expanded-size, per-entry, compression-ratio, path, and active-content preflight checks.
+- Single-owner, local-only workspace; loopback-only API. No external provider is configured by default.
+- Linux is the supported runtime for isolated PDF/DOCX/OCR parsing; bubblewrap is required and unsupported hosts fail closed.
+- MFA, multi-user isolation, remote password recovery, remote deployment, and external provider activation are outside the 0.1 scope.
+- Backup passphrases are owner-held and cannot be recovered by HUMANITY OS. Store them separately in a trusted password manager.
+- Manual operator acceptance remains deferred by owner and is not treated as a routine development gate; the clean restore/crash-recovery evidence above remains a release-readiness gate.
 
-Parsing runs in a separate Linux bubblewrap worker with private network/PID/IPC namespaces, explicit read-only runtime/application/input mounts, hidden writable home/temp areas, no capabilities, OS CPU/address-space/file-size/descriptor/process limits, and a 15-second parent-enforced timeout. The parent validates parser identity, source hash, text size, page count, locator kinds, and locator ranges before persistence. Unsupported hosts fail closed with HTTP 503. This is process isolation, not a complete container/VM boundary; keep the service loopback-only. Scanned-PDF OCR is now an explicit opt-in path (`?ocr=true`) inside the same isolated worker. It uses PDFium and Tesseract (English and Ukrainian), processes at most 10 scanned pages, preflights an 8-megapixel per-page render cap, and retains per-page PDFium-renderer/Tesseract-engine/language/confidence provenance. Original PDF bytes and SHA-256 remain unchanged. The parser/OCR implementation passed the exact-head CI suite above; generated fixtures do not establish real-world OCR accuracy.
+## Release decision
 
-## Branch inventory
-
-The latest branch search returned 21 branches, including `main` and the active documentation candidate. The previous baseline comparison found 17 branches with no unique commits, one dependabot branch with one workflow-only commit, and `feature/document-binary-ingestion` with divergent history and overlapping document-ingestion changes. Those per-branch counts are a dated snapshot, not current cleanup authorization. The available GitHub operations in this session do not expose a branch-delete operation, so physical cleanup to leave only `main` is not complete. Preserve branch history; do not delete, rewrite, or merge refs as part of routine feature work.
-
-## Remaining priorities
-
-1. **OCR validation.** Run focused parser/API tests and the full milestone CI on the new exact HEAD; then verify Tesseract availability and OCR quality on representative English/Ukrainian scans. OCR confidence is heuristic, not a truth score.
-2. **OCR evaluation.** Validate representative English/Ukrainian scans from real devices; OCR confidence remains heuristic.
-3. **Privacy and operations.** Resolve backup encryption/key recovery, password recovery/MFA, retention, licensing, governance, supported-platform and formal accessibility decisions.
-4. **Provider activation.** Keep real provider adapters disabled until disclosure, data classification, secret injection, retention terms, timeout/quota policy, and explicit opt-in are implemented.
-
-## Current limits
-
-This remains a single-owner, loopback-only local prototype. It is not a multi-user or production deployment. OCR is opt-in and not yet validated on real-world scans; password recovery, MFA, multi-tenant isolation, safe remote deployment, backup encryption at the application layer, and ratified public governance are not complete. Citation provenance checks do not prove semantic entailment or factual truth. Manual operator acceptance remains deferred and unvalidated; it is not a current development gate.
-
-This file is the current repository-status snapshot. Older status and release-readiness snapshots are historical evidence tied to their recorded dates and commit SHAs.
+The **90% engineering milestone is complete**. The final public release is **not ready**. Licensing/governance, representative OCR validation, formal accessibility conformance, and operational recovery evidence remain substantive gates. Do not add a placeholder license, fabricate OCR evidence, or claim a certification to make the release workflow green.
