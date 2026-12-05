@@ -49,3 +49,9 @@ The Notes list exposes Edit, History, and Delete actions per record. Editing use
 ## Memory review filters
 
 The proposal queue can be filtered by pending, approved, or rejected status. Only pending proposals expose approve/reject actions. The memory library can be filtered between active and archived items; archive/restore remains an explicit owner action. These filters call the existing status-filtered API endpoints and do not change lifecycle state by themselves.
+
+
+
+## Memory workflow pagination
+
+Memory proposals and the approved memory library use server-side keyset pagination with 30 records per page. Each status filter has an independent cursor stack; changing a filter resets only that list to its first page. The API returns an opaque next cursor and does not expose offset-based browsing or load the complete memory store into the browser.
