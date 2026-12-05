@@ -378,6 +378,40 @@ def test_real_bubblewrap_worker_parses_docx():
     assert "Isolated parser integration test." in parsed.text
 
 
+
+@pytest.mark.skipif(
+    not shutil.which("bwrap")
+    or not shutil.which("tesseract")
+    or not Path("/usr/share/tesseract-ocr/5/tessdata").is_dir(),
+    reason="bubblewrap and Tesseract language data are required",
+)
+def test_real_isolated_ocr_extracts_scanned_pdf_and_retains_provenance():
+    import io
+
+    from PIL import Image, ImageDraw, ImageFont
+
+    image = Image.new("RGB", (1600, 600), "white")
+    draw = ImageDraw.Draw(image)
+    font = ImageFont.truetype(
+        "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf", 64
+    )
+    draw.text((100, 220), "HUMANITY OCR TEST 12345", fill="black", font=font)
+    output = io.BytesIO()
+    image.save(output, format="PDF", resolution=72)
+    source = output.getvalue()
+
+    parsed = isolated.parse_document_isolated(
+        "scanned.pdf", source, ocr_enabled=True
+    )
+    assert parsed.parser == "pypdf+tesseract"
+    assert parsed.source_sha256 == hashlib.sha256(source).hexdigest()
+    assert "HUMANITY" in parsed.text.upper()
+    locator = parsed.source_locators[0]
+    assert locator["kind"] == "pdf_page_ocr"
+    assert locator["page"] == 1
+    assert 0 <= locator["ocr_confidence"] <= 100
+
+
 def test_worker_parse_error_remains_a_client_validation_error(monkeypatch):
     class InvalidDocumentProcess:
         pid = 43213
