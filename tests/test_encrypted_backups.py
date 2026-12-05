@@ -1,3 +1,5 @@
+import sqlite3
+
 import pytest
 
 from humanity_os.backup_encryption import decrypt_backup_file, encrypt_backup_file
@@ -128,7 +130,7 @@ def test_encrypted_restore_rejects_invalid_snapshot_without_replacing_active_sta
     invalid_snapshot.write_bytes(b"not a sqlite database")
     encrypt_backup_file(invalid_snapshot, encrypted_source, "correct horse battery staple")
 
-    with pytest.raises(Exception):
+    with pytest.raises(sqlite3.DatabaseError):
         restore_encrypted_backup(
             database,
             encrypted_source,
