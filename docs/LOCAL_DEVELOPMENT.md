@@ -129,3 +129,28 @@ The command creates and verifies a separate non-overwriting SQLite safety backup
 Full CI is intentionally not run after every feature-branch push. The complete workflow runs on pushes to `main` or on an explicit manual dispatch. During feature work, prefer a focused test selection only when a feature batch is complete or a critical invariant changes. Documentation-only changes do not require pytest.
 
 The full workflow still includes Ruff, pytest, `pip-audit`, wheel/sdist packaging checks and a clean-virtual-environment application smoke test. Run it at substantial integration milestones and against the exact HUMANITY ONE 0.1 RC candidate. See [DEVELOPMENT_CADENCE.md](DEVELOPMENT_CADENCE.md) for the policy and test-selection matrix.
+
+
+## Password-encrypted SQLite backups
+
+Create an encrypted backup (the command asks for a passphrase twice and verifies the resulting archive):
+
+```bash
+humanity-os --encrypted-backup-to "$HOME/.humanity-os/backups/workspace.hosb"
+```
+
+Verify the encrypted archive without retaining a plaintext copy:
+
+```bash
+humanity-os --verify-encrypted-backup "$HOME/.humanity-os/backups/workspace.hosb"
+```
+
+Restore an encrypted archive while the application is stopped:
+
+```bash
+humanity-os --restore-encrypted-backup "$HOME/.humanity-os/backups/workspace.hosb" \
+  --safety-backup "$HOME/.humanity-os/backups/pre-restore.sqlite3" \
+  --confirm-restore
+```
+
+The restore command asks for the passphrase and authenticates the archive before changing the active database. It creates a plaintext pre-restore safety backup at the supplied path; place that path on encrypted storage and protect it. The backup passphrase is never stored by HUMANITY OS. Losing it makes the archive unrecoverable. Store it separately in a trusted password manager, and test recovery using disposable data before relying on the archive.

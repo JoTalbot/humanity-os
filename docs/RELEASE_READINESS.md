@@ -1,4 +1,40 @@
-# Current release-readiness snapshot — 2026-12-05
+# Current release-readiness update — 2026-12-05
+
+## Current candidate state
+
+- Candidate: PR #35, branch `docs/reconcile-document-intelligence-status`, base `main`.
+- Before this batch, candidate HEAD was `a60351b0e6d551ab08048588ed9bf7aad5cca676`; implementation and documentation updates from this batch are being committed on the same candidate branch.
+- `main` remains unchanged. No merge, deployment, publication, or public release is performed by this engineering batch.
+- Previous full CI on the prior candidate HEAD passed: [push #926](https://github.com/JoTalbot/humanity-os/actions/runs/47551493821) and [PR #927](https://github.com/JoTalbot/humanity-os/actions/runs/47551498873). These results do not validate the new encrypted-backup code; its new CI run must pass before this batch is considered validated.
+
+## New data-protection capability in this batch
+
+- Added password-encrypted SQLite backup envelopes using scrypt key derivation and AES-256-GCM authenticated encryption.
+- Added CLI operations to create, authenticate/verify, and restore encrypted backups.
+- Backup creation uses a private temporary directory for the intermediate SQLite snapshot, verifies the encrypted output by decrypting it, and removes the temporary plaintext snapshot on exit.
+- Encrypted output and decrypted temporary files use owner-only permissions and refuse to overwrite existing paths.
+- Wrong passphrases, tampering, truncated files, and unrecognized formats fail closed; partial decrypted files are removed.
+- The passphrase is never stored. The application does not provide escrow or recovery. Loss of the passphrase means loss of access to that backup.
+- Important limitation: encrypted restore still creates a plaintext pre-restore safety backup at the path supplied with `--safety-backup`. Operators must place it on encrypted storage and protect it. This limitation is explicitly surfaced by the CLI and docs.
+- Focused tests cover round-trip integrity, file permissions, wrong passphrases, tampering, no-overwrite behavior, and passphrase length. CI must execute them on the exact new commit.
+
+## Remaining release blockers and owner decisions
+
+- **Key recovery:** no application-managed recovery or escrow exists; owner-held passphrase only.
+- **Real-world OCR quality:** generated scanned-PDF CI fixtures do not establish accuracy on representative scans. Confidence is heuristic, not calibrated.
+- **Identity scope:** password recovery, MFA, and multi-user isolation are not implemented. The supported product boundary remains one local owner.
+- **Accessibility:** no formal WCAG target or audit.
+- **Governance and legal decisions:** stewardship, licensing, governance, retention/deletion guarantees, provider activation policy, and sustainability remain unresolved. See `architecture/OPEN_DECISIONS.md` and `LICENSE-DECISION.md`.
+- **Operational validation:** cross-platform clean-machine restore and crash-recovery validation remain unvalidated. Manual operator acceptance remains deferred by owner and is not a current development gate.
+- **Deployment:** the API intentionally remains loopback-only. No remote deployment, external provider activation, or external integrations are authorized.
+
+## Release decision
+
+The encrypted-backup feature is an implementation increment, not evidence that the product is production-ready. The candidate must pass its new CI run, and the owner/legal/product decisions and real-world validation above must be resolved before a truthful public production release. Do not claim 100% readiness or publish a release while these blockers remain open.
+
+---
+
+# Historical release-readiness snapshot — 2026-12-05
 
 ## Candidate and validation
 

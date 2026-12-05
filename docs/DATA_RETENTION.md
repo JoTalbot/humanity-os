@@ -20,13 +20,13 @@ This policy describes what the local prototype retains and what its export and d
 
 For a single-owner local node, the suggested starting policy is:
 
-- Keep routine encrypted backups for 30 days.
+- Keep routine encrypted backups for 30 days. HUMANITY OS supports password-encrypted SQLite backup files; keep the passphrase separately in a trusted password manager.
 - Keep at least one verified offline backup while the workspace is in active use.
 - Keep a pre-import or pre-deletion safety backup until the owner has verified the resulting state and explicitly decides whether to retain or delete that recovery copy.
 - Remove obsolete portable exports and backups manually after confirming that another required recovery copy exists.
 - Review external snapshots and provider retention separately; deleting the active database does not delete those copies.
 
-These are recommendations, not enforced defaults. HUMANITY OS 0.1 performs no automatic backup expiry or retention-based deletion.
+These are recommendations, not enforced defaults. HUMANITY OS 0.1 performs no automatic backup expiry or retention-based deletion. Use `humanity-os --encrypted-backup-to PATH` to create an authenticated encrypted backup and `--verify-encrypted-backup PATH` to authenticate and validate it. The passphrase is not recoverable by the application. Encrypted restore currently creates a plaintext pre-restore safety backup at the supplied `--safety-backup` path; store that path on encrypted storage and protect it as sensitive data.
 
 ## Deletion boundaries
 
