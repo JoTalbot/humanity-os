@@ -18,6 +18,8 @@ permissions:
 jobs:
   validate-and-publish:
     runs-on: ubuntu-latest
+    env:
+      RELEASE_TAG: ${{ inputs.version && format('v{0}', inputs.version) || github.ref_name }}
     permissions:
       contents: write
     steps:
