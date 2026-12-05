@@ -43,3 +43,11 @@ Citation validation is exposed through `/v1/answers/validate`. It verifies citat
 ## Development status
 
 See [the current repository status and next engineering priorities](docs/REPOSITORY_STATUS.md).
+
+## Open license and stewardship
+
+HUMANITY OS is licensed under the GNU Affero General Public License v3.0 or later (AGPL-3.0-or-later). Copyright remains with each respective author; contributors do not assign their copyright to the repository owner. Covered modified versions must preserve notices and meet the source-sharing requirements of the license, including for network use. See [LICENSE](LICENSE), [license and stewardship policy](LICENSE-DECISION.md), and [contribution rules](CONTRIBUTING.md). The license permits forks and commercial use; it does not grant project trademarks or transfer authorship.
+
+## Accessibility
+
+The approved accessibility target is WCAG 2.2 AA. See [the accessibility implementation and verification plan](docs/ACCESSIBILITY.md). Adoption of the target is not a claim of certified conformance.
