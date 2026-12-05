@@ -8,7 +8,11 @@ import tempfile
 from pathlib import Path
 
 from humanity_os.auth import AuthStore
-from humanity_os.backup_encryption import (\n    decrypt_backup_file,\n    encrypt_backup_file,\n    restore_encrypted_backup,\n)
+from humanity_os.backup_encryption import (
+    decrypt_backup_file,
+    encrypt_backup_file,
+    restore_encrypted_backup,
+)
 from humanity_os.store import KnowledgeStore
 
 
