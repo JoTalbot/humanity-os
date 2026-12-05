@@ -160,6 +160,97 @@ def test_document_api_is_authenticated_by_default_and_supports_search(tmp_path):
     ).status_code == 422
 
 
+
+def test_pdf_upload_ocr_is_explicit_and_persists_page_confidence(tmp_path, monkeypatch):
+    from humanity_os import documents
+    from humanity_os.document_parsers import PARSER_VERSION, ParsedDocument
+
+    calls = []
+
+    def fake_parser(filename, data, *, ocr_enabled=False):
+        calls.append(ocr_enabled)
+        parser = "pypdf+tesseract" if ocr_enabled else "pypdf"
+        text = "[Page 1]\\nOCR evidence." if ocr_enabled else "[Page 1]\\nNative evidence."
+        locator = {
+            "kind": "pdf_page_ocr" if ocr_enabled else "pdf_page",
+            "page": 1,
+            "start_offset": 0,
+            "end_offset": len(text),
+        }
+        if ocr_enabled:
+            locator.update({
+                "ocr_engine": "tesseract",
+                "ocr_languages": "eng+ukr",
+                "ocr_confidence": 91.25,
+            })
+        return ParsedDocument(
+            filename=filename,
+            media_type="application/pdf",
+            text=text,
+            source_sha256=hashlib.sha256(data).hexdigest(),
+            parser=parser,
+            parser_version=PARSER_VERSION,
+            page_count=1,
+            source_locators=[locator],
+        )
+
+    monkeypatch.setattr(documents, "parse_document_isolated", fake_parser)
+    client = TestClient(
+        create_app(str(tmp_path / "ocr.sqlite3"), allow_unauthenticated_local=True),
+        client=("127.0.0.1", 50000),
+    )
+    response = client.post(
+        "/v1/documents/file",
+        params={"filename": "scan.pdf", "ocr": "true"},
+        content=b"%PDF-1.7 fake",
+        headers={"Content-Type": "application/pdf"},
+    )
+    assert response.status_code == 201, response.text
+    assert calls == [True]
+    source = response.json()["source"]
+    assert source["parser"] == "pypdf+tesseract"
+    assert source["source_locators"][0]["page"] == 1
+    assert source["source_locators"][0]["ocr_confidence"] == 91.25
+
+
+def test_pdf_upload_ocr_defaults_to_disabled(tmp_path, monkeypatch):
+    from humanity_os import documents
+    from humanity_os.document_parsers import PARSER_VERSION, ParsedDocument
+
+    calls = []
+
+    def fake_parser(filename, data, *, ocr_enabled=False):
+        calls.append(ocr_enabled)
+        text = "[Page 1]\\nNative PDF text."
+        return ParsedDocument(
+            filename=filename,
+            media_type="application/pdf",
+            text=text,
+            source_sha256=hashlib.sha256(data).hexdigest(),
+            parser="pypdf",
+            parser_version=PARSER_VERSION,
+            page_count=1,
+            source_locators=[{
+                "kind": "pdf_page", "page": 1,
+                "start_offset": 0, "end_offset": len(text),
+            }],
+        )
+
+    monkeypatch.setattr(documents, "parse_document_isolated", fake_parser)
+    client = TestClient(
+        create_app(str(tmp_path / "no-ocr.sqlite3"), allow_unauthenticated_local=True),
+        client=("127.0.0.1", 50000),
+    )
+    response = client.post(
+        "/v1/documents/file",
+        params={"filename": "native.pdf"},
+        content=b"%PDF-1.7 fake",
+        headers={"Content-Type": "application/pdf"},
+    )
+    assert response.status_code == 201, response.text
+    assert calls == [False]
+
+
 def test_workspace_export_and_import_round_trip_document_content(tmp_path):
     source = tmp_path / "source.sqlite3"
     source_app = create_app(str(source), allow_unauthenticated_local=True)
