@@ -4,17 +4,17 @@
 
 - Repository: `JoTalbot/humanity-os`.
 - Active integration candidate: [PR #35](https://github.com/JoTalbot/humanity-os/pull/35), branch `docs/reconcile-document-intelligence-status`, base `main`.
-- Exact candidate HEAD: `1cce8a976478f48aadadc08f7dab80e3bda570eb`.
-- Candidate topology: **174 commits ahead / 0 behind** `main`.
+- Latest validated implementation checkpoint: `632f1a8fffddb1ad86eea60f76a59b08ce675adb`.
+- Candidate is **177 commits ahead / 0 behind** `main` at this checkpoint.
 - `main` remains unchanged at `bb631d130ea6f9b75f77bab94fd48ac861142038`.
 - PR #35 is open and mergeable, not merged. No merge, tag, public release, publication, or deployment has been performed.
-- Exact-HEAD CI: [push run #956](https://github.com/JoTalbot/humanity-os/actions/runs/47555932293) and [PR run #957](https://github.com/JoTalbot/humanity-os/actions/runs/47555935539), both successful.
+- Exact-checkpoint CI: [push run #962](https://github.com/JoTalbot/humanity-os/actions/runs/47558257957) and [PR run #963](https://github.com/JoTalbot/humanity-os/actions/runs/47558262919), both successful.
 
 ## Readiness
 
 **Engineering readiness: 90%. Final public release readiness: blocked.**
 
-The 75% and 90% engineering milestones have been reached on the candidate branch. The latest exact-HEAD CI reports **275 tests passed, 1 warning**, Ruff and JavaScript syntax checks passed, pip-audit found no known vulnerabilities, wheel and source distribution builds passed, distribution contents were verified, and a clean-virtual-environment package/CLI/UI smoke test passed.
+The 75% and 90% engineering milestones have been reached on the candidate branch. The latest exact-HEAD CI reports **276 tests passed, 1 warning**, Ruff and JavaScript syntax checks passed, pip-audit found no known vulnerabilities, wheel and source distribution builds passed, distribution contents were verified, and a clean-virtual-environment package/CLI/UI smoke test passed.
 
 The 90% figure is an engineering milestone estimate, not a claim that the product is legally cleared, validated on representative private scans, accessibility-certified, or ready for public distribution.
 
@@ -27,7 +27,7 @@ The 90% figure is an engineering milestone estimate, not a claim that the produc
 - Offline OCR evaluator with Unicode normalization, per-page CER/WER, per-language reporting, manifest path containment, and resource bounds.
 - Generated English OCR fixture threshold test. This proves the pipeline and evaluator execute; it is not representative real-scanner validation.
 - Automated accessibility smoke tests for labels, landmarks, unique IDs, named buttons, focus styling, and reduced motion. These do not constitute a formal WCAG audit.
-- Password-encrypted SQLite backup create/verify/restore using scrypt and AES-256-GCM. Encrypted restore creates an encrypted pre-restore safety copy; wrong passphrases and tampering fail closed.
+- Password-encrypted SQLite backup create/verify/restore using scrypt and AES-256-GCM. Encrypted restore creates an encrypted pre-restore safety copy; wrong passphrases and tampering fail closed. A regression confirms that an authenticated but invalid SQLite payload cannot replace the active workspace and that the encrypted safety copy remains recoverable.
 - Tag-triggered release workflow checks version/tag agreement, a real license file and resolved metadata, tag ancestry on `main`, full quality/security gates, distributions, Twine validation, and SHA-256 checksums before GitHub Release publication.
 
 ## Final release gates
