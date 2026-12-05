@@ -10,6 +10,7 @@ import hashlib
 import io
 import math
 import subprocess
+import tempfile
 from pathlib import Path
 
 from pypdf import PdfReader
@@ -33,6 +34,7 @@ except ModuleNotFoundError:
 
 
 MAX_OCR_PAGES = 10
+MAX_TSV_OUTPUT_BYTES = 4 * 1024 * 1024
 MAX_OCR_PIXELS_PER_PAGE = 8_000_000
 OCR_DPI_SCALE = 1.5
 OCR_TIMEOUT_SECONDS = 4
@@ -46,23 +48,28 @@ def _recognize_page(image: bytes) -> tuple[str, float]:
     if not Path(executable).is_file() or not Path(TESSERACT_DATA).is_dir():
         raise RuntimeError("OCR is unavailable: install Tesseract with English and Ukrainian data")
     try:
-        result = subprocess.run(
-            [
-                executable, "stdin", "stdout", "--tessdata-dir", TESSERACT_DATA,
-                "-l", OCR_LANGUAGES, "--psm", "3", "tsv",
-            ],
-            input=image,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.DEVNULL,
-            check=True,
-            timeout=OCR_TIMEOUT_SECONDS,
-            env={"HOME": "/tmp", "OMP_THREAD_LIMIT": "1"},
-        )
+        with tempfile.TemporaryFile(mode="w+b") as output:
+            subprocess.run(
+                [
+                    executable, "stdin", "stdout", "--tessdata-dir", TESSERACT_DATA,
+                    "-l", OCR_LANGUAGES, "--psm", "3", "tsv",
+                ],
+                input=image,
+                stdout=output,
+                stderr=subprocess.DEVNULL,
+                check=True,
+                timeout=OCR_TIMEOUT_SECONDS,
+                env={"HOME": "/tmp", "OMP_THREAD_LIMIT": "1"},
+            )
+            output.seek(0)
+            tsv = output.read(MAX_TSV_OUTPUT_BYTES + 1)
+        if len(tsv) > MAX_TSV_OUTPUT_BYTES:
+            raise RuntimeError("OCR engine output exceeded the 4 MiB limit")
     except (OSError, subprocess.SubprocessError) as exc:
         raise RuntimeError("The isolated OCR engine failed or exceeded its time limit") from exc
 
     try:
-        rows = csv.DictReader(io.StringIO(result.stdout.decode("utf-8")), delimiter="\t")
+        rows = csv.DictReader(io.StringIO(tsv.decode("utf-8")), delimiter="\t")
         words: list[str] = []
         confidences: list[float] = []
         for row in rows:
