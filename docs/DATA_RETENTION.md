@@ -40,9 +40,13 @@ The project does not claim cryptographic erasure, physical-media sanitization or
 
 A future release may add a reviewed retention configuration and auditable backup inventory. Automatic deletion must not be introduced until retention defaults, recovery guarantees, backup discovery and owner approval behavior have explicit contracts and tests.
 
-## Document content
+## Document content and deletion
 
-Text and Markdown document originals and extracted chunks are stored in the active SQLite database and included in portable workspace exports (schema 1.3.0). Export files and safety backups therefore contain the full document text. The current prototype has no per-document deletion or automatic retention expiry; protect and dispose of the database, exports and backups as sensitive personal data.
+Text/Markdown content, extracted PDF/DOCX text and chunks, parser locators, and retained PDF/DOCX originals are stored in the active SQLite database and included in portable workspace exports (schema 1.5.0). Export files and safety backups therefore contain full source material.
+
+The authenticated `DELETE /v1/documents/{document_id}` operation removes the document, its chunks, and its retained original binary from the active workspace transactionally. If pending or approved memory references the document, deletion is refused by default. The owner must explicitly pass `detach_memory_sources=true`; this preserves the memory text, clears its document/chunk citation fields, and appends a `source_detached` event to memory history. The detachment event is portable and does not imply that the source still exists.
+
+Deletion affects only the active workspace database. Existing JSON exports, SQLite backups, copied databases, snapshots, and storage-media remnants are not erased. This is not cryptographic erasure. No automatic document retention expiry is implemented; protect and dispose of all copies as sensitive personal data.
 
 ## Explicit memory
 
