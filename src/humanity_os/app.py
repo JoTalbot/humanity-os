@@ -6,6 +6,7 @@ import os
 import sqlite3
 from datetime import UTC, datetime
 from pathlib import Path
+from urllib.parse import quote
 from typing import Annotated
 
 from fastapi import FastAPI, HTTPException, Query, Request, Response
@@ -748,6 +749,41 @@ def create_app(
         if result is None:
             raise HTTPException(status_code=404, detail="Document not found")
         return result
+
+    @app.get("/v1/documents/{document_id}/source")
+    def get_document_source(document_id: str) -> Response:
+        try:
+            source = documents.get_source_file(document_id)
+        except RuntimeError as exc:
+            raise HTTPException(status_code=500, detail="Stored document source failed integrity validation") from exc
+        if source is None:
+            raise HTTPException(status_code=404, detail="Original binary source not found")
+        disposition = "inline" if source["media_type"] == "application/pdf" else "attachment"
+        filename = quote(source["filename"], safe="")
+        return Response(
+            content=source["content"],
+            media_type=source["media_type"],
+            headers={
+                "Content-Disposition": f"{disposition}; filename*=UTF-8''{filename}",
+                "X-Content-Type-Options": "nosniff",
+                "Cache-Control": "no-store",
+            },
+        )
+
+    @app.delete("/v1/documents/{document_id}", status_code=204)
+    def delete_document(
+        document_id: str,
+        detach_memory_sources: Annotated[bool, Query()] = False,
+    ) -> Response:
+        try:
+            deleted = documents.delete(
+                document_id, detach_memory_sources=detach_memory_sources
+            )
+        except ValueError as exc:
+            raise HTTPException(status_code=409, detail=str(exc)) from exc
+        if not deleted:
+            raise HTTPException(status_code=404, detail="Document not found")
+        return Response(status_code=204)
 
     @app.post("/v1/documents/search")
     def search_documents(payload: DocumentSearch) -> dict[str, list[dict]]:
