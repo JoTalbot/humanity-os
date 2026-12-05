@@ -30,3 +30,16 @@ The 0.2 usability increment now includes server-cursor pagination for Notes, mem
 
 ## Delivery discipline
 Work in coherent milestone batches. Run targeted checks during development and the configured integration, migration, recovery and security-related engineering checks at the release-candidate milestone. Never claim a test passed unless executed and recorded.
+
+## 0.2 validation — 2026-12-06
+
+- Memory proposal and approved-memory library now use server-side keyset pagination, independent previous/next navigation, status-filter reset, and an exact pending-proposal count.
+- Automated CI run [#47576389632](https://github.com/JoTalbot/humanity-os/actions/runs/47576389632) passed on commit `7fffbd9b0cdeeaee74c83c659d04559c8f9b9d42`, including lint, JavaScript syntax, pytest, dependency audit, wheel/sdist build, package verification, clean-environment smoke test, and automated axe WCAG 2.2 A/AA browser audit.
+- Manual WCAG verification, independent security review, clean-machine restore/crash-recovery exercise, and representative real-world OCR evaluation remain deferred by explicit owner decision.
+
+## 0.3 architecture baseline — 2026-12-06
+
+- Added [Collaborative Workspaces architecture proposal](COLLABORATIVE_WORKSPACES.md).
+- It defines principal/workspace/membership boundaries, conservative roles and visibility, authorization invariants, an additive migration from the single-owner personal workspace, and the staged delivery slices.
+- This is a design baseline only. Multi-user identity, tenant-scoped authorization, invitations, and collaborative UI are not implemented yet.
+- Five product decisions are explicitly listed for owner approval before implementation. The conservative defaults are recommendations, not silently adopted policy.
