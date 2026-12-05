@@ -170,11 +170,13 @@ class DocumentStore:
             raise ValueError("A document with identical content already exists") from exc
         return self.get(document_id)
 
-    def create_binary(self, filename: str, data: bytes, declared_media_type: str) -> dict:
+    def create_binary(
+        self, filename: str, data: bytes, declared_media_type: str, *, ocr_enabled: bool = False
+    ) -> dict:
         """Atomically parse, persist, and retain a bounded original PDF/DOCX."""
         if not isinstance(data, bytes) or not data or len(data) > MAX_SOURCE_BYTES:
             raise ValueError("Source file must contain 1 byte to 10 MiB")
-        parsed = parse_document_isolated(filename, data)
+        parsed = parse_document_isolated(filename, data, ocr_enabled=ocr_enabled)
         if declared_media_type.split(";", 1)[0].strip().lower() != parsed.media_type:
             raise ValueError("Content-Type does not match the detected document format")
 
