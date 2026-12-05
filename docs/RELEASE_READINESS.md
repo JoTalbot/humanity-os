@@ -1,17 +1,19 @@
-# Current release-readiness snapshot — 2026-12-02
+# Current release-readiness snapshot — 2026-12-05
 
 - Repository: `JoTalbot/humanity-os`.
-- Main HEAD: `bb631d130ea6f9b75f77bab94fd48ac861142038`. Its successful CI run #774 validates only that exact main commit.
-- Current integration candidate: [PR #35](https://github.com/JoTalbot/humanity-os/pull/35), branch `docs/reconcile-document-intelligence-status`, head `656e4a3cc11a37c54e56f3cf11be9b28fdd20927`, base `main`.
-- Candidate branch is ahead of main with no main-only commits at the last compare; exact commit count is not a release criterion.
-- No workflow run or combined commit status is currently associated with the exact PR head. PR #35 is not merged and is not CI-validated. Do not treat main run #774 as validation for the candidate.
-- PR #35 contains the Linux bubblewrap parser worker, versioned worker protocol, OS resource limits, parent timeout, output/provenance validation, fail-closed behavior, tests, CI setup, and corrected documentation.
-- Binary parsing is intended for Linux hosts where bubblewrap can establish the required namespaces. Unsupported hosts return HTTP 503 for PDF/DOCX ingestion; TXT/Markdown ingestion remains available. The service remains loopback-only.
-- OCR, remote deployment, production model-provider activation, multi-tenant isolation, MFA, and account recovery remain incomplete.
-- Manual operator acceptance remains deferred and is not a current development gate. Independent security review is not a release gate.
-- No merge, release, publication, or deployment has been performed for PR #35.
+- Main HEAD: `bb631d130ea6f9b75f77bab94fd48ac861142038`; it remains unchanged.
+- Current integration candidate: [PR #35](https://github.com/JoTalbot/humanity-os/pull/35), branch `docs/reconcile-document-intelligence-status`, base `main`.
+- Validated implementation HEAD: `f2901df82d57b4a4f43b62ab4057f8c706cd5cbe`, **105 ahead / 0 behind** `main`.
+- Exact-head CI [run #835](https://github.com/JoTalbot/humanity-os/actions/runs/47546696857) passed Ruff, 253 pytest tests, pip-audit, wheel/sdist builds, distribution-content verification, and clean-virtual-environment application smoke test.
+- The automated OCR integration test rendered a generated scanned PDF through PDFium and Tesseract inside bubblewrap, then verified extracted text and page-level provenance. This is not a substitute for review on representative real-world scans.
+- PR #35 includes fail-closed Linux bubblewrap parsing for PDF/DOCX and opt-in scanned-PDF OCR (`?ocr=true`). OCR is off by default; it is bounded to 10 low-text pages, 8 megapixels per page, 4 seconds per Tesseract page, 4 MiB TSV output, and the worker's 12 CPU-second / 15-second wall-clock limits. English and Ukrainian trained data are required.
+- Original binary bytes and SHA-256 remain unchanged; OCR metadata records page, engine, language set, and mean word confidence. Confidence is heuristic, not calibrated probability or factual verification.
+- Unsupported hosts return HTTP 503 for binary parsing; TXT/Markdown ingestion remains available. The service remains loopback-only.
+- OCR quality on representative scans, remote deployment, production model-provider activation, multi-tenant isolation, MFA, account recovery, and application-layer backup encryption remain incomplete.
+- Manual operator acceptance remains deferred and is not a development gate. Independent security review is not a release gate.
+- PR #35 remains open and unmerged. No merge, release, publication, or deployment has been performed.
 
-This snapshot supersedes older candidate/branch/HEAD claims in the historical notes below. Historical CI evidence applies only to the exact SHAs recorded with each run.
+This snapshot supersedes older candidate/branch/HEAD claims in the historical notes below. Historical CI results apply only to their exact recorded commit SHAs.
 
 ---
 
