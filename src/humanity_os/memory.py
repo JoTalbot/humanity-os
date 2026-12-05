@@ -243,13 +243,16 @@ class MemoryStore:
         params.append(limit + 1)
         with self._connect() as connection:
             rows = connection.execute(sql, params).fetchall()
+            pending_count = connection.execute(
+                "SELECT COUNT(*) FROM memory_proposals WHERE status = 'pending_review'"
+            ).fetchone()[0]
         has_more = len(rows) > limit
         items = [dict(row) for row in rows[:limit]]
         next_cursor = (
             self._encode_cursor(items[-1]["created_at"], items[-1]["id"])
             if has_more and items else None
         )
-        return {"items": items, "next_cursor": next_cursor}
+        return {"items": items, "next_cursor": next_cursor, "pending_count": pending_count}
 
     def list_proposals(self, status: str | None = None, limit: int = 50) -> list[dict]:
         return self.list_proposals_page(status=status, limit=limit)["items"]
