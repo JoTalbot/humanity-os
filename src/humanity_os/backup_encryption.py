@@ -55,15 +55,17 @@ def encrypt_backup_file(source: str | Path, destination: str | Path, passphrase:
     header = _MAGIC + salt + nonce
     encryptor = Cipher(algorithms.AES(key), modes.GCM(nonce)).encryptor()
     encryptor.authenticate_additional_data(header)
+    target_file = _open_new(target_path)
     try:
-        with source_path.open("rb") as source_file, _open_new(target_path) as target_file:
-            target_file.write(header)
-            while chunk := source_file.read(_CHUNK_BYTES):
-                target_file.write(encryptor.update(chunk))
-            target_file.write(encryptor.finalize())
-            target_file.write(encryptor.tag)
-            target_file.flush()
-            os.fsync(target_file.fileno())
+        with target_file:
+            with source_path.open("rb") as source_file:
+                target_file.write(header)
+                while chunk := source_file.read(_CHUNK_BYTES):
+                    target_file.write(encryptor.update(chunk))
+                target_file.write(encryptor.finalize())
+                target_file.write(encryptor.tag)
+                target_file.flush()
+                os.fsync(target_file.fileno())
         return target_path
     except Exception:
         target_path.unlink(missing_ok=True)
@@ -96,8 +98,9 @@ def decrypt_backup_file(source: str | Path, destination: str | Path, passphrase:
         key = _derive_key(passphrase, salt)
         decryptor = Cipher(algorithms.AES(key), modes.GCM(nonce, tag)).decryptor()
         decryptor.authenticate_additional_data(header)
+        target_file = _open_new(target_path)
         try:
-            with _open_new(target_path) as target_file:
+            with target_file:
                 remaining = ciphertext_size
                 while remaining:
                     chunk = source_file.read(min(_CHUNK_BYTES, remaining))
