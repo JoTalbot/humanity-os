@@ -24,6 +24,14 @@ def test_humanity_one_complete_local_owner_journey_and_portability(tmp_path):
     app.state.auth_store.set_owner_password(password)
     client = TestClient(app, client=("127.0.0.1", 50000))
 
+    landing = client.get("/")
+    assert landing.status_code == 200
+    assert "© 2026 JoTalbot" in landing.text
+    assert "GNU AGPL v3 or later" in landing.text
+    license_notice = client.get("/static/LICENSE")
+    assert license_notice.status_code == 200
+    assert "GNU AFFERO GENERAL PUBLIC LICENSE" in license_notice.text
+
     login = client.post("/auth/login", json={"password": password})
     assert login.status_code == 200
     csrf = login.json()["csrf_token"]
