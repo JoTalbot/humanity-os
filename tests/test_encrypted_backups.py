@@ -56,6 +56,19 @@ def test_encrypted_backup_never_overwrites_and_requires_strong_passphrase(tmp_pa
         encrypt_backup_file(original, tmp_path / "short.hosb", "too short")
 
 
+def test_decryption_never_overwrites_existing_file(tmp_path):
+    original = tmp_path / "workspace.sqlite3"
+    encrypted = tmp_path / "workspace.hosb"
+    restored = tmp_path / "restored.sqlite3"
+    original.write_bytes(b"private workspace")
+    encrypt_backup_file(original, encrypted, "correct horse battery staple")
+    restored.write_bytes(b"keep existing")
+
+    with pytest.raises(FileExistsError):
+        decrypt_backup_file(encrypted, restored, "correct horse battery staple")
+    assert restored.read_bytes() == b"keep existing"
+
+
 def test_encrypted_sqlite_backup_verifies_after_decryption(tmp_path):
     from humanity_os.store import KnowledgeStore
 
