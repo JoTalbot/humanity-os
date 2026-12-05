@@ -4,17 +4,23 @@
 
 - Repository: `JoTalbot/humanity-os`.
 - Integration candidate: PR #35, branch `docs/reconcile-document-intelligence-status`, base `main`.
-- Validated implementation checkpoint: `3e4e901a131c1e66fd66ce8a5bb7e71d2280d111`, **120 commits ahead / 0 behind** `main`. Later candidate commits update documentation and PR metadata only; no application code changed.
+- Current candidate HEAD before this status update: `6f4f5e87634175f1d7bd1851644dc06761fd00c4`, **134 commits ahead / 0 behind** `main`.
 - `main` remains unchanged at `bb631d130ea6f9b75f77bab94fd48ac861142038`.
 - PR #35 remains open and unmerged. No merge, release, publication, or deployment has been performed.
 
-## Validation
+## Latest implementation batch
 
-- Exact implementation HEAD CI [run #860](https://github.com/JoTalbot/humanity-os/actions/runs/47547107673) completed successfully.
-- Ruff passed; pytest passed **253 tests**; pip-audit passed; wheel and source distribution builds passed; distribution-content verification and clean-virtual-environment install/application smoke test passed.
-- CI ran the real bubblewrap OCR integration test using a generated scanned PDF. The OCR result, page locator, source hash, and confidence metadata were verified.
-- The sandbox filesystem review finding remains fixed: the worker does not mount the host root. It uses explicit read-only runtime/system/application/input mounts; the regression test rejects a root bind.
-- CI validates the exact implementation SHA above. It does not validate representative real-world scan accuracy, manual operator acceptance, or production readiness.
+- Added chunk-level source navigation to the local workspace. Document-library entries, search results, prepared-context citations, and generated-answer citations now open the exact indexed chunk.
+- The viewer shows exact character offsets, source hash/parser metadata, and overlapping PDF page / DOCX paragraph / table-row locators. It uses text nodes only; untrusted document content is never rendered as HTML.
+- This is a text-and-locator viewer, not a PDF/DOCX visual renderer or original-file download feature.
+- Added a CI Node syntax check for the workspace JavaScript.
+- Full CI was automatically triggered on the updated branch and PR. Runs #883 and #884 were in progress at the time of this snapshot; do not treat this batch as validated until they complete successfully.
+
+## Previous validation
+
+- Exact prior candidate HEAD `a1a189025c012b3824c96cfb4f47361be7092085` passed CI run [#873](https://github.com/JoTalbot/humanity-os/actions/runs/47547285719): Ruff, 253 pytest tests (including the real isolated OCR integration test), pip-audit, wheel/sdist builds, distribution-content verification, and clean-virtual-environment packaged-app smoke test.
+- The sandbox filesystem review finding remains fixed: the worker does not mount the host root. It uses explicit read-only runtime/system/application/input mounts; a regression test rejects a root bind.
+- Prior CI validates generated scanned-PDF extraction, not OCR quality on representative real-world scans.
 
 ## Implemented product capabilities
 
