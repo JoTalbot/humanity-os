@@ -67,6 +67,7 @@ jobs:
               "humanity_os/static/index.html",
               "humanity_os/static/app.js",
               "humanity_os/static/styles.css",
+              "humanity_os/static/LICENSE",
           )
           with ZipFile(wheels[0]) as wheel:
               names = set(wheel.namelist())
