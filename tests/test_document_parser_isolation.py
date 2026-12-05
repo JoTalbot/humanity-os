@@ -430,6 +430,16 @@ def test_real_isolated_ocr_extracts_scanned_pdf_and_retains_provenance():
     assert parsed.parser == "pypdf+tesseract"
     assert parsed.source_sha256 == hashlib.sha256(source).hexdigest()
     assert "HUMANITY" in parsed.text.upper()
+    from humanity_os.ocr_evaluation import evaluate_samples
+
+    recognized_text = parsed.text.removeprefix("[Page 1]").strip()
+    metrics = evaluate_samples([{
+        "language": "en",
+        "reference": "HUMANITY OCR TEST 12345",
+        "recognized": recognized_text,
+    }])["overall"]
+    assert metrics["cer"] <= 0.15
+    assert metrics["wer"] <= 0.25
     locator = parsed.source_locators[0]
     assert locator["kind"] == "pdf_page_ocr"
     assert locator["page"] == 1
