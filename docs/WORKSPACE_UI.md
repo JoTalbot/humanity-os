@@ -33,3 +33,8 @@ The interface must conform to WCAG 2.2 AA. Current implementation includes seman
 ## Limitations
 
 This is an initial interface, not a complete product UI. The indexed source viewer is chunk/locator based; original PDF viewing uses the browser's built-in viewer and DOCX is downloaded, with no custom page thumbnails or annotation. Account recovery, MFA, multi-user roles, offline service worker, advanced editor, pagination controls, and a formal WCAG conformance audit are not implemented. Browser security still depends on the local machine and operator. Do not expose the API or UI to a LAN or public internet.
+
+
+## Knowledge list pagination
+
+The Notes workspace requests 30 knowledge records per page and follows the API-provided opaque `next_cursor`. Previous-page navigation reuses the cursor stack held only in the current page session; changing the search query resets pagination. The UI does not fetch all records eagerly or synthesize cursors. The page indicator reports the current page, while the count is explicitly limited to records shown on that page.
