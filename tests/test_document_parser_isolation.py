@@ -107,10 +107,11 @@ def test_tesseract_tsv_output_is_parsed_with_word_confidence(monkeypatch, tmp_pa
         "5\t1\t1\t1\t1\t1\t0\t0\t10\t10\t90.0\tHumanity\n"
         "5\t1\t1\t1\t1\t2\t10\t0\t10\t10\t80.0\tOS\n"
     )
-    monkeypatch.setattr(
-        document_ocr.subprocess, "run",
-        lambda *args, **kwargs: SimpleNamespace(stdout=tsv.encode()),
-    )
+    def fake_tesseract(*args, **kwargs):
+        kwargs["stdout"].write(tsv.encode())
+        return SimpleNamespace(returncode=0)
+
+    monkeypatch.setattr(document_ocr.subprocess, "run", fake_tesseract)
     text, confidence = document_ocr._recognize_page(b"png")
     assert text == "Humanity OS"
     assert confidence == 85.0
