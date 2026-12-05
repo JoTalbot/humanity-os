@@ -80,7 +80,7 @@ def main() -> int:
         return 0
     except ValueError:
         return 5
-    except Exception:
+    except Exception:  # noqa: BLE001 - keep parser internals behind the worker protocol
         return 4
 
 
