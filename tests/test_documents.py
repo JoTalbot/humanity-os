@@ -490,7 +490,7 @@ def test_schema_1_4_binary_export_import_defaults_missing_locators(tmp_path):
 def test_binary_parser_runtime_failure_leaves_database_empty(tmp_path, monkeypatch):
     from humanity_os import documents
 
-    def fail_closed(filename, data):
+    def fail_closed(filename, data, *, ocr_enabled=False):
         raise RuntimeError("sandbox unavailable")
 
     monkeypatch.setattr(documents, "parse_document_isolated", fail_closed)
@@ -506,7 +506,7 @@ def test_binary_parser_runtime_failure_leaves_database_empty(tmp_path, monkeypat
 def test_binary_endpoint_returns_503_when_sandbox_is_unavailable(tmp_path, monkeypatch):
     from humanity_os import documents
 
-    def fail_closed(filename, data):
+    def fail_closed(filename, data, *, ocr_enabled=False):
         raise RuntimeError("Binary document parsing is disabled: install bubblewrap")
 
     monkeypatch.setattr(documents, "parse_document_isolated", fail_closed)
