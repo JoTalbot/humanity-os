@@ -26,6 +26,10 @@ The root page and static assets are exempt from API authentication only so the o
 
 Session management is available only through an authenticated browser session, not a bearer token. The API returns session timestamps and a current-session flag, never raw session tokens, token hashes, or CSRF hashes. Password rotation verifies the current password, updates the credential atomically, revokes every session, and requires a fresh login. Mutating browser requests remain protected by the existing CSRF middleware.
 
+## Accessibility target
+
+The interface must conform to WCAG 2.2 AA. Current implementation includes semantic headings and labels, keyboard focus indicators, live status announcements, reduced-motion handling, responsive layouts, and text-only rendering of untrusted source content. These are implementation measures, not proof of conformance. Track the complete automated, keyboard-only, screen-reader, contrast, reflow, focus, and target-size verification in [ACCESSIBILITY.md](ACCESSIBILITY.md).
+
 ## Limitations
 
 This is an initial interface, not a complete product UI. The indexed source viewer is chunk/locator based; original PDF viewing uses the browser's built-in viewer and DOCX is downloaded, with no custom page thumbnails or annotation. Account recovery, MFA, multi-user roles, offline service worker, advanced editor, pagination controls, and a formal WCAG conformance audit are not implemented. Browser security still depends on the local machine and operator. Do not expose the API or UI to a LAN or public internet.
