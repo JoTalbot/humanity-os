@@ -94,6 +94,16 @@ def test_bubblewrap_command_enforces_network_and_filesystem_boundaries(monkeypat
     assert "--clearenv" in command
     assert "--ro-bind" in command
     assert "--tmpfs" in command
+    assert not any(
+        command[index:index + 3] == ["--ro-bind", "/", "/"]
+        for index in range(len(command) - 2)
+    )
+    assert ["--ro-bind", str(Path(isolated.sys.base_prefix)), str(Path(isolated.sys.base_prefix))] == (
+        command[
+            command.index("--ro-bind", command.index("/runtime") + 1):
+            command.index("--ro-bind", command.index("/runtime") + 1) + 3
+        ]
+    )
     assert "/input/source" in command
     assert "/app/document_parser_worker.py" in command
     assert "source" not in command[-1]
