@@ -173,6 +173,7 @@ def _validate_worker_result(
                 confidence = locator.get("ocr_confidence")
                 if (
                     locator.get("ocr_engine") != "tesseract"
+                    or locator.get("ocr_renderer") != "pdfium"
                     or locator.get("ocr_languages") != "eng+ukr"
                     or isinstance(confidence, bool)
                     or not isinstance(confidence, (int, float))
