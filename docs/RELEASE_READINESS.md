@@ -15,7 +15,7 @@
 - Encrypted output and decrypted temporary files use owner-only permissions and refuse to overwrite existing paths.
 - Wrong passphrases, tampering, truncated files, and unrecognized formats fail closed; partial decrypted files are removed.
 - The passphrase is never stored. The application does not provide escrow or recovery. Loss of the passphrase means loss of access to that backup.
-- Important limitation: encrypted restore still creates a plaintext pre-restore safety backup at the path supplied with `--safety-backup`. Operators must place it on encrypted storage and protect it. This limitation is explicitly surfaced by the CLI and docs.
+- Encrypted restore now creates an authenticated encrypted pre-restore safety backup at the path supplied with `--safety-backup` before replacing the active database. A separate temporary safety snapshot is used internally by the atomic restore routine and is removed with the private temporary directory.
 - Focused tests cover round-trip integrity, file permissions, wrong passphrases, tampering, no-overwrite behavior, and passphrase length. CI must execute them on the exact new commit.
 
 ## Remaining release blockers and owner decisions

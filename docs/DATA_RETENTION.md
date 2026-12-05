@@ -26,7 +26,7 @@ For a single-owner local node, the suggested starting policy is:
 - Remove obsolete portable exports and backups manually after confirming that another required recovery copy exists.
 - Review external snapshots and provider retention separately; deleting the active database does not delete those copies.
 
-These are recommendations, not enforced defaults. HUMANITY OS 0.1 performs no automatic backup expiry or retention-based deletion. Use `humanity-os --encrypted-backup-to PATH` to create an authenticated encrypted backup and `--verify-encrypted-backup PATH` to authenticate and validate it. The passphrase is not recoverable by the application. Encrypted restore currently creates a plaintext pre-restore safety backup at the supplied `--safety-backup` path; store that path on encrypted storage and protect it as sensitive data.
+These are recommendations, not enforced defaults. HUMANITY OS 0.1 performs no automatic backup expiry or retention-based deletion. Use `humanity-os --encrypted-backup-to PATH` to create an authenticated encrypted backup and `--verify-encrypted-backup PATH` to authenticate and validate it. The passphrase is not recoverable by the application. Encrypted restore creates an encrypted pre-restore safety backup at the supplied `--safety-backup` path before replacing the active database.
 
 ## Deletion boundaries
 

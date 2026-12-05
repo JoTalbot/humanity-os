@@ -8,7 +8,7 @@ import tempfile
 from pathlib import Path
 
 from humanity_os.auth import AuthStore
-from humanity_os.backup_encryption import decrypt_backup_file, encrypt_backup_file
+from humanity_os.backup_encryption import (\n    decrypt_backup_file,\n    encrypt_backup_file,\n    restore_encrypted_backup,\n)
 from humanity_os.store import KnowledgeStore
 
 
@@ -160,13 +160,14 @@ def main() -> None:
             passphrase = _backup_passphrase()
         except ValueError as exc:
             parser.error(str(exc))
-        with tempfile.TemporaryDirectory(prefix="humanity-os-backup-restore-") as directory:
-            plaintext = Path(directory) / "restore.sqlite3"
-            decrypt_backup_file(args.restore_encrypted_backup, plaintext, passphrase)
-            count = KnowledgeStore(database_path).restore(plaintext, args.safety_backup)
+        count = restore_encrypted_backup(
+            database_path,
+            args.restore_encrypted_backup,
+            args.safety_backup,
+            passphrase,
+        )
         print(f"Encrypted backup restored: {count} knowledge records")
-        print(f"Pre-restore safety backup is plaintext at: {args.safety_backup}")
-        print("Protect that safety backup with encrypted storage and delete it securely when no longer needed.")
+        print(f"Encrypted pre-restore safety backup created: {args.safety_backup}")
         return
     if args.restore_from:
         count = KnowledgeStore(database_path).restore(args.restore_from, args.safety_backup)

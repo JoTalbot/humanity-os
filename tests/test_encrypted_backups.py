@@ -82,3 +82,32 @@ def test_encrypted_sqlite_backup_verifies_after_decryption(tmp_path):
     decrypt_backup_file(encrypted, restored, "correct horse battery staple")
 
     assert KnowledgeStore.verify_backup(restored) == 0
+
+
+def test_encrypted_restore_preserves_encrypted_pre_restore_backup(tmp_path):
+    from humanity_os.backup_encryption import restore_encrypted_backup
+    from humanity_os.models import KnowledgeRecord
+    from humanity_os.store import KnowledgeStore
+
+    database = tmp_path / "active.sqlite3"
+    plaintext = tmp_path / "source.sqlite3"
+    encrypted_source = tmp_path / "source.hosb"
+    encrypted_safety = tmp_path / "pre-restore.hosb"
+    safety_plaintext = tmp_path / "safety-decrypted.sqlite3"
+    store = KnowledgeStore(database)
+    store.create(KnowledgeRecord(kind="concept", title="Before", content="Original state"))
+    store.backup(plaintext)
+    encrypt_backup_file(plaintext, encrypted_source, "correct horse battery staple")
+    store.create(KnowledgeRecord(kind="concept", title="After", content="Changed state"))
+
+    restored_count = restore_encrypted_backup(
+        database,
+        encrypted_source,
+        encrypted_safety,
+        "correct horse battery staple",
+    )
+
+    assert restored_count == 1
+    assert [record.title for record in KnowledgeStore(database).list()] == ["Before"]
+    decrypt_backup_file(encrypted_safety, safety_plaintext, "correct horse battery staple")
+    assert KnowledgeStore.verify_backup(safety_plaintext) == 2

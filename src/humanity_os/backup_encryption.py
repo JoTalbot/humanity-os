@@ -117,3 +117,30 @@ def decrypt_backup_file(source: str | Path, destination: str | Path, passphrase:
     except Exception:
         target_path.unlink(missing_ok=True)
         raise
+
+
+def restore_encrypted_backup(
+    database_path: str | Path,
+    encrypted_source: str | Path,
+    encrypted_safety_destination: str | Path,
+    passphrase: str,
+) -> int:
+    """Restore an encrypted snapshot while preserving an encrypted pre-restore copy.
+
+    The internal restore method still receives a private temporary safety snapshot;
+    the operator-visible safety backup is encrypted before the active DB is replaced.
+    """
+    from tempfile import TemporaryDirectory
+
+    from humanity_os.store import KnowledgeStore
+
+    with TemporaryDirectory(prefix="humanity-os-encrypted-restore-") as directory:
+        temporary = Path(directory)
+        plaintext_source = temporary / "restore-source.sqlite3"
+        plaintext_safety = temporary / "pre-restore.sqlite3"
+        internal_safety = temporary / "internal-safety.sqlite3"
+        decrypt_backup_file(encrypted_source, plaintext_source, passphrase)
+        store = KnowledgeStore(database_path)
+        store.backup(plaintext_safety)
+        encrypt_backup_file(plaintext_safety, encrypted_safety_destination, passphrase)
+        return store.restore(plaintext_source, internal_safety)

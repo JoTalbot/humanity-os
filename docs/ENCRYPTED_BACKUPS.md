@@ -41,7 +41,7 @@ The CLI prompts for the passphrase and never accepts it as a command-line argume
 
 The passphrase is never stored by HUMANITY OS. There is no recovery key, escrow service, password reset, or application-managed key recovery. If the passphrase is lost, the encrypted backup cannot be recovered. Store it separately in a trusted password manager and keep a tested recovery procedure.
 
-Encrypted restore creates a plaintext pre-restore safety backup at the explicitly supplied `--safety-backup` path because the existing atomic restore path preserves the active state before replacement. Put that file on encrypted storage, restrict access, and remove it only after recovery is confirmed. Do not assume that choosing an encrypted source backup makes every recovery copy encrypted.
+Encrypted restore first creates and authenticates an encrypted pre-restore safety backup at the supplied `--safety-backup` path, then replaces the active database. The existing atomic restore path also uses a second private temporary safety snapshot, which is removed with the temporary directory. Do not assume that live database files, portable JSON exports, or other copies are encrypted.
 
 This feature encrypts backup files, not the live SQLite database, portable JSON exports, application logs, filesystem snapshots, or host storage. Device-level full-disk encryption remains recommended. No cryptographic erasure or secure deletion is claimed.
 
