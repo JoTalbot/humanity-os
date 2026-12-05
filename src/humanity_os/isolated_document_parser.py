@@ -46,6 +46,10 @@ def _sandbox_command(source_path: Path) -> list[str]:
     except ValueError as exc:
         raise RuntimeError("Binary document parsing is disabled: Python runtime cannot be isolated") from exc
 
+    base_prefix = Path(sys.base_prefix).absolute()
+    if base_prefix == Path("/"):
+        raise RuntimeError("Binary document parsing is disabled: unsafe Python runtime layout")
+
     package_dir = Path(__file__).resolve().parent
     worker_path = "/app/document_parser_worker.py"
     command = [
@@ -55,9 +59,15 @@ def _sandbox_command(source_path: Path) -> list[str]:
         "--unshare-net",
         "--unshare-pid",
         "--unshare-ipc",
-        "--ro-bind", "/", "/",
         "--dir", "/runtime",
         "--ro-bind", str(prefix), "/runtime",
+        "--ro-bind", str(base_prefix), str(base_prefix),
+        *[
+            argument
+            for mount in (Path("/lib"), Path("/lib64"), Path("/usr/lib"))
+            if mount.exists() and mount != base_prefix
+            for argument in ("--ro-bind", str(mount), str(mount))
+        ],
         "--dir", "/app",
         "--ro-bind", str(package_dir), "/app",
         "--dir", "/input",
