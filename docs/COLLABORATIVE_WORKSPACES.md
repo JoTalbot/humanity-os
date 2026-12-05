@@ -1,0 +1,117 @@
+# Collaborative Workspaces — 0.3 Architecture Proposal
+
+Status: design baseline; implementation is intentionally not started until the identity and tenancy boundaries are reviewed against the existing single-owner prototype.
+
+## 1. Goal and non-goals
+
+0.3 evolves HUMANITY ONE from one local owner into multiple people collaborating in explicitly bounded workspaces. It must preserve personal data sovereignty while allowing people to share selected knowledge, review proposals, and make accountable decisions together.
+
+This increment is not a public hosted multi-tenant service, social network, anonymous public collaboration system, or permission to expose the current loopback-only server. Remote deployment, federation, public registration, and autonomous external actions remain out of scope.
+
+## 2. Current baseline and migration constraint
+
+The current implementation has one `owner_identity` row, owner-wide browser sessions, a single local SQLite database, and knowledge records with a `visibility` value of `private | shared | public`. The current authorization boundary is therefore single-owner, not workspace-aware. A visibility label alone is not an access-control boundary.
+
+The 0.3 implementation must be additive and migration-first. Existing data must be assigned to one private personal workspace for the existing owner without changing record IDs, content, provenance, revisions, memory lifecycle, or audit history. Existing installations must remain usable after a failed migration, and the migration must be idempotent and backed by a verified pre-migration database copy.
+
+## 3. Core domain model
+
+- **Principal**: a human account identity. Authentication credentials and sessions belong to a principal, not to a workspace.
+- **Workspace**: the tenant and authorization boundary. Every workspace has a stable opaque ID, name, creation metadata, and lifecycle state.
+- **Membership**: a principal's relationship to a workspace, with role, status, grantor, and timestamps. Membership is explicit and revocable.
+- **Workspace resource**: a knowledge record, document, memory proposal, approved memory item, decision, conflict, agent run, or other collaborative object owned by exactly one workspace unless a future federation protocol explicitly defines otherwise.
+- **Audit event**: an append-only record identifying the acting principal, workspace, action, target, timestamp, and minimal change metadata. It must not copy secrets or unnecessary private content.
+
+A principal may belong to many workspaces. A workspace may have multiple owners. The system must prevent removal or demotion of the last active owner unless ownership is transferred atomically in the same transaction.
+
+## 4. Roles and authorization
+
+Initial workspace roles:
+
+| Role | Read | Create/edit own permitted resources | Review/approve | Manage members/settings |
+|---|---|---|---|---|
+| Owner | All workspace resources | Yes | Yes | Yes; multiple owners allowed |
+| Admin | All workspace resources | Yes | Only when explicitly granted by workspace policy | Yes, except transfer/remove owners |
+| Editor | Resources visible to the workspace | Yes, subject to resource policy | No by default | No |
+| Reviewer | Resources explicitly submitted or shared for review | No by default; may add review annotations | Yes, only for assigned review actions | No |
+| Viewer | Resources visible to the workspace | No | No | No |
+
+Authorization must be enforced server-side for every read, write, export, search, attachment, citation, history, and agent/tool operation. Hiding a UI control is never an authorization check. Deny by default; validate both workspace membership and resource visibility on every request. A resource ID supplied by a caller must never be enough to cross workspace boundaries.
+
+Role names are starting policy vocabulary, not a hard-coded substitute for capability checks. Sensitive actions (workspace export, deletion, ownership changes, memory approval, conflict resolution, and agent execution) require explicit capabilities and audit events. Approval authority is always attributable to a human principal; agent output cannot approve its own proposal.
+
+## 5. Visibility and sharing rules
+
+- `private`: visible only to its author and workspace owners/admins where the workspace policy explicitly allows administrative access; default is not automatically visible to every member.
+- `workspace`: visible to active members according to their role and resource-specific policy.
+- `public`: disabled in the initial 0.3 implementation. Public publication requires a separate explicit publication workflow, disclosure, and revocation/retention policy; it must not mean merely "shared".
+
+The current `shared` value must be migrated conservatively to `workspace` visibility only inside the newly created personal workspace; it must not make content visible outside that workspace. Existing `public` values, if any, must be preserved as data but treated as non-public until a future publication workflow is designed. No cross-workspace sharing is allowed in 0.3.
+
+## 6. Authentication and sessions
+
+Authentication identifies a principal independently of any workspace. A session contains a principal identity and session metadata; it does not carry a permanently selected role. Workspace authorization is resolved from current membership on each request so revocation takes effect without waiting for session expiry.
+
+The current singleton owner login must be migrated to one principal while retaining the existing password hash where safe and revoking pre-migration sessions. New account enrollment and invitation acceptance require an explicit, abuse-resistant flow; public self-registration is not assumed. Password recovery, MFA, external identity providers, and remote identity verification remain separate decisions and must not be implied by this design.
+
+## 7. API and application boundary
+
+All workspace-scoped endpoints must require an explicit workspace context, either through a validated route segment or a server-resolved active workspace. The server must verify membership before loading or returning resource data. Avoid trusting a client-supplied `workspace_id` without an independent membership check.
+
+Proposed route families (illustrative, not a frozen contract):
+
+- `/v1/workspaces` — list and create workspaces available to the principal.
+- `/v1/workspaces/{workspace_id}/members` — list, invite, change role, suspend, and revoke membership.
+- `/v1/workspaces/{workspace_id}/knowledge` — workspace-scoped knowledge CRUD/search/history/export.
+- `/v1/workspaces/{workspace_id}/memory` — proposals, approvals, lifecycle, and event history.
+- `/v1/workspaces/{workspace_id}/decisions` and `/conflicts` — accountable collaborative review.
+- `/v1/workspaces/{workspace_id}/agents` — only explicitly permitted tools and runs, with the initiating principal recorded.
+
+Existing single-workspace endpoints may remain as compatibility wrappers for the personal workspace during migration, but they must call the same authorization-aware service layer. Avoid duplicating business logic or leaving a legacy route that bypasses workspace checks.
+
+## 8. Storage and migration sequence
+
+1. Add principals, credential references, workspaces, memberships, and workspace audit metadata using additive SQLite migrations.
+2. Create one personal workspace for the existing owner and add an owner membership.
+3. Add `workspace_id` to every workspace-scoped table, initially non-null through a safe backfill/default migration strategy.
+4. Backfill every existing row into the personal workspace; preserve primary keys and provenance relationships.
+5. Add indexes and foreign keys that make workspace ownership explicit. Enforce same-workspace relationships for revisions, document chunks, memory source links, conflict edges, claim/evidence links, and agent runs.
+6. Update every query, mutation, export, search, citation resolver, and background operation to include the authorized workspace scope.
+7. Add cross-workspace negative tests before enabling multi-user routes.
+8. Only then enable invitation and membership-management UI.
+
+SQLite migration must run transactionally where supported, be safe to retry, and fail closed if any record cannot be mapped. Backups must exclude secrets exactly as current export rules require; database backups remain sensitive.
+
+## 9. Required invariants and test plan
+
+- No principal can read or mutate a resource outside an active membership and permitted visibility.
+- Revoked or suspended membership loses access on the next request, even with an existing session.
+- Resource IDs, search terms, pagination cursors, exports, source URLs, citation IDs, and history endpoints cannot be used as cross-tenant oracles.
+- All linked records and provenance references remain within one workspace unless a separately approved share object is introduced later.
+- The last active workspace owner cannot be removed or demoted.
+- Every membership, role, approval, export, deletion, and privileged agent action records the acting principal and workspace.
+- Memory proposals remain pending until an authorized human reviewer approves them.
+- An agent cannot grant itself membership, role elevation, approval authority, or cross-workspace access.
+- Migration tests cover fresh databases, populated 0.1 databases, interrupted/retried migration, and preservation of IDs/content/history.
+- API tests exercise every endpoint as owner, admin, editor, reviewer, viewer, non-member, suspended member, and revoked member.
+- UI tests are supplementary; server-side authorization tests are mandatory.
+
+## 10. Decisions still required before implementation
+
+1. **Enrollment model**: owner-created invitations only, invitation links with expiry, or an external identity provider. Default recommendation: owner-created, single-use, expiring invitations; no public registration.
+2. **Workspace creation**: allow any existing principal to create a workspace, or require an invitation/administrator grant. Default recommendation: allow local authenticated principals to create private workspaces, with quotas.
+3. **Reviewer policy**: allow reviewers to approve memory and resolve conflicts, or require an owner/admin for selected high-impact actions. Default recommendation: workspace policy explicitly grants each approval capability; ownership changes and deletion remain owner-only.
+4. **Personal workspace visibility**: whether admins may inspect private personal records. Default recommendation: no; personal-private content remains visible only to its author unless explicitly shared.
+5. **Account recovery and MFA**: define separately before any remote or hosted deployment.
+
+These are product/governance decisions, not implementation details to silently infer. The implementation should begin with the conservative defaults above only after the owner approves or revises them.
+
+## 11. Delivery slices
+
+- **0.3a — identity and tenant schema**: principals, workspaces, memberships, additive migration and personal-workspace backfill.
+- **0.3b — authorization service**: capability checks and workspace scoping across every data path; exhaustive negative tests.
+- **0.3c — invitations and membership administration**: expiring single-use invitations, role management, revocation, and audit.
+- **0.3d — collaborative workflows**: workspace knowledge, review queues, decisions, conflicts, and agent permissions.
+- **0.3e — UI and migration validation**: workspace switcher, member management, privacy labels, migration regression suite, and docs.
+
+No remote hosting, federation, public publishing, or autonomous external side effects are included in 0.3.
