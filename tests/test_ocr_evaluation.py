@@ -25,9 +25,19 @@ def test_ocr_evaluation_requires_reference_and_bounds_page_size():
     with pytest.raises(ValueError, match="limited to"):
         evaluate_samples([{
             "language": "en",
-            "reference": "x" * 5001,
+            "reference": "x" * 3001,
             "recognized": "x",
         }])
+
+
+def test_ocr_evaluation_bounds_total_work():
+    with pytest.raises(ValueError, match="total normalized characters"):
+        evaluate_samples([
+            {"language": "en", "reference": "a" * 3000, "recognized": "a" * 3000},
+            {"language": "en", "reference": "b" * 3000, "recognized": "b" * 3000},
+            {"language": "en", "reference": "c" * 3000, "recognized": "c" * 3000},
+            {"language": "en", "reference": "d" * 3000, "recognized": "d" * 3000},
+        ])
 
 
 def test_ocr_manifest_rejects_paths_outside_its_directory(tmp_path):

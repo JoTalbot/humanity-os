@@ -2,16 +2,17 @@
 from __future__ import annotations
 
 import argparse
-from collections import defaultdict
 import json
-from pathlib import Path
 import re
 import unicodedata
-from typing import Iterable, Mapping, Sequence
+from collections import defaultdict
+from collections.abc import Iterable, Mapping, Sequence
+from pathlib import Path
 
-MAX_SAMPLES = 1_000
-MAX_SAMPLE_CHARS = 5_000
-MAX_TEXT_FILE_BYTES = 1_000_000
+MAX_SAMPLES = 100
+MAX_SAMPLE_CHARS = 3_000
+MAX_TOTAL_CHARS = 20_000
+MAX_TEXT_FILE_BYTES = 100_000
 
 
 def normalize_ocr_text(value: str) -> str:
@@ -67,10 +68,13 @@ def evaluate_samples(samples: Iterable[Mapping[str, str]]) -> dict:
     """Return corpus and per-language CER/WER without echoing private source text."""
     grouped: dict[str, list[tuple[str, str]]] = defaultdict(list)
     count = 0
+    total_chars = 0
     for sample in samples:
         count += 1
         if count > MAX_SAMPLES:
-            raise ValueError(f"OCR evaluation is limited to {MAX_SAMPLES} samples")
+            raise ValueError(f"OCR evaluation is limited to {MAX_SAMPLES} page samples")
+        if not isinstance(sample, Mapping):
+            raise TypeError("Each OCR sample must be a mapping")
         language = str(sample.get("language", "")).strip().lower()
         reference = normalize_ocr_text(str(sample.get("reference", "")))
         recognized = normalize_ocr_text(str(sample.get("recognized", "")))
@@ -80,6 +84,9 @@ def evaluate_samples(samples: Iterable[Mapping[str, str]]) -> dict:
             raise ValueError("OCR reference text cannot be empty")
         if len(reference) > MAX_SAMPLE_CHARS or len(recognized) > MAX_SAMPLE_CHARS:
             raise ValueError(f"Each OCR page is limited to {MAX_SAMPLE_CHARS} normalized characters")
+        total_chars += len(reference) + len(recognized)
+        if total_chars > MAX_TOTAL_CHARS:
+            raise ValueError(f"OCR evaluation is limited to {MAX_TOTAL_CHARS} total normalized characters")
         grouped[language].append((reference, recognized))
     if not count:
         raise ValueError("OCR evaluation manifest must contain at least one sample")
@@ -104,11 +111,11 @@ def evaluate_manifest(manifest_path: str | Path) -> dict:
         raise ValueError("OCR evaluation manifest could not be read as UTF-8 JSON") from exc
     entries = document.get("samples") if isinstance(document, dict) else None
     if not isinstance(entries, list) or len(entries) > MAX_SAMPLES:
-        raise ValueError("Manifest must contain a samples array with at most 1000 entries")
+        raise ValueError(f"Manifest must contain a samples array with at most {MAX_SAMPLES} entries")
     samples = []
     for entry in entries:
         if not isinstance(entry, dict):
-            raise ValueError("Each OCR manifest sample must be an object")
+            raise TypeError("Each OCR manifest sample must be an object")
         resolved = []
         for key in ("reference_file", "recognized_file"):
             relative = entry.get(key)
@@ -137,7 +144,7 @@ def main() -> None:
     args = parser.parse_args()
     try:
         result = evaluate_manifest(args.manifest)
-    except ValueError as exc:
+    except (TypeError, ValueError) as exc:
         parser.error(str(exc))
     print(json.dumps(result, ensure_ascii=False, indent=2))
 

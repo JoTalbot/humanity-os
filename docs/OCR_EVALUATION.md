@@ -55,7 +55,7 @@ Run the local evaluator:
 humanity-os-ocr-eval ./ocr-corpus/manifest.json
 ```
 
-The output reports character error rate (CER) and word error rate (WER), overall and by language. Text comparison uses Unicode NFKC normalization, case folding, and whitespace normalization. Punctuation and language-specific letters are retained. File paths must resolve inside the manifest directory; page text is bounded to keep evaluation resource use predictable.
+The output reports character error rate (CER) and word error rate (WER), overall and by language. Text comparison uses Unicode NFKC normalization, case folding, and whitespace normalization. Punctuation and language-specific letters are retained. File paths must resolve inside the manifest directory; evaluation is bounded to 100 pages, 3,000 normalized characters per page, and 20,000 normalized characters across the corpus to keep CPU and memory use predictable.
 
 ## Proposed release evaluation gates
 
