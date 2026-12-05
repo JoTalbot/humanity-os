@@ -53,7 +53,7 @@ sudo apt-get update
 sudo apt-get install -y bubblewrap tesseract-ocr tesseract-ocr-ukr
 ```
 
-The worker fails closed if bubblewrap or the required namespaces are unavailable. Explicit OCR (`?ocr=true`) additionally requires Tesseract with English and Ukrainian language data at `/usr/share/tesseract-ocr/5/tessdata`; PyMuPDF is installed by the `documents` and `dev` extras. It runs with a private network/PID namespace, read-only runtime/application filesystem, hidden host home directories, no capabilities, and OS CPU/address-space/file/descriptor/process limits. The parent enforces a 15-second timeout and validates the bounded worker response before opening the SQLite transaction. On unsupported platforms, text/Markdown ingestion remains available but PDF/DOCX ingestion returns HTTP 503. Do not replace this behavior with an in-process fallback.
+The worker fails closed if bubblewrap or the required namespaces are unavailable. Explicit OCR (`?ocr=true`) additionally requires Tesseract with English and Ukrainian language data at `/usr/share/tesseract-ocr/5/tessdata`; PDFium and Pillow are installed by the `documents` and `dev` extras. It runs with a private network/PID namespace, read-only runtime/application filesystem, hidden host home directories, no capabilities, and OS CPU/address-space/file/descriptor/process limits. The parent enforces a 15-second timeout and validates the bounded worker response before opening the SQLite transaction. On unsupported platforms, text/Markdown ingestion remains available but PDF/DOCX ingestion returns HTTP 503. Do not replace this behavior with an in-process fallback.
 
 ## SQLite backup
 
