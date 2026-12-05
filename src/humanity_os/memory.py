@@ -1,6 +1,8 @@
 """Explicit owner-approved durable memory lifecycle."""
 from __future__ import annotations
 
+import base64
+import binascii
 import hashlib
 import json
 import sqlite3
@@ -201,22 +203,56 @@ class MemoryStore:
             ).fetchone()
         return dict(row) if row else None
 
-    def list_proposals(self, status: str | None = None, limit: int = 50) -> list[dict]:
+    @staticmethod
+    def _encode_cursor(timestamp: str, record_id: str) -> str:
+        raw = f"{timestamp}|{record_id}".encode("utf-8")
+        return base64.urlsafe_b64encode(raw).decode("ascii").rstrip("=")
+
+    @staticmethod
+    def _decode_cursor(cursor: str) -> tuple[str, str]:
+        try:
+            if not cursor or len(cursor) > 512:
+                raise ValueError
+            padded = cursor + "=" * (-len(cursor) % 4)
+            raw = base64.b64decode(padded, altchars=b"-_", validate=True).decode("utf-8")
+            timestamp, record_id = raw.split("|", 1)
+            if not timestamp or not record_id:
+                raise ValueError
+            return timestamp, record_id
+        except (ValueError, UnicodeDecodeError, binascii.Error) as exc:
+            raise ValueError("Invalid pagination cursor") from exc
+
+    def list_proposals_page(
+        self, status: str | None = None, limit: int = 30, cursor: str | None = None
+    ) -> dict:
         if not 1 <= limit <= 100:
             raise ValueError("Proposal limit must be between 1 and 100")
+        clauses: list[str] = []
+        params: list[object] = []
+        if status is not None:
+            clauses.append("status = ?")
+            params.append(status)
+        if cursor:
+            created_at, record_id = self._decode_cursor(cursor)
+            clauses.append("(created_at < ? OR (created_at = ? AND id < ?))")
+            params.extend((created_at, created_at, record_id))
+        sql = "SELECT * FROM memory_proposals"
+        if clauses:
+            sql += " WHERE " + " AND ".join(clauses)
+        sql += " ORDER BY created_at DESC, id DESC LIMIT ?"
+        params.append(limit + 1)
         with self._connect() as connection:
-            if status is None:
-                rows = connection.execute(
-                    "SELECT * FROM memory_proposals ORDER BY created_at DESC, id DESC LIMIT ?",
-                    (limit,),
-                ).fetchall()
-            else:
-                rows = connection.execute(
-                    """SELECT * FROM memory_proposals WHERE status = ?
-                       ORDER BY created_at DESC, id DESC LIMIT ?""",
-                    (status, limit),
-                ).fetchall()
-        return [dict(row) for row in rows]
+            rows = connection.execute(sql, params).fetchall()
+        has_more = len(rows) > limit
+        items = [dict(row) for row in rows[:limit]]
+        next_cursor = (
+            self._encode_cursor(items[-1]["created_at"], items[-1]["id"])
+            if has_more and items else None
+        )
+        return {"items": items, "next_cursor": next_cursor}
+
+    def list_proposals(self, status: str | None = None, limit: int = 50) -> list[dict]:
+        return self.list_proposals_page(status=status, limit=limit)["items"]
 
     def approve(self, proposal_id: str) -> dict:
         approved_at = datetime.now(UTC).isoformat()
@@ -292,22 +328,37 @@ class MemoryStore:
             ).fetchone()
         return dict(row) if row else None
 
-    def list_memories(self, status: str | None = None, limit: int = 50) -> list[dict]:
+    def list_memories_page(
+        self, status: str | None = None, limit: int = 30, cursor: str | None = None
+    ) -> dict:
         if not 1 <= limit <= 100:
             raise ValueError("Memory limit must be between 1 and 100")
+        clauses: list[str] = []
+        params: list[object] = []
+        if status is not None:
+            clauses.append("status = ?")
+            params.append(status)
+        if cursor:
+            updated_at, record_id = self._decode_cursor(cursor)
+            clauses.append("(updated_at < ? OR (updated_at = ? AND id < ?))")
+            params.extend((updated_at, updated_at, record_id))
+        sql = "SELECT * FROM memory_items"
+        if clauses:
+            sql += " WHERE " + " AND ".join(clauses)
+        sql += " ORDER BY updated_at DESC, id DESC LIMIT ?"
+        params.append(limit + 1)
         with self._connect() as connection:
-            if status is None:
-                rows = connection.execute(
-                    "SELECT * FROM memory_items ORDER BY updated_at DESC, id DESC LIMIT ?",
-                    (limit,),
-                ).fetchall()
-            else:
-                rows = connection.execute(
-                    """SELECT * FROM memory_items WHERE status = ?
-                       ORDER BY updated_at DESC, id DESC LIMIT ?""",
-                    (status, limit),
-                ).fetchall()
-        return [dict(row) for row in rows]
+            rows = connection.execute(sql, params).fetchall()
+        has_more = len(rows) > limit
+        items = [dict(row) for row in rows[:limit]]
+        next_cursor = (
+            self._encode_cursor(items[-1]["updated_at"], items[-1]["id"])
+            if has_more and items else None
+        )
+        return {"items": items, "next_cursor": next_cursor}
+
+    def list_memories(self, status: str | None = None, limit: int = 50) -> list[dict]:
+        return self.list_memories_page(status=status, limit=limit)["items"]
 
     def set_archived(self, memory_id: str, archived: bool) -> dict | None:
         occurred_at = datetime.now(UTC).isoformat()
