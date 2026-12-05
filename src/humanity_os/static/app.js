@@ -110,10 +110,17 @@ async function loadAgentRuns(){
  renderList($("#agent-runs"),result.items||[],"No agent runs yet.",run=>
   itemCard(run.agent_id+" · "+run.tool_name,run.status,run.started_at+" · run "+run.id+" · "+(run.error_code||"no error")));
 }
+let proposalCursorStack=[null];let proposalNextCursor=null;let memoryCursorStack=[null];let memoryNextCursor=null;
 async function loadMemory(){
  const proposalStatus=$("#proposal-status-filter").value;const memoryStatus=$("#memory-status-filter").value;
- const values=await Promise.all([api("/v1/memory/proposals?status="+encodeURIComponent(proposalStatus)+"&limit=50"),api("/v1/memories?status="+encodeURIComponent(memoryStatus)+"&limit=100"),api("/v1/memory/events")]);
- const proposals=values[0].items||[];const memories=values[1].items||[];const events=values[2].items||[];$("#proposal-count").textContent=String((await api("/v1/memory/proposals?status=pending_review&limit=50")).items?.length||0);
+ const proposalParams=new URLSearchParams({status:proposalStatus,limit:"30"});const proposalCursor=proposalCursorStack[proposalCursorStack.length-1];if(proposalCursor)proposalParams.set("cursor",proposalCursor);
+ const memoryParams=new URLSearchParams({status:memoryStatus,limit:"30"});const memoryCursor=memoryCursorStack[memoryCursorStack.length-1];if(memoryCursor)memoryParams.set("cursor",memoryCursor);
+ const values=await Promise.all([api("/v1/memory/proposals?"+proposalParams.toString()),api("/v1/memories?"+memoryParams.toString()),api("/v1/memory/events")]);
+ const proposals=values[0].items||[];const memories=values[1].items||[];const events=values[2].items||[];proposalNextCursor=values[0].next_cursor||null;memoryNextCursor=values[1].next_cursor||null;
+ $("#proposal-page").textContent="Page "+proposalCursorStack.length;$("#proposal-prev").disabled=proposalCursorStack.length===1;$("#proposal-next").disabled=!proposalNextCursor;
+ $("#memory-page").textContent="Page "+memoryCursorStack.length;$("#memory-prev").disabled=memoryCursorStack.length===1;$("#memory-next").disabled=!memoryNextCursor;
+ const pendingCount=proposalStatus==="pending_review"?(proposalCursorStack.length===1?proposals.length:0):null;
+ $("#proposal-count").textContent=pendingCount===null?"Open Memory review for pending count":String(pendingCount)+(proposalNextCursor?"+":"");
  renderList($("#overview-memory"),proposalStatus==="pending_review"?proposals.slice(0,3):[],"No pending proposals.",p=>itemCard(p.title,p.content.slice(0,140),"Pending review · "+p.id));
  renderList($("#proposals-list"),proposals,"No pending proposals.",proposal=>{
   const card=itemCard(proposal.title,proposal.content,proposal.rationale);
@@ -194,8 +201,12 @@ $("#agent-form").addEventListener("submit",async event=>{
 });
 $("#refresh-agents").addEventListener("click",()=>loadAgentRuns().catch(error=>notify(error.message,true)));
 $("#refresh-memory").addEventListener("click",()=>loadMemory().catch(error=>notify(error.message,true)));
-$("#proposal-status-filter").addEventListener("change",()=>loadMemory().catch(error=>notify(error.message,true)));
-$("#memory-status-filter").addEventListener("change",()=>loadMemory().catch(error=>notify(error.message,true)));
+$("#proposal-status-filter").addEventListener("change",()=>{proposalCursorStack=[null];loadMemory().catch(error=>notify(error.message,true));});
+$("#memory-status-filter").addEventListener("change",()=>{memoryCursorStack=[null];loadMemory().catch(error=>notify(error.message,true));});
+$("#proposal-prev").addEventListener("click",()=>{if(proposalCursorStack.length>1){proposalCursorStack.pop();loadMemory().catch(error=>notify(error.message,true));}});
+$("#proposal-next").addEventListener("click",()=>{if(proposalNextCursor){proposalCursorStack.push(proposalNextCursor);loadMemory().catch(error=>notify(error.message,true));}});
+$("#memory-prev").addEventListener("click",()=>{if(memoryCursorStack.length>1){memoryCursorStack.pop();loadMemory().catch(error=>notify(error.message,true));}});
+$("#memory-next").addEventListener("click",()=>{if(memoryNextCursor){memoryCursorStack.push(memoryNextCursor);loadMemory().catch(error=>notify(error.message,true));}});
 $("#refresh-security").addEventListener("click",()=>loadSecurity().catch(error=>notify(error.message,true)));
 $("#revoke-other-sessions").addEventListener("click",async()=>{
  if(!window.confirm("Sign out every other active browser session? This browser will remain signed in."))return;
