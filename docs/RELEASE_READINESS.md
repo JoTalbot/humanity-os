@@ -3,17 +3,16 @@
 - Repository: `JoTalbot/humanity-os`.
 - Main HEAD: `bb631d130ea6f9b75f77bab94fd48ac861142038`; it remains unchanged.
 - Current integration candidate: [PR #35](https://github.com/JoTalbot/humanity-os/pull/35), branch `docs/reconcile-document-intelligence-status`, base `main`.
-- Validated implementation checkpoint: `3e4e901a131c1e66fd66ce8a5bb7e71d2280d111`, **120 ahead / 0 behind** `main`. Later candidate commits update documentation/PR metadata only; application code is unchanged.
-- Exact-head CI [run #860](https://github.com/JoTalbot/humanity-os/actions/runs/47547107673) passed Ruff, 253 pytest tests, pip-audit, wheel/sdist builds, distribution-content verification, and clean-virtual-environment application smoke test.
-- The parser provenance version is 0.2.0. The automated OCR integration test rendered a generated scanned PDF through PDFium and Tesseract inside bubblewrap, then verified extracted text and page-level provenance. This is not a substitute for review on representative real-world scans.
-- PR #35 includes fail-closed Linux bubblewrap parsing for PDF/DOCX and opt-in scanned-PDF OCR (`?ocr=true`). OCR is off by default; it is bounded to 10 low-text pages, 8 megapixels per page, 4 seconds per Tesseract page, 4 MiB TSV output, and the worker's 12 CPU-second / 15-second wall-clock limits. English and Ukrainian trained data are required.
-- Original binary bytes and SHA-256 remain unchanged; OCR metadata records page, PDFium renderer, Tesseract engine, language set, and mean word confidence. Confidence is heuristic, not calibrated probability or factual verification.
-- Unsupported hosts return HTTP 503 for binary parsing; TXT/Markdown ingestion remains available. The service remains loopback-only.
-- OCR quality on representative scans, remote deployment, production model-provider activation, multi-tenant isolation, MFA, account recovery, and application-layer backup encryption remain incomplete.
+- Candidate HEAD before this status update: `6f4f5e87634175f1d7bd1851644dc06761fd00c4`, **134 ahead / 0 behind** `main`.
+- The previous exact candidate HEAD `a1a189025c012b3824c96cfb4f47361be7092085` passed [CI run #873](https://github.com/JoTalbot/humanity-os/actions/runs/47547285719), including 253 tests and the isolated OCR integration test.
+- The latest batch adds local source navigation from documents, search hits, prepared-context citations, and answer citations. It displays exact indexed chunks, offsets, and overlapping PDF/DOCX parser locators. It does not render original PDF/DOCX files.
+- CI runs #883 (push) and #884 (pull request) were in progress when this snapshot was written. Current source-navigation changes are not yet CI-validated.
+- OCR remains opt-in via `?ocr=true`, uses PDFium and Tesseract (English/Ukrainian), and is bounded to 10 low-text pages, 8 megapixels/page, 4 seconds/page, 4 MiB TSV output, and worker CPU/memory/wall-clock limits. Confidence is heuristic, not calibrated probability or factual verification.
+- Real-world OCR quality, remote deployment, production model-provider activation, multi-tenant isolation, MFA, account recovery, and application-layer backup encryption remain incomplete.
 - Manual operator acceptance remains deferred and is not a development gate. Independent security review is not a release gate.
 - PR #35 remains open and unmerged. No merge, release, publication, or deployment has been performed.
 
-This snapshot supersedes older candidate/branch/HEAD claims in the historical notes below. Historical CI results apply only to their exact recorded commit SHAs.
+This snapshot supersedes older candidate/branch/HEAD claims below. Historical CI results apply only to their exact recorded commit SHAs.
 
 ---
 
