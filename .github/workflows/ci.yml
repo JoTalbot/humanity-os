@@ -22,7 +22,7 @@ jobs:
       - name: Install bubblewrap sandbox runtime
         run: |
           sudo apt-get update
-          sudo apt-get install -y bubblewrap tesseract-ocr tesseract-ocr-ukr
+          sudo apt-get install -y bubblewrap tesseract-ocr tesseract-ocr-ukr fonts-dejavu-core
       - name: Set up Python
         uses: actions/setup-python@v7
         with:
