@@ -523,3 +523,149 @@ def test_binary_endpoint_returns_503_when_sandbox_is_unavailable(tmp_path, monke
     )
     assert response.status_code == 503
     assert "bubblewrap" in response.json()["detail"]
+
+
+def test_original_binary_source_is_verified_and_served_with_safe_disposition(tmp_path):
+    import io
+
+    from docx import Document
+    from pypdf import PdfWriter
+
+    database = tmp_path / "originals.sqlite3"
+    store = DocumentStore(database)
+    pdf_output = io.BytesIO()
+    writer = PdfWriter()
+    writer.add_blank_page(width=72, height=72)
+    writer.write(pdf_output)
+    pdf_bytes = pdf_output.getvalue()
+    pdf = store.create_binary("source.pdf", pdf_bytes, "application/pdf")
+
+    docx_output = io.BytesIO()
+    word = Document()
+    word.add_paragraph("Original Word document.")
+    word.save(docx_output)
+    docx_bytes = docx_output.getvalue()
+    docx = store.create_binary(
+        "source.docx",
+        docx_bytes,
+        "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    )
+
+    client = TestClient(
+        create_app(str(database), allow_unauthenticated_local=True),
+        client=("127.0.0.1", 50000),
+    )
+    pdf_response = client.get(f"/v1/documents/{pdf['id']}/source")
+    assert pdf_response.status_code == 200
+    assert pdf_response.content == pdf_bytes
+    assert pdf_response.headers["content-type"] == "application/pdf"
+    assert pdf_response.headers["content-disposition"].startswith("inline;")
+    assert pdf_response.headers["x-content-type-options"] == "nosniff"
+    assert pdf_response.headers["cache-control"] == "no-store"
+
+    docx_response = client.get(f"/v1/documents/{docx['id']}/source")
+    assert docx_response.status_code == 200
+    assert docx_response.content == docx_bytes
+    assert docx_response.headers["content-disposition"].startswith("attachment;")
+
+    with store._connect() as connection:
+        connection.execute(
+            "UPDATE document_sources SET source_bytes_base64 = ? WHERE document_id = ?",
+            ("bm90LXRoZS1vcmlnaW5hbA==", pdf["id"]),
+        )
+    corrupted = client.get(f"/v1/documents/{pdf['id']}/source")
+    assert corrupted.status_code == 500
+    assert "integrity" in corrupted.json()["detail"].lower()
+
+
+def test_document_delete_removes_text_chunks_and_original_binary(tmp_path):
+    import io
+
+    from docx import Document
+
+    database = tmp_path / "delete-document.sqlite3"
+    store = DocumentStore(database)
+    output = io.BytesIO()
+    word = Document()
+    word.add_paragraph("Delete this original document.")
+    word.save(output)
+    created = store.create_binary(
+        "delete.docx",
+        output.getvalue(),
+        "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    )
+    client = TestClient(
+        create_app(str(database), allow_unauthenticated_local=True),
+        client=("127.0.0.1", 50000),
+    )
+
+    deleted = client.delete(f"/v1/documents/{created['id']}")
+    assert deleted.status_code == 204
+    assert client.get(f"/v1/documents/{created['id']}").status_code == 404
+    assert client.get(f"/v1/documents/{created['id']}/source").status_code == 404
+    assert client.post(
+        "/v1/documents/search", json={"query": "Delete original"}
+    ).json()["items"] == []
+    with store._connect() as connection:
+        assert connection.execute("SELECT COUNT(*) FROM documents").fetchone()[0] == 0
+        assert connection.execute("SELECT COUNT(*) FROM document_chunks").fetchone()[0] == 0
+        assert connection.execute("SELECT COUNT(*) FROM document_sources").fetchone()[0] == 0
+
+
+def test_document_delete_requires_explicit_memory_source_detachment_and_exports_event(tmp_path):
+    database = tmp_path / "detach-document.sqlite3"
+    app = create_app(str(database), allow_unauthenticated_local=True)
+    client = TestClient(app, client=("127.0.0.1", 50000))
+    document = client.post(
+        "/v1/documents",
+        json={"filename": "linked.txt", "content": "A source used by durable memory."},
+    ).json()
+    chunk_id = document["chunks"][0]["id"]
+    proposal = client.post(
+        "/v1/memory/proposals",
+        json={
+            "title": "Linked memory",
+            "content": "A durable memory supported by a local document.",
+            "rationale": "Preserve the owner-approved knowledge.",
+            "source_document_id": document["id"],
+            "source_chunk_id": chunk_id,
+        },
+    ).json()
+    memory = client.post(f"/v1/memory/proposals/{proposal['id']}/approve").json()
+
+    refused = client.delete(f"/v1/documents/{document['id']}")
+    assert refused.status_code == 409
+    assert client.get(f"/v1/documents/{document['id']}").status_code == 200
+
+    deleted = client.delete(
+        f"/v1/documents/{document['id']}?detach_memory_sources=true"
+    )
+    assert deleted.status_code == 204
+    detached_proposal = client.get(
+        f"/v1/memory/proposals/{proposal['id']}"
+    ).json()
+    detached_memory = client.get(f"/v1/memories/{memory['id']}").json()
+    assert detached_proposal["source_document_id"] is None
+    assert detached_proposal["source_chunk_id"] is None
+    assert detached_memory["source_document_id"] is None
+    assert detached_memory["source_chunk_id"] is None
+
+    events = client.get("/v1/memory/events", proposal_id=proposal["id"]).json()["items"]
+    detachment = [event for event in events if event["event_type"] == "source_detached"]
+    assert len(detachment) == 1
+    details = json.loads(detachment[0]["details"])
+    assert details["document_id"] == document["id"]
+    assert chunk_id in details["source_chunk_ids"]
+
+    exported = KnowledgeStore(database).export_workspace()
+    export_path = tmp_path / "detached-workspace.json"
+    export_path.write_text(json.dumps(exported, ensure_ascii=False), encoding="utf-8")
+    target = tmp_path / "imported.sqlite3"
+    KnowledgeStore(target).import_workspace(export_path, tmp_path / "pre-import.sqlite3")
+    imported_app = create_app(str(target), allow_unauthenticated_local=True)
+    imported_client = TestClient(imported_app, client=("127.0.0.1", 50000))
+    imported_events = imported_client.get(
+        "/v1/memory/events", proposal_id=proposal["id"]
+    ).json()["items"]
+    assert any(event["event_type"] == "source_detached" for event in imported_events)
+    assert imported_client.get(f"/v1/documents/{document['id']}").status_code == 404
