@@ -266,6 +266,30 @@ def test_bubblewrap_command_enforces_network_and_filesystem_boundaries(monkeypat
     assert "source" not in command[-1]
 
 
+
+def test_ocr_sandbox_mounts_system_runtime_without_host_root(monkeypatch, tmp_path):
+    monkeypatch.setattr(isolated.platform, "system", lambda: "Linux")
+    monkeypatch.setattr(
+        isolated.shutil, "which",
+        lambda name: {"bwrap": "/usr/bin/bwrap", "tesseract": "/usr/bin/tesseract"}.get(name),
+    )
+    monkeypatch.setattr(isolated.sys, "prefix", "/opt/venv")
+    monkeypatch.setattr(isolated.sys, "executable", "/opt/venv/bin/python")
+    monkeypatch.setattr(isolated.sys, "base_prefix", "/usr/local")
+    tessdata = tmp_path / "tessdata"
+    tessdata.mkdir()
+    monkeypatch.setattr(isolated, "TESSDATA_DIR", tessdata)
+    command = isolated._sandbox_command(tmp_path / "source", ocr_enabled=True)
+    triples = [command[index:index + 3] for index in range(len(command) - 2)]
+    assert ["--ro-bind", "/usr", "/usr"] in triples
+    assert ["--ro-bind", "/usr/local", "/usr/local"] in triples
+    assert "--unshare-net" in command
+    assert ["--setenv", "TESSDATA_PREFIX", str(tessdata)] in [
+        command[index:index + 3] for index in range(len(command) - 2)
+    ]
+    assert not ["--ro-bind", "/", "/"] in triples
+
+
 def test_worker_timeout_kills_and_reaps_process_group(monkeypatch):
     killed = []
 
