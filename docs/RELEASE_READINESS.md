@@ -1,18 +1,41 @@
 # Current release-readiness snapshot — 2026-12-05
 
-- Repository: `JoTalbot/humanity-os`.
-- Main HEAD: `bb631d130ea6f9b75f77bab94fd48ac861142038`; it remains unchanged.
-- Current integration candidate: [PR #35](https://github.com/JoTalbot/humanity-os/pull/35), branch `docs/reconcile-document-intelligence-status`, base `main`.
-- Candidate HEAD before this status update: `6f4f5e87634175f1d7bd1851644dc06761fd00c4`, **134 ahead / 0 behind** `main`.
-- The previous exact candidate HEAD `a1a189025c012b3824c96cfb4f47361be7092085` passed [CI run #873](https://github.com/JoTalbot/humanity-os/actions/runs/47547285719), including 253 tests and the isolated OCR integration test.
-- The latest batch adds local source navigation from documents, search hits, prepared-context citations, and answer citations. It displays exact indexed chunks, offsets, and overlapping PDF/DOCX parser locators. It does not render original PDF/DOCX files.
-- CI runs #883 (push) and #884 (pull request) were in progress when this snapshot was written. Current source-navigation changes are not yet CI-validated.
-- OCR remains opt-in via `?ocr=true`, uses PDFium and Tesseract (English/Ukrainian), and is bounded to 10 low-text pages, 8 megapixels/page, 4 seconds/page, 4 MiB TSV output, and worker CPU/memory/wall-clock limits. Confidence is heuristic, not calibrated probability or factual verification.
-- Real-world OCR quality, remote deployment, production model-provider activation, multi-tenant isolation, MFA, account recovery, and application-layer backup encryption remain incomplete.
-- Manual operator acceptance remains deferred and is not a development gate. Independent security review is not a release gate.
-- PR #35 remains open and unmerged. No merge, release, publication, or deployment has been performed.
+## Candidate and validation
 
-This snapshot supersedes older candidate/branch/HEAD claims below. Historical CI results apply only to their exact recorded commit SHAs.
+- Repository: `JoTalbot/humanity-os`.
+- Integration candidate: [PR #35](https://github.com/JoTalbot/humanity-os/pull/35), branch `docs/reconcile-document-intelligence-status`, base `main`.
+- Latest implementation checkpoint: `09ba9647006873b019bf63f69483818c93985ab3`; **155 commits ahead / 0 behind** `main`.
+- `main` remains unchanged at `bb631d130ea6f9b75f77bab94fd48ac861142038`.
+- PR #35 is open and mergeable, not merged. No merge, release, publication, or deployment has been performed.
+- Exact checkpoint passed [CI run #920](https://github.com/JoTalbot/humanity-os/actions/runs/47550075521): Ruff, Node syntax check, **257 pytest tests**, pip-audit (no known vulnerabilities), wheel/sdist build, distribution-content verification, and clean-virtual-environment packaged-app smoke test.
+
+## Completed local 0.1 implementation
+
+- Fail-closed single-owner authentication, Argon2id password storage, opaque sessions, CSRF protection, login throttling, and loopback-only enforcement at the ASGI boundary.
+- Versioned workspace export/import schema 1.5.0 with domain data, document originals/provenance, memory and agent lifecycle records, append-only history, integrity checks, and exclusion of credentials/live session material.
+- Explicit owner-approved memory lifecycle and constrained, lease-fenced local Agent Runtime.
+- Provider-neutral Model Gateway, local source-context manifest, provenance-only citation validation, and source-grounded answer orchestration. No provider is active by default; consent alone cannot activate outbound traffic.
+- Bounded PDF/DOCX parsing in a no-network, resource-limited bubblewrap worker; optional scanned-PDF OCR via PDFium/Tesseract is explicit opt-in.
+- Original PDF/DOCX retrieval verifies the retained binary SHA-256. PDFs open inline; DOCX files download with safe response headers.
+- Owner-authenticated document deletion removes text, chunks, and original binary atomically. If memory references exist, explicit provenance detachment is required and is preserved in append-only, portable memory history.
+- Workspace source navigation links library entries, search hits, context sources, and answer citations to exact chunks and parser locators.
+- Automated end-to-end owner journey covers login/CSRF, note and document creation, context preparation, explicit memory approval, archive/restore, no-provider behavior, export secret exclusion, and logout.
+
+## Remaining release blockers and owner decisions
+
+These are not software tasks that can be truthfully marked complete by changing code or checkboxes:
+
+- **Real-world OCR quality:** CI validates a generated scanned-PDF fixture, not representative scans from real devices and document conditions. Confidence remains heuristic, not calibrated probability.
+- **Encryption and recovery:** encrypted backups, key recovery, and an at-rest encryption policy remain open. Current exports and backups contain plaintext personal data and require encrypted storage managed by the operator.
+- **Identity scope:** password recovery, MFA, session-management UI, and multi-user isolation are not implemented. The supported product boundary remains one local owner.
+- **Accessibility:** responsive/keyboard/reduced-motion basics exist; a formal WCAG target and audit remain outstanding.
+- **Governance and legal decisions:** stewardship structure, licensing, governance, retention/deletion guarantees, provider activation policy, and sustainability remain open in `architecture/OPEN_DECISIONS.md`.
+- **Operational validation:** cross-platform clean-machine restore and crash-recovery validation remain unvalidated. Manual operator acceptance was deferred by the owner and is not a current development gate.
+- **Deployment:** the app intentionally remains loopback-only. Remote/public deployment, external provider activation, and external integrations are not included or authorized.
+
+## Release decision
+
+The local 0.1 implementation candidate is CI-validated, but **HUMANITY OS is not 100% production-ready** while the listed product, privacy, governance, and operational decisions remain open. Do not claim production readiness or formal security/accessibility certification. PR #35 remains open and unmerged; no release or deployment has occurred.
 
 ---
 
