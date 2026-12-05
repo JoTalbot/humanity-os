@@ -526,19 +526,29 @@ def test_binary_endpoint_returns_503_when_sandbox_is_unavailable(tmp_path, monke
 
 
 def test_original_binary_source_is_verified_and_served_with_safe_disposition(tmp_path):
+    import base64
+    import hashlib
     import io
 
     from docx import Document
-    from pypdf import PdfWriter
 
     database = tmp_path / "originals.sqlite3"
     store = DocumentStore(database)
-    pdf_output = io.BytesIO()
-    writer = PdfWriter()
-    writer.add_blank_page(width=72, height=72)
-    writer.write(pdf_output)
-    pdf_bytes = pdf_output.getvalue()
-    pdf = store.create_binary("source.pdf", pdf_bytes, "application/pdf")
+    pdf_bytes = b"%PDF-1.7\\nsource fixture"
+    pdf = store.create("source.txt", "PDF source fixture")
+    with store._connect() as connection:
+        connection.execute("UPDATE documents SET filename = 'source.pdf' WHERE id = ?", (pdf["id"],))
+        connection.execute(
+            """INSERT INTO document_sources(
+                document_id, source_sha256, media_type, parser, parser_version,
+                page_count, source_bytes_base64, source_locators_json
+            ) VALUES (?, ?, 'application/pdf', 'test-fixture', '1', 1, ?, '[]')""",
+            (
+                pdf["id"],
+                hashlib.sha256(pdf_bytes).hexdigest(),
+                base64.b64encode(pdf_bytes).decode("ascii"),
+            ),
+        )
 
     docx_output = io.BytesIO()
     word = Document()
@@ -650,7 +660,7 @@ def test_document_delete_requires_explicit_memory_source_detachment_and_exports_
     assert detached_memory["source_document_id"] is None
     assert detached_memory["source_chunk_id"] is None
 
-    events = client.get("/v1/memory/events", proposal_id=proposal["id"]).json()["items"]
+    events = client.get("/v1/memory/events", params={"proposal_id": proposal["id"]}).json()["items"]
     detachment = [event for event in events if event["event_type"] == "source_detached"]
     assert len(detachment) == 1
     details = json.loads(detachment[0]["details"])
@@ -665,7 +675,7 @@ def test_document_delete_requires_explicit_memory_source_detachment_and_exports_
     imported_app = create_app(str(target), allow_unauthenticated_local=True)
     imported_client = TestClient(imported_app, client=("127.0.0.1", 50000))
     imported_events = imported_client.get(
-        "/v1/memory/events", proposal_id=proposal["id"]
+        "/v1/memory/events", params={"proposal_id": proposal["id"]}
     ).json()["items"]
     assert any(event["event_type"] == "source_detached" for event in imported_events)
     assert imported_client.get(f"/v1/documents/{document['id']}").status_code == 404
