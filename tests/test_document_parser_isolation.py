@@ -118,7 +118,6 @@ def test_tesseract_tsv_output_is_parsed_with_word_confidence(monkeypatch, tmp_pa
 
 
 def test_pdf_ocr_pipeline_records_page_confidence_without_changing_source(monkeypatch):
-    import io
     import sys
     from types import SimpleNamespace
 
@@ -357,7 +356,7 @@ def test_worker_parse_error_remains_a_client_validation_error(monkeypatch):
         def communicate(self, input, timeout):
             return None
 
-    monkeypatch.setattr(isolated, "_sandbox_command", lambda _: ["bwrap"])
+    monkeypatch.setattr(isolated, "_sandbox_command", lambda *args, **kwargs: ["bwrap"])
     monkeypatch.setattr(
         isolated.subprocess, "Popen", lambda *args, **kwargs: InvalidDocumentProcess()
     )
