@@ -18,7 +18,8 @@ _SALT_BYTES = 16
 _NONCE_BYTES = 12
 _TAG_BYTES = 16
 _CHUNK_BYTES = 1024 * 1024
-_SCRYPT_N = 2**15
+# 16 MiB keeps the KDF below OpenSSL's default memory ceiling.
+_SCRYPT_N = 2**14
 _SCRYPT_R = 8
 _SCRYPT_P = 1
 
@@ -27,7 +28,7 @@ def _derive_key(passphrase: str, salt: bytes) -> bytes:
     if len(passphrase) < 12:
         raise ValueError("Backup passphrase must contain at least 12 characters")
     return Scrypt(
-        salt=salt, length=32, n=_SCRYPT_N, r=_SCRYPT_R, p=_SCRYPT_P, maxmem=64 * 1024 * 1024
+        salt=salt, length=32, n=_SCRYPT_N, r=_SCRYPT_R, p=_SCRYPT_P
     ).derive(passphrase.encode("utf-8"))
 
 
