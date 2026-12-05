@@ -130,7 +130,11 @@ def _validate_worker_result(
     allowed_parsers = {"pypdf", "pypdf+tesseract"} if suffix == ".pdf" else {"python-docx"}
     if value["filename"] != safe_filename or value["media_type"] != media_type:
         raise RuntimeError("Parser worker returned mismatched source metadata")
-    if value["parser"] not in allowed_parsers or value["parser_version"] != PARSER_VERSION:
+    if (
+        not isinstance(value["parser"], str)
+        or value["parser"] not in allowed_parsers
+        or value["parser_version"] != PARSER_VERSION
+    ):
         raise RuntimeError("Parser worker returned an unexpected parser identity")
     if value["source_sha256"] != hashlib.sha256(source).hexdigest():
         raise RuntimeError("Parser worker source hash does not match the uploaded bytes")
@@ -176,7 +180,10 @@ def _validate_worker_result(
                     or not 0 <= confidence <= 100
                 ):
                     raise RuntimeError("Parser worker returned invalid OCR provenance")
-            elif kind != "pdf_page":
+            elif kind == "pdf_page":
+                if set(locator) != {"kind", "page", "start_offset", "end_offset"}:
+                    raise RuntimeError("Parser worker returned unexpected native PDF locator metadata")
+            else:
                 raise RuntimeError("Parser worker returned an unsupported PDF locator")
         elif kind == "docx_paragraph":
             if type(locator.get("paragraph")) is not int or locator["paragraph"] < 0:
