@@ -26,7 +26,7 @@ Publish source, specs, reproducible build, deployment/operator guides, known lim
 - **0.5 — Opt-in federation prototype:** interoperable exchange with explicit consent, provenance preservation, revocation, and anti-capture safeguards.
 - **1.0 — Mature open infrastructure:** only after independent implementations and governance/security maturity.
 
-The 0.2 usability increment starts with server-cursor pagination in the Notes workspace. The 0.1 release remains a completed milestone; later roadmap items are not implied to be implemented.
+The 0.2 usability increment now includes server-cursor pagination for Notes, memory proposals, and the approved memory library, alongside record editing, immutable history, and lifecycle filters. The 0.1 release remains a completed milestone; later roadmap items are not implied to be implemented.
 
 ## Delivery discipline
 Work in coherent milestone batches. Run targeted checks during development and the configured integration, migration, recovery and security-related engineering checks at the release-candidate milestone. Never claim a test passed unless executed and recorded.
