@@ -30,8 +30,8 @@ Initial workspace roles:
 
 | Role | Read | Create/edit own permitted resources | Review/approve | Manage members/settings |
 |---|---|---|---|---|
-| Owner | All workspace resources | Yes | Yes | Yes; multiple owners allowed |
-| Admin | All workspace resources | Yes | Only when explicitly granted by workspace policy | Yes, except transfer/remove owners |
+| Owner | All workspace-shared resources; private resources only when an explicit privacy policy grants access | Yes | Yes | Yes; multiple owners allowed |
+| Admin | All workspace-shared resources; private resources only when an explicit privacy policy grants access | Yes | Only when explicitly granted by workspace policy | Yes, except transfer/remove owners |
 | Editor | Resources visible to the workspace | Yes, subject to resource policy | No by default | No |
 | Reviewer | Resources explicitly submitted or shared for review | No by default; may add review annotations | Yes, only for assigned review actions | No |
 | Viewer | Resources visible to the workspace | No | No | No |
