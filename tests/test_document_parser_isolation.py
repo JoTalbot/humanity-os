@@ -13,7 +13,7 @@ from humanity_os.document_parsers import PARSER_VERSION
 
 def _valid_pdf_result(source: bytes = b"pdf bytes") -> bytes:
     value = {
-        "protocol_version": 1,
+        "protocol_version": 2,
         "filename": "source.pdf",
         "media_type": "application/pdf",
         "text": "[Page 1]\nA grounded source.",
@@ -44,7 +44,7 @@ def test_worker_result_validation_preserves_verified_source_metadata():
     [
         (lambda value: value.update(source_sha256="0" * 64), "source hash"),
         (lambda value: value.update(parser="unexpected"), "parser identity"),
-        (lambda value: value.update(protocol_version=2), "protocol version"),
+        (lambda value: value.update(protocol_version=1), "protocol version"),
         (lambda value: value.update(text=""), "extracted text"),
         (
             lambda value: value["source_locators"][0].update(end_offset=9999),
@@ -59,6 +59,66 @@ def test_worker_result_rejects_untrusted_or_malformed_payloads(mutate, message):
     mutate(value)
     with pytest.raises(RuntimeError, match=message):
         isolated._validate_worker_result(json.dumps(value).encode(), "source.pdf", source)
+
+
+
+def test_worker_result_accepts_page_level_ocr_provenance():
+    source = b"pdf bytes"
+    value = json.loads(_valid_pdf_result(source))
+    value["parser"] = "pypdf+tesseract"
+    value["source_locators"][0].update({
+        "kind": "pdf_page_ocr",
+        "ocr_engine": "tesseract",
+        "ocr_languages": "eng+ukr",
+        "ocr_confidence": 87.5,
+    })
+    parsed = isolated._validate_worker_result(json.dumps(value).encode(), "source.pdf", source)
+    assert parsed.parser == "pypdf+tesseract"
+    assert parsed.source_locators[0]["ocr_confidence"] == 87.5
+
+
+def test_worker_result_rejects_invalid_ocr_confidence():
+    source = b"pdf bytes"
+    value = json.loads(_valid_pdf_result(source))
+    value["parser"] = "pypdf+tesseract"
+    value["source_locators"][0].update({
+        "kind": "pdf_page_ocr",
+        "ocr_engine": "tesseract",
+        "ocr_languages": "eng+ukr",
+        "ocr_confidence": 101,
+    })
+    with pytest.raises(RuntimeError, match="OCR provenance"):
+        isolated._validate_worker_result(json.dumps(value).encode(), "source.pdf", source)
+
+
+def test_tesseract_tsv_output_is_parsed_with_word_confidence(monkeypatch, tmp_path):
+    from types import SimpleNamespace
+
+    from humanity_os import document_ocr
+
+    tessdata = tmp_path / "tessdata"
+    tessdata.mkdir()
+    monkeypatch.setattr(document_ocr, "TESSDATA_DIR", tessdata)
+    monkeypatch.setattr(Path, "is_file", lambda self: True)
+    monkeypatch.setattr(Path, "is_dir", lambda self: True)
+    tsv = (
+        "level\tpage_num\tblock_num\tpar_num\tline_num\tword_num"
+        "\tleft\ttop\twidth\theight\tconf\ttext\n"
+        "5\t1\t1\t1\t1\t1\t0\t0\t10\t10\t90.0\tHumanity\n"
+        "5\t1\t1\t1\t1\t2\t10\t0\t10\t10\t80.0\tOS\n"
+    )
+    monkeypatch.setattr(
+        document_ocr.subprocess, "run",
+        lambda *args, **kwargs: SimpleNamespace(stdout=tsv.encode()),
+    )
+    text, confidence = document_ocr._recognize_page(b"png")
+    assert text == "Humanity OS"
+    assert confidence == 85.0
+
+
+def test_ocr_request_is_rejected_for_docx():
+    with pytest.raises(ValueError, match="only for PDF"):
+        isolated.parse_document_isolated("source.docx", b"docx", ocr_enabled=True)
 
 
 def test_worker_result_rejects_oversized_response():
@@ -122,7 +182,7 @@ def test_worker_timeout_kills_and_reaps_process_group(monkeypatch):
             self.returncode = -9
             return self.returncode
 
-    monkeypatch.setattr(isolated, "_sandbox_command", lambda _: ["bwrap"])
+    monkeypatch.setattr(isolated, "_sandbox_command", lambda *args, **kwargs: ["bwrap"])
     monkeypatch.setattr(isolated.subprocess, "Popen", lambda *args, **kwargs: TimedOutProcess())
     monkeypatch.setattr(isolated.os, "killpg", lambda pid, sig: killed.append((pid, sig)))
     with pytest.raises(RuntimeError, match="15-second"):
@@ -145,13 +205,13 @@ def test_worker_rejects_nonzero_exit_and_cleans_temporary_input(monkeypatch, tmp
         observed["directory"] = observed["source_paths"][0].rsplit("/", 1)[0]
         return FailedProcess()
 
-    monkeypatch.setattr(isolated, "_sandbox_command", lambda source: [
+    monkeypatch.setattr(isolated, "_sandbox_command", lambda source, **kwargs: [
         "bwrap", str(source)
     ])
     monkeypatch.setattr(isolated.subprocess, "Popen", fake_popen)
     with pytest.raises(RuntimeError, match="resource limit"):
         isolated.parse_document_isolated("source.pdf", b"%PDF-1.7")
-    assert observed["request"] == b'{"protocol_version":1,"filename":"source.pdf"}'
+    assert observed["request"] == b'{"protocol_version":2,"filename":"source.pdf","ocr_enabled":false}'
     assert not Path(observed["directory"]).exists()
 
 
