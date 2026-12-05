@@ -742,3 +742,20 @@ def test_decision_ledger_is_append_only_and_included_in_backup(tmp_path):
     assert store.verify_backup(backup) == 0
     restored = KnowledgeStore(backup)
     assert restored.get_decision(decision_id).title == "Immutable decision"
+
+
+def test_knowledge_revision_history_is_readable_after_update(tmp_path):
+    client = TestClient(create_app(str(tmp_path / "history-ui.sqlite3")))
+    created = client.post("/v1/knowledge", json={
+        "kind": "observation", "title": "Before", "content": "Original text",
+    })
+    record_id = created.json()["id"]
+    updated = client.put(f"/v1/knowledge/{record_id}", json={
+        "kind": "observation", "title": "After", "content": "Edited text",
+        "visibility": "private",
+    })
+    assert updated.status_code == 200
+    history = client.get(f"/v1/knowledge/{record_id}/revisions?limit=100")
+    assert history.status_code == 200
+    assert [entry["revision"] for entry in history.json()] == [2, 1]
+    assert history.json()[1]["snapshot"]["content"] == "Original text"

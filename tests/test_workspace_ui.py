@@ -17,6 +17,8 @@ def test_workspace_ui_and_assets_are_served_without_unlocking_api(tmp_path):
     assert 'id="agent-form"' in home.text
     assert 'id="notes-prev"' in home.text
     assert 'id="notes-next"' in home.text
+    assert 'id="note-edit-form"' in home.text
+    assert 'id="note-history-panel"' in home.text
     assert client.get("/static/styles.css").status_code == 200
     assert client.get("/static/app.js").status_code == 200
     assert client.get("/v1/knowledge").status_code == 401
@@ -60,3 +62,5 @@ def test_notes_ui_uses_server_cursor_pagination_without_client_side_record_accum
     assert "notesCursorStack" in script
     assert 'params.set("cursor",cursor)' in script
     assert '$("#notes-next").disabled=!notesNextCursor' in script
+    assert 'api("/v1/knowledge/"+encodeURIComponent(id),{method:"PUT"' in script
+    assert '/revisions?limit=100' in script

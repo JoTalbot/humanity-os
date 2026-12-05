@@ -52,3 +52,11 @@ Manual WCAG verification, real-world OCR evaluation, clean-machine restore/crash
 - The next product increment improves the local Notes workspace with API-backed cursor pagination (30 records per page), previous/next navigation, and search-reset behavior. Pagination uses the existing opaque server cursor and does not fetch the full knowledge store into the browser.
 - Owner-deferred work remains deferred: independent security review, manual WCAG verification, representative OCR evaluation, and clean-machine encrypted-backup restore/crash-recovery exercise.
 - Release `v0.1.0` is complete; this post-release increment is ongoing product development, not a claim that the overall platform is finished.
+
+
+## 0.2 knowledge workflow increment
+
+- Added per-record edit, history, and delete actions to the local Notes workspace.
+- Edits use the existing authenticated update endpoint and retain immutable revision snapshots; the history panel renders stored snapshots as plain text.
+- Deletion is confirmation-gated and explicitly notes that revision history is removed with the record.
+- Added UI assertions and API coverage for revision history retrieval. CI is required on the resulting main commit before marking this increment validated.

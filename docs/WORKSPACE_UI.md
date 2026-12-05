@@ -7,7 +7,8 @@ The FastAPI application serves a responsive single-page interface at `/` and sta
 ## Included workflows
 
 - Owner password login and logout using the existing HTTP-only session cookie.
-- Knowledge note creation, listing and lexical search.
+- Knowledge note creation, listing, lexical search, editing, and deletion from the Notes workspace.
+- Immutable revision history browsing for each knowledge record; edits preserve prior snapshots and expose revision number, actor, timestamp, and change reason.
 - Bounded TXT/Markdown document ingestion and source-chunk search.
 - Source navigation from document-library entries, search matches, prepared-context citations, and generated-answer citations. The viewer opens the exact indexed chunk, shows its character range, and maps overlapping PDF pages / DOCX paragraphs / table rows from stored parser provenance.
 - Open original PDF files in the browser viewer or download original DOCX files through an authenticated, hash-verified, no-store endpoint.
@@ -38,3 +39,8 @@ This is an initial interface, not a complete product UI. The indexed source view
 ## Knowledge list pagination
 
 The Notes workspace requests 30 knowledge records per page and follows the API-provided opaque `next_cursor`. Previous-page navigation reuses the cursor stack held only in the current page session; changing the search query resets pagination. The UI does not fetch all records eagerly or synthesize cursors. The page indicator reports the current page, while the count is explicitly limited to records shown on that page.
+
+
+## Knowledge record editing and history
+
+The Notes list exposes Edit, History, and Delete actions per record. Editing uses the existing authenticated `PUT /v1/knowledge/{id}` API and creates an immutable revision; the form exposes the record kind, title, content, and visibility. The History panel reads the API revision snapshots in descending order and renders snapshot content as text, not HTML. Deletion requires browser confirmation and clearly warns that the record and its revision history are removed together.

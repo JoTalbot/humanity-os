@@ -20,7 +20,7 @@ Publish source, specs, reproducible build, deployment/operator guides, known lim
 
 ## Post-0.1 delivery sequence
 
-- **0.2 — HUMANITY ONE usability and knowledge workflows:** complete cursor-based browsing across the knowledge workspace; add practical record editing/history navigation; improve memory review and source inspection; keep provider use opt-in and local-first.
+- **0.2 — HUMANITY ONE usability and knowledge workflows:** complete cursor-based browsing across the knowledge workspace; add practical record editing and immutable history navigation; improve memory review and source inspection; keep provider use opt-in and local-first.
 - **0.3 — Collaborative workspaces:** define multi-owner identity, roles, tenancy boundaries, shared knowledge visibility, and accountable approvals before implementation.
 - **0.4 — Agent collaboration:** introduce explicitly approved multi-step plans, bounded execution graphs, per-step audit, cancellation, quotas, and human checkpoints. No autonomous external side effects by default.
 - **0.5 — Opt-in federation prototype:** interoperable exchange with explicit consent, provenance preservation, revocation, and anti-capture safeguards.
