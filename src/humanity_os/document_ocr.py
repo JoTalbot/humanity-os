@@ -154,6 +154,7 @@ def parse_pdf_with_ocr(filename: str, data: bytes) -> ParsedDocument:
             if ocr_confidence is not None:
                 locator.update({
                     "ocr_engine": "tesseract",
+                    "ocr_renderer": "pdfium",
                     "ocr_languages": OCR_LANGUAGES,
                     "ocr_confidence": ocr_confidence,
                 })
