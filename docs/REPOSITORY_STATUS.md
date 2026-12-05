@@ -4,18 +4,18 @@
 
 - Repository: `JoTalbot/humanity-os`.
 - Integration candidate: PR #35, branch `docs/reconcile-document-intelligence-status`, base `main`.
-- Candidate HEAD: `5ac69cb7e6433de8de2bfb40851dcfdedee5df4c`.
-- Candidate vs `main`: **52 commits ahead / 0 behind**. The comparison base is `bb631d130ea6f9b75f77bab94fd48ac861142038`.
-- `main` remains unchanged at `bb631d130ea6f9b75f77bab94fd48ac861142038`.
+- Immediately before this status-only documentation commit, the validated implementation HEAD was `5ac69cb7e6433de8de2bfb40851dcfdedee5df4c`.
+- At that code checkpoint, the candidate was **52 commits ahead / 0 behind** `main`, whose HEAD remains `bb631d130ea6f9b75f77bab94fd48ac861142038`.
+- This update changes documentation only; it adds one candidate commit and does not change application code.
 - PR #35 remains open and unmerged. No merge, release, publication, or deployment is authorized or performed.
 
 ## Validation
 
-- Exact candidate HEAD CI run [#779](https://github.com/JoTalbot/humanity-os/actions/runs/47528594141) completed successfully.
+- Exact implementation HEAD CI run [#779](https://github.com/JoTalbot/humanity-os/actions/runs/47528594141) completed successfully.
 - The workflow passed Ruff, pytest, pip-audit, wheel/sdist build, distribution-content verification, and clean-virtual-environment installation/application smoke checks.
 - The sandbox filesystem review finding is fixed: the worker no longer mounts the host root filesystem. It receives explicit read-only Python runtime, system-library, application, and input mounts. A regression test rejects a root bind.
 - The related inline review thread is resolved.
-- The successful run validates only the exact candidate SHA above. It does not validate manual operator acceptance or establish production readiness.
+- The successful run validates only implementation SHA `5ac69cb7e6433de8de2bfb40851dcfdedee5df4c`. The documentation-only commit is not a new application-code validation run. Neither result validates manual operator acceptance or establishes production readiness.
 
 ## Implemented product capabilities
 
