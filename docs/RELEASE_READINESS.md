@@ -1,36 +1,42 @@
 # Current release-readiness update — 2026-12-05
 
-## Current candidate state
+## Current candidate and verified state
 
-- Candidate: PR #35, branch `docs/reconcile-document-intelligence-status`, base `main`.
-- Before this batch, candidate HEAD was `a60351b0e6d551ab08048588ed9bf7aad5cca676`; implementation and documentation updates from this batch are being committed on the same candidate branch.
-- `main` remains unchanged. No merge, deployment, publication, or public release is performed by this engineering batch.
-- Previous full CI on the prior candidate HEAD passed: [push #926](https://github.com/JoTalbot/humanity-os/actions/runs/47551493821) and [PR #927](https://github.com/JoTalbot/humanity-os/actions/runs/47551498873). These results do not validate the new encrypted-backup code; its new CI run must pass before this batch is considered validated.
+- **Engineering readiness estimate: 90%.** This is a milestone estimate based on implemented capabilities and passing automation, not a percentage of tests or a claim of production readiness.
+- Repository: `JoTalbot/humanity-os`.
+- Candidate: [PR #35](https://github.com/JoTalbot/humanity-os/pull/35), branch `docs/reconcile-document-intelligence-status`, base `main`.
+- Candidate HEAD: `b2b958b0b727a3bd62d7699c3e7287b6a06dc708`.
+- PR #35 is open and mergeable, **171 commits ahead / 0 behind** `main`; it is not merged.
+- `main` remains unchanged at `bb631d130ea6f9b75f77bab94fd48ac861142038`.
+- Latest exact-HEAD full CI passed: [push #950](https://github.com/JoTalbot/humanity-os/actions/runs/47555415756) and [PR #951](https://github.com/JoTalbot/humanity-os/actions/runs/47555420335).
+- Validation: **275 tests passed, 1 warning**; Ruff and Node syntax checks passed; `pip-audit` found no known vulnerabilities; wheel and sdist built and passed distribution verification; clean-venv package, CLI and UI smoke tests passed.
 
-## New data-protection capability in this batch
+## Work completed in the 75% → 90% batch
 
-- Added password-encrypted SQLite backup envelopes using scrypt key derivation and AES-256-GCM authenticated encryption.
-- Added CLI operations to create, authenticate/verify, and restore encrypted backups.
-- Backup creation uses a private temporary directory for the intermediate SQLite snapshot, verifies the encrypted output by decrypting it, and removes the temporary plaintext snapshot on exit.
-- Encrypted output and decrypted temporary files use owner-only permissions and refuse to overwrite existing paths.
-- Wrong passphrases, tampering, truncated files, and unrecognized formats fail closed; partial decrypted files are removed.
-- The passphrase is never stored. The application does not provide escrow or recovery. Loss of the passphrase means loss of access to that backup.
-- Encrypted restore now creates an authenticated encrypted pre-restore safety backup at the path supplied with `--safety-backup` before replacing the active database. A separate temporary safety snapshot is used internally by the atomic restore routine and is removed with the private temporary directory.
-- Focused tests cover round-trip integrity, file permissions, wrong passphrases, tampering, no-overwrite behavior, and passphrase length. CI must execute them on the exact new commit.
+- Added a bounded offline OCR evaluator with Unicode normalization, page-level CER/WER, per-language results, manifest path containment, file-size limits, and total-work limits.
+- Added a real isolated OCR CI fixture assertion for CER/WER on generated printed English text. This is a synthetic baseline only, not real-scanner validation.
+- Added accessibility smoke tests for unique IDs, programmatic labels, named buttons, main/navigation landmarks, keyboard focus styling, and reduced-motion support. These are useful automated checks, not a formal WCAG audit.
+- Added a tag-triggered release workflow. It verifies version/tag agreement, requires a real license file and resolved license metadata, requires the tagged commit to be on `main`, reruns quality/security checks, builds distributions, checks them with Twine, generates SHA-256 checksums, and only then publishes a GitHub Release.
+- Encrypted SQLite backup create/verify/restore is implemented. Encrypted restore also writes an encrypted pre-restore safety copy before replacing the active database. Wrong passphrases and tampering fail closed; destination files are not overwritten.
 
-## Remaining release blockers and owner decisions
+## Product boundary for 0.1
 
-- **Key recovery:** no application-managed recovery or escrow exists; owner-held passphrase only.
-- **Real-world OCR quality:** generated scanned-PDF CI fixtures do not establish accuracy on representative scans. Confidence is heuristic, not calibrated.
-- **Identity scope:** password recovery, MFA, and multi-user isolation are not implemented. The supported product boundary remains one local owner.
-- **Accessibility:** no formal WCAG target or audit.
-- **Governance and legal decisions:** stewardship, licensing, governance, retention/deletion guarantees, provider activation policy, and sustainability remain unresolved. See `architecture/OPEN_DECISIONS.md` and `LICENSE-DECISION.md`.
-- **Operational validation:** cross-platform clean-machine restore and crash-recovery validation remain unvalidated. Manual operator acceptance remains deferred by owner and is not a current development gate.
-- **Deployment:** the API intentionally remains loopback-only. No remote deployment, external provider activation, or external integrations are authorized.
+- The supported product is a **single-owner, local-only workspace**. The API remains loopback-only and no external provider is configured by default.
+- MFA, multi-user isolation, remote deployment, and remote password recovery are outside the 0.1 scope. The local owner can rotate/reset the password through the local CLI.
+- Isolated PDF/DOCX/OCR parsing requires Linux bubblewrap. Non-Linux parsing fails closed; Linux is the supported 0.1 runtime target.
+- Backup passphrases are owner-held and not recoverable by HUMANITY OS. Store them separately in a trusted password manager.
+
+## Remaining gates before a truthful public release
+
+1. **License and governance:** no `LICENSE` file exists and `pyproject.toml` still contains placeholder license metadata. Stewardship, licensing, governance, retention/deletion guarantees, provider policy, and sustainability decisions remain unresolved. The new release workflow intentionally blocks until these are resolved by the owner.
+2. **Real-world OCR:** provide a private representative English/Ukrainian scan corpus with human-checked page transcripts, run `humanity-os-ocr-eval`, review critical fields, and record results. Generated CI fixtures cannot substitute for real scans.
+3. **Accessibility:** select the formal conformance target (recommended starting point: WCAG 2.2 AA) and complete a full audit. Current smoke tests do not prove conformance.
+4. **Operational recovery:** perform a clean Linux restore and crash-recovery exercise with disposable data. Manual operator acceptance remains deferred by owner and is not treated as a development gate.
+5. **Integration:** merge the reviewed PR to `main`, create a version tag matching `pyproject.toml`, and let the release workflow pass. No tag or public release has been created.
 
 ## Release decision
 
-The encrypted-backup feature is an implementation increment, not evidence that the product is production-ready. The candidate must pass its new CI run, and the owner/legal/product decisions and real-world validation above must be resolved before a truthful public production release. Do not claim 100% readiness or publish a release while these blockers remain open.
+The engineering 90% milestone is reached, but **the final public release is not ready**. The legal/license gate and real-world OCR validation are substantive blockers, not paperwork to wave away. Do not merge, tag, publish, deploy, or claim 100% readiness until the remaining gates are resolved.
 
 ---
 

@@ -73,7 +73,7 @@ Record corpus size, languages, device/scanner conditions, sample exclusions, per
 
 ## Current status
 
-- Automated generated-fixture OCR integration: covered by CI.
+- Automated generated-fixture OCR integration: covered by CI, including a CER/WER threshold assertion for the generated English scan.
 - Repeatable CER/WER evaluator: implemented and tested.
 - Representative real-world scan corpus: not supplied or validated yet.
 - OCR confidence calibration: not implemented. Tesseract confidence remains a heuristic signal, not a probability or factual verification.
