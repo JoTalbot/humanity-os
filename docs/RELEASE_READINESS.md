@@ -3,7 +3,8 @@
 - Repository: `JoTalbot/humanity-os`.
 - Main HEAD: `bb631d130ea6f9b75f77bab94fd48ac861142038`; it remains unchanged.
 - Current integration candidate: [PR #35](https://github.com/JoTalbot/humanity-os/pull/35), branch `docs/reconcile-document-intelligence-status`, base `main`.
-- Validated implementation HEAD: `f2901df82d57b4a4f43b62ab4057f8c706cd5cbe`, **105 ahead / 0 behind** `main`.
+- Current PR branch HEAD: `4169d52fac1fa562f68cc90e9ea513e0907579cb`, **110 ahead / 0 behind** `main`.
+- Validated implementation checkpoint: `f2901df82d57b4a4f43b62ab4057f8c706cd5cbe`, **105 ahead / 0 behind** `main`. The five later commits update documentation/PR metadata only; application code is unchanged.
 - Exact-head CI [run #835](https://github.com/JoTalbot/humanity-os/actions/runs/47546696857) passed Ruff, 253 pytest tests, pip-audit, wheel/sdist builds, distribution-content verification, and clean-virtual-environment application smoke test.
 - The automated OCR integration test rendered a generated scanned PDF through PDFium and Tesseract inside bubblewrap, then verified extracted text and page-level provenance. This is not a substitute for review on representative real-world scans.
 - PR #35 includes fail-closed Linux bubblewrap parsing for PDF/DOCX and opt-in scanned-PDF OCR (`?ocr=true`). OCR is off by default; it is bounded to 10 low-text pages, 8 megapixels per page, 4 seconds per Tesseract page, 4 MiB TSV output, and the worker's 12 CPU-second / 15-second wall-clock limits. English and Ukrainian trained data are required.
