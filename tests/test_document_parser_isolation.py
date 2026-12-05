@@ -287,7 +287,7 @@ def test_ocr_sandbox_mounts_system_runtime_without_host_root(monkeypatch, tmp_pa
     assert ["--setenv", "TESSDATA_PREFIX", str(tessdata)] in [
         command[index:index + 3] for index in range(len(command) - 2)
     ]
-    assert not ["--ro-bind", "/", "/"] in triples
+    assert ["--ro-bind", "/", "/"] not in triples
 
 
 def test_worker_timeout_kills_and_reaps_process_group(monkeypatch):
