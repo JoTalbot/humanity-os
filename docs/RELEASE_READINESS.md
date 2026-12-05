@@ -4,10 +4,10 @@
 
 - Repository: `JoTalbot/humanity-os`.
 - Integration candidate: [PR #35](https://github.com/JoTalbot/humanity-os/pull/35), branch `docs/reconcile-document-intelligence-status`, base `main`.
-- Latest implementation checkpoint: `09ba9647006873b019bf63f69483818c93985ab3`; **155 commits ahead / 0 behind** `main`.
+- Latest implementation checkpoint: `1817fa25bbe9375ba547d41f57d1c13711e7c649`; **158 commits ahead / 0 behind** `main`.
 - `main` remains unchanged at `bb631d130ea6f9b75f77bab94fd48ac861142038`.
 - PR #35 is open and mergeable, not merged. No merge, release, publication, or deployment has been performed.
-- Exact checkpoint passed [CI run #920](https://github.com/JoTalbot/humanity-os/actions/runs/47550075521): Ruff, Node syntax check, **257 pytest tests**, pip-audit (no known vulnerabilities), wheel/sdist build, distribution-content verification, and clean-virtual-environment packaged-app smoke test.
+- Exact implementation HEAD `1817fa25bbe9375ba547d41f57d1c13711e7c649` passed [push CI run #924](https://github.com/JoTalbot/humanity-os/actions/runs/47551269776) and [PR CI run #925](https://github.com/JoTalbot/humanity-os/actions/runs/47551274883): Ruff, Node syntax check, **261 pytest tests**, pip-audit (no known vulnerabilities), wheel/sdist build, distribution-content verification, and clean-virtual-environment packaged-app smoke test.
 
 ## Completed local 0.1 implementation
 
@@ -20,6 +20,7 @@
 - Owner-authenticated document deletion removes text, chunks, and original binary atomically. If memory references exist, explicit provenance detachment is required and is preserved in append-only, portable memory history.
 - Workspace source navigation links library entries, search hits, context sources, and answer citations to exact chunks and parser locators.
 - Automated end-to-end owner journey covers login/CSRF, note and document creation, context preparation, explicit memory approval, archive/restore, no-provider behavior, export secret exclusion, and logout.
+- Owner Security UI lists active browser sessions without exposing credentials, supports CSRF-protected revocation of other sessions, and allows current-password-verified atomic password rotation that revokes all sessions. Four new regressions cover session secrecy, CSRF, revocation, password rotation, and bearer-token separation.
 
 ## Remaining release blockers and owner decisions
 
@@ -27,7 +28,7 @@ These are not software tasks that can be truthfully marked complete by changing 
 
 - **Real-world OCR quality:** CI validates a generated scanned-PDF fixture, not representative scans from real devices and document conditions. Confidence remains heuristic, not calibrated probability.
 - **Encryption and recovery:** encrypted backups, key recovery, and an at-rest encryption policy remain open. Current exports and backups contain plaintext personal data and require encrypted storage managed by the operator.
-- **Identity scope:** password recovery, MFA, session-management UI, and multi-user isolation are not implemented. The supported product boundary remains one local owner.
+- **Identity scope:** password recovery, MFA, and multi-user isolation are not implemented. Browser session inventory/revocation and password rotation are implemented; the supported product boundary remains one local owner.
 - **Accessibility:** responsive/keyboard/reduced-motion basics exist; a formal WCAG target and audit remain outstanding.
 - **Governance and legal decisions:** stewardship structure, licensing, governance, retention/deletion guarantees, provider activation policy, and sustainability remain open in `architecture/OPEN_DECISIONS.md`.
 - **Operational validation:** cross-platform clean-machine restore and crash-recovery validation remain unvalidated. Manual operator acceptance was deferred by the owner and is not a current development gate.

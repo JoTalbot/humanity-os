@@ -2,7 +2,7 @@
 
 ## Delivery
 
-The FastAPI application serves a responsive single-page interface at \`/\` and static assets under \`/static/\`. The interface uses the existing API and does not bypass its authorization boundary.
+The FastAPI application serves a responsive single-page interface at `/` and static assets under `/static/`. The interface uses the existing API and does not bypass its authorization boundary.
 
 ## Included workflows
 
@@ -13,6 +13,7 @@ The FastAPI application serves a responsive single-page interface at \`/\` and s
 - Open original PDF files in the browser viewer or download original DOCX files through an authenticated, hash-verified, no-store endpoint.
 - Explicit document deletion with confirmation. If memory references the document, the UI explains that memory text remains while source links are detached and audited.
 - Memory proposal review, explicit approval/rejection, approved memory archive/restore and lifecycle event inspection.
+- Security tab with active browser-session inventory, current-session identification, revocation of all other sessions, password change after current-password verification, and recent authentication event history.
 - Responsive layouts for desktop and mobile, semantic headings/labels, keyboard focus indicators, live status announcements and reduced-motion handling.
 
 ## Session and privacy behavior
@@ -23,9 +24,8 @@ The HTML, CSS and JavaScript are served by the local application. No remote font
 
 The root page and static assets are exempt from API authentication only so the owner can reach the login screen. They remain behind the ASGI loopback-only peer check. All workspace data endpoints remain authenticated by default.
 
+Session management is available only through an authenticated browser session, not a bearer token. The API returns session timestamps and a current-session flag, never raw session tokens, token hashes, or CSRF hashes. Password rotation verifies the current password, updates the credential atomically, revokes every session, and requires a fresh login. Mutating browser requests remain protected by the existing CSRF middleware.
+
 ## Limitations
 
-This is an initial interface, not a complete product UI. The indexed source viewer is chunk/locator based; original PDF viewing uses the browser's built-in viewer and DOCX is downloaded, with no custom page thumbnails or annotation. It has no account recovery, MFA, multi-user roles, session management UI, offline service worker, advanced editor, pagination controls, or formal WCAG conformance audit. Browser security still depends on the local machine and operator. Do not expose the API or UI to a LAN or public internet.
-
-- Security tab: list active browser sessions using timestamps only, identify the current session without exposing session digests, revoke all other sessions, and change the owner password after verifying the current password. Password rotation revokes every session; the owner must sign in again.
-- Recent authentication/security audit events are visible to the authenticated owner. Session management is browser-session-only and does not expose bearer-token credentials.
+This is an initial interface, not a complete product UI. The indexed source viewer is chunk/locator based; original PDF viewing uses the browser's built-in viewer and DOCX is downloaded, with no custom page thumbnails or annotation. Account recovery, MFA, multi-user roles, offline service worker, advanced editor, pagination controls, and a formal WCAG conformance audit are not implemented. Browser security still depends on the local machine and operator. Do not expose the API or UI to a LAN or public internet.
