@@ -303,3 +303,60 @@ def test_legacy_workspace_exports_remain_importable_after_memory_schema_upgrade(
     )
     assert KnowledgeStore(target).list()[0].content == "Keep this record."
     assert MemoryStore(target).list_memories() == []
+
+
+
+def test_memory_proposal_and_library_cursor_pagination(tmp_path):
+    client = TestClient(
+        create_app(str(tmp_path / "workspace.sqlite3"), allow_unauthenticated_local=True),
+        client=("127.0.0.1", 50000),
+    )
+    proposal_ids = []
+    for index in range(3):
+        response = client.post(
+            "/v1/memory/proposals",
+            json={
+                "title": f"Memory {index}",
+                "content": f"Distinct memory content {index}",
+                "rationale": "Pagination test.",
+            },
+        )
+        assert response.status_code == 201
+        proposal_ids.append(response.json()["id"])
+
+    first = client.get("/v1/memory/proposals", params={"status": "pending_review", "limit": 2})
+    assert first.status_code == 200
+    assert len(first.json()["items"]) == 2
+    assert first.json()["next_cursor"]
+    second = client.get(
+        "/v1/memory/proposals",
+        params={"status": "pending_review", "limit": 2, "cursor": first.json()["next_cursor"]},
+    )
+    assert second.status_code == 200
+    assert len(second.json()["items"]) == 1
+    assert second.json()["next_cursor"] is None
+    assert {item["id"] for item in first.json()["items"] + second.json()["items"]} == set(proposal_ids)
+
+    approved = []
+    for proposal_id in proposal_ids:
+        result = client.post(f"/v1/memory/proposals/{proposal_id}/approve")
+        assert result.status_code == 201
+        approved.append(result.json()["id"])
+    library_first = client.get("/v1/memories", params={"status": "active", "limit": 2})
+    assert len(library_first.json()["items"]) == 2
+    assert library_first.json()["next_cursor"]
+    library_second = client.get(
+        "/v1/memories",
+        params={"status": "active", "limit": 2, "cursor": library_first.json()["next_cursor"]},
+    )
+    assert len(library_second.json()["items"]) == 1
+    assert {item["id"] for item in library_first.json()["items"] + library_second.json()["items"]} == set(approved)
+
+
+def test_memory_pagination_rejects_invalid_cursor(tmp_path):
+    client = TestClient(
+        create_app(str(tmp_path / "workspace.sqlite3"), allow_unauthenticated_local=True),
+        client=("127.0.0.1", 50000),
+    )
+    assert client.get("/v1/memory/proposals", params={"cursor": "invalid"}).status_code == 400
+    assert client.get("/v1/memories", params={"cursor": "invalid"}).status_code == 400
