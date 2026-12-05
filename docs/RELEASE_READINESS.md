@@ -18,7 +18,7 @@
 
 GitHub currently reports 21 branches, including `main`. Eighteen non-main branches are stale with no unique commits. The Dependabot branch's one commit is already represented in main. The document-ingestion branch has 33 unique commits across 11 overlapping files; the merged implementation contains newer versions of those same files, but that branch was not blindly merged. PR #35's head branch also remains after merge.
 
-The connected GitHub action set used in this session does not provide a branch deletion operation. The repository is therefore not yet in the requested state with only `main`.
+A manually dispatched workflow is now committed at `.github/workflows/prune-branches.yml`. It requires the exact confirmation string `DELETE_NON_MAIN_BRANCHES`, preserves `main`, deletes every other branch ref, and verifies that only `main` remains. The workflow has not yet been dispatched because the connected GitHub action set does not expose workflow-dispatch. The repository is therefore not yet in the requested state with only `main`.
 
 ## Remaining release work
 
