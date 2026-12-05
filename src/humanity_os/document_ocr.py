@@ -62,7 +62,7 @@ def _recognize_page(image: bytes) -> tuple[str, float]:
         raise RuntimeError("The isolated OCR engine failed or exceeded its time limit") from exc
 
     try:
-        rows = csv.DictReader(io.StringIO(result.stdout.decode("utf-8")), delimiter="\\t")
+        rows = csv.DictReader(io.StringIO(result.stdout.decode("utf-8")), delimiter="\t")
         words: list[str] = []
         confidences: list[float] = []
         for row in rows:
