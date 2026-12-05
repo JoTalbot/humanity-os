@@ -119,8 +119,7 @@ async function loadMemory(){
  const proposals=values[0].items||[];const memories=values[1].items||[];const events=values[2].items||[];proposalNextCursor=values[0].next_cursor||null;memoryNextCursor=values[1].next_cursor||null;
  $("#proposal-page").textContent="Page "+proposalCursorStack.length;$("#proposal-prev").disabled=proposalCursorStack.length===1;$("#proposal-next").disabled=!proposalNextCursor;
  $("#memory-page").textContent="Page "+memoryCursorStack.length;$("#memory-prev").disabled=memoryCursorStack.length===1;$("#memory-next").disabled=!memoryNextCursor;
- const pendingCount=proposalStatus==="pending_review"?(proposalCursorStack.length===1?proposals.length:0):null;
- $("#proposal-count").textContent=pendingCount===null?"Open Memory review for pending count":String(pendingCount)+(proposalNextCursor?"+":"");
+ $("#proposal-count").textContent=String(values[0].pending_count??"—");
  renderList($("#overview-memory"),proposalStatus==="pending_review"?proposals.slice(0,3):[],"No pending proposals.",p=>itemCard(p.title,p.content.slice(0,140),"Pending review · "+p.id));
  renderList($("#proposals-list"),proposals,"No pending proposals.",proposal=>{
   const card=itemCard(proposal.title,proposal.content,proposal.rationale);
