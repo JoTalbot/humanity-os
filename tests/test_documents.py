@@ -183,6 +183,7 @@ def test_pdf_upload_ocr_is_explicit_and_persists_page_confidence(tmp_path, monke
         if ocr_enabled:
             locator.update({
                 "ocr_engine": "tesseract",
+                "ocr_renderer": "pdfium",
                 "ocr_languages": "eng+ukr",
                 "ocr_confidence": 91.25,
             })
