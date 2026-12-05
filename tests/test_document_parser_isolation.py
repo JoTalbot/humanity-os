@@ -178,6 +178,7 @@ def test_worker_output_overflow_is_rejected(monkeypatch):
 @pytest.mark.skipif(not shutil.which("bwrap"), reason="bubblewrap is not installed")
 def test_real_bubblewrap_worker_parses_docx():
     import io
+
     from docx import Document
 
     output = io.BytesIO()
