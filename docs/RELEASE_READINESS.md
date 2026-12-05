@@ -4,11 +4,11 @@
 
 - Repository: `JoTalbot/humanity-os`.
 - Candidate: [PR #35](https://github.com/JoTalbot/humanity-os/pull/35), branch `docs/reconcile-document-intelligence-status`.
-- Latest validated implementation checkpoint: `632f1a8fffddb1ad86eea60f76a59b08ce675adb`.
-- PR #35 is open and mergeable, **177 commits ahead / 0 behind** `main`; it is not merged.
+- Current candidate HEAD: `71d92dc8583c147846017fe4bc874d045eb6667a` on `docs/reconcile-document-intelligence-status`.
+- PR #35 is open and GitHub reports it mergeable, **179 commits ahead / 0 behind** `main`; it is not merged.
 - `main` remains unchanged at `bb631d130ea6f9b75f77bab94fd48ac861142038`.
-- Exact-HEAD CI passed: [push #962](https://github.com/JoTalbot/humanity-os/actions/runs/47558257957) and [PR #963](https://github.com/JoTalbot/humanity-os/actions/runs/47558262919).
-- Validation: **276 tests passed, 1 warning**; Ruff and Node syntax checks passed; `pip-audit` found no known vulnerabilities; wheel and sdist builds and distribution-content checks passed; clean-venv package, CLI, and UI smoke tests passed.
+- Exact-current-HEAD CI passed: [push run](https://github.com/JoTalbot/humanity-os/actions/runs/47560196410) and [PR run](https://github.com/JoTalbot/humanity-os/actions/runs/47560201700).
+- The current quality job completed successfully: Ruff, Node syntax validation, pytest, pip-audit, wheel/sdist build, distribution-content verification, and clean-virtual-environment package smoke tests. The workflow metadata available here does not expose a reliable test count, so no count is asserted for this HEAD.
 
 ## Engineering milestones
 
