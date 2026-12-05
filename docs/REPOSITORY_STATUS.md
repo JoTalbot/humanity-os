@@ -4,8 +4,8 @@
 
 - Repository: `JoTalbot/humanity-os`.
 - Integration candidate: PR #35, branch `docs/reconcile-document-intelligence-status`, base `main`.
-- Validated implementation HEAD: `f2901df82d57b4a4f43b62ab4057f8c706cd5cbe`.
-- At that implementation checkpoint, the candidate was **105 commits ahead / 0 behind** `main`.
+- Current PR branch HEAD: `4169d52fac1fa562f68cc90e9ea513e0907579cb`, **110 commits ahead / 0 behind** `main`.
+- The validated implementation checkpoint is `f2901df82d57b4a4f43b62ab4057f8c706cd5cbe`, **105 commits ahead / 0 behind** `main`. Commits after that checkpoint update documentation and PR metadata only; no application code changed.
 - `main` remains unchanged at `bb631d130ea6f9b75f77bab94fd48ac861142038`.
 - PR #35 remains open and unmerged. No merge, release, publication, or deployment has been performed.
 
