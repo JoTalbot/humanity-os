@@ -15,6 +15,8 @@ def test_workspace_ui_and_assets_are_served_without_unlocking_api(tmp_path):
     assert 'id="memory-proposal-form"' in home.text
     assert 'id="provider-consent"' in home.text
     assert 'id="agent-form"' in home.text
+    assert 'id="notes-prev"' in home.text
+    assert 'id="notes-next"' in home.text
     assert client.get("/static/styles.css").status_code == 200
     assert client.get("/static/app.js").status_code == 200
     assert client.get("/v1/knowledge").status_code == 401
@@ -47,3 +49,14 @@ def test_workspace_ui_contains_no_remote_assets_or_persistent_token_storage(tmp_
     assert 'api("/v1/models/capabilities")' in script
     assert 'api("/v1/agents/"+encodeURIComponent' in script
     assert "/approve" in script and "/reject" in script
+
+
+def test_notes_ui_uses_server_cursor_pagination_without_client_side_record_accumulation(tmp_path):
+    client = TestClient(
+        create_app(str(tmp_path / "workspace.sqlite3")),
+        client=("127.0.0.1", 50000),
+    )
+    script = client.get("/static/app.js").text
+    assert "notesCursorStack" in script
+    assert 'params.set("cursor",cursor)' in script
+    assert '$("#notes-next").disabled=!notesNextCursor' in script
