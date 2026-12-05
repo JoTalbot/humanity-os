@@ -6,8 +6,8 @@ the original PDF and records page-level confidence as provenance metadata.
 from __future__ import annotations
 
 import csv
+import hashlib
 import io
-import os
 import subprocess
 from pathlib import Path
 
@@ -140,8 +140,6 @@ def parse_pdf_with_ocr(filename: str, data: bytes) -> ParsedDocument:
         raise
     except Exception as exc:
         raise ValueError("PDF could not be processed safely by the OCR pipeline") from exc
-
-    import hashlib
 
     return ParsedDocument(
         filename=Path(filename).name,
