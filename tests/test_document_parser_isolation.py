@@ -69,6 +69,7 @@ def test_worker_result_accepts_page_level_ocr_provenance():
     value["source_locators"][0].update({
         "kind": "pdf_page_ocr",
         "ocr_engine": "tesseract",
+        "ocr_renderer": "pdfium",
         "ocr_languages": "eng+ukr",
         "ocr_confidence": 87.5,
     })
