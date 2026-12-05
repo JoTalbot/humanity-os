@@ -15,11 +15,11 @@ jobs:
       contents: write
     steps:
       - name: Check out tagged source
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           fetch-depth: 0
       - name: Set up Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v7
         with:
           python-version: "3.11"
       - name: Validate release identity, license and main ancestry
@@ -59,6 +59,22 @@ jobs:
           python -m build
           python -m twine check dist/*
           sha256sum dist/* > SHA256SUMS
+      - name: WCAG 2.2 A/AA browser audit
+        env:
+          HUMANITY_OS_DB: ${{ runner.temp }}/humanity-os-a11y.sqlite3
+          HUMANITY_OS_A11Y_PASSWORD: "CI-only accessibility audit password"
+        run: |
+          npm install --no-save --no-package-lock playwright axe-core
+          npx playwright install --with-deps chromium
+          python scripts/accessibility_server.py > "$RUNNER_TEMP/humanity-os-a11y-server.log" 2>&1 &
+          SERVER_PID=$!
+          trap 'kill "$SERVER_PID" 2>/dev/null || true' EXIT
+          for attempt in $(seq 1 30); do
+            if curl --fail --silent http://127.0.0.1:8765/health >/dev/null; then break; fi
+            sleep 1
+          done
+          curl --fail http://127.0.0.1:8765/health
+          node scripts/accessibility_audit.mjs
       - name: Publish GitHub release
         env:
           GH_TOKEN: ${{ github.token }}
