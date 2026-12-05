@@ -673,9 +673,13 @@ def create_app(
         status: Annotated[
             str | None, Query(pattern="^(pending_review|approved|rejected)$")
         ] = None,
-        limit: Annotated[int, Query(ge=1, le=100)] = 50,
-    ) -> dict[str, list[dict]]:
-        return {"items": memory.list_proposals(status=status, limit=limit)}
+        limit: Annotated[int, Query(ge=1, le=100)] = 30,
+        cursor: Annotated[str | None, Query(max_length=512)] = None,
+    ) -> dict:
+        try:
+            return memory.list_proposals_page(status=status, limit=limit, cursor=cursor)
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
 
     @app.get("/v1/memory/proposals/{proposal_id}")
     def get_memory_proposal(proposal_id: str) -> dict:
@@ -705,9 +709,13 @@ def create_app(
     @app.get("/v1/memories")
     def list_memories(
         status: Annotated[str | None, Query(pattern="^(active|archived)$")] = None,
-        limit: Annotated[int, Query(ge=1, le=100)] = 50,
-    ) -> dict[str, list[dict]]:
-        return {"items": memory.list_memories(status=status, limit=limit)}
+        limit: Annotated[int, Query(ge=1, le=100)] = 30,
+        cursor: Annotated[str | None, Query(max_length=512)] = None,
+    ) -> dict:
+        try:
+            return memory.list_memories_page(status=status, limit=limit, cursor=cursor)
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
 
     @app.get("/v1/memories/{memory_id}")
     def get_memory(memory_id: str) -> dict:
