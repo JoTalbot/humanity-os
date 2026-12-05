@@ -168,7 +168,7 @@ def test_pdf_ocr_pipeline_records_page_confidence_without_changing_source(monkey
     monkeypatch.setattr(document_ocr, "_recognize_page", lambda image: ("Scanned evidence", 92.5))
     source = b"%PDF-1.7 source bytes"
     parsed = document_ocr.parse_pdf_with_ocr("scan.pdf", source)
-    assert parsed.text == "[Page 1]\\nScanned evidence"
+    assert parsed.text == "[Page 1]\nScanned evidence"
     assert parsed.source_sha256 == hashlib.sha256(source).hexdigest()
     assert parsed.parser == "pypdf+tesseract"
     assert parsed.source_locators[0]["page"] == 1
