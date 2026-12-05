@@ -7,7 +7,7 @@
 - Exact-head CI [run #835](https://github.com/JoTalbot/humanity-os/actions/runs/47546696857) passed Ruff, 253 pytest tests, pip-audit, wheel/sdist builds, distribution-content verification, and clean-virtual-environment application smoke test.
 - The automated OCR integration test rendered a generated scanned PDF through PDFium and Tesseract inside bubblewrap, then verified extracted text and page-level provenance. This is not a substitute for review on representative real-world scans.
 - PR #35 includes fail-closed Linux bubblewrap parsing for PDF/DOCX and opt-in scanned-PDF OCR (`?ocr=true`). OCR is off by default; it is bounded to 10 low-text pages, 8 megapixels per page, 4 seconds per Tesseract page, 4 MiB TSV output, and the worker's 12 CPU-second / 15-second wall-clock limits. English and Ukrainian trained data are required.
-- Original binary bytes and SHA-256 remain unchanged; OCR metadata records page, engine, language set, and mean word confidence. Confidence is heuristic, not calibrated probability or factual verification.
+- Original binary bytes and SHA-256 remain unchanged; OCR metadata records page, PDFium renderer, Tesseract engine, language set, and mean word confidence. Confidence is heuristic, not calibrated probability or factual verification.
 - Unsupported hosts return HTTP 503 for binary parsing; TXT/Markdown ingestion remains available. The service remains loopback-only.
 - OCR quality on representative scans, remote deployment, production model-provider activation, multi-tenant isolation, MFA, account recovery, and application-layer backup encryption remain incomplete.
 - Manual operator acceptance remains deferred and is not a development gate. Independent security review is not a release gate.
