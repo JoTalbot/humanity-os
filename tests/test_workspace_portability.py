@@ -388,14 +388,14 @@ def test_authenticated_owner_journey_covers_workspace_and_portability(tmp_path):
     context = client.post(
         "/v1/answers/context",
         headers=headers,
-        json={"query": "blue lantern Kyiv", "passage_limit": 3, "max_context_chars": 2000},
+        json={"query": "blue lantern Kyiv", "max_chunks": 3, "max_context_chars": 2000},
     )
     assert context.status_code == 200
     packet = context.json()
-    assert packet["processing"]["model_called"] is False
-    assert packet["processing"]["external_processing"] is False
-    assert packet["passages"]
-    assert packet["passages"][0]["document_id"] == source_document["id"]
+    assert packet["status"] == "context_only"
+    assert packet["sources"]
+    assert packet["sources"][0]["document_id"] == source_document["id"]
+    assert packet["manifest_sha256"]
 
     proposal = client.post(
         "/v1/memory/proposals",
