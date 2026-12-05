@@ -4,13 +4,13 @@
 
 - Repository: `JoTalbot/humanity-os`.
 - Integration candidate: PR #35, branch `docs/reconcile-document-intelligence-status`, base `main`.
-- Validated implementation checkpoint: `f2901df82d57b4a4f43b62ab4057f8c706cd5cbe`, **105 commits ahead / 0 behind** `main`. Later candidate commits update documentation and PR metadata only; no application code changed.
+- Validated implementation checkpoint: `3e4e901a131c1e66fd66ce8a5bb7e71d2280d111`, **120 commits ahead / 0 behind** `main`. Later candidate commits update documentation and PR metadata only; no application code changed.
 - `main` remains unchanged at `bb631d130ea6f9b75f77bab94fd48ac861142038`.
 - PR #35 remains open and unmerged. No merge, release, publication, or deployment has been performed.
 
 ## Validation
 
-- Exact implementation HEAD CI [run #835](https://github.com/JoTalbot/humanity-os/actions/runs/47546696857) completed successfully.
+- Exact implementation HEAD CI [run #860](https://github.com/JoTalbot/humanity-os/actions/runs/47547107673) completed successfully.
 - Ruff passed; pytest passed **253 tests**; pip-audit passed; wheel and source distribution builds passed; distribution-content verification and clean-virtual-environment install/application smoke test passed.
 - CI ran the real bubblewrap OCR integration test using a generated scanned PDF. The OCR result, page locator, source hash, and confidence metadata were verified.
 - The sandbox filesystem review finding remains fixed: the worker does not mount the host root. It uses explicit read-only runtime/system/application/input mounts; the regression test rejects a root bind.
@@ -30,7 +30,7 @@ HUMANITY ONE is a local-first, single-owner workspace with:
 
 PDF/DOCX uploads are authenticated and capped at 10 MiB. PDF parsing is limited to 100 pages and 1,000,000 extracted characters. DOCX archives have entry-count, expanded-size, per-entry, compression-ratio, path, and active-content preflight checks.
 
-Parsing runs in a separate Linux bubblewrap worker with private network/PID/IPC namespaces, explicit read-only runtime/application/input mounts, hidden writable home/temp areas, no capabilities, OS CPU/address-space/file-size/descriptor/process limits, and a 15-second parent-enforced timeout. The parent validates parser identity, source hash, text size, page count, locator kinds, and locator ranges before persistence. Unsupported hosts fail closed with HTTP 503. This is process isolation, not a complete container/VM boundary; keep the service loopback-only. Scanned-PDF OCR is now an explicit opt-in path (`?ocr=true`) inside the same isolated worker. It uses PDFium and Tesseract (English and Ukrainian), processes at most 10 scanned pages, preflights an 8-megapixel per-page render cap, and retains per-page renderer/engine/language/confidence provenance. Original PDF bytes and SHA-256 remain unchanged. This implementation awaits CI validation.
+Parsing runs in a separate Linux bubblewrap worker with private network/PID/IPC namespaces, explicit read-only runtime/application/input mounts, hidden writable home/temp areas, no capabilities, OS CPU/address-space/file-size/descriptor/process limits, and a 15-second parent-enforced timeout. The parent validates parser identity, source hash, text size, page count, locator kinds, and locator ranges before persistence. Unsupported hosts fail closed with HTTP 503. This is process isolation, not a complete container/VM boundary; keep the service loopback-only. Scanned-PDF OCR is now an explicit opt-in path (`?ocr=true`) inside the same isolated worker. It uses PDFium and Tesseract (English and Ukrainian), processes at most 10 scanned pages, preflights an 8-megapixel per-page render cap, and retains per-page PDFium-renderer/Tesseract-engine/language/confidence provenance. Original PDF bytes and SHA-256 remain unchanged. This implementation awaits CI validation.
 
 ## Branch inventory
 
