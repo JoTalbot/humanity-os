@@ -34,8 +34,9 @@ def _sandbox_command(source_path: Path, *, ocr_enabled: bool = False) -> list[st
     bwrap = shutil.which("bwrap")
     if not bwrap:
         raise RuntimeError("Binary document parsing is disabled: install bubblewrap to enable isolation")
-    if ocr_enabled:
-        if shutil.which("tesseract") != "/usr/bin/tesseract" or not TESSDATA_DIR.is_dir():
+    if ocr_enabled and (
+        shutil.which("tesseract") != "/usr/bin/tesseract" or not TESSDATA_DIR.is_dir()
+    ):
             raise RuntimeError(
                 "OCR is unavailable: install Tesseract with English and Ukrainian language data"
             )
@@ -154,7 +155,6 @@ def _validate_worker_result(
     if not isinstance(locators, list) or not locators or len(locators) > MAX_WORKER_LOCATORS:
         raise RuntimeError("Parser worker returned invalid source locators")
     previous_end = 0
-    has_ocr_locator = False
     for locator in locators:
         if not isinstance(locator, dict):
             raise TypeError("Parser worker returned an invalid source locator")
@@ -168,7 +168,6 @@ def _validate_worker_result(
             if type(page) is not int or not 1 <= page <= page_count:
                 raise RuntimeError("Parser worker returned an invalid PDF locator")
             if kind == "pdf_page_ocr":
-                has_ocr_locator = True
                 if value["parser"] != "pypdf+tesseract":
                     raise RuntimeError("OCR locator does not match parser identity")
                 confidence = locator.get("ocr_confidence")
