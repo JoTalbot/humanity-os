@@ -23,7 +23,44 @@ function itemCard(title,copy,meta){const card=element("article","item");card.app
 function actionButton(label,action,danger=false){const button=element("button","button "+(danger?"button-danger":"button-secondary"),label);button.type="button";button.addEventListener("click",action);return button;}
 function renderList(target,items,emptyText,renderer){target.replaceChildren();if(!items.length){target.classList.add("empty-state");target.textContent=emptyText;return;}target.classList.remove("empty-state");for(const item of items)target.append(renderer(item));}
 async function loadNotes(){const query=$("#note-search").value.trim();const path=query?"/v1/knowledge?limit=30&q="+encodeURIComponent(query):"/v1/knowledge?limit=30";const result=await api(path);const items=result.items||[];$("#note-count").textContent=String(items.length);renderList($("#notes-list"),items,"No matching notes.",note=>itemCard(note.title,note.content,note.kind+" · "+note.visibility+" · "+note.id));renderList($("#overview-notes"),items.slice(0,4),"No notes yet.",note=>itemCard(note.title,note.content.slice(0,160),note.kind+" · "+note.id));}
-async function loadDocuments(){const result=await api("/v1/documents?limit=50");const items=result.items||[];$("#document-count").textContent=String(items.length);renderList($("#documents-list"),items,"No documents yet.",doc=>itemCard(doc.filename,doc.character_count+" characters · "+doc.chunk_count+" chunks",doc.media_type+" · SHA-256 "+doc.content_hash));}
+function describeSourceLocator(locator){
+ if(locator.kind==="pdf_page_ocr")return "PDF page "+locator.page+" · OCR · mean word confidence "+Number(locator.ocr_confidence).toFixed(1)+"%";
+ if(locator.kind==="pdf_page")return "PDF page "+locator.page;
+ if(locator.kind==="docx_paragraph")return "DOCX paragraph "+(locator.paragraph+1);
+ if(locator.kind==="docx_table_row")return "DOCX table "+(locator.table+1)+", row "+(locator.row+1);
+ return "Source locator";
+}
+async function openDocumentSource(documentId,selectedChunkId=null){
+ try{
+  const doc=await api("/v1/documents/"+encodeURIComponent(documentId));
+  const viewer=$("#document-source-view");
+  $("#source-view-title").textContent=doc.filename;
+  const source=doc.source||{};
+  $("#source-view-meta").textContent=doc.media_type+" · "+doc.character_count+" characters · SHA-256 "+doc.content_hash+(source.parser?" · parser "+source.parser+" "+source.parser_version:"")+(source.page_count?" · "+source.page_count+" pages":"");
+  const locators=source.source_locators||[];
+  renderList($("#document-source-chunks"),doc.chunks||[],"This document has no indexed source chunks.",chunk=>{
+   const card=element("article","item source-chunk"+(chunk.id===selectedChunkId?" source-chunk-selected":""));
+   card.id="source-chunk-"+chunk.id;
+   card.append(element("h4","item-title","Passage "+(chunk.ordinal+1)+" · characters "+chunk.start_offset+"–"+chunk.end_offset));
+   const matches=locators.filter(locator=>locator.start_offset<chunk.end_offset&&locator.end_offset>chunk.start_offset);
+   if(matches.length)card.append(element("div","item-meta",matches.map(describeSourceLocator).join(" · ")));
+   const passage=element("pre","source-passage",chunk.content);
+   passage.tabIndex=0;
+   card.append(passage);
+   return card;
+  });
+  viewer.classList.remove("hidden");
+  viewer.scrollIntoView({behavior:window.matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth",block:"start"});
+  if(selectedChunkId){
+   const selected=$("#source-chunk-"+CSS.escape(selectedChunkId));
+   if(selected){selected.scrollIntoView({behavior:"auto",block:"center"});selected.querySelector("pre")?.focus({preventScroll:true});}
+  }
+ }catch(error){notify(error.message,true);}
+}
+function sourceAction(documentId,chunkId){
+ return actionButton("Open source passage",()=>openDocumentSource(documentId,chunkId));
+}
+async function loadDocuments(){const result=await api("/v1/documents?limit=50");const items=result.items||[];$("#document-count").textContent=String(items.length);renderList($("#documents-list"),items,"No documents yet.",doc=>{const card=itemCard(doc.filename,doc.character_count+" characters · "+doc.chunk_count+" chunks",doc.media_type+" · SHA-256 "+doc.content_hash);const actions=element("div","item-actions");actions.append(actionButton("Open source",()=>openDocumentSource(doc.id)));card.append(actions);return card;});}
 async function loadModelCapabilities(){
  const capabilities=await api("/v1/models/capabilities");
  const configured=capabilities.provider_configured;
@@ -94,9 +131,9 @@ $("#note-form").addEventListener("submit",async event=>{event.preventDefault();t
 $("#note-search").addEventListener("input",()=>{window.clearTimeout(statusTimeout);statusTimeout=window.setTimeout(()=>loadNotes().catch(error=>notify(error.message,true)),220);});
 $("#refresh-notes").addEventListener("click",()=>loadNotes().catch(error=>notify(error.message,true)));
 $("#document-form").addEventListener("submit",async event=>{event.preventDefault();try{await api("/v1/documents",{method:"POST",body:JSON.stringify({filename:$("#document-filename").value,content:$("#document-content").value})});$("#document-form").reset();notify("Document added locally.");await loadDocuments();}catch(error){notify(error.message,true);}});
-$("#document-search-form").addEventListener("submit",async event=>{event.preventDefault();try{const result=await api("/v1/documents/search",{method:"POST",body:JSON.stringify({query:$("#document-query").value,limit:20})});renderList($("#document-results"),result.items||[],"No matching source chunks.",match=>itemCard(match.filename,match.excerpt,"Document "+match.document_id+" · chunk "+match.chunk_id+" · chars "+match.start_offset+"-"+match.end_offset));}catch(error){notify(error.message,true);}});
+$("#document-search-form").addEventListener("submit",async event=>{event.preventDefault();try{const result=await api("/v1/documents/search",{method:"POST",body:JSON.stringify({query:$("#document-query").value,limit:20})});renderList($("#document-results"),result.items||[],"No matching source chunks.",match=>{const card=itemCard(match.filename,match.excerpt,"Document "+match.document_id+" · chunk "+match.chunk_id+" · chars "+match.start_offset+"-"+match.end_offset);const actions=element("div","item-actions");actions.append(sourceAction(match.document_id,match.chunk_id));card.append(actions);return card;});}catch(error){notify(error.message,true);}});
 $("#memory-proposal-form").addEventListener("submit",async event=>{event.preventDefault();try{await api("/v1/memory/proposals",{method:"POST",body:JSON.stringify({title:$("#memory-title").value,content:$("#memory-content").value,rationale:$("#memory-rationale").value})});$("#memory-proposal-form").reset();notify("Proposal submitted. Approval is still required.");await loadMemory();}catch(error){notify(error.message,true);}});
-$("#prepare-context").addEventListener("click",async()=>{const query=$("#document-query").value.trim();if(!query){notify("Enter a search query first.",true);return;}try{const result=await api("/v1/documents/context",{method:"POST",body:JSON.stringify({query:query,passage_limit:5,max_context_chars:8000})});const card=itemCard("Prepared source context",result.context,"Local lexical retrieval · model called: "+result.processing.model_called+" · external processing: "+result.processing.external_processing);for(const source of result.passages){card.append(element("div","item-meta","["+source.citation_id+"] "+source.filename+" · document "+source.document_id+" · chunk "+source.chunk_id+" · chars "+source.start_offset+"-"+source.end_offset+(source.truncated?" · excerpt truncated":"")));}renderList($("#context-results"),[card],"No matching source context.",item=>item);notify("Source context prepared locally.");}catch(error){notify(error.message,true);}});
+$("#prepare-context").addEventListener("click",async()=>{const query=$("#document-query").value.trim();if(!query){notify("Enter a search query first.",true);return;}try{const result=await api("/v1/documents/context",{method:"POST",body:JSON.stringify({query:query,passage_limit:5,max_context_chars:8000})});const card=itemCard("Prepared source context",result.context,"Local lexical retrieval · model called: "+result.processing.model_called+" · external processing: "+result.processing.external_processing);for(const source of result.passages){const row=element("div","source-reference");row.append(element("div","item-meta","["+source.citation_id+"] "+source.filename+" · document "+source.document_id+" · chunk "+source.chunk_id+" · chars "+source.start_offset+"-"+source.end_offset+(source.truncated?" · excerpt truncated":"")));row.append(sourceAction(source.document_id,source.chunk_id));card.append(row);}renderList($("#context-results"),[card],"No matching source context.",item=>item);notify("Source context prepared locally.");}catch(error){notify(error.message,true);}});
 $("#answer-form").addEventListener("submit",async event=>{
  event.preventDefault();
  if(!$("#provider-consent").checked){notify("Explicit provider consent is required.",true);return;}
@@ -105,12 +142,13 @@ $("#answer-form").addEventListener("submit",async event=>{
  try{
   const result=await api("/v1/documents/answer",{method:"POST",body:JSON.stringify({query:query,allow_provider_processing:true,passage_limit:5,max_context_chars:8000,max_output_tokens:768})});
   const card=itemCard("Grounded answer",result.answer,"Provider "+result.provider+" · model "+result.model+" · semantic entailment independently verified: "+result.processing.semantic_entailment_verified);
-  for(const source of result.citations)card.append(element("div","item-meta","["+source.citation_id+"] "+source.filename+" · document "+source.document_id+" · chunk "+source.chunk_id+" · chars "+source.start_offset+"-"+source.end_offset));
+  for(const source of result.citations){const row=element("div","source-reference");row.append(element("div","item-meta","["+source.citation_id+"] "+source.filename+" · document "+source.document_id+" · chunk "+source.chunk_id+" · chars "+source.start_offset+"-"+source.end_offset));row.append(sourceAction(source.document_id,source.chunk_id));card.append(row);}
   renderList($("#answer-results"),[card],"No grounded answer returned.",item=>item);
   $("#provider-consent").checked=false;
   notify("Answer generated. Review its source citations.");
  }catch(error){notify(error.message,true);}
 });
+$("#close-source-view").addEventListener("click",()=>{$("#document-source-view").classList.add("hidden");$("#refresh-documents").focus();});
 $("#refresh-documents").addEventListener("click",()=>loadDocuments().catch(error=>notify(error.message,true)));
 $("#agent-profile").addEventListener("change",()=>loadAgentTools().catch(error=>notify(error.message,true)));
 $("#agent-tool").addEventListener("change",async()=>{
