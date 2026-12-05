@@ -103,6 +103,12 @@ def parse_pdf_with_ocr(filename: str, data: bytes) -> ParsedDocument:
                 if ocr_pages > MAX_OCR_PAGES:
                     raise ValueError("OCR is limited to 10 scanned pages per document")
                 image_page = rendered[index]
+                page_width, page_height = image_page.get_size()
+                estimated_pixels = (
+                    int(page_width * OCR_DPI_SCALE) * int(page_height * OCR_DPI_SCALE)
+                )
+                if estimated_pixels > MAX_OCR_PIXELS_PER_PAGE:
+                    raise ValueError("Rendered OCR page exceeds the 8-megapixel limit")
                 bitmap = image_page.render(scale=OCR_DPI_SCALE)
                 if bitmap.width * bitmap.height > MAX_OCR_PIXELS_PER_PAGE:
                     raise ValueError("Rendered OCR page exceeds the 8-megapixel limit")
