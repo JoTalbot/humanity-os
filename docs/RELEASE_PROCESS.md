@@ -14,11 +14,13 @@ The `.github/workflows/release.yml` workflow runs when a `v*` tag is pushed or i
 6. Runs the automated WCAG 2.2 A/AA browser audit.
 7. Generates SHA-256 checksums and publishes the GitHub Release with the distribution files attached.
 
+Manual WCAG verification is not a release gate, per the owner's explicit decision. Automated accessibility evidence remains recorded, without claiming full WCAG 2.2 AA conformance certification.
+
 The project license decision is adopted: **GNU AGPL-3.0-or-later**. Copyright remains with each respective author; contributions are licensed, not assigned. The license permits forks and lawful commercial use and does not grant project trademarks. See [LICENSE](../LICENSE), [LICENSE-DECISION.md](../LICENSE-DECISION.md), and [CONTRIBUTING.md](../CONTRIBUTING.md).
 
 ## Maintainer procedure
 
-After all current blockers in [Release Readiness](RELEASE_READINESS.md) are resolved:
+After current automated release gates are ready:
 
 ```bash
 git checkout main
@@ -32,10 +34,10 @@ git tag -a v0.1.0 -m "HUMANITY OS 0.1.0"
 git push origin v0.1.0
 ```
 
-The tag push triggers the release workflow. A manually dispatched release must target the current `main` HEAD and supply the exact project version. If any gate fails, no GitHub Release is created. Do not bypass a failed gate by creating a release manually.
+The tag push triggers the release workflow. A manually dispatched release must target the current `main` HEAD and supply the exact project version. If any automated gate fails, no GitHub Release is created. Do not bypass a failed gate by creating a release manually.
 
 ## Current status
 
-The project license decision and WCAG 2.2 AA target are adopted. Exact-HEAD CI has passed, including 276 tests, packaging checks, dependency audit, clean-install smoke tests, and automated axe-core scans of the primary workspace screens.
+The project license decision and WCAG 2.2 AA target are adopted. Exact-HEAD CI has passed on the latest validated code commit, including 276 tests, packaging checks, dependency audit, clean-install smoke tests, and automated axe-core scans of the primary workspace screens. Documentation changes followed; the release workflow performs a fresh validation against the exact release commit.
 
-No version tag or public GitHub Release has been created. Manual accessibility verification remains outstanding; see [Release Readiness](RELEASE_READINESS.md). The owner has explicitly deferred real-world OCR evaluation and clean-machine restore/crash-recovery validation, and has not made an independent security review mandatory.
+Manual accessibility verification has been explicitly cancelled as a release requirement. No version tag or public GitHub Release has yet been created. Real-world OCR evaluation, clean-machine restore/crash-recovery validation, and independent security review remain deferred by owner instruction and are not release gates.
