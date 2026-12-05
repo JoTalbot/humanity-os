@@ -14,13 +14,22 @@ from pathlib import Path
 
 from pypdf import PdfReader
 
-from humanity_os.document_parsers import (
-    MAX_EXTRACTED_CHARS,
-    MAX_PDF_PAGES,
-    PARSER_VERSION,
-    ParsedDocument,
-    _normalize_text,
-)
+try:
+    from document_parsers import (
+        MAX_EXTRACTED_CHARS,
+        MAX_PDF_PAGES,
+        PARSER_VERSION,
+        ParsedDocument,
+        _normalize_text,
+    )
+except ModuleNotFoundError:
+    from humanity_os.document_parsers import (
+        MAX_EXTRACTED_CHARS,
+        MAX_PDF_PAGES,
+        PARSER_VERSION,
+        ParsedDocument,
+        _normalize_text,
+    )
 
 
 MAX_OCR_PAGES = 10
