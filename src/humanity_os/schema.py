@@ -230,6 +230,18 @@ def _migration_003_domain_workspace_ownership(connection: sqlite3.Connection) ->
                 BEGIN SELECT RAISE(ABORT, 'unknown workspace_id'); END'''
         )
 
+    connection.execute(
+        """CREATE TRIGGER IF NOT EXISTS workspaces_no_delete
+           BEFORE DELETE ON workspaces
+           BEGIN SELECT RAISE(ABORT, 'workspace deletion requires an explicit archival workflow'); END"""
+    )
+    connection.execute(
+        """CREATE TRIGGER IF NOT EXISTS workspaces_id_immutable
+           BEFORE UPDATE OF id ON workspaces
+           WHEN NEW.id != OLD.id
+           BEGIN SELECT RAISE(ABORT, 'workspace IDs are immutable'); END"""
+    )
+
     # Guard relational edges at the database boundary. This is deliberately
     # conservative: a child row cannot connect records from different workspaces.
     relationships = (
