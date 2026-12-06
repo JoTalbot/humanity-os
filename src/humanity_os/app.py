@@ -28,7 +28,6 @@ from humanity_os.answering import (
     SourceChangedDuringGeneration,
 )
 from humanity_os.auth import AuthStore
-from humanity_os.schema import run_schema_migrations
 from humanity_os.citation_verification import (
     CitationValidationRequest,
     CitationValidationResponse,
@@ -80,6 +79,7 @@ from humanity_os.reasoning import (
     ReasoningQuery,
     ReasoningRun,
 )
+from humanity_os.schema import run_schema_migrations
 from humanity_os.store import KnowledgeStore
 
 SESSION_COOKIE = "humanity_session"
