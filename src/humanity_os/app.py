@@ -81,6 +81,11 @@ from humanity_os.reasoning import (
 )
 from humanity_os.schema import run_schema_migrations
 from humanity_os.store import KnowledgeStore
+from humanity_os.workspaces import (
+    WorkspaceAccessDenied,
+    WorkspaceAuthorizer,
+    WorkspaceSelectionRequired,
+)
 
 SESSION_COOKIE = "humanity_session"
 SESSION_MAX_AGE = 12 * 60 * 60
@@ -170,6 +175,7 @@ def create_app(
     with sqlite3.connect(store.database_path, timeout=10) as migration_connection:
         migration_connection.row_factory = sqlite3.Row
         run_schema_migrations(migration_connection)
+    workspace_authorizer = WorkspaceAuthorizer(store.database_path)
     independence = EvidenceIndependenceEngine(store)
     model_gateway = ModelGateway(model_provider)
     answer_service = DocumentAnswerService(documents, model_gateway)
@@ -188,6 +194,7 @@ def create_app(
     app.state.agent_runtime = agents
     app.state.document_answer_service = answer_service
     app.state.auth_store = auth
+    app.state.workspace_authorizer = workspace_authorizer
     app.state.evidence_assessment_store = evidence_assessments
     app.state.claim_graph_store = claim_graph
     app.state.claim_assessment_store = claim_assessments
@@ -229,6 +236,17 @@ def create_app(
             auth.resolve_session_principal(session_token) if session_token else None
         )
         session_valid = session_principal_id is not None
+        workspace_context = None
+        if session_valid:
+            try:
+                workspace_context = workspace_authorizer.resolve_workspace(
+                    session_principal_id,
+                    request.headers.get("x-humanity-workspace"),
+                )
+            except WorkspaceSelectionRequired as exc:
+                return JSONResponse(status_code=400, content={"detail": str(exc)})
+            except WorkspaceAccessDenied as exc:
+                return JSONResponse(status_code=403, content={"detail": str(exc)})
         required = not allow_unauthenticated_local or bool(token) or auth.has_owner()
 
         if required and not (bearer_valid or session_valid):
@@ -246,7 +264,13 @@ def create_app(
                 )
         request.state.auth_session_token = session_token if session_valid else None
         request.state.principal_id = session_principal_id if session_valid else None
-        request.state.workspace_id = None
+        request.state.workspace_id = (
+            workspace_context.workspace_id if workspace_context is not None else None
+        )
+        request.state.workspace_role = (
+            workspace_context.role if workspace_context is not None else None
+        )
+        request.state.workspace_context = workspace_context
         return await call_next(request)
 
     @app.post("/v1/answers/validate", response_model=CitationValidationResponse)
