@@ -459,12 +459,14 @@ class KnowledgeStore:
             record_resource_authorship(
                 connection, resource_type="knowledge", resource_id=record.id,
                 workspace_id=workspace_id, actor_kind=actor_kind, actor_id=actor_id,
+                visibility="personal_private" if record.visibility == "private" else "workspace",
                 created_at=record.created_at.isoformat(),
             )
             record_resource_authorship(
                 connection, resource_type="knowledge_revisions",
                 resource_id=f"{record.id}:1", workspace_id=workspace_id,
                 actor_kind="system", actor_id=None,
+                visibility="personal_private" if record.visibility == "private" else "workspace",
                 created_at=record.created_at.isoformat(),
             )
         return record
