@@ -157,7 +157,7 @@ def _migration_002_principal_credentials(connection: sqlite3.Connection) -> None
         )
 
 
-def _migration_003_domain_workspace_ownership(connection: sqlite3.Connection) -> bool:
+def _migration_003_domain_workspace_ownership(connection: sqlite3.Connection) -> bool | None:
     """Backfill every existing domain row into the owner's private workspace."""
     tables = (
         "knowledge",
@@ -319,13 +319,13 @@ def _migration_004_workspace_capability_grants(connection: sqlite3.Connection) -
             granted_by_principal_id TEXT NOT NULL REFERENCES principals(id),
             granted_at TEXT NOT NULL,
             revoked_at TEXT,
-            revoked_by_principal_id TEXT REFERENCES principals(id),
-            UNIQUE (workspace_id, principal_id, capability)
+            revoked_by_principal_id TEXT REFERENCES principals(id)
         )"""
     )
     connection.execute(
-        """CREATE INDEX IF NOT EXISTS idx_workspace_capability_grants_active
-           ON workspace_capability_grants(workspace_id, principal_id, revoked_at, capability)"""
+        """CREATE UNIQUE INDEX IF NOT EXISTS idx_workspace_capability_grants_active
+           ON workspace_capability_grants(workspace_id, principal_id, capability)
+           WHERE revoked_at IS NULL"""
     )
     connection.execute(
         """CREATE TRIGGER IF NOT EXISTS workspace_capability_grants_require_admin
