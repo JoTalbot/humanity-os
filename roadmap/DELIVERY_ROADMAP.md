@@ -90,3 +90,5 @@ Work in coherent milestone batches. Run targeted checks during development and t
 - [ ] Add workspace/author filtering to all reads, updates, deletes, search, context building, and exports.
 - [ ] Verify dependent document-memory links and event histories cannot cross workspace boundaries.
 - [ ] Pass cross-workspace and non-author private-resource negative tests before relaxing the non-owner API gate.
+
+- [x] Persist explicit workspace_id on knowledge/revisions, documents/chunks/source metadata, and memory proposals/items/events, matching authorship metadata and enabling existing database ownership triggers to validate the insert relationships.
