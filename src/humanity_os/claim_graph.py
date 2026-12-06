@@ -5,6 +5,11 @@ import sqlite3
 from pathlib import Path
 
 from humanity_os.models import ClaimNode, ClaimRelation
+from humanity_os.schema import (
+    OWNER_PRINCIPAL_ID,
+    OWNER_WORKSPACE_ID,
+    record_resource_authorship,
+)
 
 
 class ClaimGraphStore:
@@ -18,7 +23,8 @@ class ClaimGraphStore:
                     id TEXT PRIMARY KEY,
                     knowledge_id TEXT NOT NULL REFERENCES knowledge(id),
                     created_at TEXT NOT NULL,
-                    payload TEXT NOT NULL
+                    payload TEXT NOT NULL,
+                    workspace_id TEXT NOT NULL DEFAULT 'workspace:local-owner'
                 )"""
             )
             connection.execute(
@@ -33,6 +39,7 @@ class ClaimGraphStore:
                     relation TEXT NOT NULL,
                     created_at TEXT NOT NULL,
                     payload TEXT NOT NULL,
+                    workspace_id TEXT NOT NULL DEFAULT 'workspace:local-owner',
                     UNIQUE(source_claim_id, target_claim_id, relation),
                     CHECK(source_claim_id <> target_claim_id)
                 )"""
@@ -63,36 +70,103 @@ class ClaimGraphStore:
         connection.execute("PRAGMA foreign_keys = ON")
         return connection
 
-    def create_claim(self, claim: ClaimNode) -> ClaimNode:
+    def create_claim(
+        self, claim: ClaimNode, *,
+        workspace_id: str = OWNER_WORKSPACE_ID,
+        actor_id: str | None = OWNER_PRINCIPAL_ID,
+    ) -> ClaimNode:
         with self._connect() as connection:
             connection.execute(
-                "INSERT INTO claims(id, knowledge_id, created_at, payload) VALUES (?, ?, ?, ?)",
-                (claim.id, claim.knowledge_id, claim.created_at.isoformat(), claim.model_dump_json()),
+                """INSERT INTO claims(id, knowledge_id, created_at, payload, workspace_id)
+                   VALUES (?, ?, ?, ?, ?)""",
+                (claim.id, claim.knowledge_id, claim.created_at.isoformat(),
+                 claim.model_dump_json(), workspace_id),
+            )
+            record_resource_authorship(
+                connection, resource_type="claims", resource_id=claim.id,
+                workspace_id=workspace_id,
+                actor_kind="human" if actor_id is not None else "system",
+                actor_id=actor_id,
+                visibility="workspace", created_at=claim.created_at.isoformat(),
             )
         return claim
 
-    def get_claim(self, claim_id: str) -> ClaimNode | None:
+    def get_claim(
+        self, claim_id: str, *, workspace_id: str | None = None,
+        principal_id: str | None = None,
+    ) -> ClaimNode | None:
+        clauses = ["c.id = ?"]
+        params: list[object] = [claim_id]
+        if workspace_id is not None:
+            clauses.append("c.workspace_id = ?")
+            params.append(workspace_id)
         with self._connect() as connection:
+            has_authorship = connection.execute(
+                "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'resource_authorship'"
+            ).fetchone() is not None
+            if has_authorship and principal_id is not None:
+                clauses.append("""EXISTS (
+                    SELECT 1 FROM knowledge k
+                    WHERE k.id = c.knowledge_id AND k.workspace_id = c.workspace_id
+                      AND (k.visibility != 'private' OR EXISTS (
+                          SELECT 1 FROM resource_authorship a
+                          WHERE a.resource_type = 'knowledge'
+                            AND a.resource_id = k.id
+                            AND a.actor_kind = 'human'
+                            AND a.actor_id = ?
+                      ))
+                )""")
+                params.append(principal_id)
             row = connection.execute(
-                "SELECT payload FROM claims WHERE id = ?", (claim_id,)
+                "SELECT c.payload FROM claims c WHERE " + " AND ".join(clauses), params
             ).fetchone()
         return ClaimNode.model_validate_json(row["payload"]) if row else None
 
-    def list_claims(self, knowledge_id: str | None = None, limit: int = 100) -> list[ClaimNode]:
+    def list_claims(
+        self, knowledge_id: str | None = None, limit: int = 100, *,
+        workspace_id: str | None = None,
+        principal_id: str | None = None,
+    ) -> list[ClaimNode]:
         if not 1 <= limit <= 100:
             raise ValueError("Claim limit must be between 1 and 100")
-        sql = "SELECT payload FROM claims"
+        clauses: list[str] = []
         params: list[object] = []
         if knowledge_id is not None:
-            sql += " WHERE knowledge_id = ?"
+            clauses.append("c.knowledge_id = ?")
             params.append(knowledge_id)
-        sql += " ORDER BY created_at DESC, id DESC LIMIT ?"
-        params.append(limit)
+        if workspace_id is not None:
+            clauses.append("c.workspace_id = ?")
+            params.append(workspace_id)
+        sql = "SELECT c.payload FROM claims c"
         with self._connect() as connection:
+            has_authorship = connection.execute(
+                "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'resource_authorship'"
+            ).fetchone() is not None
+            if has_authorship and principal_id is not None:
+                clauses.append("""EXISTS (
+                    SELECT 1 FROM knowledge k
+                    WHERE k.id = c.knowledge_id AND k.workspace_id = c.workspace_id
+                      AND (k.visibility != 'private' OR EXISTS (
+                          SELECT 1 FROM resource_authorship a
+                          WHERE a.resource_type = 'knowledge'
+                            AND a.resource_id = k.id
+                            AND a.actor_kind = 'human'
+                            AND a.actor_id = ?
+                      ))
+                )""")
+                params.append(principal_id)
+            if clauses:
+                sql += " WHERE " + " AND ".join(clauses)
+            sql += " ORDER BY c.created_at DESC, c.id DESC LIMIT ?"
+            params.append(limit)
             rows = connection.execute(sql, params).fetchall()
         return [ClaimNode.model_validate_json(row["payload"]) for row in rows]
 
-    def create_relation(self, relation: ClaimRelation) -> ClaimRelation:
+    def create_relation(
+        self, relation: ClaimRelation, *,
+        workspace_id: str = OWNER_WORKSPACE_ID,
+        actor_id: str | None = OWNER_PRINCIPAL_ID,
+    ) -> ClaimRelation:
         source_id, target_id = relation.source_claim_id, relation.target_claim_id
         if relation.relation in {"contradicts", "duplicates"} and target_id < source_id:
             relation = relation.model_copy(
@@ -108,21 +182,23 @@ class ClaimGraphStore:
                     """WITH RECURSIVE reachable(claim_id) AS (
                            SELECT target_claim_id FROM claim_relations
                            WHERE source_claim_id = ? AND relation = 'depends_on'
+                             AND workspace_id = ?
                            UNION
                            SELECT edge.target_claim_id
                            FROM claim_relations AS edge
                            JOIN reachable ON edge.source_claim_id = reachable.claim_id
                            WHERE edge.relation = 'depends_on'
+                             AND edge.workspace_id = ?
                        )
                        SELECT 1 FROM reachable WHERE claim_id = ? LIMIT 1""",
-                    (relation.target_claim_id, relation.source_claim_id),
+                    (relation.target_claim_id, workspace_id, workspace_id, relation.source_claim_id),
                 ).fetchone()
                 if cycle is not None:
                     raise ValueError("Claim dependency relations cannot contain cycles")
             connection.execute(
                 """INSERT INTO claim_relations(
-                    id, source_claim_id, target_claim_id, relation, created_at, payload
-                ) VALUES (?, ?, ?, ?, ?, ?)""",
+                    id, source_claim_id, target_claim_id, relation, created_at, payload, workspace_id
+                ) VALUES (?, ?, ?, ?, ?, ?, ?)""",
                 (
                     relation.id,
                     relation.source_claim_id,
@@ -130,20 +206,62 @@ class ClaimGraphStore:
                     relation.relation,
                     relation.created_at.isoformat(),
                     relation.model_dump_json(),
+                    workspace_id,
                 ),
+            )
+            record_resource_authorship(
+                connection, resource_type="claim_relations", resource_id=relation.id,
+                workspace_id=workspace_id,
+                actor_kind="human" if actor_id is not None else "system",
+                actor_id=actor_id,
+                visibility="workspace", created_at=relation.created_at.isoformat(),
             )
         return relation
 
-    def list_relations(self, claim_id: str | None = None, limit: int = 100) -> list[ClaimRelation]:
+    def list_relations(
+        self, claim_id: str | None = None, limit: int = 100, *,
+        workspace_id: str | None = None,
+        principal_id: str | None = None,
+    ) -> list[ClaimRelation]:
         if not 1 <= limit <= 100:
             raise ValueError("Claim relation limit must be between 1 and 100")
-        sql = "SELECT payload FROM claim_relations"
+        clauses: list[str] = []
         params: list[object] = []
         if claim_id is not None:
-            sql += " WHERE source_claim_id = ? OR target_claim_id = ?"
+            clauses.append("(r.source_claim_id = ? OR r.target_claim_id = ?)")
             params.extend((claim_id, claim_id))
-        sql += " ORDER BY created_at DESC, id DESC LIMIT ?"
-        params.append(limit)
+        if workspace_id is not None:
+            clauses.append("r.workspace_id = ?")
+            params.append(workspace_id)
+        sql = "SELECT r.payload FROM claim_relations r"
         with self._connect() as connection:
+            has_authorship = connection.execute(
+                "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'resource_authorship'"
+            ).fetchone() is not None
+            if has_authorship and principal_id is not None:
+                visibility = """EXISTS (
+                    SELECT 1 FROM knowledge k
+                    WHERE k.id = c.knowledge_id AND k.workspace_id = c.workspace_id
+                      AND (k.visibility != 'private' OR EXISTS (
+                          SELECT 1 FROM resource_authorship a
+                          WHERE a.resource_type = 'knowledge'
+                            AND a.resource_id = k.id
+                            AND a.actor_kind = 'human'
+                            AND a.actor_id = ?
+                      ))
+                )"""
+                clauses.extend((
+                    visibility.replace("c.", "source."),
+                    visibility.replace("c.", "target."),
+                ))
+                params.extend((principal_id, principal_id))
+                sql += (
+                    " JOIN claims source ON source.id = r.source_claim_id"
+                    " JOIN claims target ON target.id = r.target_claim_id"
+                )
+            if clauses:
+                sql += " WHERE " + " AND ".join(clauses)
+            sql += " ORDER BY r.created_at DESC, r.id DESC LIMIT ?"
+            params.append(limit)
             rows = connection.execute(sql, params).fetchall()
         return [ClaimRelation.model_validate_json(row["payload"]) for row in rows]

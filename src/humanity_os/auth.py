@@ -97,22 +97,32 @@ class AuthStore:
                 (datetime.now(UTC).isoformat(), event_type, subject),
             )
 
-    def list_audit_events(self, limit: int = 50, before_id: int | None = None) -> list[dict]:
+    def list_audit_events(
+        self, limit: int = 50, before_id: int | None = None,
+        *, workspace_id: str | None = None,
+    ) -> list[dict]:
         if not 1 <= limit <= 100:
             raise ValueError("Audit event limit must be between 1 and 100")
         with self._connect() as connection:
-            if before_id is None:
-                rows = connection.execute(
-                    """SELECT id, occurred_at, event_type, subject
-                       FROM auth_audit_events ORDER BY id DESC LIMIT ?""",
-                    (limit,),
-                ).fetchall()
-            else:
-                rows = connection.execute(
-                    """SELECT id, occurred_at, event_type, subject
-                       FROM auth_audit_events WHERE id < ? ORDER BY id DESC LIMIT ?""",
-                    (before_id, limit),
-                ).fetchall()
+            columns = {
+                row["name"] for row in connection.execute(
+                    "PRAGMA table_info(auth_audit_events)"
+                )
+            }
+            clauses: list[str] = []
+            params: list[object] = []
+            if before_id is not None:
+                clauses.append("id < ?")
+                params.append(before_id)
+            if workspace_id is not None and "workspace_id" in columns:
+                clauses.append("workspace_id = ?")
+                params.append(workspace_id)
+            sql = "SELECT id, occurred_at, event_type, subject FROM auth_audit_events"
+            if clauses:
+                sql += " WHERE " + " AND ".join(clauses)
+            sql += " ORDER BY id DESC LIMIT ?"
+            params.append(limit)
+            rows = connection.execute(sql, params).fetchall()
         return [dict(row) for row in rows]
 
     def has_owner(self) -> bool:
@@ -291,16 +301,22 @@ class AuthStore:
             ).fetchone()
         return row is not None and secrets.compare_digest(row["csrf_hash"], self._digest(csrf))
 
-    def list_sessions(self, current_token: str) -> list[dict]:
-        """List active session timestamps without exposing token or CSRF digests."""
+    def list_sessions(
+        self, current_token: str, *, principal_id: str | None = OWNER_PRINCIPAL_ID
+    ) -> list[dict]:
+        """List one principal's active sessions without exposing token digests."""
         now = datetime.now(UTC).isoformat()
         current_digest = self._digest(current_token)
         with self._connect() as connection:
             connection.execute("DELETE FROM auth_sessions WHERE expires_at <= ?", (now,))
-            rows = connection.execute(
-                """SELECT token_hash, created_at, expires_at
-                   FROM auth_sessions ORDER BY created_at DESC"""
-            ).fetchall()
+            sql = """SELECT token_hash, created_at, expires_at
+                     FROM auth_sessions"""
+            params: list[object] = []
+            if principal_id is not None:
+                sql += " WHERE principal_id = ?"
+                params.append(principal_id)
+            sql += " ORDER BY created_at DESC"
+            rows = connection.execute(sql, params).fetchall()
         return [
             {
                 "created_at": row["created_at"],
@@ -310,14 +326,19 @@ class AuthStore:
             for row in rows
         ]
 
-    def revoke_other_sessions(self, current_token: str) -> int:
-        """Revoke every active session except the authenticated browser session."""
+    def revoke_other_sessions(
+        self, current_token: str, *, principal_id: str | None = OWNER_PRINCIPAL_ID
+    ) -> int:
+        """Revoke every active session for this principal except the current one."""
         current_digest = self._digest(current_token)
         with self._connect() as connection:
             connection.execute("BEGIN IMMEDIATE")
-            cursor = connection.execute(
-                "DELETE FROM auth_sessions WHERE token_hash != ?", (current_digest,)
-            )
+            sql = "DELETE FROM auth_sessions WHERE token_hash != ?"
+            params: list[object] = [current_digest]
+            if principal_id is not None:
+                sql += " AND principal_id = ?"
+                params.append(principal_id)
+            cursor = connection.execute(sql, params)
             revoked = cursor.rowcount
         if revoked:
             self.record_audit_event("other_sessions_revoked", f"count:{revoked}")

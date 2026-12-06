@@ -83,8 +83,12 @@ class AnswerContextBuilder:
         )
         return "src-" + hashlib.sha256(identity.encode("utf-8")).hexdigest()[:24]
 
-    def build(self, request: AnswerContextRequest) -> AnswerContextResponse:
-        candidates = self.documents.search(request.query, limit=50)
+    def build(
+        self, request: AnswerContextRequest, *, workspace_id: str | None = None
+    ) -> AnswerContextResponse:
+        candidates = self.documents.search(
+            request.query, limit=50, workspace_id=workspace_id
+        )
         sources: list[AnswerContextSource] = []
         omitted: list[OmittedContextSource] = []
         per_document: dict[str, int] = {}

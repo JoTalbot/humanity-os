@@ -180,14 +180,17 @@ class DocumentStore:
                 )
                 record_resource_authorship(
                     connection, resource_type="documents", resource_id=document_id,
-                    workspace_id=workspace_id, actor_kind="human", actor_id=actor_id,
+                    workspace_id=workspace_id,
+                    actor_kind="human" if actor_id is not None else "system",
+                    actor_id=actor_id,
                     created_at=created_at,
                 )
                 for item in chunks:
                     record_resource_authorship(
                         connection, resource_type="document_chunks",
                         resource_id=item["id"], workspace_id=workspace_id,
-                        actor_kind="human", actor_id=actor_id, created_at=created_at,
+                        actor_kind="human" if actor_id is not None else "system",
+                        actor_id=actor_id, created_at=created_at,
                     )
         except sqlite3.IntegrityError as exc:
             raise ValueError("A document with identical content already exists") from exc
@@ -251,19 +254,24 @@ class DocumentStore:
                 )
                 record_resource_authorship(
                     connection, resource_type="documents", resource_id=document_id,
-                    workspace_id=workspace_id, actor_kind="human", actor_id=actor_id,
+                    workspace_id=workspace_id,
+                    actor_kind="human" if actor_id is not None else "system",
+                    actor_id=actor_id,
                     created_at=created_at,
                 )
                 for chunk in chunks:
                     record_resource_authorship(
                         connection, resource_type="document_chunks",
                         resource_id=chunk[0], workspace_id=workspace_id,
-                        actor_kind="human", actor_id=actor_id, created_at=created_at,
+                        actor_kind="human" if actor_id is not None else "system",
+                        actor_id=actor_id, created_at=created_at,
                     )
                 record_resource_authorship(
                     connection, resource_type="document_sources",
                     resource_id=document_id, workspace_id=workspace_id,
-                    actor_kind="human", actor_id=actor_id, created_at=created_at,
+                    actor_kind="human" if actor_id is not None else "system",
+                    actor_id=actor_id,
+                    created_at=created_at,
                 )
         except sqlite3.IntegrityError as exc:
             raise ValueError("A document with identical content already exists") from exc
@@ -290,12 +298,14 @@ class DocumentStore:
         result = dict(row)
         result["chunks"] = [dict(item) for item in chunks]
         with self._connect() as connection:
-            source = connection.execute(
-                """SELECT source_sha256, media_type AS source_media_type, parser,
-                          parser_version, page_count, source_locators_json
-                   FROM document_sources WHERE document_id = ?""",
-                (document_id,),
-            ).fetchone()
+            source_sql = """SELECT source_sha256, media_type AS source_media_type, parser,
+                                 parser_version, page_count, source_locators_json
+                          FROM document_sources WHERE document_id = ?"""
+            source_params: list[object] = [document_id]
+            if workspace_id is not None:
+                source_sql += " AND workspace_id = ?"
+                source_params.append(workspace_id)
+            source = connection.execute(source_sql, source_params).fetchone()
         if source is not None:
             result["source"] = dict(source)
             result["source"]["source_locators"] = json.loads(result["source"].pop("source_locators_json"))
@@ -306,7 +316,8 @@ class DocumentStore:
     ) -> dict | None:
         """Return verified original binary bytes for one PDF/DOCX document."""
         sql = """SELECT d.filename, s.media_type, s.source_sha256, s.source_bytes_base64
-                 FROM documents d JOIN document_sources s ON s.document_id = d.id
+                 FROM documents d JOIN document_sources s
+                   ON s.document_id = d.id AND s.workspace_id = d.workspace_id
                  WHERE d.id = ?"""
         params: list[object] = [document_id]
         if workspace_id is not None:
@@ -336,8 +347,13 @@ class DocumentStore:
     def delete(
         self, document_id: str, *, detach_memory_sources: bool = False,
         workspace_id: str | None = None,
+        actor: str = "owner",
+        actor_id: str | None = OWNER_PRINCIPAL_ID,
+        actor_kind: str = "human",
     ) -> bool:
         """Delete one document and detach only provenance in its own workspace."""
+        if actor not in {"owner", "system"}:
+            raise ValueError("Document deletion actor must be owner or system")
         with self._connect() as connection:
             connection.execute("BEGIN IMMEDIATE")
             exists_sql = "SELECT workspace_id FROM documents WHERE id = ?"
@@ -385,15 +401,17 @@ class DocumentStore:
                             (reference["memory_id"], document_id),
                         )
                     occurred_at = datetime.now(UTC).isoformat()
+                    event_id = str(uuid4())
                     connection.execute(
                         """INSERT INTO memory_events(
                             id, proposal_id, memory_id, event_type, actor, occurred_at, details,
                             workspace_id
-                        ) VALUES (?, ?, ?, 'source_detached', 'system', ?, ?, ?)""",
+                        ) VALUES (?, ?, ?, 'source_detached', ?, ?, ?, ?)""",
                         (
-                            str(uuid4()),
+                            event_id,
                             reference["proposal_id"],
                             reference["memory_id"],
+                            actor,
                             occurred_at,
                             json.dumps(
                                 {
@@ -409,6 +427,15 @@ class DocumentStore:
                             ),
                             exists["workspace_id"],
                         ),
+                    )
+                    record_resource_authorship(
+                        connection,
+                        resource_type="memory_events",
+                        resource_id=event_id,
+                        workspace_id=exists["workspace_id"],
+                        actor_kind=actor_kind,
+                        actor_id=actor_id,
+                        created_at=occurred_at,
                     )
             result = connection.execute(
                 "DELETE FROM documents WHERE id = ? AND workspace_id = ?",
@@ -483,7 +510,8 @@ class DocumentStore:
                         d.content_hash AS document_hash, c.id AS chunk_id, c.ordinal,
                         c.start_offset, c.end_offset, c.content_hash AS chunk_hash,
                         c.content AS excerpt
-                 FROM documents d JOIN document_chunks c ON c.document_id = d.id
+                 FROM documents d JOIN document_chunks c
+                   ON c.document_id = d.id AND c.workspace_id = d.workspace_id
                  WHERE d.id = ? AND c.id = ?"""
         params: list[object] = [document_id, chunk_id]
         if workspace_id is not None:
@@ -501,19 +529,24 @@ class DocumentStore:
         source["citation_id"] = "src-" + hashlib.sha256(identity.encode("utf-8")).hexdigest()[:24]
         return source
 
-    def verify_source(self, source: dict) -> bool:
+    def verify_source(
+        self, source: dict, *, workspace_id: str | None = None
+    ) -> bool:
         """Verify a context source against the current stored document and chunk."""
-        with self._connect() as connection:
-            row = connection.execute(
-                """SELECT d.id AS document_id, d.filename, d.media_type,
+        sql = """SELECT d.id AS document_id, d.filename, d.media_type,
                           d.content_hash AS document_hash, d.content AS document_content,
                           c.id AS chunk_id, c.ordinal, c.start_offset, c.end_offset,
                           c.content_hash AS chunk_hash, c.content AS excerpt
                    FROM documents d
-                   JOIN document_chunks c ON c.document_id = d.id
-                   WHERE d.id = ? AND c.id = ?""",
-                (source.get("document_id"), source.get("chunk_id")),
-            ).fetchone()
+                   JOIN document_chunks c
+                     ON c.document_id = d.id AND c.workspace_id = d.workspace_id
+                   WHERE d.id = ? AND c.id = ?"""
+        params: list[object] = [source.get("document_id"), source.get("chunk_id")]
+        if workspace_id is not None:
+            sql += " AND d.workspace_id = ? AND c.workspace_id = ?"
+            params.extend((workspace_id, workspace_id))
+        with self._connect() as connection:
+            row = connection.execute(sql, params).fetchone()
         if row is None:
             return False
         item = dict(row)

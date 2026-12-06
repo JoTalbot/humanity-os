@@ -300,8 +300,12 @@ def create_app(
         elif request.url.path.startswith("/v1/") and workspace_context is not None:
             path = request.url.path
             method = request.method.upper()
-            if path.endswith("/approve"):
+            if path.endswith(("/approve", "/reject")):
                 capability = "memory:approve"
+            elif path in {"/v1/workspace/export", "/v1/knowledge/export"}:
+                capability = "workspace:manage"
+            elif path.endswith(("/archive", "/restore")):
+                capability = "resources:update"
             elif path.endswith("/decision") and path.startswith("/v1/conflicts/"):
                 capability = "conflicts:resolve"
             elif path.startswith("/v1/claims/") and path.endswith("/assessments") and method == "POST":
@@ -342,13 +346,21 @@ def create_app(
         return await call_next(request)
 
     @app.post("/v1/answers/validate", response_model=CitationValidationResponse)
-    def validate_answer_citations(payload: CitationValidationRequest) -> CitationValidationResponse:
-        return citation_validator.validate(payload)
+    def validate_answer_citations(
+        payload: CitationValidationRequest, request: Request
+    ) -> CitationValidationResponse:
+        return citation_validator.validate(
+            payload, workspace_id=request.state.workspace_id or OWNER_WORKSPACE_ID
+        )
 
     @app.post("/v1/answers/context", response_model=AnswerContextResponse)
-    def prepare_answer_context(payload: AnswerContextRequest) -> AnswerContextResponse:
+    def prepare_answer_context(
+        payload: AnswerContextRequest, request: Request
+    ) -> AnswerContextResponse:
         try:
-            return answer_context.build(payload)
+            return answer_context.build(
+                payload, workspace_id=request.state.workspace_id or OWNER_WORKSPACE_ID
+            )
         except ValueError as exc:
             raise HTTPException(status_code=422, detail=str(exc)) from exc
 
@@ -376,6 +388,8 @@ def create_app(
                         temporal_scope=payload.reasoning_temporal_scope,
                     ),
                     actor="owner" if request.state.auth_session_token else "system",
+                    workspace_id=request.state.workspace_id or OWNER_WORKSPACE_ID,
+                    principal_id=request.state.principal_id or OWNER_PRINCIPAL_ID,
                 )
                 reasoning_context = reasoning_run.model_dump(mode="json")
             except LookupError as exc:
@@ -390,6 +404,7 @@ def create_app(
                 max_context_chars=payload.max_context_chars,
                 max_output_tokens=payload.max_output_tokens,
                 reasoning_context=reasoning_context,
+                workspace_id=request.state.workspace_id or OWNER_WORKSPACE_ID,
             )
         except PermissionError as exc:
             raise HTTPException(status_code=403, detail=str(exc)) from exc
@@ -471,24 +486,35 @@ def create_app(
 
     @app.get("/auth/events")
     def auth_events(
+        request: Request,
         limit: Annotated[int, Query(ge=1, le=100)] = 50,
         before_id: Annotated[int | None, Query(ge=1)] = None,
     ) -> dict[str, list[dict]]:
-        return {"items": auth.list_audit_events(limit=limit, before_id=before_id)}
+        return {"items": auth.list_audit_events(
+            limit=limit,
+            before_id=before_id,
+            workspace_id=request.state.workspace_id or OWNER_WORKSPACE_ID,
+        )}
 
     @app.get("/auth/sessions")
     def auth_sessions(request: Request) -> dict[str, list[dict]]:
         current_token = request.state.auth_session_token
         if not current_token:
             raise HTTPException(status_code=403, detail="Browser session required")
-        return {"items": auth.list_sessions(current_token)}
+        return {"items": auth.list_sessions(
+            current_token,
+            principal_id=request.state.principal_id or OWNER_PRINCIPAL_ID,
+        )}
 
     @app.delete("/auth/sessions/others")
     def revoke_other_auth_sessions(request: Request) -> dict[str, int]:
         current_token = request.state.auth_session_token
         if not current_token:
             raise HTTPException(status_code=403, detail="Browser session required")
-        return {"revoked": auth.revoke_other_sessions(current_token)}
+        return {"revoked": auth.revoke_other_sessions(
+            current_token,
+            principal_id=request.state.principal_id or OWNER_PRINCIPAL_ID,
+        )}
 
     @app.post("/auth/password")
     def change_auth_password(
@@ -518,32 +544,46 @@ def create_app(
 
     @app.post("/v1/decisions", response_model=DecisionRecord, status_code=201)
     def create_decision(payload: DecisionCreate, request: Request) -> DecisionRecord:
+        workspace_id = request.state.workspace_id or OWNER_WORKSPACE_ID
+        principal_id = request.state.principal_id or OWNER_PRINCIPAL_ID
         for record_id in payload.related_knowledge_ids:
-            if store.get(record_id) is None:
+            if store.get(record_id, workspace_id=workspace_id, principal_id=principal_id) is None:
                 raise HTTPException(
                     status_code=404,
                     detail=f"Related knowledge record not found: {record_id}",
                 )
         actor = "owner" if request.state.auth_session_token else "system"
         decision = DecisionRecord(**payload.model_dump(), actor=actor)
-        return store.create_decision(decision)
+        return store.create_decision(
+            decision, workspace_id=workspace_id, actor_id=principal_id
+        )
 
     @app.get("/v1/decisions", response_model=list[DecisionRecord])
     def list_decisions(
+        request: Request,
         limit: Annotated[int, Query(ge=1, le=100)] = 50,
     ) -> list[DecisionRecord]:
-        return store.list_decisions(limit=limit)
+        return store.list_decisions(
+            limit=limit, workspace_id=request.state.workspace_id or OWNER_WORKSPACE_ID
+        )
 
     @app.get("/v1/decisions/{decision_id}", response_model=DecisionRecord)
-    def get_decision(decision_id: str) -> DecisionRecord:
-        decision = store.get_decision(decision_id)
+    def get_decision(decision_id: str, request: Request) -> DecisionRecord:
+        decision = store.get_decision(
+            decision_id, workspace_id=request.state.workspace_id or OWNER_WORKSPACE_ID
+        )
         if decision is None:
             raise HTTPException(status_code=404, detail="Decision not found")
         return decision
 
     @app.post("/v1/conflicts", response_model=KnowledgeConflict, status_code=201)
-    def create_conflict(payload: ConflictCreate) -> KnowledgeConflict:
-        if store.get(payload.record_a_id) is None or store.get(payload.record_b_id) is None:
+    def create_conflict(payload: ConflictCreate, request: Request) -> KnowledgeConflict:
+        workspace_id = request.state.workspace_id or OWNER_WORKSPACE_ID
+        principal_id = request.state.principal_id or OWNER_PRINCIPAL_ID
+        if (
+            store.get(payload.record_a_id, workspace_id=workspace_id, principal_id=principal_id) is None
+            or store.get(payload.record_b_id, workspace_id=workspace_id, principal_id=principal_id) is None
+        ):
             raise HTTPException(status_code=404, detail="Both knowledge records must exist")
         record_a_id, record_b_id = sorted((payload.record_a_id, payload.record_b_id))
         conflict = KnowledgeConflict(
@@ -552,7 +592,9 @@ def create_app(
             reason=payload.reason,
         )
         try:
-            return store.create_conflict(conflict)
+            return store.create_conflict(
+                conflict, workspace_id=workspace_id, actor_id=principal_id
+            )
         except sqlite3.IntegrityError as exc:
             raise HTTPException(
                 status_code=409, detail="A conflict for this record pair already exists"
@@ -560,26 +602,33 @@ def create_app(
 
     @app.get("/v1/conflicts")
     def list_conflicts(
+        request: Request,
         status: Annotated[
             str | None,
             Query(pattern="^(pending_review|resolved|dismissed)$"),
         ] = None,
         limit: Annotated[int, Query(ge=1, le=100)] = 50,
     ) -> dict[str, list[KnowledgeConflict]]:
-        return {"items": store.list_conflicts(status=status, limit=limit)}
+        return {"items": store.list_conflicts(
+            status=status,
+            limit=limit,
+            workspace_id=request.state.workspace_id or OWNER_WORKSPACE_ID,
+        )}
 
     @app.post(
         "/v1/conflicts/{conflict_id}/decision",
         response_model=KnowledgeConflict,
     )
     def decide_conflict(
-        conflict_id: str, payload: ConflictDecision
+        conflict_id: str, payload: ConflictDecision, request: Request
     ) -> KnowledgeConflict:
+        workspace_id = request.state.workspace_id or OWNER_WORKSPACE_ID
         decided = store.decide_conflict(
-            conflict_id, payload.status, payload.resolution_note
+            conflict_id, payload.status, payload.resolution_note,
+            workspace_id=workspace_id,
         )
         if decided is None:
-            existing = store.get_conflict(conflict_id)
+            existing = store.get_conflict(conflict_id, workspace_id=workspace_id)
             if existing is None:
                 raise HTTPException(status_code=404, detail="Conflict not found")
             raise HTTPException(status_code=409, detail="Conflict is no longer pending review")
@@ -587,7 +636,11 @@ def create_app(
 
     @app.post("/v1/claims", response_model=ClaimNode, status_code=201)
     def create_claim(payload: ClaimCreate, request: Request) -> ClaimNode:
-        record = store.get(payload.knowledge_id)
+        workspace_id = request.state.workspace_id or OWNER_WORKSPACE_ID
+        principal_id = request.state.principal_id or OWNER_PRINCIPAL_ID
+        record = store.get(
+            payload.knowledge_id, workspace_id=workspace_id, principal_id=principal_id
+        )
         if record is None:
             raise HTTPException(status_code=404, detail="Knowledge record not found")
         if record.kind != "claim":
@@ -599,20 +652,36 @@ def create_app(
             **payload.model_dump(),
             actor="owner" if request.state.auth_session_token else "system",
         )
-        return claim_graph.create_claim(claim)
+        return claim_graph.create_claim(
+            claim, workspace_id=workspace_id, actor_id=principal_id
+        )
 
     @app.get("/v1/claims", response_model=list[ClaimNode])
     def list_claims(
+        request: Request,
         knowledge_id: Annotated[str | None, Query(min_length=1, max_length=128)] = None,
         limit: Annotated[int, Query(ge=1, le=100)] = 100,
     ) -> list[ClaimNode]:
-        if knowledge_id is not None and store.get(knowledge_id) is None:
+        workspace_id = request.state.workspace_id or OWNER_WORKSPACE_ID
+        principal_id = request.state.principal_id or OWNER_PRINCIPAL_ID
+        if knowledge_id is not None and store.get(
+            knowledge_id, workspace_id=workspace_id, principal_id=principal_id
+        ) is None:
             raise HTTPException(status_code=404, detail="Knowledge record not found")
-        return claim_graph.list_claims(knowledge_id=knowledge_id, limit=limit)
+        return claim_graph.list_claims(
+            knowledge_id=knowledge_id,
+            limit=limit,
+            workspace_id=workspace_id,
+            principal_id=principal_id,
+        )
 
     @app.get("/v1/claims/{claim_id}", response_model=ClaimNode)
-    def get_claim(claim_id: str) -> ClaimNode:
-        claim = claim_graph.get_claim(claim_id)
+    def get_claim(claim_id: str, request: Request) -> ClaimNode:
+        claim = claim_graph.get_claim(
+            claim_id,
+            workspace_id=request.state.workspace_id or OWNER_WORKSPACE_ID,
+            principal_id=request.state.principal_id or OWNER_PRINCIPAL_ID,
+        )
         if claim is None:
             raise HTTPException(status_code=404, detail="Claim not found")
         return claim
@@ -625,14 +694,20 @@ def create_app(
     def create_claim_assessment(
         claim_id: str, payload: ClaimAssessmentCreate, request: Request
     ) -> ClaimAssessment:
-        if claim_graph.get_claim(claim_id) is None:
+        workspace_id = request.state.workspace_id or OWNER_WORKSPACE_ID
+        principal_id = request.state.principal_id or OWNER_PRINCIPAL_ID
+        if claim_graph.get_claim(
+            claim_id, workspace_id=workspace_id, principal_id=principal_id
+        ) is None:
             raise HTTPException(status_code=404, detail="Claim not found")
         assessment = ClaimAssessment(
             **payload.model_dump(),
             claim_id=claim_id,
             actor="owner" if request.state.auth_session_token else "system",
         )
-        return claim_assessments.create(assessment)
+        return claim_assessments.create(
+            assessment, workspace_id=workspace_id, actor_id=principal_id
+        )
 
     @app.get(
         "/v1/claims/{claim_id}/assessments",
@@ -640,26 +715,45 @@ def create_app(
     )
     def list_claim_assessments(
         claim_id: str,
+        request: Request,
         limit: Annotated[int, Query(ge=1, le=100)] = 100,
     ) -> list[ClaimAssessment]:
-        if claim_graph.get_claim(claim_id) is None:
+        workspace_id = request.state.workspace_id or OWNER_WORKSPACE_ID
+        principal_id = request.state.principal_id or OWNER_PRINCIPAL_ID
+        if claim_graph.get_claim(
+            claim_id, workspace_id=workspace_id, principal_id=principal_id
+        ) is None:
             raise HTTPException(status_code=404, detail="Claim not found")
-        return claim_assessments.list_for_claim(claim_id, limit=limit)
+        return claim_assessments.list_for_claim(
+            claim_id, limit=limit, workspace_id=workspace_id
+        )
 
     @app.post("/v1/claim-relations", response_model=ClaimRelation, status_code=201)
     def create_claim_relation(
         payload: ClaimRelationCreate, request: Request
     ) -> ClaimRelation:
-        if claim_graph.get_claim(payload.source_claim_id) is None:
+        workspace_id = request.state.workspace_id or OWNER_WORKSPACE_ID
+        principal_id = request.state.principal_id or OWNER_PRINCIPAL_ID
+        if claim_graph.get_claim(
+            payload.source_claim_id,
+            workspace_id=workspace_id,
+            principal_id=principal_id,
+        ) is None:
             raise HTTPException(status_code=404, detail="Source claim not found")
-        if claim_graph.get_claim(payload.target_claim_id) is None:
+        if claim_graph.get_claim(
+            payload.target_claim_id,
+            workspace_id=workspace_id,
+            principal_id=principal_id,
+        ) is None:
             raise HTTPException(status_code=404, detail="Target claim not found")
         relation = ClaimRelation(
             **payload.model_dump(),
             actor="owner" if request.state.auth_session_token else "system",
         )
         try:
-            return claim_graph.create_relation(relation)
+            return claim_graph.create_relation(
+                relation, workspace_id=workspace_id, actor_id=principal_id
+            )
         except sqlite3.IntegrityError as exc:
             raise HTTPException(
                 status_code=409, detail="This claim relation already exists"
@@ -669,18 +763,33 @@ def create_app(
 
     @app.get("/v1/claim-relations", response_model=list[ClaimRelation])
     def list_claim_relations(
+        request: Request,
         claim_id: Annotated[str | None, Query(min_length=1, max_length=128)] = None,
         limit: Annotated[int, Query(ge=1, le=100)] = 100,
     ) -> list[ClaimRelation]:
-        if claim_id is not None and claim_graph.get_claim(claim_id) is None:
+        workspace_id = request.state.workspace_id or OWNER_WORKSPACE_ID
+        principal_id = request.state.principal_id or OWNER_PRINCIPAL_ID
+        if claim_id is not None and claim_graph.get_claim(
+            claim_id, workspace_id=workspace_id, principal_id=principal_id
+        ) is None:
             raise HTTPException(status_code=404, detail="Claim not found")
-        return claim_graph.list_relations(claim_id=claim_id, limit=limit)
+        return claim_graph.list_relations(
+            claim_id=claim_id,
+            limit=limit,
+            workspace_id=workspace_id,
+            principal_id=principal_id,
+        )
 
     @app.post("/v1/reasoning/runs", response_model=ReasoningRun, status_code=201)
     def create_reasoning_run(payload: ReasoningQuery, request: Request) -> ReasoningRun:
         actor = "owner" if request.state.auth_session_token else "system"
         try:
-            return reasoning.run(payload, actor=actor)
+            return reasoning.run(
+                payload,
+                actor=actor,
+                workspace_id=request.state.workspace_id or OWNER_WORKSPACE_ID,
+                principal_id=request.state.principal_id or OWNER_PRINCIPAL_ID,
+            )
         except LookupError as exc:
             raise HTTPException(status_code=404, detail=str(exc)) from exc
         except ValueError as exc:
@@ -696,15 +805,22 @@ def create_app(
     ) -> ReasoningComparison:
         actor = "owner" if request.state.auth_session_token else "system"
         try:
-            return reasoning.compare(payload, actor=actor)
+            return reasoning.compare(
+                payload,
+                actor=actor,
+                workspace_id=request.state.workspace_id or OWNER_WORKSPACE_ID,
+                principal_id=request.state.principal_id or OWNER_PRINCIPAL_ID,
+            )
         except LookupError as exc:
             raise HTTPException(status_code=404, detail=str(exc)) from exc
         except ValueError as exc:
             raise HTTPException(status_code=422, detail=str(exc)) from exc
 
     @app.get("/v1/reasoning/runs/{run_id}", response_model=ReasoningRun)
-    def get_reasoning_run(run_id: str) -> ReasoningRun:
-        result = reasoning.get(run_id)
+    def get_reasoning_run(run_id: str, request: Request) -> ReasoningRun:
+        result = reasoning.get(
+            run_id, workspace_id=request.state.workspace_id or OWNER_WORKSPACE_ID
+        )
         if result is None:
             raise HTTPException(status_code=404, detail="Reasoning run not found")
         return result
@@ -714,10 +830,14 @@ def create_app(
         response_model=EvidenceIndependenceReport,
     )
     def analyze_evidence_independence(
-        payload: IndependenceQuery,
+        payload: IndependenceQuery, request: Request
     ) -> EvidenceIndependenceReport:
         try:
-            return independence.analyze(payload)
+            return independence.analyze(
+                payload,
+                workspace_id=request.state.workspace_id or OWNER_WORKSPACE_ID,
+                principal_id=request.state.principal_id or OWNER_PRINCIPAL_ID,
+            )
         except LookupError as exc:
             raise HTTPException(status_code=404, detail=str(exc)) from exc
         except ValueError as exc:
@@ -731,7 +851,11 @@ def create_app(
     def create_evidence_assessment(
         payload: EvidenceAssessmentCreate, request: Request
     ) -> EvidenceAssessment:
-        record = store.get(payload.knowledge_id)
+        workspace_id = request.state.workspace_id or OWNER_WORKSPACE_ID
+        principal_id = request.state.principal_id or OWNER_PRINCIPAL_ID
+        record = store.get(
+            payload.knowledge_id, workspace_id=workspace_id, principal_id=principal_id
+        )
         if record is None:
             raise HTTPException(status_code=404, detail="Knowledge record not found")
         source_ids = {source.id for source in record.sources}
@@ -751,16 +875,25 @@ def create_app(
             **payload.model_dump(),
             actor="owner" if request.state.auth_session_token else "system",
         )
-        return evidence_assessments.create(assessment)
+        return evidence_assessments.create(
+            assessment, workspace_id=workspace_id, actor_id=principal_id
+        )
 
     @app.get("/v1/evidence-assessments", response_model=list[EvidenceAssessment])
     def list_evidence_assessments(
         knowledge_id: Annotated[str, Query(min_length=1, max_length=128)],
+        request: Request,
         limit: Annotated[int, Query(ge=1, le=100)] = 100,
     ) -> list[EvidenceAssessment]:
-        if store.get(knowledge_id) is None:
+        workspace_id = request.state.workspace_id or OWNER_WORKSPACE_ID
+        principal_id = request.state.principal_id or OWNER_PRINCIPAL_ID
+        if store.get(
+            knowledge_id, workspace_id=workspace_id, principal_id=principal_id
+        ) is None:
             raise HTTPException(status_code=404, detail="Knowledge record not found")
-        return evidence_assessments.list_for_knowledge(knowledge_id, limit=limit)
+        return evidence_assessments.list_for_knowledge(
+            knowledge_id, limit=limit, workspace_id=workspace_id
+        )
 
     @app.post("/v1/memory/proposals", status_code=201)
     def create_memory_proposal(payload: MemoryProposalCreate, request: Request) -> dict:
@@ -778,6 +911,7 @@ def create_app(
 
     @app.get("/v1/memory/proposals")
     def list_memory_proposals(
+        request: Request,
         status: Annotated[
             str | None, Query(pattern="^(pending_review|approved|rejected)$")
         ] = None,
@@ -785,13 +919,20 @@ def create_app(
         cursor: Annotated[str | None, Query(max_length=512)] = None,
     ) -> dict:
         try:
-            return memory.list_proposals_page(status=status, limit=limit, cursor=cursor)
+            return memory.list_proposals_page(
+                status=status,
+                limit=limit,
+                cursor=cursor,
+                workspace_id=request.state.workspace_id or OWNER_WORKSPACE_ID,
+            )
         except ValueError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
 
     @app.get("/v1/memory/proposals/{proposal_id}")
-    def get_memory_proposal(proposal_id: str) -> dict:
-        proposal = memory.get_proposal(proposal_id)
+    def get_memory_proposal(proposal_id: str, request: Request) -> dict:
+        proposal = memory.get_proposal(
+            proposal_id, workspace_id=request.state.workspace_id or OWNER_WORKSPACE_ID
+        )
         if proposal is None:
             raise HTTPException(status_code=404, detail="Memory proposal not found")
         return proposal
@@ -824,18 +965,26 @@ def create_app(
 
     @app.get("/v1/memories")
     def list_memories(
+        request: Request,
         status: Annotated[str | None, Query(pattern="^(active|archived)$")] = None,
         limit: Annotated[int, Query(ge=1, le=100)] = 30,
         cursor: Annotated[str | None, Query(max_length=512)] = None,
     ) -> dict:
         try:
-            return memory.list_memories_page(status=status, limit=limit, cursor=cursor)
+            return memory.list_memories_page(
+                status=status,
+                limit=limit,
+                cursor=cursor,
+                workspace_id=request.state.workspace_id or OWNER_WORKSPACE_ID,
+            )
         except ValueError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
 
     @app.get("/v1/memories/{memory_id}")
-    def get_memory(memory_id: str) -> dict:
-        item = memory.get_memory(memory_id)
+    def get_memory(memory_id: str, request: Request) -> dict:
+        item = memory.get_memory(
+            memory_id, workspace_id=request.state.workspace_id or OWNER_WORKSPACE_ID
+        )
         if item is None:
             raise HTTPException(status_code=404, detail="Memory item not found")
         return item
@@ -870,11 +1019,16 @@ def create_app(
 
     @app.get("/v1/memory/events")
     def list_memory_events(
+        request: Request,
         proposal_id: Annotated[str | None, Query(max_length=128)] = None,
         memory_id: Annotated[str | None, Query(max_length=128)] = None,
     ) -> dict[str, list[dict]]:
         try:
-            return {"items": memory.list_events(proposal_id=proposal_id, memory_id=memory_id)}
+            return {"items": memory.list_events(
+                proposal_id=proposal_id,
+                memory_id=memory_id,
+                workspace_id=request.state.workspace_id or OWNER_WORKSPACE_ID,
+            )}
         except ValueError as exc:
             raise HTTPException(status_code=422, detail=str(exc)) from exc
 
@@ -961,8 +1115,12 @@ def create_app(
     ) -> Response:
         try:
             deleted = documents.delete(
-                document_id, detach_memory_sources=detach_memory_sources,
+                document_id,
+                detach_memory_sources=detach_memory_sources,
                 workspace_id=request.state.workspace_id or OWNER_WORKSPACE_ID,
+                actor="owner" if request.state.auth_session_token else "system",
+                actor_id=request.state.principal_id if request.state.principal_id else None,
+                actor_kind="human" if request.state.principal_id else "system",
             )
         except ValueError as exc:
             raise HTTPException(status_code=409, detail=str(exc)) from exc
@@ -1006,9 +1164,17 @@ def create_app(
             raise HTTPException(status_code=404, detail=str(exc)) from exc
 
     @app.post("/v1/agents/{agent_id}/invoke", status_code=201)
-    def invoke_agent_tool(agent_id: str, payload: AgentInvokeRequest) -> dict:
+    def invoke_agent_tool(
+        agent_id: str, payload: AgentInvokeRequest, request: Request
+    ) -> dict:
         try:
-            return agents.invoke(agent_id, payload.tool_name, payload.arguments)
+            return agents.invoke(
+                agent_id,
+                payload.tool_name,
+                payload.arguments,
+                workspace_id=request.state.workspace_id or OWNER_WORKSPACE_ID,
+                principal_id=request.state.principal_id or OWNER_PRINCIPAL_ID,
+            )
         except AgentRunLeaseLost as exc:
             raise HTTPException(
                 status_code=409,
@@ -1023,23 +1189,34 @@ def create_app(
 
     @app.get("/v1/agents/runs")
     def list_agent_runs(
+        request: Request,
         limit: Annotated[int, Query(ge=1, le=100)] = 50,
     ) -> dict[str, list[dict]]:
-        return {"items": agents.store.list_runs(limit=limit)}
+        return {"items": agents.store.list_runs(
+            limit=limit,
+            workspace_id=request.state.workspace_id or OWNER_WORKSPACE_ID,
+        )}
 
     @app.get("/v1/agents/events")
     def list_agent_events(
+        request: Request,
         run_id: Annotated[str | None, Query(max_length=128)] = None,
         limit: Annotated[int, Query(ge=1, le=100)] = 100,
     ) -> dict[str, list[dict]]:
-        return {"items": agents.store.list_events(run_id=run_id, limit=limit)}
+        return {"items": agents.store.list_events(
+            run_id=run_id,
+            limit=limit,
+            workspace_id=request.state.workspace_id or OWNER_WORKSPACE_ID,
+        )}
 
     @app.get("/v1/models/capabilities")
     def model_capabilities() -> dict:
         return answer_service.capabilities()
 
     @app.post("/v1/documents/answer")
-    async def answer_from_documents(payload: DocumentAnswerRequest) -> dict:
+    async def answer_from_documents(
+        payload: DocumentAnswerRequest, request: Request
+    ) -> dict:
         try:
             return await answer_service.answer(
                 payload.query,
@@ -1047,6 +1224,7 @@ def create_app(
                 passage_limit=payload.passage_limit,
                 max_context_chars=payload.max_context_chars,
                 max_output_tokens=payload.max_output_tokens,
+                workspace_id=request.state.workspace_id or OWNER_WORKSPACE_ID,
             )
         except PermissionError as exc:
             raise HTTPException(status_code=403, detail=str(exc)) from exc
@@ -1089,8 +1267,10 @@ def create_app(
         return KnowledgeList(items=records, next_cursor=next_cursor)
 
     @app.get("/v1/workspace/export")
-    def export_workspace() -> JSONResponse:
-        document = store.export_workspace()
+    def export_workspace(request: Request) -> JSONResponse:
+        document = store.export_workspace(
+            workspace_id=request.state.workspace_id or OWNER_WORKSPACE_ID
+        )
         return JSONResponse(
             content=document,
             headers={
@@ -1100,8 +1280,11 @@ def create_app(
         )
 
     @app.get("/v1/knowledge/export")
-    def export_knowledge() -> JSONResponse:
-        records = store.export_all()
+    def export_knowledge(request: Request) -> JSONResponse:
+        records = store.export_all(
+            workspace_id=request.state.workspace_id or OWNER_WORKSPACE_ID,
+            principal_id=request.state.principal_id or OWNER_PRINCIPAL_ID,
+        )
         return JSONResponse(
             content={
                 "schema_version": "0.1",
@@ -1153,8 +1336,10 @@ def create_app(
         limit: Annotated[int, Query(ge=1, le=100)] = 100,
     ) -> list[KnowledgeRevision]:
         revisions = store.list_revisions(
-            record_id, limit=limit,
+            record_id,
+            limit=limit,
             workspace_id=request.state.workspace_id or OWNER_WORKSPACE_ID,
+            principal_id=request.state.principal_id or OWNER_PRINCIPAL_ID,
         )
         if not revisions:
             raise HTTPException(status_code=404, detail="Knowledge record or revision history not found")
@@ -1164,7 +1349,9 @@ def create_app(
     def delete_knowledge(record_id: str, request: Request) -> Response:
         try:
             deleted = store.delete(
-                record_id, workspace_id=request.state.workspace_id or OWNER_WORKSPACE_ID,
+                record_id,
+                workspace_id=request.state.workspace_id or OWNER_WORKSPACE_ID,
+                principal_id=request.state.principal_id or OWNER_PRINCIPAL_ID,
             )
         except sqlite3.IntegrityError as exc:
             raise HTTPException(

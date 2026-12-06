@@ -55,7 +55,9 @@ class CitationValidator:
         ).encode("utf-8")
         return hashlib.sha256(canonical).hexdigest()
 
-    def validate(self, request: CitationValidationRequest) -> CitationValidationResponse:
+    def validate(
+        self, request: CitationValidationRequest, *, workspace_id: str | None = None
+    ) -> CitationValidationResponse:
         citation_ids = list(dict.fromkeys(self._citation_pattern.findall(request.answer)))
         source_markers = self._source_marker_pattern.findall(request.answer)
         malformed_markers = list(dict.fromkeys(marker for marker in source_markers if not re.fullmatch(r"src-[a-f0-9]{24}", marker)))
@@ -87,7 +89,9 @@ class CitationValidator:
                 checks.append(CitationCheck(
                     citation_id=citation_id, status="unverified", reason="not_in_manifest"
                 ))
-            elif not self.documents.verify_source(source.model_dump(mode="python")):
+            elif not self.documents.verify_source(
+                source.model_dump(mode="python"), workspace_id=workspace_id
+            ):
                 checks.append(CitationCheck(
                     citation_id=citation_id, status="unverified", reason="source_mismatch"
                 ))

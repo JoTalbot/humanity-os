@@ -16,6 +16,11 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from humanity_os.documents import DocumentStore
 from humanity_os.memory import MemoryStore
+from humanity_os.schema import (
+    OWNER_PRINCIPAL_ID,
+    OWNER_WORKSPACE_ID,
+    record_resource_authorship,
+)
 from humanity_os.store import KnowledgeStore
 
 
@@ -130,6 +135,7 @@ class AgentRuntimeStore:
                     input_digest TEXT NOT NULL,
                     result_digest TEXT,
                     error_code TEXT,
+                    workspace_id TEXT NOT NULL DEFAULT 'workspace:local-owner',
                     worker_id TEXT,
                     lease_expires_at TEXT
                 )"""
@@ -141,15 +147,29 @@ class AgentRuntimeStore:
                 connection.execute("ALTER TABLE agent_runs ADD COLUMN worker_id TEXT")
             if "lease_expires_at" not in columns:
                 connection.execute("ALTER TABLE agent_runs ADD COLUMN lease_expires_at TEXT")
+            if "workspace_id" not in columns:
+                connection.execute(
+                    "ALTER TABLE agent_runs ADD COLUMN workspace_id TEXT "
+                    "NOT NULL DEFAULT 'workspace:local-owner'"
+                )
             connection.execute(
                 """CREATE TABLE IF NOT EXISTS agent_events (
                     id TEXT PRIMARY KEY,
                     run_id TEXT NOT NULL REFERENCES agent_runs(id),
                     event_type TEXT NOT NULL,
                     occurred_at TEXT NOT NULL,
-                    details TEXT NOT NULL
+                    details TEXT NOT NULL,
+                    workspace_id TEXT NOT NULL DEFAULT 'workspace:local-owner'
                 )"""
             )
+            event_columns = {
+                row["name"] for row in connection.execute("PRAGMA table_info(agent_events)")
+            }
+            if "workspace_id" not in event_columns:
+                connection.execute(
+                    "ALTER TABLE agent_events ADD COLUMN workspace_id TEXT "
+                    "NOT NULL DEFAULT 'workspace:local-owner'"
+                )
             connection.execute(
                 """CREATE TRIGGER IF NOT EXISTS agent_events_no_update
                    BEFORE UPDATE ON agent_events
@@ -201,17 +221,29 @@ class AgentRuntimeStore:
         event_type: str,
         occurred_at: str,
         details: dict,
+        *,
+        workspace_id: str = OWNER_WORKSPACE_ID,
+        actor_kind: str = "system",
+        actor_id: str | None = None,
     ) -> None:
+        event_id = str(uuid4())
         connection.execute(
-            """INSERT INTO agent_events(id, run_id, event_type, occurred_at, details)
-               VALUES (?, ?, ?, ?, ?)""",
+            """INSERT INTO agent_events(
+                   id, run_id, event_type, occurred_at, details, workspace_id
+               ) VALUES (?, ?, ?, ?, ?, ?)""",
             (
-                str(uuid4()),
+                event_id,
                 run_id,
                 event_type,
                 occurred_at,
                 json.dumps(details, ensure_ascii=False, sort_keys=True),
+                workspace_id,
             ),
+        )
+        record_resource_authorship(
+            connection, resource_type="agent_events", resource_id=event_id,
+            workspace_id=workspace_id, actor_kind=actor_kind, actor_id=actor_id,
+            created_at=occurred_at,
         )
 
     def start_run(
@@ -221,6 +253,8 @@ class AgentRuntimeStore:
         input_digest: str,
         *,
         now: datetime | None = None,
+        workspace_id: str = OWNER_WORKSPACE_ID,
+        principal_id: str | None = OWNER_PRINCIPAL_ID,
     ) -> str:
         started = self._timestamp(now)
         self.recover_expired_runs(now=started)
@@ -233,14 +267,15 @@ class AgentRuntimeStore:
             connection.execute(
                 """INSERT INTO agent_runs(
                     id, agent_id, tool_name, status, started_at, input_digest,
-                    worker_id, lease_expires_at
-                ) VALUES (?, ?, ?, 'running', ?, ?, ?, ?)""",
+                    workspace_id, worker_id, lease_expires_at
+                ) VALUES (?, ?, ?, 'running', ?, ?, ?, ?, ?)""",
                 (
                     run_id,
                     agent_id,
                     tool_name,
                     started_at,
                     input_digest,
+                    workspace_id,
                     self.worker_id,
                     lease_expires_at,
                 ),
@@ -251,6 +286,16 @@ class AgentRuntimeStore:
                 "tool_invocation_started",
                 started_at,
                 {"agent_id": agent_id, "tool_name": tool_name},
+                workspace_id=workspace_id,
+                actor_kind="human" if principal_id is not None else "system",
+                actor_id=principal_id,
+            )
+            record_resource_authorship(
+                connection, resource_type="agent_runs", resource_id=run_id,
+                workspace_id=workspace_id,
+                actor_kind="human" if principal_id is not None else "system",
+                actor_id=principal_id,
+                created_at=started_at,
             )
         return run_id
 
@@ -307,7 +352,7 @@ class AgentRuntimeStore:
         with self._connect() as connection:
             connection.execute("BEGIN IMMEDIATE")
             candidates = connection.execute(
-                """SELECT id FROM agent_runs
+                """SELECT id, workspace_id FROM agent_runs
                    WHERE status = 'running'
                    AND (lease_expires_at IS NULL OR lease_expires_at <= ?)
                    ORDER BY started_at, id""",
@@ -329,6 +374,7 @@ class AgentRuntimeStore:
                     "tool_invocation_failed",
                     recovered_at,
                     {"status": "failed", "error_code": "interrupted"},
+                    workspace_id=row["workspace_id"],
                 )
                 recovered += 1
         return recovered
@@ -341,6 +387,7 @@ class AgentRuntimeStore:
         error_code: str | None = None,
         now: datetime | None = None,
         connection: sqlite3.Connection | None = None,
+        workspace_id: str = OWNER_WORKSPACE_ID,
     ) -> None:
         if connection is not None:
             self._finish_run(
@@ -349,6 +396,7 @@ class AgentRuntimeStore:
                 result_digest=result_digest,
                 error_code=error_code,
                 now=now,
+                workspace_id=workspace_id,
             )
             return
         with self._connect() as active_connection:
@@ -358,6 +406,7 @@ class AgentRuntimeStore:
                 result_digest=result_digest,
                 error_code=error_code,
                 now=now,
+                workspace_id=workspace_id,
             )
 
     def _finish_run(
@@ -368,6 +417,7 @@ class AgentRuntimeStore:
         result_digest: str | None = None,
         error_code: str | None = None,
         now: datetime | None = None,
+        workspace_id: str = OWNER_WORKSPACE_ID,
     ) -> None:
         finished_at = self._timestamp(now).isoformat()
         status = "failed" if error_code else "completed"
@@ -409,35 +459,48 @@ class AgentRuntimeStore:
             "tool_invocation_failed" if error_code else "tool_invocation_completed",
             finished_at,
             {"status": status, "error_code": error_code},
+            workspace_id=workspace_id,
         )
 
     def list_runs(
-        self, limit: int = 50, *, now: datetime | None = None
+        self, limit: int = 50, *, now: datetime | None = None,
+        workspace_id: str | None = None,
     ) -> list[dict]:
         if not 1 <= limit <= 100:
             raise ValueError("Agent run limit must be between 1 and 100")
         self.recover_expired_runs(now=now)
+        sql = "SELECT * FROM agent_runs"
+        params: list[object] = []
+        if workspace_id is not None:
+            sql += " WHERE workspace_id = ?"
+            params.append(workspace_id)
+        sql += " ORDER BY started_at DESC, id DESC LIMIT ?"
+        params.append(limit)
         with self._connect() as connection:
-            rows = connection.execute(
-                "SELECT * FROM agent_runs ORDER BY started_at DESC, id DESC LIMIT ?",
-                (limit,),
-            ).fetchall()
+            rows = connection.execute(sql, params).fetchall()
         return [dict(row) for row in rows]
 
-    def list_events(self, run_id: str | None = None, limit: int = 100) -> list[dict]:
+    def list_events(
+        self, run_id: str | None = None, limit: int = 100, *,
+        workspace_id: str | None = None,
+    ) -> list[dict]:
         if not 1 <= limit <= 100:
             raise ValueError("Agent event limit must be between 1 and 100")
+        clauses: list[str] = []
+        params: list[object] = []
+        if run_id is not None:
+            clauses.append("run_id = ?")
+            params.append(run_id)
+        if workspace_id is not None:
+            clauses.append("workspace_id = ?")
+            params.append(workspace_id)
+        sql = "SELECT * FROM agent_events"
+        if clauses:
+            sql += " WHERE " + " AND ".join(clauses)
+        sql += " ORDER BY occurred_at DESC, id DESC LIMIT ?" if run_id is None else " ORDER BY occurred_at, id LIMIT ?"
+        params.append(limit)
         with self._connect() as connection:
-            if run_id is None:
-                rows = connection.execute(
-                    "SELECT * FROM agent_events ORDER BY occurred_at DESC, id DESC LIMIT ?",
-                    (limit,),
-                ).fetchall()
-            else:
-                rows = connection.execute(
-                    "SELECT * FROM agent_events WHERE run_id = ? ORDER BY occurred_at, id LIMIT ?",
-                    (run_id, limit),
-                ).fetchall()
+            rows = connection.execute(sql, params).fetchall()
         return [dict(row) for row in rows]
 
 
@@ -475,7 +538,11 @@ class AgentRuntime:
             if name in allowed
         ]
 
-    def invoke(self, agent_id: str, tool_name: str, arguments: dict) -> dict:
+    def invoke(
+        self, agent_id: str, tool_name: str, arguments: dict, *,
+        workspace_id: str = OWNER_WORKSPACE_ID,
+        principal_id: str | None = OWNER_PRINCIPAL_ID,
+    ) -> dict:
         profile = AGENT_PROFILES.get(agent_id)
         if profile is None:
             raise LookupError("Agent profile was not found")
@@ -489,7 +556,18 @@ class AgentRuntime:
         if len(input_bytes) > 20_000:
             raise ValueError("Agent tool arguments exceed the 20,000-byte limit")
         input_digest = hashlib.sha256(input_bytes).hexdigest()
-        run_id = self.store.start_run(agent_id, tool_name, input_digest)
+        if workspace_id == OWNER_WORKSPACE_ID and principal_id == OWNER_PRINCIPAL_ID:
+            # Preserve the narrow legacy library call shape for local callers and
+            # test doubles; the default arguments still scope to the owner workspace.
+            run_id = self.store.start_run(agent_id, tool_name, input_digest)
+        else:
+            run_id = self.store.start_run(
+                agent_id,
+                tool_name,
+                input_digest,
+                workspace_id=workspace_id,
+                principal_id=principal_id,
+            )
 
         heartbeat_stop = threading.Event()
         heartbeat_lost = threading.Event()
@@ -517,7 +595,12 @@ class AgentRuntime:
         try:
             if tool_name == "knowledge.search":
                 payload = SearchToolInput.model_validate(arguments)
-                records = self.knowledge.list(limit=payload.limit, query=payload.query)
+                records = self.knowledge.list(
+                    limit=payload.limit,
+                    query=payload.query,
+                    workspace_id=workspace_id,
+                    principal_id=principal_id,
+                )
                 result = [
                     {
                         "id": record.id,
@@ -531,14 +614,27 @@ class AgentRuntime:
                 ]
             elif tool_name == "documents.search":
                 payload = SearchToolInput.model_validate(arguments)
-                result = self.documents.search(payload.query, limit=payload.limit)
+                if workspace_id == OWNER_WORKSPACE_ID:
+                    result = self.documents.search(payload.query, limit=payload.limit)
+                else:
+                    result = self.documents.search(
+                        payload.query, limit=payload.limit, workspace_id=workspace_id
+                    )
             elif tool_name == "documents.context":
                 payload = ContextToolInput.model_validate(arguments)
-                result = self.documents.prepare_context(
-                    payload.query,
-                    passage_limit=payload.passage_limit,
-                    max_context_chars=payload.max_context_chars,
-                )
+                if workspace_id == OWNER_WORKSPACE_ID:
+                    result = self.documents.prepare_context(
+                        payload.query,
+                        passage_limit=payload.passage_limit,
+                        max_context_chars=payload.max_context_chars,
+                    )
+                else:
+                    result = self.documents.prepare_context(
+                        payload.query,
+                        passage_limit=payload.passage_limit,
+                        max_context_chars=payload.max_context_chars,
+                        workspace_id=workspace_id,
+                    )
             elif tool_name == "memory.propose":
                 payload = MemoryProposalToolInput.model_validate(arguments)
                 stop_heartbeat()
@@ -551,6 +647,9 @@ class AgentRuntime:
                         **payload.model_dump(),
                         actor=agent_id,
                         connection=connection,
+                        workspace_id=workspace_id,
+                        actor_id=None,
+                        actor_kind="system",
                     )
                     result = {
                         "proposal_id": proposal["id"],
@@ -572,6 +671,7 @@ class AgentRuntime:
                         run_id,
                         result_digest=result_digest,
                         connection=connection,
+                        workspace_id=workspace_id,
                     )
                 run_finished = True
             else:
@@ -588,7 +688,9 @@ class AgentRuntime:
                     "Agent run lease was lost before the tool result could be committed"
                 )
             if not run_finished:
-                self.store.finish_run(run_id, result_digest=result_digest)
+                self.store.finish_run(
+                    run_id, result_digest=result_digest, workspace_id=workspace_id
+                )
             return {
                 "run_id": run_id,
                 "agent_id": agent_id,
@@ -601,7 +703,11 @@ class AgentRuntime:
         except Exception as exc:
             stop_heartbeat()
             try:
-                self.store.finish_run(run_id, error_code=type(exc).__name__)
+                self.store.finish_run(
+                    run_id,
+                    error_code=type(exc).__name__,
+                    workspace_id=workspace_id,
+                )
             except AgentRunLeaseLost as lease_error:
                 raise lease_error from exc
             raise

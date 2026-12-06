@@ -472,3 +472,35 @@ def test_knowledge_store_scopes_reads_updates_deletes_and_private_visibility(tmp
     assert store.get(isolated_record.id, workspace_id="workspace:isolated").content == "Other workspace"
     assert store.delete(local_record.id, workspace_id="workspace:isolated") is False
     assert store.get(local_record.id, workspace_id=OWNER_WORKSPACE_ID) is not None
+
+
+def test_deleted_private_revision_history_keeps_author_scope(tmp_path):
+    database = tmp_path / "deleted-private-history-scope.sqlite3"
+    app = create_app(str(database))
+    store = app.state.knowledge_store
+    _add_member(database, "principal:history-observer", "editor")
+    record = KnowledgeRecord(
+        kind="observation", title="Private history", content="Do not disclose"
+    )
+    store.create(record, workspace_id=OWNER_WORKSPACE_ID, actor_id=OWNER_PRINCIPAL_ID)
+
+    assert store.list_revisions(
+        record.id,
+        workspace_id=OWNER_WORKSPACE_ID,
+        principal_id="principal:history-observer",
+    ) == []
+    assert store.delete(
+        record.id,
+        workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=OWNER_PRINCIPAL_ID,
+    ) is True
+    assert store.list_revisions(
+        record.id,
+        workspace_id=OWNER_WORKSPACE_ID,
+        principal_id="principal:history-observer",
+    ) == []
+    assert [item.revision for item in store.list_revisions(
+        record.id,
+        workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=OWNER_PRINCIPAL_ID,
+    )] == [1]

@@ -1,6 +1,6 @@
 # Collaborative Workspaces — 0.3 Architecture Proposal
 
-Status: design baseline; implementation is intentionally not started until the identity and tenancy boundaries are reviewed against the existing single-owner prototype.
+Status: architecture baseline with a partially implemented, fail-closed workspace boundary. Identity, membership, capability, workspace-column, authorship, and scoped-store foundations are implemented; additional human accounts remain disabled until the remaining collaborative workflows and end-to-end negative tests are complete.
 
 ## 1. Goal and non-goals
 
@@ -10,7 +10,7 @@ This increment is not a public hosted multi-tenant service, social network, anon
 
 ## 2. Current baseline and migration constraint
 
-The current implementation has one `owner_identity` row, owner-wide browser sessions, a single local SQLite database, and knowledge records with a `visibility` value of `private | shared | public`. The current authorization boundary is therefore single-owner, not workspace-aware. A visibility label alone is not an access-control boundary.
+The current implementation retains one legacy `owner_identity` credential row and a single local SQLite database, but also has principal-bound sessions, a private personal workspace, memberships, role capabilities, workspace columns on portable domain tables, and a resource-authorship registry. HTTP requests resolve workspace context on every request. The API intentionally remains single-owner for now: non-owner principals are denied at the `/v1/*` data boundary until every collaborative workflow is enabled and exhaustively tested. A visibility label alone is not an access-control boundary.
 
 The 0.3 implementation must be additive and migration-first. Existing data must be assigned to one private personal workspace for the existing owner without changing record IDs, content, provenance, revisions, memory lifecycle, or audit history. Existing installations must remain usable after a failed migration, and the migration must be idempotent and backed by a verified pre-migration database copy.
 
@@ -76,9 +76,9 @@ Existing single-workspace endpoints may remain as compatibility wrappers for the
 3. **Implemented:** non-null `workspace_id` on all 18 portable domain tables, with an additive default/backfill that preserves primary keys and provenance.
 4. **Implemented:** workspace indexes, immutable ownership guards, workspace deletion protection, and database triggers enforcing same-workspace parent/child links. These are trigger-backed checks, not composite foreign keys.
 5. **Implemented:** portable schema 1.5.0 compatibility. The legacy export refuses non-owner workspace data; import assigns rows to the destination owner's personal workspace.
-6. **In progress:** update every query, mutation, export, search, citation resolver, and background operation to consume the authorized workspace and capability context.
-7. Add cross-workspace negative tests before enabling multi-user routes.
-8. Only then enable invitation and membership-management UI.
+6. **Implemented for the current owner-scoped boundary:** route/store/query/export/search/citation/background paths now receive explicit workspace context; resource writes register authorship atomically; private knowledge reads require the recorded human author. The non-owner data gate remains active while the broader collaborative policy is not enabled.
+7. **Implemented in the current regression suite:** fresh/legacy migration, scoped knowledge access, portable round-trip, imported-private visibility, and cross-workspace relationship/export checks. Broader role-by-role tests remain required before enabling additional accounts.
+8. Invitations, membership administration, and collaborative UI remain disabled until the fail-closed boundary is intentionally lifted after that validation.
 
 SQLite migration must run transactionally where supported, be safe to retry, and fail closed if any record cannot be mapped. Backups must exclude secrets exactly as current export rules require; database backups remain sensitive.
 
@@ -111,10 +111,10 @@ These decisions do not authorize federation, public publishing, public registrat
 ## 11. Delivery slices
 
 - **0.3a — identity and tenant schema**: **FOUNDATION COMPLETE** — principals, credentials, workspaces, memberships, additive migration, personal-workspace backfill, and ownership guards.
-- **0.3b — authorization service**: **IN PROGRESS** — membership resolution, role capability service, explicit Reviewer grants, and request workspace context exist. Route/store/query enforcement and exhaustive negative tests remain required before additional accounts can be enabled.
-- **0.3c — invitations and membership administration**: expiring single-use invitations, role management, revocation, and audit.
-- **0.3d — collaborative workflows**: workspace knowledge, review queues, decisions, conflicts, and agent permissions.
-- **0.3e — UI and migration validation**: workspace switcher, member management, privacy labels, migration regression suite, and docs.
+- **0.3b — authorization service**: **FOUNDATION COMPLETE, ACCOUNT ACCESS DISABLED** — membership resolution, role capabilities, Reviewer grants, request workspace context, route capability checks, and the transitional non-owner deny gate are implemented.
+- **0.3c — invitations and membership administration**: **NOT ENABLED** — expiring invitations, role management, revocation UI, and multi-account login remain future work.
+- **0.3d — collaborative workflows**: **OWNER-SCOPED FOUNDATION COMPLETE** — workspace columns, authorship writes, scoped domain stores, exports, search/context/citation paths, and agent history are implemented; the broader multi-account workflow remains behind the fail-closed gate.
+- **0.3e — UI and migration validation**: **IN PROGRESS** — migration, import/export, private-visibility, source-detachment, and cross-workspace regression coverage is present; workspace switcher, member management, and collaborative UI remain future work.
 
 No remote hosting, federation, public publishing, or autonomous external side effects are included in 0.3.
 

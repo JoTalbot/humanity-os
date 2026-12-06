@@ -47,7 +47,7 @@ This is not total erasure. The safety backup is deliberately retained, and porta
 
 ## User rights and governance limitations
 
-0.1 provides owner-controlled local export, import and workspace deletion. It does not provide multi-user access controls, delegated data-subject workflows, automated legal holds, formal consent management, jurisdiction-specific compliance guarantees, or independent certification. These are release blockers for deployments that require them.
+0.1 provides owner-controlled local export, import and workspace deletion. The 0.3 foundation also stores principals, memberships, capabilities, workspace ownership, and resource authorship, but it does not enable additional human account access, invitations, delegated data-subject workflows, automated legal holds, formal consent management, jurisdiction-specific compliance guarantees, or independent certification. These remain release blockers for deployments that require them.
 
 ## Design principles
 

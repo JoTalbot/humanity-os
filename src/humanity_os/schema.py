@@ -418,17 +418,74 @@ def _migration_004_workspace_capability_grants(connection: sqlite3.Connection) -
     )
 
 
+_RESOURCE_AUTHORSHIP_TABLES = (
+    "knowledge", "knowledge_revisions", "decisions", "knowledge_conflicts",
+    "evidence_assessments", "documents", "document_chunks", "document_sources",
+    "memory_proposals", "memory_items", "memory_events", "agent_runs",
+    "agent_events", "claims", "claim_relations", "claim_assessments",
+    "reasoning_runs", "auth_audit_events",
+)
+
+
+def backfill_resource_authorship(
+    connection: sqlite3.Connection,
+    *,
+    actor_id: str = OWNER_PRINCIPAL_ID,
+    workspace_id: str | None = None,
+) -> int:
+    """Attribute unregistered domain rows to the destination personal owner.
+
+    Portable exports deliberately omit local identity IDs. Import therefore calls
+    this idempotent backfill after inserting rows, not only during migration 5.
+    """
+    existing_tables = {
+        row[0] for row in connection.execute(
+            "SELECT name FROM sqlite_master WHERE type = 'table'"
+        )
+    }
+    if "resource_authorship" not in existing_tables:
+        return 0
+    inserted = 0
+    for table in _RESOURCE_AUTHORSHIP_TABLES:
+        if table not in existing_tables:
+            continue
+        columns = {
+            row[1] for row in connection.execute(f'PRAGMA table_info("{table}")')
+        }
+        if "workspace_id" not in columns:
+            continue
+        if table == "knowledge_revisions":
+            resource_id = "record_id || ':' || CAST(revision AS TEXT)"
+        elif table == "document_sources":
+            resource_id = "document_id"
+        else:
+            resource_id = "id"
+        clauses = ""
+        filter_params: tuple[object, ...] = ()
+        if workspace_id is not None:
+            clauses = " WHERE workspace_id = ?"
+            filter_params = (workspace_id,)
+        cursor = connection.execute(
+            f'''INSERT OR IGNORE INTO resource_authorship(
+                    resource_type, resource_id, workspace_id, actor_kind,
+                    actor_id, visibility, created_at
+                )
+                SELECT ?, {resource_id}, workspace_id, 'human', ?,
+                       CASE WHEN workspace_id = ? THEN 'personal_private' ELSE 'workspace' END,
+                       ?
+                FROM "{table}"{clauses}''',
+            (table, actor_id, OWNER_WORKSPACE_ID,
+             datetime.now(UTC).isoformat(), *filter_params),
+        )
+        inserted += cursor.rowcount
+    return inserted
+
+
 def _migration_005_resource_authorship(connection: sqlite3.Connection) -> bool | None:
     """Record legacy resource authorship without rewriting immutable domain rows."""
-    tables = (
-        "knowledge", "knowledge_revisions", "decisions", "knowledge_conflicts",
-        "evidence_assessments", "documents", "document_chunks", "document_sources",
-        "memory_proposals", "memory_items", "memory_events", "agent_runs",
-        "agent_events", "claims", "claim_relations", "claim_assessments",
-        "reasoning_runs", "auth_audit_events",
-    )
+    tables = _RESOURCE_AUTHORSHIP_TABLES
     existing_tables = {
-        row["name"] for row in connection.execute(
+        row[0] for row in connection.execute(
             "SELECT name FROM sqlite_master WHERE type = 'table'"
         )
     }
@@ -489,23 +546,7 @@ def _migration_005_resource_authorship(connection: sqlite3.Connection) -> bool |
            BEGIN SELECT RAISE(ABORT, 'resource authorship identity is immutable'); END"""
     )
 
-    migrated_at = datetime.now(UTC).isoformat()
-    for table in tables:
-        if table == "knowledge_revisions":
-            resource_id = "record_id || ':' || CAST(revision AS TEXT)"
-        elif table == "document_sources":
-            resource_id = "document_id"
-        else:
-            resource_id = "id"
-        connection.execute(
-            f'''INSERT OR IGNORE INTO resource_authorship(
-                    resource_type, resource_id, workspace_id, actor_kind,
-                    actor_id, visibility, created_at
-                )
-                SELECT ?, {resource_id}, workspace_id, 'human', ?, 'personal_private', ?
-                FROM "{table}"''',
-            (table, OWNER_PRINCIPAL_ID, migrated_at),
-        )
+    backfill_resource_authorship(connection)
     return True
 
 
