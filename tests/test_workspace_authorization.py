@@ -108,6 +108,17 @@ def test_reviewer_capability_requires_explicit_owner_grant_and_can_be_revoked(tm
             "principal:reviewer", OWNER_WORKSPACE_ID, "memory:approve"
         )
 
+    replacement_grant = authorizer.grant_reviewer_capability(
+        OWNER_WORKSPACE_ID,
+        "principal:reviewer",
+        "memory:approve",
+        OWNER_PRINCIPAL_ID,
+    )
+    assert replacement_grant != grant_id
+    authorizer.require_capability(
+        "principal:reviewer", OWNER_WORKSPACE_ID, "memory:approve"
+    )
+
 
 def test_roles_have_only_their_declared_baseline_capabilities(tmp_path):
     database = tmp_path / "role-capabilities.sqlite3"
