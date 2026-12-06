@@ -375,3 +375,10 @@ def test_domain_relationships_cannot_cross_workspace_boundaries(tmp_path):
                 "UPDATE workspaces SET id = 'workspace:renamed' WHERE id = ?",
                 (OWNER_WORKSPACE_ID,),
             )
+        with pytest.raises(
+            sqlite3.IntegrityError, match="controlled migration"
+        ):
+            connection.execute(
+                "UPDATE knowledge SET workspace_id = 'workspace:other' WHERE id = ?",
+                (other_record.id,),
+            )
