@@ -104,3 +104,14 @@ The hidden knowledge-record identifier is intentionally excluded from programmat
 - Route-level capability enforcement across every API/store path, per-record author attribution for personal-private visibility, multi-account login, invitations, and collaborative UI remain unimplemented. They must land before any additional human account is enabled.
 - CI run [#47629737849](https://github.com/JoTalbot/humanity-os/actions/runs/47629737849) passed all 13 steps for the workspace backfill and export compatibility foundation. Run [#47630300520](https://github.com/JoTalbot/humanity-os/actions/runs/47630300520) exposed one incorrect test expectation, which was corrected. Reruns [#47630530923](https://github.com/JoTalbot/humanity-os/actions/runs/47630530923) and [#47630641577](https://github.com/JoTalbot/humanity-os/actions/runs/47630641577) passed all 13 CI steps, including pytest, dependency audit, package build/verification, clean-environment smoke test, and automated axe WCAG 2.2 A/AA audit.
 - The repository still has `main` plus three stale Dependabot branches; no open PRs were found in the previous inventory. Branch deletion remains unavailable through the connected GitHub operations in this session.
+
+
+## 0.3b API capability boundary — 2026-12-06
+
+- Added an HTTP middleware capability map for all authenticated `/v1/*` routes: read/create/update/delete are distinct; memory approval, conflict resolution, claim assessment, evidence review, and agent invocation use dedicated capabilities.
+- Restricted authentication audit-event access to Owner/Admin (`workspace:manage`).
+- Legacy API bearer authentication now resolves explicitly to the local owner principal and personal workspace; it does not become a general service identity.
+- Added a fail-closed gate for every non-owner principal on `/v1/*`. The current stores still contain legacy owner-wide query paths and do not yet consistently enforce workspace plus author visibility. This gate prevents collaborators from reading or mutating personal-private data until that conversion is complete.
+- Added HTTP tests for viewer/editor/reviewer denial, no side effect on denied writes, owner access, audit-log restrictions, and bearer-token owner context. Workspace role and Reviewer grant behavior remains independently tested at the authorizer layer.
+- CI run [#47631308802](https://github.com/JoTalbot/humanity-os/actions/runs/47631308802): lint, JavaScript syntax, pytest, dependency audit, wheel/sdist build and distribution verification passed; clean-environment smoke test and automated axe audit were still running at the time of this status update.
+- Collaborative accounts remain disabled. Next work is schema-backed author attribution and workspace-scoped queries in every store, followed by exhaustive cross-workspace negative tests. The non-owner gate must not be removed until those checks pass.
