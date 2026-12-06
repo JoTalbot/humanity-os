@@ -158,14 +158,16 @@ class WorkspaceAuthorizer:
             )
         return grant_id
 
-    def revoke_capability(self, grant_id: str) -> None:
+    def revoke_capability(
+        self, grant_id: str, revoked_by_principal_id: str
+    ) -> None:
         now = datetime.now(UTC).isoformat()
         with self._connect() as connection:
             cursor = connection.execute(
                 """UPDATE workspace_capability_grants
-                   SET revoked_at = ?
+                   SET revoked_at = ?, revoked_by_principal_id = ?
                    WHERE id = ? AND revoked_at IS NULL""",
-                (now, grant_id),
+                (now, revoked_by_principal_id, grant_id),
             )
             if cursor.rowcount != 1:
                 raise LookupError("Active capability grant was not found")
