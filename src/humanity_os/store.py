@@ -49,7 +49,8 @@ class KnowledgeStore:
             connection.execute(
                 """CREATE TABLE IF NOT EXISTS knowledge (
                     id TEXT PRIMARY KEY, visibility TEXT NOT NULL,
-                    created_at TEXT NOT NULL, payload TEXT NOT NULL)"""
+                    created_at TEXT NOT NULL, payload TEXT NOT NULL,
+                    workspace_id TEXT NOT NULL DEFAULT 'workspace:local-owner')"""
             )
             connection.execute(
                 "CREATE INDEX IF NOT EXISTS idx_knowledge_created_id "
@@ -63,6 +64,7 @@ class KnowledgeStore:
                     change_reason TEXT NOT NULL,
                     created_at TEXT NOT NULL,
                     payload TEXT NOT NULL,
+                    workspace_id TEXT NOT NULL DEFAULT 'workspace:local-owner',
                     PRIMARY KEY(record_id, revision)
                 )"""
             )
@@ -442,8 +444,11 @@ class KnowledgeStore:
     ) -> KnowledgeRecord:
         with self._connect() as connection:
             connection.execute(
-                "INSERT INTO knowledge(id, visibility, created_at, payload) VALUES (?, ?, ?, ?)",
-                (record.id, record.visibility, record.created_at.isoformat(), record.model_dump_json()),
+                """INSERT INTO knowledge(
+                    id, visibility, created_at, payload, workspace_id
+                ) VALUES (?, ?, ?, ?, ?)""",
+                (record.id, record.visibility, record.created_at.isoformat(),
+                 record.model_dump_json(), workspace_id),
             )
             revision = KnowledgeRevision(
                 record_id=record.id, revision=1, actor="system",
@@ -451,10 +456,11 @@ class KnowledgeStore:
             )
             connection.execute(
                 """INSERT INTO knowledge_revisions(
-                    record_id, revision, actor, change_reason, created_at, payload
-                ) VALUES (?, ?, ?, ?, ?, ?)""",
+                    record_id, revision, actor, change_reason, created_at, payload,
+                    workspace_id
+                ) VALUES (?, ?, ?, ?, ?, ?, ?)""",
                 (record.id, 1, "system", "record created",
-                 record.created_at.isoformat(), revision.model_dump_json()),
+                 record.created_at.isoformat(), revision.model_dump_json(), workspace_id),
             )
             record_resource_authorship(
                 connection, resource_type="knowledge", resource_id=record.id,
@@ -536,9 +542,11 @@ class KnowledgeStore:
             )
             connection.execute(
                 """INSERT INTO knowledge_revisions(
-                    record_id, revision, actor, change_reason, created_at, payload
-                ) VALUES (?, ?, ?, ?, ?, ?)""",
-                (updated.id, updated.revision, actor, reason, now, revision.model_dump_json()),
+                    record_id, revision, actor, change_reason, created_at, payload,
+                    workspace_id
+                ) VALUES (?, ?, ?, ?, ?, ?, ?)""",
+                (updated.id, updated.revision, actor, reason, now,
+                 revision.model_dump_json(), workspace_id),
             )
             record_resource_authorship(
                 connection, resource_type="knowledge_revisions",
