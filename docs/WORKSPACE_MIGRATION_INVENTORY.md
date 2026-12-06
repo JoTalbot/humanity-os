@@ -115,3 +115,11 @@ The five governance decisions are approved and recorded in `COLLABORATIVE_WORKSP
 - The backfill is idempotent and waits until all 18 resource tables exist, matching the staged initialization behavior of the earlier workspace migration.
 - Not yet enforced: store create methods do not yet atomically add an authorship row for new resources; reads do not yet apply author/visibility predicates; the registry is not yet part of workspace export. The non-owner /v1/* denial therefore remains mandatory.
 - Next implementation slice: add explicit workspace and actor context parameters to store operations, atomically write authorship metadata, and introduce cross-workspace/private-author negative tests before relaxing the API gate.
+
+
+
+### 7.1 Validation evidence
+
+- Migration 5 and its idempotent legacy-backfill test passed in exact-head CI run [#47632279351](https://github.com/JoTalbot/humanity-os/actions/runs/47632279351): 299 pytest tests passed, one dependency deprecation warning.
+- Lint, JavaScript syntax, dependency audit, wheel/sdist build and verification, clean-environment package smoke test, and automated axe browser workflow also passed.
+- The axe report included incomplete aria-prohibited-attr checks on Notes and Memory Review. This does not constitute manual WCAG verification or conformance certification; manual review remains deferred by owner decision.
