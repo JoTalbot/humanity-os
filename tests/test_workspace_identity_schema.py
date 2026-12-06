@@ -379,6 +379,38 @@ def test_domain_relationships_cannot_cross_workspace_boundaries(tmp_path):
             sqlite3.IntegrityError, match="controlled migration"
         ):
             connection.execute(
-                "UPDATE knowledge SET workspace_id = 'workspace:other' WHERE id = ?",
-                (other_record.id,),
+                "UPDATE knowledge SET workspace_id = ? WHERE id = ?",
+                (OWNER_WORKSPACE_ID, other_record.id),
             )
+
+
+
+def test_legacy_export_refuses_to_mix_other_workspaces(tmp_path):
+    database = tmp_path / "workspace-export-scope.sqlite3"
+    app = create_app(str(database))
+    record = KnowledgeRecord(
+        kind="claim",
+        title="Isolated workspace record",
+        content="This record must not leak into the legacy owner export.",
+        visibility="private",
+    )
+    now = record.created_at.isoformat()
+
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO workspaces(
+                   id, slug, name, kind, privacy_mode, created_by_principal_id, created_at
+               ) VALUES (
+                   'workspace:isolated', 'isolated', 'Isolated', 'shared',
+                   'workspace', ?, ?
+               )""",
+            (OWNER_PRINCIPAL_ID, now),
+        )
+        connection.execute(
+            """INSERT INTO knowledge(id, visibility, created_at, payload, workspace_id)
+               VALUES (?, ?, ?, ?, 'workspace:isolated')""",
+            (record.id, record.visibility, now, record.model_dump_json()),
+        )
+
+    with pytest.raises(ValueError, match="only the local owner workspace"):
+        app.state.knowledge_store.export_workspace()
