@@ -91,3 +91,13 @@ The hidden knowledge-record identifier is intentionally excluded from programmat
 - Added a link from [COLLABORATIVE_WORKSPACES.md](COLLABORATIVE_WORKSPACES.md) to the implementation inventory.
 - The inventory identifies 18 tables in the current portable domain export, including `auth_audit_events`, plus three authentication/operational tables outside that export (`owner_identity`, `auth_sessions`, and `auth_login_limits`). It is a source-code inventory, not a claim that a workspace-aware schema exists.
 - No application schema, authentication behavior, or API route was changed in this batch. Multi-user implementation remains blocked on the five explicit product/governance decisions in the architecture proposal.
+
+
+## Latest 0.3 engineering batch — 2026-12-06
+
+- Latest `main` documentation commit: `d07332b14a1415abacc7f6443d95a44dceb9f296`.
+- Added the source-backed [workspace migration inventory](WORKSPACE_MIGRATION_INVENTORY.md), linked from the [0.3 architecture proposal](COLLABORATIVE_WORKSPACES.md), and updated the roadmap.
+- Exact source review confirmed: singleton `owner_identity`; principal-less opaque sessions; one shared bearer token; independently initialized SQLite stores; 18 tables in portable export schema 1.5.0 (including `auth_audit_events`) and three auth/operational tables outside that export; all resource route families require workspace scoping.
+- CI runs [#47598976999](https://github.com/JoTalbot/humanity-os/actions/runs/47598976999), [#47598998833](https://github.com/JoTalbot/humanity-os/actions/runs/47598998833), [#47599001466](https://github.com/JoTalbot/humanity-os/actions/runs/47599001466), and [#47599021287](https://github.com/JoTalbot/humanity-os/actions/runs/47599021287) were still in progress at the time of this update. The latest source/doc batch is not marked validated until CI completes.
+- Current branch inventory remains `main` plus three Dependabot branches; no open PRs were returned by the latest PR search. The connected GitHub operations available in this session can update refs but do not expose branch deletion, so stale branches were not removed.
+- No runtime code or database schema was changed in this batch. Multi-user implementation remains gated by the five explicit decisions in `COLLABORATIVE_WORKSPACES.md`.
