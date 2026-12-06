@@ -95,9 +95,11 @@ The hidden knowledge-record identifier is intentionally excluded from programmat
 
 ## Latest 0.3 engineering batch — 2026-12-06
 
-- Latest `main` documentation commit: `d07332b14a1415abacc7f6443d95a44dceb9f296`.
-- Added the source-backed [workspace migration inventory](WORKSPACE_MIGRATION_INVENTORY.md), linked from the [0.3 architecture proposal](COLLABORATIVE_WORKSPACES.md), and updated the roadmap.
-- Exact source review confirmed: singleton `owner_identity`; principal-less opaque sessions; one shared bearer token; independently initialized SQLite stores; 18 tables in portable export schema 1.5.0 (including `auth_audit_events`) and three auth/operational tables outside that export; all resource route families require workspace scoping.
-- CI runs [#47598976999](https://github.com/JoTalbot/humanity-os/actions/runs/47598976999), [#47598998833](https://github.com/JoTalbot/humanity-os/actions/runs/47598998833), [#47599001466](https://github.com/JoTalbot/humanity-os/actions/runs/47599001466), and [#47599021287](https://github.com/JoTalbot/humanity-os/actions/runs/47599021287) were still in progress at the time of this update. The latest source/doc batch is not marked validated until CI completes.
-- Current branch inventory remains `main` plus three Dependabot branches; no open PRs were returned by the latest PR search. The connected GitHub operations available in this session can update refs but do not expose branch deletion, so stale branches were not removed.
-- No runtime code or database schema was changed in this batch. Multi-user implementation remains gated by the five explicit decisions in `COLLABORATIVE_WORKSPACES.md`.
+- Approved policy defaults are recorded in `docs/COLLABORATIVE_WORKSPACES.md`; the five decisions no longer block implementation.
+- Added `src/humanity_os/schema.py` with a versioned, transactional SQLite migration runner and the first identity/workspace schema: `principals`, `workspaces`, `workspace_memberships`, and `service_identities`.
+- Backfilled the legacy local owner into one private personal workspace and active Owner membership. The database prevents deletion or demotion of the last active owner.
+- Added `principal_id` to browser sessions, revoked legacy sessions that had no identity binding, and exposed the resolved principal in ASGI request state. Authentication connections now enable SQLite foreign-key enforcement.
+- Added migration tests for legacy credential preservation, legacy session revocation, idempotency, session/principal binding, request context, and last-owner protection.
+- This is only the first 0.3a foundation. Domain tables do not yet carry `workspace_id`; deny-by-default workspace authorization, cross-workspace isolation, multi-account login, invitations, and collaborative UI are not shipped.
+- CI run [#47601627978](https://github.com/JoTalbot/humanity-os/actions/runs/47601627978) is associated with the initial implementation commit; exact-head validation for the subsequent foreign-key hardening commit is tracked separately and must pass before this batch is marked validated.
+- The repository still has `main` plus three stale Dependabot branches; no open PRs were found in the previous inventory. Branch deletion remains unavailable through the connected GitHub operations in this session.
