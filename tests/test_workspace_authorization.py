@@ -38,10 +38,15 @@ def test_workspace_resolution_requires_active_membership_and_explicit_selection(
     assert owner.role == "owner"
     assert owner.privacy_mode == "private"
 
-    with pytest.raises(WorkspaceAccessDenied, match="no active workspace membership"):
+    with pytest.raises(WorkspaceAccessDenied, match="missing or inactive"):
         authorizer.resolve_workspace("principal:missing")
 
     with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO principals(id, kind, display_name, status, created_at)
+               VALUES ('principal:orphan', 'human', 'Orphan', 'active',
+                       '2026-12-06T00:00:00+00:00')"""
+        )
         connection.execute(
             """INSERT INTO workspaces(
                    id, slug, name, kind, privacy_mode, created_by_principal_id, created_at
@@ -60,6 +65,9 @@ def test_workspace_resolution_requires_active_membership_and_explicit_selection(
                )""",
             (OWNER_PRINCIPAL_ID,),
         )
+
+    with pytest.raises(WorkspaceAccessDenied, match="no active workspace membership"):
+        authorizer.resolve_workspace("principal:orphan")
 
     with pytest.raises(WorkspaceSelectionRequired, match="Select a workspace"):
         authorizer.resolve_workspace(OWNER_PRINCIPAL_ID)
