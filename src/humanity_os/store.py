@@ -536,14 +536,18 @@ class KnowledgeStore:
                 "UPDATE knowledge SET visibility = ?, payload = ? WHERE id = ?",
                 (updated.visibility, updated.model_dump_json(), updated.id),
             )
-            connection.execute(
-                """UPDATE resource_authorship SET visibility = ?
-                   WHERE resource_type = 'knowledge' AND resource_id = ?""",
-                (
-                    "personal_private" if updated.visibility == "private" else "workspace",
-                    updated.id,
-                ),
-            )
+            authorship_registry = connection.execute(
+                "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'resource_authorship'"
+            ).fetchone()
+            if authorship_registry is not None:
+                connection.execute(
+                    """UPDATE resource_authorship SET visibility = ?
+                       WHERE resource_type = 'knowledge' AND resource_id = ?""",
+                    (
+                        "personal_private" if updated.visibility == "private" else "workspace",
+                        updated.id,
+                    ),
+                )
             revision = KnowledgeRevision(
                 record_id=updated.id, revision=updated.revision, actor=actor,
                 change_reason=reason, created_at=updated.updated_at, snapshot=updated,
