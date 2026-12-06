@@ -148,3 +148,5 @@ The hidden knowledge-record identifier is intentionally excluded from programmat
 - This tranche adds author metadata on writes, not complete isolation. Reads, updates, deletes, search, context building, export, and dependent-resource joins still have legacy global query paths. The non-owner API gate remains mandatory.
 
 - New core resource writes now also persist the explicit workspace_id on the domain rows themselves, not only in resource_authorship. This includes knowledge/revisions, documents/chunks/sources, and memory proposals/items/events; the workspace ownership triggers therefore validate matching workspace ownership on inserts.
+
+- Exact-head code validation for commit e1e779589c2591972bc4c38fe3e33a2b5237e386: CI run #47633970054. Lint, JavaScript syntax, 300 pytest tests, dependency audit, wheel/sdist build and verification, and clean-environment package smoke test passed. The final browser axe audit was running when this note was prepared; its final status is tracked in the run.
