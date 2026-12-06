@@ -112,7 +112,7 @@ These decisions do not authorize federation, public publishing, public registrat
 
 - **0.3a — identity and tenant schema**: **FOUNDATION COMPLETE** — principals, credentials, workspaces, memberships, additive migration, personal-workspace backfill, and ownership guards.
 - **0.3b — authorization service**: **FOUNDATION COMPLETE, ACCOUNT ACCESS DISABLED** — membership resolution, role capabilities, Reviewer grants, request workspace context, route capability checks, and the transitional non-owner deny gate are implemented.
-- **0.3c — invitations and membership administration**: **NOT ENABLED** — expiring invitations, role management, revocation UI, and multi-account login remain future work.
+- **0.3c — invitations and membership administration**: **IMPLEMENTATION CONTRACT DEFINED; NOT ENABLED** — the detailed enrollment, token lifecycle, local identity, Owner-only membership API, UI, migration, and acceptance contract is in [WORKSPACE_ONBOARDING.md](WORKSPACE_ONBOARDING.md). No additional account is enabled by this documentation change.
 - **0.3d — collaborative workflows**: **OWNER-SCOPED FOUNDATION COMPLETE** — workspace columns, authorship writes, scoped domain stores, exports, search/context/citation paths, and agent history are implemented; the broader multi-account workflow remains behind the fail-closed gate.
 - **0.3e — UI and migration validation**: **IN PROGRESS** — migration, import/export, private-visibility, source-detachment, and cross-workspace regression coverage is present; workspace switcher, member management, and collaborative UI remain future work.
 
@@ -121,3 +121,10 @@ No remote hosting, federation, public publishing, or autonomous external side ef
 ## 12. Implementation inventory
 
 The current codebase's authentication, SQLite tables, request routes, data relationships, and migration hazards are mapped in [WORKSPACE_MIGRATION_INVENTORY.md](WORKSPACE_MIGRATION_INVENTORY.md). That inventory is the implementation checklist companion to this architecture proposal. It confirms that all resource families, not only knowledge records, need tenant scoping before invitations or multi-user UI can be enabled.
+
+
+## 13. 0.3c execution contract
+
+The implementation-ready contract is maintained in [WORKSPACE_ONBOARDING.md](WORKSPACE_ONBOARDING.md). It defines the invitation token lifecycle, local principal handle, multi-account authentication compatibility, Owner-only membership administration, workspace selection, atomic enrollment transaction, API surface, mandatory negative tests, and exit criteria.
+
+The document is a design and implementation constraint only. The existing non-owner API deny gate remains active until the complete route/store/role acceptance matrix passes on an implementation PR.
