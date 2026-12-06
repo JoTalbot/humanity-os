@@ -28,7 +28,6 @@ from humanity_os.answering import (
     SourceChangedDuringGeneration,
 )
 from humanity_os.auth import AuthStore
-from humanity_os.enrollment import EnrollmentStore, build_enrollment_router
 from humanity_os.citation_verification import (
     CitationValidationRequest,
     CitationValidationResponse,
@@ -38,6 +37,7 @@ from humanity_os.claim_assessments import ClaimAssessmentStore
 from humanity_os.claim_graph import ClaimGraphStore
 from humanity_os.document_parsers import MAX_SOURCE_BYTES
 from humanity_os.documents import MAX_DOCUMENT_CHARS, DocumentStore
+from humanity_os.enrollment import EnrollmentStore, build_enrollment_router
 from humanity_os.evidence import EvidenceAssessmentStore
 from humanity_os.independence import (
     EvidenceIndependenceEngine,
@@ -1378,5 +1378,7 @@ def create_app(
 
 
 app = create_app()
+
+
 
 
