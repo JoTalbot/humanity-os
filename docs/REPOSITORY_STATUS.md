@@ -136,3 +136,13 @@ The hidden knowledge-record identifier is intentionally excluded from programmat
 - Exact-head CI run [#47632279351](https://github.com/JoTalbot/humanity-os/actions/runs/47632279351) passed all 13 workflow steps: lint, JavaScript syntax, pytest (**299 passed**, one upstream Starlette/httpx deprecation warning), dependency audit, wheel/sdist build, distribution verification, clean-environment package smoke test, and automated axe browser audit.
 - The automated axe workflow passed. It reported incomplete checks for aria-prohibited-attr on Notes and Memory Review; these are not represented as zero-incomplete results or as manual WCAG conformance certification. Manual WCAG verification remains explicitly deferred.
 - Migration 5 backfills legacy authorship into the separate resource_authorship registry. The non-owner API gate remains active because new create paths and scoped query enforcement are not yet complete.
+
+
+## 0.3d atomic authorship on core write workflows — 2026-12-06
+
+- Added a shared transaction-scoped resource authorship writer. It validates actor kind, visibility, and required identifiers, then inserts metadata using the same SQLite connection as the domain write.
+- Knowledge creation records the request principal; its initial immutable revision is explicitly system-authored. Subsequent revisions record the actual human owner or system actor without rewriting the original resource author. Knowledge visibility maps to private-personal versus workspace visibility.
+- Text and binary document creation now record authorship for the document, each chunk, and binary source metadata in the same transaction.
+- Memory proposal creation, approval, rejection, archive/restore events now record workspace and actor metadata. Approved memory items are attributed to the approving principal. Agent-originated proposals default to system authorship rather than being misattributed to the owner.
+- HTTP routes forward the resolved request principal/workspace for knowledge, document, and memory create/review operations. No process-global current-workspace state is used.
+- This tranche adds author metadata on writes, not complete isolation. Reads, updates, deletes, search, context building, export, and dependent-resource joins still have legacy global query paths. The non-owner API gate remains mandatory.
