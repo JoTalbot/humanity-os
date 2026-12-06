@@ -220,47 +220,44 @@ def _session_client(app, principal_id):
     return client, csrf
 
 
-def test_api_boundary_enforces_role_capabilities_for_reads_writes_and_reviews(tmp_path):
+def test_api_boundary_fails_closed_for_non_owner_until_store_scoping_is_complete(tmp_path):
     database = tmp_path / "api-capabilities.sqlite3"
     app = create_app(str(database))
     _add_member(database, "principal:viewer-api", "viewer")
     _add_member(database, "principal:editor-api", "editor")
     _add_member(database, "principal:reviewer-api", "reviewer")
 
-    viewer, viewer_csrf = _session_client(app, "principal:viewer-api")
-    assert viewer.get("/v1/knowledge").status_code == 200
-    denied_write = viewer.post(
-        "/v1/documents",
-        json={"filename": "blocked.txt", "content": "must not be stored"},
-        headers={"X-CSRF-Token": viewer_csrf},
-    )
-    assert denied_write.status_code == 403
+    viewer, _ = _session_client(app, "principal:viewer-api")
+    assert viewer.get("/v1/knowledge").status_code == 403
 
     editor, editor_csrf = _session_client(app, "principal:editor-api")
-    created = editor.post(
+    denied_write = editor.post(
         "/v1/documents",
-        json={"filename": "editor.txt", "content": "editor can create"},
+        json={"filename": "blocked.txt", "content": "must not be stored"},
         headers={"X-CSRF-Token": editor_csrf},
     )
-    assert created.status_code == 201
+    assert denied_write.status_code == 403
+    assert app.state.document_store.list() == []
 
     reviewer, reviewer_csrf = _session_client(app, "principal:reviewer-api")
     approve_url = "/v1/memory/proposals/not-a-real-proposal/approve"
-    denied_review = reviewer.post(
+    assert reviewer.post(
         approve_url, headers={"X-CSRF-Token": reviewer_csrf}
-    )
-    assert denied_review.status_code == 403
+    ).status_code == 403
 
+    # Even a valid review grant cannot bypass the temporary non-owner data gate.
     app.state.workspace_authorizer.grant_reviewer_capability(
         OWNER_WORKSPACE_ID,
         "principal:reviewer-api",
         "memory:approve",
         OWNER_PRINCIPAL_ID,
     )
-    allowed_to_reach_review = reviewer.post(
+    assert reviewer.post(
         approve_url, headers={"X-CSRF-Token": reviewer_csrf}
-    )
-    assert allowed_to_reach_review.status_code == 404
+    ).status_code == 403
+
+    owner, _ = _session_client(app, OWNER_PRINCIPAL_ID)
+    assert owner.get("/v1/knowledge").status_code == 200
 
 
 def test_auth_audit_events_are_owner_or_admin_only(tmp_path):
