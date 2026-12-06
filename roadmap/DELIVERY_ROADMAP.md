@@ -37,10 +37,14 @@ Work in coherent milestone batches. Run targeted checks during development and t
 - Automated CI run [#47576389632](https://github.com/JoTalbot/humanity-os/actions/runs/47576389632) passed on commit `7fffbd9b0cdeeaee74c83c659d04559c8f9b9d42`, including lint, JavaScript syntax, pytest, dependency audit, wheel/sdist build, package verification, clean-environment smoke test, and automated axe WCAG 2.2 A/AA browser audit.
 - Manual WCAG verification, independent security review, clean-machine restore/crash-recovery exercise, and representative real-world OCR evaluation remain deferred by explicit owner decision.
 
-## 0.3 architecture and first implementation slice — 2026-12-06
+## 0.3 identity, workspace ownership, and authorization foundation — 2026-12-06
 
 - Added [Collaborative Workspaces architecture proposal](COLLABORATIVE_WORKSPACES.md) and the [workspace migration inventory](WORKSPACE_MIGRATION_INVENTORY.md), mapping the authentication boundary, 18 portable domain tables, route families, relationship constraints, and migration hazards.
 - The owner approved all five policy defaults: owner-created single-use expiring invitations; private workspace creation by any authenticated principal with quotas; explicit Reviewer capabilities with high-impact actions reserved to Owner/Admin; no implicit admin access to personal-private records; and separate recovery/MFA design before remote deployment.
-- Implemented the first 0.3a foundation: central transactional schema migrations, principals, principal-scoped password credentials, workspaces, memberships, service identities, owner-to-personal-workspace backfill, active-owner database guard, principal-bound browser sessions, revocation of unbound legacy sessions, and principal context in ASGI requests.
-- This is not complete multi-user support. Domain-table `workspace_id` ownership, deny-by-default membership authorization, cross-workspace negative tests, multi-account login, invitations, and collaborative UI remain unimplemented.
-- Loopback-only access remains enforced. The shared bearer token is not a per-human identity and must not bypass future workspace checks.
+- Implemented schema migrations 1–4: principal-scoped credentials, workspaces, memberships, service identities, Reviewer capability grants, and a private personal workspace for the legacy owner.
+- Backfilled `workspace_id` across all 18 portable domain tables, preserving existing IDs and history. Database triggers enforce known workspace IDs, immutable ownership, workspace deletion protection, and same-workspace relationships.
+- Preserved portable schema 1.5.0 compatibility. Legacy exports remain owner-workspace-only and reject mixed/non-owner workspace data; imports assign rows to the destination personal workspace.
+- Added deny-by-default membership resolution, role capability checks, explicit Reviewer grants, and per-request workspace context in ASGI middleware.
+- This is still not complete multi-user support. Every route/store/search/export/citation/background operation must consume the resolved workspace and capability context; author-only personal-private visibility, multi-account login, invitations, and collaborative UI remain unfinished.
+- Loopback-only access remains enforced. The shared bearer token has no human principal or workspace context and must not be used as a multi-user authorization path.
+- Exact-head CI for the authorization/capability batch is tracked in [run #47630300520](https://github.com/JoTalbot/humanity-os/actions/runs/47630300520).
