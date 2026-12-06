@@ -27,7 +27,7 @@ The cookie is marked Secure when the request uses HTTPS. The ASGI application it
 
 ## Bearer-token compatibility
 
-Generate a cryptographically random 256-bit token with `humanity-os --generate-api-token`, then set `HUMANITY_OS_API_TOKEN` in the server environment. If configured, protected API routes accept that bearer token. Never commit or log it.
+Generate a cryptographically random 256-bit token with `humanity-os --generate-api-token`, then set `HUMANITY_OS_API_TOKEN` in the server environment. If configured, protected API routes accept that bearer token for legacy single-owner compatibility. It does not identify a human principal or resolve a workspace, so it is not a multi-user authorization credential and must not be used to bypass workspace membership checks. Before collaborative accounts are enabled, replace this compatibility path with an explicitly scoped service identity or disable it. Never commit or log the token.
 
 ## API
 
