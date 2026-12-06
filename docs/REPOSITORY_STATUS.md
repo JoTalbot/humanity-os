@@ -89,7 +89,7 @@ The hidden knowledge-record identifier is intentionally excluded from programmat
 
 - Added [WORKSPACE_MIGRATION_INVENTORY.md](WORKSPACE_MIGRATION_INVENTORY.md), mapping the current singleton owner authentication, principal-less sessions, shared bearer token, independent store initialization, domain tables, route families, relationship constraints, and migration hazards.
 - Added a link from [COLLABORATIVE_WORKSPACES.md](COLLABORATIVE_WORKSPACES.md) to the implementation inventory.
-- The inventory identifies 18 tables in the current portable domain export, including `auth_audit_events`, plus three authentication/operational tables outside that export (`owner_identity`, `auth_sessions`, and `auth_login_limits`). It is a source-code inventory, not a claim that a workspace-aware schema exists.
+- The inventory identifies 18 tables in the current portable domain export, including `auth_audit_events`, plus four authentication/operational tables outside that export (`owner_identity`, `auth_sessions`, `auth_login_limits`, and `principal_credentials`). It is a source-code inventory, not a claim that a workspace-aware schema exists.
 - No application schema, authentication behavior, or API route was changed in this batch. Multi-user implementation remains blocked on the five explicit product/governance decisions in the architecture proposal.
 
 
