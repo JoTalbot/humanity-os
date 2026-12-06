@@ -290,9 +290,11 @@ def test_workspace_migration_backfills_all_domain_tables_and_preserves_legacy_ro
     with sqlite3.connect(database) as connection:
         for table in expected_tables:
             columns = {
-                row[1] for row in connection.execute(f'PRAGMA table_info("{table}")')
+                row[1]: row for row in connection.execute(f'PRAGMA table_info("{table}")')
             }
             assert "workspace_id" in columns, table
+            assert columns["workspace_id"][3] == 1, table
+            assert columns["workspace_id"][4] == "'workspace:local-owner'", table
 
         migrated = connection.execute(
             "SELECT id, payload, workspace_id FROM knowledge WHERE id = ?",
@@ -360,4 +362,16 @@ def test_domain_relationships_cannot_cross_workspace_boundaries(tmp_path):
                 """INSERT INTO decisions(id, created_at, payload, workspace_id)
                    VALUES ('invalid-workspace-decision', ?, '{}', 'workspace:missing')""",
                 (now,),
+            )
+        with pytest.raises(
+            sqlite3.IntegrityError, match="explicit archival workflow"
+        ):
+            connection.execute(
+                "DELETE FROM workspaces WHERE id = ?",
+                (OWNER_WORKSPACE_ID,),
+            )
+        with pytest.raises(sqlite3.IntegrityError, match="IDs are immutable"):
+            connection.execute(
+                "UPDATE workspaces SET id = 'workspace:renamed' WHERE id = ?",
+                (OWNER_WORKSPACE_ID,),
             )
