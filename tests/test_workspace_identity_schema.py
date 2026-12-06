@@ -317,7 +317,7 @@ def test_workspace_migration_backfills_all_domain_tables_and_preserves_legacy_ro
         OWNER_WORKSPACE_ID,
     )
     assert revision == (legacy_record.id, 1, OWNER_WORKSPACE_ID)
-    assert versions == 4
+    assert versions == 5
 
 
 def test_domain_relationships_cannot_cross_workspace_boundaries(tmp_path):
