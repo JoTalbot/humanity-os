@@ -567,7 +567,7 @@ class KnowledgeStore:
                       AND a.actor_kind = 'human' AND a.actor_id = ?))""")
                 params.append(principal_id)
             row = connection.execute(
-                "SELECT payload FROM knowledge WHERE " + " AND ".join(clauses), params
+                "SELECT payload, workspace_id FROM knowledge WHERE " + " AND ".join(clauses), params
             ).fetchone()
             if row is None:
                 return None
@@ -593,7 +593,7 @@ class KnowledgeStore:
                        WHERE resource_type = 'knowledge' AND resource_id = ?""",
                     ("personal_private" if updated.visibility == "private" else "workspace", updated.id),
                 )
-            revision_workspace = workspace_id or OWNER_WORKSPACE_ID
+            revision_workspace = workspace_id or row["workspace_id"]
             revision = KnowledgeRevision(
                 record_id=updated.id, revision=updated.revision, actor=actor,
                 change_reason=reason, created_at=updated.updated_at, snapshot=updated,
