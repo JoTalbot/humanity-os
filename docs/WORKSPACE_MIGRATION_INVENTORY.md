@@ -44,9 +44,9 @@ Authentication-only tables currently outside the portable domain export:
 - `owner_identity` — singleton credential record.
 - `auth_sessions` — opaque session and CSRF digests.
 - `auth_login_limits` — throttling buckets.
-- `auth_audit_events` — append-only security event history.
+- `auth_audit_events` — append-only security event history; this table is included in portable export schema 1.5.0 and is not an extra table outside that export.
 
-The exact set and columns above must be reconciled against the actual SQLite catalog on every supported legacy schema before a migration is released. The portable export's table list is not a substitute for catalog inspection: operational tables and newer extension tables may not be part of that export.
+The `auth_audit_events` table is included in the portable export as security audit metadata; it is listed separately below because it is authentication-owned and must gain actor/workspace attribution without losing historical meaning. The exact set and columns above must be reconciled against the actual SQLite catalog on every supported legacy schema before a migration is released. The portable export's table list is not a substitute for catalog inspection: operational tables and newer extension tables may not be part of that export.
 
 ## 3. API surface requiring workspace scoping
 
