@@ -34,7 +34,8 @@ class MemoryStore:
                     status TEXT NOT NULL CHECK(status IN ('pending_review', 'approved', 'rejected')),
                     created_at TEXT NOT NULL,
                     reviewed_at TEXT,
-                    approved_memory_id TEXT
+                    approved_memory_id TEXT,
+                    workspace_id TEXT NOT NULL DEFAULT 'workspace:local-owner'
                 )"""
             )
             connection.execute(
@@ -49,7 +50,8 @@ class MemoryStore:
                     source_chunk_id TEXT,
                     status TEXT NOT NULL CHECK(status IN ('active', 'archived')),
                     created_at TEXT NOT NULL,
-                    updated_at TEXT NOT NULL
+                    updated_at TEXT NOT NULL,
+                    workspace_id TEXT NOT NULL DEFAULT 'workspace:local-owner'
                 )"""
             )
             connection.execute(
@@ -61,6 +63,7 @@ class MemoryStore:
                     actor TEXT NOT NULL,
                     occurred_at TEXT NOT NULL,
                     details TEXT NOT NULL,
+                    workspace_id TEXT NOT NULL DEFAULT 'workspace:local-owner',
                     CHECK(proposal_id IS NOT NULL OR memory_id IS NOT NULL)
                 )"""
             )
@@ -110,11 +113,12 @@ class MemoryStore:
         event_id = str(uuid4())
         connection.execute(
             """INSERT INTO memory_events(
-                id, proposal_id, memory_id, event_type, actor, occurred_at, details
-            ) VALUES (?, ?, ?, ?, ?, ?, ?)""",
+                id, proposal_id, memory_id, event_type, actor, occurred_at, details,
+                workspace_id
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
             (
                 event_id, proposal_id, memory_id, event_type, actor,
-                occurred_at, json.dumps(details, ensure_ascii=False, sort_keys=True),
+                occurred_at, json.dumps(details, ensure_ascii=False, sort_keys=True), workspace_id,
             ),
         )
         record_resource_authorship(
@@ -203,11 +207,11 @@ class MemoryStore:
         connection.execute(
             """INSERT INTO memory_proposals(
                 id, title, content, rationale, source_document_id,
-                source_chunk_id, status, created_at
-            ) VALUES (?, ?, ?, ?, ?, ?, 'pending_review', ?)""",
+                source_chunk_id, status, created_at, workspace_id
+            ) VALUES (?, ?, ?, ?, ?, ?, 'pending_review', ?, ?)""",
             (
                 proposal_id, title, content, rationale, source_document_id,
-                source_chunk_id, created_at,
+                source_chunk_id, created_at, workspace_id,
             ),
         )
         record_resource_authorship(
@@ -310,12 +314,13 @@ class MemoryStore:
                 connection.execute(
                     """INSERT INTO memory_items(
                         id, proposal_id, title, content, content_hash, rationale,
-                        source_document_id, source_chunk_id, status, created_at, updated_at
-                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'active', ?, ?)""",
+                        source_document_id, source_chunk_id, status, created_at, updated_at,
+                        workspace_id
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'active', ?, ?, ?)""",
                     (
                         memory_id, proposal_id, proposal["title"], proposal["content"],
                         content_hash, proposal["rationale"], proposal["source_document_id"],
-                        proposal["source_chunk_id"], approved_at, approved_at,
+                        proposal["source_chunk_id"], approved_at, approved_at, workspace_id,
                     ),
                 )
             except sqlite3.IntegrityError as exc:
