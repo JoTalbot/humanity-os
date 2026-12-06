@@ -8,6 +8,44 @@ OWNER_PRINCIPAL_ID = "principal:local-owner"
 OWNER_WORKSPACE_ID = "workspace:local-owner"
 
 
+def record_resource_authorship(
+    connection: sqlite3.Connection,
+    *,
+    resource_type: str,
+    resource_id: str,
+    workspace_id: str,
+    actor_kind: str,
+    actor_id: str | None,
+    visibility: str = "personal_private",
+    created_at: str | None = None,
+) -> bool:
+    """Atomically attribute one newly-created resource when the registry is installed."""
+    exists = connection.execute(
+        "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'resource_authorship'"
+    ).fetchone()
+    if exists is None:
+        return False
+    if actor_kind not in {"human", "service", "system"}:
+        raise ValueError("Unsupported resource author kind")
+    if visibility not in {"personal_private", "workspace"}:
+        raise ValueError("Unsupported resource visibility")
+    if not resource_type or not resource_id or not workspace_id:
+        raise ValueError("Resource authorship identifiers cannot be blank")
+    if actor_kind == "system" and actor_id is not None:
+        raise ValueError("System authorship cannot carry an actor ID")
+    if actor_kind != "system" and not actor_id:
+        raise ValueError("Human and service authorship require an actor ID")
+    connection.execute(
+        """INSERT INTO resource_authorship(
+               resource_type, resource_id, workspace_id, actor_kind, actor_id,
+               visibility, created_at
+           ) VALUES (?, ?, ?, ?, ?, ?, ?)""",
+        (resource_type, resource_id, workspace_id, actor_kind, actor_id,
+         visibility, created_at or datetime.now(UTC).isoformat()),
+    )
+    return True
+
+
 def _migration_001_identity_workspaces(connection: sqlite3.Connection) -> None:
     """Create identity/workspace primitives and conservatively bootstrap the local owner."""
     connection.execute(
