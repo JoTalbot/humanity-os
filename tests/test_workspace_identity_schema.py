@@ -1,0 +1,149 @@
+import sqlite3
+
+import pytest
+
+from humanity_os.auth import AuthStore
+from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID
+
+
+def test_identity_workspace_migration_bootstraps_local_owner_and_is_idempotent(tmp_path):
+    database = tmp_path / "identity.sqlite3"
+    auth = AuthStore(database)
+
+    with sqlite3.connect(database) as connection:
+        connection.row_factory = sqlite3.Row
+        principal = connection.execute(
+            "SELECT id, kind, display_name, status FROM principals WHERE id = ?",
+            (OWNER_PRINCIPAL_ID,),
+        ).fetchone()
+        workspace = connection.execute(
+            "SELECT id, kind, privacy_mode FROM workspaces WHERE id = ?",
+            (OWNER_WORKSPACE_ID,),
+        ).fetchone()
+        membership = connection.execute(
+            """SELECT role, status FROM workspace_memberships
+               WHERE workspace_id = ? AND principal_id = ?""",
+            (OWNER_WORKSPACE_ID, OWNER_PRINCIPAL_ID),
+        ).fetchone()
+        migrations = connection.execute(
+            "SELECT version, name FROM schema_migrations ORDER BY version"
+        ).fetchall()
+
+    assert dict(principal) == {
+        "id": OWNER_PRINCIPAL_ID,
+        "kind": "human",
+        "display_name": "Local owner",
+        "status": "active",
+    }
+    assert dict(workspace) == {
+        "id": OWNER_WORKSPACE_ID,
+        "kind": "personal",
+        "privacy_mode": "private",
+    }
+    assert dict(membership) == {"role": "owner", "status": "active"}
+    assert [(row["version"], row["name"]) for row in migrations] == [
+        (1, "identity_and_workspace_primitives")
+    ]
+
+    token, _ = auth.create_session()
+    AuthStore(database)
+    assert auth.validate_session(token) is True
+
+    with sqlite3.connect(database) as connection:
+        assert connection.execute(
+            "SELECT COUNT(*) FROM schema_migrations"
+        ).fetchone()[0] == 1
+
+
+def test_migration_preserves_owner_credential_and_revokes_unbound_legacy_sessions(tmp_path):
+    database = tmp_path / "legacy.sqlite3"
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """CREATE TABLE owner_identity (
+                id INTEGER PRIMARY KEY CHECK (id = 1),
+                password_hash TEXT NOT NULL,
+                updated_at TEXT NOT NULL
+            )"""
+        )
+        connection.execute(
+            """INSERT INTO owner_identity(id, password_hash, updated_at)
+               VALUES (1, 'existing-argon2-hash', '2026-01-01T00:00:00+00:00')"""
+        )
+        connection.execute(
+            """CREATE TABLE auth_sessions (
+                token_hash TEXT PRIMARY KEY,
+                csrf_hash TEXT NOT NULL,
+                created_at TEXT NOT NULL,
+                expires_at TEXT NOT NULL
+            )"""
+        )
+        connection.execute(
+            """INSERT INTO auth_sessions(token_hash, csrf_hash, created_at, expires_at)
+               VALUES ('legacy-token-hash', 'legacy-csrf-hash',
+                       '2026-01-01T00:00:00+00:00', '2099-01-01T00:00:00+00:00')"""
+        )
+
+    AuthStore(database)
+
+    with sqlite3.connect(database) as connection:
+        credential = connection.execute(
+            "SELECT password_hash, updated_at FROM owner_identity WHERE id = 1"
+        ).fetchone()
+        session_count = connection.execute(
+            "SELECT COUNT(*) FROM auth_sessions"
+        ).fetchone()[0]
+        columns = {
+            row[1] for row in connection.execute("PRAGMA table_info(auth_sessions)")
+        }
+
+    assert credential == (
+        "existing-argon2-hash",
+        "2026-01-01T00:00:00+00:00",
+    )
+    assert session_count == 0
+    assert "principal_id" in columns
+
+
+def test_browser_session_is_bound_to_an_active_principal(tmp_path):
+    database = tmp_path / "sessions.sqlite3"
+    auth = AuthStore(database)
+    token, _ = auth.create_session()
+
+    assert auth.resolve_session_principal(token) == OWNER_PRINCIPAL_ID
+    assert auth.validate_session(token) is True
+
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            "UPDATE principals SET status = 'suspended' WHERE id = ?",
+            (OWNER_PRINCIPAL_ID,),
+        )
+
+    assert auth.resolve_session_principal(token) is None
+    assert auth.validate_session(token) is False
+
+
+def test_workspace_must_retain_at_least_one_active_owner(tmp_path):
+    database = tmp_path / "owner-guard.sqlite3"
+    AuthStore(database)
+
+    with sqlite3.connect(database) as connection:
+        with pytest.raises(sqlite3.IntegrityError, match="retain an active owner"):
+            connection.execute(
+                """DELETE FROM workspace_memberships
+                   WHERE workspace_id = ? AND principal_id = ?""",
+                (OWNER_WORKSPACE_ID, OWNER_PRINCIPAL_ID),
+            )
+        with pytest.raises(sqlite3.IntegrityError, match="retain an active owner"):
+            connection.execute(
+                """UPDATE workspace_memberships SET role = 'admin'
+                   WHERE workspace_id = ? AND principal_id = ?""",
+                (OWNER_WORKSPACE_ID, OWNER_PRINCIPAL_ID),
+            )
+
+
+def test_session_creation_rejects_missing_or_suspended_principals(tmp_path):
+    database = tmp_path / "principal-session.sqlite3"
+    auth = AuthStore(database)
+
+    with pytest.raises(PermissionError, match="active principal"):
+        auth.create_session("principal:missing")
