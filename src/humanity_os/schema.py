@@ -157,9 +157,137 @@ def _migration_002_principal_credentials(connection: sqlite3.Connection) -> None
         )
 
 
+def _migration_003_domain_workspace_ownership(connection: sqlite3.Connection) -> None:
+    """Backfill every existing domain row into the owner's private workspace."""
+    tables = (
+        "knowledge",
+        "knowledge_revisions",
+        "decisions",
+        "knowledge_conflicts",
+        "evidence_assessments",
+        "documents",
+        "document_chunks",
+        "document_sources",
+        "memory_proposals",
+        "memory_items",
+        "memory_events",
+        "agent_runs",
+        "agent_events",
+        "claims",
+        "claim_relations",
+        "claim_assessments",
+        "reasoning_runs",
+        "auth_audit_events",
+    )
+    existing_tables = {
+        row["name"]
+        for row in connection.execute(
+            "SELECT name FROM sqlite_master WHERE type = 'table'"
+        )
+    }
+    migrated_tables: set[str] = set()
+    for table in tables:
+        if table not in existing_tables:
+            continue
+        columns = {
+            row["name"] for row in connection.execute(f'PRAGMA table_info("{table}")')
+        }
+        if "workspace_id" not in columns:
+            # A constant default makes the migration additive and also scopes future
+            # legacy single-owner inserts. New multi-user paths must pass an explicit
+            # workspace_id; membership authorization is a separate required layer.
+            connection.execute(
+                f'''ALTER TABLE "{table}" ADD COLUMN workspace_id TEXT NOT NULL
+                    DEFAULT 'workspace:local-owner' '''
+            )
+        connection.execute(
+            f'CREATE INDEX IF NOT EXISTS "idx_{table}_workspace_id" '
+            f'ON "{table}"(workspace_id)'
+        )
+        migrated_tables.add(table)
+
+    if not migrated_tables:
+        raise RuntimeError("No domain tables were found for workspace ownership migration")
+
+    for table in sorted(migrated_tables):
+        trigger = f"validate_{table}_workspace_insert"
+        connection.execute(
+            f'''CREATE TRIGGER IF NOT EXISTS "{trigger}"
+                BEFORE INSERT ON "{table}"
+                WHEN NOT EXISTS (
+                    SELECT 1 FROM workspaces WHERE id = NEW.workspace_id
+                )
+                BEGIN SELECT RAISE(ABORT, 'unknown workspace_id'); END'''
+        )
+        trigger = f"validate_{table}_workspace_update"
+        connection.execute(
+            f'''CREATE TRIGGER IF NOT EXISTS "{trigger}"
+                BEFORE UPDATE OF workspace_id ON "{table}"
+                WHEN NOT EXISTS (
+                    SELECT 1 FROM workspaces WHERE id = NEW.workspace_id
+                )
+                BEGIN SELECT RAISE(ABORT, 'unknown workspace_id'); END'''
+        )
+
+    # Guard relational edges at the database boundary. This is deliberately
+    # conservative: a child row cannot connect records from different workspaces.
+    relationships = (
+        ("knowledge_revisions", "record_id", "knowledge", "id", False),
+        ("knowledge_conflicts", "record_a_id", "knowledge", "id", False),
+        ("knowledge_conflicts", "record_b_id", "knowledge", "id", False),
+        ("evidence_assessments", "knowledge_id", "knowledge", "id", False),
+        ("document_chunks", "document_id", "documents", "id", False),
+        ("document_sources", "document_id", "documents", "id", False),
+        ("memory_items", "proposal_id", "memory_proposals", "id", False),
+        ("memory_items", "source_document_id", "documents", "id", True),
+        ("memory_events", "proposal_id", "memory_proposals", "id", True),
+        ("memory_events", "memory_id", "memory_items", "id", True),
+        ("agent_events", "run_id", "agent_runs", "id", False),
+        ("claims", "knowledge_id", "knowledge", "id", False),
+        ("claim_relations", "source_claim_id", "claims", "id", False),
+        ("claim_relations", "target_claim_id", "claims", "id", False),
+        ("claim_assessments", "claim_id", "claims", "id", False),
+    )
+    for child, child_key, parent, parent_key, nullable in relationships:
+        if child not in migrated_tables or parent not in migrated_tables:
+            continue
+        condition = f"NEW.{child_key} IS NOT NULL AND " if nullable else ""
+        mismatch = (
+            f'''{condition}NOT EXISTS (
+                SELECT 1 FROM "{parent}" AS parent_row
+                WHERE parent_row."{parent_key}" = NEW."{child_key}"
+                  AND parent_row.workspace_id = NEW.workspace_id
+            )'''
+        )
+        for operation in ("INSERT", "UPDATE"):
+            suffix = "insert" if operation == "INSERT" else "update"
+            trigger = f"validate_{child}_{child_key}_{suffix}_workspace"
+            connection.execute(
+                f'''CREATE TRIGGER IF NOT EXISTS "{trigger}"
+                    BEFORE {operation} ON "{child}"
+                    WHEN {mismatch}
+                    BEGIN SELECT RAISE(ABORT, 'cross-workspace relationship denied'); END'''
+            )
+
+    # Chunk references are keyed independently from document IDs.
+    if "memory_items" in migrated_tables and "document_chunks" in migrated_tables:
+        for operation, suffix in (("INSERT", "insert"), ("UPDATE", "update")):
+            connection.execute(
+                f'''CREATE TRIGGER IF NOT EXISTS "validate_memory_items_source_chunk_{suffix}_workspace"
+                    BEFORE {operation} ON memory_items
+                    WHEN NEW.source_chunk_id IS NOT NULL AND NOT EXISTS (
+                        SELECT 1 FROM document_chunks AS chunk_row
+                        WHERE chunk_row.id = NEW.source_chunk_id
+                          AND chunk_row.workspace_id = NEW.workspace_id
+                    )
+                    BEGIN SELECT RAISE(ABORT, 'cross-workspace relationship denied'); END'''
+            )
+
+
 _MIGRATIONS = (
     (1, "identity_and_workspace_primitives", _migration_001_identity_workspaces),
     (2, "principal_scoped_credentials", _migration_002_principal_credentials),
+    (3, "domain_workspace_ownership", _migration_003_domain_workspace_ownership),
 )
 
 
