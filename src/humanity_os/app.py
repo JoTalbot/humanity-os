@@ -763,9 +763,14 @@ def create_app(
         return evidence_assessments.list_for_knowledge(knowledge_id, limit=limit)
 
     @app.post("/v1/memory/proposals", status_code=201)
-    def create_memory_proposal(payload: MemoryProposalCreate) -> dict:
+    def create_memory_proposal(payload: MemoryProposalCreate, request: Request) -> dict:
         try:
-            return memory.create_proposal(**payload.model_dump())
+            return memory.create_proposal(
+                **payload.model_dump(),
+                workspace_id=request.state.workspace_id or OWNER_WORKSPACE_ID,
+                actor_id=request.state.principal_id or OWNER_PRINCIPAL_ID,
+                actor_kind="human",
+            )
         except LookupError as exc:
             raise HTTPException(status_code=404, detail=str(exc)) from exc
         except ValueError as exc:
@@ -792,18 +797,26 @@ def create_app(
         return proposal
 
     @app.post("/v1/memory/proposals/{proposal_id}/approve", status_code=201)
-    def approve_memory_proposal(proposal_id: str) -> dict:
+    def approve_memory_proposal(proposal_id: str, request: Request) -> dict:
         try:
-            return memory.approve(proposal_id)
+            return memory.approve(
+                proposal_id,
+                workspace_id=request.state.workspace_id or OWNER_WORKSPACE_ID,
+                actor_id=request.state.principal_id or OWNER_PRINCIPAL_ID,
+            )
         except LookupError as exc:
             raise HTTPException(status_code=404, detail=str(exc)) from exc
         except ValueError as exc:
             raise HTTPException(status_code=409, detail=str(exc)) from exc
 
     @app.post("/v1/memory/proposals/{proposal_id}/reject")
-    def reject_memory_proposal(proposal_id: str) -> dict:
+    def reject_memory_proposal(proposal_id: str, request: Request) -> dict:
         try:
-            return memory.reject(proposal_id)
+            return memory.reject(
+                proposal_id,
+                workspace_id=request.state.workspace_id or OWNER_WORKSPACE_ID,
+                actor_id=request.state.principal_id or OWNER_PRINCIPAL_ID,
+            )
         except LookupError as exc:
             raise HTTPException(status_code=404, detail=str(exc)) from exc
         except ValueError as exc:
@@ -828,9 +841,13 @@ def create_app(
         return item
 
     @app.post("/v1/memories/{memory_id}/archive")
-    def archive_memory(memory_id: str) -> dict:
+    def archive_memory(memory_id: str, request: Request) -> dict:
         try:
-            item = memory.set_archived(memory_id, True)
+            item = memory.set_archived(
+                memory_id, True,
+                workspace_id=request.state.workspace_id or OWNER_WORKSPACE_ID,
+                actor_id=request.state.principal_id or OWNER_PRINCIPAL_ID,
+            )
         except ValueError as exc:
             raise HTTPException(status_code=409, detail=str(exc)) from exc
         if item is None:
@@ -838,9 +855,13 @@ def create_app(
         return item
 
     @app.post("/v1/memories/{memory_id}/restore")
-    def restore_memory(memory_id: str) -> dict:
+    def restore_memory(memory_id: str, request: Request) -> dict:
         try:
-            item = memory.set_archived(memory_id, False)
+            item = memory.set_archived(
+                memory_id, False,
+                workspace_id=request.state.workspace_id or OWNER_WORKSPACE_ID,
+                actor_id=request.state.principal_id or OWNER_PRINCIPAL_ID,
+            )
         except ValueError as exc:
             raise HTTPException(status_code=409, detail=str(exc)) from exc
         if item is None:
@@ -858,9 +879,13 @@ def create_app(
             raise HTTPException(status_code=422, detail=str(exc)) from exc
 
     @app.post("/v1/documents", status_code=201)
-    def create_document(payload: DocumentCreate) -> dict:
+    def create_document(payload: DocumentCreate, request: Request) -> dict:
         try:
-            return documents.create(payload.filename, payload.content)
+            return documents.create(
+                payload.filename, payload.content,
+                workspace_id=request.state.workspace_id or OWNER_WORKSPACE_ID,
+                actor_id=request.state.principal_id or OWNER_PRINCIPAL_ID,
+            )
         except ValueError as exc:
             raise HTTPException(status_code=422, detail=str(exc)) from exc
 
@@ -879,7 +904,11 @@ def create_app(
                 raise HTTPException(status_code=413, detail="Source file exceeds the 10 MiB limit")
             body.append(part)
         try:
-            return documents.create_binary(filename, b"".join(body), declared_type, ocr_enabled=ocr)
+            return documents.create_binary(
+                filename, b"".join(body), declared_type, ocr_enabled=ocr,
+                workspace_id=request.state.workspace_id or OWNER_WORKSPACE_ID,
+                actor_id=request.state.principal_id or OWNER_PRINCIPAL_ID,
+            )
         except RuntimeError as exc:
             raise HTTPException(status_code=503, detail=str(exc)) from exc
         except ValueError as exc:
@@ -1021,8 +1050,13 @@ def create_app(
             raise HTTPException(status_code=502, detail=str(exc)) from exc
 
     @app.post("/v1/knowledge", response_model=KnowledgeRecord, status_code=201)
-    def create_knowledge(payload: KnowledgeCreate) -> KnowledgeRecord:
-        return store.create(KnowledgeRecord(**payload.model_dump()))
+    def create_knowledge(payload: KnowledgeCreate, request: Request) -> KnowledgeRecord:
+        return store.create(
+            KnowledgeRecord(**payload.model_dump()),
+            workspace_id=request.state.workspace_id or OWNER_WORKSPACE_ID,
+            actor_id=request.state.principal_id or OWNER_PRINCIPAL_ID,
+            actor_kind="human",
+        )
 
     @app.get("/v1/knowledge", response_model=KnowledgeList)
     def list_knowledge(
@@ -1068,14 +1102,20 @@ def create_app(
         return record
 
     @app.put("/v1/knowledge/{record_id}", response_model=KnowledgeRecord)
-    def update_knowledge(record_id: str, payload: KnowledgeCreate) -> KnowledgeRecord:
+    def update_knowledge(
+        record_id: str, payload: KnowledgeCreate, request: Request
+    ) -> KnowledgeRecord:
         existing = store.get(record_id)
         if existing is None:
             raise HTTPException(status_code=404, detail="Knowledge record not found")
         updated = existing.model_copy(
             update={**payload.model_dump(), "updated_at": datetime.now(UTC)}
         )
-        result = store.update(updated, actor="owner" if auth.has_owner() else "system")
+        result = store.update(
+            updated, actor="owner" if auth.has_owner() else "system",
+            workspace_id=request.state.workspace_id or OWNER_WORKSPACE_ID,
+            actor_id=request.state.principal_id or OWNER_PRINCIPAL_ID,
+        )
         if result is None:
             raise HTTPException(status_code=404, detail="Knowledge record not found")
         return result
