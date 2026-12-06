@@ -377,6 +377,7 @@ def _migration_004_workspace_capability_grants(connection: sqlite3.Connection) -
                  OR NEW.revoked_by_principal_id != OLD.revoked_by_principal_id
              ))
            BEGIN SELECT RAISE(ABORT, 'capability grant history is immutable'); END"""
+    )
 
 
 _MIGRATIONS = (
