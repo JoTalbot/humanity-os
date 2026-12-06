@@ -123,6 +123,74 @@ def test_portable_workspace_import_round_trips_domain_history_and_resets_identit
     assert not AuthStore(target_db).has_owner()
 
 
+def test_import_preserves_private_visibility_and_source_detached_history(tmp_path):
+    source_db = tmp_path / "source-detached.sqlite3"
+    source_app = create_app(str(source_db), allow_unauthenticated_local=True)
+    source_client = TestClient(source_app, client=("127.0.0.1", 50000))
+    private = source_client.post(
+        "/v1/knowledge",
+        json={"kind": "observation", "title": "Private import", "content": "Keep private"},
+    ).json()
+    document = source_client.post(
+        "/v1/documents",
+        json={"filename": "memory.md", "content": "Source-backed memory"},
+    ).json()
+    proposal = source_client.post(
+        "/v1/memory/proposals",
+        json={
+            "title": "Durable source fact",
+            "content": "Remember this fact.",
+            "rationale": "It came from the indexed source.",
+            "source_document_id": document["id"],
+            "source_chunk_id": document["chunks"][0]["id"],
+        },
+    ).json()
+    approved = source_client.post(
+        f"/v1/memory/proposals/{proposal['id']}/approve"
+    ).json()
+    assert source_client.delete(f"/v1/documents/{document['id']}").status_code == 409
+    assert source_client.delete(
+        f"/v1/documents/{document['id']}?detach_memory_sources=true"
+    ).status_code == 204
+
+    export_path = tmp_path / "source-detached.json"
+    export_path.write_text(
+        json.dumps(KnowledgeStore(source_db).export_workspace()), encoding="utf-8"
+    )
+    target_db = tmp_path / "target-detached.sqlite3"
+    create_app(str(target_db), allow_unauthenticated_local=True)
+    count = KnowledgeStore(target_db).import_workspace(
+        export_path, tmp_path / "source-detached-safety.sqlite3"
+    )
+
+    from humanity_os.memory import MemoryStore
+    from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID
+
+    target_store = KnowledgeStore(target_db)
+    assert count == 1
+    assert target_store.get(
+        private["id"],
+        workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=OWNER_PRINCIPAL_ID,
+    ) is not None
+    assert target_store.get(
+        private["id"],
+        workspace_id=OWNER_WORKSPACE_ID,
+        principal_id="principal:not-the-author",
+    ) is None
+    imported_memory = MemoryStore(target_db).get_memory(
+        approved["id"], workspace_id=OWNER_WORKSPACE_ID
+    )
+    assert imported_memory["source_document_id"] is None
+    detached = [
+        event for event in MemoryStore(target_db).list_events(
+            workspace_id=OWNER_WORKSPACE_ID
+        ) if event["event_type"] == "source_detached"
+    ]
+    assert len(detached) == 1
+    assert detached[0]["actor"] == "system"
+
+
 def test_portable_workspace_import_rejects_tampering_before_replacement(tmp_path):
     source_db = tmp_path / "source.sqlite3"
     source_app = create_app(str(source_db), allow_unauthenticated_local=True)

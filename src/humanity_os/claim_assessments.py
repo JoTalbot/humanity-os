@@ -5,6 +5,11 @@ import sqlite3
 from pathlib import Path
 
 from humanity_os.models import ClaimAssessment
+from humanity_os.schema import (
+    OWNER_PRINCIPAL_ID,
+    OWNER_WORKSPACE_ID,
+    record_resource_authorship,
+)
 
 
 class ClaimAssessmentStore:
@@ -16,7 +21,8 @@ class ClaimAssessmentStore:
                     id TEXT PRIMARY KEY,
                     claim_id TEXT NOT NULL REFERENCES claims(id),
                     assessed_at TEXT NOT NULL,
-                    payload TEXT NOT NULL
+                    payload TEXT NOT NULL,
+                    workspace_id TEXT NOT NULL DEFAULT 'workspace:local-owner'
                 )"""
             )
             connection.execute(
@@ -40,35 +46,61 @@ class ClaimAssessmentStore:
         connection.execute("PRAGMA foreign_keys = ON")
         return connection
 
-    def create(self, assessment: ClaimAssessment) -> ClaimAssessment:
+    def create(
+        self, assessment: ClaimAssessment, *,
+        workspace_id: str = OWNER_WORKSPACE_ID,
+        actor_id: str | None = OWNER_PRINCIPAL_ID,
+    ) -> ClaimAssessment:
         with self._connect() as connection:
             connection.execute(
-                "INSERT INTO claim_assessments(id, claim_id, assessed_at, payload) "
-                "VALUES (?, ?, ?, ?)",
+                """INSERT INTO claim_assessments(
+                       id, claim_id, assessed_at, payload, workspace_id
+                   ) VALUES (?, ?, ?, ?, ?)""",
                 (
                     assessment.id,
                     assessment.claim_id,
                     assessment.assessed_at.isoformat(),
                     assessment.model_dump_json(),
+                    workspace_id,
                 ),
+            )
+            record_resource_authorship(
+                connection, resource_type="claim_assessments", resource_id=assessment.id,
+                workspace_id=workspace_id,
+                actor_kind="human" if actor_id is not None else "system",
+                actor_id=actor_id,
+                visibility="workspace", created_at=assessment.assessed_at.isoformat(),
             )
         return assessment
 
-    def list_for_claim(self, claim_id: str, limit: int = 100) -> list[ClaimAssessment]:
+    def list_for_claim(
+        self, claim_id: str, limit: int = 100, *,
+        workspace_id: str | None = None,
+    ) -> list[ClaimAssessment]:
         if not 1 <= limit <= 100:
             raise ValueError("Assessment limit must be between 1 and 100")
+        sql = "SELECT payload FROM claim_assessments WHERE claim_id = ?"
+        params: list[object] = [claim_id]
+        if workspace_id is not None:
+            sql += " AND workspace_id = ?"
+            params.append(workspace_id)
+        sql += " ORDER BY assessed_at DESC, id DESC LIMIT ?"
+        params.append(limit)
         with self._connect() as connection:
-            rows = connection.execute(
-                "SELECT payload FROM claim_assessments WHERE claim_id = ? "
-                "ORDER BY assessed_at DESC, id DESC LIMIT ?",
-                (claim_id, limit),
-            ).fetchall()
+            rows = connection.execute(sql, params).fetchall()
         return [ClaimAssessment.model_validate_json(row["payload"]) for row in rows]
 
-    def latest_for_claims(self, claim_ids: list[str]) -> list[ClaimAssessment]:
+    def latest_for_claims(
+        self, claim_ids: list[str], *, workspace_id: str | None = None
+    ) -> list[ClaimAssessment]:
         if not claim_ids:
             return []
         placeholders = ",".join("?" for _ in claim_ids)
+        scope = ""
+        params: list[object] = [*claim_ids]
+        if workspace_id is not None:
+            scope = " AND workspace_id = ?"
+            params.append(workspace_id)
         with self._connect() as connection:
             rows = connection.execute(
                 f"""SELECT payload FROM (
@@ -78,10 +110,10 @@ class ClaimAssessmentStore:
                                    ORDER BY assessed_at DESC, id DESC
                                ) AS position
                         FROM claim_assessments
-                        WHERE claim_id IN ({placeholders})
+                        WHERE claim_id IN ({placeholders}){scope}
                     ) WHERE position = 1
                     ORDER BY claim_id""",
-                claim_ids,
+                params,
             ).fetchall()
         return [ClaimAssessment.model_validate_json(row["payload"]) for row in rows]
 

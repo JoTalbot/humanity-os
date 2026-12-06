@@ -261,6 +261,27 @@ def test_api_boundary_fails_closed_for_non_owner_until_store_scoping_is_complete
     assert owner.get("/v1/knowledge").status_code == 200
 
 
+def test_non_owner_cannot_change_local_owner_password(tmp_path):
+    database = tmp_path / "owner-password-authorization.sqlite3"
+    app = create_app(str(database))
+    app.state.auth_store.set_owner_password("owner-password-before")
+    _add_member(database, "principal:password-editor", "editor")
+    editor, csrf = _session_client(app, "principal:password-editor")
+
+    response = editor.post(
+        "/auth/password",
+        json={
+            "current_password": "owner-password-before",
+            "new_password": "owner-password-after",
+        },
+        headers={"X-CSRF-Token": csrf},
+    )
+
+    assert response.status_code == 403
+    assert app.state.auth_store.verify_owner_password("owner-password-before")
+    assert not app.state.auth_store.verify_owner_password("owner-password-after")
+
+
 def test_auth_audit_events_are_owner_or_admin_only(tmp_path):
     database = tmp_path / "audit-capabilities.sqlite3"
     app = create_app(str(database))
@@ -472,3 +493,219 @@ def test_knowledge_store_scopes_reads_updates_deletes_and_private_visibility(tmp
     assert store.get(isolated_record.id, workspace_id="workspace:isolated").content == "Other workspace"
     assert store.delete(local_record.id, workspace_id="workspace:isolated") is False
     assert store.get(local_record.id, workspace_id=OWNER_WORKSPACE_ID) is not None
+
+
+def test_deleted_private_revision_history_keeps_author_scope(tmp_path):
+    database = tmp_path / "deleted-private-history-scope.sqlite3"
+    app = create_app(str(database))
+    store = app.state.knowledge_store
+    _add_member(database, "principal:history-observer", "editor")
+    record = KnowledgeRecord(
+        kind="observation", title="Private history", content="Do not disclose"
+    )
+    store.create(record, workspace_id=OWNER_WORKSPACE_ID, actor_id=OWNER_PRINCIPAL_ID)
+
+    assert store.list_revisions(
+        record.id,
+        workspace_id=OWNER_WORKSPACE_ID,
+        principal_id="principal:history-observer",
+    ) == []
+    assert store.delete(
+        record.id,
+        workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=OWNER_PRINCIPAL_ID,
+    ) is True
+    assert store.list_revisions(
+        record.id,
+        workspace_id=OWNER_WORKSPACE_ID,
+        principal_id="principal:history-observer",
+    ) == []
+    assert [item.revision for item in store.list_revisions(
+        record.id,
+        workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=OWNER_PRINCIPAL_ID,
+    )] == [1]
+
+
+def _add_owner_workspace(database, workspace_id="workspace:isolated"):
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO workspaces(
+                   id, slug, name, kind, privacy_mode, created_by_principal_id, created_at
+               ) VALUES (?, ?, 'Isolated', 'personal', 'private', ?, 
+                         '2026-12-06T00:00:00+00:00')""",
+            (workspace_id, workspace_id.split(":", 1)[1], OWNER_PRINCIPAL_ID),
+        )
+        connection.execute(
+            """INSERT INTO workspace_memberships(
+                   id, workspace_id, principal_id, role, status, created_at
+               ) VALUES (?, ?, ?, 'owner', 'active', '2026-12-06T00:00:00+00:00')""",
+            (f"membership:owner:{workspace_id}", workspace_id, OWNER_PRINCIPAL_ID),
+        )
+
+
+def test_document_reads_search_context_and_source_verification_are_workspace_scoped(tmp_path):
+    database = tmp_path / "document-workspace-scope.sqlite3"
+    app = create_app(str(database))
+    store = app.state.document_store
+    _add_owner_workspace(database)
+
+    local = store.create(
+        "local.md",
+        "Local orchid evidence belongs only to the local workspace.",
+        workspace_id=OWNER_WORKSPACE_ID,
+        actor_id=OWNER_PRINCIPAL_ID,
+    )
+    isolated = store.create(
+        "isolated.md",
+        "Isolated telescope evidence belongs only to another workspace.",
+        workspace_id="workspace:isolated",
+        actor_id=OWNER_PRINCIPAL_ID,
+    )
+
+    assert [item["id"] for item in store.list(workspace_id=OWNER_WORKSPACE_ID)] == [
+        local["id"]
+    ]
+    assert [item["id"] for item in store.list(workspace_id="workspace:isolated")] == [
+        isolated["id"]
+    ]
+    assert store.get(isolated["id"], workspace_id=OWNER_WORKSPACE_ID) is None
+    assert store.get(local["id"], workspace_id="workspace:isolated") is None
+    assert store.search(
+        "orchid evidence", workspace_id=OWNER_WORKSPACE_ID
+    )[0]["document_id"] == local["id"]
+    assert store.search(
+        "telescope evidence", workspace_id=OWNER_WORKSPACE_ID
+    ) == []
+    assert store.prepare_context(
+        "telescope evidence", workspace_id=OWNER_WORKSPACE_ID
+    )["passages"] == []
+
+    local_source = store.get_source_chunk(
+        local["id"], local["chunks"][0]["id"], workspace_id=OWNER_WORKSPACE_ID
+    )
+    assert local_source is not None
+    assert store.verify_source(local_source, workspace_id=OWNER_WORKSPACE_ID)
+    assert store.get_source_chunk(
+        isolated["id"], isolated["chunks"][0]["id"], workspace_id=OWNER_WORKSPACE_ID
+    ) is None
+    assert not store.verify_source(local_source, workspace_id="workspace:isolated")
+    assert store.delete(isolated["id"], workspace_id=OWNER_WORKSPACE_ID) is False
+    assert store.get(isolated["id"], workspace_id="workspace:isolated") is not None
+
+
+def test_memory_proposals_items_and_events_are_workspace_scoped(tmp_path):
+    database = tmp_path / "memory-workspace-scope.sqlite3"
+    app = create_app(str(database))
+    store = app.state.memory_store
+    _add_owner_workspace(database)
+
+    local = store.create_proposal(
+        title="Local memory",
+        content="A local durable fact.",
+        rationale="Useful in the local workspace.",
+        workspace_id=OWNER_WORKSPACE_ID,
+        actor_id=OWNER_PRINCIPAL_ID,
+    )
+    isolated = store.create_proposal(
+        title="Isolated memory",
+        content="A separate durable fact.",
+        rationale="Useful only in another workspace.",
+        workspace_id="workspace:isolated",
+        actor_id=OWNER_PRINCIPAL_ID,
+    )
+
+    assert [item["id"] for item in store.list_proposals(
+        workspace_id=OWNER_WORKSPACE_ID
+    )] == [local["id"]]
+    assert [item["id"] for item in store.list_proposals(
+        workspace_id="workspace:isolated"
+    )] == [isolated["id"]]
+    assert store.get_proposal(
+        isolated["id"], workspace_id=OWNER_WORKSPACE_ID
+    ) is None
+    with pytest.raises(LookupError, match="not found"):
+        store.approve(isolated["id"], workspace_id=OWNER_WORKSPACE_ID)
+
+    local_memory = store.approve(
+        local["id"], workspace_id=OWNER_WORKSPACE_ID, actor_id=OWNER_PRINCIPAL_ID
+    )
+    isolated_memory = store.approve(
+        isolated["id"], workspace_id="workspace:isolated", actor_id=OWNER_PRINCIPAL_ID
+    )
+    assert store.get_memory(
+        isolated_memory["id"], workspace_id=OWNER_WORKSPACE_ID
+    ) is None
+    assert [item["id"] for item in store.list_memories(
+        workspace_id=OWNER_WORKSPACE_ID
+    )] == [local_memory["id"]]
+    assert [item["id"] for item in store.list_memories(
+        workspace_id="workspace:isolated"
+    )] == [isolated_memory["id"]]
+    assert all(
+        event["workspace_id"] == OWNER_WORKSPACE_ID
+        for event in store.list_events(workspace_id=OWNER_WORKSPACE_ID)
+    )
+    assert all(
+        event["workspace_id"] == "workspace:isolated"
+        for event in store.list_events(workspace_id="workspace:isolated")
+    )
+    assert store.set_archived(
+        isolated_memory["id"], True, workspace_id=OWNER_WORKSPACE_ID
+    ) is None
+    assert store.get_memory(
+        isolated_memory["id"], workspace_id="workspace:isolated"
+    )["status"] == "active"
+
+
+def test_private_knowledge_hides_all_historical_revisions_even_after_deletion(tmp_path):
+    database = tmp_path / "private-revision-history.sqlite3"
+    app = create_app(str(database))
+    store = app.state.knowledge_store
+    reader_id = "principal:revision-reader"
+    _add_member(database, reader_id, "viewer")
+
+    record = KnowledgeRecord(
+        kind="observation",
+        title="Shared observation",
+        content="This revision history must become private.",
+        visibility="shared",
+    )
+    store.create(record, workspace_id=OWNER_WORKSPACE_ID, actor_id=OWNER_PRINCIPAL_ID)
+
+    revised = store.update(
+        record.model_copy(update={"title": "Updated shared observation"}),
+        actor="owner",
+        workspace_id=OWNER_WORKSPACE_ID,
+        actor_id=OWNER_PRINCIPAL_ID,
+        principal_id=OWNER_PRINCIPAL_ID,
+    )
+    assert revised is not None
+    assert len(store.list_revisions(
+        record.id, workspace_id=OWNER_WORKSPACE_ID, principal_id=reader_id
+    )) == 2
+
+    privatized = store.update(
+        revised.model_copy(update={"visibility": "private"}),
+        actor="owner",
+        workspace_id=OWNER_WORKSPACE_ID,
+        actor_id=OWNER_PRINCIPAL_ID,
+        principal_id=OWNER_PRINCIPAL_ID,
+    )
+    assert privatized is not None
+    assert store.list_revisions(
+        record.id, workspace_id=OWNER_WORKSPACE_ID, principal_id=reader_id
+    ) == []
+    assert len(store.list_revisions(
+        record.id, workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID
+    )) == 3
+
+    assert store.delete(
+        record.id, workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID
+    )
+    assert store.list_revisions(
+        record.id, workspace_id=OWNER_WORKSPACE_ID, principal_id=reader_id
+    ) == []
+    assert len(store.list_revisions(
+        record.id, workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID
+    )) == 3
