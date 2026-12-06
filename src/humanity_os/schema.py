@@ -123,7 +123,44 @@ def _migration_001_identity_workspaces(connection: sqlite3.Connection) -> None:
         raise RuntimeError("Local personal workspace is missing its active owner membership")
 
 
-_MIGRATIONS = ((1, "identity_and_workspace_primitives", _migration_001_identity_workspaces),)
+def _migration_002_principal_credentials(connection: sqlite3.Connection) -> None:
+    """Move the legacy owner password hash into principal-scoped credentials."""
+    connection.execute(
+        """CREATE TABLE IF NOT EXISTS principal_credentials (
+            id TEXT PRIMARY KEY,
+            principal_id TEXT NOT NULL REFERENCES principals(id) ON DELETE CASCADE,
+            credential_type TEXT NOT NULL CHECK (credential_type IN ('password')),
+            credential_hash TEXT NOT NULL,
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL,
+            revoked_at TEXT,
+            UNIQUE (principal_id, credential_type)
+        )"""
+    )
+    legacy = connection.execute(
+        "SELECT password_hash, updated_at FROM owner_identity WHERE id = 1"
+    ).fetchone()
+    if legacy is not None:
+        connection.execute(
+            """INSERT OR IGNORE INTO principal_credentials(
+                   id, principal_id, credential_type, credential_hash,
+                   created_at, updated_at, revoked_at
+               ) VALUES (
+                   'credential:local-owner:password', ?, 'password', ?, ?, ?, NULL
+               )""",
+            (
+                OWNER_PRINCIPAL_ID,
+                legacy["password_hash"],
+                legacy["updated_at"],
+                legacy["updated_at"],
+            ),
+        )
+
+
+_MIGRATIONS = (
+    (1, "identity_and_workspace_primitives", _migration_001_identity_workspaces),
+    (2, "principal_scoped_credentials", _migration_002_principal_credentials),
+)
 
 
 def run_schema_migrations(connection: sqlite3.Connection) -> int:
