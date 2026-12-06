@@ -210,3 +210,89 @@ def test_http_middleware_rejects_nonmembers_and_requires_workspace_selection(tmp
     )
     assert selected.status_code == 200
     assert selected.json() == {"workspace_id": "workspace:second", "role": "owner"}
+
+
+
+def _session_client(app, principal_id):
+    client = TestClient(app, client=("127.0.0.1", 50000))
+    token, csrf = app.state.auth_store.create_session(principal_id)
+    client.cookies.set("humanity_session", token)
+    return client, csrf
+
+
+def test_api_boundary_enforces_role_capabilities_for_reads_writes_and_reviews(tmp_path):
+    database = tmp_path / "api-capabilities.sqlite3"
+    app = create_app(str(database))
+    _add_member(database, "principal:viewer-api", "viewer")
+    _add_member(database, "principal:editor-api", "editor")
+    _add_member(database, "principal:reviewer-api", "reviewer")
+
+    viewer, viewer_csrf = _session_client(app, "principal:viewer-api")
+    assert viewer.get("/v1/knowledge").status_code == 200
+    denied_write = viewer.post(
+        "/v1/documents",
+        json={"filename": "blocked.txt", "content": "must not be stored"},
+        headers={"X-CSRF-Token": viewer_csrf},
+    )
+    assert denied_write.status_code == 403
+
+    editor, editor_csrf = _session_client(app, "principal:editor-api")
+    created = editor.post(
+        "/v1/documents",
+        json={"filename": "editor.txt", "content": "editor can create"},
+        headers={"X-CSRF-Token": editor_csrf},
+    )
+    assert created.status_code == 201
+
+    reviewer, reviewer_csrf = _session_client(app, "principal:reviewer-api")
+    approve_url = "/v1/memory/proposals/not-a-real-proposal/approve"
+    denied_review = reviewer.post(
+        approve_url, headers={"X-CSRF-Token": reviewer_csrf}
+    )
+    assert denied_review.status_code == 403
+
+    app.state.workspace_authorizer.grant_reviewer_capability(
+        OWNER_WORKSPACE_ID,
+        "principal:reviewer-api",
+        "memory:approve",
+        OWNER_PRINCIPAL_ID,
+    )
+    allowed_to_reach_review = reviewer.post(
+        approve_url, headers={"X-CSRF-Token": reviewer_csrf}
+    )
+    assert allowed_to_reach_review.status_code == 404
+
+
+def test_auth_audit_events_are_owner_or_admin_only(tmp_path):
+    database = tmp_path / "audit-capabilities.sqlite3"
+    app = create_app(str(database))
+    _add_member(database, "principal:viewer-audit", "viewer")
+    viewer, _ = _session_client(app, "principal:viewer-audit")
+    assert viewer.get("/auth/events").status_code == 403
+
+    owner, _ = _session_client(app, OWNER_PRINCIPAL_ID)
+    assert owner.get("/auth/events").status_code == 200
+
+
+def test_legacy_bearer_token_resolves_only_to_owner_workspace_context(tmp_path):
+    database = tmp_path / "bearer-owner-context.sqlite3"
+    app = create_app(str(database), api_token="t" * 32)
+
+    async def principal_context(request: Request):
+        return {
+            "principal_id": request.state.principal_id,
+            "workspace_id": request.state.workspace_id,
+            "role": request.state.workspace_role,
+        }
+
+    app.add_api_route("/test/bearer-context", principal_context, methods=["GET"])
+    client = TestClient(app, client=("127.0.0.1", 50000))
+    response = client.get(
+        "/test/bearer-context", headers={"Authorization": f"Bearer {'t' * 32}"}
+    )
+    assert response.status_code == 200
+    assert response.json() == {
+        "principal_id": OWNER_PRINCIPAL_ID,
+        "workspace_id": OWNER_WORKSPACE_ID,
+        "role": "owner",
+    }
