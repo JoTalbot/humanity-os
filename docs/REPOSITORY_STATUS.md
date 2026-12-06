@@ -146,3 +146,5 @@ The hidden knowledge-record identifier is intentionally excluded from programmat
 - Memory proposal creation, approval, rejection, archive/restore events now record workspace and actor metadata. Approved memory items are attributed to the approving principal. Agent-originated proposals default to system authorship rather than being misattributed to the owner.
 - HTTP routes forward the resolved request principal/workspace for knowledge, document, and memory create/review operations. No process-global current-workspace state is used.
 - This tranche adds author metadata on writes, not complete isolation. Reads, updates, deletes, search, context building, export, and dependent-resource joins still have legacy global query paths. The non-owner API gate remains mandatory.
+
+- New core resource writes now also persist the explicit workspace_id on the domain rows themselves, not only in resource_authorship. This includes knowledge/revisions, documents/chunks/sources, and memory proposals/items/events; the workspace ownership triggers therefore validate matching workspace ownership on inserts.
