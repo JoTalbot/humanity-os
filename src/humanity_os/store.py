@@ -696,22 +696,6 @@ class KnowledgeStore:
     ) -> bool:
         with self._connect() as connection:
             connection.execute("BEGIN IMMEDIATE")
-            if connection.execute(
-                "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'resource_authorship'"
-            ).fetchone() is not None:
-                connection.execute(
-                    """UPDATE resource_authorship SET visibility = (
-                           SELECT CASE WHEN k.visibility = 'private'
-                                       THEN 'personal_private' ELSE 'workspace' END
-                           FROM knowledge k WHERE k.id = ?
-                       )
-                       WHERE resource_type = 'knowledge_revisions'
-                         AND resource_id IN (
-                             SELECT record_id || ':' || CAST(revision AS TEXT)
-                             FROM knowledge_revisions WHERE record_id = ?
-                         )""",
-                    (record_id, record_id),
-                )
             clauses = ["id = ?"]
             params: list[object] = [record_id]
             if workspace_id is not None:
@@ -726,6 +710,25 @@ class KnowledgeStore:
                     WHERE a.resource_type = 'knowledge' AND a.resource_id = knowledge.id
                       AND a.actor_kind = 'human' AND a.actor_id = ?))""")
                 params.append(principal_id)
+            row = connection.execute(
+                "SELECT visibility FROM knowledge WHERE " + " AND ".join(clauses),
+                params,
+            ).fetchone()
+            if row is None:
+                return False
+            if has_authorship:
+                revision_visibility = (
+                    "personal_private" if row["visibility"] == "private" else "workspace"
+                )
+                connection.execute(
+                    """UPDATE resource_authorship SET visibility = ?
+                       WHERE resource_type = 'knowledge_revisions'
+                         AND resource_id IN (
+                             SELECT record_id || ':' || CAST(revision AS TEXT)
+                             FROM knowledge_revisions WHERE record_id = ?
+                         )""",
+                    (revision_visibility, record_id),
+                )
             result = connection.execute(
                 "DELETE FROM knowledge WHERE " + " AND ".join(clauses), params
             )
