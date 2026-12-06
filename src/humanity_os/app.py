@@ -28,6 +28,7 @@ from humanity_os.answering import (
     SourceChangedDuringGeneration,
 )
 from humanity_os.auth import AuthStore
+from humanity_os.enrollment import EnrollmentStore, build_enrollment_router
 from humanity_os.citation_verification import (
     CitationValidationRequest,
     CitationValidationResponse,
@@ -166,6 +167,7 @@ def create_app(
     memory = MemoryStore(path)
     agents = AgentRuntime(path, store, documents, memory)
     auth = AuthStore(path)
+    enrollment_store = EnrollmentStore(path)
     evidence_assessments = EvidenceAssessmentStore(store.database_path)
     claim_graph = ClaimGraphStore(store.database_path)
     claim_assessments = ClaimAssessmentStore(store.database_path)
@@ -218,7 +220,7 @@ def create_app(
             return JSONResponse(status_code=403, content={"detail": "Loopback clients only"})
 
         if (
-            request.url.path in {"/", "/health", "/auth/login"}
+            request.url.path in {"/", "/health", "/auth/login", "/auth/login/account", "/auth/invitations/accept"}
             or request.url.path.startswith("/static/")
         ):
             return await call_next(request)
@@ -344,6 +346,11 @@ def create_app(
             except WorkspaceAccessDenied as exc:
                 return JSONResponse(status_code=403, content={"detail": str(exc)})
         return await call_next(request)
+
+    app.include_router(build_enrollment_router(
+        enrollment_store, auth, session_cookie=SESSION_COOKIE,
+        session_max_age=SESSION_MAX_AGE,
+    ))
 
     @app.post("/v1/answers/validate", response_model=CitationValidationResponse)
     def validate_answer_citations(
@@ -1371,3 +1378,5 @@ def create_app(
 
 
 app = create_app()
+
+
