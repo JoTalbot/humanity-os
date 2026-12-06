@@ -306,10 +306,66 @@ def _migration_003_domain_workspace_ownership(connection: sqlite3.Connection) ->
             )
 
 
+def _migration_004_workspace_capability_grants(connection: sqlite3.Connection) -> None:
+    """Store explicit, auditable reviewer grants under owner/admin control."""
+    connection.execute(
+        """CREATE TABLE IF NOT EXISTS workspace_capability_grants (
+            id TEXT PRIMARY KEY,
+            workspace_id TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+            principal_id TEXT NOT NULL REFERENCES principals(id) ON DELETE CASCADE,
+            capability TEXT NOT NULL CHECK (capability IN (
+                'memory:approve', 'conflicts:resolve', 'claims:assess', 'evidence:review'
+            )),
+            granted_by_principal_id TEXT NOT NULL REFERENCES principals(id),
+            granted_at TEXT NOT NULL,
+            revoked_at TEXT,
+            UNIQUE (workspace_id, principal_id, capability)
+        )"""
+    )
+    connection.execute(
+        """CREATE INDEX IF NOT EXISTS idx_workspace_capability_grants_active
+           ON workspace_capability_grants(workspace_id, principal_id, revoked_at, capability)"""
+    )
+    connection.execute(
+        """CREATE TRIGGER IF NOT EXISTS workspace_capability_grants_require_admin
+           BEFORE INSERT ON workspace_capability_grants
+           WHEN NOT EXISTS (
+               SELECT 1 FROM workspace_memberships AS target
+               WHERE target.workspace_id = NEW.workspace_id
+                 AND target.principal_id = NEW.principal_id
+                 AND target.status = 'active'
+           ) OR NOT EXISTS (
+               SELECT 1 FROM workspace_memberships AS grantor
+               WHERE grantor.workspace_id = NEW.workspace_id
+                 AND grantor.principal_id = NEW.granted_by_principal_id
+                 AND grantor.status = 'active'
+                 AND grantor.role IN ('owner', 'admin')
+           )
+           BEGIN SELECT RAISE(ABORT, 'active owner or admin membership required to grant capability'); END"""
+    )
+    connection.execute(
+        """CREATE TRIGGER IF NOT EXISTS workspace_capability_grants_no_delete
+           BEFORE DELETE ON workspace_capability_grants
+           BEGIN SELECT RAISE(ABORT, 'capability grants are revoked, not deleted'); END"""
+    )
+    connection.execute(
+        """CREATE TRIGGER IF NOT EXISTS workspace_capability_grants_immutable
+           BEFORE UPDATE ON workspace_capability_grants
+           WHEN NEW.id != OLD.id
+             OR NEW.workspace_id != OLD.workspace_id
+             OR NEW.principal_id != OLD.principal_id
+             OR NEW.capability != OLD.capability
+             OR NEW.granted_by_principal_id != OLD.granted_by_principal_id
+             OR NEW.granted_at != OLD.granted_at
+             OR (OLD.revoked_at IS NOT NULL AND NEW.revoked_at != OLD.revoked_at)
+           BEGIN SELECT RAISE(ABORT, 'capability grant history is immutable'); END"""
+
+
 _MIGRATIONS = (
     (1, "identity_and_workspace_primitives", _migration_001_identity_workspaces),
     (2, "principal_scoped_credentials", _migration_002_principal_credentials),
     (3, "domain_workspace_ownership", _migration_003_domain_workspace_ownership),
+    (4, "workspace_capability_grants", _migration_004_workspace_capability_grants),
 )
 
 
