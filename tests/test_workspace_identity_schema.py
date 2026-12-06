@@ -1,7 +1,10 @@
 import sqlite3
 
 import pytest
+from fastapi import Request
+from fastapi.testclient import TestClient
 
+from humanity_os.app import create_app
 from humanity_os.auth import AuthStore
 from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID
 
@@ -147,3 +150,30 @@ def test_session_creation_rejects_missing_or_suspended_principals(tmp_path):
 
     with pytest.raises(PermissionError, match="active principal"):
         auth.create_session("principal:missing")
+
+
+
+def test_authenticated_request_carries_resolved_principal_context(tmp_path):
+    database = tmp_path / "request-context.sqlite3"
+    app = create_app(str(database))
+    app.state.auth_store.set_owner_password("a sufficiently long owner password")
+
+    async def principal_context(request: Request):
+        return {
+            "principal_id": request.state.principal_id,
+            "workspace_id": request.state.workspace_id,
+        }
+
+    app.add_api_route("/test/principal-context", principal_context, methods=["GET"])
+    client = TestClient(app, client=("127.0.0.1", 50000))
+    login = client.post(
+        "/auth/login", json={"password": "a sufficiently long owner password"}
+    )
+    assert login.status_code == 200
+
+    response = client.get("/test/principal-context")
+    assert response.status_code == 200
+    assert response.json() == {
+        "principal_id": OWNER_PRINCIPAL_ID,
+        "workspace_id": None,
+    }
