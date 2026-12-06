@@ -114,3 +114,18 @@ Work in coherent milestone batches. Run targeted checks during development and t
 - Compatibility follow-up: initial CI run [#47634607152](https://github.com/JoTalbot/humanity-os/actions/runs/47634607152) exposed four legacy portable-import test failures because the new store defaults assumed the local workspace ID. The HTTP routes continue to pass workspace explicitly; legacy direct store calls now retain an unscoped compatibility default, and revision writes inherit the imported row's workspace. Corrective code commit: `eef36afcce9e1cb06ae2d94d0c02121aafa11e33`. Exact-head CI run [#47634869541](https://github.com/JoTalbot/humanity-os/actions/runs/47634869541) is in progress; its test result is not yet known.
 
 - Import compatibility refinement: portable imports intentionally do not serialize local authorship identities. Legacy direct store calls therefore omit the optional `principal_id` and preserve the historical read behavior; authenticated HTTP Knowledge routes always provide the resolved principal, activating personal-private author filtering. Workspace-scoped HTTP queries still pass `workspace_id` explicitly. Latest exact-head CI run [#47635019128](https://github.com/JoTalbot/humanity-os/actions/runs/47635019128) is running; no green status is claimed yet.
+
+
+## 0.3c onboarding and membership implementation contract — 2026-12-07
+
+The implementation contract is in [docs/WORKSPACE_ONBOARDING.md](../docs/WORKSPACE_ONBOARDING.md). It fixes the delivery order and acceptance criteria for:
+- Owner-created, single-use, expiring invitation capabilities with hashed-at-rest tokens and atomic consumption;
+- local principal handles and multi-principal login while preserving legacy owner credentials;
+- Owner-only invitation and membership administration;
+- active-membership workspace listing and server-validated selection;
+- immediate authorization changes after suspension/revocation;
+- role-matrix, cross-workspace, migration-compatibility, and secret-exposure regression tests.
+
+This is a preparation artifact, not shipped functionality. The non-owner API deny gate, loopback-only boundary, and no-public-registration policy remain unchanged. Password recovery, MFA, remote hosting, and federation remain deferred.
+
+PR #39 is merged as `d0057ccf83a1ea3d7c641bdbfadd5c381a952804`; exact-main CI run [#47717483368](https://github.com/JoTalbot/humanity-os/actions/runs/47717483368) passed all quality steps.
