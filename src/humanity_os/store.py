@@ -22,7 +22,12 @@ from humanity_os.models import (
     KnowledgeRecord,
     KnowledgeRevision,
 )
-from humanity_os.schema import OWNER_WORKSPACE_ID, run_schema_migrations
+from humanity_os.schema import (
+    OWNER_PRINCIPAL_ID,
+    OWNER_WORKSPACE_ID,
+    record_resource_authorship,
+    run_schema_migrations,
+)
 
 
 class KnowledgeStore:
@@ -429,7 +434,12 @@ class KnowledgeStore:
         except (ValueError, UnicodeDecodeError, binascii.Error) as exc:
             raise ValueError("Invalid pagination cursor") from exc
 
-    def create(self, record: KnowledgeRecord) -> KnowledgeRecord:
+    def create(
+        self, record: KnowledgeRecord, *,
+        workspace_id: str = OWNER_WORKSPACE_ID,
+        actor_id: str = OWNER_PRINCIPAL_ID,
+        actor_kind: str = "human",
+    ) -> KnowledgeRecord:
         with self._connect() as connection:
             connection.execute(
                 "INSERT INTO knowledge(id, visibility, created_at, payload) VALUES (?, ?, ?, ?)",
@@ -445,6 +455,17 @@ class KnowledgeStore:
                 ) VALUES (?, ?, ?, ?, ?, ?)""",
                 (record.id, 1, "system", "record created",
                  record.created_at.isoformat(), revision.model_dump_json()),
+            )
+            record_resource_authorship(
+                connection, resource_type="knowledge", resource_id=record.id,
+                workspace_id=workspace_id, actor_kind=actor_kind, actor_id=actor_id,
+                created_at=record.created_at.isoformat(),
+            )
+            record_resource_authorship(
+                connection, resource_type="knowledge_revisions",
+                resource_id=f"{record.id}:1", workspace_id=workspace_id,
+                actor_kind="system", actor_id=None,
+                created_at=record.created_at.isoformat(),
             )
         return record
 
@@ -480,6 +501,9 @@ class KnowledgeStore:
     def update(
         self, record: KnowledgeRecord, change_reason: str = "updated via API",
         actor: str = "system",
+        *,
+        workspace_id: str = OWNER_WORKSPACE_ID,
+        actor_id: str | None = None,
     ) -> KnowledgeRecord | None:
         if actor not in {"owner", "system"}:
             raise ValueError("Revision actor must be owner or system")
@@ -513,6 +537,14 @@ class KnowledgeStore:
                     record_id, revision, actor, change_reason, created_at, payload
                 ) VALUES (?, ?, ?, ?, ?, ?)""",
                 (updated.id, updated.revision, actor, reason, now, revision.model_dump_json()),
+            )
+            record_resource_authorship(
+                connection, resource_type="knowledge_revisions",
+                resource_id=f"{updated.id}:{updated.revision}",
+                workspace_id=workspace_id,
+                actor_kind="human" if actor == "owner" else "system",
+                actor_id=actor_id if actor == "owner" else None,
+                created_at=now,
             )
         return updated
 
