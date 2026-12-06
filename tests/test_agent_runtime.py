@@ -14,6 +14,7 @@ from fastapi.testclient import TestClient
 from humanity_os.agent_runtime import AgentRunLeaseLost, AgentRuntimeStore
 from humanity_os.app import create_app
 from humanity_os.store import KnowledgeStore
+from humanity_os.schema import OWNER_PRINCIPAL_ID
 
 
 def _recover_run_in_process(database_path, worker_id, recovery_at, barrier, results):
@@ -663,6 +664,27 @@ def test_agent_runtime_rejects_non_finite_or_non_positive_lease_duration(
 def test_agent_document_tools_always_pass_selected_workspace(tmp_path):
     app, _ = _client(tmp_path)
     runtime = app.state.agent_runtime
+    now = datetime.now(UTC).isoformat()
+    with sqlite3.connect(tmp_path / "workspace.sqlite3") as connection:
+        connection.execute(
+            """INSERT INTO principals(id, kind, display_name, status, created_at)
+               VALUES ('principal:member', 'human', 'Test member', 'active', ?)""",
+            (now,),
+        )
+        connection.execute(
+            """INSERT INTO workspaces(
+                   id, slug, name, kind, privacy_mode, created_by_principal_id, created_at
+               ) VALUES ('workspace:isolated', 'isolated', 'Isolated', 'shared',
+                         'workspace', ?, ?)""",
+            (OWNER_PRINCIPAL_ID, now),
+        )
+        connection.execute(
+            """INSERT INTO workspace_memberships(
+                   id, workspace_id, principal_id, role, status, created_at
+               ) VALUES ('membership:member', 'workspace:isolated',
+                         'principal:member', 'editor', 'active', ?)""",
+            (now,),
+        )
     observed = {}
 
     def search(query, limit=10, *, workspace_id=None):
