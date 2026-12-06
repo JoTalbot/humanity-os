@@ -176,3 +176,15 @@ This section is the live status for the current branch; earlier sections are his
 - Portable schema 1.5.0 round-trips source-detached memory history, preserves imported private knowledge visibility for the destination owner, excludes authentication secrets, and scopes selected-workspace export. Database relationship triggers and store filters prevent cross-workspace resource access in the validated paths.
 - Acceptance evidence on this branch: `.venv/bin/pytest -rs` — **301 passed, 2 skipped, 1 warning** (the two documented parser-environment skips); Ruff, Python compileall, JavaScript syntax, `git diff --check`, `pip-audit`, wheel/sdist build and metadata checks, distribution-content checks, and clean-wheel CLI/UI smoke checks passed. A manual round-trip check also covered `source_detached`, imported-private visibility, and cross-principal denial.
 - The product is still local and owner-enabled, not a multi-user collaborative release. Invitations, account enrollment, workspace/member UI, remote access, password recovery, MFA, and production readiness remain out of scope/disabled.
+
+
+## Post-PR #39 integration and 0.3c preparation — 2026-12-07
+
+- PR #39, `Enforce workspace-scoped resource access`, was squash-merged as `d0057ccf83a1ea3d7c641bdbfadd5c381a952804`.
+- Exact-main CI run [#47717483368](https://github.com/JoTalbot/humanity-os/actions/runs/47717483368) completed successfully. All 13 quality steps passed, including Ruff, JavaScript syntax, pytest, dependency audit, wheel/sdist build and verification, clean-wheel smoke test, and automated axe browser audit.
+- PR #39 adds workspace-scoped resource access across agent/document/memory/knowledge paths and regression tests for document and memory isolation, owner-password restrictions, private revision history, and deletion behavior.
+- Added [WORKSPACE_ONBOARDING.md](WORKSPACE_ONBOARDING.md) as the implementation contract for 0.3c: single-use expiring invitations, local principal handles, atomic enrollment, multi-principal login, Owner-only membership administration, workspace selection, and required negative tests.
+- This is documentation and implementation planning only. No invitation endpoint, new account enrollment, membership UI, or non-owner access has been enabled. The fail-closed non-owner API gate remains mandatory.
+- Current branch inventory contains `main`, the merged PR head branch `arena/ec01dc9b-humanity-os`, and three Dependabot branches for cryptography, pypdf, and pypdfium2. The latter four refs are not part of the release source of truth. Branch deletion and Dependabot PR merges were not performed.
+- Open Dependabot PRs #36–#38 remain unmerged and require their own exact-head compatibility checks and explicit merge authorization.
+- Next implementation milestone: deliver 0.3c in the sequence and acceptance order documented in [WORKSPACE_ONBOARDING.md](WORKSPACE_ONBOARDING.md). Keep loopback-only operation, defer recovery/MFA and remote hosting, and do not relax the non-owner API gate as part of the first enrollment implementation.
