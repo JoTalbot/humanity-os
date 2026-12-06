@@ -40,6 +40,7 @@ def test_full_workspace_export_covers_domain_history_and_excludes_secrets(tmp_pa
     assert "owner_identity" not in document["tables"]
     assert "auth_sessions" not in document["tables"]
     assert "auth_login_limits" not in document["tables"]
+    assert "principal_credentials" not in document["tables"]
     assert all("password_hash" not in row for rows in document["tables"].values() for row in rows)
 
     integrity = document.pop("integrity")
