@@ -1060,12 +1060,17 @@ def create_app(
 
     @app.get("/v1/knowledge", response_model=KnowledgeList)
     def list_knowledge(
+        request: Request,
         limit: Annotated[int, Query(ge=1, le=100)] = 50,
         cursor: Annotated[str | None, Query(max_length=512)] = None,
         q: Annotated[str | None, Query(min_length=1, max_length=200)] = None,
     ) -> KnowledgeList:
         try:
-            records = store.list(limit=limit, cursor=cursor, query=q)
+            records = store.list(
+                limit=limit, cursor=cursor, query=q,
+                workspace_id=request.state.workspace_id or OWNER_WORKSPACE_ID,
+                principal_id=request.state.principal_id or OWNER_PRINCIPAL_ID,
+            )
         except ValueError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
         next_cursor = store.encode_cursor(records[-1]) if len(records) == limit else None
@@ -1095,8 +1100,11 @@ def create_app(
         )
 
     @app.get("/v1/knowledge/{record_id}", response_model=KnowledgeRecord)
-    def get_knowledge(record_id: str) -> KnowledgeRecord:
-        record = store.get(record_id)
+    def get_knowledge(record_id: str, request: Request) -> KnowledgeRecord:
+        record = store.get(
+            record_id, workspace_id=request.state.workspace_id or OWNER_WORKSPACE_ID,
+            principal_id=request.state.principal_id or OWNER_PRINCIPAL_ID,
+        )
         if record is None:
             raise HTTPException(status_code=404, detail="Knowledge record not found")
         return record
@@ -1105,7 +1113,10 @@ def create_app(
     def update_knowledge(
         record_id: str, payload: KnowledgeCreate, request: Request
     ) -> KnowledgeRecord:
-        existing = store.get(record_id)
+        existing = store.get(
+            record_id, workspace_id=request.state.workspace_id or OWNER_WORKSPACE_ID,
+            principal_id=request.state.principal_id or OWNER_PRINCIPAL_ID,
+        )
         if existing is None:
             raise HTTPException(status_code=404, detail="Knowledge record not found")
         updated = existing.model_copy(
@@ -1115,6 +1126,7 @@ def create_app(
             updated, actor="owner" if auth.has_owner() else "system",
             workspace_id=request.state.workspace_id or OWNER_WORKSPACE_ID,
             actor_id=request.state.principal_id or OWNER_PRINCIPAL_ID,
+            principal_id=request.state.principal_id or OWNER_PRINCIPAL_ID,
         )
         if result is None:
             raise HTTPException(status_code=404, detail="Knowledge record not found")
@@ -1125,18 +1137,23 @@ def create_app(
         response_model=list[KnowledgeRevision],
     )
     def list_knowledge_revisions(
-        record_id: str,
+        record_id: str, request: Request,
         limit: Annotated[int, Query(ge=1, le=100)] = 100,
     ) -> list[KnowledgeRevision]:
-        revisions = store.list_revisions(record_id, limit=limit)
+        revisions = store.list_revisions(
+            record_id, limit=limit,
+            workspace_id=request.state.workspace_id or OWNER_WORKSPACE_ID,
+        )
         if not revisions:
             raise HTTPException(status_code=404, detail="Knowledge record or revision history not found")
         return revisions
 
     @app.delete("/v1/knowledge/{record_id}", status_code=204)
-    def delete_knowledge(record_id: str) -> Response:
+    def delete_knowledge(record_id: str, request: Request) -> Response:
         try:
-            deleted = store.delete(record_id)
+            deleted = store.delete(
+                record_id, workspace_id=request.state.workspace_id or OWNER_WORKSPACE_ID,
+            )
         except sqlite3.IntegrityError as exc:
             raise HTTPException(
                 status_code=409,
