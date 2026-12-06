@@ -126,6 +126,6 @@ The implementation contract is in [docs/WORKSPACE_ONBOARDING.md](../docs/WORKSPA
 - immediate authorization changes after suspension/revocation;
 - role-matrix, cross-workspace, migration-compatibility, and secret-exposure regression tests.
 
-This is a preparation artifact, not shipped functionality. The non-owner API deny gate, loopback-only boundary, and no-public-registration policy remain unchanged. Password recovery, MFA, remote hosting, and federation remain deferred.
+PR #40 now contains the first working 0.3c backend slice: versioned enrollment schema, hashed single-use invitations, atomic account creation, unique local handles, Owner-only invitation endpoints, and multi-principal login. Automated exact-head CI is pending. This is not yet full collaborative access: the non-owner `/v1/*` gate and loopback-only boundary remain active; role changes, suspension, member UI, and complete role-by-role negative coverage remain outstanding. Public registration, password recovery, MFA, remote hosting, and federation remain deferred.
 
 PR #39 is merged as `d0057ccf83a1ea3d7c641bdbfadd5c381a952804`; exact-main CI run [#47717483368](https://github.com/JoTalbot/humanity-os/actions/runs/47717483368) passed all quality steps.
