@@ -69,3 +69,11 @@ Work in coherent milestone batches. Run targeted checks during development and t
 - [ ] Populate authorship atomically from every store create path using explicit request principal/workspace context.
 - [ ] Enforce author-only personal-private visibility and workspace-scoped read/update/delete/search/export paths.
 - [ ] Pass cross-workspace and non-author negative tests before reconsidering the non-owner API denial.
+
+
+
+#### 0.3c validation — 2026-12-06
+
+- Exact-head code/test CI run [#47632279351](https://github.com/JoTalbot/humanity-os/actions/runs/47632279351) passed all 13 workflow steps, including 299 passing tests.
+- The automated axe workflow passed with incomplete aria-prohibited-attr checks on Notes and Memory Review; no claim of manual WCAG certification is made.
+- The next gate remains author/workspace context on every create/read/update/delete/search/export path plus cross-workspace negative tests. The temporary non-owner API denial stays enabled.
