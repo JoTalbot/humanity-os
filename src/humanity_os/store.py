@@ -13,6 +13,7 @@ from contextlib import closing
 from datetime import UTC, datetime
 from pathlib import Path
 
+from humanity_os.schema import OWNER_WORKSPACE_ID, run_schema_migrations
 from humanity_os.models import (
     ClaimNode,
     ClaimRelation,
@@ -660,19 +661,30 @@ class KnowledgeStore:
                     row["name"]
                     for row in connection.execute(f'PRAGMA table_info("{table}")').fetchall()
                 }
-                if table == "agent_runs":
-                    operational_columns = {"worker_id", "lease_expires_at"}
-                    if (
-                        not set(columns).issubset(actual_columns)
-                        or not actual_columns.issubset(set(columns) | operational_columns)
-                    ):
-                        raise ValueError(
-                            f"Unsupported {table} schema; update the workspace export version"
-                        )
-                elif actual_columns != set(columns):
+                operational_columns = (
+                    {"worker_id", "lease_expires_at"} if table == "agent_runs" else set()
+                )
+                allowed_columns = set(columns) | operational_columns | {"workspace_id"}
+                if (
+                    not set(columns).issubset(actual_columns)
+                    or not actual_columns.issubset(allowed_columns)
+                ):
                     raise ValueError(
                         f"Unsupported {table} schema; update the workspace export version"
                     )
+                if "workspace_id" in actual_columns:
+                    workspace_ids = {
+                        row["workspace_id"]
+                        for row in connection.execute(
+                            f'SELECT DISTINCT workspace_id FROM "{table}"'
+                        ).fetchall()
+                    }
+                    if workspace_ids - {OWNER_WORKSPACE_ID}:
+                        raise ValueError(
+                            "This export endpoint currently supports only the local "
+                            "owner workspace; select a workspace-specific export after "
+                            "collaborative authorization is enabled"
+                        )
                 primary_key_info = connection.execute(
                     f'PRAGMA table_info("{table}")'
                 ).fetchall()
@@ -1079,6 +1091,10 @@ class KnowledgeStore:
             knowledge = KnowledgeStore(temporary)
             ReasoningEngine(temporary, knowledge, graph)
 
+            with closing(sqlite3.connect(str(temporary))) as migration_connection:
+                migration_connection.row_factory = sqlite3.Row
+                run_schema_migrations(migration_connection)
+
             with closing(sqlite3.connect(str(temporary))) as connection:
                 connection.execute("PRAGMA foreign_keys = ON")
                 for table in table_names:
@@ -1088,12 +1104,10 @@ class KnowledgeStore:
                             f'PRAGMA table_info("{table}")'
                         ).fetchall()
                     ]
-                    if table == "agent_runs":
-                        columns = [
-                            column
-                            for column in columns
-                            if column not in {"worker_id", "lease_expires_at"}
-                        ]
+                    columns = [
+                        column for column in columns
+                        if column not in {"workspace_id", "worker_id", "lease_expires_at"}
+                    ]
                     if not columns:
                         raise ValueError(f"Workspace schema is missing table: {table}")
                     placeholders = ", ".join("?" for _ in columns)
