@@ -125,13 +125,27 @@ class AuthStore:
             raise ValueError("Owner password must contain at least 12 characters")
         password_hash = _password_hasher.hash(password)
         with self._connect() as connection:
+            now = datetime.now(UTC).isoformat()
             connection.execute(
                 """INSERT INTO owner_identity(id, password_hash, updated_at)
                    VALUES (1, ?, ?)
                    ON CONFLICT(id) DO UPDATE SET
                      password_hash = excluded.password_hash,
                      updated_at = excluded.updated_at""",
-                (password_hash, datetime.now(UTC).isoformat()),
+                (password_hash, now),
+            )
+            connection.execute(
+                """INSERT INTO principal_credentials(
+                       id, principal_id, credential_type, credential_hash,
+                       created_at, updated_at, revoked_at
+                   ) VALUES (
+                       'credential:local-owner:password', ?, 'password', ?, ?, ?, NULL
+                   )
+                   ON CONFLICT(principal_id, credential_type) DO UPDATE SET
+                       credential_hash = excluded.credential_hash,
+                       updated_at = excluded.updated_at,
+                       revoked_at = NULL""",
+                (OWNER_PRINCIPAL_ID, password_hash, now, now),
             )
             connection.execute("DELETE FROM auth_sessions")
         self.record_audit_event("owner_password_changed")
@@ -139,8 +153,18 @@ class AuthStore:
     def verify_owner_password(self, password: str) -> bool:
         with self._connect() as connection:
             row = connection.execute(
-                "SELECT password_hash FROM owner_identity WHERE id = 1"
+                """SELECT credential_hash AS password_hash
+                   FROM principal_credentials
+                   WHERE principal_id = ? AND credential_type = 'password'
+                     AND revoked_at IS NULL""",
+                (OWNER_PRINCIPAL_ID,),
             ).fetchone()
+            if row is None:
+                # Retain compatibility with a database that has not completed
+                # the principal-credential migration.
+                row = connection.execute(
+                    "SELECT password_hash FROM owner_identity WHERE id = 1"
+                ).fetchone()
         if row is None:
             return False
         try:
@@ -306,17 +330,39 @@ class AuthStore:
         with self._connect() as connection:
             connection.execute("BEGIN IMMEDIATE")
             row = connection.execute(
-                "SELECT password_hash FROM owner_identity WHERE id = 1"
+                """SELECT credential_hash AS password_hash
+                   FROM principal_credentials
+                   WHERE principal_id = ? AND credential_type = 'password'
+                     AND revoked_at IS NULL""",
+                (OWNER_PRINCIPAL_ID,),
             ).fetchone()
+            if row is None:
+                row = connection.execute(
+                    "SELECT password_hash FROM owner_identity WHERE id = 1"
+                ).fetchone()
             if row is None:
                 raise PermissionError("Owner password is not configured")
             try:
                 _password_hasher.verify(row["password_hash"], current_password)
             except (VerifyMismatchError, InvalidHashError) as exc:
                 raise PermissionError("Current password is incorrect") from exc
+            now = datetime.now(UTC).isoformat()
             connection.execute(
                 "UPDATE owner_identity SET password_hash = ?, updated_at = ? WHERE id = 1",
-                (new_hash, datetime.now(UTC).isoformat()),
+                (new_hash, now),
+            )
+            connection.execute(
+                """INSERT INTO principal_credentials(
+                       id, principal_id, credential_type, credential_hash,
+                       created_at, updated_at, revoked_at
+                   ) VALUES (
+                       'credential:local-owner:password', ?, 'password', ?, ?, ?, NULL
+                   )
+                   ON CONFLICT(principal_id, credential_type) DO UPDATE SET
+                       credential_hash = excluded.credential_hash,
+                       updated_at = excluded.updated_at,
+                       revoked_at = NULL""",
+                (OWNER_PRINCIPAL_ID, new_hash, now, now),
             )
             connection.execute("DELETE FROM auth_sessions")
         self.record_audit_event("owner_password_changed")
