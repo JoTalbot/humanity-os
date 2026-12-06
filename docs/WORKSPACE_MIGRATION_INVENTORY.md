@@ -95,3 +95,12 @@ The migration cannot be considered complete when only `/v1/knowledge` has a `wor
 10. Only after route/store enforcement passes, add owner-created, single-use, expiring invitations and membership administration. Keep loopback-only network restrictions; remote access also requires the separately approved recovery/MFA design.
 
 The five governance decisions are approved and recorded in `COLLABORATIVE_WORKSPACES.md`. Approval does not mean that later slices or remote access have shipped.
+
+
+## 6. API enforcement status — 2026-12-06
+
+- The ASGI middleware now maps authenticated `/v1/*` requests to workspace capabilities. Read, create, update, and delete are distinct capabilities; sensitive review endpoints use `memory:approve`, `conflicts:resolve`, `claims:assess`, and `evidence:review`; agent invocation uses `agents:invoke`.
+- `/auth/events` requires `workspace:manage`. The legacy bearer token is resolved to `principal:local-owner` and `workspace:local-owner` only.
+- **Fail-closed transitional boundary:** every non-owner principal is denied access to `/v1/*`, regardless of membership role or Reviewer grant. Existing stores still issue owner-wide queries and creation methods rely on the migration default workspace. This temporary denial prevents cross-workspace and personal-private disclosure while storage conversion remains incomplete.
+- Role and Reviewer-grant policy is tested directly in `WorkspaceAuthorizer`; HTTP tests verify the non-owner denial, no mutation on denied writes, owner access, audit-event restrictions, and bearer-token context.
+- Do not remove the non-owner gate until all resource stores and route workflows require an explicit workspace scope, record author attribution is persisted, personal-private access is author-only, and cross-workspace negative tests pass.
