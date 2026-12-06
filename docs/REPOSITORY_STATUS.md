@@ -127,3 +127,12 @@ The hidden knowledge-record identifier is intentionally excluded from programmat
 - Added an idempotency/backfill test covering knowledge records and immutable revision rows.
 - Important boundary: current resource creation workflows do not yet populate this registry with the request principal. New collaborator writes remain blocked by the existing non-owner API gate. The registry is a migration foundation, not a claim that author-aware access control is complete.
 - Next: thread explicit principal/workspace context into each store create path, populate authorship atomically with resource creation, then enforce author-only personal-private reads and workspace-scoped queries. Keep the non-owner gate until cross-workspace negative tests pass.
+
+
+
+## 0.3c authorship migration validation — 2026-12-06
+
+- Code/test commit: 57706ccc49efc393db123b7105e3fc2e005c8326.
+- Exact-head CI run [#47632279351](https://github.com/JoTalbot/humanity-os/actions/runs/47632279351) passed all 13 workflow steps: lint, JavaScript syntax, pytest (**299 passed**, one upstream Starlette/httpx deprecation warning), dependency audit, wheel/sdist build, distribution verification, clean-environment package smoke test, and automated axe browser audit.
+- The automated axe workflow passed. It reported incomplete checks for aria-prohibited-attr on Notes and Memory Review; these are not represented as zero-incomplete results or as manual WCAG conformance certification. Manual WCAG verification remains explicitly deferred.
+- Migration 5 backfills legacy authorship into the separate resource_authorship registry. The non-owner API gate remains active because new create paths and scoped query enforcement are not yet complete.
