@@ -246,3 +246,128 @@ class EnrollmentStore:
                     (now, workspace_id),
                 )
             return cursor.rowcount == 1
+
+
+# HTTP adapters are intentionally thin: all invitation state transitions live in
+# EnrollmentStore and remain transactionally enforced there.
+from fastapi import APIRouter, HTTPException, Request, Response
+from pydantic import BaseModel, ConfigDict, Field
+
+
+class InvitationCreateRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    role: str = Field(pattern="^(owner|admin|editor|reviewer|viewer)$")
+    lifetime_days: int = Field(default=7, ge=1, le=30)
+
+
+class InvitationAcceptRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    token: str = Field(min_length=32, max_length=256)
+    handle: str = Field(min_length=3, max_length=32)
+    display_name: str = Field(min_length=1, max_length=80)
+    password: str = Field(min_length=12, max_length=1024)
+
+
+class AccountLoginRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    handle: str = Field(min_length=3, max_length=32)
+    password: str = Field(min_length=1, max_length=1024)
+
+
+def build_enrollment_router(
+    enrollment: EnrollmentStore,
+    auth_store,
+    *,
+    session_cookie: str,
+    session_max_age: int,
+) -> APIRouter:
+    router = APIRouter()
+
+    def require_owner_session(request: Request) -> tuple[str, str]:
+        if not request.state.auth_session_token:
+            raise HTTPException(status_code=403, detail="Browser owner session required")
+        if request.state.workspace_role != "owner":
+            raise HTTPException(status_code=403, detail="Active workspace owner required")
+        return request.state.principal_id, request.state.workspace_id
+
+    @router.post("/auth/invitations", status_code=201)
+    def create_invitation(
+        payload: InvitationCreateRequest, request: Request
+    ) -> dict[str, str]:
+        actor_id, workspace_id = require_owner_session(request)
+        try:
+            return enrollment.create_invitation(
+                workspace_id, actor_id, payload.role,
+                lifetime=timedelta(days=payload.lifetime_days),
+            )
+        except PermissionError as exc:
+            raise HTTPException(status_code=403, detail=str(exc)) from exc
+        except EnrollmentError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+    @router.get("/auth/invitations")
+    def list_invitations(request: Request) -> dict:
+        actor_id, workspace_id = require_owner_session(request)
+        try:
+            return {"items": enrollment.list_invitations(workspace_id, actor_id)}
+        except PermissionError as exc:
+            raise HTTPException(status_code=403, detail=str(exc)) from exc
+
+    @router.delete("/auth/invitations/{invitation_id}")
+    def revoke_invitation(invitation_id: str, request: Request) -> dict[str, bool]:
+        actor_id, workspace_id = require_owner_session(request)
+        try:
+            revoked = enrollment.revoke_invitation(
+                invitation_id, workspace_id, actor_id
+            )
+        except PermissionError as exc:
+            raise HTTPException(status_code=403, detail=str(exc)) from exc
+        return {"revoked": revoked}
+
+    @router.post("/auth/invitations/accept", status_code=201)
+    def accept_invitation(payload: InvitationAcceptRequest) -> dict[str, str]:
+        try:
+            return enrollment.accept_invitation(
+                payload.token, payload.handle, payload.display_name, payload.password
+            )
+        except EnrollmentError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+    @router.post("/auth/login/account")
+    def login_account(
+        payload: AccountLoginRequest, request: Request, response: Response
+    ) -> dict[str, str]:
+        remote_host = request.client.host if request.client else "unknown"
+        ip_bucket = "ip:" + hashlib.sha256(remote_host.encode("utf-8")).hexdigest()
+        handle_bucket = "handle:" + hashlib.sha256(
+            payload.handle.strip().lower().encode("utf-8")
+        ).hexdigest()
+        buckets = (handle_bucket, ip_bucket)
+        retry_after = auth_store.consume_login_attempts(buckets)
+        if retry_after:
+            auth_store.record_audit_event("login_rate_limited", handle_bucket)
+            raise HTTPException(
+                status_code=429,
+                detail="Too many login attempts; try again later",
+                headers={"Retry-After": str(retry_after)},
+            )
+        principal_id = enrollment.verify_handle_password(payload.handle, payload.password)
+        if principal_id is None:
+            auth_store.record_audit_event("login_failed", handle_bucket)
+            raise HTTPException(status_code=401, detail="Invalid credentials")
+        for bucket in buckets:
+            auth_store.clear_login_failures(bucket)
+        auth_store.record_audit_event("login_succeeded", principal_id)
+        session_token, csrf_token = auth_store.create_session(principal_id)
+        response.set_cookie(
+            session_cookie,
+            session_token,
+            max_age=session_max_age,
+            httponly=True,
+            secure=request.url.scheme == "https",
+            samesite="strict",
+            path="/",
+        )
+        return {"authenticated": "true", "csrf_token": csrf_token}
+
+    return router
