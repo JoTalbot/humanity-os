@@ -135,3 +135,5 @@ The five governance decisions are approved and recorded in `COLLABORATIVE_WORKSP
 - Not yet enforced: reads, updates, deletes, search, context building, export, and cross-resource joins are not yet fully filtered by workspace and author. The non-owner /v1/* denial must remain until these paths are complete and negative tests pass.
 
 - The 0.3d write path now persists workspace_id in the underlying core domain rows as well as the authorship registry. New knowledge/revisions, documents/chunks/source metadata, memory proposals/items/events carry the same explicit workspace value, allowing existing same-workspace database triggers to validate parent/child relationships.
+
+- Code commit e1e779589c2591972bc4c38fe3e33a2b5237e386 passed lint, JavaScript syntax, 300 pytest tests, dependency audit, wheel/sdist build and verification, and clean-environment package smoke test in run #47633970054. The final axe browser audit was still in progress at documentation time; no final result is claimed here.
