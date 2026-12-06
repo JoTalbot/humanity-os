@@ -417,3 +417,58 @@ def test_new_knowledge_document_and_memory_resources_record_actual_authors(tmp_p
                WHERE resource_type = 'memory_events'"""
         ).fetchone()[0]
         assert event_count == 2
+
+
+def test_knowledge_store_scopes_reads_updates_deletes_and_private_visibility(tmp_path):
+    database = tmp_path / "knowledge-store-scope.sqlite3"
+    app = create_app(str(database))
+    store = app.state.knowledge_store
+    _add_member(database, "principal:other-member", "editor")
+
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO workspaces(
+                   id, slug, name, kind, privacy_mode, created_by_principal_id, created_at
+               ) VALUES (
+                   'workspace:isolated', 'isolated', 'Isolated', 'personal',
+                   'private', ?, '2026-12-06T00:00:00+00:00'
+               )""",
+            (OWNER_PRINCIPAL_ID,),
+        )
+        connection.execute(
+            """INSERT INTO workspace_memberships(
+                   id, workspace_id, principal_id, role, status, created_at
+               ) VALUES (
+                   'membership:owner:isolated', 'workspace:isolated', ?,
+                   'owner', 'active', '2026-12-06T00:00:00+00:00'
+               )""",
+            (OWNER_PRINCIPAL_ID,),
+        )
+
+    local_record = KnowledgeRecord(kind="claim", title="Local", content="Local-only")
+    isolated_record = KnowledgeRecord(kind="claim", title="Isolated", content="Other workspace")
+    store.create(local_record, workspace_id=OWNER_WORKSPACE_ID, actor_id=OWNER_PRINCIPAL_ID)
+    store.create(isolated_record, workspace_id="workspace:isolated", actor_id=OWNER_PRINCIPAL_ID)
+
+    assert [item.id for item in store.list(workspace_id=OWNER_WORKSPACE_ID)] == [local_record.id]
+    assert [item.id for item in store.list(workspace_id="workspace:isolated")] == [isolated_record.id]
+    assert store.get(isolated_record.id, workspace_id=OWNER_WORKSPACE_ID) is None
+    assert store.get(local_record.id, workspace_id="workspace:isolated") is None
+
+    # Personal-private records are visible only to their recorded human author.
+    assert store.get(
+        local_record.id, workspace_id=OWNER_WORKSPACE_ID,
+        principal_id="principal:other-member",
+    ) is None
+    assert store.get(
+        local_record.id, workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=OWNER_PRINCIPAL_ID,
+    ) is not None
+
+    changed = isolated_record.model_copy(update={"content": "Must not be changed"})
+    assert store.update(
+        changed, workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID
+    ) is None
+    assert store.get(isolated_record.id, workspace_id="workspace:isolated").content == "Other workspace"
+    assert store.delete(local_record.id, workspace_id="workspace:isolated") is False
+    assert store.get(local_record.id, workspace_id=OWNER_WORKSPACE_ID) is not None
