@@ -157,7 +157,7 @@ def _migration_002_principal_credentials(connection: sqlite3.Connection) -> None
         )
 
 
-def _migration_003_domain_workspace_ownership(connection: sqlite3.Connection) -> None:
+def _migration_003_domain_workspace_ownership(connection: sqlite3.Connection) -> bool:
     """Backfill every existing domain row into the owner's private workspace."""
     tables = (
         "knowledge",
@@ -240,6 +240,7 @@ def _migration_003_domain_workspace_ownership(connection: sqlite3.Connection) ->
         ("document_chunks", "document_id", "documents", "id", False),
         ("document_sources", "document_id", "documents", "id", False),
         ("memory_proposals", "source_document_id", "documents", "id", True),
+        ("memory_proposals", "source_chunk_id", "document_chunks", "id", True),
         ("memory_items", "proposal_id", "memory_proposals", "id", False),
         ("memory_items", "source_document_id", "documents", "id", True),
         ("memory_events", "proposal_id", "memory_proposals", "id", True),
