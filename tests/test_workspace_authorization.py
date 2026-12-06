@@ -139,13 +139,14 @@ def test_roles_have_only_their_declared_baseline_capabilities(tmp_path):
 def test_http_middleware_rejects_nonmembers_and_requires_workspace_selection(tmp_path):
     database = tmp_path / "workspace-http-context.sqlite3"
     app = create_app(str(database))
-    app.add_api_route(
-        "/test/workspace-context",
-        lambda request: {
+    async def workspace_context(request: Request):
+        return {
             "workspace_id": request.state.workspace_id,
             "role": request.state.workspace_role,
-        },
-        methods=["GET"],
+        }
+
+    app.add_api_route(
+        "/test/workspace-context", workspace_context, methods=["GET"]
     )
     client = TestClient(app, client=("127.0.0.1", 50000))
 
