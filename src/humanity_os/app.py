@@ -277,6 +277,24 @@ def create_app(
         )
         request.state.workspace_context = workspace_context
 
+        # The current storage adapters still contain legacy owner-wide query paths.
+        # Until every adapter applies workspace and author filters, fail closed for
+        # non-owner principals rather than exposing personal-private owner records.
+        if (
+            request.url.path.startswith("/v1/")
+            and workspace_context is not None
+            and principal_id != OWNER_PRINCIPAL_ID
+        ):
+            return JSONResponse(
+                status_code=403,
+                content={
+                    "detail": (
+                        "Collaborative data access is not enabled until all resource "
+                        "stores enforce workspace and personal-private author scope"
+                    )
+                },
+            )
+
         if request.url.path == "/auth/events" and workspace_context is not None:
             capability = "workspace:manage"
         elif request.url.path.startswith("/v1/") and workspace_context is not None:
