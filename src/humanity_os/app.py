@@ -916,21 +916,28 @@ def create_app(
 
     @app.get("/v1/documents")
     def list_documents(
+        request: Request,
         limit: Annotated[int, Query(ge=1, le=100)] = 50,
     ) -> dict[str, list[dict]]:
-        return {"items": documents.list(limit=limit)}
+        return {"items": documents.list(
+            limit=limit, workspace_id=request.state.workspace_id or OWNER_WORKSPACE_ID,
+        )}
 
     @app.get("/v1/documents/{document_id}")
-    def get_document(document_id: str) -> dict:
-        result = documents.get(document_id)
+    def get_document(document_id: str, request: Request) -> dict:
+        result = documents.get(
+            document_id, workspace_id=request.state.workspace_id or OWNER_WORKSPACE_ID,
+        )
         if result is None:
             raise HTTPException(status_code=404, detail="Document not found")
         return result
 
     @app.get("/v1/documents/{document_id}/source")
-    def get_document_source(document_id: str) -> Response:
+    def get_document_source(document_id: str, request: Request) -> Response:
         try:
-            source = documents.get_source_file(document_id)
+            source = documents.get_source_file(
+                document_id, workspace_id=request.state.workspace_id or OWNER_WORKSPACE_ID,
+            )
         except RuntimeError as exc:
             raise HTTPException(status_code=500, detail="Stored document source failed integrity validation") from exc
         if source is None:
@@ -949,12 +956,13 @@ def create_app(
 
     @app.delete("/v1/documents/{document_id}", status_code=204)
     def delete_document(
-        document_id: str,
+        document_id: str, request: Request,
         detach_memory_sources: Annotated[bool, Query()] = False,
     ) -> Response:
         try:
             deleted = documents.delete(
-                document_id, detach_memory_sources=detach_memory_sources
+                document_id, detach_memory_sources=detach_memory_sources,
+                workspace_id=request.state.workspace_id or OWNER_WORKSPACE_ID,
             )
         except ValueError as exc:
             raise HTTPException(status_code=409, detail=str(exc)) from exc
@@ -963,19 +971,23 @@ def create_app(
         return Response(status_code=204)
 
     @app.post("/v1/documents/search")
-    def search_documents(payload: DocumentSearch) -> dict[str, list[dict]]:
+    def search_documents(payload: DocumentSearch, request: Request) -> dict[str, list[dict]]:
         try:
-            return {"items": documents.search(payload.query, limit=payload.limit)}
+            return {"items": documents.search(
+                payload.query, limit=payload.limit,
+                workspace_id=request.state.workspace_id or OWNER_WORKSPACE_ID,
+            )}
         except ValueError as exc:
             raise HTTPException(status_code=422, detail=str(exc)) from exc
 
     @app.post("/v1/documents/context")
-    def prepare_document_context(payload: DocumentContextRequest) -> dict:
+    def prepare_document_context(payload: DocumentContextRequest, request: Request) -> dict:
         try:
             return documents.prepare_context(
                 payload.query,
                 passage_limit=payload.passage_limit,
                 max_context_chars=payload.max_context_chars,
+                workspace_id=request.state.workspace_id or OWNER_WORKSPACE_ID,
             )
         except ValueError as exc:
             raise HTTPException(status_code=422, detail=str(exc)) from exc
