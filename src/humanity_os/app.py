@@ -28,6 +28,7 @@ from humanity_os.answering import (
     SourceChangedDuringGeneration,
 )
 from humanity_os.auth import AuthStore
+from humanity_os.schema import run_schema_migrations
 from humanity_os.citation_verification import (
     CitationValidationRequest,
     CitationValidationResponse,
@@ -164,6 +165,11 @@ def create_app(
     claim_graph = ClaimGraphStore(store.database_path)
     claim_assessments = ClaimAssessmentStore(store.database_path)
     reasoning = ReasoningEngine(store.database_path, store, claim_graph, evidence_assessments)
+    # Every store has now initialized its tables. Apply coordinated domain migrations
+    # only after the complete catalog is present, so no partial tenant schema is exposed.
+    with sqlite3.connect(store.database_path, timeout=10) as migration_connection:
+        migration_connection.row_factory = sqlite3.Row
+        run_schema_migrations(migration_connection)
     independence = EvidenceIndependenceEngine(store)
     model_gateway = ModelGateway(model_provider)
     answer_service = DocumentAnswerService(documents, model_gateway)
