@@ -39,7 +39,8 @@ Work in coherent milestone batches. Run targeted checks during development and t
 
 ## 0.3 architecture baseline — 2026-12-06
 
-- Added [Collaborative Workspaces architecture proposal](COLLABORATIVE_WORKSPACES.md).
+- Added [Collaborative Workspaces architecture proposal](COLLABORATIVE_WORKSPACES.md) and the [workspace migration inventory](WORKSPACE_MIGRATION_INVENTORY.md), mapping the actual authentication boundary, 18 portable domain tables, route families, relationship constraints, and migration hazards.
 - It defines principal/workspace/membership boundaries, conservative roles and visibility, authorization invariants, an additive migration from the single-owner personal workspace, and the staged delivery slices.
 - This is a design baseline only. Multi-user identity, tenant-scoped authorization, invitations, and collaborative UI are not implemented yet.
 - Five product decisions are explicitly listed for owner approval before implementation. The conservative defaults are recommendations, not silently adopted policy.
+- The implementation inventory confirms that current sessions have no principal ID, the bearer token is shared, stores initialize schemas independently, and all knowledge/document/memory/agent/claim/evidence/reasoning routes need tenant scoping. No 0.3 runtime schema change has been made yet.
