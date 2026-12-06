@@ -185,6 +185,10 @@ def _migration_003_domain_workspace_ownership(connection: sqlite3.Connection) ->
             "SELECT name FROM sqlite_master WHERE type = 'table'"
         )
     }
+    # AuthStore is also used independently in tests and maintenance tools. Do not
+    # mark this migration complete until every store has initialized its tables.
+    if not set(tables).issubset(existing_tables):
+        return False
     migrated_tables: set[str] = set()
     for table in tables:
         if table not in existing_tables:
@@ -205,9 +209,6 @@ def _migration_003_domain_workspace_ownership(connection: sqlite3.Connection) ->
             f'ON "{table}"(workspace_id)'
         )
         migrated_tables.add(table)
-
-    if not migrated_tables:
-        raise RuntimeError("No domain tables were found for workspace ownership migration")
 
     for table in sorted(migrated_tables):
         trigger = f"validate_{table}_workspace_insert"
@@ -238,6 +239,7 @@ def _migration_003_domain_workspace_ownership(connection: sqlite3.Connection) ->
         ("evidence_assessments", "knowledge_id", "knowledge", "id", False),
         ("document_chunks", "document_id", "documents", "id", False),
         ("document_sources", "document_id", "documents", "id", False),
+        ("memory_proposals", "source_document_id", "documents", "id", True),
         ("memory_items", "proposal_id", "memory_proposals", "id", False),
         ("memory_items", "source_document_id", "documents", "id", True),
         ("memory_events", "proposal_id", "memory_proposals", "id", True),
@@ -311,7 +313,10 @@ def run_schema_migrations(connection: sqlite3.Connection) -> int:
             continue
         connection.execute("BEGIN IMMEDIATE")
         try:
-            migration(connection)
+            applied_now = migration(connection)
+            if applied_now is False:
+                connection.rollback()
+                break
             connection.execute(
                 "INSERT INTO schema_migrations(version, name, applied_at) VALUES (?, ?, ?)",
                 (version, name, datetime.now(UTC).isoformat()),
