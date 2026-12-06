@@ -258,7 +258,7 @@ class AuthStore:
             connection.execute(
                 "DELETE FROM auth_sessions WHERE expires_at <= ?", (now.isoformat(),)
             )
-        self.record_audit_event("session_created", "owner")
+        self.record_audit_event("session_created", principal_id)
         return token, csrf
 
     def resolve_session_principal(self, token: str) -> str | None:
