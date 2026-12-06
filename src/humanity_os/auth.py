@@ -153,10 +153,9 @@ class AuthStore:
     def verify_owner_password(self, password: str) -> bool:
         with self._connect() as connection:
             row = connection.execute(
-                """SELECT credential_hash AS password_hash
+                """SELECT credential_hash AS password_hash, revoked_at
                    FROM principal_credentials
-                   WHERE principal_id = ? AND credential_type = 'password'
-                     AND revoked_at IS NULL""",
+                   WHERE principal_id = ? AND credential_type = 'password'""",
                 (OWNER_PRINCIPAL_ID,),
             ).fetchone()
             if row is None:
@@ -165,6 +164,8 @@ class AuthStore:
                 row = connection.execute(
                     "SELECT password_hash FROM owner_identity WHERE id = 1"
                 ).fetchone()
+            elif row["revoked_at"] is not None:
+                return False
         if row is None:
             return False
         try:
@@ -330,16 +331,17 @@ class AuthStore:
         with self._connect() as connection:
             connection.execute("BEGIN IMMEDIATE")
             row = connection.execute(
-                """SELECT credential_hash AS password_hash
+                """SELECT credential_hash AS password_hash, revoked_at
                    FROM principal_credentials
-                   WHERE principal_id = ? AND credential_type = 'password'
-                     AND revoked_at IS NULL""",
+                   WHERE principal_id = ? AND credential_type = 'password'""",
                 (OWNER_PRINCIPAL_ID,),
             ).fetchone()
             if row is None:
                 row = connection.execute(
                     "SELECT password_hash FROM owner_identity WHERE id = 1"
                 ).fetchone()
+            elif row["revoked_at"] is not None:
+                raise PermissionError("Owner password is not configured")
             if row is None:
                 raise PermissionError("Owner password is not configured")
             try:
