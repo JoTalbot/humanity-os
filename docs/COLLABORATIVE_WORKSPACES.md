@@ -110,8 +110,8 @@ These decisions do not authorize federation, public publishing, public registrat
 
 ## 11. Delivery slices
 
-- **0.3a — identity and tenant schema**: <escape>COMPLETE FOUNDATION</escape> — principals, credentials, workspaces, memberships, additive migration, personal-workspace backfill, and ownership guards.
-- **0.3b — authorization service**: <escape>IN PROGRESS</escape> — membership resolution, role capability service, explicit Reviewer grants, and request workspace context exist. Route/store/query enforcement and exhaustive negative tests remain required before additional accounts can be enabled.
+- **0.3a — identity and tenant schema**: **FOUNDATION COMPLETE** — principals, credentials, workspaces, memberships, additive migration, personal-workspace backfill, and ownership guards.
+- **0.3b — authorization service**: **IN PROGRESS** — membership resolution, role capability service, explicit Reviewer grants, and request workspace context exist. Route/store/query enforcement and exhaustive negative tests remain required before additional accounts can be enabled.
 - **0.3c — invitations and membership administration**: expiring single-use invitations, role management, revocation, and audit.
 - **0.3d — collaborative workflows**: workspace knowledge, review queues, decisions, conflicts, and agent permissions.
 - **0.3e — UI and migration validation**: workspace switcher, member management, privacy labels, migration regression suite, and docs.
