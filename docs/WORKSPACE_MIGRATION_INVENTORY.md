@@ -4,17 +4,18 @@ Status: engineering inventory based on the current `main` implementation; no sch
 
 ## 1. Authentication and request identity
 
-Current implementation facts:
+Current implementation facts after the first 0.3a migration:
 
-- `src/humanity_os/auth.py` owns `owner_identity`, `auth_sessions`, `auth_login_limits`, and `auth_audit_events`.
-- `owner_identity` is a singleton row (`id = 1`) with one Argon2id password hash.
-- `auth_sessions` stores opaque token and CSRF digests, creation time, and expiry. It has no principal identifier.
-- Login throttling uses the shared `owner` bucket plus a hashed source-IP bucket.
-- Browser-session middleware sets `request.state.auth_session_token`; it does not resolve a principal object or workspace.
-- The optional `HUMANITY_OS_API_TOKEN` is one shared bearer credential. Bearer-authenticated requests do not carry a distinct human identity.
-- When the prototype is configured to permit unauthenticated local operation, the application can attribute writes to `system`; browser-session writes are generally attributed to `owner`.
-- Authentication audit events currently use an event type and free-form subject, not a principal/workspace foreign key.
-- The ASGI middleware enforces loopback-only access and currently authenticates all non-public routes globally. This boundary must remain in force; 0.3 does not enable remote access.
+- `src/humanity_os/auth.py` still owns the legacy `owner_identity` credential and login throttling, alongside opaque sessions and append-only authentication audit events.
+- `owner_identity` remains a singleton row (`id = 1`) with one Argon2id password hash. Its credential hash is preserved during migration; this first slice does not yet implement multiple human login accounts.
+- `auth_sessions` now has a nullable `principal_id` foreign key. Pre-migration sessions without an identity binding are revoked during the one-time migration; new browser sessions are created for an active principal.
+- `principals`, `workspaces`, `workspace_memberships`, `service_identities`, and `schema_migrations` are created by the central transactional migration runner in `src/humanity_os/schema.py`.
+- The existing owner is backfilled as `principal:local-owner`, with one private personal workspace (`workspace:local-owner`) and an active Owner membership. A database trigger prevents removal/demotion of the last active workspace owner.
+- Browser-session middleware exposes `request.state.principal_id`; `request.state.workspace_id` remains unset until workspace-aware routing and authorization are implemented.
+- Login throttling still uses the shared `owner` bucket plus a hashed source-IP bucket; account-specific throttling will be required when multiple login identities are introduced.
+- The optional `HUMANITY_OS_API_TOKEN` remains one shared bearer credential and does not identify a distinct human. It must not become a multi-user authorization bypass.
+- Authentication audit events still use an event type and free-form subject; actor/workspace attribution is a later migration that must preserve the portable export contract.
+- The ASGI middleware enforces loopback-only access. This boundary remains in force; 0.3 does not enable remote access.
 
 Consequences for 0.3:
 
@@ -76,17 +77,17 @@ The migration cannot be considered complete when only `/v1/knowledge` has a `wor
 - **Agent authority:** agent IDs and worker leases are not human identities. The initiating principal, workspace, allowed capabilities, and approval provenance must be stored separately.
 - **Service token:** the current shared bearer token is not multi-user authentication and must not bypass per-workspace authorization.
 
-## 5. Safe implementation order
+## 5. Safe implementation order and current progress
 
-1. Add a central schema-version registry and migration runner, without changing existing request behavior.
-2. Build catalog-driven migration fixtures from the exact supported current schemas and verify backups/restores.
-3. Add principals, workspace records, membership records, and explicit service identities in a new additive migration.
-4. Backfill exactly one personal workspace and owner principal for the existing singleton installation; retain credential hash where safe and revoke old sessions.
-5. Add workspace ownership to all domain tables, then enforce same-workspace relationships and indexes.
-6. Introduce a request principal object and a deny-by-default authorization service.
+1. **Done in the first 0.3a slice:** central schema-version registry and transactional migration runner in `schema.py`.
+2. **Done in the first 0.3a slice:** additive principals, workspaces, memberships, and service-identity tables; one private personal workspace and Owner membership are backfilled for the legacy owner.
+3. **Done in the first 0.3a slice:** session rows gain a principal reference; unbound legacy sessions are revoked; request middleware resolves the active principal; a database guard preserves the last active workspace owner.
+4. **Next:** build catalog-driven migration fixtures from exact supported legacy schemas and verify backup/restore behavior.
+5. Add `workspace_id` to every domain table, preserve IDs/history, and enforce same-workspace relationships and indexes.
+6. Introduce a deny-by-default authorization service and resolve workspace context from active membership on each request.
 7. Convert every route, store method, search, export, citation, and background task to require a scoped context.
 8. Add cross-workspace negative tests for every resource family before any invitation endpoint exists.
-9. Only after the previous steps pass, add invitation enrollment and membership administration.
-10. Keep loopback-only network restrictions. Remote access requires a separately approved deployment/security design.
+9. Only after the previous steps pass, add owner-created, single-use, expiring invitation enrollment and membership administration.
+10. Keep loopback-only network restrictions. Remote access requires a separately approved deployment/security design and account recovery/MFA design.
 
-No code migration should be merged until the owner has confirmed the enrollment, workspace creation, reviewer authority, personal-private visibility, and account recovery/MFA decisions in `COLLABORATIVE_WORKSPACES.md`.
+The five governance decisions are approved and recorded in `COLLABORATIVE_WORKSPACES.md`. Approval does not mean that later slices or remote access have shipped.
