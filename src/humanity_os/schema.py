@@ -229,6 +229,13 @@ def _migration_003_domain_workspace_ownership(connection: sqlite3.Connection) ->
                 )
                 BEGIN SELECT RAISE(ABORT, 'unknown workspace_id'); END'''
         )
+        trigger = f"immutable_{table}_workspace_id"
+        connection.execute(
+            f'''CREATE TRIGGER IF NOT EXISTS "{trigger}"
+                BEFORE UPDATE OF workspace_id ON "{table}"
+                WHEN NEW.workspace_id != OLD.workspace_id
+                BEGIN SELECT RAISE(ABORT, 'workspace ownership changes require a controlled migration'); END'''
+        )
 
     connection.execute(
         """CREATE TRIGGER IF NOT EXISTS workspaces_no_delete
