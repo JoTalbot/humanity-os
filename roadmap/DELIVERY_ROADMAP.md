@@ -48,3 +48,12 @@ Work in coherent milestone batches. Run targeted checks during development and t
 - This is still not complete multi-user support. Every route/store/search/export/citation/background operation must consume the resolved workspace and capability context; author-only personal-private visibility, multi-account login, invitations, and collaborative UI remain unfinished.
 - Loopback-only access remains enforced. The shared bearer token has no human principal or workspace context and must not be used as a multi-user authorization path.
 - Authorization/capability CI runs [#47630530923](https://github.com/JoTalbot/humanity-os/actions/runs/47630530923) and [#47630641577](https://github.com/JoTalbot/humanity-os/actions/runs/47630641577) passed all 13 steps, including tests, dependency audit, package verification, smoke test, and automated axe WCAG 2.2 A/AA audit.
+
+
+### 0.3b API authorization boundary — 2026-12-06
+
+- Added route-level capability enforcement for authenticated API requests, with dedicated permissions for memory approval, conflict resolution, claim/evidence review, and agent invocation.
+- The legacy bearer token resolves only to the local owner principal/workspace; authentication audit events require Owner/Admin.
+- A temporary non-owner deny gate protects personal-private records because store-level workspace and author filters are not complete. This gate is an intentional safety control, not collaborative-access completion.
+- Tests cover role denial, denied-write side effects, owner access, audit-log access, and legacy bearer context. The exact-head CI run was still completing package smoke and automated accessibility checks at the time of the status entry.
+- Remaining 0.3b work: persist per-record author attribution, pass explicit workspace scope through every store and derived workflow, implement author-only private visibility, and add cross-workspace negative tests. Only then may the non-owner gate be reconsidered.
