@@ -10,6 +10,12 @@ from datetime import UTC, datetime
 from pathlib import Path
 from uuid import uuid4
 
+from humanity_os.schema import (
+    OWNER_PRINCIPAL_ID,
+    OWNER_WORKSPACE_ID,
+    record_resource_authorship,
+)
+
 
 class MemoryStore:
     """Proposals never become memory without a separate approval operation."""
@@ -97,15 +103,24 @@ class MemoryStore:
         proposal_id: str | None = None,
         memory_id: str | None = None,
         occurred_at: str,
+        workspace_id: str = OWNER_WORKSPACE_ID,
+        actor_kind: str = "system",
+        actor_id: str | None = None,
     ) -> None:
+        event_id = str(uuid4())
         connection.execute(
             """INSERT INTO memory_events(
                 id, proposal_id, memory_id, event_type, actor, occurred_at, details
             ) VALUES (?, ?, ?, ?, ?, ?, ?)""",
             (
-                str(uuid4()), proposal_id, memory_id, event_type, actor,
+                event_id, proposal_id, memory_id, event_type, actor,
                 occurred_at, json.dumps(details, ensure_ascii=False, sort_keys=True),
             ),
+        )
+        record_resource_authorship(
+            connection, resource_type="memory_events", resource_id=event_id,
+            workspace_id=workspace_id, actor_kind=actor_kind, actor_id=actor_id,
+            created_at=occurred_at,
         )
 
     def create_proposal(
@@ -118,6 +133,9 @@ class MemoryStore:
         source_chunk_id: str | None = None,
         actor: str = "owner",
         connection: sqlite3.Connection | None = None,
+        workspace_id: str = OWNER_WORKSPACE_ID,
+        actor_id: str | None = OWNER_PRINCIPAL_ID,
+        actor_kind: str = "human",
     ) -> dict:
         """Create a pending proposal and attribute it to its actual initiator.
 
@@ -140,6 +158,7 @@ class MemoryStore:
                 source_document_id=source_document_id,
                 source_chunk_id=source_chunk_id,
                 actor=actor,
+                workspace_id=workspace_id, actor_id=actor_id, actor_kind=actor_kind,
             )
         with self._connect() as active_connection:
             return self._create_proposal(
@@ -150,6 +169,7 @@ class MemoryStore:
                 source_document_id=source_document_id,
                 source_chunk_id=source_chunk_id,
                 actor=actor,
+                workspace_id=workspace_id, actor_id=actor_id, actor_kind=actor_kind,
             )
 
     def _create_proposal(
@@ -162,6 +182,9 @@ class MemoryStore:
         source_document_id: str | None,
         source_chunk_id: str | None,
         actor: str,
+        workspace_id: str,
+        actor_id: str | None,
+        actor_kind: str,
     ) -> dict:
         proposal_id = str(uuid4())
         created_at = datetime.now(UTC).isoformat()
@@ -183,6 +206,11 @@ class MemoryStore:
                 source_chunk_id, created_at,
             ),
         )
+        record_resource_authorship(
+            connection, resource_type="memory_proposals", resource_id=proposal_id,
+            workspace_id=workspace_id, actor_kind=actor_kind, actor_id=actor_id,
+            created_at=created_at,
+        )
         self._event(
             connection,
             event_type="proposal_created",
@@ -190,6 +218,7 @@ class MemoryStore:
             details={"status": "pending_review"},
             proposal_id=proposal_id,
             occurred_at=created_at,
+            workspace_id=workspace_id, actor_kind=actor_kind, actor_id=actor_id,
         )
         row = connection.execute(
             "SELECT * FROM memory_proposals WHERE id = ?", (proposal_id,)
@@ -257,7 +286,11 @@ class MemoryStore:
     def list_proposals(self, status: str | None = None, limit: int = 50) -> list[dict]:
         return self.list_proposals_page(status=status, limit=limit)["items"]
 
-    def approve(self, proposal_id: str) -> dict:
+    def approve(
+        self, proposal_id: str, *,
+        workspace_id: str = OWNER_WORKSPACE_ID,
+        actor_id: str = OWNER_PRINCIPAL_ID,
+    ) -> dict:
         approved_at = datetime.now(UTC).isoformat()
         with self._connect() as connection:
             proposal = connection.execute(
@@ -288,6 +321,11 @@ class MemoryStore:
                    reviewed_at = ?, approved_memory_id = ? WHERE id = ?""",
                 (approved_at, memory_id, proposal_id),
             )
+            record_resource_authorship(
+                connection, resource_type="memory_items", resource_id=memory_id,
+                workspace_id=workspace_id, actor_kind="human", actor_id=actor_id,
+                created_at=approved_at,
+            )
             self._event(
                 connection,
                 event_type="proposal_approved",
@@ -296,10 +334,15 @@ class MemoryStore:
                 proposal_id=proposal_id,
                 memory_id=memory_id,
                 occurred_at=approved_at,
+                workspace_id=workspace_id, actor_kind="human", actor_id=actor_id,
             )
         return self.get_memory(memory_id)
 
-    def reject(self, proposal_id: str) -> dict:
+    def reject(
+        self, proposal_id: str, *,
+        workspace_id: str = OWNER_WORKSPACE_ID,
+        actor_id: str = OWNER_PRINCIPAL_ID,
+    ) -> dict:
         rejected_at = datetime.now(UTC).isoformat()
         with self._connect() as connection:
             proposal = connection.execute(
@@ -321,6 +364,7 @@ class MemoryStore:
                 details={"status": "rejected"},
                 proposal_id=proposal_id,
                 occurred_at=rejected_at,
+                workspace_id=workspace_id, actor_kind="human", actor_id=actor_id,
             )
         return self.get_proposal(proposal_id)
 
@@ -363,7 +407,11 @@ class MemoryStore:
     def list_memories(self, status: str | None = None, limit: int = 50) -> list[dict]:
         return self.list_memories_page(status=status, limit=limit)["items"]
 
-    def set_archived(self, memory_id: str, archived: bool) -> dict | None:
+    def set_archived(
+        self, memory_id: str, archived: bool, *,
+        workspace_id: str = OWNER_WORKSPACE_ID,
+        actor_id: str = OWNER_PRINCIPAL_ID,
+    ) -> dict | None:
         occurred_at = datetime.now(UTC).isoformat()
         target = "archived" if archived else "active"
         with self._connect() as connection:
@@ -385,6 +433,7 @@ class MemoryStore:
                 details={"status": target},
                 memory_id=memory_id,
                 occurred_at=occurred_at,
+                workspace_id=workspace_id, actor_kind="human", actor_id=actor_id,
             )
         return self.get_memory(memory_id)
 
