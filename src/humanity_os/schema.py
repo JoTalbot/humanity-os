@@ -453,10 +453,12 @@ def _migration_005_resource_authorship(connection: sqlite3.Connection) -> bool |
 
     migrated_at = datetime.now(UTC).isoformat()
     for table in tables:
-        resource_id = (
-            "record_id || ':' || CAST(revision AS TEXT)"
-            if table == "knowledge_revisions" else "id"
-        )
+        if table == "knowledge_revisions":
+            resource_id = "record_id || ':' || CAST(revision AS TEXT)"
+        elif table == "document_sources":
+            resource_id = "document_id"
+        else:
+            resource_id = "id"
         connection.execute(
             f'''INSERT OR IGNORE INTO resource_authorship(
                     resource_type, resource_id, workspace_id, actor_kind,
