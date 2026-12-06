@@ -77,3 +77,16 @@ Work in coherent milestone batches. Run targeted checks during development and t
 - Exact-head code/test CI run [#47632279351](https://github.com/JoTalbot/humanity-os/actions/runs/47632279351) passed all 13 workflow steps, including 299 passing tests.
 - The automated axe workflow passed with incomplete aria-prohibited-attr checks on Notes and Memory Review; no claim of manual WCAG certification is made.
 - The next gate remains author/workspace context on every create/read/update/delete/search/export path plus cross-workspace negative tests. The temporary non-owner API denial stays enabled.
+
+
+#### 0.3d — Atomic authorship writes (in progress)
+
+- [x] Add a transaction-scoped authorship metadata writer.
+- [x] Attribute KnowledgeStore creates and immutable revision snapshots.
+- [x] Attribute text/binary documents, chunks, and original-source metadata.
+- [x] Attribute memory proposals, approved items, and lifecycle events.
+- [x] Pass explicit request principal/workspace into core HTTP create and review operations.
+- [x] Test authorship rows for knowledge revisions, documents/chunks, proposals, approved memories, and memory events.
+- [ ] Add workspace/author filtering to all reads, updates, deletes, search, context building, and exports.
+- [ ] Verify dependent document-memory links and event histories cannot cross workspace boundaries.
+- [ ] Pass cross-workspace and non-author private-resource negative tests before relaxing the non-owner API gate.
