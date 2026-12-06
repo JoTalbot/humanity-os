@@ -109,3 +109,6 @@ Work in coherent milestone batches. Run targeted checks during development and t
 - [ ] Complete cross-workspace and non-author negative tests before changing the non-owner API gate.
 
 - Latest exact-head CI run for this tranche: [#47634607152](https://github.com/JoTalbot/humanity-os/actions/runs/47634607152), pending at documentation time.
+
+
+- Compatibility follow-up: initial CI run [#47634607152](https://github.com/JoTalbot/humanity-os/actions/runs/47634607152) exposed four legacy portable-import test failures because the new store defaults assumed the local workspace ID. The HTTP routes continue to pass workspace explicitly; legacy direct store calls now retain an unscoped compatibility default, and revision writes inherit the imported row's workspace. Corrective code commit: `eef36afcce9e1cb06ae2d94d0c02121aafa11e33`. Exact-head CI run [#47634869541](https://github.com/JoTalbot/humanity-os/actions/runs/47634869541) is in progress; its test result is not yet known.
