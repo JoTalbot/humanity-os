@@ -47,4 +47,4 @@ Work in coherent milestone batches. Run targeted checks during development and t
 - Added deny-by-default membership resolution, role capability checks, explicit Reviewer grants, and per-request workspace context in ASGI middleware.
 - This is still not complete multi-user support. Every route/store/search/export/citation/background operation must consume the resolved workspace and capability context; author-only personal-private visibility, multi-account login, invitations, and collaborative UI remain unfinished.
 - Loopback-only access remains enforced. The shared bearer token has no human principal or workspace context and must not be used as a multi-user authorization path.
-- Exact-head CI for the authorization/capability batch is tracked in [run #47630300520](https://github.com/JoTalbot/humanity-os/actions/runs/47630300520).
+- Authorization/capability CI rerun [#47630530923](https://github.com/JoTalbot/humanity-os/actions/runs/47630530923) has passed lint, JavaScript syntax, and pytest; package/security/axe checks are still completing.
