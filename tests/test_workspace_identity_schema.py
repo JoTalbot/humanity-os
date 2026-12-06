@@ -45,7 +45,8 @@ def test_identity_workspace_migration_bootstraps_local_owner_and_is_idempotent(t
     }
     assert dict(membership) == {"role": "owner", "status": "active"}
     assert [(row["version"], row["name"]) for row in migrations] == [
-        (1, "identity_and_workspace_primitives")
+        (1, "identity_and_workspace_primitives"),
+        (2, "principal_scoped_credentials"),
     ]
 
     token, _ = auth.create_session()
@@ -105,6 +106,16 @@ def test_migration_preserves_owner_credential_and_revokes_unbound_legacy_session
     )
     assert session_count == 0
     assert "principal_id" in columns
+    with sqlite3.connect(database) as connection:
+        credential = connection.execute(
+            """SELECT principal_id, credential_type, credential_hash
+               FROM principal_credentials"""
+        ).fetchone()
+    assert credential == (
+        OWNER_PRINCIPAL_ID,
+        "password",
+        "existing-argon2-hash",
+    )
 
 
 def test_browser_session_is_bound_to_an_active_principal(tmp_path):
@@ -177,3 +188,43 @@ def test_authenticated_request_carries_resolved_principal_context(tmp_path):
         "principal_id": OWNER_PRINCIPAL_ID,
         "workspace_id": None,
     }
+
+
+
+def test_owner_password_rotation_updates_principal_credential_atomically(tmp_path):
+    database = tmp_path / "credential-rotation.sqlite3"
+    auth = AuthStore(database)
+    auth.set_owner_password("original sufficiently long password")
+    token, _ = auth.create_session()
+
+    with sqlite3.connect(database) as connection:
+        before = connection.execute(
+            """SELECT credential_hash FROM principal_credentials
+               WHERE principal_id = ? AND credential_type = 'password'""",
+            (OWNER_PRINCIPAL_ID,),
+        ).fetchone()[0]
+        mirrored = connection.execute(
+            "SELECT password_hash FROM owner_identity WHERE id = 1"
+        ).fetchone()[0]
+    assert before == mirrored
+    assert auth.verify_owner_password("original sufficiently long password") is True
+
+    auth.change_owner_password(
+        "original sufficiently long password",
+        "replacement sufficiently long password",
+    )
+
+    with sqlite3.connect(database) as connection:
+        after = connection.execute(
+            """SELECT credential_hash FROM principal_credentials
+               WHERE principal_id = ? AND credential_type = 'password'""",
+            (OWNER_PRINCIPAL_ID,),
+        ).fetchone()[0]
+        mirrored = connection.execute(
+            "SELECT password_hash FROM owner_identity WHERE id = 1"
+        ).fetchone()[0]
+    assert after == mirrored
+    assert after != before
+    assert auth.verify_owner_password("original sufficiently long password") is False
+    assert auth.verify_owner_password("replacement sufficiently long password") is True
+    assert auth.validate_session(token) is False
