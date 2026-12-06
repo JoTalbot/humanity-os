@@ -1,0 +1,92 @@
+# 0.3 Workspace Migration Inventory
+
+Status: engineering inventory based on the current `main` implementation; no schema or runtime behavior is changed by this document.
+
+## 1. Authentication and request identity
+
+Current implementation facts:
+
+- `src/humanity_os/auth.py` owns `owner_identity`, `auth_sessions`, `auth_login_limits`, and `auth_audit_events`.
+- `owner_identity` is a singleton row (`id = 1`) with one Argon2id password hash.
+- `auth_sessions` stores opaque token and CSRF digests, creation time, and expiry. It has no principal identifier.
+- Login throttling uses the shared `owner` bucket plus a hashed source-IP bucket.
+- Browser-session middleware sets `request.state.auth_session_token`; it does not resolve a principal object or workspace.
+- The optional `HUMANITY_OS_API_TOKEN` is one shared bearer credential. Bearer-authenticated requests do not carry a distinct human identity.
+- When the prototype is configured to permit unauthenticated local operation, the application can attribute writes to `system`; browser-session writes are generally attributed to `owner`.
+- Authentication audit events currently use an event type and free-form subject, not a principal/workspace foreign key.
+- The ASGI middleware enforces loopback-only access and currently authenticates all non-public routes globally. This boundary must remain in force; 0.3 does not enable remote access.
+
+Consequences for 0.3:
+
+1. Authentication must resolve a stable principal ID before workspace authorization runs.
+2. Session rows need a principal reference and revocation must be checked against current membership on every request.
+3. A shared bearer token cannot safely represent several humans. It must remain a single explicitly scoped service credential or be retired from human-facing multi-user flows; it must never silently impersonate an arbitrary member.
+4. Login throttling must be keyed by the actual account/principal as well as the existing privacy-preserving source bucket.
+5. Audit events need a stable actor reference and optional workspace context, while preserving historical event rows and their original meaning.
+6. CLI maintenance and background agents need explicit service/worker identities, not a fabricated human principal.
+
+## 2. Workspace-scoped data tables
+
+The current portable export schema 1.5.0 identifies the following domain tables. They are all candidates for explicit workspace ownership unless a later design gives a specific table a different ownership model.
+
+| Store/module | Tables | Important relationships / constraints |
+|---|---|---|
+| `store.py` | `knowledge`, `knowledge_revisions`, `decisions`, `knowledge_conflicts`, `evidence_assessments` | Revisions refer to a knowledge record by `record_id`; conflicts connect two knowledge IDs; evidence assessments refer to knowledge IDs. Revisions, decisions, and evidence assessments are append-only/immutable by trigger. |
+| `documents.py` | `documents`, `document_chunks`, `document_sources` | Chunks and source binaries belong to a document; child rows cascade on document deletion. Content hashes are unique in the current database, which must be reviewed before becoming workspace-local uniqueness. |
+| `memory.py` | `memory_proposals`, `memory_items`, `memory_events` | Items reference proposals; events reference proposals and/or memory items; event history is append-only. Proposals and approved memory have document/chunk source references. |
+| `agent_runtime.py` | `agent_runs`, `agent_events` | Events reference runs; run leases and worker IDs are operational state. A run must record both its initiating principal and workspace, while worker identity remains a separate service identity. |
+| `claim_graph.py` | `claims`, `claim_relations` | Claims reference knowledge; relations connect claims. Both tables are append-only. Cross-workspace links must be rejected at the database/service boundary. |
+| `claim_assessments.py` | `claim_assessments` | Assessments reference claims and are append-only. |
+| `reasoning.py` | `reasoning_runs` | Immutable derived reports must be scoped to the workspace and source snapshot used to create them. |
+
+Authentication-only tables currently outside the portable domain export:
+
+- `owner_identity` — singleton credential record.
+- `auth_sessions` — opaque session and CSRF digests.
+- `auth_login_limits` — throttling buckets.
+- `auth_audit_events` — append-only security event history.
+
+The exact set and columns above must be reconciled against the actual SQLite catalog on every supported legacy schema before a migration is released. The portable export's table list is not a substitute for catalog inspection: operational tables and newer extension tables may not be part of that export.
+
+## 3. API surface requiring workspace scoping
+
+The current `app.py` exposes global authenticated route families for:
+
+- authentication and session management;
+- decisions and conflicts;
+- claims, claim relations, claim assessments, and reasoning runs;
+- evidence assessments and evidence-independence reports;
+- memory proposals, approvals/rejections, memory items, lifecycle events;
+- document ingestion, document listing, source retrieval, deletion, search, and context preparation;
+- agent discovery, tools, invocation, runs, and events;
+- model capability/generation and document-answer workflows;
+- knowledge CRUD, search, revisions, exports, and full workspace export.
+
+The migration cannot be considered complete when only `/v1/knowledge` has a `workspace_id`. Every route above must either resolve a validated workspace scope or be explicitly classified as global infrastructure/identity administration. Background operations, citation resolution, pagination cursors, exports, and source downloads require the same scope.
+
+## 4. Data model hazards to resolve during implementation
+
+- **JSON payload duplication:** several domain tables store a complete Pydantic payload in a `payload` column. Any workspace migration must keep the relational `workspace_id` authoritative and ensure serialized payload fields cannot override it.
+- **Uniqueness scope:** current global unique constraints (for example document content hashes and memory content hashes) may reveal that another workspace already has the same content. Decide which constraints should be global integrity constraints and which should become `UNIQUE(workspace_id, ...)`.
+- **Cross-table integrity:** SQLite composite foreign keys require matching unique parent keys. Same-workspace ownership for knowledge/revision, document/chunk/source, proposal/memory/event, claim/relation/assessment, conflict endpoints, and agent run/event edges needs explicit composite-key design or transactionally enforced service constraints backed by negative tests.
+- **Immutable history:** adding ownership must not rewrite, delete, or regenerate existing revision/event rows. Migration metadata must be separate from the immutable domain event history.
+- **Append-only triggers:** existing triggers reject update/delete on several tables. The migration must be designed around additive columns/table rebuilds with foreign keys safely disabled only within a controlled transaction when SQLite requires it, followed by `foreign_key_check`.
+- **Store initialization:** stores initialize tables independently and some use local additive `ALTER TABLE` migrations. A central schema migration/version mechanism is required before coordinating multi-table tenant migration; otherwise application startup can expose a partially upgraded schema.
+- **Workspace export/import:** the portable schema currently exports workspace data but excludes owner credentials and live sessions. A future multi-workspace export must state whether it exports one workspace or all workspaces and must never silently bundle unrelated workspaces.
+- **Agent authority:** agent IDs and worker leases are not human identities. The initiating principal, workspace, allowed capabilities, and approval provenance must be stored separately.
+- **Service token:** the current shared bearer token is not multi-user authentication and must not bypass per-workspace authorization.
+
+## 5. Safe implementation order
+
+1. Add a central schema-version registry and migration runner, without changing existing request behavior.
+2. Build catalog-driven migration fixtures from the exact supported current schemas and verify backups/restores.
+3. Add principals, workspace records, membership records, and explicit service identities in a new additive migration.
+4. Backfill exactly one personal workspace and owner principal for the existing singleton installation; retain credential hash where safe and revoke old sessions.
+5. Add workspace ownership to all domain tables, then enforce same-workspace relationships and indexes.
+6. Introduce a request principal object and a deny-by-default authorization service.
+7. Convert every route, store method, search, export, citation, and background task to require a scoped context.
+8. Add cross-workspace negative tests for every resource family before any invitation endpoint exists.
+9. Only after the previous steps pass, add invitation enrollment and membership administration.
+10. Keep loopback-only network restrictions. Remote access requires a separately approved deployment/security design.
+
+No code migration should be merged until the owner has confirmed the enrollment, workspace creation, reviewer authority, personal-private visibility, and account recovery/MFA decisions in `COLLABORATIVE_WORKSPACES.md`.
