@@ -96,15 +96,17 @@ SQLite migration must run transactionally where supported, be safe to retry, and
 - API tests exercise every endpoint as owner, admin, editor, reviewer, viewer, non-member, suspended member, and revoked member.
 - UI tests are supplementary; server-side authorization tests are mandatory.
 
-## 10. Decisions still required before implementation
+## 10. Approved product and governance decisions
 
-1. **Enrollment model**: owner-created invitations only, invitation links with expiry, or an external identity provider. Default recommendation: owner-created, single-use, expiring invitations; no public registration.
-2. **Workspace creation**: allow any existing principal to create a workspace, or require an invitation/administrator grant. Default recommendation: allow local authenticated principals to create private workspaces, with quotas.
-3. **Reviewer policy**: allow reviewers to approve memory and resolve conflicts, or require an owner/admin for selected high-impact actions. Default recommendation: workspace policy explicitly grants each approval capability; ownership changes and deletion remain owner-only.
-4. **Personal workspace visibility**: whether admins may inspect private personal records. Default recommendation: no; personal-private content remains visible only to its author unless explicitly shared.
-5. **Account recovery and MFA**: define separately before any remote or hosted deployment.
+The owner approved the following defaults on 2026-12-06. They are binding implementation constraints for 0.3:
 
-These are product/governance decisions, not implementation details to silently infer. The implementation should begin with the conservative defaults above only after the owner approves or revises them.
+1. **Enrollment**: only workspace owners create invitations. Each invitation is single-use and expires. Public self-registration is disabled.
+2. **Workspace creation**: any authenticated principal may create a private workspace, subject to quotas. Workspace creation does not publish or share its contents.
+3. **Reviewer authority**: Reviewer capabilities are granted explicitly by workspace policy. High-impact actions remain restricted to Owner/Admin; a Reviewer role alone does not imply approval or destructive authority.
+4. **Personal-private visibility**: personal-private records are visible only to their author by default. Owners and administrators do not receive implicit inspection access; access requires an explicit policy grant.
+5. **Recovery and MFA**: account recovery and MFA are a separate design decision required before any remote or hosted deployment. Remote access remains disabled.
+
+These decisions do not authorize federation, public publishing, public registration, or remote hosting. Quota values, recovery mechanics, and MFA methods remain implementation/design details to settle before their respective features ship.
 
 ## 11. Delivery slices
 
