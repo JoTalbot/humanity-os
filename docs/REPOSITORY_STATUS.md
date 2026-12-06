@@ -6,7 +6,7 @@
 - PR #35 was squash-merged into `main`: [merge commit e88da3c7f9a31c1ed753b617c0712920784339b6](https://github.com/JoTalbot/humanity-os/commit/e88da3c7f9a31c1ed753b617c0712920784339b6).
 - The integration includes isolated PDF/DOCX ingestion, opt-in OCR pipeline, source lifecycle, authentication/session controls, AGPL licensing, and the WCAG 2.2 AA accessibility target.
 - Follow-up commits added the packaged AGPL license notice and UI legal footer, plus an end-to-end assertion for the legal notice.
-- Branch cleanup deleted all 20 non-main branches; the current branch query confirms exactly one branch remains: `main`.
+- Historical branch-cleanup note: the repository previously had only `main`; subsequent Dependabot branches were created and are tracked in the refreshed branch inventory below.
 - Latest code commit with a successful exact-HEAD CI run: `0d880361e757215ca05a16b587307f1a0c5ac444`; run [#47572748658](https://github.com/JoTalbot/humanity-os/actions/runs/47572748658) passed.
 
 ## Owner decisions
@@ -48,7 +48,7 @@ Manual WCAG verification, real-world OCR evaluation, clean-machine restore/crash
 ## Post-release development — 2026-12-06
 
 - Release `v0.1.0` is published and verified; the Release workflow and CI both passed on `89187ec43dcde39bbd0adf9373f5dd06c2c2effe`.
-- The repository remains public, with `main` as the only branch, no open PRs, and no open issues at the latest repository check.
+- The repository remains public. Current branch and PR state is recorded in the refreshed inventory below; older statements in this file are historical snapshots, not live state.
 - The next product increment improves the local Notes workspace with API-backed cursor pagination (30 records per page), previous/next navigation, and search-reset behavior. Pagination uses the existing opaque server cursor and does not fetch the full knowledge store into the browser.
 - Owner-deferred work remains deferred: independent security review, manual WCAG verification, representative OCR evaluation, and clean-machine encrypted-backup restore/crash-recovery exercise.
 - Release `v0.1.0` is complete; this post-release increment is ongoing product development, not a claim that the overall platform is finished.
@@ -83,3 +83,11 @@ The hidden knowledge-record identifier is intentionally excluded from programmat
 - The repository issue/PR search returned no open items in this check. The three stale Dependabot branches remain present; branch deletion was not performed in this batch.
 - The 0.3 collaborative-workspace architecture proposal is now documented in `docs/COLLABORATIVE_WORKSPACES.md`. It is design-only and explicitly records the decisions that need owner approval before multi-user implementation.
 - Owner-deferred manual WCAG verification, independent security review, representative OCR evaluation, and clean-machine restore/crash-recovery exercise remain outside current development gates.
+
+
+## 0.3 implementation inventory — 2026-12-06
+
+- Added [WORKSPACE_MIGRATION_INVENTORY.md](WORKSPACE_MIGRATION_INVENTORY.md), mapping the current singleton owner authentication, principal-less sessions, shared bearer token, independent store initialization, domain tables, route families, relationship constraints, and migration hazards.
+- Added a link from [COLLABORATIVE_WORKSPACES.md](COLLABORATIVE_WORKSPACES.md) to the implementation inventory.
+- The inventory identifies 18 tables in the current portable domain export plus four authentication/operational tables outside that export. It is a source-code inventory, not a claim that a workspace-aware schema exists.
+- No application schema, authentication behavior, or API route was changed in this batch. Multi-user implementation remains blocked on the five explicit product/governance decisions in the architecture proposal.
