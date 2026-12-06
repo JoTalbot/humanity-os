@@ -486,6 +486,23 @@ class KnowledgeStore:
         principal_id: str | None = None,
     ) -> KnowledgeRecord | None:
         with self._connect() as connection:
+            connection.execute("BEGIN IMMEDIATE")
+            if connection.execute(
+                "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'resource_authorship'"
+            ).fetchone() is not None:
+                connection.execute(
+                    """UPDATE resource_authorship SET visibility = (
+                           SELECT CASE WHEN k.visibility = 'private'
+                                       THEN 'personal_private' ELSE 'workspace' END
+                           FROM knowledge k WHERE k.id = ?
+                       )
+                       WHERE resource_type = 'knowledge_revisions'
+                         AND resource_id IN (
+                             SELECT record_id || ':' || CAST(revision AS TEXT)
+                             FROM knowledge_revisions WHERE record_id = ?
+                         )""",
+                    (record_id, record_id),
+                )
             clauses = ["id = ?"]
             params: list[object] = [record_id]
             if workspace_id is not None:
@@ -592,10 +609,22 @@ class KnowledgeStore:
                 "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'resource_authorship'"
             ).fetchone()
             if registry is not None:
+                revision_visibility = (
+                    "personal_private" if updated.visibility == "private" else "workspace"
+                )
                 connection.execute(
                     """UPDATE resource_authorship SET visibility = ?
                        WHERE resource_type = 'knowledge' AND resource_id = ?""",
-                    ("personal_private" if updated.visibility == "private" else "workspace", updated.id),
+                    (revision_visibility, updated.id),
+                )
+                connection.execute(
+                    """UPDATE resource_authorship SET visibility = ?
+                       WHERE resource_type = 'knowledge_revisions'
+                         AND resource_id IN (
+                             SELECT record_id || ':' || CAST(revision AS TEXT)
+                             FROM knowledge_revisions WHERE record_id = ?
+                         )""",
+                    (revision_visibility, updated.id),
                 )
             revision_workspace = workspace_id or row["workspace_id"]
             revision = KnowledgeRevision(
@@ -639,23 +668,40 @@ class KnowledgeStore:
             ).fetchone() is not None
             if has_authorship and principal_id is not None:
                 sql += """ AND (
-                    (k.id IS NOT NULL AND k.visibility != 'private')
-                    OR EXISTS (
-                        SELECT 1 FROM resource_authorship a
-                        WHERE a.resource_type = 'knowledge' AND a.resource_id = r.record_id
-                          AND a.actor_kind = 'human' AND a.actor_id = ?
+                    (
+                        k.id IS NOT NULL
+                        AND (
+                            k.visibility != 'private'
+                            OR EXISTS (
+                                SELECT 1 FROM resource_authorship a
+                                WHERE a.resource_type = 'knowledge'
+                                  AND a.resource_id = r.record_id
+                                  AND a.actor_kind = 'human' AND a.actor_id = ?
+                            )
+                        )
                     )
-                    OR EXISTS (
-                        SELECT 1 FROM resource_authorship a
-                        WHERE a.resource_type = 'knowledge_revisions'
-                          AND a.resource_id = r.record_id || ':' || CAST(r.revision AS TEXT)
-                          AND (
-                              a.visibility != 'personal_private'
-                              OR (a.actor_kind = 'human' AND a.actor_id = ?)
-                          )
+                    OR (
+                        k.id IS NULL
+                        AND (
+                            EXISTS (
+                                SELECT 1 FROM resource_authorship a
+                                WHERE a.resource_type = 'knowledge'
+                                  AND a.resource_id = r.record_id
+                                  AND a.actor_kind = 'human' AND a.actor_id = ?
+                            )
+                            OR EXISTS (
+                                SELECT 1 FROM resource_authorship a
+                                WHERE a.resource_type = 'knowledge_revisions'
+                                  AND a.resource_id = r.record_id || ':' || CAST(r.revision AS TEXT)
+                                  AND (
+                                      a.visibility != 'personal_private'
+                                      OR (a.actor_kind = 'human' AND a.actor_id = ?)
+                                  )
+                            )
+                        )
                     )
                 )"""
-                params.extend((principal_id, principal_id))
+                params.extend((principal_id, principal_id, principal_id))
             sql += " ORDER BY r.revision DESC LIMIT ?"
             params.append(limit)
             rows = connection.execute(sql, params).fetchall()
