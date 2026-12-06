@@ -5,6 +5,7 @@ from fastapi import Request
 from fastapi.testclient import TestClient
 
 from humanity_os.app import create_app
+from humanity_os.models import KnowledgeRecord
 from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID
 from humanity_os.workspaces import (
     WorkspaceAccessDenied,
@@ -384,6 +385,78 @@ def test_new_knowledge_document_and_memory_resources_record_actual_authors(tmp_p
             ("document_chunks", document["chunks"][0]["id"], OWNER_WORKSPACE_ID,
              "human", OWNER_PRINCIPAL_ID),
             ("documents", document["id"], OWNER_WORKSPACE_ID,
+             "human", OWNER_PRINCIPAL_ID),
+            ("memory_items", approved["id"], OWNER_WORKSPACE_ID,
+             "human", OWNER_PRINCIPAL_ID),
+            ("memory_proposals", proposal["id"], OWNER_WORKSPACE_ID,
+             "human", OWNER_PRINCIPAL_ID),
+        ]
+        event_count = connection.execute(
+            """SELECT COUNT(*) FROM resource_authorship
+               WHERE resource_type = 'memory_events'"""
+        ).fetchone()[0]
+        assert event_count == 2
+
+
+
+def test_new_knowledge_document_and_memory_resources_record_actual_authors(tmp_path):
+    database = tmp_path / "authorship-create.sqlite3"
+    app = create_app(str(database))
+    knowledge = app.state.knowledge_store
+    documents = app.state.document_store
+    memory = app.state.memory_store
+
+    record = KnowledgeRecord(kind="claim", title="Authorship", content="A private fact.")
+    knowledge.create(record, workspace_id=OWNER_WORKSPACE_ID, actor_id=OWNER_PRINCIPAL_ID)
+    updated = record.model_copy(update={"content": "An updated private fact."})
+    knowledge.update(
+        updated, actor="owner", workspace_id=OWNER_WORKSPACE_ID,
+        actor_id=OWNER_PRINCIPAL_ID,
+    )
+
+    document = documents.create(
+        "authorship.md", "A short source document.",
+        workspace_id=OWNER_WORKSPACE_ID, actor_id=OWNER_PRINCIPAL_ID,
+    )
+    proposal = memory.create_proposal(
+        title="Keep this fact",
+        content="A durable fact from the source.",
+        rationale="It is useful later.",
+        source_document_id=document["id"],
+        source_chunk_id=document["chunks"][0]["id"],
+        workspace_id=OWNER_WORKSPACE_ID,
+        actor_id=OWNER_PRINCIPAL_ID,
+        actor_kind="human",
+    )
+    approved = memory.approve(
+        proposal["id"], workspace_id=OWNER_WORKSPACE_ID, actor_id=OWNER_PRINCIPAL_ID
+    )
+    with sqlite3.connect(database) as connection:
+        rows = connection.execute(
+            """SELECT resource_type, resource_id, workspace_id, actor_kind, actor_id
+               FROM resource_authorship
+               WHERE (resource_type = 'knowledge' AND resource_id = ?)
+                  OR (resource_type = 'knowledge_revisions' AND resource_id IN (?, ?))
+                  OR (resource_type = 'documents' AND resource_id = ?)
+                  OR (resource_type = 'document_chunks' AND resource_id = ?)
+                  OR (resource_type = 'memory_proposals' AND resource_id = ?)
+                  OR (resource_type = 'memory_items' AND resource_id = ?)
+               ORDER BY resource_type, resource_id""",
+            (
+                record.id, f"{record.id}:1", f"{record.id}:2",
+                document["id"], document["chunks"][0]["id"], proposal["id"], approved["id"],
+            ),
+        ).fetchall()
+        assert rows == [
+            ("document_chunks", document["chunks"][0]["id"], OWNER_WORKSPACE_ID,
+             "human", OWNER_PRINCIPAL_ID),
+            ("documents", document["id"], OWNER_WORKSPACE_ID,
+             "human", OWNER_PRINCIPAL_ID),
+            ("knowledge", record.id, OWNER_WORKSPACE_ID,
+             "human", OWNER_PRINCIPAL_ID),
+            ("knowledge_revisions", f"{record.id}:1", OWNER_WORKSPACE_ID,
+             "system", None),
+            ("knowledge_revisions", f"{record.id}:2", OWNER_WORKSPACE_ID,
              "human", OWNER_PRINCIPAL_ID),
             ("memory_items", approved["id"], OWNER_WORKSPACE_ID,
              "human", OWNER_PRINCIPAL_ID),
