@@ -137,3 +137,12 @@ The five governance decisions are approved and recorded in `COLLABORATIVE_WORKSP
 - The 0.3d write path now persists workspace_id in the underlying core domain rows as well as the authorship registry. New knowledge/revisions, documents/chunks/source metadata, memory proposals/items/events carry the same explicit workspace value, allowing existing same-workspace database triggers to validate parent/child relationships.
 
 - Code commit e1e779589c2591972bc4c38fe3e33a2b5237e386 passed lint, JavaScript syntax, 300 pytest tests, dependency audit, wheel/sdist build and verification, and clean-environment package smoke test in run #47633970054. The final axe browser audit was still in progress at documentation time; no final result is claimed here.
+
+
+## 0.3e — KnowledgeStore scoped query tranche
+
+- `get` and `list` filter by explicit workspace; personal-private knowledge additionally requires matching human authorship when the authorship registry exists.
+- `update` selects and updates only within the supplied workspace; `delete` is workspace-qualified; revision history is filtered by record and workspace.
+- Knowledge HTTP list/detail/update/revision/delete routes forward the request workspace and principal.
+- Integration coverage includes workspace separation, update/delete non-interference, and private-record author visibility.
+- Still outstanding: exports, conflicts, claims, evidence, decisions, other stores, document/memory reads and mutations, context/search joins, and complete cross-workspace negative coverage. This tranche does not authorize enabling non-owner API access.
