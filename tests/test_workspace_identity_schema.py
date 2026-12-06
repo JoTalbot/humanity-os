@@ -175,6 +175,7 @@ def test_authenticated_request_carries_resolved_principal_context(tmp_path):
         return {
             "principal_id": request.state.principal_id,
             "workspace_id": request.state.workspace_id,
+            "workspace_role": request.state.workspace_role,
         }
 
     app.add_api_route("/test/principal-context", principal_context, methods=["GET"])
@@ -188,7 +189,8 @@ def test_authenticated_request_carries_resolved_principal_context(tmp_path):
     assert response.status_code == 200
     assert response.json() == {
         "principal_id": OWNER_PRINCIPAL_ID,
-        "workspace_id": None,
+        "workspace_id": OWNER_WORKSPACE_ID,
+        "workspace_role": "owner",
     }
 
 
@@ -315,7 +317,7 @@ def test_workspace_migration_backfills_all_domain_tables_and_preserves_legacy_ro
         OWNER_WORKSPACE_ID,
     )
     assert revision == (legacy_record.id, 1, OWNER_WORKSPACE_ID)
-    assert versions == 3
+    assert versions == 4
 
 
 def test_domain_relationships_cannot_cross_workspace_boundaries(tmp_path):
