@@ -145,6 +145,10 @@ class MemoryStore:
         """
         if not actor.strip() or len(actor) > 128:
             raise ValueError("Memory proposal actor must contain 1-128 characters")
+        # Agent-originated proposals are system/service work, not human owner actions.
+        if actor != "owner" and actor_id == OWNER_PRINCIPAL_ID:
+            actor_kind = "system"
+            actor_id = None
         if not title.strip() or not content.strip() or not rationale.strip():
             raise ValueError("Memory proposal title, content, and rationale cannot be blank")
         if (source_document_id is None) != (source_chunk_id is None):
