@@ -656,3 +656,56 @@ def test_memory_proposals_items_and_events_are_workspace_scoped(tmp_path):
     assert store.get_memory(
         isolated_memory["id"], workspace_id="workspace:isolated"
     )["status"] == "active"
+
+
+def test_private_knowledge_hides_all_historical_revisions_even_after_deletion(tmp_path):
+    database = tmp_path / "private-revision-history.sqlite3"
+    app = create_app(str(database))
+    store = app.state.knowledge_store
+    reader_id = "principal:revision-reader"
+    _add_member(database, reader_id, "viewer")
+
+    record = KnowledgeRecord(
+        kind="observation",
+        title="Shared observation",
+        content="This revision history must become private.",
+        visibility="shared",
+    )
+    store.create(record, workspace_id=OWNER_WORKSPACE_ID, actor_id=OWNER_PRINCIPAL_ID)
+
+    revised = store.update(
+        record.model_copy(update={"title": "Updated shared observation"}),
+        actor="owner",
+        workspace_id=OWNER_WORKSPACE_ID,
+        actor_id=OWNER_PRINCIPAL_ID,
+        principal_id=OWNER_PRINCIPAL_ID,
+    )
+    assert revised is not None
+    assert len(store.list_revisions(
+        record.id, workspace_id=OWNER_WORKSPACE_ID, principal_id=reader_id
+    )) == 2
+
+    privatized = store.update(
+        revised.model_copy(update={"visibility": "private"}),
+        actor="owner",
+        workspace_id=OWNER_WORKSPACE_ID,
+        actor_id=OWNER_PRINCIPAL_ID,
+        principal_id=OWNER_PRINCIPAL_ID,
+    )
+    assert privatized is not None
+    assert store.list_revisions(
+        record.id, workspace_id=OWNER_WORKSPACE_ID, principal_id=reader_id
+    ) == []
+    assert len(store.list_revisions(
+        record.id, workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID
+    )) == 3
+
+    assert store.delete(
+        record.id, workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID
+    )
+    assert store.list_revisions(
+        record.id, workspace_id=OWNER_WORKSPACE_ID, principal_id=reader_id
+    ) == []
+    assert len(store.list_revisions(
+        record.id, workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID
+    )) == 3
