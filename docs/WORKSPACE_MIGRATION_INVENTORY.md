@@ -104,3 +104,14 @@ The five governance decisions are approved and recorded in `COLLABORATIVE_WORKSP
 - **Fail-closed transitional boundary:** every non-owner principal is denied access to `/v1/*`, regardless of membership role or Reviewer grant. Existing stores still issue owner-wide queries and creation methods rely on the migration default workspace. This temporary denial prevents cross-workspace and personal-private disclosure while storage conversion remains incomplete.
 - Role and Reviewer-grant policy is tested directly in `WorkspaceAuthorizer`; HTTP tests verify the non-owner denial, no mutation on denied writes, owner access, audit-event restrictions, and bearer-token context.
 - Do not remove the non-owner gate until all resource stores and route workflows require an explicit workspace scope, record author attribution is persisted, personal-private access is author-only, and cross-workspace negative tests pass.
+
+
+
+## 7. Resource authorship registry — migration 5
+
+- Added a separate resource_authorship metadata table for all 18 portable resource families. It records resource type/ID, workspace, actor kind/ID, visibility, and creation time.
+- The migration backfills pre-existing rows to the local owner principal in the private personal workspace. It does not rewrite domain payloads, append-only event rows, or immutable revision history.
+- Actor references are validated against principals for human actors and service_identities for service actors. Author/resource/workspace identity is immutable after insertion; visibility is stored separately for later authorized policy changes.
+- The backfill is idempotent and waits until all 18 resource tables exist, matching the staged initialization behavior of the earlier workspace migration.
+- Not yet enforced: store create methods do not yet atomically add an authorship row for new resources; reads do not yet apply author/visibility predicates; the registry is not yet part of workspace export. The non-owner /v1/* denial therefore remains mandatory.
+- Next implementation slice: add explicit workspace and actor context parameters to store operations, atomically write authorship metadata, and introduce cross-workspace/private-author negative tests before relaxing the API gate.
