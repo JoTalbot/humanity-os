@@ -550,12 +550,41 @@ def _migration_005_resource_authorship(connection: sqlite3.Connection) -> bool |
     return True
 
 
+def _migration_006_workspace_enrollment(connection: sqlite3.Connection) -> None:
+    """Create local invitation and unique account-handle storage."""
+    connection.execute(
+        """CREATE TABLE IF NOT EXISTS principal_handles (
+            handle TEXT PRIMARY KEY COLLATE NOCASE,
+            principal_id TEXT NOT NULL UNIQUE REFERENCES principals(id) ON DELETE CASCADE,
+            created_at TEXT NOT NULL
+        )"""
+    )
+    connection.execute(
+        """CREATE TABLE IF NOT EXISTS workspace_invitations (
+            id TEXT PRIMARY KEY,
+            token_hash TEXT NOT NULL UNIQUE,
+            workspace_id TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+            role TEXT NOT NULL CHECK (role IN ('owner', 'admin', 'editor', 'reviewer', 'viewer')),
+            invited_by_principal_id TEXT NOT NULL REFERENCES principals(id),
+            created_at TEXT NOT NULL,
+            expires_at TEXT NOT NULL,
+            consumed_at TEXT,
+            accepted_by_principal_id TEXT REFERENCES principals(id)
+        )"""
+    )
+    connection.execute(
+        "CREATE INDEX IF NOT EXISTS idx_workspace_invitations_pending "
+        "ON workspace_invitations(workspace_id, expires_at, consumed_at)"
+    )
+
+
 _MIGRATIONS = (
     (1, "identity_and_workspace_primitives", _migration_001_identity_workspaces),
     (2, "principal_scoped_credentials", _migration_002_principal_credentials),
     (3, "domain_workspace_ownership", _migration_003_domain_workspace_ownership),
     (4, "workspace_capability_grants", _migration_004_workspace_capability_grants),
     (5, "resource_authorship_registry", _migration_005_resource_authorship),
+    (6, "workspace_enrollment", _migration_006_workspace_enrollment),
 )
 
 
