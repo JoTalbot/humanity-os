@@ -351,67 +351,6 @@ def test_resource_authorship_migration_backfills_without_mutating_domain_rows(tm
 def test_new_knowledge_document_and_memory_resources_record_actual_authors(tmp_path):
     database = tmp_path / "authorship-create.sqlite3"
     app = create_app(str(database))
-    documents = app.state.document_store
-    memory = app.state.memory_store
-    document = documents.create(
-        "authorship.md", "A short source document.",
-        workspace_id=OWNER_WORKSPACE_ID, actor_id=OWNER_PRINCIPAL_ID,
-    )
-    proposal = memory.create_proposal(
-        title="Keep this fact",
-        content="A durable fact from the source.",
-        rationale="It is useful later.",
-        source_document_id=document["id"],
-        source_chunk_id=document["chunks"][0]["id"],
-        workspace_id=OWNER_WORKSPACE_ID,
-        actor_id=OWNER_PRINCIPAL_ID,
-        actor_kind="human",
-    )
-    approved = memory.approve(
-        proposal["id"], workspace_id=OWNER_WORKSPACE_ID, actor_id=OWNER_PRINCIPAL_ID
-    )
-    with sqlite3.connect(database) as connection:
-        rows = connection.execute(
-            """SELECT resource_type, resource_id, workspace_id, actor_kind, actor_id
-               FROM resource_authorship
-               WHERE (resource_type = 'documents' AND resource_id = ?)
-                  OR (resource_type = 'document_chunks' AND resource_id = ?)
-                  OR (resource_type = 'memory_proposals' AND resource_id = ?)
-                  OR (resource_type = 'memory_items' AND resource_id = ?)
-               ORDER BY resource_type""",
-            (document["id"], document["chunks"][0]["id"], proposal["id"], approved["id"]),
-        ).fetchall()
-        assert rows == [
-            ("document_chunks", document["chunks"][0]["id"], OWNER_WORKSPACE_ID,
-             "human", OWNER_PRINCIPAL_ID),
-            ("documents", document["id"], OWNER_WORKSPACE_ID,
-             "human", OWNER_PRINCIPAL_ID),
-            ("memory_items", approved["id"], OWNER_WORKSPACE_ID,
-             "human", OWNER_PRINCIPAL_ID),
-            ("memory_proposals", proposal["id"], OWNER_WORKSPACE_ID,
-             "human", OWNER_PRINCIPAL_ID),
-        ]
-        event_count = connection.execute(
-            """SELECT COUNT(*) FROM resource_authorship
-               WHERE resource_type = 'memory_events'"""
-        ).fetchone()[0]
-        assert event_count == 2
-        domain_workspace_rows = {
-            table: connection.execute(
-                f"SELECT DISTINCT workspace_id FROM {table}"
-            ).fetchall()
-            for table in (
-                "knowledge", "knowledge_revisions", "documents", "document_chunks",
-                "memory_proposals", "memory_items", "memory_events",
-            )
-        }
-        assert all(rows == [(OWNER_WORKSPACE_ID,)] for rows in domain_workspace_rows.values())
-
-
-
-def test_new_knowledge_document_and_memory_resources_record_actual_authors(tmp_path):
-    database = tmp_path / "authorship-create.sqlite3"
-    app = create_app(str(database))
     knowledge = app.state.knowledge_store
     documents = app.state.document_store
     memory = app.state.memory_store
