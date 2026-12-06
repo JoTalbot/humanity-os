@@ -158,3 +158,72 @@ def test_non_owner_cannot_invite_even_if_admin_membership_is_active(tmp_path):
         enrollment.create_invitation(
             OWNER_WORKSPACE_ID, "principal:admin", "editor"
         )
+
+
+def test_http_invitation_acceptance_and_multi_principal_login_keep_data_gate(tmp_path):
+    from fastapi.testclient import TestClient
+
+    from humanity_os.app import create_app
+
+    database = tmp_path / "enrollment-http.sqlite3"
+    app = create_app(str(database))
+    app.state.auth_store.set_owner_password("owner password long enough")
+    client = TestClient(app, client=("127.0.0.1", 50000))
+    owner_login = client.post(
+        "/auth/login", json={"password": "owner password long enough"}
+    )
+    assert owner_login.status_code == 200
+    csrf = owner_login.json()["csrf_token"]
+
+    created = client.post(
+        "/auth/invitations",
+        json={"role": "editor", "lifetime_days": 7},
+        headers={"X-CSRF-Token": csrf},
+    )
+    assert created.status_code == 201
+    invitation = created.json()
+    assert set(invitation) == {"id", "token", "expires_at"}
+
+    accepted = client.post(
+        "/auth/invitations/accept",
+        json={
+            "token": invitation["token"],
+            "handle": "new.member",
+            "display_name": "New Member",
+            "password": "new member secure password",
+        },
+    )
+    assert accepted.status_code == 201
+    principal_id = accepted.json()["principal_id"]
+
+    member_client = TestClient(app, client=("127.0.0.1", 50001))
+    member_login = member_client.post(
+        "/auth/login/account",
+        json={"handle": "NEW.MEMBER", "password": "new member secure password"},
+    )
+    assert member_login.status_code == 200
+    assert member_client.get("/v1/knowledge").status_code == 403
+    assert app.state.auth_store.resolve_session_principal(
+        member_client.cookies.get("humanity_session")
+    ) == principal_id
+
+    # The invite token is consumed exactly once, including through the HTTP adapter.
+    reused = member_client.post(
+        "/auth/invitations/accept",
+        json={
+            "token": invitation["token"],
+            "handle": "second.member",
+            "display_name": "Second Member",
+            "password": "second member secure password",
+        },
+    )
+    assert reused.status_code == 400
+
+    # An authenticated non-owner cannot create or enumerate invitations.
+    denied = member_client.post(
+        "/auth/invitations",
+        json={"role": "viewer", "lifetime_days": 7},
+        headers={"X-CSRF-Token": member_login.json()["csrf_token"]},
+    )
+    assert denied.status_code == 403
+    assert member_client.get("/auth/invitations").status_code == 403
