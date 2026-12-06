@@ -115,3 +115,7 @@ These are product/governance decisions, not implementation details to silently i
 - **0.3e — UI and migration validation**: workspace switcher, member management, privacy labels, migration regression suite, and docs.
 
 No remote hosting, federation, public publishing, or autonomous external side effects are included in 0.3.
+
+## 12. Implementation inventory
+
+The current codebase's authentication, SQLite tables, request routes, data relationships, and migration hazards are mapped in [WORKSPACE_MIGRATION_INVENTORY.md](WORKSPACE_MIGRATION_INVENTORY.md). That inventory is the implementation checklist companion to this architecture proposal. It confirms that all resource families, not only knowledge records, need tenant scoping before invitations or multi-user UI can be enabled.
