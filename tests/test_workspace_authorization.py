@@ -261,6 +261,27 @@ def test_api_boundary_fails_closed_for_non_owner_until_store_scoping_is_complete
     assert owner.get("/v1/knowledge").status_code == 200
 
 
+def test_non_owner_cannot_change_local_owner_password(tmp_path):
+    database = tmp_path / "owner-password-authorization.sqlite3"
+    app = create_app(str(database))
+    app.state.auth_store.set_owner_password("owner-password-before")
+    _add_member(database, "principal:password-editor", "editor")
+    editor, csrf = _session_client(app, "principal:password-editor")
+
+    response = editor.post(
+        "/auth/password",
+        json={
+            "current_password": "owner-password-before",
+            "new_password": "owner-password-after",
+        },
+        headers={"X-CSRF-Token": csrf},
+    )
+
+    assert response.status_code == 403
+    assert app.state.auth_store.verify_owner_password("owner-password-before")
+    assert not app.state.auth_store.verify_owner_password("owner-password-after")
+
+
 def test_auth_audit_events_are_owner_or_admin_only(tmp_path):
     database = tmp_path / "audit-capabilities.sqlite3"
     app = create_app(str(database))
