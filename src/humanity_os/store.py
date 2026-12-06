@@ -536,6 +536,14 @@ class KnowledgeStore:
                 "UPDATE knowledge SET visibility = ?, payload = ? WHERE id = ?",
                 (updated.visibility, updated.model_dump_json(), updated.id),
             )
+            connection.execute(
+                """UPDATE resource_authorship SET visibility = ?
+                   WHERE resource_type = 'knowledge' AND resource_id = ?""",
+                (
+                    "personal_private" if updated.visibility == "private" else "workspace",
+                    updated.id,
+                ),
+            )
             revision = KnowledgeRevision(
                 record_id=updated.id, revision=updated.revision, actor=actor,
                 change_reason=reason, created_at=updated.updated_at, snapshot=updated,
@@ -554,6 +562,7 @@ class KnowledgeStore:
                 workspace_id=workspace_id,
                 actor_kind="human" if actor == "owner" else "system",
                 actor_id=actor_id if actor == "owner" else None,
+                visibility="personal_private" if updated.visibility == "private" else "workspace",
                 created_at=now,
             )
         return updated
