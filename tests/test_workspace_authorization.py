@@ -1,7 +1,6 @@
 import sqlite3
 
 import pytest
-from fastapi import Request
 from fastapi.testclient import TestClient
 
 from humanity_os.app import create_app
