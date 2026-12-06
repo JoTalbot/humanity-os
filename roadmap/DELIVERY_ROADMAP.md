@@ -94,3 +94,18 @@ Work in coherent milestone batches. Run targeted checks during development and t
 - [x] Persist explicit workspace_id on knowledge/revisions, documents/chunks/source metadata, and memory proposals/items/events, matching authorship metadata and enabling existing database ownership triggers to validate the insert relationships.
 
 - Exact-head code CI run #47633970054 passed lint, JavaScript syntax, 300 pytest tests, dependency audit, wheel/sdist build and verification, and clean-environment package smoke test. Final browser audit status remains pending until the workflow concludes.
+
+
+#### 0.3e — Knowledge workspace-scoped reads and mutations (in progress)
+
+- [x] Add workspace-qualified KnowledgeStore detail/list/update/delete queries.
+- [x] Restrict personal-private knowledge reads to the recorded human author.
+- [x] Scope immutable revision history to its workspace.
+- [x] Forward authenticated workspace/principal context from core Knowledge HTTP routes.
+- [x] Add integration tests for cross-workspace read/update/delete isolation and private author visibility.
+- [ ] Scope knowledge/workspace exports and all dependent Knowledge relationships.
+- [ ] Apply equivalent workspace/author boundaries to DocumentStore and MemoryStore.
+- [ ] Scope remaining stores, search/context joins, and event histories.
+- [ ] Complete cross-workspace and non-author negative tests before changing the non-owner API gate.
+
+- Latest exact-head CI run for this tranche: [#47634607152](https://github.com/JoTalbot/humanity-os/actions/runs/47634607152), pending at documentation time.
