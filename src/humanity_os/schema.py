@@ -319,6 +319,7 @@ def _migration_004_workspace_capability_grants(connection: sqlite3.Connection) -
             granted_by_principal_id TEXT NOT NULL REFERENCES principals(id),
             granted_at TEXT NOT NULL,
             revoked_at TEXT,
+            revoked_by_principal_id TEXT REFERENCES principals(id),
             UNIQUE (workspace_id, principal_id, capability)
         )"""
     )
@@ -334,6 +335,7 @@ def _migration_004_workspace_capability_grants(connection: sqlite3.Connection) -
                WHERE target.workspace_id = NEW.workspace_id
                  AND target.principal_id = NEW.principal_id
                  AND target.status = 'active'
+                 AND target.role = 'reviewer'
            ) OR NOT EXISTS (
                SELECT 1 FROM workspace_memberships AS grantor
                WHERE grantor.workspace_id = NEW.workspace_id
@@ -349,6 +351,19 @@ def _migration_004_workspace_capability_grants(connection: sqlite3.Connection) -
            BEGIN SELECT RAISE(ABORT, 'capability grants are revoked, not deleted'); END"""
     )
     connection.execute(
+        """CREATE TRIGGER IF NOT EXISTS workspace_capability_grants_revoke_require_admin
+           BEFORE UPDATE OF revoked_at, revoked_by_principal_id ON workspace_capability_grants
+           WHEN OLD.revoked_at IS NULL AND NEW.revoked_at IS NOT NULL
+             AND NOT EXISTS (
+               SELECT 1 FROM workspace_memberships AS revoker
+               WHERE revoker.workspace_id = OLD.workspace_id
+                 AND revoker.principal_id = NEW.revoked_by_principal_id
+                 AND revoker.status = 'active'
+                 AND revoker.role IN ('owner', 'admin')
+             )
+           BEGIN SELECT RAISE(ABORT, 'active owner or admin membership required to revoke capability'); END"""
+    )
+    connection.execute(
         """CREATE TRIGGER IF NOT EXISTS workspace_capability_grants_immutable
            BEFORE UPDATE ON workspace_capability_grants
            WHEN NEW.id != OLD.id
@@ -357,7 +372,10 @@ def _migration_004_workspace_capability_grants(connection: sqlite3.Connection) -
              OR NEW.capability != OLD.capability
              OR NEW.granted_by_principal_id != OLD.granted_by_principal_id
              OR NEW.granted_at != OLD.granted_at
-             OR (OLD.revoked_at IS NOT NULL AND NEW.revoked_at != OLD.revoked_at)
+             OR (OLD.revoked_at IS NOT NULL AND (
+                 NEW.revoked_at != OLD.revoked_at
+                 OR NEW.revoked_by_principal_id != OLD.revoked_by_principal_id
+             ))
            BEGIN SELECT RAISE(ABORT, 'capability grant history is immutable'); END"""
 
 
