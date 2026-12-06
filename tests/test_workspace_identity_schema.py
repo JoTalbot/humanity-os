@@ -7,6 +7,8 @@ from fastapi.testclient import TestClient
 from humanity_os.app import create_app
 from humanity_os.auth import AuthStore
 from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID
+from humanity_os.models import KnowledgeRecord
+from humanity_os.store import KnowledgeStore
 
 
 def test_identity_workspace_migration_bootstraps_local_owner_and_is_idempotent(tmp_path):
@@ -248,3 +250,114 @@ def test_revoked_principal_credential_cannot_fall_back_to_legacy_password_mirror
             "active sufficiently long password",
             "new sufficiently long password",
         )
+
+
+
+def test_workspace_migration_backfills_all_domain_tables_and_preserves_legacy_rows(tmp_path):
+    database = tmp_path / "workspace-backfill.sqlite3"
+    legacy_store = KnowledgeStore(database)
+    legacy_record = KnowledgeRecord(
+        kind="claim",
+        title="Legacy record",
+        content="This record predates workspace ownership.",
+        visibility="private",
+    )
+    legacy_store.create(legacy_record)
+
+    app = create_app(str(database))
+    assert app.state.auth_store is not None
+
+    expected_tables = {
+        "knowledge",
+        "knowledge_revisions",
+        "decisions",
+        "knowledge_conflicts",
+        "evidence_assessments",
+        "documents",
+        "document_chunks",
+        "document_sources",
+        "memory_proposals",
+        "memory_items",
+        "memory_events",
+        "agent_runs",
+        "agent_events",
+        "claims",
+        "claim_relations",
+        "claim_assessments",
+        "reasoning_runs",
+        "auth_audit_events",
+    }
+    with sqlite3.connect(database) as connection:
+        for table in expected_tables:
+            columns = {
+                row[1] for row in connection.execute(f'PRAGMA table_info("{table}")')
+            }
+            assert "workspace_id" in columns, table
+
+        migrated = connection.execute(
+            "SELECT id, payload, workspace_id FROM knowledge WHERE id = ?",
+            (legacy_record.id,),
+        ).fetchone()
+        revision = connection.execute(
+            """SELECT record_id, revision, workspace_id
+               FROM knowledge_revisions WHERE record_id = ?""",
+            (legacy_record.id,),
+        ).fetchone()
+        versions = connection.execute(
+            "SELECT MAX(version) FROM schema_migrations"
+        ).fetchone()[0]
+
+    assert migrated == (
+        legacy_record.id,
+        legacy_record.model_dump_json(),
+        OWNER_WORKSPACE_ID,
+    )
+    assert revision == (legacy_record.id, 1, OWNER_WORKSPACE_ID)
+    assert versions == 3
+
+
+def test_domain_relationships_cannot_cross_workspace_boundaries(tmp_path):
+    database = tmp_path / "workspace-boundaries.sqlite3"
+    create_app(str(database))
+
+    other_record = KnowledgeRecord(
+        kind="claim",
+        title="Other workspace record",
+        content="This record belongs to another workspace.",
+        visibility="private",
+    )
+    now = other_record.created_at.isoformat()
+
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO workspaces(
+                   id, slug, name, kind, privacy_mode, created_by_principal_id, created_at
+               ) VALUES (
+                   'workspace:other', 'other', 'Other workspace', 'shared',
+                   'workspace', ?, ?
+               )""",
+            (OWNER_PRINCIPAL_ID, now),
+        )
+        connection.execute(
+            """INSERT INTO knowledge(id, visibility, created_at, payload, workspace_id)
+               VALUES (?, ?, ?, ?, 'workspace:other')""",
+            (
+                other_record.id,
+                other_record.visibility,
+                now,
+                other_record.model_dump_json(),
+            ),
+        )
+        with pytest.raises(sqlite3.IntegrityError, match="cross-workspace relationship denied"):
+            connection.execute(
+                """INSERT INTO knowledge_revisions(
+                       record_id, revision, actor, change_reason, created_at, payload
+                   ) VALUES (?, 1, 'system', 'cross-workspace test', ?, '{}')""",
+                (other_record.id, now),
+            )
+        with pytest.raises(sqlite3.IntegrityError, match="unknown workspace_id"):
+            connection.execute(
+                """INSERT INTO decisions(id, created_at, payload, workspace_id)
+                   VALUES ('invalid-workspace-decision', ?, '{}', 'workspace:missing')""",
+                (now,),
+            )
