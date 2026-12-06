@@ -9,10 +9,12 @@ Current implementation facts after the first 0.3a migration:
 - `src/humanity_os/auth.py` still owns the legacy `owner_identity` credential and login throttling, alongside opaque sessions and append-only authentication audit events.
 - `owner_identity` remains a singleton row (`id = 1`) with one Argon2id password hash. Its credential hash is preserved during migration; this first slice does not yet implement multiple human login accounts.
 - `auth_sessions` now has a nullable `principal_id` foreign key. Pre-migration sessions without an identity binding are revoked during the one-time migration; new browser sessions are created for an active principal.
-- `principals`, `workspaces`, `workspace_memberships`, `service_identities`, `principal_credentials`, and `schema_migrations` are created by the central transactional migration runner in `src/humanity_os/schema.py`.
+- The central transactional migration runner now manages four schema versions. It creates `principals`, `workspaces`, `workspace_memberships`, `service_identities`, `principal_credentials`, and `workspace_capability_grants`.
 - The legacy Argon2id owner hash is copied into `principal_credentials` and remains mirrored in `owner_identity` during the transition. Password verification and rotation use the principal-scoped credential; a revoked credential cannot fall back to the legacy mirror.
 - The existing owner is backfilled as `principal:local-owner`, with one private personal workspace (`workspace:local-owner`) and an active Owner membership. A database trigger prevents removal/demotion of the last active workspace owner.
-- Browser-session middleware exposes `request.state.principal_id`; `request.state.workspace_id` remains unset until workspace-aware routing and authorization are implemented.
+- All 18 portable domain tables now receive a non-null `workspace_id`, backfilled to the owner's personal workspace. Database triggers validate workspace existence, prevent ownership changes and workspace deletion, and reject cross-workspace parent/child links.
+- Browser-session middleware resolves the active principal's workspace membership on each request and exposes `request.state.principal_id`, `workspace_id`, and `workspace_role`. Multiple memberships require the `X-Humanity-Workspace` header; non-members receive 403 and ambiguous selection receives 400.
+- `WorkspaceAuthorizer` provides deny-by-default membership resolution and role capability checks. Reviewer approval capabilities require an explicit grant by an active Owner/Admin; grants are auditable, revocable, and can be reissued after revocation.
 - Login throttling still uses the shared `owner` bucket plus a hashed source-IP bucket; account-specific throttling will be required when multiple login identities are introduced.
 - The optional `HUMANITY_OS_API_TOKEN` remains one shared bearer credential and does not identify a distinct human. It must not become a multi-user authorization bypass.
 - Authentication audit events still use an event type and free-form subject; actor/workspace attribution is a later migration that must preserve the portable export contract.
@@ -81,15 +83,15 @@ The migration cannot be considered complete when only `/v1/knowledge` has a `wor
 
 ## 5. Safe implementation order and current progress
 
-1. **Done in the first 0.3a slice:** central schema-version registry and transactional migration runner in `schema.py`.
-2. **Done in the first 0.3a slice:** additive principals, workspaces, memberships, and service-identity tables; one private personal workspace and Owner membership are backfilled for the legacy owner.
-3. **Done in the first 0.3a slice:** session rows gain a principal reference; unbound legacy sessions are revoked; request middleware resolves the active principal; a database guard preserves the last active workspace owner.
-4. **Next:** build catalog-driven migration fixtures from exact supported legacy schemas and verify backup/restore behavior.
-5. Add `workspace_id` to every domain table, preserve IDs/history, and enforce same-workspace relationships and indexes.
-6. Introduce a deny-by-default authorization service and resolve workspace context from active membership on each request.
-7. Convert every route, store method, search, export, citation, and background task to require a scoped context.
-8. Add cross-workspace negative tests for every resource family before any invitation endpoint exists.
-9. Only after the previous steps pass, add owner-created, single-use, expiring invitation enrollment and membership administration.
-10. Keep loopback-only network restrictions. Remote access requires a separately approved deployment/security design and account recovery/MFA design.
+1. **Done:** central schema-version registry and transactional migrations, versions 1–4.
+2. **Done:** principals, workspaces, memberships, service identities, principal-scoped credentials, and the legacy owner/personal-workspace backfill.
+3. **Done:** principal-bound browser sessions, revocation of unbound legacy sessions, and active-owner database protection.
+4. **Done:** non-null `workspace_id` on all 18 portable domain tables, preserving record IDs and immutable history; same-workspace relationship triggers and immutable workspace ownership.
+5. **Done:** compatibility-preserving schema 1.5.0 export/import. The legacy export endpoint explicitly refuses to mix any non-owner workspace data; imports default rows into the destination owner's personal workspace.
+6. **Foundation done:** deny-by-default `WorkspaceAuthorizer`, role capabilities, explicit Reviewer grants, auditable Owner/Admin grant/revocation, and per-request workspace membership resolution.
+7. **Next:** enforce capability checks on every API route and workspace filters on every store query, search, citation resolver, export, source retrieval, and background task. Current routes still retain legacy owner behavior; the presence of request context alone is not full tenant isolation.
+8. Add per-record author attribution and private-record visibility enforcement. Current `workspace_id` ownership does not yet implement the approved author-only personal-private rule.
+9. Add exhaustive cross-workspace negative tests for every resource family, including suspended/revoked memberships, before enabling additional human accounts.
+10. Only after route/store enforcement passes, add owner-created, single-use, expiring invitations and membership administration. Keep loopback-only network restrictions; remote access also requires the separately approved recovery/MFA design.
 
 The five governance decisions are approved and recorded in `COLLABORATIVE_WORKSPACES.md`. Approval does not mean that later slices or remote access have shipped.
