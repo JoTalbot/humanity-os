@@ -188,3 +188,13 @@ This section is the live status for the current branch; earlier sections are his
 - Current branch inventory contains `main`, the merged PR head branch `arena/ec01dc9b-humanity-os`, and three Dependabot branches for cryptography, pypdf, and pypdfium2. The latter four refs are not part of the release source of truth. Branch deletion and Dependabot PR merges were not performed.
 - Open Dependabot PRs #36–#38 remain unmerged and require their own exact-head compatibility checks and explicit merge authorization.
 - Next implementation milestone: deliver 0.3c in the sequence and acceptance order documented in [WORKSPACE_ONBOARDING.md](WORKSPACE_ONBOARDING.md). Keep loopback-only operation, defer recovery/MFA and remote hosting, and do not relax the non-owner API gate as part of the first enrollment implementation.
+
+
+## 0.3c backend implementation — PR #40
+
+- Added schema migration 6 for unique principal handles and workspace invitations.
+- Added an enrollment service with 256-bit random invitation tokens, SHA-256 digest-only storage, expiry, revocation, atomic one-time consumption, and atomic principal/credential/membership creation.
+- Added Owner-session-only invitation create/list/revoke endpoints and loopback-only invitation acceptance.
+- Added account-handle login using Argon2id credentials, opaque principal-bound sessions, and per-handle plus per-source-IP throttling. The legacy owner password login remains compatible.
+- New accounts can authenticate, but the non-owner API deny gate remains active. Role changes, member suspension UI, workspace switcher, and full collaborative role-matrix validation are still pending.
+- PR #40 exact-head CI must pass before this implementation slice can be considered validated. No merge has been performed.
