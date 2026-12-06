@@ -12,6 +12,11 @@ from uuid import uuid4
 
 from humanity_os.document_parsers import MAX_SOURCE_BYTES
 from humanity_os.isolated_document_parser import parse_document_isolated
+from humanity_os.schema import (
+    OWNER_PRINCIPAL_ID,
+    OWNER_WORKSPACE_ID,
+    record_resource_authorship,
+)
 
 MAX_DOCUMENT_CHARS = 1_000_000
 CHUNK_SIZE = 1_200
@@ -116,7 +121,11 @@ class DocumentStore:
             start = max(end - CHUNK_OVERLAP, start + 1)
         return ranges
 
-    def create(self, filename: str, content: str) -> dict:
+    def create(
+        self, filename: str, content: str, *,
+        workspace_id: str = OWNER_WORKSPACE_ID,
+        actor_id: str = OWNER_PRINCIPAL_ID,
+    ) -> dict:
         safe_name, normalized, media_type = self._normalize(filename, content)
         content_hash = hashlib.sha256(normalized.encode("utf-8")).hexdigest()
         document_id = str(uuid4())
@@ -166,12 +175,26 @@ class DocumentStore:
                         for item in chunks
                     ],
                 )
+                record_resource_authorship(
+                    connection, resource_type="documents", resource_id=document_id,
+                    workspace_id=workspace_id, actor_kind="human", actor_id=actor_id,
+                    created_at=created_at,
+                )
+                for item in chunks:
+                    record_resource_authorship(
+                        connection, resource_type="document_chunks",
+                        resource_id=item["id"], workspace_id=workspace_id,
+                        actor_kind="human", actor_id=actor_id, created_at=created_at,
+                    )
         except sqlite3.IntegrityError as exc:
             raise ValueError("A document with identical content already exists") from exc
         return self.get(document_id)
 
     def create_binary(
-        self, filename: str, data: bytes, declared_media_type: str, *, ocr_enabled: bool = False
+        self, filename: str, data: bytes, declared_media_type: str, *,
+        ocr_enabled: bool = False,
+        workspace_id: str = OWNER_WORKSPACE_ID,
+        actor_id: str = OWNER_PRINCIPAL_ID,
     ) -> dict:
         """Atomically parse, persist, and retain a bounded original PDF/DOCX."""
         if not isinstance(data, bytes) or not data or len(data) > MAX_SOURCE_BYTES:
@@ -222,6 +245,22 @@ class DocumentStore:
                      parsed.parser, parsed.parser_version, parsed.page_count,
                      base64.b64encode(data).decode("ascii"),
                      json.dumps(parsed.source_locators or [], ensure_ascii=False)),
+                )
+                record_resource_authorship(
+                    connection, resource_type="documents", resource_id=document_id,
+                    workspace_id=workspace_id, actor_kind="human", actor_id=actor_id,
+                    created_at=created_at,
+                )
+                for chunk in chunks:
+                    record_resource_authorship(
+                        connection, resource_type="document_chunks",
+                        resource_id=chunk[0], workspace_id=workspace_id,
+                        actor_kind="human", actor_id=actor_id, created_at=created_at,
+                    )
+                record_resource_authorship(
+                    connection, resource_type="document_sources",
+                    resource_id=document_id, workspace_id=workspace_id,
+                    actor_kind="human", actor_id=actor_id, created_at=created_at,
                 )
         except sqlite3.IntegrityError as exc:
             raise ValueError("A document with identical content already exists") from exc
