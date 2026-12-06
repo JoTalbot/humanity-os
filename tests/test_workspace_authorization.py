@@ -1,6 +1,8 @@
 import sqlite3
 
 import pytest
+from fastapi import Request
+from fastapi.testclient import TestClient
 
 from humanity_os.app import create_app
 from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID
@@ -131,3 +133,60 @@ def test_roles_have_only_their_declared_baseline_capabilities(tmp_path):
     assert authorizer.require_capability(
         OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID, "workspace:manage"
     ).role == "owner"
+
+
+
+def test_http_middleware_rejects_nonmembers_and_requires_workspace_selection(tmp_path):
+    database = tmp_path / "workspace-http-context.sqlite3"
+    app = create_app(str(database))
+    app.add_api_route(
+        "/test/workspace-context",
+        lambda request: {
+            "workspace_id": request.state.workspace_id,
+            "role": request.state.workspace_role,
+        },
+        methods=["GET"],
+    )
+    client = TestClient(app, client=("127.0.0.1", 50000))
+
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO principals(id, kind, display_name, status, created_at)
+               VALUES ('principal:no-membership', 'human', 'No membership',
+                       'active', '2026-12-06T00:00:00+00:00')"""
+        )
+    token, _ = app.state.auth_store.create_session("principal:no-membership")
+    client.cookies.set("humanity_session", token)
+    denied = client.get("/test/workspace-context")
+    assert denied.status_code == 403
+
+    token, _ = app.state.auth_store.create_session(OWNER_PRINCIPAL_ID)
+    client.cookies.set("humanity_session", token)
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO workspaces(
+                   id, slug, name, kind, privacy_mode, created_by_principal_id, created_at
+               ) VALUES (
+                   'workspace:second', 'second', 'Second', 'personal',
+                   'private', ?, '2026-12-06T00:00:00+00:00'
+               )""",
+            (OWNER_PRINCIPAL_ID,),
+        )
+        connection.execute(
+            """INSERT INTO workspace_memberships(
+                   id, workspace_id, principal_id, role, status, created_at
+               ) VALUES (
+                   'membership:owner:second', 'workspace:second', ?,
+                   'owner', 'active', '2026-12-06T00:00:00+00:00'
+               )""",
+            (OWNER_PRINCIPAL_ID,),
+        )
+
+    selection_required = client.get("/test/workspace-context")
+    assert selection_required.status_code == 400
+    selected = client.get(
+        "/test/workspace-context",
+        headers={"X-Humanity-Workspace": "workspace:second"},
+    )
+    assert selected.status_code == 200
+    assert selected.json() == {"workspace_id": "workspace:second", "role": "owner"}
