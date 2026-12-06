@@ -71,12 +71,12 @@ Existing single-workspace endpoints may remain as compatibility wrappers for the
 
 ## 8. Storage and migration sequence
 
-1. Add principals, credential references, workspaces, memberships, and workspace audit metadata using additive SQLite migrations.
-2. Create one personal workspace for the existing owner and add an owner membership.
-3. Add `workspace_id` to every workspace-scoped table, initially non-null through a safe backfill/default migration strategy.
-4. Backfill every existing row into the personal workspace; preserve primary keys and provenance relationships.
-5. Add indexes and foreign keys that make workspace ownership explicit. Enforce same-workspace relationships for revisions, document chunks, memory source links, conflict edges, claim/evidence links, and agent runs.
-6. Update every query, mutation, export, search, citation resolver, and background operation to include the authorized workspace scope.
+1. **Implemented:** principals, principal-scoped credentials, workspaces, memberships, service identities, and Reviewer capability grants using versioned transactional SQLite migrations.
+2. **Implemented:** one private personal workspace and active Owner membership for the legacy owner.
+3. **Implemented:** non-null `workspace_id` on all 18 portable domain tables, with an additive default/backfill that preserves primary keys and provenance.
+4. **Implemented:** workspace indexes, immutable ownership guards, workspace deletion protection, and database triggers enforcing same-workspace parent/child links. These are trigger-backed checks, not composite foreign keys.
+5. **Implemented:** portable schema 1.5.0 compatibility. The legacy export refuses non-owner workspace data; import assigns rows to the destination owner's personal workspace.
+6. **In progress:** update every query, mutation, export, search, citation resolver, and background operation to consume the authorized workspace and capability context.
 7. Add cross-workspace negative tests before enabling multi-user routes.
 8. Only then enable invitation and membership-management UI.
 
@@ -110,8 +110,8 @@ These decisions do not authorize federation, public publishing, public registrat
 
 ## 11. Delivery slices
 
-- **0.3a — identity and tenant schema**: principals, workspaces, memberships, additive migration and personal-workspace backfill.
-- **0.3b — authorization service**: capability checks and workspace scoping across every data path; exhaustive negative tests.
+- **0.3a — identity and tenant schema**: <escape>COMPLETE FOUNDATION</escape> — principals, credentials, workspaces, memberships, additive migration, personal-workspace backfill, and ownership guards.
+- **0.3b — authorization service**: <escape>IN PROGRESS</escape> — membership resolution, role capability service, explicit Reviewer grants, and request workspace context exist. Route/store/query enforcement and exhaustive negative tests remain required before additional accounts can be enabled.
 - **0.3c — invitations and membership administration**: expiring single-use invitations, role management, revocation, and audit.
 - **0.3d — collaborative workflows**: workspace knowledge, review queues, decisions, conflicts, and agent permissions.
 - **0.3e — UI and migration validation**: workspace switcher, member management, privacy labels, migration regression suite, and docs.
