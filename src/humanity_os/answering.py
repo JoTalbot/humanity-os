@@ -207,6 +207,7 @@ class DocumentAnswerService:
         max_context_chars: int = 8_000,
         max_output_tokens: int = 768,
         reasoning_context: dict | None = None,
+        workspace_id: str | None = None,
     ) -> dict:
         if not allow_provider_processing:
             raise PermissionError("Explicit consent for configured provider processing is required")
@@ -214,6 +215,7 @@ class DocumentAnswerService:
             query,
             passage_limit=passage_limit,
             max_context_chars=max_context_chars,
+            workspace_id=workspace_id,
         )
         if not packet["passages"]:
             raise NoSourceContext("No matching source passages were found")
@@ -250,7 +252,7 @@ class DocumentAnswerService:
         # chunk metadata so bounded/truncated context excerpts still verify.
         for passage in packet["passages"]:
             current = self.documents.get_source_chunk(
-                passage["document_id"], passage["chunk_id"]
+                passage["document_id"], passage["chunk_id"], workspace_id=workspace_id
             )
             if current is None:
                 raise SourceChangedDuringGeneration(
@@ -266,7 +268,7 @@ class DocumentAnswerService:
                 raise SourceChangedDuringGeneration(
                     "A source document changed while the answer was being generated"
                 )
-            if not self.documents.verify_source(current):
+            if not self.documents.verify_source(current, workspace_id=workspace_id):
                 raise SourceChangedDuringGeneration(
                     "A source document changed while the answer was being generated"
                 )

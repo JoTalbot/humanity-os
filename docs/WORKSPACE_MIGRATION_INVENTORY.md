@@ -1,6 +1,6 @@
 # 0.3 Workspace Migration Inventory
 
-Status: engineering inventory based on the current `main` implementation; no schema or runtime behavior is changed by this document.
+Status: historical migration inventory retained as design context. The current batch has implemented the schema, authorship, scoped-store, export/import, and capability foundations described below; the live boundary still denies non-owner `/v1/*` access until collaborative account workflows are complete.
 
 ## 1. Authentication and request identity
 
@@ -9,7 +9,7 @@ Current implementation facts after the first 0.3a migration:
 - `src/humanity_os/auth.py` still owns the legacy `owner_identity` credential and login throttling, alongside opaque sessions and append-only authentication audit events.
 - `owner_identity` remains a singleton row (`id = 1`) with one Argon2id password hash. Its credential hash is preserved during migration; this first slice does not yet implement multiple human login accounts.
 - `auth_sessions` now has a nullable `principal_id` foreign key. Pre-migration sessions without an identity binding are revoked during the one-time migration; new browser sessions are created for an active principal.
-- The central transactional migration runner now manages four schema versions. It creates `principals`, `workspaces`, `workspace_memberships`, `service_identities`, `principal_credentials`, and `workspace_capability_grants`.
+- The central transactional migration runner now manages five schema versions. It creates `principals`, `workspaces`, `workspace_memberships`, `service_identities`, `principal_credentials`, `workspace_capability_grants`, and the migration-5 `resource_authorship` registry.
 - The legacy Argon2id owner hash is copied into `principal_credentials` and remains mirrored in `owner_identity` during the transition. Password verification and rotation use the principal-scoped credential; a revoked credential cannot fall back to the legacy mirror.
 - The existing owner is backfilled as `principal:local-owner`, with one private personal workspace (`workspace:local-owner`) and an active Owner membership. A database trigger prevents removal/demotion of the last active workspace owner.
 - All 18 portable domain tables now receive a non-null `workspace_id`, backfilled to the owner's personal workspace. Database triggers validate workspace existence, prevent ownership changes and workspace deletion, and reject cross-workspace parent/child links.
@@ -17,7 +17,7 @@ Current implementation facts after the first 0.3a migration:
 - `WorkspaceAuthorizer` provides deny-by-default membership resolution and role capability checks. Reviewer approval capabilities require an explicit grant by an active Owner/Admin; grants are auditable, revocable, and can be reissued after revocation.
 - Login throttling still uses the shared `owner` bucket plus a hashed source-IP bucket; account-specific throttling will be required when multiple login identities are introduced.
 - The optional `HUMANITY_OS_API_TOKEN` remains one shared bearer credential and does not identify a distinct human. It must not become a multi-user authorization bypass.
-- Authentication audit events still use an event type and free-form subject; actor/workspace attribution is a later migration that must preserve the portable export contract.
+- Authentication audit events retain their event type and bounded subject format and are workspace-scoped to the local owner by default. The current auth flow remains owner-oriented; richer per-account audit attribution is still a later migration.
 - The ASGI middleware enforces loopback-only access. This boundary remains in force; 0.3 does not enable remote access.
 
 Consequences for 0.3:
@@ -88,22 +88,22 @@ The migration cannot be considered complete when only `/v1/knowledge` has a `wor
 3. **Done:** principal-bound browser sessions, revocation of unbound legacy sessions, and active-owner database protection.
 4. **Done:** non-null `workspace_id` on all 18 portable domain tables, preserving record IDs and immutable history; same-workspace relationship triggers and immutable workspace ownership.
 5. **Done:** compatibility-preserving schema 1.5.0 export/import. The legacy export endpoint explicitly refuses to mix any non-owner workspace data; imports default rows into the destination owner's personal workspace.
-6. **Foundation done:** deny-by-default `WorkspaceAuthorizer`, role capabilities, explicit Reviewer grants, auditable Owner/Admin grant/revocation, and per-request workspace membership resolution.
-7. **Next:** enforce capability checks on every API route and workspace filters on every store query, search, citation resolver, export, source retrieval, and background task. Current routes still retain legacy owner behavior; the presence of request context alone is not full tenant isolation.
-8. Add per-record author attribution and private-record visibility enforcement. Current `workspace_id` ownership does not yet implement the approved author-only personal-private rule.
-9. Add exhaustive cross-workspace negative tests for every resource family, including suspended/revoked memberships, before enabling additional human accounts.
-10. Only after route/store enforcement passes, add owner-created, single-use, expiring invitations and membership administration. Keep loopback-only network restrictions; remote access also requires the separately approved recovery/MFA design.
+6. **Done for the current boundary:** deny-by-default `WorkspaceAuthorizer`, role capabilities, explicit Reviewer grants, auditable Owner/Admin grant/revocation, and per-request workspace membership resolution.
+7. **Done for owner-scoped data paths:** capability checks and explicit workspace filters cover API routes, domain stores, search/context, citation verification, source retrieval, exports, imports, and agent history. The non-owner gate remains because this is not yet an enabled multi-user product.
+8. **Done for the current private knowledge path:** per-resource authorship is written atomically and personal-private knowledge reads/updates/deletes/history/export filtering require the recorded human author where a principal is supplied.
+9. Regression coverage now includes fresh/legacy migration, imported private visibility, source-detached round trips, relationship guards, selected-workspace export, and knowledge isolation. Full role-by-role collaborative negative coverage remains required before enabling additional human accounts.
+10. Invitations and membership administration remain disabled. Keep loopback-only network restrictions; remote access also requires the separately approved recovery/MFA design.
 
 The five governance decisions are approved and recorded in `COLLABORATIVE_WORKSPACES.md`. Approval does not mean that later slices or remote access have shipped.
 
 
 ## 6. API enforcement status — 2026-12-06
 
-- The ASGI middleware now maps authenticated `/v1/*` requests to workspace capabilities. Read, create, update, and delete are distinct capabilities; sensitive review endpoints use `memory:approve`, `conflicts:resolve`, `claims:assess`, and `evidence:review`; agent invocation uses `agents:invoke`.
-- `/auth/events` requires `workspace:manage`. The legacy bearer token is resolved to `principal:local-owner` and `workspace:local-owner` only.
-- **Fail-closed transitional boundary:** every non-owner principal is denied access to `/v1/*`, regardless of membership role or Reviewer grant. Existing stores still issue owner-wide queries and creation methods rely on the migration default workspace. This temporary denial prevents cross-workspace and personal-private disclosure while storage conversion remains incomplete.
+- The ASGI middleware maps authenticated `/v1/*` requests to workspace capabilities. Read, create, update, and delete are distinct capabilities; sensitive review endpoints use `memory:approve`, `conflicts:resolve`, `claims:assess`, and `evidence:review`; agent invocation uses `agents:invoke`; workspace exports and auth-event access use `workspace:manage`.
+- The legacy bearer token is resolved to `principal:local-owner` and `workspace:local-owner` only.
+- **Fail-closed transitional boundary:** every non-owner principal is denied access to `/v1/*`, regardless of membership role or Reviewer grant. This is an intentional product boundary, not a substitute for the scoped service layer: all current owner-facing paths still receive explicit workspace context and private knowledge receives principal filtering.
 - Role and Reviewer-grant policy is tested directly in `WorkspaceAuthorizer`; HTTP tests verify the non-owner denial, no mutation on denied writes, owner access, audit-event restrictions, and bearer-token context.
-- Do not remove the non-owner gate until all resource stores and route workflows require an explicit workspace scope, record author attribution is persisted, personal-private access is author-only, and cross-workspace negative tests pass.
+- Do not remove the non-owner gate until invitations, account workflows, and exhaustive role-by-role negative tests are complete.
 
 
 
@@ -113,8 +113,8 @@ The five governance decisions are approved and recorded in `COLLABORATIVE_WORKSP
 - The migration backfills pre-existing rows to the local owner principal in the private personal workspace. It does not rewrite domain payloads, append-only event rows, or immutable revision history.
 - Actor references are validated against principals for human actors and service_identities for service actors. Author/resource/workspace identity is immutable after insertion; visibility is stored separately for later authorized policy changes.
 - The backfill is idempotent and waits until all 18 resource tables exist, matching the staged initialization behavior of the earlier workspace migration.
-- Not yet enforced: store create methods do not yet atomically add an authorship row for new resources; reads do not yet apply author/visibility predicates; the registry is not yet part of workspace export. The non-owner /v1/* denial therefore remains mandatory.
-- Next implementation slice: add explicit workspace and actor context parameters to store operations, atomically write authorship metadata, and introduce cross-workspace/private-author negative tests before relaxing the API gate.
+- Enforced for the current owner-scoped boundary: core create methods atomically add authorship rows; knowledge reads, updates, deletes, history, and legacy knowledge export apply workspace/principal predicates; portable workspace import regenerates destination-owner authorship for imported rows. The non-owner `/v1/*` denial remains mandatory because invitations and collaborative account workflows are not shipped.
+- Remaining implementation slice: complete user-facing account/invitation workflows and exhaustive role-by-role negative tests before relaxing the API gate.
 
 
 
@@ -132,7 +132,7 @@ The five governance decisions are approved and recorded in `COLLABORATIVE_WORKSP
 - HTTP routes pass request.state.principal_id and request.state.workspace_id explicitly. The owner-only legacy local context remains the fallback for local compatibility; no mutable global workspace state is used.
 - Agent-originated memory proposals are recorded as system-authored unless an explicit service identity is supplied.
 - Knowledge visibility private maps to personal_private; shared and public map to workspace visibility in the metadata registry.
-- Not yet enforced: reads, updates, deletes, search, context building, export, and cross-resource joins are not yet fully filtered by workspace and author. The non-owner /v1/* denial must remain until these paths are complete and negative tests pass.
+- Implemented: reads, updates, deletes, search, context building, citation verification, export/import, source retrieval, and cross-resource joins now receive workspace context. Knowledge private visibility also receives principal filtering; other current resource families are workspace-visible and remain protected by the non-owner gate until their collaborative policy is enabled.
 
 - The 0.3d write path now persists workspace_id in the underlying core domain rows as well as the authorship registry. New knowledge/revisions, documents/chunks/source metadata, memory proposals/items/events carry the same explicit workspace value, allowing existing same-workspace database triggers to validate parent/child relationships.
 
@@ -145,7 +145,7 @@ The five governance decisions are approved and recorded in `COLLABORATIVE_WORKSP
 - `update` selects and updates only within the supplied workspace; `delete` is workspace-qualified; revision history is filtered by record and workspace.
 - Knowledge HTTP list/detail/update/revision/delete routes forward the request workspace and principal.
 - Integration coverage includes workspace separation, update/delete non-interference, and private-record author visibility.
-- Still outstanding: exports, conflicts, claims, evidence, decisions, other stores, document/memory reads and mutations, context/search joins, and complete cross-workspace negative coverage. This tranche does not authorize enabling non-owner API access.
+- Completed in the current batch: workspace filters for conflicts, claims, evidence, decisions, memory, documents, reasoning, agent history, answer/context/citation paths, and workspace/knowledge exports. The batch does not authorize enabling non-owner API access; invitations and complete role-by-role negative coverage remain outstanding.
 
 
 - Compatibility follow-up: initial CI run [#47634607152](https://github.com/JoTalbot/humanity-os/actions/runs/47634607152) exposed four legacy portable-import test failures because the new store defaults assumed the local workspace ID. The HTTP routes continue to pass workspace explicitly; legacy direct store calls now retain an unscoped compatibility default, and revision writes inherit the imported row's workspace. Corrective code commit: `eef36afcce9e1cb06ae2d94d0c02121aafa11e33`. Exact-head CI run [#47634869541](https://github.com/JoTalbot/humanity-os/actions/runs/47634869541) is in progress; its test result is not yet known.

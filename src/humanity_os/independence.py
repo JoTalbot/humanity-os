@@ -67,10 +67,18 @@ class EvidenceIndependenceEngine:
     def __init__(self, knowledge: KnowledgeStore) -> None:
         self.knowledge = knowledge
 
-    def analyze(self, request: IndependenceQuery) -> EvidenceIndependenceReport:
+    def analyze(
+        self, request: IndependenceQuery, *,
+        workspace_id: str | None = None,
+        principal_id: str | None = None,
+    ) -> EvidenceIndependenceReport:
         records: list[KnowledgeRecord] = []
         for knowledge_id in request.knowledge_ids:
-            record = self.knowledge.get(knowledge_id)
+            record = self.knowledge.get(
+                knowledge_id,
+                workspace_id=workspace_id,
+                principal_id=principal_id,
+            )
             if record is None:
                 raise LookupError(f"Knowledge record not found: {knowledge_id}")
             records.append(record)

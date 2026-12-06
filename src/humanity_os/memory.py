@@ -150,7 +150,7 @@ class MemoryStore:
         if not actor.strip() or len(actor) > 128:
             raise ValueError("Memory proposal actor must contain 1-128 characters")
         # Agent-originated proposals are system/service work, not human owner actions.
-        if actor != "owner" and actor_id == OWNER_PRINCIPAL_ID:
+        if actor != "owner" and (actor_id == OWNER_PRINCIPAL_ID or actor_id is None):
             actor_kind = "system"
             actor_id = None
         if not title.strip() or not content.strip() or not rationale.strip():
@@ -199,8 +199,8 @@ class MemoryStore:
         if source_document_id is not None:
             source = connection.execute(
                 """SELECT 1 FROM document_chunks
-                   WHERE id = ? AND document_id = ?""",
-                (source_chunk_id, source_document_id),
+                   WHERE id = ? AND document_id = ? AND workspace_id = ?""",
+                (source_chunk_id, source_document_id, workspace_id),
             ).fetchone()
             if source is None:
                 raise LookupError("Source document chunk was not found")
@@ -233,11 +233,16 @@ class MemoryStore:
         ).fetchone()
         return dict(row)
 
-    def get_proposal(self, proposal_id: str) -> dict | None:
+    def get_proposal(
+        self, proposal_id: str, *, workspace_id: str | None = None
+    ) -> dict | None:
+        sql = "SELECT * FROM memory_proposals WHERE id = ?"
+        params: list[object] = [proposal_id]
+        if workspace_id is not None:
+            sql += " AND workspace_id = ?"
+            params.append(workspace_id)
         with self._connect() as connection:
-            row = connection.execute(
-                "SELECT * FROM memory_proposals WHERE id = ?", (proposal_id,)
-            ).fetchone()
+            row = connection.execute(sql, params).fetchone()
         return dict(row) if row else None
 
     @staticmethod
@@ -260,7 +265,8 @@ class MemoryStore:
             raise ValueError("Invalid pagination cursor") from exc
 
     def list_proposals_page(
-        self, status: str | None = None, limit: int = 30, cursor: str | None = None
+        self, status: str | None = None, limit: int = 30, cursor: str | None = None,
+        *, workspace_id: str | None = None,
     ) -> dict:
         if not 1 <= limit <= 100:
             raise ValueError("Proposal limit must be between 1 and 100")
@@ -269,6 +275,9 @@ class MemoryStore:
         if status is not None:
             clauses.append("status = ?")
             params.append(status)
+        if workspace_id is not None:
+            clauses.append("workspace_id = ?")
+            params.append(workspace_id)
         if cursor:
             created_at, record_id = self._decode_cursor(cursor)
             clauses.append("(created_at < ? OR (created_at = ? AND id < ?))")
@@ -280,9 +289,12 @@ class MemoryStore:
         params.append(limit + 1)
         with self._connect() as connection:
             rows = connection.execute(sql, params).fetchall()
-            pending_count = connection.execute(
-                "SELECT COUNT(*) FROM memory_proposals WHERE status = 'pending_review'"
-            ).fetchone()[0]
+            count_sql = "SELECT COUNT(*) FROM memory_proposals WHERE status = 'pending_review'"
+            count_params: list[object] = []
+            if workspace_id is not None:
+                count_sql += " AND workspace_id = ?"
+                count_params.append(workspace_id)
+            pending_count = connection.execute(count_sql, count_params).fetchone()[0]
         has_more = len(rows) > limit
         items = [dict(row) for row in rows[:limit]]
         next_cursor = (
@@ -291,18 +303,25 @@ class MemoryStore:
         )
         return {"items": items, "next_cursor": next_cursor, "pending_count": pending_count}
 
-    def list_proposals(self, status: str | None = None, limit: int = 50) -> list[dict]:
-        return self.list_proposals_page(status=status, limit=limit)["items"]
+    def list_proposals(
+        self, status: str | None = None, limit: int = 50, *,
+        workspace_id: str | None = None,
+    ) -> list[dict]:
+        return self.list_proposals_page(
+            status=status, limit=limit, workspace_id=workspace_id
+        )["items"]
 
     def approve(
         self, proposal_id: str, *,
         workspace_id: str = OWNER_WORKSPACE_ID,
-        actor_id: str = OWNER_PRINCIPAL_ID,
+        actor_id: str | None = OWNER_PRINCIPAL_ID,
     ) -> dict:
         approved_at = datetime.now(UTC).isoformat()
         with self._connect() as connection:
             proposal = connection.execute(
-                "SELECT * FROM memory_proposals WHERE id = ?", (proposal_id,)
+                """SELECT * FROM memory_proposals
+                   WHERE id = ? AND workspace_id = ?""",
+                (proposal_id, workspace_id),
             ).fetchone()
             if proposal is None:
                 raise LookupError("Memory proposal was not found")
@@ -332,7 +351,9 @@ class MemoryStore:
             )
             record_resource_authorship(
                 connection, resource_type="memory_items", resource_id=memory_id,
-                workspace_id=workspace_id, actor_kind="human", actor_id=actor_id,
+                workspace_id=workspace_id,
+                actor_kind="human" if actor_id is not None else "system",
+                actor_id=actor_id,
                 created_at=approved_at,
             )
             self._event(
@@ -343,19 +364,23 @@ class MemoryStore:
                 proposal_id=proposal_id,
                 memory_id=memory_id,
                 occurred_at=approved_at,
-                workspace_id=workspace_id, actor_kind="human", actor_id=actor_id,
+                workspace_id=workspace_id,
+                actor_kind="human" if actor_id is not None else "system",
+                actor_id=actor_id,
             )
-        return self.get_memory(memory_id)
+        return self.get_memory(memory_id, workspace_id=workspace_id)
 
     def reject(
         self, proposal_id: str, *,
         workspace_id: str = OWNER_WORKSPACE_ID,
-        actor_id: str = OWNER_PRINCIPAL_ID,
+        actor_id: str | None = OWNER_PRINCIPAL_ID,
     ) -> dict:
         rejected_at = datetime.now(UTC).isoformat()
         with self._connect() as connection:
             proposal = connection.execute(
-                "SELECT status FROM memory_proposals WHERE id = ?", (proposal_id,)
+                """SELECT status FROM memory_proposals
+                   WHERE id = ? AND workspace_id = ?""",
+                (proposal_id, workspace_id),
             ).fetchone()
             if proposal is None:
                 raise LookupError("Memory proposal was not found")
@@ -363,8 +388,8 @@ class MemoryStore:
                 raise ValueError("Only pending proposals can be rejected")
             connection.execute(
                 """UPDATE memory_proposals SET status = 'rejected', reviewed_at = ?
-                   WHERE id = ?""",
-                (rejected_at, proposal_id),
+                   WHERE id = ? AND workspace_id = ?""",
+                (rejected_at, proposal_id, workspace_id),
             )
             self._event(
                 connection,
@@ -373,19 +398,27 @@ class MemoryStore:
                 details={"status": "rejected"},
                 proposal_id=proposal_id,
                 occurred_at=rejected_at,
-                workspace_id=workspace_id, actor_kind="human", actor_id=actor_id,
+                workspace_id=workspace_id,
+                actor_kind="human" if actor_id is not None else "system",
+                actor_id=actor_id,
             )
-        return self.get_proposal(proposal_id)
+        return self.get_proposal(proposal_id, workspace_id=workspace_id)
 
-    def get_memory(self, memory_id: str) -> dict | None:
+    def get_memory(
+        self, memory_id: str, *, workspace_id: str | None = None
+    ) -> dict | None:
+        sql = "SELECT * FROM memory_items WHERE id = ?"
+        params: list[object] = [memory_id]
+        if workspace_id is not None:
+            sql += " AND workspace_id = ?"
+            params.append(workspace_id)
         with self._connect() as connection:
-            row = connection.execute(
-                "SELECT * FROM memory_items WHERE id = ?", (memory_id,)
-            ).fetchone()
+            row = connection.execute(sql, params).fetchone()
         return dict(row) if row else None
 
     def list_memories_page(
-        self, status: str | None = None, limit: int = 30, cursor: str | None = None
+        self, status: str | None = None, limit: int = 30, cursor: str | None = None,
+        *, workspace_id: str | None = None,
     ) -> dict:
         if not 1 <= limit <= 100:
             raise ValueError("Memory limit must be between 1 and 100")
@@ -394,6 +427,9 @@ class MemoryStore:
         if status is not None:
             clauses.append("status = ?")
             params.append(status)
+        if workspace_id is not None:
+            clauses.append("workspace_id = ?")
+            params.append(workspace_id)
         if cursor:
             updated_at, record_id = self._decode_cursor(cursor)
             clauses.append("(updated_at < ? OR (updated_at = ? AND id < ?))")
@@ -413,8 +449,13 @@ class MemoryStore:
         )
         return {"items": items, "next_cursor": next_cursor}
 
-    def list_memories(self, status: str | None = None, limit: int = 50) -> list[dict]:
-        return self.list_memories_page(status=status, limit=limit)["items"]
+    def list_memories(
+        self, status: str | None = None, limit: int = 50, *,
+        workspace_id: str | None = None,
+    ) -> list[dict]:
+        return self.list_memories_page(
+            status=status, limit=limit, workspace_id=workspace_id
+        )["items"]
 
     def set_archived(
         self, memory_id: str, archived: bool, *,
@@ -425,15 +466,18 @@ class MemoryStore:
         target = "archived" if archived else "active"
         with self._connect() as connection:
             row = connection.execute(
-                "SELECT status FROM memory_items WHERE id = ?", (memory_id,)
+                """SELECT status FROM memory_items
+                   WHERE id = ? AND workspace_id = ?""",
+                (memory_id, workspace_id),
             ).fetchone()
             if row is None:
                 return None
             if row["status"] == target:
                 raise ValueError(f"Memory is already {target}")
             connection.execute(
-                "UPDATE memory_items SET status = ?, updated_at = ? WHERE id = ?",
-                (target, occurred_at, memory_id),
+                """UPDATE memory_items SET status = ?, updated_at = ?
+                   WHERE id = ? AND workspace_id = ?""",
+                (target, occurred_at, memory_id, workspace_id),
             )
             self._event(
                 connection,
@@ -442,28 +486,37 @@ class MemoryStore:
                 details={"status": target},
                 memory_id=memory_id,
                 occurred_at=occurred_at,
-                workspace_id=workspace_id, actor_kind="human", actor_id=actor_id,
+                workspace_id=workspace_id,
+                actor_kind="human" if actor_id is not None else "system",
+                actor_id=actor_id,
             )
-        return self.get_memory(memory_id)
+        return self.get_memory(memory_id, workspace_id=workspace_id)
 
-    def list_events(self, proposal_id: str | None = None, memory_id: str | None = None) -> list[dict]:
+    def list_events(
+        self, proposal_id: str | None = None, memory_id: str | None = None, *,
+        workspace_id: str | None = None,
+    ) -> list[dict]:
         if proposal_id is not None and memory_id is not None:
             raise ValueError("Filter by proposal or memory, not both")
+        clauses: list[str] = []
+        params: list[object] = []
+        if proposal_id is not None:
+            clauses.append("proposal_id = ?")
+            params.append(proposal_id)
+        elif memory_id is not None:
+            clauses.append("memory_id = ?")
+            params.append(memory_id)
+        if workspace_id is not None:
+            clauses.append("workspace_id = ?")
+            params.append(workspace_id)
+        sql = "SELECT * FROM memory_events"
+        if clauses:
+            sql += " WHERE " + " AND ".join(clauses)
+        sql += (
+            " ORDER BY occurred_at, id"
+            if proposal_id is not None or memory_id is not None
+            else " ORDER BY occurred_at DESC, id DESC LIMIT 100"
+        )
         with self._connect() as connection:
-            if proposal_id is not None:
-                rows = connection.execute(
-                    """SELECT * FROM memory_events WHERE proposal_id = ?
-                       ORDER BY occurred_at, id""",
-                    (proposal_id,),
-                ).fetchall()
-            elif memory_id is not None:
-                rows = connection.execute(
-                    """SELECT * FROM memory_events WHERE memory_id = ?
-                       ORDER BY occurred_at, id""",
-                    (memory_id,),
-                ).fetchall()
-            else:
-                rows = connection.execute(
-                    "SELECT * FROM memory_events ORDER BY occurred_at DESC, id DESC LIMIT 100"
-                ).fetchall()
+            rows = connection.execute(sql, params).fetchall()
         return [dict(row) for row in rows]

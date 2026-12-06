@@ -20,6 +20,7 @@ from humanity_os.independence import (
     IndependenceQuery,
 )
 from humanity_os.models import ClaimAssessment, ClaimNode, ClaimRelation, EvidenceAssessment
+from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID, record_resource_authorship
 from humanity_os.store import KnowledgeStore
 
 
@@ -205,7 +206,8 @@ class ReasoningEngine:
                 """CREATE TABLE IF NOT EXISTS reasoning_runs (
                     id TEXT PRIMARY KEY,
                     created_at TEXT NOT NULL,
-                    payload TEXT NOT NULL
+                    payload TEXT NOT NULL,
+                    workspace_id TEXT NOT NULL DEFAULT 'workspace:local-owner'
                 )"""
             )
             connection.execute(
@@ -235,8 +237,14 @@ class ReasoningEngine:
             return False
         return request.temporal_scope is None or claim.temporal_scope == request.temporal_scope
 
-    def run(self, request: ReasoningQuery, actor: str) -> ReasoningRun:
-        root = self.graph.get_claim(request.root_claim_id)
+    def run(
+        self, request: ReasoningQuery, actor: str,
+        *, workspace_id: str = OWNER_WORKSPACE_ID,
+        principal_id: str | None = OWNER_PRINCIPAL_ID,
+    ) -> ReasoningRun:
+        root = self.graph.get_claim(
+            request.root_claim_id, workspace_id=workspace_id, principal_id=principal_id
+        )
         if root is None:
             raise LookupError("Root claim not found")
         if not self._matches(root, request):
@@ -253,7 +261,12 @@ class ReasoningEngine:
             current_id, depth, path = queue.popleft()
             if depth >= request.max_depth:
                 continue
-            edges = self.graph.list_relations(claim_id=current_id, limit=100)
+            edges = self.graph.list_relations(
+                claim_id=current_id,
+                limit=100,
+                workspace_id=workspace_id,
+                principal_id=principal_id,
+            )
             relation_limit_hit = relation_limit_hit or len(edges) == 100
             for edge in edges:
                 if edge.relation in {"contradicts", "duplicates"}:
@@ -271,7 +284,9 @@ class ReasoningEngine:
                     continue
                 candidate = selected.get(next_id)
                 if candidate is None:
-                    candidate = self.graph.get_claim(next_id)
+                    candidate = self.graph.get_claim(
+                        next_id, workspace_id=workspace_id, principal_id=principal_id
+                    )
                 if candidate is None or not self._matches(candidate, request):
                     continue
                 selected_relations[edge.id] = edge
@@ -287,13 +302,17 @@ class ReasoningEngine:
         evidence: list[EvidenceReference] = []
         assessment_cache: dict[str, list[EvidenceAssessment]] = {}
         for claim in selected.values():
-            record = self.knowledge.get(claim.knowledge_id)
+            record = self.knowledge.get(
+                claim.knowledge_id, workspace_id=workspace_id, principal_id=principal_id
+            )
             if record is None:
                 continue
             source_by_id = {source.id: source for source in record.sources}
             evidence_by_id = {item.id: item for item in record.evidence}
             if record.id not in assessment_cache:
-                assessment_cache[record.id] = self.evidence_assessments.latest_for_knowledge(record.id)
+                assessment_cache[record.id] = self.evidence_assessments.latest_for_knowledge(
+                    record.id, workspace_id=workspace_id
+                )
             assessments_by_key = {
                 (item.source_id, item.evidence_id): item
                 for item in assessment_cache[record.id]
@@ -418,7 +437,9 @@ class ReasoningEngine:
         if knowledge_ids:
             try:
                 independence_report = self.independence.analyze(
-                    IndependenceQuery(knowledge_ids=knowledge_ids, max_sources=500)
+                    IndependenceQuery(knowledge_ids=knowledge_ids, max_sources=500),
+                    workspace_id=workspace_id,
+                    principal_id=principal_id,
                 )
             except ValueError:
                 # Keep the reasoning result available, but never silently imply
@@ -454,7 +475,9 @@ class ReasoningEngine:
             temporal_scope_filter=request.temporal_scope,
             claims=list(selected.values()),
             relations=list(selected_relations.values()),
-            claim_assessments=self.assessments.latest_for_claims(list(selected)),
+            claim_assessments=self.assessments.latest_for_claims(
+                list(selected), workspace_id=workspace_id
+            ),
             paths=paths,
             declared_dependency_paths=declared_dependency_paths,
             evidence=evidence,
@@ -467,18 +490,31 @@ class ReasoningEngine:
         )
         with self._connect() as connection:
             connection.execute(
-                "INSERT INTO reasoning_runs(id, created_at, payload) VALUES (?, ?, ?)",
-                (result.id, result.created_at.isoformat(), result.model_dump_json()),
+                """INSERT INTO reasoning_runs(
+                       id, created_at, payload, workspace_id
+                   ) VALUES (?, ?, ?, ?)""",
+                (result.id, result.created_at.isoformat(), result.model_dump_json(), workspace_id),
+            )
+            record_resource_authorship(
+                connection, resource_type="reasoning_runs", resource_id=result.id,
+                workspace_id=workspace_id,
+                actor_kind="human" if principal_id is not None else "system",
+                actor_id=principal_id,
+                visibility="workspace", created_at=result.created_at.isoformat(),
             )
         return result
 
 
     def compare(
-        self, request: ReasoningComparisonQuery, actor: str
+        self, request: ReasoningComparisonQuery, actor: str, *,
+        workspace_id: str = OWNER_WORKSPACE_ID,
+        principal_id: str | None = OWNER_PRINCIPAL_ID,
     ) -> ReasoningComparison:
         roots = []
         for claim_id in request.root_claim_ids:
-            claim = self.graph.get_claim(claim_id)
+            claim = self.graph.get_claim(
+                claim_id, workspace_id=workspace_id, principal_id=principal_id
+            )
             if claim is None:
                 raise LookupError(f"Root claim not found: {claim_id}")
             query = ReasoningQuery(
@@ -504,6 +540,8 @@ class ReasoningEngine:
                     temporal_scope=request.temporal_scope,
                 ),
                 actor=actor,
+                workspace_id=workspace_id,
+                principal_id=principal_id,
             )
             for claim in roots
         ]
@@ -699,11 +737,16 @@ class ReasoningEngine:
             actor=actor,
         )
 
-    def get(self, run_id: str) -> ReasoningRun | None:
+    def get(
+        self, run_id: str, *, workspace_id: str | None = None
+    ) -> ReasoningRun | None:
+        sql = "SELECT payload FROM reasoning_runs WHERE id = ?"
+        params: list[object] = [run_id]
+        if workspace_id is not None:
+            sql += " AND workspace_id = ?"
+            params.append(workspace_id)
         with self._connect() as connection:
-            row = connection.execute(
-                "SELECT payload FROM reasoning_runs WHERE id = ?", (run_id,)
-            ).fetchone()
+            row = connection.execute(sql, params).fetchone()
         return ReasoningRun.model_validate_json(row["payload"]) if row else None
 
     @staticmethod

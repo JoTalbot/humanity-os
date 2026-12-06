@@ -13,6 +13,7 @@ from fastapi.testclient import TestClient
 
 from humanity_os.agent_runtime import AgentRunLeaseLost, AgentRuntimeStore
 from humanity_os.app import create_app
+from humanity_os.schema import OWNER_PRINCIPAL_ID
 from humanity_os.store import KnowledgeStore
 
 
@@ -371,11 +372,11 @@ def test_agent_runtime_heartbeat_preserves_a_tool_call_longer_than_its_lease(tmp
     entered = threading.Event()
     release = threading.Event()
     original_search = runtime.documents.search
-    def blocked_search(query, limit=10):
+    def blocked_search(query, limit=10, **kwargs):
         entered.set()
         if not release.wait(timeout=3):
             raise TimeoutError("test did not release the blocked tool")
-        return original_search(query, limit=limit)
+        return original_search(query, limit=limit, **kwargs)
 
     runtime.documents.search = blocked_search
 
@@ -657,3 +658,64 @@ def test_agent_runtime_rejects_non_finite_or_non_positive_lease_duration(
             tmp_path / "invalid-lease.sqlite3",
             lease_duration_seconds=lease_duration,
         )
+
+
+
+def test_agent_document_tools_always_pass_selected_workspace(tmp_path):
+    app, _ = _client(tmp_path)
+    runtime = app.state.agent_runtime
+    now = datetime.now(UTC).isoformat()
+    with sqlite3.connect(tmp_path / "workspace.sqlite3") as connection:
+        connection.execute(
+            """INSERT INTO principals(id, kind, display_name, status, created_at)
+               VALUES ('principal:member', 'human', 'Test member', 'active', ?)""",
+            (now,),
+        )
+        connection.execute(
+            """INSERT INTO workspaces(
+                   id, slug, name, kind, privacy_mode, created_by_principal_id, created_at
+               ) VALUES ('workspace:isolated', 'isolated', 'Isolated', 'shared',
+                         'workspace', ?, ?)""",
+            (OWNER_PRINCIPAL_ID, now),
+        )
+        connection.execute(
+            """INSERT INTO workspace_memberships(
+                   id, workspace_id, principal_id, role, status, created_at
+               ) VALUES ('membership:member', 'workspace:isolated',
+                         'principal:member', 'editor', 'active', ?)""",
+            (now,),
+        )
+    observed = {}
+
+    def search(query, limit=10, *, workspace_id=None):
+        observed["search"] = workspace_id
+        return []
+
+    def prepare_context(
+        query, *, passage_limit=5, max_context_chars=4_000, workspace_id=None
+    ):
+        observed["context"] = workspace_id
+        return {"passages": []}
+
+    runtime.documents.search = search
+    runtime.documents.prepare_context = prepare_context
+
+    runtime.invoke(
+        "researcher",
+        "documents.search",
+        {"query": "workspace"},
+        workspace_id="workspace:isolated",
+        principal_id="principal:member",
+    )
+    runtime.invoke(
+        "researcher",
+        "documents.context",
+        {"query": "workspace"},
+        workspace_id="workspace:isolated",
+        principal_id="principal:member",
+    )
+
+    assert observed == {
+        "search": "workspace:isolated",
+        "context": "workspace:isolated",
+    }
