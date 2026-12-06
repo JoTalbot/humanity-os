@@ -159,3 +159,6 @@ The hidden knowledge-record identifier is intentionally excluded from programmat
 - Added an integration test proving that records in another workspace are not listed, read, updated, or deleted through the selected workspace, and that a non-author cannot read a personal-private record.
 - This is a partial store tranche only. Knowledge export, workspace export, dependent stores, conflict/claim/evidence relationships, and other read/search/context paths still require complete scoping. The non-owner `/v1/*` fail-closed gate remains enabled.
 - Exact-head CI run [#47634607152](https://github.com/JoTalbot/humanity-os/actions/runs/47634607152) was still running when this note was prepared; no result is claimed until it completes.
+
+
+- Compatibility follow-up: initial CI run [#47634607152](https://github.com/JoTalbot/humanity-os/actions/runs/47634607152) exposed four legacy portable-import test failures because the new store defaults assumed the local workspace ID. The HTTP routes continue to pass workspace explicitly; legacy direct store calls now retain an unscoped compatibility default, and revision writes inherit the imported row's workspace. Corrective code commit: `eef36afcce9e1cb06ae2d94d0c02121aafa11e33`. Exact-head CI run [#47634869541](https://github.com/JoTalbot/humanity-os/actions/runs/47634869541) is in progress; its test result is not yet known.
