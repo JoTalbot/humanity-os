@@ -37,10 +37,10 @@ Work in coherent milestone batches. Run targeted checks during development and t
 - Automated CI run [#47576389632](https://github.com/JoTalbot/humanity-os/actions/runs/47576389632) passed on commit `7fffbd9b0cdeeaee74c83c659d04559c8f9b9d42`, including lint, JavaScript syntax, pytest, dependency audit, wheel/sdist build, package verification, clean-environment smoke test, and automated axe WCAG 2.2 A/AA browser audit.
 - Manual WCAG verification, independent security review, clean-machine restore/crash-recovery exercise, and representative real-world OCR evaluation remain deferred by explicit owner decision.
 
-## 0.3 architecture baseline — 2026-12-06
+## 0.3 architecture and first implementation slice — 2026-12-06
 
-- Added [Collaborative Workspaces architecture proposal](COLLABORATIVE_WORKSPACES.md) and the [workspace migration inventory](WORKSPACE_MIGRATION_INVENTORY.md), mapping the actual authentication boundary, 18 portable domain tables, route families, relationship constraints, and migration hazards.
-- It defines principal/workspace/membership boundaries, conservative roles and visibility, authorization invariants, an additive migration from the single-owner personal workspace, and the staged delivery slices.
-- This is a design baseline only. Multi-user identity, tenant-scoped authorization, invitations, and collaborative UI are not implemented yet.
-- Five product decisions are explicitly listed for owner approval before implementation. The conservative defaults are recommendations, not silently adopted policy.
-- The implementation inventory confirms that current sessions have no principal ID, the bearer token is shared, stores initialize schemas independently, and all knowledge/document/memory/agent/claim/evidence/reasoning routes need tenant scoping. No 0.3 runtime schema change has been made yet.
+- Added [Collaborative Workspaces architecture proposal](COLLABORATIVE_WORKSPACES.md) and the [workspace migration inventory](WORKSPACE_MIGRATION_INVENTORY.md), mapping the authentication boundary, 18 portable domain tables, route families, relationship constraints, and migration hazards.
+- The owner approved all five policy defaults: owner-created single-use expiring invitations; private workspace creation by any authenticated principal with quotas; explicit Reviewer capabilities with high-impact actions reserved to Owner/Admin; no implicit admin access to personal-private records; and separate recovery/MFA design before remote deployment.
+- Implemented the first 0.3a foundation: central transactional schema migrations, principals, workspaces, memberships, service identities, owner-to-personal-workspace backfill, active-owner database guard, principal-bound browser sessions, revocation of unbound legacy sessions, and principal context in ASGI requests.
+- This is not complete multi-user support. Domain-table `workspace_id` ownership, deny-by-default membership authorization, cross-workspace negative tests, multi-account login, invitations, and collaborative UI remain unimplemented.
+- Loopback-only access remains enforced. The shared bearer token is not a per-human identity and must not bypass future workspace checks.
