@@ -133,3 +133,5 @@ The five governance decisions are approved and recorded in `COLLABORATIVE_WORKSP
 - Agent-originated memory proposals are recorded as system-authored unless an explicit service identity is supplied.
 - Knowledge visibility private maps to personal_private; shared and public map to workspace visibility in the metadata registry.
 - Not yet enforced: reads, updates, deletes, search, context building, export, and cross-resource joins are not yet fully filtered by workspace and author. The non-owner /v1/* denial must remain until these paths are complete and negative tests pass.
+
+- The 0.3d write path now persists workspace_id in the underlying core domain rows as well as the authorship registry. New knowledge/revisions, documents/chunks/source metadata, memory proposals/items/events carry the same explicit workspace value, allowing existing same-workspace database triggers to validate parent/child relationships.
