@@ -293,3 +293,52 @@ def test_legacy_bearer_token_resolves_only_to_owner_workspace_context(tmp_path):
         "workspace_id": OWNER_WORKSPACE_ID,
         "role": "owner",
     }
+
+
+
+def test_resource_authorship_migration_backfills_without_mutating_domain_rows(tmp_path):
+    from humanity_os.schema import _migration_005_resource_authorship
+
+    database = tmp_path / "resource-authorship.sqlite3"
+    create_app(str(database))
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO knowledge(id, visibility, created_at, payload, workspace_id)
+               VALUES ('legacy-note', 'private', '2026-12-06T00:00:00+00:00', '{}', ?)""",
+            (OWNER_WORKSPACE_ID,),
+        )
+        connection.execute(
+            """INSERT INTO knowledge_revisions(
+                   record_id, revision, actor, change_reason, created_at, payload, workspace_id
+               ) VALUES (
+                   'legacy-note', 1, 'system', 'legacy snapshot',
+                   '2026-12-06T00:00:00+00:00', '{}', ?
+               )""",
+            (OWNER_WORKSPACE_ID,),
+        )
+        assert _migration_005_resource_authorship(connection) is True
+        rows = connection.execute(
+            """SELECT resource_type, resource_id, workspace_id, actor_kind,
+                      actor_id, visibility
+               FROM resource_authorship
+               WHERE resource_id IN ('legacy-note', 'legacy-note:1')
+               ORDER BY resource_type"""
+        ).fetchall()
+        assert rows == [
+            ("knowledge", "legacy-note", OWNER_WORKSPACE_ID, "human",
+             OWNER_PRINCIPAL_ID, "personal_private"),
+            ("knowledge_revisions", "legacy-note:1", OWNER_WORKSPACE_ID, "human",
+             OWNER_PRINCIPAL_ID, "personal_private"),
+        ]
+        # A second run is idempotent and immutable revision payloads remain untouched.
+        assert _migration_005_resource_authorship(connection) is True
+        revision = connection.execute(
+            "SELECT actor, change_reason, payload FROM knowledge_revisions "
+            "WHERE record_id = 'legacy-note' AND revision = 1"
+        ).fetchone()
+        assert revision == ("system", "legacy snapshot", "{}")
+        count = connection.execute(
+            "SELECT COUNT(*) FROM resource_authorship "
+            "WHERE resource_type = 'knowledge_revisions' AND resource_id = 'legacy-note:1'"
+        ).fetchone()[0]
+        assert count == 1
