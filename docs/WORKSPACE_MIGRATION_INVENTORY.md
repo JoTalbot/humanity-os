@@ -92,7 +92,7 @@ The migration cannot be considered complete when only `/v1/knowledge` has a `wor
 7. **Done for owner-scoped data paths:** capability checks and explicit workspace filters cover API routes, domain stores, search/context, citation verification, source retrieval, exports, imports, and agent history. The non-owner gate remains because this is not yet an enabled multi-user product.
 8. **Done for the current private knowledge path:** per-resource authorship is written atomically and personal-private knowledge reads/updates/deletes/history/export filtering require the recorded human author where a principal is supplied.
 9. Regression coverage now includes fresh/legacy migration, imported private visibility, source-detached round trips, relationship guards, selected-workspace export, and knowledge isolation. Full role-by-role collaborative negative coverage remains required before enabling additional human accounts.
-10. Invitations and membership administration remain disabled. Keep loopback-only network restrictions; remote access also requires the separately approved recovery/MFA design.
+10. **0.3c backend in PR #40:** versioned invitation/handle tables, owner-only invitation endpoints, atomic enrollment, account-handle login, per-handle/IP throttling, one-time token digest storage, and expiry/revocation are implemented. New accounts remain blocked from `/v1/*`; role changes/suspension UI and collaborative role-by-role negative coverage are not complete. Keep loopback-only network restrictions; remote access also requires the separately approved recovery/MFA design.
 
 The five governance decisions are approved and recorded in `COLLABORATIVE_WORKSPACES.md`. Approval does not mean that later slices or remote access have shipped.
 
