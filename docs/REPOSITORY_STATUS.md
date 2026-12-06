@@ -115,3 +115,15 @@ The hidden knowledge-record identifier is intentionally excluded from programmat
 - Added HTTP tests for viewer/editor/reviewer denial, no side effect on denied writes, owner access, audit-log restrictions, and bearer-token owner context. Workspace role and Reviewer grant behavior remains independently tested at the authorizer layer.
 - CI run [#47631308802](https://github.com/JoTalbot/humanity-os/actions/runs/47631308802): lint, JavaScript syntax, pytest, dependency audit, wheel/sdist build and distribution verification passed; clean-environment smoke test and automated axe audit were still running at the time of this status update.
 - Collaborative accounts remain disabled. Next work is schema-backed author attribution and workspace-scoped queries in every store, followed by exhaustive cross-workspace negative tests. The non-owner gate must not be removed until those checks pass.
+
+
+
+## 0.3c resource authorship foundation — 2026-12-06
+
+- Exact-head CI for e1a34f697fe9aa0705383d16282141aa9f851fd0 completed successfully: run [#47631466347](https://github.com/JoTalbot/humanity-os/actions/runs/47631466347), quality job passed.
+- Added schema migration 5 with a separate resource_authorship registry for all 18 portable domain resource families. The registry stores resource type/ID, workspace, actor kind/ID, visibility, and creation metadata without altering immutable domain payloads or event rows.
+- Existing rows are attributed to the legacy local owner in the private personal workspace. System-authored immutable revision history is preserved as-is; the new registry records legacy ownership separately from the historical revision actor.
+- Human and service actor references are validated against their respective identity tables. Resource identity, workspace, actor, and creation metadata cannot be rewritten; visibility remains a separately controlled field.
+- Added an idempotency/backfill test covering knowledge records and immutable revision rows.
+- Important boundary: current resource creation workflows do not yet populate this registry with the request principal. New collaborator writes remain blocked by the existing non-owner API gate. The registry is a migration foundation, not a claim that author-aware access control is complete.
+- Next: thread explicit principal/workspace context into each store create path, populate authorship atomically with resource creation, then enforce author-only personal-private reads and workspace-scoped queries. Keep the non-owner gate until cross-workspace negative tests pass.
