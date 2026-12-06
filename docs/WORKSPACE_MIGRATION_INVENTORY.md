@@ -9,7 +9,8 @@ Current implementation facts after the first 0.3a migration:
 - `src/humanity_os/auth.py` still owns the legacy `owner_identity` credential and login throttling, alongside opaque sessions and append-only authentication audit events.
 - `owner_identity` remains a singleton row (`id = 1`) with one Argon2id password hash. Its credential hash is preserved during migration; this first slice does not yet implement multiple human login accounts.
 - `auth_sessions` now has a nullable `principal_id` foreign key. Pre-migration sessions without an identity binding are revoked during the one-time migration; new browser sessions are created for an active principal.
-- `principals`, `workspaces`, `workspace_memberships`, `service_identities`, and `schema_migrations` are created by the central transactional migration runner in `src/humanity_os/schema.py`.
+- `principals`, `workspaces`, `workspace_memberships`, `service_identities`, `principal_credentials`, and `schema_migrations` are created by the central transactional migration runner in `src/humanity_os/schema.py`.
+- The legacy Argon2id owner hash is copied into `principal_credentials` and remains mirrored in `owner_identity` during the transition. Password verification and rotation use the principal-scoped credential; a revoked credential cannot fall back to the legacy mirror.
 - The existing owner is backfilled as `principal:local-owner`, with one private personal workspace (`workspace:local-owner`) and an active Owner membership. A database trigger prevents removal/demotion of the last active workspace owner.
 - Browser-session middleware exposes `request.state.principal_id`; `request.state.workspace_id` remains unset until workspace-aware routing and authorization are implemented.
 - Login throttling still uses the shared `owner` bucket plus a hashed source-IP bucket; account-specific throttling will be required when multiple login identities are introduced.
@@ -45,6 +46,7 @@ Authentication-only tables currently outside the portable domain export:
 - `owner_identity` — singleton credential record.
 - `auth_sessions` — opaque session and CSRF digests.
 - `auth_login_limits` — throttling buckets.
+- `principal_credentials` — principal-bound password credential hashes; never included in portable workspace export.
 - `auth_audit_events` — append-only security event history; this table is included in portable export schema 1.5.0 and is not an extra table outside that export.
 
 The `auth_audit_events` table is included in the portable export as security audit metadata; it is listed separately below because it is authentication-owned and must gain actor/workspace attribution without losing historical meaning. The exact set and columns above must be reconciled against the actual SQLite catalog on every supported legacy schema before a migration is released. The portable export's table list is not a substitute for catalog inspection: operational tables and newer extension tables may not be part of that export.
