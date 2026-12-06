@@ -191,7 +191,7 @@ class DocumentStore:
                     )
         except sqlite3.IntegrityError as exc:
             raise ValueError("A document with identical content already exists") from exc
-        return self.get(document_id)
+        return self.get(document_id, workspace_id=workspace_id)
 
     def create_binary(
         self, filename: str, data: bytes, declared_media_type: str, *,
@@ -267,23 +267,26 @@ class DocumentStore:
                 )
         except sqlite3.IntegrityError as exc:
             raise ValueError("A document with identical content already exists") from exc
-        return self.get(document_id)
+        return self.get(document_id, workspace_id=workspace_id)
 
-    def get(self, document_id: str) -> dict | None:
+    def get(self, document_id: str, *, workspace_id: str | None = None) -> dict | None:
         with self._connect() as connection:
-            row = connection.execute(
-                """SELECT id, filename, media_type, content_hash, character_count,
-                          chunk_count, status, created_at
-                   FROM documents WHERE id = ?""",
-                (document_id,),
-            ).fetchone()
+            sql = """SELECT id, filename, media_type, content_hash, character_count,
+                            chunk_count, status, created_at FROM documents WHERE id = ?"""
+            params: list[object] = [document_id]
+            if workspace_id is not None:
+                sql += " AND workspace_id = ?"
+                params.append(workspace_id)
+            row = connection.execute(sql, params).fetchone()
             if row is None:
                 return None
-            chunks = connection.execute(
-                """SELECT id, ordinal, start_offset, end_offset, content_hash, content
-                   FROM document_chunks WHERE document_id = ? ORDER BY ordinal""",
-                (document_id,),
-            ).fetchall()
+            chunk_sql = """SELECT id, ordinal, start_offset, end_offset, content_hash, content
+                            FROM document_chunks WHERE document_id = ?"""
+            chunk_params: list[object] = [document_id]
+            if workspace_id is not None:
+                chunk_sql += " AND workspace_id = ?"
+                chunk_params.append(workspace_id)
+            chunks = connection.execute(chunk_sql + " ORDER BY ordinal", chunk_params).fetchall()
         result = dict(row)
         result["chunks"] = [dict(item) for item in chunks]
         with self._connect() as connection:
@@ -298,15 +301,19 @@ class DocumentStore:
             result["source"]["source_locators"] = json.loads(result["source"].pop("source_locators_json"))
         return result
 
-    def get_source_file(self, document_id: str) -> dict | None:
+    def get_source_file(
+        self, document_id: str, *, workspace_id: str | None = None,
+    ) -> dict | None:
         """Return verified original binary bytes for one PDF/DOCX document."""
+        sql = """SELECT d.filename, s.media_type, s.source_sha256, s.source_bytes_base64
+                 FROM documents d JOIN document_sources s ON s.document_id = d.id
+                 WHERE d.id = ?"""
+        params: list[object] = [document_id]
+        if workspace_id is not None:
+            sql += " AND d.workspace_id = ?"
+            params.append(workspace_id)
         with self._connect() as connection:
-            row = connection.execute(
-                """SELECT d.filename, s.media_type, s.source_sha256, s.source_bytes_base64
-                   FROM documents d JOIN document_sources s ON s.document_id = d.id
-                   WHERE d.id = ?""",
-                (document_id,),
-            ).fetchone()
+            row = connection.execute(sql, params).fetchone()
         if row is None:
             return None
         try:
@@ -326,13 +333,19 @@ class DocumentStore:
             "sha256": row["source_sha256"],
         }
 
-    def delete(self, document_id: str, *, detach_memory_sources: bool = False) -> bool:
-        """Delete one document and atomically detach any approved-memory provenance."""
+    def delete(
+        self, document_id: str, *, detach_memory_sources: bool = False,
+        workspace_id: str | None = None,
+    ) -> bool:
+        """Delete one document and detach only provenance in its own workspace."""
         with self._connect() as connection:
             connection.execute("BEGIN IMMEDIATE")
-            exists = connection.execute(
-                "SELECT 1 FROM documents WHERE id = ?", (document_id,)
-            ).fetchone()
+            exists_sql = "SELECT workspace_id FROM documents WHERE id = ?"
+            exists_params: list[object] = [document_id]
+            if workspace_id is not None:
+                exists_sql += " AND workspace_id = ?"
+                exists_params.append(workspace_id)
+            exists = connection.execute(exists_sql, exists_params).fetchone()
             if exists is None:
                 return False
 
@@ -348,9 +361,10 @@ class DocumentStore:
                               m.source_chunk_id AS memory_chunk_id
                        FROM memory_proposals p
                        LEFT JOIN memory_items m ON m.proposal_id = p.id
-                       WHERE p.source_document_id = ? OR m.source_document_id = ?
+                       WHERE (p.source_document_id = ? OR m.source_document_id = ?)
+                         AND p.workspace_id = ?
                        ORDER BY p.id""",
-                    (document_id, document_id),
+                    (document_id, document_id, exists["workspace_id"]),
                 ).fetchall()
                 if references and not detach_memory_sources:
                     raise ValueError(
@@ -373,8 +387,9 @@ class DocumentStore:
                     occurred_at = datetime.now(UTC).isoformat()
                     connection.execute(
                         """INSERT INTO memory_events(
-                            id, proposal_id, memory_id, event_type, actor, occurred_at, details
-                        ) VALUES (?, ?, ?, 'source_detached', 'owner', ?, ?)""",
+                            id, proposal_id, memory_id, event_type, actor, occurred_at, details,
+                            workspace_id
+                        ) VALUES (?, ?, ?, 'source_detached', 'system', ?, ?, ?)""",
                         (
                             str(uuid4()),
                             reference["proposal_id"],
@@ -392,10 +407,12 @@ class DocumentStore:
                                 },
                                 sort_keys=True,
                             ),
+                            exists["workspace_id"],
                         ),
                     )
             result = connection.execute(
-                "DELETE FROM documents WHERE id = ?", (document_id,)
+                "DELETE FROM documents WHERE id = ? AND workspace_id = ?",
+                (document_id, exists["workspace_id"]),
             )
             return result.rowcount > 0
 
@@ -405,6 +422,7 @@ class DocumentStore:
         *,
         passage_limit: int = 5,
         max_context_chars: int = 8_000,
+        workspace_id: str | None = None,
     ) -> dict:
         """Build a bounded local context packet with exact source offsets."""
         if not 1 <= passage_limit <= 10:
@@ -412,7 +430,7 @@ class DocumentStore:
         if not 512 <= max_context_chars <= 16_000:
             raise ValueError("Context character limit must be between 512 and 16,000")
 
-        candidates = self.search(query, limit=50)
+        candidates = self.search(query, limit=50, workspace_id=workspace_id)
         passages: list[dict] = []
         context_parts: list[str] = []
         context_length = 0
@@ -457,19 +475,22 @@ class DocumentStore:
             },
         }
 
-    def get_source_chunk(self, document_id: str, chunk_id: str) -> dict | None:
+    def get_source_chunk(
+        self, document_id: str, chunk_id: str, *, workspace_id: str | None = None,
+    ) -> dict | None:
         """Fetch full current provenance for one exact stored source chunk."""
+        sql = """SELECT d.id AS document_id, d.filename, d.media_type,
+                        d.content_hash AS document_hash, c.id AS chunk_id, c.ordinal,
+                        c.start_offset, c.end_offset, c.content_hash AS chunk_hash,
+                        c.content AS excerpt
+                 FROM documents d JOIN document_chunks c ON c.document_id = d.id
+                 WHERE d.id = ? AND c.id = ?"""
+        params: list[object] = [document_id, chunk_id]
+        if workspace_id is not None:
+            sql += " AND d.workspace_id = ? AND c.workspace_id = ?"
+            params.extend((workspace_id, workspace_id))
         with self._connect() as connection:
-            row = connection.execute(
-                """SELECT d.id AS document_id, d.filename, d.media_type,
-                          d.content_hash AS document_hash,
-                          c.id AS chunk_id, c.ordinal, c.start_offset, c.end_offset,
-                          c.content_hash AS chunk_hash, c.content AS excerpt
-                   FROM documents d
-                   JOIN document_chunks c ON c.document_id = d.id
-                   WHERE d.id = ? AND c.id = ?""",
-                (document_id, chunk_id),
-            ).fetchone()
+            row = connection.execute(sql, params).fetchone()
         if row is None:
             return None
         source = dict(row)
@@ -526,19 +547,24 @@ class DocumentStore:
             and source.get("citation_id") == expected_citation_id
             and expected_chunk_id == item["chunk_id"]
         )
-    def list(self, limit: int = 50) -> list[dict]:
+    def list(self, limit: int = 50, *, workspace_id: str | None = None) -> list[dict]:
         if not 1 <= limit <= 100:
             raise ValueError("Document limit must be between 1 and 100")
+        sql = """SELECT id, filename, media_type, content_hash, character_count,
+                        chunk_count, status, created_at FROM documents"""
+        params: list[object] = []
+        if workspace_id is not None:
+            sql += " WHERE workspace_id = ?"
+            params.append(workspace_id)
+        sql += " ORDER BY created_at DESC, id DESC LIMIT ?"
+        params.append(limit)
         with self._connect() as connection:
-            rows = connection.execute(
-                """SELECT id, filename, media_type, content_hash, character_count,
-                          chunk_count, status, created_at
-                   FROM documents ORDER BY created_at DESC, id DESC LIMIT ?""",
-                (limit,),
-            ).fetchall()
+            rows = connection.execute(sql, params).fetchall()
         return [dict(row) for row in rows]
 
-    def search(self, query: str, limit: int = 20) -> list[dict]:
+    def search(
+        self, query: str, limit: int = 20, *, workspace_id: str | None = None,
+    ) -> list[dict]:
         if not 1 <= limit <= 50:
             raise ValueError("Search limit must be between 1 and 50")
         terms = [term for term in re.findall(r"[\w-]{2,}", query.casefold())][:12]
@@ -546,14 +572,17 @@ class DocumentStore:
             raise ValueError("Search query must contain at least one word")
         results = []
         with self._connect() as connection:
-            rows = connection.execute(
-                """SELECT d.id AS document_id, d.filename, d.media_type,
-                          d.content_hash AS document_hash, d.created_at, c.id AS chunk_id, c.ordinal, c.start_offset,
-                          c.end_offset, c.content_hash AS chunk_hash, c.content AS excerpt
-                   FROM document_chunks c
-                   JOIN documents d ON d.id = c.document_id
-                   ORDER BY d.created_at DESC, c.ordinal ASC"""
-            )
+            sql = """SELECT d.id AS document_id, d.filename, d.media_type,
+                             d.content_hash AS document_hash, d.created_at, c.id AS chunk_id,
+                             c.ordinal, c.start_offset, c.end_offset, c.content_hash AS chunk_hash,
+                             c.content AS excerpt
+                      FROM document_chunks c JOIN documents d ON d.id = c.document_id"""
+            params: list[object] = []
+            if workspace_id is not None:
+                sql += " WHERE d.workspace_id = ? AND c.workspace_id = ?"
+                params.extend((workspace_id, workspace_id))
+            sql += " ORDER BY d.created_at DESC, c.ordinal ASC"
+            rows = connection.execute(sql, params)
             for row in rows:
                 item = dict(row)
                 normalized_excerpt = item["excerpt"].casefold()
