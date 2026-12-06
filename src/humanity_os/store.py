@@ -478,56 +478,62 @@ class KnowledgeStore:
         return record
 
     def get(
-        self, record_id: str, *, workspace_id: str = OWNER_WORKSPACE_ID,
+        self, record_id: str, *, workspace_id: str | None = None,
         principal_id: str = OWNER_PRINCIPAL_ID,
     ) -> KnowledgeRecord | None:
         with self._connect() as connection:
+            clauses = ["id = ?"]
+            params: list[object] = [record_id]
+            if workspace_id is not None:
+                clauses.append("workspace_id = ?")
+                params.append(workspace_id)
+            has_authorship = connection.execute(
+                "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'resource_authorship'"
+            ).fetchone() is not None
+            if has_authorship:
+                clauses.append("""(visibility != 'private' OR EXISTS (
+                    SELECT 1 FROM resource_authorship a
+                    WHERE a.resource_type = 'knowledge' AND a.resource_id = knowledge.id
+                      AND a.actor_kind = 'human' AND a.actor_id = ?))""")
+                params.append(principal_id)
             row = connection.execute(
-                """SELECT payload FROM knowledge
-                   WHERE id = ? AND workspace_id = ?
-                     AND (visibility != 'private' OR NOT EXISTS (
-                         SELECT 1 FROM sqlite_master
-                         WHERE type = 'table' AND name = 'resource_authorship'
-                     ) OR EXISTS (
-                         SELECT 1 FROM resource_authorship a
-                         WHERE a.resource_type = 'knowledge' AND a.resource_id = knowledge.id
-                           AND a.actor_kind = 'human' AND a.actor_id = ?
-                     ))""",
-                (record_id, workspace_id, principal_id),
+                "SELECT payload FROM knowledge WHERE " + " AND ".join(clauses), params
             ).fetchone()
         return KnowledgeRecord.model_validate_json(row["payload"]) if row else None
 
     def list(
         self, limit: int = 50, cursor: str | None = None, query: str | None = None,
-        *, workspace_id: str = OWNER_WORKSPACE_ID,
+        *, workspace_id: str | None = None,
         principal_id: str = OWNER_PRINCIPAL_ID,
     ) -> list[KnowledgeRecord]:
         sql = "SELECT payload FROM knowledge"
-        clauses: list[str] = ["workspace_id = ?"]
-        params: list[object] = [workspace_id]
+        clauses: list[str] = []
+        params: list[object] = []
         with self._connect() as connection:
             has_authorship = connection.execute(
                 "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'resource_authorship'"
             ).fetchone() is not None
-        if has_authorship:
-            clauses.append("""(visibility != 'private' OR EXISTS (
-                SELECT 1 FROM resource_authorship a
-                WHERE a.resource_type = 'knowledge' AND a.resource_id = knowledge.id
-                  AND a.actor_kind = 'human' AND a.actor_id = ?))""")
-            params.append(principal_id)
-        if query:
-            escaped = query.replace("!", "!!").replace("%", "!%").replace("_", "!_")
-            clauses.append("(payload LIKE ? ESCAPE '!')")
-            params.append(f"%{escaped}%")
-        if cursor:
-            created_at, record_id = self.decode_cursor(cursor)
-            clauses.append("(created_at < ? OR (created_at = ? AND id < ?))")
-            params.extend((created_at, created_at, record_id))
-        if clauses:
-            sql += " WHERE " + " AND ".join(clauses)
-        sql += " ORDER BY created_at DESC, id DESC LIMIT ?"
-        params.append(limit)
-        with self._connect() as connection:
+            if workspace_id is not None:
+                clauses.append("workspace_id = ?")
+                params.append(workspace_id)
+            if has_authorship:
+                clauses.append("""(visibility != 'private' OR EXISTS (
+                    SELECT 1 FROM resource_authorship a
+                    WHERE a.resource_type = 'knowledge' AND a.resource_id = knowledge.id
+                      AND a.actor_kind = 'human' AND a.actor_id = ?))""")
+                params.append(principal_id)
+            if query:
+                escaped = query.replace("!", "!!").replace("%", "!%").replace("_", "!_")
+                clauses.append("(payload LIKE ? ESCAPE '!')")
+                params.append(f"%{escaped}%")
+            if cursor:
+                created_at, record_id = self.decode_cursor(cursor)
+                clauses.append("(created_at < ? OR (created_at = ? AND id < ?))")
+                params.extend((created_at, created_at, record_id))
+            if clauses:
+                sql += " WHERE " + " AND ".join(clauses)
+            sql += " ORDER BY created_at DESC, id DESC LIMIT ?"
+            params.append(limit)
             rows = connection.execute(sql, params).fetchall()
         return [KnowledgeRecord.model_validate_json(row["payload"]) for row in rows]
 
@@ -535,7 +541,7 @@ class KnowledgeStore:
         self, record: KnowledgeRecord, change_reason: str = "updated via API",
         actor: str = "system",
         *,
-        workspace_id: str = OWNER_WORKSPACE_ID,
+        workspace_id: str | None = None,
         actor_id: str | None = OWNER_PRINCIPAL_ID,
         principal_id: str = OWNER_PRINCIPAL_ID,
     ) -> KnowledgeRecord | None:
@@ -546,14 +552,22 @@ class KnowledgeStore:
             raise ValueError("Revision change reason must contain 1 to 2000 characters")
         with self._connect() as connection:
             connection.execute("BEGIN IMMEDIATE")
+            clauses = ["id = ?"]
+            params: list[object] = [record.id]
+            if workspace_id is not None:
+                clauses.append("workspace_id = ?")
+                params.append(workspace_id)
+            has_authorship = connection.execute(
+                "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'resource_authorship'"
+            ).fetchone() is not None
+            if has_authorship:
+                clauses.append("""(visibility != 'private' OR EXISTS (
+                    SELECT 1 FROM resource_authorship a
+                    WHERE a.resource_type = 'knowledge' AND a.resource_id = knowledge.id
+                      AND a.actor_kind = 'human' AND a.actor_id = ?))""")
+                params.append(principal_id)
             row = connection.execute(
-                """SELECT payload FROM knowledge
-                   WHERE id = ? AND workspace_id = ? AND (visibility != 'private' OR
-                     NOT EXISTS (SELECT 1 FROM sqlite_master WHERE type='table' AND name='resource_authorship')
-                     OR EXISTS (SELECT 1 FROM resource_authorship a
-                       WHERE a.resource_type='knowledge' AND a.resource_id=knowledge.id
-                         AND a.actor_kind='human' AND a.actor_id=?))""",
-                (record.id, workspace_id, principal_id),
+                "SELECT payload FROM knowledge WHERE " + " AND ".join(clauses), params
             ).fetchone()
             if row is None:
                 return None
@@ -564,39 +578,36 @@ class KnowledgeStore:
                 "updated_at": datetime.now(UTC),
             })
             now = updated.updated_at.isoformat()
-            connection.execute(
-                """UPDATE knowledge SET visibility = ?, payload = ?
-                   WHERE id = ? AND workspace_id = ?""",
-                (updated.visibility, updated.model_dump_json(), updated.id, workspace_id),
-            )
-            authorship_registry = connection.execute(
+            update_sql = "UPDATE knowledge SET visibility = ?, payload = ? WHERE id = ?"
+            update_params: list[object] = [updated.visibility, updated.model_dump_json(), updated.id]
+            if workspace_id is not None:
+                update_sql += " AND workspace_id = ?"
+                update_params.append(workspace_id)
+            connection.execute(update_sql, update_params)
+            registry = connection.execute(
                 "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'resource_authorship'"
             ).fetchone()
-            if authorship_registry is not None:
+            if registry is not None:
                 connection.execute(
                     """UPDATE resource_authorship SET visibility = ?
                        WHERE resource_type = 'knowledge' AND resource_id = ?""",
-                    (
-                        "personal_private" if updated.visibility == "private" else "workspace",
-                        updated.id,
-                    ),
+                    ("personal_private" if updated.visibility == "private" else "workspace", updated.id),
                 )
+            revision_workspace = workspace_id or OWNER_WORKSPACE_ID
             revision = KnowledgeRevision(
                 record_id=updated.id, revision=updated.revision, actor=actor,
                 change_reason=reason, created_at=updated.updated_at, snapshot=updated,
             )
             connection.execute(
                 """INSERT INTO knowledge_revisions(
-                    record_id, revision, actor, change_reason, created_at, payload,
-                    workspace_id
+                    record_id, revision, actor, change_reason, created_at, payload, workspace_id
                 ) VALUES (?, ?, ?, ?, ?, ?, ?)""",
-                (updated.id, updated.revision, actor, reason, now,
-                 revision.model_dump_json(), workspace_id),
+                (updated.id, updated.revision, actor, reason, now, revision.model_dump_json(), revision_workspace),
             )
             record_resource_authorship(
                 connection, resource_type="knowledge_revisions",
                 resource_id=f"{updated.id}:{updated.revision}",
-                workspace_id=workspace_id,
+                workspace_id=revision_workspace,
                 actor_kind="human" if actor == "owner" else "system",
                 actor_id=actor_id if actor == "owner" else None,
                 visibility="personal_private" if updated.visibility == "private" else "workspace",
@@ -606,27 +617,32 @@ class KnowledgeStore:
 
     def list_revisions(
         self, record_id: str, limit: int = 100, *,
-        workspace_id: str = OWNER_WORKSPACE_ID,
+        workspace_id: str | None = None,
     ) -> list[KnowledgeRevision]:
         if not 1 <= limit <= 100:
             raise ValueError("Revision limit must be between 1 and 100")
+        sql = "SELECT payload FROM knowledge_revisions WHERE record_id = ?"
+        params: list[object] = [record_id]
+        if workspace_id is not None:
+            sql += " AND workspace_id = ?"
+            params.append(workspace_id)
+        sql += " ORDER BY revision DESC LIMIT ?"
+        params.append(limit)
         with self._connect() as connection:
-            rows = connection.execute(
-                """SELECT payload FROM knowledge_revisions
-                   WHERE record_id = ? AND workspace_id = ?
-                   ORDER BY revision DESC LIMIT ?""",
-                (record_id, workspace_id, limit),
-            ).fetchall()
+            rows = connection.execute(sql, params).fetchall()
         return [KnowledgeRevision.model_validate_json(row["payload"]) for row in rows]
 
     def delete(
-        self, record_id: str, *, workspace_id: str = OWNER_WORKSPACE_ID,
+        self, record_id: str, *, workspace_id: str | None = None,
     ) -> bool:
         with self._connect() as connection:
-            result = connection.execute(
-                "DELETE FROM knowledge WHERE id = ? AND workspace_id = ?",
-                (record_id, workspace_id),
-            )
+            if workspace_id is None:
+                result = connection.execute("DELETE FROM knowledge WHERE id = ?", (record_id,))
+            else:
+                result = connection.execute(
+                    "DELETE FROM knowledge WHERE id = ? AND workspace_id = ?",
+                    (record_id, workspace_id),
+                )
         return result.rowcount > 0
 
     def create_conflict(self, conflict: KnowledgeConflict) -> KnowledgeConflict:
