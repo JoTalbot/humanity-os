@@ -219,7 +219,10 @@ def create_app(
             and hmac.compare_digest(supplied, token)
         )
         session_token = request.cookies.get(SESSION_COOKIE)
-        session_valid = bool(session_token and auth.validate_session(session_token))
+        session_principal_id = (
+            auth.resolve_session_principal(session_token) if session_token else None
+        )
+        session_valid = session_principal_id is not None
         required = not allow_unauthenticated_local or bool(token) or auth.has_owner()
 
         if required and not (bearer_valid or session_valid):
@@ -236,6 +239,8 @@ def create_app(
                     status_code=403, content={"detail": "Valid X-CSRF-Token header required"}
                 )
         request.state.auth_session_token = session_token if session_valid else None
+        request.state.principal_id = session_principal_id if session_valid else None
+        request.state.workspace_id = None
         return await call_next(request)
 
     @app.post("/v1/answers/validate", response_model=CitationValidationResponse)
