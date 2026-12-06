@@ -302,6 +302,7 @@ def test_resource_authorship_migration_backfills_without_mutating_domain_rows(tm
     database = tmp_path / "resource-authorship.sqlite3"
     create_app(str(database))
     with sqlite3.connect(database) as connection:
+        connection.row_factory = sqlite3.Row
         connection.execute(
             """INSERT INTO knowledge(id, visibility, created_at, payload, workspace_id)
                VALUES ('legacy-note', 'private', '2026-12-06T00:00:00+00:00', '{}', ?)""",
@@ -324,6 +325,7 @@ def test_resource_authorship_migration_backfills_without_mutating_domain_rows(tm
                WHERE resource_id IN ('legacy-note', 'legacy-note:1')
                ORDER BY resource_type"""
         ).fetchall()
+        rows = [tuple(row) for row in rows]
         assert rows == [
             ("knowledge", "legacy-note", OWNER_WORKSPACE_ID, "human",
              OWNER_PRINCIPAL_ID, "personal_private"),
@@ -336,7 +338,7 @@ def test_resource_authorship_migration_backfills_without_mutating_domain_rows(tm
             "SELECT actor, change_reason, payload FROM knowledge_revisions "
             "WHERE record_id = 'legacy-note' AND revision = 1"
         ).fetchone()
-        assert revision == ("system", "legacy snapshot", "{}")
+        assert tuple(revision) == ("system", "legacy snapshot", "{}")
         count = connection.execute(
             "SELECT COUNT(*) FROM resource_authorship "
             "WHERE resource_type = 'knowledge_revisions' AND resource_id = 'legacy-note:1'"
