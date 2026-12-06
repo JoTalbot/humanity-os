@@ -10,6 +10,8 @@ from pathlib import Path
 from argon2 import PasswordHasher, Type
 from argon2.exceptions import InvalidHashError, VerifyMismatchError
 
+from humanity_os.schema import OWNER_PRINCIPAL_ID, run_schema_migrations
+
 SESSION_TTL = timedelta(hours=12)
 LOGIN_WINDOW = timedelta(minutes=15)
 LOGIN_BLOCK = timedelta(minutes=15)
@@ -77,6 +79,7 @@ class AuthStore:
                    BEFORE DELETE ON auth_audit_events
                    BEGIN SELECT RAISE(ABORT, 'audit events are append-only'); END"""
             )
+            run_schema_migrations(connection)
 
     @staticmethod
     def _digest(value: str) -> str:
@@ -201,19 +204,29 @@ class AuthStore:
                 "DELETE FROM auth_login_limits WHERE bucket_key = ?", (bucket_key,)
             )
 
-    def create_session(self) -> tuple[str, str]:
+    def create_session(
+        self, principal_id: str = OWNER_PRINCIPAL_ID
+    ) -> tuple[str, str]:
         token = secrets.token_urlsafe(32)
         csrf = secrets.token_urlsafe(32)
         now = datetime.now(UTC)
         with self._connect() as connection:
+            principal = connection.execute(
+                "SELECT 1 FROM principals WHERE id = ? AND status = 'active'",
+                (principal_id,),
+            ).fetchone()
+            if principal is None:
+                raise PermissionError("An active principal is required to create a session")
             connection.execute(
-                """INSERT INTO auth_sessions(token_hash, csrf_hash, created_at, expires_at)
-                   VALUES (?, ?, ?, ?)""",
+                """INSERT INTO auth_sessions(
+                       token_hash, csrf_hash, created_at, expires_at, principal_id
+                   ) VALUES (?, ?, ?, ?, ?)""",
                 (
                     self._digest(token),
                     self._digest(csrf),
                     now.isoformat(),
                     (now + SESSION_TTL).isoformat(),
+                    principal_id,
                 ),
             )
             connection.execute(
@@ -222,19 +235,27 @@ class AuthStore:
         self.record_audit_event("session_created", "owner")
         return token, csrf
 
-    def validate_session(self, token: str) -> bool:
+    def resolve_session_principal(self, token: str) -> str | None:
+        """Return the active principal bound to a valid browser session."""
         now = datetime.now(UTC).isoformat()
         digest = self._digest(token)
         with self._connect() as connection:
             row = connection.execute(
-                "SELECT expires_at FROM auth_sessions WHERE token_hash = ?", (digest,)
+                """SELECT s.expires_at, s.principal_id
+                   FROM auth_sessions AS s
+                   JOIN principals AS p ON p.id = s.principal_id
+                   WHERE s.token_hash = ? AND p.status = 'active'""",
+                (digest,),
             ).fetchone()
             if row is None:
-                return False
+                return None
             if row["expires_at"] <= now:
                 connection.execute("DELETE FROM auth_sessions WHERE token_hash = ?", (digest,))
-                return False
-        return True
+                return None
+        return row["principal_id"]
+
+    def validate_session(self, token: str) -> bool:
+        return self.resolve_session_principal(token) is not None
 
     def validate_csrf(self, token: str, csrf: str) -> bool:
         with self._connect() as connection:
