@@ -146,3 +146,6 @@ The five governance decisions are approved and recorded in `COLLABORATIVE_WORKSP
 - Knowledge HTTP list/detail/update/revision/delete routes forward the request workspace and principal.
 - Integration coverage includes workspace separation, update/delete non-interference, and private-record author visibility.
 - Still outstanding: exports, conflicts, claims, evidence, decisions, other stores, document/memory reads and mutations, context/search joins, and complete cross-workspace negative coverage. This tranche does not authorize enabling non-owner API access.
+
+
+- Compatibility follow-up: initial CI run [#47634607152](https://github.com/JoTalbot/humanity-os/actions/runs/47634607152) exposed four legacy portable-import test failures because the new store defaults assumed the local workspace ID. The HTTP routes continue to pass workspace explicitly; legacy direct store calls now retain an unscoped compatibility default, and revision writes inherit the imported row's workspace. Corrective code commit: `eef36afcce9e1cb06ae2d94d0c02121aafa11e33`. Exact-head CI run [#47634869541](https://github.com/JoTalbot/humanity-os/actions/runs/47634869541) is in progress; its test result is not yet known.
