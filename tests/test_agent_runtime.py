@@ -13,8 +13,8 @@ from fastapi.testclient import TestClient
 
 from humanity_os.agent_runtime import AgentRunLeaseLost, AgentRuntimeStore
 from humanity_os.app import create_app
-from humanity_os.store import KnowledgeStore
 from humanity_os.schema import OWNER_PRINCIPAL_ID
+from humanity_os.store import KnowledgeStore
 
 
 def _recover_run_in_process(database_path, worker_id, recovery_at, barrier, results):
