@@ -40,7 +40,8 @@ class DocumentStore:
                     chunk_count INTEGER NOT NULL,
                     status TEXT NOT NULL,
                     created_at TEXT NOT NULL,
-                    content TEXT NOT NULL
+                    content TEXT NOT NULL,
+                    workspace_id TEXT NOT NULL DEFAULT 'workspace:local-owner'
                 )"""
             )
             connection.execute(
@@ -52,6 +53,7 @@ class DocumentStore:
                     end_offset INTEGER NOT NULL,
                     content_hash TEXT NOT NULL,
                     content TEXT NOT NULL,
+                    workspace_id TEXT NOT NULL DEFAULT 'workspace:local-owner',
                     UNIQUE(document_id, ordinal)
                 )"""
             )
@@ -68,7 +70,8 @@ class DocumentStore:
                     parser_version TEXT NOT NULL,
                     page_count INTEGER,
                     source_bytes_base64 TEXT NOT NULL,
-                    source_locators_json TEXT NOT NULL DEFAULT '[]'
+                    source_locators_json TEXT NOT NULL DEFAULT '[]',
+                    workspace_id TEXT NOT NULL DEFAULT 'workspace:local-owner'
                 )"""
             )
             source_columns = {
@@ -154,23 +157,23 @@ class DocumentStore:
                 connection.execute(
                     """INSERT INTO documents(
                         id, filename, media_type, content_hash, character_count,
-                        chunk_count, status, created_at, content
-                    ) VALUES (?, ?, ?, ?, ?, ?, 'ready', ?, ?)""",
+                        chunk_count, status, created_at, content, workspace_id
+                    ) VALUES (?, ?, ?, ?, ?, ?, 'ready', ?, ?, ?)""",
                     (
                         document_id, safe_name, media_type, content_hash, len(normalized),
-                        len(chunks), created_at, normalized,
+                        len(chunks), created_at, normalized, workspace_id,
                     ),
                 )
                 connection.executemany(
                     """INSERT INTO document_chunks(
                         id, document_id, ordinal, start_offset, end_offset,
-                        content_hash, content
-                    ) VALUES (?, ?, ?, ?, ?, ?, ?)""",
+                        content_hash, content, workspace_id
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
                     [
                         (
                             item["id"], item["document_id"], item["ordinal"],
                             item["start_offset"], item["end_offset"],
-                            item["content_hash"], item["content"],
+                            item["content_hash"], item["content"], workspace_id,
                         )
                         for item in chunks
                     ],
@@ -223,28 +226,28 @@ class DocumentStore:
                 connection.execute(
                     """INSERT INTO documents(
                         id, filename, media_type, content_hash, character_count,
-                        chunk_count, status, created_at, content
-                    ) VALUES (?, ?, ?, ?, ?, ?, 'ready', ?, ?)""",
+                        chunk_count, status, created_at, content, workspace_id
+                    ) VALUES (?, ?, ?, ?, ?, ?, 'ready', ?, ?, ?)""",
                     (document_id, parsed.filename, parsed.media_type, content_hash,
-                     len(normalized), len(chunks), created_at, normalized),
+                     len(normalized), len(chunks), created_at, normalized, workspace_id),
                 )
                 connection.executemany(
                     """INSERT INTO document_chunks(
                         id, document_id, ordinal, start_offset, end_offset,
-                        content_hash, content
-                    ) VALUES (?, ?, ?, ?, ?, ?, ?)""",
-                    chunks,
+                        content_hash, content, workspace_id
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
+                    [(*chunk, workspace_id) for chunk in chunks],
                 )
                 connection.execute(
                     """INSERT INTO document_sources(
                         document_id, source_sha256, media_type, parser,
                         parser_version, page_count, source_bytes_base64,
-                        source_locators_json
-                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
+                        source_locators_json, workspace_id
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""",
                     (document_id, parsed.source_sha256, parsed.media_type,
                      parsed.parser, parsed.parser_version, parsed.page_count,
                      base64.b64encode(data).decode("ascii"),
-                     json.dumps(parsed.source_locators or [], ensure_ascii=False)),
+                     json.dumps(parsed.source_locators or [], ensure_ascii=False), workspace_id),
                 )
                 record_resource_authorship(
                     connection, resource_type="documents", resource_id=document_id,
