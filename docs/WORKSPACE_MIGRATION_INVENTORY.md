@@ -123,3 +123,13 @@ The five governance decisions are approved and recorded in `COLLABORATIVE_WORKSP
 - Migration 5 and its idempotent legacy-backfill test passed in exact-head CI run [#47632279351](https://github.com/JoTalbot/humanity-os/actions/runs/47632279351): 299 pytest tests passed, one dependency deprecation warning.
 - Lint, JavaScript syntax, dependency audit, wheel/sdist build and verification, clean-environment package smoke test, and automated axe browser workflow also passed.
 - The axe report included incomplete aria-prohibited-attr checks on Notes and Memory Review. This does not constitute manual WCAG verification or conformance certification; manual review remains deferred by owner decision.
+
+
+### 7.2 Atomic authorship for core write workflows
+
+- The shared record_resource_authorship helper writes metadata inside the domain transaction and validates human/service/system actor semantics and visibility values.
+- Knowledge resources and immutable revisions, text/binary documents, document chunks and source metadata, memory proposals, approved memory items, and memory lifecycle events now receive authorship metadata.
+- HTTP routes pass request.state.principal_id and request.state.workspace_id explicitly. The owner-only legacy local context remains the fallback for local compatibility; no mutable global workspace state is used.
+- Agent-originated memory proposals are recorded as system-authored unless an explicit service identity is supplied.
+- Knowledge visibility private maps to personal_private; shared and public map to workspace visibility in the metadata registry.
+- Not yet enforced: reads, updates, deletes, search, context building, export, and cross-resource joins are not yet fully filtered by workspace and author. The non-owner /v1/* denial must remain until these paths are complete and negative tests pass.
