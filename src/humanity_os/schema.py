@@ -380,11 +380,101 @@ def _migration_004_workspace_capability_grants(connection: sqlite3.Connection) -
     )
 
 
+def _migration_005_resource_authorship(connection: sqlite3.Connection) -> bool | None:
+    """Record legacy resource authorship without rewriting immutable domain rows."""
+    tables = (
+        "knowledge", "knowledge_revisions", "decisions", "knowledge_conflicts",
+        "evidence_assessments", "documents", "document_chunks", "document_sources",
+        "memory_proposals", "memory_items", "memory_events", "agent_runs",
+        "agent_events", "claims", "claim_relations", "claim_assessments",
+        "reasoning_runs", "auth_audit_events",
+    )
+    existing_tables = {
+        row["name"] for row in connection.execute(
+            "SELECT name FROM sqlite_master WHERE type = 'table'"
+        )
+    }
+    if not set(tables).issubset(existing_tables):
+        return False
+
+    connection.execute(
+        """CREATE TABLE IF NOT EXISTS resource_authorship (
+            resource_type TEXT NOT NULL,
+            resource_id TEXT NOT NULL,
+            workspace_id TEXT NOT NULL REFERENCES workspaces(id),
+            actor_kind TEXT NOT NULL CHECK (actor_kind IN ('human', 'service', 'system')),
+            actor_id TEXT,
+            visibility TEXT NOT NULL CHECK (visibility IN ('personal_private', 'workspace')),
+            created_at TEXT NOT NULL,
+            PRIMARY KEY (resource_type, resource_id),
+            CHECK (
+                (actor_kind IN ('human', 'service') AND actor_id IS NOT NULL)
+                OR (actor_kind = 'system' AND actor_id IS NULL)
+            )
+        )"""
+    )
+    connection.execute(
+        """CREATE INDEX IF NOT EXISTS idx_resource_authorship_scope
+           ON resource_authorship(workspace_id, actor_kind, actor_id, visibility)"""
+    )
+    connection.execute(
+        """CREATE TRIGGER IF NOT EXISTS resource_authorship_actor_valid_insert
+           BEFORE INSERT ON resource_authorship
+           WHEN (NEW.actor_kind = 'human' AND NOT EXISTS (
+                    SELECT 1 FROM principals WHERE id = NEW.actor_id
+                ))
+             OR (NEW.actor_kind = 'service' AND NOT EXISTS (
+                    SELECT 1 FROM service_identities WHERE id = NEW.actor_id
+                ))
+           BEGIN SELECT RAISE(ABORT, 'resource author identity does not exist'); END"""
+    )
+    connection.execute(
+        """CREATE TRIGGER IF NOT EXISTS resource_authorship_actor_valid_update
+           BEFORE UPDATE OF actor_kind, actor_id ON resource_authorship
+           WHEN (NEW.actor_kind = 'human' AND NOT EXISTS (
+                    SELECT 1 FROM principals WHERE id = NEW.actor_id
+                ))
+             OR (NEW.actor_kind = 'service' AND NOT EXISTS (
+                    SELECT 1 FROM service_identities WHERE id = NEW.actor_id
+                ))
+           BEGIN SELECT RAISE(ABORT, 'resource author identity does not exist'); END"""
+    )
+    connection.execute(
+        """CREATE TRIGGER IF NOT EXISTS resource_authorship_identity_immutable
+           BEFORE UPDATE ON resource_authorship
+           WHEN NEW.resource_type != OLD.resource_type
+             OR NEW.resource_id != OLD.resource_id
+             OR NEW.workspace_id != OLD.workspace_id
+             OR NEW.actor_kind != OLD.actor_kind
+             OR NEW.actor_id IS NOT OLD.actor_id
+             OR NEW.created_at != OLD.created_at
+           BEGIN SELECT RAISE(ABORT, 'resource authorship identity is immutable'); END"""
+    )
+
+    migrated_at = datetime.now(UTC).isoformat()
+    for table in tables:
+        resource_id = (
+            "record_id || ':' || CAST(revision AS TEXT)"
+            if table == "knowledge_revisions" else "id"
+        )
+        connection.execute(
+            f'''INSERT OR IGNORE INTO resource_authorship(
+                    resource_type, resource_id, workspace_id, actor_kind,
+                    actor_id, visibility, created_at
+                )
+                SELECT ?, {resource_id}, workspace_id, 'human', ?, 'personal_private', ?
+                FROM "{table}"''',
+            (table, OWNER_PRINCIPAL_ID, migrated_at),
+        )
+    return True
+
+
 _MIGRATIONS = (
     (1, "identity_and_workspace_primitives", _migration_001_identity_workspaces),
     (2, "principal_scoped_credentials", _migration_002_principal_credentials),
     (3, "domain_workspace_ownership", _migration_003_domain_workspace_ownership),
     (4, "workspace_capability_grants", _migration_004_workspace_capability_grants),
+    (5, "resource_authorship_registry", _migration_005_resource_authorship),
 )
 
 
