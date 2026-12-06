@@ -79,7 +79,7 @@ from humanity_os.reasoning import (
     ReasoningQuery,
     ReasoningRun,
 )
-from humanity_os.schema import run_schema_migrations
+from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID, run_schema_migrations
 from humanity_os.store import KnowledgeStore
 from humanity_os.workspaces import (
     WorkspaceAccessDenied,
@@ -236,12 +236,17 @@ def create_app(
             auth.resolve_session_principal(session_token) if session_token else None
         )
         session_valid = session_principal_id is not None
+        principal_id = session_principal_id or (
+            OWNER_PRINCIPAL_ID if bearer_valid else None
+        )
         workspace_context = None
-        if session_valid:
+        if principal_id is not None:
             try:
                 workspace_context = workspace_authorizer.resolve_workspace(
-                    session_principal_id,
-                    request.headers.get("x-humanity-workspace"),
+                    principal_id,
+                    OWNER_WORKSPACE_ID
+                    if bearer_valid and not session_valid
+                    else request.headers.get("x-humanity-workspace"),
                 )
             except WorkspaceSelectionRequired as exc:
                 return JSONResponse(status_code=400, content={"detail": str(exc)})
@@ -263,7 +268,7 @@ def create_app(
                     status_code=403, content={"detail": "Valid X-CSRF-Token header required"}
                 )
         request.state.auth_session_token = session_token if session_valid else None
-        request.state.principal_id = session_principal_id if session_valid else None
+        request.state.principal_id = principal_id
         request.state.workspace_id = (
             workspace_context.workspace_id if workspace_context is not None else None
         )
@@ -271,6 +276,51 @@ def create_app(
             workspace_context.role if workspace_context is not None else None
         )
         request.state.workspace_context = workspace_context
+
+        if request.url.path == "/auth/events" and workspace_context is not None:
+            capability = "workspace:manage"
+        elif request.url.path.startswith("/v1/") and workspace_context is not None:
+            path = request.url.path
+            method = request.method.upper()
+            if path.endswith("/approve"):
+                capability = "memory:approve"
+            elif path.endswith("/decision") and path.startswith("/v1/conflicts/"):
+                capability = "conflicts:resolve"
+            elif path.startswith("/v1/claims/") and path.endswith("/assessments") and method == "POST":
+                capability = "claims:assess"
+            elif path == "/v1/evidence-assessments" and method == "POST":
+                capability = "evidence:review"
+            elif path.startswith("/v1/agents/") and path.endswith("/invoke"):
+                capability = "agents:invoke"
+            elif method in {"GET", "HEAD", "OPTIONS"}:
+                capability = "resources:read"
+            elif method in {"PUT", "PATCH"}:
+                capability = "resources:update"
+            elif method == "DELETE":
+                capability = "resources:delete"
+            elif method == "POST" and path in {
+                "/v1/answers/validate",
+                "/v1/answers/context",
+                "/v1/answers",
+                "/v1/models/generate",
+                "/v1/documents/search",
+                "/v1/documents/context",
+                "/v1/documents/answer",
+                "/v1/evidence-independence/analyze",
+            }:
+                capability = "resources:read"
+            else:
+                capability = "resources:create"
+        else:
+            capability = None
+
+        if capability is not None and principal_id is not None and workspace_context is not None:
+            try:
+                workspace_authorizer.require_capability(
+                    principal_id, workspace_context.workspace_id, capability
+                )
+            except WorkspaceAccessDenied as exc:
+                return JSONResponse(status_code=403, content={"detail": str(exc)})
         return await call_next(request)
 
     @app.post("/v1/answers/validate", response_model=CitationValidationResponse)
