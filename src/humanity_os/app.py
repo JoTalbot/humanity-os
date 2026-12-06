@@ -523,7 +523,10 @@ def create_app(
         if not request.state.auth_session_token:
             raise HTTPException(status_code=403, detail="Browser session required")
         if request.state.principal_id != OWNER_PRINCIPAL_ID:
-            raise HTTPException(status_code=403, detail="Only the local owner can change the owner password")
+            raise HTTPException(
+                status_code=403,
+                detail="Only the local owner can change the owner password",
+            )
         try:
             auth.change_owner_password(payload.current_password, payload.new_password)
         except PermissionError as exc:
