@@ -57,3 +57,15 @@ Work in coherent milestone batches. Run targeted checks during development and t
 - A temporary non-owner deny gate protects personal-private records because store-level workspace and author filters are not complete. This gate is an intentional safety control, not collaborative-access completion.
 - Tests cover role denial, denied-write side effects, owner access, audit-log access, and legacy bearer context. The exact-head CI run was still completing package smoke and automated accessibility checks at the time of the status entry.
 - Remaining 0.3b work: persist per-record author attribution, pass explicit workspace scope through every store and derived workflow, implement author-only private visibility, and add cross-workspace negative tests. Only then may the non-owner gate be reconsidered.
+
+
+
+### 0.3c — Resource authorship foundation (in progress)
+
+- [x] Add a separate authorship registry for the 18 portable resource families without rewriting immutable domain rows.
+- [x] Backfill legacy resources to the local owner principal and private personal workspace.
+- [x] Validate human/service actor references and make authorship identity immutable.
+- [x] Add an idempotent backfill test covering resources and immutable revisions.
+- [ ] Populate authorship atomically from every store create path using explicit request principal/workspace context.
+- [ ] Enforce author-only personal-private visibility and workspace-scoped read/update/delete/search/export paths.
+- [ ] Pass cross-workspace and non-author negative tests before reconsidering the non-owner API denial.
