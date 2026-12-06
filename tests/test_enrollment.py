@@ -227,3 +227,21 @@ def test_http_invitation_acceptance_and_multi_principal_login_keep_data_gate(tmp
     )
     assert denied.status_code == 403
     assert member_client.get("/auth/invitations").status_code == 403
+
+
+def test_full_application_applies_versioned_enrollment_migration(tmp_path):
+    from humanity_os.app import create_app
+
+    database = tmp_path / "versioned-enrollment.sqlite3"
+    create_app(str(database))
+    with sqlite3.connect(database) as connection:
+        version = connection.execute(
+            "SELECT version, name FROM schema_migrations ORDER BY version DESC LIMIT 1"
+        ).fetchone()
+        tables = {
+            row[0] for row in connection.execute(
+                "SELECT name FROM sqlite_master WHERE type = 'table'"
+            )
+        }
+    assert version == (6, "workspace_enrollment")
+    assert {"principal_handles", "workspace_invitations"} <= tables
