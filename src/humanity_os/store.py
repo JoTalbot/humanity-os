@@ -503,7 +503,7 @@ class KnowledgeStore:
         actor: str = "system",
         *,
         workspace_id: str = OWNER_WORKSPACE_ID,
-        actor_id: str | None = None,
+        actor_id: str | None = OWNER_PRINCIPAL_ID,
     ) -> KnowledgeRecord | None:
         if actor not in {"owner", "system"}:
             raise ValueError("Revision actor must be owner or system")
