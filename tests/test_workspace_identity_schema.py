@@ -228,3 +228,23 @@ def test_owner_password_rotation_updates_principal_credential_atomically(tmp_pat
     assert auth.verify_owner_password("original sufficiently long password") is False
     assert auth.verify_owner_password("replacement sufficiently long password") is True
     assert auth.validate_session(token) is False
+
+
+
+def test_revoked_principal_credential_cannot_fall_back_to_legacy_password_mirror(tmp_path):
+    database = tmp_path / "revoked-credential.sqlite3"
+    auth = AuthStore(database)
+    auth.set_owner_password("active sufficiently long password")
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """UPDATE principal_credentials SET revoked_at = '2026-12-06T00:00:00+00:00'
+               WHERE principal_id = ? AND credential_type = 'password'""",
+            (OWNER_PRINCIPAL_ID,),
+        )
+
+    assert auth.verify_owner_password("active sufficiently long password") is False
+    with pytest.raises(PermissionError, match="not configured"):
+        auth.change_owner_password(
+            "active sufficiently long password",
+            "new sufficiently long password",
+        )
