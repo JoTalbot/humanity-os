@@ -479,7 +479,7 @@ class KnowledgeStore:
 
     def get(
         self, record_id: str, *, workspace_id: str | None = None,
-        principal_id: str = OWNER_PRINCIPAL_ID,
+        principal_id: str | None = None,
     ) -> KnowledgeRecord | None:
         with self._connect() as connection:
             clauses = ["id = ?"]
@@ -490,7 +490,7 @@ class KnowledgeStore:
             has_authorship = connection.execute(
                 "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'resource_authorship'"
             ).fetchone() is not None
-            if has_authorship:
+            if has_authorship and principal_id is not None:
                 clauses.append("""(visibility != 'private' OR EXISTS (
                     SELECT 1 FROM resource_authorship a
                     WHERE a.resource_type = 'knowledge' AND a.resource_id = knowledge.id
@@ -504,7 +504,7 @@ class KnowledgeStore:
     def list(
         self, limit: int = 50, cursor: str | None = None, query: str | None = None,
         *, workspace_id: str | None = None,
-        principal_id: str = OWNER_PRINCIPAL_ID,
+        principal_id: str | None = None,
     ) -> list[KnowledgeRecord]:
         sql = "SELECT payload FROM knowledge"
         clauses: list[str] = []
@@ -543,7 +543,7 @@ class KnowledgeStore:
         *,
         workspace_id: str | None = None,
         actor_id: str | None = OWNER_PRINCIPAL_ID,
-        principal_id: str = OWNER_PRINCIPAL_ID,
+        principal_id: str | None = None,
     ) -> KnowledgeRecord | None:
         if actor not in {"owner", "system"}:
             raise ValueError("Revision actor must be owner or system")
