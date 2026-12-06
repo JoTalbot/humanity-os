@@ -13,7 +13,6 @@ from contextlib import closing
 from datetime import UTC, datetime
 from pathlib import Path
 
-from humanity_os.schema import OWNER_WORKSPACE_ID, run_schema_migrations
 from humanity_os.models import (
     ClaimNode,
     ClaimRelation,
@@ -23,6 +22,7 @@ from humanity_os.models import (
     KnowledgeRecord,
     KnowledgeRevision,
 )
+from humanity_os.schema import OWNER_WORKSPACE_ID, run_schema_migrations
 
 
 class KnowledgeStore:
