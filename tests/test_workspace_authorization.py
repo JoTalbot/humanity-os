@@ -396,6 +396,16 @@ def test_new_knowledge_document_and_memory_resources_record_actual_authors(tmp_p
                WHERE resource_type = 'memory_events'"""
         ).fetchone()[0]
         assert event_count == 2
+        domain_workspace_rows = {
+            table: connection.execute(
+                f"SELECT DISTINCT workspace_id FROM {table}"
+            ).fetchall()
+            for table in (
+                "knowledge", "knowledge_revisions", "documents", "document_chunks",
+                "memory_proposals", "memory_items", "memory_events",
+            )
+        }
+        assert all(rows == [(OWNER_WORKSPACE_ID,)] for rows in domain_workspace_rows.values())
 
 
 
