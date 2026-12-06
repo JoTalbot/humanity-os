@@ -150,3 +150,12 @@ The hidden knowledge-record identifier is intentionally excluded from programmat
 - New core resource writes now also persist the explicit workspace_id on the domain rows themselves, not only in resource_authorship. This includes knowledge/revisions, documents/chunks/sources, and memory proposals/items/events; the workspace ownership triggers therefore validate matching workspace ownership on inserts.
 
 - Exact-head code validation for commit e1e779589c2591972bc4c38fe3e33a2b5237e386: CI run #47633970054. Lint, JavaScript syntax, 300 pytest tests, dependency audit, wheel/sdist build and verification, and clean-environment package smoke test passed. The final browser axe audit was running when this note was prepared; its final status is tracked in the run.
+
+
+## 0.3e Knowledge workspace-scoped access foundation — 2026-12-06
+
+- `KnowledgeStore.get`, `list`, `update`, `list_revisions`, and `delete` now use an explicit workspace boundary; reads additionally filter personal-private records by the human author recorded in `resource_authorship`.
+- Knowledge HTTP list/detail/update/revision/delete routes pass the resolved request workspace and principal rather than relying on a process-global context.
+- Added an integration test proving that records in another workspace are not listed, read, updated, or deleted through the selected workspace, and that a non-author cannot read a personal-private record.
+- This is a partial store tranche only. Knowledge export, workspace export, dependent stores, conflict/claim/evidence relationships, and other read/search/context paths still require complete scoping. The non-owner `/v1/*` fail-closed gate remains enabled.
+- Exact-head CI run [#47634607152](https://github.com/JoTalbot/humanity-os/actions/runs/47634607152) was still running when this note was prepared; no result is claimed until it completes.
