@@ -168,7 +168,13 @@ async function loadInvitations(){
 }
 async function loadMembers(){
  const result=await api("/auth/members");
- renderList($("#members-list"),result.items||[],"No workspace members found.",member=>{
+ const members=result.items||[];
+ const grantsByMember=new Map();
+ await Promise.all(members.filter(member=>member.role==="reviewer"&&member.membership_status==="active").map(async member=>{
+  try{const grants=await api("/auth/members/"+encodeURIComponent(member.principal_id)+"/capabilities");grantsByMember.set(member.principal_id,grants.items||[]);}
+  catch(error){grantsByMember.set(member.principal_id,[]);notify(error.message,true);}
+ }));
+ renderList($("#members-list"),members,"No workspace members found.",member=>{
   const card=itemCard(member.display_name,member.principal_id,"Joined "+member.created_at+" · account "+member.principal_status);
   const controls=element("div","member-controls");
   const role=element("select","member-role");role.setAttribute("aria-label","Role for "+member.display_name);
@@ -184,10 +190,8 @@ async function loadMembers(){
   if(member.role==="reviewer"&&member.membership_status==="active"){
    const grantPanel=element("div","reviewer-capabilities");
    grantPanel.append(element("div","item-meta","Optional review permissions"));
-   try{
-    const grantResult=await api("/auth/members/"+encodeURIComponent(member.principal_id)+"/capabilities");
-    const activeGrants=new Map((grantResult.items||[]).map(grant=>[grant.capability,grant]));
-    for(const [capability,labelText] of [["memory:approve","Approve memory"],["conflicts:resolve","Resolve conflicts"],["claims:assess","Assess claims"],["evidence:review","Review evidence"]]){
+   const activeGrants=new Map((grantsByMember.get(member.principal_id)||[]).map(grant=>[grant.capability,grant]));
+   for(const [capability,labelText] of [["memory:approve","Approve memory"],["conflicts:resolve","Resolve conflicts"],["claims:assess","Assess claims"],["evidence:review","Review evidence"]]){
      const label=element("label","capability-option");
      const checkbox=element("input");checkbox.type="checkbox";checkbox.checked=activeGrants.has(capability);
      checkbox.addEventListener("change",async()=>{
@@ -206,8 +210,7 @@ async function loadMembers(){
       finally{checkbox.disabled=false;}
      });
      label.append(checkbox,document.createTextNode(labelText));grantPanel.append(label);
-    }
-   }catch(error){grantPanel.append(element("p","hint",error.message));}
+   }
    card.append(grantPanel);
   }
   return card;
