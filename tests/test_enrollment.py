@@ -245,3 +245,119 @@ def test_full_application_applies_versioned_enrollment_migration(tmp_path):
         }
     assert version == (6, "workspace_enrollment")
     assert {"principal_handles", "workspace_invitations"} <= tables
+
+
+def test_membership_admin_is_owner_only_and_preserves_last_active_owner(tmp_path):
+    database, enrollment = _stores(tmp_path)
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO principals(id, kind, display_name, status, created_at)
+               VALUES ('principal:member', 'human', 'Member', 'active', '2026-12-07T00:00:00+00:00')"""
+        )
+        connection.execute(
+            """INSERT INTO workspace_memberships(
+                   id, workspace_id, principal_id, role, status, created_at
+               ) VALUES ('membership:member', ?, 'principal:member', 'editor', 'active',
+                         '2026-12-07T00:00:00+00:00')""",
+            (OWNER_WORKSPACE_ID,),
+        )
+
+    with pytest.raises(PermissionError, match="owner"):
+        enrollment.list_members(OWNER_WORKSPACE_ID, "principal:member")
+    with pytest.raises(PermissionError, match="owner"):
+        enrollment.update_membership(
+            OWNER_WORKSPACE_ID, "principal:member", "principal:member",
+            role="admin", status="active",
+        )
+    assert enrollment.list_members(
+        OWNER_WORKSPACE_ID, OWNER_PRINCIPAL_ID
+    )[1]["principal_id"] == "principal:member"
+    assert enrollment.update_membership(
+        OWNER_WORKSPACE_ID, OWNER_PRINCIPAL_ID, "principal:member",
+        role="reviewer", status="suspended",
+    ) is True
+    member = enrollment.list_members(
+        OWNER_WORKSPACE_ID, OWNER_PRINCIPAL_ID
+    )[1]
+    assert member["role"] == "reviewer"
+    assert member["membership_status"] == "suspended"
+
+    with pytest.raises(EnrollmentError, match="at least one active owner"):
+        enrollment.update_membership(
+            OWNER_WORKSPACE_ID, OWNER_PRINCIPAL_ID, OWNER_PRINCIPAL_ID,
+            role="admin", status="suspended",
+        )
+
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO principals(id, kind, display_name, status, created_at)
+               VALUES ('principal:second-owner', 'human', 'Second Owner', 'active',
+                       '2026-12-07T00:00:00+00:00')"""
+        )
+        connection.execute(
+            """INSERT INTO workspace_memberships(
+                   id, workspace_id, principal_id, role, status, created_at
+               ) VALUES ('membership:second-owner', ?, 'principal:second-owner',
+                         'owner', 'active', '2026-12-07T00:00:00+00:00')""",
+            (OWNER_WORKSPACE_ID,),
+        )
+    assert enrollment.update_membership(
+        OWNER_WORKSPACE_ID, OWNER_PRINCIPAL_ID, OWNER_PRINCIPAL_ID,
+        role="admin", status="active",
+    ) is True
+
+
+def test_http_owner_can_manage_members_but_non_owner_cannot(tmp_path):
+    from fastapi.testclient import TestClient
+
+    from humanity_os.app import create_app
+
+    database = tmp_path / "membership-http.sqlite3"
+    app = create_app(str(database))
+    app.state.auth_store.set_owner_password("owner password long enough")
+    owner = TestClient(app, client=("127.0.0.1", 50010))
+    owner_login = owner.post(
+        "/auth/login", json={"password": "owner password long enough"}
+    )
+    assert owner_login.status_code == 200
+    csrf = owner_login.json()["csrf_token"]
+    invite = owner.post(
+        "/auth/invitations", json={"role": "editor"},
+        headers={"X-CSRF-Token": csrf},
+    )
+    assert invite.status_code == 201
+    accepted = owner.post(
+        "/auth/invitations/accept",
+        json={
+            "token": invite.json()["token"], "handle": "managed.member",
+            "display_name": "Managed Member", "password": "managed member password",
+        },
+    )
+    assert accepted.status_code == 201
+    principal_id = accepted.json()["principal_id"]
+
+    listing = owner.get("/auth/members")
+    assert listing.status_code == 200
+    assert any(item["principal_id"] == principal_id for item in listing.json()["items"])
+    updated = owner.patch(
+        f"/auth/members/{principal_id}",
+        json={"role": "reviewer", "status": "suspended"},
+        headers={"X-CSRF-Token": csrf},
+    )
+    assert updated.status_code == 200
+    assert updated.json() == {"updated": True}
+    last_owner = owner.patch(
+        f"/auth/members/{OWNER_PRINCIPAL_ID}",
+        json={"role": "admin", "status": "active"},
+        headers={"X-CSRF-Token": csrf},
+    )
+    assert last_owner.status_code == 409
+
+    member = TestClient(app, client=("127.0.0.1", 50011))
+    member_login = member.post(
+        "/auth/login/account",
+        json={"handle": "managed.member", "password": "managed member password"},
+    )
+    assert member_login.status_code == 200
+    assert member.get("/auth/members").status_code == 403
+    assert member.get("/auth/invitations").status_code == 403
