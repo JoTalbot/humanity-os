@@ -413,3 +413,45 @@ def test_suspending_member_denies_existing_browser_session_on_next_request(tmp_p
     # The cookie still exists, but workspace authorization must reject it
     # immediately rather than waiting for expiry or a fresh login.
     assert member.get("/auth/sessions").status_code == 403
+
+
+def test_workspace_ui_exposes_owner_people_controls_and_invitation_acceptance(tmp_path):
+    from html.parser import HTMLParser
+    from fastapi.testclient import TestClient
+
+    from humanity_os.app import create_app
+
+    class FormStructure(HTMLParser):
+        def __init__(self):
+            super().__init__()
+            self.open_forms = 0
+            self.nested_forms = False
+
+        def handle_starttag(self, tag, attrs):
+            if tag == "form":
+                self.nested_forms = self.nested_forms or self.open_forms > 0
+                self.open_forms += 1
+
+        def handle_endtag(self, tag):
+            if tag == "form":
+                self.open_forms -= 1
+
+    client = TestClient(
+        create_app(str(tmp_path / "workspace-ui.sqlite3")),
+        client=("127.0.0.1", 50200),
+    )
+    page = client.get("/")
+    script = client.get("/static/app.js")
+    assert page.status_code == 200
+    assert script.status_code == 200
+    parser = FormStructure()
+    parser.feed(page.text)
+    assert parser.open_forms == 0
+    assert parser.nested_forms is False
+    assert 'data-tab="members"' in page.text
+    assert 'id="invite-accept-form"' in page.text
+    assert 'id="invitation-form"' in page.text
+    assert 'id="members-list"' in page.text
+    assert '/auth/login/account' in script.text
+    assert '/auth/invitations/accept' in script.text
+    assert '/auth/members/' in script.text
