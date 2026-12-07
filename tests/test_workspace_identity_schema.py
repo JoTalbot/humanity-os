@@ -4,11 +4,11 @@ import pytest
 from fastapi import Request
 from fastapi.testclient import TestClient
 
-from humanity_os.app import create_app
 from humanity_os.agent_runtime import AgentRuntimeStore
+from humanity_os.app import create_app
+from humanity_os.auth import AuthStore
 from humanity_os.documents import DocumentStore
 from humanity_os.memory import MemoryStore
-from humanity_os.auth import AuthStore
 from humanity_os.models import KnowledgeRecord
 from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID
 from humanity_os.store import KnowledgeStore
