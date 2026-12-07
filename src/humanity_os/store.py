@@ -488,9 +488,9 @@ class KnowledgeStore:
         with self._connect() as connection:
             clauses = ["id = ?"]
             params: list[object] = [record_id]
-            if workspace_id is not None:
-                clauses.append("workspace_id = ?")
-                params.append(workspace_id)
+            workspace_id = OWNER_WORKSPACE_ID if workspace_id is None else workspace_id
+            clauses.append("workspace_id = ?")
+            params.append(workspace_id)
             has_authorship = connection.execute(
                 "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'resource_authorship'"
             ).fetchone() is not None
@@ -517,9 +517,9 @@ class KnowledgeStore:
             has_authorship = connection.execute(
                 "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'resource_authorship'"
             ).fetchone() is not None
-            if workspace_id is not None:
-                clauses.append("workspace_id = ?")
-                params.append(workspace_id)
+            workspace_id = OWNER_WORKSPACE_ID if workspace_id is None else workspace_id
+            clauses.append("workspace_id = ?")
+            params.append(workspace_id)
             if has_authorship and principal_id is not None:
                 clauses.append("""(visibility != 'private' OR EXISTS (
                     SELECT 1 FROM resource_authorship a
@@ -558,9 +558,9 @@ class KnowledgeStore:
             connection.execute("BEGIN IMMEDIATE")
             clauses = ["id = ?"]
             params: list[object] = [record.id]
-            if workspace_id is not None:
-                clauses.append("workspace_id = ?")
-                params.append(workspace_id)
+            workspace_id = OWNER_WORKSPACE_ID if workspace_id is None else workspace_id
+            clauses.append("workspace_id = ?")
+            params.append(workspace_id)
             has_authorship = connection.execute(
                 "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'resource_authorship'"
             ).fetchone() is not None
@@ -584,9 +584,9 @@ class KnowledgeStore:
             now = updated.updated_at.isoformat()
             update_sql = "UPDATE knowledge SET visibility = ?, payload = ? WHERE id = ?"
             update_params: list[object] = [updated.visibility, updated.model_dump_json(), updated.id]
-            if workspace_id is not None:
-                update_sql += " AND workspace_id = ?"
-                update_params.append(workspace_id)
+            workspace_id = OWNER_WORKSPACE_ID if workspace_id is None else workspace_id
+            update_sql += " AND workspace_id = ?"
+            update_params.append(workspace_id)
             connection.execute(update_sql, update_params)
             registry = connection.execute(
                 "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'resource_authorship'"
@@ -642,9 +642,9 @@ class KnowledgeStore:
                   LEFT JOIN knowledge k ON k.id = r.record_id
                   WHERE r.record_id = ?"""
         params: list[object] = [record_id]
-        if workspace_id is not None:
-            sql += " AND r.workspace_id = ?"
-            params.append(workspace_id)
+        workspace_id = OWNER_WORKSPACE_ID if workspace_id is None else workspace_id
+        sql += " AND r.workspace_id = ?"
+        params.append(workspace_id)
         with self._connect() as connection:
             has_authorship = connection.execute(
                 "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'resource_authorship'"
@@ -698,9 +698,9 @@ class KnowledgeStore:
             connection.execute("BEGIN IMMEDIATE")
             clauses = ["id = ?"]
             params: list[object] = [record_id]
-            if workspace_id is not None:
-                clauses.append("workspace_id = ?")
-                params.append(workspace_id)
+            workspace_id = OWNER_WORKSPACE_ID if workspace_id is None else workspace_id
+            clauses.append("workspace_id = ?")
+            params.append(workspace_id)
             has_authorship = connection.execute(
                 "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'resource_authorship'"
             ).fetchone() is not None
@@ -770,9 +770,9 @@ class KnowledgeStore:
     ) -> KnowledgeConflict | None:
         sql = "SELECT payload FROM knowledge_conflicts WHERE id = ?"
         params: list[object] = [conflict_id]
-        if workspace_id is not None:
-            sql += " AND workspace_id = ?"
-            params.append(workspace_id)
+        workspace_id = OWNER_WORKSPACE_ID if workspace_id is None else workspace_id
+        sql += " AND workspace_id = ?"
+        params.append(workspace_id)
         with self._connect() as connection:
             row = connection.execute(sql, params).fetchone()
         return KnowledgeConflict.model_validate_json(row["payload"]) if row else None
@@ -788,9 +788,9 @@ class KnowledgeStore:
         if status is not None:
             clauses.append("status = ?")
             params.append(status)
-        if workspace_id is not None:
-            clauses.append("workspace_id = ?")
-            params.append(workspace_id)
+        workspace_id = OWNER_WORKSPACE_ID if workspace_id is None else workspace_id
+        clauses.append("workspace_id = ?")
+        params.append(workspace_id)
         sql = "SELECT payload FROM knowledge_conflicts"
         if clauses:
             sql += " WHERE " + " AND ".join(clauses)
@@ -818,9 +818,9 @@ class KnowledgeStore:
                  SET status = ?, payload = ?
                  WHERE id = ? AND status = 'pending_review'"""
         params: list[object] = [updated.status, updated.model_dump_json(), conflict_id]
-        if workspace_id is not None:
-            sql += " AND workspace_id = ?"
-            params.append(workspace_id)
+        workspace_id = OWNER_WORKSPACE_ID if workspace_id is None else workspace_id
+        sql += " AND workspace_id = ?"
+        params.append(workspace_id)
         with self._connect() as connection:
             result = connection.execute(sql, params)
         return updated if result.rowcount else None
@@ -849,9 +849,9 @@ class KnowledgeStore:
     ) -> DecisionRecord | None:
         sql = "SELECT payload FROM decisions WHERE id = ?"
         params: list[object] = [decision_id]
-        if workspace_id is not None:
-            sql += " AND workspace_id = ?"
-            params.append(workspace_id)
+        workspace_id = OWNER_WORKSPACE_ID if workspace_id is None else workspace_id
+        sql += " AND workspace_id = ?"
+        params.append(workspace_id)
         with self._connect() as connection:
             row = connection.execute(sql, params).fetchone()
         return DecisionRecord.model_validate_json(row["payload"]) if row else None
@@ -863,9 +863,9 @@ class KnowledgeStore:
             raise ValueError("Decision limit must be between 1 and 100")
         sql = "SELECT payload FROM decisions"
         params: list[object] = []
-        if workspace_id is not None:
-            sql += " WHERE workspace_id = ?"
-            params.append(workspace_id)
+        workspace_id = OWNER_WORKSPACE_ID if workspace_id is None else workspace_id
+        sql += " WHERE workspace_id = ?"
+        params.append(workspace_id)
         sql += " ORDER BY created_at DESC, id DESC LIMIT ?"
         params.append(limit)
         with self._connect() as connection:
@@ -1413,9 +1413,9 @@ class KnowledgeStore:
         sql = "SELECT payload FROM knowledge"
         clauses: list[str] = []
         params: list[object] = []
-        if workspace_id is not None:
-            clauses.append("workspace_id = ?")
-            params.append(workspace_id)
+        workspace_id = OWNER_WORKSPACE_ID if workspace_id is None else workspace_id
+        clauses.append("workspace_id = ?")
+        params.append(workspace_id)
         with self._connect() as connection:
             has_authorship = connection.execute(
                 "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'resource_authorship'"
