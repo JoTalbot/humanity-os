@@ -927,3 +927,51 @@ def test_every_non_owner_role_is_denied_at_v1_boundary(tmp_path, role):
     )
     assert denied_write.status_code == 403
     assert app.state.document_store.list() == []
+
+
+def test_every_registered_v1_route_is_blocked_for_all_non_owner_roles(tmp_path):
+    """The temporary data-isolation gate must precede every API handler."""
+    database = tmp_path / "all-routes-non-owner-gate.sqlite3"
+    app = create_app(str(database))
+
+    route_methods = sorted(
+        {
+            (route.path, method)
+            for route in app.router.routes
+            if getattr(route, "path", "").startswith("/v1/")
+            for method in (getattr(route, "methods", None) or set())
+        }
+    )
+    assert route_methods, "the test must cover the registered versioned API"
+
+    for role in ("admin", "editor", "reviewer", "viewer"):
+        principal_id = f"principal:route-gate-{role}"
+        _add_member(database, principal_id, role)
+        client, csrf = _session_client(app, principal_id)
+        if role == "reviewer":
+            app.state.workspace_authorizer.grant_reviewer_capability(
+                OWNER_WORKSPACE_ID,
+                principal_id,
+                "memory:approve",
+                OWNER_PRINCIPAL_ID,
+            )
+
+        for route_path, method in route_methods:
+            concrete_path = route_path
+            while "{" in concrete_path and "}" in concrete_path:
+                start = concrete_path.index("{")
+                end = concrete_path.index("}", start)
+                concrete_path = concrete_path[:start] + "probe-id" + concrete_path[end + 1 :]
+            headers = {}
+            if method not in {"GET", "HEAD", "OPTIONS"}:
+                headers["X-CSRF-Token"] = csrf
+            response = client.request(
+                method,
+                concrete_path,
+                headers=headers,
+                json={} if method not in {"GET", "HEAD", "OPTIONS"} else None,
+            )
+            assert response.status_code == 403, (
+                f"{role} unexpectedly reached {method} {route_path}: "
+                f"{response.status_code} {response.text}"
+            )
