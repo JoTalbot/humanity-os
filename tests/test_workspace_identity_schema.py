@@ -5,6 +5,9 @@ from fastapi import Request
 from fastapi.testclient import TestClient
 
 from humanity_os.app import create_app
+from humanity_os.agent_runtime import AgentRuntimeStore
+from humanity_os.documents import DocumentStore
+from humanity_os.memory import MemoryStore
 from humanity_os.auth import AuthStore
 from humanity_os.models import KnowledgeRecord
 from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID
@@ -417,3 +420,77 @@ def test_legacy_export_refuses_to_mix_other_workspaces(tmp_path):
 
     with pytest.raises(ValueError, match="only the local owner workspace"):
         app.state.knowledge_store.export_workspace()
+
+
+
+def test_domain_store_reads_default_to_owner_workspace(tmp_path):
+    database = tmp_path / "default-workspace-scope.sqlite3"
+    create_app(str(database))
+
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO workspaces(
+                   id, slug, name, kind, privacy_mode, created_by_principal_id, created_at
+               ) VALUES (
+                   'workspace:second', 'second', 'Second', 'personal',
+                   'private', ?, '2026-12-07T00:00:00+00:00'
+               )""",
+            (OWNER_PRINCIPAL_ID,),
+        )
+        connection.execute(
+            """INSERT INTO workspace_memberships(
+                   id, workspace_id, principal_id, role, status, created_at
+               ) VALUES (
+                   'membership:owner:second', 'workspace:second', ?,
+                   'owner', 'active', '2026-12-07T00:00:00+00:00'
+               )""",
+            (OWNER_PRINCIPAL_ID,),
+        )
+
+    documents = DocumentStore(database)
+    owner_document = documents.create("owner.txt", "owner-only scope marker")
+    second_document = documents.create(
+        "second.txt", "second-workspace scope marker",
+        workspace_id="workspace:second",
+    )
+
+    assert [item["id"] for item in documents.list()] == [owner_document["id"]]
+    assert documents.get(second_document["id"]) is None
+    assert documents.get_source_file(second_document["id"]) is None
+    assert documents.get_source_chunk(
+        second_document["id"], second_document["chunks"][0]["id"]
+    ) is None
+    assert all(
+        item["document_id"] != second_document["id"]
+        for item in documents.search("second-workspace")
+    )
+    assert "second-workspace" not in documents.prepare_context("second-workspace")["context"]
+
+    memories = MemoryStore(database)
+    owner_proposal = memories.create_proposal(
+        title="Owner note", content="Owner-only memory content.",
+        rationale="Owner scope regression.",
+    )
+    second_proposal = memories.create_proposal(
+        title="Second note", content="Second-workspace memory content.",
+        rationale="Cross-workspace regression.",
+        workspace_id="workspace:second",
+    )
+    second_memory = memories.approve(
+        second_proposal["id"], workspace_id="workspace:second"
+    )
+
+    assert memories.get_proposal(second_proposal["id"]) is None
+    assert [item["id"] for item in memories.list_proposals()] == [owner_proposal["id"]]
+    assert memories.get_memory(second_memory["id"]) is None
+    assert memories.list_memories() == []
+    assert memories.list_events(proposal_id=second_proposal["id"]) == []
+
+    runtime = AgentRuntimeStore(database)
+    owner_run = runtime.start_run("research", "knowledge.search", "owner-digest")
+    second_run = runtime.start_run(
+        "research", "knowledge.search", "second-digest",
+        workspace_id="workspace:second",
+    )
+    assert [item["id"] for item in runtime.list_runs()] == [owner_run]
+    assert runtime.list_events(run_id=second_run) == []
