@@ -425,9 +425,9 @@ def test_legacy_export_refuses_to_mix_other_workspaces(tmp_path):
 
 def test_domain_store_reads_default_to_owner_workspace(tmp_path):
     database = tmp_path / "default-workspace-scope.sqlite3"
-    create_app(str(database))
+    app = create_app(str(database))
 
-    with sqlite3.connect(database) as connection:
+    with sqlite3.connect(database) as connection
         connection.execute(
             """INSERT INTO workspaces(
                    id, slug, name, kind, privacy_mode, created_by_principal_id, created_at
@@ -446,6 +446,27 @@ def test_domain_store_reads_default_to_owner_workspace(tmp_path):
                )""",
             (OWNER_PRINCIPAL_ID,),
         )
+
+    knowledge = app.state.knowledge_store
+    owner_record = KnowledgeRecord(
+        kind="claim", title="Owner knowledge", content="Owner-only knowledge marker",
+        visibility="private",
+    )
+    second_record = KnowledgeRecord(
+        kind="claim", title="Second knowledge", content="Second-workspace knowledge marker",
+        visibility="private",
+    )
+    knowledge.create(owner_record)
+    knowledge.create(second_record, workspace_id="workspace:second")
+    assert knowledge.get(second_record.id, workspace_id=None) is None
+    assert [item.id for item in knowledge.list(workspace_id=None)] == [owner_record.id]
+    assert knowledge.list_revisions(second_record.id, workspace_id=None) == []
+    assert knowledge.update(
+        second_record.model_copy(update={"title": "Must not update"}),
+        workspace_id=None,
+    ) is None
+    assert knowledge.delete(second_record.id, workspace_id=None) is False
+    assert [item.id for item in knowledge.export_all(workspace_id=None)] == [owner_record.id]
 
     documents = DocumentStore(database)
     owner_document = documents.create("owner.txt", "owner-only scope marker")
