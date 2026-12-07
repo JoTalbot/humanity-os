@@ -180,7 +180,37 @@ async function loadMembers(){
   const save=actionButton("Save access",async()=>{
    try{await api("/auth/members/"+encodeURIComponent(member.principal_id),{method:"PATCH",body:JSON.stringify({role:role.value,status:status.value})});notify("Membership updated.");await loadMembers();}catch(error){notify(error.message,true);}
   });
-  controls.append(role,status,save);card.append(controls);return card;
+  controls.append(role,status,save);card.append(controls);
+  if(member.role==="reviewer"&&member.membership_status==="active"){
+   const grantPanel=element("div","reviewer-capabilities");
+   grantPanel.append(element("div","item-meta","Optional review permissions"));
+   try{
+    const grantResult=await api("/auth/members/"+encodeURIComponent(member.principal_id)+"/capabilities");
+    const activeGrants=new Map((grantResult.items||[]).map(grant=>[grant.capability,grant]));
+    for(const [capability,labelText] of [["memory:approve","Approve memory"],["conflicts:resolve","Resolve conflicts"],["claims:assess","Assess claims"],["evidence:review","Review evidence"]]){
+     const label=element("label","capability-option");
+     const checkbox=element("input");checkbox.type="checkbox";checkbox.checked=activeGrants.has(capability);
+     checkbox.addEventListener("change",async()=>{
+      checkbox.disabled=true;
+      try{
+       if(checkbox.checked){
+        const created=await api("/auth/members/"+encodeURIComponent(member.principal_id)+"/capabilities",{method:"POST",body:JSON.stringify({capability})});
+        activeGrants.set(capability,{id:created.id,capability});
+       }else{
+        const grant=activeGrants.get(capability);
+        if(grant)await api("/auth/members/"+encodeURIComponent(member.principal_id)+"/capabilities/"+encodeURIComponent(grant.id),{method:"DELETE"});
+        activeGrants.delete(capability);
+       }
+       notify("Reviewer permissions updated.");
+      }catch(error){checkbox.checked=!checkbox.checked;notify(error.message,true);}
+      finally{checkbox.disabled=false;}
+     });
+     label.append(checkbox,document.createTextNode(labelText));grantPanel.append(label);
+    }
+   }catch(error){grantPanel.append(element("p","hint",error.message));}
+   card.append(grantPanel);
+  }
+  return card;
  });
 }
 async function loadPeopleAccess(){try{await Promise.all([loadInvitations(),loadMembers()]);}catch(error){if(/Authentication required/i.test(error.message)){csrfToken=null;setSignedIn(false);}notify(error.message,true);}}
