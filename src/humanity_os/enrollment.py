@@ -332,6 +332,12 @@ class InvitationAcceptRequest(BaseModel):
     password: str = Field(min_length=12, max_length=1024)
 
 
+class MembershipUpdateRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    role: str = Field(pattern="^(owner|admin|editor|reviewer|viewer)$")
+    status: str = Field(pattern="^(active|suspended|revoked)$")
+
+
 class AccountLoginRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
     handle: str = Field(min_length=3, max_length=32)
@@ -396,6 +402,30 @@ def build_enrollment_router(
             )
         except EnrollmentError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+    @router.get("/auth/members")
+    def list_members(request: Request) -> dict:
+        actor_id, workspace_id = require_owner_session(request)
+        try:
+            return {"items": enrollment.list_members(workspace_id, actor_id)}
+        except PermissionError as exc:
+            raise HTTPException(status_code=403, detail=str(exc)) from exc
+
+    @router.patch("/auth/members/{principal_id}")
+    def update_member(
+        principal_id: str, payload: MembershipUpdateRequest, request: Request
+    ) -> dict[str, bool]:
+        actor_id, workspace_id = require_owner_session(request)
+        try:
+            updated = enrollment.update_membership(
+                workspace_id, actor_id, principal_id,
+                role=payload.role, status=payload.status,
+            )
+        except PermissionError as exc:
+            raise HTTPException(status_code=403, detail=str(exc)) from exc
+        except EnrollmentError as exc:
+            raise HTTPException(status_code=409, detail=str(exc)) from exc
+        return {"updated": updated}
 
     @router.post("/auth/login/account")
     def login_account(
