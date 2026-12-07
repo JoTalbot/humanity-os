@@ -203,3 +203,13 @@ These tests verify that direct store/library calls cannot silently become unscop
 - Validate background jobs, citations, generated context, search indexes, cache keys, and all export/import variants against workspace boundaries.
 
 **Current release decision:** non-owner `/v1/*` access remains denied. The matrix expansion is test coverage only; it does not enable collaboration. Independent security review and manual WCAG 2.2 AA acceptance remain deferred until separately requested.
+
+
+
+## 0.3c session and store-default regression tranche — 2026-12-07
+
+- Existing browser sessions are now explicitly tested against membership suspension and revocation. Workspace membership is re-resolved on each request; changing a membership to suspended or revoked makes the already-issued session fail closed with HTTP 403.
+- Claim relations, claim assessments, evidence assessments, decisions, and knowledge conflicts now have both omitted-argument and explicit `workspace_id=None` regression assertions for the owner-default scope.
+- The existing non-owner API gate remains covered across every registered `/v1/*` route for Admin, Editor, Reviewer, and Viewer, including Reviewer with an otherwise valid grant.
+- The latest full CI run for commit `a2b15328c8319ba163a9bcc3c17321259209c926` completed successfully, including lint, JavaScript syntax, tests, dependency audit, distribution build/verification, clean wheel install/smoke test, and automated WCAG browser audit. This result applies to that commit; the current follow-up regression tranche requires its own CI result.
+- No change to the release boundary: non-owner `/v1/*` remains denied; loopback-only access remains enforced. Independent security review and manual WCAG 2.2 AA acceptance remain deferred.
