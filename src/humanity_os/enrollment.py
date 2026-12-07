@@ -275,6 +275,88 @@ class EnrollmentStore:
             ).fetchall()
         return [dict(row) for row in rows]
 
+    def list_reviewer_capabilities(
+        self, workspace_id: str, actor_id: str, target_principal_id: str
+    ) -> list[dict[str, str]]:
+        with self._connect() as connection:
+            self._owner_required(connection, workspace_id, actor_id)
+            target = connection.execute(
+                """SELECT 1 FROM workspace_memberships
+                   WHERE workspace_id = ? AND principal_id = ?
+                     AND role = 'reviewer' AND status = 'active'""",
+                (workspace_id, target_principal_id),
+            ).fetchone()
+            if target is None:
+                raise EnrollmentError("Reviewer must have an active membership")
+            rows = connection.execute(
+                """SELECT id, capability, granted_at
+                   FROM workspace_capability_grants
+                   WHERE workspace_id = ? AND principal_id = ? AND revoked_at IS NULL
+                   ORDER BY capability""",
+                (workspace_id, target_principal_id),
+            ).fetchall()
+        return [dict(row) for row in rows]
+
+    def grant_reviewer_capability(
+        self, workspace_id: str, actor_id: str, target_principal_id: str,
+        capability: str,
+    ) -> str:
+        allowed = {"memory:approve", "conflicts:resolve", "claims:assess", "evidence:review"}
+        if capability not in allowed:
+            raise EnrollmentError("Unsupported reviewer capability")
+        grant_id = f"grant:{uuid4()}"
+        now = datetime.now(UTC).isoformat()
+        with self._connect() as connection:
+            connection.execute("BEGIN IMMEDIATE")
+            self._owner_required(connection, workspace_id, actor_id)
+            target = connection.execute(
+                """SELECT 1 FROM workspace_memberships
+                   WHERE workspace_id = ? AND principal_id = ?
+                     AND role = 'reviewer' AND status = 'active'""",
+                (workspace_id, target_principal_id),
+            ).fetchone()
+            if target is None:
+                raise EnrollmentError("Reviewer must have an active membership")
+            try:
+                connection.execute(
+                    """INSERT INTO workspace_capability_grants(
+                           id, workspace_id, principal_id, capability,
+                           granted_by_principal_id, granted_at, revoked_at
+                       ) VALUES (?, ?, ?, ?, ?, ?, NULL)""",
+                    (grant_id, workspace_id, target_principal_id, capability, actor_id, now),
+                )
+            except sqlite3.IntegrityError as exc:
+                raise EnrollmentError("This reviewer capability is already active") from exc
+            connection.execute(
+                """INSERT INTO auth_audit_events(occurred_at, event_type, subject)
+                   VALUES (?, 'reviewer_capability_granted', ?)""",
+                (now, workspace_id),
+            )
+        return grant_id
+
+    def revoke_reviewer_capability(
+        self, workspace_id: str, actor_id: str, target_principal_id: str,
+        grant_id: str,
+    ) -> bool:
+        now = datetime.now(UTC).isoformat()
+        with self._connect() as connection:
+            connection.execute("BEGIN IMMEDIATE")
+            self._owner_required(connection, workspace_id, actor_id)
+            cursor = connection.execute(
+                """UPDATE workspace_capability_grants
+                   SET revoked_at = ?, revoked_by_principal_id = ?
+                   WHERE id = ? AND workspace_id = ? AND principal_id = ?
+                     AND revoked_at IS NULL""",
+                (now, actor_id, grant_id, workspace_id, target_principal_id),
+            )
+            if cursor.rowcount:
+                connection.execute(
+                    """INSERT INTO auth_audit_events(occurred_at, event_type, subject)
+                       VALUES (?, 'reviewer_capability_revoked', ?)""",
+                    (now, workspace_id),
+                )
+        return cursor.rowcount == 1
+
     def update_membership(
         self,
         workspace_id: str,
@@ -348,6 +430,11 @@ class MembershipUpdateRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
     role: str = Field(pattern="^(owner|admin|editor|reviewer|viewer)$")
     status: str = Field(pattern="^(active|suspended|revoked)$")
+
+
+class ReviewerCapabilityRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    capability: str = Field(pattern="^(memory:approve|conflicts:resolve|claims:assess|evidence:review)$")
 
 
 class AccountLoginRequest(BaseModel):
@@ -458,6 +545,46 @@ def build_enrollment_router(
         except EnrollmentError as exc:
             raise HTTPException(status_code=409, detail=str(exc)) from exc
         return {"updated": updated}
+
+    @router.get("/auth/members/{principal_id}/capabilities")
+    def list_member_capabilities(principal_id: str, request: Request) -> dict:
+        actor_id, workspace_id = require_owner_session(request)
+        try:
+            return {"items": enrollment.list_reviewer_capabilities(
+                workspace_id, actor_id, principal_id
+            )}
+        except PermissionError as exc:
+            raise HTTPException(status_code=403, detail=str(exc)) from exc
+        except EnrollmentError as exc:
+            raise HTTPException(status_code=409, detail=str(exc)) from exc
+
+    @router.post("/auth/members/{principal_id}/capabilities", status_code=201)
+    def grant_member_capability(
+        principal_id: str, payload: ReviewerCapabilityRequest, request: Request
+    ) -> dict[str, str]:
+        actor_id, workspace_id = require_owner_session(request)
+        try:
+            grant_id = enrollment.grant_reviewer_capability(
+                workspace_id, actor_id, principal_id, payload.capability
+            )
+            return {"id": grant_id, "capability": payload.capability}
+        except PermissionError as exc:
+            raise HTTPException(status_code=403, detail=str(exc)) from exc
+        except EnrollmentError as exc:
+            raise HTTPException(status_code=409, detail=str(exc)) from exc
+
+    @router.delete("/auth/members/{principal_id}/capabilities/{grant_id}")
+    def revoke_member_capability(
+        principal_id: str, grant_id: str, request: Request
+    ) -> dict[str, bool]:
+        actor_id, workspace_id = require_owner_session(request)
+        try:
+            revoked = enrollment.revoke_reviewer_capability(
+                workspace_id, actor_id, principal_id, grant_id
+            )
+            return {"revoked": revoked}
+        except PermissionError as exc:
+            raise HTTPException(status_code=403, detail=str(exc)) from exc
 
     @router.post("/auth/login/account")
     def login_account(
