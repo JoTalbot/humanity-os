@@ -251,7 +251,8 @@ def create_app(
                     else request.headers.get("x-humanity-workspace"),
                 )
             except WorkspaceSelectionRequired as exc:
-                return JSONResponse(status_code=400, content={"detail": str(exc)})
+                if request.url.path != "/auth/workspaces":
+                    return JSONResponse(status_code=400, content={"detail": str(exc)})
             except WorkspaceAccessDenied as exc:
                 return JSONResponse(status_code=403, content={"detail": str(exc)})
         required = not allow_unauthenticated_local or bool(token) or auth.has_owner()
