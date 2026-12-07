@@ -10,7 +10,7 @@ from pathlib import Path
 from argon2 import PasswordHasher, Type
 from argon2.exceptions import InvalidHashError, VerifyMismatchError
 
-from humanity_os.schema import OWNER_PRINCIPAL_ID, run_schema_migrations
+from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID, run_schema_migrations
 
 SESSION_TTL = timedelta(hours=12)
 LOGIN_WINDOW = timedelta(minutes=15)
@@ -103,6 +103,7 @@ class AuthStore:
     ) -> list[dict]:
         if not 1 <= limit <= 100:
             raise ValueError("Audit event limit must be between 1 and 100")
+        workspace_id = OWNER_WORKSPACE_ID if workspace_id is None else workspace_id
         with self._connect() as connection:
             columns = {
                 row["name"] for row in connection.execute(
