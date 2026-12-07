@@ -11,6 +11,7 @@ from humanity_os.claim_assessments import ClaimAssessmentStore
 from humanity_os.claim_graph import ClaimGraphStore
 from humanity_os.documents import DocumentStore
 from humanity_os.evidence import EvidenceAssessmentStore
+from humanity_os.memory import MemoryStore
 from humanity_os.models import (
     ClaimAssessment,
     ClaimNode,
