@@ -238,7 +238,7 @@ class MemoryStore:
     ) -> dict | None:
         sql = "SELECT * FROM memory_proposals WHERE id = ?"
         params: list[object] = [proposal_id]
-        if workspace_id is not None:
+        workspace_id = OWNER_WORKSPACE_ID if workspace_id is None else workspace_id
             sql += " AND workspace_id = ?"
             params.append(workspace_id)
         with self._connect() as connection:
@@ -275,7 +275,7 @@ class MemoryStore:
         if status is not None:
             clauses.append("status = ?")
             params.append(status)
-        if workspace_id is not None:
+        workspace_id = OWNER_WORKSPACE_ID if workspace_id is None else workspace_id
             clauses.append("workspace_id = ?")
             params.append(workspace_id)
         if cursor:
@@ -291,7 +291,7 @@ class MemoryStore:
             rows = connection.execute(sql, params).fetchall()
             count_sql = "SELECT COUNT(*) FROM memory_proposals WHERE status = 'pending_review'"
             count_params: list[object] = []
-            if workspace_id is not None:
+            workspace_id = OWNER_WORKSPACE_ID if workspace_id is None else workspace_id
                 count_sql += " AND workspace_id = ?"
                 count_params.append(workspace_id)
             pending_count = connection.execute(count_sql, count_params).fetchone()[0]
@@ -409,7 +409,7 @@ class MemoryStore:
     ) -> dict | None:
         sql = "SELECT * FROM memory_items WHERE id = ?"
         params: list[object] = [memory_id]
-        if workspace_id is not None:
+        workspace_id = OWNER_WORKSPACE_ID if workspace_id is None else workspace_id
             sql += " AND workspace_id = ?"
             params.append(workspace_id)
         with self._connect() as connection:
@@ -427,7 +427,7 @@ class MemoryStore:
         if status is not None:
             clauses.append("status = ?")
             params.append(status)
-        if workspace_id is not None:
+        workspace_id = OWNER_WORKSPACE_ID if workspace_id is None else workspace_id
             clauses.append("workspace_id = ?")
             params.append(workspace_id)
         if cursor:
@@ -506,7 +506,7 @@ class MemoryStore:
         elif memory_id is not None:
             clauses.append("memory_id = ?")
             params.append(memory_id)
-        if workspace_id is not None:
+        workspace_id = OWNER_WORKSPACE_ID if workspace_id is None else workspace_id
             clauses.append("workspace_id = ?")
             params.append(workspace_id)
         sql = "SELECT * FROM memory_events"
