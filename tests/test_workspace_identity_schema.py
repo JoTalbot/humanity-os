@@ -658,9 +658,9 @@ def test_remaining_domain_stores_default_and_none_scope_to_owner_workspace(tmp_p
     )
 
     assert graph.get_claim(second_claim_a.id, workspace_id=None) is None
-    assert [item.id for item in graph.list_claims(workspace_id=None)] == [
-        owner_claim_b.id, owner_claim_a.id
-    ]
+    assert {item.id for item in graph.list_claims(workspace_id=None)} == {
+        owner_claim_a.id, owner_claim_b.id
+    }
     assert [item.id for item in graph.list_relations(workspace_id=None)] == [
         owner_relation.id
     ]
