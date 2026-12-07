@@ -147,7 +147,77 @@ async function loadSecurity(){
  renderList($("#security-events"),eventsResult.items||[],"No security events recorded.",event=>
   itemCard(event.event_type.replaceAll("_"," "),event.occurred_at,event.subject&&event.subject.startsWith("count:")?event.subject:"Local owner event"));
 }
+
+async function loadInvitations(){
+ const result=await api("/auth/invitations");
+ renderList($("#invitations-list"),result.items||[],"No invitations have been created.",invite=>{
+  const state=invite.consumed_at?"Used or revoked":(new Date(invite.expires_at)<=new Date()?"Expired":"Pending");
+  const card=itemCard(invite.role+" invitation",state,"Created "+invite.created_at+" · expires "+invite.expires_at);
+  if(!invite.consumed_at&&new Date(invite.expires_at)>new Date()){
+   const actions=element("div","item-actions");
+   actions.append(actionButton("Revoke",async()=>{
+    if(!window.confirm("Revoke this invitation? The token will stop working."))return;
+    try{await api("/auth/invitations/"+encodeURIComponent(invite.id),{method:"DELETE"});notify("Invitation revoked.");await loadInvitations();}catch(error){notify(error.message,true);}
+   },true));
+   card.append(actions);
+  }
+  return card;
+ });
+}
+async function loadMembers(){
+ const result=await api("/auth/members");
+ renderList($("#members-list"),result.items||[],"No workspace members found.",member=>{
+  const card=itemCard(member.display_name,member.principal_id,"Joined "+member.created_at+" · account "+member.principal_status);
+  const controls=element("div","member-controls");
+  const role=element("select","member-role");role.setAttribute("aria-label","Role for "+member.display_name);
+  for(const value of ["owner","admin","editor","reviewer","viewer"]){const option=element("option","",value[0].toUpperCase()+value.slice(1));option.value=value;role.append(option);}
+  role.value=member.role;
+  const status=element("select","member-status");status.setAttribute("aria-label","Membership status for "+member.display_name);
+  for(const value of ["active","suspended","revoked"]){const option=element("option","",value[0].toUpperCase()+value.slice(1));option.value=value;status.append(option);}
+  status.value=member.membership_status;
+  const save=actionButton("Save access",async()=>{
+   try{await api("/auth/members/"+encodeURIComponent(member.principal_id),{method:"PATCH",body:JSON.stringify({role:role.value,status:status.value})});notify("Membership updated.");await loadMembers();}catch(error){notify(error.message,true);}
+  });
+  controls.append(role,status,save);card.append(controls);return card;
+ });
+}
+async function loadPeopleAccess(){try{await Promise.all([loadInvitations(),loadMembers()]);}catch(error){if(/Authentication required/i.test(error.message)){csrfToken=null;setSignedIn(false);}notify(error.message,true);}}
+
 async function refreshAll(){try{await Promise.all([loadNotes(),loadDocuments(),loadMemory(),loadModelCapabilities(),loadAgents(),loadSecurity()]);}catch(error){if(/Authentication required/i.test(error.message)){csrfToken=null;setSignedIn(false);}notify(error.message,true);}}
+const invitationToken=new URLSearchParams(window.location.search).get("invite");
+if(invitationToken){
+ $("#login-form").classList.add("hidden");
+ $("#invite-accept-panel").classList.remove("hidden");
+}
+$("#invite-accept-form").addEventListener("submit",async event=>{
+ event.preventDefault();
+ try{
+  await api("/auth/invitations/accept",{method:"POST",body:JSON.stringify({token:invitationToken,handle:$("#invite-handle").value,display_name:$("#invite-display-name").value,password:$("#invite-password").value})});
+  $("#invite-accept-form").reset();
+  notify("Invitation accepted. Sign in with your new account handle.");
+  window.history.replaceState({},"",window.location.pathname);
+  $("#invite-accept-panel").classList.add("hidden");
+  $("#login-form").classList.remove("hidden");
+  $("#password").focus();
+ }catch(error){notify(error.message,true);}
+});
+$("#invitation-form").addEventListener("submit",async event=>{
+ event.preventDefault();
+ try{
+  const result=await api("/auth/invitations",{method:"POST",body:JSON.stringify({role:$("#invitation-role").value,lifetime_days:Number($("#invitation-lifetime").value)})});
+  const link=window.location.origin+"/?invite="+encodeURIComponent(result.token);
+  $("#invitation-link").value=link;
+  $("#invitation-result").classList.remove("hidden");
+  notify("Invitation created. Copy and share the one-time link.");
+  await loadInvitations();
+ }catch(error){notify(error.message,true);}
+});
+$("#copy-invitation-link").addEventListener("click",async()=>{
+ try{await navigator.clipboard.writeText($("#invitation-link").value);notify("Invitation link copied.");}
+ catch{ $("#invitation-link").focus();$("#invitation-link").select();notify("Copy is unavailable here. Select and copy the invitation link manually.",true);}
+});
+$("#refresh-invitations").addEventListener("click",()=>loadInvitations().catch(error=>notify(error.message,true)));
+$("#refresh-members").addEventListener("click",()=>loadMembers().catch(error=>notify(error.message,true)));
 $("#login-form").addEventListener("submit",async event=>{event.preventDefault();try{const result=await api("/auth/login",{method:"POST",body:JSON.stringify({password:$("#password").value})});csrfToken=result.csrf_token;$("#password").value="";setSignedIn(true);await refreshAll();notify("Workspace unlocked.");}catch(error){notify(error.message,true);}});
 logoutButton.addEventListener("click",async()=>{try{await api("/auth/logout",{method:"POST"});csrfToken=null;setSignedIn(false);notify("Signed out.");}catch(error){notify(error.message,true);}});
 $("#note-form").addEventListener("submit",async event=>{event.preventDefault();try{await api("/v1/knowledge",{method:"POST",body:JSON.stringify({kind:"observation",title:$("#note-title").value,content:$("#note-content").value,visibility:"private"})});$("#note-form").reset();notify("Note saved.");await loadNotes();}catch(error){notify(error.message,true);}});
@@ -220,6 +290,6 @@ $("#password-change-form").addEventListener("submit",async event=>{
   csrfToken=null;$("#password-change-form").reset();setSignedIn(false);notify("Password changed. All sessions were revoked. Sign in with the new password.");
  }catch(error){notify(error.message,true);}
 });
-document.querySelectorAll("[data-tab],[data-open-tab]").forEach(button=>button.addEventListener("click",()=>{const tab=button.dataset.tab||button.dataset.openTab;document.querySelectorAll(".tab").forEach(item=>{const active=item.dataset.tab===tab;item.classList.toggle("active",active);if(active)item.setAttribute("aria-current","page");else item.removeAttribute("aria-current");});document.querySelectorAll(".tab-panel").forEach(panel=>panel.classList.toggle("hidden",panel.id!=="tab-"+tab));if(tab==="memory")loadMemory().catch(error=>notify(error.message,true));if(tab==="agents"){loadAgents().catch(error=>notify(error.message,true));}if(tab==="documents")loadDocuments().catch(error=>notify(error.message,true));if(tab==="notes")loadNotes().catch(error=>notify(error.message,true));if(tab==="security")loadSecurity().catch(error=>notify(error.message,true));}));
+document.querySelectorAll("[data-tab],[data-open-tab]").forEach(button=>button.addEventListener("click",()=>{const tab=button.dataset.tab||button.dataset.openTab;document.querySelectorAll(".tab").forEach(item=>{const active=item.dataset.tab===tab;item.classList.toggle("active",active);if(active)item.setAttribute("aria-current","page");else item.removeAttribute("aria-current");});document.querySelectorAll(".tab-panel").forEach(panel=>panel.classList.toggle("hidden",panel.id!=="tab-"+tab));if(tab==="memory")loadMemory().catch(error=>notify(error.message,true));if(tab==="agents"){loadAgents().catch(error=>notify(error.message,true));}if(tab==="documents")loadDocuments().catch(error=>notify(error.message,true));if(tab==="notes")loadNotes().catch(error=>notify(error.message,true));if(tab==="security")loadSecurity().catch(error=>notify(error.message,true));if(tab==="members")loadPeopleAccess();}));
 setSignedIn(false);
 })();
