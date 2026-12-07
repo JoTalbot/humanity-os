@@ -822,3 +822,20 @@ def test_private_knowledge_hides_all_historical_revisions_even_after_deletion(tm
     assert len(store.list_revisions(
         record.id, workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID
     )) == 3
+
+
+def test_unregistered_v1_route_has_no_implicit_create_permission(tmp_path):
+    database = tmp_path / "unknown-route-policy.sqlite3"
+    app = create_app(str(database))
+    owner, _ = _session_client(app, OWNER_PRINCIPAL_ID)
+
+    # A real registered read route continues through the policy matcher.
+    assert owner.get("/v1/knowledge").status_code == 200
+
+    # A future or misspelled route must not inherit resources:create merely
+    # because it uses POST.
+    response = owner.post("/v1/future-unreviewed-action", json={"value": "blocked"})
+    assert response.status_code == 403
+    assert response.json()["detail"] == (
+        "No workspace authorization policy for this API route"
+    )
