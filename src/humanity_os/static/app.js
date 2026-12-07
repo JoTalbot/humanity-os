@@ -178,7 +178,7 @@ async function loadMembers(){
   const card=itemCard(member.display_name,member.principal_id,"Joined "+member.created_at+" · account "+member.principal_status);
   const controls=element("div","member-controls");
   const role=element("select","member-role");role.setAttribute("aria-label","Role for "+member.display_name);
-  for(const value of ["owner","admin","editor","reviewer","viewer"]){const option=element("option","",value[0].toUpperCase()+value.slice(1));option.value=value;role.append(option);}
+  for(const value of ["owner","admin","editor","reviewer","viewer"]){const option=element("option","",value[0].toUpperCase()+value.slice(1));option.value=value;if(value==="owner"&&member.role!=="owner")option.disabled=true;role.append(option);}
   role.value=member.role;
   const status=element("select","member-status");status.setAttribute("aria-label","Membership status for "+member.display_name);
   for(const value of ["active","suspended","revoked"]){const option=element("option","",value[0].toUpperCase()+value.slice(1));option.value=value;status.append(option);}
