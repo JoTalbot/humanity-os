@@ -71,9 +71,12 @@ class EnrollmentStore:
     @staticmethod
     def _owner_required(connection: sqlite3.Connection, workspace_id: str, actor_id: str) -> None:
         row = connection.execute(
-            """SELECT 1 FROM workspace_memberships
-               WHERE workspace_id = ? AND principal_id = ?
-                 AND role = 'owner' AND status = 'active'""",
+            """SELECT 1
+               FROM workspace_memberships AS m
+               JOIN principals AS p ON p.id = m.principal_id
+               WHERE m.workspace_id = ? AND m.principal_id = ?
+                 AND m.role = 'owner' AND m.status = 'active'
+                 AND p.status = 'active'""",
             (workspace_id, actor_id),
         ).fetchone()
         if row is None:
@@ -148,9 +151,12 @@ class EnrollmentStore:
             if datetime.fromisoformat(invitation["expires_at"]) <= now:
                 raise EnrollmentError("Invitation is invalid, expired, or already used")
             inviter = connection.execute(
-                """SELECT 1 FROM workspace_memberships
-                   WHERE workspace_id = ? AND principal_id = ?
-                     AND role = 'owner' AND status = 'active'""",
+                """SELECT 1
+                   FROM workspace_memberships AS m
+                   JOIN principals AS p ON p.id = m.principal_id
+                   WHERE m.workspace_id = ? AND m.principal_id = ?
+                     AND m.role = 'owner' AND m.status = 'active'
+                     AND p.status = 'active'""",
                 (invitation["workspace_id"], invitation["invited_by_principal_id"]),
             ).fetchone()
             if inviter is None:
@@ -382,6 +388,12 @@ class EnrollmentStore:
             ).fetchone()
             if target is None:
                 return False
+            if target["status"] == "revoked" and (
+                status != "revoked" or role != target["role"]
+            ):
+                raise EnrollmentError(
+                    "Revoked membership cannot be changed or reactivated; issue a new invitation"
+                )
             if role == "owner" and target["role"] != "owner":
                 raise EnrollmentError("Ownership transfer requires a dedicated workflow")
             if (
