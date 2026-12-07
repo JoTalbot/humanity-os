@@ -166,3 +166,9 @@ The five governance decisions are approved and recorded in `COLLABORATIVE_WORKSP
 - Cross-workspace regression coverage verifies that knowledge reads, revisions, updates, deletes and exports, document/source reads, memory reads/events, and agent run/event reads cannot retrieve or mutate second-workspace records through an omitted or explicit-`None` scope.
 - Database triggers reject cross-workspace links for document chunks, claims/knowledge, claim relations, claim assessments, evidence assessments, memory sources/items/events, and agent events. Regression tests now exercise cross-workspace rejection for document chunks, claim assessments, agent events, and knowledge revisions.
 - This is a stronger fail-closed boundary, not a declaration that every isolation case is complete. Explicit workspace-ID authorization, private authorship visibility, pagination, export/import, nested resource paths, and the full role/status matrix remain part of the 0.3c acceptance matrix. The non-owner /v1/* gate stays closed until that matrix passes.
+
+## 0.3c follow-up: authentication audit scope
+
+- `AuthStore.list_audit_events` now resolves omitted/explicit `None` workspace scope to `OWNER_WORKSPACE_ID`, preventing a direct store call from dropping the workspace predicate.
+- Regression coverage seeds audit events in the owner and a second workspace and verifies that explicit `None` returns only the owner event.
+- API access for non-owner principals remains fail-closed; this is a defensive store-default fix, not approval to enable collaboration.
