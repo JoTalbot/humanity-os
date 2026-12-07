@@ -48,7 +48,7 @@ try {
   await page.addScriptTag({ content: axeSource });
   await audit("login");
   await page.locator("#password").fill(password);
-  await page.getByRole("button", { name: "Unlock workspace" }).click();
+  await page.getByRole("button", { name: "Sign in" }).click();
   await page.locator("#workspace-view").waitFor({ state: "visible" });
   await audit("overview");
 
