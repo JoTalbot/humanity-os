@@ -92,7 +92,7 @@ class ClaimGraphStore:
         return claim
 
     def get_claim(
-        self, claim_id: str, *, workspace_id: str | None = None,
+        self, claim_id: str, *, workspace_id: str = OWNER_WORKSPACE_ID,
         principal_id: str | None = None,
     ) -> ClaimNode | None:
         clauses = ["c.id = ?"]
@@ -124,7 +124,7 @@ class ClaimGraphStore:
 
     def list_claims(
         self, knowledge_id: str | None = None, limit: int = 100, *,
-        workspace_id: str | None = None,
+        workspace_id: str = OWNER_WORKSPACE_ID,
         principal_id: str | None = None,
     ) -> list[ClaimNode]:
         if not 1 <= limit <= 100:
@@ -220,7 +220,7 @@ class ClaimGraphStore:
 
     def list_relations(
         self, claim_id: str | None = None, limit: int = 100, *,
-        workspace_id: str | None = None,
+        workspace_id: str = OWNER_WORKSPACE_ID,
         principal_id: str | None = None,
     ) -> list[ClaimRelation]:
         if not 1 <= limit <= 100:
