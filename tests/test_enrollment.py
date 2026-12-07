@@ -99,6 +99,11 @@ def test_invitation_expiry_and_role_validation_fail_closed(tmp_path):
         enrollment.create_invitation(
             OWNER_WORKSPACE_ID, OWNER_PRINCIPAL_ID, "superuser",
         )
+    for forbidden_role in ("admin", "owner"):
+        with pytest.raises(EnrollmentError, match="editor, reviewer, or viewer"):
+            enrollment.create_invitation(
+                OWNER_WORKSPACE_ID, OWNER_PRINCIPAL_ID, forbidden_role,
+            )
 
     invitation = enrollment.create_invitation(
         OWNER_WORKSPACE_ID, OWNER_PRINCIPAL_ID, "reviewer"
@@ -260,6 +265,12 @@ def test_membership_admin_is_owner_only_and_preserves_last_active_owner(tmp_path
                ) VALUES ('membership:member', ?, 'principal:member', 'editor', 'active',
                          '2026-12-07T00:00:00+00:00')""",
             (OWNER_WORKSPACE_ID,),
+        )
+
+    with pytest.raises(EnrollmentError, match="dedicated workflow"):
+        enrollment.update_membership(
+            OWNER_WORKSPACE_ID, OWNER_PRINCIPAL_ID, "principal:member",
+            role="owner", status="active",
         )
 
     with pytest.raises(PermissionError, match="owner"):
@@ -452,6 +463,9 @@ def test_workspace_ui_exposes_owner_people_controls_and_invitation_acceptance(tm
     assert 'data-tab="members"' in page.text
     assert 'id="invite-accept-form"' in page.text
     assert 'id="invitation-form"' in page.text
+    assert '<option value="admin">Admin</option>' not in page.text
+    assert '<option value="owner">Owner</option>' not in page.text
+    assert 'Only Editor, Reviewer, and Viewer can be invited.' in page.text
     assert 'id="members-list"' in page.text
     assert '/auth/login/account' in script.text
     assert '/auth/invitations/accept' in script.text
