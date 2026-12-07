@@ -337,6 +337,12 @@ def test_http_owner_can_manage_members_but_non_owner_cannot(tmp_path):
         headers={"X-CSRF-Token": csrf},
     )
     assert invite.status_code == 201
+    for forbidden_role in ("admin", "owner"):
+        forbidden_invite = owner.post(
+            "/auth/invitations", json={"role": forbidden_role},
+            headers={"X-CSRF-Token": csrf},
+        )
+        assert forbidden_invite.status_code == 422
     accepted = owner.post(
         "/auth/invitations/accept",
         json={
@@ -346,6 +352,12 @@ def test_http_owner_can_manage_members_but_non_owner_cannot(tmp_path):
     )
     assert accepted.status_code == 201
     principal_id = accepted.json()["principal_id"]
+    ownership_transfer = owner.patch(
+        f"/auth/members/{principal_id}",
+        json={"role": "owner", "status": "active"},
+        headers={"X-CSRF-Token": csrf},
+    )
+    assert ownership_transfer.status_code == 409
 
     listing = owner.get("/auth/members")
     assert listing.status_code == 200
