@@ -57,7 +57,8 @@ try {
     ["documents", "documents"],
     ["memory", "memory-review"],
     ["agents", "agents"],
-    ["security", "security"]
+    ["security", "security"],
+    ["members", "people-access"]
   ]) {
     await page.locator(`[data-tab="${tab}"]`).click();
     await page.locator(`#tab-${tab}`).waitFor({ state: "visible" });
