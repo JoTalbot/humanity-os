@@ -172,3 +172,34 @@ The five governance decisions are approved and recorded in `COLLABORATIVE_WORKSP
 - `AuthStore.list_audit_events` now resolves omitted/explicit `None` workspace scope to `OWNER_WORKSPACE_ID`, preventing a direct store call from dropping the workspace predicate.
 - Regression coverage seeds audit events in the owner and a second workspace and verifies that explicit `None` returns only the owner event.
 - API access for non-owner principals remains fail-closed; this is a defensive store-default fix, not approval to enable collaboration.
+
+
+
+## 0.3c acceptance matrix — store default-scope tranche — 2026-12-07
+
+The latest regression tranche exercises both omitted/default and explicit `workspace_id=None` behavior against records seeded in the owner workspace and a second workspace.
+
+| Resource family | Default/None read coverage | Cross-workspace relationship coverage | Release status |
+|---|---|---|---|
+| Knowledge and revisions | get/list/revisions/update/delete/export | knowledge revision ownership | Covered by regression tests |
+| Documents, chunks, source files | list/get/source/chunk/search/context | document-to-chunk | Covered by regression tests |
+| Memory proposals, items, events | proposal/item/event reads and pagination scope | proposal/item/event and source links | Covered by regression tests |
+| Agent runs and events | run/event list and run-specific event reads | run-to-event | Covered by regression tests |
+| Decisions and conflicts | get/list and conflict mutation scope | conflict endpoints | Default/None read tests added; full relationship matrix remains |
+| Claims and claim relations | get/list and relation list | claim-to-knowledge and relation endpoints | Default/None read tests added; full relationship matrix remains |
+| Claim assessments | per-claim and latest-per-claims | claim-to-assessment | Default/None read tests added; full relationship matrix remains |
+| Evidence assessments | per-knowledge and latest-per-knowledge | knowledge/evidence ownership | Default/None read tests added; full relationship matrix remains |
+| Authentication audit events | owner-default and explicit None | workspace attribution migration | Owner-default isolation test added |
+
+These tests verify that direct store/library calls cannot silently become unscoped when a caller passes `None`. They do not establish that every resource API, cursor, nested route, import/export path, or authorization role is ready for collaboration.
+
+### Still required before any non-owner API enablement
+
+- Exercise explicit second-workspace IDs for every store operation, including reads, writes, updates, deletes, pagination, latest-per-resource queries, and export/import.
+- Verify that private-authorship filtering composes with workspace filtering for every resource family that can expose private source material.
+- Enumerate nested resource routes and prove that parent IDs from another workspace cannot be used to access child resources, even when the child identifier is known.
+- Verify suspended and revoked memberships across every authenticated route, including already-issued sessions and active workspace selection.
+- Verify role/capability behavior for Owner, Admin, Editor, Reviewer (with and without each grant), and Viewer; keep the explicit non-owner API deny gate in place during this work.
+- Validate background jobs, citations, generated context, search indexes, cache keys, and all export/import variants against workspace boundaries.
+
+**Current release decision:** non-owner `/v1/*` access remains denied. The matrix expansion is test coverage only; it does not enable collaboration. Independent security review and manual WCAG 2.2 AA acceptance remain deferred until separately requested.
