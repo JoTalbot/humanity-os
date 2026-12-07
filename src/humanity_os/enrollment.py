@@ -248,6 +248,70 @@ class EnrollmentStore:
             return cursor.rowcount == 1
 
 
+    def list_members(self, workspace_id: str, actor_id: str) -> list[dict[str, str]]:
+        with self._connect() as connection:
+            self._owner_required(connection, workspace_id, actor_id)
+            rows = connection.execute(
+                """SELECT p.id AS principal_id, p.display_name, p.status AS principal_status,
+                          m.role, m.status AS membership_status, m.created_at
+                   FROM workspace_memberships AS m
+                   JOIN principals AS p ON p.id = m.principal_id
+                   WHERE m.workspace_id = ?
+                   ORDER BY CASE m.role WHEN 'owner' THEN 0 WHEN 'admin' THEN 1 ELSE 2 END,
+                            m.created_at, p.id""",
+                (workspace_id,),
+            ).fetchall()
+        return [dict(row) for row in rows]
+
+    def update_membership(
+        self,
+        workspace_id: str,
+        actor_id: str,
+        target_principal_id: str,
+        *,
+        role: str,
+        status: str,
+    ) -> bool:
+        if role not in _ROLES:
+            raise EnrollmentError("Unsupported membership role")
+        if status not in {"active", "suspended", "revoked"}:
+            raise EnrollmentError("Unsupported membership status")
+        now = datetime.now(UTC).isoformat()
+        with self._connect() as connection:
+            connection.execute("BEGIN IMMEDIATE")
+            self._owner_required(connection, workspace_id, actor_id)
+            target = connection.execute(
+                """SELECT id, role, status FROM workspace_memberships
+                   WHERE workspace_id = ? AND principal_id = ?""",
+                (workspace_id, target_principal_id),
+            ).fetchone()
+            if target is None:
+                return False
+            if (
+                target["role"] == "owner"
+                and target["status"] == "active"
+                and (role != "owner" or status != "active")
+            ):
+                owners = connection.execute(
+                    """SELECT COUNT(*) FROM workspace_memberships
+                       WHERE workspace_id = ? AND role = 'owner' AND status = 'active'""",
+                    (workspace_id,),
+                ).fetchone()[0]
+                if owners <= 1:
+                    raise EnrollmentError("Workspace must retain at least one active owner")
+            connection.execute(
+                """UPDATE workspace_memberships SET role = ?, status = ?
+                   WHERE id = ?""",
+                (role, status, target["id"]),
+            )
+            connection.execute(
+                """INSERT INTO auth_audit_events(occurred_at, event_type, subject)
+                   VALUES (?, 'workspace_membership_updated', ?)""",
+                (now, workspace_id),
+            )
+        return True
+
+
 # HTTP adapters are intentionally thin: all invitation state transitions live in
 # EnrollmentStore and remain transactionally enforced there.
 from fastapi import APIRouter, HTTPException, Request, Response
