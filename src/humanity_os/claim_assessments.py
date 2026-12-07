@@ -82,8 +82,8 @@ class ClaimAssessmentStore:
         sql = "SELECT payload FROM claim_assessments WHERE claim_id = ?"
         params: list[object] = [claim_id]
         workspace_id = OWNER_WORKSPACE_ID if workspace_id is None else workspace_id
-            sql += " AND workspace_id = ?"
-            params.append(workspace_id)
+        sql += " AND workspace_id = ?"
+        params.append(workspace_id)
         sql += " ORDER BY assessed_at DESC, id DESC LIMIT ?"
         params.append(limit)
         with self._connect() as connection:
@@ -99,8 +99,8 @@ class ClaimAssessmentStore:
         scope = ""
         params: list[object] = [*claim_ids]
         workspace_id = OWNER_WORKSPACE_ID if workspace_id is None else workspace_id
-            scope = " AND workspace_id = ?"
-            params.append(workspace_id)
+        scope = " AND workspace_id = ?"
+        params.append(workspace_id)
         with self._connect() as connection:
             rows = connection.execute(
                 f"""SELECT payload FROM (
