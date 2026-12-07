@@ -75,7 +75,7 @@ class ClaimAssessmentStore:
 
     def list_for_claim(
         self, claim_id: str, limit: int = 100, *,
-        workspace_id: str | None = None,
+        workspace_id: str = OWNER_WORKSPACE_ID,
     ) -> list[ClaimAssessment]:
         if not 1 <= limit <= 100:
             raise ValueError("Assessment limit must be between 1 and 100")
@@ -91,7 +91,7 @@ class ClaimAssessmentStore:
         return [ClaimAssessment.model_validate_json(row["payload"]) for row in rows]
 
     def latest_for_claims(
-        self, claim_ids: list[str], *, workspace_id: str | None = None
+        self, claim_ids: list[str], *, workspace_id: str = OWNER_WORKSPACE_ID
     ) -> list[ClaimAssessment]:
         if not claim_ids:
             return []
