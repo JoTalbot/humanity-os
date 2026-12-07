@@ -398,6 +398,19 @@ class EnrollmentStore:
                    WHERE id = ?""",
                 (role, status, target["id"]),
             )
+            if role != "reviewer" or status != "active":
+                revoked = connection.execute(
+                    """UPDATE workspace_capability_grants
+                       SET revoked_at = ?, revoked_by_principal_id = ?
+                       WHERE workspace_id = ? AND principal_id = ? AND revoked_at IS NULL""",
+                    (now, actor_id, workspace_id, target_principal_id),
+                ).rowcount
+                if revoked:
+                    connection.execute(
+                        """INSERT INTO auth_audit_events(occurred_at, event_type, subject)
+                           VALUES (?, 'reviewer_capabilities_revoked_on_membership_change', ?)""",
+                        (now, workspace_id),
+                    )
             connection.execute(
                 """INSERT INTO auth_audit_events(occurred_at, event_type, subject)
                    VALUES (?, 'workspace_membership_updated', ?)""",
