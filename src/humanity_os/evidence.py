@@ -79,7 +79,7 @@ class EvidenceAssessmentStore:
 
     def list_for_knowledge(
         self, knowledge_id: str, limit: int = 100, *,
-        workspace_id: str | None = None,
+        workspace_id: str = OWNER_WORKSPACE_ID,
     ) -> list[EvidenceAssessment]:
         if not 1 <= limit <= 100:
             raise ValueError("Assessment limit must be between 1 and 100")
@@ -103,7 +103,7 @@ class EvidenceAssessmentStore:
 
     def latest_for_knowledge(
         self, knowledge_id: str, limit: int = 500, *,
-        workspace_id: str | None = None,
+        workspace_id: str = OWNER_WORKSPACE_ID,
     ) -> list[EvidenceAssessment]:
         """Return the latest assessment event per source/evidence pair."""
         if not 1 <= limit <= 500:
