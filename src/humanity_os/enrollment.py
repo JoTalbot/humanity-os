@@ -554,7 +554,11 @@ def build_enrollment_router(
                 payload.token, payload.handle, payload.display_name, payload.password
             )
         except EnrollmentError as exc:
-            raise HTTPException(status_code=400, detail=str(exc)) from exc
+            # Do not let the public endpoint reveal whether a token exists,
+            # expired, was revoked/consumed, or failed a later enrollment check.
+            raise HTTPException(
+                status_code=400, detail="Invitation cannot be accepted"
+            ) from exc
 
     @router.get("/auth/members")
     def list_members(request: Request) -> dict:
