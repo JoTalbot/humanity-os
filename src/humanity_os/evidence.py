@@ -87,8 +87,8 @@ class EvidenceAssessmentStore:
                    WHERE knowledge_id = ?"""
         params: list[object] = [knowledge_id]
         workspace_id = OWNER_WORKSPACE_ID if workspace_id is None else workspace_id
-            sql += " AND workspace_id = ?"
-            params.append(workspace_id)
+        sql += " AND workspace_id = ?"
+        params.append(workspace_id)
         sql += " ORDER BY assessed_at DESC, id DESC LIMIT ?"
         params.append(limit)
         with self._connect() as connection:
@@ -111,8 +111,8 @@ class EvidenceAssessmentStore:
         scope = ""
         params: list[object] = [knowledge_id]
         workspace_id = OWNER_WORKSPACE_ID if workspace_id is None else workspace_id
-            scope = " AND workspace_id = ?"
-            params.append(workspace_id)
+        scope = " AND workspace_id = ?"
+        params.append(workspace_id)
         params.append(limit)
         with self._connect() as connection:
             rows = connection.execute(
