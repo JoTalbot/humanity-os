@@ -361,3 +361,55 @@ def test_http_owner_can_manage_members_but_non_owner_cannot(tmp_path):
     assert member_login.status_code == 200
     assert member.get("/auth/members").status_code == 403
     assert member.get("/auth/invitations").status_code == 403
+
+
+
+def test_suspending_member_denies_existing_browser_session_on_next_request(tmp_path):
+    from fastapi.testclient import TestClient
+
+    from humanity_os.app import create_app
+
+    app = create_app(str(tmp_path / "suspended-session.sqlite3"))
+    app.state.auth_store.set_owner_password("owner password long enough")
+    owner = TestClient(app, client=("127.0.0.1", 50100))
+    owner_login = owner.post(
+        "/auth/login", json={"password": "owner password long enough"}
+    )
+    assert owner_login.status_code == 200
+    csrf = owner_login.json()["csrf_token"]
+    invitation = owner.post(
+        "/auth/invitations",
+        json={"role": "editor"},
+        headers={"X-CSRF-Token": csrf},
+    )
+    assert invitation.status_code == 201
+    accepted = owner.post(
+        "/auth/invitations/accept",
+        json={
+            "token": invitation.json()["token"],
+            "handle": "session.member",
+            "display_name": "Session Member",
+            "password": "session member secure password",
+        },
+    )
+    assert accepted.status_code == 201
+    principal_id = accepted.json()["principal_id"]
+
+    member = TestClient(app, client=("127.0.0.1", 50101))
+    login = member.post(
+        "/auth/login/account",
+        json={"handle": "session.member", "password": "session member secure password"},
+    )
+    assert login.status_code == 200
+    assert member.get("/auth/sessions").status_code == 200
+
+    suspended = owner.patch(
+        f"/auth/members/{principal_id}",
+        json={"role": "editor", "status": "suspended"},
+        headers={"X-CSRF-Token": csrf},
+    )
+    assert suspended.status_code == 200
+
+    # The cookie still exists, but workspace authorization must reject it
+    # immediately rather than waiting for expiry or a fresh login.
+    assert member.get("/auth/sessions").status_code == 403
