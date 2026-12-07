@@ -455,8 +455,11 @@ def test_domain_store_reads_default_to_owner_workspace(tmp_path):
     )
 
     assert [item["id"] for item in documents.list()] == [owner_document["id"]]
+    assert [item["id"] for item in documents.list(workspace_id=None)] == [owner_document["id"]]
     assert documents.get(second_document["id"]) is None
+    assert documents.get(second_document["id"], workspace_id=None) is None
     assert documents.get_source_file(second_document["id"]) is None
+    assert documents.get_source_file(second_document["id"], workspace_id=None) is None
     assert documents.get_source_chunk(
         second_document["id"], second_document["chunks"][0]["id"]
     ) is None
@@ -481,10 +484,14 @@ def test_domain_store_reads_default_to_owner_workspace(tmp_path):
     )
 
     assert memories.get_proposal(second_proposal["id"]) is None
+    assert memories.get_proposal(second_proposal["id"], workspace_id=None) is None
     assert [item["id"] for item in memories.list_proposals()] == [owner_proposal["id"]]
+    assert [item["id"] for item in memories.list_proposals(workspace_id=None)] == [owner_proposal["id"]]
     assert memories.get_memory(second_memory["id"]) is None
+    assert memories.get_memory(second_memory["id"], workspace_id=None) is None
     assert memories.list_memories() == []
     assert memories.list_events(proposal_id=second_proposal["id"]) == []
+    assert memories.list_events(proposal_id=second_proposal["id"], workspace_id=None) == []
 
     runtime = AgentRuntimeStore(database)
     owner_run = runtime.start_run("research", "knowledge.search", "owner-digest")
@@ -493,4 +500,6 @@ def test_domain_store_reads_default_to_owner_workspace(tmp_path):
         workspace_id="workspace:second",
     )
     assert [item["id"] for item in runtime.list_runs()] == [owner_run]
+    assert [item["id"] for item in runtime.list_runs(workspace_id=None)] == [owner_run]
     assert runtime.list_events(run_id=second_run) == []
+    assert runtime.list_events(run_id=second_run, workspace_id=None) == []
