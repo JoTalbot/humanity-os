@@ -19,3 +19,11 @@
 .site-footer{display:flex;justify-content:space-between;gap:1rem;flex-wrap:wrap;padding:1.25rem max(1rem,calc((100vw - 1180px)/2));border-top:1px solid var(--border);color:var(--muted);font-size:.8rem}.site-footer a{color:inherit;text-decoration:underline;text-underline-offset:3px}.site-footer a:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
 
 .notes-pagination{align-items:center;justify-content:space-between;flex-wrap:wrap}.notes-pagination .item-meta{margin:0}
+
+.invite-accept-panel{margin-top:24px;padding-top:18px;border-top:1px solid var(--line)}
+.invite-accept-panel form{display:grid;gap:10px}
+.member-controls{display:grid;grid-template-columns:minmax(110px,1fr) minmax(120px,1fr) auto;gap:9px;align-items:center;margin-top:12px}
+.member-controls select{min-width:0}
+#invitation-result{display:grid;gap:9px;margin-top:16px;padding-top:14px;border-top:1px solid var(--line)}
+#invitation-link{font-size:12px}
+@media(max-width:560px){.member-controls{grid-template-columns:1fr}.member-controls .button{width:100%}}
