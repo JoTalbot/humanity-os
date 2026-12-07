@@ -5,11 +5,22 @@ from fastapi import Request
 from fastapi.testclient import TestClient
 
 from humanity_os.agent_runtime import AgentRuntimeStore
+from humanity_os.claim_assessments import ClaimAssessmentStore
+from humanity_os.claim_graph import ClaimGraphStore
 from humanity_os.app import create_app
 from humanity_os.auth import AuthStore
 from humanity_os.documents import DocumentStore
+from humanity_os.evidence import EvidenceAssessmentStore
 from humanity_os.memory import MemoryStore
-from humanity_os.models import KnowledgeRecord
+from humanity_os.models import (
+    ClaimAssessment,
+    ClaimNode,
+    ClaimRelation,
+    DecisionRecord,
+    EvidenceAssessment,
+    KnowledgeConflict,
+    KnowledgeRecord,
+)
 from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID
 from humanity_os.store import KnowledgeStore
 
@@ -576,3 +587,178 @@ def test_domain_store_reads_default_to_owner_workspace(tmp_path):
     assert [item["id"] for item in runtime.list_runs(workspace_id=None)] == [owner_run]
     assert runtime.list_events(run_id=second_run) == []
     assert runtime.list_events(run_id=second_run, workspace_id=None) == []
+
+
+
+def test_remaining_domain_stores_default_and_none_scope_to_owner_workspace(tmp_path):
+    database = tmp_path / "remaining-domain-store-scope.sqlite3"
+    app = create_app(str(database))
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO workspaces(
+                   id, slug, name, kind, privacy_mode, created_by_principal_id, created_at
+               ) VALUES (
+                   'workspace:second-domain', 'second-domain', 'Second domain',
+                   'shared', 'workspace', ?, '2026-12-07T00:00:00+00:00'
+               )""",
+            (OWNER_PRINCIPAL_ID,),
+        )
+        connection.execute(
+            """INSERT INTO workspace_memberships(
+                   id, workspace_id, principal_id, role, status, created_at
+               ) VALUES (
+                   'membership:owner:second-domain', 'workspace:second-domain', ?,
+                   'owner', 'active', '2026-12-07T00:00:00+00:00'
+               )""",
+            (OWNER_PRINCIPAL_ID,),
+        )
+
+    knowledge = app.state.knowledge_store
+    owner_a = KnowledgeRecord(kind="claim", title="Owner A", content="Owner A")
+    owner_b = KnowledgeRecord(kind="claim", title="Owner B", content="Owner B")
+    second_a = KnowledgeRecord(kind="claim", title="Second A", content="Second A")
+    second_b = KnowledgeRecord(kind="claim", title="Second B", content="Second B")
+    knowledge.create(owner_a)
+    knowledge.create(owner_b)
+    knowledge.create(second_a, workspace_id="workspace:second-domain")
+    knowledge.create(second_b, workspace_id="workspace:second-domain")
+
+    graph = ClaimGraphStore(database)
+    owner_claim_a = graph.create_claim(
+        ClaimNode(knowledge_id=owner_a.id, statement="Owner claim A", actor="owner")
+    )
+    owner_claim_b = graph.create_claim(
+        ClaimNode(knowledge_id=owner_b.id, statement="Owner claim B", actor="owner")
+    )
+    second_claim_a = graph.create_claim(
+        ClaimNode(knowledge_id=second_a.id, statement="Second claim A", actor="owner"),
+        workspace_id="workspace:second-domain",
+    )
+    second_claim_b = graph.create_claim(
+        ClaimNode(knowledge_id=second_b.id, statement="Second claim B", actor="owner"),
+        workspace_id="workspace:second-domain",
+    )
+    owner_relation = graph.create_relation(
+        ClaimRelation(
+            source_claim_id=owner_claim_a.id,
+            target_claim_id=owner_claim_b.id,
+            relation="supports",
+            rationale="Owner relation",
+            actor="owner",
+        )
+    )
+    second_relation = graph.create_relation(
+        ClaimRelation(
+            source_claim_id=second_claim_a.id,
+            target_claim_id=second_claim_b.id,
+            relation="supports",
+            rationale="Second workspace relation",
+            actor="owner",
+        ),
+        workspace_id="workspace:second-domain",
+    )
+
+    assert graph.get_claim(second_claim_a.id, workspace_id=None) is None
+    assert [item.id for item in graph.list_claims(workspace_id=None)] == [
+        owner_claim_b.id, owner_claim_a.id
+    ]
+    assert [item.id for item in graph.list_relations(workspace_id=None)] == [
+        owner_relation.id
+    ]
+    assert second_relation.id not in {
+        item.id for item in graph.list_relations(workspace_id=OWNER_WORKSPACE_ID)
+    }
+
+    claim_assessments = ClaimAssessmentStore(database)
+    owner_assessment = claim_assessments.create(
+        ClaimAssessment(
+            claim_id=owner_claim_a.id, classification="fact",
+            rationale="Owner assessment", actor="owner",
+        )
+    )
+    second_assessment = claim_assessments.create(
+        ClaimAssessment(
+            claim_id=second_claim_a.id, classification="hypothesis",
+            rationale="Second workspace assessment", actor="owner",
+        ),
+        workspace_id="workspace:second-domain",
+    )
+    assert [
+        item.id for item in claim_assessments.list_for_claim(
+            second_claim_a.id, workspace_id=None
+        )
+    ] == []
+    assert [
+        item.id for item in claim_assessments.latest_for_claims(
+            [owner_claim_a.id, second_claim_a.id], workspace_id=None
+        )
+    ] == [owner_assessment.id]
+    assert second_assessment.id not in {
+        item.id for item in claim_assessments.list_for_claim(
+            second_claim_a.id, workspace_id=OWNER_WORKSPACE_ID
+        )
+    }
+
+    evidence = EvidenceAssessmentStore(database)
+    owner_evidence = evidence.create(
+        EvidenceAssessment(
+            knowledge_id=owner_a.id, source_id="source:owner",
+            stance="supports", status="assessed", method="manual",
+            notes="Owner evidence assessment", actor="owner",
+        )
+    )
+    second_evidence = evidence.create(
+        EvidenceAssessment(
+            knowledge_id=second_a.id, source_id="source:second",
+            stance="refutes", status="review_required", method="manual",
+            notes="Second workspace evidence assessment", actor="owner",
+        ),
+        workspace_id="workspace:second-domain",
+    )
+    assert evidence.list_for_knowledge(second_a.id, workspace_id=None) == []
+    assert [
+        item.id for item in evidence.latest_for_knowledge(
+            owner_a.id, workspace_id=None
+        )
+    ] == [owner_evidence.id]
+    assert second_evidence.id not in {
+        item.id for item in evidence.list_for_knowledge(
+            second_a.id, workspace_id=OWNER_WORKSPACE_ID
+        )
+    }
+
+    owner_decision = DecisionRecord(
+        title="Owner decision", question="Owner question", context="Owner context",
+        alternatives=["A", "B"], selected_option="A", rationale="Owner rationale",
+        actor="owner",
+    )
+    second_decision = DecisionRecord(
+        title="Second decision", question="Second question", context="Second context",
+        alternatives=["A", "B"], selected_option="B", rationale="Second rationale",
+        actor="owner",
+    )
+    knowledge.create_decision(owner_decision)
+    knowledge.create_decision(second_decision, workspace_id="workspace:second-domain")
+    assert knowledge.get_decision(second_decision.id, workspace_id=None) is None
+    assert [item.id for item in knowledge.list_decisions(workspace_id=None)] == [
+        owner_decision.id
+    ]
+
+    owner_conflict = KnowledgeConflict(
+        record_a_id=min(owner_a.id, owner_b.id),
+        record_b_id=max(owner_a.id, owner_b.id),
+        reason="Owner conflict",
+    )
+    second_conflict = KnowledgeConflict(
+        record_a_id=min(second_a.id, second_b.id),
+        record_b_id=max(second_a.id, second_b.id),
+        reason="Second workspace conflict",
+    )
+    knowledge.create_conflict(owner_conflict)
+    knowledge.create_conflict(
+        second_conflict, workspace_id="workspace:second-domain"
+    )
+    assert knowledge.get_conflict(second_conflict.id, workspace_id=None) is None
+    assert [item.id for item in knowledge.list_conflicts(workspace_id=None)] == [
+        owner_conflict.id
+    ]
