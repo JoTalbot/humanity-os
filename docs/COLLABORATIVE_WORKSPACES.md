@@ -112,9 +112,9 @@ These decisions do not authorize federation, public publishing, public registrat
 
 - **0.3a — identity and tenant schema**: **FOUNDATION COMPLETE** — principals, credentials, workspaces, memberships, additive migration, personal-workspace backfill, and ownership guards.
 - **0.3b — authorization service**: **FOUNDATION COMPLETE, ACCOUNT ACCESS DISABLED** — membership resolution, role capabilities, Reviewer grants, request workspace context, route capability checks, and the transitional non-owner deny gate are implemented.
-- **0.3c — invitations and membership administration**: **BACKEND IMPLEMENTED IN PR #40; NOT RELEASE-ENABLED** — versioned invitation/handle schema, Owner-only create/list/revoke endpoints, atomic single-use acceptance, Argon2id local credentials, and account-handle login are implemented. The non-owner `/v1/*` gate remains active; role-change/suspension administration is implemented as Owner-only backend endpoints with a last-active-Owner guard; member UI and full collaborative access validation remain pending.
-- **0.3d — collaborative workflows**: **OWNER-SCOPED FOUNDATION COMPLETE** — workspace columns, authorship writes, scoped domain stores, exports, search/context/citation paths, and agent history are implemented; the broader multi-account workflow remains behind the fail-closed gate.
-- **0.3e — UI and migration validation**: **IN PROGRESS** — migration, import/export, private-visibility, source-detachment, and cross-workspace regression coverage is present; workspace switcher, member management, and collaborative UI remain future work.
+- **0.3c — invitations and membership administration**: **IMPLEMENTED IN PR #40; NOT RELEASE-ENABLED** — versioned invitation/handle schema, Owner-only invitation and membership administration, atomic single-use acceptance, Argon2id local credentials, account-handle login, workspace selection, and People & Access UI are implemented. The non-owner `/v1/*` gate remains active until the complete role-by-role and data-isolation matrix passes.
+- **0.3d — collaborative workflows**: **OWNER-SCOPED FOUNDATION COMPLETE** — workspace columns, authorship writes, scoped domain stores, exports, search/context/citation paths, and agent history are implemented. Cross-workspace data paths have regression coverage, but the collaborative account boundary remains fail-closed.
+- **0.3e — UI and migration validation**: **IMPLEMENTED / VALIDATION IN PROGRESS** — migration, import/export, private-visibility, source-detachment, workspace switcher, member management, and collaborative UI are present. Remaining work is exhaustive role/status/API negative coverage and final validation; this status does not authorize enabling non-owner data access.
 
 No remote hosting, federation, public publishing, or autonomous external side effects are included in 0.3.
 
@@ -125,6 +125,6 @@ The current codebase's authentication, SQLite tables, request routes, data relat
 
 ## 13. 0.3c execution contract
 
-The implementation-ready contract is maintained in [WORKSPACE_ONBOARDING.md](WORKSPACE_ONBOARDING.md). It defines the invitation token lifecycle, local principal handle, multi-account authentication compatibility, Owner-only membership administration, workspace selection, atomic enrollment transaction, API surface, mandatory negative tests, and exit criteria.
+The implementation-ready contract is maintained in [WORKSPACE_ONBOARDING.md](WORKSPACE_ONBOARDING.md). Its invitation lifecycle, local principal handle, multi-account authentication compatibility, Owner-only membership administration, workspace selection, and atomic enrollment transaction have been implemented in PR #40. The route capability registry and role-boundary regression tests are also implemented.
 
-The document is a design and implementation constraint only. The existing non-owner API deny gate remains active until the complete route/store/role acceptance matrix passes on an implementation PR.
+The remaining release gate is the complete route/store/role/status acceptance matrix, including negative tests for every non-owner role and revoked or suspended memberships. The existing non-owner API deny gate remains active until that matrix passes on the implementation PR. PR #40 remains open and unmerged; implementation does not imply release enablement.
