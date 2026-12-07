@@ -282,7 +282,7 @@ class DocumentStore:
             sql = """SELECT id, filename, media_type, content_hash, character_count,
                             chunk_count, status, created_at FROM documents WHERE id = ?"""
             params: list[object] = [document_id]
-            if workspace_id is not None:
+            workspace_id = OWNER_WORKSPACE_ID if workspace_id is None else workspace_id
                 sql += " AND workspace_id = ?"
                 params.append(workspace_id)
             row = connection.execute(sql, params).fetchone()
@@ -291,7 +291,7 @@ class DocumentStore:
             chunk_sql = """SELECT id, ordinal, start_offset, end_offset, content_hash, content
                             FROM document_chunks WHERE document_id = ?"""
             chunk_params: list[object] = [document_id]
-            if workspace_id is not None:
+            workspace_id = OWNER_WORKSPACE_ID if workspace_id is None else workspace_id
                 chunk_sql += " AND workspace_id = ?"
                 chunk_params.append(workspace_id)
             chunks = connection.execute(chunk_sql + " ORDER BY ordinal", chunk_params).fetchall()
@@ -302,7 +302,7 @@ class DocumentStore:
                                  parser_version, page_count, source_locators_json
                           FROM document_sources WHERE document_id = ?"""
             source_params: list[object] = [document_id]
-            if workspace_id is not None:
+            workspace_id = OWNER_WORKSPACE_ID if workspace_id is None else workspace_id
                 source_sql += " AND workspace_id = ?"
                 source_params.append(workspace_id)
             source = connection.execute(source_sql, source_params).fetchone()
@@ -320,7 +320,7 @@ class DocumentStore:
                    ON s.document_id = d.id AND s.workspace_id = d.workspace_id
                  WHERE d.id = ?"""
         params: list[object] = [document_id]
-        if workspace_id is not None:
+        workspace_id = OWNER_WORKSPACE_ID if workspace_id is None else workspace_id
             sql += " AND d.workspace_id = ?"
             params.append(workspace_id)
         with self._connect() as connection:
@@ -358,7 +358,7 @@ class DocumentStore:
             connection.execute("BEGIN IMMEDIATE")
             exists_sql = "SELECT workspace_id FROM documents WHERE id = ?"
             exists_params: list[object] = [document_id]
-            if workspace_id is not None:
+            workspace_id = OWNER_WORKSPACE_ID if workspace_id is None else workspace_id
                 exists_sql += " AND workspace_id = ?"
                 exists_params.append(workspace_id)
             exists = connection.execute(exists_sql, exists_params).fetchone()
@@ -514,7 +514,7 @@ class DocumentStore:
                    ON c.document_id = d.id AND c.workspace_id = d.workspace_id
                  WHERE d.id = ? AND c.id = ?"""
         params: list[object] = [document_id, chunk_id]
-        if workspace_id is not None:
+        workspace_id = OWNER_WORKSPACE_ID if workspace_id is None else workspace_id
             sql += " AND d.workspace_id = ? AND c.workspace_id = ?"
             params.extend((workspace_id, workspace_id))
         with self._connect() as connection:
@@ -542,7 +542,7 @@ class DocumentStore:
                      ON c.document_id = d.id AND c.workspace_id = d.workspace_id
                    WHERE d.id = ? AND c.id = ?"""
         params: list[object] = [source.get("document_id"), source.get("chunk_id")]
-        if workspace_id is not None:
+        workspace_id = OWNER_WORKSPACE_ID if workspace_id is None else workspace_id
             sql += " AND d.workspace_id = ? AND c.workspace_id = ?"
             params.extend((workspace_id, workspace_id))
         with self._connect() as connection:
@@ -586,7 +586,7 @@ class DocumentStore:
         sql = """SELECT id, filename, media_type, content_hash, character_count,
                         chunk_count, status, created_at FROM documents"""
         params: list[object] = []
-        if workspace_id is not None:
+        workspace_id = OWNER_WORKSPACE_ID if workspace_id is None else workspace_id
             sql += " WHERE workspace_id = ?"
             params.append(workspace_id)
         sql += " ORDER BY created_at DESC, id DESC LIMIT ?"
@@ -611,7 +611,7 @@ class DocumentStore:
                              c.content AS excerpt
                       FROM document_chunks c JOIN documents d ON d.id = c.document_id"""
             params: list[object] = []
-            if workspace_id is not None:
+            workspace_id = OWNER_WORKSPACE_ID if workspace_id is None else workspace_id
                 sql += " WHERE d.workspace_id = ? AND c.workspace_id = ?"
                 params.extend((workspace_id, workspace_id))
             sql += " ORDER BY d.created_at DESC, c.ordinal ASC"
