@@ -217,6 +217,19 @@ class EnrollmentStore:
         except (VerifyMismatchError, InvalidHashError):
             return None
 
+    def list_workspaces(self, principal_id: str) -> list[dict[str, str]]:
+        """List only active workspace memberships for the authenticated principal."""
+        with self._connect() as connection:
+            rows = connection.execute(
+                """SELECT w.id AS workspace_id, w.name, w.kind, m.role
+                   FROM workspace_memberships AS m
+                   JOIN workspaces AS w ON w.id = m.workspace_id
+                   WHERE m.principal_id = ? AND m.status = 'active'
+                   ORDER BY w.created_at, w.id""",
+                (principal_id,),
+            ).fetchall()
+        return [dict(row) for row in rows]
+
     def list_invitations(self, workspace_id: str, actor_id: str) -> list[dict[str, str | None]]:
         with self._connect() as connection:
             self._owner_required(connection, workspace_id, actor_id)
@@ -358,6 +371,13 @@ def build_enrollment_router(
         if request.state.workspace_role != "owner":
             raise HTTPException(status_code=403, detail="Active workspace owner required")
         return request.state.principal_id, request.state.workspace_id
+
+    @router.get("/auth/workspaces")
+    def list_current_workspaces(request: Request) -> dict:
+        principal_id = getattr(request.state, "principal_id", None)
+        if not principal_id:
+            raise HTTPException(status_code=401, detail="Authentication required")
+        return {"items": enrollment.list_workspaces(principal_id)}
 
     @router.get("/auth/session")
     def current_session(request: Request) -> dict[str, str]:
