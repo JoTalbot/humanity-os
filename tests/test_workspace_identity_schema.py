@@ -666,6 +666,7 @@ def test_remaining_domain_stores_default_and_none_scope_to_owner_workspace(tmp_p
     assert {item.id for item in graph.list_claims(workspace_id=None)} == {
         owner_claim_a.id, owner_claim_b.id
     }
+    assert [item.id for item in graph.list_relations()] == [owner_relation.id]
     assert [item.id for item in graph.list_relations(workspace_id=None)] == [
         owner_relation.id
     ]
@@ -693,6 +694,11 @@ def test_remaining_domain_stores_default_and_none_scope_to_owner_workspace(tmp_p
             second_claim_a.id, workspace_id=None
         )
     ] == []
+    assert [
+        item.id for item in claim_assessments.latest_for_claims(
+            [owner_claim_a.id, second_claim_a.id]
+        )
+    ] == [owner_assessment.id]
     assert [
         item.id for item in claim_assessments.latest_for_claims(
             [owner_claim_a.id, second_claim_a.id], workspace_id=None
@@ -723,6 +729,9 @@ def test_remaining_domain_stores_default_and_none_scope_to_owner_workspace(tmp_p
     assert evidence.list_for_knowledge(second_a.id) == []
     assert evidence.list_for_knowledge(second_a.id, workspace_id=None) == []
     assert [
+        item.id for item in evidence.latest_for_knowledge(owner_a.id)
+    ] == [owner_evidence.id]
+    assert [
         item.id for item in evidence.latest_for_knowledge(
             owner_a.id, workspace_id=None
         )
@@ -745,7 +754,9 @@ def test_remaining_domain_stores_default_and_none_scope_to_owner_workspace(tmp_p
     )
     knowledge.create_decision(owner_decision)
     knowledge.create_decision(second_decision, workspace_id="workspace:second-domain")
+    assert knowledge.get_decision(second_decision.id) is None
     assert knowledge.get_decision(second_decision.id, workspace_id=None) is None
+    assert [item.id for item in knowledge.list_decisions()] == [owner_decision.id]
     assert [item.id for item in knowledge.list_decisions(workspace_id=None)] == [
         owner_decision.id
     ]
@@ -764,7 +775,9 @@ def test_remaining_domain_stores_default_and_none_scope_to_owner_workspace(tmp_p
     knowledge.create_conflict(
         second_conflict, workspace_id="workspace:second-domain"
     )
+    assert knowledge.get_conflict(second_conflict.id) is None
     assert knowledge.get_conflict(second_conflict.id, workspace_id=None) is None
+    assert [item.id for item in knowledge.list_conflicts()] == [owner_conflict.id]
     assert [item.id for item in knowledge.list_conflicts(workspace_id=None)] == [
         owner_conflict.id
     ]
