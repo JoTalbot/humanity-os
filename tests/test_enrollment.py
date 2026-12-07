@@ -417,6 +417,7 @@ def test_suspending_member_denies_existing_browser_session_on_next_request(tmp_p
 
 def test_workspace_ui_exposes_owner_people_controls_and_invitation_acceptance(tmp_path):
     from html.parser import HTMLParser
+
     from fastapi.testclient import TestClient
 
     from humanity_os.app import create_app
