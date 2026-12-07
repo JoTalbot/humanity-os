@@ -96,7 +96,7 @@ The hidden knowledge-record identifier is intentionally excluded from programmat
 ## Latest 0.3 engineering batch — 2026-12-06
 
 - Approved policy defaults are recorded in `docs/COLLABORATIVE_WORKSPACES.md`; the five decisions no longer block implementation.
-- Schema migrations 1–4 now create principal-scoped credentials, private workspaces, memberships, service identities, and auditable Reviewer capability grants.
+- Schema migrations 1–6 now create principal-scoped credentials, private workspaces, memberships, service identities, auditable Reviewer capability grants, local account handles, and workspace invitations.
 - The legacy owner and all 18 portable domain tables are backfilled into `workspace:local-owner`; record IDs, payloads, and immutable history are preserved.
 - Database guards validate workspace IDs, make ownership immutable, prevent workspace deletion, and reject cross-workspace relationships for knowledge/revision/conflict/evidence, document/chunk/source, memory, agent, and claim edges.
 - Portable schema 1.5.0 remains backward-compatible: live `workspace_id` is not serialized, imports default to the destination personal workspace, and the legacy export refuses to include non-owner workspace data.
@@ -166,7 +166,7 @@ The hidden knowledge-record identifier is intentionally excluded from programmat
 - Import compatibility refinement: portable imports intentionally do not serialize local authorship identities. Legacy direct store calls therefore omit the optional `principal_id` and preserve the historical read behavior; authenticated HTTP Knowledge routes always provide the resolved principal, activating personal-private author filtering. Workspace-scoped HTTP queries still pass `workspace_id` explicitly. Latest exact-head CI run [#47635019128](https://github.com/JoTalbot/humanity-os/actions/runs/47635019128) is running; no green status is claimed yet.
 
 
-## Current batch — scoped persistence, portable identity, and acceptance validation — 2026-12-06
+## Historical engineering batch — scoped persistence and portable identity — 2026-12-06 (superseded by PR #40 status below)
 
 This section is the live status for the current branch; earlier sections are historical engineering notes.
 
@@ -175,7 +175,7 @@ This section is the live status for the current branch; earlier sections are his
 - The capability map is synchronized with the routes: ordinary read/create/update/delete capabilities are distinct; memory approval/rejection uses `memory:approve`; conflict decisions use `conflicts:resolve`; claim/evidence review and agent invocation use dedicated capabilities; workspace and knowledge exports plus auth-event access use `workspace:manage`. The non-owner `/v1/*` gate remains active and is documented as intentional.
 - Portable schema 1.5.0 round-trips source-detached memory history, preserves imported private knowledge visibility for the destination owner, excludes authentication secrets, and scopes selected-workspace export. Database relationship triggers and store filters prevent cross-workspace resource access in the validated paths.
 - Acceptance evidence on this branch: `.venv/bin/pytest -rs` — **301 passed, 2 skipped, 1 warning** (the two documented parser-environment skips); Ruff, Python compileall, JavaScript syntax, `git diff --check`, `pip-audit`, wheel/sdist build and metadata checks, distribution-content checks, and clean-wheel CLI/UI smoke checks passed. A manual round-trip check also covered `source_detached`, imported-private visibility, and cross-principal denial.
-- The product is still local and owner-enabled, not a multi-user collaborative release. Invitations, account enrollment, workspace/member UI, remote access, password recovery, MFA, and production readiness remain out of scope/disabled.
+- This was the pre-0.3c enrollment snapshot. PR #40 subsequently implemented local invitations, account enrollment, workspace/member UI, and membership administration; these remain unreleased behind the non-owner API deny gate. Remote access, password recovery, MFA, and production readiness remain out of scope.
 
 
 ## Post-PR #39 integration and 0.3c preparation — 2026-12-07
@@ -184,7 +184,7 @@ This section is the live status for the current branch; earlier sections are his
 - Exact-main CI run [#47717483368](https://github.com/JoTalbot/humanity-os/actions/runs/47717483368) completed successfully. All 13 quality steps passed, including Ruff, JavaScript syntax, pytest, dependency audit, wheel/sdist build and verification, clean-wheel smoke test, and automated axe browser audit.
 - PR #39 adds workspace-scoped resource access across agent/document/memory/knowledge paths and regression tests for document and memory isolation, owner-password restrictions, private revision history, and deletion behavior.
 - Added [WORKSPACE_ONBOARDING.md](WORKSPACE_ONBOARDING.md) as the implementation contract for 0.3c: single-use expiring invitations, local principal handles, atomic enrollment, multi-principal login, Owner-only membership administration, workspace selection, and required negative tests.
-- This is documentation and implementation planning only. No invitation endpoint, new account enrollment, membership UI, or non-owner access has been enabled. The fail-closed non-owner API gate remains mandatory.
+- At the time of this preparation note, implementation had not yet begun. The later PR #40 section below supersedes that status. The fail-closed non-owner API gate remains mandatory.
 - Current branch inventory contains `main`, the merged PR head branch `arena/ec01dc9b-humanity-os`, and three Dependabot branches for cryptography, pypdf, and pypdfium2. The latter four refs are not part of the release source of truth. Branch deletion and Dependabot PR merges were not performed.
 - Open Dependabot PRs #36–#38 remain unmerged and require their own exact-head compatibility checks and explicit merge authorization.
 - Next implementation milestone: deliver 0.3c in the sequence and acceptance order documented in [WORKSPACE_ONBOARDING.md](WORKSPACE_ONBOARDING.md). Keep loopback-only operation, defer recovery/MFA and remote hosting, and do not relax the non-owner API gate as part of the first enrollment implementation.
@@ -198,7 +198,15 @@ This section is the live status for the current branch; earlier sections are his
 - Added account-handle login using Argon2id credentials, opaque principal-bound sessions, and per-handle plus per-source-IP throttling. The legacy owner password login remains compatible.
 - New accounts can authenticate, and the local UI now includes invitation acceptance, People & Access, Reviewer capability controls, and active-membership workspace selection. Owner-only member listing and role/status updates are implemented, with a transactional guard against demoting or suspending the last active Owner. Invitations are restricted to Editor, Reviewer, and Viewer; Admin promotion is a separate Owner action, and ownership transfer is deliberately unavailable pending a dedicated atomic workflow. The non-owner API deny gate remains active until the full collaborative role and data-isolation matrix is validated.
 - Exact-head CI run [#47738589811](https://github.com/JoTalbot/humanity-os/actions/runs/47738589811) passed on `0df2bb2281b1b536433f4759698932024d2a415e`, including all 13 quality steps. This run validates the role-boundary hardening and regression tests. PR #40 remains open and unmerged.
-\n\n## 0.3c role-boundary hardening — 2026-12-07\n\n- Invitation creation now accepts only Editor, Reviewer, and Viewer, matching the onboarding contract. Admin promotion remains an explicit Owner-controlled membership change.\n- Membership updates cannot assign Owner to a non-owner account; ownership transfer requires a separate dedicated atomic workflow. Existing Owners remain Owners unless a future explicit transfer flow is implemented.\n- The invitation form and member-role editor reflect these constraints. Regression tests cover rejected Admin/Owner invitations, rejected implicit ownership transfer, and UI choices.\n- Workspace selection and People & Access UI were verified in the branch; they are no longer listed as outstanding. The non-owner `/v1/*` gate remains intentionally closed pending full data-isolation validation.\n
+
+
+## 0.3c role-boundary hardening — 2026-12-07
+
+- Invitation creation now accepts only Editor, Reviewer, and Viewer, matching the onboarding contract. Admin promotion remains an explicit Owner-controlled membership change.
+- Membership updates cannot assign Owner to a non-owner account; ownership transfer requires a separate dedicated atomic workflow. Existing Owners remain Owners unless a future explicit transfer flow is implemented.
+- The invitation form and member-role editor reflect these constraints. Regression tests cover rejected Admin/Owner invitations, rejected implicit ownership transfer, and UI choices.
+- Workspace selection and People & Access UI were verified in the branch; they are no longer listed as outstanding. The non-owner `/v1/*` gate remains intentionally closed pending full data-isolation validation.
+
 ## 0.3c explicit API authorization policy — 2026-12-07
 
 - Replaced verb-based fallback authorization for `/v1/*` with an explicit registry keyed by exact FastAPI route template and HTTP method.
@@ -208,3 +216,13 @@ This section is the live status for the current branch; earlier sections are his
 - Code commit: `7504d97e466264c9cb5bbcf4447ffa4fb6694fcb`; route-policy tests commit: `5ba4749d675dd4ca77f79acda6c608c60c21e814`.
 - Exact-head CI run [#47739226569](https://github.com/JoTalbot/humanity-os/actions/runs/47739226569) passed all 13 quality steps on the route-policy code-and-test commit, including **327 passed** in pytest, dependency audit, distribution build/verification, clean-environment smoke test, and automated axe browser audit.
 - The current documentation head `ab0901b33b3c0a35588256cce4f5c21eba27f067` also passed all 13 quality steps in exact-head CI run [#47739280372](https://github.com/JoTalbot/humanity-os/actions/runs/47739280372).
+
+
+## 0.3c membership lifecycle hardening — 2026-12-07
+
+- Active Owner checks now require both an active membership and an active principal identity, including direct enrollment-store calls.
+- Invitation redemption revalidates the inviter's active principal and active Owner membership inside the same transaction. Invitations cannot be redeemed after their creator loses that authority.
+- Revoked memberships are terminal: suspended memberships may be restored, but revoked memberships cannot be reactivated or reassigned. A new invitation and acceptance are required.
+- Parameterized HTTP tests cover the non-owner API gate for Admin, Editor, Reviewer, and Viewer. Additional enrollment tests cover revoked membership and inactive inviter cases.
+- Code commit `3a3d223d5836155b31cf28cf3d5a98d7d5701ee1`; test commit `3cc4659c4269e139e8b0d5306e7244d24666fba5`; documentation head `0fd68d6d32ad89054c50d4a3c5963a37c613ad64`. Exact-head CI is tracked in the PR.
+- PR #40 remains open and unmerged. Non-owner `/v1/*` access remains denied until full resource/store isolation and route/status acceptance coverage pass.
