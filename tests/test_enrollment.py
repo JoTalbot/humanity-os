@@ -455,3 +455,50 @@ def test_workspace_ui_exposes_owner_people_controls_and_invitation_acceptance(tm
     assert '/auth/login/account' in script.text
     assert '/auth/invitations/accept' in script.text
     assert '/auth/members/' in script.text
+
+
+def test_authenticated_workspace_session_reports_only_current_membership(tmp_path):
+    from fastapi.testclient import TestClient
+
+    from humanity_os.app import create_app
+
+    app = create_app(str(tmp_path / "session-role.sqlite3"))
+    app.state.auth_store.set_owner_password("owner password long enough")
+    owner = TestClient(app, client=("127.0.0.1", 50300))
+    owner_login = owner.post(
+        "/auth/login", json={"password": "owner password long enough"}
+    )
+    assert owner_login.status_code == 200
+    owner_session = owner.get("/auth/session")
+    assert owner_session.status_code == 200
+    assert owner_session.json()["role"] == "owner"
+
+    csrf = owner_login.json()["csrf_token"]
+    invitation = owner.post(
+        "/auth/invitations",
+        json={"role": "viewer"},
+        headers={"X-CSRF-Token": csrf},
+    )
+    assert invitation.status_code == 201
+    accepted = owner.post(
+        "/auth/invitations/accept",
+        json={
+            "token": invitation.json()["token"],
+            "handle": "session.viewer",
+            "display_name": "Session Viewer",
+            "password": "session viewer secure password",
+        },
+    )
+    assert accepted.status_code == 201
+
+    member = TestClient(app, client=("127.0.0.1", 50301))
+    login = member.post(
+        "/auth/login/account",
+        json={"handle": "session.viewer", "password": "session viewer secure password"},
+    )
+    assert login.status_code == 200
+    session = member.get("/auth/session")
+    assert session.status_code == 200
+    assert session.json()["role"] == "viewer"
+    assert set(session.json()) == {"principal_id", "workspace_id", "role"}
+    assert member.get("/v1/knowledge").status_code == 403
