@@ -894,3 +894,36 @@ def test_route_policy_assigns_narrow_capabilities_to_sensitive_actions():
     assert _workspace_capability_for_route(
         "/v1/knowledge/{record_id}", "DELETE"
     ) == "resources:delete"
+
+@pytest.mark.parametrize("role", ["admin", "editor", "reviewer", "viewer"])
+def test_every_non_owner_role_is_denied_at_v1_boundary(tmp_path, role):
+    database = tmp_path / f"non-owner-boundary-{role}.sqlite3"
+    app = create_app(str(database))
+    principal_id = f"principal:{role}-boundary"
+    _add_member(database, principal_id, role)
+    client, csrf = _session_client(app, principal_id)
+
+    # Even roles with broad workspace capabilities cannot cross the transitional
+    # non-owner data boundary before the complete collaborative matrix is enabled.
+    assert client.get("/v1/knowledge").status_code == 403
+    assert client.get("/v1/workspace/export").status_code == 403
+
+    if role == "reviewer":
+        app.state.workspace_authorizer.grant_reviewer_capability(
+            OWNER_WORKSPACE_ID,
+            principal_id,
+            "memory:approve",
+            OWNER_PRINCIPAL_ID,
+        )
+        assert client.post(
+            "/v1/memory/proposals/not-a-real-proposal/approve",
+            headers={"X-CSRF-Token": csrf},
+        ).status_code == 403
+
+    denied_write = client.post(
+        "/v1/documents",
+        json={"filename": f"{role}.txt", "content": "must remain inaccessible"},
+        headers={"X-CSRF-Token": csrf},
+    )
+    assert denied_write.status_code == 403
+    assert app.state.document_store.list() == []
