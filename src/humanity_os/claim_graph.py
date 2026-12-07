@@ -98,8 +98,8 @@ class ClaimGraphStore:
         clauses = ["c.id = ?"]
         params: list[object] = [claim_id]
         workspace_id = OWNER_WORKSPACE_ID if workspace_id is None else workspace_id
-            clauses.append("c.workspace_id = ?")
-            params.append(workspace_id)
+        clauses.append("c.workspace_id = ?")
+        params.append(workspace_id)
         with self._connect() as connection:
             has_authorship = connection.execute(
                 "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'resource_authorship'"
@@ -135,8 +135,8 @@ class ClaimGraphStore:
             clauses.append("c.knowledge_id = ?")
             params.append(knowledge_id)
         workspace_id = OWNER_WORKSPACE_ID if workspace_id is None else workspace_id
-            clauses.append("c.workspace_id = ?")
-            params.append(workspace_id)
+        clauses.append("c.workspace_id = ?")
+        params.append(workspace_id)
         sql = "SELECT c.payload FROM claims c"
         with self._connect() as connection:
             has_authorship = connection.execute(
@@ -231,8 +231,8 @@ class ClaimGraphStore:
             clauses.append("(r.source_claim_id = ? OR r.target_claim_id = ?)")
             params.extend((claim_id, claim_id))
         workspace_id = OWNER_WORKSPACE_ID if workspace_id is None else workspace_id
-            clauses.append("r.workspace_id = ?")
-            params.append(workspace_id)
+        clauses.append("r.workspace_id = ?")
+        params.append(workspace_id)
         sql = "SELECT r.payload FROM claim_relations r"
         with self._connect() as connection:
             has_authorship = connection.execute(
