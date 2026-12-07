@@ -503,3 +503,21 @@ def test_authenticated_workspace_session_reports_only_current_membership(tmp_pat
     assert session.json()["role"] == "viewer"
     assert set(session.json()) == {"principal_id", "workspace_id", "role"}
     assert member.get("/v1/knowledge").status_code == 403
+
+
+def test_principal_can_list_active_workspaces_before_selecting_one(tmp_path):
+    from fastapi.testclient import TestClient
+
+    from humanity_os.app import create_app
+
+    app = create_app(str(tmp_path / "workspace-selection.sqlite3"))
+    app.state.auth_store.set_owner_password("owner password long enough")
+    client = TestClient(app, client=("127.0.0.1", 50400))
+    login = client.post("/auth/login", json={"password": "owner password long enough"})
+    assert login.status_code == 200
+    listed = client.get("/auth/workspaces")
+    assert listed.status_code == 200
+    assert len(listed.json()["items"]) == 1
+    workspace = listed.json()["items"][0]
+    assert workspace["role"] == "owner"
+    assert set(workspace) == {"workspace_id", "name", "kind", "role"}
