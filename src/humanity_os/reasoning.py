@@ -738,7 +738,7 @@ class ReasoningEngine:
         )
 
     def get(
-        self, run_id: str, *, workspace_id: str | None = None
+        self, run_id: str, *, workspace_id: str = OWNER_WORKSPACE_ID
     ) -> ReasoningRun | None:
         sql = "SELECT payload FROM reasoning_runs WHERE id = ?"
         params: list[object] = [run_id]
