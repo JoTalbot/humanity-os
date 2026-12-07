@@ -657,7 +657,11 @@ def test_remaining_domain_stores_default_and_none_scope_to_owner_workspace(tmp_p
         workspace_id="workspace:second-domain",
     )
 
+    assert graph.get_claim(second_claim_a.id) is None
     assert graph.get_claim(second_claim_a.id, workspace_id=None) is None
+    assert {item.id for item in graph.list_claims()} == {
+        owner_claim_a.id, owner_claim_b.id
+    }
     assert {item.id for item in graph.list_claims(workspace_id=None)} == {
         owner_claim_a.id, owner_claim_b.id
     }
@@ -682,6 +686,7 @@ def test_remaining_domain_stores_default_and_none_scope_to_owner_workspace(tmp_p
         ),
         workspace_id="workspace:second-domain",
     )
+    assert claim_assessments.list_for_claim(second_claim_a.id) == []
     assert [
         item.id for item in claim_assessments.list_for_claim(
             second_claim_a.id, workspace_id=None
@@ -714,6 +719,7 @@ def test_remaining_domain_stores_default_and_none_scope_to_owner_workspace(tmp_p
         ),
         workspace_id="workspace:second-domain",
     )
+    assert evidence.list_for_knowledge(second_a.id) == []
     assert evidence.list_for_knowledge(second_a.id, workspace_id=None) == []
     assert [
         item.id for item in evidence.latest_for_knowledge(
