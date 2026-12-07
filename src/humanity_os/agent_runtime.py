@@ -472,8 +472,8 @@ class AgentRuntimeStore:
         sql = "SELECT * FROM agent_runs"
         params: list[object] = []
         workspace_id = OWNER_WORKSPACE_ID if workspace_id is None else workspace_id
-            sql += " WHERE workspace_id = ?"
-            params.append(workspace_id)
+        sql += " WHERE workspace_id = ?"
+        params.append(workspace_id)
         sql += " ORDER BY started_at DESC, id DESC LIMIT ?"
         params.append(limit)
         with self._connect() as connection:
@@ -492,8 +492,8 @@ class AgentRuntimeStore:
             clauses.append("run_id = ?")
             params.append(run_id)
         workspace_id = OWNER_WORKSPACE_ID if workspace_id is None else workspace_id
-            clauses.append("workspace_id = ?")
-            params.append(workspace_id)
+        clauses.append("workspace_id = ?")
+        params.append(workspace_id)
         sql = "SELECT * FROM agent_events"
         if clauses:
             sql += " WHERE " + " AND ".join(clauses)
