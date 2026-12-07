@@ -427,7 +427,7 @@ def test_domain_store_reads_default_to_owner_workspace(tmp_path):
     database = tmp_path / "default-workspace-scope.sqlite3"
     app = create_app(str(database))
 
-    with sqlite3.connect(database) as connection
+    with sqlite3.connect(database) as connection:
         connection.execute(
             """INSERT INTO workspaces(
                    id, slug, name, kind, privacy_mode, created_by_principal_id, created_at
