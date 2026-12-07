@@ -78,7 +78,7 @@ Existing single-workspace endpoints may remain as compatibility wrappers for the
 5. **Implemented:** portable schema 1.5.0 compatibility. The legacy export refuses non-owner workspace data; import assigns rows to the destination owner's personal workspace.
 6. **Implemented for the current owner-scoped boundary:** route/store/query/export/search/citation/background paths now receive explicit workspace context; resource writes register authorship atomically; private knowledge reads require the recorded human author. The non-owner data gate remains active while the broader collaborative policy is not enabled.
 7. **Implemented in the current regression suite:** fresh/legacy migration, scoped knowledge access, portable round-trip, imported-private visibility, and cross-workspace relationship/export checks. Broader role-by-role tests remain required before enabling additional accounts.
-8. Invitations, membership administration, and collaborative UI remain disabled until the fail-closed boundary is intentionally lifted after that validation.
+8. Invitation, enrollment, membership administration, and collaborative UI are implemented in PR #40 but are not release-enabled. Non-owner `/v1/*` data access remains denied until the complete route/store/role/status and cross-workspace acceptance matrix passes.
 
 SQLite migration must run transactionally where supported, be safe to retry, and fail closed if any record cannot be mapped. Backups must exclude secrets exactly as current export rules require; database backups remain sensitive.
 
