@@ -743,8 +743,8 @@ class ReasoningEngine:
         sql = "SELECT payload FROM reasoning_runs WHERE id = ?"
         params: list[object] = [run_id]
         workspace_id = OWNER_WORKSPACE_ID if workspace_id is None else workspace_id
-            sql += " AND workspace_id = ?"
-            params.append(workspace_id)
+        sql += " AND workspace_id = ?"
+        params.append(workspace_id)
         with self._connect() as connection:
             row = connection.execute(sql, params).fetchone()
         return ReasoningRun.model_validate_json(row["payload"]) if row else None
