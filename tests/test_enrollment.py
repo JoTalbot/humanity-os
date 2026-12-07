@@ -610,3 +610,73 @@ def test_suspended_or_demoted_inviter_cannot_redeem_outstanding_invitation(tmp_p
         enrollment.create_invitation(
             OWNER_WORKSPACE_ID, OWNER_PRINCIPAL_ID, "editor"
         )
+
+def test_http_invitation_failures_do_not_disclose_token_state(tmp_path):
+    from fastapi.testclient import TestClient
+
+    from humanity_os.app import create_app
+
+    database = tmp_path / "invitation-error-disclosure.sqlite3"
+    app = create_app(str(database))
+    app.state.auth_store.set_owner_password("owner password long enough")
+    owner = TestClient(app, client=("127.0.0.1", 50500))
+    login = owner.post(
+        "/auth/login", json={"password": "owner password long enough"}
+    )
+    assert login.status_code == 200
+    csrf = login.json()["csrf_token"]
+
+    consumed = owner.post(
+        "/auth/invitations",
+        json={"role": "viewer"},
+        headers={"X-CSRF-Token": csrf},
+    ).json()
+    accepted_payload = {
+        "token": consumed["token"],
+        "handle": "consumed.member",
+        "display_name": "Consumed Member",
+        "password": "consumed member secure password",
+    }
+    assert owner.post("/auth/invitations/accept", json=accepted_payload).status_code == 201
+
+    revoked = owner.post(
+        "/auth/invitations",
+        json={"role": "editor"},
+        headers={"X-CSRF-Token": csrf},
+    ).json()
+    assert owner.delete(
+        f"/auth/invitations/{revoked['id']}",
+        headers={"X-CSRF-Token": csrf},
+    ).json() == {"revoked": True}
+
+    expired = owner.post(
+        "/auth/invitations",
+        json={"role": "reviewer"},
+        headers={"X-CSRF-Token": csrf},
+    ).json()
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            "UPDATE workspace_invitations SET expires_at = ? WHERE id = ?",
+            ("2000-01-01T00:00:00+00:00", expired["id"]),
+        )
+
+    attempts = [
+        {"token": "x" * 32, "handle": "unknown.member"},
+        {"token": consumed["token"], "handle": "consumed.retry"},
+        {"token": revoked["token"], "handle": "revoked.member"},
+        {"token": expired["token"], "handle": "expired.member"},
+    ]
+    details = []
+    for item in attempts:
+        response = owner.post(
+            "/auth/invitations/accept",
+            json={
+                **item,
+                "display_name": "Test Member",
+                "password": "test member secure password",
+            },
+        )
+        assert response.status_code == 400
+        details.append(response.json()["detail"])
+
+    assert details == ["Invitation cannot be accepted"] * len(attempts)
