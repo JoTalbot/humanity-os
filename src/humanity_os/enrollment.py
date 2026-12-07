@@ -359,6 +359,19 @@ def build_enrollment_router(
             raise HTTPException(status_code=403, detail="Active workspace owner required")
         return request.state.principal_id, request.state.workspace_id
 
+    @router.get("/auth/session")
+    def current_session(request: Request) -> dict[str, str]:
+        principal_id = getattr(request.state, "principal_id", None)
+        workspace_id = getattr(request.state, "workspace_id", None)
+        role = getattr(request.state, "workspace_role", None)
+        if not principal_id or not workspace_id or not role:
+            raise HTTPException(status_code=401, detail="Authenticated workspace session required")
+        return {
+            "principal_id": principal_id,
+            "workspace_id": workspace_id,
+            "role": role,
+        }
+
     @router.post("/auth/invitations", status_code=201)
     def create_invitation(
         payload: InvitationCreateRequest, request: Request
