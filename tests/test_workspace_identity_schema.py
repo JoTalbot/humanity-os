@@ -363,6 +363,58 @@ def test_domain_relationships_cannot_cross_workspace_boundaries(tmp_path):
                    ) VALUES (?, 1, 'system', 'cross-workspace test', ?, '{}')""",
                 (other_record.id, now),
             )
+        connection.execute(
+            """INSERT INTO documents(
+                   id, filename, media_type, content_hash, character_count,
+                   chunk_count, status, created_at, content, workspace_id
+               ) VALUES (
+                   'document:other', 'other.txt', 'text/plain', 'other-document-hash',
+                   5, 1, 'ready', ?, 'other', 'workspace:other'
+               )""",
+            (now,),
+        )
+        with pytest.raises(sqlite3.IntegrityError, match="cross-workspace relationship denied"):
+            connection.execute(
+                """INSERT INTO document_chunks(
+                       id, document_id, ordinal, start_offset, end_offset,
+                       content_hash, content, workspace_id
+                   ) VALUES (
+                       'chunk:cross', 'document:other', 0, 0, 5,
+                       'cross-hash', 'other', ?
+                   )""",
+                (OWNER_WORKSPACE_ID,),
+            )
+
+        connection.execute(
+            """INSERT INTO claims(id, knowledge_id, created_at, payload, workspace_id)
+               VALUES ('claim:other', ?, ?, '{}', 'workspace:other')""",
+            (other_record.id, now),
+        )
+        with pytest.raises(sqlite3.IntegrityError, match="cross-workspace relationship denied"):
+            connection.execute(
+                """INSERT INTO claim_assessments(
+                       id, claim_id, assessed_at, payload, workspace_id
+                   ) VALUES ('assessment:cross', 'claim:other', ?, '{}', ?)""",
+                (now, OWNER_WORKSPACE_ID),
+            )
+
+        connection.execute(
+            """INSERT INTO agent_runs(
+                   id, agent_id, tool_name, status, started_at, input_digest, workspace_id
+               ) VALUES (
+                   'run:other', 'research', 'knowledge.search', 'completed', ?, 'digest',
+                   'workspace:other'
+               )""",
+            (now,),
+        )
+        with pytest.raises(sqlite3.IntegrityError, match="cross-workspace relationship denied"):
+            connection.execute(
+                """INSERT INTO agent_events(
+                       id, run_id, event_type, occurred_at, details, workspace_id
+                   ) VALUES ('event:cross', 'run:other', 'started', ?, '{}', ?)""",
+                (now, OWNER_WORKSPACE_ID),
+            )
+
         with pytest.raises(sqlite3.IntegrityError, match="unknown workspace_id"):
             connection.execute(
                 """INSERT INTO decisions(id, created_at, payload, workspace_id)
