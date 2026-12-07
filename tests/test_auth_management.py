@@ -104,7 +104,6 @@ def test_bearer_authentication_cannot_manage_browser_sessions(tmp_path):
     ).status_code == 403
 
 
-
 def test_audit_event_reads_with_explicit_none_are_owner_workspace_scoped(tmp_path):
     import sqlite3
 
@@ -112,6 +111,9 @@ def test_audit_event_reads_with_explicit_none_are_owner_workspace_scoped(tmp_pat
 
     database = tmp_path / "audit-workspace-scope.sqlite3"
     auth = AuthStore(database)
+    # The domain ownership migration waits until every domain store exists.
+    # Initialize the full application before asserting the migrated audit schema.
+    create_app(str(database))
     now = "2026-12-07T00:00:00+00:00"
     with sqlite3.connect(database) as connection:
         connection.execute(
