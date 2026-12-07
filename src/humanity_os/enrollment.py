@@ -18,6 +18,7 @@ from argon2.exceptions import InvalidHashError, VerifyMismatchError
 
 _HANDLE_RE = re.compile(r"^[a-z0-9][a-z0-9._-]{2,31}$")
 _ROLES = frozenset({"owner", "admin", "editor", "reviewer", "viewer"})
+_INVITABLE_ROLES = frozenset({"editor", "reviewer", "viewer"})
 _password_hasher = PasswordHasher(type=Type.ID)
 
 
@@ -86,8 +87,8 @@ class EnrollmentStore:
         *,
         lifetime: timedelta = timedelta(days=7),
     ) -> dict[str, str]:
-        if role not in _ROLES:
-            raise EnrollmentError("Unsupported invitation role")
+        if role not in _INVITABLE_ROLES:
+            raise EnrollmentError("Unsupported invitation role; choose editor, reviewer, or viewer")
         if lifetime <= timedelta(0) or lifetime > timedelta(days=30):
             raise EnrollmentError("Invitation lifetime must be positive and no longer than 30 days")
         token = secrets.token_urlsafe(32)
@@ -381,6 +382,8 @@ class EnrollmentStore:
             ).fetchone()
             if target is None:
                 return False
+            if role == "owner" and target["role"] != "owner":
+                raise EnrollmentError("Ownership transfer requires a dedicated workflow")
             if (
                 target["role"] == "owner"
                 and target["status"] == "active"
