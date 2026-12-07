@@ -1,6 +1,7 @@
 (() => {
 "use strict";
 let csrfToken = null;
+let selectedWorkspaceId = null;
 let statusTimeout = null;
 const $ = (selector) => document.querySelector(selector);
 const loginView = $("#login-view");
@@ -11,6 +12,7 @@ function notify(message,isError=false){statusBox.textContent=message;statusBox.d
 async function api(path,options={}){
  const method=(options.method||"GET").toUpperCase();const headers=new Headers(options.headers||{});
  if(options.body!==undefined)headers.set("Content-Type","application/json");
+ if(selectedWorkspaceId)headers.set("X-Humanity-Workspace",selectedWorkspaceId);
  if(!["GET","HEAD","OPTIONS"].includes(method)&&csrfToken)headers.set("X-CSRF-Token",csrfToken);
  const response=await fetch(path,{...options,method,headers,credentials:"same-origin",cache:"no-store"});
  const raw=await response.text();let data=null;try{data=raw?JSON.parse(raw):null;}catch{data=raw;}
@@ -218,9 +220,56 @@ $("#copy-invitation-link").addEventListener("click",async()=>{
 });
 $("#refresh-invitations").addEventListener("click",()=>loadInvitations().catch(error=>notify(error.message,true)));
 $("#refresh-members").addEventListener("click",()=>loadMembers().catch(error=>notify(error.message,true)));
-$("#login-form").addEventListener("submit",async event=>{event.preventDefault();try{const handle=$("#login-handle").value.trim();const result=handle?await api("/auth/login/account",{method:"POST",body:JSON.stringify({handle:handle,password:$("#password").value})}):await api("/auth/login",{method:"POST",body:JSON.stringify({password:$("#password").value})});csrfToken=result.csrf_token;$("#password").value="";$("#login-handle").value="";const session=await api("/auth/session");if(session.role!=="owner"){setSignedIn(false);$("#login-view").classList.add("hidden");$("#member-access-view").classList.remove("hidden");notify("Account active. Collaborative workspace access is not enabled yet.");return;}$("#member-access-view").classList.add("hidden");setSignedIn(true);await refreshAll();notify("Workspace unlocked.");}catch(error){notify(error.message,true);}});
-$("#member-access-signout").addEventListener("click",async()=>{try{await api("/auth/logout",{method:"POST"});csrfToken=null;$("#member-access-view").classList.add("hidden");setSignedIn(false);notify("Signed out.");}catch(error){notify(error.message,true);}});
-logoutButton.addEventListener("click",async()=>{try{await api("/auth/logout",{method:"POST"});csrfToken=null;setSignedIn(false);notify("Signed out.");}catch(error){notify(error.message,true);}});
+async function routeAuthenticatedSession(session){
+ $("#workspace-select-view").classList.add("hidden");
+ if(session.role!=="owner"){
+  setSignedIn(false);
+  $("#login-view").classList.add("hidden");
+  $("#member-access-view").classList.remove("hidden");
+  notify("Account active. Collaborative workspace access is not enabled yet.");
+  return;
+ }
+ $("#member-access-view").classList.add("hidden");
+ setSignedIn(true);
+ await refreshAll();
+ notify("Workspace unlocked.");
+}
+$("#login-form").addEventListener("submit",async event=>{
+ event.preventDefault();
+ try{
+  selectedWorkspaceId=null;
+  const handle=$("#login-handle").value.trim();
+  const result=handle
+   ?await api("/auth/login/account",{method:"POST",body:JSON.stringify({handle:handle,password:$("#password").value})})
+   :await api("/auth/login",{method:"POST",body:JSON.stringify({password:$("#password").value})});
+  csrfToken=result.csrf_token;
+  $("#password").value="";$("#login-handle").value="";
+  try{
+   const session=await api("/auth/session");
+   await routeAuthenticatedSession(session);
+  }catch(error){
+   if(!error.message.includes("Select a workspace"))throw error;
+   const workspaces=await api("/auth/workspaces");
+   const select=$("#workspace-choice");select.replaceChildren();
+   for(const workspace of workspaces.items||[]){
+    const option=element("option","",workspace.name+" · "+workspace.role);
+    option.value=workspace.workspace_id;select.append(option);
+   }
+   if(!select.options.length)throw new Error("No active workspace memberships were found.");
+   $("#login-view").classList.add("hidden");
+   $("#workspace-select-view").classList.remove("hidden");
+   notify("Choose the workspace to continue.");
+  }
+ }catch(error){notify(error.message,true);}
+});
+$("#workspace-select-form").addEventListener("submit",async event=>{
+ event.preventDefault();
+ selectedWorkspaceId=$("#workspace-choice").value;
+ try{const session=await api("/auth/session");await routeAuthenticatedSession(session);}
+ catch(error){selectedWorkspaceId=null;notify(error.message,true);}
+});
+$("#member-access-signout").addEventListener("click",async()=>{try{await api("/auth/logout",{method:"POST"});csrfToken=null;selectedWorkspaceId=null;$("#member-access-view").classList.add("hidden");$("#workspace-select-view").classList.add("hidden");setSignedIn(false);notify("Signed out.");}catch(error){notify(error.message,true);}});
+logoutButton.addEventListener("click",async()=>{try{await api("/auth/logout",{method:"POST"});csrfToken=null;selectedWorkspaceId=null;$("#workspace-select-view").classList.add("hidden");$("#member-access-view").classList.add("hidden");setSignedIn(false);notify("Signed out.");}catch(error){notify(error.message,true);}});
 $("#note-form").addEventListener("submit",async event=>{event.preventDefault();try{await api("/v1/knowledge",{method:"POST",body:JSON.stringify({kind:"observation",title:$("#note-title").value,content:$("#note-content").value,visibility:"private"})});$("#note-form").reset();notify("Note saved.");await loadNotes();}catch(error){notify(error.message,true);}});
 $("#note-edit-form").addEventListener("submit",async event=>{event.preventDefault();const id=$("#note-edit-id").value;try{await api("/v1/knowledge/"+encodeURIComponent(id),{method:"PUT",body:JSON.stringify({kind:$("#note-edit-kind").value,title:$("#note-edit-title").value,content:$("#note-edit-content").value,visibility:$("#note-edit-visibility").value})});$("#note-editor").classList.add("hidden");notify("Knowledge record updated. A new immutable revision was recorded.");await loadNotes();}catch(error){notify(error.message,true);}});
 $("#note-edit-cancel").addEventListener("click",()=>$("#note-editor").classList.add("hidden"));
