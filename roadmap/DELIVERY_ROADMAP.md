@@ -41,7 +41,7 @@ Work in coherent milestone batches. Run targeted checks during development and t
 
 - Added [Collaborative Workspaces architecture proposal](COLLABORATIVE_WORKSPACES.md) and the [workspace migration inventory](WORKSPACE_MIGRATION_INVENTORY.md), mapping the authentication boundary, 18 portable domain tables, route families, relationship constraints, and migration hazards.
 - The owner approved all five policy defaults: owner-created single-use expiring invitations; private workspace creation by any authenticated principal with quotas; explicit Reviewer capabilities with high-impact actions reserved to Owner/Admin; no implicit admin access to personal-private records; and separate recovery/MFA design before remote deployment.
-- Implemented schema migrations 1–4: principal-scoped credentials, workspaces, memberships, service identities, Reviewer capability grants, and a private personal workspace for the legacy owner.
+- Implemented schema migrations 1–6: principal-scoped credentials, workspaces, memberships, service identities, Reviewer capability grants, local account handles, and workspace invitations.
 - Backfilled `workspace_id` across all 18 portable domain tables, preserving existing IDs and history. Database triggers enforce known workspace IDs, immutable ownership, workspace deletion protection, and same-workspace relationships.
 - Preserved portable schema 1.5.0 compatibility. Legacy exports remain owner-workspace-only and reject mixed/non-owner workspace data; imports assign rows to the destination personal workspace.
 - Added deny-by-default membership resolution, role capability checks, explicit Reviewer grants, and per-request workspace context in ASGI middleware.
@@ -126,6 +126,15 @@ The implementation contract is in [docs/WORKSPACE_ONBOARDING.md](../docs/WORKSPA
 - immediate authorization changes after suspension/revocation;
 - role-matrix, cross-workspace, migration-compatibility, and secret-exposure regression tests.
 
-PR #40 contains the 0.3c enrollment and membership slice: versioned enrollment schema, hashed single-use invitations, atomic account creation, unique local handles, account-handle login, Owner-only invitation/member administration, Reviewer capability grants, People & Access UI, invitation acceptance, and active-membership workspace selection. Invitations are limited to Editor, Reviewer, and Viewer; Admin promotion is separate, and ownership transfer is reserved for a dedicated atomic workflow. Exact-head CI run [#47738589811](https://github.com/JoTalbot/humanity-os/actions/runs/47738589811) passed on `0df2bb2281b1b536433f4759698932024d2a415e` after role-boundary hardening. This is not yet full collaborative access: the non-owner `/v1/*` gate and loopback-only boundary remain active until the complete role-by-role and cross-workspace data-isolation matrix is validated. Public registration, password recovery, MFA, remote hosting, and federation remain deferred.
+PR #40 contains the 0.3c enrollment and membership slice: versioned enrollment schema, hashed single-use invitations, atomic account creation, unique local handles, account-handle login, Owner-only invitation/member administration, Reviewer capability grants, People & Access UI, invitation acceptance, and active-membership workspace selection. Invitations are limited to Editor, Reviewer, and Viewer; Admin promotion is separate, and ownership transfer is reserved for a dedicated atomic workflow. Later hardening requires an active principal as well as active Owner membership to create or sponsor invitations; revoked memberships are terminal and require a new invitation for re-enrollment. Parameterized HTTP tests cover the non-owner API denial for Admin, Editor, Reviewer, and Viewer. Code/test commits `3a3d223d5836155b31cf28cf3d5a98d7d5701ee1` and `3cc4659c4269e139e8b0d5306e7244d24666fba5` are under exact-head CI validation. This is not yet full collaborative access: the non-owner `/v1/*` gate and loopback-only boundary remain active until the complete role-by-role and cross-workspace data-isolation matrix is validated. Public registration, password recovery, MFA, remote hosting, and federation remain deferred.
 
 PR #39 is merged as `d0057ccf83a1ea3d7c641bdbfadd5c381a952804`; exact-main CI run [#47717483368](https://github.com/JoTalbot/humanity-os/actions/runs/47717483368) passed all quality steps.
+
+
+### 0.3c lifecycle hardening — 2026-12-07
+
+- [x] Require active principal identity and active Owner membership for owner-authorized enrollment operations.
+- [x] Revalidate the inviter's active Owner status during invitation acceptance.
+- [x] Make revoked memberships terminal while preserving explicit restoration of suspended memberships.
+- [x] Add HTTP regression coverage for Admin, Editor, Reviewer, and Viewer at the non-owner API boundary.
+- [ ] Complete resource-by-resource isolation and role/status acceptance coverage before proposing any relaxation of the non-owner API gate.
