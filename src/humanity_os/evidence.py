@@ -86,7 +86,7 @@ class EvidenceAssessmentStore:
         sql = """SELECT payload FROM evidence_assessments
                    WHERE knowledge_id = ?"""
         params: list[object] = [knowledge_id]
-        if workspace_id is not None:
+        workspace_id = OWNER_WORKSPACE_ID if workspace_id is None else workspace_id
             sql += " AND workspace_id = ?"
             params.append(workspace_id)
         sql += " ORDER BY assessed_at DESC, id DESC LIMIT ?"
@@ -110,7 +110,7 @@ class EvidenceAssessmentStore:
             raise ValueError("Assessment limit must be between 1 and 500")
         scope = ""
         params: list[object] = [knowledge_id]
-        if workspace_id is not None:
+        workspace_id = OWNER_WORKSPACE_ID if workspace_id is None else workspace_id
             scope = " AND workspace_id = ?"
             params.append(workspace_id)
         params.append(limit)
