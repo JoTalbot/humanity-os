@@ -336,6 +336,44 @@ def test_reviewer_capability_grants_reject_non_reviewers_and_unknown_capabilitie
     assert unknown.status_code == 422
 
 
+def test_reviewer_grants_are_revoked_when_membership_role_changes(tmp_path):
+    database = tmp_path / "reviewer-grants-role-change.sqlite3"
+    app = create_app(str(database))
+    _add_member(database, "principal:reviewer-role-change", "reviewer")
+    owner, csrf = _session_client(app, OWNER_PRINCIPAL_ID)
+    headers = {"X-CSRF-Token": csrf}
+
+    granted = owner.post(
+        "/auth/members/principal:reviewer-role-change/capabilities",
+        json={"capability": "memory:approve"},
+        headers=headers,
+    )
+    assert granted.status_code == 201
+    assert app.state.workspace_authorizer.require_capability(
+        "principal:reviewer-role-change", OWNER_WORKSPACE_ID, "memory:approve"
+    ).role == "reviewer"
+
+    changed = owner.patch(
+        "/auth/members/principal:reviewer-role-change",
+        json={"role": "editor", "status": "active"},
+        headers=headers,
+    )
+    assert changed.status_code == 200
+    restored = owner.patch(
+        "/auth/members/principal:reviewer-role-change",
+        json={"role": "reviewer", "status": "active"},
+        headers=headers,
+    )
+    assert restored.status_code == 200
+    assert owner.get(
+        "/auth/members/principal:reviewer-role-change/capabilities"
+    ).json()["items"] == []
+    with pytest.raises(WorkspaceAccessDenied):
+        app.state.workspace_authorizer.require_capability(
+            "principal:reviewer-role-change", OWNER_WORKSPACE_ID, "memory:approve"
+        )
+
+
 def test_non_owner_cannot_change_local_owner_password(tmp_path):
     database = tmp_path / "owner-password-authorization.sqlite3"
     app = create_app(str(database))
