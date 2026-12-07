@@ -97,7 +97,7 @@ class ClaimGraphStore:
     ) -> ClaimNode | None:
         clauses = ["c.id = ?"]
         params: list[object] = [claim_id]
-        if workspace_id is not None:
+        workspace_id = OWNER_WORKSPACE_ID if workspace_id is None else workspace_id
             clauses.append("c.workspace_id = ?")
             params.append(workspace_id)
         with self._connect() as connection:
@@ -134,7 +134,7 @@ class ClaimGraphStore:
         if knowledge_id is not None:
             clauses.append("c.knowledge_id = ?")
             params.append(knowledge_id)
-        if workspace_id is not None:
+        workspace_id = OWNER_WORKSPACE_ID if workspace_id is None else workspace_id
             clauses.append("c.workspace_id = ?")
             params.append(workspace_id)
         sql = "SELECT c.payload FROM claims c"
@@ -230,7 +230,7 @@ class ClaimGraphStore:
         if claim_id is not None:
             clauses.append("(r.source_claim_id = ? OR r.target_claim_id = ?)")
             params.extend((claim_id, claim_id))
-        if workspace_id is not None:
+        workspace_id = OWNER_WORKSPACE_ID if workspace_id is None else workspace_id
             clauses.append("r.workspace_id = ?")
             params.append(workspace_id)
         sql = "SELECT r.payload FROM claim_relations r"
