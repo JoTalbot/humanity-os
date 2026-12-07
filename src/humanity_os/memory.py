@@ -234,7 +234,7 @@ class MemoryStore:
         return dict(row)
 
     def get_proposal(
-        self, proposal_id: str, *, workspace_id: str | None = None
+        self, proposal_id: str, *, workspace_id: str = OWNER_WORKSPACE_ID
     ) -> dict | None:
         sql = "SELECT * FROM memory_proposals WHERE id = ?"
         params: list[object] = [proposal_id]
@@ -266,7 +266,7 @@ class MemoryStore:
 
     def list_proposals_page(
         self, status: str | None = None, limit: int = 30, cursor: str | None = None,
-        *, workspace_id: str | None = None,
+        *, workspace_id: str = OWNER_WORKSPACE_ID,
     ) -> dict:
         if not 1 <= limit <= 100:
             raise ValueError("Proposal limit must be between 1 and 100")
@@ -305,7 +305,7 @@ class MemoryStore:
 
     def list_proposals(
         self, status: str | None = None, limit: int = 50, *,
-        workspace_id: str | None = None,
+        workspace_id: str = OWNER_WORKSPACE_ID,
     ) -> list[dict]:
         return self.list_proposals_page(
             status=status, limit=limit, workspace_id=workspace_id
@@ -405,7 +405,7 @@ class MemoryStore:
         return self.get_proposal(proposal_id, workspace_id=workspace_id)
 
     def get_memory(
-        self, memory_id: str, *, workspace_id: str | None = None
+        self, memory_id: str, *, workspace_id: str = OWNER_WORKSPACE_ID
     ) -> dict | None:
         sql = "SELECT * FROM memory_items WHERE id = ?"
         params: list[object] = [memory_id]
@@ -418,7 +418,7 @@ class MemoryStore:
 
     def list_memories_page(
         self, status: str | None = None, limit: int = 30, cursor: str | None = None,
-        *, workspace_id: str | None = None,
+        *, workspace_id: str = OWNER_WORKSPACE_ID,
     ) -> dict:
         if not 1 <= limit <= 100:
             raise ValueError("Memory limit must be between 1 and 100")
@@ -451,7 +451,7 @@ class MemoryStore:
 
     def list_memories(
         self, status: str | None = None, limit: int = 50, *,
-        workspace_id: str | None = None,
+        workspace_id: str = OWNER_WORKSPACE_ID,
     ) -> list[dict]:
         return self.list_memories_page(
             status=status, limit=limit, workspace_id=workspace_id
@@ -494,7 +494,7 @@ class MemoryStore:
 
     def list_events(
         self, proposal_id: str | None = None, memory_id: str | None = None, *,
-        workspace_id: str | None = None,
+        workspace_id: str = OWNER_WORKSPACE_ID,
     ) -> list[dict]:
         if proposal_id is not None and memory_id is not None:
             raise ValueError("Filter by proposal or memory, not both")
