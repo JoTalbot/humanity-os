@@ -9,15 +9,15 @@ Current implementation facts after the first 0.3a migration:
 - `src/humanity_os/auth.py` still owns the legacy `owner_identity` credential and login throttling, alongside opaque sessions and append-only authentication audit events.
 - `owner_identity` remains a singleton row (`id = 1`) with one Argon2id password hash. Its credential hash is preserved during migration; this first slice does not yet implement multiple human login accounts.
 - `auth_sessions` now has a nullable `principal_id` foreign key. Pre-migration sessions without an identity binding are revoked during the one-time migration; new browser sessions are created for an active principal.
-- The central transactional migration runner now manages five schema versions. It creates `principals`, `workspaces`, `workspace_memberships`, `service_identities`, `principal_credentials`, `workspace_capability_grants`, and the migration-5 `resource_authorship` registry.
+- The central transactional migration runner now manages six schema versions, including migration 6 for local account handles and workspace invitations. It creates `principals`, `workspaces`, `workspace_memberships`, `service_identities`, `principal_credentials`, `workspace_capability_grants`, and the migration-5 `resource_authorship` registry.
 - The legacy Argon2id owner hash is copied into `principal_credentials` and remains mirrored in `owner_identity` during the transition. Password verification and rotation use the principal-scoped credential; a revoked credential cannot fall back to the legacy mirror.
 - The existing owner is backfilled as `principal:local-owner`, with one private personal workspace (`workspace:local-owner`) and an active Owner membership. A database trigger prevents removal/demotion of the last active workspace owner.
 - All 18 portable domain tables now receive a non-null `workspace_id`, backfilled to the owner's personal workspace. Database triggers validate workspace existence, prevent ownership changes and workspace deletion, and reject cross-workspace parent/child links.
 - Browser-session middleware resolves the active principal's workspace membership on each request and exposes `request.state.principal_id`, `workspace_id`, and `workspace_role`. Multiple memberships require the `X-Humanity-Workspace` header; non-members receive 403 and ambiguous selection receives 400.
 - `WorkspaceAuthorizer` provides deny-by-default membership resolution and role capability checks. Reviewer approval capabilities require an explicit grant by an active Owner/Admin; grants are auditable, revocable, and can be reissued after revocation.
-- Login throttling still uses the shared `owner` bucket plus a hashed source-IP bucket; account-specific throttling will be required when multiple login identities are introduced.
+- Account login throttling uses a normalized, hashed handle bucket plus a hashed source-IP bucket; successful login clears both buckets.
 - The optional `HUMANITY_OS_API_TOKEN` remains one shared bearer credential and does not identify a distinct human. It must not become a multi-user authorization bypass.
-- Authentication audit events retain their event type and bounded subject format and are workspace-scoped to the local owner by default. The current auth flow remains owner-oriented; richer per-account audit attribution is still a later migration.
+- Authentication audit events retain their event type and bounded subject format and are workspace-scoped to the local owner by default. The local account flow now supports principal-aware login, handle/IP throttling, and audit events for enrollment and membership changes.
 - The ASGI middleware enforces loopback-only access. This boundary remains in force; 0.3 does not enable remote access.
 
 Consequences for 0.3:
@@ -83,7 +83,7 @@ The migration cannot be considered complete when only `/v1/knowledge` has a `wor
 
 ## 5. Safe implementation order and current progress
 
-1. **Done:** central schema-version registry and transactional migrations, versions 1–4.
+1. **Done:** central schema-version registry and transactional migrations, versions 1–6.
 2. **Done:** principals, workspaces, memberships, service identities, principal-scoped credentials, and the legacy owner/personal-workspace backfill.
 3. **Done:** principal-bound browser sessions, revocation of unbound legacy sessions, and active-owner database protection.
 4. **Done:** non-null `workspace_id` on all 18 portable domain tables, preserving record IDs and immutable history; same-workspace relationship triggers and immutable workspace ownership.
@@ -92,9 +92,17 @@ The migration cannot be considered complete when only `/v1/knowledge` has a `wor
 7. **Done for owner-scoped data paths:** capability checks and explicit workspace filters cover API routes, domain stores, search/context, citation verification, source retrieval, exports, imports, and agent history. The non-owner gate remains because this is not yet an enabled multi-user product.
 8. **Done for the current private knowledge path:** per-resource authorship is written atomically and personal-private knowledge reads/updates/deletes/history/export filtering require the recorded human author where a principal is supplied.
 9. Regression coverage now includes fresh/legacy migration, imported private visibility, source-detached round trips, relationship guards, selected-workspace export, and knowledge isolation. Full role-by-role collaborative negative coverage remains required before enabling additional human accounts.
-10. **0.3c backend in PR #40:** versioned invitation/handle tables, owner-only invitation endpoints, atomic enrollment, account-handle login, per-handle/IP throttling, one-time token digest storage, and expiry/revocation are implemented. New accounts remain blocked from `/v1/*`; role changes/suspension UI and collaborative role-by-role negative coverage are not complete. Keep loopback-only network restrictions; remote access also requires the separately approved recovery/MFA design.
+10. **0.3c in PR #40:** invitation and handle tables, one-time token digests, atomic enrollment, account-handle login, per-handle/IP throttling, invitation expiry/revocation, workspace selection, People & Access UI, member role/status administration, Reviewer grants, and role-by-role non-owner API denial tests are implemented. A revoked membership cannot be reactivated or reassigned; it requires a new invitation. An invitation cannot be redeemed after its creator ceases to be an active Owner. The non-owner API gate remains closed pending exhaustive resource/store isolation and route/status acceptance coverage. Keep loopback-only network restrictions; remote access remains out of scope.
 
 The five governance decisions are approved and recorded in `COLLABORATIVE_WORKSPACES.md`. Approval does not mean that later slices or remote access have shipped.
+
+
+## 5.1 0.3c membership lifecycle hardening — 2026-12-07
+
+- Owner authority now requires both an active Owner membership and an active principal identity, including direct store operations.
+- Invitation redemption revalidates the creator's active principal and active Owner membership inside the enrollment transaction; an outstanding invite cannot outlive the creator's authority.
+- Revoked memberships are terminal. The Owner can restore a suspended membership, but cannot reactivate or repurpose a revoked membership; the person must receive and accept a new invitation.
+- Regression tests cover these invariants. Non-owner API access remains fail-closed while broader cross-workspace resource isolation is validated.
 
 
 ## 6. API enforcement status — 2026-12-06
