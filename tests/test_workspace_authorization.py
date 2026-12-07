@@ -261,6 +261,83 @@ def test_api_boundary_fails_closed_for_non_owner_until_store_scoping_is_complete
     assert owner.get("/v1/knowledge").status_code == 200
 
 
+def test_owner_can_manage_reviewer_capability_grants_over_http(tmp_path):
+    database = tmp_path / "reviewer-grants-http.sqlite3"
+    app = create_app(str(database))
+    _add_member(database, "principal:reviewer-http", "reviewer")
+    _add_member(database, "principal:editor-http", "editor")
+    owner, csrf = _session_client(app, OWNER_PRINCIPAL_ID)
+
+    denied_without_csrf = owner.post(
+        "/auth/members/principal:reviewer-http/capabilities",
+        json={"capability": "memory:approve"},
+    )
+    assert denied_without_csrf.status_code == 403
+
+    granted = owner.post(
+        "/auth/members/principal:reviewer-http/capabilities",
+        json={"capability": "memory:approve"},
+        headers={"X-CSRF-Token": csrf},
+    )
+    assert granted.status_code == 201
+    grant_id = granted.json()["id"]
+    assert granted.json()["capability"] == "memory:approve"
+    assert owner.get(
+        "/auth/members/principal:reviewer-http/capabilities"
+    ).json()["items"] == [{
+        "id": grant_id,
+        "capability": "memory:approve",
+        "granted_at": owner.get(
+            "/auth/members/principal:reviewer-http/capabilities"
+        ).json()["items"][0]["granted_at"],
+    }]
+    assert app.state.workspace_authorizer.require_capability(
+        "principal:reviewer-http", OWNER_WORKSPACE_ID, "memory:approve"
+    ).role == "reviewer"
+
+    editor, editor_csrf = _session_client(app, "principal:editor-http")
+    forbidden = editor.post(
+        "/auth/members/principal:reviewer-http/capabilities",
+        json={"capability": "claims:assess"},
+        headers={"X-CSRF-Token": editor_csrf},
+    )
+    assert forbidden.status_code == 403
+
+    revoked = owner.delete(
+        f"/auth/members/principal:reviewer-http/capabilities/{grant_id}",
+        headers={"X-CSRF-Token": csrf},
+    )
+    assert revoked.status_code == 200
+    assert revoked.json() == {"revoked": True}
+    assert owner.get(
+        "/auth/members/principal:reviewer-http/capabilities"
+    ).json()["items"] == []
+    with pytest.raises(WorkspaceAccessDenied):
+        app.state.workspace_authorizer.require_capability(
+            "principal:reviewer-http", OWNER_WORKSPACE_ID, "memory:approve"
+        )
+
+
+def test_reviewer_capability_grants_reject_non_reviewers_and_unknown_capabilities(tmp_path):
+    database = tmp_path / "reviewer-grants-validation.sqlite3"
+    app = create_app(str(database))
+    _add_member(database, "principal:viewer-grants", "viewer")
+    owner, csrf = _session_client(app, OWNER_PRINCIPAL_ID)
+
+    not_reviewer = owner.post(
+        "/auth/members/principal:viewer-grants/capabilities",
+        json={"capability": "memory:approve"},
+        headers={"X-CSRF-Token": csrf},
+    )
+    assert not_reviewer.status_code == 409
+    unknown = owner.post(
+        "/auth/members/principal:viewer-grants/capabilities",
+        json={"capability": "resources:delete"},
+        headers={"X-CSRF-Token": csrf},
+    )
+    assert unknown.status_code == 422
+
+
 def test_non_owner_cannot_change_local_owner_password(tmp_path):
     database = tmp_path / "owner-password-authorization.sqlite3"
     app = create_app(str(database))
