@@ -282,15 +282,13 @@ def test_owner_can_manage_reviewer_capability_grants_over_http(tmp_path):
     assert granted.status_code == 201
     grant_id = granted.json()["id"]
     assert granted.json()["capability"] == "memory:approve"
-    assert owner.get(
+    listed = owner.get(
         "/auth/members/principal:reviewer-http/capabilities"
-    ).json()["items"] == [{
-        "id": grant_id,
-        "capability": "memory:approve",
-        "granted_at": owner.get(
-            "/auth/members/principal:reviewer-http/capabilities"
-        ).json()["items"][0]["granted_at"],
-    }]
+    ).json()["items"]
+    assert len(listed) == 1
+    assert listed[0]["id"] == grant_id
+    assert listed[0]["capability"] == "memory:approve"
+    assert listed[0]["granted_at"]
     assert app.state.workspace_authorizer.require_capability(
         "principal:reviewer-http", OWNER_WORKSPACE_ID, "memory:approve"
     ).role == "reviewer"
