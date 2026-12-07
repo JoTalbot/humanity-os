@@ -1,8 +1,7 @@
-"""Local, single-use workspace invitation and account-enrollment service.
+"""Local workspace invitations, account enrollment, and membership administration.
 
-This service is deliberately not wired into HTTP routes yet. The transitional
-non-owner API gate remains in place until the complete HTTP/UI and role matrix
-are validated.
+The non-owner data API remains fail-closed until collaborative access validation
+and the corresponding user interface are complete.
 """
 from __future__ import annotations
 
@@ -90,7 +89,7 @@ class EnrollmentStore:
         if role not in _ROLES:
             raise EnrollmentError("Unsupported invitation role")
         if lifetime <= timedelta(0) or lifetime > timedelta(days=30):
-            raise EnrollmentError("Invitation lifetime must be between 1 minute and 30 days")
+            raise EnrollmentError("Invitation lifetime must be positive and no longer than 30 days")
         token = secrets.token_urlsafe(32)
         invitation_id = f"invitation:{uuid4()}"
         now = datetime.now(UTC)
@@ -312,8 +311,8 @@ class EnrollmentStore:
         return True
 
 
-# HTTP adapters are intentionally thin: all invitation state transitions live in
-# EnrollmentStore and remain transactionally enforced there.
+# HTTP adapters are intentionally thin: all enrollment and membership state
+# transitions live in EnrollmentStore and remain transactionally enforced there.
 from fastapi import APIRouter, HTTPException, Request, Response
 from pydantic import BaseModel, ConfigDict, Field
 
