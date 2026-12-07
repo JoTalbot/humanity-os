@@ -471,7 +471,7 @@ class AgentRuntimeStore:
         self.recover_expired_runs(now=now)
         sql = "SELECT * FROM agent_runs"
         params: list[object] = []
-        if workspace_id is not None:
+        workspace_id = OWNER_WORKSPACE_ID if workspace_id is None else workspace_id
             sql += " WHERE workspace_id = ?"
             params.append(workspace_id)
         sql += " ORDER BY started_at DESC, id DESC LIMIT ?"
@@ -491,7 +491,7 @@ class AgentRuntimeStore:
         if run_id is not None:
             clauses.append("run_id = ?")
             params.append(run_id)
-        if workspace_id is not None:
+        workspace_id = OWNER_WORKSPACE_ID if workspace_id is None else workspace_id
             clauses.append("workspace_id = ?")
             params.append(workspace_id)
         sql = "SELECT * FROM agent_events"
