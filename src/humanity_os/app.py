@@ -303,19 +303,40 @@ def create_app(
         elif request.url.path.startswith("/v1/") and workspace_context is not None:
             path = request.url.path
             method = request.method.upper()
-            if path.endswith(("/approve", "/reject")):
+            # Match a real FastAPI route before assigning permissions. A generic
+            # POST fallback would silently grant new endpoints create access.
+            matched_route = next(
+                (
+                    route
+                    for route in app.router.routes
+                    if getattr(route, "path_regex", None) is not None
+                    and route.path_regex.fullmatch(path) is not None
+                    and method in (getattr(route, "methods", None) or set())
+                ),
+                None,
+            )
+            if matched_route is None:
+                return JSONResponse(
+                    status_code=403,
+                    content={"detail": "No workspace authorization policy for this API route"},
+                )
+            route_path = getattr(matched_route, "path", "")
+            if route_path.endswith(("/approve", "/reject")):
                 capability = "memory:approve"
-            elif path in {"/v1/workspace/export", "/v1/knowledge/export"}:
+            elif route_path in {"/v1/workspace/export", "/v1/knowledge/export"}:
                 capability = "workspace:manage"
-            elif path.endswith(("/archive", "/restore")):
+            elif route_path.endswith(("/archive", "/restore")):
                 capability = "resources:update"
-            elif path.endswith("/decision") and path.startswith("/v1/conflicts/"):
+            elif route_path == "/v1/conflicts/{conflict_id}/decision":
                 capability = "conflicts:resolve"
-            elif path.startswith("/v1/claims/") and path.endswith("/assessments") and method == "POST":
+            elif (
+                route_path == "/v1/claims/{claim_id}/assessments"
+                and method == "POST"
+            ):
                 capability = "claims:assess"
-            elif path == "/v1/evidence-assessments" and method == "POST":
+            elif route_path == "/v1/evidence-assessments" and method == "POST":
                 capability = "evidence:review"
-            elif path.startswith("/v1/agents/") and path.endswith("/invoke"):
+            elif route_path == "/v1/agents/{agent_id}/invoke":
                 capability = "agents:invoke"
             elif method in {"GET", "HEAD", "OPTIONS"}:
                 capability = "resources:read"
@@ -323,7 +344,7 @@ def create_app(
                 capability = "resources:update"
             elif method == "DELETE":
                 capability = "resources:delete"
-            elif method == "POST" and path in {
+            elif method == "POST" and route_path in {
                 "/v1/answers/validate",
                 "/v1/answers/context",
                 "/v1/answers",
@@ -334,8 +355,15 @@ def create_app(
                 "/v1/evidence-independence/analyze",
             }:
                 capability = "resources:read"
-            else:
+            elif method == "POST":
                 capability = "resources:create"
+            else:
+                capability = None
+            if capability is None:
+                return JSONResponse(
+                    status_code=403,
+                    content={"detail": "No workspace authorization policy for this API route"},
+                )
         else:
             capability = None
 
