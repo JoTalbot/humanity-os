@@ -399,12 +399,18 @@ class EnrollmentStore:
                 (role, status, target["id"]),
             )
             if role != "reviewer" or status != "active":
-                revoked = connection.execute(
-                    """UPDATE workspace_capability_grants
-                       SET revoked_at = ?, revoked_by_principal_id = ?
-                       WHERE workspace_id = ? AND principal_id = ? AND revoked_at IS NULL""",
-                    (now, actor_id, workspace_id, target_principal_id),
-                ).rowcount
+                grants_table = connection.execute(
+                    "SELECT 1 FROM sqlite_master WHERE type = 'table' "
+                    "AND name = 'workspace_capability_grants'"
+                ).fetchone()
+                revoked = 0
+                if grants_table is not None:
+                    revoked = connection.execute(
+                        """UPDATE workspace_capability_grants
+                           SET revoked_at = ?, revoked_by_principal_id = ?
+                           WHERE workspace_id = ? AND principal_id = ? AND revoked_at IS NULL""",
+                        (now, actor_id, workspace_id, target_principal_id),
+                    ).rowcount
                 if revoked:
                     connection.execute(
                         """INSERT INTO auth_audit_events(occurred_at, event_type, subject)
