@@ -547,3 +547,66 @@ def test_principal_can_list_active_workspaces_before_selecting_one(tmp_path):
     workspace = listed.json()["items"][0]
     assert workspace["role"] == "owner"
     assert set(workspace) == {"workspace_id", "name", "kind", "role"}
+
+def test_revoked_membership_cannot_be_reactivated_or_reassigned(tmp_path):
+    database, enrollment = _stores(tmp_path)
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO principals(id, kind, display_name, status, created_at)
+               VALUES ('principal:revoked', 'human', 'Revoked', 'active',
+                       '2026-12-07T00:00:00+00:00')"""
+        )
+        connection.execute(
+            """INSERT INTO workspace_memberships(
+                   id, workspace_id, principal_id, role, status, created_at
+               ) VALUES ('membership:revoked', ?, 'principal:revoked',
+                         'editor', 'active', '2026-12-07T00:00:00+00:00')""",
+            (OWNER_WORKSPACE_ID,),
+        )
+
+    assert enrollment.update_membership(
+        OWNER_WORKSPACE_ID, OWNER_PRINCIPAL_ID, "principal:revoked",
+        role="editor", status="revoked",
+    ) is True
+    for role, status in (("editor", "active"), ("admin", "revoked")):
+        with pytest.raises(EnrollmentError, match="new invitation"):
+            enrollment.update_membership(
+                OWNER_WORKSPACE_ID, OWNER_PRINCIPAL_ID, "principal:revoked",
+                role=role, status=status,
+            )
+    assert enrollment.list_members(
+        OWNER_WORKSPACE_ID, OWNER_PRINCIPAL_ID
+    )[1]["membership_status"] == "revoked"
+
+
+def test_suspended_or_demoted_inviter_cannot_redeem_outstanding_invitation(tmp_path):
+    database, enrollment = _stores(tmp_path)
+    invitation = enrollment.create_invitation(
+        OWNER_WORKSPACE_ID, OWNER_PRINCIPAL_ID, "viewer"
+    )
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO principals(id, kind, display_name, status, created_at)
+               VALUES ('principal:second-owner', 'human', 'Second Owner', 'active',
+                       '2026-12-07T00:00:00+00:00')"""
+        )
+        connection.execute(
+            """INSERT INTO workspace_memberships(
+                   id, workspace_id, principal_id, role, status, created_at
+               ) VALUES ('membership:second-owner', ?, 'principal:second-owner',
+                         'owner', 'active', '2026-12-07T00:00:00+00:00')""",
+            (OWNER_WORKSPACE_ID,),
+        )
+        connection.execute(
+            "UPDATE principals SET status = 'suspended' WHERE id = ?",
+            (OWNER_PRINCIPAL_ID,),
+        )
+    with pytest.raises(EnrollmentError, match="no longer valid"):
+        enrollment.accept_invitation(
+            invitation["token"], "late.invitee", "Late Invitee",
+            "late invitee secure password",
+        )
+    with pytest.raises(PermissionError, match="owner"):
+        enrollment.create_invitation(
+            OWNER_WORKSPACE_ID, OWNER_PRINCIPAL_ID, "editor"
+        )
