@@ -975,3 +975,42 @@ def test_every_registered_v1_route_is_blocked_for_all_non_owner_roles(tmp_path):
                 f"{role} unexpectedly reached {method} {route_path}: "
                 f"{response.status_code} {response.text}"
             )
+
+
+
+def test_existing_session_loses_workspace_access_when_membership_is_suspended_or_revoked(tmp_path):
+    database = tmp_path / "membership-session-revocation.sqlite3"
+    app = create_app(str(database))
+    principal_id = "principal:membership-session"
+    _add_member(database, principal_id, "editor")
+
+    async def workspace_context(request: Request):
+        return {
+            "principal_id": request.state.principal_id,
+            "workspace_id": request.state.workspace_id,
+            "workspace_role": request.state.workspace_role,
+        }
+
+    app.add_api_route("/test/membership-session", workspace_context, methods=["GET"])
+    client, _ = _session_client(app, principal_id)
+    assert client.get("/test/membership-session").status_code == 200
+
+    # Membership is resolved on every request, not cached in the browser session.
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """UPDATE workspace_memberships SET status = 'suspended'
+               WHERE principal_id = ? AND workspace_id = ?""",
+            (principal_id, OWNER_WORKSPACE_ID),
+        )
+    suspended = client.get("/test/membership-session")
+    assert suspended.status_code == 403
+
+    # Revocation is terminal and the already-issued session remains unusable.
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """UPDATE workspace_memberships SET status = 'revoked'
+               WHERE principal_id = ? AND workspace_id = ?""",
+            (principal_id, OWNER_WORKSPACE_ID),
+        )
+    revoked = client.get("/test/membership-session")
+    assert revoked.status_code == 403
