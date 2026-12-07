@@ -102,3 +102,39 @@ def test_bearer_authentication_cannot_manage_browser_sessions(tmp_path):
         json={"current_password": CURRENT_PASSWORD, "new_password": NEW_PASSWORD},
         headers=headers,
     ).status_code == 403
+
+
+
+def test_audit_event_reads_with_explicit_none_are_owner_workspace_scoped(tmp_path):
+    import sqlite3
+
+    from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID
+
+    database = tmp_path / "audit-workspace-scope.sqlite3"
+    auth = AuthStore(database)
+    now = "2026-12-07T00:00:00+00:00"
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO workspaces(
+                   id, slug, name, kind, privacy_mode, created_by_principal_id, created_at
+               ) VALUES (
+                   'workspace:private', 'private', 'Private', 'shared',
+                   'workspace', ?, ?
+               )""",
+            (OWNER_PRINCIPAL_ID, now),
+        )
+        connection.execute(
+            """INSERT INTO auth_audit_events(
+                   occurred_at, event_type, subject, workspace_id
+               ) VALUES (?, 'private_workspace_event', 'private', 'workspace:private')""",
+            (now,),
+        )
+        connection.execute(
+            """INSERT INTO auth_audit_events(
+                   occurred_at, event_type, subject, workspace_id
+               ) VALUES (?, 'owner_workspace_event', 'owner', ?)""",
+            (now, OWNER_WORKSPACE_ID),
+        )
+
+    events = auth.list_audit_events(workspace_id=None)
+    assert [event["event_type"] for event in events] == ["owner_workspace_event"]
