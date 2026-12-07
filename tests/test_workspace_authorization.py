@@ -4,7 +4,7 @@ import pytest
 from fastapi import Request
 from fastapi.testclient import TestClient
 
-from humanity_os.app import create_app
+from humanity_os.app import _workspace_capability_for_route, create_app
 from humanity_os.models import KnowledgeRecord
 from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID
 from humanity_os.workspaces import (
@@ -843,3 +843,54 @@ def test_unregistered_v1_route_has_no_implicit_create_permission(tmp_path):
     assert response.json()["detail"] == (
         "No workspace authorization policy for this API route"
     )
+
+
+
+def test_route_policy_registry_explicitly_covers_every_v1_endpoint(tmp_path):
+    app = create_app(str(tmp_path / "route-policy-coverage.sqlite3"))
+    registered = {
+        (method, route.path)
+        for route in app.router.routes
+        if getattr(route, "path", "").startswith("/v1/")
+        for method in (getattr(route, "methods", None) or set())
+    }
+
+    assert registered
+    unclassified = sorted(
+        (method, path)
+        for method, path in registered
+        if _workspace_capability_for_route(path, method) is None
+    )
+    assert unclassified == []
+
+    # Unknown future endpoints and unreviewed verbs do not inherit permissions.
+    assert _workspace_capability_for_route("/v1/future-resource", "POST") is None
+    assert _workspace_capability_for_route("/v1/knowledge", "PATCH") is None
+    assert _workspace_capability_for_route("/v1/knowledge", "TRACE") is None
+
+
+def test_route_policy_assigns_narrow_capabilities_to_sensitive_actions():
+    assert _workspace_capability_for_route(
+        "/v1/conflicts/{conflict_id}/decision", "POST"
+    ) == "conflicts:resolve"
+    assert _workspace_capability_for_route(
+        "/v1/claims/{claim_id}/assessments", "POST"
+    ) == "claims:assess"
+    assert _workspace_capability_for_route(
+        "/v1/evidence-assessments", "POST"
+    ) == "evidence:review"
+    assert _workspace_capability_for_route(
+        "/v1/agents/{agent_id}/invoke", "POST"
+    ) == "agents:invoke"
+    assert _workspace_capability_for_route(
+        "/v1/workspace/export", "GET"
+    ) == "workspace:manage"
+    assert _workspace_capability_for_route(
+        "/v1/knowledge", "GET"
+    ) == "resources:read"
+    assert _workspace_capability_for_route(
+        "/v1/knowledge", "POST"
+    ) == "resources:create"
+    assert _workspace_capability_for_route(
+        "/v1/knowledge/{record_id}", "DELETE"
+    ) == "resources:delete"
