@@ -239,8 +239,8 @@ class MemoryStore:
         sql = "SELECT * FROM memory_proposals WHERE id = ?"
         params: list[object] = [proposal_id]
         workspace_id = OWNER_WORKSPACE_ID if workspace_id is None else workspace_id
-            sql += " AND workspace_id = ?"
-            params.append(workspace_id)
+        sql += " AND workspace_id = ?"
+        params.append(workspace_id)
         with self._connect() as connection:
             row = connection.execute(sql, params).fetchone()
         return dict(row) if row else None
@@ -276,8 +276,8 @@ class MemoryStore:
             clauses.append("status = ?")
             params.append(status)
         workspace_id = OWNER_WORKSPACE_ID if workspace_id is None else workspace_id
-            clauses.append("workspace_id = ?")
-            params.append(workspace_id)
+        clauses.append("workspace_id = ?")
+        params.append(workspace_id)
         if cursor:
             created_at, record_id = self._decode_cursor(cursor)
             clauses.append("(created_at < ? OR (created_at = ? AND id < ?))")
@@ -292,8 +292,8 @@ class MemoryStore:
             count_sql = "SELECT COUNT(*) FROM memory_proposals WHERE status = 'pending_review'"
             count_params: list[object] = []
             workspace_id = OWNER_WORKSPACE_ID if workspace_id is None else workspace_id
-                count_sql += " AND workspace_id = ?"
-                count_params.append(workspace_id)
+            count_sql += " AND workspace_id = ?"
+            count_params.append(workspace_id)
             pending_count = connection.execute(count_sql, count_params).fetchone()[0]
         has_more = len(rows) > limit
         items = [dict(row) for row in rows[:limit]]
@@ -410,8 +410,8 @@ class MemoryStore:
         sql = "SELECT * FROM memory_items WHERE id = ?"
         params: list[object] = [memory_id]
         workspace_id = OWNER_WORKSPACE_ID if workspace_id is None else workspace_id
-            sql += " AND workspace_id = ?"
-            params.append(workspace_id)
+        sql += " AND workspace_id = ?"
+        params.append(workspace_id)
         with self._connect() as connection:
             row = connection.execute(sql, params).fetchone()
         return dict(row) if row else None
@@ -428,8 +428,8 @@ class MemoryStore:
             clauses.append("status = ?")
             params.append(status)
         workspace_id = OWNER_WORKSPACE_ID if workspace_id is None else workspace_id
-            clauses.append("workspace_id = ?")
-            params.append(workspace_id)
+        clauses.append("workspace_id = ?")
+        params.append(workspace_id)
         if cursor:
             updated_at, record_id = self._decode_cursor(cursor)
             clauses.append("(updated_at < ? OR (updated_at = ? AND id < ?))")
@@ -507,8 +507,8 @@ class MemoryStore:
             clauses.append("memory_id = ?")
             params.append(memory_id)
         workspace_id = OWNER_WORKSPACE_ID if workspace_id is None else workspace_id
-            clauses.append("workspace_id = ?")
-            params.append(workspace_id)
+        clauses.append("workspace_id = ?")
+        params.append(workspace_id)
         sql = "SELECT * FROM memory_events"
         if clauses:
             sql += " WHERE " + " AND ".join(clauses)
