@@ -91,6 +91,79 @@ from humanity_os.workspaces import (
 SESSION_COOKIE = "humanity_session"
 SESSION_MAX_AGE = 12 * 60 * 60
 
+# Explicit route policy registry. New API routes stay denied until deliberately
+# classified here; HTTP verbs alone are not authorization policy.
+_WORKSPACE_READ_ROUTES = frozenset({
+    "/v1/decisions", "/v1/decisions/{decision_id}",
+    "/v1/conflicts",
+    "/v1/claims", "/v1/claims/{claim_id}",
+    "/v1/claims/{claim_id}/assessments",
+    "/v1/claim-relations",
+    "/v1/reasoning/runs/{run_id}",
+    "/v1/evidence-assessments",
+    "/v1/memory/proposals", "/v1/memory/proposals/{proposal_id}",
+    "/v1/memories", "/v1/memories/{memory_id}", "/v1/memory/events",
+    "/v1/documents", "/v1/documents/{document_id}",
+    "/v1/documents/{document_id}/source",
+    "/v1/agents", "/v1/agents/tools", "/v1/agents/runs", "/v1/agents/events",
+    "/v1/models/capabilities",
+    "/v1/knowledge", "/v1/knowledge/{record_id}",
+    "/v1/knowledge/{record_id}/revisions",
+})
+_WORKSPACE_CREATE_ROUTES = frozenset({
+    "/v1/decisions", "/v1/conflicts", "/v1/claims", "/v1/claim-relations",
+    "/v1/reasoning/runs", "/v1/reasoning/compare",
+    "/v1/memory/proposals", "/v1/documents", "/v1/documents/file",
+    "/v1/agents/{agent_id}/invoke", "/v1/knowledge",
+})
+_WORKSPACE_READ_POST_ROUTES = frozenset({
+    "/v1/answers/validate", "/v1/answers/context", "/v1/answers",
+    "/v1/models/generate", "/v1/documents/search", "/v1/documents/context",
+    "/v1/documents/answer", "/v1/evidence-independence/analyze",
+})
+_WORKSPACE_UPDATE_ROUTES = frozenset({
+    "/v1/memory/proposals/{proposal_id}/archive",
+    "/v1/memory/proposals/{proposal_id}/restore",
+    "/v1/memories/{memory_id}/archive",
+    "/v1/memories/{memory_id}/restore",
+    "/v1/knowledge/{record_id}",
+})
+_WORKSPACE_DELETE_ROUTES = frozenset({
+    "/v1/documents/{document_id}", "/v1/knowledge/{record_id}",
+})
+_WORKSPACE_SPECIAL_ROUTE_CAPABILITIES = {
+    ("GET", "/v1/workspace/export"): "workspace:manage",
+    ("GET", "/v1/knowledge/export"): "workspace:manage",
+    ("POST", "/v1/conflicts/{conflict_id}/decision"): "conflicts:resolve",
+    ("POST", "/v1/claims/{claim_id}/assessments"): "claims:assess",
+    ("POST", "/v1/evidence-assessments"): "evidence:review",
+    ("POST", "/v1/memory/proposals/{proposal_id}/approve"): "memory:approve",
+    ("POST", "/v1/memory/proposals/{proposal_id}/reject"): "memory:approve",
+    ("POST", "/v1/memories/{memory_id}/archive"): "resources:update",
+    ("POST", "/v1/memories/{memory_id}/restore"): "resources:update",
+    ("POST", "/v1/agents/{agent_id}/invoke"): "agents:invoke",
+}
+
+
+def _workspace_capability_for_route(route_path: str, method: str) -> str | None:
+    """Return a reviewed capability for one exact FastAPI route/method pair."""
+    method = method.upper()
+    special = _WORKSPACE_SPECIAL_ROUTE_CAPABILITIES.get((method, route_path))
+    if special is not None:
+        return special
+    if method in {"GET", "HEAD", "OPTIONS"} and route_path in _WORKSPACE_READ_ROUTES:
+        return "resources:read"
+    if method == "POST" and route_path in _WORKSPACE_READ_POST_ROUTES:
+        return "resources:read"
+    if method == "POST" and route_path in _WORKSPACE_CREATE_ROUTES:
+        return "resources:create"
+    if method in {"PUT", "PATCH"} and route_path in _WORKSPACE_UPDATE_ROUTES:
+        return "resources:update"
+    if method == "DELETE" and route_path in _WORKSPACE_DELETE_ROUTES:
+        return "resources:delete"
+    return None
+
+
 
 class LoginRequest(BaseModel):
     password: str = Field(min_length=1, max_length=1024)
@@ -321,44 +394,7 @@ def create_app(
                     content={"detail": "No workspace authorization policy for this API route"},
                 )
             route_path = getattr(matched_route, "path", "")
-            if route_path.endswith(("/approve", "/reject")):
-                capability = "memory:approve"
-            elif route_path in {"/v1/workspace/export", "/v1/knowledge/export"}:
-                capability = "workspace:manage"
-            elif route_path.endswith(("/archive", "/restore")):
-                capability = "resources:update"
-            elif route_path == "/v1/conflicts/{conflict_id}/decision":
-                capability = "conflicts:resolve"
-            elif (
-                route_path == "/v1/claims/{claim_id}/assessments"
-                and method == "POST"
-            ):
-                capability = "claims:assess"
-            elif route_path == "/v1/evidence-assessments" and method == "POST":
-                capability = "evidence:review"
-            elif route_path == "/v1/agents/{agent_id}/invoke":
-                capability = "agents:invoke"
-            elif method in {"GET", "HEAD", "OPTIONS"}:
-                capability = "resources:read"
-            elif method in {"PUT", "PATCH"}:
-                capability = "resources:update"
-            elif method == "DELETE":
-                capability = "resources:delete"
-            elif method == "POST" and route_path in {
-                "/v1/answers/validate",
-                "/v1/answers/context",
-                "/v1/answers",
-                "/v1/models/generate",
-                "/v1/documents/search",
-                "/v1/documents/context",
-                "/v1/documents/answer",
-                "/v1/evidence-independence/analyze",
-            }:
-                capability = "resources:read"
-            elif method == "POST":
-                capability = "resources:create"
-            else:
-                capability = None
+            capability = _workspace_capability_for_route(route_path, method)
             if capability is None:
                 return JSONResponse(
                     status_code=403,
