@@ -146,3 +146,11 @@ PR #39 is merged as `d0057ccf83a1ea3d7c641bdbfadd5c381a952804`; exact-main CI ru
 - This confirms the candidate's current automated CI baseline only. It does not close issue #42 or establish manual WCAG conformance.
 - The latest acceptance summary is maintained in [WORKSPACE_0_3C_LATEST_VALIDATION.md](WORKSPACE_0_3C_LATEST_VALIDATION.md).
 - Non-owner `/v1/*` data access remains fail-closed; loopback-only access remains enforced. PR #40 remains open and unmerged. No release, remote hosting, federation, or deployment is authorized.
+
+
+## 0.3c exact-head validation refresh — 2026-12-09
+
+- Candidate `15060c29edf055c3c80840ab83a7ae00b3aaa59d` passed GitHub Actions [run #48173084819](https://github.com/JoTalbot/humanity-os/actions/runs/48173084819): all 13 quality steps passed, including **354 pytest tests passed with 1 Starlette/httpx deprecation warning**, Ruff, JavaScript syntax, dependency audit, wheel/sdist build and verification, clean-wheel installation and packaged-app smoke tests, and automated axe-core WCAG 2.2 A/AA browser scans.
+- Dependency audit reported no known vulnerabilities in audited dependencies; the local `humanity-os` package was not published on PyPI and was therefore not audited as a PyPI dependency. Axe reported no violations, with two incomplete `aria-prohibited-attr` checks; this is not manual WCAG certification.
+- The run validates the candidate at the recorded SHA. It does not close issue #42 or authorize changing the non-owner API gate.
+- PR #40 remains open and unmerged; `main` is unchanged. Loopback-only operation and non-owner `/v1/*` denial remain in force. No public release, remote hosting, federation, or deployment is authorized.
