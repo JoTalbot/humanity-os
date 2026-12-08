@@ -949,7 +949,7 @@ class KnowledgeStore:
                     row["name"]
                     for row in connection.execute(f'PRAGMA table_info("{table}")').fetchall()
                 }
-                if "workspace_id" not in actual_columns:
+                if "workspace_id" not in actual_columns and "workspaces" in available:
                     raise PermissionError(
                         f"Workspace export cannot verify the scope of {table}"
                     )
