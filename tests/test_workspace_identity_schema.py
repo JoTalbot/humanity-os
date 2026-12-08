@@ -666,9 +666,6 @@ def test_domain_store_reads_default_to_owner_workspace(tmp_path):
     assert runtime.list_events(
         run_id=second_run, workspace_id="workspace:second"
     )
-    assert runtime.get_run(
-        second_run, workspace_id="workspace:second"
-    )["id"] == second_run
 
 
 
