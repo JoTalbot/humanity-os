@@ -154,3 +154,13 @@ PR #39 is merged as `d0057ccf83a1ea3d7c641bdbfadd5c381a952804`; exact-main CI ru
 - Dependency audit reported no known vulnerabilities in audited dependencies; the local `humanity-os` package was not published on PyPI and was therefore not audited as a PyPI dependency. Axe reported no violations, with two incomplete `aria-prohibited-attr` checks; this is not manual WCAG certification.
 - The run validates the candidate at the recorded SHA. It does not close issue #42 or authorize changing the non-owner API gate.
 - PR #40 remains open and unmerged; `main` is unchanged. Loopback-only operation and non-owner `/v1/*` denial remain in force. No public release, remote hosting, federation, or deployment is authorized.
+
+
+## 0.3c workspace export privacy hardening — 2026-12-09
+
+- Regression coverage reproduced a workspace export leak: an Owner could export a personal-private knowledge record authored by another member. The test-first red run failed as expected; the fix now passes in exact-head CI [#48179114702](https://github.com/JoTalbot/humanity-os/actions/runs/48179114702).
+- `KnowledgeStore.export_workspace` now receives the requesting principal, blocks exports containing another principal's personal-private resources, fails closed when workspace-mode authorship/scope metadata is incomplete, and verifies authorship rows before exporting domain records. Legacy single-owner databases without the workspace identity schema retain their existing export path.
+- `GET /v1/workspace/export` passes the authenticated principal and returns a generic 403 when the privacy policy blocks the export. Tests cover denial to the Owner and successful export by the private record's author.
+- Exact-head run #48179114702 passed all 13 quality steps: **356 pytest tests passed with 1 existing Starlette/httpx deprecation warning**, lint, JavaScript syntax, dependency audit, wheel/sdist build and verification, clean-wheel smoke tests, and automated axe browser audit. One incomplete `aria-prohibited-attr` check remains on memory-review; no axe violations were reported. The local package is not published on PyPI and was not audited as a PyPI dependency.
+- This closes one concrete export privacy defect, not issue #42. All other operation/import-export, background propagation, nested-resource, role/status, and side-effect-free denial matrix gaps remain open.
+- PR #40 remains open and unmerged; `main` is unchanged. Non-owner `/v1/*` remains denied and loopback-only access remains enforced. No public release, remote hosting, federation, or deployment is authorized.
