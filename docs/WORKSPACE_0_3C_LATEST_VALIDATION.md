@@ -6,32 +6,32 @@ Date: 2026-12-09
 
 - Repository: `JoTalbot/humanity-os`
 - Candidate branch: `workspaces/0.3c-onboarding-contract`
-- Candidate head: `3136f509d948cd47e22a491e052505a04ab1856d`
+- Exact code/documentation candidate validated: `15060c29edf055c3c80840ab83a7ae00b3aaa59d`
 - Base: `main` at `d0057ccf83a1ea3d7c641bdbfadd5c381a952804`
 - Pull request: [#40](https://github.com/JoTalbot/humanity-os/pull/40), open and unmerged
-- Comparison: 179 commits ahead and 0 behind `main`; no change to `main`.
+- Comparison at validation time: 183 commits ahead and 0 behind `main`; no change to `main`.
 
 ## Exact-head validation
 
-GitHub Actions [run #48171769870](https://github.com/JoTalbot/humanity-os/actions/runs/48171769870) completed successfully for the PR merge ref containing candidate head `3136f50`.
+GitHub Actions [run #48173084819](https://github.com/JoTalbot/humanity-os/actions/runs/48173084819) completed successfully for candidate `15060c29edf055c3c80840ab83a7ae00b3aaa59d`.
 
 All 13 quality steps passed:
 
-1. Runner and dependency setup, including bubblewrap/OCR prerequisites
+1. Runner and dependency setup, including browser/OCR prerequisites
 2. Ruff lint
 3. Workspace JavaScript syntax
 4. Pytest: **354 passed, 1 warning**
-5. Dependency vulnerability audit: no known vulnerabilities
+5. Dependency vulnerability audit: no known vulnerabilities reported for audited dependencies
 6. Wheel and source distribution build
 7. Distribution content verification
 8. Clean virtual-environment wheel install, CLI entry point, workspace and UI asset smoke tests
 9. Automated axe-core WCAG 2.2 A/AA browser audit across login and all primary workspace tabs
 
-The single warning is the existing Starlette/httpx TestClient deprecation warning. The automated accessibility audit passed; this is not a manual WCAG conformance claim. Manual WCAG acceptance and independent security review remain deferred by owner decision.
+The single warning is the existing Starlette/httpx TestClient deprecation warning. The audit reports the local `humanity-os` package as not published on PyPI and therefore not auditable as a PyPI dependency; no known vulnerabilities were found in the audited dependencies. The browser audit reported no violations; two screens retained an `aria-prohibited-attr` incomplete check. This is not a manual WCAG conformance claim. Manual WCAG acceptance and independent security review remain deferred by owner decision.
 
 ## Review finding disposition
 
-An older inline review finding alleged that enrollment audit inserts omitted `workspace_id`. The current enrollment implementation explicitly writes the workspace for invitation creation, acceptance, revocation, reviewer capability changes, and membership updates. `tests/test_enrollment_audit_scope.py` verifies workspace attribution and cross-workspace visibility restrictions. The review thread is marked outdated.
+An older inline review finding alleged that enrollment audit inserts omitted `workspace_id`. The current implementation explicitly writes the workspace for invitation creation, acceptance, revocation, reviewer capability changes, and membership updates. `tests/test_enrollment_audit_scope.py` verifies workspace attribution and that those events do not appear in the local-owner audit view. The inline review thread is outdated and can be resolved.
 
 ## Acceptance coverage now present
 
@@ -44,6 +44,7 @@ The current branch includes regression coverage for:
 - Private-derived claim/evidence assessment and reasoning visibility for the originating author.
 - Owner/Admin/Editor/Reviewer/Viewer capability and role boundaries, Reviewer grants, inactive principals, suspended/revoked memberships, and already-issued session denial.
 - Explicit route/method policy coverage and a side-effect-free non-owner denial gate for every registered `/v1/*` route.
+- Workspace-attributed enrollment and membership audit events.
 
 These are meaningful slices, not a complete proof for every resource operation and every matrix cell.
 
