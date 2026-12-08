@@ -1128,6 +1128,35 @@ def test_owner_api_routes_do_not_resolve_known_foreign_workspace_parent_or_child
         foreign_document["id"], workspace_id=second_workspace
     ) is not None
 
+    foreign_proposal = app.state.memory_store.create_proposal(
+        title="Foreign workspace proposal",
+        content="Foreign workspace memory body.",
+        rationale="Exercise nested memory route isolation.",
+        workspace_id=second_workspace,
+        actor_id=OWNER_PRINCIPAL_ID,
+    )
+    foreign_memory = app.state.memory_store.approve(
+        foreign_proposal["id"], workspace_id=second_workspace,
+        actor_id=OWNER_PRINCIPAL_ID,
+    )
+    assert client.get(
+        f"/v1/memory/proposals/{foreign_proposal['id']}"
+    ).status_code == 404
+    assert client.get(f"/v1/memories/{foreign_memory['id']}").status_code == 404
+    assert client.get(
+        "/v1/memory/events", params={"proposal_id": foreign_proposal["id"]}
+    ).json() == {"items": []}
+    assert client.get(
+        "/v1/memory/events", params={"memory_id": foreign_memory["id"]}
+    ).json() == {"items": []}
+    assert client.post(
+        f"/v1/memories/{foreign_memory['id']}/archive",
+        headers={"X-CSRF-Token": csrf},
+    ).status_code == 404
+    assert app.state.memory_store.get_memory(
+        foreign_memory["id"], workspace_id=second_workspace
+    )["status"] == "active"
+
     owner_record = KnowledgeRecord(
         kind="claim", title="Owner export record", content="Owner export marker"
     )
