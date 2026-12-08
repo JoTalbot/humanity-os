@@ -64,9 +64,22 @@ class AuthStore:
                     id INTEGER PRIMARY KEY AUTOINCREMENT,
                     occurred_at TEXT NOT NULL,
                     event_type TEXT NOT NULL,
-                    subject TEXT
+                    subject TEXT,
+                    workspace_id TEXT NOT NULL DEFAULT 'workspace:local-owner'
                 )"""
             )
+            audit_columns = {
+                row["name"] for row in connection.execute(
+                    "PRAGMA table_info(auth_audit_events)"
+                )
+            }
+            if "workspace_id" not in audit_columns:
+                # Keep older single-owner databases readable while ensuring all
+                # future audit writes have an explicit owner-workspace default.
+                connection.execute(
+                    """ALTER TABLE auth_audit_events ADD COLUMN workspace_id TEXT NOT NULL
+                       DEFAULT 'workspace:local-owner'"""
+                )
             connection.execute(
                 "CREATE INDEX IF NOT EXISTS idx_auth_audit_events_time ON auth_audit_events(occurred_at DESC)"
             )
