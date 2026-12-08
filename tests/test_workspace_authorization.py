@@ -1201,6 +1201,7 @@ def test_owner_claim_routes_do_not_resolve_foreign_workspace_claims_or_assessmen
         "kind": "claim",
         "title": "Foreign workspace claim source",
         "content": "A claim source isolated from the owner workspace.",
+        "sources": [{"id": "foreign-source", "uri": "https://example.org/foreign"}],
         "evidence": [{
             "id": "foreign-evidence",
             "source_id": "foreign-source",
