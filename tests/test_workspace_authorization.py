@@ -1107,6 +1107,8 @@ def test_owner_api_routes_do_not_resolve_known_foreign_workspace_parent_or_child
         workspace_id=second_workspace, actor_id=OWNER_PRINCIPAL_ID,
     )
     client, _ = _session_client(app, OWNER_PRINCIPAL_ID)
+    # The fixture now has two memberships, so select the owner workspace explicitly.
+    client.headers.update({"X-Humanity-Workspace": OWNER_WORKSPACE_ID})
 
     assert client.get(f"/v1/knowledge/{foreign_record.id}").status_code == 404
     assert client.get(
