@@ -247,3 +247,10 @@ These tests verify that direct store/library calls cannot silently become unscop
 - Remaining acceptance gaps include full explicit-workspace coverage for every operation in the remaining resource families, all import/export variants, deeper nested routes for claims/assessments and memory/agent children, search-index/cache/background-job/citation propagation, complete role/status and workspace-switch matrices, and side-effect-free denial checks.
 - Release boundary unchanged: non-owner /v1/* remains denied, loopback-only remains enforced, and PR #40 remains open. Manual WCAG acceptance and independent security review remain deferred by owner decision.
 
+## 0.3c exact-head validation refresh — 2026-12-09
+
+- Candidate head `3136f509d948cd47e22a491e052505a04ab1856d` was validated by GitHub Actions run [#48171769870](https://github.com/JoTalbot/humanity-os/actions/runs/48171769870).
+- All 13 quality steps passed: Ruff, workspace JavaScript syntax, **354 pytest tests passed with 1 existing Starlette/httpx deprecation warning**, dependency audit (no known vulnerabilities), wheel/sdist build and verification, clean-wheel install and packaged-app smoke tests, and automated axe-core WCAG 2.2 A/AA browser scan.
+- This confirms the candidate's current automated CI baseline only. It does not close issue #42 or establish manual WCAG conformance.
+- The latest acceptance summary is maintained in [WORKSPACE_0_3C_LATEST_VALIDATION.md](WORKSPACE_0_3C_LATEST_VALIDATION.md).
+- Non-owner `/v1/*` data access remains fail-closed; loopback-only access remains enforced. PR #40 remains open and unmerged. No release, remote hosting, federation, or deployment is authorized.
