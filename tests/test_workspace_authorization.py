@@ -1172,3 +1172,75 @@ def test_owner_api_routes_do_not_resolve_known_foreign_workspace_parent_or_child
     assert second_export.status_code == 200
     assert [item["id"] for item in second_export.json()["items"]] == [foreign_record.id]
 
+def test_owner_claim_routes_do_not_resolve_foreign_workspace_claims_or_assessments(tmp_path):
+    database = tmp_path / "foreign-claim-route-scope.sqlite3"
+    app = create_app(str(database))
+    second_workspace = "workspace:claim-route-isolated"
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO workspaces(
+                   id, slug, name, kind, privacy_mode, created_by_principal_id, created_at
+               ) VALUES (?, 'claim-route-isolated', 'Claim Route Isolated', 'personal',
+                   'private', ?, '2026-12-08T00:00:00+00:00')""",
+            (second_workspace, OWNER_PRINCIPAL_ID),
+        )
+        connection.execute(
+            """INSERT INTO workspace_memberships(
+                   id, workspace_id, principal_id, role, status, created_at
+               ) VALUES ('membership:claim-route-isolated', ?, ?, 'owner', 'active',
+                   '2026-12-08T00:00:00+00:00')""",
+            (second_workspace, OWNER_PRINCIPAL_ID),
+        )
+
+    client, csrf = _session_client(app, OWNER_PRINCIPAL_ID)
+    client.headers.update({
+        "X-Humanity-Workspace": second_workspace,
+        "X-CSRF-Token": csrf,
+    })
+    source = client.post("/v1/knowledge", json={
+        "kind": "claim",
+        "title": "Foreign workspace claim source",
+        "content": "A claim source isolated from the owner workspace.",
+        "evidence": [{
+            "id": "foreign-evidence",
+            "source_id": "foreign-source",
+            "relation": "supports",
+            "excerpt": "Foreign workspace evidence.",
+        }],
+    })
+    assert source.status_code == 201
+    created = client.post("/v1/claims", json={
+        "knowledge_id": source.json()["id"],
+        "statement": "A proposition in the isolated workspace.",
+        "subject": "Isolated subject",
+        "predicate": "has property",
+        "object": "isolated value",
+        "scope": "foreign workspace only",
+        "polarity": "affirmed",
+        "modality": "asserted",
+        "temporal_scope": "2026",
+        "evidence_ids": ["foreign-evidence"],
+    })
+    assert created.status_code == 201
+    foreign_claim_id = created.json()["id"]
+
+    client.headers["X-Humanity-Workspace"] = OWNER_WORKSPACE_ID
+    assert client.get(f"/v1/claims/{foreign_claim_id}").status_code == 404
+    assert client.get(
+        f"/v1/claims/{foreign_claim_id}/assessments"
+    ).status_code == 404
+    assessment = client.post(
+        f"/v1/claims/{foreign_claim_id}/assessments",
+        json={
+            "classification": "supported",
+            "rationale": "Must not assess a claim owned by another workspace.",
+        },
+    )
+    assert assessment.status_code == 404
+
+    client.headers["X-Humanity-Workspace"] = second_workspace
+    assert client.get(f"/v1/claims/{foreign_claim_id}").status_code == 200
+    assert client.get(
+        f"/v1/claims/{foreign_claim_id}/assessments"
+    ).status_code == 200
+
