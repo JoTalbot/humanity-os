@@ -77,11 +77,20 @@ class ClaimGraphStore:
     ) -> ClaimNode:
         with self._connect() as connection:
             parent = connection.execute(
-                "SELECT 1 FROM knowledge WHERE id = ? AND workspace_id = ?",
+                """SELECT k.visibility, a.actor_id AS author_id
+                   FROM knowledge k
+                   LEFT JOIN resource_authorship a
+                     ON a.resource_type = 'knowledge' AND a.resource_id = k.id
+                    AND a.workspace_id = k.workspace_id
+                   WHERE k.id = ? AND k.workspace_id = ?""",
                 (claim.knowledge_id, workspace_id),
             ).fetchone()
             if parent is None:
                 raise ValueError("Claim knowledge record must belong to the same workspace")
+            if parent["visibility"] == "private" and (
+                actor_id is None or parent["author_id"] != actor_id
+            ):
+                raise PermissionError("Private knowledge claims are visible only to their author")
             connection.execute(
                 """INSERT INTO claims(id, knowledge_id, created_at, payload, workspace_id)
                    VALUES (?, ?, ?, ?, ?)""",
