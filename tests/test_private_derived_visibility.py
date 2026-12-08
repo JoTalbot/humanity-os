@@ -204,6 +204,30 @@ def test_private_derived_assessment_creation_requires_source_author_and_scope_is
                WHERE resource_type IN ('claim_assessments', 'evidence_assessments')"""
         ).fetchone()[0] == 0
 
+    # Evidence assessments must never be created against a missing or foreign-workspace parent.
+    for invalid_workspace, invalid_knowledge_id in (
+        (OWNER_WORKSPACE_ID, "knowledge:missing-parent"),
+        ("workspace:foreign-assessment-parent", knowledge.json()["id"]),
+    ):
+        with pytest.raises(ValueError):
+            evidence.create(
+                EvidenceAssessment(
+                    knowledge_id=invalid_knowledge_id,
+                    source_id="source",
+                    evidence_id="evidence",
+                    stance="supports",
+                    status="assessed",
+                    method="manual",
+                    notes="Must not create an orphan or cross-workspace assessment.",
+                    actor="owner",
+                ),
+                workspace_id=invalid_workspace,
+                actor_id=OWNER_PRINCIPAL_ID,
+            )
+
+    with sqlite3.connect(database) as connection:
+        assert connection.execute("SELECT COUNT(*) FROM evidence_assessments").fetchone()[0] == 0
+
     # Neither an unknown workspace nor explicit None can broaden the read scope.
     assert claims.list_for_claim(
         claim.json()["id"], workspace_id="workspace:unknown",
