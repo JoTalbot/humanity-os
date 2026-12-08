@@ -678,6 +678,24 @@ def test_domain_store_reads_default_to_owner_workspace(tmp_path):
     assert memories.get_memory(
         second_memory_extra["id"], workspace_id="workspace:second"
     )["id"] == second_memory_extra["id"]
+    memory_page_one = memories.list_memories_page(
+        limit=1, workspace_id="workspace:second"
+    )
+    assert len(memory_page_one["items"]) == 1
+    assert memory_page_one["items"][0]["workspace_id"] == "workspace:second"
+    assert memory_page_one["next_cursor"]
+    memory_page_two = memories.list_memories_page(
+        limit=1, cursor=memory_page_one["next_cursor"],
+        workspace_id="workspace:second",
+    )
+    assert len(memory_page_two["items"]) == 1
+    assert memory_page_two["items"][0]["workspace_id"] == "workspace:second"
+    assert memory_page_two["items"][0]["id"] != memory_page_one["items"][0]["id"]
+    owner_memory_page = memories.list_memories_page(limit=10, workspace_id=None)
+    assert all(
+        item["workspace_id"] == OWNER_WORKSPACE_ID
+        for item in owner_memory_page["items"]
+    )
 
     runtime = AgentRuntimeStore(database)
     owner_run = runtime.start_run("research", "knowledge.search", "owner-digest")
