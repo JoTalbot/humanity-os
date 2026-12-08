@@ -916,29 +916,31 @@ class KnowledgeStore:
                     "SELECT name FROM sqlite_master WHERE type = 'table'"
                 ).fetchall()
             }
-            if "resource_authorship" not in available:
+            has_authorship = "resource_authorship" in available
+            if not has_authorship and "workspaces" in available:
                 raise PermissionError(
                     "Workspace export requires complete resource authorship metadata"
                 )
-            private_authorship = connection.execute(
-                """SELECT resource_type FROM resource_authorship
-                   WHERE workspace_id = ? AND visibility = 'personal_private'
-                     AND (
-                         (actor_kind IN ('human', 'service') AND actor_id IS NOT ?)
-                         OR (
-                             actor_kind = 'system'
-                             AND resource_type NOT IN (
-                                 'knowledge_revisions', 'memory_events', 'agent_events'
+            if has_authorship:
+                private_authorship = connection.execute(
+                    """SELECT resource_type FROM resource_authorship
+                       WHERE workspace_id = ? AND visibility = 'personal_private'
+                         AND (
+                             (actor_kind IN ('human', 'service') AND actor_id IS NOT ?)
+                             OR (
+                                 actor_kind = 'system'
+                                 AND resource_type NOT IN (
+                                     'knowledge_revisions', 'memory_events', 'agent_events'
+                                 )
                              )
                          )
-                     )
-                   LIMIT 1""",
-                (selected_workspace, principal_id),
-            ).fetchone()
-            if private_authorship is not None:
-                raise PermissionError(
-                    "Workspace export contains personal-private resources not visible to the requester"
-                )
+                       LIMIT 1""",
+                    (selected_workspace, principal_id),
+                ).fetchone()
+                if private_authorship is not None:
+                    raise PermissionError(
+                        "Workspace export contains personal-private resources not visible to the requester"
+                    )
             for table, columns in table_columns.items():
                 if table not in available:
                     exported[table] = []
@@ -951,7 +953,7 @@ class KnowledgeStore:
                     raise PermissionError(
                         f"Workspace export cannot verify the scope of {table}"
                     )
-                if table != "auth_audit_events":
+                if has_authorship and table != "auth_audit_events":
                     resource_id_expression = (
                         'r."record_id" || \':\' || CAST(r."revision" AS TEXT)'
                         if table == "knowledge_revisions"
