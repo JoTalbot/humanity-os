@@ -1106,7 +1106,7 @@ def test_owner_api_routes_do_not_resolve_known_foreign_workspace_parent_or_child
         "foreign-route.txt", "Foreign document source body.",
         workspace_id=second_workspace, actor_id=OWNER_PRINCIPAL_ID,
     )
-    client, _ = _session_client(app, OWNER_PRINCIPAL_ID)
+    client, csrf = _session_client(app, OWNER_PRINCIPAL_ID)
     # The fixture now has two memberships, so select the owner workspace explicitly.
     client.headers.update({"X-Humanity-Workspace": OWNER_WORKSPACE_ID})
 
@@ -1114,7 +1114,9 @@ def test_owner_api_routes_do_not_resolve_known_foreign_workspace_parent_or_child
     assert client.get(
         f"/v1/knowledge/{foreign_record.id}/revisions"
     ).status_code == 404
-    assert client.delete(f"/v1/knowledge/{foreign_record.id}").status_code == 404
+    assert client.delete(
+        f"/v1/knowledge/{foreign_record.id}", headers={"X-CSRF-Token": csrf}
+    ).status_code == 404
     assert client.get(f"/v1/documents/{foreign_document['id']}").status_code == 404
     assert client.get(
         f"/v1/documents/{foreign_document['id']}/source"
