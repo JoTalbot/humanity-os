@@ -1349,9 +1349,16 @@ def create_app(
 
     @app.get("/v1/workspace/export")
     def export_workspace(request: Request) -> JSONResponse:
-        document = store.export_workspace(
-            workspace_id=request.state.workspace_id or OWNER_WORKSPACE_ID
-        )
+        try:
+            document = store.export_workspace(
+                workspace_id=request.state.workspace_id or OWNER_WORKSPACE_ID,
+                principal_id=request.state.principal_id or OWNER_PRINCIPAL_ID,
+            )
+        except PermissionError as exc:
+            raise HTTPException(
+                status_code=403,
+                detail="Workspace export is unavailable under the current privacy policy",
+            ) from exc
         return JSONResponse(
             content=document,
             headers={
