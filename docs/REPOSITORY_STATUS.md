@@ -234,3 +234,11 @@ This section is the live status for the current branch; earlier sections are his
 - Enrollment audit events now persist explicit workspace attribution; legacy audit schemas receive a compatibility workspace column defaulted to the local owner workspace.
 - Exact-head CI run [#48149505415](https://github.com/JoTalbot/humanity-os/actions/runs/48149505415) passed all 13 quality steps on `94943be7efefad3534b26fdeab34060ffb590d70`: **345 passed, 1 warning**, lint, JavaScript syntax, dependency audit, wheel/sdist build and verification, clean-wheel smoke test, and automated axe browser audit.
 - Workspace isolation acceptance remains incomplete and tracked in issue #42. Non-owner `/v1/*` data access remains fail-closed; no remote access or release boundary was enabled. PR #40 remains open and unmerged.
+
+## 0.3c exact-head validation refresh — 2026-12-09
+
+- Candidate head `3136f509d948cd47e22a491e052505a04ab1856d` was validated by GitHub Actions run [#48171769870](https://github.com/JoTalbot/humanity-os/actions/runs/48171769870).
+- All 13 quality steps passed: Ruff, workspace JavaScript syntax, **354 pytest tests passed with 1 existing Starlette/httpx deprecation warning**, dependency audit (no known vulnerabilities), wheel/sdist build and verification, clean-wheel install and packaged-app smoke tests, and automated axe-core WCAG 2.2 A/AA browser scan.
+- This confirms the candidate's current automated CI baseline only. It does not close issue #42 or establish manual WCAG conformance.
+- The latest acceptance summary is maintained in [WORKSPACE_0_3C_LATEST_VALIDATION.md](WORKSPACE_0_3C_LATEST_VALIDATION.md).
+- Non-owner `/v1/*` data access remains fail-closed; loopback-only access remains enforced. PR #40 remains open and unmerged. No release, remote hosting, federation, or deployment is authorized.
