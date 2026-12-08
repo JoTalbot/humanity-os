@@ -9,7 +9,7 @@ Date: 2026-12-09
 - Exact code candidate: `b78d658bbb84d1b3f227167192e44c341bc13669`
 - Base: `main` at `d0057ccf83a1ea3d7c641bdbfadd5c381a952804`
 - Pull request: [#40](https://github.com/JoTalbot/humanity-os/pull/40), open and unmerged
-- Comparison at validation time: 183 commits ahead and 0 behind `main`; no change to `main`.
+- Comparison at code-candidate validation time: 194 commits ahead and 0 behind `main`; no change to `main`.
 
 ## Exact-head validation
 
@@ -28,6 +28,10 @@ All 13 quality steps passed:
 9. Automated axe-core WCAG 2.2 A/AA browser audit across login and all primary workspace tabs
 
 The single warning is the existing Starlette/httpx TestClient deprecation warning. The audit reports no known vulnerabilities in audited dependencies; the local `humanity-os` package is not published on PyPI and therefore is not audited as a PyPI dependency. The browser audit reported no violations; one `aria-prohibited-attr` check on the memory-review screen remains incomplete. This is not a manual WCAG conformance claim. Manual WCAG acceptance and independent security review remain deferred by owner decision.
+
+## Documentation-head revalidation
+
+The documentation synchronization commits brought the branch to `5d49a96c2eaee03631f3ce83be698c21edfb1551`. GitHub Actions [run #48179592175](https://github.com/JoTalbot/humanity-os/actions/runs/48179592175) also completed successfully on that documentation head: all 13 quality steps, **356 pytest tests passed with 1 existing Starlette/httpx deprecation warning**, dependency audit, package builds and clean-install smoke tests, and automated axe browser audit. The audit reported no violations and two incomplete `aria-prohibited-attr` checks, on Notes and Memory Review. This run confirms the documentation-only follow-up did not regress the candidate.
 
 ## Workspace export privacy fix
 
