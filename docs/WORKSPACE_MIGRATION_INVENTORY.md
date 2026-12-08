@@ -234,3 +234,16 @@ These tests verify that direct store/library calls cannot silently become unscop
 - The automated accessibility scan is not a substitute for the manual WCAG verification explicitly deferred by the owner. Independent security review also remains deferred.
 - The release gate is unchanged: non-owner `/v1/*` access remains denied, loopback-only access remains enforced, and PR #40 remains open. No collaborative API access is enabled by this test tranche.
 - Next acceptance work: complete the explicit second-workspace matrix for nested resource IDs and all store operations, then verify pagination/search/context/citation and export/import boundaries, followed by background-task and session/workspace-switch coverage. Any gap must be fixed while the non-owner gate remains closed.
+
+## 0.3c acceptance matrix — explicit workspace, pagination, nested routes and exports — 2026-12-08
+
+- KnowledgeStore now has explicit second-workspace coverage for get/list/export/update/revision-history/delete, alongside negative owner/default-scope checks.
+- DocumentStore coverage exercises known foreign document and chunk identifiers, source-file/source-chunk retrieval, source verification, search and prepared context under explicit and owner-default scopes.
+- MemoryStore proposal and approved-memory pagination now walk cursor pages in a second workspace and assert every page remains within the selected workspace; owner/default pages must not include second-workspace rows.
+- Agent runtime coverage checks explicit second-workspace run/event list reads while omitted and explicit-null scopes remain owner-only.
+- HTTP regressions use known foreign knowledge/document IDs to verify owner-default detail, revision, delete, document, and source routes return not-found without mutating the foreign records. Knowledge export is separately checked under owner-default and explicitly selected second-workspace scopes.
+- Exact-head CI for this tranche is pending on commit 6d1dfbcdb063831e88f9f9c23bec34fae782b36f; no result is claimed until that run completes.
+- One earlier intermediate test run on 84e9b10 failed because a regression called a nonexistent AgentRuntimeStore.get_run method. The unsupported assertion was removed; the actual supported run/event list APIs remain tested. The failure did not justify weakening authorization assertions.
+- Remaining acceptance gaps include full explicit-workspace coverage for every operation in the remaining resource families, all import/export variants, deeper nested routes for claims/assessments and memory/agent children, search-index/cache/background-job/citation propagation, complete role/status and workspace-switch matrices, and side-effect-free denial checks.
+- Release boundary unchanged: non-owner /v1/* remains denied, loopback-only remains enforced, and PR #40 remains open. Manual WCAG acceptance and independent security review remain deferred by owner decision.
+
