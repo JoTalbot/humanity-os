@@ -213,3 +213,12 @@ These tests verify that direct store/library calls cannot silently become unscop
 - The existing non-owner API gate remains covered across every registered `/v1/*` route for Admin, Editor, Reviewer, and Viewer, including Reviewer with an otherwise valid grant.
 - The latest full CI run for commit `a2b15328c8319ba163a9bcc3c17321259209c926` completed successfully, including lint, JavaScript syntax, tests, dependency audit, distribution build/verification, clean wheel install/smoke test, and automated WCAG browser audit. This result applies to that commit; the current follow-up regression tranche requires its own CI result.
 - No change to the release boundary: non-owner `/v1/*` remains denied; loopback-only access remains enforced. Independent security review and manual WCAG 2.2 AA acceptance remain deferred.
+
+## Private-derived visibility hardening — 2026-12-08
+
+- Claim assessments and evidence assessments now inherit personal-private visibility from their source knowledge; creating a derived assessment for private knowledge requires the source author.
+- Principal-aware list/latest queries exclude derived assessments when the requesting principal is not the private source author.
+- Reasoning runs that include private source knowledge are registered as personal-private, and retrieval checks the initiating principal's authorship. Reasoning also passes principal context into latest claim/evidence assessment reads.
+- Enrollment audit events now carry explicit workspace attribution. Legacy databases gain a compatibility `workspace_id` column defaulting to the local owner workspace.
+- Exact-head CI for `94943be7efefad3534b26fdeab34060ffb590d70` passed all 13 quality steps: 345 pytest tests passed (1 warning), lint, JavaScript syntax, dependency audit, wheel/sdist build and verification, clean-wheel smoke test, and automated axe browser audit.
+- This is a targeted hardening slice, not completion of the workspace-isolation acceptance matrix. Nested routes, search/history/export/import, background work, role/status combinations, session switching, and broader side-effect-free denial cases remain open. Non-owner `/v1/*` access stays fail-closed.
