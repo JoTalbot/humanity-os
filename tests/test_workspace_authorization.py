@@ -1245,6 +1245,14 @@ def test_owner_claim_routes_do_not_resolve_foreign_workspace_claims_or_assessmen
         "rationale": "A relation scoped to the isolated workspace.",
     })
     assert foreign_relation.status_code == 201
+    foreign_assessment = client.post(
+        f"/v1/claims/{foreign_claim_id}/assessments",
+        json={
+            "classification": "hypothesis",
+            "rationale": "Assessment retained only in the isolated workspace.",
+        },
+    )
+    assert foreign_assessment.status_code == 201
 
     client.headers["X-Humanity-Workspace"] = OWNER_WORKSPACE_ID
     assert client.get(f"/v1/claims/{foreign_claim_id}").status_code == 404
@@ -1276,4 +1284,8 @@ def test_owner_claim_routes_do_not_resolve_foreign_workspace_claims_or_assessmen
 
     client.headers["X-Humanity-Workspace"] = second_workspace
     assert client.get("/v1/claim-relations").json()[0]["id"] == foreign_relation.json()["id"]
+    restored_assessments = client.get(
+        f"/v1/claims/{foreign_claim_id}/assessments"
+    ).json()
+    assert [item["id"] for item in restored_assessments] == [foreign_assessment.json()["id"]]
 
