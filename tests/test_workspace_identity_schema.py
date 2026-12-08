@@ -401,6 +401,48 @@ def test_domain_relationships_cannot_cross_workspace_boundaries(tmp_path):
                VALUES ('claim:other', ?, ?, '{}', 'workspace:other')""",
             (other_record.id, now),
         )
+        owner_record = KnowledgeRecord(
+            kind="claim", title="Owner record", content="Owner workspace source",
+            visibility="private",
+        )
+        connection.execute(
+            """INSERT INTO knowledge(id, visibility, created_at, payload, workspace_id)
+               VALUES (?, ?, ?, ?, ?)""",
+            (
+                owner_record.id, owner_record.visibility, now,
+                owner_record.model_dump_json(), OWNER_WORKSPACE_ID,
+            ),
+        )
+        connection.execute(
+            """INSERT INTO claims(id, knowledge_id, created_at, payload, workspace_id)
+               VALUES ('claim:owner', ?, ?, '{}', ?)""",
+            (owner_record.id, now, OWNER_WORKSPACE_ID),
+        )
+        for source_id, target_id, relation_id in (
+            ("claim:other", "claim:owner", "relation:cross-source"),
+            ("claim:owner", "claim:other", "relation:cross-target"),
+        ):
+            with pytest.raises(
+                sqlite3.IntegrityError, match="cross-workspace relationship denied"
+            ):
+                connection.execute(
+                    """INSERT INTO claim_relations(
+                           id, source_claim_id, target_claim_id, relation,
+                           created_at, payload, workspace_id
+                       ) VALUES (?, ?, ?, 'supports', ?, '{}', ?)""",
+                    (relation_id, source_id, target_id, now, OWNER_WORKSPACE_ID),
+                )
+
+        with pytest.raises(
+            sqlite3.IntegrityError, match="cross-workspace relationship denied"
+        ):
+            connection.execute(
+                """INSERT INTO evidence_assessments(
+                       id, knowledge_id, source_id, assessed_at, payload, workspace_id
+                   ) VALUES ('evidence:cross', ?, 'source:other', ?, '{}', ?)""",
+                (other_record.id, now, OWNER_WORKSPACE_ID),
+            )
+
         with pytest.raises(sqlite3.IntegrityError, match="cross-workspace relationship denied"):
             connection.execute(
                 """INSERT INTO claim_assessments(
