@@ -781,3 +781,60 @@ def test_remaining_domain_stores_default_and_none_scope_to_owner_workspace(tmp_p
     assert [item.id for item in knowledge.list_conflicts(workspace_id=None)] == [
         owner_conflict.id
     ]
+
+
+
+def test_claim_graph_hides_private_knowledge_from_non_author_within_workspace(tmp_path):
+    database = tmp_path / "private-claim-graph.sqlite3"
+    app = create_app(str(database))
+    knowledge = app.state.knowledge_store
+    graph = app.state.claim_graph_store
+
+    first = KnowledgeRecord(
+        kind="claim", title="Private source one", content="Owner-authored private source one",
+        visibility="private",
+    )
+    second = KnowledgeRecord(
+        kind="claim", title="Private source two", content="Owner-authored private source two",
+        visibility="private",
+    )
+    knowledge.create(first, actor_id=OWNER_PRINCIPAL_ID)
+    knowledge.create(second, actor_id=OWNER_PRINCIPAL_ID)
+
+    first_claim = graph.create_claim(
+        ClaimNode(knowledge_id=first.id, statement="Private claim one", actor="owner"),
+        actor_id=OWNER_PRINCIPAL_ID,
+    )
+    second_claim = graph.create_claim(
+        ClaimNode(knowledge_id=second.id, statement="Private claim two", actor="owner"),
+        actor_id=OWNER_PRINCIPAL_ID,
+    )
+    relation = graph.create_relation(
+        ClaimRelation(
+            source_claim_id=first_claim.id,
+            target_claim_id=second_claim.id,
+            relation="supports",
+            rationale="Private relation between owner-authored sources",
+            actor="owner",
+        ),
+        actor_id=OWNER_PRINCIPAL_ID,
+    )
+
+    assert graph.get_claim(
+        first_claim.id, principal_id=OWNER_PRINCIPAL_ID
+    ) == first_claim
+    assert graph.list_claims(
+        principal_id=OWNER_PRINCIPAL_ID
+    ) == [second_claim, first_claim]
+    assert graph.get_claim(
+        first_claim.id, principal_id="principal:other-human"
+    ) is None
+    assert graph.list_claims(
+        principal_id="principal:other-human"
+    ) == []
+    assert graph.list_relations(
+        principal_id=OWNER_PRINCIPAL_ID
+    ) == [relation]
+    assert graph.list_relations(
+        principal_id="principal:other-human"
+    ) == []
