@@ -1232,7 +1232,7 @@ def test_owner_claim_routes_do_not_resolve_foreign_workspace_claims_or_assessmen
     assessment = client.post(
         f"/v1/claims/{foreign_claim_id}/assessments",
         json={
-            "classification": "supported",
+            "classification": "fact",
             "rationale": "Must not assess a claim owned by another workspace.",
         },
     )
