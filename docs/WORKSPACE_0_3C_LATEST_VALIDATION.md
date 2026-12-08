@@ -6,32 +6,44 @@ Date: 2026-12-09
 
 - Repository: `JoTalbot/humanity-os`
 - Candidate branch: `workspaces/0.3c-onboarding-contract`
-- Exact code/documentation candidate validated: `15060c29edf055c3c80840ab83a7ae00b3aaa59d`
+- Exact code candidate: `b78d658bbb84d1b3f227167192e44c341bc13669`
 - Base: `main` at `d0057ccf83a1ea3d7c641bdbfadd5c381a952804`
 - Pull request: [#40](https://github.com/JoTalbot/humanity-os/pull/40), open and unmerged
 - Comparison at validation time: 183 commits ahead and 0 behind `main`; no change to `main`.
 
 ## Exact-head validation
 
-GitHub Actions [run #48173084819](https://github.com/JoTalbot/humanity-os/actions/runs/48173084819) completed successfully for candidate `15060c29edf055c3c80840ab83a7ae00b3aaa59d`.
+GitHub Actions [run #48179114702](https://github.com/JoTalbot/humanity-os/actions/runs/48179114702) completed successfully for candidate `b78d658bbb84d1b3f227167192e44c341bc13669`.
 
 All 13 quality steps passed:
 
 1. Runner and dependency setup, including browser/OCR prerequisites
 2. Ruff lint
 3. Workspace JavaScript syntax
-4. Pytest: **354 passed, 1 warning**
+4. Pytest: **356 passed, 1 warning**
 5. Dependency vulnerability audit: no known vulnerabilities reported for audited dependencies
 6. Wheel and source distribution build
 7. Distribution content verification
 8. Clean virtual-environment wheel install, CLI entry point, workspace and UI asset smoke tests
 9. Automated axe-core WCAG 2.2 A/AA browser audit across login and all primary workspace tabs
 
-The single warning is the existing Starlette/httpx TestClient deprecation warning. The audit reports the local `humanity-os` package as not published on PyPI and therefore not auditable as a PyPI dependency; no known vulnerabilities were found in the audited dependencies. The browser audit reported no violations; two screens retained an `aria-prohibited-attr` incomplete check. This is not a manual WCAG conformance claim. Manual WCAG acceptance and independent security review remain deferred by owner decision.
+The single warning is the existing Starlette/httpx TestClient deprecation warning. The audit reports no known vulnerabilities in audited dependencies; the local `humanity-os` package is not published on PyPI and therefore is not audited as a PyPI dependency. The browser audit reported no violations; one `aria-prohibited-attr` check on the memory-review screen remains incomplete. This is not a manual WCAG conformance claim. Manual WCAG acceptance and independent security review remain deferred by owner decision.
 
-## Review finding disposition
+## Workspace export privacy fix
 
-An older inline review finding alleged that enrollment audit inserts omitted `workspace_id`. The current implementation explicitly writes the workspace for invitation creation, acceptance, revocation, reviewer capability changes, and membership updates. `tests/test_enrollment_audit_scope.py` verifies workspace attribution and that those events do not appear in the local-owner audit view. The inline review thread is outdated and can be resolved.
+A new regression test reproduced a real issue: a workspace Owner could export a personal-private knowledge record authored by another member. The endpoint returned the private record instead of denying the export.
+
+The fix now:
+
+- passes the authenticated principal ID from the HTTP route into `KnowledgeStore.export_workspace`;
+- checks the selected workspace's personal-private authorship before exporting;
+- refuses export when another principal owns private resources in the selected workspace;
+- refuses workspace-mode export when authorship metadata or workspace scope columns are incomplete;
+- verifies authorship metadata for domain rows before including them;
+- preserves legacy single-owner export for databases that predate the workspace identity schema;
+- returns HTTP 403 without exposing record IDs or private content when the privacy policy blocks export.
+
+The regression tests verify that an Owner cannot export another member's private record and that the record's author can export their own private record. The red run reproduced both missing behaviors; the exact-head green run contains **356 passing tests**.
 
 ## Acceptance coverage now present
 
@@ -45,6 +57,7 @@ The current branch includes regression coverage for:
 - Owner/Admin/Editor/Reviewer/Viewer capability and role boundaries, Reviewer grants, inactive principals, suspended/revoked memberships, and already-issued session denial.
 - Explicit route/method policy coverage and a side-effect-free non-owner denial gate for every registered `/v1/*` route.
 - Workspace-attributed enrollment and membership audit events.
+- Workspace export refusal when private authorship cannot be established for the requesting principal.
 
 These are meaningful slices, not a complete proof for every resource operation and every matrix cell.
 
