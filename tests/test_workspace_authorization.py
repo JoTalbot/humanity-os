@@ -1224,6 +1224,27 @@ def test_owner_claim_routes_do_not_resolve_foreign_workspace_claims_or_assessmen
     })
     assert created.status_code == 201
     foreign_claim_id = created.json()["id"]
+    second_claim_response = client.post("/v1/claims", json={
+        "knowledge_id": source.json()["id"],
+        "statement": "A second proposition in the isolated workspace.",
+        "subject": "Another isolated subject",
+        "predicate": "has property",
+        "object": "another isolated value",
+        "scope": "foreign workspace only",
+        "polarity": "affirmed",
+        "modality": "asserted",
+        "temporal_scope": "2026",
+        "evidence_ids": ["foreign-evidence"],
+    })
+    assert second_claim_response.status_code == 201
+    second_claim_id = second_claim_response.json()["id"]
+    foreign_relation = client.post("/v1/claim-relations", json={
+        "source_claim_id": foreign_claim_id,
+        "target_claim_id": second_claim_id,
+        "relation": "supports",
+        "rationale": "A relation scoped to the isolated workspace.",
+    })
+    assert foreign_relation.status_code == 201
 
     client.headers["X-Humanity-Workspace"] = OWNER_WORKSPACE_ID
     assert client.get(f"/v1/claims/{foreign_claim_id}").status_code == 404
@@ -1244,4 +1265,15 @@ def test_owner_claim_routes_do_not_resolve_foreign_workspace_claims_or_assessmen
     assert client.get(
         f"/v1/claims/{foreign_claim_id}/assessments"
     ).status_code == 200
+    assert client.get("/v1/claim-relations").json() == []
+    foreign_relation_attempt = client.post("/v1/claim-relations", json={
+        "source_claim_id": foreign_claim_id,
+        "target_claim_id": second_claim_id,
+        "relation": "supports",
+        "rationale": "Cross-workspace relation must be rejected.",
+    })
+    assert foreign_relation_attempt.status_code == 404
+
+    client.headers["X-Humanity-Workspace"] = second_workspace
+    assert client.get("/v1/claim-relations").json()[0]["id"] == foreign_relation.json()["id"]
 
