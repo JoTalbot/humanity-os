@@ -572,6 +572,20 @@ def test_domain_store_reads_default_to_owner_workspace(tmp_path):
     ) is None
     assert knowledge.delete(second_record.id, workspace_id=None) is False
     assert [item.id for item in knowledge.export_all(workspace_id=None)] == [owner_record.id]
+    assert knowledge.get(second_record.id, workspace_id="workspace:second").id == second_record.id
+    assert [item.id for item in knowledge.list(workspace_id="workspace:second")] == [second_record.id]
+    assert [item.id for item in knowledge.export_all(workspace_id="workspace:second")] == [second_record.id]
+    updated_second = knowledge.update(
+        second_record.model_copy(update={"title": "Second knowledge updated"}),
+        workspace_id="workspace:second",
+    )
+    assert updated_second is not None
+    assert updated_second.title == "Second knowledge updated"
+    assert knowledge.list_revisions(
+        second_record.id, workspace_id="workspace:second"
+    )
+    assert knowledge.delete(second_record.id, workspace_id="workspace:second") is True
+    assert knowledge.get(second_record.id, workspace_id="workspace:second") is None
 
     documents = DocumentStore(database)
     owner_document = documents.create("owner.txt", "owner-only scope marker")
