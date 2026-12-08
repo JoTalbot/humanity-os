@@ -1,11 +1,14 @@
 import sqlite3
 
+import pytest
+
 from fastapi.testclient import TestClient
 
 from humanity_os.app import create_app
 from humanity_os.claim_assessments import ClaimAssessmentStore
 from humanity_os.evidence import EvidenceAssessmentStore
 from humanity_os.reasoning import ReasoningQuery
+from humanity_os.models import ClaimAssessment, EvidenceAssessment
 from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID
 
 
@@ -129,3 +132,97 @@ def test_private_assessments_and_reasoning_are_visible_only_to_source_author(tmp
         shared_run.id, workspace_id=OWNER_WORKSPACE_ID,
         principal_id=other_principal,
     ) is not None
+
+
+
+def test_private_derived_assessment_creation_requires_source_author_and_scope_is_explicit(tmp_path):
+    database = tmp_path / "private-derived-write-scope.sqlite3"
+    app = create_app(str(database), allow_unauthenticated_local=True)
+    client = TestClient(app, client=("127.0.0.1", 50601))
+
+    knowledge = client.post("/v1/knowledge", json={
+        "kind": "claim",
+        "title": "Author-only source",
+        "content": "Private source content.",
+        "visibility": "private",
+        "sources": [{"id": "source", "uri": "https://example.org/private"}],
+        "evidence": [{
+            "id": "evidence", "source_id": "source",
+            "relation": "supports", "excerpt": "Private excerpt.",
+        }],
+    })
+    assert knowledge.status_code == 201
+    claim = client.post("/v1/claims", json={
+        "knowledge_id": knowledge.json()["id"],
+        "statement": "Private proposition",
+        "evidence_ids": ["evidence"],
+    })
+    assert claim.status_code == 201
+
+    other_principal = "principal:not-the-source-author"
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO principals(id, kind, display_name, status, created_at)
+               VALUES (?, 'human', 'Not Author', 'active', '2026-12-08T00:00:00+00:00')""",
+            (other_principal,),
+        )
+
+    claims = ClaimAssessmentStore(database)
+    evidence = EvidenceAssessmentStore(database)
+    with pytest.raises(PermissionError):
+        claims.create(
+            ClaimAssessment(
+                claim_id=claim.json()["id"],
+                classification="hypothesis",
+                rationale="Attempt by a non-author.",
+                actor="owner",
+            ),
+            workspace_id=OWNER_WORKSPACE_ID,
+            actor_id=other_principal,
+        )
+    with pytest.raises(PermissionError):
+        evidence.create(
+            EvidenceAssessment(
+                knowledge_id=knowledge.json()["id"],
+                source_id="source",
+                evidence_id="evidence",
+                stance="supports",
+                status="assessed",
+                method="manual",
+                notes="Attempt by a non-author.",
+                actor="owner",
+            ),
+            workspace_id=OWNER_WORKSPACE_ID,
+            actor_id=other_principal,
+        )
+
+    # Permission failures must roll back the attempted rows and authorship metadata.
+    with sqlite3.connect(database) as connection:
+        assert connection.execute("SELECT COUNT(*) FROM claim_assessments").fetchone()[0] == 0
+        assert connection.execute("SELECT COUNT(*) FROM evidence_assessments").fetchone()[0] == 0
+        assert connection.execute(
+            """SELECT COUNT(*) FROM resource_authorship
+               WHERE resource_type IN ('claim_assessments', 'evidence_assessments')"""
+        ).fetchone()[0] == 0
+
+    # Neither an unknown workspace nor explicit None can broaden the read scope.
+    assert claims.list_for_claim(
+        claim.json()["id"], workspace_id="workspace:unknown",
+        principal_id=OWNER_PRINCIPAL_ID,
+    ) == []
+    assert claims.list_for_claim(
+        claim.json()["id"], workspace_id=None,
+        principal_id=OWNER_PRINCIPAL_ID,
+    ) == []
+    assert claims.latest_for_claims(
+        [claim.json()["id"]], workspace_id="workspace:unknown",
+        principal_id=OWNER_PRINCIPAL_ID,
+    ) == []
+    assert evidence.list_for_knowledge(
+        knowledge.json()["id"], workspace_id="workspace:unknown",
+        principal_id=OWNER_PRINCIPAL_ID,
+    ) == []
+    assert evidence.list_for_knowledge(
+        knowledge.json()["id"], workspace_id=None,
+        principal_id=OWNER_PRINCIPAL_ID,
+    ) == []
