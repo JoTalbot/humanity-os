@@ -1,13 +1,14 @@
 import sqlite3
 
-from humanity_os.auth import AuthStore
+from humanity_os.app import create_app
 from humanity_os.enrollment import EnrollmentStore
 from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID
 
 
 def test_enrollment_audit_events_are_scoped_to_their_workspace(tmp_path):
     database = tmp_path / "enrollment-audit-scope.sqlite3"
-    auth = AuthStore(database)
+    app = create_app(str(database))
+    auth = app.state.auth_store
     auth.set_owner_password("owner password long enough")
     enrollment = EnrollmentStore(database)
     workspace_id = "workspace:collaboration-audit"
