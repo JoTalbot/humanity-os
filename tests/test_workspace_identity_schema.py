@@ -636,6 +636,14 @@ def test_domain_store_reads_default_to_owner_workspace(tmp_path):
     second_memory = memories.approve(
         second_proposal["id"], workspace_id="workspace:second"
     )
+    second_proposal_extra = memories.create_proposal(
+        title="Second note page two", content="Second-workspace second page.",
+        rationale="Pagination isolation regression.",
+        workspace_id="workspace:second",
+    )
+    second_memory_extra = memories.approve(
+        second_proposal_extra["id"], workspace_id="workspace:second"
+    )
 
     assert memories.get_proposal(second_proposal["id"]) is None
     assert memories.get_proposal(second_proposal["id"], workspace_id=None) is None
@@ -652,6 +660,24 @@ def test_domain_store_reads_default_to_owner_workspace(tmp_path):
     assert memories.get_memory(
         second_memory["id"], workspace_id="workspace:second"
     )["id"] == second_memory["id"]
+    second_page_one = memories.list_proposals_page(
+        limit=1, workspace_id="workspace:second"
+    )
+    assert len(second_page_one["items"]) == 1
+    assert second_page_one["items"][0]["workspace_id"] == "workspace:second"
+    assert second_page_one["next_cursor"]
+    second_page_two = memories.list_proposals_page(
+        limit=1, cursor=second_page_one["next_cursor"],
+        workspace_id="workspace:second",
+    )
+    assert len(second_page_two["items"]) == 1
+    assert second_page_two["items"][0]["workspace_id"] == "workspace:second"
+    assert second_page_two["items"][0]["id"] != second_page_one["items"][0]["id"]
+    owner_page = memories.list_proposals_page(limit=10, workspace_id=None)
+    assert all(item["workspace_id"] == OWNER_WORKSPACE_ID for item in owner_page["items"])
+    assert memories.get_memory(
+        second_memory_extra["id"], workspace_id="workspace:second"
+    )["id"] == second_memory_extra["id"]
 
     runtime = AgentRuntimeStore(database)
     owner_run = runtime.start_run("research", "knowledge.search", "owner-digest")
