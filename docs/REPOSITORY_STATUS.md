@@ -226,3 +226,11 @@ This section is the live status for the current branch; earlier sections are his
 - Parameterized HTTP tests cover the non-owner API gate for Admin, Editor, Reviewer, and Viewer. Additional enrollment tests cover revoked membership and inactive inviter cases.
 - Code commit `3a3d223d5836155b31cf28cf3d5a98d7d5701ee1`; test commit `3cc4659c4269e139e8b0d5306e7244d24666fba5`; documentation head `0fd68d6d32ad89054c50d4a3c5963a37c613ad64`. Exact-head CI is tracked in the PR.
 - PR #40 remains open and unmerged. Non-owner `/v1/*` access remains denied until full resource/store isolation and route/status acceptance coverage pass.
+
+## 0.3c private-derived visibility hardening — 2026-12-08
+
+- Claim/evidence assessments inherit personal-private visibility from private source knowledge, and principal-aware list/latest reads filter those derived records for non-authors.
+- Reasoning runs containing private source knowledge are marked personal-private; retrieval is author-checked and reasoning propagates principal context into derived assessment reads.
+- Enrollment audit events now persist explicit workspace attribution; legacy audit schemas receive a compatibility workspace column defaulted to the local owner workspace.
+- Exact-head CI run [#48149505415](https://github.com/JoTalbot/humanity-os/actions/runs/48149505415) passed all 13 quality steps on `94943be7efefad3534b26fdeab34060ffb590d70`: **345 passed, 1 warning**, lint, JavaScript syntax, dependency audit, wheel/sdist build and verification, clean-wheel smoke test, and automated axe browser audit.
+- Workspace isolation acceptance remains incomplete and tracked in issue #42. Non-owner `/v1/*` data access remains fail-closed; no remote access or release boundary was enabled. PR #40 remains open and unmerged.
