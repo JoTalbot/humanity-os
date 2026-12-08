@@ -1074,3 +1074,53 @@ def test_admin_baseline_capabilities_are_explicitly_covered(tmp_path):
         assert authorizer.require_capability(
             "principal:admin-capabilities", OWNER_WORKSPACE_ID, capability
         ).role == "admin"
+
+
+def test_owner_api_routes_do_not_resolve_known_foreign_workspace_parent_or_children(tmp_path):
+    database = tmp_path / "foreign-nested-route-scope.sqlite3"
+    app = create_app(str(database))
+    second_workspace = "workspace:route-isolated"
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO workspaces(
+                   id, slug, name, kind, privacy_mode, created_by_principal_id, created_at
+               ) VALUES (?, 'route-isolated', 'Route Isolated', 'personal',
+                   'private', ?, '2026-12-08T00:00:00+00:00')""",
+            (second_workspace, OWNER_PRINCIPAL_ID),
+        )
+        connection.execute(
+            """INSERT INTO workspace_memberships(
+                   id, workspace_id, principal_id, role, status, created_at
+               ) VALUES ('membership:route-isolated', ?, ?, 'owner', 'active',
+                   '2026-12-08T00:00:00+00:00')""",
+            (second_workspace, OWNER_PRINCIPAL_ID),
+        )
+
+    foreign_record = KnowledgeRecord(
+        kind="claim", title="Foreign route record", content="Must not be resolved in owner scope"
+    )
+    app.state.knowledge_store.create(
+        foreign_record, workspace_id=second_workspace, actor_id=OWNER_PRINCIPAL_ID
+    )
+    foreign_document = app.state.document_store.create(
+        "foreign-route.txt", "Foreign document source body.",
+        workspace_id=second_workspace, actor_id=OWNER_PRINCIPAL_ID,
+    )
+    client, _ = _session_client(app, OWNER_PRINCIPAL_ID)
+
+    assert client.get(f"/v1/knowledge/{foreign_record.id}").status_code == 404
+    assert client.get(
+        f"/v1/knowledge/{foreign_record.id}/revisions"
+    ).status_code == 404
+    assert client.delete(f"/v1/knowledge/{foreign_record.id}").status_code == 404
+    assert client.get(f"/v1/documents/{foreign_document['id']}").status_code == 404
+    assert client.get(
+        f"/v1/documents/{foreign_document['id']}/source"
+    ).status_code == 404
+    assert app.state.knowledge_store.get(
+        foreign_record.id, workspace_id=second_workspace
+    ) is not None
+    assert app.state.document_store.get(
+        foreign_document["id"], workspace_id=second_workspace
+    ) is not None
+
