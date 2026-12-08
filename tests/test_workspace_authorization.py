@@ -1014,3 +1014,63 @@ def test_existing_session_loses_workspace_access_when_membership_is_suspended_or
         )
     revoked = client.get("/test/membership-session")
     assert revoked.status_code == 403
+
+
+@pytest.mark.parametrize("membership_status", ["suspended", "revoked"])
+def test_inactive_membership_cannot_resolve_workspace_even_with_valid_session(
+    tmp_path, membership_status
+):
+    database = tmp_path / f"membership-{membership_status}.sqlite3"
+    create_app(str(database))
+    principal_id = f"principal:{membership_status}"
+    _add_member(database, principal_id, "admin")
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            "UPDATE workspace_memberships SET status = ? WHERE principal_id = ?",
+            (membership_status, principal_id),
+        )
+
+    authorizer = WorkspaceAuthorizer(database)
+    with pytest.raises(WorkspaceAccessDenied, match="no active workspace membership"):
+        authorizer.resolve_workspace(principal_id, OWNER_WORKSPACE_ID)
+    with pytest.raises(WorkspaceAccessDenied):
+        authorizer.require_capability(
+            principal_id, OWNER_WORKSPACE_ID, "workspace:manage"
+        )
+
+
+def test_inactive_principal_cannot_use_membership_or_admin_capabilities(tmp_path):
+    database = tmp_path / "inactive-principal.sqlite3"
+    create_app(str(database))
+    principal_id = "principal:inactive-admin"
+    _add_member(database, principal_id, "admin")
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            "UPDATE principals SET status = 'inactive' WHERE id = ?",
+            (principal_id,),
+        )
+
+    authorizer = WorkspaceAuthorizer(database)
+    with pytest.raises(WorkspaceAccessDenied, match="missing or inactive"):
+        authorizer.resolve_workspace(principal_id, OWNER_WORKSPACE_ID)
+    with pytest.raises(WorkspaceAccessDenied):
+        authorizer.require_capability(
+            principal_id, OWNER_WORKSPACE_ID, "workspace:manage"
+        )
+
+
+def test_admin_baseline_capabilities_are_explicitly_covered(tmp_path):
+    database = tmp_path / "admin-capabilities.sqlite3"
+    create_app(str(database))
+    _add_member(database, "principal:admin-capabilities", "admin")
+    authorizer = WorkspaceAuthorizer(database)
+
+    for capability in (
+        "workspace:read", "workspace:manage", "members:manage",
+        "resources:read", "resources:create", "resources:update",
+        "resources:delete", "agents:invoke", "memory:approve",
+        "conflicts:resolve", "claims:assess", "evidence:review",
+    ):
+        assert authorizer.require_capability(
+            "principal:admin-capabilities", OWNER_WORKSPACE_ID, capability
+        ).role == "admin"
