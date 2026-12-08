@@ -1269,11 +1269,17 @@ def test_owner_claim_routes_do_not_resolve_foreign_workspace_claims_or_assessmen
     assert assessment.status_code == 404
 
     client.headers["X-Humanity-Workspace"] = second_workspace
+    client.headers["X-Humanity-Workspace"] = OWNER_WORKSPACE_ID
+    assert client.get("/v1/claim-relations").json() == []
+
+    client.headers["X-Humanity-Workspace"] = second_workspace
     assert client.get(f"/v1/claims/{foreign_claim_id}").status_code == 200
     assert client.get(
         f"/v1/claims/{foreign_claim_id}/assessments"
     ).status_code == 200
-    assert client.get("/v1/claim-relations").json() == []
+    assert client.get("/v1/claim-relations").json()[0]["id"] == foreign_relation.json()["id"]
+
+    client.headers["X-Humanity-Workspace"] = OWNER_WORKSPACE_ID
     foreign_relation_attempt = client.post("/v1/claim-relations", json={
         "source_claim_id": foreign_claim_id,
         "target_claim_id": second_claim_id,
@@ -1281,9 +1287,6 @@ def test_owner_claim_routes_do_not_resolve_foreign_workspace_claims_or_assessmen
         "rationale": "Cross-workspace relation must be rejected.",
     })
     assert foreign_relation_attempt.status_code == 404
-
-    client.headers["X-Humanity-Workspace"] = second_workspace
-    assert client.get("/v1/claim-relations").json()[0]["id"] == foreign_relation.json()["id"]
     restored_assessments = client.get(
         f"/v1/claims/{foreign_claim_id}/assessments"
     ).json()
