@@ -679,3 +679,78 @@ def test_document_delete_requires_explicit_memory_source_detachment_and_exports_
     ).json()["items"]
     assert any(event["event_type"] == "source_detached" for event in imported_events)
     assert imported_client.get(f"/v1/documents/{document['id']}").status_code == 404
+
+
+
+def test_document_search_context_and_source_reads_are_workspace_scoped(tmp_path):
+    import sqlite3
+
+    from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID
+
+    database = tmp_path / "document-workspace-isolation.sqlite3"
+    app = create_app(str(database))
+    store = app.state.document_store
+
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO workspaces(
+                   id, slug, name, kind, privacy_mode, created_by_principal_id, created_at
+               ) VALUES (
+                   'workspace:documents-second', 'documents-second', 'Documents second',
+                   'shared', 'workspace', ?, '2026-12-08T00:00:00+00:00'
+               )""",
+            (OWNER_PRINCIPAL_ID,),
+        )
+        connection.execute(
+            """INSERT INTO workspace_memberships(
+                   id, workspace_id, principal_id, role, status, created_at
+               ) VALUES (
+                   'membership:documents-second', 'workspace:documents-second',
+                   ?, 'owner', 'active', '2026-12-08T00:00:00+00:00'
+               )""",
+            (OWNER_PRINCIPAL_ID,),
+        )
+
+    document = store.create(
+        "private-research.txt",
+        "Orchid workspace isolation phrase must never leak.",
+        workspace_id="workspace:documents-second",
+        actor_id=OWNER_PRINCIPAL_ID,
+    )
+    chunk = document["chunks"][0]
+    query = "orchid isolation phrase"
+
+    assert store.list(workspace_id=OWNER_WORKSPACE_ID) == []
+    assert store.list(workspace_id=None) == []
+    assert store.get(document["id"], workspace_id=OWNER_WORKSPACE_ID) is None
+    assert store.get(document["id"], workspace_id=None) is None
+    assert store.search(query, workspace_id=OWNER_WORKSPACE_ID) == []
+    assert store.search(query, workspace_id=None) == []
+    assert store.prepare_context(
+        query, workspace_id=OWNER_WORKSPACE_ID
+    )["passages"] == []
+    assert store.prepare_context(query, workspace_id=None)["passages"] == []
+    assert store.get_source_chunk(
+        document["id"], chunk["id"], workspace_id=OWNER_WORKSPACE_ID
+    ) is None
+    assert store.get_source_chunk(
+        document["id"], chunk["id"], workspace_id=None
+    ) is None
+
+    second_scope = store.search(
+        query, workspace_id="workspace:documents-second"
+    )
+    assert len(second_scope) == 1
+    assert second_scope[0]["document_id"] == document["id"]
+    packet = store.prepare_context(
+        query, workspace_id="workspace:documents-second"
+    )
+    assert packet["passages"][0]["document_id"] == document["id"]
+    source = store.get_source_chunk(
+        document["id"], chunk["id"], workspace_id="workspace:documents-second"
+    )
+    assert source is not None
+    assert store.verify_source(
+        source, workspace_id="workspace:documents-second"
+    ) is True
+    assert store.verify_source(source, workspace_id=OWNER_WORKSPACE_ID) is False
