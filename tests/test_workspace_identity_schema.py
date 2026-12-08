@@ -589,6 +589,20 @@ def test_domain_store_reads_default_to_owner_workspace(tmp_path):
     assert documents.get_source_chunk(
         second_document["id"], second_document["chunks"][0]["id"]
     ) is None
+    second_chunk = documents.get_source_chunk(
+        second_document["id"], second_document["chunks"][0]["id"],
+        workspace_id="workspace:second",
+    )
+    assert second_chunk is not None
+    assert second_chunk["document_id"] == second_document["id"]
+    assert documents.verify_source(second_chunk, workspace_id="workspace:second")
+    assert not documents.verify_source(second_chunk, workspace_id=OWNER_WORKSPACE_ID)
+    assert [item["document_id"] for item in documents.search(
+        "second-workspace", workspace_id="workspace:second"
+    )] == [second_document["id"]]
+    assert "second-workspace" in documents.prepare_context(
+        "second-workspace", workspace_id="workspace:second"
+    )["context"]
     assert all(
         item["document_id"] != second_document["id"]
         for item in documents.search("second-workspace")
