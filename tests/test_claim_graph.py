@@ -4,6 +4,8 @@ import pytest
 from fastapi.testclient import TestClient as _TestClient
 
 from humanity_os.app import create_app as _create_app
+from humanity_os.claim_graph import ClaimGraphStore
+from humanity_os.models import ClaimNode, ClaimRelation
 from humanity_os.store import KnowledgeStore
 
 
@@ -228,3 +230,32 @@ def test_claim_dependency_cycles_are_rejected(tmp_path):
         "rationale": "Would create a dependency cycle.",
     })
     assert cycle.status_code == 422
+
+
+def test_claim_graph_store_rejects_cross_workspace_parents_and_edges(tmp_path):
+    database = tmp_path / "claim-graph-store-scope.sqlite3"
+    client = TestClient(create_app(str(database)))
+    record = _claim_record(client)
+    first = _create_claim(client, record["id"], "First scoped claim.").json()
+    second = _create_claim(client, record["id"], "Second scoped claim.").json()
+
+    graph = ClaimGraphStore(database)
+    foreign_workspace = "workspace:not-the-parent"
+    with pytest.raises(ValueError, match="same workspace"):
+        graph.create_claim(
+            ClaimNode.model_validate(first),
+            workspace_id=foreign_workspace,
+        )
+
+    relation = ClaimRelation(
+        source_claim_id=first["id"],
+        target_claim_id=second["id"],
+        relation="supports",
+        rationale="Both endpoints must be scoped to the relation workspace.",
+        actor="system",
+    )
+    with pytest.raises(ValueError, match="same workspace"):
+        graph.create_relation(relation, workspace_id=foreign_workspace)
+
+    assert client.get("/v1/claims").status_code == 200
+    assert client.get("/v1/claim-relations").json() == []
