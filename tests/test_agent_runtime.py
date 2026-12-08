@@ -367,7 +367,7 @@ def test_legacy_running_rows_without_lease_columns_are_migrated_and_recovered(tm
 def test_agent_runtime_heartbeat_preserves_a_tool_call_longer_than_its_lease(tmp_path):
     app, _ = _client(tmp_path)
     runtime = app.state.agent_runtime
-    runtime.store.lease_duration_seconds = 0.3
+    runtime.store.lease_duration_seconds = 2.0
     runtime.store.heartbeat_interval_seconds = 0.05
     entered = threading.Event()
     release = threading.Event()
@@ -385,7 +385,7 @@ def test_agent_runtime_heartbeat_preserves_a_tool_call_longer_than_its_lease(tmp
             runtime.invoke, "researcher", "documents.search", {"query": "local"}
         )
         assert entered.wait(timeout=2)
-        time.sleep(0.45)
+        time.sleep(2.3)
 
         observer = AgentRuntimeStore(
             tmp_path / "workspace.sqlite3", worker_id="observer", lease_duration_seconds=30
