@@ -953,7 +953,7 @@ class KnowledgeStore:
                     )
                 if table != "auth_audit_events":
                     resource_id_expression = (
-                        'r."record_id" || \' : \' || CAST(r."revision" AS TEXT)'
+                        'r."record_id" || \':\' || CAST(r."revision" AS TEXT)'
                         if table == "knowledge_revisions"
                         else 'r."document_id"'
                         if table == "document_sources"
