@@ -1343,6 +1343,19 @@ def test_knowledge_private_authorship_is_not_overridden_by_workspace_owner(tmp_p
     assert authored is not None
     assert authored.content == "Only its author may read or change this."
 
+    # Revision history inherits the same personal-private authorship boundary.
+    assert store.list_revisions(
+        private_record.id,
+        workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=OWNER_PRINCIPAL_ID,
+    ) == []
+    author_revisions = store.list_revisions(
+        private_record.id,
+        workspace_id=OWNER_WORKSPACE_ID,
+        principal_id="principal:private-author",
+    )
+    assert [item.revision for item in author_revisions] == [1]
+
 
 def test_knowledge_search_and_cursor_pages_never_cross_workspace(tmp_path):
     database = tmp_path / "knowledge-cursor-scope.sqlite3"
@@ -1390,5 +1403,16 @@ def test_knowledge_search_and_cursor_pages_never_cross_workspace(tmp_path):
         item.id for item in local_records
     }
     assert not ({item.id for item in first_page + next_page} & {
+        item.id for item in foreign_records
+    })
+
+    # Even a cursor anchored to a foreign row cannot return foreign payloads.
+    foreign_cursor = store.encode_cursor(foreign_records[0])
+    cursor_page = store.list(
+        limit=10,
+        cursor=foreign_cursor,
+        workspace_id=OWNER_WORKSPACE_ID,
+    )
+    assert not ({item.id for item in cursor_page} & {
         item.id for item in foreign_records
     })
