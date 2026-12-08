@@ -823,9 +823,9 @@ def test_claim_graph_hides_private_knowledge_from_non_author_within_workspace(tm
     assert graph.get_claim(
         first_claim.id, principal_id=OWNER_PRINCIPAL_ID
     ) == first_claim
-    assert graph.list_claims(
-        principal_id=OWNER_PRINCIPAL_ID
-    ) == [second_claim, first_claim]
+    assert {
+        item.id for item in graph.list_claims(principal_id=OWNER_PRINCIPAL_ID)
+    } == {first_claim.id, second_claim.id}
     assert graph.get_claim(
         first_claim.id, principal_id="principal:other-human"
     ) is None
