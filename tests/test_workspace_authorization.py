@@ -1293,3 +1293,102 @@ def test_owner_claim_routes_do_not_resolve_foreign_workspace_claims_or_assessmen
     ).json()
     assert [item["id"] for item in restored_assessments] == [foreign_assessment.json()["id"]]
 
+
+
+def test_knowledge_private_authorship_is_not_overridden_by_workspace_owner(tmp_path):
+    database = tmp_path / "owner-private-authorship.sqlite3"
+    app = create_app(str(database))
+    store = app.state.knowledge_store
+    _add_member(database, "principal:private-author", "editor")
+    private_record = KnowledgeRecord(
+        kind="observation",
+        title="Member private note",
+        content="Only its author may read or change this.",
+        visibility="private",
+    )
+    store.create(
+        private_record,
+        workspace_id=OWNER_WORKSPACE_ID,
+        actor_id="principal:private-author",
+    )
+
+    # Workspace ownership and administrative authority do not override authorship.
+    assert store.get(
+        private_record.id,
+        workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=OWNER_PRINCIPAL_ID,
+    ) is None
+    assert private_record.id not in {
+        item.id for item in store.list(
+            workspace_id=OWNER_WORKSPACE_ID,
+            principal_id=OWNER_PRINCIPAL_ID,
+        )
+    }
+    assert store.update(
+        private_record.model_copy(update={"content": "Owner must not change this"}),
+        workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=OWNER_PRINCIPAL_ID,
+    ) is None
+    assert store.delete(
+        private_record.id,
+        workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=OWNER_PRINCIPAL_ID,
+    ) is False
+
+    authored = store.get(
+        private_record.id,
+        workspace_id=OWNER_WORKSPACE_ID,
+        principal_id="principal:private-author",
+    )
+    assert authored is not None
+    assert authored.content == "Only its author may read or change this."
+
+
+def test_knowledge_search_and_cursor_pages_never_cross_workspace(tmp_path):
+    database = tmp_path / "knowledge-cursor-scope.sqlite3"
+    app = create_app(str(database))
+    store = app.state.knowledge_store
+    _add_owner_workspace(database)
+
+    local_records = [
+        KnowledgeRecord(
+            kind="observation",
+            title=f"Local cursor marker {index}",
+            content="shared-pagination-sentinel",
+        )
+        for index in range(2)
+    ]
+    foreign_records = [
+        KnowledgeRecord(
+            kind="observation",
+            title=f"Foreign cursor marker {index}",
+            content="shared-pagination-sentinel",
+        )
+        for index in range(2)
+    ]
+    for record in local_records:
+        store.create(record, workspace_id=OWNER_WORKSPACE_ID)
+    for record in foreign_records:
+        store.create(record, workspace_id="workspace:isolated")
+
+    local_matches = store.list(
+        limit=10,
+        query="shared-pagination-sentinel",
+        workspace_id=OWNER_WORKSPACE_ID,
+    )
+    assert {item.id for item in local_matches} == {
+        item.id for item in local_records
+    }
+    first_page = store.list(limit=1, workspace_id=OWNER_WORKSPACE_ID)
+    assert len(first_page) == 1
+    next_page = store.list(
+        limit=10,
+        cursor=store.encode_cursor(first_page[0]),
+        workspace_id=OWNER_WORKSPACE_ID,
+    )
+    assert {item.id for item in first_page + next_page} == {
+        item.id for item in local_records
+    }
+    assert not ({item.id for item in first_page + next_page} & {
+        item.id for item in foreign_records
+    })
