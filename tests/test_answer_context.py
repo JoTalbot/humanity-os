@@ -135,7 +135,7 @@ def test_answer_context_api_is_authenticated_and_does_not_call_model_gateway(tmp
 def test_answer_context_manifest_is_workspace_scoped(tmp_path):
     import sqlite3
 
-    from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID
+    from humanity_os.schema import OWNER_PRINCIPAL_ID
 
     database = tmp_path / "answer-context-workspace.sqlite3"
     app = create_app(str(database))
