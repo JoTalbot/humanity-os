@@ -129,3 +129,58 @@ def test_answer_context_api_is_authenticated_and_does_not_call_model_gateway(tmp
         "/v1/answers/context",
         json={"query": "source evidence", "unknown": True},
     ).status_code == 422
+
+
+
+def test_answer_context_manifest_is_workspace_scoped(tmp_path):
+    import sqlite3
+
+    from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID
+
+    database = tmp_path / "answer-context-workspace.sqlite3"
+    app = create_app(str(database))
+    store = app.state.document_store
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO workspaces(
+                   id, slug, name, kind, privacy_mode, created_by_principal_id, created_at
+               ) VALUES (
+                   'workspace:answer-context-second', 'answer-context-second',
+                   'Answer context second', 'shared', 'workspace', ?,
+                   '2026-12-08T00:00:00+00:00'
+               )""",
+            (OWNER_PRINCIPAL_ID,),
+        )
+        connection.execute(
+            """INSERT INTO workspace_memberships(
+                   id, workspace_id, principal_id, role, status, created_at
+               ) VALUES (
+                   'membership:answer-context-second',
+                   'workspace:answer-context-second', ?, 'owner', 'active',
+                   '2026-12-08T00:00:00+00:00'
+               )""",
+            (OWNER_PRINCIPAL_ID,),
+        )
+
+    document = store.create(
+        "private-context.txt",
+        "Cobalt answer context must remain inside its workspace.",
+        workspace_id="workspace:answer-context-second",
+        actor_id=OWNER_PRINCIPAL_ID,
+    )
+    builder = AnswerContextBuilder(store)
+    request = AnswerContextRequest(query="cobalt answer context")
+
+    owner_default = builder.build(request)
+    owner_explicit_none = builder.build(request, workspace_id=None)
+    second_workspace = builder.build(
+        request, workspace_id="workspace:answer-context-second"
+    )
+
+    assert owner_default.sources == []
+    assert owner_explicit_none.sources == []
+    assert owner_default.manifest_sha256 == owner_explicit_none.manifest_sha256
+    assert len(second_workspace.sources) == 1
+    assert second_workspace.sources[0].document_id == document["id"]
+    assert second_workspace.sources[0].excerpt.startswith("Cobalt answer context")
+    assert second_workspace.manifest_sha256 != owner_default.manifest_sha256
