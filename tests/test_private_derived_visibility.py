@@ -1,0 +1,131 @@
+import sqlite3
+
+from fastapi.testclient import TestClient
+
+from humanity_os.app import create_app
+from humanity_os.claim_assessments import ClaimAssessmentStore
+from humanity_os.evidence import EvidenceAssessmentStore
+from humanity_os.reasoning import ReasoningQuery
+from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID
+
+
+def test_private_assessments_and_reasoning_are_visible_only_to_source_author(tmp_path):
+    database = tmp_path / "private-derived-visibility.sqlite3"
+    app = create_app(str(database), allow_unauthenticated_local=True)
+    client = TestClient(app, client=("127.0.0.1", 50600))
+
+    def create_record(title, visibility):
+        response = client.post("/v1/knowledge", json={
+            "kind": "claim",
+            "title": title,
+            "content": "A proposition with a source and declared evidence.",
+            "visibility": visibility,
+            "sources": [{"id": "source", "uri": f"https://example.org/{title.lower().replace(' ', '-')}"}],
+            "evidence": [{
+                "id": "evidence", "source_id": "source",
+                "relation": "supports", "excerpt": "A bounded source excerpt.",
+            }],
+        })
+        assert response.status_code == 201
+        claim = client.post("/v1/claims", json={
+            "knowledge_id": response.json()["id"],
+            "statement": title,
+            "evidence_ids": ["evidence"],
+        })
+        assert claim.status_code == 201
+        return response.json(), claim.json()
+
+    private_record, private_claim = create_record("Private proposition", "private")
+    shared_record, shared_claim = create_record("Shared proposition", "shared")
+
+    for record, claim in ((private_record, private_claim), (shared_record, shared_claim)):
+        claim_assessment = client.post(
+            f"/v1/claims/{claim['id']}/assessments",
+            json={"classification": "hypothesis", "rationale": "Assessment for visibility testing."},
+        )
+        assert claim_assessment.status_code == 201
+        evidence_assessment = client.post("/v1/evidence-assessments", json={
+            "knowledge_id": record["id"],
+            "source_id": "source",
+            "evidence_id": "evidence",
+            "stance": "supports",
+            "status": "assessed",
+            "method": "manual",
+            "notes": "Assessment for visibility testing.",
+        })
+        assert evidence_assessment.status_code == 201
+
+    other_principal = "principal:derived-visibility-reader"
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO principals(id, kind, display_name, status, created_at)
+               VALUES (?, 'human', 'Second Reader', 'active', '2026-12-08T00:00:00+00:00')""",
+            (other_principal,),
+        )
+        connection.execute(
+            """INSERT INTO workspace_memberships(
+                   id, workspace_id, principal_id, role, status, created_at
+               ) VALUES ('membership:derived-visibility-reader', ?, ?, 'viewer', 'active',
+                         '2026-12-08T00:00:00+00:00')""",
+            (OWNER_WORKSPACE_ID, other_principal),
+        )
+
+    claim_store = ClaimAssessmentStore(database)
+    evidence_store = EvidenceAssessmentStore(database)
+    assert len(claim_store.list_for_claim(
+        private_claim["id"], workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=OWNER_PRINCIPAL_ID,
+    )) == 1
+    assert claim_store.list_for_claim(
+        private_claim["id"], workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=other_principal,
+    ) == []
+    assert claim_store.latest_for_claims(
+        [private_claim["id"]], workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=other_principal,
+    ) == []
+    assert len(claim_store.latest_for_claims(
+        [shared_claim["id"]], workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=other_principal,
+    )) == 1
+
+    assert len(evidence_store.list_for_knowledge(
+        private_record["id"], workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=OWNER_PRINCIPAL_ID,
+    )) == 1
+    assert evidence_store.list_for_knowledge(
+        private_record["id"], workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=other_principal,
+    ) == []
+    assert evidence_store.latest_for_knowledge(
+        private_record["id"], workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=other_principal,
+    ) == []
+    assert len(evidence_store.latest_for_knowledge(
+        shared_record["id"], workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=other_principal,
+    )) == 1
+
+    engine = app.state.reasoning_engine
+    private_run = engine.run(
+        ReasoningQuery(query="Private source", root_claim_id=private_claim["id"]),
+        actor="owner", workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=OWNER_PRINCIPAL_ID,
+    )
+    shared_run = engine.run(
+        ReasoningQuery(query="Shared source", root_claim_id=shared_claim["id"]),
+        actor="owner", workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=OWNER_PRINCIPAL_ID,
+    )
+    assert engine.get(
+        private_run.id, workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=OWNER_PRINCIPAL_ID,
+    ) is not None
+    assert engine.get(
+        private_run.id, workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=other_principal,
+    ) is None
+    assert engine.get(
+        shared_run.id, workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=other_principal,
+    ) is not None
