@@ -52,6 +52,23 @@ class ClaimAssessmentStore:
         actor_id: str | None = OWNER_PRINCIPAL_ID,
     ) -> ClaimAssessment:
         with self._connect() as connection:
+            parent = connection.execute(
+                """SELECT k.visibility, a.actor_id AS author_id
+                   FROM claims c
+                   JOIN knowledge k ON k.id = c.knowledge_id
+                   LEFT JOIN resource_authorship a
+                     ON a.resource_type = 'knowledge' AND a.resource_id = k.id
+                    AND a.workspace_id = k.workspace_id
+                   WHERE c.id = ? AND c.workspace_id = ? AND k.workspace_id = ?""",
+                (assessment.claim_id, workspace_id, workspace_id),
+            ).fetchone()
+            private_parent = parent is not None and parent["visibility"] == "private"
+            if parent is None:
+                raise ValueError("Claim must belong to the same workspace as its assessment")
+            if private_parent and (
+                actor_id is None or parent["author_id"] != actor_id
+            ):
+                raise PermissionError("Private knowledge assessments are visible only to their author")
             connection.execute(
                 """INSERT INTO claim_assessments(
                        id, claim_id, assessed_at, payload, workspace_id
@@ -64,21 +81,6 @@ class ClaimAssessmentStore:
                     workspace_id,
                 ),
             )
-            parent = connection.execute(
-                """SELECT k.visibility, a.actor_id AS author_id
-                   FROM claims c
-                   JOIN knowledge k ON k.id = c.knowledge_id
-                   LEFT JOIN resource_authorship a
-                     ON a.resource_type = 'knowledge' AND a.resource_id = k.id
-                    AND a.workspace_id = k.workspace_id
-                   WHERE c.id = ? AND c.workspace_id = ? AND k.workspace_id = ?""",
-                (assessment.claim_id, workspace_id, workspace_id),
-            ).fetchone()
-            private_parent = parent is not None and parent["visibility"] == "private"
-            if private_parent and (
-                actor_id is None or parent["author_id"] != actor_id
-            ):
-                raise PermissionError("Private knowledge assessments are visible only to their author")
             record_resource_authorship(
                 connection, resource_type="claim_assessments", resource_id=assessment.id,
                 workspace_id=workspace_id,
