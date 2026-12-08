@@ -873,7 +873,12 @@ class KnowledgeStore:
         return [DecisionRecord.model_validate_json(row["payload"]) for row in rows]
 
 
-    def export_workspace(self, workspace_id: str | None = None) -> dict:
+    def export_workspace(
+        self,
+        workspace_id: str | None = None,
+        *,
+        principal_id: str | None = OWNER_PRINCIPAL_ID,
+    ) -> dict:
         """Return a versioned portable export of one workspace.
 
         Omitting ``workspace_id`` preserves the legacy owner-only export guard;
@@ -911,6 +916,29 @@ class KnowledgeStore:
                     "SELECT name FROM sqlite_master WHERE type = 'table'"
                 ).fetchall()
             }
+            if "resource_authorship" not in available:
+                raise PermissionError(
+                    "Workspace export requires complete resource authorship metadata"
+                )
+            private_authorship = connection.execute(
+                """SELECT resource_type FROM resource_authorship
+                   WHERE workspace_id = ? AND visibility = 'personal_private'
+                     AND (
+                         (actor_kind IN ('human', 'service') AND actor_id IS NOT ?)
+                         OR (
+                             actor_kind = 'system'
+                             AND resource_type NOT IN (
+                                 'knowledge_revisions', 'memory_events', 'agent_events'
+                             )
+                         )
+                     )
+                   LIMIT 1""",
+                (selected_workspace, principal_id),
+            ).fetchone()
+            if private_authorship is not None:
+                raise PermissionError(
+                    "Workspace export contains personal-private resources not visible to the requester"
+                )
             for table, columns in table_columns.items():
                 if table not in available:
                     exported[table] = []
@@ -919,6 +947,33 @@ class KnowledgeStore:
                     row["name"]
                     for row in connection.execute(f'PRAGMA table_info("{table}")').fetchall()
                 }
+                if "workspace_id" not in actual_columns:
+                    raise PermissionError(
+                        f"Workspace export cannot verify the scope of {table}"
+                    )
+                if table != "auth_audit_events":
+                    resource_id_expression = (
+                        'r."record_id" || \' : \' || CAST(r."revision" AS TEXT)'
+                        if table == "knowledge_revisions"
+                        else 'r."document_id"'
+                        if table == "document_sources"
+                        else 'r."id"'
+                    )
+                    missing_authorship = connection.execute(
+                        f'''SELECT 1
+                            FROM "{table}" AS r
+                            LEFT JOIN resource_authorship AS a
+                              ON a.resource_type = ?
+                             AND a.resource_id = {resource_id_expression}
+                             AND a.workspace_id = r.workspace_id
+                            WHERE r.workspace_id = ? AND a.resource_id IS NULL
+                            LIMIT 1''',
+                        (table, selected_workspace),
+                    ).fetchone()
+                    if missing_authorship is not None:
+                        raise PermissionError(
+                            "Workspace export cannot verify resource authorship"
+                        )
                 operational_columns = (
                     {"worker_id", "lease_expires_at"} if table == "agent_runs" else set()
                 )
