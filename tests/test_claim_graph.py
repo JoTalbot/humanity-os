@@ -241,10 +241,16 @@ def test_claim_graph_store_rejects_cross_workspace_parents_and_edges(tmp_path):
 
     graph = ClaimGraphStore(database)
     foreign_workspace = "workspace:not-the-parent"
+    claim_node = ClaimNode.model_validate(first)
     with pytest.raises(ValueError, match="same workspace"):
         graph.create_claim(
-            ClaimNode.model_validate(first),
+            claim_node.model_copy(update={"id": "foreign-workspace-claim"}),
             workspace_id=foreign_workspace,
+        )
+    with pytest.raises(PermissionError, match="only to their author"):
+        graph.create_claim(
+            claim_node.model_copy(update={"id": "foreign-author-claim"}),
+            actor_id="principal:not-the-author",
         )
 
     relation = ClaimRelation(
