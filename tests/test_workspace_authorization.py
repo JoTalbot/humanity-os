@@ -1124,3 +1124,18 @@ def test_owner_api_routes_do_not_resolve_known_foreign_workspace_parent_or_child
         foreign_document["id"], workspace_id=second_workspace
     ) is not None
 
+    owner_record = KnowledgeRecord(
+        kind="claim", title="Owner export record", content="Owner export marker"
+    )
+    app.state.knowledge_store.create(
+        owner_record, workspace_id=OWNER_WORKSPACE_ID, actor_id=OWNER_PRINCIPAL_ID
+    )
+    owner_export = client.get("/v1/knowledge/export")
+    assert owner_export.status_code == 200
+    assert [item["id"] for item in owner_export.json()["items"]] == [owner_record.id]
+    second_export = client.get(
+        "/v1/knowledge/export", headers={"X-Humanity-Workspace": second_workspace}
+    )
+    assert second_export.status_code == 200
+    assert [item["id"] for item in second_export.json()["items"]] == [foreign_record.id]
+
