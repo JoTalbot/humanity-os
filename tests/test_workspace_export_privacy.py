@@ -4,7 +4,7 @@ from fastapi.testclient import TestClient
 
 from humanity_os.app import create_app
 from humanity_os.models import KnowledgeRecord
-from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID
+from humanity_os.schema import OWNER_WORKSPACE_ID
 from humanity_os.store import KnowledgeStore
 
 
