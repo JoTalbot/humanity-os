@@ -1031,7 +1031,7 @@ def test_inactive_membership_cannot_resolve_workspace_even_with_valid_session(
         )
 
     authorizer = WorkspaceAuthorizer(database)
-    with pytest.raises(WorkspaceAccessDenied, match="no active workspace membership"):
+    with pytest.raises(WorkspaceAccessDenied, match="No active membership"):
         authorizer.resolve_workspace(principal_id, OWNER_WORKSPACE_ID)
     with pytest.raises(WorkspaceAccessDenied):
         authorizer.require_capability(
@@ -1039,14 +1039,14 @@ def test_inactive_membership_cannot_resolve_workspace_even_with_valid_session(
         )
 
 
-def test_inactive_principal_cannot_use_membership_or_admin_capabilities(tmp_path):
+def test_suspended_principal_cannot_use_membership_or_admin_capabilities(tmp_path):
     database = tmp_path / "inactive-principal.sqlite3"
     create_app(str(database))
     principal_id = "principal:inactive-admin"
     _add_member(database, principal_id, "admin")
     with sqlite3.connect(database) as connection:
         connection.execute(
-            "UPDATE principals SET status = 'inactive' WHERE id = ?",
+            "UPDATE principals SET status = 'suspended' WHERE id = ?",
             (principal_id,),
         )
 
