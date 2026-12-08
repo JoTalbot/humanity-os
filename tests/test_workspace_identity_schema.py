@@ -646,6 +646,12 @@ def test_domain_store_reads_default_to_owner_workspace(tmp_path):
     assert memories.list_memories() == []
     assert memories.list_events(proposal_id=second_proposal["id"]) == []
     assert memories.list_events(proposal_id=second_proposal["id"], workspace_id=None) == []
+    assert memories.list_events(
+        proposal_id=second_proposal["id"], workspace_id="workspace:second"
+    )
+    assert memories.get_memory(
+        second_memory["id"], workspace_id="workspace:second"
+    )["id"] == second_memory["id"]
 
     runtime = AgentRuntimeStore(database)
     owner_run = runtime.start_run("research", "knowledge.search", "owner-digest")
@@ -657,6 +663,12 @@ def test_domain_store_reads_default_to_owner_workspace(tmp_path):
     assert [item["id"] for item in runtime.list_runs(workspace_id=None)] == [owner_run]
     assert runtime.list_events(run_id=second_run) == []
     assert runtime.list_events(run_id=second_run, workspace_id=None) == []
+    assert runtime.list_events(
+        run_id=second_run, workspace_id="workspace:second"
+    )
+    assert runtime.get_run(
+        second_run, workspace_id="workspace:second"
+    )["id"] == second_run
 
 
 
