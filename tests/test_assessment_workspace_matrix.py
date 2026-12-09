@@ -102,11 +102,20 @@ def test_claim_and_evidence_assessment_stores_respect_explicit_workspace_scope(t
     assert claims.latest_for_claims(
         [claim_id], workspace_id="workspace:unknown", principal_id=OWNER_PRINCIPAL_ID
     ) == []
+    assert claims.latest_for_claims(
+        [claim_id], workspace_id=None, principal_id=OWNER_PRINCIPAL_ID
+    ) == []
     assert evidence.list_for_knowledge(
         knowledge_id, workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID
     ) == []
     assert evidence.latest_for_knowledge(
         knowledge_id, workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID
+    ) == []
+    assert evidence.latest_for_knowledge(
+        knowledge_id, workspace_id=None, principal_id=OWNER_PRINCIPAL_ID
+    ) == []
+    assert evidence.latest_for_knowledge(
+        knowledge_id, workspace_id="workspace:unknown", principal_id=OWNER_PRINCIPAL_ID
     ) == []
     assert evidence.list_for_knowledge(
         knowledge_id, workspace_id=None, principal_id=OWNER_PRINCIPAL_ID
