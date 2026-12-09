@@ -719,3 +719,56 @@ def test_agent_document_tools_always_pass_selected_workspace(tmp_path):
         "search": "workspace:isolated",
         "context": "workspace:isolated",
     }
+
+
+def test_document_agent_tools_preserve_initiating_principal_for_private_sources(tmp_path):
+    database = tmp_path / "agent-private-document-scope.sqlite3"
+    app, _ = _client(tmp_path)
+    store = app.state.document_store
+    private_document = store.create(
+        "owner-private-agent.txt",
+        "Helium private agent context belongs only to the owner.",
+        actor_id=OWNER_PRINCIPAL_ID,
+        actor_kind="human",
+    )
+    other_principal = "principal:agent-not-document-author"
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO principals(id, kind, display_name, status, created_at)
+               VALUES (?, 'human', 'Agent Reader', 'active', '2026-12-09T00:00:00+00:00')""",
+            (other_principal,),
+        )
+        connection.execute(
+            """INSERT INTO workspace_memberships(
+                   id, workspace_id, principal_id, role, status, created_at
+               ) VALUES (?, 'workspace:local-owner', ?, 'editor', 'active',
+                   '2026-12-09T00:00:00+00:00')""",
+            ("membership:" + other_principal, other_principal),
+        )
+
+    runtime = app.state.agent_runtime
+    search = runtime.invoke(
+        "researcher",
+        "documents.search",
+        {"query": "helium private"},
+        workspace_id="workspace:local-owner",
+        principal_id=other_principal,
+    )
+    context = runtime.invoke(
+        "researcher",
+        "documents.context",
+        {"query": "helium private", "passage_limit": 5, "max_context_chars": 8_000},
+        workspace_id="workspace:local-owner",
+        principal_id=other_principal,
+    )
+
+    assert search["result"] == []
+    assert context["result"]["passages"] == []
+    owner_search = runtime.invoke(
+        "researcher",
+        "documents.search",
+        {"query": "helium private"},
+        workspace_id="workspace:local-owner",
+        principal_id=OWNER_PRINCIPAL_ID,
+    )
+    assert owner_search["result"][0]["document_id"] == private_document["id"]
