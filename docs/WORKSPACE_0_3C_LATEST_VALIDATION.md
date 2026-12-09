@@ -86,3 +86,12 @@ Any failure must be fixed while the non-owner API gate remains closed. Passing t
 - PR #40 remains open and unmerged; no merge is authorized by this validation note.
 - No public release, remote hosting, federation, public registration, or deployment is authorized.
 - Independent security review and manual WCAG 2.2 AA acceptance remain deferred.
+## Enrollment audit attribution and suspended-session regression — 2026-12-09
+
+- PR head: `c953c8dc36475e049445f7ca6f7b713a5720472a`; PR integration merge ref tested by Actions: `fd882396c2abc9893a33a3d5236737270fa6b3e8` (PR #40 against `main` at `d0057ccf83a1ea3d7c641bdbfadd5c381a952804`).
+- GitHub Actions run [#48226719798](https://github.com/JoTalbot/humanity-os/actions/runs/48226719798) completed successfully: all 13 quality steps passed; **359 pytest tests passed, 1 existing Starlette/httpx TestClient deprecation warning**.
+- Ruff, workspace JavaScript syntax, dependency vulnerability audit, wheel/source distribution build, distribution verification, clean-wheel install and packaged-app smoke test all passed. The audit reported no known vulnerabilities in audited dependencies; the local `humanity-os` package is unpublished on PyPI and is not audited as a PyPI dependency.
+- Automated axe-core WCAG 2.2 A/AA scans passed across login and primary workspace tabs with no violations. Two checks remain incomplete (`aria-prohibited-attr` on Notes and Memory Review); this is not manual WCAG certification.
+- The run includes the regression asserting that a session issued before principal suspension is rejected with HTTP 401 and cannot mutate data, plus enrollment-audit workspace attribution coverage for invitation create/accept/revoke, reviewer grant/revoke, and membership changes. The latter verifies events appear only in the selected workspace audit listing and are not misattributed to `workspace:local-owner`.
+- This validation closes the enrollment audit attribution finding and confirms the current PR integration candidate is green. It does **not** complete issue #42: full operation-by-operation scope combinations, all nested-resource families, import variants, background/cache/citation propagation, and the exhaustive role/status matrix remain open.
+- Non-owner `/v1/*` access remains fail-closed; loopback-only remains enforced. PR #40 remains open and unmerged; `main` is unchanged. No public release, remote hosting, federation, registration, or deployment is authorized.
