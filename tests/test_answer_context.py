@@ -184,3 +184,41 @@ def test_answer_context_manifest_is_workspace_scoped(tmp_path):
     assert second_workspace.sources[0].document_id == document["id"]
     assert second_workspace.sources[0].excerpt.startswith("Cobalt answer context")
     assert second_workspace.manifest_sha256 != owner_default.manifest_sha256
+
+
+def test_answer_context_filters_private_documents_by_initiating_principal(tmp_path):
+    import sqlite3
+
+    from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID
+
+    database = tmp_path / "answer-context-private-author.sqlite3"
+    app = create_app(str(database))
+    store = app.state.document_store
+    private_document = store.create(
+        "owner-private.txt",
+        "Helium private context belongs only to its author.",
+        workspace_id=OWNER_WORKSPACE_ID,
+        actor_id=OWNER_PRINCIPAL_ID,
+        actor_kind="human",
+    )
+    other_principal = "principal:answer-context-not-author"
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO principals(id, kind, display_name, status, created_at)
+               VALUES (?, 'human', 'Other Reader', 'active', '2026-12-09T00:00:00+00:00')""",
+            (other_principal,),
+        )
+
+    builder = AnswerContextBuilder(store)
+    request = AnswerContextRequest(query="helium private context")
+
+    owner_result = builder.build(
+        request, workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID
+    )
+    other_result = builder.build(
+        request, workspace_id=OWNER_WORKSPACE_ID, principal_id=other_principal
+    )
+
+    assert [source.document_id for source in owner_result.sources] == [private_document["id"]]
+    assert other_result.sources == []
+    assert other_result.context_characters == 0
