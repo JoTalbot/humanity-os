@@ -772,3 +772,52 @@ def test_document_agent_tools_preserve_initiating_principal_for_private_sources(
         principal_id=OWNER_PRINCIPAL_ID,
     )
     assert owner_search["result"][0]["document_id"] == private_document["id"]
+
+def test_agent_run_and_event_lists_enforce_personal_private_authorship(tmp_path):
+    database = tmp_path / "private-agent-history.sqlite3"
+    app = create_app(str(database), allow_unauthenticated_local=True)
+    store = app.state.agent_runtime.store
+    other_principal = "principal:agent-history-reader"
+    now = datetime.now(UTC).isoformat()
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO principals(id, kind, display_name, status, created_at)
+               VALUES (?, 'human', 'History Reader', 'active', ?)""",
+            (other_principal, now),
+        )
+        connection.execute(
+            """INSERT INTO workspace_memberships(
+                   id, workspace_id, principal_id, role, status, created_at
+               ) VALUES (?, 'workspace:local-owner', ?, 'editor', 'active', ?)""",
+            ("membership:" + other_principal, other_principal, now),
+        )
+
+    owner_run = store.start_run(
+        "researcher", "documents.search", "a" * 64,
+        workspace_id="workspace:local-owner", principal_id=OWNER_PRINCIPAL_ID,
+    )
+    member_run = store.start_run(
+        "researcher", "documents.search", "b" * 64,
+        workspace_id="workspace:local-owner", principal_id=other_principal,
+    )
+
+    assert {row["id"] for row in store.list_runs(
+        workspace_id="workspace:local-owner", principal_id=OWNER_PRINCIPAL_ID,
+    )} == {owner_run, member_run}
+    assert {row["id"] for row in store.list_runs(
+        workspace_id="workspace:local-owner", principal_id=other_principal,
+    )} == {member_run}
+    assert {row["run_id"] for row in store.list_events(
+        workspace_id="workspace:local-owner", principal_id=OWNER_PRINCIPAL_ID,
+    )} == {owner_run, member_run}
+    assert {row["run_id"] for row in store.list_events(
+        workspace_id="workspace:local-owner", principal_id=other_principal,
+    )} == {member_run}
+
+    assert store.list_runs(
+        workspace_id="workspace:local-owner", principal_id=None,
+    ) == []
+    assert store.list_events(
+        workspace_id="workspace:local-owner", principal_id=None,
+    ) == []
+
