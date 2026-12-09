@@ -333,6 +333,15 @@ class DocumentStore:
             workspace_id = OWNER_WORKSPACE_ID if workspace_id is None else workspace_id
             source_sql += " AND workspace_id = ?"
             source_params.append(workspace_id)
+            if has_authorship:
+                source_sql += """ AND EXISTS (
+                    SELECT 1 FROM resource_authorship a
+                    WHERE a.resource_type = 'document_sources' AND a.resource_id = document_sources.document_id
+                      AND a.workspace_id = document_sources.workspace_id
+                      AND (a.visibility != 'personal_private'
+                           OR (a.actor_kind = 'human' AND a.actor_id = ?))
+                )"""
+                source_params.append(principal_id)
             source = connection.execute(source_sql, source_params).fetchone()
         if source is not None:
             result["source"] = dict(source)
