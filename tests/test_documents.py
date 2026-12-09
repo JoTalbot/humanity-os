@@ -908,6 +908,8 @@ def test_private_chunk_authorship_is_enforced_on_get_search_and_citations(tmp_pa
     )
     chunk_id = document["chunks"][0]["id"]
     other_principal = "principal:document-chunk-reader"
+    import base64
+    import hashlib
 
     with sqlite3.connect(database) as connection:
         connection.execute(
@@ -926,12 +928,32 @@ def test_private_chunk_authorship_is_enforced_on_get_search_and_citations(tmp_pa
                WHERE resource_type = 'document_chunks' AND resource_id = ?""",
             (chunk_id,),
         )
+        source_bytes = b"private binary source"
+        connection.execute(
+            """INSERT INTO document_sources(
+                   document_id, source_sha256, media_type, parser, parser_version,
+                   page_count, source_bytes_base64, source_locators_json, workspace_id
+               ) VALUES (?, ?, 'application/pdf', 'fixture', '1', 1, ?, '[]', ?)""",
+            (
+                document["id"], hashlib.sha256(source_bytes).hexdigest(),
+                base64.b64encode(source_bytes).decode("ascii"), OWNER_WORKSPACE_ID,
+            ),
+        )
+        connection.execute(
+            """INSERT INTO resource_authorship(
+                   resource_type, resource_id, workspace_id, actor_kind, actor_id,
+                   visibility, created_at
+               ) VALUES ('document_sources', ?, ?, 'human', ?, 'personal_private',
+                         '2026-12-09T00:00:00+00:00')""",
+            (document["id"], OWNER_WORKSPACE_ID, OWNER_PRINCIPAL_ID),
+        )
 
     owner_view = store.get(
         document["id"], workspace_id=OWNER_WORKSPACE_ID,
         principal_id=OWNER_PRINCIPAL_ID,
     )
     assert [item["id"] for item in owner_view["chunks"]] == [chunk_id]
+    assert owner_view["source"]["source_media_type"] == "application/pdf"
 
     reader_view = store.get(
         document["id"], workspace_id=OWNER_WORKSPACE_ID,
@@ -939,6 +961,11 @@ def test_private_chunk_authorship_is_enforced_on_get_search_and_citations(tmp_pa
     )
     assert reader_view is not None
     assert reader_view["chunks"] == []
+    assert "source" not in reader_view
+    assert store.get_source_file(
+        document["id"], workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=other_principal,
+    ) is None
     assert store.search(
         "private source passage", workspace_id=OWNER_WORKSPACE_ID,
         principal_id=other_principal,
