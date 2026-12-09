@@ -803,13 +803,13 @@ def test_agent_run_and_event_lists_enforce_personal_private_authorship(tmp_path)
 
     assert {row["id"] for row in store.list_runs(
         workspace_id="workspace:local-owner", principal_id=OWNER_PRINCIPAL_ID,
-    )} == {owner_run, member_run}
+    )} == {owner_run}
     assert {row["id"] for row in store.list_runs(
         workspace_id="workspace:local-owner", principal_id=other_principal,
     )} == {member_run}
     assert {row["run_id"] for row in store.list_events(
         workspace_id="workspace:local-owner", principal_id=OWNER_PRINCIPAL_ID,
-    )} == {owner_run, member_run}
+    )} == {owner_run}
     assert {row["run_id"] for row in store.list_events(
         workspace_id="workspace:local-owner", principal_id=other_principal,
     )} == {member_run}
