@@ -1073,13 +1073,16 @@ def test_existing_session_for_suspended_principal_cannot_read_or_mutate_v1(tmp_p
             (principal_id,),
         )
 
-    assert client.get("/v1/knowledge").status_code == 403
+    # Authentication rejects the now-inactive principal before authorization.
+    # Both 401 (invalidated session) and 403 (forbidden principal) are denials,
+    # but the current session middleware deliberately returns 401 here.
+    assert client.get("/v1/knowledge").status_code == 401
     denied = client.post(
         "/v1/documents",
         json={"filename": "suspended.txt", "content": "must not be persisted"},
         headers={"X-CSRF-Token": csrf},
     )
-    assert denied.status_code == 403
+    assert denied.status_code == 401
     assert app.state.document_store.list() == []
 
 
