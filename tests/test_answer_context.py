@@ -199,7 +199,6 @@ def test_answer_context_filters_private_documents_by_initiating_principal(tmp_pa
         "Helium private context belongs only to its author.",
         workspace_id=OWNER_WORKSPACE_ID,
         actor_id=OWNER_PRINCIPAL_ID,
-        actor_kind="human",
     )
     other_principal = "principal:answer-context-not-author"
     with sqlite3.connect(database) as connection:
