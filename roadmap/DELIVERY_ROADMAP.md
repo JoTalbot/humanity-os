@@ -177,3 +177,10 @@ PR #39 is merged as `d0057ccf83a1ea3d7c641bdbfadd5c381a952804`; exact-main CI ru
 - [x] Validate exact commit `b10b6101d4df7bc02fd9bed5db414107cd953ffb` with Actions [#48293157430](https://github.com/JoTalbot/humanity-os/actions/runs/48293157430): all 13 quality steps passed; **360 pytest tests passed, 1 existing Starlette/httpx deprecation warning**.
 - [ ] Complete the remaining issue #42 matrix: all store operations and scope combinations, private authorship, nested foreign IDs, role/status and session switching, side-effect-free denial, import/export, and background/cache/search/citation/agent propagation.
 - Non-owner `/v1/*` access remains fail-closed and loopback-only remains enforced. PR #40 remains open/unmerged; no change to `main` and no release/deployment authorization.
+
+## 0.3c claim graph isolation regressions — 2026-12-09
+
+- [x] Add owner-default and unknown-workspace negative scope coverage for claim graph reads (`get_claim`, `list_claims`, `list_relations`). Exact-head CI [#48322510065](https://github.com/JoTalbot/humanity-os/actions/runs/48322510065) passed all 13 quality steps and 360 tests.
+- [x] Add author-only visibility coverage for claims derived from private knowledge and relations involving an inaccessible private claim. Exact-head CI [#48322946658](https://github.com/JoTalbot/humanity-os/actions/runs/48322946658) passed all 13 quality steps and 360 tests.
+- [ ] Complete remaining Issue #42 cells across store operations, nested resource families, private-derived data, role/status/session/workspace switching, side-effect-free denials, import/export, and background/cache/search/citation/agent propagation.
+- Non-owner `/v1/*` remains fail-closed and loopback-only remains enforced. PR #40 remains open/unmerged; `main` unchanged; no release or deployment authorized.
