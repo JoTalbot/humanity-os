@@ -519,13 +519,13 @@ class AgentRuntimeStore:
         workspace_id = OWNER_WORKSPACE_ID if workspace_id is None else workspace_id
         sql += " WHERE workspace_id = ?"
         params.append(workspace_id)
-        sql += " ORDER BY started_at DESC, id DESC LIMIT ?"
-        params.append(limit)
         with self._connect() as connection:
             sql = self._apply_private_scope(
                 connection, sql, params, table_name="agent_runs",
                 resource_type="agent_runs", principal_id=principal_id,
             )
+            sql += " ORDER BY started_at DESC, id DESC LIMIT ?"
+            params.append(limit)
             rows = connection.execute(sql, params).fetchall()
         return [dict(row) for row in rows]
 
@@ -547,13 +547,16 @@ class AgentRuntimeStore:
         sql = "SELECT * FROM agent_events"
         if clauses:
             sql += " WHERE " + " AND ".join(clauses)
-        sql += " ORDER BY occurred_at DESC, id DESC LIMIT ?" if run_id is None else " ORDER BY occurred_at, id LIMIT ?"
-        params.append(limit)
         with self._connect() as connection:
             sql = self._apply_private_scope(
                 connection, sql, params, table_name="agent_events",
                 resource_type="agent_events", principal_id=principal_id,
             )
+            sql += (
+                " ORDER BY occurred_at DESC, id DESC LIMIT ?"
+                if run_id is None else " ORDER BY occurred_at, id LIMIT ?"
+            )
+            params.append(limit)
             rows = connection.execute(sql, params).fetchall()
         return [dict(row) for row in rows]
 
