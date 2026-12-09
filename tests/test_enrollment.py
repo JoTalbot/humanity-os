@@ -684,7 +684,11 @@ def test_http_invitation_failures_do_not_disclose_token_state(tmp_path):
 
 
 def test_enrollment_audit_events_are_scoped_to_their_workspace(tmp_path):
-    database, enrollment = _stores(tmp_path)
+    from humanity_os.app import create_app
+
+    database = tmp_path / "enrollment-audit.sqlite3"
+    app = create_app(str(database))
+    enrollment = EnrollmentStore(database)
     second_workspace = "workspace:enrollment-audit"
     second_owner = "principal:enrollment-audit-owner"
     with sqlite3.connect(database) as connection:
