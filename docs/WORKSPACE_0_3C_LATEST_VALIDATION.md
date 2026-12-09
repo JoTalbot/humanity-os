@@ -95,3 +95,13 @@ Any failure must be fixed while the non-owner API gate remains closed. Passing t
 - The run includes the regression asserting that a session issued before principal suspension is rejected with HTTP 401 and cannot mutate data, plus enrollment-audit workspace attribution coverage for invitation create/accept/revoke, reviewer grant/revoke, and membership changes. The latter verifies events appear only in the selected workspace audit listing and are not misattributed to `workspace:local-owner`.
 - This validation closes the enrollment audit attribution finding and confirms the current PR integration candidate is green. It does **not** complete issue #42: full operation-by-operation scope combinations, all nested-resource families, import variants, background/cache/citation propagation, and the exhaustive role/status matrix remain open.
 - Non-owner `/v1/*` access remains fail-closed; loopback-only remains enforced. PR #40 remains open and unmerged; `main` is unchanged. No public release, remote hosting, federation, registration, or deployment is authorized.
+
+## Assessment latest-view negative-scope regression — 2026-12-09
+
+- Exact code commit: `b10b6101d4df7bc02fd9bed5db414107cd953ffb`.
+- GitHub Actions [run #48293157430](https://github.com/JoTalbot/humanity-os/actions/runs/48293157430) completed successfully on that exact commit: all 13 quality steps passed; **360 pytest tests passed, 1 existing Starlette/httpx TestClient deprecation warning**.
+- The regression matrix now explicitly asserts that latest claim/evidence queries return no rows when `workspace_id=None`, and that latest evidence queries return no rows for an unknown workspace. These are additional negative-scope assertions, not proof of the complete store-operation matrix.
+- Ruff, workspace JavaScript syntax, dependency vulnerability audit, wheel/source distribution build and verification, clean-wheel install and packaged-app smoke tests all passed. No known vulnerabilities were reported for audited dependencies; the unpublished local `humanity-os` package is not audited as a PyPI dependency.
+- Automated axe-core WCAG 2.2 A/AA scan reported no violations. Two checks remain incomplete (`aria-prohibited-attr` on Notes and Memory Review); this is automated evidence, not manual WCAG conformance.
+- Issue #42 remains open. The remaining operation, resource, nested-ID, private-authorship, role/status, side-effect, import/export, and background/cache/search/citation propagation cells listed above are not claimed complete.
+- PR #40 remains open and unmerged; `main` is unchanged. Non-owner `/v1/*` access remains fail-closed and loopback-only remains enforced. No release, remote hosting, federation, registration, or deployment is authorized.
