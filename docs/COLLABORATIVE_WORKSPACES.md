@@ -128,3 +128,9 @@ The current codebase's authentication, SQLite tables, request routes, data relat
 The implementation-ready contract is maintained in [WORKSPACE_ONBOARDING.md](WORKSPACE_ONBOARDING.md). Its invitation lifecycle, local principal handle, multi-account authentication compatibility, Owner-only membership administration, workspace selection, and atomic enrollment transaction have been implemented in PR #40. The route capability registry and role-boundary regression tests are also implemented.
 
 The remaining release gate is the complete route/store/role/status acceptance matrix, including negative tests for every non-owner role and revoked or suspended memberships. The existing non-owner API deny gate remains active until that matrix passes on the implementation PR. PR #40 remains open and unmerged; implementation does not imply release enablement.
+## 0.3c validation update — enrollment audit attribution — 2026-12-09
+
+- Enrollment audit rows for invitation creation, acceptance and revocation, Reviewer capability grant/revocation, and membership changes are explicitly attributed to the workspace where the operation occurred. Regression tests prove these events are visible in that workspace's audit listing and absent from the local-owner listing.
+- Existing sessions are rechecked against current principal status; suspension invalidates an already-issued session, and the denied mutation is side-effect-free.
+- PR #40 integration CI run [#48226719798](https://github.com/JoTalbot/humanity-os/actions/runs/48226719798) passed all 13 quality steps with **359 pytest tests passed and 1 existing deprecation warning**. Automated axe scans reported no violations, with two incomplete checks; this is not manual WCAG acceptance.
+- This validation does not satisfy the complete isolation matrix. Keep non-owner `/v1/*` access denied and the loopback-only boundary in force until issue #42 exit criteria are met.
