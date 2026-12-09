@@ -744,6 +744,16 @@ def test_document_search_context_and_source_reads_are_workspace_scoped(tmp_path)
                 "workspace:documents-second",
             ),
         )
+        connection.execute(
+            """INSERT INTO resource_authorship(
+                   resource_type, resource_id, workspace_id, actor_kind, actor_id,
+                   visibility, created_at
+               ) VALUES (
+                   'document_sources', ?, 'workspace:documents-second',
+                   'human', ?, 'personal_private', '2026-12-09T00:00:00+00:00'
+               )""",
+            (document["id"], OWNER_PRINCIPAL_ID),
+        )
 
     assert store.get_source_file(
         document["id"], workspace_id=OWNER_WORKSPACE_ID
@@ -790,3 +800,74 @@ def test_document_search_context_and_source_reads_are_workspace_scoped(tmp_path)
         source, workspace_id="workspace:documents-second"
     ) is True
     assert store.verify_source(source, workspace_id=OWNER_WORKSPACE_ID) is False
+
+
+def test_document_reads_and_original_source_are_personal_private_to_the_author(tmp_path):
+    import base64
+    import sqlite3
+
+    from humanity_os.schema import OWNER_PRINCIPAL_ID
+
+    database = tmp_path / "private-documents.sqlite3"
+    app = create_app(str(database), allow_unauthenticated_local=True)
+    TestClient(app, client=("127.0.0.1", 50602))
+    other_principal = "principal:document-author"
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO principals(id, kind, display_name, status, created_at)
+               VALUES (?, 'human', 'Document Author', 'active', '2026-12-09T00:00:00+00:00')""",
+            (other_principal,),
+        )
+
+    store = DocumentStore(database)
+    original_bytes = b"author-private original source"
+    document = store.create(
+        "private-source.txt",
+        "Author-only orchid document search phrase.",
+        actor_id=other_principal,
+    )
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO document_sources(
+                   document_id, source_sha256, media_type, parser, parser_version,
+                   page_count, source_bytes_base64, source_locators_json, workspace_id
+               ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+            (
+                document["id"],
+                hashlib.sha256(original_bytes).hexdigest(),
+                "application/octet-stream",
+                "test-parser",
+                "1",
+                None,
+                base64.b64encode(original_bytes).decode("ascii"),
+                "[]",
+                "workspace:local-owner",
+            ),
+        )
+        connection.execute(
+            """INSERT INTO resource_authorship(
+                   resource_type, resource_id, workspace_id, actor_kind, actor_id,
+                   visibility, created_at
+               ) VALUES (
+                   'document_sources', ?, 'workspace:local-owner',
+                   'human', ?, 'personal_private', '2026-12-09T00:00:00+00:00'
+               )""",
+            (document["id"], other_principal),
+        )
+
+    assert store.get(document["id"], principal_id=OWNER_PRINCIPAL_ID) is None
+    assert store.get(document["id"], principal_id=other_principal) is not None
+    assert store.list(principal_id=OWNER_PRINCIPAL_ID) == []
+    assert [item["id"] for item in store.list(principal_id=other_principal)] == [document["id"]]
+    assert store.search(
+        "orchid document search", principal_id=OWNER_PRINCIPAL_ID
+    ) == []
+    assert len(store.search(
+        "orchid document search", principal_id=other_principal
+    )) == 1
+    assert store.get_source_file(
+        document["id"], principal_id=OWNER_PRINCIPAL_ID
+    ) is None
+    assert store.get_source_file(
+        document["id"], principal_id=other_principal
+    )["content"] == original_bytes
