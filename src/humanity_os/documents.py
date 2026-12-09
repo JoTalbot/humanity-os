@@ -485,6 +485,7 @@ class DocumentStore:
         passage_limit: int = 5,
         max_context_chars: int = 8_000,
         workspace_id: str = OWNER_WORKSPACE_ID,
+        principal_id: str | None = OWNER_PRINCIPAL_ID,
     ) -> dict:
         """Build a bounded local context packet with exact source offsets."""
         if not 1 <= passage_limit <= 10:
@@ -492,7 +493,9 @@ class DocumentStore:
         if not 512 <= max_context_chars <= 16_000:
             raise ValueError("Context character limit must be between 512 and 16,000")
 
-        candidates = self.search(query, limit=50, workspace_id=workspace_id)
+        candidates = self.search(
+            query, limit=50, workspace_id=workspace_id, principal_id=principal_id
+        )
         passages: list[dict] = []
         context_parts: list[str] = []
         context_length = 0
@@ -539,6 +542,7 @@ class DocumentStore:
 
     def get_source_chunk(
         self, document_id: str, chunk_id: str, *, workspace_id: str = OWNER_WORKSPACE_ID,
+        principal_id: str | None = OWNER_PRINCIPAL_ID,
     ) -> dict | None:
         """Fetch full current provenance for one exact stored source chunk."""
         sql = """SELECT d.id AS document_id, d.filename, d.media_type,
@@ -553,6 +557,18 @@ class DocumentStore:
         sql += " AND d.workspace_id = ? AND c.workspace_id = ?"
         params.extend((workspace_id, workspace_id))
         with self._connect() as connection:
+            has_authorship = connection.execute(
+                "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'resource_authorship'"
+            ).fetchone() is not None
+            if has_authorship:
+                sql += """ AND EXISTS (
+                    SELECT 1 FROM resource_authorship a
+                    WHERE a.resource_type = 'documents' AND a.resource_id = d.id
+                      AND a.workspace_id = d.workspace_id
+                      AND (a.visibility != 'personal_private'
+                           OR (a.actor_kind = 'human' AND a.actor_id = ?))
+                )"""
+                params.append(principal_id)
             row = connection.execute(sql, params).fetchone()
         if row is None:
             return None
@@ -565,7 +581,8 @@ class DocumentStore:
         return source
 
     def verify_source(
-        self, source: dict, *, workspace_id: str = OWNER_WORKSPACE_ID
+        self, source: dict, *, workspace_id: str = OWNER_WORKSPACE_ID,
+        principal_id: str | None = OWNER_PRINCIPAL_ID,
     ) -> bool:
         """Verify a context source against the current stored document and chunk."""
         sql = """SELECT d.id AS document_id, d.filename, d.media_type,
@@ -581,6 +598,18 @@ class DocumentStore:
         sql += " AND d.workspace_id = ? AND c.workspace_id = ?"
         params.extend((workspace_id, workspace_id))
         with self._connect() as connection:
+            has_authorship = connection.execute(
+                "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'resource_authorship'"
+            ).fetchone() is not None
+            if has_authorship:
+                sql += """ AND EXISTS (
+                    SELECT 1 FROM resource_authorship a
+                    WHERE a.resource_type = 'documents' AND a.resource_id = d.id
+                      AND a.workspace_id = d.workspace_id
+                      AND (a.visibility != 'personal_private'
+                           OR (a.actor_kind = 'human' AND a.actor_id = ?))
+                )"""
+                params.append(principal_id)
             row = connection.execute(sql, params).fetchone()
         if row is None:
             return False
