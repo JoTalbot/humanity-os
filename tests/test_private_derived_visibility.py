@@ -447,3 +447,91 @@ def test_non_author_cannot_create_relation_from_private_derived_claims(tmp_path)
                WHERE resource_type = 'claim_relations' AND resource_id = ?""",
             (relation.id,),
         ).fetchone()[0] == 0
+
+
+def test_decisions_and_conflicts_hide_private_source_identifiers_from_non_authors(tmp_path):
+    from humanity_os.models import DecisionRecord, KnowledgeConflict
+    from humanity_os.store import KnowledgeStore
+
+    database = tmp_path / "private-decision-conflict-visibility.sqlite3"
+    app = create_app(str(database), allow_unauthenticated_local=True)
+    client = TestClient(app, client=("127.0.0.1", 50604))
+
+    def create_record(title, visibility):
+        response = client.post("/v1/knowledge", json={
+            "kind": "claim", "title": title, "content": f"Content for {title}.",
+            "visibility": visibility,
+        })
+        assert response.status_code == 201, response.text
+        return response.json()["id"]
+
+    private_id = create_record("Private derived source", "private")
+    shared_id = create_record("Shared derived source", "shared")
+    other_principal = "principal:derived-record-outsider"
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO principals(id, kind, display_name, status, created_at)
+               VALUES (?, 'human', 'Derived Outsider', 'active', '2026-12-09T00:00:00+00:00')""",
+            (other_principal,),
+        )
+
+    store = KnowledgeStore(database)
+    decision = DecisionRecord(
+        title="Private-linked decision",
+        question="Which source should guide the choice?",
+        context="The context references a private source.",
+        alternatives=["A", "B"], selected_option="A",
+        rationale="The private source supports A.",
+        related_knowledge_ids=[private_id], actor="owner",
+    )
+    store.create_decision(
+        decision, workspace_id=OWNER_WORKSPACE_ID, actor_id=OWNER_PRINCIPAL_ID,
+    )
+    conflict = KnowledgeConflict(
+        record_a_id=min(private_id, shared_id),
+        record_b_id=max(private_id, shared_id),
+        reason="A private source is one endpoint.",
+    )
+    store.create_conflict(
+        conflict, workspace_id=OWNER_WORKSPACE_ID, actor_id=OWNER_PRINCIPAL_ID,
+    )
+
+    assert store.get_decision(
+        decision.id, workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=OWNER_PRINCIPAL_ID,
+    ) == decision
+    assert store.get_conflict(
+        conflict.id, workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=OWNER_PRINCIPAL_ID,
+    ) == conflict
+    assert store.get_decision(
+        decision.id, workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=other_principal,
+    ) is None
+    assert store.list_decisions(
+        workspace_id=OWNER_WORKSPACE_ID, principal_id=other_principal,
+    ) == []
+    assert store.get_conflict(
+        conflict.id, workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=other_principal,
+    ) is None
+    assert store.list_conflicts(
+        workspace_id=OWNER_WORKSPACE_ID, principal_id=other_principal,
+    ) == []
+    assert store.decide_conflict(
+        conflict.id, "resolved", "Must not mutate an invisible conflict.",
+        workspace_id=OWNER_WORKSPACE_ID, principal_id=other_principal,
+    ) is None
+
+    foreign_decision = decision.model_copy(update={"id": "decision:foreign-write"})
+    with pytest.raises(PermissionError):
+        store.create_decision(
+            foreign_decision, workspace_id=OWNER_WORKSPACE_ID,
+            actor_id=other_principal,
+        )
+    foreign_conflict = conflict.model_copy(update={"id": "conflict:foreign-write"})
+    with pytest.raises(PermissionError):
+        store.create_conflict(
+            foreign_conflict, workspace_id=OWNER_WORKSPACE_ID,
+            actor_id=other_principal,
+        )
