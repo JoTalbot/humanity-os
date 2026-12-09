@@ -10,7 +10,7 @@ from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID
 
 def test_claim_and_evidence_assessment_stores_respect_explicit_workspace_scope(tmp_path):
     database = tmp_path / "assessment-workspace-matrix.sqlite3"
-    app = create_app(str(database), allow_unauthenticated_local=True)
+    app = create_app(str(database))
     client = TestClient(app, client=("127.0.0.1", 50800))
     workspace_id = "workspace:assessment-matrix"
 
@@ -28,7 +28,12 @@ def test_claim_and_evidence_assessment_stores_respect_explicit_workspace_scope(t
             (workspace_id, OWNER_PRINCIPAL_ID, "2026-12-09T00:00:00+00:00"),
         )
 
-    client.headers["X-Humanity-Workspace"] = workspace_id
+    session_token, csrf_token = app.state.auth_store.create_session(OWNER_PRINCIPAL_ID)
+    client.cookies.set("humanity_session", session_token)
+    client.headers.update({
+        "X-Humanity-Workspace": workspace_id,
+        "X-CSRF-Token": csrf_token,
+    })
     source = client.post("/v1/knowledge", json={
         "kind": "claim",
         "title": "Second-workspace assessment source",
