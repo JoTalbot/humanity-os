@@ -272,3 +272,10 @@ These tests verify that direct store/library calls cannot silently become unscop
 - Exact-head run #48179114702 passed all 13 quality steps: **356 pytest tests passed with 1 existing Starlette/httpx deprecation warning**, lint, JavaScript syntax, dependency audit, wheel/sdist build and verification, clean-wheel smoke tests, and automated axe browser audit. One incomplete `aria-prohibited-attr` check remains on memory-review; no axe violations were reported. The local package is not published on PyPI and was not audited as a PyPI dependency.
 - This closes one concrete export privacy defect, not issue #42. All other operation/import-export, background propagation, nested-resource, role/status, and side-effect-free denial matrix gaps remain open.
 - PR #40 remains open and unmerged; `main` is unchanged. Non-owner `/v1/*` remains denied and loopback-only access remains enforced. No public release, remote hosting, federation, or deployment is authorized.
+
+## 0.3c assessment latest-view negative scope coverage — 2026-12-09
+
+- Regression commit `b10b6101d4df7bc02fd9bed5db414107cd953ffb` adds explicit negative-scope assertions for latest claim/evidence queries: `workspace_id=None` yields no rows, and unknown-workspace latest evidence yields no rows.
+- Exact-head Actions run [#48293157430](https://github.com/JoTalbot/humanity-os/actions/runs/48293157430) passed all 13 quality steps and **360 pytest tests** (one existing Starlette/httpx TestClient deprecation warning).
+- This closes only the listed negative latest-view cases. It does not establish complete operation coverage for every store, every scope combination, or every resource family. Issue #42 remains the acceptance tracker for those gaps.
+- The non-owner `/v1/*` denial and loopback-only boundary remain unchanged.
