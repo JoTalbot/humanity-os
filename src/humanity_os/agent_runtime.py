@@ -240,10 +240,22 @@ class AgentRuntimeStore:
                 workspace_id,
             ),
         )
+        inherited = connection.execute(
+            """SELECT actor_kind, actor_id, visibility FROM resource_authorship
+               WHERE resource_type = 'agent_runs' AND resource_id = ?
+                 AND workspace_id = ?""",
+            (run_id, workspace_id),
+        ).fetchone()
+        if inherited is not None and actor_kind == "system" and actor_id is None:
+            actor_kind = inherited["actor_kind"]
+            actor_id = inherited["actor_id"]
+            visibility = inherited["visibility"]
+        else:
+            visibility = None
         record_resource_authorship(
             connection, resource_type="agent_events", resource_id=event_id,
             workspace_id=workspace_id, actor_kind=actor_kind, actor_id=actor_id,
-            created_at=occurred_at,
+            visibility=visibility, created_at=occurred_at,
         )
 
     def start_run(
