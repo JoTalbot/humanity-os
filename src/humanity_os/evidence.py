@@ -109,22 +109,25 @@ class EvidenceAssessmentStore:
         workspace_id = OWNER_WORKSPACE_ID if workspace_id is None else workspace_id
         sql += " AND workspace_id = ?"
         params.append(workspace_id)
-        if principal_id is not None:
-            sql += """ AND EXISTS (
-                SELECT 1 FROM knowledge k
-                WHERE k.id = evidence_assessments.knowledge_id
-                  AND k.workspace_id = evidence_assessments.workspace_id
-                  AND (k.visibility != 'private' OR EXISTS (
-                      SELECT 1 FROM resource_authorship a
-                      WHERE a.resource_type = 'knowledge' AND a.resource_id = k.id
-                        AND a.workspace_id = k.workspace_id
-                        AND a.actor_kind = 'human' AND a.actor_id = ?
-                  ))
-            )"""
-            params.append(principal_id)
-        sql += " ORDER BY assessed_at DESC, id DESC LIMIT ?"
-        params.append(limit)
         with self._connect() as connection:
+            has_authorship = connection.execute(
+                "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'resource_authorship'"
+            ).fetchone() is not None
+            if has_authorship:
+                sql += """ AND EXISTS (
+                    SELECT 1 FROM knowledge k
+                    WHERE k.id = evidence_assessments.knowledge_id
+                      AND k.workspace_id = evidence_assessments.workspace_id
+                      AND (k.visibility != 'private' OR EXISTS (
+                          SELECT 1 FROM resource_authorship a
+                          WHERE a.resource_type = 'knowledge' AND a.resource_id = k.id
+                            AND a.workspace_id = k.workspace_id
+                            AND a.actor_kind = 'human' AND a.actor_id = ?
+                      ))
+                )"""
+                params.append(principal_id)
+            sql += " ORDER BY assessed_at DESC, id DESC LIMIT ?"
+            params.append(limit)
             rows = connection.execute(sql, params).fetchall()
         return [EvidenceAssessment.model_validate_json(row["payload"]) for row in rows]
 
@@ -147,21 +150,24 @@ class EvidenceAssessmentStore:
         workspace_id = OWNER_WORKSPACE_ID if workspace_id is None else workspace_id
         scope = " AND workspace_id = ?"
         params.append(workspace_id)
-        if principal_id is not None:
-            scope += """ AND EXISTS (
-                SELECT 1 FROM knowledge k
-                WHERE k.id = evidence_assessments.knowledge_id
-                  AND k.workspace_id = evidence_assessments.workspace_id
-                  AND (k.visibility != 'private' OR EXISTS (
-                      SELECT 1 FROM resource_authorship a
-                      WHERE a.resource_type = 'knowledge' AND a.resource_id = k.id
-                        AND a.workspace_id = k.workspace_id
-                        AND a.actor_kind = 'human' AND a.actor_id = ?
-                  ))
-            )"""
-            params.append(principal_id)
-        params.append(limit)
         with self._connect() as connection:
+            has_authorship = connection.execute(
+                "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'resource_authorship'"
+            ).fetchone() is not None
+            if has_authorship:
+                scope += """ AND EXISTS (
+                    SELECT 1 FROM knowledge k
+                    WHERE k.id = evidence_assessments.knowledge_id
+                      AND k.workspace_id = evidence_assessments.workspace_id
+                      AND (k.visibility != 'private' OR EXISTS (
+                          SELECT 1 FROM resource_authorship a
+                          WHERE a.resource_type = 'knowledge' AND a.resource_id = k.id
+                            AND a.workspace_id = k.workspace_id
+                            AND a.actor_kind = 'human' AND a.actor_id = ?
+                      ))
+                )"""
+                params.append(principal_id)
+            params.append(limit)
             rows = connection.execute(
                 f"""SELECT payload FROM (
                        SELECT payload, assessed_at,
