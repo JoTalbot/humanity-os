@@ -871,3 +871,18 @@ def test_document_reads_and_original_source_are_personal_private_to_the_author(t
     assert store.get_source_file(
         document["id"], principal_id=other_principal
     )["content"] == original_bytes
+    source = store.get_source_chunk(
+        document["id"], document["chunks"][0]["id"], principal_id=other_principal
+    )
+    assert source is not None
+    assert store.get_source_chunk(
+        document["id"], document["chunks"][0]["id"], principal_id=OWNER_PRINCIPAL_ID
+    ) is None
+    assert store.verify_source(source, principal_id=other_principal) is True
+    assert store.verify_source(source, principal_id=OWNER_PRINCIPAL_ID) is False
+    assert store.prepare_context(
+        "orchid document search", principal_id=OWNER_PRINCIPAL_ID
+    )["passages"] == []
+    assert len(store.prepare_context(
+        "orchid document search", principal_id=other_principal
+    )["passages"]) == 1
