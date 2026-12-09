@@ -170,3 +170,10 @@ PR #39 is merged as `d0057ccf83a1ea3d7c641bdbfadd5c381a952804`; exact-main CI ru
 - Enrollment audit events are workspace-attributed for invitation and membership lifecycle operations; regression tests verify workspace-local audit visibility. Existing sessions are denied after principal suspension.
 - This checkpoint does not close issue #42 or authorize collaborator data access. Remaining release gate: exhaustive store-operation scope matrix, private authorship across resource families, nested parent/child isolation, all role/status and workspace-switch combinations, background/cache/search/citation propagation, import/export variants, and side-effect-free denials.
 - Non-owner `/v1/*` remains fail-closed; loopback-only boundary remains. PR #40 stays open/unmerged and `main` stays unchanged. Manual WCAG acceptance and independent security review remain deferred.
+
+## 0.3c latest-assessment scope regression — 2026-12-09
+
+- [x] Add negative-scope assertions for latest claim/evidence views: explicit `workspace_id=None` returns no rows, and an unknown workspace returns no latest evidence rows.
+- [x] Validate exact commit `b10b6101d4df7bc02fd9bed5db414107cd953ffb` with Actions [#48293157430](https://github.com/JoTalbot/humanity-os/actions/runs/48293157430): all 13 quality steps passed; **360 pytest tests passed, 1 existing Starlette/httpx deprecation warning**.
+- [ ] Complete the remaining issue #42 matrix: all store operations and scope combinations, private authorship, nested foreign IDs, role/status and session switching, side-effect-free denial, import/export, and background/cache/search/citation/agent propagation.
+- Non-owner `/v1/*` access remains fail-closed and loopback-only remains enforced. PR #40 remains open/unmerged; no change to `main` and no release/deployment authorization.
