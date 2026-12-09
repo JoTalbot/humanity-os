@@ -800,6 +800,8 @@ def test_agent_run_and_event_lists_enforce_personal_private_authorship(tmp_path)
         "researcher", "documents.search", "b" * 64,
         workspace_id="workspace:local-owner", principal_id=other_principal,
     )
+    store.finish_run(owner_run, result_digest="c" * 64)
+    store.finish_run(member_run, result_digest="d" * 64)
 
     assert {row["id"] for row in store.list_runs(
         workspace_id="workspace:local-owner", principal_id=OWNER_PRINCIPAL_ID,
