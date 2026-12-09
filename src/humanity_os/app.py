@@ -646,7 +646,7 @@ def create_app(
         return store.list_decisions(
             limit=limit,
             workspace_id=request.state.workspace_id or OWNER_WORKSPACE_ID,
-            principal_id=request.state.principal_id,
+            principal_id=request.state.principal_id or OWNER_PRINCIPAL_ID,
         )
 
     @app.get("/v1/decisions/{decision_id}", response_model=DecisionRecord)
@@ -654,7 +654,7 @@ def create_app(
         decision = store.get_decision(
             decision_id,
             workspace_id=request.state.workspace_id or OWNER_WORKSPACE_ID,
-            principal_id=request.state.principal_id,
+            principal_id=request.state.principal_id or OWNER_PRINCIPAL_ID,
         )
         if decision is None:
             raise HTTPException(status_code=404, detail="Decision not found")
@@ -697,7 +697,7 @@ def create_app(
             status=status,
             limit=limit,
             workspace_id=request.state.workspace_id or OWNER_WORKSPACE_ID,
-            principal_id=request.state.principal_id,
+            principal_id=request.state.principal_id or OWNER_PRINCIPAL_ID,
         )}
 
     @app.post(
@@ -711,12 +711,12 @@ def create_app(
         decided = store.decide_conflict(
             conflict_id, payload.status, payload.resolution_note,
             workspace_id=workspace_id,
-            principal_id=request.state.principal_id,
+            principal_id=request.state.principal_id or OWNER_PRINCIPAL_ID,
         )
         if decided is None:
             existing = store.get_conflict(
                 conflict_id, workspace_id=workspace_id,
-                principal_id=request.state.principal_id,
+                principal_id=request.state.principal_id or OWNER_PRINCIPAL_ID,
             )
             if existing is None:
                 raise HTTPException(status_code=404, detail="Conflict not found")
