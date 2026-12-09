@@ -730,7 +730,6 @@ def test_document_agent_tools_preserve_initiating_principal_for_private_sources(
         "owner-private-agent.txt",
         "Helium private agent context belongs only to the owner.",
         actor_id=OWNER_PRINCIPAL_ID,
-        actor_kind="human",
     )
     other_principal = "principal:agent-not-document-author"
     with sqlite3.connect(database) as connection:
