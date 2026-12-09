@@ -311,6 +311,12 @@ def test_memory_reads_hide_personal_private_proposals_items_and_events(tmp_path)
         )
     private_item = store.approve(private["id"], actor_id=OWNER_PRINCIPAL_ID)
     shared_item = store.approve(shared["id"], actor_id=OWNER_PRINCIPAL_ID)
+    private_pending = store.create_proposal(
+        title="Private pending proposal",
+        content="A pending private proposal.",
+        rationale="Mutation authorization regression.",
+        actor_id=OWNER_PRINCIPAL_ID, actor_kind="human",
+    )
     other = "principal:memory-visibility-reader"
     with store._connect() as connection:
         connection.execute(
@@ -318,19 +324,40 @@ def test_memory_reads_hide_personal_private_proposals_items_and_events(tmp_path)
                VALUES (?, 'human', 'Memory Reader', 'active', '2026-12-09T00:00:00+00:00')""",
             (other,),
         )
-        connection.execute(
-            """UPDATE resource_authorship SET visibility = 'workspace'
+        assert connection.execute(
+            """SELECT visibility FROM resource_authorship
                WHERE resource_type = 'memory_items' AND resource_id = ?""",
             (shared_item["id"],),
-        )
-        connection.execute(
-            """UPDATE resource_authorship SET visibility = 'workspace'
-               WHERE resource_type = 'memory_events' AND resource_id IN (
-                   SELECT id FROM memory_events WHERE proposal_id = ?
-               )""",
+        ).fetchone()[0] == "workspace"
+        assert connection.execute(
+            """SELECT COUNT(*) FROM resource_authorship
+               WHERE resource_type = 'memory_events' AND visibility = 'workspace'
+                 AND resource_id IN (SELECT id FROM memory_events WHERE proposal_id = ?)""",
             (shared["id"],),
-        )
+        ).fetchone()[0] == 2
 
+    with pytest.raises(LookupError):
+        store.approve(
+            private_pending["id"], workspace_id=OWNER_WORKSPACE_ID,
+            actor_id=other, principal_id=other,
+        )
+    with pytest.raises(LookupError):
+        store.reject(
+            private_pending["id"], workspace_id=OWNER_WORKSPACE_ID,
+            actor_id=other, principal_id=other,
+        )
+    assert store.get_proposal(
+        private_pending["id"], workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=OWNER_PRINCIPAL_ID,
+    )["status"] == "pending_review"
+    assert store.set_archived(
+        private_item["id"], True, workspace_id=OWNER_WORKSPACE_ID,
+        actor_id=other, principal_id=other,
+    ) is None
+    assert store.get_memory(
+        private_item["id"], workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=OWNER_PRINCIPAL_ID,
+    )["status"] == "active"
     assert store.get_proposal(
         private["id"], workspace_id=OWNER_WORKSPACE_ID, principal_id=other
     ) is None
@@ -346,6 +373,15 @@ def test_memory_reads_hide_personal_private_proposals_items_and_events(tmp_path)
     assert store.get_memory(
         shared_item["id"], workspace_id=OWNER_WORKSPACE_ID, principal_id=other
     ) is not None
+    archived_shared = store.set_archived(
+        shared_item["id"], True, workspace_id=OWNER_WORKSPACE_ID,
+        actor_id=other, principal_id=other,
+    )
+    assert archived_shared is not None and archived_shared["status"] == "archived"
+    assert store.list_events(
+        memory_id=shared_item["id"], workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=other,
+    )[-1]["event_type"] == "memory_archived"
     assert {item["id"] for item in store.list_memories(
         workspace_id=OWNER_WORKSPACE_ID, principal_id=other
     )} == {shared_item["id"]}
