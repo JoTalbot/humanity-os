@@ -3,6 +3,7 @@ import json
 import re
 
 from humanity_os.documents import DocumentStore
+from humanity_os.schema import OWNER_PRINCIPAL_ID
 from humanity_os.model_gateway import (
     ModelGateway,
     ModelGenerationRequest,
@@ -208,7 +209,7 @@ class DocumentAnswerService:
         max_output_tokens: int = 768,
         reasoning_context: dict | None = None,
         workspace_id: str | None = None,
-        principal_id: str | None = None,
+        principal_id: str | None = OWNER_PRINCIPAL_ID,
     ) -> dict:
         if not allow_provider_processing:
             raise PermissionError("Explicit consent for configured provider processing is required")
