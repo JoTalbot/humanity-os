@@ -739,6 +739,11 @@ class KnowledgeStore:
         workspace_id: str = OWNER_WORKSPACE_ID,
         actor_id: str | None = OWNER_PRINCIPAL_ID,
     ) -> KnowledgeConflict:
+        if not self._derived_knowledge_visible(
+            [conflict.record_a_id, conflict.record_b_id],
+            workspace_id=workspace_id, principal_id=actor_id,
+        ):
+            raise PermissionError("Conflict endpoints must be visible to the creating principal")
         if conflict.record_a_id >= conflict.record_b_id:
             raise ValueError("Conflict record IDs must be stored in canonical order")
         with self._connect() as connection:
@@ -857,6 +862,11 @@ class KnowledgeStore:
         workspace_id: str = OWNER_WORKSPACE_ID,
         actor_id: str | None = OWNER_PRINCIPAL_ID,
     ) -> DecisionRecord:
+        if not self._derived_knowledge_visible(
+            decision.related_knowledge_ids,
+            workspace_id=workspace_id, principal_id=actor_id,
+        ):
+            raise PermissionError("Decision sources must be visible to the creating principal")
         with self._connect() as connection:
             connection.execute(
                 "INSERT INTO decisions(id, created_at, payload, workspace_id) VALUES (?, ?, ?, ?)",
