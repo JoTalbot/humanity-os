@@ -687,14 +687,15 @@ def test_agent_document_tools_always_pass_selected_workspace(tmp_path):
         )
     observed = {}
 
-    def search(query, limit=10, *, workspace_id=None):
-        observed["search"] = workspace_id
+    def search(query, limit=10, *, workspace_id=None, principal_id=None):
+        observed["search"] = (workspace_id, principal_id)
         return []
 
     def prepare_context(
-        query, *, passage_limit=5, max_context_chars=4_000, workspace_id=None
+        query, *, passage_limit=5, max_context_chars=4_000,
+        workspace_id=None, principal_id=None
     ):
-        observed["context"] = workspace_id
+        observed["context"] = (workspace_id, principal_id)
         return {"passages": []}
 
     runtime.documents.search = search
@@ -716,8 +717,8 @@ def test_agent_document_tools_always_pass_selected_workspace(tmp_path):
     )
 
     assert observed == {
-        "search": "workspace:isolated",
-        "context": "workspace:isolated",
+        "search": ("workspace:isolated", "principal:member"),
+        "context": ("workspace:isolated", "principal:member"),
     }
 
 
