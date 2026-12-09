@@ -123,3 +123,122 @@ def test_claim_and_evidence_assessment_stores_respect_explicit_workspace_scope(t
     assert evidence.latest_for_knowledge(
         knowledge_id, workspace_id="workspace:unknown", principal_id=OWNER_PRINCIPAL_ID
     ) == []
+
+
+def test_decisions_and_conflicts_respect_explicit_workspace_scope(tmp_path):
+    from humanity_os.models import DecisionRecord, KnowledgeConflict, KnowledgeRecord
+    from humanity_os.schema import OWNER_WORKSPACE_ID
+    from humanity_os.store import KnowledgeStore
+
+    database = tmp_path / "decision-conflict-workspace-matrix.sqlite3"
+    create_app(str(database))
+    store = KnowledgeStore(database)
+    second_workspace = "workspace:decision-conflict-matrix"
+
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO workspaces(
+                   id, slug, name, kind, privacy_mode, created_by_principal_id, created_at
+               ) VALUES (?, 'decision-conflict-matrix', 'Decision Conflict Matrix',
+                         'shared', 'workspace', ?, '2026-12-09T00:00:00+00:00')""",
+            (second_workspace, OWNER_PRINCIPAL_ID),
+        )
+        connection.execute(
+            """INSERT INTO workspace_memberships(
+                   id, workspace_id, principal_id, role, status, created_at
+               ) VALUES ('membership:decision-conflict-matrix', ?, ?, 'owner',
+                         'active', '2026-12-09T00:00:00+00:00')""",
+            (second_workspace, OWNER_PRINCIPAL_ID),
+        )
+
+    decision = DecisionRecord(
+        title="Second-workspace decision",
+        question="Which scoped option should be selected?",
+        context="This decision belongs only to the selected workspace.",
+        alternatives=["Option A", "Option B"],
+        selected_option="Option B",
+        rationale="The second workspace selected option B.",
+        actor="owner",
+    )
+    store.create_decision(
+        decision, workspace_id=second_workspace, actor_id=OWNER_PRINCIPAL_ID
+    )
+
+    first = KnowledgeRecord(
+        kind="claim", title="Conflict source A", content="Second-workspace source A."
+    )
+    second = KnowledgeRecord(
+        kind="claim", title="Conflict source B", content="Second-workspace source B."
+    )
+    store.create(first, workspace_id=second_workspace, actor_id=OWNER_PRINCIPAL_ID)
+    store.create(second, workspace_id=second_workspace, actor_id=OWNER_PRINCIPAL_ID)
+    record_a_id, record_b_id = sorted((first.id, second.id))
+    conflict = KnowledgeConflict(
+        record_a_id=record_a_id,
+        record_b_id=record_b_id,
+        reason="These records require a workspace-local review.",
+    )
+    store.create_conflict(
+        conflict, workspace_id=second_workspace, actor_id=OWNER_PRINCIPAL_ID
+    )
+
+    # The selected workspace can retrieve its decision and conflict history.
+    assert store.get_decision(
+        decision.id, workspace_id=second_workspace
+    ) == decision
+    assert [item.id for item in store.list_decisions(
+        workspace_id=second_workspace
+    )] == [decision.id]
+    assert store.get_conflict(
+        conflict.id, workspace_id=second_workspace
+    ) == conflict
+    assert [item.id for item in store.list_conflicts(
+        workspace_id=second_workspace
+    )] == [conflict.id]
+
+    # Omitted, explicit None, owner, and unknown scopes must not disclose or
+    # mutate records that belong to the second workspace.
+    assert store.get_decision(decision.id) is None
+    assert store.get_decision(decision.id, workspace_id=None) is None
+    assert store.get_decision(
+        decision.id, workspace_id=OWNER_WORKSPACE_ID
+    ) is None
+    assert store.get_decision(
+        decision.id, workspace_id="workspace:unknown"
+    ) is None
+    assert store.list_decisions() == []
+    assert store.list_decisions(workspace_id=None) == []
+    assert store.list_decisions(workspace_id="workspace:unknown") == []
+
+    assert store.get_conflict(conflict.id) is None
+    assert store.get_conflict(conflict.id, workspace_id=None) is None
+    assert store.get_conflict(
+        conflict.id, workspace_id=OWNER_WORKSPACE_ID
+    ) is None
+    assert store.get_conflict(
+        conflict.id, workspace_id="workspace:unknown"
+    ) is None
+    assert store.list_conflicts() == []
+    assert store.list_conflicts(workspace_id=None) == []
+    assert store.list_conflicts(workspace_id="workspace:unknown") == []
+    assert store.decide_conflict(
+        conflict.id, "resolved", "Must not resolve outside its workspace.",
+        workspace_id=OWNER_WORKSPACE_ID,
+    ) is None
+    assert store.decide_conflict(
+        conflict.id, "resolved", "Unknown workspace cannot resolve it.",
+        workspace_id="workspace:unknown",
+    ) is None
+    assert store.get_conflict(
+        conflict.id, workspace_id=second_workspace
+    ).status == "pending_review"
+
+    resolved = store.decide_conflict(
+        conflict.id, "resolved", "Reviewed in the owning workspace.",
+        workspace_id=second_workspace,
+    )
+    assert resolved is not None and resolved.status == "resolved"
+    assert store.get_conflict(
+        conflict.id, workspace_id=second_workspace
+    ).resolution_note == "Reviewed in the owning workspace."
+
