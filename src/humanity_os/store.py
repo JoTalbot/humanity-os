@@ -483,7 +483,7 @@ class KnowledgeStore:
 
     def get(
         self, record_id: str, *, workspace_id: str | None = None,
-        principal_id: str | None = None,
+        principal_id: str | None = OWNER_PRINCIPAL_ID,
     ) -> KnowledgeRecord | None:
         with self._connect() as connection:
             clauses = ["id = ?"]
@@ -494,7 +494,7 @@ class KnowledgeStore:
             has_authorship = connection.execute(
                 "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'resource_authorship'"
             ).fetchone() is not None
-            if has_authorship and principal_id is not None:
+            if has_authorship:
                 clauses.append("""(visibility != 'private' OR EXISTS (
                     SELECT 1 FROM resource_authorship a
                     WHERE a.resource_type = 'knowledge' AND a.resource_id = knowledge.id
@@ -508,7 +508,7 @@ class KnowledgeStore:
     def list(
         self, limit: int = 50, cursor: str | None = None, query: str | None = None,
         *, workspace_id: str | None = None,
-        principal_id: str | None = None,
+        principal_id: str | None = OWNER_PRINCIPAL_ID,
     ) -> list[KnowledgeRecord]:
         sql = "SELECT payload FROM knowledge"
         clauses: list[str] = []
@@ -520,7 +520,7 @@ class KnowledgeStore:
             workspace_id = OWNER_WORKSPACE_ID if workspace_id is None else workspace_id
             clauses.append("workspace_id = ?")
             params.append(workspace_id)
-            if has_authorship and principal_id is not None:
+            if has_authorship:
                 clauses.append("""(visibility != 'private' OR EXISTS (
                     SELECT 1 FROM resource_authorship a
                     WHERE a.resource_type = 'knowledge' AND a.resource_id = knowledge.id
@@ -547,7 +547,7 @@ class KnowledgeStore:
         *,
         workspace_id: str | None = None,
         actor_id: str | None = OWNER_PRINCIPAL_ID,
-        principal_id: str | None = None,
+        principal_id: str | None = OWNER_PRINCIPAL_ID,
     ) -> KnowledgeRecord | None:
         if actor not in {"owner", "system"}:
             raise ValueError("Revision actor must be owner or system")
@@ -564,7 +564,7 @@ class KnowledgeStore:
             has_authorship = connection.execute(
                 "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'resource_authorship'"
             ).fetchone() is not None
-            if has_authorship and principal_id is not None:
+            if has_authorship:
                 clauses.append("""(visibility != 'private' OR EXISTS (
                     SELECT 1 FROM resource_authorship a
                     WHERE a.resource_type = 'knowledge' AND a.resource_id = knowledge.id
@@ -634,7 +634,7 @@ class KnowledgeStore:
     def list_revisions(
         self, record_id: str, limit: int = 100, *,
         workspace_id: str | None = None,
-        principal_id: str | None = None,
+        principal_id: str | None = OWNER_PRINCIPAL_ID,
     ) -> list[KnowledgeRevision]:
         if not 1 <= limit <= 100:
             raise ValueError("Revision limit must be between 1 and 100")
@@ -649,7 +649,7 @@ class KnowledgeStore:
             has_authorship = connection.execute(
                 "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'resource_authorship'"
             ).fetchone() is not None
-            if has_authorship and principal_id is not None:
+            if has_authorship:
                 sql += """ AND (
                     (
                         k.id IS NOT NULL
@@ -692,7 +692,7 @@ class KnowledgeStore:
 
     def delete(
         self, record_id: str, *, workspace_id: str | None = None,
-        principal_id: str | None = None,
+        principal_id: str | None = OWNER_PRINCIPAL_ID,
     ) -> bool:
         with self._connect() as connection:
             connection.execute("BEGIN IMMEDIATE")
@@ -704,7 +704,7 @@ class KnowledgeStore:
             has_authorship = connection.execute(
                 "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'resource_authorship'"
             ).fetchone() is not None
-            if has_authorship and principal_id is not None:
+            if has_authorship:
                 clauses.append("""(visibility != 'private' OR EXISTS (
                     SELECT 1 FROM resource_authorship a
                     WHERE a.resource_type = 'knowledge' AND a.resource_id = knowledge.id
@@ -1512,7 +1512,7 @@ class KnowledgeStore:
             temporary.unlink(missing_ok=True)
 
     def export_all(
-        self, *, workspace_id: str | None = None, principal_id: str | None = None
+        self, *, workspace_id: str | None = None, principal_id: str | None = OWNER_PRINCIPAL_ID
     ) -> list[KnowledgeRecord]:
         sql = "SELECT payload FROM knowledge"
         clauses: list[str] = []
@@ -1524,7 +1524,7 @@ class KnowledgeStore:
             has_authorship = connection.execute(
                 "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'resource_authorship'"
             ).fetchone() is not None
-            if principal_id is not None and has_authorship:
+            if has_authorship:
                 clauses.append("""(visibility != 'private' OR EXISTS (
                     SELECT 1 FROM resource_authorship a
                     WHERE a.resource_type = 'knowledge' AND a.resource_id = knowledge.id
