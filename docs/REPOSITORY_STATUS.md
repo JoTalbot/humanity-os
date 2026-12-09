@@ -267,3 +267,10 @@ This section is the live status for the current branch; earlier sections are his
 - PR #40 head `c953c8dc36475e049445f7ca6f7b713a5720472a` passed PR integration CI run [#48226719798](https://github.com/JoTalbot/humanity-os/actions/runs/48226719798), testing merge ref `fd882396c2abc9893a33a3d5236737270fa6b3e8`: all 13 quality steps, **359 pytest tests passed with 1 existing Starlette/httpx deprecation warning**, dependency audit, wheel/sdist verification, clean-wheel smoke test, and automated axe browser scan.
 - Axe reported no violations; Notes and Memory Review each retain one incomplete `aria-prohibited-attr` check. Manual WCAG acceptance and independent security review remain deferred.
 - This is not completion of issue #42. Non-owner `/v1/*` access remains denied, loopback-only remains enforced, PR #40 remains open/unmerged, and `main` is unchanged.
+
+## 0.3c assessment latest-view scope regression — 2026-12-09
+
+- Exact candidate commit `b10b6101d4df7bc02fd9bed5db414107cd953ffb` passed GitHub Actions [run #48293157430](https://github.com/JoTalbot/humanity-os/actions/runs/48293157430): all 13 quality steps, **360 pytest tests passed with 1 existing Starlette/httpx TestClient deprecation warning**, Ruff, JavaScript syntax, dependency audit, wheel/sdist build and verification, clean-wheel install/smoke tests, and automated axe-core browser audit.
+- Added negative-scope assertions for latest claim/evidence views: explicit `workspace_id=None` returns no rows; an unknown workspace returns no latest evidence rows. This is incremental coverage only and does not close the full matrix in issue #42.
+- Automated axe reported no violations; Notes and Memory Review retain incomplete `aria-prohibited-attr` checks. This is not manual WCAG certification. The unpublished local package is not included in the PyPI dependency audit.
+- Issue #42 remains open. Non-owner `/v1/*` access remains denied, loopback-only remains enforced, PR #40 remains open/unmerged, and `main` is unchanged.
