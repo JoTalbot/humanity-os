@@ -886,3 +886,9 @@ def test_document_reads_and_original_source_are_personal_private_to_the_author(t
     assert len(store.prepare_context(
         "orchid document search", principal_id=other_principal
     )["passages"]) == 1
+    assert store.delete(
+        document["id"], actor_id=OWNER_PRINCIPAL_ID
+    ) is False
+    assert store.delete(
+        document["id"], actor_id=other_principal
+    ) is True
