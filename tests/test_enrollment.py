@@ -731,7 +731,7 @@ def test_enrollment_audit_events_are_scoped_to_their_workspace(tmp_path):
         second_workspace, second_owner, reviewer["principal_id"], grant_id
     ) is True
 
-    replacement_grant = enrollment.grant_reviewer_capability(
+    enrollment.grant_reviewer_capability(
         second_workspace, second_owner, reviewer["principal_id"], "claims:assess"
     )
     assert enrollment.update_membership(
