@@ -194,7 +194,7 @@ class DocumentStore:
                     )
         except sqlite3.IntegrityError as exc:
             raise ValueError("A document with identical content already exists") from exc
-        return self.get(document_id, workspace_id=workspace_id)
+        return self.get(document_id, workspace_id=workspace_id, principal_id=actor_id)
 
     def create_binary(
         self, filename: str, data: bytes, declared_media_type: str, *,
@@ -277,7 +277,10 @@ class DocumentStore:
             raise ValueError("A document with identical content already exists") from exc
         return self.get(document_id, workspace_id=workspace_id)
 
-    def get(self, document_id: str, *, workspace_id: str = OWNER_WORKSPACE_ID) -> dict | None:
+    def get(
+        self, document_id: str, *, workspace_id: str = OWNER_WORKSPACE_ID,
+        principal_id: str | None = OWNER_PRINCIPAL_ID,
+    ) -> dict | None:
         with self._connect() as connection:
             sql = """SELECT id, filename, media_type, content_hash, character_count,
                             chunk_count, status, created_at FROM documents WHERE id = ?"""
@@ -285,6 +288,19 @@ class DocumentStore:
             workspace_id = OWNER_WORKSPACE_ID if workspace_id is None else workspace_id
             sql += " AND workspace_id = ?"
             params.append(workspace_id)
+            has_authorship = connection.execute(
+                "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'resource_authorship'"
+            ).fetchone() is not None
+            if has_authorship:
+                sql += """ AND EXISTS (
+                    SELECT 1 FROM resource_authorship a
+                    WHERE a.resource_type = 'documents'
+                      AND a.resource_id = documents.id
+                      AND a.workspace_id = documents.workspace_id
+                      AND (a.visibility != 'personal_private'
+                           OR (a.actor_kind = 'human' AND a.actor_id = ?))
+                )"""
+                params.append(principal_id)
             row = connection.execute(sql, params).fetchone()
             if row is None:
                 return None
@@ -313,6 +329,7 @@ class DocumentStore:
 
     def get_source_file(
         self, document_id: str, *, workspace_id: str = OWNER_WORKSPACE_ID,
+        principal_id: str | None = OWNER_PRINCIPAL_ID,
     ) -> dict | None:
         """Return verified original binary bytes for one PDF/DOCX document."""
         sql = """SELECT d.filename, s.media_type, s.source_sha256, s.source_bytes_base64
@@ -324,6 +341,24 @@ class DocumentStore:
         sql += " AND d.workspace_id = ?"
         params.append(workspace_id)
         with self._connect() as connection:
+            has_authorship = connection.execute(
+                "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'resource_authorship'"
+            ).fetchone() is not None
+            if has_authorship:
+                sql += """ AND EXISTS (
+                    SELECT 1 FROM resource_authorship a
+                    WHERE a.resource_type = 'documents' AND a.resource_id = d.id
+                      AND a.workspace_id = d.workspace_id
+                      AND (a.visibility != 'personal_private'
+                           OR (a.actor_kind = 'human' AND a.actor_id = ?))
+                ) AND EXISTS (
+                    SELECT 1 FROM resource_authorship a
+                    WHERE a.resource_type = 'document_sources' AND a.resource_id = d.id
+                      AND a.workspace_id = d.workspace_id
+                      AND (a.visibility != 'personal_private'
+                           OR (a.actor_kind = 'human' AND a.actor_id = ?))
+                )"""
+                params.extend((principal_id, principal_id))
             row = connection.execute(sql, params).fetchone()
         if row is None:
             return None
@@ -580,7 +615,10 @@ class DocumentStore:
             and source.get("citation_id") == expected_citation_id
             and expected_chunk_id == item["chunk_id"]
         )
-    def list(self, limit: int = 50, *, workspace_id: str = OWNER_WORKSPACE_ID) -> list[dict]:
+    def list(
+        self, limit: int = 50, *, workspace_id: str = OWNER_WORKSPACE_ID,
+        principal_id: str | None = OWNER_PRINCIPAL_ID,
+    ) -> list[dict]:
         if not 1 <= limit <= 100:
             raise ValueError("Document limit must be between 1 and 100")
         sql = """SELECT id, filename, media_type, content_hash, character_count,
@@ -589,6 +627,19 @@ class DocumentStore:
         workspace_id = OWNER_WORKSPACE_ID if workspace_id is None else workspace_id
         sql += " WHERE workspace_id = ?"
         params.append(workspace_id)
+        with self._connect() as connection:
+            has_authorship = connection.execute(
+                "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'resource_authorship'"
+            ).fetchone() is not None
+        if has_authorship:
+            sql += """ AND EXISTS (
+                SELECT 1 FROM resource_authorship a
+                WHERE a.resource_type = 'documents' AND a.resource_id = documents.id
+                  AND a.workspace_id = documents.workspace_id
+                  AND (a.visibility != 'personal_private'
+                       OR (a.actor_kind = 'human' AND a.actor_id = ?))
+            )"""
+            params.append(principal_id)
         sql += " ORDER BY created_at DESC, id DESC LIMIT ?"
         params.append(limit)
         with self._connect() as connection:
