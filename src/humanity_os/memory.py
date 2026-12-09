@@ -124,6 +124,7 @@ class MemoryStore:
         record_resource_authorship(
             connection, resource_type="memory_events", resource_id=event_id,
             workspace_id=workspace_id, actor_kind=actor_kind, actor_id=actor_id,
+            visibility="workspace" if actor_kind == "system" else "personal_private",
             created_at=occurred_at,
         )
 
@@ -217,6 +218,7 @@ class MemoryStore:
         record_resource_authorship(
             connection, resource_type="memory_proposals", resource_id=proposal_id,
             workspace_id=workspace_id, actor_kind=actor_kind, actor_id=actor_id,
+            visibility="workspace" if actor_kind == "system" else "personal_private",
             created_at=created_at,
         )
         self._event(
@@ -396,11 +398,13 @@ class MemoryStore:
                    reviewed_at = ?, approved_memory_id = ? WHERE id = ?""",
                 (approved_at, memory_id, proposal_id),
             )
+            memory_actor_kind = "human" if actor_id is not None else "system"
             record_resource_authorship(
                 connection, resource_type="memory_items", resource_id=memory_id,
                 workspace_id=workspace_id,
-                actor_kind="human" if actor_id is not None else "system",
+                actor_kind=memory_actor_kind,
                 actor_id=actor_id,
+                visibility="workspace" if memory_actor_kind == "system" else "personal_private",
                 created_at=approved_at,
             )
             self._event(
