@@ -105,3 +105,12 @@ Any failure must be fixed while the non-owner API gate remains closed. Passing t
 - Automated axe-core WCAG 2.2 A/AA scan reported no violations. Two checks remain incomplete (`aria-prohibited-attr` on Notes and Memory Review); this is automated evidence, not manual WCAG conformance.
 - Issue #42 remains open. The remaining operation, resource, nested-ID, private-authorship, role/status, side-effect, import/export, and background/cache/search/citation propagation cells listed above are not claimed complete.
 - PR #40 remains open and unmerged; `main` is unchanged. Non-owner `/v1/*` access remains fail-closed and loopback-only remains enforced. No release, remote hosting, federation, registration, or deployment is authorized.
+
+## Claim-graph scope and private-derived visibility regressions — 2026-12-09
+
+- Claim graph read-scope commit `38370a9dcf97fe1ba8f4a4376cfa45412992eb24` passed exact-head Actions run [#48322510065](https://github.com/JoTalbot/humanity-os/actions/runs/48322510065): all 13 quality steps, **360 pytest tests passed, 1 existing Starlette/httpx TestClient deprecation warning**.
+- The follow-up private-derived visibility commit `dbfacfc8a9e82093e1af07fbbba2e4061772d1d7` passed exact-head Actions run [#48322946658](https://github.com/JoTalbot/humanity-os/actions/runs/48322946658), again with all 13 quality steps and **360 pytest tests passed, 1 existing warning**.
+- Claim graph regressions cover owner-default behavior for explicit `workspace_id=None`, empty results for unknown workspaces, and author-only visibility of claims derived from private knowledge. A relation is hidden from a reader who cannot access either endpoint claim.
+- Automated axe-core WCAG 2.2 A/AA scans reported no violations. Two checks remain incomplete (`aria-prohibited-attr` on Notes and Memory Review); no manual WCAG conformance is claimed. The unpublished local package is not audited as a PyPI dependency.
+- These are additional targeted cells only. Issue #42 remains open for the remaining operation-by-operation scope, nested-resource, private-authorship, role/status, side-effect, import/export, and background/cache/search/citation propagation matrix.
+- Non-owner `/v1/*` access remains fail-closed; loopback-only remains enforced. PR #40 remains open and unmerged; `main` is unchanged. No release, remote hosting, federation, registration, or deployment is authorized.
