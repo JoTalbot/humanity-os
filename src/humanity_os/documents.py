@@ -275,7 +275,7 @@ class DocumentStore:
                 )
         except sqlite3.IntegrityError as exc:
             raise ValueError("A document with identical content already exists") from exc
-        return self.get(document_id, workspace_id=workspace_id)
+        return self.get(document_id, workspace_id=workspace_id, principal_id=actor_id)
 
     def get(
         self, document_id: str, *, workspace_id: str = OWNER_WORKSPACE_ID,
@@ -648,6 +648,7 @@ class DocumentStore:
 
     def search(
         self, query: str, limit: int = 20, *, workspace_id: str = OWNER_WORKSPACE_ID,
+        principal_id: str | None = OWNER_PRINCIPAL_ID,
     ) -> list[dict]:
         if not 1 <= limit <= 50:
             raise ValueError("Search limit must be between 1 and 50")
@@ -665,6 +666,18 @@ class DocumentStore:
             workspace_id = OWNER_WORKSPACE_ID if workspace_id is None else workspace_id
             sql += " WHERE d.workspace_id = ? AND c.workspace_id = ?"
             params.extend((workspace_id, workspace_id))
+            has_authorship = connection.execute(
+                "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'resource_authorship'"
+            ).fetchone() is not None
+            if has_authorship:
+                sql += """ AND EXISTS (
+                    SELECT 1 FROM resource_authorship a
+                    WHERE a.resource_type = 'documents' AND a.resource_id = d.id
+                      AND a.workspace_id = d.workspace_id
+                      AND (a.visibility != 'personal_private'
+                           OR (a.actor_kind = 'human' AND a.actor_id = ?))
+                )"""
+                params.append(principal_id)
             sql += " ORDER BY d.created_at DESC, c.ordinal ASC"
             rows = connection.execute(sql, params)
             for row in rows:
