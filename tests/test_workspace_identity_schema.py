@@ -572,6 +572,22 @@ def test_domain_store_reads_default_to_owner_workspace(tmp_path):
     ) is None
     assert knowledge.delete(second_record.id, workspace_id=None) is False
     assert [item.id for item in knowledge.export_all(workspace_id=None)] == [owner_record.id]
+    # Explicitly missing identity must fail closed for personal-private records.
+    assert knowledge.get(owner_record.id, workspace_id=None, principal_id=None) is None
+    assert knowledge.list(workspace_id=None, principal_id=None) == []
+    assert knowledge.list_revisions(
+        owner_record.id, workspace_id=None, principal_id=None
+    ) == []
+    assert knowledge.update(
+        owner_record.model_copy(update={"title": "Anonymous update"}),
+        workspace_id=None, principal_id=None,
+    ) is None
+    assert knowledge.delete(
+        owner_record.id, workspace_id=None, principal_id=None
+    ) is False
+    assert knowledge.export_all(workspace_id=None, principal_id=None) == []
+    with pytest.raises(PermissionError):
+        knowledge.export_workspace(workspace_id=None, principal_id=None)
     assert knowledge.get(second_record.id, workspace_id="workspace:second").id == second_record.id
     assert [item.id for item in knowledge.list(workspace_id="workspace:second")] == [second_record.id]
     assert [item.id for item in knowledge.export_all(workspace_id="workspace:second")] == [second_record.id]
