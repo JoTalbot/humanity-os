@@ -184,3 +184,12 @@ PR #39 is merged as `d0057ccf83a1ea3d7c641bdbfadd5c381a952804`; exact-main CI ru
 - [x] Add author-only visibility coverage for claims derived from private knowledge and relations involving an inaccessible private claim. Exact-head CI [#48322946658](https://github.com/JoTalbot/humanity-os/actions/runs/48322946658) passed all 13 quality steps and 360 tests.
 - [ ] Complete remaining Issue #42 cells across store operations, nested resource families, private-derived data, role/status/session/workspace switching, side-effect-free denials, import/export, and background/cache/search/citation/agent propagation.
 - Non-owner `/v1/*` remains fail-closed and loopback-only remains enforced. PR #40 remains open/unmerged; `main` unchanged; no release or deployment authorized.
+
+
+## Original document source-file workspace isolation — 2026-12-09
+
+- Regression coverage now exercises `DocumentStore.get_source_file` against a source row stored in a second workspace: owner-workspace scope, explicit `workspace_id=None`, and an unknown workspace return no bytes; the matching workspace returns the exact original binary bytes.
+- Exact PR-head commit `964bcb083f5fcdd8395c0e858440439ab116085c` passed GitHub Actions [run #48331094273](https://github.com/JoTalbot/humanity-os/actions/runs/48331094273): all 13 quality steps passed, **360 pytest tests passed with 1 existing Starlette/httpx TestClient deprecation warning**, Ruff, JavaScript syntax, dependency audit, wheel/sdist build and verification, clean-wheel install/smoke test, and automated axe-core WCAG 2.2 A/AA scan.
+- Axe reported no violations. The Notes and Memory Review screens retain one incomplete `aria-prohibited-attr` check each; this is not manual WCAG conformance. The unpublished local package is not included in the PyPI dependency audit.
+- This closes only the original binary source-file read-scope case. Issue #42 remains open for the full operation/scope matrix, all private-derived resource families, nested foreign IDs, role/status and workspace-switch coverage, side-effect-free denials, import/export, and background/cache/search/citation/agent propagation.
+- Non-owner `/v1/*` remains fail-closed; loopback-only remains enforced. PR #40 remains open and unmerged; `main` is unchanged. No release, deployment, remote hosting, or federation is authorized.
