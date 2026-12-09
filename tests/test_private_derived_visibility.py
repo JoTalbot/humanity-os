@@ -392,3 +392,58 @@ def test_memory_reads_hide_personal_private_proposals_items_and_events(tmp_path)
         proposal_id=private["id"], workspace_id=OWNER_WORKSPACE_ID,
         principal_id=OWNER_PRINCIPAL_ID,
     )
+
+
+def test_non_author_cannot_create_relation_from_private_derived_claims(tmp_path):
+    database = tmp_path / "private-derived-relation-write.sqlite3"
+    app = create_app(str(database), allow_unauthenticated_local=True)
+    client = TestClient(app, client=("127.0.0.1", 50603))
+
+    def create_claim(title, visibility):
+        knowledge = client.post("/v1/knowledge", json={
+            "kind": "claim",
+            "title": title,
+            "content": f"Source content for {title}.",
+            "visibility": visibility,
+        })
+        assert knowledge.status_code == 201
+        claim = client.post("/v1/claims", json={
+            "knowledge_id": knowledge.json()["id"],
+            "statement": title,
+            "evidence_ids": [],
+        })
+        assert claim.status_code == 201
+        return claim.json()["id"]
+
+    private_claim_id = create_claim("Private endpoint", "private")
+    shared_claim_id = create_claim("Shared endpoint", "shared")
+    other_principal = "principal:relation-non-author"
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO principals(id, kind, display_name, status, created_at)
+               VALUES (?, 'human', 'Non Author', 'active', '2026-12-09T00:00:00+00:00')""",
+            (other_principal,),
+        )
+
+    relation = ClaimRelation(
+        source_claim_id=private_claim_id,
+        target_claim_id=shared_claim_id,
+        relation="supports",
+        rationale="A non-author must not derive a relation from private material.",
+        actor="owner",
+    )
+    graph = ClaimGraphStore(database)
+    with pytest.raises(PermissionError):
+        graph.create_relation(
+            relation, workspace_id=OWNER_WORKSPACE_ID, actor_id=other_principal,
+        )
+
+    with sqlite3.connect(database) as connection:
+        assert connection.execute(
+            "SELECT COUNT(*) FROM claim_relations WHERE id = ?", (relation.id,)
+        ).fetchone()[0] == 0
+        assert connection.execute(
+            """SELECT COUNT(*) FROM resource_authorship
+               WHERE resource_type = 'claim_relations' AND resource_id = ?""",
+            (relation.id,),
+        ).fetchone()[0] == 0
