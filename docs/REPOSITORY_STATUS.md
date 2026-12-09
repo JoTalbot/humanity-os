@@ -281,3 +281,12 @@ This section is the live status for the current branch; earlier sections are his
 - Private-derived claim graph visibility tests on `dbfacfc8a9e82093e1af07fbbba2e4061772d1d7` passed exact-head CI [#48322946658](https://github.com/JoTalbot/humanity-os/actions/runs/48322946658): 13/13 quality steps and **360 pytest tests passed, 1 existing warning**.
 - Claim and relation reads now have explicit regression assertions for owner-default/unknown workspace scope and author-only access to claims derived from private knowledge. Relations are hidden if either endpoint claim is private to another principal.
 - Axe reported no violations; Notes and Memory Review retain incomplete `aria-prohibited-attr` checks. Automated evidence is not manual WCAG certification. Issue #42 remains open; non-owner `/v1/*` remains denied, loopback-only remains enforced, PR #40 remains open/unmerged, and `main` is unchanged.
+
+
+## Original document source-file workspace isolation — 2026-12-09
+
+- Regression coverage now exercises `DocumentStore.get_source_file` against a source row stored in a second workspace: owner-workspace scope, explicit `workspace_id=None`, and an unknown workspace return no bytes; the matching workspace returns the exact original binary bytes.
+- Exact PR-head commit `964bcb083f5fcdd8395c0e858440439ab116085c` passed GitHub Actions [run #48331094273](https://github.com/JoTalbot/humanity-os/actions/runs/48331094273): all 13 quality steps passed, **360 pytest tests passed with 1 existing Starlette/httpx TestClient deprecation warning**, Ruff, JavaScript syntax, dependency audit, wheel/sdist build and verification, clean-wheel install/smoke test, and automated axe-core WCAG 2.2 A/AA scan.
+- Axe reported no violations. The Notes and Memory Review screens retain one incomplete `aria-prohibited-attr` check each; this is not manual WCAG conformance. The unpublished local package is not included in the PyPI dependency audit.
+- This closes only the original binary source-file read-scope case. Issue #42 remains open for the full operation/scope matrix, all private-derived resource families, nested foreign IDs, role/status and workspace-switch coverage, side-effect-free denials, import/export, and background/cache/search/citation/agent propagation.
+- Non-owner `/v1/*` remains fail-closed; loopback-only remains enforced. PR #40 remains open and unmerged; `main` is unchanged. No release, deployment, remote hosting, or federation is authorized.
