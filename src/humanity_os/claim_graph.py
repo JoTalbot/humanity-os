@@ -199,6 +199,28 @@ class ClaimGraphStore:
             ).fetchone()[0]
             if scoped_claims != 2:
                 raise ValueError("Both related claims must belong to the same workspace")
+            has_authorship = connection.execute(
+                "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'resource_authorship'"
+            ).fetchone() is not None
+            if has_authorship:
+                inaccessible = connection.execute(
+                    """SELECT COUNT(*)
+                       FROM claims c
+                       JOIN knowledge k
+                         ON k.id = c.knowledge_id AND k.workspace_id = c.workspace_id
+                       LEFT JOIN resource_authorship a
+                         ON a.resource_type = 'knowledge' AND a.resource_id = k.id
+                        AND a.workspace_id = k.workspace_id
+                       WHERE c.id IN (?, ?) AND c.workspace_id = ?
+                         AND k.visibility = 'private'
+                         AND (a.actor_kind != 'human' OR a.actor_id IS NULL
+                              OR a.actor_id != ?)""",
+                    (source_id, target_id, workspace_id, actor_id),
+                ).fetchone()[0]
+                if inaccessible:
+                    raise PermissionError(
+                        "Private knowledge claims can be related only by their author"
+                    )
             if relation.relation == "depends_on":
                 cycle = connection.execute(
                     """WITH RECURSIVE reachable(claim_id) AS (
