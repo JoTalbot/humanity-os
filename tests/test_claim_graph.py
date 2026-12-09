@@ -265,3 +265,16 @@ def test_claim_graph_store_rejects_cross_workspace_parents_and_edges(tmp_path):
 
     assert client.get("/v1/claims").status_code == 200
     assert client.get("/v1/claim-relations").json() == []
+
+    # Read paths must preserve the same fail-closed workspace boundary.
+    assert graph.get_claim(first["id"], workspace_id=None) == ClaimNode.model_validate(first)
+    assert graph.get_claim(first["id"], workspace_id="workspace:unknown") is None
+    owner_claim_ids = {
+        claim.id for claim in graph.list_claims(workspace_id=None)
+    }
+    assert owner_claim_ids == {first["id"], second["id"]}
+    assert graph.list_claims(workspace_id="workspace:unknown") == []
+
+    owner_relation = graph.create_relation(relation)
+    assert graph.list_relations(workspace_id=None) == [owner_relation]
+    assert graph.list_relations(workspace_id="workspace:unknown") == []
