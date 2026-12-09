@@ -680,3 +680,104 @@ def test_http_invitation_failures_do_not_disclose_token_state(tmp_path):
         details.append(response.json()["detail"])
 
     assert details == ["Invitation cannot be accepted"] * len(attempts)
+
+
+
+def test_enrollment_audit_events_are_scoped_to_their_workspace(tmp_path):
+    database, enrollment = _stores(tmp_path)
+    second_workspace = "workspace:enrollment-audit"
+    second_owner = "principal:enrollment-audit-owner"
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO principals(id, kind, display_name, status, created_at)
+               VALUES (?, 'human', 'Second Workspace Owner', 'active',
+                       '2026-12-09T00:00:00+00:00')""",
+            (second_owner,),
+        )
+        connection.execute(
+            """INSERT INTO workspaces(
+                   id, slug, name, kind, privacy_mode, created_by_principal_id, created_at
+               ) VALUES (?, 'enrollment-audit', 'Enrollment Audit', 'personal',
+                         'private', ?, '2026-12-09T00:00:00+00:00')""",
+            (second_workspace, second_owner),
+        )
+        connection.execute(
+            """INSERT INTO workspace_memberships(
+                   id, workspace_id, principal_id, role, status, created_at
+               ) VALUES (?, ?, ?, 'owner', 'active', '2026-12-09T00:00:00+00:00')""",
+            ("membership:enrollment-audit-owner", second_workspace, second_owner),
+        )
+
+    revoked_invitation = enrollment.create_invitation(
+        second_workspace, second_owner, "viewer"
+    )
+    assert enrollment.revoke_invitation(
+        revoked_invitation["id"], second_workspace, second_owner
+    ) is True
+
+    reviewer_invitation = enrollment.create_invitation(
+        second_workspace, second_owner, "reviewer"
+    )
+    reviewer = enrollment.accept_invitation(
+        reviewer_invitation["token"],
+        "audit.reviewer",
+        "Audit Reviewer",
+        "audit reviewer secure password",
+    )
+    grant_id = enrollment.grant_reviewer_capability(
+        second_workspace, second_owner, reviewer["principal_id"], "claims:assess"
+    )
+    assert enrollment.revoke_reviewer_capability(
+        second_workspace, second_owner, reviewer["principal_id"], grant_id
+    ) is True
+
+    replacement_grant = enrollment.grant_reviewer_capability(
+        second_workspace, second_owner, reviewer["principal_id"], "claims:assess"
+    )
+    assert enrollment.update_membership(
+        second_workspace,
+        second_owner,
+        reviewer["principal_id"],
+        role="editor",
+        status="active",
+    ) is True
+
+    auth = AuthStore(database)
+    second_workspace_events = auth.list_audit_events(workspace_id=second_workspace)
+    owner_workspace_events = auth.list_audit_events(workspace_id=OWNER_WORKSPACE_ID)
+    second_types = [event["event_type"] for event in second_workspace_events]
+    owner_types = [event["event_type"] for event in owner_workspace_events]
+
+    assert second_types.count("workspace_invitation_created") == 2
+    assert "workspace_invitation_revoked" in second_types
+    assert "workspace_invitation_accepted" in second_types
+    assert "reviewer_capability_granted" in second_types
+    assert "reviewer_capability_revoked" in second_types
+    assert "reviewer_capabilities_revoked_on_membership_change" in second_types
+    assert "workspace_membership_updated" in second_types
+
+    scoped_event_types = {
+        "workspace_invitation_created",
+        "workspace_invitation_accepted",
+        "workspace_invitation_revoked",
+        "reviewer_capability_granted",
+        "reviewer_capability_revoked",
+        "reviewer_capabilities_revoked_on_membership_change",
+        "workspace_membership_updated",
+    }
+    assert not scoped_event_types.intersection(owner_types)
+    with sqlite3.connect(database) as connection:
+        rows = connection.execute(
+            """SELECT event_type, workspace_id FROM auth_audit_events
+               WHERE event_type IN (
+                   'workspace_invitation_created',
+                   'workspace_invitation_accepted',
+                   'workspace_invitation_revoked',
+                   'reviewer_capability_granted',
+                   'reviewer_capability_revoked',
+                   'reviewer_capabilities_revoked_on_membership_change',
+                   'workspace_membership_updated'
+               )"""
+        ).fetchall()
+    assert rows
+    assert {row[1] for row in rows} == {second_workspace}
