@@ -109,6 +109,7 @@ class MemoryStore:
         workspace_id: str = OWNER_WORKSPACE_ID,
         actor_kind: str = "system",
         actor_id: str | None = None,
+        visibility: str | None = None,
     ) -> None:
         event_id = str(uuid4())
         connection.execute(
@@ -124,6 +125,7 @@ class MemoryStore:
         record_resource_authorship(
             connection, resource_type="memory_events", resource_id=event_id,
             workspace_id=workspace_id, actor_kind=actor_kind, actor_id=actor_id,
+            visibility=visibility or ("workspace" if actor_kind == "system" else "personal_private"),
             created_at=occurred_at,
         )
 
@@ -217,6 +219,7 @@ class MemoryStore:
         record_resource_authorship(
             connection, resource_type="memory_proposals", resource_id=proposal_id,
             workspace_id=workspace_id, actor_kind=actor_kind, actor_id=actor_id,
+            visibility="workspace" if actor_kind == "system" else "personal_private",
             created_at=created_at,
         )
         self._event(
@@ -233,15 +236,52 @@ class MemoryStore:
         ).fetchone()
         return dict(row)
 
+
+    @staticmethod
+    def _apply_private_scope(
+        connection: sqlite3.Connection,
+        sql: str,
+        params: list[object],
+        *,
+        table_name: str,
+        resource_type: str,
+        principal_id: str | None,
+    ) -> str:
+        """Hide personal-private records unless the requesting principal authored them."""
+        exists = connection.execute(
+            "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'resource_authorship'"
+        ).fetchone()
+        if exists is not None:
+            predicate = f""" AND EXISTS (
+                SELECT 1 FROM resource_authorship a
+                WHERE a.resource_type = ?
+                  AND a.resource_id = {table_name}.id
+                  AND a.workspace_id = {table_name}.workspace_id
+                  AND (a.visibility != 'personal_private'
+                       OR (a.actor_kind = 'human' AND a.actor_id = ?))
+            )"""
+            if " ORDER BY " in sql:
+                base, ordering = sql.split(" ORDER BY ", 1)
+                sql = base + predicate + " ORDER BY " + ordering
+            else:
+                sql += predicate
+            params.extend((resource_type, principal_id))
+        return sql
+
     def get_proposal(
-        self, proposal_id: str, *, workspace_id: str | None = None
+        self, proposal_id: str, *, workspace_id: str = OWNER_WORKSPACE_ID,
+        principal_id: str | None = OWNER_PRINCIPAL_ID,
     ) -> dict | None:
         sql = "SELECT * FROM memory_proposals WHERE id = ?"
         params: list[object] = [proposal_id]
-        if workspace_id is not None:
-            sql += " AND workspace_id = ?"
-            params.append(workspace_id)
+        workspace_id = OWNER_WORKSPACE_ID if workspace_id is None else workspace_id
+        sql += " AND workspace_id = ?"
+        params.append(workspace_id)
         with self._connect() as connection:
+            sql = self._apply_private_scope(
+                connection, sql, params, table_name="memory_proposals",
+                resource_type="memory_proposals", principal_id=principal_id,
+            )
             row = connection.execute(sql, params).fetchone()
         return dict(row) if row else None
 
@@ -266,7 +306,8 @@ class MemoryStore:
 
     def list_proposals_page(
         self, status: str | None = None, limit: int = 30, cursor: str | None = None,
-        *, workspace_id: str | None = None,
+        *, workspace_id: str = OWNER_WORKSPACE_ID,
+        principal_id: str | None = OWNER_PRINCIPAL_ID,
     ) -> dict:
         if not 1 <= limit <= 100:
             raise ValueError("Proposal limit must be between 1 and 100")
@@ -275,9 +316,9 @@ class MemoryStore:
         if status is not None:
             clauses.append("status = ?")
             params.append(status)
-        if workspace_id is not None:
-            clauses.append("workspace_id = ?")
-            params.append(workspace_id)
+        workspace_id = OWNER_WORKSPACE_ID if workspace_id is None else workspace_id
+        clauses.append("workspace_id = ?")
+        params.append(workspace_id)
         if cursor:
             created_at, record_id = self._decode_cursor(cursor)
             clauses.append("(created_at < ? OR (created_at = ? AND id < ?))")
@@ -285,15 +326,23 @@ class MemoryStore:
         sql = "SELECT * FROM memory_proposals"
         if clauses:
             sql += " WHERE " + " AND ".join(clauses)
-        sql += " ORDER BY created_at DESC, id DESC LIMIT ?"
-        params.append(limit + 1)
         with self._connect() as connection:
+            sql = self._apply_private_scope(
+                connection, sql, params, table_name="memory_proposals",
+                resource_type="memory_proposals", principal_id=principal_id,
+            )
+            sql += " ORDER BY created_at DESC, id DESC LIMIT ?"
+            params.append(limit + 1)
             rows = connection.execute(sql, params).fetchall()
             count_sql = "SELECT COUNT(*) FROM memory_proposals WHERE status = 'pending_review'"
             count_params: list[object] = []
-            if workspace_id is not None:
-                count_sql += " AND workspace_id = ?"
-                count_params.append(workspace_id)
+            workspace_id = OWNER_WORKSPACE_ID if workspace_id is None else workspace_id
+            count_sql += " AND workspace_id = ?"
+            count_params.append(workspace_id)
+            count_sql = self._apply_private_scope(
+                connection, count_sql, count_params, table_name="memory_proposals",
+                resource_type="memory_proposals", principal_id=principal_id,
+            )
             pending_count = connection.execute(count_sql, count_params).fetchone()[0]
         has_more = len(rows) > limit
         items = [dict(row) for row in rows[:limit]]
@@ -305,24 +354,29 @@ class MemoryStore:
 
     def list_proposals(
         self, status: str | None = None, limit: int = 50, *,
-        workspace_id: str | None = None,
+        workspace_id: str = OWNER_WORKSPACE_ID,
+        principal_id: str | None = OWNER_PRINCIPAL_ID,
     ) -> list[dict]:
         return self.list_proposals_page(
-            status=status, limit=limit, workspace_id=workspace_id
+            status=status, limit=limit, workspace_id=workspace_id, principal_id=principal_id
         )["items"]
 
     def approve(
         self, proposal_id: str, *,
         workspace_id: str = OWNER_WORKSPACE_ID,
         actor_id: str | None = OWNER_PRINCIPAL_ID,
+        principal_id: str | None = OWNER_PRINCIPAL_ID,
     ) -> dict:
         approved_at = datetime.now(UTC).isoformat()
         with self._connect() as connection:
-            proposal = connection.execute(
-                """SELECT * FROM memory_proposals
-                   WHERE id = ? AND workspace_id = ?""",
-                (proposal_id, workspace_id),
-            ).fetchone()
+            proposal_sql = "SELECT * FROM memory_proposals WHERE id = ? AND workspace_id = ?"
+            proposal_params: list[object] = [proposal_id, workspace_id]
+            proposal_sql = self._apply_private_scope(
+                connection, proposal_sql, proposal_params,
+                table_name="memory_proposals", resource_type="memory_proposals",
+                principal_id=principal_id,
+            )
+            proposal = connection.execute(proposal_sql, proposal_params).fetchone()
             if proposal is None:
                 raise LookupError("Memory proposal was not found")
             if proposal["status"] != "pending_review":
@@ -349,12 +403,26 @@ class MemoryStore:
                    reviewed_at = ?, approved_memory_id = ? WHERE id = ?""",
                 (approved_at, memory_id, proposal_id),
             )
+            memory_actor_kind = "human" if actor_id is not None else "system"
+            authorship_table = connection.execute(
+                "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'resource_authorship'"
+            ).fetchone()
+            proposal_authorship = (
+                connection.execute(
+                    """SELECT visibility FROM resource_authorship
+                       WHERE resource_type = 'memory_proposals' AND resource_id = ?
+                         AND workspace_id = ?""", (proposal_id, workspace_id),
+                ).fetchone()
+                if authorship_table else None
+            )
+            inherited_visibility = (
+                proposal_authorship["visibility"] if proposal_authorship else
+                ("workspace" if memory_actor_kind == "system" else "personal_private")
+            )
             record_resource_authorship(
                 connection, resource_type="memory_items", resource_id=memory_id,
-                workspace_id=workspace_id,
-                actor_kind="human" if actor_id is not None else "system",
-                actor_id=actor_id,
-                created_at=approved_at,
+                workspace_id=workspace_id, actor_kind=memory_actor_kind,
+                actor_id=actor_id, visibility=inherited_visibility, created_at=approved_at,
             )
             self._event(
                 connection,
@@ -366,22 +434,28 @@ class MemoryStore:
                 occurred_at=approved_at,
                 workspace_id=workspace_id,
                 actor_kind="human" if actor_id is not None else "system",
-                actor_id=actor_id,
+                actor_id=actor_id, visibility=inherited_visibility,
             )
-        return self.get_memory(memory_id, workspace_id=workspace_id)
+        return self.get_memory(
+            memory_id, workspace_id=workspace_id, principal_id=principal_id
+        )
 
     def reject(
         self, proposal_id: str, *,
         workspace_id: str = OWNER_WORKSPACE_ID,
         actor_id: str | None = OWNER_PRINCIPAL_ID,
+        principal_id: str | None = OWNER_PRINCIPAL_ID,
     ) -> dict:
         rejected_at = datetime.now(UTC).isoformat()
         with self._connect() as connection:
-            proposal = connection.execute(
-                """SELECT status FROM memory_proposals
-                   WHERE id = ? AND workspace_id = ?""",
-                (proposal_id, workspace_id),
-            ).fetchone()
+            proposal_sql = "SELECT status FROM memory_proposals WHERE id = ? AND workspace_id = ?"
+            proposal_params: list[object] = [proposal_id, workspace_id]
+            proposal_sql = self._apply_private_scope(
+                connection, proposal_sql, proposal_params,
+                table_name="memory_proposals", resource_type="memory_proposals",
+                principal_id=principal_id,
+            )
+            proposal = connection.execute(proposal_sql, proposal_params).fetchone()
             if proposal is None:
                 raise LookupError("Memory proposal was not found")
             if proposal["status"] != "pending_review":
@@ -391,34 +465,50 @@ class MemoryStore:
                    WHERE id = ? AND workspace_id = ?""",
                 (rejected_at, proposal_id, workspace_id),
             )
-            self._event(
-                connection,
-                event_type="proposal_rejected",
-                actor="owner",
-                details={"status": "rejected"},
-                proposal_id=proposal_id,
-                occurred_at=rejected_at,
-                workspace_id=workspace_id,
-                actor_kind="human" if actor_id is not None else "system",
-                actor_id=actor_id,
+            authorship_table = connection.execute(
+                "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'resource_authorship'"
+            ).fetchone()
+            proposal_authorship = (
+                connection.execute(
+                    """SELECT visibility FROM resource_authorship
+                       WHERE resource_type = 'memory_proposals' AND resource_id = ?
+                         AND workspace_id = ?""", (proposal_id, workspace_id),
+                ).fetchone()
+                if authorship_table else None
             )
-        return self.get_proposal(proposal_id, workspace_id=workspace_id)
+            inherited_visibility = proposal_authorship["visibility"] if proposal_authorship else "personal_private"
+            self._event(
+                connection, event_type="proposal_rejected", actor="owner",
+                details={"status": "rejected"}, proposal_id=proposal_id,
+                occurred_at=rejected_at, workspace_id=workspace_id,
+                actor_kind="human" if actor_id is not None else "system",
+                actor_id=actor_id, visibility=inherited_visibility,
+            )
+        return self.get_proposal(
+            proposal_id, workspace_id=workspace_id, principal_id=principal_id
+        )
 
     def get_memory(
-        self, memory_id: str, *, workspace_id: str | None = None
+        self, memory_id: str, *, workspace_id: str = OWNER_WORKSPACE_ID,
+        principal_id: str | None = OWNER_PRINCIPAL_ID,
     ) -> dict | None:
         sql = "SELECT * FROM memory_items WHERE id = ?"
         params: list[object] = [memory_id]
-        if workspace_id is not None:
-            sql += " AND workspace_id = ?"
-            params.append(workspace_id)
+        workspace_id = OWNER_WORKSPACE_ID if workspace_id is None else workspace_id
+        sql += " AND workspace_id = ?"
+        params.append(workspace_id)
         with self._connect() as connection:
+            sql = self._apply_private_scope(
+                connection, sql, params, table_name="memory_items",
+                resource_type="memory_items", principal_id=principal_id,
+            )
             row = connection.execute(sql, params).fetchone()
         return dict(row) if row else None
 
     def list_memories_page(
         self, status: str | None = None, limit: int = 30, cursor: str | None = None,
-        *, workspace_id: str | None = None,
+        *, workspace_id: str = OWNER_WORKSPACE_ID,
+        principal_id: str | None = OWNER_PRINCIPAL_ID,
     ) -> dict:
         if not 1 <= limit <= 100:
             raise ValueError("Memory limit must be between 1 and 100")
@@ -427,9 +517,9 @@ class MemoryStore:
         if status is not None:
             clauses.append("status = ?")
             params.append(status)
-        if workspace_id is not None:
-            clauses.append("workspace_id = ?")
-            params.append(workspace_id)
+        workspace_id = OWNER_WORKSPACE_ID if workspace_id is None else workspace_id
+        clauses.append("workspace_id = ?")
+        params.append(workspace_id)
         if cursor:
             updated_at, record_id = self._decode_cursor(cursor)
             clauses.append("(updated_at < ? OR (updated_at = ? AND id < ?))")
@@ -437,9 +527,13 @@ class MemoryStore:
         sql = "SELECT * FROM memory_items"
         if clauses:
             sql += " WHERE " + " AND ".join(clauses)
-        sql += " ORDER BY updated_at DESC, id DESC LIMIT ?"
-        params.append(limit + 1)
         with self._connect() as connection:
+            sql = self._apply_private_scope(
+                connection, sql, params, table_name="memory_items",
+                resource_type="memory_items", principal_id=principal_id,
+            )
+            sql += " ORDER BY updated_at DESC, id DESC LIMIT ?"
+            params.append(limit + 1)
             rows = connection.execute(sql, params).fetchall()
         has_more = len(rows) > limit
         items = [dict(row) for row in rows[:limit]]
@@ -451,25 +545,30 @@ class MemoryStore:
 
     def list_memories(
         self, status: str | None = None, limit: int = 50, *,
-        workspace_id: str | None = None,
+        workspace_id: str = OWNER_WORKSPACE_ID,
+        principal_id: str | None = OWNER_PRINCIPAL_ID,
     ) -> list[dict]:
         return self.list_memories_page(
-            status=status, limit=limit, workspace_id=workspace_id
+            status=status, limit=limit, workspace_id=workspace_id,
+            principal_id=principal_id,
         )["items"]
 
     def set_archived(
         self, memory_id: str, archived: bool, *,
         workspace_id: str = OWNER_WORKSPACE_ID,
         actor_id: str = OWNER_PRINCIPAL_ID,
+        principal_id: str | None = OWNER_PRINCIPAL_ID,
     ) -> dict | None:
         occurred_at = datetime.now(UTC).isoformat()
         target = "archived" if archived else "active"
         with self._connect() as connection:
-            row = connection.execute(
-                """SELECT status FROM memory_items
-                   WHERE id = ? AND workspace_id = ?""",
-                (memory_id, workspace_id),
-            ).fetchone()
+            row_sql = "SELECT status FROM memory_items WHERE id = ? AND workspace_id = ?"
+            row_params: list[object] = [memory_id, workspace_id]
+            row_sql = self._apply_private_scope(
+                connection, row_sql, row_params, table_name="memory_items",
+                resource_type="memory_items", principal_id=principal_id,
+            )
+            row = connection.execute(row_sql, row_params).fetchone()
             if row is None:
                 return None
             if row["status"] == target:
@@ -479,22 +578,33 @@ class MemoryStore:
                    WHERE id = ? AND workspace_id = ?""",
                 (target, occurred_at, memory_id, workspace_id),
             )
-            self._event(
-                connection,
-                event_type="memory_archived" if archived else "memory_restored",
-                actor="owner",
-                details={"status": target},
-                memory_id=memory_id,
-                occurred_at=occurred_at,
-                workspace_id=workspace_id,
-                actor_kind="human" if actor_id is not None else "system",
-                actor_id=actor_id,
+            authorship_table = connection.execute(
+                "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'resource_authorship'"
+            ).fetchone()
+            item_authorship = (
+                connection.execute(
+                    """SELECT visibility FROM resource_authorship
+                       WHERE resource_type = 'memory_items' AND resource_id = ?
+                         AND workspace_id = ?""", (memory_id, workspace_id),
+                ).fetchone()
+                if authorship_table else None
             )
-        return self.get_memory(memory_id, workspace_id=workspace_id)
+            inherited_visibility = item_authorship["visibility"] if item_authorship else "personal_private"
+            self._event(
+                connection, event_type="memory_archived" if archived else "memory_restored",
+                actor="owner", details={"status": target}, memory_id=memory_id,
+                occurred_at=occurred_at, workspace_id=workspace_id,
+                actor_kind="human" if actor_id is not None else "system",
+                actor_id=actor_id, visibility=inherited_visibility,
+            )
+        return self.get_memory(
+            memory_id, workspace_id=workspace_id, principal_id=principal_id
+        )
 
     def list_events(
         self, proposal_id: str | None = None, memory_id: str | None = None, *,
-        workspace_id: str | None = None,
+        workspace_id: str = OWNER_WORKSPACE_ID,
+        principal_id: str | None = OWNER_PRINCIPAL_ID,
     ) -> list[dict]:
         if proposal_id is not None and memory_id is not None:
             raise ValueError("Filter by proposal or memory, not both")
@@ -506,9 +616,9 @@ class MemoryStore:
         elif memory_id is not None:
             clauses.append("memory_id = ?")
             params.append(memory_id)
-        if workspace_id is not None:
-            clauses.append("workspace_id = ?")
-            params.append(workspace_id)
+        workspace_id = OWNER_WORKSPACE_ID if workspace_id is None else workspace_id
+        clauses.append("workspace_id = ?")
+        params.append(workspace_id)
         sql = "SELECT * FROM memory_events"
         if clauses:
             sql += " WHERE " + " AND ".join(clauses)
@@ -518,5 +628,9 @@ class MemoryStore:
             else " ORDER BY occurred_at DESC, id DESC LIMIT 100"
         )
         with self._connect() as connection:
+            sql = self._apply_private_scope(
+                connection, sql, params, table_name="memory_events",
+                resource_type="memory_events", principal_id=principal_id,
+            )
             rows = connection.execute(sql, params).fetchall()
         return [dict(row) for row in rows]

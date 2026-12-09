@@ -41,7 +41,7 @@ Work in coherent milestone batches. Run targeted checks during development and t
 
 - Added [Collaborative Workspaces architecture proposal](COLLABORATIVE_WORKSPACES.md) and the [workspace migration inventory](WORKSPACE_MIGRATION_INVENTORY.md), mapping the authentication boundary, 18 portable domain tables, route families, relationship constraints, and migration hazards.
 - The owner approved all five policy defaults: owner-created single-use expiring invitations; private workspace creation by any authenticated principal with quotas; explicit Reviewer capabilities with high-impact actions reserved to Owner/Admin; no implicit admin access to personal-private records; and separate recovery/MFA design before remote deployment.
-- Implemented schema migrations 1–4: principal-scoped credentials, workspaces, memberships, service identities, Reviewer capability grants, and a private personal workspace for the legacy owner.
+- Implemented schema migrations 1–6: principal-scoped credentials, workspaces, memberships, service identities, Reviewer capability grants, local account handles, and workspace invitations.
 - Backfilled `workspace_id` across all 18 portable domain tables, preserving existing IDs and history. Database triggers enforce known workspace IDs, immutable ownership, workspace deletion protection, and same-workspace relationships.
 - Preserved portable schema 1.5.0 compatibility. Legacy exports remain owner-workspace-only and reject mixed/non-owner workspace data; imports assign rows to the destination personal workspace.
 - Added deny-by-default membership resolution, role capability checks, explicit Reviewer grants, and per-request workspace context in ASGI middleware.
@@ -114,3 +114,82 @@ Work in coherent milestone batches. Run targeted checks during development and t
 - Compatibility follow-up: initial CI run [#47634607152](https://github.com/JoTalbot/humanity-os/actions/runs/47634607152) exposed four legacy portable-import test failures because the new store defaults assumed the local workspace ID. The HTTP routes continue to pass workspace explicitly; legacy direct store calls now retain an unscoped compatibility default, and revision writes inherit the imported row's workspace. Corrective code commit: `eef36afcce9e1cb06ae2d94d0c02121aafa11e33`. Exact-head CI run [#47634869541](https://github.com/JoTalbot/humanity-os/actions/runs/47634869541) is in progress; its test result is not yet known.
 
 - Import compatibility refinement: portable imports intentionally do not serialize local authorship identities. Legacy direct store calls therefore omit the optional `principal_id` and preserve the historical read behavior; authenticated HTTP Knowledge routes always provide the resolved principal, activating personal-private author filtering. Workspace-scoped HTTP queries still pass `workspace_id` explicitly. Latest exact-head CI run [#47635019128](https://github.com/JoTalbot/humanity-os/actions/runs/47635019128) is running; no green status is claimed yet.
+
+
+## 0.3c onboarding and membership implementation contract — 2026-12-07
+
+The implementation contract is in [docs/WORKSPACE_ONBOARDING.md](../docs/WORKSPACE_ONBOARDING.md). It fixes the delivery order and acceptance criteria for:
+- Owner-created, single-use, expiring invitation capabilities with hashed-at-rest tokens and atomic consumption;
+- local principal handles and multi-principal login while preserving legacy owner credentials;
+- Owner-only invitation and membership administration;
+- active-membership workspace listing and server-validated selection;
+- immediate authorization changes after suspension/revocation;
+- role-matrix, cross-workspace, migration-compatibility, and secret-exposure regression tests.
+
+PR #40 contains the 0.3c enrollment and membership slice: versioned enrollment schema, hashed single-use invitations, atomic account creation, unique local handles, account-handle login, Owner-only invitation/member administration, Reviewer capability grants, People & Access UI, invitation acceptance, and active-membership workspace selection. Invitations are limited to Editor, Reviewer, and Viewer; Admin promotion is separate, and ownership transfer is reserved for a dedicated atomic workflow. Later hardening requires an active principal as well as active Owner membership to create or sponsor invitations; revoked memberships are terminal and require a new invitation for re-enrollment. Parameterized HTTP tests cover the non-owner API denial for Admin, Editor, Reviewer, and Viewer. Code/test commits `3a3d223d5836155b31cf28cf3d5a98d7d5701ee1` and `3cc4659c4269e139e8b0d5306e7244d24666fba5` are under exact-head CI validation. This is not yet full collaborative access: the non-owner `/v1/*` gate and loopback-only boundary remain active until the complete role-by-role and cross-workspace data-isolation matrix is validated. Public registration, password recovery, MFA, remote hosting, and federation remain deferred.
+
+PR #39 is merged as `d0057ccf83a1ea3d7c641bdbfadd5c381a952804`; exact-main CI run [#47717483368](https://github.com/JoTalbot/humanity-os/actions/runs/47717483368) passed all quality steps.
+
+
+### 0.3c lifecycle hardening — 2026-12-07
+
+- [x] Require active principal identity and active Owner membership for owner-authorized enrollment operations.
+- [x] Revalidate the inviter's active Owner status during invitation acceptance.
+- [x] Make revoked memberships terminal while preserving explicit restoration of suspended memberships.
+- [x] Add HTTP regression coverage for Admin, Editor, Reviewer, and Viewer at the non-owner API boundary.
+- [ ] Complete resource-by-resource isolation and role/status acceptance coverage before proposing any relaxation of the non-owner API gate.
+
+## 0.3c exact-head validation refresh — 2026-12-09
+
+- Candidate head `3136f509d948cd47e22a491e052505a04ab1856d` was validated by GitHub Actions run [#48171769870](https://github.com/JoTalbot/humanity-os/actions/runs/48171769870).
+- All 13 quality steps passed: Ruff, workspace JavaScript syntax, **354 pytest tests passed with 1 existing Starlette/httpx deprecation warning**, dependency audit (no known vulnerabilities), wheel/sdist build and verification, clean-wheel install and packaged-app smoke tests, and automated axe-core WCAG 2.2 A/AA browser scan.
+- This confirms the candidate's current automated CI baseline only. It does not close issue #42 or establish manual WCAG conformance.
+- The latest acceptance summary is maintained in [WORKSPACE_0_3C_LATEST_VALIDATION.md](WORKSPACE_0_3C_LATEST_VALIDATION.md).
+- Non-owner `/v1/*` data access remains fail-closed; loopback-only access remains enforced. PR #40 remains open and unmerged. No release, remote hosting, federation, or deployment is authorized.
+
+
+## 0.3c exact-head validation refresh — 2026-12-09
+
+- Candidate `15060c29edf055c3c80840ab83a7ae00b3aaa59d` passed GitHub Actions [run #48173084819](https://github.com/JoTalbot/humanity-os/actions/runs/48173084819): all 13 quality steps passed, including **354 pytest tests passed with 1 Starlette/httpx deprecation warning**, Ruff, JavaScript syntax, dependency audit, wheel/sdist build and verification, clean-wheel installation and packaged-app smoke tests, and automated axe-core WCAG 2.2 A/AA browser scans.
+- Dependency audit reported no known vulnerabilities in audited dependencies; the local `humanity-os` package was not published on PyPI and was therefore not audited as a PyPI dependency. Axe reported no violations, with two incomplete `aria-prohibited-attr` checks; this is not manual WCAG certification.
+- The run validates the candidate at the recorded SHA. It does not close issue #42 or authorize changing the non-owner API gate.
+- PR #40 remains open and unmerged; `main` is unchanged. Loopback-only operation and non-owner `/v1/*` denial remain in force. No public release, remote hosting, federation, or deployment is authorized.
+
+
+## 0.3c workspace export privacy hardening — 2026-12-09
+
+- Regression coverage reproduced a workspace export leak: an Owner could export a personal-private knowledge record authored by another member. The test-first red run failed as expected; the fix now passes in exact-head CI [#48179114702](https://github.com/JoTalbot/humanity-os/actions/runs/48179114702).
+- `KnowledgeStore.export_workspace` now receives the requesting principal, blocks exports containing another principal's personal-private resources, fails closed when workspace-mode authorship/scope metadata is incomplete, and verifies authorship rows before exporting domain records. Legacy single-owner databases without the workspace identity schema retain their existing export path.
+- `GET /v1/workspace/export` passes the authenticated principal and returns a generic 403 when the privacy policy blocks the export. Tests cover denial to the Owner and successful export by the private record's author.
+- Exact-head run #48179114702 passed all 13 quality steps: **356 pytest tests passed with 1 existing Starlette/httpx deprecation warning**, lint, JavaScript syntax, dependency audit, wheel/sdist build and verification, clean-wheel smoke tests, and automated axe browser audit. One incomplete `aria-prohibited-attr` check remains on memory-review; no axe violations were reported. The local package is not published on PyPI and was not audited as a PyPI dependency.
+- This closes one concrete export privacy defect, not issue #42. All other operation/import-export, background propagation, nested-resource, role/status, and side-effect-free denial matrix gaps remain open.
+- PR #40 remains open and unmerged; `main` is unchanged. Non-owner `/v1/*` remains denied and loopback-only access remains enforced. No public release, remote hosting, federation, or deployment is authorized.
+## 0.3c acceptance checkpoint — 2026-12-09
+
+- PR #40 integration candidate passed Actions run [#48226719798](https://github.com/JoTalbot/humanity-os/actions/runs/48226719798): 13/13 quality steps, **359 passed, 1 existing warning**, dependency audit, package build/verification, clean-wheel smoke test, and automated axe scan.
+- Enrollment audit events are workspace-attributed for invitation and membership lifecycle operations; regression tests verify workspace-local audit visibility. Existing sessions are denied after principal suspension.
+- This checkpoint does not close issue #42 or authorize collaborator data access. Remaining release gate: exhaustive store-operation scope matrix, private authorship across resource families, nested parent/child isolation, all role/status and workspace-switch combinations, background/cache/search/citation propagation, import/export variants, and side-effect-free denials.
+- Non-owner `/v1/*` remains fail-closed; loopback-only boundary remains. PR #40 stays open/unmerged and `main` stays unchanged. Manual WCAG acceptance and independent security review remain deferred.
+
+## 0.3c latest-assessment scope regression — 2026-12-09
+
+- [x] Add negative-scope assertions for latest claim/evidence views: explicit `workspace_id=None` returns no rows, and an unknown workspace returns no latest evidence rows.
+- [x] Validate exact commit `b10b6101d4df7bc02fd9bed5db414107cd953ffb` with Actions [#48293157430](https://github.com/JoTalbot/humanity-os/actions/runs/48293157430): all 13 quality steps passed; **360 pytest tests passed, 1 existing Starlette/httpx deprecation warning**.
+- [ ] Complete the remaining issue #42 matrix: all store operations and scope combinations, private authorship, nested foreign IDs, role/status and session switching, side-effect-free denial, import/export, and background/cache/search/citation/agent propagation.
+- Non-owner `/v1/*` access remains fail-closed and loopback-only remains enforced. PR #40 remains open/unmerged; no change to `main` and no release/deployment authorization.
+
+## 0.3c claim graph isolation regressions — 2026-12-09
+
+- [x] Add owner-default and unknown-workspace negative scope coverage for claim graph reads (`get_claim`, `list_claims`, `list_relations`). Exact-head CI [#48322510065](https://github.com/JoTalbot/humanity-os/actions/runs/48322510065) passed all 13 quality steps and 360 tests.
+- [x] Add author-only visibility coverage for claims derived from private knowledge and relations involving an inaccessible private claim. Exact-head CI [#48322946658](https://github.com/JoTalbot/humanity-os/actions/runs/48322946658) passed all 13 quality steps and 360 tests.
+- [ ] Complete remaining Issue #42 cells across store operations, nested resource families, private-derived data, role/status/session/workspace switching, side-effect-free denials, import/export, and background/cache/search/citation/agent propagation.
+- Non-owner `/v1/*` remains fail-closed and loopback-only remains enforced. PR #40 remains open/unmerged; `main` unchanged; no release or deployment authorized.
+
+
+## Original document source-file workspace isolation — 2026-12-09
+
+- Regression coverage now exercises `DocumentStore.get_source_file` against a source row stored in a second workspace: owner-workspace scope, explicit `workspace_id=None`, and an unknown workspace return no bytes; the matching workspace returns the exact original binary bytes.
+- Exact PR-head commit `964bcb083f5fcdd8395c0e858440439ab116085c` passed GitHub Actions [run #48331094273](https://github.com/JoTalbot/humanity-os/actions/runs/48331094273): all 13 quality steps passed, **360 pytest tests passed with 1 existing Starlette/httpx TestClient deprecation warning**, Ruff, JavaScript syntax, dependency audit, wheel/sdist build and verification, clean-wheel install/smoke test, and automated axe-core WCAG 2.2 A/AA scan.
+- Axe reported no violations. The Notes and Memory Review screens retain one incomplete `aria-prohibited-attr` check each; this is not manual WCAG conformance. The unpublished local package is not included in the PyPI dependency audit.
+- This closes only the original binary source-file read-scope case. Issue #42 remains open for the full operation/scope matrix, all private-derived resource families, nested foreign IDs, role/status and workspace-switch coverage, side-effect-free denials, import/export, and background/cache/search/citation/agent propagation.
+- Non-owner `/v1/*` remains fail-closed; loopback-only remains enforced. PR #40 remains open and unmerged; `main` is unchanged. No release, deployment, remote hosting, or federation is authorized.

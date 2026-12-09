@@ -48,7 +48,7 @@ try {
   await page.addScriptTag({ content: axeSource });
   await audit("login");
   await page.locator("#password").fill(password);
-  await page.getByRole("button", { name: "Unlock workspace" }).click();
+  await page.getByRole("button", { name: "Sign in" }).click();
   await page.locator("#workspace-view").waitFor({ state: "visible" });
   await audit("overview");
 
@@ -57,7 +57,8 @@ try {
     ["documents", "documents"],
     ["memory", "memory-review"],
     ["agents", "agents"],
-    ["security", "security"]
+    ["security", "security"],
+    ["members", "people-access"]
   ]) {
     await page.locator(`[data-tab="${tab}"]`).click();
     await page.locator(`#tab-${tab}`).waitFor({ state: "visible" });

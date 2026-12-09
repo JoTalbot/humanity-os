@@ -4,9 +4,23 @@ import pytest
 from fastapi import Request
 from fastapi.testclient import TestClient
 
+from humanity_os.agent_runtime import AgentRuntimeStore
 from humanity_os.app import create_app
 from humanity_os.auth import AuthStore
-from humanity_os.models import KnowledgeRecord
+from humanity_os.claim_assessments import ClaimAssessmentStore
+from humanity_os.claim_graph import ClaimGraphStore
+from humanity_os.documents import DocumentStore
+from humanity_os.evidence import EvidenceAssessmentStore
+from humanity_os.memory import MemoryStore
+from humanity_os.models import (
+    ClaimAssessment,
+    ClaimNode,
+    ClaimRelation,
+    DecisionRecord,
+    EvidenceAssessment,
+    KnowledgeConflict,
+    KnowledgeRecord,
+)
 from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID
 from humanity_os.store import KnowledgeStore
 
@@ -317,7 +331,8 @@ def test_workspace_migration_backfills_all_domain_tables_and_preserves_legacy_ro
         OWNER_WORKSPACE_ID,
     )
     assert revision == (legacy_record.id, 1, OWNER_WORKSPACE_ID)
-    assert versions == 5
+    # Migration 6 adds local enrollment tables without changing legacy backfill.
+    assert versions == 6
 
 
 def test_domain_relationships_cannot_cross_workspace_boundaries(tmp_path):
@@ -359,6 +374,100 @@ def test_domain_relationships_cannot_cross_workspace_boundaries(tmp_path):
                    ) VALUES (?, 1, 'system', 'cross-workspace test', ?, '{}')""",
                 (other_record.id, now),
             )
+        connection.execute(
+            """INSERT INTO documents(
+                   id, filename, media_type, content_hash, character_count,
+                   chunk_count, status, created_at, content, workspace_id
+               ) VALUES (
+                   'document:other', 'other.txt', 'text/plain', 'other-document-hash',
+                   5, 1, 'ready', ?, 'other', 'workspace:other'
+               )""",
+            (now,),
+        )
+        with pytest.raises(sqlite3.IntegrityError, match="cross-workspace relationship denied"):
+            connection.execute(
+                """INSERT INTO document_chunks(
+                       id, document_id, ordinal, start_offset, end_offset,
+                       content_hash, content, workspace_id
+                   ) VALUES (
+                       'chunk:cross', 'document:other', 0, 0, 5,
+                       'cross-hash', 'other', ?
+                   )""",
+                (OWNER_WORKSPACE_ID,),
+            )
+
+        connection.execute(
+            """INSERT INTO claims(id, knowledge_id, created_at, payload, workspace_id)
+               VALUES ('claim:other', ?, ?, '{}', 'workspace:other')""",
+            (other_record.id, now),
+        )
+        owner_record = KnowledgeRecord(
+            kind="claim", title="Owner record", content="Owner workspace source",
+            visibility="private",
+        )
+        connection.execute(
+            """INSERT INTO knowledge(id, visibility, created_at, payload, workspace_id)
+               VALUES (?, ?, ?, ?, ?)""",
+            (
+                owner_record.id, owner_record.visibility, now,
+                owner_record.model_dump_json(), OWNER_WORKSPACE_ID,
+            ),
+        )
+        connection.execute(
+            """INSERT INTO claims(id, knowledge_id, created_at, payload, workspace_id)
+               VALUES ('claim:owner', ?, ?, '{}', ?)""",
+            (owner_record.id, now, OWNER_WORKSPACE_ID),
+        )
+        for source_id, target_id, relation_id in (
+            ("claim:other", "claim:owner", "relation:cross-source"),
+            ("claim:owner", "claim:other", "relation:cross-target"),
+        ):
+            with pytest.raises(
+                sqlite3.IntegrityError, match="cross-workspace relationship denied"
+            ):
+                connection.execute(
+                    """INSERT INTO claim_relations(
+                           id, source_claim_id, target_claim_id, relation,
+                           created_at, payload, workspace_id
+                       ) VALUES (?, ?, ?, 'supports', ?, '{}', ?)""",
+                    (relation_id, source_id, target_id, now, OWNER_WORKSPACE_ID),
+                )
+
+        with pytest.raises(
+            sqlite3.IntegrityError, match="cross-workspace relationship denied"
+        ):
+            connection.execute(
+                """INSERT INTO evidence_assessments(
+                       id, knowledge_id, source_id, assessed_at, payload, workspace_id
+                   ) VALUES ('evidence:cross', ?, 'source:other', ?, '{}', ?)""",
+                (other_record.id, now, OWNER_WORKSPACE_ID),
+            )
+
+        with pytest.raises(sqlite3.IntegrityError, match="cross-workspace relationship denied"):
+            connection.execute(
+                """INSERT INTO claim_assessments(
+                       id, claim_id, assessed_at, payload, workspace_id
+                   ) VALUES ('assessment:cross', 'claim:other', ?, '{}', ?)""",
+                (now, OWNER_WORKSPACE_ID),
+            )
+
+        connection.execute(
+            """INSERT INTO agent_runs(
+                   id, agent_id, tool_name, status, started_at, input_digest, workspace_id
+               ) VALUES (
+                   'run:other', 'research', 'knowledge.search', 'completed', ?, 'digest',
+                   'workspace:other'
+               )""",
+            (now,),
+        )
+        with pytest.raises(sqlite3.IntegrityError, match="cross-workspace relationship denied"):
+            connection.execute(
+                """INSERT INTO agent_events(
+                       id, run_id, event_type, occurred_at, details, workspace_id
+                   ) VALUES ('event:cross', 'run:other', 'started', ?, '{}', ?)""",
+                (now, OWNER_WORKSPACE_ID),
+            )
+
         with pytest.raises(sqlite3.IntegrityError, match="unknown workspace_id"):
             connection.execute(
                 """INSERT INTO decisions(id, created_at, payload, workspace_id)
@@ -416,3 +525,455 @@ def test_legacy_export_refuses_to_mix_other_workspaces(tmp_path):
 
     with pytest.raises(ValueError, match="only the local owner workspace"):
         app.state.knowledge_store.export_workspace()
+
+
+
+def test_domain_store_reads_default_to_owner_workspace(tmp_path):
+    database = tmp_path / "default-workspace-scope.sqlite3"
+    app = create_app(str(database))
+
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO workspaces(
+                   id, slug, name, kind, privacy_mode, created_by_principal_id, created_at
+               ) VALUES (
+                   'workspace:second', 'second', 'Second', 'personal',
+                   'private', ?, '2026-12-07T00:00:00+00:00'
+               )""",
+            (OWNER_PRINCIPAL_ID,),
+        )
+        connection.execute(
+            """INSERT INTO workspace_memberships(
+                   id, workspace_id, principal_id, role, status, created_at
+               ) VALUES (
+                   'membership:owner:second', 'workspace:second', ?,
+                   'owner', 'active', '2026-12-07T00:00:00+00:00'
+               )""",
+            (OWNER_PRINCIPAL_ID,),
+        )
+
+    knowledge = app.state.knowledge_store
+    owner_record = KnowledgeRecord(
+        kind="claim", title="Owner knowledge", content="Owner-only knowledge marker",
+        visibility="private",
+    )
+    second_record = KnowledgeRecord(
+        kind="claim", title="Second knowledge", content="Second-workspace knowledge marker",
+        visibility="private",
+    )
+    knowledge.create(owner_record)
+    knowledge.create(second_record, workspace_id="workspace:second")
+    assert knowledge.get(second_record.id, workspace_id=None) is None
+    assert [item.id for item in knowledge.list(workspace_id=None)] == [owner_record.id]
+    assert knowledge.list_revisions(second_record.id, workspace_id=None) == []
+    assert knowledge.update(
+        second_record.model_copy(update={"title": "Must not update"}),
+        workspace_id=None,
+    ) is None
+    assert knowledge.delete(second_record.id, workspace_id=None) is False
+    assert [item.id for item in knowledge.export_all(workspace_id=None)] == [owner_record.id]
+    # Explicitly missing identity must fail closed for personal-private records.
+    assert knowledge.get(owner_record.id, workspace_id=None, principal_id=None) is None
+    assert knowledge.list(workspace_id=None, principal_id=None) == []
+    assert knowledge.list_revisions(
+        owner_record.id, workspace_id=None, principal_id=None
+    ) == []
+    assert knowledge.update(
+        owner_record.model_copy(update={"title": "Anonymous update"}),
+        workspace_id=None, principal_id=None,
+    ) is None
+    assert knowledge.delete(
+        owner_record.id, workspace_id=None, principal_id=None
+    ) is False
+    assert knowledge.export_all(workspace_id=None, principal_id=None) == []
+    with pytest.raises(PermissionError):
+        knowledge.export_workspace(workspace_id=None, principal_id=None)
+    assert knowledge.get(second_record.id, workspace_id="workspace:second").id == second_record.id
+    assert [item.id for item in knowledge.list(workspace_id="workspace:second")] == [second_record.id]
+    assert [item.id for item in knowledge.export_all(workspace_id="workspace:second")] == [second_record.id]
+    updated_second = knowledge.update(
+        second_record.model_copy(update={"title": "Second knowledge updated"}),
+        workspace_id="workspace:second",
+    )
+    assert updated_second is not None
+    assert updated_second.title == "Second knowledge updated"
+    assert knowledge.list_revisions(
+        second_record.id, workspace_id="workspace:second"
+    )
+    assert knowledge.delete(second_record.id, workspace_id="workspace:second") is True
+    assert knowledge.get(second_record.id, workspace_id="workspace:second") is None
+
+    documents = DocumentStore(database)
+    owner_document = documents.create("owner.txt", "owner-only scope marker")
+    second_document = documents.create(
+        "second.txt", "second-workspace scope marker",
+        workspace_id="workspace:second",
+    )
+
+    assert [item["id"] for item in documents.list()] == [owner_document["id"]]
+    assert [item["id"] for item in documents.list(workspace_id=None)] == [owner_document["id"]]
+    assert documents.get(second_document["id"]) is None
+    assert documents.get(second_document["id"], workspace_id=None) is None
+    assert documents.get_source_file(second_document["id"]) is None
+    assert documents.get_source_file(second_document["id"], workspace_id=None) is None
+    assert documents.get_source_chunk(
+        second_document["id"], second_document["chunks"][0]["id"]
+    ) is None
+    second_chunk = documents.get_source_chunk(
+        second_document["id"], second_document["chunks"][0]["id"],
+        workspace_id="workspace:second",
+    )
+    assert second_chunk is not None
+    assert second_chunk["document_id"] == second_document["id"]
+    assert documents.verify_source(second_chunk, workspace_id="workspace:second")
+    assert not documents.verify_source(second_chunk, workspace_id=OWNER_WORKSPACE_ID)
+    assert [item["document_id"] for item in documents.search(
+        "second-workspace", workspace_id="workspace:second"
+    )] == [second_document["id"]]
+    assert "second-workspace" in documents.prepare_context(
+        "second-workspace", workspace_id="workspace:second"
+    )["context"]
+    assert all(
+        item["document_id"] != second_document["id"]
+        for item in documents.search("second-workspace")
+    )
+    assert "second-workspace" not in documents.prepare_context("second-workspace")["context"]
+
+    memories = MemoryStore(database)
+    owner_proposal = memories.create_proposal(
+        title="Owner note", content="Owner-only memory content.",
+        rationale="Owner scope regression.",
+    )
+    second_proposal = memories.create_proposal(
+        title="Second note", content="Second-workspace memory content.",
+        rationale="Cross-workspace regression.",
+        workspace_id="workspace:second",
+    )
+    second_memory = memories.approve(
+        second_proposal["id"], workspace_id="workspace:second"
+    )
+    second_proposal_extra = memories.create_proposal(
+        title="Second note page two", content="Second-workspace second page.",
+        rationale="Pagination isolation regression.",
+        workspace_id="workspace:second",
+    )
+    second_memory_extra = memories.approve(
+        second_proposal_extra["id"], workspace_id="workspace:second"
+    )
+
+    assert memories.get_proposal(second_proposal["id"]) is None
+    assert memories.get_proposal(second_proposal["id"], workspace_id=None) is None
+    assert [item["id"] for item in memories.list_proposals()] == [owner_proposal["id"]]
+    assert [item["id"] for item in memories.list_proposals(workspace_id=None)] == [owner_proposal["id"]]
+    assert memories.get_memory(second_memory["id"]) is None
+    assert memories.get_memory(second_memory["id"], workspace_id=None) is None
+    assert memories.list_memories() == []
+    assert memories.list_events(proposal_id=second_proposal["id"]) == []
+    assert memories.list_events(proposal_id=second_proposal["id"], workspace_id=None) == []
+    assert memories.list_events(
+        proposal_id=second_proposal["id"], workspace_id="workspace:second"
+    )
+    assert memories.get_memory(
+        second_memory["id"], workspace_id="workspace:second"
+    )["id"] == second_memory["id"]
+    second_page_one = memories.list_proposals_page(
+        limit=1, workspace_id="workspace:second"
+    )
+    assert len(second_page_one["items"]) == 1
+    assert second_page_one["items"][0]["workspace_id"] == "workspace:second"
+    assert second_page_one["next_cursor"]
+    second_page_two = memories.list_proposals_page(
+        limit=1, cursor=second_page_one["next_cursor"],
+        workspace_id="workspace:second",
+    )
+    assert len(second_page_two["items"]) == 1
+    assert second_page_two["items"][0]["workspace_id"] == "workspace:second"
+    assert second_page_two["items"][0]["id"] != second_page_one["items"][0]["id"]
+    owner_page = memories.list_proposals_page(limit=10, workspace_id=None)
+    assert all(item["workspace_id"] == OWNER_WORKSPACE_ID for item in owner_page["items"])
+    assert memories.get_memory(
+        second_memory_extra["id"], workspace_id="workspace:second"
+    )["id"] == second_memory_extra["id"]
+    memory_page_one = memories.list_memories_page(
+        limit=1, workspace_id="workspace:second"
+    )
+    assert len(memory_page_one["items"]) == 1
+    assert memory_page_one["items"][0]["workspace_id"] == "workspace:second"
+    assert memory_page_one["next_cursor"]
+    memory_page_two = memories.list_memories_page(
+        limit=1, cursor=memory_page_one["next_cursor"],
+        workspace_id="workspace:second",
+    )
+    assert len(memory_page_two["items"]) == 1
+    assert memory_page_two["items"][0]["workspace_id"] == "workspace:second"
+    assert memory_page_two["items"][0]["id"] != memory_page_one["items"][0]["id"]
+    owner_memory_page = memories.list_memories_page(limit=10, workspace_id=None)
+    assert all(
+        item["workspace_id"] == OWNER_WORKSPACE_ID
+        for item in owner_memory_page["items"]
+    )
+
+    runtime = AgentRuntimeStore(database)
+    owner_run = runtime.start_run("research", "knowledge.search", "owner-digest")
+    second_run = runtime.start_run(
+        "research", "knowledge.search", "second-digest",
+        workspace_id="workspace:second",
+    )
+    assert [item["id"] for item in runtime.list_runs()] == [owner_run]
+    assert [item["id"] for item in runtime.list_runs(workspace_id=None)] == [owner_run]
+    assert runtime.list_events(run_id=second_run) == []
+    assert runtime.list_events(run_id=second_run, workspace_id=None) == []
+    assert runtime.list_events(
+        run_id=second_run, workspace_id="workspace:second"
+    )
+
+
+
+def test_remaining_domain_stores_default_and_none_scope_to_owner_workspace(tmp_path):
+    database = tmp_path / "remaining-domain-store-scope.sqlite3"
+    app = create_app(str(database))
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO workspaces(
+                   id, slug, name, kind, privacy_mode, created_by_principal_id, created_at
+               ) VALUES (
+                   'workspace:second-domain', 'second-domain', 'Second domain',
+                   'shared', 'workspace', ?, '2026-12-07T00:00:00+00:00'
+               )""",
+            (OWNER_PRINCIPAL_ID,),
+        )
+        connection.execute(
+            """INSERT INTO workspace_memberships(
+                   id, workspace_id, principal_id, role, status, created_at
+               ) VALUES (
+                   'membership:owner:second-domain', 'workspace:second-domain', ?,
+                   'owner', 'active', '2026-12-07T00:00:00+00:00'
+               )""",
+            (OWNER_PRINCIPAL_ID,),
+        )
+
+    knowledge = app.state.knowledge_store
+    owner_a = KnowledgeRecord(kind="claim", title="Owner A", content="Owner A")
+    owner_b = KnowledgeRecord(kind="claim", title="Owner B", content="Owner B")
+    second_a = KnowledgeRecord(kind="claim", title="Second A", content="Second A")
+    second_b = KnowledgeRecord(kind="claim", title="Second B", content="Second B")
+    knowledge.create(owner_a)
+    knowledge.create(owner_b)
+    knowledge.create(second_a, workspace_id="workspace:second-domain")
+    knowledge.create(second_b, workspace_id="workspace:second-domain")
+
+    graph = ClaimGraphStore(database)
+    owner_claim_a = graph.create_claim(
+        ClaimNode(knowledge_id=owner_a.id, statement="Owner claim A", actor="owner")
+    )
+    owner_claim_b = graph.create_claim(
+        ClaimNode(knowledge_id=owner_b.id, statement="Owner claim B", actor="owner")
+    )
+    second_claim_a = graph.create_claim(
+        ClaimNode(knowledge_id=second_a.id, statement="Second claim A", actor="owner"),
+        workspace_id="workspace:second-domain",
+    )
+    second_claim_b = graph.create_claim(
+        ClaimNode(knowledge_id=second_b.id, statement="Second claim B", actor="owner"),
+        workspace_id="workspace:second-domain",
+    )
+    owner_relation = graph.create_relation(
+        ClaimRelation(
+            source_claim_id=owner_claim_a.id,
+            target_claim_id=owner_claim_b.id,
+            relation="supports",
+            rationale="Owner relation",
+            actor="owner",
+        )
+    )
+    second_relation = graph.create_relation(
+        ClaimRelation(
+            source_claim_id=second_claim_a.id,
+            target_claim_id=second_claim_b.id,
+            relation="supports",
+            rationale="Second workspace relation",
+            actor="owner",
+        ),
+        workspace_id="workspace:second-domain",
+    )
+
+    assert graph.get_claim(second_claim_a.id) is None
+    assert graph.get_claim(second_claim_a.id, workspace_id=None) is None
+    assert {item.id for item in graph.list_claims()} == {
+        owner_claim_a.id, owner_claim_b.id
+    }
+    assert {item.id for item in graph.list_claims(workspace_id=None)} == {
+        owner_claim_a.id, owner_claim_b.id
+    }
+    assert [item.id for item in graph.list_relations()] == [owner_relation.id]
+    assert [item.id for item in graph.list_relations(workspace_id=None)] == [
+        owner_relation.id
+    ]
+    assert second_relation.id not in {
+        item.id for item in graph.list_relations(workspace_id=OWNER_WORKSPACE_ID)
+    }
+
+    claim_assessments = ClaimAssessmentStore(database)
+    owner_assessment = claim_assessments.create(
+        ClaimAssessment(
+            claim_id=owner_claim_a.id, classification="fact",
+            rationale="Owner assessment", actor="owner",
+        )
+    )
+    second_assessment = claim_assessments.create(
+        ClaimAssessment(
+            claim_id=second_claim_a.id, classification="hypothesis",
+            rationale="Second workspace assessment", actor="owner",
+        ),
+        workspace_id="workspace:second-domain",
+    )
+    assert claim_assessments.list_for_claim(second_claim_a.id) == []
+    assert [
+        item.id for item in claim_assessments.list_for_claim(
+            second_claim_a.id, workspace_id=None
+        )
+    ] == []
+    assert [
+        item.id for item in claim_assessments.latest_for_claims(
+            [owner_claim_a.id, second_claim_a.id]
+        )
+    ] == [owner_assessment.id]
+    assert [
+        item.id for item in claim_assessments.latest_for_claims(
+            [owner_claim_a.id, second_claim_a.id], workspace_id=None
+        )
+    ] == [owner_assessment.id]
+    assert second_assessment.id not in {
+        item.id for item in claim_assessments.list_for_claim(
+            second_claim_a.id, workspace_id=OWNER_WORKSPACE_ID
+        )
+    }
+
+    evidence = EvidenceAssessmentStore(database)
+    owner_evidence = evidence.create(
+        EvidenceAssessment(
+            knowledge_id=owner_a.id, source_id="source:owner",
+            stance="supports", status="assessed", method="manual",
+            notes="Owner evidence assessment", actor="owner",
+        )
+    )
+    second_evidence = evidence.create(
+        EvidenceAssessment(
+            knowledge_id=second_a.id, source_id="source:second",
+            stance="refutes", status="review_required", method="manual",
+            notes="Second workspace evidence assessment", actor="owner",
+        ),
+        workspace_id="workspace:second-domain",
+    )
+    assert evidence.list_for_knowledge(second_a.id) == []
+    assert evidence.list_for_knowledge(second_a.id, workspace_id=None) == []
+    assert [
+        item.id for item in evidence.latest_for_knowledge(owner_a.id)
+    ] == [owner_evidence.id]
+    assert [
+        item.id for item in evidence.latest_for_knowledge(
+            owner_a.id, workspace_id=None
+        )
+    ] == [owner_evidence.id]
+    assert second_evidence.id not in {
+        item.id for item in evidence.list_for_knowledge(
+            second_a.id, workspace_id=OWNER_WORKSPACE_ID
+        )
+    }
+
+    owner_decision = DecisionRecord(
+        title="Owner decision", question="Owner question", context="Owner context",
+        alternatives=["A", "B"], selected_option="A", rationale="Owner rationale",
+        actor="owner",
+    )
+    second_decision = DecisionRecord(
+        title="Second decision", question="Second question", context="Second context",
+        alternatives=["A", "B"], selected_option="B", rationale="Second rationale",
+        actor="owner",
+    )
+    knowledge.create_decision(owner_decision)
+    knowledge.create_decision(second_decision, workspace_id="workspace:second-domain")
+    assert knowledge.get_decision(second_decision.id) is None
+    assert knowledge.get_decision(second_decision.id, workspace_id=None) is None
+    assert [item.id for item in knowledge.list_decisions()] == [owner_decision.id]
+    assert [item.id for item in knowledge.list_decisions(workspace_id=None)] == [
+        owner_decision.id
+    ]
+
+    owner_conflict = KnowledgeConflict(
+        record_a_id=min(owner_a.id, owner_b.id),
+        record_b_id=max(owner_a.id, owner_b.id),
+        reason="Owner conflict",
+    )
+    second_conflict = KnowledgeConflict(
+        record_a_id=min(second_a.id, second_b.id),
+        record_b_id=max(second_a.id, second_b.id),
+        reason="Second workspace conflict",
+    )
+    knowledge.create_conflict(owner_conflict)
+    knowledge.create_conflict(
+        second_conflict, workspace_id="workspace:second-domain"
+    )
+    assert knowledge.get_conflict(second_conflict.id) is None
+    assert knowledge.get_conflict(second_conflict.id, workspace_id=None) is None
+    assert [item.id for item in knowledge.list_conflicts()] == [owner_conflict.id]
+    assert [item.id for item in knowledge.list_conflicts(workspace_id=None)] == [
+        owner_conflict.id
+    ]
+
+
+
+def test_claim_graph_hides_private_knowledge_from_non_author_within_workspace(tmp_path):
+    database = tmp_path / "private-claim-graph.sqlite3"
+    app = create_app(str(database))
+    knowledge = app.state.knowledge_store
+    graph = app.state.claim_graph_store
+
+    first = KnowledgeRecord(
+        kind="claim", title="Private source one", content="Owner-authored private source one",
+        visibility="private",
+    )
+    second = KnowledgeRecord(
+        kind="claim", title="Private source two", content="Owner-authored private source two",
+        visibility="private",
+    )
+    knowledge.create(first, actor_id=OWNER_PRINCIPAL_ID)
+    knowledge.create(second, actor_id=OWNER_PRINCIPAL_ID)
+
+    first_claim = graph.create_claim(
+        ClaimNode(knowledge_id=first.id, statement="Private claim one", actor="owner"),
+        actor_id=OWNER_PRINCIPAL_ID,
+    )
+    second_claim = graph.create_claim(
+        ClaimNode(knowledge_id=second.id, statement="Private claim two", actor="owner"),
+        actor_id=OWNER_PRINCIPAL_ID,
+    )
+    relation = graph.create_relation(
+        ClaimRelation(
+            source_claim_id=first_claim.id,
+            target_claim_id=second_claim.id,
+            relation="supports",
+            rationale="Private relation between owner-authored sources",
+            actor="owner",
+        ),
+        actor_id=OWNER_PRINCIPAL_ID,
+    )
+
+    assert graph.get_claim(
+        first_claim.id, principal_id=OWNER_PRINCIPAL_ID
+    ) == first_claim
+    assert {
+        item.id for item in graph.list_claims(principal_id=OWNER_PRINCIPAL_ID)
+    } == {first_claim.id, second_claim.id}
+    assert graph.get_claim(
+        first_claim.id, principal_id="principal:other-human"
+    ) is None
+    assert graph.list_claims(
+        principal_id="principal:other-human"
+    ) == []
+    assert graph.list_relations(
+        principal_id=OWNER_PRINCIPAL_ID
+    ) == [relation]
+    assert graph.list_relations(
+        principal_id="principal:other-human"
+    ) == []

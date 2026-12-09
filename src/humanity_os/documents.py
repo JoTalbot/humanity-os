@@ -194,7 +194,7 @@ class DocumentStore:
                     )
         except sqlite3.IntegrityError as exc:
             raise ValueError("A document with identical content already exists") from exc
-        return self.get(document_id, workspace_id=workspace_id)
+        return self.get(document_id, workspace_id=workspace_id, principal_id=actor_id)
 
     def create_binary(
         self, filename: str, data: bytes, declared_media_type: str, *,
@@ -275,26 +275,54 @@ class DocumentStore:
                 )
         except sqlite3.IntegrityError as exc:
             raise ValueError("A document with identical content already exists") from exc
-        return self.get(document_id, workspace_id=workspace_id)
+        return self.get(document_id, workspace_id=workspace_id, principal_id=actor_id)
 
-    def get(self, document_id: str, *, workspace_id: str | None = None) -> dict | None:
+    def get(
+        self, document_id: str, *, workspace_id: str = OWNER_WORKSPACE_ID,
+        principal_id: str | None = OWNER_PRINCIPAL_ID,
+    ) -> dict | None:
         with self._connect() as connection:
             sql = """SELECT id, filename, media_type, content_hash, character_count,
                             chunk_count, status, created_at FROM documents WHERE id = ?"""
             params: list[object] = [document_id]
-            if workspace_id is not None:
-                sql += " AND workspace_id = ?"
-                params.append(workspace_id)
+            workspace_id = OWNER_WORKSPACE_ID if workspace_id is None else workspace_id
+            sql += " AND workspace_id = ?"
+            params.append(workspace_id)
+            has_authorship = connection.execute(
+                "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'resource_authorship'"
+            ).fetchone() is not None
+            if has_authorship:
+                sql += """ AND EXISTS (
+                    SELECT 1 FROM resource_authorship a
+                    WHERE a.resource_type = 'documents'
+                      AND a.resource_id = documents.id
+                      AND a.workspace_id = documents.workspace_id
+                      AND (a.visibility != 'personal_private'
+                           OR (a.actor_kind = 'human' AND a.actor_id = ?))
+                )"""
+                params.append(principal_id)
             row = connection.execute(sql, params).fetchone()
             if row is None:
                 return None
-            chunk_sql = """SELECT id, ordinal, start_offset, end_offset, content_hash, content
-                            FROM document_chunks WHERE document_id = ?"""
+            chunk_sql = """SELECT c.id, c.ordinal, c.start_offset, c.end_offset,
+                                  c.content_hash, c.content
+                           FROM document_chunks c WHERE c.document_id = ?"""
             chunk_params: list[object] = [document_id]
-            if workspace_id is not None:
-                chunk_sql += " AND workspace_id = ?"
-                chunk_params.append(workspace_id)
-            chunks = connection.execute(chunk_sql + " ORDER BY ordinal", chunk_params).fetchall()
+            workspace_id = OWNER_WORKSPACE_ID if workspace_id is None else workspace_id
+            chunk_sql += " AND c.workspace_id = ?"
+            chunk_params.append(workspace_id)
+            if has_authorship:
+                chunk_sql += """ AND EXISTS (
+                    SELECT 1 FROM resource_authorship a
+                    WHERE a.resource_type = 'document_chunks' AND a.resource_id = c.id
+                      AND a.workspace_id = c.workspace_id
+                      AND (a.visibility != 'personal_private'
+                           OR (a.actor_kind = 'human' AND a.actor_id = ?))
+                )"""
+                chunk_params.append(principal_id)
+            chunks = connection.execute(
+                chunk_sql + " ORDER BY c.ordinal", chunk_params
+            ).fetchall()
         result = dict(row)
         result["chunks"] = [dict(item) for item in chunks]
         with self._connect() as connection:
@@ -302,9 +330,18 @@ class DocumentStore:
                                  parser_version, page_count, source_locators_json
                           FROM document_sources WHERE document_id = ?"""
             source_params: list[object] = [document_id]
-            if workspace_id is not None:
-                source_sql += " AND workspace_id = ?"
-                source_params.append(workspace_id)
+            workspace_id = OWNER_WORKSPACE_ID if workspace_id is None else workspace_id
+            source_sql += " AND workspace_id = ?"
+            source_params.append(workspace_id)
+            if has_authorship:
+                source_sql += """ AND EXISTS (
+                    SELECT 1 FROM resource_authorship a
+                    WHERE a.resource_type = 'document_sources' AND a.resource_id = document_sources.document_id
+                      AND a.workspace_id = document_sources.workspace_id
+                      AND (a.visibility != 'personal_private'
+                           OR (a.actor_kind = 'human' AND a.actor_id = ?))
+                )"""
+                source_params.append(principal_id)
             source = connection.execute(source_sql, source_params).fetchone()
         if source is not None:
             result["source"] = dict(source)
@@ -312,7 +349,8 @@ class DocumentStore:
         return result
 
     def get_source_file(
-        self, document_id: str, *, workspace_id: str | None = None,
+        self, document_id: str, *, workspace_id: str = OWNER_WORKSPACE_ID,
+        principal_id: str | None = OWNER_PRINCIPAL_ID,
     ) -> dict | None:
         """Return verified original binary bytes for one PDF/DOCX document."""
         sql = """SELECT d.filename, s.media_type, s.source_sha256, s.source_bytes_base64
@@ -320,10 +358,28 @@ class DocumentStore:
                    ON s.document_id = d.id AND s.workspace_id = d.workspace_id
                  WHERE d.id = ?"""
         params: list[object] = [document_id]
-        if workspace_id is not None:
-            sql += " AND d.workspace_id = ?"
-            params.append(workspace_id)
+        workspace_id = OWNER_WORKSPACE_ID if workspace_id is None else workspace_id
+        sql += " AND d.workspace_id = ?"
+        params.append(workspace_id)
         with self._connect() as connection:
+            has_authorship = connection.execute(
+                "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'resource_authorship'"
+            ).fetchone() is not None
+            if has_authorship:
+                sql += """ AND EXISTS (
+                    SELECT 1 FROM resource_authorship a
+                    WHERE a.resource_type = 'documents' AND a.resource_id = d.id
+                      AND a.workspace_id = d.workspace_id
+                      AND (a.visibility != 'personal_private'
+                           OR (a.actor_kind = 'human' AND a.actor_id = ?))
+                ) AND EXISTS (
+                    SELECT 1 FROM resource_authorship a
+                    WHERE a.resource_type = 'document_sources' AND a.resource_id = d.id
+                      AND a.workspace_id = d.workspace_id
+                      AND (a.visibility != 'personal_private'
+                           OR (a.actor_kind = 'human' AND a.actor_id = ?))
+                )"""
+                params.extend((principal_id, principal_id))
             row = connection.execute(sql, params).fetchone()
         if row is None:
             return None
@@ -346,7 +402,7 @@ class DocumentStore:
 
     def delete(
         self, document_id: str, *, detach_memory_sources: bool = False,
-        workspace_id: str | None = None,
+        workspace_id: str = OWNER_WORKSPACE_ID,
         actor: str = "owner",
         actor_id: str | None = OWNER_PRINCIPAL_ID,
         actor_kind: str = "human",
@@ -358,9 +414,21 @@ class DocumentStore:
             connection.execute("BEGIN IMMEDIATE")
             exists_sql = "SELECT workspace_id FROM documents WHERE id = ?"
             exists_params: list[object] = [document_id]
-            if workspace_id is not None:
-                exists_sql += " AND workspace_id = ?"
-                exists_params.append(workspace_id)
+            workspace_id = OWNER_WORKSPACE_ID if workspace_id is None else workspace_id
+            exists_sql += " AND workspace_id = ?"
+            exists_params.append(workspace_id)
+            has_authorship = connection.execute(
+                "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'resource_authorship'"
+            ).fetchone() is not None
+            if has_authorship:
+                exists_sql += """ AND EXISTS (
+                    SELECT 1 FROM resource_authorship a
+                    WHERE a.resource_type = 'documents' AND a.resource_id = documents.id
+                      AND a.workspace_id = documents.workspace_id
+                      AND (a.visibility != 'personal_private'
+                           OR (a.actor_kind = 'human' AND a.actor_id = ?))
+                )"""
+                exists_params.append(actor_id)
             exists = connection.execute(exists_sql, exists_params).fetchone()
             if exists is None:
                 return False
@@ -449,7 +517,8 @@ class DocumentStore:
         *,
         passage_limit: int = 5,
         max_context_chars: int = 8_000,
-        workspace_id: str | None = None,
+        workspace_id: str = OWNER_WORKSPACE_ID,
+        principal_id: str | None = OWNER_PRINCIPAL_ID,
     ) -> dict:
         """Build a bounded local context packet with exact source offsets."""
         if not 1 <= passage_limit <= 10:
@@ -457,7 +526,9 @@ class DocumentStore:
         if not 512 <= max_context_chars <= 16_000:
             raise ValueError("Context character limit must be between 512 and 16,000")
 
-        candidates = self.search(query, limit=50, workspace_id=workspace_id)
+        candidates = self.search(
+            query, limit=50, workspace_id=workspace_id, principal_id=principal_id
+        )
         passages: list[dict] = []
         context_parts: list[str] = []
         context_length = 0
@@ -503,7 +574,8 @@ class DocumentStore:
         }
 
     def get_source_chunk(
-        self, document_id: str, chunk_id: str, *, workspace_id: str | None = None,
+        self, document_id: str, chunk_id: str, *, workspace_id: str = OWNER_WORKSPACE_ID,
+        principal_id: str | None = OWNER_PRINCIPAL_ID,
     ) -> dict | None:
         """Fetch full current provenance for one exact stored source chunk."""
         sql = """SELECT d.id AS document_id, d.filename, d.media_type,
@@ -514,10 +586,28 @@ class DocumentStore:
                    ON c.document_id = d.id AND c.workspace_id = d.workspace_id
                  WHERE d.id = ? AND c.id = ?"""
         params: list[object] = [document_id, chunk_id]
-        if workspace_id is not None:
-            sql += " AND d.workspace_id = ? AND c.workspace_id = ?"
-            params.extend((workspace_id, workspace_id))
+        workspace_id = OWNER_WORKSPACE_ID if workspace_id is None else workspace_id
+        sql += " AND d.workspace_id = ? AND c.workspace_id = ?"
+        params.extend((workspace_id, workspace_id))
         with self._connect() as connection:
+            has_authorship = connection.execute(
+                "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'resource_authorship'"
+            ).fetchone() is not None
+            if has_authorship:
+                sql += """ AND EXISTS (
+                    SELECT 1 FROM resource_authorship a
+                    WHERE a.resource_type = 'documents' AND a.resource_id = d.id
+                      AND a.workspace_id = d.workspace_id
+                      AND (a.visibility != 'personal_private'
+                           OR (a.actor_kind = 'human' AND a.actor_id = ?))
+                ) AND EXISTS (
+                    SELECT 1 FROM resource_authorship a
+                    WHERE a.resource_type = 'document_chunks' AND a.resource_id = c.id
+                      AND a.workspace_id = c.workspace_id
+                      AND (a.visibility != 'personal_private'
+                           OR (a.actor_kind = 'human' AND a.actor_id = ?))
+                )"""
+                params.extend((principal_id, principal_id))
             row = connection.execute(sql, params).fetchone()
         if row is None:
             return None
@@ -530,7 +620,8 @@ class DocumentStore:
         return source
 
     def verify_source(
-        self, source: dict, *, workspace_id: str | None = None
+        self, source: dict, *, workspace_id: str = OWNER_WORKSPACE_ID,
+        principal_id: str | None = OWNER_PRINCIPAL_ID,
     ) -> bool:
         """Verify a context source against the current stored document and chunk."""
         sql = """SELECT d.id AS document_id, d.filename, d.media_type,
@@ -542,10 +633,28 @@ class DocumentStore:
                      ON c.document_id = d.id AND c.workspace_id = d.workspace_id
                    WHERE d.id = ? AND c.id = ?"""
         params: list[object] = [source.get("document_id"), source.get("chunk_id")]
-        if workspace_id is not None:
-            sql += " AND d.workspace_id = ? AND c.workspace_id = ?"
-            params.extend((workspace_id, workspace_id))
+        workspace_id = OWNER_WORKSPACE_ID if workspace_id is None else workspace_id
+        sql += " AND d.workspace_id = ? AND c.workspace_id = ?"
+        params.extend((workspace_id, workspace_id))
         with self._connect() as connection:
+            has_authorship = connection.execute(
+                "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'resource_authorship'"
+            ).fetchone() is not None
+            if has_authorship:
+                sql += """ AND EXISTS (
+                    SELECT 1 FROM resource_authorship a
+                    WHERE a.resource_type = 'documents' AND a.resource_id = d.id
+                      AND a.workspace_id = d.workspace_id
+                      AND (a.visibility != 'personal_private'
+                           OR (a.actor_kind = 'human' AND a.actor_id = ?))
+                ) AND EXISTS (
+                    SELECT 1 FROM resource_authorship a
+                    WHERE a.resource_type = 'document_chunks' AND a.resource_id = c.id
+                      AND a.workspace_id = c.workspace_id
+                      AND (a.visibility != 'personal_private'
+                           OR (a.actor_kind = 'human' AND a.actor_id = ?))
+                )"""
+                params.extend((principal_id, principal_id))
             row = connection.execute(sql, params).fetchone()
         if row is None:
             return False
@@ -580,15 +689,31 @@ class DocumentStore:
             and source.get("citation_id") == expected_citation_id
             and expected_chunk_id == item["chunk_id"]
         )
-    def list(self, limit: int = 50, *, workspace_id: str | None = None) -> list[dict]:
+    def list(
+        self, limit: int = 50, *, workspace_id: str = OWNER_WORKSPACE_ID,
+        principal_id: str | None = OWNER_PRINCIPAL_ID,
+    ) -> list[dict]:
         if not 1 <= limit <= 100:
             raise ValueError("Document limit must be between 1 and 100")
         sql = """SELECT id, filename, media_type, content_hash, character_count,
                         chunk_count, status, created_at FROM documents"""
         params: list[object] = []
-        if workspace_id is not None:
-            sql += " WHERE workspace_id = ?"
-            params.append(workspace_id)
+        workspace_id = OWNER_WORKSPACE_ID if workspace_id is None else workspace_id
+        sql += " WHERE workspace_id = ?"
+        params.append(workspace_id)
+        with self._connect() as connection:
+            has_authorship = connection.execute(
+                "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'resource_authorship'"
+            ).fetchone() is not None
+        if has_authorship:
+            sql += """ AND EXISTS (
+                SELECT 1 FROM resource_authorship a
+                WHERE a.resource_type = 'documents' AND a.resource_id = documents.id
+                  AND a.workspace_id = documents.workspace_id
+                  AND (a.visibility != 'personal_private'
+                       OR (a.actor_kind = 'human' AND a.actor_id = ?))
+            )"""
+            params.append(principal_id)
         sql += " ORDER BY created_at DESC, id DESC LIMIT ?"
         params.append(limit)
         with self._connect() as connection:
@@ -596,7 +721,8 @@ class DocumentStore:
         return [dict(row) for row in rows]
 
     def search(
-        self, query: str, limit: int = 20, *, workspace_id: str | None = None,
+        self, query: str, limit: int = 20, *, workspace_id: str = OWNER_WORKSPACE_ID,
+        principal_id: str | None = OWNER_PRINCIPAL_ID,
     ) -> list[dict]:
         if not 1 <= limit <= 50:
             raise ValueError("Search limit must be between 1 and 50")
@@ -611,9 +737,27 @@ class DocumentStore:
                              c.content AS excerpt
                       FROM document_chunks c JOIN documents d ON d.id = c.document_id"""
             params: list[object] = []
-            if workspace_id is not None:
-                sql += " WHERE d.workspace_id = ? AND c.workspace_id = ?"
-                params.extend((workspace_id, workspace_id))
+            workspace_id = OWNER_WORKSPACE_ID if workspace_id is None else workspace_id
+            sql += " WHERE d.workspace_id = ? AND c.workspace_id = ?"
+            params.extend((workspace_id, workspace_id))
+            has_authorship = connection.execute(
+                "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'resource_authorship'"
+            ).fetchone() is not None
+            if has_authorship:
+                sql += """ AND EXISTS (
+                    SELECT 1 FROM resource_authorship a
+                    WHERE a.resource_type = 'documents' AND a.resource_id = d.id
+                      AND a.workspace_id = d.workspace_id
+                      AND (a.visibility != 'personal_private'
+                           OR (a.actor_kind = 'human' AND a.actor_id = ?))
+                ) AND EXISTS (
+                    SELECT 1 FROM resource_authorship a
+                    WHERE a.resource_type = 'document_chunks' AND a.resource_id = c.id
+                      AND a.workspace_id = c.workspace_id
+                      AND (a.visibility != 'personal_private'
+                           OR (a.actor_kind = 'human' AND a.actor_id = ?))
+                )"""
+                params.extend((principal_id, principal_id))
             sql += " ORDER BY d.created_at DESC, c.ordinal ASC"
             rows = connection.execute(sql, params)
             for row in rows:

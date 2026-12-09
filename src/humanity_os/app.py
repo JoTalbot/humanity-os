@@ -37,6 +37,7 @@ from humanity_os.claim_assessments import ClaimAssessmentStore
 from humanity_os.claim_graph import ClaimGraphStore
 from humanity_os.document_parsers import MAX_SOURCE_BYTES
 from humanity_os.documents import MAX_DOCUMENT_CHARS, DocumentStore
+from humanity_os.enrollment import EnrollmentStore, build_enrollment_router
 from humanity_os.evidence import EvidenceAssessmentStore
 from humanity_os.independence import (
     EvidenceIndependenceEngine,
@@ -89,6 +90,79 @@ from humanity_os.workspaces import (
 
 SESSION_COOKIE = "humanity_session"
 SESSION_MAX_AGE = 12 * 60 * 60
+
+# Explicit route policy registry. New API routes stay denied until deliberately
+# classified here; HTTP verbs alone are not authorization policy.
+_WORKSPACE_READ_ROUTES = frozenset({
+    "/v1/decisions", "/v1/decisions/{decision_id}",
+    "/v1/conflicts",
+    "/v1/claims", "/v1/claims/{claim_id}",
+    "/v1/claims/{claim_id}/assessments",
+    "/v1/claim-relations",
+    "/v1/reasoning/runs/{run_id}",
+    "/v1/evidence-assessments",
+    "/v1/memory/proposals", "/v1/memory/proposals/{proposal_id}",
+    "/v1/memories", "/v1/memories/{memory_id}", "/v1/memory/events",
+    "/v1/documents", "/v1/documents/{document_id}",
+    "/v1/documents/{document_id}/source",
+    "/v1/agents", "/v1/agents/tools", "/v1/agents/runs", "/v1/agents/events",
+    "/v1/models/capabilities",
+    "/v1/knowledge", "/v1/knowledge/{record_id}",
+    "/v1/knowledge/{record_id}/revisions",
+})
+_WORKSPACE_CREATE_ROUTES = frozenset({
+    "/v1/decisions", "/v1/conflicts", "/v1/claims", "/v1/claim-relations",
+    "/v1/reasoning/runs", "/v1/reasoning/compare",
+    "/v1/memory/proposals", "/v1/documents", "/v1/documents/file",
+    "/v1/agents/{agent_id}/invoke", "/v1/knowledge",
+})
+_WORKSPACE_READ_POST_ROUTES = frozenset({
+    "/v1/answers/validate", "/v1/answers/context", "/v1/answers",
+    "/v1/models/generate", "/v1/documents/search", "/v1/documents/context",
+    "/v1/documents/answer", "/v1/evidence-independence/analyze",
+})
+_WORKSPACE_UPDATE_ROUTES = frozenset({
+    "/v1/memory/proposals/{proposal_id}/archive",
+    "/v1/memory/proposals/{proposal_id}/restore",
+    "/v1/memories/{memory_id}/archive",
+    "/v1/memories/{memory_id}/restore",
+    "/v1/knowledge/{record_id}",
+})
+_WORKSPACE_DELETE_ROUTES = frozenset({
+    "/v1/documents/{document_id}", "/v1/knowledge/{record_id}",
+})
+_WORKSPACE_SPECIAL_ROUTE_CAPABILITIES = {
+    ("GET", "/v1/workspace/export"): "workspace:manage",
+    ("GET", "/v1/knowledge/export"): "workspace:manage",
+    ("POST", "/v1/conflicts/{conflict_id}/decision"): "conflicts:resolve",
+    ("POST", "/v1/claims/{claim_id}/assessments"): "claims:assess",
+    ("POST", "/v1/evidence-assessments"): "evidence:review",
+    ("POST", "/v1/memory/proposals/{proposal_id}/approve"): "memory:approve",
+    ("POST", "/v1/memory/proposals/{proposal_id}/reject"): "memory:approve",
+    ("POST", "/v1/memories/{memory_id}/archive"): "resources:update",
+    ("POST", "/v1/memories/{memory_id}/restore"): "resources:update",
+    ("POST", "/v1/agents/{agent_id}/invoke"): "agents:invoke",
+}
+
+
+def _workspace_capability_for_route(route_path: str, method: str) -> str | None:
+    """Return a reviewed capability for one exact FastAPI route/method pair."""
+    method = method.upper()
+    special = _WORKSPACE_SPECIAL_ROUTE_CAPABILITIES.get((method, route_path))
+    if special is not None:
+        return special
+    if method in {"GET", "HEAD", "OPTIONS"} and route_path in _WORKSPACE_READ_ROUTES:
+        return "resources:read"
+    if method == "POST" and route_path in _WORKSPACE_READ_POST_ROUTES:
+        return "resources:read"
+    if method == "POST" and route_path in _WORKSPACE_CREATE_ROUTES:
+        return "resources:create"
+    if method in {"PUT", "PATCH"} and route_path in _WORKSPACE_UPDATE_ROUTES:
+        return "resources:update"
+    if method == "DELETE" and route_path in _WORKSPACE_DELETE_ROUTES:
+        return "resources:delete"
+    return None
+
 
 
 class LoginRequest(BaseModel):
@@ -166,6 +240,7 @@ def create_app(
     memory = MemoryStore(path)
     agents = AgentRuntime(path, store, documents, memory)
     auth = AuthStore(path)
+    enrollment_store = EnrollmentStore(path)
     evidence_assessments = EvidenceAssessmentStore(store.database_path)
     claim_graph = ClaimGraphStore(store.database_path)
     claim_assessments = ClaimAssessmentStore(store.database_path)
@@ -218,7 +293,7 @@ def create_app(
             return JSONResponse(status_code=403, content={"detail": "Loopback clients only"})
 
         if (
-            request.url.path in {"/", "/health", "/auth/login"}
+            request.url.path in {"/", "/health", "/auth/login", "/auth/login/account", "/auth/invitations/accept"}
             or request.url.path.startswith("/static/")
         ):
             return await call_next(request)
@@ -249,7 +324,8 @@ def create_app(
                     else request.headers.get("x-humanity-workspace"),
                 )
             except WorkspaceSelectionRequired as exc:
-                return JSONResponse(status_code=400, content={"detail": str(exc)})
+                if request.url.path != "/auth/workspaces":
+                    return JSONResponse(status_code=400, content={"detail": str(exc)})
             except WorkspaceAccessDenied as exc:
                 return JSONResponse(status_code=403, content={"detail": str(exc)})
         required = not allow_unauthenticated_local or bool(token) or auth.has_owner()
@@ -300,39 +376,30 @@ def create_app(
         elif request.url.path.startswith("/v1/") and workspace_context is not None:
             path = request.url.path
             method = request.method.upper()
-            if path.endswith(("/approve", "/reject")):
-                capability = "memory:approve"
-            elif path in {"/v1/workspace/export", "/v1/knowledge/export"}:
-                capability = "workspace:manage"
-            elif path.endswith(("/archive", "/restore")):
-                capability = "resources:update"
-            elif path.endswith("/decision") and path.startswith("/v1/conflicts/"):
-                capability = "conflicts:resolve"
-            elif path.startswith("/v1/claims/") and path.endswith("/assessments") and method == "POST":
-                capability = "claims:assess"
-            elif path == "/v1/evidence-assessments" and method == "POST":
-                capability = "evidence:review"
-            elif path.startswith("/v1/agents/") and path.endswith("/invoke"):
-                capability = "agents:invoke"
-            elif method in {"GET", "HEAD", "OPTIONS"}:
-                capability = "resources:read"
-            elif method in {"PUT", "PATCH"}:
-                capability = "resources:update"
-            elif method == "DELETE":
-                capability = "resources:delete"
-            elif method == "POST" and path in {
-                "/v1/answers/validate",
-                "/v1/answers/context",
-                "/v1/answers",
-                "/v1/models/generate",
-                "/v1/documents/search",
-                "/v1/documents/context",
-                "/v1/documents/answer",
-                "/v1/evidence-independence/analyze",
-            }:
-                capability = "resources:read"
-            else:
-                capability = "resources:create"
+            # Match a real FastAPI route before assigning permissions. A generic
+            # POST fallback would silently grant new endpoints create access.
+            matched_route = next(
+                (
+                    route
+                    for route in app.router.routes
+                    if getattr(route, "path_regex", None) is not None
+                    and route.path_regex.fullmatch(path) is not None
+                    and method in (getattr(route, "methods", None) or set())
+                ),
+                None,
+            )
+            if matched_route is None:
+                return JSONResponse(
+                    status_code=403,
+                    content={"detail": "No workspace authorization policy for this API route"},
+                )
+            route_path = getattr(matched_route, "path", "")
+            capability = _workspace_capability_for_route(route_path, method)
+            if capability is None:
+                return JSONResponse(
+                    status_code=403,
+                    content={"detail": "No workspace authorization policy for this API route"},
+                )
         else:
             capability = None
 
@@ -345,12 +412,18 @@ def create_app(
                 return JSONResponse(status_code=403, content={"detail": str(exc)})
         return await call_next(request)
 
+    app.include_router(build_enrollment_router(
+        enrollment_store, auth, session_cookie=SESSION_COOKIE,
+        session_max_age=SESSION_MAX_AGE,
+    ))
+
     @app.post("/v1/answers/validate", response_model=CitationValidationResponse)
     def validate_answer_citations(
         payload: CitationValidationRequest, request: Request
     ) -> CitationValidationResponse:
         return citation_validator.validate(
-            payload, workspace_id=request.state.workspace_id or OWNER_WORKSPACE_ID
+            payload, workspace_id=request.state.workspace_id or OWNER_WORKSPACE_ID,
+            principal_id=request.state.principal_id or OWNER_PRINCIPAL_ID,
         )
 
     @app.post("/v1/answers/context", response_model=AnswerContextResponse)
@@ -359,7 +432,8 @@ def create_app(
     ) -> AnswerContextResponse:
         try:
             return answer_context.build(
-                payload, workspace_id=request.state.workspace_id or OWNER_WORKSPACE_ID
+                payload, workspace_id=request.state.workspace_id or OWNER_WORKSPACE_ID,
+                principal_id=request.state.principal_id or OWNER_PRINCIPAL_ID,
             )
         except ValueError as exc:
             raise HTTPException(status_code=422, detail=str(exc)) from exc
@@ -405,6 +479,7 @@ def create_app(
                 max_output_tokens=payload.max_output_tokens,
                 reasoning_context=reasoning_context,
                 workspace_id=request.state.workspace_id or OWNER_WORKSPACE_ID,
+                principal_id=request.state.principal_id or OWNER_PRINCIPAL_ID,
             )
         except PermissionError as exc:
             raise HTTPException(status_code=403, detail=str(exc)) from exc
@@ -569,13 +644,17 @@ def create_app(
         limit: Annotated[int, Query(ge=1, le=100)] = 50,
     ) -> list[DecisionRecord]:
         return store.list_decisions(
-            limit=limit, workspace_id=request.state.workspace_id or OWNER_WORKSPACE_ID
+            limit=limit,
+            workspace_id=request.state.workspace_id or OWNER_WORKSPACE_ID,
+            principal_id=request.state.principal_id or OWNER_PRINCIPAL_ID,
         )
 
     @app.get("/v1/decisions/{decision_id}", response_model=DecisionRecord)
     def get_decision(decision_id: str, request: Request) -> DecisionRecord:
         decision = store.get_decision(
-            decision_id, workspace_id=request.state.workspace_id or OWNER_WORKSPACE_ID
+            decision_id,
+            workspace_id=request.state.workspace_id or OWNER_WORKSPACE_ID,
+            principal_id=request.state.principal_id or OWNER_PRINCIPAL_ID,
         )
         if decision is None:
             raise HTTPException(status_code=404, detail="Decision not found")
@@ -618,6 +697,7 @@ def create_app(
             status=status,
             limit=limit,
             workspace_id=request.state.workspace_id or OWNER_WORKSPACE_ID,
+            principal_id=request.state.principal_id or OWNER_PRINCIPAL_ID,
         )}
 
     @app.post(
@@ -631,9 +711,13 @@ def create_app(
         decided = store.decide_conflict(
             conflict_id, payload.status, payload.resolution_note,
             workspace_id=workspace_id,
+            principal_id=request.state.principal_id or OWNER_PRINCIPAL_ID,
         )
         if decided is None:
-            existing = store.get_conflict(conflict_id, workspace_id=workspace_id)
+            existing = store.get_conflict(
+                conflict_id, workspace_id=workspace_id,
+                principal_id=request.state.principal_id or OWNER_PRINCIPAL_ID,
+            )
             if existing is None:
                 raise HTTPException(status_code=404, detail="Conflict not found")
             raise HTTPException(status_code=409, detail="Conflict is no longer pending review")
@@ -730,7 +814,8 @@ def create_app(
         ) is None:
             raise HTTPException(status_code=404, detail="Claim not found")
         return claim_assessments.list_for_claim(
-            claim_id, limit=limit, workspace_id=workspace_id
+            claim_id, limit=limit, workspace_id=workspace_id,
+            principal_id=principal_id,
         )
 
     @app.post("/v1/claim-relations", response_model=ClaimRelation, status_code=201)
@@ -824,7 +909,9 @@ def create_app(
     @app.get("/v1/reasoning/runs/{run_id}", response_model=ReasoningRun)
     def get_reasoning_run(run_id: str, request: Request) -> ReasoningRun:
         result = reasoning.get(
-            run_id, workspace_id=request.state.workspace_id or OWNER_WORKSPACE_ID
+            run_id,
+            workspace_id=request.state.workspace_id or OWNER_WORKSPACE_ID,
+            principal_id=request.state.principal_id or OWNER_PRINCIPAL_ID,
         )
         if result is None:
             raise HTTPException(status_code=404, detail="Reasoning run not found")
@@ -897,7 +984,8 @@ def create_app(
         ) is None:
             raise HTTPException(status_code=404, detail="Knowledge record not found")
         return evidence_assessments.list_for_knowledge(
-            knowledge_id, limit=limit, workspace_id=workspace_id
+            knowledge_id, limit=limit, workspace_id=workspace_id,
+            principal_id=principal_id,
         )
 
     @app.post("/v1/memory/proposals", status_code=201)
@@ -929,6 +1017,7 @@ def create_app(
                 limit=limit,
                 cursor=cursor,
                 workspace_id=request.state.workspace_id or OWNER_WORKSPACE_ID,
+                principal_id=request.state.principal_id or OWNER_PRINCIPAL_ID,
             )
         except ValueError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
@@ -936,7 +1025,8 @@ def create_app(
     @app.get("/v1/memory/proposals/{proposal_id}")
     def get_memory_proposal(proposal_id: str, request: Request) -> dict:
         proposal = memory.get_proposal(
-            proposal_id, workspace_id=request.state.workspace_id or OWNER_WORKSPACE_ID
+            proposal_id, workspace_id=request.state.workspace_id or OWNER_WORKSPACE_ID,
+            principal_id=request.state.principal_id or OWNER_PRINCIPAL_ID,
         )
         if proposal is None:
             raise HTTPException(status_code=404, detail="Memory proposal not found")
@@ -949,6 +1039,7 @@ def create_app(
                 proposal_id,
                 workspace_id=request.state.workspace_id or OWNER_WORKSPACE_ID,
                 actor_id=request.state.principal_id or OWNER_PRINCIPAL_ID,
+                principal_id=request.state.principal_id or OWNER_PRINCIPAL_ID,
             )
         except LookupError as exc:
             raise HTTPException(status_code=404, detail=str(exc)) from exc
@@ -962,6 +1053,7 @@ def create_app(
                 proposal_id,
                 workspace_id=request.state.workspace_id or OWNER_WORKSPACE_ID,
                 actor_id=request.state.principal_id or OWNER_PRINCIPAL_ID,
+                principal_id=request.state.principal_id or OWNER_PRINCIPAL_ID,
             )
         except LookupError as exc:
             raise HTTPException(status_code=404, detail=str(exc)) from exc
@@ -981,6 +1073,7 @@ def create_app(
                 limit=limit,
                 cursor=cursor,
                 workspace_id=request.state.workspace_id or OWNER_WORKSPACE_ID,
+                principal_id=request.state.principal_id or OWNER_PRINCIPAL_ID,
             )
         except ValueError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
@@ -988,7 +1081,8 @@ def create_app(
     @app.get("/v1/memories/{memory_id}")
     def get_memory(memory_id: str, request: Request) -> dict:
         item = memory.get_memory(
-            memory_id, workspace_id=request.state.workspace_id or OWNER_WORKSPACE_ID
+            memory_id, workspace_id=request.state.workspace_id or OWNER_WORKSPACE_ID,
+            principal_id=request.state.principal_id or OWNER_PRINCIPAL_ID,
         )
         if item is None:
             raise HTTPException(status_code=404, detail="Memory item not found")
@@ -1001,6 +1095,7 @@ def create_app(
                 memory_id, True,
                 workspace_id=request.state.workspace_id or OWNER_WORKSPACE_ID,
                 actor_id=request.state.principal_id or OWNER_PRINCIPAL_ID,
+                principal_id=request.state.principal_id or OWNER_PRINCIPAL_ID,
             )
         except ValueError as exc:
             raise HTTPException(status_code=409, detail=str(exc)) from exc
@@ -1015,6 +1110,7 @@ def create_app(
                 memory_id, False,
                 workspace_id=request.state.workspace_id or OWNER_WORKSPACE_ID,
                 actor_id=request.state.principal_id or OWNER_PRINCIPAL_ID,
+                principal_id=request.state.principal_id or OWNER_PRINCIPAL_ID,
             )
         except ValueError as exc:
             raise HTTPException(status_code=409, detail=str(exc)) from exc
@@ -1033,6 +1129,7 @@ def create_app(
                 proposal_id=proposal_id,
                 memory_id=memory_id,
                 workspace_id=request.state.workspace_id or OWNER_WORKSPACE_ID,
+                principal_id=request.state.principal_id or OWNER_PRINCIPAL_ID,
             )}
         except ValueError as exc:
             raise HTTPException(status_code=422, detail=str(exc)) from exc
@@ -1080,12 +1177,14 @@ def create_app(
     ) -> dict[str, list[dict]]:
         return {"items": documents.list(
             limit=limit, workspace_id=request.state.workspace_id or OWNER_WORKSPACE_ID,
+            principal_id=request.state.principal_id or OWNER_PRINCIPAL_ID,
         )}
 
     @app.get("/v1/documents/{document_id}")
     def get_document(document_id: str, request: Request) -> dict:
         result = documents.get(
             document_id, workspace_id=request.state.workspace_id or OWNER_WORKSPACE_ID,
+            principal_id=request.state.principal_id or OWNER_PRINCIPAL_ID,
         )
         if result is None:
             raise HTTPException(status_code=404, detail="Document not found")
@@ -1096,6 +1195,7 @@ def create_app(
         try:
             source = documents.get_source_file(
                 document_id, workspace_id=request.state.workspace_id or OWNER_WORKSPACE_ID,
+                principal_id=request.state.principal_id or OWNER_PRINCIPAL_ID,
             )
         except RuntimeError as exc:
             raise HTTPException(status_code=500, detail="Stored document source failed integrity validation") from exc
@@ -1124,8 +1224,8 @@ def create_app(
                 detach_memory_sources=detach_memory_sources,
                 workspace_id=request.state.workspace_id or OWNER_WORKSPACE_ID,
                 actor="owner" if request.state.auth_session_token else "system",
-                actor_id=request.state.principal_id if request.state.principal_id else None,
-                actor_kind="human" if request.state.principal_id else "system",
+                actor_id=request.state.principal_id or OWNER_PRINCIPAL_ID,
+                actor_kind="human",
             )
         except ValueError as exc:
             raise HTTPException(status_code=409, detail=str(exc)) from exc
@@ -1139,6 +1239,7 @@ def create_app(
             return {"items": documents.search(
                 payload.query, limit=payload.limit,
                 workspace_id=request.state.workspace_id or OWNER_WORKSPACE_ID,
+                principal_id=request.state.principal_id or OWNER_PRINCIPAL_ID,
             )}
         except ValueError as exc:
             raise HTTPException(status_code=422, detail=str(exc)) from exc
@@ -1151,6 +1252,7 @@ def create_app(
                 passage_limit=payload.passage_limit,
                 max_context_chars=payload.max_context_chars,
                 workspace_id=request.state.workspace_id or OWNER_WORKSPACE_ID,
+                principal_id=request.state.principal_id or OWNER_PRINCIPAL_ID,
             )
         except ValueError as exc:
             raise HTTPException(status_code=422, detail=str(exc)) from exc
@@ -1200,6 +1302,7 @@ def create_app(
         return {"items": agents.store.list_runs(
             limit=limit,
             workspace_id=request.state.workspace_id or OWNER_WORKSPACE_ID,
+            principal_id=request.state.principal_id or OWNER_PRINCIPAL_ID,
         )}
 
     @app.get("/v1/agents/events")
@@ -1212,6 +1315,7 @@ def create_app(
             run_id=run_id,
             limit=limit,
             workspace_id=request.state.workspace_id or OWNER_WORKSPACE_ID,
+            principal_id=request.state.principal_id or OWNER_PRINCIPAL_ID,
         )}
 
     @app.get("/v1/models/capabilities")
@@ -1230,6 +1334,7 @@ def create_app(
                 max_context_chars=payload.max_context_chars,
                 max_output_tokens=payload.max_output_tokens,
                 workspace_id=request.state.workspace_id or OWNER_WORKSPACE_ID,
+                principal_id=request.state.principal_id or OWNER_PRINCIPAL_ID,
             )
         except PermissionError as exc:
             raise HTTPException(status_code=403, detail=str(exc)) from exc
@@ -1273,9 +1378,16 @@ def create_app(
 
     @app.get("/v1/workspace/export")
     def export_workspace(request: Request) -> JSONResponse:
-        document = store.export_workspace(
-            workspace_id=request.state.workspace_id or OWNER_WORKSPACE_ID
-        )
+        try:
+            document = store.export_workspace(
+                workspace_id=request.state.workspace_id or OWNER_WORKSPACE_ID,
+                principal_id=request.state.principal_id or OWNER_PRINCIPAL_ID,
+            )
+        except PermissionError as exc:
+            raise HTTPException(
+                status_code=403,
+                detail="Workspace export is unavailable under the current privacy policy",
+            ) from exc
         return JSONResponse(
             content=document,
             headers={
@@ -1371,3 +1483,7 @@ def create_app(
 
 
 app = create_app()
+
+
+
+

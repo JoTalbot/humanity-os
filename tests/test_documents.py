@@ -679,3 +679,317 @@ def test_document_delete_requires_explicit_memory_source_detachment_and_exports_
     ).json()["items"]
     assert any(event["event_type"] == "source_detached" for event in imported_events)
     assert imported_client.get(f"/v1/documents/{document['id']}").status_code == 404
+
+
+
+def test_document_search_context_and_source_reads_are_workspace_scoped(tmp_path):
+    import sqlite3
+
+    from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID
+
+    database = tmp_path / "document-workspace-isolation.sqlite3"
+    app = create_app(str(database))
+    store = app.state.document_store
+
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO workspaces(
+                   id, slug, name, kind, privacy_mode, created_by_principal_id, created_at
+               ) VALUES (
+                   'workspace:documents-second', 'documents-second', 'Documents second',
+                   'shared', 'workspace', ?, '2026-12-08T00:00:00+00:00'
+               )""",
+            (OWNER_PRINCIPAL_ID,),
+        )
+        connection.execute(
+            """INSERT INTO workspace_memberships(
+                   id, workspace_id, principal_id, role, status, created_at
+               ) VALUES (
+                   'membership:documents-second', 'workspace:documents-second',
+                   ?, 'owner', 'active', '2026-12-08T00:00:00+00:00'
+               )""",
+            (OWNER_PRINCIPAL_ID,),
+        )
+
+    document = store.create(
+        "private-research.txt",
+        "Orchid workspace isolation phrase must never leak.",
+        workspace_id="workspace:documents-second",
+        actor_id=OWNER_PRINCIPAL_ID,
+    )
+    chunk = document["chunks"][0]
+    query = "orchid isolation phrase"
+
+    # Original binary bytes are a separate source-file read path and must obey
+    # the same workspace boundary as extracted text and chunks.
+    import base64
+    import hashlib
+
+    original_bytes = b"private binary source bytes"
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO document_sources(
+                   document_id, source_sha256, media_type, parser, parser_version,
+                   page_count, source_bytes_base64, source_locators_json, workspace_id
+               ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+            (
+                document["id"],
+                hashlib.sha256(original_bytes).hexdigest(),
+                "application/octet-stream",
+                "test-parser",
+                "1",
+                None,
+                base64.b64encode(original_bytes).decode("ascii"),
+                "[]",
+                "workspace:documents-second",
+            ),
+        )
+        connection.execute(
+            """INSERT INTO resource_authorship(
+                   resource_type, resource_id, workspace_id, actor_kind, actor_id,
+                   visibility, created_at
+               ) VALUES (
+                   'document_sources', ?, 'workspace:documents-second',
+                   'human', ?, 'personal_private', '2026-12-09T00:00:00+00:00'
+               )""",
+            (document["id"], OWNER_PRINCIPAL_ID),
+        )
+
+    assert store.get_source_file(
+        document["id"], workspace_id=OWNER_WORKSPACE_ID
+    ) is None
+    assert store.get_source_file(document["id"], workspace_id=None) is None
+    assert store.get_source_file(
+        document["id"], workspace_id="workspace:unknown"
+    ) is None
+    assert store.get_source_file(
+        document["id"], workspace_id="workspace:documents-second"
+    )["content"] == original_bytes
+
+    assert store.list(workspace_id=OWNER_WORKSPACE_ID) == []
+    assert store.list(workspace_id=None) == []
+    assert store.get(document["id"], workspace_id=OWNER_WORKSPACE_ID) is None
+    assert store.get(document["id"], workspace_id=None) is None
+    assert store.search(query, workspace_id=OWNER_WORKSPACE_ID) == []
+    assert store.search(query, workspace_id=None) == []
+    assert store.prepare_context(
+        query, workspace_id=OWNER_WORKSPACE_ID
+    )["passages"] == []
+    assert store.prepare_context(query, workspace_id=None)["passages"] == []
+    assert store.get_source_chunk(
+        document["id"], chunk["id"], workspace_id=OWNER_WORKSPACE_ID
+    ) is None
+    assert store.get_source_chunk(
+        document["id"], chunk["id"], workspace_id=None
+    ) is None
+
+    second_scope = store.search(
+        query, workspace_id="workspace:documents-second"
+    )
+    assert len(second_scope) == 1
+    assert second_scope[0]["document_id"] == document["id"]
+    packet = store.prepare_context(
+        query, workspace_id="workspace:documents-second"
+    )
+    assert packet["passages"][0]["document_id"] == document["id"]
+    source = store.get_source_chunk(
+        document["id"], chunk["id"], workspace_id="workspace:documents-second"
+    )
+    assert source is not None
+    assert store.verify_source(
+        source, workspace_id="workspace:documents-second"
+    ) is True
+    assert store.verify_source(source, workspace_id=OWNER_WORKSPACE_ID) is False
+
+
+def test_document_reads_and_original_source_are_personal_private_to_the_author(tmp_path):
+    import base64
+    import sqlite3
+
+    from humanity_os.schema import OWNER_PRINCIPAL_ID
+
+    database = tmp_path / "private-documents.sqlite3"
+    app = create_app(str(database), allow_unauthenticated_local=True)
+    TestClient(app, client=("127.0.0.1", 50602))
+    other_principal = "principal:document-author"
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO principals(id, kind, display_name, status, created_at)
+               VALUES (?, 'human', 'Document Author', 'active', '2026-12-09T00:00:00+00:00')""",
+            (other_principal,),
+        )
+
+    store = DocumentStore(database)
+    original_bytes = b"author-private original source"
+    document = store.create(
+        "private-source.txt",
+        "Author-only orchid document search phrase.",
+        actor_id=other_principal,
+    )
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO document_sources(
+                   document_id, source_sha256, media_type, parser, parser_version,
+                   page_count, source_bytes_base64, source_locators_json, workspace_id
+               ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+            (
+                document["id"],
+                hashlib.sha256(original_bytes).hexdigest(),
+                "application/octet-stream",
+                "test-parser",
+                "1",
+                None,
+                base64.b64encode(original_bytes).decode("ascii"),
+                "[]",
+                "workspace:local-owner",
+            ),
+        )
+        connection.execute(
+            """INSERT INTO resource_authorship(
+                   resource_type, resource_id, workspace_id, actor_kind, actor_id,
+                   visibility, created_at
+               ) VALUES (
+                   'document_sources', ?, 'workspace:local-owner',
+                   'human', ?, 'personal_private', '2026-12-09T00:00:00+00:00'
+               )""",
+            (document["id"], other_principal),
+        )
+
+    assert store.get(document["id"], principal_id=OWNER_PRINCIPAL_ID) is None
+    assert store.get(document["id"], principal_id=other_principal) is not None
+    assert store.list(principal_id=OWNER_PRINCIPAL_ID) == []
+    assert [item["id"] for item in store.list(principal_id=other_principal)] == [document["id"]]
+    assert store.search(
+        "orchid document search", principal_id=OWNER_PRINCIPAL_ID
+    ) == []
+    assert len(store.search(
+        "orchid document search", principal_id=other_principal
+    )) == 1
+    assert store.get_source_file(
+        document["id"], principal_id=OWNER_PRINCIPAL_ID
+    ) is None
+    assert store.get_source_file(
+        document["id"], principal_id=other_principal
+    )["content"] == original_bytes
+    source = store.get_source_chunk(
+        document["id"], document["chunks"][0]["id"], principal_id=other_principal
+    )
+    assert source is not None
+    assert store.get_source_chunk(
+        document["id"], document["chunks"][0]["id"], principal_id=OWNER_PRINCIPAL_ID
+    ) is None
+    assert store.verify_source(source, principal_id=other_principal) is True
+    assert store.verify_source(source, principal_id=OWNER_PRINCIPAL_ID) is False
+    assert store.prepare_context(
+        "orchid document search", principal_id=OWNER_PRINCIPAL_ID
+    )["passages"] == []
+    assert len(store.prepare_context(
+        "orchid document search", principal_id=other_principal
+    )["passages"]) == 1
+    assert store.delete(
+        document["id"], actor_id=OWNER_PRINCIPAL_ID
+    ) is False
+    assert store.delete(
+        document["id"], actor_id=other_principal
+    ) is True
+
+def test_private_chunk_authorship_is_enforced_on_get_search_and_citations(tmp_path):
+    import sqlite3
+
+    from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID
+
+    database = tmp_path / "private-document-chunk.sqlite3"
+    create_app(str(database), allow_unauthenticated_local=True)
+    store = DocumentStore(database)
+    document = store.create(
+        "mixed-visibility.txt",
+        "A shared document containing a private source passage.",
+        actor_id=OWNER_PRINCIPAL_ID,
+    )
+    chunk_id = document["chunks"][0]["id"]
+    other_principal = "principal:document-chunk-reader"
+    import base64
+    import hashlib
+
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO principals(id, kind, display_name, status, created_at)
+               VALUES (?, 'human', 'Document Reader', 'active', '2026-12-09T00:00:00+00:00')""",
+            (other_principal,),
+        )
+        connection.execute(
+            """UPDATE resource_authorship SET visibility = 'workspace'
+               WHERE resource_type = 'documents' AND resource_id = ?""",
+            (document["id"],),
+        )
+        # The parent is shared, but its exact source chunk remains personal-private.
+        connection.execute(
+            """UPDATE resource_authorship SET visibility = 'personal_private'
+               WHERE resource_type = 'document_chunks' AND resource_id = ?""",
+            (chunk_id,),
+        )
+        source_bytes = b"private binary source"
+        connection.execute(
+            """INSERT INTO document_sources(
+                   document_id, source_sha256, media_type, parser, parser_version,
+                   page_count, source_bytes_base64, source_locators_json, workspace_id
+               ) VALUES (?, ?, 'application/pdf', 'fixture', '1', 1, ?, '[]', ?)""",
+            (
+                document["id"], hashlib.sha256(source_bytes).hexdigest(),
+                base64.b64encode(source_bytes).decode("ascii"), OWNER_WORKSPACE_ID,
+            ),
+        )
+        connection.execute(
+            """INSERT INTO resource_authorship(
+                   resource_type, resource_id, workspace_id, actor_kind, actor_id,
+                   visibility, created_at
+               ) VALUES ('document_sources', ?, ?, 'human', ?, 'personal_private',
+                         '2026-12-09T00:00:00+00:00')""",
+            (document["id"], OWNER_WORKSPACE_ID, OWNER_PRINCIPAL_ID),
+        )
+
+    owner_view = store.get(
+        document["id"], workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=OWNER_PRINCIPAL_ID,
+    )
+    assert [item["id"] for item in owner_view["chunks"]] == [chunk_id]
+    assert owner_view["source"]["source_media_type"] == "application/pdf"
+
+    reader_view = store.get(
+        document["id"], workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=other_principal,
+    )
+    assert reader_view is not None
+    assert reader_view["chunks"] == []
+    assert "source" not in reader_view
+    assert store.get_source_file(
+        document["id"], workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=other_principal,
+    ) is None
+    assert store.search(
+        "private source passage", workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=other_principal,
+    ) == []
+    assert store.prepare_context(
+        "private source passage", workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=other_principal,
+    )["passages"] == []
+
+    owner_source = store.get_source_chunk(
+        document["id"], chunk_id, workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=OWNER_PRINCIPAL_ID,
+    )
+    assert owner_source is not None
+    assert store.get_source_chunk(
+        document["id"], chunk_id, workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=other_principal,
+    ) is None
+    assert store.verify_source(
+        owner_source, workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=OWNER_PRINCIPAL_ID,
+    ) is True
+    assert store.verify_source(
+        owner_source, workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=other_principal,
+    ) is False
+

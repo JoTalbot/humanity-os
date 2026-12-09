@@ -78,7 +78,7 @@ Existing single-workspace endpoints may remain as compatibility wrappers for the
 5. **Implemented:** portable schema 1.5.0 compatibility. The legacy export refuses non-owner workspace data; import assigns rows to the destination owner's personal workspace.
 6. **Implemented for the current owner-scoped boundary:** route/store/query/export/search/citation/background paths now receive explicit workspace context; resource writes register authorship atomically; private knowledge reads require the recorded human author. The non-owner data gate remains active while the broader collaborative policy is not enabled.
 7. **Implemented in the current regression suite:** fresh/legacy migration, scoped knowledge access, portable round-trip, imported-private visibility, and cross-workspace relationship/export checks. Broader role-by-role tests remain required before enabling additional accounts.
-8. Invitations, membership administration, and collaborative UI remain disabled until the fail-closed boundary is intentionally lifted after that validation.
+8. Invitation, enrollment, membership administration, and collaborative UI are implemented in PR #40 but are not release-enabled. Non-owner `/v1/*` data access remains denied until the complete route/store/role/status and cross-workspace acceptance matrix passes.
 
 SQLite migration must run transactionally where supported, be safe to retry, and fail closed if any record cannot be mapped. Backups must exclude secrets exactly as current export rules require; database backups remain sensitive.
 
@@ -112,12 +112,25 @@ These decisions do not authorize federation, public publishing, public registrat
 
 - **0.3a — identity and tenant schema**: **FOUNDATION COMPLETE** — principals, credentials, workspaces, memberships, additive migration, personal-workspace backfill, and ownership guards.
 - **0.3b — authorization service**: **FOUNDATION COMPLETE, ACCOUNT ACCESS DISABLED** — membership resolution, role capabilities, Reviewer grants, request workspace context, route capability checks, and the transitional non-owner deny gate are implemented.
-- **0.3c — invitations and membership administration**: **NOT ENABLED** — expiring invitations, role management, revocation UI, and multi-account login remain future work.
-- **0.3d — collaborative workflows**: **OWNER-SCOPED FOUNDATION COMPLETE** — workspace columns, authorship writes, scoped domain stores, exports, search/context/citation paths, and agent history are implemented; the broader multi-account workflow remains behind the fail-closed gate.
-- **0.3e — UI and migration validation**: **IN PROGRESS** — migration, import/export, private-visibility, source-detachment, and cross-workspace regression coverage is present; workspace switcher, member management, and collaborative UI remain future work.
+- **0.3c — invitations and membership administration**: **IMPLEMENTED IN PR #40; NOT RELEASE-ENABLED** — versioned invitation/handle schema, Owner-only invitation and membership administration, atomic single-use acceptance, Argon2id local credentials, account-handle login, workspace selection, and People & Access UI are implemented. The non-owner `/v1/*` gate remains active until the complete role-by-role and data-isolation matrix passes.
+- **0.3d — collaborative workflows**: **OWNER-SCOPED FOUNDATION COMPLETE** — workspace columns, authorship writes, scoped domain stores, exports, search/context/citation paths, and agent history are implemented. Cross-workspace data paths have regression coverage, but the collaborative account boundary remains fail-closed.
+- **0.3e — UI and migration validation**: **IMPLEMENTED / VALIDATION IN PROGRESS** — migration, import/export, private-visibility, source-detachment, workspace switcher, member management, and collaborative UI are present. Remaining work is exhaustive role/status/API negative coverage and final validation; this status does not authorize enabling non-owner data access.
 
 No remote hosting, federation, public publishing, or autonomous external side effects are included in 0.3.
 
 ## 12. Implementation inventory
 
 The current codebase's authentication, SQLite tables, request routes, data relationships, and migration hazards are mapped in [WORKSPACE_MIGRATION_INVENTORY.md](WORKSPACE_MIGRATION_INVENTORY.md). That inventory is the implementation checklist companion to this architecture proposal. It confirms that all resource families, not only knowledge records, need tenant scoping before invitations or multi-user UI can be enabled.
+
+
+## 13. 0.3c execution contract
+
+The implementation-ready contract is maintained in [WORKSPACE_ONBOARDING.md](WORKSPACE_ONBOARDING.md). Its invitation lifecycle, local principal handle, multi-account authentication compatibility, Owner-only membership administration, workspace selection, and atomic enrollment transaction have been implemented in PR #40. The route capability registry and role-boundary regression tests are also implemented.
+
+The remaining release gate is the complete route/store/role/status acceptance matrix, including negative tests for every non-owner role and revoked or suspended memberships. The existing non-owner API deny gate remains active until that matrix passes on the implementation PR. PR #40 remains open and unmerged; implementation does not imply release enablement.
+## 0.3c validation update — enrollment audit attribution — 2026-12-09
+
+- Enrollment audit rows for invitation creation, acceptance and revocation, Reviewer capability grant/revocation, and membership changes are explicitly attributed to the workspace where the operation occurred. Regression tests prove these events are visible in that workspace's audit listing and absent from the local-owner listing.
+- Existing sessions are rechecked against current principal status; suspension invalidates an already-issued session, and the denied mutation is side-effect-free.
+- PR #40 integration CI run [#48226719798](https://github.com/JoTalbot/humanity-os/actions/runs/48226719798) passed all 13 quality steps with **359 pytest tests passed and 1 existing deprecation warning**. Automated axe scans reported no violations, with two incomplete checks; this is not manual WCAG acceptance.
+- This validation does not satisfy the complete isolation matrix. Keep non-owner `/v1/*` access denied and the loopback-only boundary in force until issue #42 exit criteria are met.

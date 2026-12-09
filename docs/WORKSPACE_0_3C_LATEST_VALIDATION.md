@@ -1,0 +1,125 @@
+# 0.3c workspace acceptance — latest validation
+
+Date: 2026-12-09
+
+## Current candidate
+
+- Repository: `JoTalbot/humanity-os`
+- Candidate branch: `workspaces/0.3c-onboarding-contract`
+- Exact code candidate: `b78d658bbb84d1b3f227167192e44c341bc13669`
+- Base: `main` at `d0057ccf83a1ea3d7c641bdbfadd5c381a952804`
+- Pull request: [#40](https://github.com/JoTalbot/humanity-os/pull/40), open and unmerged
+- Comparison at code-candidate validation time: 194 commits ahead and 0 behind `main`; no change to `main`.
+
+## Exact-head validation
+
+GitHub Actions [run #48179114702](https://github.com/JoTalbot/humanity-os/actions/runs/48179114702) completed successfully for candidate `b78d658bbb84d1b3f227167192e44c341bc13669`.
+
+All 13 quality steps passed:
+
+1. Runner and dependency setup, including browser/OCR prerequisites
+2. Ruff lint
+3. Workspace JavaScript syntax
+4. Pytest: **356 passed, 1 warning**
+5. Dependency vulnerability audit: no known vulnerabilities reported for audited dependencies
+6. Wheel and source distribution build
+7. Distribution content verification
+8. Clean virtual-environment wheel install, CLI entry point, workspace and UI asset smoke tests
+9. Automated axe-core WCAG 2.2 A/AA browser audit across login and all primary workspace tabs
+
+The single warning is the existing Starlette/httpx TestClient deprecation warning. The audit reports no known vulnerabilities in audited dependencies; the local `humanity-os` package is not published on PyPI and therefore is not audited as a PyPI dependency. The browser audit reported no violations; one `aria-prohibited-attr` check on the memory-review screen remains incomplete. This is not a manual WCAG conformance claim. Manual WCAG acceptance and independent security review remain deferred by owner decision.
+
+## Documentation-head revalidation
+
+The documentation synchronization commits brought the branch to `5d49a96c2eaee03631f3ce83be698c21edfb1551`. GitHub Actions [run #48179592175](https://github.com/JoTalbot/humanity-os/actions/runs/48179592175) also completed successfully on that documentation head: all 13 quality steps, **356 pytest tests passed with 1 existing Starlette/httpx deprecation warning**, dependency audit, package builds and clean-install smoke tests, and automated axe browser audit. The audit reported no violations and two incomplete `aria-prohibited-attr` checks, on Notes and Memory Review. This run confirms the documentation-only follow-up did not regress the candidate.
+
+## Workspace export privacy fix
+
+A new regression test reproduced a real issue: a workspace Owner could export a personal-private knowledge record authored by another member. The endpoint returned the private record instead of denying the export.
+
+The fix now:
+
+- passes the authenticated principal ID from the HTTP route into `KnowledgeStore.export_workspace`;
+- checks the selected workspace's personal-private authorship before exporting;
+- refuses export when another principal owns private resources in the selected workspace;
+- refuses workspace-mode export when authorship metadata or workspace scope columns are incomplete;
+- verifies authorship metadata for domain rows before including them;
+- preserves legacy single-owner export for databases that predate the workspace identity schema;
+- returns HTTP 403 without exposing record IDs or private content when the privacy policy blocks export.
+
+The regression tests verify that an Owner cannot export another member's private record and that the record's author can export their own private record. The red run reproduced both missing behaviors; the exact-head green run contains **356 passing tests**.
+
+## Acceptance coverage now present
+
+The current branch includes regression coverage for:
+
+- Owner-default and explicit-`None` scope on knowledge, revisions, documents, memory, claims/relations, assessments, agent history, and authentication audit reads.
+- Explicit second-workspace reads and writes for selected knowledge, documents, memory, claims and agent-runtime paths.
+- Known foreign knowledge/document/memory/claim identifiers through nested HTTP routes, including revisions, sources, assessments, relations, events, archive, and export paths.
+- Memory proposal and approved-memory cursor pagination isolation.
+- Private-derived claim/evidence assessment and reasoning visibility for the originating author.
+- Owner/Admin/Editor/Reviewer/Viewer capability and role boundaries, Reviewer grants, inactive principals, suspended/revoked memberships, and already-issued session denial.
+- Explicit route/method policy coverage and a side-effect-free non-owner denial gate for every registered `/v1/*` route.
+- Workspace-attributed enrollment and membership audit events.
+- Workspace export refusal when private authorship cannot be established for the requesting principal.
+
+These are meaningful slices, not a complete proof for every resource operation and every matrix cell.
+
+## Remaining acceptance work — issue #42
+
+Keep the non-owner `/v1/*` denial and loopback-only network boundary in place while completing:
+
+- Enumerate every operation for every store family: get/list/create/update/delete, latest-per-resource, pagination/cursors, search, history, and all import/export variants.
+- For each operation, cover owner workspace, authorized and unauthorized second workspace, unknown workspace, omitted scope, and explicit `workspace_id=None`.
+- Verify personal-private authorship filtering for every resource family that can expose private source material; Owner/Admin must not gain implicit access to another author's private data.
+- Complete known-foreign-parent and known-foreign-child tests for documents/chunks/source files, claims/relations/assessments, evidence assessments, memory sources/items/events, and agent runs/events.
+- Verify workspace propagation through search indexes, caches, citation resolution, generated context, background work, cursors, and agent/tool calls.
+- Complete the role/status matrix, including every applicable Reviewer grant and workspace switching after membership changes.
+- Assert rejected cross-workspace operations have no write, audit, cache, job, or other side effects.
+- Verify every import/export variant cannot leak or reassign authorship or foreign-workspace records.
+
+Any failure must be fixed while the non-owner API gate remains closed. Passing the matrix is a prerequisite to considering collaborative API enablement, not automatic authorization to enable it.
+
+## Change and release boundaries
+
+- No change to `main`.
+- PR #40 remains open and unmerged; no merge is authorized by this validation note.
+- No public release, remote hosting, federation, public registration, or deployment is authorized.
+- Independent security review and manual WCAG 2.2 AA acceptance remain deferred.
+## Enrollment audit attribution and suspended-session regression — 2026-12-09
+
+- PR head: `c953c8dc36475e049445f7ca6f7b713a5720472a`; PR integration merge ref tested by Actions: `fd882396c2abc9893a33a3d5236737270fa6b3e8` (PR #40 against `main` at `d0057ccf83a1ea3d7c641bdbfadd5c381a952804`).
+- GitHub Actions run [#48226719798](https://github.com/JoTalbot/humanity-os/actions/runs/48226719798) completed successfully: all 13 quality steps passed; **359 pytest tests passed, 1 existing Starlette/httpx TestClient deprecation warning**.
+- Ruff, workspace JavaScript syntax, dependency vulnerability audit, wheel/source distribution build, distribution verification, clean-wheel install and packaged-app smoke test all passed. The audit reported no known vulnerabilities in audited dependencies; the local `humanity-os` package is unpublished on PyPI and is not audited as a PyPI dependency.
+- Automated axe-core WCAG 2.2 A/AA scans passed across login and primary workspace tabs with no violations. Two checks remain incomplete (`aria-prohibited-attr` on Notes and Memory Review); this is not manual WCAG certification.
+- The run includes the regression asserting that a session issued before principal suspension is rejected with HTTP 401 and cannot mutate data, plus enrollment-audit workspace attribution coverage for invitation create/accept/revoke, reviewer grant/revoke, and membership changes. The latter verifies events appear only in the selected workspace audit listing and are not misattributed to `workspace:local-owner`.
+- This validation closes the enrollment audit attribution finding and confirms the current PR integration candidate is green. It does **not** complete issue #42: full operation-by-operation scope combinations, all nested-resource families, import variants, background/cache/citation propagation, and the exhaustive role/status matrix remain open.
+- Non-owner `/v1/*` access remains fail-closed; loopback-only remains enforced. PR #40 remains open and unmerged; `main` is unchanged. No public release, remote hosting, federation, registration, or deployment is authorized.
+
+## Assessment latest-view negative-scope regression — 2026-12-09
+
+- Exact code commit: `b10b6101d4df7bc02fd9bed5db414107cd953ffb`.
+- GitHub Actions [run #48293157430](https://github.com/JoTalbot/humanity-os/actions/runs/48293157430) completed successfully on that exact commit: all 13 quality steps passed; **360 pytest tests passed, 1 existing Starlette/httpx TestClient deprecation warning**.
+- The regression matrix now explicitly asserts that latest claim/evidence queries return no rows when `workspace_id=None`, and that latest evidence queries return no rows for an unknown workspace. These are additional negative-scope assertions, not proof of the complete store-operation matrix.
+- Ruff, workspace JavaScript syntax, dependency vulnerability audit, wheel/source distribution build and verification, clean-wheel install and packaged-app smoke tests all passed. No known vulnerabilities were reported for audited dependencies; the unpublished local `humanity-os` package is not audited as a PyPI dependency.
+- Automated axe-core WCAG 2.2 A/AA scan reported no violations. Two checks remain incomplete (`aria-prohibited-attr` on Notes and Memory Review); this is automated evidence, not manual WCAG conformance.
+- Issue #42 remains open. The remaining operation, resource, nested-ID, private-authorship, role/status, side-effect, import/export, and background/cache/search/citation propagation cells listed above are not claimed complete.
+- PR #40 remains open and unmerged; `main` is unchanged. Non-owner `/v1/*` access remains fail-closed and loopback-only remains enforced. No release, remote hosting, federation, registration, or deployment is authorized.
+
+## Claim-graph scope and private-derived visibility regressions — 2026-12-09
+
+- Claim graph read-scope commit `38370a9dcf97fe1ba8f4a4376cfa45412992eb24` passed exact-head Actions run [#48322510065](https://github.com/JoTalbot/humanity-os/actions/runs/48322510065): all 13 quality steps, **360 pytest tests passed, 1 existing Starlette/httpx TestClient deprecation warning**.
+- The follow-up private-derived visibility commit `dbfacfc8a9e82093e1af07fbbba2e4061772d1d7` passed exact-head Actions run [#48322946658](https://github.com/JoTalbot/humanity-os/actions/runs/48322946658), again with all 13 quality steps and **360 pytest tests passed, 1 existing warning**.
+- Claim graph regressions cover owner-default behavior for explicit `workspace_id=None`, empty results for unknown workspaces, and author-only visibility of claims derived from private knowledge. A relation is hidden from a reader who cannot access either endpoint claim.
+- Automated axe-core WCAG 2.2 A/AA scans reported no violations. Two checks remain incomplete (`aria-prohibited-attr` on Notes and Memory Review); no manual WCAG conformance is claimed. The unpublished local package is not audited as a PyPI dependency.
+- These are additional targeted cells only. Issue #42 remains open for the remaining operation-by-operation scope, nested-resource, private-authorship, role/status, side-effect, import/export, and background/cache/search/citation propagation matrix.
+- Non-owner `/v1/*` access remains fail-closed; loopback-only remains enforced. PR #40 remains open and unmerged; `main` is unchanged. No release, remote hosting, federation, registration, or deployment is authorized.
+
+
+## Original document source-file workspace isolation — 2026-12-09
+
+- Regression coverage now exercises `DocumentStore.get_source_file` against a source row stored in a second workspace: owner-workspace scope, explicit `workspace_id=None`, and an unknown workspace return no bytes; the matching workspace returns the exact original binary bytes.
+- Exact PR-head commit `964bcb083f5fcdd8395c0e858440439ab116085c` passed GitHub Actions [run #48331094273](https://github.com/JoTalbot/humanity-os/actions/runs/48331094273): all 13 quality steps passed, **360 pytest tests passed with 1 existing Starlette/httpx TestClient deprecation warning**, Ruff, JavaScript syntax, dependency audit, wheel/sdist build and verification, clean-wheel install/smoke test, and automated axe-core WCAG 2.2 A/AA scan.
+- Axe reported no violations. The Notes and Memory Review screens retain one incomplete `aria-prohibited-attr` check each; this is not manual WCAG conformance. The unpublished local package is not included in the PyPI dependency audit.
+- This closes only the original binary source-file read-scope case. Issue #42 remains open for the full operation/scope matrix, all private-derived resource families, nested foreign IDs, role/status and workspace-switch coverage, side-effect-free denials, import/export, and background/cache/search/citation/agent propagation.
+- Non-owner `/v1/*` remains fail-closed; loopback-only remains enforced. PR #40 remains open and unmerged; `main` is unchanged. No release, deployment, remote hosting, or federation is authorized.

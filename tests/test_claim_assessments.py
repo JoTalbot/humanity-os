@@ -4,6 +4,8 @@ import pytest
 from fastapi.testclient import TestClient as _TestClient
 
 from humanity_os.app import create_app as _create_app
+from humanity_os.claim_assessments import ClaimAssessmentStore
+from humanity_os.models import ClaimAssessment
 from humanity_os.store import KnowledgeStore
 
 
@@ -187,3 +189,27 @@ def test_reasoning_comparison_rejects_duplicate_or_missing_roots_without_partial
     assert missing.status_code == 404
     runs = client.get("/v1/reasoning/runs/" + "missing")
     assert runs.status_code == 404
+
+
+def test_claim_assessment_store_rejects_foreign_workspace_claims(tmp_path):
+    database = tmp_path / "claim-assessment-store-scope.sqlite3"
+    client = TestClient(create_app(str(database)))
+    claim = _claim(client)
+    store = ClaimAssessmentStore(database)
+    assessment = ClaimAssessment(
+        claim_id=claim["id"],
+        classification="fact",
+        rationale="Must not attach this assessment to another workspace.",
+        actor="system",
+    )
+
+    with pytest.raises(ValueError, match="same workspace"):
+        store.create(assessment, workspace_id="workspace:not-the-claim")
+
+    with sqlite3.connect(database) as connection:
+        count = connection.execute(
+            "SELECT COUNT(*) FROM claim_assessments WHERE id = ?",
+            (assessment.id,),
+        ).fetchone()[0]
+    assert count == 0
+    assert client.get(f"/v1/claims/{claim['id']}/assessments").json() == []

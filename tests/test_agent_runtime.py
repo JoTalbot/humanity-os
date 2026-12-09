@@ -367,7 +367,7 @@ def test_legacy_running_rows_without_lease_columns_are_migrated_and_recovered(tm
 def test_agent_runtime_heartbeat_preserves_a_tool_call_longer_than_its_lease(tmp_path):
     app, _ = _client(tmp_path)
     runtime = app.state.agent_runtime
-    runtime.store.lease_duration_seconds = 0.3
+    runtime.store.lease_duration_seconds = 2.0
     runtime.store.heartbeat_interval_seconds = 0.05
     entered = threading.Event()
     release = threading.Event()
@@ -385,7 +385,7 @@ def test_agent_runtime_heartbeat_preserves_a_tool_call_longer_than_its_lease(tmp
             runtime.invoke, "researcher", "documents.search", {"query": "local"}
         )
         assert entered.wait(timeout=2)
-        time.sleep(0.45)
+        time.sleep(2.3)
 
         observer = AgentRuntimeStore(
             tmp_path / "workspace.sqlite3", worker_id="observer", lease_duration_seconds=30
@@ -687,14 +687,15 @@ def test_agent_document_tools_always_pass_selected_workspace(tmp_path):
         )
     observed = {}
 
-    def search(query, limit=10, *, workspace_id=None):
-        observed["search"] = workspace_id
+    def search(query, limit=10, *, workspace_id=None, principal_id=None):
+        observed["search"] = (workspace_id, principal_id)
         return []
 
     def prepare_context(
-        query, *, passage_limit=5, max_context_chars=4_000, workspace_id=None
+        query, *, passage_limit=5, max_context_chars=4_000,
+        workspace_id=None, principal_id=None
     ):
-        observed["context"] = workspace_id
+        observed["context"] = (workspace_id, principal_id)
         return {"passages": []}
 
     runtime.documents.search = search
@@ -716,6 +717,109 @@ def test_agent_document_tools_always_pass_selected_workspace(tmp_path):
     )
 
     assert observed == {
-        "search": "workspace:isolated",
-        "context": "workspace:isolated",
+        "search": ("workspace:isolated", "principal:member"),
+        "context": ("workspace:isolated", "principal:member"),
     }
+
+
+def test_document_agent_tools_preserve_initiating_principal_for_private_sources(tmp_path):
+    database = tmp_path / "workspace.sqlite3"
+    app, _ = _client(tmp_path)
+    store = app.state.document_store
+    private_document = store.create(
+        "owner-private-agent.txt",
+        "Helium private agent context belongs only to the owner.",
+        actor_id=OWNER_PRINCIPAL_ID,
+    )
+    other_principal = "principal:agent-not-document-author"
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO principals(id, kind, display_name, status, created_at)
+               VALUES (?, 'human', 'Agent Reader', 'active', '2026-12-09T00:00:00+00:00')""",
+            (other_principal,),
+        )
+        connection.execute(
+            """INSERT INTO workspace_memberships(
+                   id, workspace_id, principal_id, role, status, created_at
+               ) VALUES (?, 'workspace:local-owner', ?, 'editor', 'active',
+                   '2026-12-09T00:00:00+00:00')""",
+            ("membership:" + other_principal, other_principal),
+        )
+
+    runtime = app.state.agent_runtime
+    search = runtime.invoke(
+        "researcher",
+        "documents.search",
+        {"query": "helium private"},
+        workspace_id="workspace:local-owner",
+        principal_id=other_principal,
+    )
+    context = runtime.invoke(
+        "researcher",
+        "documents.context",
+        {"query": "helium private", "passage_limit": 5, "max_context_chars": 8_000},
+        workspace_id="workspace:local-owner",
+        principal_id=other_principal,
+    )
+
+    assert search["result"] == []
+    assert context["result"]["passages"] == []
+    owner_search = runtime.invoke(
+        "researcher",
+        "documents.search",
+        {"query": "helium private"},
+        workspace_id="workspace:local-owner",
+        principal_id=OWNER_PRINCIPAL_ID,
+    )
+    assert owner_search["result"][0]["document_id"] == private_document["id"]
+
+def test_agent_run_and_event_lists_enforce_personal_private_authorship(tmp_path):
+    database = tmp_path / "private-agent-history.sqlite3"
+    app = create_app(str(database), allow_unauthenticated_local=True)
+    store = app.state.agent_runtime.store
+    other_principal = "principal:agent-history-reader"
+    now = datetime.now(UTC).isoformat()
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO principals(id, kind, display_name, status, created_at)
+               VALUES (?, 'human', 'History Reader', 'active', ?)""",
+            (other_principal, now),
+        )
+        connection.execute(
+            """INSERT INTO workspace_memberships(
+                   id, workspace_id, principal_id, role, status, created_at
+               ) VALUES (?, 'workspace:local-owner', ?, 'editor', 'active', ?)""",
+            ("membership:" + other_principal, other_principal, now),
+        )
+
+    owner_run = store.start_run(
+        "researcher", "documents.search", "a" * 64,
+        workspace_id="workspace:local-owner", principal_id=OWNER_PRINCIPAL_ID,
+    )
+    member_run = store.start_run(
+        "researcher", "documents.search", "b" * 64,
+        workspace_id="workspace:local-owner", principal_id=other_principal,
+    )
+    store.finish_run(owner_run, result_digest="c" * 64)
+    store.finish_run(member_run, result_digest="d" * 64)
+
+    assert {row["id"] for row in store.list_runs(
+        workspace_id="workspace:local-owner", principal_id=OWNER_PRINCIPAL_ID,
+    )} == {owner_run}
+    assert {row["id"] for row in store.list_runs(
+        workspace_id="workspace:local-owner", principal_id=other_principal,
+    )} == {member_run}
+    assert {row["run_id"] for row in store.list_events(
+        workspace_id="workspace:local-owner", principal_id=OWNER_PRINCIPAL_ID,
+    )} == {owner_run}
+    assert {row["run_id"] for row in store.list_events(
+        workspace_id="workspace:local-owner", principal_id=other_principal,
+    )} == {member_run}
+
+    assert store.list_runs(
+        workspace_id="workspace:local-owner", principal_id=None,
+    ) == []
+    assert store.list_events(
+        workspace_id="workspace:local-owner", principal_id=None,
+    ) == []
+
