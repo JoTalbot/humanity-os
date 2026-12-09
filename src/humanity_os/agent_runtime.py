@@ -240,18 +240,26 @@ class AgentRuntimeStore:
                 workspace_id,
             ),
         )
-        inherited = connection.execute(
-            """SELECT actor_kind, actor_id, visibility FROM resource_authorship
-               WHERE resource_type = 'agent_runs' AND resource_id = ?
-                 AND workspace_id = ?""",
-            (run_id, workspace_id),
+        authorship_table = connection.execute(
+            "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'resource_authorship'"
         ).fetchone()
+        inherited = (
+            connection.execute(
+                """SELECT actor_kind, actor_id, visibility FROM resource_authorship
+                   WHERE resource_type = 'agent_runs' AND resource_id = ?
+                     AND workspace_id = ?""",
+                (run_id, workspace_id),
+            ).fetchone()
+            if authorship_table is not None else None
+        )
         if inherited is not None and actor_kind == "system" and actor_id is None:
             actor_kind = inherited["actor_kind"]
             actor_id = inherited["actor_id"]
             visibility = inherited["visibility"]
         else:
-            visibility = None
+            # The start event is written before the run's authorship row. Give
+            # it the same conservative default that the run will receive.
+            visibility = "personal_private" if actor_kind == "human" else "workspace"
         record_resource_authorship(
             connection, resource_type="agent_events", resource_id=event_id,
             workspace_id=workspace_id, actor_kind=actor_kind, actor_id=actor_id,
