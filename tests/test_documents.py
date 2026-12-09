@@ -720,6 +720,42 @@ def test_document_search_context_and_source_reads_are_workspace_scoped(tmp_path)
     chunk = document["chunks"][0]
     query = "orchid isolation phrase"
 
+    # Original binary bytes are a separate source-file read path and must obey
+    # the same workspace boundary as extracted text and chunks.
+    import base64
+    import hashlib
+
+    original_bytes = b"private binary source bytes"
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO document_sources(
+                   document_id, source_sha256, media_type, parser, parser_version,
+                   page_count, source_bytes_base64, source_locators_json, workspace_id
+               ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+            (
+                document["id"],
+                hashlib.sha256(original_bytes).hexdigest(),
+                "application/octet-stream",
+                "test-parser",
+                "1",
+                None,
+                base64.b64encode(original_bytes).decode("ascii"),
+                "[]",
+                "workspace:documents-second",
+            ),
+        )
+
+    assert store.get_source_file(
+        document["id"], workspace_id=OWNER_WORKSPACE_ID
+    ) is None
+    assert store.get_source_file(document["id"], workspace_id=None) is None
+    assert store.get_source_file(
+        document["id"], workspace_id="workspace:unknown"
+    ) is None
+    assert store.get_source_file(
+        document["id"], workspace_id="workspace:documents-second"
+    )["content"] == original_bytes
+
     assert store.list(workspace_id=OWNER_WORKSPACE_ID) == []
     assert store.list(workspace_id=None) == []
     assert store.get(document["id"], workspace_id=OWNER_WORKSPACE_ID) is None
