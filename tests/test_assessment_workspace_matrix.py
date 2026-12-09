@@ -18,7 +18,7 @@ def test_claim_and_evidence_assessment_stores_respect_explicit_workspace_scope(t
         connection.execute(
             """INSERT INTO workspaces(
                    id, slug, name, kind, privacy_mode, created_by_principal_id, created_at
-               ) VALUES (?, 'assessment-matrix', 'Assessment Matrix', 'shared', 'shared', ?, ?)""",
+               ) VALUES (?, 'assessment-matrix', 'Assessment Matrix', 'shared', 'workspace', ?, ?)""",
             (workspace_id, OWNER_PRINCIPAL_ID, "2026-12-09T00:00:00+00:00"),
         )
         connection.execute(
