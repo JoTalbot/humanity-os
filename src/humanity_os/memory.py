@@ -249,7 +249,7 @@ class MemoryStore:
             "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'resource_authorship'"
         ).fetchone()
         if exists is not None:
-            sql += f""" AND EXISTS (
+            predicate = f""" AND EXISTS (
                 SELECT 1 FROM resource_authorship a
                 WHERE a.resource_type = ?
                   AND a.resource_id = {table_name}.id
@@ -257,6 +257,11 @@ class MemoryStore:
                   AND (a.visibility != 'personal_private'
                        OR (a.actor_kind = 'human' AND a.actor_id = ?))
             )"""
+            if " ORDER BY " in sql:
+                base, ordering = sql.split(" ORDER BY ", 1)
+                sql = base + predicate + " ORDER BY " + ordering
+            else:
+                sql += predicate
             params.extend((resource_type, principal_id))
         return sql
 
@@ -318,13 +323,13 @@ class MemoryStore:
         sql = "SELECT * FROM memory_proposals"
         if clauses:
             sql += " WHERE " + " AND ".join(clauses)
-        sql += " ORDER BY created_at DESC, id DESC LIMIT ?"
-        params.append(limit + 1)
         with self._connect() as connection:
             sql = self._apply_private_scope(
                 connection, sql, params, table_name="memory_proposals",
                 resource_type="memory_proposals", principal_id=principal_id,
             )
+            sql += " ORDER BY created_at DESC, id DESC LIMIT ?"
+            params.append(limit + 1)
             rows = connection.execute(sql, params).fetchall()
             count_sql = "SELECT COUNT(*) FROM memory_proposals WHERE status = 'pending_review'"
             count_params: list[object] = []
@@ -485,13 +490,13 @@ class MemoryStore:
         sql = "SELECT * FROM memory_items"
         if clauses:
             sql += " WHERE " + " AND ".join(clauses)
-        sql += " ORDER BY updated_at DESC, id DESC LIMIT ?"
-        params.append(limit + 1)
         with self._connect() as connection:
             sql = self._apply_private_scope(
                 connection, sql, params, table_name="memory_items",
                 resource_type="memory_items", principal_id=principal_id,
             )
+            sql += " ORDER BY updated_at DESC, id DESC LIMIT ?"
+            params.append(limit + 1)
             rows = connection.execute(sql, params).fetchall()
         has_more = len(rows) > limit
         items = [dict(row) for row in rows[:limit]]
@@ -507,7 +512,8 @@ class MemoryStore:
         principal_id: str | None = OWNER_PRINCIPAL_ID,
     ) -> list[dict]:
         return self.list_memories_page(
-            status=status, limit=limit, workspace_id=workspace_id
+            status=status, limit=limit, workspace_id=workspace_id,
+            principal_id=principal_id,
         )["items"]
 
     def set_archived(
