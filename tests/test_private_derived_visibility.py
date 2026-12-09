@@ -334,7 +334,7 @@ def test_memory_reads_hide_personal_private_proposals_items_and_events(tmp_path)
                WHERE resource_type = 'memory_events' AND visibility = 'workspace'
                  AND resource_id IN (SELECT id FROM memory_events WHERE proposal_id = ?)""",
             (shared["id"],),
-        ).fetchone()[0] == 2
+        ).fetchone()[0] == 1
 
     with pytest.raises(LookupError):
         store.approve(

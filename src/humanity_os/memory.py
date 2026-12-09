@@ -404,11 +404,17 @@ class MemoryStore:
                 (approved_at, memory_id, proposal_id),
             )
             memory_actor_kind = "human" if actor_id is not None else "system"
-            proposal_authorship = connection.execute(
-                """SELECT visibility FROM resource_authorship
-                   WHERE resource_type = 'memory_proposals' AND resource_id = ?
-                     AND workspace_id = ?""", (proposal_id, workspace_id),
+            authorship_table = connection.execute(
+                "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'resource_authorship'"
             ).fetchone()
+            proposal_authorship = (
+                connection.execute(
+                    """SELECT visibility FROM resource_authorship
+                       WHERE resource_type = 'memory_proposals' AND resource_id = ?
+                         AND workspace_id = ?""", (proposal_id, workspace_id),
+                ).fetchone()
+                if authorship_table else None
+            )
             inherited_visibility = (
                 proposal_authorship["visibility"] if proposal_authorship else
                 ("workspace" if memory_actor_kind == "system" else "personal_private")
@@ -459,11 +465,17 @@ class MemoryStore:
                    WHERE id = ? AND workspace_id = ?""",
                 (rejected_at, proposal_id, workspace_id),
             )
-            proposal_authorship = connection.execute(
-                """SELECT visibility FROM resource_authorship
-                   WHERE resource_type = 'memory_proposals' AND resource_id = ?
-                     AND workspace_id = ?""", (proposal_id, workspace_id),
+            authorship_table = connection.execute(
+                "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'resource_authorship'"
             ).fetchone()
+            proposal_authorship = (
+                connection.execute(
+                    """SELECT visibility FROM resource_authorship
+                       WHERE resource_type = 'memory_proposals' AND resource_id = ?
+                         AND workspace_id = ?""", (proposal_id, workspace_id),
+                ).fetchone()
+                if authorship_table else None
+            )
             inherited_visibility = proposal_authorship["visibility"] if proposal_authorship else "personal_private"
             self._event(
                 connection, event_type="proposal_rejected", actor="owner",
@@ -566,11 +578,17 @@ class MemoryStore:
                    WHERE id = ? AND workspace_id = ?""",
                 (target, occurred_at, memory_id, workspace_id),
             )
-            item_authorship = connection.execute(
-                """SELECT visibility FROM resource_authorship
-                   WHERE resource_type = 'memory_items' AND resource_id = ?
-                     AND workspace_id = ?""", (memory_id, workspace_id),
+            authorship_table = connection.execute(
+                "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'resource_authorship'"
             ).fetchone()
+            item_authorship = (
+                connection.execute(
+                    """SELECT visibility FROM resource_authorship
+                       WHERE resource_type = 'memory_items' AND resource_id = ?
+                         AND workspace_id = ?""", (memory_id, workspace_id),
+                ).fetchone()
+                if authorship_table else None
+            )
             inherited_visibility = item_authorship["visibility"] if item_authorship else "personal_private"
             self._event(
                 connection, event_type="memory_archived" if archived else "memory_restored",
