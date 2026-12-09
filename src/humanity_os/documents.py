@@ -304,13 +304,25 @@ class DocumentStore:
             row = connection.execute(sql, params).fetchone()
             if row is None:
                 return None
-            chunk_sql = """SELECT id, ordinal, start_offset, end_offset, content_hash, content
-                            FROM document_chunks WHERE document_id = ?"""
+            chunk_sql = """SELECT c.id, c.ordinal, c.start_offset, c.end_offset,
+                                  c.content_hash, c.content
+                           FROM document_chunks c WHERE c.document_id = ?"""
             chunk_params: list[object] = [document_id]
             workspace_id = OWNER_WORKSPACE_ID if workspace_id is None else workspace_id
-            chunk_sql += " AND workspace_id = ?"
+            chunk_sql += " AND c.workspace_id = ?"
             chunk_params.append(workspace_id)
-            chunks = connection.execute(chunk_sql + " ORDER BY ordinal", chunk_params).fetchall()
+            if has_authorship:
+                chunk_sql += """ AND EXISTS (
+                    SELECT 1 FROM resource_authorship a
+                    WHERE a.resource_type = 'document_chunks' AND a.resource_id = c.id
+                      AND a.workspace_id = c.workspace_id
+                      AND (a.visibility != 'personal_private'
+                           OR (a.actor_kind = 'human' AND a.actor_id = ?))
+                )"""
+                chunk_params.append(principal_id)
+            chunks = connection.execute(
+                chunk_sql + " ORDER BY c.ordinal", chunk_params
+            ).fetchall()
         result = dict(row)
         result["chunks"] = [dict(item) for item in chunks]
         with self._connect() as connection:
@@ -579,8 +591,14 @@ class DocumentStore:
                       AND a.workspace_id = d.workspace_id
                       AND (a.visibility != 'personal_private'
                            OR (a.actor_kind = 'human' AND a.actor_id = ?))
+                ) AND EXISTS (
+                    SELECT 1 FROM resource_authorship a
+                    WHERE a.resource_type = 'document_chunks' AND a.resource_id = c.id
+                      AND a.workspace_id = c.workspace_id
+                      AND (a.visibility != 'personal_private'
+                           OR (a.actor_kind = 'human' AND a.actor_id = ?))
                 )"""
-                params.append(principal_id)
+                params.extend((principal_id, principal_id))
             row = connection.execute(sql, params).fetchone()
         if row is None:
             return None
@@ -620,8 +638,14 @@ class DocumentStore:
                       AND a.workspace_id = d.workspace_id
                       AND (a.visibility != 'personal_private'
                            OR (a.actor_kind = 'human' AND a.actor_id = ?))
+                ) AND EXISTS (
+                    SELECT 1 FROM resource_authorship a
+                    WHERE a.resource_type = 'document_chunks' AND a.resource_id = c.id
+                      AND a.workspace_id = c.workspace_id
+                      AND (a.visibility != 'personal_private'
+                           OR (a.actor_kind = 'human' AND a.actor_id = ?))
                 )"""
-                params.append(principal_id)
+                params.extend((principal_id, principal_id))
             row = connection.execute(sql, params).fetchone()
         if row is None:
             return False
@@ -717,8 +741,14 @@ class DocumentStore:
                       AND a.workspace_id = d.workspace_id
                       AND (a.visibility != 'personal_private'
                            OR (a.actor_kind = 'human' AND a.actor_id = ?))
+                ) AND EXISTS (
+                    SELECT 1 FROM resource_authorship a
+                    WHERE a.resource_type = 'document_chunks' AND a.resource_id = c.id
+                      AND a.workspace_id = c.workspace_id
+                      AND (a.visibility != 'personal_private'
+                           OR (a.actor_kind = 'human' AND a.actor_id = ?))
                 )"""
-                params.append(principal_id)
+                params.extend((principal_id, principal_id))
             sql += " ORDER BY d.created_at DESC, c.ordinal ASC"
             rows = connection.execute(sql, params)
             for row in rows:
