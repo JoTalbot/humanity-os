@@ -8,6 +8,7 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field
 
 from humanity_os.documents import DocumentStore
+from humanity_os.schema import OWNER_PRINCIPAL_ID
 
 
 class AnswerContextRequest(BaseModel):
@@ -85,7 +86,7 @@ class AnswerContextBuilder:
 
     def build(
         self, request: AnswerContextRequest, *, workspace_id: str | None = None,
-        principal_id: str | None = None,
+        principal_id: str | None = OWNER_PRINCIPAL_ID,
     ) -> AnswerContextResponse:
         candidates = self.documents.search(
             request.query, limit=50, workspace_id=workspace_id,
