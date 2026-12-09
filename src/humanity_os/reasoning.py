@@ -753,7 +753,7 @@ class ReasoningEngine:
             has_authorship = connection.execute(
                 "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'resource_authorship'"
             ).fetchone() is not None
-            if has_authorship and principal_id is not None:
+            if has_authorship:
                 sql += """ AND EXISTS (
                     SELECT 1 FROM resource_authorship a
                     WHERE a.resource_type = 'reasoning_runs'
