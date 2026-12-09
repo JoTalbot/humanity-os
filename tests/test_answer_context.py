@@ -222,3 +222,27 @@ def test_answer_context_filters_private_documents_by_initiating_principal(tmp_pa
     assert [source.document_id for source in owner_result.sources] == [private_document["id"]]
     assert other_result.sources == []
     assert other_result.context_characters == 0
+
+    from humanity_os.citation_verification import (
+        CitationValidationRequest,
+        CitationValidator,
+    )
+
+    source = owner_result.sources[0]
+    citation_request = CitationValidationRequest(
+        answer=f"Private evidence [{source.citation_id}]",
+        manifest_sha256=owner_result.manifest_sha256,
+        sources=[source],
+    )
+    validator = CitationValidator(store)
+    owner_check = validator.validate(
+        citation_request, workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=OWNER_PRINCIPAL_ID,
+    )
+    other_check = validator.validate(
+        citation_request, workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=other_principal,
+    )
+    assert owner_check.checks[0].status == "verified"
+    assert other_check.checks[0].status == "unverified"
+    assert other_check.checks[0].reason == "source_mismatch"
