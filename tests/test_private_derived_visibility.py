@@ -162,6 +162,15 @@ def test_private_assessments_and_reasoning_are_visible_only_to_source_author(tmp
         shared_run.id, workspace_id=OWNER_WORKSPACE_ID,
         principal_id=other_principal,
     ) is not None
+    # An explicit missing principal must not bypass private-authorship checks.
+    assert engine.get(
+        private_run.id, workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=None,
+    ) is None
+    assert engine.get(
+        shared_run.id, workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=None,
+    ) is not None
 
 
 
