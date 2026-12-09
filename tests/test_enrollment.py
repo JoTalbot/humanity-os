@@ -684,10 +684,13 @@ def test_http_invitation_failures_do_not_disclose_token_state(tmp_path):
 
 
 def test_enrollment_audit_events_are_scoped_to_their_workspace(tmp_path):
+    from fastapi.testclient import TestClient
+
     from humanity_os.app import create_app
 
     database = tmp_path / "enrollment-audit.sqlite3"
-    create_app(str(database))
+    with TestClient(create_app(str(database)), client=("127.0.0.1", 50300)):
+        pass
     enrollment = EnrollmentStore(database)
     second_workspace = "workspace:enrollment-audit"
     second_owner = "principal:enrollment-audit-owner"
