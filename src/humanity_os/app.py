@@ -1293,6 +1293,7 @@ def create_app(
         return {"items": agents.store.list_runs(
             limit=limit,
             workspace_id=request.state.workspace_id or OWNER_WORKSPACE_ID,
+            principal_id=request.state.principal_id or OWNER_PRINCIPAL_ID,
         )}
 
     @app.get("/v1/agents/events")
@@ -1305,6 +1306,7 @@ def create_app(
             run_id=run_id,
             limit=limit,
             workspace_id=request.state.workspace_id or OWNER_WORKSPACE_ID,
+            principal_id=request.state.principal_id or OWNER_PRINCIPAL_ID,
         )}
 
     @app.get("/v1/models/capabilities")
