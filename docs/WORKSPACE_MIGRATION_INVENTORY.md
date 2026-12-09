@@ -279,3 +279,10 @@ These tests verify that direct store/library calls cannot silently become unscop
 - Exact-head Actions run [#48293157430](https://github.com/JoTalbot/humanity-os/actions/runs/48293157430) passed all 13 quality steps and **360 pytest tests** (one existing Starlette/httpx TestClient deprecation warning).
 - This closes only the listed negative latest-view cases. It does not establish complete operation coverage for every store, every scope combination, or every resource family. Issue #42 remains the acceptance tracker for those gaps.
 - The non-owner `/v1/*` denial and loopback-only boundary remain unchanged.
+
+## 0.3c claim graph scope and private-derived visibility coverage — 2026-12-09
+
+- Added read-scope regressions for `ClaimGraphStore.get_claim`, `list_claims`, and `list_relations`: explicit `workspace_id=None` resolves to the owner workspace and unknown-workspace reads return no records. Exact-head CI [#48322510065](https://github.com/JoTalbot/humanity-os/actions/runs/48322510065) passed all 13 steps and 360 tests.
+- Added private-authorship regressions for claims derived from private knowledge and claim relations whose endpoints have different visibility. A non-author cannot read the private claim or a relation involving it, while a shared claim remains visible. Exact-head CI [#48322946658](https://github.com/JoTalbot/humanity-os/actions/runs/48322946658) passed all 13 steps and 360 tests.
+- Both runs retained one existing Starlette/httpx TestClient deprecation warning. These focused tests do not close the full Issue #42 matrix; remaining resource operations, nested children, other private-derived families, role/status, side-effect, import/export, and background propagation cells remain outstanding.
+- The non-owner `/v1/*` denial and loopback-only boundary remain unchanged.
