@@ -109,6 +109,7 @@ class MemoryStore:
         workspace_id: str = OWNER_WORKSPACE_ID,
         actor_kind: str = "system",
         actor_id: str | None = None,
+        visibility: str | None = None,
     ) -> None:
         event_id = str(uuid4())
         connection.execute(
@@ -124,7 +125,7 @@ class MemoryStore:
         record_resource_authorship(
             connection, resource_type="memory_events", resource_id=event_id,
             workspace_id=workspace_id, actor_kind=actor_kind, actor_id=actor_id,
-            visibility="workspace" if actor_kind == "system" else "personal_private",
+            visibility=visibility or ("workspace" if actor_kind == "system" else "personal_private"),
             created_at=occurred_at,
         )
 
@@ -364,14 +365,18 @@ class MemoryStore:
         self, proposal_id: str, *,
         workspace_id: str = OWNER_WORKSPACE_ID,
         actor_id: str | None = OWNER_PRINCIPAL_ID,
+        principal_id: str | None = OWNER_PRINCIPAL_ID,
     ) -> dict:
         approved_at = datetime.now(UTC).isoformat()
         with self._connect() as connection:
-            proposal = connection.execute(
-                """SELECT * FROM memory_proposals
-                   WHERE id = ? AND workspace_id = ?""",
-                (proposal_id, workspace_id),
-            ).fetchone()
+            proposal_sql = "SELECT * FROM memory_proposals WHERE id = ? AND workspace_id = ?"
+            proposal_params: list[object] = [proposal_id, workspace_id]
+            proposal_sql = self._apply_private_scope(
+                connection, proposal_sql, proposal_params,
+                table_name="memory_proposals", resource_type="memory_proposals",
+                principal_id=principal_id,
+            )
+            proposal = connection.execute(proposal_sql, proposal_params).fetchone()
             if proposal is None:
                 raise LookupError("Memory proposal was not found")
             if proposal["status"] != "pending_review":
@@ -399,13 +404,19 @@ class MemoryStore:
                 (approved_at, memory_id, proposal_id),
             )
             memory_actor_kind = "human" if actor_id is not None else "system"
+            proposal_authorship = connection.execute(
+                """SELECT visibility FROM resource_authorship
+                   WHERE resource_type = 'memory_proposals' AND resource_id = ?
+                     AND workspace_id = ?""", (proposal_id, workspace_id),
+            ).fetchone()
+            inherited_visibility = (
+                proposal_authorship["visibility"] if proposal_authorship else
+                ("workspace" if memory_actor_kind == "system" else "personal_private")
+            )
             record_resource_authorship(
                 connection, resource_type="memory_items", resource_id=memory_id,
-                workspace_id=workspace_id,
-                actor_kind=memory_actor_kind,
-                actor_id=actor_id,
-                visibility="workspace" if memory_actor_kind == "system" else "personal_private",
-                created_at=approved_at,
+                workspace_id=workspace_id, actor_kind=memory_actor_kind,
+                actor_id=actor_id, visibility=inherited_visibility, created_at=approved_at,
             )
             self._event(
                 connection,
@@ -417,22 +428,28 @@ class MemoryStore:
                 occurred_at=approved_at,
                 workspace_id=workspace_id,
                 actor_kind="human" if actor_id is not None else "system",
-                actor_id=actor_id,
+                actor_id=actor_id, visibility=inherited_visibility,
             )
-        return self.get_memory(memory_id, workspace_id=workspace_id)
+        return self.get_memory(
+            memory_id, workspace_id=workspace_id, principal_id=principal_id
+        )
 
     def reject(
         self, proposal_id: str, *,
         workspace_id: str = OWNER_WORKSPACE_ID,
         actor_id: str | None = OWNER_PRINCIPAL_ID,
+        principal_id: str | None = OWNER_PRINCIPAL_ID,
     ) -> dict:
         rejected_at = datetime.now(UTC).isoformat()
         with self._connect() as connection:
-            proposal = connection.execute(
-                """SELECT status FROM memory_proposals
-                   WHERE id = ? AND workspace_id = ?""",
-                (proposal_id, workspace_id),
-            ).fetchone()
+            proposal_sql = "SELECT status FROM memory_proposals WHERE id = ? AND workspace_id = ?"
+            proposal_params: list[object] = [proposal_id, workspace_id]
+            proposal_sql = self._apply_private_scope(
+                connection, proposal_sql, proposal_params,
+                table_name="memory_proposals", resource_type="memory_proposals",
+                principal_id=principal_id,
+            )
+            proposal = connection.execute(proposal_sql, proposal_params).fetchone()
             if proposal is None:
                 raise LookupError("Memory proposal was not found")
             if proposal["status"] != "pending_review":
@@ -442,18 +459,22 @@ class MemoryStore:
                    WHERE id = ? AND workspace_id = ?""",
                 (rejected_at, proposal_id, workspace_id),
             )
+            proposal_authorship = connection.execute(
+                """SELECT visibility FROM resource_authorship
+                   WHERE resource_type = 'memory_proposals' AND resource_id = ?
+                     AND workspace_id = ?""", (proposal_id, workspace_id),
+            ).fetchone()
+            inherited_visibility = proposal_authorship["visibility"] if proposal_authorship else "personal_private"
             self._event(
-                connection,
-                event_type="proposal_rejected",
-                actor="owner",
-                details={"status": "rejected"},
-                proposal_id=proposal_id,
-                occurred_at=rejected_at,
-                workspace_id=workspace_id,
+                connection, event_type="proposal_rejected", actor="owner",
+                details={"status": "rejected"}, proposal_id=proposal_id,
+                occurred_at=rejected_at, workspace_id=workspace_id,
                 actor_kind="human" if actor_id is not None else "system",
-                actor_id=actor_id,
+                actor_id=actor_id, visibility=inherited_visibility,
             )
-        return self.get_proposal(proposal_id, workspace_id=workspace_id)
+        return self.get_proposal(
+            proposal_id, workspace_id=workspace_id, principal_id=principal_id
+        )
 
     def get_memory(
         self, memory_id: str, *, workspace_id: str = OWNER_WORKSPACE_ID,
@@ -524,15 +545,18 @@ class MemoryStore:
         self, memory_id: str, archived: bool, *,
         workspace_id: str = OWNER_WORKSPACE_ID,
         actor_id: str = OWNER_PRINCIPAL_ID,
+        principal_id: str | None = OWNER_PRINCIPAL_ID,
     ) -> dict | None:
         occurred_at = datetime.now(UTC).isoformat()
         target = "archived" if archived else "active"
         with self._connect() as connection:
-            row = connection.execute(
-                """SELECT status FROM memory_items
-                   WHERE id = ? AND workspace_id = ?""",
-                (memory_id, workspace_id),
-            ).fetchone()
+            row_sql = "SELECT status FROM memory_items WHERE id = ? AND workspace_id = ?"
+            row_params: list[object] = [memory_id, workspace_id]
+            row_sql = self._apply_private_scope(
+                connection, row_sql, row_params, table_name="memory_items",
+                resource_type="memory_items", principal_id=principal_id,
+            )
+            row = connection.execute(row_sql, row_params).fetchone()
             if row is None:
                 return None
             if row["status"] == target:
@@ -542,18 +566,22 @@ class MemoryStore:
                    WHERE id = ? AND workspace_id = ?""",
                 (target, occurred_at, memory_id, workspace_id),
             )
+            item_authorship = connection.execute(
+                """SELECT visibility FROM resource_authorship
+                   WHERE resource_type = 'memory_items' AND resource_id = ?
+                     AND workspace_id = ?""", (memory_id, workspace_id),
+            ).fetchone()
+            inherited_visibility = item_authorship["visibility"] if item_authorship else "personal_private"
             self._event(
-                connection,
-                event_type="memory_archived" if archived else "memory_restored",
-                actor="owner",
-                details={"status": target},
-                memory_id=memory_id,
-                occurred_at=occurred_at,
-                workspace_id=workspace_id,
+                connection, event_type="memory_archived" if archived else "memory_restored",
+                actor="owner", details={"status": target}, memory_id=memory_id,
+                occurred_at=occurred_at, workspace_id=workspace_id,
                 actor_kind="human" if actor_id is not None else "system",
-                actor_id=actor_id,
+                actor_id=actor_id, visibility=inherited_visibility,
             )
-        return self.get_memory(memory_id, workspace_id=workspace_id)
+        return self.get_memory(
+            memory_id, workspace_id=workspace_id, principal_id=principal_id
+        )
 
     def list_events(
         self, proposal_id: str | None = None, memory_id: str | None = None, *,

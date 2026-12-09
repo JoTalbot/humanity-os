@@ -1027,6 +1027,7 @@ def create_app(
                 proposal_id,
                 workspace_id=request.state.workspace_id or OWNER_WORKSPACE_ID,
                 actor_id=request.state.principal_id or OWNER_PRINCIPAL_ID,
+                principal_id=request.state.principal_id or OWNER_PRINCIPAL_ID,
             )
         except LookupError as exc:
             raise HTTPException(status_code=404, detail=str(exc)) from exc
@@ -1040,6 +1041,7 @@ def create_app(
                 proposal_id,
                 workspace_id=request.state.workspace_id or OWNER_WORKSPACE_ID,
                 actor_id=request.state.principal_id or OWNER_PRINCIPAL_ID,
+                principal_id=request.state.principal_id or OWNER_PRINCIPAL_ID,
             )
         except LookupError as exc:
             raise HTTPException(status_code=404, detail=str(exc)) from exc
@@ -1081,6 +1083,7 @@ def create_app(
                 memory_id, True,
                 workspace_id=request.state.workspace_id or OWNER_WORKSPACE_ID,
                 actor_id=request.state.principal_id or OWNER_PRINCIPAL_ID,
+                principal_id=request.state.principal_id or OWNER_PRINCIPAL_ID,
             )
         except ValueError as exc:
             raise HTTPException(status_code=409, detail=str(exc)) from exc
@@ -1095,6 +1098,7 @@ def create_app(
                 memory_id, False,
                 workspace_id=request.state.workspace_id or OWNER_WORKSPACE_ID,
                 actor_id=request.state.principal_id or OWNER_PRINCIPAL_ID,
+                principal_id=request.state.principal_id or OWNER_PRINCIPAL_ID,
             )
         except ValueError as exc:
             raise HTTPException(status_code=409, detail=str(exc)) from exc
