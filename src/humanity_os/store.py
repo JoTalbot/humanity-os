@@ -765,21 +765,41 @@ class KnowledgeStore:
             )
         return conflict
 
+    def _derived_knowledge_visible(
+        self, knowledge_ids: list[str], *, workspace_id: str, principal_id: str | None
+    ) -> bool:
+        # Derived records must not disclose the existence or identifiers of private sources.
+        if not knowledge_ids:
+            return True
+        if principal_id is None:
+            return False
+        return all(
+            self.get(item_id, workspace_id=workspace_id, principal_id=principal_id) is not None
+            for item_id in knowledge_ids
+        )
+
     def get_conflict(
-        self, conflict_id: str, *, workspace_id: str | None = None
+        self, conflict_id: str, *, workspace_id: str | None = None,
+        principal_id: str | None = OWNER_PRINCIPAL_ID,
     ) -> KnowledgeConflict | None:
-        sql = "SELECT payload FROM knowledge_conflicts WHERE id = ?"
-        params: list[object] = [conflict_id]
         workspace_id = OWNER_WORKSPACE_ID if workspace_id is None else workspace_id
-        sql += " AND workspace_id = ?"
-        params.append(workspace_id)
         with self._connect() as connection:
-            row = connection.execute(sql, params).fetchone()
-        return KnowledgeConflict.model_validate_json(row["payload"]) if row else None
+            row = connection.execute(
+                "SELECT payload FROM knowledge_conflicts WHERE id = ? AND workspace_id = ?",
+                (conflict_id, workspace_id),
+            ).fetchone()
+        if row is None:
+            return None
+        conflict = KnowledgeConflict.model_validate_json(row["payload"])
+        return conflict if self._derived_knowledge_visible(
+            [conflict.record_a_id, conflict.record_b_id],
+            workspace_id=workspace_id, principal_id=principal_id,
+        ) else None
 
     def list_conflicts(
         self, status: str | None = None, limit: int = 50, *,
         workspace_id: str | None = None,
+        principal_id: str | None = OWNER_PRINCIPAL_ID,
     ) -> list[KnowledgeConflict]:
         if not 1 <= limit <= 100:
             raise ValueError("Conflict limit must be between 1 and 100")
@@ -798,13 +818,20 @@ class KnowledgeStore:
         params.append(limit)
         with self._connect() as connection:
             rows = connection.execute(sql, params).fetchall()
-        return [KnowledgeConflict.model_validate_json(row["payload"]) for row in rows]
+        conflicts = [KnowledgeConflict.model_validate_json(row["payload"]) for row in rows]
+        return [item for item in conflicts if self._derived_knowledge_visible(
+            [item.record_a_id, item.record_b_id],
+            workspace_id=workspace_id, principal_id=principal_id,
+        )][:limit]
 
     def decide_conflict(
         self, conflict_id: str, status: str, resolution_note: str, *,
         workspace_id: str | None = None,
+        principal_id: str | None = OWNER_PRINCIPAL_ID,
     ) -> KnowledgeConflict | None:
-        existing = self.get_conflict(conflict_id, workspace_id=workspace_id)
+        existing = self.get_conflict(
+            conflict_id, workspace_id=workspace_id, principal_id=principal_id
+        )
         if existing is None or existing.status != "pending_review":
             return None
         updated = existing.model_copy(
@@ -845,7 +872,8 @@ class KnowledgeStore:
         return decision
 
     def get_decision(
-        self, decision_id: str, *, workspace_id: str | None = None
+        self, decision_id: str, *, workspace_id: str | None = None,
+        principal_id: str | None = OWNER_PRINCIPAL_ID,
     ) -> DecisionRecord | None:
         sql = "SELECT payload FROM decisions WHERE id = ?"
         params: list[object] = [decision_id]
@@ -854,10 +882,17 @@ class KnowledgeStore:
         params.append(workspace_id)
         with self._connect() as connection:
             row = connection.execute(sql, params).fetchone()
-        return DecisionRecord.model_validate_json(row["payload"]) if row else None
+        if row is None:
+            return None
+        decision = DecisionRecord.model_validate_json(row["payload"])
+        return decision if self._derived_knowledge_visible(
+            decision.related_knowledge_ids,
+            workspace_id=workspace_id, principal_id=principal_id,
+        ) else None
 
     def list_decisions(
-        self, limit: int = 50, *, workspace_id: str | None = None
+        self, limit: int = 50, *, workspace_id: str | None = None,
+        principal_id: str | None = OWNER_PRINCIPAL_ID,
     ) -> list[DecisionRecord]:
         if not 1 <= limit <= 100:
             raise ValueError("Decision limit must be between 1 and 100")
@@ -870,7 +905,11 @@ class KnowledgeStore:
         params.append(limit)
         with self._connect() as connection:
             rows = connection.execute(sql, params).fetchall()
-        return [DecisionRecord.model_validate_json(row["payload"]) for row in rows]
+        decisions = [DecisionRecord.model_validate_json(row["payload"]) for row in rows]
+        return [item for item in decisions if self._derived_knowledge_visible(
+            item.related_knowledge_ids,
+            workspace_id=workspace_id, principal_id=principal_id,
+        )][:limit]
 
 
     def export_workspace(
