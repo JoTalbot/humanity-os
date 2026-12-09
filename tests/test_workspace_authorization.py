@@ -1059,6 +1059,30 @@ def test_suspended_principal_cannot_use_membership_or_admin_capabilities(tmp_pat
         )
 
 
+def test_existing_session_for_suspended_principal_cannot_read_or_mutate_v1(tmp_path):
+    database = tmp_path / "suspended-principal-api.sqlite3"
+    app = create_app(str(database))
+    principal_id = "principal:suspended-api"
+    _add_member(database, principal_id, "admin")
+    client, csrf = _session_client(app, principal_id)
+
+    # Suspend after issuing the session to verify request-time principal status.
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            "UPDATE principals SET status = 'suspended' WHERE id = ?",
+            (principal_id,),
+        )
+
+    assert client.get("/v1/knowledge").status_code == 403
+    denied = client.post(
+        "/v1/documents",
+        json={"filename": "suspended.txt", "content": "must not be persisted"},
+        headers={"X-CSRF-Token": csrf},
+    )
+    assert denied.status_code == 403
+    assert app.state.document_store.list() == []
+
+
 def test_admin_baseline_capabilities_are_explicitly_covered(tmp_path):
     database = tmp_path / "admin-capabilities.sqlite3"
     create_app(str(database))
