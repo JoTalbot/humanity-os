@@ -5,8 +5,9 @@ from fastapi.testclient import TestClient
 
 from humanity_os.app import create_app
 from humanity_os.claim_assessments import ClaimAssessmentStore
+from humanity_os.claim_graph import ClaimGraphStore
 from humanity_os.evidence import EvidenceAssessmentStore
-from humanity_os.models import ClaimAssessment, EvidenceAssessment
+from humanity_os.models import ClaimAssessment, ClaimRelation, EvidenceAssessment
 from humanity_os.reasoning import ReasoningQuery
 from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID
 
@@ -71,6 +72,36 @@ def test_private_assessments_and_reasoning_are_visible_only_to_source_author(tmp
                          '2026-12-08T00:00:00+00:00')""",
             (OWNER_WORKSPACE_ID, other_principal),
         )
+
+    graph_store = ClaimGraphStore(database)
+    assert graph_store.get_claim(
+        private_claim["id"], workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=other_principal,
+    ) is None
+    assert graph_store.get_claim(
+        shared_claim["id"], workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=other_principal,
+    ).id == shared_claim["id"]
+    assert {
+        item.id for item in graph_store.list_claims(
+            workspace_id=OWNER_WORKSPACE_ID, principal_id=other_principal,
+        )
+    } == {shared_claim["id"]}
+
+    private_derived_relation = ClaimRelation(
+        source_claim_id=private_claim["id"],
+        target_claim_id=shared_claim["id"],
+        relation="supports",
+        rationale="Visibility must require access to both endpoint claims.",
+        actor="owner",
+    )
+    graph_store.create_relation(
+        private_derived_relation, workspace_id=OWNER_WORKSPACE_ID,
+        actor_id=OWNER_PRINCIPAL_ID,
+    )
+    assert graph_store.list_relations(
+        workspace_id=OWNER_WORKSPACE_ID, principal_id=other_principal,
+    ) == []
 
     claim_store = ClaimAssessmentStore(database)
     evidence_store = EvidenceAssessmentStore(database)
