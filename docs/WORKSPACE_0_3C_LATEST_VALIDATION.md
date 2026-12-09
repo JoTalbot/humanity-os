@@ -114,3 +114,12 @@ Any failure must be fixed while the non-owner API gate remains closed. Passing t
 - Automated axe-core WCAG 2.2 A/AA scans reported no violations. Two checks remain incomplete (`aria-prohibited-attr` on Notes and Memory Review); no manual WCAG conformance is claimed. The unpublished local package is not audited as a PyPI dependency.
 - These are additional targeted cells only. Issue #42 remains open for the remaining operation-by-operation scope, nested-resource, private-authorship, role/status, side-effect, import/export, and background/cache/search/citation propagation matrix.
 - Non-owner `/v1/*` access remains fail-closed; loopback-only remains enforced. PR #40 remains open and unmerged; `main` is unchanged. No release, remote hosting, federation, registration, or deployment is authorized.
+
+
+## Original document source-file workspace isolation — 2026-12-09
+
+- Regression coverage now exercises `DocumentStore.get_source_file` against a source row stored in a second workspace: owner-workspace scope, explicit `workspace_id=None`, and an unknown workspace return no bytes; the matching workspace returns the exact original binary bytes.
+- Exact PR-head commit `964bcb083f5fcdd8395c0e858440439ab116085c` passed GitHub Actions [run #48331094273](https://github.com/JoTalbot/humanity-os/actions/runs/48331094273): all 13 quality steps passed, **360 pytest tests passed with 1 existing Starlette/httpx TestClient deprecation warning**, Ruff, JavaScript syntax, dependency audit, wheel/sdist build and verification, clean-wheel install/smoke test, and automated axe-core WCAG 2.2 A/AA scan.
+- Axe reported no violations. The Notes and Memory Review screens retain one incomplete `aria-prohibited-attr` check each; this is not manual WCAG conformance. The unpublished local package is not included in the PyPI dependency audit.
+- This closes only the original binary source-file read-scope case. Issue #42 remains open for the full operation/scope matrix, all private-derived resource families, nested foreign IDs, role/status and workspace-switch coverage, side-effect-free denials, import/export, and background/cache/search/citation/agent propagation.
+- Non-owner `/v1/*` remains fail-closed; loopback-only remains enforced. PR #40 remains open and unmerged; `main` is unchanged. No release, deployment, remote hosting, or federation is authorized.
