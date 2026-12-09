@@ -722,7 +722,7 @@ def test_agent_document_tools_always_pass_selected_workspace(tmp_path):
 
 
 def test_document_agent_tools_preserve_initiating_principal_for_private_sources(tmp_path):
-    database = tmp_path / "agent-private-document-scope.sqlite3"
+    database = tmp_path / "workspace.sqlite3"
     app, _ = _client(tmp_path)
     store = app.state.document_store
     private_document = store.create(
