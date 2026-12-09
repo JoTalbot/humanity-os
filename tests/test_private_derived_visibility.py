@@ -280,3 +280,79 @@ def test_private_derived_assessment_creation_requires_source_author_and_scope_is
         knowledge.json()["id"], workspace_id=None,
         principal_id=OWNER_PRINCIPAL_ID,
     ) == []
+
+
+def test_memory_reads_hide_personal_private_proposals_items_and_events(tmp_path):
+    from humanity_os.memory import MemoryStore
+    from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID
+
+    database = tmp_path / "private-memory-visibility.sqlite3"
+    create_app(str(database), allow_unauthenticated_local=True)
+    store = MemoryStore(database)
+    private = store.create_proposal(
+        title="Private memory proposal",
+        content="Only the author should read this memory.",
+        rationale="Private source-derived note.",
+        actor_id=OWNER_PRINCIPAL_ID,
+        actor_kind="human",
+    )
+    shared = store.create_proposal(
+        title="Shared memory proposal",
+        content="Workspace members can read this memory.",
+        rationale="Shared source-derived note.",
+        actor_id=OWNER_PRINCIPAL_ID,
+        actor_kind="human",
+    )
+    with store._connect() as connection:
+        connection.execute(
+            """UPDATE resource_authorship SET visibility = 'workspace'
+               WHERE resource_type = 'memory_proposals' AND resource_id = ?""",
+            (shared["id"],),
+        )
+    private_item = store.approve(private["id"], actor_id=OWNER_PRINCIPAL_ID)
+    shared_item = store.approve(shared["id"], actor_id=OWNER_PRINCIPAL_ID)
+    other = "principal:memory-visibility-reader"
+    with store._connect() as connection:
+        connection.execute(
+            """INSERT INTO principals(id, kind, display_name, status, created_at)
+               VALUES (?, 'human', 'Memory Reader', 'active', '2026-12-09T00:00:00+00:00')""",
+            (other,),
+        )
+        connection.execute(
+            """UPDATE resource_authorship SET visibility = 'workspace'
+               WHERE resource_type = 'memory_items' AND resource_id = ?""",
+            (shared_item["id"],),
+        )
+        connection.execute(
+            """UPDATE resource_authorship SET visibility = 'workspace'
+               WHERE resource_type = 'memory_events' AND resource_id IN (
+                   SELECT id FROM memory_events WHERE proposal_id = ?
+               )""",
+            (shared["id"],),
+        )
+
+    assert store.get_proposal(
+        private["id"], workspace_id=OWNER_WORKSPACE_ID, principal_id=other
+    ) is None
+    assert store.get_proposal(
+        shared["id"], workspace_id=OWNER_WORKSPACE_ID, principal_id=other
+    ) is not None
+    assert {item["id"] for item in store.list_proposals(
+        status="approved", workspace_id=OWNER_WORKSPACE_ID, principal_id=other
+    )} == {shared["id"]}
+    assert store.get_memory(
+        private_item["id"], workspace_id=OWNER_WORKSPACE_ID, principal_id=other
+    ) is None
+    assert store.get_memory(
+        shared_item["id"], workspace_id=OWNER_WORKSPACE_ID, principal_id=other
+    ) is not None
+    assert {item["id"] for item in store.list_memories(
+        workspace_id=OWNER_WORKSPACE_ID, principal_id=other
+    )} == {shared_item["id"]}
+    assert store.list_events(
+        proposal_id=private["id"], workspace_id=OWNER_WORKSPACE_ID, principal_id=other
+    ) == []
+    assert store.list_events(
+        proposal_id=private["id"], workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=OWNER_PRINCIPAL_ID,
+    )
