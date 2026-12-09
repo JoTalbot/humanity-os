@@ -274,3 +274,10 @@ This section is the live status for the current branch; earlier sections are his
 - Added negative-scope assertions for latest claim/evidence views: explicit `workspace_id=None` returns no rows; an unknown workspace returns no latest evidence rows. This is incremental coverage only and does not close the full matrix in issue #42.
 - Automated axe reported no violations; Notes and Memory Review retain incomplete `aria-prohibited-attr` checks. This is not manual WCAG certification. The unpublished local package is not included in the PyPI dependency audit.
 - Issue #42 remains open. Non-owner `/v1/*` access remains denied, loopback-only remains enforced, PR #40 remains open/unmerged, and `main` is unchanged.
+
+## 0.3c claim-graph privacy and scope regression — 2026-12-09
+
+- Claim-graph scope tests on `38370a9dcf97fe1ba8f4a4376cfa45412992eb24` passed exact-head CI [#48322510065](https://github.com/JoTalbot/humanity-os/actions/runs/48322510065): 13/13 quality steps and **360 pytest tests passed, 1 existing warning**.
+- Private-derived claim graph visibility tests on `dbfacfc8a9e82093e1af07fbbba2e4061772d1d7` passed exact-head CI [#48322946658](https://github.com/JoTalbot/humanity-os/actions/runs/48322946658): 13/13 quality steps and **360 pytest tests passed, 1 existing warning**.
+- Claim and relation reads now have explicit regression assertions for owner-default/unknown workspace scope and author-only access to claims derived from private knowledge. Relations are hidden if either endpoint claim is private to another principal.
+- Axe reported no violations; Notes and Memory Review retain incomplete `aria-prohibited-attr` checks. Automated evidence is not manual WCAG certification. Issue #42 remains open; non-owner `/v1/*` remains denied, loopback-only remains enforced, PR #40 remains open/unmerged, and `main` is unchanged.
