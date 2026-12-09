@@ -396,6 +396,18 @@ class DocumentStore:
             workspace_id = OWNER_WORKSPACE_ID if workspace_id is None else workspace_id
             exists_sql += " AND workspace_id = ?"
             exists_params.append(workspace_id)
+            has_authorship = connection.execute(
+                "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'resource_authorship'"
+            ).fetchone() is not None
+            if has_authorship:
+                exists_sql += """ AND EXISTS (
+                    SELECT 1 FROM resource_authorship a
+                    WHERE a.resource_type = 'documents' AND a.resource_id = documents.id
+                      AND a.workspace_id = documents.workspace_id
+                      AND (a.visibility != 'personal_private'
+                           OR (a.actor_kind = 'human' AND a.actor_id = ?))
+                )"""
+                exists_params.append(actor_id)
             exists = connection.execute(exists_sql, exists_params).fetchone()
             if exists is None:
                 return False
