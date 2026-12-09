@@ -462,9 +462,42 @@ class AgentRuntimeStore:
             workspace_id=workspace_id,
         )
 
+    @staticmethod
+    def _apply_private_scope(
+        connection: sqlite3.Connection,
+        sql: str,
+        params: list[object],
+        *,
+        table_name: str,
+        resource_type: str,
+        principal_id: str | None,
+    ) -> str:
+        """Hide personal-private run/event records from non-authors."""
+        exists = connection.execute(
+            "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'resource_authorship'"
+        ).fetchone()
+        if exists is None:
+            return sql
+        predicate = f""" AND EXISTS (
+            SELECT 1 FROM resource_authorship a
+            WHERE a.resource_type = ?
+              AND a.resource_id = {table_name}.id
+              AND a.workspace_id = {table_name}.workspace_id
+              AND (a.visibility != 'personal_private'
+                   OR (a.actor_kind = 'human' AND a.actor_id = ?))
+        )"""
+        if " ORDER BY " in sql:
+            base, ordering = sql.split(" ORDER BY ", 1)
+            sql = base + predicate + " ORDER BY " + ordering
+        else:
+            sql += predicate
+        params.extend((resource_type, principal_id))
+        return sql
+
     def list_runs(
         self, limit: int = 50, *, now: datetime | None = None,
         workspace_id: str = OWNER_WORKSPACE_ID,
+        principal_id: str | None = OWNER_PRINCIPAL_ID,
     ) -> list[dict]:
         if not 1 <= limit <= 100:
             raise ValueError("Agent run limit must be between 1 and 100")
@@ -477,12 +510,17 @@ class AgentRuntimeStore:
         sql += " ORDER BY started_at DESC, id DESC LIMIT ?"
         params.append(limit)
         with self._connect() as connection:
+            sql = self._apply_private_scope(
+                connection, sql, params, table_name="agent_runs",
+                resource_type="agent_runs", principal_id=principal_id,
+            )
             rows = connection.execute(sql, params).fetchall()
         return [dict(row) for row in rows]
 
     def list_events(
         self, run_id: str | None = None, limit: int = 100, *,
         workspace_id: str = OWNER_WORKSPACE_ID,
+        principal_id: str | None = OWNER_PRINCIPAL_ID,
     ) -> list[dict]:
         if not 1 <= limit <= 100:
             raise ValueError("Agent event limit must be between 1 and 100")
@@ -500,6 +538,10 @@ class AgentRuntimeStore:
         sql += " ORDER BY occurred_at DESC, id DESC LIMIT ?" if run_id is None else " ORDER BY occurred_at, id LIMIT ?"
         params.append(limit)
         with self._connect() as connection:
+            sql = self._apply_private_scope(
+                connection, sql, params, table_name="agent_events",
+                resource_type="agent_events", principal_id=principal_id,
+            )
             rows = connection.execute(sql, params).fetchall()
         return [dict(row) for row in rows]
 
