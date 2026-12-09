@@ -94,7 +94,7 @@ class ClaimAssessmentStore:
     def list_for_claim(
         self, claim_id: str, limit: int = 100, *,
         workspace_id: str = OWNER_WORKSPACE_ID,
-        principal_id: str | None = None,
+        principal_id: str | None = OWNER_PRINCIPAL_ID,
     ) -> list[ClaimAssessment]:
         if not 1 <= limit <= 100:
             raise ValueError("Assessment limit must be between 1 and 100")
@@ -126,7 +126,7 @@ class ClaimAssessmentStore:
 
     def latest_for_claims(
         self, claim_ids: list[str], *, workspace_id: str = OWNER_WORKSPACE_ID,
-        principal_id: str | None = None,
+        principal_id: str | None = OWNER_PRINCIPAL_ID,
     ) -> list[ClaimAssessment]:
         if not claim_ids:
             return []
