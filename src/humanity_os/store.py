@@ -819,8 +819,7 @@ class KnowledgeStore:
         sql = "SELECT payload FROM knowledge_conflicts"
         if clauses:
             sql += " WHERE " + " AND ".join(clauses)
-        sql += " ORDER BY created_at DESC, id DESC LIMIT ?"
-        params.append(limit)
+        sql += " ORDER BY created_at DESC, id DESC"
         with self._connect() as connection:
             rows = connection.execute(sql, params).fetchall()
         conflicts = [KnowledgeConflict.model_validate_json(row["payload"]) for row in rows]
@@ -911,8 +910,7 @@ class KnowledgeStore:
         workspace_id = OWNER_WORKSPACE_ID if workspace_id is None else workspace_id
         sql += " WHERE workspace_id = ?"
         params.append(workspace_id)
-        sql += " ORDER BY created_at DESC, id DESC LIMIT ?"
-        params.append(limit)
+        sql += " ORDER BY created_at DESC, id DESC"
         with self._connect() as connection:
             rows = connection.execute(sql, params).fetchall()
         decisions = [DecisionRecord.model_validate_json(row["payload"]) for row in rows]
