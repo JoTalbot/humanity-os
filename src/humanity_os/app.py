@@ -422,7 +422,8 @@ def create_app(
         payload: CitationValidationRequest, request: Request
     ) -> CitationValidationResponse:
         return citation_validator.validate(
-            payload, workspace_id=request.state.workspace_id or OWNER_WORKSPACE_ID
+            payload, workspace_id=request.state.workspace_id or OWNER_WORKSPACE_ID,
+            principal_id=request.state.principal_id or OWNER_PRINCIPAL_ID,
         )
 
     @app.post("/v1/answers/context", response_model=AnswerContextResponse)
