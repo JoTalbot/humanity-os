@@ -892,3 +892,77 @@ def test_document_reads_and_original_source_are_personal_private_to_the_author(t
     assert store.delete(
         document["id"], actor_id=other_principal
     ) is True
+
+def test_private_chunk_authorship_is_enforced_on_get_search_and_citations(tmp_path):
+    import sqlite3
+
+    from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID
+
+    database = tmp_path / "private-document-chunk.sqlite3"
+    create_app(str(database), allow_unauthenticated_local=True)
+    store = DocumentStore(database)
+    document = store.create(
+        "mixed-visibility.txt",
+        "A shared document containing a private source passage.",
+        actor_id=OWNER_PRINCIPAL_ID,
+    )
+    chunk_id = document["chunks"][0]["id"]
+    other_principal = "principal:document-chunk-reader"
+
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO principals(id, kind, display_name, status, created_at)
+               VALUES (?, 'human', 'Document Reader', 'active', '2026-12-09T00:00:00+00:00')""",
+            (other_principal,),
+        )
+        connection.execute(
+            """UPDATE resource_authorship SET visibility = 'workspace'
+               WHERE resource_type = 'documents' AND resource_id = ?""",
+            (document["id"],),
+        )
+        # The parent is shared, but its exact source chunk remains personal-private.
+        connection.execute(
+            """UPDATE resource_authorship SET visibility = 'personal_private'
+               WHERE resource_type = 'document_chunks' AND resource_id = ?""",
+            (chunk_id,),
+        )
+
+    owner_view = store.get(
+        document["id"], workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=OWNER_PRINCIPAL_ID,
+    )
+    assert [item["id"] for item in owner_view["chunks"]] == [chunk_id]
+
+    reader_view = store.get(
+        document["id"], workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=other_principal,
+    )
+    assert reader_view is not None
+    assert reader_view["chunks"] == []
+    assert store.search(
+        "private source passage", workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=other_principal,
+    ) == []
+    assert store.prepare_context(
+        "private source passage", workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=other_principal,
+    )["passages"] == []
+
+    owner_source = store.get_source_chunk(
+        document["id"], chunk_id, workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=OWNER_PRINCIPAL_ID,
+    )
+    assert owner_source is not None
+    assert store.get_source_chunk(
+        document["id"], chunk_id, workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=other_principal,
+    ) is None
+    assert store.verify_source(
+        owner_source, workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=OWNER_PRINCIPAL_ID,
+    ) is True
+    assert store.verify_source(
+        owner_source, workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=other_principal,
+    ) is False
+
