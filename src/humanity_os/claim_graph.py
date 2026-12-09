@@ -108,7 +108,7 @@ class ClaimGraphStore:
 
     def get_claim(
         self, claim_id: str, *, workspace_id: str = OWNER_WORKSPACE_ID,
-        principal_id: str | None = None,
+        principal_id: str | None = OWNER_PRINCIPAL_ID,
     ) -> ClaimNode | None:
         clauses = ["c.id = ?"]
         params: list[object] = [claim_id]
@@ -140,7 +140,7 @@ class ClaimGraphStore:
     def list_claims(
         self, knowledge_id: str | None = None, limit: int = 100, *,
         workspace_id: str = OWNER_WORKSPACE_ID,
-        principal_id: str | None = None,
+        principal_id: str | None = OWNER_PRINCIPAL_ID,
     ) -> list[ClaimNode]:
         if not 1 <= limit <= 100:
             raise ValueError("Claim limit must be between 1 and 100")
@@ -265,7 +265,7 @@ class ClaimGraphStore:
     def list_relations(
         self, claim_id: str | None = None, limit: int = 100, *,
         workspace_id: str = OWNER_WORKSPACE_ID,
-        principal_id: str | None = None,
+        principal_id: str | None = OWNER_PRINCIPAL_ID,
     ) -> list[ClaimRelation]:
         if not 1 <= limit <= 100:
             raise ValueError("Claim relation limit must be between 1 and 100")
