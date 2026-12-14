@@ -859,3 +859,60 @@ def test_agent_history_fails_closed_without_authorship_registry(tmp_path):
         workspace_id="workspace:local-owner", principal_id=OWNER_PRINCIPAL_ID,
     )) == 2
 
+def test_expired_agent_run_recovery_is_scoped_to_selected_workspace(tmp_path):
+    database = tmp_path / "workspace-scoped-agent-recovery.sqlite3"
+    app = create_app(str(database), allow_unauthenticated_local=True)
+    store = app.state.agent_runtime.store
+    now = datetime.now(UTC).isoformat()
+
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO workspaces(
+                   id, slug, name, kind, privacy_mode, created_by_principal_id, created_at
+               ) VALUES (
+                   'workspace:isolated', 'isolated', 'Isolated', 'shared',
+                   'workspace', ?, ?
+               )""",
+            (OWNER_PRINCIPAL_ID, now),
+        )
+
+    owner_run = store.start_run(
+        "researcher", "documents.search", "a" * 64,
+        workspace_id="workspace:local-owner", principal_id=OWNER_PRINCIPAL_ID,
+    )
+    isolated_run = store.start_run(
+        "researcher", "documents.search", "b" * 64,
+        workspace_id="workspace:isolated", principal_id=OWNER_PRINCIPAL_ID,
+    )
+    expired_at = "2020-01-01T00:00:00+00:00"
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            "UPDATE agent_runs SET lease_expires_at = ? WHERE id IN (?, ?)",
+            (expired_at, owner_run, isolated_run),
+        )
+
+    assert store.recover_expired_runs(
+        now=datetime(2026, 12, 14, tzinfo=UTC),
+        workspace_id="workspace:isolated",
+    ) == 1
+
+    with sqlite3.connect(database) as connection:
+        connection.row_factory = sqlite3.Row
+        statuses = {
+            row["id"]: row["status"]
+            for row in connection.execute(
+                "SELECT id, status FROM agent_runs WHERE id IN (?, ?)",
+                (owner_run, isolated_run),
+            )
+        }
+        recovery_events = connection.execute(
+            """SELECT run_id, workspace_id, details
+               FROM agent_events
+               WHERE event_type = 'tool_invocation_failed'
+               ORDER BY run_id"""
+        ).fetchall()
+
+    assert statuses == {owner_run: "running", isolated_run: "failed"}
+    assert len(recovery_events) == 1
+    assert recovery_events[0]["run_id"] == isolated_run
+    assert recovery_events[0]["workspace_id"] == "workspace:isolated"
