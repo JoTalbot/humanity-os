@@ -275,3 +275,8 @@ Added `tests/test_workspace_portability.py::test_portable_import_rejects_foreign
 ## Portable import scope-injection guard across populated tables — 2026-12-14
 
 Expanded the portable-import regression to populate multiple resource families (knowledge and revisions, a document with nested chunks, memory proposal/history, and audit rows), inject a foreign `workspace_id` into every populated exported row, and recompute the canonical SHA-256 digest. Import must reject the unexpected field before replacing the target database or creating its safety backup. This broadens the prior knowledge-only regression across the populated export payload, while remaining one adversarial fixture rather than a complete per-table import matrix.
+
+
+### 0.3c acceptance progress — 2026-12-14
+
+Added route-level negative coverage for claim assessments when a caller supplies a known claim ID from another workspace: nested history read and create both return 404 after switching to the owner workspace, and persisted assessment rows remain unchanged. Evidence: test commit `c8dc7653d99f6571aa8ead662b0ae2286c4cb56d`; validation record `5eecb46e1b97e332e084fa0b4242bcf15befad9b`. This is one additional matrix cell only. No test or CI success is claimed for this unexecuted change. Issue #42 remains open; non-owner `/v1/*` stays fail-closed and no collaborator API enablement is authorized.
