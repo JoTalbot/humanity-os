@@ -1373,7 +1373,14 @@ def create_app(
             )
         except ValueError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
-        next_cursor = store.encode_cursor(records[-1]) if len(records) == limit else None
+        next_cursor = (
+            store.encode_cursor(
+                records[-1],
+                workspace_id=request.state.workspace_id or OWNER_WORKSPACE_ID,
+                principal_id=request.state.principal_id or OWNER_PRINCIPAL_ID,
+            )
+            if len(records) == limit else None
+        )
         return KnowledgeList(items=records, next_cursor=next_cursor)
 
     @app.get("/v1/workspace/export")
