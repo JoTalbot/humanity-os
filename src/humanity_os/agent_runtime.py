@@ -445,7 +445,7 @@ class AgentRuntimeStore:
             """UPDATE agent_runs SET status = ?, finished_at = ?,
                result_digest = ?, error_code = ?
                WHERE id = ? AND status = 'running' AND worker_id = ?
-               AND lease_expires_at > ?""",
+               AND lease_expires_at > ? AND workspace_id = ?""",
             (
                 status,
                 finished_at,
@@ -454,15 +454,16 @@ class AgentRuntimeStore:
                 run_id,
                 self.worker_id,
                 finished_at,
+                workspace_id,
             ),
         )
         if cursor.rowcount != 1:
             row = connection.execute(
-                "SELECT status, worker_id, lease_expires_at, error_code "
+                "SELECT status, worker_id, lease_expires_at, error_code, workspace_id "
                 "FROM agent_runs WHERE id = ?",
                 (run_id,),
             ).fetchone()
-            if row is None:
+            if row is None or row["workspace_id"] != workspace_id:
                 raise ValueError("Agent run is missing or already finished")
             if row["status"] != "running":
                 if row["status"] == "failed" and row["error_code"] == "interrupted":
