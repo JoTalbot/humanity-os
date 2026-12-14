@@ -151,3 +151,10 @@ Any failure must be fixed while the non-owner API gate remains closed. Passing t
 - This adds one direct claim read cell; it does not complete claim relation, private-authorship, or the full Issue #42 matrix.
 - No local test command was run and exact-head CI is not yet verified. No pass is claimed.
 - Keep non-owner `/v1/*` fail-closed and loopback-only. PR #40 remains open/unmerged; `main` unchanged.
+
+
+## CI lint correction — 2026-12-14
+
+- Exact-head CI run `49409579149` on `c2d538736a9e9d19ab6c8b31d898eea8a487b1b8` failed at Ruff lint before JavaScript checks or pytest ran. The sole reported issue was import ordering in `tests/test_workspace_export_privacy.py`.
+- Corrected the import grouping in commits `a39d2753cdd2ca47f7fb69137823daf38187c683` and `c89adb5869f9f87c9ac349e28435e137589e89ee`; the latter is the intended corrected import order.
+- A new push-triggered exact-head CI run is required. Until it completes, no pytest or full quality pass is claimed for the latest head.
