@@ -7,7 +7,7 @@ from humanity_os.agent_runtime import AgentRunLeaseLost, AgentRuntimeStore
 
 def test_agent_lease_renewal_and_side_effect_transaction_are_workspace_scoped(tmp_path):
     database = tmp_path / "workspace-scoped-agent-lease.sqlite3"
-    now = datetime(2026, 12, 14, 20, 30, tzinfo=UTC)
+    now = datetime.now(UTC)
     store = AgentRuntimeStore(
         database,
         worker_id="shared-worker",
