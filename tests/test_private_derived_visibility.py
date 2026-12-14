@@ -562,3 +562,42 @@ def test_decisions_and_conflicts_hide_private_source_identifiers_from_non_author
             foreign_conflict, workspace_id=OWNER_WORKSPACE_ID,
             actor_id=other_principal,
         )
+
+
+
+def test_memory_reads_fail_closed_without_authorship_registry(tmp_path):
+    from humanity_os.memory import MemoryStore
+
+    database = tmp_path / "missing-memory-authorship.sqlite3"
+    create_app(str(database), allow_unauthenticated_local=True)
+    store = MemoryStore(database)
+    proposal = store.create_proposal(
+        title="Private proposal",
+        content="Must not be visible without authorship metadata.",
+        rationale="Fail-closed regression.",
+        actor_id=OWNER_PRINCIPAL_ID,
+        actor_kind="human",
+    )
+    item = store.approve(proposal["id"], actor_id=OWNER_PRINCIPAL_ID)
+
+    with sqlite3.connect(database) as connection:
+        connection.execute("DROP TABLE resource_authorship")
+
+    assert store.get_proposal(
+        proposal["id"], workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=OWNER_PRINCIPAL_ID,
+    ) is None
+    assert store.list_proposals(
+        workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID,
+    ) == []
+    assert store.get_memory(
+        item["id"], workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=OWNER_PRINCIPAL_ID,
+    ) is None
+    assert store.list_memories(
+        workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID,
+    ) == []
+    assert store.list_events(
+        proposal_id=proposal["id"], workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=OWNER_PRINCIPAL_ID,
+    ) == []
