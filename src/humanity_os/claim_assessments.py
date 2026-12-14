@@ -103,8 +103,7 @@ class ClaimAssessmentStore:
         workspace_id = OWNER_WORKSPACE_ID if workspace_id is None else workspace_id
         sql += " AND workspace_id = ?"
         params.append(workspace_id)
-        if principal_id is not None:
-            sql += """ AND EXISTS (
+        sql += """ AND EXISTS (
                 SELECT 1 FROM claims c
                 JOIN knowledge k ON k.id = c.knowledge_id
                 WHERE c.id = claim_assessments.claim_id
@@ -137,8 +136,7 @@ class ClaimAssessmentStore:
         scope = " AND workspace_id = ?"
         params.append(workspace_id)
         visibility = ""
-        if principal_id is not None:
-            visibility = """ AND EXISTS (
+        visibility = """ AND EXISTS (
                 SELECT 1 FROM claims c
                 JOIN knowledge k ON k.id = c.knowledge_id
                 WHERE c.id = claim_assessments.claim_id
