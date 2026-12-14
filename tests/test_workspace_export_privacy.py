@@ -132,7 +132,7 @@ def test_workspace_export_combines_workspace_and_private_author_filters(tmp_path
     with pytest.raises(PermissionError, match="personal-private"):
         store.export_workspace(
             workspace_id=other_workspace,
-            principal_id="principal:local-owner",
+            principal_id=OWNER_PRINCIPAL_ID,
         )
 
     author_export = store.export_workspace(
