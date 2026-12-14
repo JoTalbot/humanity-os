@@ -1423,7 +1423,7 @@ def test_knowledge_search_and_cursor_pages_never_cross_workspace(tmp_path):
     assert len(first_page) == 1
     next_page = store.list(
         limit=10,
-        cursor=store.encode_cursor(first_page[0]),
+        cursor=store.encode_cursor(first_page[0], workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID),
         workspace_id=OWNER_WORKSPACE_ID,
     )
     assert {item.id for item in first_page + next_page} == {
@@ -1434,12 +1434,15 @@ def test_knowledge_search_and_cursor_pages_never_cross_workspace(tmp_path):
     })
 
     # Even a cursor anchored to a foreign row cannot return foreign payloads.
-    foreign_cursor = store.encode_cursor(foreign_records[0])
-    cursor_page = store.list(
-        limit=10,
-        cursor=foreign_cursor,
-        workspace_id=OWNER_WORKSPACE_ID,
+    foreign_cursor = store.encode_cursor(
+        foreign_records[0],
+        workspace_id="workspace:isolated",
+        principal_id=OWNER_PRINCIPAL_ID,
     )
-    assert not ({item.id for item in cursor_page} & {
-        item.id for item in foreign_records
-    })
+    with pytest.raises(ValueError, match="Invalid pagination cursor"):
+        store.list(
+            limit=10,
+            cursor=foreign_cursor,
+            workspace_id=OWNER_WORKSPACE_ID,
+            principal_id=OWNER_PRINCIPAL_ID,
+        )
