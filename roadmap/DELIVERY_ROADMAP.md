@@ -271,3 +271,7 @@ Added `tests/test_agent_runtime.py::test_agent_history_combines_workspace_and_pr
 ## Portable import workspace-scope injection guard — 2026-12-14
 
 Added `tests/test_workspace_portability.py::test_portable_import_rejects_foreign_workspace_scope_injected_into_rows`. The test takes a valid portable export, injects a `workspace_id` field into a knowledge row, recomputes the canonical SHA-256 integrity digest, and attempts import into a database containing an existing record. Import must reject the row shape despite the valid digest; the active target record remains unchanged and no safety backup is created. This proves the portable schema does not accept caller-controlled local workspace reassignment merely because the outer document is correctly re-signed. It covers one import-table family, not every table or the full import matrix.
+
+## Portable import scope-injection guard across populated tables — 2026-12-14
+
+Expanded the portable-import regression to populate multiple resource families (knowledge and revisions, a document with nested chunks, memory proposal/history, and audit rows), inject a foreign `workspace_id` into every populated exported row, and recompute the canonical SHA-256 digest. Import must reject the unexpected field before replacing the target database or creating its safety backup. This broadens the prior knowledge-only regression across the populated export payload, while remaining one adversarial fixture rather than a complete per-table import matrix.
