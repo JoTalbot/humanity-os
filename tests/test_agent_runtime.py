@@ -823,3 +823,27 @@ def test_agent_run_and_event_lists_enforce_personal_private_authorship(tmp_path)
         workspace_id="workspace:local-owner", principal_id=None,
     ) == []
 
+
+def test_agent_history_fails_closed_without_authorship_registry(tmp_path):
+    database = tmp_path / "missing-agent-authorship.sqlite3"
+    app = create_app(str(database), allow_unauthenticated_local=True)
+    store = app.state.agent_runtime.store
+    run_id = store.start_run(
+        "researcher", "documents.search", "e" * 64,
+        workspace_id="workspace:local-owner", principal_id=OWNER_PRINCIPAL_ID,
+    )
+    store.finish_run(run_id, result_digest="f" * 64)
+
+    with sqlite3.connect(database) as connection:
+        connection.execute("DROP TABLE resource_authorship")
+
+    assert store.list_runs(
+        workspace_id="workspace:local-owner", principal_id="principal:other",
+    ) == []
+    assert store.list_events(
+        workspace_id="workspace:local-owner", principal_id="principal:other",
+    ) == []
+    assert store.list_runs(
+        workspace_id="workspace:local-owner", principal_id=OWNER_PRINCIPAL_ID,
+    ) == []
+
