@@ -46,7 +46,6 @@ def test_reasoning_run_derived_from_private_knowledge_is_author_only(tmp_path):
             actor="owner",
         ),
         workspace_id=OWNER_WORKSPACE_ID,
-        principal_id=OWNER_PRINCIPAL_ID,
     )
     run = app.state.reasoning_engine.run(
         ReasoningQuery(
