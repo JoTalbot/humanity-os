@@ -158,3 +158,12 @@ Any failure must be fixed while the non-owner API gate remains closed. Passing t
 - Exact-head CI run `49409579149` on `c2d538736a9e9d19ab6c8b31d898eea8a487b1b8` failed at Ruff lint before JavaScript checks or pytest ran. The sole reported issue was import ordering in `tests/test_workspace_export_privacy.py`.
 - Corrected the import grouping in commits `a39d2753cdd2ca47f7fb69137823daf38187c683` and `c89adb5869f9f87c9ac349e28435e137589e89ee`; the latter is the intended corrected import order.
 - A new push-triggered exact-head CI run is required. Until it completes, no pytest or full quality pass is claimed for the latest head.
+
+
+## Foreign claim-relation route coverage — 2026-12-14
+
+- Extended `tests/test_assessment_workspace_matrix.py` to create a relation between two claims in the second workspace, then switch the authenticated session to the owner workspace.
+- `GET /v1/claim-relations?claim_id=<known_foreign_claim_id>` must return 404; `POST /v1/claim-relations` using the two foreign claim IDs must also return 404.
+- Test commit: `83fe26f44cb86fb6ed0812cb57c70080b2c66587`.
+- The test adds one nested relation-history/read and relation-create negative route cell. It does not complete all claim relation store operations or Issue #42.
+- Earlier CI run `49409579149` failed at Ruff before pytest; import order was corrected in `c89adb5869f9f87c9ac349e28435e137589e89ee`. The new test commit still requires exact-head CI; no pass is claimed.
