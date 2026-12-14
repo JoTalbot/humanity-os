@@ -508,9 +508,11 @@ class AgentRuntimeStore:
             "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'resource_authorship'"
         ).fetchone()
         if exists is None:
-            # Missing authorship metadata means private scope cannot be verified.
-            # Hide the rows rather than silently exposing every run/event.
-            return sql + " AND 0 = 1"
+            # Preserve legacy owner-local runtime databases, but never let a
+            # missing authorship registry broaden anonymous/member visibility.
+            if principal_id != OWNER_PRINCIPAL_ID:
+                return sql + " AND 0 = 1"
+            return sql
         predicate = f""" AND EXISTS (
             SELECT 1 FROM resource_authorship a
             WHERE a.resource_type = ?
