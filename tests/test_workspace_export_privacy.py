@@ -69,3 +69,75 @@ def test_workspace_export_allows_private_records_to_their_author(tmp_path):
 
     exported_ids = {row["id"] for row in exported["tables"]["knowledge"]}
     assert record.id in exported_ids
+
+def test_workspace_export_combines_workspace_and_private_author_filters(tmp_path):
+    database = tmp_path / "workspace-export-combined-scope.sqlite3"
+    app = create_app(str(database), allow_unauthenticated_local=True)
+    store = app.state.knowledge_store
+    other_workspace = "workspace:export-private-second"
+    other_principal = "principal:export-private-second-author"
+
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO principals(id, kind, display_name, status, created_at)
+               VALUES (?, 'human', 'Second Workspace Author', 'active',
+                       '2026-12-14T00:00:00+00:00')""",
+            (other_principal,),
+        )
+        connection.execute(
+            """INSERT INTO workspaces(
+                   id, slug, name, kind, privacy_mode, created_by_principal_id, created_at
+               ) VALUES (?, 'export-private-second', 'Export Private Second',
+                         'shared', 'workspace', ?, '2026-12-14T00:00:00+00:00')""",
+            (other_workspace, other_principal),
+        )
+        connection.execute(
+            """INSERT INTO workspace_memberships(
+                   id, workspace_id, principal_id, role, status, created_at
+               ) VALUES ('membership:export-private-second-owner', ?, ?,
+                         'owner', 'active', '2026-12-14T00:00:00+00:00')""",
+            (other_workspace, other_principal),
+        )
+
+    owner_record = KnowledgeRecord(
+        kind="observation", title="Owner export marker", content="OWNER-ONLY-EXPORT"
+    )
+    second_record = KnowledgeRecord(
+        kind="observation",
+        title="Second workspace private marker",
+        content="SECOND-WORKSPACE-PRIVATE-EXPORT",
+        visibility="private",
+    )
+    store.create(
+        owner_record,
+        workspace_id=OWNER_WORKSPACE_ID,
+        actor_id="principal:local-owner",
+    )
+    store.create(
+        second_record,
+        workspace_id=other_workspace,
+        actor_id=other_principal,
+    )
+
+    owner_export = store.export_workspace(
+        workspace_id=OWNER_WORKSPACE_ID,
+        principal_id="principal:local-owner",
+    )
+    assert {row["id"] for row in owner_export["tables"]["knowledge"]} == {
+        owner_record.id
+    }
+
+    with pytest.raises(PermissionError, match="personal-private"):
+        store.export_workspace(
+            workspace_id=other_workspace,
+            principal_id="principal:local-owner",
+        )
+
+    author_export = store.export_workspace(
+        workspace_id=other_workspace,
+        principal_id=other_principal,
+    )
+    assert {row["id"] for row in author_export["tables"]["knowledge"]} == {
+        second_record.id
+    }
+    assert "OWNER-ONLY-EXPORT" not in str(author_export)
