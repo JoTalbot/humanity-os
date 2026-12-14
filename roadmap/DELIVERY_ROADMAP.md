@@ -193,3 +193,12 @@ PR #39 is merged as `d0057ccf83a1ea3d7c641bdbfadd5c381a952804`; exact-main CI ru
 - Axe reported no violations. The Notes and Memory Review screens retain one incomplete `aria-prohibited-attr` check each; this is not manual WCAG conformance. The unpublished local package is not included in the PyPI dependency audit.
 - This closes only the original binary source-file read-scope case. Issue #42 remains open for the full operation/scope matrix, all private-derived resource families, nested foreign IDs, role/status and workspace-switch coverage, side-effect-free denials, import/export, and background/cache/search/citation/agent propagation.
 - Non-owner `/v1/*` remains fail-closed; loopback-only remains enforced. PR #40 remains open and unmerged; `main` is unchanged. No release, deployment, remote hosting, or federation is authorized.
+
+
+## Document-answer workspace and private-author propagation — 2026-12-14
+
+- Added `tests/test_answer_workspace_scope.py` to exercise the complete `DocumentAnswerService.answer` path with an injected provider, not only retrieval helpers.
+- The regression proves a principal cannot send another author's personal-private document to the configured provider, a document from a second workspace is not included when answering in the owner workspace, and the same document is included with a citation only when the explicitly selected second workspace is supplied.
+- Both denied cases raise `NoSourceContext` before provider invocation; the test asserts the provider received zero prompts. The authorized case asserts the provider prompt contains the selected workspace's source and excludes the owner's private source, and the returned citation points to the selected workspace document.
+- Exact-head commit `583aa0c576b1d176b1a2bb77385a4307c58fc92e` passed GitHub Actions [run #49379674592](https://github.com/JoTalbot/humanity-os/actions/runs/49379674592): all 13 quality steps, **374 pytest tests passed**, Ruff, JavaScript syntax, dependency audit, wheel/sdist build and verification, clean-wheel install/smoke tests, and automated axe browser audit. One existing Starlette/httpx TestClient deprecation warning remains.
+- This closes a focused generated-answer/provider-context scope cell; it does not establish background-task/cache propagation or close issue #42. Non-owner `/v1/*` remains fail-closed, loopback-only remains enforced, PR #40 remains open/unmerged, and `main` is unchanged. Independent security review and manual WCAG 2.2 AA acceptance remain deferred.
