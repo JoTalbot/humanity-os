@@ -143,3 +143,12 @@ The remaining release gate is the complete route/store/role/status acceptance ma
 - First CI attempt exposed a test fixture/API mismatch (`ClaimGraphStore.create_claim` does not accept `principal_id`); the fixture was corrected without changing production behavior. No tests were skipped or weakened.
 - Exact final test HEAD `e91621546f2588398289fe077f4fb803105a2976` passed GitHub Actions [#49381879265](https://github.com/JoTalbot/humanity-os/actions/runs/49381879265): all 13 quality steps, **375 pytest tests passed**, Ruff, JavaScript syntax, dependency audit, wheel/sdist build and verification, clean-wheel install/smoke tests, and automated axe browser audit. One existing Starlette/httpx TestClient deprecation warning remains.
 - This closes one derived-reasoning authorship visibility cell only. It does not complete Issue #42 or establish background/cache propagation. Non-owner `/v1/*` remains fail-closed; loopback-only remains enforced. PR #40 stays open/unmerged; `main` is unchanged. Independent security review and manual WCAG 2.2 AA acceptance remain deferred.
+
+
+## Workspace-scoped agent lease operations — 2026-12-14
+
+- `AgentRuntimeStore.renew_run_lease` and `owned_lease_transaction` now include `workspace_id` in their conditional UPDATE predicates. A worker with a known foreign run ID can no longer renew a lease or open the side-effect transaction through another workspace scope.
+- `AgentRuntime.invoke` carries its initiating workspace into heartbeat renewals and the memory-proposal transaction. Existing owner-local callers retain the owner-workspace default.
+- Added `tests/test_agent_lease_workspace_scope.py`: with one worker identity and a known foreign run ID, owner-scope renewal and transaction acquisition are rejected; the correct workspace can renew and enter the transaction.
+- Exact test HEAD `710bf282f729c1f96dcaf6a5ebb62118ddbf802e` passed [CI #49383691156](https://github.com/JoTalbot/humanity-os/actions/runs/49383691156): **376 pytest tests passed**, Ruff, JS syntax, dependency audit, wheel/sdist build and verification, clean-wheel smoke tests, and automated axe audit; all 13 quality steps passed. One existing Starlette/httpx TestClient deprecation warning remains.
+- This closes a specific agent lease workspace-scope cell only. It does not establish complete background-job/principal propagation or close Issue #42. Non-owner `/v1/*` remains fail-closed; loopback-only remains enforced. PR #40 remains open/unmerged and `main` unchanged. Independent security review and manual WCAG acceptance remain deferred.
