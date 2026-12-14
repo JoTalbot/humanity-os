@@ -1446,3 +1446,121 @@ def test_knowledge_search_and_cursor_pages_never_cross_workspace(tmp_path):
             workspace_id=OWNER_WORKSPACE_ID,
             principal_id=OWNER_PRINCIPAL_ID,
         )
+
+def test_non_owner_denials_leave_domain_and_audit_state_unchanged(tmp_path):
+    database = tmp_path / "non-owner-denial-side-effects.sqlite3"
+    app = create_app(str(database))
+    principal_id = "principal:side-effect-editor"
+    _add_member(database, principal_id, "editor")
+
+    document = app.state.document_store.create(
+        "protected.txt",
+        "This document must survive denied mutations.",
+        workspace_id=OWNER_WORKSPACE_ID,
+        actor_id=OWNER_PRINCIPAL_ID,
+    )
+    record = KnowledgeRecord(
+        kind="observation",
+        title="Protected knowledge",
+        content="This knowledge must survive denied mutations.",
+    )
+    app.state.knowledge_store.create(
+        record, workspace_id=OWNER_WORKSPACE_ID, actor_id=OWNER_PRINCIPAL_ID
+    )
+    proposal = app.state.memory_store.create_proposal(
+        title="Protected memory proposal",
+        content="This proposal must remain pending.",
+        rationale="It is a side-effect sentinel.",
+        source_document_id=document["id"],
+        source_chunk_id=document["chunks"][0]["id"],
+        workspace_id=OWNER_WORKSPACE_ID,
+        actor_id=OWNER_PRINCIPAL_ID,
+        actor_kind="human",
+    )
+
+    def snapshot():
+        return {
+            "documents": [
+                item["id"] for item in app.state.document_store.list(
+                    workspace_id=OWNER_WORKSPACE_ID,
+                    principal_id=OWNER_PRINCIPAL_ID,
+                )
+            ],
+            "document": app.state.document_store.get(
+                document["id"],
+                workspace_id=OWNER_WORKSPACE_ID,
+                principal_id=OWNER_PRINCIPAL_ID,
+            ),
+            "knowledge": [
+                item.id for item in app.state.knowledge_store.list(
+                    workspace_id=OWNER_WORKSPACE_ID,
+                    principal_id=OWNER_PRINCIPAL_ID,
+                )
+            ],
+            "record": app.state.knowledge_store.get(
+                record.id,
+                workspace_id=OWNER_WORKSPACE_ID,
+                principal_id=OWNER_PRINCIPAL_ID,
+            ),
+            "proposals": [
+                item["id"] for item in app.state.memory_store.list_proposals(
+                    workspace_id=OWNER_WORKSPACE_ID,
+                    principal_id=OWNER_PRINCIPAL_ID,
+                )
+            ],
+            "proposal": app.state.memory_store.get_proposal(
+                proposal["id"],
+                workspace_id=OWNER_WORKSPACE_ID,
+                principal_id=OWNER_PRINCIPAL_ID,
+            ),
+            "audit": app.state.auth_store.list_audit_events(
+                workspace_id=OWNER_WORKSPACE_ID,
+            ),
+        }
+
+    before = snapshot()
+    client, csrf = _session_client(app, principal_id)
+    headers = {"X-CSRF-Token": csrf}
+
+    denied_requests = [
+        ("POST", "/v1/documents", {"filename": "blocked.txt", "content": "must not exist"}),
+        ("DELETE", f"/v1/documents/{document['id']}", {}),
+        ("PUT", f"/v1/knowledge/{record.id}", {
+            "kind": record.kind,
+            "title": record.title,
+            "content": "must not replace protected content",
+        }),
+        ("DELETE", f"/v1/knowledge/{record.id}", {}),
+        ("POST", "/v1/memory/proposals", {
+            "title": "Blocked proposal",
+            "content": "must not be stored",
+            "rationale": "denial side-effect test",
+        }),
+        ("POST", f"/v1/memory/proposals/{proposal['id']}/approve", {}),
+    ]
+    for method, path, payload in denied_requests:
+        response = client.request(
+            method,
+            path,
+            json=payload,
+            headers=headers,
+        )
+        assert response.status_code == 403, (
+            f"{method} {path} unexpectedly reached a handler: "
+            f"{response.status_code} {response.text}"
+        )
+
+    after = snapshot()
+    assert after == before
+    assert app.state.document_store.get(
+        document["id"], workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=OWNER_PRINCIPAL_ID,
+    )["content"] == "This document must survive denied mutations."
+    assert app.state.knowledge_store.get(
+        record.id, workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=OWNER_PRINCIPAL_ID,
+    ).content == "This knowledge must survive denied mutations."
+    assert app.state.memory_store.get_proposal(
+        proposal["id"], workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=OWNER_PRINCIPAL_ID,
+    )["status"] == "pending_review"
