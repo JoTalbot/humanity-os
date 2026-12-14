@@ -61,10 +61,14 @@ class DocumentStore:
                 "CREATE INDEX IF NOT EXISTS idx_document_chunks_document "
                 "ON document_chunks(document_id, ordinal)"
             )
-            connection.execute(
-                "CREATE INDEX IF NOT EXISTS idx_document_chunks_workspace_document "
-                "ON document_chunks(workspace_id, document_id, ordinal)"
-            )
+            chunk_columns = {
+                row["name"] for row in connection.execute("PRAGMA table_info(document_chunks)")
+            }
+            if "workspace_id" in chunk_columns:
+                connection.execute(
+                    "CREATE INDEX IF NOT EXISTS idx_document_chunks_workspace_document "
+                    "ON document_chunks(workspace_id, document_id, ordinal)"
+                )
             connection.execute(
                 """CREATE TABLE IF NOT EXISTS document_sources (
                     document_id TEXT PRIMARY KEY REFERENCES documents(id) ON DELETE CASCADE,
