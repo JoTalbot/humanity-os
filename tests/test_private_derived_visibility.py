@@ -7,7 +7,7 @@ from humanity_os.app import create_app
 from humanity_os.claim_assessments import ClaimAssessmentStore
 from humanity_os.claim_graph import ClaimGraphStore
 from humanity_os.evidence import EvidenceAssessmentStore
-from humanity_os.models import ClaimAssessment, ClaimRelation, EvidenceAssessment
+from humanity_os.models import ClaimAssessment, ClaimNode, ClaimRelation, EvidenceAssessment
 from humanity_os.reasoning import ReasoningQuery
 from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID
 
@@ -657,6 +657,27 @@ def test_derived_reads_fail_closed_without_authorship_registry(tmp_path):
     assert graph.get_claim(private_claim["id"]) is None
     assert graph.list_claims() == []
     assert graph.list_relations() == []
+    with pytest.raises(PermissionError):
+        graph.create_claim(
+            ClaimNode(
+                knowledge_id=shared_record["id"],
+                statement="Cannot create a claim without authorship metadata.",
+                actor="owner",
+            ),
+            workspace_id=OWNER_WORKSPACE_ID,
+            actor_id=OWNER_PRINCIPAL_ID,
+        )
+    with pytest.raises(PermissionError):
+        evidence.create(
+            EvidenceAssessment(
+                knowledge_id=shared_record["id"], source_id="source",
+                evidence_id="evidence", stance="supports", status="assessed",
+                method="manual", notes="Cannot create without authorship metadata.",
+                actor="owner",
+            ),
+            workspace_id=OWNER_WORKSPACE_ID,
+            actor_id=OWNER_PRINCIPAL_ID,
+        )
     with pytest.raises(PermissionError):
         graph.create_relation(
             ClaimRelation(
