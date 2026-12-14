@@ -363,3 +363,8 @@ These tests verify that direct store/library calls cannot silently become unscop
 ## Workspace-scoped agent lease recovery — 2026-12-14
 
 Request-triggered expired-run recovery is now scoped to the workspace initiating `start_run` or `list_runs`. Both the candidate SELECT and terminal UPDATE include the workspace predicate. Startup recovery remains an explicit global maintenance pass for legacy/orphaned rows. Regression coverage verifies that listing or starting an owner-workspace run can recover an expired owner run without mutating an expired run in another workspace. This is a focused acceptance cell; global startup maintenance remains privileged system behavior and should be revisited if startup is later moved into a tenant-facing process.
+
+
+## Workspace-leading document chunk index — 2026-12-14
+
+Added `idx_document_chunks_workspace_document` on `(workspace_id, document_id, ordinal)` to support workspace-bounded document retrieval and ordered chunk access without relying only on the legacy document-leading index. Fresh schemas create it in `DocumentStore`; legacy schemas create it only after the workspace migration has added `workspace_id`, avoiding startup failures against pre-migration tables. Regression coverage verifies index creation on fresh document-store databases. Search SQL continues to constrain both document and chunk rows to the selected workspace and independently applies personal-private authorship predicates.
