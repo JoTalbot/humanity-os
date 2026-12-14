@@ -344,7 +344,9 @@ class MemoryStore:
         clauses.append("workspace_id = ?")
         params.append(workspace_id)
         if cursor:
-            created_at, record_id = self._decode_cursor(\n                cursor, workspace_id=workspace_id, principal_id=principal_id\n            )
+            created_at, record_id = self._decode_cursor(
+                cursor, workspace_id=workspace_id, principal_id=principal_id
+            )
             clauses.append("(created_at < ? OR (created_at = ? AND id < ?))")
             params.extend((created_at, created_at, record_id))
         sql = "SELECT * FROM memory_proposals"
@@ -371,7 +373,10 @@ class MemoryStore:
         has_more = len(rows) > limit
         items = [dict(row) for row in rows[:limit]]
         next_cursor = (
-            self._encode_cursor(\n                items[-1]["created_at"], items[-1]["id"],\n                workspace_id=workspace_id, principal_id=principal_id,\n            )
+            self._encode_cursor(
+                items[-1]["created_at"], items[-1]["id"],
+                workspace_id=workspace_id, principal_id=principal_id,
+            )
             if has_more and items else None
         )
         return {"items": items, "next_cursor": next_cursor, "pending_count": pending_count}
@@ -545,7 +550,9 @@ class MemoryStore:
         clauses.append("workspace_id = ?")
         params.append(workspace_id)
         if cursor:
-            updated_at, record_id = self._decode_cursor(\n                cursor, workspace_id=workspace_id, principal_id=principal_id\n            )
+            updated_at, record_id = self._decode_cursor(
+                cursor, workspace_id=workspace_id, principal_id=principal_id
+            )
             clauses.append("(updated_at < ? OR (updated_at = ? AND id < ?))")
             params.extend((updated_at, updated_at, record_id))
         sql = "SELECT * FROM memory_items"
@@ -562,7 +569,10 @@ class MemoryStore:
         has_more = len(rows) > limit
         items = [dict(row) for row in rows[:limit]]
         next_cursor = (
-            self._encode_cursor(\n                items[-1]["updated_at"], items[-1]["id"],\n                workspace_id=workspace_id, principal_id=principal_id,\n            )
+            self._encode_cursor(
+                items[-1]["updated_at"], items[-1]["id"],
+                workspace_id=workspace_id, principal_id=principal_id,
+            )
             if has_more and items else None
         )
         return {"items": items, "next_cursor": next_cursor}
