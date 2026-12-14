@@ -851,7 +851,11 @@ def test_agent_history_fails_closed_without_authorship_registry(tmp_path):
     assert store.list_events(
         workspace_id="workspace:local-owner", principal_id="principal:other",
     ) == []
-    assert store.list_runs(
+    # Owner-local legacy records remain readable by their owner.
+    assert len(store.list_runs(
         workspace_id="workspace:local-owner", principal_id=OWNER_PRINCIPAL_ID,
-    ) == []
+    )) == 1
+    assert len(store.list_events(
+        workspace_id="workspace:local-owner", principal_id=OWNER_PRINCIPAL_ID,
+    )) == 2
 
