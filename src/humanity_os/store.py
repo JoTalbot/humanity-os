@@ -443,7 +443,7 @@ class KnowledgeStore:
         cursor: str, *, workspace_id: str, principal_id: str | None
     ) -> tuple[str, str]:
         try:
-            if not cursor or len(cursor) > 512:
+            if not cursor or len(cursor) > 1024:
                 raise ValueError
             padded = cursor + "=" * (-len(cursor) % 4)
             payload = json.loads(
