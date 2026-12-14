@@ -524,6 +524,8 @@ class KnowledgeStore:
                     WHERE a.resource_type = 'knowledge' AND a.resource_id = knowledge.id
                       AND a.actor_kind = 'human' AND a.actor_id = ?))""")
                 params.append(principal_id)
+            else:
+                clauses.append("visibility != 'private'")
             row = connection.execute(
                 "SELECT payload FROM knowledge WHERE " + " AND ".join(clauses), params
             ).fetchone()
@@ -550,6 +552,8 @@ class KnowledgeStore:
                     WHERE a.resource_type = 'knowledge' AND a.resource_id = knowledge.id
                       AND a.actor_kind = 'human' AND a.actor_id = ?))""")
                 params.append(principal_id)
+            else:
+                clauses.append("visibility != 'private'")
             if query:
                 escaped = query.replace("!", "!!").replace("%", "!%").replace("_", "!_")
                 clauses.append("(payload LIKE ? ESCAPE '!')")
@@ -596,6 +600,8 @@ class KnowledgeStore:
                     WHERE a.resource_type = 'knowledge' AND a.resource_id = knowledge.id
                       AND a.actor_kind = 'human' AND a.actor_id = ?))""")
                 params.append(principal_id)
+            else:
+                clauses.append("visibility != 'private'")
             row = connection.execute(
                 "SELECT payload, workspace_id FROM knowledge WHERE " + " AND ".join(clauses), params
             ).fetchone()
@@ -736,6 +742,8 @@ class KnowledgeStore:
                     WHERE a.resource_type = 'knowledge' AND a.resource_id = knowledge.id
                       AND a.actor_kind = 'human' AND a.actor_id = ?))""")
                 params.append(principal_id)
+            else:
+                clauses.append("visibility != 'private'")
             row = connection.execute(
                 "SELECT visibility FROM knowledge WHERE " + " AND ".join(clauses),
                 params,
@@ -1556,6 +1564,8 @@ class KnowledgeStore:
                     WHERE a.resource_type = 'knowledge' AND a.resource_id = knowledge.id
                       AND a.actor_kind = 'human' AND a.actor_id = ?))""")
                 params.append(principal_id)
+            else:
+                clauses.append("visibility != 'private'")
             if clauses:
                 sql += " WHERE " + " AND ".join(clauses)
             sql += " ORDER BY created_at DESC, id DESC"
