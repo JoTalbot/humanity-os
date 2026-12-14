@@ -251,3 +251,7 @@ PR #39 is merged as `d0057ccf83a1ea3d7c641bdbfadd5c381a952804`; exact-main CI ru
 ## Workspace-scoped agent recovery acceptance — 2026-12-14
 
 Added a regression proving that expired agent-run recovery invoked for one workspace updates only that workspace's run and appends its failure event with the same `workspace_id`; an expired run in another workspace remains running. This covers one background-operation isolation cell only. Global worker recovery remains intentionally available when no workspace filter is supplied; the full Issue #42 background/cache/search/citation/context matrix remains open.
+
+## Workspace export combined-scope regression — 2026-12-14
+
+Added a regression that evaluates workspace selection and personal-private authorship together: the owner-workspace export excludes another workspace's record; exporting the second workspace as a different principal is denied when it would include another member's personal-private record; the author can export that workspace and receives only its own workspace rows. This verifies the store-level export filters compose correctly, but does not authorize the `/v1/workspace/export` route for non-owners or close the remaining import/export matrix. Non-owner `/v1/*` remains fail-closed.
