@@ -601,3 +601,70 @@ def test_memory_reads_fail_closed_without_authorship_registry(tmp_path):
         proposal_id=proposal["id"], workspace_id=OWNER_WORKSPACE_ID,
         principal_id=OWNER_PRINCIPAL_ID,
     ) == []
+
+
+def test_derived_reads_fail_closed_without_authorship_registry(tmp_path):
+    from humanity_os.store import KnowledgeStore
+
+    database = tmp_path / "missing-authorship-derived.sqlite3"
+    app = create_app(str(database), allow_unauthenticated_local=True)
+    client = TestClient(app, client=("127.0.0.1", 50609))
+
+    def create_record(title, visibility):
+        response = client.post("/v1/knowledge", json={
+            "kind": "claim",
+            "title": title,
+            "content": "Source content for missing-registry visibility.",
+            "visibility": visibility,
+            "sources": [{"id": "source", "uri": f"https://example.org/{title.lower()}"}],
+            "evidence": [{
+                "id": "evidence", "source_id": "source",
+                "relation": "supports", "excerpt": "Source excerpt.",
+            }],
+        })
+        assert response.status_code == 201
+        claim = client.post("/v1/claims", json={
+            "knowledge_id": response.json()["id"],
+            "statement": title,
+            "evidence_ids": ["evidence"],
+        })
+        assert claim.status_code == 201
+        assessment = client.post("/v1/evidence-assessments", json={
+            "knowledge_id": response.json()["id"], "source_id": "source",
+            "evidence_id": "evidence", "stance": "supports",
+            "status": "assessed", "method": "manual", "notes": "Test assessment.",
+        })
+        assert assessment.status_code == 201
+        return response.json(), claim.json()
+
+    private_record, private_claim = create_record("Private missing registry", "private")
+    shared_record, shared_claim = create_record("Shared missing registry", "shared")
+    engine = app.state.reasoning_engine
+    run = engine.run(
+        ReasoningQuery(query="Registry removal", root_claim_id=shared_claim["id"]),
+        actor="owner", workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=OWNER_PRINCIPAL_ID,
+    )
+
+    with sqlite3.connect(database) as connection:
+        connection.execute("DROP TABLE resource_authorship")
+
+    knowledge = KnowledgeStore(database)
+    graph = ClaimGraphStore(database)
+    evidence = EvidenceAssessmentStore(database)
+    assert knowledge.get(private_record["id"]) is None
+    assert knowledge.get(shared_record["id"]) is not None
+    assert knowledge.list(principal_id=OWNER_PRINCIPAL_ID)
+    assert graph.get_claim(private_claim["id"]) is None
+    assert graph.list_claims() == []
+    assert graph.list_relations() == []
+    assert evidence.list_for_knowledge(
+        private_record["id"], principal_id=OWNER_PRINCIPAL_ID,
+    ) == []
+    assert evidence.latest_for_knowledge(
+        shared_record["id"], principal_id=OWNER_PRINCIPAL_ID,
+    ) == []
+    assert engine.get(
+        run.id, workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=OWNER_PRINCIPAL_ID,
+    ) is None
