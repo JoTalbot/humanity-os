@@ -525,7 +525,11 @@ class KnowledgeStore:
                       AND a.actor_kind = 'human' AND a.actor_id = ?))""")
                 params.append(principal_id)
             else:
-                clauses.append("visibility != 'private'")
+                has_workspaces = connection.execute(
+                    "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'workspaces'"
+                ).fetchone() is not None
+                if has_workspaces or principal_id != OWNER_PRINCIPAL_ID:
+                    clauses.append("visibility != 'private'")
             row = connection.execute(
                 "SELECT payload FROM knowledge WHERE " + " AND ".join(clauses), params
             ).fetchone()
@@ -553,7 +557,11 @@ class KnowledgeStore:
                       AND a.actor_kind = 'human' AND a.actor_id = ?))""")
                 params.append(principal_id)
             else:
-                clauses.append("visibility != 'private'")
+                has_workspaces = connection.execute(
+                    "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'workspaces'"
+                ).fetchone() is not None
+                if has_workspaces or principal_id != OWNER_PRINCIPAL_ID:
+                    clauses.append("visibility != 'private'")
             if query:
                 escaped = query.replace("!", "!!").replace("%", "!%").replace("_", "!_")
                 clauses.append("(payload LIKE ? ESCAPE '!')")
@@ -601,7 +609,11 @@ class KnowledgeStore:
                       AND a.actor_kind = 'human' AND a.actor_id = ?))""")
                 params.append(principal_id)
             else:
-                clauses.append("visibility != 'private'")
+                has_workspaces = connection.execute(
+                    "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'workspaces'"
+                ).fetchone() is not None
+                if has_workspaces or principal_id != OWNER_PRINCIPAL_ID:
+                    clauses.append("visibility != 'private'")
             row = connection.execute(
                 "SELECT payload, workspace_id FROM knowledge WHERE " + " AND ".join(clauses), params
             ).fetchone()
@@ -745,7 +757,11 @@ class KnowledgeStore:
                       AND a.actor_kind = 'human' AND a.actor_id = ?))""")
                 params.append(principal_id)
             else:
-                clauses.append("visibility != 'private'")
+                has_workspaces = connection.execute(
+                    "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'workspaces'"
+                ).fetchone() is not None
+                if has_workspaces or principal_id != OWNER_PRINCIPAL_ID:
+                    clauses.append("visibility != 'private'")
             row = connection.execute(
                 "SELECT visibility FROM knowledge WHERE " + " AND ".join(clauses),
                 params,
@@ -1567,7 +1583,11 @@ class KnowledgeStore:
                       AND a.actor_kind = 'human' AND a.actor_id = ?))""")
                 params.append(principal_id)
             else:
-                clauses.append("visibility != 'private'")
+                has_workspaces = connection.execute(
+                    "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'workspaces'"
+                ).fetchone() is not None
+                if has_workspaces or principal_id != OWNER_PRINCIPAL_ID:
+                    clauses.append("visibility != 'private'")
             if clauses:
                 sql += " WHERE " + " AND ".join(clauses)
             sql += " ORDER BY created_at DESC, id DESC"
