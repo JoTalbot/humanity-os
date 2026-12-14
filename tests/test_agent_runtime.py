@@ -819,6 +819,14 @@ def test_agent_run_and_event_lists_enforce_personal_private_authorship(tmp_path)
     assert store.list_runs(
         workspace_id="workspace:local-owner", principal_id=None,
     ) == []
+    assert store.list_runs(
+        workspace_id="workspace:local-owner", principal_id="principal:other",
+    ) == []
+    # A legacy owner-local runtime database has no per-resource authorship
+    # metadata; preserve owner access while denying anonymous/member reads.
+    assert len(store.list_runs(
+        workspace_id="workspace:local-owner", principal_id=OWNER_PRINCIPAL_ID,
+    )) == 1
     assert store.list_events(
         workspace_id="workspace:local-owner", principal_id=None,
     ) == []
