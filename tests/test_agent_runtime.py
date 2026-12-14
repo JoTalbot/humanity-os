@@ -991,3 +991,55 @@ def test_agent_history_combines_workspace_and_private_authorship_filters(tmp_pat
     assert store.list_events(
         workspace_id=second_workspace, principal_id=OWNER_PRINCIPAL_ID,
     ) == []
+
+
+def test_agent_event_route_does_not_resolve_known_foreign_workspace_run(tmp_path):
+    database = tmp_path / "foreign-agent-event-route.sqlite3"
+    app = create_app(str(database))
+    client = TestClient(app, client=("127.0.0.1", 50910))
+    second_workspace = "workspace:agent-event-route"
+    now = datetime.now(UTC).isoformat()
+
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO workspaces(
+                   id, slug, name, kind, privacy_mode, created_by_principal_id, created_at
+               ) VALUES (?, 'agent-event-route', 'Agent Event Route', 'shared',
+                         'workspace', ?, ?)""",
+            (second_workspace, OWNER_PRINCIPAL_ID, now),
+        )
+        connection.execute(
+            """INSERT INTO workspace_memberships(
+                   id, workspace_id, principal_id, role, status, created_at
+               ) VALUES ('membership:agent-event-route', ?, ?, 'owner', 'active', ?)""",
+            (second_workspace, OWNER_PRINCIPAL_ID, now),
+        )
+
+    run_id = app.state.agent_runtime.store.start_run(
+        "researcher",
+        "documents.search",
+        "a" * 64,
+        workspace_id=second_workspace,
+        principal_id=OWNER_PRINCIPAL_ID,
+    )
+    app.state.agent_runtime.store.finish_run(
+        run_id, result_digest="b" * 64, workspace_id=second_workspace
+    )
+    session_token, csrf_token = app.state.auth_store.create_session(OWNER_PRINCIPAL_ID)
+    client.cookies.set("humanity_session", session_token)
+    client.headers.update({"X-CSRF-Token": csrf_token})
+
+    # The same principal can see the run while the second workspace is selected.
+    client.headers["X-Humanity-Workspace"] = second_workspace
+    second_workspace_events = client.get(
+        "/v1/agents/events", params={"run_id": run_id}
+    )
+    assert second_workspace_events.status_code == 200
+    assert {item["run_id"] for item in second_workspace_events.json()["items"]} == {run_id}
+
+    # Knowing the run ID must not bypass the selected workspace boundary.
+    client.headers["X-Humanity-Workspace"] = "workspace:local-owner"
+    foreign_events = client.get("/v1/agents/events", params={"run_id": run_id})
+    assert foreign_events.status_code == 200
+    assert foreign_events.json()["items"] == []
+    assert client.get("/v1/agents/runs").json()["items"] == []
