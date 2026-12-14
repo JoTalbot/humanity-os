@@ -369,7 +369,9 @@ class AgentRuntimeStore:
                 )
             yield connection
 
-    def recover_expired_runs(\n        self, *, now: datetime | None = None, workspace_id: str | None = None\n    ) -> int:
+    def recover_expired_runs(
+        self, *, now: datetime | None = None, workspace_id: str | None = None
+    ) -> int:
         recovered_at = self._timestamp(now).isoformat()
         recovered = 0
         with self._connect() as connection:
