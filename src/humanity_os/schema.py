@@ -608,7 +608,10 @@ def _migration_007_workspace_query_indexes(connection: sqlite3.Connection) -> No
             row["name"]
             for row in connection.execute(f'PRAGMA table_info("{table_name}")')
         }
-        if not {"workspace_id", *columns.replace(" DESC", "").split(", ")}.issubset(table_columns):
+        required_columns = {
+            column.removesuffix(" DESC") for column in columns.split(", ")
+        }
+        if not required_columns.issubset(table_columns):
             raise RuntimeError(
                 f"Cannot create workspace query index {index_name}: "
                 f"{table_name} is missing required columns"
