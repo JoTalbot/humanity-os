@@ -396,3 +396,8 @@ Added a regression for an authenticated principal querying `/v1/agents/events` w
 ## Workspace isolation progress — 2026-12-14
 
 PR #40 received an additional route-level regression in commit `2b955a607da1ab4388b95e0697088239cd1a13ba`: a known claim ID from a second workspace must return HTTP 404 when fetched after the authenticated session switches to the owner workspace. This is a focused negative-read cell, not completion of Issue #42. The test was not run locally and exact-head CI is not yet confirmed. PR #40 remains open and unmerged; `main` is unchanged; non-owner `/v1/*` remains fail-closed.
+
+
+## CI follow-up — 2026-12-14
+
+The latest CI attempt before the import-order correction (`49409579149`, head `c2d538736a9e9d19ab6c8b31d898eea8a487b1b8`) failed at Ruff lint on `tests/test_workspace_export_privacy.py`; pytest and later quality steps were skipped. The import grouping was corrected in `c89adb5869f9f87c9ac349e28435e137589e89ee`. A new exact-head run is required; no test pass is claimed until it completes.
