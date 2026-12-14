@@ -403,3 +403,10 @@ Expanded the portable-import regression to populate multiple resource families (
 - `tests/test_assessment_workspace_matrix.py` now verifies that an authenticated session switched to the owner workspace cannot read or create assessments under a known claim ID owned by a second workspace. Both nested routes must return 404, and persisted assessment counts remain unchanged.
 - Regression commit: `c8dc7653d99f6571aa8ead662b0ae2286c4cb56d`; documentation follow-up: `5eecb46e1b97e332e084fa0b4242bcf15befad9b`.
 - This closes one nested claim-assessment parent/child scope cell only. Evidence assessments, relations, memory, documents, and agent nested routes retain their separate acceptance requirements. No test/CI result is claimed for this new commit.
+
+
+### Agent event route scope regression — 2026-12-14
+
+- `tests/test_agent_runtime.py::test_agent_event_route_does_not_resolve_known_foreign_workspace_run` now verifies that a known agent `run_id` from another workspace cannot retrieve events after switching the authenticated session to the owner workspace. It also verifies the foreign run is absent from the owner workspace run listing.
+- Test commit: `1d5447f1c238f9978f4ef1300ff50e5dc6b12ebd`. This is route-level read coverage for one agent history path only; broader agent events, worker context propagation, and remaining Issue #42 cells are still outstanding.
+- Test not run locally; exact-head CI not yet confirmed. Do not infer passing status from prior CI runs.
