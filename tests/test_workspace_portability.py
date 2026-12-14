@@ -532,3 +532,42 @@ def test_authenticated_owner_journey_covers_workspace_and_portability(tmp_path):
 
     assert client.post("/auth/logout", headers=headers).status_code == 204
     assert client.get("/v1/knowledge").status_code == 401
+
+def test_portable_import_rejects_foreign_workspace_scope_injected_into_rows(tmp_path):
+    source_db = tmp_path / "foreign-scope-source.sqlite3"
+    source_app = create_app(str(source_db), allow_unauthenticated_local=True)
+    source_client = TestClient(source_app, client=("127.0.0.1", 50000))
+    source_client.post(
+        "/v1/knowledge",
+        json={"kind": "concept", "title": "Portable row", "content": "No scope reassignment"},
+    )
+    document = KnowledgeStore(source_db).export_workspace()
+    # The portable format deliberately omits local workspace IDs. Re-signing
+    # the document must not make an injected foreign scope field acceptable.
+    document["tables"]["knowledge"][0]["workspace_id"] = "workspace:attacker"
+    unsigned = {key: value for key, value in document.items() if key != "integrity"}
+    canonical = json.dumps(
+        unsigned, ensure_ascii=False, sort_keys=True, separators=(",", ":")
+    ).encode("utf-8")
+    document["integrity"]["canonical_document_sha256"] = hashlib.sha256(
+        canonical
+    ).hexdigest()
+    export_path = tmp_path / "foreign-scope.json"
+    export_path.write_text(json.dumps(document), encoding="utf-8")
+
+    target_db = tmp_path / "foreign-scope-target.sqlite3"
+    target_app = create_app(str(target_db), allow_unauthenticated_local=True)
+    target_client = TestClient(target_app, client=("127.0.0.1", 50000))
+    target_client.post(
+        "/v1/knowledge",
+        json={"kind": "observation", "title": "Preserve target", "content": "Untouched"},
+    )
+    safety_backup = tmp_path / "foreign-scope-safety.sqlite3"
+
+    with pytest.raises(ValueError, match="Invalid row shape"):
+        KnowledgeStore(target_db).import_workspace(export_path, safety_backup)
+
+    assert [record.title for record in KnowledgeStore(target_db).list()] == [
+        "Preserve target"
+    ]
+    assert not safety_backup.exists()
