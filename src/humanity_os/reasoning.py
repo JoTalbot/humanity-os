@@ -764,6 +764,8 @@ class ReasoningEngine:
                       ))
                 )"""
                 params.append(principal_id)
+            else:
+                sql += " AND 0 = 1"
             row = connection.execute(sql, params).fetchone()
         return ReasoningRun.model_validate_json(row["payload"]) if row else None
 
