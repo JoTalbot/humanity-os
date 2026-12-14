@@ -401,3 +401,8 @@ PR #40 received an additional route-level regression in commit `2b955a607da1ab43
 ## CI follow-up — 2026-12-14
 
 The latest CI attempt before the import-order correction (`49409579149`, head `c2d538736a9e9d19ab6c8b31d898eea8a487b1b8`) failed at Ruff lint on `tests/test_workspace_export_privacy.py`; pytest and later quality steps were skipped. The import grouping was corrected in `c89adb5869f9f87c9ac349e28435e137589e89ee`. A new exact-head run is required; no test pass is claimed until it completes.
+
+
+## Claim relation isolation follow-up — 2026-12-14
+
+PR #40 now includes route-level regression coverage (`83fe26f44cb86fb6ed0812cb57c70080b2c66587`) requiring foreign claim relation history lookup and relation creation to return HTTP 404 after switching to another workspace. This closes two narrow negative-route cells only. The preceding CI run failed at Ruff lint before pytest; import ordering was corrected, and exact-head CI for the new regression remains pending. No production authorization behavior changed; non-owner `/v1/*` remains fail-closed.
