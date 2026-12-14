@@ -123,3 +123,13 @@ Any failure must be fixed while the non-owner API gate remains closed. Passing t
 - Axe reported no violations. The Notes and Memory Review screens retain one incomplete `aria-prohibited-attr` check each; this is not manual WCAG conformance. The unpublished local package is not included in the PyPI dependency audit.
 - This closes only the original binary source-file read-scope case. Issue #42 remains open for the full operation/scope matrix, all private-derived resource families, nested foreign IDs, role/status and workspace-switch coverage, side-effect-free denials, import/export, and background/cache/search/citation/agent propagation.
 - Non-owner `/v1/*` remains fail-closed; loopback-only remains enforced. PR #40 remains open and unmerged; `main` is unchanged. No release, deployment, remote hosting, or federation is authorized.
+
+
+## Nested claim-assessment parent isolation regression — 2026-12-14
+
+- Added a route-level regression to `tests/test_assessment_workspace_matrix.py` on commit `c8dc7653d99f6571aa8ead662b0ae2286c4cb56d`.
+- The test creates a claim and its assessment in a second workspace, then switches the same authenticated session to the owner workspace and attempts both nested assessment-history read and assessment creation using the known foreign claim ID.
+- Both nested operations must return the generic `404 Claim not found`; direct database assertions confirm the existing assessment remains present exactly once and no second assessment was inserted.
+- This adds a known-foreign-parent/known-child route cell for claim assessments. It does not cover every claim relation/evidence/memory nested route or the complete operation matrix.
+- No test command was run in this iteration. Exact-head CI is not yet available for this commit; do not treat the regression as passing until CI executes on the exact head.
+- Non-owner `/v1/*` remains fail-closed; loopback-only remains enforced. PR #40 remains open/unmerged, PR #43 remains draft, and `main` is unchanged.
