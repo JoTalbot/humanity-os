@@ -252,14 +252,18 @@ class MemoryStore:
             "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'resource_authorship'"
         ).fetchone()
         if exists is None:
-            has_workspaces = connection.execute(
-                "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'workspaces'"
+            has_schema_migrations = connection.execute(
+                "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'schema_migrations'"
             ).fetchone() is not None
-            if not has_workspaces and principal_id == OWNER_PRINCIPAL_ID:
+            if not has_schema_migrations and principal_id == OWNER_PRINCIPAL_ID:
                 # Legacy single-owner databases predate workspace authorship metadata.
                 return sql
             # Workspace scope cannot be established without authorship metadata.
-            return sql + " AND 0 = 1"
+            predicate = " AND 0 = 1"
+            if " ORDER BY " in sql:
+                base, ordering = sql.split(" ORDER BY ", 1)
+                return base + predicate + " ORDER BY " + ordering
+            return sql + predicate
         if exists is not None:
             predicate = f""" AND EXISTS (
                 SELECT 1 FROM resource_authorship a
