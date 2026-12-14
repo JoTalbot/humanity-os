@@ -127,6 +127,29 @@ def test_claim_and_evidence_assessment_stores_respect_explicit_workspace_scope(t
     # A known foreign parent ID must not expose its known assessment child
     # through the owner workspace's nested HTTP route or permit a new child.
     client.headers["X-Humanity-Workspace"] = OWNER_WORKSPACE_ID
+
+    # Evidence-assessment routes must resolve the parent knowledge record in
+    # the selected workspace before exposing history or accepting a child row.
+    foreign_evidence_history = client.get(
+        "/v1/evidence-assessments", params={"knowledge_id": knowledge_id}
+    )
+    assert foreign_evidence_history.status_code == 404
+    rejected_evidence_create = client.post("/v1/evidence-assessments", json={
+        "knowledge_id": knowledge_id,
+        "source_id": "source",
+        "evidence_id": "evidence",
+        "stance": "supports",
+        "status": "assessed",
+        "method": "manual",
+        "notes": "A foreign knowledge parent must reject this child.",
+    })
+    assert rejected_evidence_create.status_code == 404
+    with sqlite3.connect(database) as connection:
+        assert connection.execute(
+            "SELECT COUNT(*) FROM evidence_assessments WHERE knowledge_id = ?",
+            (knowledge_id,),
+        ).fetchone()[0] == 1
+
     nested_history = client.get(f"/v1/claims/{claim_id}/assessments")
     assert nested_history.status_code == 404
     rejected_create = client.post(
