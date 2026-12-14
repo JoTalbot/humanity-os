@@ -1555,7 +1555,7 @@ def test_non_owner_denials_leave_domain_and_audit_state_unchanged(tmp_path):
     assert app.state.document_store.get(
         document["id"], workspace_id=OWNER_WORKSPACE_ID,
         principal_id=OWNER_PRINCIPAL_ID,
-    )["content"] == "This document must survive denied mutations."
+    )["chunks"][0]["content"] == "This document must survive denied mutations."
     assert app.state.knowledge_store.get(
         record.id, workspace_id=OWNER_WORKSPACE_ID,
         principal_id=OWNER_PRINCIPAL_ID,
