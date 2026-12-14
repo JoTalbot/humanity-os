@@ -646,11 +646,11 @@ def test_derived_reads_fail_closed_without_authorship_registry(tmp_path):
         principal_id=OWNER_PRINCIPAL_ID,
     )
 
+    knowledge = KnowledgeStore(database)
+    graph = ClaimGraphStore(database)
     with sqlite3.connect(database) as connection:
         connection.execute("DROP TABLE resource_authorship")
 
-    knowledge = KnowledgeStore(database)
-    graph = ClaimGraphStore(database)
     evidence = EvidenceAssessmentStore(database)
     assert knowledge.get(private_record["id"]) is None
     assert knowledge.get(shared_record["id"]) is not None
