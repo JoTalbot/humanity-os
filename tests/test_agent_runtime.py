@@ -916,3 +916,78 @@ def test_expired_agent_run_recovery_is_scoped_to_selected_workspace(tmp_path):
     assert len(recovery_events) == 1
     assert recovery_events[0]["run_id"] == isolated_run
     assert recovery_events[0]["workspace_id"] == "workspace:isolated"
+
+def test_agent_history_combines_workspace_and_private_authorship_filters(tmp_path):
+    app, _ = _client(tmp_path)
+    database = tmp_path / "workspace.sqlite3"
+    store = app.state.agent_runtime.store
+    member = "principal:agent-private-second-workspace"
+    second_workspace = "workspace:agent-private-second"
+    now = datetime.now(UTC).isoformat()
+
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO principals(id, kind, display_name, status, created_at)
+               VALUES (?, 'human', 'Second Workspace Agent Owner', 'active', ?)""",
+            (member, now),
+        )
+        connection.execute(
+            """INSERT INTO workspaces(
+                   id, slug, name, kind, privacy_mode, created_by_principal_id, created_at
+               ) VALUES (?, 'agent-private-second', 'Agent Private Second',
+                         'shared', 'workspace', ?, ?)""",
+            (second_workspace, member, now),
+        )
+        connection.execute(
+            """INSERT INTO workspace_memberships(
+                   id, workspace_id, principal_id, role, status, created_at
+               ) VALUES ('membership:agent-private-second-owner', ?, ?,
+                         'owner', 'active', ?)""",
+            (second_workspace, member, now),
+        )
+
+    owner_run = store.start_run(
+        "researcher", "documents.search", "1" * 64,
+        workspace_id="workspace:local-owner", principal_id=OWNER_PRINCIPAL_ID,
+    )
+    member_run = store.start_run(
+        "researcher", "documents.search", "2" * 64,
+        workspace_id=second_workspace, principal_id=member,
+    )
+    store.finish_run(
+        owner_run, result_digest="3" * 64, workspace_id="workspace:local-owner"
+    )
+    store.finish_run(
+        member_run, result_digest="4" * 64, workspace_id=second_workspace
+    )
+
+    assert [row["id"] for row in store.list_runs(
+        workspace_id="workspace:local-owner", principal_id=OWNER_PRINCIPAL_ID,
+    )] == [owner_run]
+    assert [row["id"] for row in store.list_runs(
+        workspace_id=second_workspace, principal_id=member,
+    )] == [member_run]
+
+    # Neither workspace scope nor authorship can be substituted independently.
+    assert store.list_runs(
+        workspace_id="workspace:local-owner", principal_id=member,
+    ) == []
+    assert store.list_runs(
+        workspace_id=second_workspace, principal_id=OWNER_PRINCIPAL_ID,
+    ) == []
+    assert {
+        row["run_id"] for row in store.list_events(
+            workspace_id="workspace:local-owner", principal_id=OWNER_PRINCIPAL_ID,
+        )
+    } == {owner_run}
+    assert {
+        row["run_id"] for row in store.list_events(
+            workspace_id=second_workspace, principal_id=member,
+        )
+    } == {member_run}
+    assert store.list_events(
+        workspace_id="workspace:local-owner", principal_id=member,
+    ) == []
+    assert store.list_events(
+        workspace_id=second_workspace, principal_id=OWNER_PRINCIPAL_ID,
+    ) == []
