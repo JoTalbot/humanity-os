@@ -1,8 +1,7 @@
 import sqlite3
 
-import pytest
-
 from fastapi.testclient import TestClient
+import pytest
 
 from humanity_os.app import create_app
 from humanity_os.models import KnowledgeRecord
