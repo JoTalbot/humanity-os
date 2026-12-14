@@ -124,6 +124,26 @@ def test_claim_and_evidence_assessment_stores_respect_explicit_workspace_scope(t
         knowledge_id, workspace_id="workspace:unknown", principal_id=OWNER_PRINCIPAL_ID
     ) == []
 
+    # A known foreign parent ID must not expose its known assessment child
+    # through the owner workspace's nested HTTP route or permit a new child.
+    client.headers["X-Humanity-Workspace"] = OWNER_WORKSPACE_ID
+    nested_history = client.get(f"/v1/claims/{claim_id}/assessments")
+    assert nested_history.status_code == 404
+    rejected_create = client.post(
+        f"/v1/claims/{claim_id}/assessments",
+        json={"classification": "fact", "rationale": "Foreign parent must reject writes."},
+    )
+    assert rejected_create.status_code == 404
+    with sqlite3.connect(database) as connection:
+        assert connection.execute(
+            "SELECT COUNT(*) FROM claim_assessments WHERE id = ?",
+            (claim_assessment.json()["id"],),
+        ).fetchone()[0] == 1
+        assert connection.execute(
+            "SELECT COUNT(*) FROM claim_assessments WHERE claim_id = ?",
+            (claim_id,),
+        ).fetchone()[0] == 1
+
 
 def test_decisions_and_conflicts_respect_explicit_workspace_scope(tmp_path):
     from humanity_os.models import DecisionRecord, KnowledgeConflict, KnowledgeRecord
