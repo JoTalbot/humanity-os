@@ -247,3 +247,9 @@ PR #39 is merged as `d0057ccf83a1ea3d7c641bdbfadd5c381a952804`; exact-main CI ru
 - Earlier CI attempts caught two integration issues: the standalone store test had not initialized identity/workspace schema, and an existing authorization test still used the old unscoped cursor API. Both fixtures/assertions were corrected; no assertions were skipped or weakened. A generated line-break formatting issue was also corrected before the passing run.
 - Exact tested HEAD d34efba2031f0819d40fdd4ac3d07b0ce5f7586b passed CI #49392028136: 379 pytest tests passed, Ruff, JS syntax, dependency audit, wheel/sdist build and verification, clean-wheel smoke tests, and automated axe browser audit; all 13 quality steps passed. One existing Starlette/httpx TestClient deprecation warning remains.
 - This closes the focused knowledge-list cursor replay cell only. It does not close all Issue #42 search/cache/role/status/nested-resource/background/import-export acceptance cells. Non-owner /v1/* remains fail-closed; loopback-only remains enforced. PR #40 remains open/unmerged; main unchanged. Independent security review and manual WCAG 2.2 AA acceptance remain deferred.
+
+## Workspace-leading memory query indexes — 2026-12-14
+
+- Added migration 7 with workspace-first indexes for memory proposal status/creation order, approved memory status/update order, and memory event time order.
+- Added a regression test asserting each index begins with `workspace_id` and retains the expected secondary ordering columns.
+- This is a performance/isolation-support improvement, not acceptance of the full multi-workspace matrix. Keep non-owner `/v1/*` fail-closed until Issue #42 exit criteria are met.
