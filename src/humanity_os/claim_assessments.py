@@ -116,7 +116,7 @@ class ClaimAssessmentStore:
                         AND a.actor_kind = 'human' AND a.actor_id = ?
                   ))
             )"""
-            params.append(principal_id)
+        params.append(principal_id)
         sql += " ORDER BY assessed_at DESC, id DESC LIMIT ?"
         params.append(limit)
         with self._connect() as connection:
@@ -149,7 +149,7 @@ class ClaimAssessmentStore:
                         AND a.actor_kind = 'human' AND a.actor_id = ?
                   ))
             )"""
-            params.append(principal_id)
+        params.append(principal_id)
         with self._connect() as connection:
             rows = connection.execute(
                 f"""SELECT payload FROM (
