@@ -74,6 +74,19 @@ def test_claim_and_evidence_assessment_stores_respect_explicit_workspace_scope(t
     evidence = EvidenceAssessmentStore(database)
     claim_id = claim.json()["id"]
     knowledge_id = source.json()["id"]
+    second_claim = client.post("/v1/claims", json={
+        "knowledge_id": knowledge_id,
+        "statement": "A second proposition in the same workspace.",
+        "evidence_ids": ["evidence"],
+    })
+    assert second_claim.status_code == 201, second_claim.text
+    foreign_relation = client.post("/v1/claim-relations", json={
+        "source_claim_id": claim_id,
+        "target_claim_id": second_claim.json()["id"],
+        "relation": "supports",
+        "rationale": "Both endpoints belong to the second workspace.",
+    })
+    assert foreign_relation.status_code == 201, foreign_relation.text
 
     # The selected second workspace can read its assessment history and latest views.
     assert [row.id for row in claims.list_for_claim(
@@ -132,6 +145,20 @@ def test_claim_and_evidence_assessment_stores_respect_explicit_workspace_scope(t
     # the selected workspace, not merely hide its assessment children.
     foreign_claim_read = client.get(f"/v1/claims/{claim_id}")
     assert foreign_claim_read.status_code == 404
+
+    # Claim-relation routes must not disclose a known foreign endpoint or
+    # accept a relation whose endpoints are outside the selected workspace.
+    foreign_relation_history = client.get(
+        "/v1/claim-relations", params={"claim_id": claim_id}
+    )
+    assert foreign_relation_history.status_code == 404
+    rejected_foreign_relation = client.post("/v1/claim-relations", json={
+        "source_claim_id": claim_id,
+        "target_claim_id": second_claim.json()["id"],
+        "relation": "supports",
+        "rationale": "Foreign claim endpoints must reject relation creation.",
+    })
+    assert rejected_foreign_relation.status_code == 404
 
     # Evidence-assessment routes must resolve the parent knowledge record in
     # the selected workspace before exposing history or accepting a child row.
