@@ -128,6 +128,11 @@ def test_claim_and_evidence_assessment_stores_respect_explicit_workspace_scope(t
     # through the owner workspace's nested HTTP route or permit a new child.
     client.headers["X-Humanity-Workspace"] = OWNER_WORKSPACE_ID
 
+    # Direct claim retrieval must also resolve the known ID only inside
+    # the selected workspace, not merely hide its assessment children.
+    foreign_claim_read = client.get(f"/v1/claims/{claim_id}")
+    assert foreign_claim_read.status_code == 404
+
     # Evidence-assessment routes must resolve the parent knowledge record in
     # the selected workspace before exposing history or accepting a child row.
     foreign_evidence_history = client.get(
