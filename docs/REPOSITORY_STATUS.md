@@ -386,3 +386,8 @@ Expanded the portable-import regression to populate multiple resource families (
 ### Workspace isolation update — 2026-12-14
 
 A new regression on `workspaces/0.3c-onboarding-contract` exercises nested claim-assessment routes with a known foreign parent ID and an existing assessment child. Switching the authenticated session to the owner workspace causes both history read and create attempts to return 404; the database assertions verify no assessment mutation. Test commit: `c8dc7653d99f6571aa8ead662b0ae2286c4cb56d`; validation note: `5eecb46e1b97e332e084fa0b4242bcf15befad9b`. This is targeted coverage, not completion of Issue #42. Tests and exact-head CI have not yet been run for this change. Non-owner `/v1/*` remains fail-closed; `main` is unchanged.
+
+
+### Workspace isolation update — agent event route — 2026-12-14
+
+Added a regression for an authenticated principal querying `/v1/agents/events` with a known run ID from another selected workspace. Events are visible in the owning workspace and absent after switching to the owner workspace; the run listing also excludes the foreign run. Evidence: `1d5447f1c238f9978f4ef1300ff50e5dc6b12ebd`. The test has not been run and exact-head CI is not yet verified. This closes one targeted route-level read cell, not the complete Issue #42 matrix. Non-owner `/v1/*` remains fail-closed; `main` unchanged.
