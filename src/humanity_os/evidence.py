@@ -126,6 +126,8 @@ class EvidenceAssessmentStore:
                       ))
                 )"""
                 params.append(principal_id)
+            else:
+                sql += " AND 0 = 1"
             sql += " ORDER BY assessed_at DESC, id DESC LIMIT ?"
             params.append(limit)
             rows = connection.execute(sql, params).fetchall()
@@ -167,6 +169,8 @@ class EvidenceAssessmentStore:
                       ))
                 )"""
                 params.append(principal_id)
+            else:
+                scope += " AND 0 = 1"
             params.append(limit)
             rows = connection.execute(
                 f"""SELECT payload FROM (
