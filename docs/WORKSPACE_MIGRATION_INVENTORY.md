@@ -420,3 +420,8 @@ Added a route-level assertion to `tests/test_assessment_workspace_matrix.py`: af
 ## Validation follow-up — export privacy test lint — 2026-12-14
 
 GitHub Actions run `49409579149` failed in Ruff on an import-order issue in `tests/test_workspace_export_privacy.py`; all subsequent checks, including pytest, were skipped. The import grouping was corrected in `c89adb5869f9f87c9ac349e28435e137589e89ee`. Await a new exact-head CI run before treating the export/private-authorship regression as validated. This is a lint correction only; it does not change application behavior or the non-owner API deny gate.
+
+
+## Claim-relation foreign-parent route coverage — 2026-12-14
+
+Added route regression coverage in `tests/test_assessment_workspace_matrix.py` (`83fe26f44cb86fb6ed0812cb57c70080b2c66587`): a known claim ID and its relation, created in a second workspace, must not be readable or usable to create a relation after switching to the owner workspace. Both relation history lookup by foreign claim ID and relation creation with foreign endpoints must return 404. This is a focused route-level negative test, not a full relation operation matrix. Exact-head CI remains pending after the previous Ruff-only failure; do not claim this test passed until the latest head has a green run.
