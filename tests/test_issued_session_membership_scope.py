@@ -4,7 +4,7 @@ from fastapi import Request
 from fastapi.testclient import TestClient
 
 from humanity_os.app import create_app
-from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID
+from humanity_os.schema import OWNER_PRINCIPAL_ID
 
 
 def test_issued_session_rechecks_membership_status_and_workspace_selection(tmp_path):
