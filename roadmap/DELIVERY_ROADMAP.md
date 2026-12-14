@@ -290,3 +290,8 @@ Added targeted cross-workspace route coverage for agent history: a known `run_id
 ### 0.3c workspace isolation update — 2026-12-14
 
 Added direct foreign-claim-ID HTTP read coverage to PR #40 (`2b955a607da1ab4388b95e0697088239cd1a13ba`): a claim created in a second workspace is not resolvable through the owner workspace route. This is one additional negative-read acceptance cell. It does not enable collaborative access or satisfy Issue #42. Exact-head CI remains unverified for this commit; retain the non-owner API deny gate.
+
+
+### Validation note — 2026-12-14
+
+The exact-head CI run preceding the export privacy test import correction failed at Ruff lint only; pytest and downstream quality steps were skipped. The import grouping was corrected in `c89adb5869f9f87c9ac349e28435e137589e89ee`. Await the new exact-head CI result before counting that regression as validated. No production authorization change was made; non-owner `/v1/*` remains fail-closed.
