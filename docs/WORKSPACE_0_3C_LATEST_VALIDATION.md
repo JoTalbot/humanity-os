@@ -143,3 +143,11 @@ Any failure must be fixed while the non-owner API gate remains closed. Passing t
 - No test command was run for this addition. Exact-head CI remains unverified until a workflow run reports against the final branch head.
 - Non-owner `/v1/*` remains fail-closed; loopback-only remains enforced. PR #40 stays open/unmerged and `main` remains unchanged.
 \n\n## Evidence-assessment foreign-parent route regression — 2026-12-14\n\n- Added route-level assertions to `tests/test_assessment_workspace_matrix.py::test_claim_and_evidence_assessment_stores_respect_explicit_workspace_scope`. After switching the authenticated session from the second workspace to the owner workspace, listing evidence assessments for the known foreign knowledge ID and attempting to create another assessment both must return HTTP 404. A database assertion confirms the existing evidence-assessment row count remains unchanged.\n- Test commit: `162d03de31173f0b2b611a94156df2e47e0a6f2a`.\n- This closes one nested evidence-assessment parent route read/write cell only. It does not complete all evidence-assessment store operations or Issue #42.\n- No local test command was run. GitHub currently exposes no workflow run or combined status for this exact commit; no test/CI success is claimed.\n- Non-owner `/v1/*` remains fail-closed; loopback-only remains enforced. PR #40 stays open/unmerged and `main` remains unchanged.\n
+
+## Direct claim foreign-ID route regression — 2026-12-14
+
+- Added `GET /v1/claims/{known_foreign_claim_id}` rejection coverage after switching the authenticated session to the owner workspace. The route must return 404 for a claim stored only in the second workspace.
+- Test commit: `2b955a607da1ab4388b95e0697088239cd1a13ba`.
+- This adds one direct claim read cell; it does not complete claim relation, private-authorship, or the full Issue #42 matrix.
+- No local test command was run and exact-head CI is not yet verified. No pass is claimed.
+- Keep non-owner `/v1/*` fail-closed and loopback-only. PR #40 remains open/unmerged; `main` unchanged.
