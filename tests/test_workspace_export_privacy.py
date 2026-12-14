@@ -6,7 +6,7 @@ from fastapi.testclient import TestClient
 
 from humanity_os.app import create_app
 from humanity_os.models import KnowledgeRecord
-from humanity_os.schema import OWNER_WORKSPACE_ID
+from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID
 from humanity_os.store import KnowledgeStore
 
 
@@ -113,7 +113,7 @@ def test_workspace_export_combines_workspace_and_private_author_filters(tmp_path
     store.create(
         owner_record,
         workspace_id=OWNER_WORKSPACE_ID,
-        actor_id="principal:local-owner",
+        actor_id=OWNER_PRINCIPAL_ID,
     )
     store.create(
         second_record,
@@ -123,7 +123,7 @@ def test_workspace_export_combines_workspace_and_private_author_filters(tmp_path
 
     owner_export = store.export_workspace(
         workspace_id=OWNER_WORKSPACE_ID,
-        principal_id="principal:local-owner",
+        principal_id=OWNER_PRINCIPAL_ID,
     )
     assert {row["id"] for row in owner_export["tables"]["knowledge"]} == {
         owner_record.id
