@@ -1009,7 +1009,7 @@ def create_app(
             str | None, Query(pattern="^(pending_review|approved|rejected)$")
         ] = None,
         limit: Annotated[int, Query(ge=1, le=100)] = 30,
-        cursor: Annotated[str | None, Query(max_length=512)] = None,
+        cursor: Annotated[str | None, Query(max_length=1024)] = None,
     ) -> dict:
         try:
             return memory.list_proposals_page(
