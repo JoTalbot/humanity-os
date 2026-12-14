@@ -295,3 +295,8 @@ Added direct foreign-claim-ID HTTP read coverage to PR #40 (`2b955a607da1ab4388b
 ### Validation note — 2026-12-14
 
 The exact-head CI run preceding the export privacy test import correction failed at Ruff lint only; pytest and downstream quality steps were skipped. The import grouping was corrected in `c89adb5869f9f87c9ac349e28435e137589e89ee`. Await the new exact-head CI result before counting that regression as validated. No production authorization change was made; non-owner `/v1/*` remains fail-closed.
+
+
+### Claim relation route acceptance update — 2026-12-14
+
+Added foreign-claim relation route tests in PR #40 (`83fe26f44cb86fb6ed0812cb57c70080b2c66587`): relation history lookup by a known foreign claim ID and relation creation using foreign endpoints both require HTTP 404. These are focused route acceptance cells only. Exact-head CI remains pending following a prior Ruff import-order failure and correction; non-owner `/v1/*` remains fail-closed.
