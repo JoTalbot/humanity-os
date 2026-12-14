@@ -280,3 +280,8 @@ Expanded the portable-import regression to populate multiple resource families (
 ### 0.3c acceptance progress — 2026-12-14
 
 Added route-level negative coverage for claim assessments when a caller supplies a known claim ID from another workspace: nested history read and create both return 404 after switching to the owner workspace, and persisted assessment rows remain unchanged. Evidence: test commit `c8dc7653d99f6571aa8ead662b0ae2286c4cb56d`; validation record `5eecb46e1b97e332e084fa0b4242bcf15befad9b`. This is one additional matrix cell only. No test or CI success is claimed for this unexecuted change. Issue #42 remains open; non-owner `/v1/*` stays fail-closed and no collaborator API enablement is authorized.
+
+
+### 0.3c agent history route coverage — 2026-12-14
+
+Added targeted cross-workspace route coverage for agent history: a known `run_id` from a second workspace cannot be used to retrieve `/v1/agents/events` or surface the run through `/v1/agents/runs` after switching to the owner workspace. Test commit `1d5447f1c238f9978f4ef1300ff50e5dc6b12ebd`. The test is not yet executed and exact-head CI is not confirmed. Issue #42 remains open; collaborator API access stays fail-closed.
