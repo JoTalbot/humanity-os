@@ -122,6 +122,24 @@ def test_private_assessments_and_reasoning_are_visible_only_to_source_author(tmp
         principal_id=other_principal,
     )) == 1
 
+    # Missing principal context is anonymous, not an authorization bypass.
+    assert claim_store.list_for_claim(
+        private_claim["id"], workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=None,
+    ) == []
+    assert claim_store.latest_for_claims(
+        [private_claim["id"]], workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=None,
+    ) == []
+    assert len(claim_store.list_for_claim(
+        shared_claim["id"], workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=None,
+    )) == 1
+    assert len(claim_store.latest_for_claims(
+        [shared_claim["id"]], workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=None,
+    )) == 1
+
     assert len(evidence_store.list_for_knowledge(
         private_record["id"], workspace_id=OWNER_WORKSPACE_ID,
         principal_id=OWNER_PRINCIPAL_ID,
