@@ -993,3 +993,19 @@ def test_private_chunk_authorship_is_enforced_on_get_search_and_citations(tmp_pa
         principal_id=other_principal,
     ) is False
 
+
+
+def test_document_chunk_workspace_index_is_created(tmp_path):
+    database = tmp_path / "workspace-index.sqlite3"
+    DocumentStore(database)
+    import sqlite3
+
+    with sqlite3.connect(database) as connection:
+        indexes = {
+            row[0]
+            for row in connection.execute(
+                "SELECT name FROM sqlite_master WHERE type = 'index'"
+            )
+        }
+
+    assert "idx_document_chunks_workspace_document" in indexes
