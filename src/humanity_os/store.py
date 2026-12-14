@@ -555,7 +555,9 @@ class KnowledgeStore:
                 clauses.append("(payload LIKE ? ESCAPE '!')")
                 params.append(f"%{escaped}%")
             if cursor:
-                created_at, record_id = self.decode_cursor(\n                    cursor, workspace_id=workspace_id, principal_id=principal_id\n                )
+                created_at, record_id = self.decode_cursor(
+                    cursor, workspace_id=workspace_id, principal_id=principal_id
+                )
                 clauses.append("(created_at < ? OR (created_at = ? AND id < ?))")
                 params.extend((created_at, created_at, record_id))
             if clauses:
