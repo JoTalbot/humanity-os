@@ -290,3 +290,12 @@ This section is the live status for the current branch; earlier sections are his
 - Axe reported no violations. The Notes and Memory Review screens retain one incomplete `aria-prohibited-attr` check each; this is not manual WCAG conformance. The unpublished local package is not included in the PyPI dependency audit.
 - This closes only the original binary source-file read-scope case. Issue #42 remains open for the full operation/scope matrix, all private-derived resource families, nested foreign IDs, role/status and workspace-switch coverage, side-effect-free denials, import/export, and background/cache/search/citation/agent propagation.
 - Non-owner `/v1/*` remains fail-closed; loopback-only remains enforced. PR #40 remains open and unmerged; `main` is unchanged. No release, deployment, remote hosting, or federation is authorized.
+
+
+## Agent-run workspace completion isolation — 2026-12-14
+
+- Added a foreign-run-ID regression for `AgentRuntimeStore`: owner-default, explicit `workspace_id=None`, and unknown-workspace reads cannot expose another workspace's run or event history.
+- The regression reproduced a concrete mutation gap: `finish_run` scoped the initial read/list APIs but its terminal SQL update matched only the run ID, worker, and lease. A known foreign run ID could therefore be completed from the wrong workspace, and the completion event could be attributed to that caller-supplied scope.
+- `AgentRuntimeStore._finish_run` now includes `workspace_id` in the SQL update predicate and treats a workspace mismatch as the same generic missing/already-finished result. The test verifies the foreign run remains running and its event history unchanged after a rejected cross-workspace completion, then verifies successful completion in the owning workspace.
+- Exact-head commit `ec030b362cfceeb8a7f1b7dfd424f1071d4747b3` passed GitHub Actions [run #49378092609](https://github.com/JoTalbot/humanity-os/actions/runs/49378092609): all 13 quality steps, **373 pytest tests passed**, Ruff, JavaScript syntax, dependency audit, wheel/sdist build and verification, clean-wheel install/smoke tests, and automated axe browser audit. One existing Starlette/httpx TestClient deprecation warning remains.
+- This closes one agent-run mutation-scope cell only. It does not complete issue #42. Non-owner `/v1/*` access remains fail-closed; loopback-only remains enforced. PR #40 remains open and unmerged; `main` is unchanged. Independent security review and manual WCAG 2.2 AA acceptance remain deferred.
