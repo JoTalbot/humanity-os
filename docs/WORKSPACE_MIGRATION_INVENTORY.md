@@ -368,3 +368,10 @@ Request-triggered expired-run recovery is now scoped to the workspace initiating
 ## Workspace-leading document chunk index — 2026-12-14
 
 Added `idx_document_chunks_workspace_document` on `(workspace_id, document_id, ordinal)` to support workspace-bounded document retrieval and ordered chunk access without relying only on the legacy document-leading index. Fresh schemas create it in `DocumentStore`; legacy schemas create it only after the workspace migration has added `workspace_id`, avoiding startup failures against pre-migration tables. Regression coverage verifies index creation on fresh document-store databases. Search SQL continues to constrain both document and chunk rows to the selected workspace and independently applies personal-private authorship predicates.
+
+## Workspace-leading memory query indexes — 2026-12-14
+
+- Added schema migration 7 with workspace-leading composite indexes for `memory_proposals` (`workspace_id, status, created_at, id`), `memory_items` (`workspace_id, status, updated_at, id`), and `memory_events` (`workspace_id, occurred_at, id`).
+- These indexes align the memory lifecycle's common filtered ordering with the tenant boundary, reducing reliance on global status/time indexes as the data set grows. They do not replace SQL workspace predicates or private-authorship checks.
+- Added `tests/test_memory_workspace_indexes.py` to verify the exact index column order after a full application initialization, including migration of the workspace schema.
+- This is query-path hardening only. It does not close Issue #42's resource-operation, cache/search, role/status, nested-resource, background, or import/export acceptance matrix; non-owner `/v1/*` remains fail-closed and loopback-only operation remains enforced.
