@@ -133,3 +133,12 @@ Any failure must be fixed while the non-owner API gate remains closed. Passing t
 - This adds a known-foreign-parent/known-child route cell for claim assessments. It does not cover every claim relation/evidence/memory nested route or the complete operation matrix.
 - No test command was run in this iteration. Exact-head CI is not yet available for this commit; do not treat the regression as passing until CI executes on the exact head.
 - Non-owner `/v1/*` remains fail-closed; loopback-only remains enforced. PR #40 remains open/unmerged, PR #43 remains draft, and `main` is unchanged.
+
+
+## Agent event route foreign-run isolation — 2026-12-14
+
+- Added `test_agent_event_route_does_not_resolve_known_foreign_workspace_run` in `tests/test_agent_runtime.py` (test commit `1d5447f1c238f9978f4ef1300ff50e5dc6b12ebd`).
+- The same authenticated principal owns two workspaces, creates and completes an agent run in the second workspace, confirms its event is visible there, then switches to the owner workspace and queries `/v1/agents/events` using the known foreign `run_id`. The route must return an empty collection; `/v1/agents/runs` must likewise omit the foreign run.
+- This covers a route-level known-ID cross-workspace read for agent run events. It does not complete all agent event mutations, background job, or full Issue #42 matrix cells.
+- No test command was run for this addition. Exact-head CI remains unverified until a workflow run reports against the final branch head.
+- Non-owner `/v1/*` remains fail-closed; loopback-only remains enforced. PR #40 stays open/unmerged and `main` remains unchanged.
