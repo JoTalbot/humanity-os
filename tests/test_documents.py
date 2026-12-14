@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import sqlite3
 
 import pytest
 from fastapi.testclient import TestClient
@@ -998,8 +999,6 @@ def test_private_chunk_authorship_is_enforced_on_get_search_and_citations(tmp_pa
 def test_document_chunk_workspace_index_is_created(tmp_path):
     database = tmp_path / "workspace-index.sqlite3"
     DocumentStore(database)
-    import sqlite3
-
     with sqlite3.connect(database) as connection:
         indexes = {
             row[0]
