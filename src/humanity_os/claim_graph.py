@@ -132,6 +132,8 @@ class ClaimGraphStore:
                       ))
                 )""")
                 params.append(principal_id)
+            else:
+                clauses.append("0 = 1")
             row = connection.execute(
                 "SELECT c.payload FROM claims c WHERE " + " AND ".join(clauses), params
             ).fetchone()
@@ -170,6 +172,8 @@ class ClaimGraphStore:
                       ))
                 )""")
                 params.append(principal_id)
+            else:
+                clauses.append("0 = 1")
             if clauses:
                 sql += " WHERE " + " AND ".join(clauses)
             sql += " ORDER BY c.created_at DESC, c.id DESC LIMIT ?"
@@ -303,6 +307,8 @@ class ClaimGraphStore:
                     " JOIN claims source ON source.id = r.source_claim_id"
                     " JOIN claims target ON target.id = r.target_claim_id"
                 )
+            else:
+                clauses.append("0 = 1")
             if clauses:
                 sql += " WHERE " + " AND ".join(clauses)
             sql += " ORDER BY r.created_at DESC, r.id DESC LIMIT ?"
