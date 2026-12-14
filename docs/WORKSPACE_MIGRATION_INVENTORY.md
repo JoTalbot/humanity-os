@@ -368,3 +368,7 @@ Request-triggered expired-run recovery is now scoped to the workspace initiating
 ## Workspace-leading document chunk index — 2026-12-14
 
 Added `idx_document_chunks_workspace_document` on `(workspace_id, document_id, ordinal)` to support workspace-bounded document retrieval and ordered chunk access without relying only on the legacy document-leading index. Fresh schemas create it in `DocumentStore`; legacy schemas create it only after the workspace migration has added `workspace_id`, avoiding startup failures against pre-migration tables. Regression coverage verifies index creation on fresh document-store databases. Search SQL continues to constrain both document and chunk rows to the selected workspace and independently applies personal-private authorship predicates.
+
+## Workspace-scoped agent recovery acceptance — 2026-12-14
+
+Added a regression proving that expired agent-run recovery invoked for one workspace updates only that workspace's run and appends its failure event with the same `workspace_id`; an expired run in another workspace remains running. This covers one background-operation isolation cell only. Global worker recovery remains intentionally available when no workspace filter is supplied; the full Issue #42 background/cache/search/citation/context matrix remains open.
