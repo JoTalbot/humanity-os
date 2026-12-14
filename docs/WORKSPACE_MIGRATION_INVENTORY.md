@@ -415,3 +415,8 @@ Expanded the portable-import regression to populate multiple resource families (
 ## Direct claim route foreign-ID regression — 2026-12-14
 
 Added a route-level assertion to `tests/test_assessment_workspace_matrix.py`: after switching the authenticated session from a second workspace to the owner workspace, `GET /v1/claims/{known_foreign_claim_id}` must return 404. This complements the existing nested claim-assessment and evidence-assessment foreign-parent checks. It is one direct-resource read cell only; no claim relation or broader operation matrix is implied. Exact-head CI has not been checked for this commit; do not claim the test passed. Non-owner `/v1/*` remains fail-closed and loopback-only remains enforced.
+
+
+## Validation follow-up — export privacy test lint — 2026-12-14
+
+GitHub Actions run `49409579149` failed in Ruff on an import-order issue in `tests/test_workspace_export_privacy.py`; all subsequent checks, including pytest, were skipped. The import grouping was corrected in `c89adb5869f9f87c9ac349e28435e137589e89ee`. Await a new exact-head CI run before treating the export/private-authorship regression as validated. This is a lint correction only; it does not change application behavior or the non-owner API deny gate.
