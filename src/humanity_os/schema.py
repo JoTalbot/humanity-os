@@ -248,6 +248,12 @@ def _migration_003_domain_workspace_ownership(connection: sqlite3.Connection) ->
         )
         migrated_tables.add(table)
 
+    if "document_chunks" in migrated_tables:
+        connection.execute(
+            "CREATE INDEX IF NOT EXISTS idx_document_chunks_workspace_document "
+            "ON document_chunks(workspace_id, document_id, ordinal)"
+        )
+
     for table in sorted(migrated_tables):
         trigger = f"validate_{table}_workspace_insert"
         connection.execute(
