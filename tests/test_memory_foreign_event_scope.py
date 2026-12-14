@@ -67,9 +67,9 @@ def test_foreign_memory_parent_id_cannot_expose_known_event_ids_or_mutate_item(t
             "SELECT status FROM memory_items WHERE id = ? AND workspace_id = ?",
             (memory["id"], foreign_workspace),
         ).fetchone()[0] == "active"
+        placeholders = ",".join("?" for _ in event_ids)
         assert connection.execute(
-            "SELECT COUNT(*) FROM memory_events WHERE id IN (%s)" %
-            ",".join("?" for _ in event_ids),
+            f"SELECT COUNT(*) FROM memory_events WHERE id IN ({placeholders})",
             event_ids,
         ).fetchone()[0] == len(event_ids)
 
