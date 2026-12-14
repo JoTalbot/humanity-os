@@ -533,7 +533,7 @@ def test_authenticated_owner_journey_covers_workspace_and_portability(tmp_path):
     assert client.post("/auth/logout", headers=headers).status_code == 204
     assert client.get("/v1/knowledge").status_code == 401
 
-def test_portable_import_rejects_foreign_workspace_scope_injected_into_rows(tmp_path):
+def test_portable_import_rejects_foreign_workspace_scope_injected_into_all_populated_rows(tmp_path):
     source_db = tmp_path / "foreign-scope-source.sqlite3"
     source_app = create_app(str(source_db), allow_unauthenticated_local=True)
     source_client = TestClient(source_app, client=("127.0.0.1", 50000))
@@ -541,10 +541,31 @@ def test_portable_import_rejects_foreign_workspace_scope_injected_into_rows(tmp_
         "/v1/knowledge",
         json={"kind": "concept", "title": "Portable row", "content": "No scope reassignment"},
     )
+    source_document = source_client.post(
+        "/v1/documents",
+        json={"filename": "scope.md", "content": "Nested document content"},
+    )
+    assert source_document.status_code == 201
+    proposal = source_client.post(
+        "/v1/memory/proposals",
+        json={
+            "title": "Portable memory",
+            "content": "A portable memory record.",
+            "rationale": "Import scope regression.",
+        },
+    )
+    assert proposal.status_code == 201
     document = KnowledgeStore(source_db).export_workspace()
-    # The portable format deliberately omits local workspace IDs. Re-signing
-    # the document must not make an injected foreign scope field acceptable.
-    document["tables"]["knowledge"][0]["workspace_id"] = "workspace:attacker"
+    populated_rows = [
+        row
+        for rows in document["tables"].values()
+        for row in rows
+    ]
+    assert len(populated_rows) >= 5
+    # Portable rows omit local workspace IDs. Re-signing the document must
+    # not make caller-injected scope fields acceptable in any populated table.
+    for row in populated_rows:
+        row["workspace_id"] = "workspace:attacker"
     unsigned = {key: value for key, value in document.items() if key != "integrity"}
     canonical = json.dumps(
         unsigned, ensure_ascii=False, sort_keys=True, separators=(",", ":")
