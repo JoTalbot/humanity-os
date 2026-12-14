@@ -252,7 +252,13 @@ class MemoryStore:
             "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'resource_authorship'"
         ).fetchone()
         if exists is None:
-            # Private scope cannot be established without authorship metadata.
+            has_workspaces = connection.execute(
+                "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'workspaces'"
+            ).fetchone() is not None
+            if not has_workspaces and principal_id == OWNER_PRINCIPAL_ID:
+                # Legacy single-owner databases predate workspace authorship metadata.
+                return sql
+            # Workspace scope cannot be established without authorship metadata.
             return sql + " AND 0 = 1"
         if exists is not None:
             predicate = f""" AND EXISTS (
