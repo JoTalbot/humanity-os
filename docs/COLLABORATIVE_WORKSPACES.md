@@ -134,3 +134,12 @@ The remaining release gate is the complete route/store/role/status acceptance ma
 - Existing sessions are rechecked against current principal status; suspension invalidates an already-issued session, and the denied mutation is side-effect-free.
 - PR #40 integration CI run [#48226719798](https://github.com/JoTalbot/humanity-os/actions/runs/48226719798) passed all 13 quality steps with **359 pytest tests passed and 1 existing deprecation warning**. Automated axe scans reported no violations, with two incomplete checks; this is not manual WCAG acceptance.
 - This validation does not satisfy the complete isolation matrix. Keep non-owner `/v1/*` access denied and the loopback-only boundary in force until issue #42 exit criteria are met.
+
+
+## Private-derived reasoning-run visibility regression — 2026-12-14
+
+- Added `tests/test_reasoning_private_derived_scope.py` to verify a reasoning run derived from personal-private knowledge is readable by its author only, even by an active workspace Admin. An anonymous/system principal also receives no result. The author's read remains available.
+- This exercises the derived `reasoning_runs` authorship record and its private visibility, rather than relying only on source/claim read filtering.
+- First CI attempt exposed a test fixture/API mismatch (`ClaimGraphStore.create_claim` does not accept `principal_id`); the fixture was corrected without changing production behavior. No tests were skipped or weakened.
+- Exact final test HEAD `e91621546f2588398289fe077f4fb803105a2976` passed GitHub Actions [#49381879265](https://github.com/JoTalbot/humanity-os/actions/runs/49381879265): all 13 quality steps, **375 pytest tests passed**, Ruff, JavaScript syntax, dependency audit, wheel/sdist build and verification, clean-wheel install/smoke tests, and automated axe browser audit. One existing Starlette/httpx TestClient deprecation warning remains.
+- This closes one derived-reasoning authorship visibility cell only. It does not complete Issue #42 or establish background/cache propagation. Non-owner `/v1/*` remains fail-closed; loopback-only remains enforced. PR #40 stays open/unmerged; `main` is unchanged. Independent security review and manual WCAG 2.2 AA acceptance remain deferred.
