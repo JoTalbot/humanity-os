@@ -657,6 +657,18 @@ def test_derived_reads_fail_closed_without_authorship_registry(tmp_path):
     assert graph.get_claim(private_claim["id"]) is None
     assert graph.list_claims() == []
     assert graph.list_relations() == []
+    with pytest.raises(PermissionError):
+        graph.create_relation(
+            ClaimRelation(
+                source_claim_id=private_claim["id"],
+                target_claim_id=shared_claim["id"],
+                relation="supports",
+                rationale="Missing authorship metadata must not authorize private links.",
+                actor="owner",
+            ),
+            workspace_id=OWNER_WORKSPACE_ID,
+            actor_id=OWNER_PRINCIPAL_ID,
+        )
     assert evidence.list_for_knowledge(
         private_record["id"], principal_id=OWNER_PRINCIPAL_ID,
     ) == []
