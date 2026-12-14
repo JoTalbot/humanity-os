@@ -10,7 +10,8 @@ from humanity_os.store import KnowledgeStore
 
 def test_knowledge_pagination_cursor_is_bound_to_workspace_and_principal(tmp_path):
     database = tmp_path / "knowledge-pagination-scope.sqlite3"
-    AuthStore(database)\n    store = KnowledgeStore(database)
+    AuthStore(database)
+    store = KnowledgeStore(database)
     foreign_principal = "principal:knowledge-cursor-foreign"
     foreign_workspace = "workspace:knowledge-cursor-foreign"
 
