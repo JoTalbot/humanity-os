@@ -717,6 +717,8 @@ class KnowledgeStore:
                     )
                 )"""
                 params.extend((principal_id, principal_id, principal_id))
+            else:
+                sql += " AND 0 = 1"
             sql += " ORDER BY r.revision DESC LIMIT ?"
             params.append(limit)
             rows = connection.execute(sql, params).fetchall()
