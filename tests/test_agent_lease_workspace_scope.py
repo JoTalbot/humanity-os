@@ -27,11 +27,10 @@ def test_agent_lease_renewal_and_side_effect_transaction_are_workspace_scoped(tm
     # through the owner workspace scope.
     with pytest.raises(AgentRunLeaseLost):
         store.renew_run_lease(run_id, workspace_id="workspace:local-owner", now=now + timedelta(seconds=5))
-    with pytest.raises(AgentRunLeaseLost):
-        with store.owned_lease_transaction(
-            run_id, workspace_id="workspace:local-owner"
-        ):
-            pytest.fail("foreign lease transaction unexpectedly opened")
+    with pytest.raises(AgentRunLeaseLost), store.owned_lease_transaction(
+        run_id, workspace_id="workspace:local-owner"
+    ):
+        pytest.fail("foreign lease transaction unexpectedly opened")
 
     # The correct workspace retains its normal lease lifecycle.
     store.renew_run_lease(
