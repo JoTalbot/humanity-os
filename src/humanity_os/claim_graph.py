@@ -225,6 +225,19 @@ class ClaimGraphStore:
                     raise PermissionError(
                         "Private knowledge claims can be related only by their author"
                     )
+            else:
+                private_endpoints = connection.execute(
+                    """SELECT COUNT(*) FROM claims c
+                       JOIN knowledge k
+                         ON k.id = c.knowledge_id AND k.workspace_id = c.workspace_id
+                       WHERE c.id IN (?, ?) AND c.workspace_id = ?
+                         AND k.visibility = 'private'""",
+                    (source_id, target_id, workspace_id),
+                ).fetchone()[0]
+                if private_endpoints:
+                    raise PermissionError(
+                        "Cannot authorize private claim relations without authorship metadata"
+                    )
             if relation.relation == "depends_on":
                 cycle = connection.execute(
                     """WITH RECURSIVE reachable(claim_id) AS (
