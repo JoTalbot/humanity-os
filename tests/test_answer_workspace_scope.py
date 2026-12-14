@@ -103,3 +103,79 @@ def test_document_answer_service_preserves_workspace_and_private_author_scope(tm
     assert result["citations"][0]["document_id"] == foreign_document["id"]
     assert result["citations"][0]["document_id"] != private_document["id"]
     assert result["processing"]["provider_processing_authorized"] is True
+
+def test_citation_validation_rejects_a_valid_manifest_from_another_workspace(tmp_path):
+    from humanity_os.answer_context import AnswerContextBuilder, AnswerContextRequest
+    from humanity_os.citation_verification import (
+        CitationValidationRequest,
+        CitationValidator,
+    )
+
+    database = tmp_path / "citation-foreign-workspace.sqlite3"
+    app = create_app(str(database))
+    documents = app.state.document_store
+    foreign_workspace = "workspace:citation-foreign"
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO workspaces(
+                   id, slug, name, kind, privacy_mode, created_by_principal_id, created_at
+               ) VALUES (?, 'citation-foreign', 'Citation Foreign', 'shared',
+                         'workspace', ?, '2026-12-14T00:00:00+00:00')""",
+            (foreign_workspace, OWNER_PRINCIPAL_ID),
+        )
+        connection.execute(
+            """INSERT INTO workspace_memberships(
+                   id, workspace_id, principal_id, role, status, created_at
+               ) VALUES ('membership:citation-foreign', ?, ?, 'owner', 'active',
+                         '2026-12-14T00:00:00+00:00')""",
+            (foreign_workspace, OWNER_PRINCIPAL_ID),
+        )
+
+    document = documents.create(
+        "foreign-citation.txt",
+        "Saffron citation provenance is scoped to its source workspace.",
+        workspace_id=foreign_workspace,
+        actor_id=OWNER_PRINCIPAL_ID,
+    )
+    packet = AnswerContextBuilder(documents).build(
+        AnswerContextRequest(query="saffron citation provenance"),
+        workspace_id=foreign_workspace,
+        principal_id=OWNER_PRINCIPAL_ID,
+    )
+    assert len(packet.sources) == 1
+    assert packet.sources[0].document_id == document["id"]
+
+    source = packet.sources[0]
+    request = CitationValidationRequest(
+        answer=f"Workspace evidence [{source.citation_id}]",
+        manifest_sha256=packet.manifest_sha256,
+        sources=[source],
+    )
+    validator = CitationValidator(documents)
+
+    foreign_check = validator.validate(
+        request,
+        workspace_id=foreign_workspace,
+        principal_id=OWNER_PRINCIPAL_ID,
+    )
+    owner_check = validator.validate(
+        request,
+        workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=OWNER_PRINCIPAL_ID,
+    )
+    omitted_check = validator.validate(
+        request,
+        workspace_id=None,
+        principal_id=OWNER_PRINCIPAL_ID,
+    )
+    unknown_check = validator.validate(
+        request,
+        workspace_id="workspace:citation-unknown",
+        principal_id=OWNER_PRINCIPAL_ID,
+    )
+
+    assert foreign_check.status == "verified"
+    assert foreign_check.checks[0].reason is None
+    for rejected in (owner_check, omitted_check, unknown_check):
+        assert rejected.status == "unverified"
+        assert rejected.checks[0].reason == "source_mismatch"
