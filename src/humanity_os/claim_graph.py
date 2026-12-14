@@ -76,6 +76,13 @@ class ClaimGraphStore:
         actor_id: str | None = OWNER_PRINCIPAL_ID,
     ) -> ClaimNode:
         with self._connect() as connection:
+            registry = connection.execute(
+                "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'resource_authorship'"
+            ).fetchone()
+            if registry is None:
+                raise PermissionError(
+                    "Cannot create claims without resource authorship metadata"
+                )
             parent = connection.execute(
                 """SELECT k.visibility, a.actor_id AS author_id
                    FROM knowledge k
