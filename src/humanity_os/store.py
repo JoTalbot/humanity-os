@@ -1255,14 +1255,26 @@ class KnowledgeStore:
             for locator in locators:
                 if (
                     not isinstance(locator, dict)
-                    or not isinstance(locator.get("start_offset"), int)
-                    or not isinstance(locator.get("end_offset"), int)
+                    or type(locator.get("start_offset")) is not int
+                    or type(locator.get("end_offset")) is not int
                     or locator["start_offset"] < 0
                     or locator["end_offset"] < locator["start_offset"]
                     or locator["end_offset"] > content_length
                     or locator.get("kind") not in {"pdf_page", "docx_paragraph", "docx_table_row"}
                 ):
                     raise ValueError("Document source locator is outside extracted text bounds")
+                kind = locator["kind"]
+                if kind == "pdf_page":
+                    page = locator.get("page")
+                    page_count = source.get("page_count")
+                    if (
+                        type(page) is not int
+                        or page < 1
+                        or type(page_count) is not int
+                        or page > page_count
+                        or source.get("media_type") != "application/pdf"
+                    ):
+                        raise ValueError("Document source locator page is invalid")
         chunks_by_document: dict[str, list[dict]] = {}
         for chunk in tables["document_chunks"]:
             if not isinstance(chunk, dict):
