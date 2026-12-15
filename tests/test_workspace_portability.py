@@ -944,18 +944,23 @@ def test_private_document_and_chunk_authorship_is_enforced_by_workspace_export(t
     database = tmp_path / "private-document-export.sqlite3"
     create_app(str(database), allow_unauthenticated_local=True)
     author_id = "principal:document-export-author"
+    reader_id = "principal:document-export-reader"
     with sqlite3.connect(database) as connection:
-        connection.execute(
-            """INSERT INTO principals(id, kind, display_name, status, created_at)
-               VALUES (?, 'human', 'Document Export Author', 'active', '2026-12-15T00:00:00+00:00')""",
-            (author_id,),
-        )
-        connection.execute(
-            """INSERT INTO workspace_memberships(
-                   id, workspace_id, principal_id, role, status, created_at
-               ) VALUES (?, ?, ?, 'editor', 'active', '2026-12-15T00:00:00+00:00')""",
-            ("membership:" + author_id, OWNER_WORKSPACE_ID, author_id),
-        )
+        for principal_id, display_name in (
+            (author_id, "Document Export Author"),
+            (reader_id, "Document Export Reader"),
+        ):
+            connection.execute(
+                """INSERT INTO principals(id, kind, display_name, status, created_at)
+                   VALUES (?, 'human', ?, 'active', '2026-12-15T00:00:00+00:00')""",
+                (principal_id, display_name),
+            )
+            connection.execute(
+                """INSERT INTO workspace_memberships(
+                       id, workspace_id, principal_id, role, status, created_at
+                   ) VALUES (?, ?, ?, 'editor', 'active', '2026-12-15T00:00:00+00:00')""",
+                ("membership:" + principal_id, OWNER_WORKSPACE_ID, principal_id),
+            )
 
     created = DocumentStore(database).create(
         "private-notes.md",
@@ -964,11 +969,12 @@ def test_private_document_and_chunk_authorship_is_enforced_by_workspace_export(t
         actor_id=author_id,
     )
 
-    with pytest.raises(PermissionError, match="personal-private"):
-        KnowledgeStore(database).export_workspace(
-            workspace_id=OWNER_WORKSPACE_ID,
-            principal_id=OWNER_PRINCIPAL_ID,
-        )
+    for principal_id in (OWNER_PRINCIPAL_ID, reader_id):
+        with pytest.raises(PermissionError, match="personal-private"):
+            KnowledgeStore(database).export_workspace(
+                workspace_id=OWNER_WORKSPACE_ID,
+                principal_id=principal_id,
+            )
 
     exported = KnowledgeStore(database).export_workspace(
         workspace_id=OWNER_WORKSPACE_ID,
@@ -991,18 +997,23 @@ def test_private_binary_source_file_authorship_is_enforced_by_export(tmp_path, m
     database = tmp_path / "private-binary-export.sqlite3"
     create_app(str(database), allow_unauthenticated_local=True)
     author_id = "principal:binary-export-author"
+    reader_id = "principal:binary-export-reader"
     with sqlite3.connect(database) as connection:
-        connection.execute(
-            """INSERT INTO principals(id, kind, display_name, status, created_at)
-               VALUES (?, 'human', 'Binary Export Author', 'active', '2026-12-15T00:00:00+00:00')""",
-            (author_id,),
-        )
-        connection.execute(
-            """INSERT INTO workspace_memberships(
-                   id, workspace_id, principal_id, role, status, created_at
-               ) VALUES (?, ?, ?, 'editor', 'active', '2026-12-15T00:00:00+00:00')""",
-            ("membership:" + author_id, OWNER_WORKSPACE_ID, author_id),
-        )
+        for principal_id, display_name in (
+            (author_id, "Binary Export Author"),
+            (reader_id, "Binary Export Reader"),
+        ):
+            connection.execute(
+                """INSERT INTO principals(id, kind, display_name, status, created_at)
+                   VALUES (?, 'human', ?, 'active', '2026-12-15T00:00:00+00:00')""",
+                (principal_id, display_name),
+            )
+            connection.execute(
+                """INSERT INTO workspace_memberships(
+                       id, workspace_id, principal_id, role, status, created_at
+                   ) VALUES (?, ?, ?, 'editor', 'active', '2026-12-15T00:00:00+00:00')""",
+                ("membership:" + principal_id, OWNER_WORKSPACE_ID, principal_id),
+            )
 
     source_bytes = b"%PDF-1.7 private source fixture"
 
@@ -1032,11 +1043,12 @@ def test_private_binary_source_file_authorship_is_enforced_by_export(tmp_path, m
         actor_id=author_id,
     )
 
-    with pytest.raises(PermissionError, match="personal-private"):
-        KnowledgeStore(database).export_workspace(
-            workspace_id=OWNER_WORKSPACE_ID,
-            principal_id=OWNER_PRINCIPAL_ID,
-        )
+    for principal_id in (OWNER_PRINCIPAL_ID, reader_id):
+        with pytest.raises(PermissionError, match="personal-private"):
+            KnowledgeStore(database).export_workspace(
+                workspace_id=OWNER_WORKSPACE_ID,
+                principal_id=principal_id,
+            )
 
     exported = KnowledgeStore(database).export_workspace(
         workspace_id=OWNER_WORKSPACE_ID,
