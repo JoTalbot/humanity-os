@@ -1742,3 +1742,13 @@ def test_api_boundary_denies_requests_without_resolved_workspace_context(tmp_pat
 
     assert response.status_code == 403
     assert response.json()["detail"] == "An active workspace context is required"
+
+def test_explicit_unauthenticated_local_mode_resolves_owner_workspace(tmp_path):
+    database = tmp_path / "unauthenticated-local-workspace.sqlite3"
+    app = create_app(str(database), allow_unauthenticated_local=True)
+    client = TestClient(app, client=("127.0.0.1", 50000))
+
+    response = client.get("/v1/knowledge")
+
+    assert response.status_code == 200, response.text
+    assert response.json()["items"] == []
