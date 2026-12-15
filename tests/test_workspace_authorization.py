@@ -956,6 +956,29 @@ def test_every_registered_v1_route_is_blocked_for_all_non_owner_roles(tmp_path):
                 OWNER_PRINCIPAL_ID,
             )
 
+        # Capture every persisted table after session/grant setup. Requests below
+        # must be rejected by the middleware boundary before handlers can mutate
+        # domain data, audit records, sessions, cursors, or job state.
+        def database_snapshot():
+            with sqlite3.connect(database) as connection:
+                tables = [
+                    row[0]
+                    for row in connection.execute(
+                        """SELECT name FROM sqlite_master
+                           WHERE type = 'table' AND name NOT LIKE 'sqlite_%'
+                           ORDER BY name"""
+                    )
+                ]
+                return {
+                    table: tuple(
+                        connection.execute(
+                            f'SELECT * FROM "{table}" ORDER BY rowid'
+                        ).fetchall()
+                    )
+                    for table in tables
+                }
+
+        before = database_snapshot()
         for route_path, method in route_methods:
             concrete_path = route_path
             while "{" in concrete_path and "}" in concrete_path:
@@ -975,6 +998,12 @@ def test_every_registered_v1_route_is_blocked_for_all_non_owner_roles(tmp_path):
                 f"{role} unexpectedly reached {method} {route_path}: "
                 f"{response.status_code} {response.text}"
             )
+
+        after = database_snapshot()
+        assert after == before, (
+            f"{role} denied-route sweep changed persisted state: "
+            f"{sorted(table for table in before if before[table] != after.get(table))}"
+        )
 
 
 
