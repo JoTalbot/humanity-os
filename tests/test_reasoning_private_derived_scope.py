@@ -6,7 +6,7 @@ from humanity_os.reasoning import ReasoningQuery
 from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID
 
 
-def test_reasoning_run_derived_from_private_knowledge_is_author_only(tmp_path):
+def test_reasoning_run_derived_from_private_knowledge_is_author_only(tmp_path, monkeypatch):
     database = tmp_path / "private-derived-reasoning.sqlite3"
     app = create_app(str(database))
     admin_principal = "principal:reasoning-private-admin"
@@ -72,7 +72,11 @@ def test_reasoning_run_derived_from_private_knowledge_is_author_only(tmp_path):
         workspace_id=OWNER_WORKSPACE_ID,
         principal_id=None,
     ) is None
-    # An explicit null workspace must not silently fall back to the owner workspace.
+    # An explicit null workspace must fail before touching the database.
+    def unexpected_database_access():
+        raise AssertionError("null workspace scope must be rejected before database access")
+
+    monkeypatch.setattr(app.state.reasoning_engine, "_connect", unexpected_database_access)
     assert app.state.reasoning_engine.get(
         run.id,
         workspace_id=None,
