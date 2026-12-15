@@ -989,3 +989,62 @@ def test_portable_import_rejects_noncontiguous_document_chunk_ordinals_before_re
 
     assert target_store.get(preserved.id) is not None
     assert not safety_backup.exists()
+
+
+def test_portable_import_rejects_document_chunk_offset_gaps_before_replacement(tmp_path):
+    source_db = tmp_path / "chunk-gap-source.sqlite3"
+    source_client = TestClient(
+        create_app(str(source_db), allow_unauthenticated_local=True),
+        client=("127.0.0.1", 50000),
+    )
+    created = source_client.post(
+        "/v1/documents",
+        json={
+            "filename": "multi-chunk.txt",
+            "content": "A stable paragraph for chunk sequence validation. " * 120,
+        },
+    )
+    assert created.status_code == 201, created.text
+
+    portable = KnowledgeStore(source_db).export_workspace()
+    chunks = sorted(portable["tables"]["document_chunks"], key=lambda item: item["ordinal"])
+    assert len(chunks) >= 3
+    chunk = chunks[1]
+    document = next(
+        item for item in portable["tables"]["documents"]
+        if item["id"] == chunk["document_id"]
+    )
+    chunk["start_offset"] = chunks[0]["end_offset"] + 1
+    chunk["content"] = document["content"][chunk["start_offset"]:chunk["end_offset"]]
+    chunk["content_hash"] = hashlib.sha256(chunk["content"].encode("utf-8")).hexdigest()
+    chunk["id"] = hashlib.sha256(
+        f"{chunk['document_id']}:{chunk['ordinal']}:{chunk['start_offset']}:"
+        f"{chunk['end_offset']}:{chunk['content_hash']}".encode()
+    ).hexdigest()
+
+    unsigned = {key: value for key, value in portable.items() if key != "integrity"}
+    canonical = json.dumps(
+        unsigned, ensure_ascii=False, sort_keys=True, separators=(",", ":")
+    ).encode("utf-8")
+    portable["integrity"]["canonical_document_sha256"] = hashlib.sha256(
+        canonical
+    ).hexdigest()
+    export_path = tmp_path / "document-chunk-offset-gap.json"
+    export_path.write_text(json.dumps(portable), encoding="utf-8")
+
+    target_db = tmp_path / "chunk-gap-target.sqlite3"
+    target_store = KnowledgeStore(target_db)
+    preserved = target_store.create(
+        KnowledgeRecord(
+            kind="observation",
+            title="Preserve target",
+            content="Existing target data must survive invalid import.",
+        )
+    )
+    safety_backup = tmp_path / "chunk-gap-safety.sqlite3"
+
+    with pytest.raises(ValueError, match="chunk sequence has a gap or invalid overlap"):
+        target_store.import_workspace(export_path, safety_backup)
+
+    assert target_store.get(preserved.id) is not None
+    assert not safety_backup.exists()
