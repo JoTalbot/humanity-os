@@ -3,6 +3,7 @@ from datetime import UTC, datetime, timedelta
 
 from humanity_os.agent_runtime import AgentRuntimeStore
 from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID
+from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID
 
 
 def test_request_scoped_lease_recovery_does_not_mutate_other_workspaces(tmp_path):
@@ -170,3 +171,49 @@ def test_explicit_none_recovery_scope_defaults_to_owner_workspace(tmp_path):
     assert statuses[owner_run] == "failed"
     assert statuses[foreign_run] == "running"
     assert foreign_events == 0
+
+def test_workspace_scoped_recovery_preserves_private_run_authorship(tmp_path):
+    database = tmp_path / "private-agent-recovery.sqlite3"
+    store = AgentRuntimeStore(
+        database, worker_id="private-recovery-worker", lease_duration_seconds=30
+    )
+    started_at = datetime.now(UTC)
+    recovery_at = started_at + timedelta(seconds=31)
+    workspace_id = "workspace:private-recovery"
+    author_id = "principal:private-recovery-author"
+    run_id = store.start_run(
+        "researcher",
+        "documents.search",
+        "a" * 64,
+        now=started_at,
+        workspace_id=workspace_id,
+        principal_id=author_id,
+    )
+
+    assert store.recover_expired_runs(
+        now=recovery_at, workspace_id=workspace_id
+    ) == 1
+
+    with sqlite3.connect(database) as connection:
+        event = connection.execute(
+            """SELECT id FROM agent_events
+               WHERE run_id = ? AND event_type = 'tool_invocation_failed'""",
+            (run_id,),
+        ).fetchone()
+        authorship = connection.execute(
+            """SELECT actor_kind, actor_id, visibility
+               FROM resource_authorship
+               WHERE resource_type = 'agent_events' AND resource_id = ?""",
+            (event[0],),
+        ).fetchone()
+
+    assert authorship == ("human", author_id, "personal_private")
+    assert store.list_events(
+        run_id, workspace_id=workspace_id, principal_id=author_id
+    )[-1]["event_type"] == "tool_invocation_failed"
+    assert store.list_events(
+        run_id,
+        workspace_id=workspace_id,
+        principal_id="principal:unrelated-member",
+    ) == []
+
