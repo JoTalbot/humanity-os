@@ -1096,5 +1096,5 @@ def test_legacy_v15_audit_export_import_defaults_principal_attribution_to_null(t
         event for event in AuthStore(target_db).list_audit_events()
         if event["event_type"] == "legacy_audit_actor"
     )
-    # Version 1.5.0 predates principal attribution; do not invent an actor on import.
+    # Version 1.5.0 predates principal attribution; preserve that absence on import.
     assert imported["principal_id"] is None
