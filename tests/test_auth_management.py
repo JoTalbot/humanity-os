@@ -72,10 +72,12 @@ def test_password_change_requires_csrf_and_current_password_then_revokes_all_ses
     new_login = client.post("/auth/login", json={"password": NEW_PASSWORD})
     assert new_login.status_code == 200
     assert client.get("/auth/sessions").status_code == 200
-    assert any(
-        event["event_type"] == "owner_password_changed"
-        for event in app.state.auth_store.list_audit_events()
-    )
+    password_events = [
+        event for event in app.state.auth_store.list_audit_events()
+        if event["event_type"] == "owner_password_changed"
+    ]
+    assert any(event["principal_id"] == OWNER_PRINCIPAL_ID for event in password_events)
+    assert any(event["principal_id"] is None for event in password_events)
 
 
 def test_password_change_rejects_wrong_current_password_without_revoking_session(tmp_path):
