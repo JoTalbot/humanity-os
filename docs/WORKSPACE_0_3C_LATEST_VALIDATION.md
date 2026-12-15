@@ -207,3 +207,11 @@ Any failure must be fixed while the non-owner API gate remains closed. Passing t
 - The regression attempts to finish a known run using a different workspace scope and asserts the run row and event count remain unchanged; the owning workspace can then finish the run normally and append its completion event.
 - Test commit: `634672e84572593b15d420701e8565f0c1cf502a`. Exact-head CI has not yet run on this change; no test pass is claimed.
 - Non-owner `/v1/*` remains fail-closed, loopback-only remains enforced, PR #40 remains open/unmerged, PR #43 remains draft and stacked on #40, and `main` is unchanged. Issue #42 remains open.
+
+## Agent lease fixture CI correction — 2026-12-15
+
+- CI run `49566354432` on `117d8fb17f897b669408bf0a259eaf047280b416` failed in three agent-recovery tests because their fixtures bypassed the coordinated workspace schema, referenced a workspace that had not been created, or attempted to recreate the existing owner workspace. This was test setup failure; no production-code defect was established by that run.
+- Corrected the fixtures to initialize the application schema and create only the required non-owner workspaces: `4dd408d6bd259ced8d11ab28f252be318634fe7f` and `ea203e08b6a5b963d955b23528d29d5eb3c727ab`.
+- Added a denied cross-workspace `finish_run` regression and corrected its run scope to use the initialized owner workspace: `634672e84572593b15d420701e8565f0c1cf502a` and `25028f63ab0a06c38474064c89cfad1fe2689243`.
+- Exact-head CI is pending for the corrected code and tests. No pass is claimed until the run for the final PR head completes.
+- PR #40 remains open/unmerged, PR #43 remains draft and stacked on #40, `main` is unchanged, non-owner `/v1/*` remains fail-closed, and loopback-only operation remains enforced.
