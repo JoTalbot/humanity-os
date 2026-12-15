@@ -271,6 +271,8 @@ def test_non_owner_http_boundary_blocks_private_decisions_and_conflicts(tmp_path
     assert client.get("/v1/decisions").status_code == 403
     assert client.get(f"/v1/decisions/{decision.id}").status_code == 403
     assert client.get("/v1/conflicts").status_code == 403
+    assert client.get("/v1/knowledge/export").status_code == 403
+    assert client.get("/v1/workspace/export").status_code == 403
 
     # It must also reject a mutation before a private conflict can be changed.
     response = client.post(
