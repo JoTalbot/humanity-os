@@ -620,6 +620,39 @@ def test_curator_proposal_and_run_completion_roll_back_together_on_lease_loss(tm
     ]
 
 
+def test_listing_expired_agent_runs_does_not_recover_or_write_events(tmp_path):
+    database = tmp_path / "read-only-run-list.sqlite3"
+    started_at = datetime.now(UTC)
+    store = AgentRuntimeStore(
+        database, worker_id="worker-read-only", lease_duration_seconds=30
+    )
+    run_id = store.start_run(
+        "researcher",
+        "documents.search",
+        "1" * 64,
+        now=started_at,
+    )
+    expired_at = started_at + timedelta(seconds=31)
+
+    listed = store.list_runs(now=expired_at)
+
+    assert len(listed) == 1
+    assert listed[0]["id"] == run_id
+    assert listed[0]["status"] == "running"
+    assert [event["event_type"] for event in store.list_events(run_id)] == [
+        "tool_invocation_started"
+    ]
+
+    # Recovery remains an explicit maintenance operation, not a GET/list side effect.
+    assert store.recover_expired_runs(now=expired_at) == 1
+    recovered = store.list_runs(now=expired_at)
+    assert recovered[0]["status"] == "failed"
+    assert [event["event_type"] for event in store.list_events(run_id)] == [
+        "tool_invocation_started",
+        "tool_invocation_failed",
+    ]
+
+
 def test_expired_worker_cannot_renew_lease_or_resurrect_run(tmp_path):
     database = tmp_path / "expired-lease.sqlite3"
     started_at = datetime.now(UTC)
