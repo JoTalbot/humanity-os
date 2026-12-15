@@ -732,3 +732,27 @@ def test_reasoning_routes_reject_missing_principal_before_store_access(tmp_path)
         assert connection.execute(
             "SELECT COUNT(*) FROM reasoning_runs"
         ).fetchone()[0] == 0
+
+
+
+def test_evidence_assessment_routes_reject_missing_principal_before_store_access(tmp_path):
+    client = TestClient(create_app(str(tmp_path / "evidence-assessments-unscoped.sqlite3")))
+
+    payload = {
+        "knowledge_id": "not-a-real-knowledge-record",
+        "source_id": "source-1",
+        "evidence_id": "evidence-1",
+        "stance": "supports",
+        "status": "assessed",
+        "method": "manual",
+        "notes": "This request must be rejected before accessing the owner workspace.",
+    }
+    created = client.post("/v1/evidence-assessments", json=payload)
+    listed = client.get(
+        "/v1/evidence-assessments",
+        params={"knowledge_id": "not-a-real-knowledge-record"},
+    )
+
+    assert [created.status_code, listed.status_code] == [401, 401]
+    assert created.json() == {"detail": "Authentication required"}
+    assert listed.json() == {"detail": "Authentication required"}
