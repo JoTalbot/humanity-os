@@ -585,7 +585,6 @@ def _migration_006_workspace_enrollment(connection: sqlite3.Connection) -> None:
 
 
 
-
 def _migration_008_immutable_resource_workspace_ownership(
     connection: sqlite3.Connection,
 ) -> bool | None:
@@ -625,8 +624,6 @@ def _migration_008_immutable_resource_workspace_ownership(
                 END'''
         )
 
-
-
 _MIGRATIONS = (
     (1, "identity_and_workspace_primitives", _migration_001_identity_workspaces),
     (2, "principal_scoped_credentials", _migration_002_principal_credentials),
@@ -634,7 +631,11 @@ _MIGRATIONS = (
     (4, "workspace_capability_grants", _migration_004_workspace_capability_grants),
     (5, "resource_authorship_registry", _migration_005_resource_authorship),
     (6, "workspace_enrollment", _migration_006_workspace_enrollment),
-    (8, "immutable_resource_workspace_ownership", _migration_008_immutable_resource_workspace_ownership),
+    (
+        8,
+        "immutable_resource_workspace_ownership",
+        _migration_008_immutable_resource_workspace_ownership,
+    ),
 )
 
 
