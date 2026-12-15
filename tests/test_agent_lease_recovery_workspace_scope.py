@@ -2,6 +2,7 @@ import sqlite3
 from datetime import UTC, datetime, timedelta
 
 from humanity_os.agent_runtime import AgentRuntimeStore
+from humanity_os.app import create_app
 from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID
 from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID
 
@@ -62,7 +63,8 @@ def test_request_scoped_lease_recovery_does_not_mutate_other_workspaces(tmp_path
 
 def test_store_startup_recovery_is_limited_to_legacy_owner_workspace(tmp_path):
     database = tmp_path / "startup-agent-recovery-scope.sqlite3"
-    store = AgentRuntimeStore(database, worker_id="initial-worker", lease_duration_seconds=30)
+    app = create_app(str(database))
+    store = app.state.agent_runtime.store
     started_at = datetime.now(UTC)
     owner_run = store.start_run(
         "researcher",
@@ -174,9 +176,8 @@ def test_explicit_none_recovery_scope_defaults_to_owner_workspace(tmp_path):
 
 def test_workspace_scoped_recovery_preserves_private_run_authorship(tmp_path):
     database = tmp_path / "private-agent-recovery.sqlite3"
-    store = AgentRuntimeStore(
-        database, worker_id="private-recovery-worker", lease_duration_seconds=30
-    )
+    app = create_app(str(database))
+    store = app.state.agent_runtime.store
     started_at = datetime.now(UTC)
     recovery_at = started_at + timedelta(seconds=31)
     workspace_id = "workspace:private-recovery"
