@@ -709,3 +709,51 @@ def test_private_knowledge_hides_all_historical_revisions_even_after_deletion(tm
     assert len(store.list_revisions(
         record.id, workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID
     )) == 3
+
+
+def test_nested_resource_routes_hide_foreign_workspace_parent_and_known_children(tmp_path):
+    database = tmp_path / "nested-route-workspace.sqlite3"
+    app = create_app(
+        str(database),
+        allow_unauthenticated_local=True,
+    )
+    _add_owner_workspace(database, "workspace:isolated")
+
+    knowledge = KnowledgeRecord(
+        kind="observation",
+        title="Foreign parent",
+        content="Private content in another workspace.",
+    )
+    app.state.knowledge_store.create(
+        knowledge,
+        workspace_id="workspace:isolated",
+        actor_id=OWNER_PRINCIPAL_ID,
+    )
+    document = app.state.document_store.create(
+        "foreign.md",
+        "A document whose parent and chunk belong to another workspace.",
+        workspace_id="workspace:isolated",
+        actor_id=OWNER_PRINCIPAL_ID,
+    )
+    known_chunk_id = document["chunks"][0]["id"]
+
+    client = TestClient(app, client=("127.0.0.1", 50000))
+
+    # The resource IDs and child chunk ID are known, but the request is scoped
+    # to the local owner workspace. Neither parent metadata nor nested history
+    # or source access may reveal the foreign resource.
+    assert client.get(f"/v1/knowledge/{knowledge.id}").status_code == 404
+    assert client.get(
+        f"/v1/knowledge/{knowledge.id}/revisions"
+    ).status_code == 404
+    assert client.get(f"/v1/documents/{document['id']}").status_code == 404
+    assert client.get(
+        f"/v1/documents/{document['id']}/source"
+    ).status_code == 404
+
+    # A child identifier must not become an alternate path around its parent.
+    assert app.state.document_store.get_source_chunk(
+        document["id"],
+        known_chunk_id,
+        workspace_id=OWNER_WORKSPACE_ID,
+    ) is None
