@@ -182,3 +182,19 @@ def test_audit_event_writes_preserve_explicit_workspace_scope_and_reject_none(
     assert auth.record_audit_event(
         "unscoped_event", "nobody", workspace_id=None
     ) is None
+
+
+def test_audit_event_writes_retain_initiating_principal(tmp_path):
+    auth = AuthStore(tmp_path / "audit-principal.sqlite3")
+    auth.record_audit_event(
+        "workspace_action",
+        "resource-123",
+        workspace_id="workspace:private",
+        principal_id="principal:initiator",
+    )
+
+    events = auth.list_audit_events(workspace_id="workspace:private")
+    assert len(events) == 1
+    assert events[0]["event_type"] == "workspace_action"
+    assert events[0]["subject"] == "resource-123"
+    assert events[0]["principal_id"] == "principal:initiator"
