@@ -176,9 +176,14 @@ def test_answer_context_manifest_is_workspace_scoped(tmp_path):
     second_workspace = builder.build(
         request, workspace_id="workspace:answer-context-second"
     )
+    unknown_workspace = builder.build(
+        request, workspace_id="workspace:answer-context-unknown"
+    )
 
     assert owner_default.sources == []
     assert owner_explicit_none.sources == []
+    assert unknown_workspace.sources == []
+    assert unknown_workspace.context_characters == 0
     assert owner_default.manifest_sha256 == owner_explicit_none.manifest_sha256
     assert len(second_workspace.sources) == 1
     assert second_workspace.sources[0].document_id == document["id"]
