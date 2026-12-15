@@ -1947,3 +1947,62 @@ def test_auth_audit_events_are_scoped_to_explicitly_selected_workspace(tmp_path)
         "/auth/events", headers={"X-Humanity-Workspace": "workspace:unknown"}
     )
     assert unknown.status_code in {400, 403}
+
+
+def test_existing_session_loses_workspace_access_after_membership_suspension_or_revocation(tmp_path):
+    database = tmp_path / "membership-revocation-existing-session.sqlite3"
+    app = create_app(str(database))
+    principal_id = "principal:membership-lifecycle"
+    _add_member(database, principal_id, "editor")
+    client, _ = _session_client(app, principal_id)
+
+    async def workspace_context(request: Request):
+        return {
+            "principal_id": request.state.principal_id,
+            "workspace_id": request.state.workspace_id,
+            "role": request.state.workspace_role,
+        }
+
+    app.add_api_route(
+        "/test/membership-lifecycle-context", workspace_context, methods=["GET"]
+    )
+
+    active = client.get("/test/membership-lifecycle-context")
+    assert active.status_code == 200
+    assert active.json() == {
+        "principal_id": principal_id,
+        "workspace_id": OWNER_WORKSPACE_ID,
+        "role": "editor",
+    }
+
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """UPDATE workspace_memberships SET status = 'suspended'
+               WHERE principal_id = ? AND workspace_id = ?""",
+            (principal_id, OWNER_WORKSPACE_ID),
+        )
+
+    suspended = client.get("/test/membership-lifecycle-context")
+    assert suspended.status_code == 403
+    assert suspended.json()["detail"] == "Principal has no active workspace membership"
+
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """UPDATE workspace_memberships SET status = 'active'
+               WHERE principal_id = ? AND workspace_id = ?""",
+            (principal_id, OWNER_WORKSPACE_ID),
+        )
+
+    reactivated = client.get("/test/membership-lifecycle-context")
+    assert reactivated.status_code == 200
+
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """UPDATE workspace_memberships SET status = 'revoked'
+               WHERE principal_id = ? AND workspace_id = ?""",
+            (principal_id, OWNER_WORKSPACE_ID),
+        )
+
+    revoked = client.get("/test/membership-lifecycle-context")
+    assert revoked.status_code == 403
+    assert revoked.json()["detail"] == "Principal has no active workspace membership"
