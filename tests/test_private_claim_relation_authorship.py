@@ -8,6 +8,21 @@ from humanity_os.models import ClaimNode, ClaimRelation, KnowledgeRecord
 from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID
 
 
+def _add_private_author(database, principal_id):
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO principals(id, kind, display_name, status, created_at)
+               VALUES (?, 'human', ?, 'active', '2026-12-15T00:00:00+00:00')""",
+            (principal_id, principal_id),
+        )
+        connection.execute(
+            """INSERT INTO workspace_memberships(
+                   id, workspace_id, principal_id, role, status, created_at
+               ) VALUES (?, ?, ?, 'editor', 'active', '2026-12-15T00:00:00+00:00')""",
+            (f"membership:{principal_id}", OWNER_WORKSPACE_ID, principal_id),
+        )
+
+
 def _private_claim(knowledge_store, graph, author_id, label):
     record = KnowledgeRecord(
         kind="claim",
@@ -52,6 +67,8 @@ def test_private_claim_relations_preserve_both_endpoint_authorship(tmp_path):
     graph = ClaimGraphStore(database)
     author_id = "principal:private-claim-author"
     other_author_id = "principal:other-private-claim-author"
+    _add_private_author(database, author_id)
+    _add_private_author(database, other_author_id)
 
     first = _private_claim(knowledge_store, graph, author_id, "first")
     second = _private_claim(knowledge_store, graph, author_id, "second")
