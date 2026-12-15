@@ -1237,3 +1237,35 @@ def test_evidence_independence_rejects_missing_principal_before_analysis(
 
     assert response.status_code == 401
     assert response.json() == {"detail": "Authentication required"}
+
+
+
+def test_answer_routes_reject_missing_principal_before_service_access(tmp_path, monkeypatch):
+    app = create_app(str(tmp_path / "answer-routes-unscoped.sqlite3"))
+    client = TestClient(app)
+
+    def unexpected_call(*args, **kwargs):
+        raise AssertionError("answer service must not run without a scoped principal")
+
+    monkeypatch.setattr(app.state.citation_validator, "validate", unexpected_call)
+    monkeypatch.setattr(app.state.answer_context_builder, "build", unexpected_call)
+    monkeypatch.setattr(app.state.document_answer_service, "answer", unexpected_call)
+
+    responses = [
+        client.post(
+            "/v1/answers/validate",
+            json={
+                "answer": "No citations.",
+                "manifest_sha256": "0" * 64,
+                "sources": [],
+            },
+        ),
+        client.post("/v1/answers/context", json={"query": "private source"}),
+        client.post("/v1/answers", json={"query": "private source"}),
+    ]
+
+    assert [response.status_code for response in responses] == [401, 401, 401]
+    assert all(
+        response.json() == {"detail": "Authentication required"}
+        for response in responses
+    )
