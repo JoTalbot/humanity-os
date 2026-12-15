@@ -811,8 +811,8 @@ def test_document_agent_tools_preserve_initiating_principal_for_private_sources(
 
 
 def test_curator_cannot_reference_another_principals_private_source(tmp_path):
-    database = tmp_path / "private-agent-proposal.sqlite3"
     app, _ = _client(tmp_path)
+    database = tmp_path / "workspace.sqlite3"
     private_document = app.state.document_store.create(
         "private-proposal-source.txt",
         "A private source that another workspace member must not cite.",
