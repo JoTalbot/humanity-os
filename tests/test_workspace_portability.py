@@ -1025,7 +1025,7 @@ def test_portable_import_rejects_boolean_document_and_chunk_integers_before_repl
 
 
 
-def test_portable_export_preserves_audit_principal_and_import_rebinds_it_to_local_owner(tmp_path):
+def test_portable_audit_principal_is_rebound_to_local_owner_on_import(tmp_path):
     from humanity_os.auth import AuthStore
     from humanity_os.schema import OWNER_PRINCIPAL_ID
 
@@ -1051,5 +1051,8 @@ def test_portable_export_preserves_audit_principal_and_import_rebinds_it_to_loca
     )
 
     imported_events = AuthStore(target_db).list_audit_events()
-    imported = next(event for event in imported_events if event["event_type"] == "principal_scoped_action")
+    imported = next(
+        event for event in imported_events
+        if event["event_type"] == "principal_scoped_action"
+    )
     assert imported["principal_id"] == OWNER_PRINCIPAL_ID
