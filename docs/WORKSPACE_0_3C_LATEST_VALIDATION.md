@@ -215,3 +215,10 @@ Any failure must be fixed while the non-owner API gate remains closed. Passing t
 - Added a denied cross-workspace `finish_run` regression and corrected its run scope to use the initialized owner workspace: `634672e84572593b15d420701e8565f0c1cf502a` and `25028f63ab0a06c38474064c89cfad1fe2689243`.
 - Exact-head CI is pending for the corrected code and tests. No pass is claimed until the run for the final PR head completes.
 - PR #40 remains open/unmerged, PR #43 remains draft and stacked on #40, `main` is unchanged, non-owner `/v1/*` remains fail-closed, and loopback-only operation remains enforced.
+
+## Deterministic recovery lease fixture — 2026-12-15
+
+- Exact-head CI on `d6f49dc9c1e96d4866985632296468645083731f` completed with 426 passed / 1 failed. The remaining failure was isolated to the private-authorship recovery test: it assumed the app's production 60-second lease expired after 31 seconds. This is a test-clock/fixture mismatch, not evidence of a production isolation failure.
+- Updated the test to explicitly set its run lease expiry before invoking recovery, making the scenario deterministic: commit `cb7fa41f1c08ad5bdf181fa962ff415bb1d12b02`.
+- Exact-head CI for this correction is pending. Earlier lint and workspace JavaScript syntax checks passed; no overall CI pass is claimed.
+- PR #40 remains open/unmerged; `main` remains unchanged; PR #43 remains draft and stacked on PR #40.
