@@ -295,7 +295,6 @@ class DocumentStore:
             sql = """SELECT id, filename, media_type, content_hash, character_count,
                             chunk_count, status, created_at FROM documents WHERE id = ?"""
             params: list[object] = [document_id]
-            workspace_id
             sql += " AND workspace_id = ?"
             params.append(workspace_id)
             has_authorship = connection.execute(
@@ -318,7 +317,6 @@ class DocumentStore:
                                   c.content_hash, c.content
                            FROM document_chunks c WHERE c.document_id = ?"""
             chunk_params: list[object] = [document_id]
-            workspace_id
             chunk_sql += " AND c.workspace_id = ?"
             chunk_params.append(workspace_id)
             if has_authorship:
@@ -340,7 +338,6 @@ class DocumentStore:
                                  parser_version, page_count, source_locators_json
                           FROM document_sources WHERE document_id = ?"""
             source_params: list[object] = [document_id]
-            workspace_id
             source_sql += " AND workspace_id = ?"
             source_params.append(workspace_id)
             if has_authorship:
@@ -427,7 +424,6 @@ class DocumentStore:
             connection.execute("BEGIN IMMEDIATE")
             exists_sql = "SELECT workspace_id FROM documents WHERE id = ?"
             exists_params: list[object] = [document_id]
-            workspace_id
             exists_sql += " AND workspace_id = ?"
             exists_params.append(workspace_id)
             has_authorship = connection.execute(
@@ -755,7 +751,6 @@ class DocumentStore:
                              c.content AS excerpt
                       FROM document_chunks c JOIN documents d ON d.id = c.document_id"""
             params: list[object] = []
-            workspace_id
             sql += " WHERE d.workspace_id = ? AND c.workspace_id = ?"
             params.extend((workspace_id, workspace_id))
             has_authorship = connection.execute(
