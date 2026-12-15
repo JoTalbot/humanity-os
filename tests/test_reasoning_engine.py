@@ -700,3 +700,35 @@ def test_reasoning_omits_incoming_directed_relations_without_their_source_claim(
         and edge["target_claim_id"] in included_claim_ids
         for edge in body["relations"]
     )
+
+
+
+def test_reasoning_routes_reject_missing_principal_before_store_access(tmp_path):
+    database = tmp_path / "reasoning-missing-principal.sqlite3"
+    app = create_app(str(database))
+    client = TestClient(app)
+
+    run_payload = {
+        "query": "Must not create an unscoped reasoning run",
+        "root_claim_id": "not-a-real-claim",
+    }
+    comparison_payload = {
+        "query": "Must not compare unscoped claims",
+        "root_claim_ids": ["missing-claim-a", "missing-claim-b"],
+    }
+
+    responses = [
+        client.post("/v1/reasoning/runs", json=run_payload),
+        client.post("/v1/reasoning/compare", json=comparison_payload),
+        client.get("/v1/reasoning/runs/not-a-real-run"),
+    ]
+
+    assert [response.status_code for response in responses] == [401] * 3
+    assert all(
+        response.json() == {"detail": "Authentication required"}
+        for response in responses
+    )
+    with sqlite3.connect(database) as connection:
+        assert connection.execute(
+            "SELECT COUNT(*) FROM reasoning_runs"
+        ).fetchone()[0] == 0
