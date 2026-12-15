@@ -2,6 +2,7 @@ import sqlite3
 from datetime import UTC, datetime, timedelta
 
 from humanity_os.agent_runtime import AgentRuntimeStore
+from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID
 
 
 def test_request_scoped_lease_recovery_does_not_mutate_other_workspaces(tmp_path):
@@ -112,7 +113,8 @@ def test_store_startup_recovery_is_limited_to_legacy_owner_workspace(tmp_path):
 
     assert statuses[owner_run] == "failed"
     assert statuses[foreign_run] == "running"
-    assert recovery_events == [(recovery_events[0][0], OWNER_WORKSPACE_ID)]
+    assert len(recovery_events) == 1
+    assert recovery_events[0][1] == OWNER_WORKSPACE_ID
     # Recovery is a system operation, but its event inherits the initiating
     # principal's private visibility rather than becoming workspace-visible.
     assert recovery_authorship == ("human", OWNER_PRINCIPAL_ID, "personal_private")
