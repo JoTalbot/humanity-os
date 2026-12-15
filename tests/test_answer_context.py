@@ -250,3 +250,65 @@ def test_answer_context_filters_private_documents_by_initiating_principal(tmp_pa
     assert owner_check.checks[0].status == "verified"
     assert other_check.checks[0].status == "unverified"
     assert other_check.checks[0].reason == "source_mismatch"
+
+
+def test_answer_context_and_citations_do_not_expose_private_documents_to_admin(tmp_path):
+    import sqlite3
+
+    from humanity_os.citation_verification import (
+        CitationValidationRequest,
+        CitationValidator,
+    )
+    from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID
+
+    database = tmp_path / "answer-context-admin-private.sqlite3"
+    app = create_app(str(database))
+    store = app.state.document_store
+    private_document = store.create(
+        "owner-private-admin.txt",
+        "Xenon private evidence belongs only to its author.",
+        workspace_id=OWNER_WORKSPACE_ID,
+        actor_id=OWNER_PRINCIPAL_ID,
+    )
+    admin_principal = "principal:answer-context-admin-not-author"
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO principals(id, kind, display_name, status, created_at)
+               VALUES (?, 'human', 'Workspace Admin', 'active', '2026-12-15T00:00:00+00:00')""",
+            (admin_principal,),
+        )
+        connection.execute(
+            """INSERT INTO workspace_memberships(
+                   id, workspace_id, principal_id, role, status, created_at
+               ) VALUES (
+                   'membership:answer-context-admin-not-author', ?, ?, 'admin', 'active',
+                   '2026-12-15T00:00:00+00:00'
+               )""",
+            (OWNER_WORKSPACE_ID, admin_principal),
+        )
+
+    builder = AnswerContextBuilder(store)
+    request = AnswerContextRequest(query="xenon private evidence")
+    owner_context = builder.build(
+        request, workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID
+    )
+    admin_context = builder.build(
+        request, workspace_id=OWNER_WORKSPACE_ID, principal_id=admin_principal
+    )
+
+    assert [source.document_id for source in owner_context.sources] == [private_document["id"]]
+    assert admin_context.sources == []
+    assert admin_context.context_characters == 0
+
+    source = owner_context.sources[0]
+    validation = CitationValidator(store).validate(
+        CitationValidationRequest(
+            answer=f"Private evidence [{source.citation_id}]",
+            manifest_sha256=owner_context.manifest_sha256,
+            sources=[source],
+        ),
+        workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=admin_principal,
+    )
+    assert validation.checks[0].status == "unverified"
+    assert validation.checks[0].reason == "source_mismatch"
