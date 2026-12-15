@@ -1063,8 +1063,26 @@ def test_private_document_authorship_is_enforced_by_search_and_context(tmp_path)
         "shared-research.md",
         "ORCHID-NEBULA shared project evidence and public retrieval phrase.",
         workspace_id=OWNER_WORKSPACE_ID,
-        actor_id=None,
+        actor_id=OWNER_PRINCIPAL_ID,
     )
+    # DocumentStore.create defaults authorship to personal_private. Promote this
+    # fixture to workspace visibility so every workspace principal can retrieve it.
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """UPDATE resource_authorship
+               SET visibility = 'workspace'
+               WHERE resource_type = 'documents' AND resource_id = ?""",
+            (shared_doc["id"],),
+        )
+        connection.execute(
+            """UPDATE resource_authorship
+               SET visibility = 'workspace'
+               WHERE resource_type = 'document_chunks'
+                 AND resource_id IN (
+                     SELECT id FROM document_chunks WHERE document_id = ?
+                 )""",
+            (shared_doc["id"],),
+        )
 
     for principal_id in (OWNER_PRINCIPAL_ID, "principal:unrelated-member"):
         results = store.search(
