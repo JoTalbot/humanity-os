@@ -353,6 +353,12 @@ def create_app(
         )
         request.state.workspace_context = workspace_context
 
+        if request.url.path.startswith("/v1/") and workspace_context is None:
+            return JSONResponse(
+                status_code=403,
+                content={"detail": "An active workspace context is required"},
+            )
+
         # The current storage adapters still contain legacy owner-wide query paths.
         # Until every adapter applies workspace and author filters, fail closed for
         # non-owner principals rather than exposing personal-private owner records.
