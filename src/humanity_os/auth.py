@@ -65,7 +65,8 @@ class AuthStore:
                     occurred_at TEXT NOT NULL,
                     event_type TEXT NOT NULL,
                     subject TEXT,
-                    workspace_id TEXT NOT NULL DEFAULT 'workspace:local-owner'
+                    workspace_id TEXT NOT NULL DEFAULT 'workspace:local-owner',
+                    principal_id TEXT
                 )"""
             )
             audit_columns = {
@@ -79,6 +80,10 @@ class AuthStore:
                 connection.execute(
                     """ALTER TABLE auth_audit_events ADD COLUMN workspace_id TEXT NOT NULL
                        DEFAULT 'workspace:local-owner'"""
+                )
+            if "principal_id" not in audit_columns:
+                connection.execute(
+                    "ALTER TABLE auth_audit_events ADD COLUMN principal_id TEXT"
                 )
             connection.execute(
                 "CREATE INDEX IF NOT EXISTS idx_auth_audit_events_time ON auth_audit_events(occurred_at DESC)"
@@ -105,6 +110,7 @@ class AuthStore:
         subject: str | None = None,
         *,
         workspace_id: str | None = OWNER_WORKSPACE_ID,
+        principal_id: str | None = None,
     ) -> None:
         if not event_type or len(event_type) > 64:
             raise ValueError("Audit event type must contain 1 to 64 characters")
@@ -115,9 +121,9 @@ class AuthStore:
         with self._connect() as connection:
             connection.execute(
                 """INSERT INTO auth_audit_events(
-                       occurred_at, event_type, subject, workspace_id
-                   ) VALUES (?, ?, ?, ?)""",
-                (datetime.now(UTC).isoformat(), event_type, subject, workspace_id),
+                       occurred_at, event_type, subject, workspace_id, principal_id
+                   ) VALUES (?, ?, ?, ?, ?)""",
+                (datetime.now(UTC).isoformat(), event_type, subject, workspace_id, principal_id),
             )
 
     def list_audit_events(
@@ -142,7 +148,7 @@ class AuthStore:
             if workspace_id is not None and "workspace_id" in columns:
                 clauses.append("workspace_id = ?")
                 params.append(workspace_id)
-            sql = "SELECT id, occurred_at, event_type, subject FROM auth_audit_events"
+            sql = "SELECT id, occurred_at, event_type, subject, principal_id FROM auth_audit_events"
             if clauses:
                 sql += " WHERE " + " AND ".join(clauses)
             sql += " ORDER BY id DESC LIMIT ?"

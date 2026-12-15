@@ -1888,10 +1888,12 @@ def test_auth_audit_events_are_scoped_to_explicitly_selected_workspace(tmp_path)
 
     auth = app.state.auth_store
     auth.record_audit_event(
-        "owner_workspace_event", "owner", workspace_id=OWNER_WORKSPACE_ID
+        "owner_workspace_event", "owner", workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=OWNER_PRINCIPAL_ID,
     )
     auth.record_audit_event(
-        "second_workspace_event", "second", workspace_id="workspace:second"
+        "second_workspace_event", "second", workspace_id="workspace:second",
+        principal_id=OWNER_PRINCIPAL_ID,
     )
     owner, _ = _session_client(app, OWNER_PRINCIPAL_ID)
 
@@ -1906,10 +1908,12 @@ def test_auth_audit_events_are_scoped_to_explicitly_selected_workspace(tmp_path)
     assert [event["event_type"] for event in owner_events.json()["items"]] == [
         "owner_workspace_event"
     ]
+    assert owner_events.json()["items"][0]["principal_id"] == OWNER_PRINCIPAL_ID
     assert second_events.status_code == 200
     assert [event["event_type"] for event in second_events.json()["items"]] == [
         "second_workspace_event"
     ]
+    assert second_events.json()["items"][0]["principal_id"] == OWNER_PRINCIPAL_ID
 
     unknown = owner.get(
         "/auth/events", headers={"X-Humanity-Workspace": "workspace:unknown"}
