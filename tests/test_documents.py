@@ -802,6 +802,30 @@ def test_document_search_context_and_source_reads_are_workspace_scoped(tmp_path)
     ) is True
     assert store.verify_source(source, workspace_id=OWNER_WORKSPACE_ID) is False
 
+    # Deletion must use the same workspace predicate as reads. A known foreign
+    # document ID must not let an owner-scope or unknown-scope call mutate it.
+    assert store.delete(
+        document["id"], workspace_id=OWNER_WORKSPACE_ID,
+        actor_id=OWNER_PRINCIPAL_ID,
+    ) is False
+    assert store.delete(
+        document["id"], workspace_id=None, actor_id=OWNER_PRINCIPAL_ID,
+    ) is False
+    assert store.delete(
+        document["id"], workspace_id="workspace:unknown",
+        actor_id=OWNER_PRINCIPAL_ID,
+    ) is False
+    assert store.get(
+        document["id"], workspace_id="workspace:documents-second",
+    ) is not None
+    assert store.delete(
+        document["id"], workspace_id="workspace:documents-second",
+        actor_id=OWNER_PRINCIPAL_ID,
+    ) is True
+    assert store.get(
+        document["id"], workspace_id="workspace:documents-second",
+    ) is None
+
 
 def test_document_reads_and_original_source_are_personal_private_to_the_author(tmp_path):
     import base64
