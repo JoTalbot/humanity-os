@@ -234,3 +234,29 @@ def test_audit_principal_column_is_added_to_existing_workspace_audit_table(tmp_p
     )
     events = auth.list_audit_events(workspace_id="workspace:private")
     assert [event["principal_id"] for event in events] == ["principal:migrated", None]
+
+
+def test_session_creation_audit_event_records_principal_id(tmp_path):
+    database = tmp_path / "session-audit-principal.sqlite3"
+    auth = AuthStore(database)
+    auth.create_session("principal:owner")
+
+    events = auth.list_audit_events()
+    session_events = [event for event in events if event["event_type"] == "session_created"]
+    assert len(session_events) == 1
+    assert session_events[0]["subject"] == "principal:owner"
+    assert session_events[0]["principal_id"] == "principal:owner"
+
+
+def test_session_revocation_audit_event_records_principal_id(tmp_path):
+    database = tmp_path / "session-revoke-audit-principal.sqlite3"
+    auth = AuthStore(database)
+    current_token, _ = auth.create_session("principal:owner")
+    auth.create_session("principal:owner")
+
+    revoked = auth.revoke_other_sessions(current_token, principal_id="principal:owner")
+    assert revoked == 1
+    events = auth.list_audit_events()
+    revoke_events = [event for event in events if event["event_type"] == "other_sessions_revoked"]
+    assert len(revoke_events) == 1
+    assert revoke_events[0]["principal_id"] == "principal:owner"
