@@ -106,3 +106,63 @@ def test_issued_session_rechecks_membership_status_and_workspace_selection(tmp_p
         headers={"X-Humanity-Workspace": "workspace:session-check-second"},
     )
     assert revoked.status_code == 403
+
+
+
+def test_issued_session_is_denied_immediately_when_principal_is_suspended(tmp_path):
+    database = tmp_path / "issued-session-principal-status.sqlite3"
+    app = create_app(str(database))
+    principal_id = "principal:session-principal-status"
+    workspace_id = "workspace:session-principal-status"
+
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO principals(id, kind, display_name, status, created_at)
+               VALUES (?, 'human', 'Suspended Session Member', 'active',
+                       '2026-12-15T00:00:00+00:00')""",
+            (principal_id,),
+        )
+        connection.execute(
+            """INSERT INTO workspaces(
+                   id, slug, name, kind, privacy_mode, created_by_principal_id, created_at
+               ) VALUES (?, 'session-principal-status', 'Session Principal Status',
+                         'personal', 'private', ?, '2026-12-15T00:00:00+00:00')""",
+            (workspace_id, OWNER_PRINCIPAL_ID),
+        )
+        connection.execute(
+            """INSERT INTO workspace_memberships(
+                   id, workspace_id, principal_id, role, status, created_at
+               ) VALUES ('membership:session-principal-status', ?, ?, 'editor',
+                         'active', '2026-12-15T00:00:00+00:00')""",
+            (workspace_id, principal_id),
+        )
+
+    async def workspace_context(request: Request):
+        return {"principal_id": request.state.principal_id}
+
+    app.add_api_route("/test/session-principal-status", workspace_context, methods=["GET"])
+    client = TestClient(app, client=("127.0.0.1", 50000))
+    token, _ = app.state.auth_store.create_session(principal_id)
+    client.cookies.set("humanity_session", token)
+
+    assert client.get("/test/session-principal-status").status_code == 200
+
+    # Principal suspension must invalidate an already-issued session immediately,
+    # even while the workspace membership itself remains active.
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            "UPDATE principals SET status = 'suspended' WHERE id = ?",
+            (principal_id,),
+        )
+    suspended = client.get("/test/session-principal-status")
+    assert suspended.status_code == 403
+
+    # Reactivation restores access through the same unexpired session, proving
+    # that the denial comes from live principal status rather than token expiry.
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            "UPDATE principals SET status = 'active' WHERE id = ?",
+            (principal_id,),
+        )
+    reactivated = client.get("/test/session-principal-status")
+    assert reactivated.status_code == 200
