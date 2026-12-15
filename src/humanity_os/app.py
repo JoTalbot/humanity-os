@@ -499,7 +499,7 @@ def create_app(
         return {"items": auth.list_audit_events(
             limit=limit,
             before_id=before_id,
-            workspace_id=request.state.workspace_id or OWNER_WORKSPACE_ID,
+            workspace_id=request.state.workspace_id,
         )}
 
     @app.get("/auth/sessions")
@@ -947,8 +947,8 @@ def create_app(
         try:
             return memory.create_proposal(
                 **payload.model_dump(),
-                workspace_id=request.state.workspace_id or OWNER_WORKSPACE_ID,
-                actor_id=request.state.principal_id or OWNER_PRINCIPAL_ID,
+                workspace_id=request.state.workspace_id,
+                actor_id=request.state.principal_id,
                 actor_kind="human",
             )
         except LookupError as exc:
@@ -1081,6 +1081,8 @@ def create_app(
 
     @app.post("/v1/documents", status_code=201)
     def create_document(payload: DocumentCreate, request: Request) -> dict:
+        if request.state.principal_id is None or request.state.workspace_id is None:
+            raise HTTPException(status_code=401, detail="Authentication required")
         try:
             return documents.create(
                 payload.filename, payload.content,
@@ -1096,6 +1098,8 @@ def create_app(
         filename: Annotated[str, Query(min_length=1, max_length=255)],
         ocr: Annotated[bool, Query()] = False,
     ) -> dict:
+        if request.state.principal_id is None or request.state.workspace_id is None:
+            raise HTTPException(status_code=401, detail="Authentication required")
         declared_type = request.headers.get("content-type", "").split(";", 1)[0].strip().lower()
         body: list[bytes] = []
         total = 0
@@ -1120,12 +1124,16 @@ def create_app(
         request: Request,
         limit: Annotated[int, Query(ge=1, le=100)] = 50,
     ) -> dict[str, list[dict]]:
+        if request.state.principal_id is None or request.state.workspace_id is None:
+            raise HTTPException(status_code=401, detail="Authentication required")
         return {"items": documents.list(
             limit=limit, workspace_id=request.state.workspace_id or OWNER_WORKSPACE_ID,
         )}
 
     @app.get("/v1/documents/{document_id}")
     def get_document(document_id: str, request: Request) -> dict:
+        if request.state.principal_id is None or request.state.workspace_id is None:
+            raise HTTPException(status_code=401, detail="Authentication required")
         result = documents.get(
             document_id, workspace_id=request.state.workspace_id or OWNER_WORKSPACE_ID,
         )
@@ -1135,6 +1143,8 @@ def create_app(
 
     @app.get("/v1/documents/{document_id}/source")
     def get_document_source(document_id: str, request: Request) -> Response:
+        if request.state.principal_id is None or request.state.workspace_id is None:
+            raise HTTPException(status_code=401, detail="Authentication required")
         try:
             source = documents.get_source_file(
                 document_id, workspace_id=request.state.workspace_id or OWNER_WORKSPACE_ID,
@@ -1160,14 +1170,16 @@ def create_app(
         document_id: str, request: Request,
         detach_memory_sources: Annotated[bool, Query()] = False,
     ) -> Response:
+        if request.state.principal_id is None or request.state.workspace_id is None:
+            raise HTTPException(status_code=401, detail="Authentication required")
         try:
             deleted = documents.delete(
                 document_id,
                 detach_memory_sources=detach_memory_sources,
                 workspace_id=request.state.workspace_id or OWNER_WORKSPACE_ID,
                 actor="owner" if request.state.auth_session_token else "system",
-                actor_id=request.state.principal_id if request.state.principal_id else None,
-                actor_kind="human" if request.state.principal_id else "system",
+                actor_id=request.state.principal_id,
+                actor_kind="human",
             )
         except ValueError as exc:
             raise HTTPException(status_code=409, detail=str(exc)) from exc
@@ -1177,6 +1189,8 @@ def create_app(
 
     @app.post("/v1/documents/search")
     def search_documents(payload: DocumentSearch, request: Request) -> dict[str, list[dict]]:
+        if request.state.principal_id is None or request.state.workspace_id is None:
+            raise HTTPException(status_code=401, detail="Authentication required")
         try:
             return {"items": documents.search(
                 payload.query, limit=payload.limit,
@@ -1187,6 +1201,8 @@ def create_app(
 
     @app.post("/v1/documents/context")
     def prepare_document_context(payload: DocumentContextRequest, request: Request) -> dict:
+        if request.state.principal_id is None or request.state.workspace_id is None:
+            raise HTTPException(status_code=401, detail="Authentication required")
         try:
             return documents.prepare_context(
                 payload.query,
@@ -1270,6 +1286,8 @@ def create_app(
     async def answer_from_documents(
         payload: DocumentAnswerRequest, request: Request
     ) -> dict:
+        if request.state.principal_id is None or request.state.workspace_id is None:
+            raise HTTPException(status_code=401, detail="Authentication required")
         try:
             return await answer_service.answer(
                 payload.query,
