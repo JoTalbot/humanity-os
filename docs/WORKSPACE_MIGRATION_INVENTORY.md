@@ -443,3 +443,11 @@ A review of the current test suite found that several import/export cells previo
 These are store/import-export acceptance cells, not proof that every export/import variant or every malformed payload combination is covered. Remaining work includes a systematic table-by-table adversarial payload matrix, route-level export/import authorization coverage, and complete cross-resource operation coverage. Keep non-owner `/v1/*` fail-closed.
 
 Exact-head validation: commit `04a7f078562345b85c2f8ac3465b4c74faac7fe7`, GitHub Actions run `49544938615`: 411 pytest tests passed; Ruff, JavaScript syntax, dependency audit, wheel/sdist verification, clean-wheel smoke tests, and automated axe browser audit completed successfully. One existing Starlette/httpx TestClient deprecation warning remains. The axe scan reports incomplete `aria-prohibited-attr` checks on Notes and Memory Review; this is not manual WCAG certification.
+
+
+## Document deletion workspace-boundary regression — 2026-12-15
+
+- Extended `test_document_search_context_and_source_reads_are_workspace_scoped` to exercise destructive operations against a known document ID in a second workspace.
+- Deletion with the owner workspace, explicit `workspace_id=None`, and an unknown workspace must return `False`; the document must remain readable in its actual workspace. Deletion scoped to the actual workspace succeeds and the document is then absent.
+- This closes one document-store destructive-operation scope cell. It does not establish the complete document operation matrix or authorize non-owner HTTP data access. Non-owner `/v1/*` remains fail-closed; loopback-only remains enforced.
+- Implementation commit: `fc69f3524551cce6a767e3cb3b35966d1dd9fce2`. Await exact-head CI before treating the new regression as validated.
