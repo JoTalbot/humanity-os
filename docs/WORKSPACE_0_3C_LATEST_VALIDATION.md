@@ -200,3 +200,10 @@ Any failure must be fixed while the non-owner API gate remains closed. Passing t
 - GitHub Actions [#49560838129](https://github.com/JoTalbot/humanity-os/actions/runs/49560838129) completed successfully: all 13 quality steps passed, **422 pytest tests passed with 1 existing Starlette/httpx TestClient deprecation warning**, Ruff and JavaScript syntax passed, dependency audit reported no known vulnerabilities, wheel/sdist build and verification passed, and the clean-environment packaged-app smoke test passed.
 - Automated axe-core WCAG 2.2 A/AA scan passed for login and all primary workspace tabs. aria-prohibited-attr remains an incomplete check on Notes and Memory Review; this is not manual WCAG 2.2 AA certification.
 - PR #40 remains open and unmerged. main is unchanged. Non-owner /v1/* access remains fail-closed, loopback-only remains enforced, and Issue #42 remains open.
+
+## Agent completion workspace-isolation regression — 2026-12-15
+
+- Added `test_finish_run_rejects_foreign_workspace_without_mutating_run_or_events` to `tests/test_agent_lease_workspace_scope.py`.
+- The regression attempts to finish a known run using a different workspace scope and asserts the run row and event count remain unchanged; the owning workspace can then finish the run normally and append its completion event.
+- Test commit: `634672e84572593b15d420701e8565f0c1cf502a`. Exact-head CI has not yet run on this change; no test pass is claimed.
+- Non-owner `/v1/*` remains fail-closed, loopback-only remains enforced, PR #40 remains open/unmerged, PR #43 remains draft and stacked on #40, and `main` is unchanged. Issue #42 remains open.
