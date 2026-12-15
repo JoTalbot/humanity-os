@@ -141,6 +141,7 @@ class MemoryStore:
         workspace_id: str = OWNER_WORKSPACE_ID,
         actor_id: str | None = OWNER_PRINCIPAL_ID,
         actor_kind: str = "human",
+        principal_id: str | None = OWNER_PRINCIPAL_ID,
     ) -> dict:
         """Create a pending proposal and attribute it to its actual initiator.
 
@@ -168,6 +169,7 @@ class MemoryStore:
                 source_chunk_id=source_chunk_id,
                 actor=actor,
                 workspace_id=workspace_id, actor_id=actor_id, actor_kind=actor_kind,
+                principal_id=principal_id,
             )
         with self._connect() as active_connection:
             return self._create_proposal(
@@ -194,6 +196,7 @@ class MemoryStore:
         workspace_id: str,
         actor_id: str | None,
         actor_kind: str,
+        principal_id: str | None,
     ) -> dict:
         proposal_id = str(uuid4())
         created_at = datetime.now(UTC).isoformat()
@@ -205,6 +208,44 @@ class MemoryStore:
             ).fetchone()
             if source is None:
                 raise LookupError("Source document chunk was not found")
+            authorship_registry = connection.execute(
+                "SELECT 1 FROM sqlite_master WHERE type = 'table' "
+                "AND name = 'resource_authorship'"
+            ).fetchone()
+            if authorship_registry is None:
+                if principal_id != OWNER_PRINCIPAL_ID:
+                    raise LookupError("Source document chunk was not found")
+            else:
+                visible_source = connection.execute(
+                    """SELECT 1
+                       FROM documents d
+                       JOIN document_chunks c
+                         ON c.document_id = d.id AND c.workspace_id = d.workspace_id
+                       WHERE d.id = ? AND c.id = ?
+                         AND d.workspace_id = ? AND c.workspace_id = ?
+                         AND EXISTS (
+                           SELECT 1 FROM resource_authorship a
+                           WHERE a.resource_type = 'documents'
+                             AND a.resource_id = d.id
+                             AND a.workspace_id = d.workspace_id
+                             AND (a.visibility != 'personal_private'
+                                  OR (a.actor_kind = 'human' AND a.actor_id = ?))
+                         )
+                         AND EXISTS (
+                           SELECT 1 FROM resource_authorship a
+                           WHERE a.resource_type = 'document_chunks'
+                             AND a.resource_id = c.id
+                             AND a.workspace_id = c.workspace_id
+                             AND (a.visibility != 'personal_private'
+                                  OR (a.actor_kind = 'human' AND a.actor_id = ?))
+                         )""",
+                    (
+                        source_document_id, source_chunk_id, workspace_id,
+                        workspace_id, principal_id, principal_id,
+                    ),
+                ).fetchone()
+                if visible_source is None:
+                    raise LookupError("Source document chunk was not found")
         connection.execute(
             """INSERT INTO memory_proposals(
                 id, title, content, rationale, source_document_id,
