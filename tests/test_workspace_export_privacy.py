@@ -231,6 +231,12 @@ def test_private_document_export_import_transfers_document_and_chunk_authorship(
         workspace_id=OWNER_WORKSPACE_ID,
         actor_id=source_author,
     )
+    with pytest.raises(PermissionError, match="personal-private"):
+        KnowledgeStore(source_db).export_workspace(
+            workspace_id=OWNER_WORKSPACE_ID,
+            principal_id=OWNER_PRINCIPAL_ID,
+        )
+
     export_path = tmp_path / "private-document-export.json"
     export_path.write_text(
         json.dumps(
