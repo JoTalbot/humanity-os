@@ -406,3 +406,8 @@ The latest CI attempt before the import-order correction (`49409579149`, head `c
 ## Claim relation isolation follow-up — 2026-12-14
 
 PR #40 now includes route-level regression coverage (`83fe26f44cb86fb6ed0812cb57c70080b2c66587`) requiring foreign claim relation history lookup and relation creation to return HTTP 404 after switching to another workspace. This closes two narrow negative-route cells only. The preceding CI run failed at Ruff lint before pytest; import ordering was corrected, and exact-head CI for the new regression remains pending. No production authorization behavior changed; non-owner `/v1/*` remains fail-closed.
+
+
+## Workspace-leading memory query indexes — 2026-12-15
+
+Schema migration 7 adds workspace-first composite indexes for memory proposals, approved memory items, and memory events. Regression coverage is in `tests/test_memory_workspace_indexes.py`, including an existing-database upgrade path. This improves workspace-bounded query ordering but does not change authorization or close Issue #42. Exact-head CI is pending; non-owner `/v1/*` remains fail-closed.

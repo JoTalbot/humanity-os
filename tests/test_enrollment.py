@@ -248,7 +248,7 @@ def test_full_application_applies_versioned_enrollment_migration(tmp_path):
                 "SELECT name FROM sqlite_master WHERE type = 'table'"
             )
         }
-    assert version == (6, "workspace_enrollment")
+    assert version == (8, "immutable_resource_workspace_ownership")
     assert {"principal_handles", "workspace_invitations"} <= tables
 
 
