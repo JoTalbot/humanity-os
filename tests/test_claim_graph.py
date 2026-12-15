@@ -275,6 +275,6 @@ def test_claim_graph_store_rejects_cross_workspace_parents_and_edges(tmp_path):
     assert owner_claim_ids == set()
     assert graph.list_claims(workspace_id="workspace:unknown") == []
 
-    owner_relation = graph.create_relation(relation)
+    graph.create_relation(relation)
     assert graph.list_relations(workspace_id=None) == []
     assert graph.list_relations(workspace_id="workspace:unknown") == []
