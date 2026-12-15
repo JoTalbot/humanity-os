@@ -220,3 +220,71 @@ def test_private_knowledge_decisions_preserve_source_authorship(tmp_path):
         workspace_id="workspace:unknown",
         principal_id=author_id,
     ) == []
+
+
+
+def test_non_owner_http_boundary_blocks_private_decisions_and_conflicts(tmp_path):
+    from fastapi.testclient import TestClient
+
+    database = tmp_path / "private-derived-http-boundary.sqlite3"
+    app = create_app(str(database))
+    store = app.state.knowledge_store
+    author_id = "principal:http-private-author"
+    other_id = "principal:http-other-member"
+    _add_private_author(database, author_id)
+    _add_private_author(database, other_id)
+
+    first = _private_record(
+        store, "knowledge:http-private-a", author_id, "HTTP private source A"
+    )
+    second = _private_record(
+        store, "knowledge:http-private-b", author_id, "HTTP private source B"
+    )
+    decision = store.create_decision(
+        __import__("humanity_os.models", fromlist=["DecisionRecord"]).DecisionRecord(
+            title="HTTP private decision",
+            question="Should the private source be retained?",
+            context="Private source context.",
+            alternatives=["retain", "defer"],
+            selected_option="retain",
+            rationale="Reviewed by its author.",
+            related_knowledge_ids=[first.id],
+            actor="owner",
+        ),
+        workspace_id=OWNER_WORKSPACE_ID,
+        actor_id=author_id,
+    )
+    conflict = store.create_conflict(
+        KnowledgeConflict(
+            record_a_id=first.id,
+            record_b_id=second.id,
+            reason="Private HTTP conflict.",
+        ),
+        workspace_id=OWNER_WORKSPACE_ID,
+        actor_id=author_id,
+    )
+
+    session_token, csrf_token = app.state.auth_store.create_session(other_id)
+    client = TestClient(app, client=("127.0.0.1", 50000))
+    client.cookies.set("humanity_session", session_token)
+
+    # The transitional non-owner /v1 gate must reject both collection and
+    # item reads before route handlers can disclose private-derived records.
+    assert client.get("/v1/decisions").status_code == 403
+    assert client.get(f"/v1/decisions/{decision.id}").status_code == 403
+    assert client.get("/v1/conflicts").status_code == 403
+
+    # It must also reject a mutation before a private conflict can be changed.
+    response = client.post(
+        f"/v1/conflicts/{conflict.id}/decision",
+        json={"status": "dismissed", "resolution_note": "Unauthorized attempt"},
+        headers={"X-CSRF-Token": csrf_token},
+    )
+    assert response.status_code == 403
+
+    with sqlite3.connect(database) as connection:
+        status = connection.execute(
+            "SELECT status FROM knowledge_conflicts WHERE id = ?",
+            (conflict.id,),
+        ).fetchone()[0]
+    assert status == "pending_review"
