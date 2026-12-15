@@ -1,7 +1,7 @@
 import sqlite3
 
-import pytest
 from fastapi.testclient import TestClient
+import pytest
 
 from humanity_os.app import create_app
 from humanity_os.models import KnowledgeRecord
@@ -70,6 +70,7 @@ def test_workspace_export_allows_private_records_to_their_author(tmp_path):
 
     exported_ids = {row["id"] for row in exported["tables"]["knowledge"]}
     assert record.id in exported_ids
+
 
 def test_workspace_export_combines_workspace_and_private_author_filters(tmp_path):
     database = tmp_path / "workspace-export-combined-scope.sqlite3"
