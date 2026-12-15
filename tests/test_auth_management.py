@@ -435,6 +435,7 @@ def test_setting_owner_password_does_not_revoke_another_principals_session(tmp_p
     assert auth.validate_session(peer_token) is True
     assert auth.verify_owner_password(NEW_PASSWORD) is True
 
+
 def test_revoking_other_sessions_does_not_revoke_another_principals_sessions(tmp_path):
     database = tmp_path / "revoke-other-principal-sessions.sqlite3"
     auth = AuthStore(database)
