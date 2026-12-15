@@ -968,3 +968,118 @@ def test_claim_graph_hides_private_knowledge_from_non_author_within_workspace(tm
     assert graph.list_relations(
         principal_id="principal:other-human"
     ) == []
+
+
+
+def test_nested_relationship_updates_cannot_retarget_foreign_workspace_objects(tmp_path):
+    database = tmp_path / "workspace-nested-update-guards.sqlite3"
+    app = create_app(str(database))
+    now = "2026-12-15T00:00:00+00:00"
+
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO workspaces(
+                   id, slug, name, kind, privacy_mode, created_by_principal_id, created_at
+               ) VALUES (
+                   'workspace:nested-other', 'nested-other', 'Nested other',
+                   'shared', 'workspace', ?, ?
+               )""",
+            (OWNER_PRINCIPAL_ID, now),
+        )
+
+    knowledge = app.state.knowledge_store
+    owner_source = KnowledgeRecord(
+        kind="claim", title="Owner source", content="Owner source for nested update test"
+    )
+    owner_target = KnowledgeRecord(
+        kind="claim", title="Owner target", content="Owner target for nested update test"
+    )
+    foreign_source = KnowledgeRecord(
+        kind="claim", title="Foreign source", content="Foreign source for nested update test"
+    )
+    foreign_target = KnowledgeRecord(
+        kind="claim", title="Foreign target", content="Foreign target for nested update test"
+    )
+    knowledge.create(owner_source)
+    knowledge.create(owner_target)
+    knowledge.create(foreign_source, workspace_id="workspace:nested-other")
+    knowledge.create(foreign_target, workspace_id="workspace:nested-other")
+
+    graph = app.state.claim_graph_store
+    owner_claim = graph.create_claim(
+        ClaimNode(
+            knowledge_id=owner_source.id,
+            statement="Owner claim",
+            actor="owner",
+        )
+    )
+    owner_target_claim = graph.create_claim(
+        ClaimNode(
+            knowledge_id=owner_target.id,
+            statement="Owner target claim",
+            actor="owner",
+        )
+    )
+    foreign_claim = graph.create_claim(
+        ClaimNode(
+            knowledge_id=foreign_source.id,
+            statement="Foreign claim",
+            actor="owner",
+        ),
+        workspace_id="workspace:nested-other",
+    )
+    foreign_target_claim = graph.create_claim(
+        ClaimNode(
+            knowledge_id=foreign_target.id,
+            statement="Foreign target claim",
+            actor="owner",
+        ),
+        workspace_id="workspace:nested-other",
+    )
+    relation = graph.create_relation(
+        ClaimRelation(
+            source_claim_id=owner_claim.id,
+            target_claim_id=owner_target_claim.id,
+            relation="supports",
+            rationale="Same-workspace relation before attempted retarget",
+            actor="owner",
+        )
+    )
+
+    documents = app.state.document_store
+    owner_document = documents.create("owner-nested.txt", "owner document")
+    foreign_document = documents.create(
+        "foreign-nested.txt",
+        "foreign document",
+        workspace_id="workspace:nested-other",
+    )
+    owner_chunk_id = owner_document["chunks"][0]["id"]
+
+    with sqlite3.connect(database) as connection:
+        with pytest.raises(
+            sqlite3.IntegrityError, match="cross-workspace relationship denied"
+        ):
+            connection.execute(
+                "UPDATE claim_relations SET target_claim_id = ? WHERE id = ?",
+                (foreign_claim.id, relation.id),
+            )
+        with pytest.raises(
+            sqlite3.IntegrityError, match="cross-workspace relationship denied"
+        ):
+            connection.execute(
+                "UPDATE document_chunks SET document_id = ? WHERE id = ?",
+                (foreign_document["id"], owner_chunk_id),
+            )
+
+        persisted_relation = connection.execute(
+            "SELECT target_claim_id FROM claim_relations WHERE id = ?",
+            (relation.id,),
+        ).fetchone()[0]
+        persisted_document_id = connection.execute(
+            "SELECT document_id FROM document_chunks WHERE id = ?",
+            (owner_chunk_id,),
+        ).fetchone()[0]
+
+    assert persisted_relation == owner_target_claim.id
+    assert persisted_document_id == owner_document["id"]
+    assert foreign_target_claim.id != owner_target_claim.id
