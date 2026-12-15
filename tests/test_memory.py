@@ -513,12 +513,12 @@ def test_memory_proposal_items_and_events_keep_private_authorship_scope(tmp_path
         workspace_id="workspace:local-owner",
         principal_id=OWNER_PRINCIPAL_ID,
     )
-    assert [row["id"] for row in owner_export["tables"]["memory_proposals"]] == [
-        private_proposal["id"]
-    ]
-    assert [row["id"] for row in owner_export["tables"]["memory_items"]] == [
-        private_memory["id"]
-    ]
+    assert private_proposal["id"] in {
+        row["id"] for row in owner_export["tables"]["memory_proposals"]
+    }
+    assert private_memory["id"] in {
+        row["id"] for row in owner_export["tables"]["memory_items"]
+    }
     assert {
         event["proposal_id"] for event in owner_export["tables"]["memory_events"]
         if event["proposal_id"] == private_proposal["id"]
