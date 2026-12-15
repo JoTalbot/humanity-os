@@ -311,8 +311,15 @@ def create_app(
             auth.resolve_session_principal(session_token) if session_token else None
         )
         session_valid = session_principal_id is not None
+        local_unauthenticated_owner = (
+            not session_valid
+            and not bearer_valid
+            and allow_unauthenticated_local
+            and not token
+            and not auth.has_owner()
+        )
         principal_id = session_principal_id or (
-            OWNER_PRINCIPAL_ID if bearer_valid else None
+            OWNER_PRINCIPAL_ID if bearer_valid or local_unauthenticated_owner else None
         )
         workspace_context = None
         if principal_id is not None:
@@ -320,7 +327,7 @@ def create_app(
                 workspace_context = workspace_authorizer.resolve_workspace(
                     principal_id,
                     OWNER_WORKSPACE_ID
-                    if bearer_valid and not session_valid
+                    if (bearer_valid and not session_valid) or local_unauthenticated_owner
                     else request.headers.get("x-humanity-workspace"),
                 )
             except WorkspaceSelectionRequired as exc:
