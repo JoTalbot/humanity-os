@@ -1091,3 +1091,53 @@ def test_private_document_authorship_is_enforced_by_search_and_context(tmp_path)
         principal_id=author_id,
     )
     assert private_doc["id"] in {item["document_id"] for item in author_packet["passages"]}
+
+def test_private_document_citation_verification_is_principal_scoped(tmp_path):
+    from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID
+
+    database = tmp_path / "private-citation-verification.sqlite3"
+    create_app(str(database), allow_unauthenticated_local=True)
+    author_id = "principal:private-citation-author"
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO principals(id, kind, display_name, status, created_at)
+               VALUES (?, 'human', 'Private Citation Author', 'active', '2026-12-15T00:00:00+00:00')""",
+            (author_id,),
+        )
+        connection.execute(
+            """INSERT INTO workspace_memberships(
+                   id, workspace_id, principal_id, role, status, created_at
+               ) VALUES (?, ?, ?, 'editor', 'active', '2026-12-15T00:00:00+00:00')""",
+            ("membership:" + author_id, OWNER_WORKSPACE_ID, author_id),
+        )
+
+    store = DocumentStore(database)
+    created = store.create(
+        "private-citation.md",
+        "CITATION-BOUNDARY confidential source passage for citation verification.",
+        workspace_id=OWNER_WORKSPACE_ID,
+        actor_id=author_id,
+    )
+    author_packet = store.prepare_context(
+        "CITATION-BOUNDARY",
+        workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=author_id,
+    )
+    assert len(author_packet["passages"]) == 1
+    source = author_packet["passages"][0]
+
+    # A citation copied from the author's packet cannot be verified by the
+    # workspace owner or another principal after crossing the trust boundary.
+    assert source["document_id"] == created["id"]
+    assert store.verify_source(
+        source, workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID
+    ) is False
+    assert store.verify_source(
+        source, workspace_id=OWNER_WORKSPACE_ID, principal_id="principal:unrelated"
+    ) is False
+    assert store.verify_source(
+        source, workspace_id=OWNER_WORKSPACE_ID, principal_id=author_id
+    ) is True
+    assert store.verify_source(
+        source, workspace_id=None, principal_id=author_id
+    ) is False
