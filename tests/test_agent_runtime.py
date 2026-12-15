@@ -1085,5 +1085,9 @@ def test_agent_run_listing_rejects_explicitly_unscoped_workspace(tmp_path):
     store = AgentRuntimeStore(tmp_path / "unscoped-runs.sqlite3")
     store.start_run("researcher", "documents.search", "d" * 64)
 
+    run = store.start_run("researcher", "documents.search", "d" * 64)
+
     assert store.list_runs(workspace_id=None) == []
+    assert store.list_events(run_id=run, workspace_id=None) == []
     assert len(store.list_runs()) == 1
+    assert len(store.list_events(run_id=run)) == 0
