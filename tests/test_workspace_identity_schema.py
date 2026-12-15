@@ -564,14 +564,14 @@ def test_domain_store_reads_default_to_owner_workspace(tmp_path):
     knowledge.create(owner_record)
     knowledge.create(second_record, workspace_id="workspace:second")
     assert knowledge.get(second_record.id, workspace_id=None) is None
-    assert [item.id for item in knowledge.list(workspace_id=None)] == [owner_record.id]
+    assert knowledge.list(workspace_id=None) == []
     assert knowledge.list_revisions(second_record.id, workspace_id=None) == []
     assert knowledge.update(
         second_record.model_copy(update={"title": "Must not update"}),
         workspace_id=None,
     ) is None
     assert knowledge.delete(second_record.id, workspace_id=None) is False
-    assert [item.id for item in knowledge.export_all(workspace_id=None)] == [owner_record.id]
+    assert knowledge.export_all(workspace_id=None) == []
     # Explicitly missing identity must fail closed for personal-private records.
     assert knowledge.get(owner_record.id, workspace_id=None, principal_id=None) is None
     assert knowledge.list(workspace_id=None, principal_id=None) == []
@@ -611,7 +611,7 @@ def test_domain_store_reads_default_to_owner_workspace(tmp_path):
     )
 
     assert [item["id"] for item in documents.list()] == [owner_document["id"]]
-    assert [item["id"] for item in documents.list(workspace_id=None)] == [owner_document["id"]]
+    assert documents.list(workspace_id=None) == []
     assert documents.get(second_document["id"]) is None
     assert documents.get(second_document["id"], workspace_id=None) is None
     assert documents.get_source_file(second_document["id"]) is None
@@ -664,7 +664,7 @@ def test_domain_store_reads_default_to_owner_workspace(tmp_path):
     assert memories.get_proposal(second_proposal["id"]) is None
     assert memories.get_proposal(second_proposal["id"], workspace_id=None) is None
     assert [item["id"] for item in memories.list_proposals()] == [owner_proposal["id"]]
-    assert [item["id"] for item in memories.list_proposals(workspace_id=None)] == [owner_proposal["id"]]
+    assert memories.list_proposals(workspace_id=None) == []
     assert memories.get_memory(second_memory["id"]) is None
     assert memories.get_memory(second_memory["id"], workspace_id=None) is None
     assert memories.list_memories() == []
@@ -690,7 +690,7 @@ def test_domain_store_reads_default_to_owner_workspace(tmp_path):
     assert second_page_two["items"][0]["workspace_id"] == "workspace:second"
     assert second_page_two["items"][0]["id"] != second_page_one["items"][0]["id"]
     owner_page = memories.list_proposals_page(limit=10, workspace_id=None)
-    assert all(item["workspace_id"] == OWNER_WORKSPACE_ID for item in owner_page["items"])
+    assert owner_page["items"] == []
     assert memories.get_memory(
         second_memory_extra["id"], workspace_id="workspace:second"
     )["id"] == second_memory_extra["id"]
@@ -708,10 +708,7 @@ def test_domain_store_reads_default_to_owner_workspace(tmp_path):
     assert memory_page_two["items"][0]["workspace_id"] == "workspace:second"
     assert memory_page_two["items"][0]["id"] != memory_page_one["items"][0]["id"]
     owner_memory_page = memories.list_memories_page(limit=10, workspace_id=None)
-    assert all(
-        item["workspace_id"] == OWNER_WORKSPACE_ID
-        for item in owner_memory_page["items"]
-    )
+    assert owner_memory_page["items"] == []
 
     runtime = AgentRuntimeStore(database)
     owner_run = runtime.start_run("research", "knowledge.search", "owner-digest")
@@ -720,7 +717,7 @@ def test_domain_store_reads_default_to_owner_workspace(tmp_path):
         workspace_id="workspace:second",
     )
     assert [item["id"] for item in runtime.list_runs()] == [owner_run]
-    assert [item["id"] for item in runtime.list_runs(workspace_id=None)] == [owner_run]
+    assert runtime.list_runs(workspace_id=None) == []
     assert runtime.list_events(run_id=second_run) == []
     assert runtime.list_events(run_id=second_run, workspace_id=None) == []
     assert runtime.list_events(
@@ -729,7 +726,7 @@ def test_domain_store_reads_default_to_owner_workspace(tmp_path):
 
 
 
-def test_remaining_domain_stores_default_and_none_scope_to_owner_workspace(tmp_path):
+def test_remaining_domain_stores_fail_closed_on_explicit_null_workspace(tmp_path):
     database = tmp_path / "remaining-domain-store-scope.sqlite3"
     app = create_app(str(database))
     with sqlite3.connect(database) as connection:
@@ -802,13 +799,9 @@ def test_remaining_domain_stores_default_and_none_scope_to_owner_workspace(tmp_p
     assert {item.id for item in graph.list_claims()} == {
         owner_claim_a.id, owner_claim_b.id
     }
-    assert {item.id for item in graph.list_claims(workspace_id=None)} == {
-        owner_claim_a.id, owner_claim_b.id
-    }
+    assert graph.list_claims(workspace_id=None) == []
     assert [item.id for item in graph.list_relations()] == [owner_relation.id]
-    assert [item.id for item in graph.list_relations(workspace_id=None)] == [
-        owner_relation.id
-    ]
+    assert graph.list_relations(workspace_id=None) == []
     assert second_relation.id not in {
         item.id for item in graph.list_relations(workspace_id=OWNER_WORKSPACE_ID)
     }
@@ -842,7 +835,7 @@ def test_remaining_domain_stores_default_and_none_scope_to_owner_workspace(tmp_p
         item.id for item in claim_assessments.latest_for_claims(
             [owner_claim_a.id, second_claim_a.id], workspace_id=None
         )
-    ] == [owner_assessment.id]
+    ] == []
     assert second_assessment.id not in {
         item.id for item in claim_assessments.list_for_claim(
             second_claim_a.id, workspace_id=OWNER_WORKSPACE_ID
@@ -874,7 +867,7 @@ def test_remaining_domain_stores_default_and_none_scope_to_owner_workspace(tmp_p
         item.id for item in evidence.latest_for_knowledge(
             owner_a.id, workspace_id=None
         )
-    ] == [owner_evidence.id]
+    ] == []
     assert second_evidence.id not in {
         item.id for item in evidence.list_for_knowledge(
             second_a.id, workspace_id=OWNER_WORKSPACE_ID
@@ -896,9 +889,7 @@ def test_remaining_domain_stores_default_and_none_scope_to_owner_workspace(tmp_p
     assert knowledge.get_decision(second_decision.id) is None
     assert knowledge.get_decision(second_decision.id, workspace_id=None) is None
     assert [item.id for item in knowledge.list_decisions()] == [owner_decision.id]
-    assert [item.id for item in knowledge.list_decisions(workspace_id=None)] == [
-        owner_decision.id
-    ]
+    assert knowledge.list_decisions(workspace_id=None) == []
 
     owner_conflict = KnowledgeConflict(
         record_a_id=min(owner_a.id, owner_b.id),
@@ -917,9 +908,7 @@ def test_remaining_domain_stores_default_and_none_scope_to_owner_workspace(tmp_p
     assert knowledge.get_conflict(second_conflict.id) is None
     assert knowledge.get_conflict(second_conflict.id, workspace_id=None) is None
     assert [item.id for item in knowledge.list_conflicts()] == [owner_conflict.id]
-    assert [item.id for item in knowledge.list_conflicts(workspace_id=None)] == [
-        owner_conflict.id
-    ]
+    assert knowledge.list_conflicts(workspace_id=None) == []
 
 
 
