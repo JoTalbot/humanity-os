@@ -1086,8 +1086,8 @@ def create_app(
         try:
             return documents.create(
                 payload.filename, payload.content,
-                workspace_id=request.state.workspace_id or OWNER_WORKSPACE_ID,
-                actor_id=request.state.principal_id or OWNER_PRINCIPAL_ID,
+                workspace_id=request.state.workspace_id,
+                actor_id=request.state.principal_id,
             )
         except ValueError as exc:
             raise HTTPException(status_code=422, detail=str(exc)) from exc
@@ -1111,8 +1111,8 @@ def create_app(
         try:
             return documents.create_binary(
                 filename, b"".join(body), declared_type, ocr_enabled=ocr,
-                workspace_id=request.state.workspace_id or OWNER_WORKSPACE_ID,
-                actor_id=request.state.principal_id or OWNER_PRINCIPAL_ID,
+                workspace_id=request.state.workspace_id,
+                actor_id=request.state.principal_id,
             )
         except RuntimeError as exc:
             raise HTTPException(status_code=503, detail=str(exc)) from exc
@@ -1127,7 +1127,7 @@ def create_app(
         if request.state.principal_id is None or request.state.workspace_id is None:
             raise HTTPException(status_code=401, detail="Authentication required")
         return {"items": documents.list(
-            limit=limit, workspace_id=request.state.workspace_id or OWNER_WORKSPACE_ID,
+            limit=limit, workspace_id=request.state.workspace_id,
         )}
 
     @app.get("/v1/documents/{document_id}")
@@ -1135,7 +1135,7 @@ def create_app(
         if request.state.principal_id is None or request.state.workspace_id is None:
             raise HTTPException(status_code=401, detail="Authentication required")
         result = documents.get(
-            document_id, workspace_id=request.state.workspace_id or OWNER_WORKSPACE_ID,
+            document_id, workspace_id=request.state.workspace_id,
         )
         if result is None:
             raise HTTPException(status_code=404, detail="Document not found")
@@ -1147,7 +1147,7 @@ def create_app(
             raise HTTPException(status_code=401, detail="Authentication required")
         try:
             source = documents.get_source_file(
-                document_id, workspace_id=request.state.workspace_id or OWNER_WORKSPACE_ID,
+                document_id, workspace_id=request.state.workspace_id,
             )
         except RuntimeError as exc:
             raise HTTPException(status_code=500, detail="Stored document source failed integrity validation") from exc
@@ -1176,7 +1176,7 @@ def create_app(
             deleted = documents.delete(
                 document_id,
                 detach_memory_sources=detach_memory_sources,
-                workspace_id=request.state.workspace_id or OWNER_WORKSPACE_ID,
+                workspace_id=request.state.workspace_id,
                 actor="owner" if request.state.auth_session_token else "system",
                 actor_id=request.state.principal_id,
                 actor_kind="human",
@@ -1194,7 +1194,7 @@ def create_app(
         try:
             return {"items": documents.search(
                 payload.query, limit=payload.limit,
-                workspace_id=request.state.workspace_id or OWNER_WORKSPACE_ID,
+                workspace_id=request.state.workspace_id,
             )}
         except ValueError as exc:
             raise HTTPException(status_code=422, detail=str(exc)) from exc
@@ -1208,7 +1208,7 @@ def create_app(
                 payload.query,
                 passage_limit=payload.passage_limit,
                 max_context_chars=payload.max_context_chars,
-                workspace_id=request.state.workspace_id or OWNER_WORKSPACE_ID,
+                workspace_id=request.state.workspace_id,
             )
         except ValueError as exc:
             raise HTTPException(status_code=422, detail=str(exc)) from exc
@@ -1295,7 +1295,7 @@ def create_app(
                 passage_limit=payload.passage_limit,
                 max_context_chars=payload.max_context_chars,
                 max_output_tokens=payload.max_output_tokens,
-                workspace_id=request.state.workspace_id or OWNER_WORKSPACE_ID,
+                workspace_id=request.state.workspace_id,
             )
         except PermissionError as exc:
             raise HTTPException(status_code=403, detail=str(exc)) from exc
