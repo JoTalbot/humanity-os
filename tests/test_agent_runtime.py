@@ -452,6 +452,8 @@ def test_imported_running_agent_run_is_recovered_without_a_live_owner_lease(tmp_
     app = create_app(str(target), allow_unauthenticated_local=True)
     client = TestClient(app, client=("127.0.0.1", 50000))
     KnowledgeStore(target).import_workspace(export_path, tmp_path / "safety.sqlite3")
+    # Imported in-flight runs have no live worker lease; maintenance recovery is explicit.
+    assert app.state.agent_runtime.store.recover_expired_runs() == 1
 
     response = client.get("/v1/agents/runs")
     imported = next(item for item in response.json()["items"] if item["id"] == run_id)
