@@ -485,7 +485,6 @@ class KnowledgeStore:
             connection.execute(
                 """INSERT INTO knowledge_revisions(
                     record_id, revision, actor, change_reason, created_at, payload,
-                    workspace_id
                 ) VALUES (?, ?, ?, ?, ?, ?, ?)""",
                 (record.id, 1, "system", "record created",
                  record.created_at.isoformat(), revision.model_dump_json(), workspace_id),
