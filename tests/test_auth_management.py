@@ -492,3 +492,69 @@ def test_issued_sessions_are_invalidated_when_principal_is_suspended_or_revoked(
     for principal_id, token in sessions.items():
         assert auth.resolve_session_principal(token) is None
         assert auth.validate_session(token) is False
+
+
+def test_issued_session_rechecks_membership_when_switching_workspaces(tmp_path):
+    from fastapi import Request
+
+    from humanity_os.schema import OWNER_WORKSPACE_ID
+
+    database = tmp_path / "session-workspace-membership.sqlite3"
+    AuthStore(database).set_owner_password(CURRENT_PASSWORD)
+    app = create_app(str(database))
+    app.add_api_route(
+        "/test/workspace-context",
+        lambda request: {"workspace_id": request.state.workspace_id},
+        methods=["GET"],
+    )
+    principal_id = "principal:workspace-switcher"
+    workspace_id = "workspace:second-session"
+    now = "2026-12-15T00:00:00+00:00"
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO principals(id, kind, display_name, status, created_at)
+               VALUES (?, 'human', 'Workspace switcher', 'active', ?)""",
+            (principal_id, now),
+        )
+        connection.execute(
+            """INSERT INTO workspaces(
+                   id, slug, name, kind, privacy_mode, created_by_principal_id, created_at
+               ) VALUES (?, 'second-session', 'Second session', 'shared', 'workspace', ?, ?)""",
+            (workspace_id, OWNER_PRINCIPAL_ID, now),
+        )
+        for membership_id, member_workspace_id in (
+            ("membership:session-owner", OWNER_WORKSPACE_ID),
+            ("membership:session-second", workspace_id),
+        ):
+            connection.execute(
+                """INSERT INTO workspace_memberships(
+                       id, workspace_id, principal_id, role, status, created_at
+                   ) VALUES (?, ?, ?, 'editor', 'active', ?)""",
+                (membership_id, member_workspace_id, principal_id, now),
+            )
+
+    token, _ = app.state.auth_store.create_session(principal_id)
+    client = TestClient(app, client=("127.0.0.1", 50000))
+    client.cookies.set("humanity_session", token)
+    selected = client.get(
+        "/test/workspace-context", headers={"X-Humanity-Workspace": workspace_id}
+    )
+    assert selected.status_code == 200
+    assert selected.json() == {"workspace_id": workspace_id}
+
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            "UPDATE workspace_memberships SET status = 'revoked' WHERE id = ?",
+            ("membership:session-second",),
+        )
+
+    revoked_workspace = client.get(
+        "/test/workspace-context", headers={"X-Humanity-Workspace": workspace_id}
+    )
+    assert revoked_workspace.status_code == 403
+    switched_workspace = client.get(
+        "/test/workspace-context", headers={"X-Humanity-Workspace": OWNER_WORKSPACE_ID}
+    )
+    assert switched_workspace.status_code == 200
+    assert switched_workspace.json() == {"workspace_id": OWNER_WORKSPACE_ID}
+    assert app.state.auth_store.validate_session(token) is True
