@@ -2,10 +2,10 @@ import sqlite3
 
 import pytest
 
+from humanity_os.app import create_app
 from humanity_os.claim_graph import ClaimGraphStore
 from humanity_os.models import ClaimNode, ClaimRelation, KnowledgeRecord
 from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID
-from humanity_os.store import KnowledgeStore
 
 
 def _private_claim(knowledge_store, graph, author_id, label):
@@ -46,7 +46,9 @@ def _relation(source_id, target_id):
 
 def test_private_claim_relations_preserve_both_endpoint_authorship(tmp_path):
     database = tmp_path / "private-claim-relations.sqlite3"
-    knowledge_store = KnowledgeStore(database)
+    # Initialize the coordinated schema and resource_authorship migration.
+    app = create_app(str(database))
+    knowledge_store = app.state.knowledge_store
     graph = ClaimGraphStore(database)
     author_id = "principal:private-claim-author"
     other_author_id = "principal:other-private-claim-author"
