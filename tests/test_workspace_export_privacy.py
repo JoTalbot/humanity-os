@@ -220,6 +220,9 @@ def test_private_author_export_import_transfers_authorship_to_new_local_owner(tm
 
 
 def test_private_document_export_import_transfers_document_and_chunk_authorship(tmp_path):
+    import base64
+    import hashlib
+
     from humanity_os.documents import DocumentStore
 
     source_db = tmp_path / "private-document-source.sqlite3"
@@ -231,6 +234,35 @@ def test_private_document_export_import_transfers_document_and_chunk_authorship(
         workspace_id=OWNER_WORKSPACE_ID,
         actor_id=source_author,
     )
+    original_bytes = b"PRIVATE-ORIGINAL-SOURCE-MUST-REMAIN-AUTHOR-SCOPED"
+    with sqlite3.connect(source_db) as connection:
+        connection.execute(
+            """INSERT INTO document_sources(
+                   document_id, source_sha256, media_type, parser, parser_version,
+                   page_count, source_bytes_base64, source_locators_json, workspace_id
+               ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+            (
+                document["id"],
+                hashlib.sha256(original_bytes).hexdigest(),
+                "application/octet-stream",
+                "test-parser",
+                "1",
+                None,
+                base64.b64encode(original_bytes).decode("ascii"),
+                "[]",
+                OWNER_WORKSPACE_ID,
+            ),
+        )
+        connection.execute(
+            """INSERT INTO resource_authorship(
+                   resource_type, resource_id, workspace_id, actor_kind, actor_id,
+                   visibility, created_at
+               ) VALUES (
+                   'document_sources', ?, ?, 'human', ?, 'personal_private',
+                   '2026-12-15T00:00:00+00:00'
+               )""",
+            (document["id"], OWNER_WORKSPACE_ID, source_author),
+        )
     with pytest.raises(PermissionError, match="personal-private"):
         KnowledgeStore(source_db).export_workspace(
             workspace_id=OWNER_WORKSPACE_ID,
@@ -267,11 +299,24 @@ def test_private_document_export_import_transfers_document_and_chunk_authorship(
         workspace_id=OWNER_WORKSPACE_ID,
         principal_id=source_author,
     ) is None
+    imported_source = target_store.get_source_file(
+        document["id"],
+        workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=OWNER_PRINCIPAL_ID,
+    )
+    assert imported_source is not None
+    assert imported_source["content"] == original_bytes
+    assert imported_source["sha256"] == hashlib.sha256(original_bytes).hexdigest()
+    assert target_store.get_source_file(
+        document["id"],
+        workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=source_author,
+    ) is None
     with sqlite3.connect(target_db) as connection:
         authorship = connection.execute(
             """SELECT resource_type, actor_kind, actor_id, visibility
                FROM resource_authorship
-               WHERE resource_type IN ('documents', 'document_chunks')
+               WHERE resource_type IN ('documents', 'document_chunks', 'document_sources')
                  AND (resource_id = ? OR resource_id IN (
                      SELECT id FROM document_chunks WHERE document_id = ?
                  ))
