@@ -451,3 +451,11 @@ Exact-head validation: commit `04a7f078562345b85c2f8ac3465b4c74faac7fe7`, GitHub
 - Deletion with the owner workspace, explicit `workspace_id=None`, and an unknown workspace must return `False`; the document must remain readable in its actual workspace. Deletion scoped to the actual workspace succeeds and the document is then absent.
 - This closes one document-store destructive-operation scope cell. It does not establish the complete document operation matrix or authorize non-owner HTTP data access. Non-owner `/v1/*` remains fail-closed; loopback-only remains enforced.
 - Implementation commit: `fc69f3524551cce6a767e3cb3b35966d1dd9fce2`. Await exact-head CI before treating the new regression as validated.
+
+
+## Existing-session workspace switching after membership revocation — 2026-12-15
+
+- Added `test_existing_session_workspace_switch_rechecks_membership_after_revocation`.
+- One authenticated principal starts with active editor membership in the owner workspace and a second shared workspace, switches successfully between both using `X-Humanity-Workspace`, then loses only the second membership through revocation.
+- The already-issued browser session receives 403 when switching into the revoked workspace while continuing to access its still-active workspace. This demonstrates request-time membership re-resolution during workspace switching, not merely session creation-time authorization.
+- Regression test commit: `2dd0ab56e6d2a86648cc1187feb1ffb7144a3515`. Exact-head CI is pending; do not count this case as validated until it passes.
