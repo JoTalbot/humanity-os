@@ -5,7 +5,13 @@ from fastapi import Request
 from fastapi.testclient import TestClient
 
 from humanity_os.app import create_app
-from humanity_os.models import ClaimAssessment, ClaimNode, ClaimRelation, KnowledgeRecord
+from humanity_os.models import (
+    ClaimAssessment,
+    ClaimNode,
+    ClaimRelation,
+    KnowledgeRecord,
+    KnowledgeSource,
+)
 from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID
 from humanity_os.workspaces import (
     WorkspaceAccessDenied,
@@ -983,3 +989,63 @@ def test_agent_run_and_events_routes_hide_foreign_workspace_run_and_known_event_
         run_id=foreign_run_id,
         workspace_id="workspace:isolated",
     ) == foreign_events
+
+
+def test_evidence_assessment_routes_hide_foreign_knowledge_and_assessment_ids(tmp_path):
+    database = tmp_path / "nested-evidence-assessment-route-workspace.sqlite3"
+    app = create_app(
+        str(database),
+        allow_unauthenticated_local=True,
+    )
+    _add_owner_workspace(database, "workspace:isolated")
+
+    knowledge = KnowledgeRecord(
+        kind="claim",
+        title="Foreign evidence assessment parent",
+        content="Evidence assessments must remain within their workspace.",
+        sources=[
+            KnowledgeSource(
+                id="foreign-source",
+                uri="https://foreign.example.org/evidence",
+                source_type="primary",
+            )
+        ],
+    )
+    app.state.knowledge_store.create(
+        knowledge,
+        workspace_id="workspace:isolated",
+        actor_id=OWNER_PRINCIPAL_ID,
+    )
+    initial_assessments = app.state.evidence_assessment_store.list_for_knowledge(
+        knowledge.id,
+        workspace_id="workspace:isolated",
+    )
+    assert initial_assessments == []
+
+    client = TestClient(app, client=("127.0.0.1", 50000))
+    payload = {
+        "knowledge_id": knowledge.id,
+        "source_id": "foreign-source",
+        "stance": "supports",
+        "status": "assessed",
+        "method": "manual",
+        "notes": "This write must be denied outside the parent workspace.",
+    }
+
+    # A known foreign parent ID cannot be used to read its assessment history
+    # or append a new assessment through the owner-scoped API.
+    assert client.get(
+        "/v1/evidence-assessments",
+        params={"knowledge_id": knowledge.id},
+    ).status_code == 404
+    assert client.post("/v1/evidence-assessments", json=payload).status_code == 404
+
+    # The denied routes must neither disclose nor append foreign assessment rows.
+    assert app.state.evidence_assessment_store.list_for_knowledge(
+        knowledge.id,
+        workspace_id=OWNER_WORKSPACE_ID,
+    ) == []
+    assert app.state.evidence_assessment_store.list_for_knowledge(
+        knowledge.id,
+        workspace_id="workspace:isolated",
+    ) == initial_assessments
