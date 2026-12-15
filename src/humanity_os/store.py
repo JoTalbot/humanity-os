@@ -1275,6 +1275,36 @@ class KnowledgeStore:
                         or source.get("media_type") != "application/pdf"
                     ):
                         raise ValueError("Document source locator page is invalid")
+                elif kind == "docx_paragraph":
+                    paragraph = locator.get("paragraph")
+                    if (
+                        type(paragraph) is not int
+                        or paragraph < 0
+                        or source.get("media_type")
+                        != "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+                    ):
+                        raise ValueError("Document source locator paragraph is invalid")
+                elif kind == "docx_table_row":
+                    table = locator.get("table")
+                    row = locator.get("row")
+                    cells = locator.get("cells")
+                    if (
+                        type(table) is not int
+                        or table < 0
+                        or type(row) is not int
+                        or row < 0
+                        or not isinstance(cells, list)
+                        or source.get("media_type")
+                        != "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+                        or any(
+                            not isinstance(cell, dict)
+                            or type(cell.get("cell")) is not int
+                            or cell["cell"] < 0
+                            or not isinstance(cell.get("text"), str)
+                            for cell in cells
+                        )
+                    ):
+                        raise ValueError("Document source locator table row is invalid")
         chunks_by_document: dict[str, list[dict]] = {}
         for chunk in tables["document_chunks"]:
             if not isinstance(chunk, dict):
