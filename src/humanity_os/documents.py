@@ -481,7 +481,7 @@ class DocumentStore:
                     event_id = str(uuid4())
                     connection.execute(
                         """INSERT INTO memory_events(
-                            id, proposal_id, memory_id, event_type, actor, occurred_at, details,
+                            id, proposal_id, memory_id, event_type, actor, occurred_at, details, workspace_id
                         ) VALUES (?, ?, ?, 'source_detached', ?, ?, ?, ?)""",
                         (
                             event_id,
