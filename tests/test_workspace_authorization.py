@@ -5,7 +5,7 @@ from fastapi import Request
 from fastapi.testclient import TestClient
 
 from humanity_os.app import create_app
-from humanity_os.models import KnowledgeRecord
+from humanity_os.models import ClaimAssessment, ClaimNode, ClaimRelation, KnowledgeRecord
 from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID
 from humanity_os.workspaces import (
     WorkspaceAccessDenied,
@@ -757,3 +757,99 @@ def test_nested_resource_routes_hide_foreign_workspace_parent_and_known_children
         known_chunk_id,
         workspace_id=OWNER_WORKSPACE_ID,
     ) is None
+
+
+
+def test_nested_claim_routes_hide_foreign_parent_and_known_assessment_and_relation_ids(tmp_path):
+    database = tmp_path / "nested-claim-route-workspace.sqlite3"
+    app = create_app(
+        str(database),
+        allow_unauthenticated_local=True,
+    )
+    _add_owner_workspace(database, "workspace:isolated")
+
+    knowledge = KnowledgeRecord(
+        kind="claim",
+        title="Foreign claim source",
+        content="A claim source in another workspace.",
+    )
+    app.state.knowledge_store.create(
+        knowledge,
+        workspace_id="workspace:isolated",
+        actor_id=OWNER_PRINCIPAL_ID,
+    )
+    source_claim = ClaimNode(
+        knowledge_id=knowledge.id,
+        statement="A foreign-workspace proposition.",
+        actor="system",
+    )
+    target_claim = ClaimNode(
+        knowledge_id=knowledge.id,
+        statement="A second foreign-workspace proposition.",
+        actor="system",
+    )
+    app.state.claim_graph_store.create_claim(
+        source_claim,
+        workspace_id="workspace:isolated",
+        actor_id=OWNER_PRINCIPAL_ID,
+    )
+    app.state.claim_graph_store.create_claim(
+        target_claim,
+        workspace_id="workspace:isolated",
+        actor_id=OWNER_PRINCIPAL_ID,
+    )
+    assessment = ClaimAssessment(
+        claim_id=source_claim.id,
+        classification="hypothesis",
+        rationale="A known assessment belonging to the foreign claim.",
+        actor="system",
+    )
+    app.state.claim_assessment_store.create(
+        assessment,
+        workspace_id="workspace:isolated",
+        actor_id=OWNER_PRINCIPAL_ID,
+    )
+    relation = ClaimRelation(
+        source_claim_id=source_claim.id,
+        target_claim_id=target_claim.id,
+        relation="supports",
+        rationale="A relation between foreign-workspace claims.",
+        actor="system",
+    )
+    app.state.claim_graph_store.create_relation(
+        relation,
+        workspace_id="workspace:isolated",
+        actor_id=OWNER_PRINCIPAL_ID,
+    )
+
+    client = TestClient(app, client=("127.0.0.1", 50000))
+
+    # Known parent and child identifiers must not bypass workspace scoping.
+    assert client.get(f"/v1/claims/{source_claim.id}").status_code == 404
+    assert client.get(
+        f"/v1/claims/{source_claim.id}/assessments"
+    ).status_code == 404
+    assert client.post(
+        f"/v1/claims/{source_claim.id}/assessments",
+        json={"classification": "fact", "rationale": "Must not be appended."},
+    ).status_code == 404
+    assert client.get(
+        f"/v1/claim-relations?claim_id={source_claim.id}"
+    ).status_code == 404
+
+    # A denied assessment write must not mutate the foreign claim's history.
+    assert [
+        item.id
+        for item in app.state.claim_assessment_store.list_for_claim(
+            source_claim.id,
+            workspace_id="workspace:isolated",
+        )
+    ] == [assessment.id]
+    assert [
+        item.id
+        for item in app.state.claim_graph_store.list_relations(
+            claim_id=source_claim.id,
+            workspace_id="workspace:isolated",
+            principal_id=OWNER_PRINCIPAL_ID,
+        )
+    ] == [relation.id]
