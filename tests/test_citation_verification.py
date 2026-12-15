@@ -179,7 +179,8 @@ def test_citation_manifest_cannot_be_replayed_across_workspaces_or_unknown_scope
     from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID
 
     database = tmp_path / "citation-workspace-replay.sqlite3"
-    documents = DocumentStore(database)
+    app = create_app(str(database))
+    documents = app.state.document_store
     second_workspace = "workspace:citation-replay-second"
     with sqlite3.connect(database) as connection:
         connection.execute(
