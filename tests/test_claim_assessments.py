@@ -329,9 +329,12 @@ def test_claim_assessment_api_hides_private_child_from_workspace_admin(tmp_path)
     hidden_history = admin_client.get(
         f"/v1/claims/{claim['id']}/assessments"
     )
-    assert visible_claim.status_code == 200
-    assert hidden_history.status_code == 200
-    assert hidden_history.json() == []
+    # Even scoped non-owner reads remain denied until issue #42's complete
+    # route and store acceptance matrix is approved.
+    assert visible_claim.status_code == 403
+    assert hidden_history.status_code == 403
+    assert claim["id"] not in visible_claim.text
+    assert private_assessment.id not in hidden_history.text
 
     owner_token, _ = owner_app.state.auth_store.create_session("principal:local-owner")
     owner_client.cookies.set("humanity_session", owner_token)
