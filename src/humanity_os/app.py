@@ -886,8 +886,10 @@ def create_app(
     def create_evidence_assessment(
         payload: EvidenceAssessmentCreate, request: Request
     ) -> EvidenceAssessment:
-        workspace_id = request.state.workspace_id or OWNER_WORKSPACE_ID
-        principal_id = request.state.principal_id or OWNER_PRINCIPAL_ID
+        if request.state.principal_id is None or request.state.workspace_id is None:
+            raise HTTPException(status_code=401, detail="Authentication required")
+        workspace_id = request.state.workspace_id
+        principal_id = request.state.principal_id
         record = store.get(
             payload.knowledge_id, workspace_id=workspace_id, principal_id=principal_id
         )
@@ -920,8 +922,10 @@ def create_app(
         request: Request,
         limit: Annotated[int, Query(ge=1, le=100)] = 100,
     ) -> list[EvidenceAssessment]:
-        workspace_id = request.state.workspace_id or OWNER_WORKSPACE_ID
-        principal_id = request.state.principal_id or OWNER_PRINCIPAL_ID
+        if request.state.principal_id is None or request.state.workspace_id is None:
+            raise HTTPException(status_code=401, detail="Authentication required")
+        workspace_id = request.state.workspace_id
+        principal_id = request.state.principal_id
         if store.get(
             knowledge_id, workspace_id=workspace_id, principal_id=principal_id
         ) is None:
