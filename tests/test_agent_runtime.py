@@ -1199,6 +1199,14 @@ def test_agent_run_and_events_are_visible_only_to_initiating_principal(tmp_path)
         run_id, workspace_id="workspace:local-owner", principal_id=OWNER_PRINCIPAL_ID
     )
 
+    assert len(author_runs) == 1
+    assert author_runs[0]["id"] == run_id
+    assert owner_runs == []
+    assert len(author_events) == 1
+    assert author_events[0]["run_id"] == run_id
+    assert owner_events == []
+
+
 def test_agent_history_http_routes_reject_known_run_from_another_selected_workspace(tmp_path):
     database = tmp_path / "agent-history-http-workspace.sqlite3"
     app = create_app(str(database))
