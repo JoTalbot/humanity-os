@@ -105,6 +105,13 @@ def test_memory_private_authorship_filters_proposals_memories_and_events(tmp_pat
             principal_id=OWNER_PRINCIPAL_ID,
         )
     }
+    assert store.set_archived(
+        memory_id,
+        True,
+        workspace_id=OWNER_WORKSPACE_ID,
+        actor_id=OWNER_PRINCIPAL_ID,
+        principal_id=OWNER_PRINCIPAL_ID,
+    ) is None
     assert store.list_events(
         proposal_id=proposal_id,
         workspace_id=OWNER_WORKSPACE_ID,
