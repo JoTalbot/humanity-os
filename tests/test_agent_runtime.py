@@ -1164,3 +1164,59 @@ def test_agent_run_listing_rejects_explicitly_unscoped_workspace(tmp_path):
     assert store.list_events(run_id=run, workspace_id=None) == []
     assert len(store.list_runs()) == 1
     assert len(store.list_events(run_id=run)) == 1
+
+
+def test_agent_run_and_events_are_visible_only_to_initiating_principal(tmp_path):
+    database = tmp_path / "workspace.sqlite3"
+    app = create_app(str(database), allow_unauthenticated_local=True)
+    principal_id = "principal:agent-audit-author"
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO principals(id, kind, display_name, status, created_at)
+               VALUES (?, 'human', 'Agent Audit Author', 'active',
+                       '2026-12-15T00:00:00+00:00')""",
+            (principal_id,),
+        )
+
+    store = app.state.agent_runtime.store
+    run_id = store.start_run(
+        "researcher",
+        "documents.search",
+        "a" * 64,
+        workspace_id="workspace:local-owner",
+        principal_id=principal_id,
+    )
+    author_runs = store.list_runs(
+        workspace_id="workspace:local-owner", principal_id=principal_id
+    )
+    owner_runs = store.list_runs(
+        workspace_id="workspace:local-owner", principal_id=OWNER_PRINCIPAL_ID
+    )
+    author_events = store.list_events(
+        run_id, workspace_id="workspace:local-owner", principal_id=principal_id
+    )
+    owner_events = store.list_events(
+        run_id, workspace_id="workspace:local-owner", principal_id=OWNER_PRINCIPAL_ID
+    )
+
+    assert [run["id"] for run in author_runs] == [run_id]
+    assert owner_runs == []
+    assert [event["event_type"] for event in author_events] == [
+        "tool_invocation_started"
+    ]
+    assert owner_events == []
+    with sqlite3.connect(database) as connection:
+        run_author = connection.execute(
+            """SELECT actor_kind, actor_id, visibility
+               FROM resource_authorship
+               WHERE resource_type = 'agent_runs' AND resource_id = ?""",
+            (run_id,),
+        ).fetchone()
+        event_author = connection.execute(
+            """SELECT actor_kind, actor_id, visibility
+               FROM resource_authorship
+               WHERE resource_type = 'agent_events' AND resource_id = ?""",
+            (author_events[0]["id"],),
+        ).fetchone()
+    assert run_author == ("human", principal_id, "personal_private")
+    assert event_author == ("human", principal_id, "personal_private")
