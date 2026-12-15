@@ -873,3 +873,66 @@ def test_import_rejects_malformed_docx_source_locators_before_target_replacement
 
     assert KnowledgeStore(target_db).get(preserved.json()["id"]) is not None
     assert not safety_backup.exists()
+
+
+@pytest.mark.parametrize(
+    ("table_name", "field_name", "value"),
+    [
+        ("documents", "character_count", True),
+        ("documents", "chunk_count", True),
+        ("document_chunks", "ordinal", False),
+        ("document_chunks", "start_offset", False),
+        ("document_chunks", "end_offset", True),
+    ],
+)
+def test_portable_import_rejects_boolean_document_and_chunk_integers_before_replacement(
+    tmp_path, table_name, field_name, value
+):
+    source_db = tmp_path / f"boolean-{table_name}-{field_name}-source.sqlite3"
+    source_client = TestClient(
+        create_app(str(source_db), allow_unauthenticated_local=True),
+        client=("127.0.0.1", 50000),
+    )
+    created = source_client.post(
+        "/v1/documents", json={"filename": "one.txt", "content": "A"}
+    )
+    assert created.status_code == 201, created.text
+
+    portable = KnowledgeStore(source_db).export_workspace()
+    rows = portable["tables"][table_name]
+    assert len(rows) == 1
+    row = rows[0]
+    row[field_name] = value
+    if table_name == "document_chunks":
+        document_id = row["document_id"]
+        row["id"] = hashlib.sha256(
+            f"{document_id}:{row['ordinal']}:{row['start_offset']}:{row['end_offset']}:{row['content_hash']}".encode()
+        ).hexdigest()
+
+    unsigned = {key: item for key, item in portable.items() if key != "integrity"}
+    canonical = json.dumps(
+        unsigned, ensure_ascii=False, sort_keys=True, separators=(",", ":")
+    ).encode("utf-8")
+    portable["integrity"]["canonical_document_sha256"] = hashlib.sha256(
+        canonical
+    ).hexdigest()
+    export_path = tmp_path / f"boolean-{table_name}-{field_name}.json"
+    export_path.write_text(json.dumps(portable), encoding="utf-8")
+
+    target_db = tmp_path / f"boolean-{table_name}-{field_name}-target.sqlite3"
+    target_client = TestClient(
+        create_app(str(target_db), allow_unauthenticated_local=True),
+        client=("127.0.0.1", 50000),
+    )
+    preserved = target_client.post(
+        "/v1/knowledge",
+        json={"kind": "observation", "title": "Preserve", "content": "Keep target data"},
+    )
+    assert preserved.status_code == 201
+    safety_backup = tmp_path / f"boolean-{table_name}-{field_name}-safety.sqlite3"
+
+    with pytest.raises(ValueError):
+        KnowledgeStore(target_db).import_workspace(export_path, safety_backup)
+
+    assert KnowledgeStore(target_db).get(preserved.json()["id"]) is not None
+    assert not safety_backup.exists()
