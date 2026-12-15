@@ -246,13 +246,13 @@ def test_session_creation_audit_event_records_principal_id(tmp_path):
     session_events = [event for event in events if event["event_type"] == "session_created"]
     assert len(session_events) == 1
     assert session_events[0]["subject"] == OWNER_PRINCIPAL_ID
-    assert session_events[0]["principal_id"] == "principal:owner"
+    assert session_events[0]["principal_id"] == OWNER_PRINCIPAL_ID
 
 
 def test_session_revocation_audit_event_records_principal_id(tmp_path):
     database = tmp_path / "session-revoke-audit-principal.sqlite3"
     auth = AuthStore(database)
-    current_token, _ = auth.create_session("principal:owner")
+    current_token, _ = auth.create_session()
     auth.create_session("principal:owner")
 
     revoked = auth.revoke_other_sessions(current_token, principal_id=OWNER_PRINCIPAL_ID)
@@ -260,4 +260,4 @@ def test_session_revocation_audit_event_records_principal_id(tmp_path):
     events = auth.list_audit_events()
     revoke_events = [event for event in events if event["event_type"] == "other_sessions_revoked"]
     assert len(revoke_events) == 1
-    assert revoke_events[0]["principal_id"] == "principal:owner"
+    assert revoke_events[0]["principal_id"] == OWNER_PRINCIPAL_ID
