@@ -285,9 +285,11 @@ class MemoryStore:
         self, proposal_id: str, *, workspace_id: str = OWNER_WORKSPACE_ID,
         principal_id: str | None = OWNER_PRINCIPAL_ID,
     ) -> dict | None:
+        if workspace_id is None:
+            return None
         sql = "SELECT * FROM memory_proposals WHERE id = ?"
         params: list[object] = [proposal_id]
-        workspace_id = OWNER_WORKSPACE_ID if workspace_id is None else workspace_id
+        workspace_id
         sql += " AND workspace_id = ?"
         params.append(workspace_id)
         with self._connect() as connection:
@@ -346,6 +348,8 @@ class MemoryStore:
         *, workspace_id: str = OWNER_WORKSPACE_ID,
         principal_id: str | None = OWNER_PRINCIPAL_ID,
     ) -> dict:
+        if workspace_id is None:
+            return {"items": [], "next_cursor": None, "pending_count": 0}
         if not 1 <= limit <= 100:
             raise ValueError("Proposal limit must be between 1 and 100")
         clauses: list[str] = []
@@ -353,7 +357,7 @@ class MemoryStore:
         if status is not None:
             clauses.append("status = ?")
             params.append(status)
-        workspace_id = OWNER_WORKSPACE_ID if workspace_id is None else workspace_id
+        workspace_id
         clauses.append("workspace_id = ?")
         params.append(workspace_id)
         if cursor:
@@ -375,7 +379,7 @@ class MemoryStore:
             rows = connection.execute(sql, params).fetchall()
             count_sql = "SELECT COUNT(*) FROM memory_proposals WHERE status = 'pending_review'"
             count_params: list[object] = []
-            workspace_id = OWNER_WORKSPACE_ID if workspace_id is None else workspace_id
+            workspace_id
             count_sql += " AND workspace_id = ?"
             count_params.append(workspace_id)
             count_sql = self._apply_private_scope(
@@ -534,9 +538,11 @@ class MemoryStore:
         self, memory_id: str, *, workspace_id: str = OWNER_WORKSPACE_ID,
         principal_id: str | None = OWNER_PRINCIPAL_ID,
     ) -> dict | None:
+        if workspace_id is None:
+            return None
         sql = "SELECT * FROM memory_items WHERE id = ?"
         params: list[object] = [memory_id]
-        workspace_id = OWNER_WORKSPACE_ID if workspace_id is None else workspace_id
+        workspace_id
         sql += " AND workspace_id = ?"
         params.append(workspace_id)
         with self._connect() as connection:
@@ -552,6 +558,8 @@ class MemoryStore:
         *, workspace_id: str = OWNER_WORKSPACE_ID,
         principal_id: str | None = OWNER_PRINCIPAL_ID,
     ) -> dict:
+        if workspace_id is None:
+            return {"items": [], "next_cursor": None}
         if not 1 <= limit <= 100:
             raise ValueError("Memory limit must be between 1 and 100")
         clauses: list[str] = []
@@ -559,7 +567,7 @@ class MemoryStore:
         if status is not None:
             clauses.append("status = ?")
             params.append(status)
-        workspace_id = OWNER_WORKSPACE_ID if workspace_id is None else workspace_id
+        workspace_id
         clauses.append("workspace_id = ?")
         params.append(workspace_id)
         if cursor:
@@ -653,6 +661,8 @@ class MemoryStore:
         workspace_id: str = OWNER_WORKSPACE_ID,
         principal_id: str | None = OWNER_PRINCIPAL_ID,
     ) -> list[dict]:
+        if workspace_id is None:
+            return []
         if proposal_id is not None and memory_id is not None:
             raise ValueError("Filter by proposal or memory, not both")
         clauses: list[str] = []
@@ -663,7 +673,7 @@ class MemoryStore:
         elif memory_id is not None:
             clauses.append("memory_id = ?")
             params.append(memory_id)
-        workspace_id = OWNER_WORKSPACE_ID if workspace_id is None else workspace_id
+        workspace_id
         clauses.append("workspace_id = ?")
         params.append(workspace_id)
         sql = "SELECT * FROM memory_events"
