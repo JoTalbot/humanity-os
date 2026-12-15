@@ -1056,3 +1056,45 @@ def test_portable_audit_principal_is_rebound_to_local_owner_on_import(tmp_path):
         if event["event_type"] == "principal_scoped_action"
     )
     assert imported["principal_id"] == OWNER_PRINCIPAL_ID
+
+
+def test_legacy_v15_audit_export_import_defaults_principal_attribution_to_null(tmp_path):
+    from humanity_os.auth import AuthStore
+    from humanity_os.schema import OWNER_PRINCIPAL_ID
+
+    source_db = tmp_path / "legacy-audit-source.sqlite3"
+    create_app(str(source_db), allow_unauthenticated_local=True)
+    AuthStore(source_db).record_audit_event(
+        "legacy_audit_actor",
+        "legacy actor",
+        principal_id=OWNER_PRINCIPAL_ID,
+    )
+
+    portable = KnowledgeStore(source_db).export_workspace()
+    assert portable["schema_version"] == "1.6.0"
+    portable["schema_version"] = "1.5.0"
+    for row in portable["tables"]["auth_audit_events"]:
+        row.pop("principal_id")
+
+    unsigned = {key: value for key, value in portable.items() if key != "integrity"}
+    canonical = json.dumps(
+        unsigned, ensure_ascii=False, sort_keys=True, separators=(",", ":")
+    ).encode("utf-8")
+    portable["integrity"]["canonical_document_sha256"] = hashlib.sha256(
+        canonical
+    ).hexdigest()
+
+    export_path = tmp_path / "legacy-audit-v15.json"
+    export_path.write_text(json.dumps(portable), encoding="utf-8")
+    target_db = tmp_path / "legacy-audit-target.sqlite3"
+    create_app(str(target_db), allow_unauthenticated_local=True)
+    KnowledgeStore(target_db).import_workspace(
+        export_path, tmp_path / "legacy-audit-target-safety.sqlite3"
+    )
+
+    imported = next(
+        event for event in AuthStore(target_db).list_audit_events()
+        if event["event_type"] == "legacy_audit_actor"
+    )
+    # Version 1.5.0 predates principal attribution; preserve that absence on import.
+    assert imported["principal_id"] is None
