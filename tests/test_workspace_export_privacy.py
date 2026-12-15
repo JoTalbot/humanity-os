@@ -173,3 +173,46 @@ def test_workspace_export_applies_private_author_filter_to_agent_runs_and_events
     assert {
         row["run_id"] for row in author_export["tables"]["agent_events"]
     } == {run_id}
+
+
+def test_private_author_export_import_transfers_authorship_to_new_local_owner(tmp_path):
+    source_db = tmp_path / "private-author-source.sqlite3"
+    source_app = create_app(str(source_db), allow_unauthenticated_local=True)
+    source_author = _add_second_member(source_db)
+    record = _create_private_record(source_app.state.knowledge_store, source_author)
+    export_path = tmp_path / "private-author-export.json"
+    export_path.write_text(
+        __import__("json").dumps(
+            KnowledgeStore(source_db).export_workspace(
+                workspace_id=OWNER_WORKSPACE_ID,
+                principal_id=source_author,
+            )
+        ),
+        encoding="utf-8",
+    )
+
+    target_db = tmp_path / "private-author-target.sqlite3"
+    create_app(str(target_db), allow_unauthenticated_local=True)
+    KnowledgeStore(target_db).import_workspace(
+        export_path, tmp_path / "private-author-target-safety.sqlite3"
+    )
+
+    target_store = KnowledgeStore(target_db)
+    assert target_store.get(
+        record.id,
+        workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=OWNER_PRINCIPAL_ID,
+    ) is not None
+    assert target_store.get(
+        record.id,
+        workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=source_author,
+    ) is None
+    with sqlite3.connect(target_db) as connection:
+        authorship = connection.execute(
+            """SELECT actor_kind, actor_id, visibility
+               FROM resource_authorship
+               WHERE resource_type = 'knowledge' AND resource_id = ?""",
+            (record.id,),
+        ).fetchone()
+    assert authorship == ("human", OWNER_PRINCIPAL_ID, "personal_private")
