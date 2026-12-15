@@ -480,3 +480,12 @@ Exact-head validation: commit `04a7f078562345b85c2f8ac3465b4c74faac7fe7`, GitHub
 - Added parameterized regressions for a re-signed portable export that forges document source locator metadata: negative offsets, unsupported locator kinds, and end offsets beyond extracted text.
 - Each case must be rejected before replacing the active target database or creating the safety backup; the pre-existing target knowledge row must remain intact.
 - Test commit: `d6bfd2c1f2938bd7944807d80dba0041639adbd0`. Exact-head CI is pending. This covers source-locator metadata validation, not the full table-by-table adversarial import matrix.
+
+
+## PDF source locator page validation — 2026-12-15
+
+- Hardened portable-import validation so locator offsets must be actual integers (booleans are rejected despite Python's bool/int inheritance).
+- PDF page locators must use an actual integer page number in the inclusive range 1..page_count, and the source media type must be PDF.
+- Added re-signed adversarial-import cases for boolean offsets, page zero, boolean page numbers, and page numbers beyond the source PDF's declared page count. Each case asserts rejection before target replacement and before safety-backup creation.
+- This closes a narrow provenance-metadata validation gap. DOCX locator schema validation and the remaining table-by-table adversarial import matrix are still outstanding. Non-owner `/v1/*` remains fail-closed; loopback-only operation remains enforced.
+- Implementation commit: `eb648e4e02749b47bf5ccf809d3630cf9bce5791`; regression tests: `1bba103da0adee8c388ed7c8d0713381ebcdefb7`. Await exact-head CI for these changes.
