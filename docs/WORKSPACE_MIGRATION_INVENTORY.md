@@ -547,3 +547,11 @@ Exact-head validation: commit `04a7f078562345b85c2f8ac3465b4c74faac7fe7`, GitHub
 - Audit reads return the stored principal ID alongside event type, subject, timestamp, and workspace-filtered rows.
 - Successful owner login events now identify the owner principal. Failed or rate-limited unauthenticated attempts are not falsely attributed to the owner.
 - Regression coverage checks persistence through the store and selected-workspace API reads. This is a narrow audit attribution slice, not the full Issue #42 matrix.
+
+
+## Auth-session audit actor propagation — 2026-12-15
+
+- Session creation records the initiating principal in the dedicated `principal_id` field, retaining the existing subject value for compatibility.
+- Revocation of other sessions records the principal whose sessions were affected and whose authenticated action initiated the revocation.
+- Owner password-change audit records are explicitly attributed to the owner principal.
+- Regression tests cover session creation and session revocation attribution. Setup-time password initialization remains unattributed because it may occur without an authenticated actor.
