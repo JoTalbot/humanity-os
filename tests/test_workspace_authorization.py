@@ -1727,3 +1727,18 @@ def test_existing_session_workspace_switch_rechecks_membership_after_revocation(
     assert denied_switch.status_code == 403
     assert retained_scope.status_code == 200
     assert retained_scope.json()["workspace_id"] == OWNER_WORKSPACE_ID
+
+
+def test_api_boundary_denies_requests_without_resolved_workspace_context(tmp_path, monkeypatch):
+    app = create_app(str(tmp_path / "missing-workspace-context.sqlite3"))
+    client, _ = _session_client(app, OWNER_PRINCIPAL_ID)
+    monkeypatch.setattr(
+        app.state.workspace_authorizer,
+        "resolve_workspace",
+        lambda principal_id, workspace_id=None: None,
+    )
+
+    response = client.get("/v1/knowledge")
+
+    assert response.status_code == 403
+    assert response.json()["detail"] == "An active workspace context is required"
