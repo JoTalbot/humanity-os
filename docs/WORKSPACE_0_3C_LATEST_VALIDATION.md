@@ -222,3 +222,11 @@ Any failure must be fixed while the non-owner API gate remains closed. Passing t
 - Updated the test to explicitly set its run lease expiry before invoking recovery, making the scenario deterministic: commit `cb7fa41f1c08ad5bdf181fa962ff415bb1d12b02`.
 - Exact-head CI for this correction is pending. Earlier lint and workspace JavaScript syntax checks passed; no overall CI pass is claimed.
 - PR #40 remains open/unmerged; `main` remains unchanged; PR #43 remains draft and stacked on PR #40.
+
+## Exact-head CI success — 2026-12-15
+
+- PR #40 head `d13e91c091ad7c252186861493466c10369291ac` completed GitHub Actions run [#49567845953](https://github.com/JoTalbot/humanity-os/actions/runs/49567845953) successfully; all workflow steps passed.
+- Pytest: **427 passed, 1 warning** (existing Starlette/httpx TestClient deprecation warning). Ruff, workspace JavaScript syntax, dependency vulnerability audit, wheel/source distribution build and verification, clean-environment wheel/app smoke test, and automated axe browser audit all passed.
+- axe reported no incomplete checks on login, overview, documents, agents, security, or people/access. It still reports `aria-prohibited-attr` as incomplete on Notes and Memory Review. The workflow pass is not manual WCAG 2.2 AA certification.
+- The passing run validates the agent lease fixture correction and the workspace-isolation regressions present at this exact PR head, including the private claim assessment history/latest-view test. It does not close Issue #42 or prove every acceptance-matrix cell.
+- PR #40 remains open/unmerged; PR #43 remains draft; `main` is unchanged. Non-owner `/v1/*` remains fail-closed and loopback-only operation remains enforced.
