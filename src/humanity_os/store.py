@@ -512,7 +512,6 @@ class KnowledgeStore:
         with self._connect() as connection:
             clauses = ["id = ?"]
             params: list[object] = [record_id]
-            workspace_id
             clauses.append("workspace_id = ?")
             params.append(workspace_id)
             has_authorship = connection.execute(
@@ -547,7 +546,6 @@ class KnowledgeStore:
             has_authorship = connection.execute(
                 "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'resource_authorship'"
             ).fetchone() is not None
-            workspace_id
             clauses.append("workspace_id = ?")
             params.append(workspace_id)
             if has_authorship:
@@ -596,7 +594,6 @@ class KnowledgeStore:
             connection.execute("BEGIN IMMEDIATE")
             clauses = ["id = ?"]
             params: list[object] = [record.id]
-            workspace_id
             clauses.append("workspace_id = ?")
             params.append(workspace_id)
             has_authorship = connection.execute(
@@ -628,7 +625,6 @@ class KnowledgeStore:
             now = updated.updated_at.isoformat()
             update_sql = "UPDATE knowledge SET visibility = ?, payload = ? WHERE id = ?"
             update_params: list[object] = [updated.visibility, updated.model_dump_json(), updated.id]
-            workspace_id
             update_sql += " AND workspace_id = ?"
             update_params.append(workspace_id)
             connection.execute(update_sql, update_params)
@@ -686,7 +682,6 @@ class KnowledgeStore:
                   LEFT JOIN knowledge k ON k.id = r.record_id
                   WHERE r.record_id = ?"""
         params: list[object] = [record_id]
-        workspace_id
         sql += " AND r.workspace_id = ?"
         params.append(workspace_id)
         with self._connect() as connection:
@@ -744,7 +739,6 @@ class KnowledgeStore:
             connection.execute("BEGIN IMMEDIATE")
             clauses = ["id = ?"]
             params: list[object] = [record_id]
-            workspace_id
             clauses.append("workspace_id = ?")
             params.append(workspace_id)
             has_authorship = connection.execute(
@@ -839,7 +833,6 @@ class KnowledgeStore:
         self, conflict_id: str, *, workspace_id: str | None = OWNER_WORKSPACE_ID,
         principal_id: str | None = OWNER_PRINCIPAL_ID,
     ) -> KnowledgeConflict | None:
-        workspace_id
         with self._connect() as connection:
             row = connection.execute(
                 "SELECT payload FROM knowledge_conflicts WHERE id = ? AND workspace_id = ?",
@@ -865,7 +858,6 @@ class KnowledgeStore:
         if status is not None:
             clauses.append("status = ?")
             params.append(status)
-        workspace_id
         clauses.append("workspace_id = ?")
         params.append(workspace_id)
         sql = "SELECT payload FROM knowledge_conflicts"
@@ -901,7 +893,6 @@ class KnowledgeStore:
                  SET status = ?, payload = ?
                  WHERE id = ? AND status = 'pending_review'"""
         params: list[object] = [updated.status, updated.model_dump_json(), conflict_id]
-        workspace_id
         sql += " AND workspace_id = ?"
         params.append(workspace_id)
         with self._connect() as connection:
@@ -938,7 +929,6 @@ class KnowledgeStore:
     ) -> DecisionRecord | None:
         sql = "SELECT payload FROM decisions WHERE id = ?"
         params: list[object] = [decision_id]
-        workspace_id
         sql += " AND workspace_id = ?"
         params.append(workspace_id)
         with self._connect() as connection:
@@ -959,7 +949,6 @@ class KnowledgeStore:
             raise ValueError("Decision limit must be between 1 and 100")
         sql = "SELECT payload FROM decisions"
         params: list[object] = []
-        workspace_id
         sql += " WHERE workspace_id = ?"
         params.append(workspace_id)
         sql += " ORDER BY created_at DESC, id DESC"
@@ -1572,7 +1561,6 @@ class KnowledgeStore:
         sql = "SELECT payload FROM knowledge"
         clauses: list[str] = []
         params: list[object] = []
-        workspace_id
         clauses.append("workspace_id = ?")
         params.append(workspace_id)
         with self._connect() as connection:
