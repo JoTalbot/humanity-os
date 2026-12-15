@@ -180,3 +180,14 @@ Any failure must be fixed while the non-owner API gate remains closed. Passing t
 - The earlier request-scoped lease recovery test remains in place and verifies maintenance triggered in one workspace does not recover a foreign workspace's expired run.
 - This closes the identified global startup-recovery side-effect path for agent runs. It does not complete the broader agent/tool invocation matrix or issue #42's full resource-by-resource acceptance criteria.
 - PR #40 remains open and unmerged; `main` is unchanged. Non-owner `/v1/*` access remains fail-closed and loopback-only remains enforced. No public release, remote hosting, federation, registration, or deployment is authorized.
+
+
+## Exact-head workspace portability validation — 2026-12-15
+
+- Tested commit: `04a7f078562345b85c2f8ac3465b4c74faac7fe7` on `workspaces/0.3c-onboarding-contract`.
+- GitHub Actions run [#49544938615](https://github.com/JoTalbot/humanity-os/actions/runs/49544938615) completed with conclusion `success`; all 13 quality job steps passed.
+- Pytest: **411 passed, 1 warning**. The warning is the existing Starlette/httpx TestClient deprecation warning.
+- Ruff and workspace JavaScript syntax passed. Dependency audit reported **no known vulnerabilities**. Wheel and source distribution build/verification passed. Clean virtual-environment wheel installation, CLI entry point, workspace, and UI asset smoke tests passed.
+- Automated axe-core WCAG 2.2 A/AA scan passed for login and all primary workspace tabs. The `aria-prohibited-attr` rule remains incomplete on Notes and Memory Review; no manual WCAG 2.2 AA certification is claimed.
+- Review of `tests/test_workspace_export_privacy.py` confirms targeted coverage for private document source-file bytes and authorship transfer, memory proposal/item/event authorship transfer, and private claim/evidence/assessment/relation authorship reconstruction. This corrects the earlier inventory note that these resource families were wholly outstanding; the full adversarial import/export matrix is still incomplete.
+- PR #40 remains open and unmerged. `main` is unchanged. Non-owner `/v1/*` remains fail-closed and loopback-only remains enforced. Issue #42 remains open.
