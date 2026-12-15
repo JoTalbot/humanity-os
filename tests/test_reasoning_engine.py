@@ -728,6 +728,7 @@ def test_reasoning_routes_reject_missing_principal_before_store_access(tmp_path)
         response.json() == {"detail": "Authentication required"}
         for response in responses
     )
-    assert app.state.reasoning_engine.list_runs(
-        workspace_id=OWNER_WORKSPACE_ID
-    ) == []
+    with sqlite3.connect(database) as connection:
+        assert connection.execute(
+            "SELECT COUNT(*) FROM reasoning_runs"
+        ).fetchone()[0] == 0
