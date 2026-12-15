@@ -107,3 +107,45 @@ def test_store_startup_recovery_is_limited_to_legacy_owner_workspace(tmp_path):
     assert statuses[owner_run] == "failed"
     assert statuses[foreign_run] == "running"
     assert recovery_events == [("workspace:local-owner", 1)]
+
+
+
+def test_explicit_none_recovery_scope_defaults_to_owner_workspace(tmp_path):
+    database = tmp_path / "none-agent-recovery-scope.sqlite3"
+    store = AgentRuntimeStore(database, worker_id="none-worker", lease_duration_seconds=30)
+    started_at = datetime.now(UTC)
+    owner_run = store.start_run(
+        "researcher", "documents.search", "f" * 64,
+        now=started_at, workspace_id="workspace:local-owner",
+    )
+    foreign_run = store.start_run(
+        "researcher", "documents.search", "1" * 64,
+        now=started_at, workspace_id="workspace:none-foreign",
+        principal_id="principal:none-foreign-owner",
+    )
+    expired_at = (started_at - timedelta(seconds=1)).isoformat()
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            "UPDATE agent_runs SET lease_expires_at = ? WHERE id IN (?, ?)",
+            (expired_at, owner_run, foreign_run),
+        )
+
+    recovered = store.recover_expired_runs(workspace_id=None)
+
+    with sqlite3.connect(database) as connection:
+        statuses = dict(
+            connection.execute(
+                "SELECT id, status FROM agent_runs WHERE id IN (?, ?)",
+                (owner_run, foreign_run),
+            ).fetchall()
+        )
+        foreign_events = connection.execute(
+            "SELECT COUNT(*) FROM agent_events WHERE run_id = ? "
+            "AND event_type = 'tool_invocation_failed'",
+            (foreign_run,),
+        ).fetchone()[0]
+
+    assert recovered == 1
+    assert statuses[owner_run] == "failed"
+    assert statuses[foreign_run] == "running"
+    assert foreign_events == 0
