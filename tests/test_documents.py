@@ -1093,3 +1093,81 @@ def test_document_search_and_context_api_respect_private_authorship(tmp_path):
     assert [item["document_id"] for item in author_context.json()["passages"]] == [
         document["id"]
     ]
+
+
+
+def test_document_id_routes_enforce_personal_private_authorship(tmp_path):
+    import base64
+    import hashlib
+    import sqlite3
+
+    from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID
+
+    database = tmp_path / "private-document-routes.sqlite3"
+    owner_app = create_app(str(database), allow_unauthenticated_local=True)
+    owner_client = TestClient(owner_app, client=("127.0.0.1", 50605))
+    private_author = "principal:private-document-route-author"
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO principals(id, kind, display_name, status, created_at)
+               VALUES (?, 'human', 'Private Route Author', 'active',
+                       '2026-12-15T00:00:00+00:00')""",
+            (private_author,),
+        )
+        connection.execute(
+            """INSERT INTO workspace_memberships(
+                   id, workspace_id, principal_id, role, status, created_at
+               ) VALUES (?, ?, ?, 'editor', 'active', '2026-12-15T00:00:00+00:00')""",
+            ("membership:private-document-route-author", OWNER_WORKSPACE_ID, private_author),
+        )
+
+    original_bytes = b"personal-private original source bytes"
+    document = owner_app.state.document_store.create(
+        "route-private.txt",
+        "Topaz private document route evidence belongs only to its author.",
+        workspace_id=OWNER_WORKSPACE_ID,
+        actor_id=private_author,
+    )
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO document_sources(
+                   document_id, source_sha256, media_type, parser, parser_version,
+                   page_count, source_bytes_base64, source_locators_json, workspace_id
+               ) VALUES (?, ?, 'application/pdf', 'test-parser', '1', 1, '[]', '[]', ?)""",
+            (document["id"], hashlib.sha256(original_bytes).hexdigest(), OWNER_WORKSPACE_ID),
+        )
+        connection.execute(
+            """UPDATE document_sources SET source_bytes_base64 = ? WHERE document_id = ?""",
+            (base64.b64encode(original_bytes).decode("ascii"), document["id"]),
+        )
+        connection.execute(
+            """INSERT INTO resource_authorship(
+                   resource_type, resource_id, workspace_id, actor_kind, actor_id,
+                   visibility, created_at
+               ) VALUES ('document_sources', ?, ?, 'human', ?, 'personal_private',
+                         '2026-12-15T00:00:00+00:00')""",
+            (document["id"], OWNER_WORKSPACE_ID, private_author),
+        )
+
+    document_url = f"/v1/documents/{document['id']}"
+    source_url = f"{document_url}/source"
+
+    # A workspace owner must not gain implicit access to another author's
+    # personal-private document, its original binary, or deletion rights.
+    assert owner_client.get(document_url).status_code == 404
+    assert owner_client.get(source_url).status_code == 404
+    assert owner_client.delete(document_url).status_code == 404
+
+    author_app = create_app(str(database))
+    author_token, _ = author_app.state.auth_store.create_session(private_author)
+    author_client = TestClient(author_app, client=("127.0.0.1", 50606))
+    author_client.cookies.set("humanity_session", author_token)
+
+    author_document = author_client.get(document_url)
+    author_source = author_client.get(source_url)
+    assert author_document.status_code == 200
+    assert author_document.json()["id"] == document["id"]
+    assert author_source.status_code == 200
+    assert author_source.content == original_bytes
+    assert author_client.delete(document_url).status_code == 204
+    assert author_client.get(document_url).status_code == 404
