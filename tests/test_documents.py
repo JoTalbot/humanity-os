@@ -1063,7 +1063,7 @@ def test_private_document_authorship_is_enforced_by_search_and_context(tmp_path)
         "shared-research.md",
         "ORCHID-NEBULA shared project evidence and public retrieval phrase.",
         workspace_id=OWNER_WORKSPACE_ID,
-        actor_id=OWNER_PRINCIPAL_ID,
+        actor_id=author_id,
     )
     # DocumentStore.create defaults authorship to personal_private. Promote this
     # fixture to workspace visibility so every workspace principal can retrieve it.
