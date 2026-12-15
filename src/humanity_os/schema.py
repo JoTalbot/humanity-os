@@ -622,6 +622,47 @@ def _migration_007_workspace_query_indexes(connection: sqlite3.Connection) -> No
         )
 
 
+def _migration_008_immutable_resource_workspace_ownership(
+    connection: sqlite3.Connection,
+) -> bool | None:
+    """Prevent domain resources from being reassigned across workspace boundaries."""
+    tables = (
+        "knowledge", "knowledge_revisions", "decisions", "knowledge_conflicts",
+        "evidence_assessments", "documents", "document_chunks", "document_sources",
+        "memory_proposals", "memory_items", "memory_events", "agent_runs",
+        "agent_events", "claims", "claim_relations", "claim_assessments",
+        "reasoning_runs", "auth_audit_events",
+    )
+    existing = {
+        row["name"]
+        for row in connection.execute(
+            "SELECT name FROM sqlite_master WHERE type = 'table'"
+        )
+    }
+    # Match migration 3's all-stores barrier. Applying this migration to a
+    # partially initialized database would permanently skip triggers for tables
+    # created by later store initialization.
+    if not set(tables).issubset(existing):
+        return False
+    # Validate every table before creating any trigger.
+    for table in tables:
+        columns = {
+            row["name"] for row in connection.execute(f'PRAGMA table_info("{table}")')
+        }
+        if "workspace_id" not in columns:
+            return False
+    for table in tables:
+        trigger = f"prevent_{table}_workspace_reassignment"
+        connection.execute(
+            f'''CREATE TRIGGER IF NOT EXISTS "{trigger}"
+                BEFORE UPDATE OF workspace_id ON "{table}"
+                WHEN NEW.workspace_id != OLD.workspace_id
+                BEGIN
+                    SELECT RAISE(ABORT, 'resource workspace ownership is immutable');
+                END'''
+        )
+
+
 _MIGRATIONS = (
     (1, "identity_and_workspace_primitives", _migration_001_identity_workspaces),
     (2, "principal_scoped_credentials", _migration_002_principal_credentials),
@@ -630,6 +671,11 @@ _MIGRATIONS = (
     (5, "resource_authorship_registry", _migration_005_resource_authorship),
     (6, "workspace_enrollment", _migration_006_workspace_enrollment),
     (7, "workspace_query_indexes", _migration_007_workspace_query_indexes),
+    (
+        8,
+        "immutable_resource_workspace_ownership",
+        _migration_008_immutable_resource_workspace_ownership,
+    ),
 )
 
 
