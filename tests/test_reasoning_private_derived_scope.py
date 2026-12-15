@@ -82,7 +82,15 @@ def test_reasoning_run_derived_from_private_knowledge_is_author_only(tmp_path, m
         workspace_id=OWNER_WORKSPACE_ID,
         principal_id=None,
     ) is None
-    # An explicit null workspace must fail before touching the database.
+    # Unknown workspaces and omitted scope retain their established behavior.
+    assert app.state.reasoning_engine.get(
+        run.id,
+        workspace_id="workspace:unknown",
+        principal_id=OWNER_PRINCIPAL_ID,
+    ) is None
+    assert app.state.reasoning_engine.get(run.id, principal_id=OWNER_PRINCIPAL_ID).id == run.id
+
+    # An explicit null workspace must be rejected before opening a database connection.
     def unexpected_database_access():
         raise AssertionError("null workspace scope must be rejected before database access")
 
@@ -92,13 +100,6 @@ def test_reasoning_run_derived_from_private_knowledge_is_author_only(tmp_path, m
         workspace_id=None,
         principal_id=OWNER_PRINCIPAL_ID,
     ) is None
-    assert app.state.reasoning_engine.get(
-        run.id,
-        workspace_id="workspace:unknown",
-        principal_id=OWNER_PRINCIPAL_ID,
-    ) is None
-    # Omitting the scope retains the established owner-workspace default.
-    assert app.state.reasoning_engine.get(run.id, principal_id=OWNER_PRINCIPAL_ID).id == run.id
 
     # Higher-level reasoning operations must also stop at the unscoped graph
     # lookup, before either graph or reasoning-run storage is accessed.
