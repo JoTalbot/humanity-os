@@ -429,3 +429,17 @@ Added route regression coverage in `tests/test_assessment_workspace_matrix.py` (
 ## Private-resource portable import/export coverage — 2026-12-15
 
 Added regression coverage for author-only export and local-owner transfer of private knowledge, documents plus their chunks, and memory proposals. For each family, a non-author export is denied; the recorded author can export; the imported resource remains personal-private and is attributed to the new local owner rather than trusting the source-local principal ID. The document test also verifies chunk authorship. This expands coverage across three source-resource families, but does not close all import/export variants: source files, derived evidence/claim resources, private history events, and malformed or adversarial payload combinations still require review. Non-owner `/v1/*` access remains fail-closed.
+
+
+## Private portability coverage reconciliation — 2026-12-15
+
+A review of the current test suite found that several import/export cells previously listed as outstanding are already implemented in `tests/test_workspace_export_privacy.py`:
+
+- `test_private_document_export_import_transfers_document_and_chunk_authorship` verifies author-only export, preservation of the original source-file bytes and SHA-256, and transfer of document, chunk, and source-file authorship to the new local owner.
+- `test_private_memory_proposal_export_import_transfers_authorship` verifies proposal, approved-memory, and memory-event privacy/authorship transfer.
+- `test_private_claim_evidence_and_relation_export_import_rebuilds_local_authorship` verifies private claim, claim assessment, evidence assessment, and derived relation visibility after import; an additional workspace admin does not gain implicit access.
+- Existing portability regressions also reject cross-workspace claim references, malformed scope injection, and broken claim links before target replacement.
+
+These are store/import-export acceptance cells, not proof that every export/import variant or every malformed payload combination is covered. Remaining work includes a systematic table-by-table adversarial payload matrix, route-level export/import authorization coverage, and complete cross-resource operation coverage. Keep non-owner `/v1/*` fail-closed.
+
+Exact-head validation: commit `04a7f078562345b85c2f8ac3465b4c74faac7fe7`, GitHub Actions run `49544938615`: 411 pytest tests passed; Ruff, JavaScript syntax, dependency audit, wheel/sdist verification, clean-wheel smoke tests, and automated axe browser audit completed successfully. One existing Starlette/httpx TestClient deprecation warning remains. The axe scan reports incomplete `aria-prohibited-attr` checks on Notes and Memory Review; this is not manual WCAG certification.
