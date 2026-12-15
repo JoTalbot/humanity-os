@@ -474,3 +474,9 @@ Exact-head validation: commit `04a7f078562345b85c2f8ac3465b4c74faac7fe7`, GitHub
 - Exercises both `list_for_claim` and `latest_for_claims`: the author can read their private assessment; a same-workspace Admin cannot; unknown workspace returns no rows; omitted/explicit-None scope resolves only to the legacy owner workspace.
 - Verifies a same-workspace Admin cannot create an assessment against another author's private claim, and that the denied attempt has no database side effect.
 - Regression test commit: `3cde9a3d36fbef54046762ae808ec099ec21884f`. Exact-head CI pending.
+
+## Adversarial document-source import provenance — 2026-12-15
+
+- Added parameterized regressions for a re-signed portable export that forges document source locator metadata: negative offsets, unsupported locator kinds, and end offsets beyond extracted text.
+- Each case must be rejected before replacing the active target database or creating the safety backup; the pre-existing target knowledge row must remain intact.
+- Test commit: `d6bfd2c1f2938bd7944807d80dba0041639adbd0`. Exact-head CI is pending. This covers source-locator metadata validation, not the full table-by-table adversarial import matrix.
