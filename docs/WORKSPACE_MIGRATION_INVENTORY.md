@@ -425,3 +425,7 @@ GitHub Actions run `49409579149` failed in Ruff on an import-order issue in `tes
 ## Claim-relation foreign-parent route coverage — 2026-12-14
 
 Added route regression coverage in `tests/test_assessment_workspace_matrix.py` (`83fe26f44cb86fb6ed0812cb57c70080b2c66587`): a known claim ID and its relation, created in a second workspace, must not be readable or usable to create a relation after switching to the owner workspace. Both relation history lookup by foreign claim ID and relation creation with foreign endpoints must return 404. This is a focused route-level negative test, not a full relation operation matrix. Exact-head CI remains pending after the previous Ruff-only failure; do not claim this test passed until the latest head has a green run.
+
+## Private-resource portable import/export coverage — 2026-12-15
+
+Added regression coverage for author-only export and local-owner transfer of private knowledge, documents plus their chunks, and memory proposals. For each family, a non-author export is denied; the recorded author can export; the imported resource remains personal-private and is attributed to the new local owner rather than trusting the source-local principal ID. The document test also verifies chunk authorship. This expands coverage across three source-resource families, but does not close all import/export variants: source files, derived evidence/claim resources, private history events, and malformed or adversarial payload combinations still require review. Non-owner `/v1/*` access remains fail-closed.
