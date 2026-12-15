@@ -1183,9 +1183,10 @@ def test_agent_run_mutations_reject_null_workspace_without_side_effects(tmp_path
 
     with pytest.raises(PermissionError, match="explicit workspace"):
         store.renew_run_lease(run_id, workspace_id=None)
-    with pytest.raises(PermissionError, match="explicit workspace"):
-        with store.owned_lease_transaction(run_id, workspace_id=None):
-            pytest.fail("unscoped lease transaction must not yield a connection")
+    with pytest.raises(PermissionError, match="explicit workspace"), store.owned_lease_transaction(
+        run_id, workspace_id=None
+    ):
+        pytest.fail("unscoped lease transaction must not yield a connection")
     with pytest.raises(PermissionError, match="explicit workspace"):
         store.finish_run(run_id, result_digest="1" * 64, workspace_id=None)
 
