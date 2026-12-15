@@ -261,7 +261,7 @@ def test_private_document_export_import_transfers_document_and_chunk_authorship(
         principal_id=OWNER_PRINCIPAL_ID,
     )
     assert imported is not None
-    assert imported["content"] == "PRIVATE-DOCUMENT-CONTENT-MUST-REMAIN-AUTHOR-SCOPED"
+    assert imported["chunks"][0]["content"] == "PRIVATE-DOCUMENT-CONTENT-MUST-REMAIN-AUTHOR-SCOPED"
     assert target_store.get(
         document["id"],
         workspace_id=OWNER_WORKSPACE_ID,
