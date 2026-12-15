@@ -370,7 +370,6 @@ class DocumentStore:
                    ON s.document_id = d.id AND s.workspace_id = d.workspace_id
                  WHERE d.id = ?"""
         params: list[object] = [document_id]
-        workspace_id
         sql += " AND d.workspace_id = ?"
         params.append(workspace_id)
         with self._connect() as connection:
@@ -602,7 +601,6 @@ class DocumentStore:
                    ON c.document_id = d.id AND c.workspace_id = d.workspace_id
                  WHERE d.id = ? AND c.id = ?"""
         params: list[object] = [document_id, chunk_id]
-        workspace_id
         sql += " AND d.workspace_id = ? AND c.workspace_id = ?"
         params.extend((workspace_id, workspace_id))
         with self._connect() as connection:
@@ -651,7 +649,6 @@ class DocumentStore:
                      ON c.document_id = d.id AND c.workspace_id = d.workspace_id
                    WHERE d.id = ? AND c.id = ?"""
         params: list[object] = [source.get("document_id"), source.get("chunk_id")]
-        workspace_id
         sql += " AND d.workspace_id = ? AND c.workspace_id = ?"
         params.extend((workspace_id, workspace_id))
         with self._connect() as connection:
@@ -718,7 +715,6 @@ class DocumentStore:
         sql = """SELECT id, filename, media_type, content_hash, character_count,
                         chunk_count, status, created_at FROM documents"""
         params: list[object] = []
-        workspace_id
         sql += " WHERE workspace_id = ?"
         params.append(workspace_id)
         with self._connect() as connection:
