@@ -207,6 +207,55 @@ def test_memory_export_import_round_trip_and_secret_exclusion(tmp_path):
     ] == ["proposal_approved", "memory_archived"]
 
 
+@pytest.mark.parametrize(
+    "invalid_actor",
+    ["", "   ", "x" * 129, "system"],
+    ids=["empty", "whitespace", "too-long", "system-on-human-event"],
+)
+def test_memory_import_rejects_invalid_event_actor_with_recomputed_digest(
+    tmp_path, invalid_actor
+):
+    source = tmp_path / "source.sqlite3"
+    client = TestClient(
+        create_app(str(source), allow_unauthenticated_local=True),
+        client=("127.0.0.1", 50000),
+    )
+    client.post(
+        "/v1/memory/proposals",
+        json={
+            "title": "Actor validation",
+            "content": "Preserve event actor validation.",
+            "rationale": "Reject malformed portable audit metadata.",
+        },
+    )
+    exported = KnowledgeStore(source).export_workspace()
+    created_event = next(
+        event
+        for event in exported["tables"]["memory_events"]
+        if event["event_type"] == "proposal_created"
+    )
+    created_event["actor"] = invalid_actor
+    unsigned = {key: value for key, value in exported.items() if key != "integrity"}
+    canonical = json.dumps(
+        unsigned, ensure_ascii=False, sort_keys=True, separators=(",", ":")
+    ).encode()
+    exported["integrity"]["canonical_document_sha256"] = hashlib.sha256(
+        canonical
+    ).hexdigest()
+    export_path = tmp_path / "invalid-actor.json"
+    export_path.write_text(json.dumps(exported), encoding="utf-8")
+
+    target = tmp_path / "target.sqlite3"
+    TestClient(
+        create_app(str(target), allow_unauthenticated_local=True),
+        client=("127.0.0.1", 50000),
+    )
+    safety_path = tmp_path / "safety.sqlite3"
+    with pytest.raises(ValueError, match="unsupported type or actor"):
+        KnowledgeStore(target).import_workspace(export_path, safety_path)
+    assert not safety_path.exists()
+
+
 def test_memory_import_rejects_domain_tampering_even_with_recomputed_digest(tmp_path):
     source = tmp_path / "source.sqlite3"
     client = TestClient(
