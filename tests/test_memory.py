@@ -412,6 +412,8 @@ def test_memory_pagination_rejects_invalid_cursor(tmp_path):
 
 
 def test_memory_proposal_items_and_events_keep_private_authorship_scope(tmp_path):
+    from humanity_os.schema import OWNER_PRINCIPAL_ID
+
     database = tmp_path / "private-memory-authorship.sqlite3"
     app = create_app(str(database))
     store = app.state.memory_store
