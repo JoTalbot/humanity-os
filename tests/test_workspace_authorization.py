@@ -1351,3 +1351,56 @@ def test_auth_audit_and_memory_proposal_routes_reject_missing_principal_before_s
     assert audit_response.json() == {"detail": "Authentication required"}
     assert proposal_response.status_code == 401
     assert proposal_response.json() == {"detail": "Authentication required"}
+
+
+def test_memory_routes_reject_missing_principal_before_store_access(tmp_path, monkeypatch):
+    app = create_app(
+        str(tmp_path / "memory-routes-unscoped.sqlite3"),
+        allow_unauthenticated_local=True,
+    )
+    client = TestClient(app, client=("127.0.0.1", 50000))
+
+    def unexpected_call(*args, **kwargs):
+        raise AssertionError("memory storage must not run without a scoped principal")
+
+    memory_store = app.state.memory_store
+    for method_name in (
+        "list_proposals_page", "get_proposal", "approve", "reject",
+        "list_memories_page", "get_memory", "set_archived", "list_events",
+    ):
+        monkeypatch.setattr(memory_store, method_name, unexpected_call)
+
+    responses = [
+        client.get("/v1/memory/proposals"),
+        client.get("/v1/memory/proposals/proposal:known"),
+        client.post("/v1/memory/proposals/proposal:known/approve"),
+        client.post("/v1/memory/proposals/proposal:known/reject"),
+        client.get("/v1/memories"),
+        client.get("/v1/memories/memory:known"),
+        client.post("/v1/memories/memory:known/archive"),
+        client.post("/v1/memories/memory:known/restore"),
+        client.get("/v1/memory/events"),
+    ]
+    assert [response.status_code for response in responses] == [401] * 9
+    assert [response.json() for response in responses] == [{"detail": "Authentication required"}] * 9
+
+
+def test_auth_session_routes_do_not_fall_back_to_owner_principal(tmp_path, monkeypatch):
+    app = create_app(
+        str(tmp_path / "auth-session-routes-unscoped.sqlite3"),
+        allow_unauthenticated_local=True,
+    )
+    client = TestClient(app, client=("127.0.0.1", 50000))
+    client.cookies.set("humanity_session", "unresolved-session")
+
+    def unexpected_call(*args, **kwargs):
+        raise AssertionError("session store must not run without a resolved principal")
+
+    monkeypatch.setattr(app.state.auth_store, "list_sessions", unexpected_call)
+    monkeypatch.setattr(app.state.auth_store, "revoke_other_sessions", unexpected_call)
+    listed = client.get("/auth/sessions")
+    revoked = client.delete("/auth/sessions/others")
+    assert listed.status_code == 401
+    assert listed.json() == {"detail": "Authentication required"}
+    assert revoked.status_code == 401
+    assert revoked.json() == {"detail": "Authentication required"}
