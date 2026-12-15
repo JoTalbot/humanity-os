@@ -502,10 +502,11 @@ def test_issued_session_rechecks_membership_when_switching_workspaces(tmp_path):
     database = tmp_path / "session-workspace-membership.sqlite3"
     AuthStore(database).set_owner_password(CURRENT_PASSWORD)
     app = create_app(str(database))
+    def workspace_context(request: Request) -> dict[str, str | None]:
+        return {"workspace_id": request.state.workspace_id}
+
     app.add_api_route(
-        "/test/workspace-context",
-        lambda request: {"workspace_id": request.state.workspace_id},
-        methods=["GET"],
+        "/test/workspace-context", workspace_context, methods=["GET"]
     )
     principal_id = "principal:workspace-switcher"
     workspace_id = "workspace:second-session"
