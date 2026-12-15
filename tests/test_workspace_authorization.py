@@ -707,6 +707,62 @@ def test_document_reads_search_context_and_source_verification_are_workspace_sco
     assert store.get(isolated["id"], workspace_id="workspace:isolated") is not None
 
 
+
+def test_private_document_search_and_chunks_remain_author_scoped(tmp_path):
+    database = tmp_path / "private-document-search.sqlite3"
+    app = create_app(str(database))
+    store = app.state.document_store
+    author = "principal:private-document-author"
+    admin = "principal:private-document-admin"
+    _add_member(database, author, "editor")
+    _add_member(database, admin, "admin")
+
+    private_document = store.create(
+        "private-orbit.txt",
+        "Nebula evidence belongs only to the private document author.",
+        workspace_id=OWNER_WORKSPACE_ID,
+        actor_id=author,
+    )
+    chunk_id = private_document["chunks"][0]["id"]
+
+    for principal_id in (OWNER_PRINCIPAL_ID, admin):
+        assert store.get(
+            private_document["id"], workspace_id=OWNER_WORKSPACE_ID,
+            principal_id=principal_id,
+        ) is None
+        assert store.list(
+            workspace_id=OWNER_WORKSPACE_ID, principal_id=principal_id,
+        ) == []
+        assert store.search(
+            "nebula evidence", workspace_id=OWNER_WORKSPACE_ID,
+            principal_id=principal_id,
+        ) == []
+        assert store.get_source_chunk(
+            private_document["id"], chunk_id,
+            workspace_id=OWNER_WORKSPACE_ID, principal_id=principal_id,
+        ) is None
+        assert store.prepare_context(
+            "nebula evidence", workspace_id=OWNER_WORKSPACE_ID,
+            principal_id=principal_id,
+        )["passages"] == []
+
+    assert store.get(
+        private_document["id"], workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=author,
+    ) is not None
+    assert [item["id"] for item in store.list(
+        workspace_id=OWNER_WORKSPACE_ID, principal_id=author,
+    )] == [private_document["id"]]
+    assert store.search(
+        "nebula evidence", workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=author,
+    )[0]["document_id"] == private_document["id"]
+    assert store.get_source_chunk(
+        private_document["id"], chunk_id,
+        workspace_id=OWNER_WORKSPACE_ID, principal_id=author,
+    ) is not None
+
+
 def test_memory_proposals_items_and_events_are_workspace_scoped(tmp_path):
     database = tmp_path / "memory-workspace-scope.sqlite3"
     app = create_app(str(database))
