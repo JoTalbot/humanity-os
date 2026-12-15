@@ -117,9 +117,11 @@ class ClaimGraphStore:
         self, claim_id: str, *, workspace_id: str = OWNER_WORKSPACE_ID,
         principal_id: str | None = OWNER_PRINCIPAL_ID,
     ) -> ClaimNode | None:
+        if workspace_id is None:
+            return None
         clauses = ["c.id = ?"]
         params: list[object] = [claim_id]
-        workspace_id = OWNER_WORKSPACE_ID if workspace_id is None else workspace_id
+        workspace_id
         clauses.append("c.workspace_id = ?")
         params.append(workspace_id)
         with self._connect() as connection:
@@ -151,6 +153,8 @@ class ClaimGraphStore:
         workspace_id: str = OWNER_WORKSPACE_ID,
         principal_id: str | None = OWNER_PRINCIPAL_ID,
     ) -> list[ClaimNode]:
+        if workspace_id is None:
+            return []
         if not 1 <= limit <= 100:
             raise ValueError("Claim limit must be between 1 and 100")
         clauses: list[str] = []
@@ -158,7 +162,7 @@ class ClaimGraphStore:
         if knowledge_id is not None:
             clauses.append("c.knowledge_id = ?")
             params.append(knowledge_id)
-        workspace_id = OWNER_WORKSPACE_ID if workspace_id is None else workspace_id
+        workspace_id
         clauses.append("c.workspace_id = ?")
         params.append(workspace_id)
         sql = "SELECT c.payload FROM claims c"
@@ -193,6 +197,8 @@ class ClaimGraphStore:
         workspace_id: str = OWNER_WORKSPACE_ID,
         actor_id: str | None = OWNER_PRINCIPAL_ID,
     ) -> ClaimRelation:
+        if workspace_id is None:
+            raise PermissionError("An explicit workspace is required to create claim relations")
         source_id, target_id = relation.source_claim_id, relation.target_claim_id
         if relation.relation in {"contradicts", "duplicates"} and target_id < source_id:
             relation = relation.model_copy(
@@ -291,6 +297,8 @@ class ClaimGraphStore:
         workspace_id: str = OWNER_WORKSPACE_ID,
         principal_id: str | None = OWNER_PRINCIPAL_ID,
     ) -> list[ClaimRelation]:
+        if workspace_id is None:
+            return []
         if not 1 <= limit <= 100:
             raise ValueError("Claim relation limit must be between 1 and 100")
         clauses: list[str] = []
@@ -298,7 +306,7 @@ class ClaimGraphStore:
         if claim_id is not None:
             clauses.append("(r.source_claim_id = ? OR r.target_claim_id = ?)")
             params.extend((claim_id, claim_id))
-        workspace_id = OWNER_WORKSPACE_ID if workspace_id is None else workspace_id
+        workspace_id
         clauses.append("r.workspace_id = ?")
         params.append(workspace_id)
         sql = "SELECT r.payload FROM claim_relations r"
