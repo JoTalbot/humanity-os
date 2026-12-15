@@ -449,3 +449,21 @@ def test_answer_route_excludes_another_principals_personal_private_document(tmp_
 
     assert response.status_code == 404
     assert response.json()["detail"] == "No source context is available for this query"
+
+    author_app = create_app(str(database), model_provider=CitedProvider())
+    author_token, _ = author_app.state.auth_store.create_session(private_author)
+    author_client = TestClient(author_app, client=("127.0.0.1", 50001))
+    author_client.cookies.set("humanity_session", author_token)
+
+    author_response = author_client.post(
+        "/v1/answers",
+        json={
+            "query": "quartz private answer evidence",
+            "allow_provider_processing": True,
+        },
+    )
+
+    assert author_response.status_code == 200
+    assert [citation["document_id"] for citation in author_response.json()["citations"]] == [
+        private_document["id"]
+    ]
