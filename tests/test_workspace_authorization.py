@@ -2034,6 +2034,22 @@ def test_revoked_selected_workspace_is_not_silently_replaced_by_another_membersh
                )""",
             (OWNER_PRINCIPAL_ID,),
         )
+        connection.execute(
+            """INSERT INTO principals(id, kind, display_name, status, created_at)
+               VALUES ('principal:backup-workspace-owner', 'human',
+                       'Backup Workspace Owner', 'active',
+                       '2026-12-15T00:00:00+00:00')"""
+        )
+        connection.execute(
+            """INSERT INTO workspace_memberships(
+                   id, workspace_id, principal_id, role, status, created_at
+               ) VALUES (
+                   'membership:backup:selected-revocation',
+                   'workspace:selected-revocation',
+                   'principal:backup-workspace-owner', 'owner', 'active',
+                   '2026-12-15T00:00:00+00:00'
+               )"""
+        )
 
     async def workspace_context(request: Request):
         return {"workspace_id": request.state.workspace_id}
