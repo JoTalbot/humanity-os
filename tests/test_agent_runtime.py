@@ -862,7 +862,13 @@ def test_curator_cannot_reference_another_principals_private_source(tmp_path):
         workspace_id="workspace:local-owner",
         principal_id=other_principal,
     )
-    assert failed_events[0]["actor_id"] == other_principal
+    with sqlite3.connect(database) as connection:
+        event_author = connection.execute(
+            """SELECT actor_id FROM resource_authorship
+               WHERE resource_type = 'agent_events' AND resource_id = ?""",
+            (failed_events[0]["id"],),
+        ).fetchone()
+    assert event_author == (other_principal,)
 
     owner_result = runtime.invoke(
         "curator",
