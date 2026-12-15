@@ -617,7 +617,7 @@ def run_schema_migrations(connection: sqlite3.Connection) -> int:
             applied_now = migration(connection)
             if applied_now is False:
                 connection.rollback()
-                break
+                continue
             connection.execute(
                 "INSERT INTO schema_migrations(version, name, applied_at) VALUES (?, ?, ?)",
                 (version, name, datetime.now(UTC).isoformat()),
@@ -631,5 +631,14 @@ def run_schema_migrations(connection: sqlite3.Connection) -> int:
         except Exception:
             connection.rollback()
             raise
-    row = connection.execute("SELECT MAX(version) AS version FROM schema_migrations").fetchone()
-    return int(row["version"] or 0)
+    # Report only the highest contiguous migration version. Independent later
+    # migrations may be applied while an earlier domain-dependent migration waits.
+    current_version = 0
+    for version, name, _ in _MIGRATIONS:
+        applied = connection.execute(
+            "SELECT name FROM schema_migrations WHERE version = ?", (version,)
+        ).fetchone()
+        if applied is None or applied["name"] != name:
+            break
+        current_version = version
+    return current_version
