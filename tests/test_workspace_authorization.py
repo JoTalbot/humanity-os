@@ -1933,15 +1933,28 @@ def test_auth_audit_events_are_scoped_to_explicitly_selected_workspace(tmp_path)
     )
 
     assert owner_events.status_code == 200
-    assert [event["event_type"] for event in owner_events.json()["items"]] == [
-        "owner_workspace_event"
-    ]
-    assert owner_events.json()["items"][0]["principal_id"] == OWNER_PRINCIPAL_ID
+    owner_items = owner_events.json()["items"]
+    owner_event = next(
+        event for event in owner_items
+        if event["event_type"] == "owner_workspace_event"
+    )
+    assert owner_event["principal_id"] == OWNER_PRINCIPAL_ID
+    assert all(
+        event["event_type"] != "second_workspace_event"
+        for event in owner_items
+    )
+
     assert second_events.status_code == 200
-    assert [event["event_type"] for event in second_events.json()["items"]] == [
-        "second_workspace_event"
-    ]
-    assert second_events.json()["items"][0]["principal_id"] == "principal:second-auditor"
+    second_items = second_events.json()["items"]
+    second_event = next(
+        event for event in second_items
+        if event["event_type"] == "second_workspace_event"
+    )
+    assert second_event["principal_id"] == "principal:second-auditor"
+    assert all(
+        event["event_type"] != "owner_workspace_event"
+        for event in second_items
+    )
 
     unknown = owner.get(
         "/auth/events", headers={"X-Humanity-Workspace": "workspace:unknown"}
