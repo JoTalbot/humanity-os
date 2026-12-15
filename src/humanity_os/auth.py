@@ -390,7 +390,7 @@ class AuthStore:
         return revoked
 
     def change_owner_password(self, current_password: str, new_password: str) -> None:
-        """Atomically verify and rotate the owner credential, revoking all sessions."""
+        """Atomically rotate the owner credential and revoke the owner sessions."""
         if len(new_password) < 12:
             raise ValueError("Owner password must contain at least 12 characters")
         new_hash = _password_hasher.hash(new_password)
