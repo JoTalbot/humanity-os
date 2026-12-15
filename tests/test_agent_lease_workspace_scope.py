@@ -38,3 +38,81 @@ def test_agent_lease_renewal_and_side_effect_transaction_are_workspace_scoped(tm
     )
     with store.owned_lease_transaction(run_id, workspace_id=foreign_workspace):
         pass
+
+def test_finish_run_rejects_foreign_workspace_without_mutating_run_or_events(tmp_path):
+    import sqlite3
+
+    from humanity_os.app import create_app
+    from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID
+
+    database = tmp_path / "workspace-scoped-agent-finish.sqlite3"
+    app = create_app(str(database))
+    store = app.state.agent_runtime.store
+    started_at = datetime.now(UTC)
+    foreign_workspace = "workspace:finish-foreign"
+    run_id = store.start_run(
+        "researcher",
+        "documents.search",
+        "b" * 64,
+        now=started_at,
+        workspace_id=foreign_workspace,
+        principal_id=OWNER_PRINCIPAL_ID,
+    )
+
+    with sqlite3.connect(database) as connection:
+        before_run = connection.execute(
+            "SELECT status, finished_at, result_digest, error_code, workspace_id "
+            "FROM agent_runs WHERE id = ?",
+            (run_id,),
+        ).fetchone()
+        before_events = connection.execute(
+            "SELECT COUNT(*) FROM agent_events WHERE run_id = ?",
+            (run_id,),
+        ).fetchone()[0]
+
+    # A known run ID cannot be completed through another workspace scope.
+    with pytest.raises(ValueError, match="missing or already finished"):
+        store.finish_run(
+            run_id,
+            result_digest="c" * 64,
+            workspace_id=OWNER_WORKSPACE_ID,
+        )
+
+    with sqlite3.connect(database) as connection:
+        after_run = connection.execute(
+            "SELECT status, finished_at, result_digest, error_code, workspace_id "
+            "FROM agent_runs WHERE id = ?",
+            (run_id,),
+        ).fetchone()
+        after_events = connection.execute(
+            "SELECT COUNT(*) FROM agent_events WHERE run_id = ?",
+            (run_id,),
+        ).fetchone()[0]
+
+    assert after_run == before_run
+    assert after_events == before_events
+
+    # The correct workspace can still finish the run and append its event.
+    store.finish_run(
+        run_id,
+        result_digest="d" * 64,
+        workspace_id=foreign_workspace,
+    )
+    with sqlite3.connect(database) as connection:
+        finished = connection.execute(
+            "SELECT status, result_digest FROM agent_runs WHERE id = ?",
+            (run_id,),
+        ).fetchone()
+        completed_event = connection.execute(
+            "SELECT id FROM agent_events WHERE run_id = ? "
+            "AND event_type = 'tool_invocation_completed'",
+            (run_id,),
+        ).fetchone()
+
+    assert finished == ("completed", "d" * 64)
+    assert completed_event is not None
+    assert store.list_events(
+        run_id,
+        workspace_id=foreign_workspace,
+        principal_id=OWNER_PRINCIPAL_ID,
+    )[-1]["event_type"] == "tool_invocation_completed"
