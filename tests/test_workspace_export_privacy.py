@@ -293,7 +293,8 @@ def test_private_memory_proposal_export_import_transfers_authorship(tmp_path):
     source_db = tmp_path / "private-memory-source.sqlite3"
     create_app(str(source_db), allow_unauthenticated_local=True)
     source_author = _add_second_member(source_db)
-    proposal = MemoryStore(source_db).create_proposal(
+    source_store = MemoryStore(source_db)
+    proposal = source_store.create_proposal(
         title="Private memory proposal",
         content="PRIVATE-MEMORY-PROPOSAL-MUST-REMAIN-AUTHOR-SCOPED",
         rationale="A private proposal export/import regression.",
@@ -301,6 +302,12 @@ def test_private_memory_proposal_export_import_transfers_authorship(tmp_path):
         workspace_id=OWNER_WORKSPACE_ID,
         actor_id=source_author,
         actor_kind="human",
+    )
+    memory = source_store.approve(
+        proposal["id"],
+        workspace_id=OWNER_WORKSPACE_ID,
+        actor_id=source_author,
+        principal_id=source_author,
     )
     with pytest.raises(PermissionError, match="personal-private"):
         KnowledgeStore(source_db).export_workspace(
@@ -333,11 +340,37 @@ def test_private_memory_proposal_export_import_transfers_authorship(tmp_path):
         proposal["id"], workspace_id=OWNER_WORKSPACE_ID,
         principal_id=source_author,
     ) is None
+    assert target_store.get_memory(
+        memory["id"], workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=OWNER_PRINCIPAL_ID,
+    ) is not None
+    assert target_store.get_memory(
+        memory["id"], workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=source_author,
+    ) is None
+    owner_events = target_store.list_events(
+        proposal_id=proposal["id"], workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=OWNER_PRINCIPAL_ID,
+    )
+    assert [event["event_type"] for event in owner_events] == [
+        "proposal_created", "proposal_approved"
+    ]
+    assert target_store.list_events(
+        proposal_id=proposal["id"], workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=source_author,
+    ) == []
     with sqlite3.connect(target_db) as connection:
-        authorship = connection.execute(
+        proposal_authorship = connection.execute(
             """SELECT actor_kind, actor_id, visibility
                FROM resource_authorship
                WHERE resource_type = 'memory_proposals' AND resource_id = ?""",
             (proposal["id"],),
         ).fetchone()
-    assert authorship == ("human", OWNER_PRINCIPAL_ID, "personal_private")
+        memory_authorship = connection.execute(
+            """SELECT actor_kind, actor_id, visibility
+               FROM resource_authorship
+               WHERE resource_type = 'memory_items' AND resource_id = ?""",
+            (memory["id"],),
+        ).fetchone()
+    assert proposal_authorship == ("human", OWNER_PRINCIPAL_ID, "personal_private")
+    assert memory_authorship == ("human", OWNER_PRINCIPAL_ID, "personal_private")
