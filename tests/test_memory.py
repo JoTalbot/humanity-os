@@ -473,3 +473,26 @@ def test_memory_proposal_items_and_events_keep_private_authorship_scope(tmp_path
     assert [event["event_type"] for event in store.list_events(
         proposal_id=shared_proposal["id"], principal_id=other_principal
     )] == ["proposal_created", "proposal_approved"]
+
+    # Collection and pagination paths must apply the same author filter as direct reads.
+    owner_proposals = store.list_proposals_page(limit=1, principal_id=OWNER_PRINCIPAL_ID)
+    owner_memories = store.list_memories_page(limit=1, principal_id=OWNER_PRINCIPAL_ID)
+    assert owner_proposals["next_cursor"] is not None
+    assert owner_memories["next_cursor"] is not None
+    assert {item["id"] for item in store.list_proposals(principal_id=other_principal)} == {
+        shared_proposal["id"]
+    }
+    assert {item["id"] for item in store.list_memories(principal_id=other_principal)} == {
+        shared_memory["id"]
+    }
+    assert {
+        event["proposal_id"] for event in store.list_events(principal_id=other_principal)
+    } == {shared_proposal["id"]}
+    with pytest.raises(ValueError, match="Invalid pagination cursor"):
+        store.list_proposals_page(
+            cursor=owner_proposals["next_cursor"], principal_id=other_principal
+        )
+    with pytest.raises(ValueError, match="Invalid pagination cursor"):
+        store.list_memories_page(
+            cursor=owner_memories["next_cursor"], principal_id=other_principal
+        )
