@@ -371,12 +371,13 @@ class AgentRuntimeStore:
             yield connection
 
     def recover_expired_runs(
-        self, *, now: datetime | None = None, workspace_id: str | None = None
+        self, *, now: datetime | None = None,
+        workspace_id: str | None = OWNER_WORKSPACE_ID,
     ) -> int:
+        if workspace_id is None:
+            return 0
         recovered_at = self._timestamp(now).isoformat()
         recovered = 0
-        # A missing scope means the legacy owner workspace, never every tenant.
-        workspace_id = OWNER_WORKSPACE_ID if workspace_id is None else workspace_id
         with self._connect() as connection:
             connection.execute("BEGIN IMMEDIATE")
             candidates = connection.execute(
