@@ -592,3 +592,61 @@ def test_portable_import_rejects_foreign_workspace_scope_injected_into_all_popul
         "Preserve target"
     ]
     assert not safety_backup.exists()
+
+
+def test_portable_import_rejects_references_to_missing_claims_before_replacement(tmp_path):
+    source_db = tmp_path / "broken-relation-source.sqlite3"
+    source_app = create_app(str(source_db), allow_unauthenticated_local=True)
+    source_client = TestClient(source_app, client=("127.0.0.1", 50000))
+
+    claim_ids = []
+    for title in ("Source claim", "Target claim"):
+        knowledge = source_client.post(
+            "/v1/knowledge",
+            json={"kind": "claim", "title": title, "content": f"{title} content."},
+        )
+        assert knowledge.status_code == 201, knowledge.text
+        claim = source_client.post(
+            "/v1/claims",
+            json={"knowledge_id": knowledge.json()["id"], "statement": title},
+        )
+        assert claim.status_code == 201, claim.text
+        claim_ids.append(claim.json()["id"])
+
+    relation = source_client.post("/v1/claim-relations", json={
+        "source_claim_id": claim_ids[0],
+        "target_claim_id": claim_ids[1],
+        "relation": "supports",
+        "rationale": "A relation for foreign-key validation.",
+    })
+    assert relation.status_code == 201, relation.text
+
+    document = KnowledgeStore(source_db).export_workspace()
+    document["tables"]["claim_relations"][0]["target_claim_id"] = "claim:missing-target"
+    unsigned = {key: value for key, value in document.items() if key != "integrity"}
+    canonical = json.dumps(
+        unsigned, ensure_ascii=False, sort_keys=True, separators=(",", ":")
+    ).encode("utf-8")
+    document["integrity"]["canonical_document_sha256"] = hashlib.sha256(
+        canonical
+    ).hexdigest()
+    export_path = tmp_path / "broken-claim-relation.json"
+    export_path.write_text(json.dumps(document), encoding="utf-8")
+
+    target_db = tmp_path / "broken-relation-target.sqlite3"
+    target_app = create_app(str(target_db), allow_unauthenticated_local=True)
+    target_client = TestClient(target_app, client=("127.0.0.1", 50000))
+    preserved = target_client.post(
+        "/v1/knowledge",
+        json={"kind": "observation", "title": "Preserve target", "content": "Untouched."},
+    )
+    assert preserved.status_code == 201
+    safety_backup = tmp_path / "broken-relation-safety.sqlite3"
+
+    with pytest.raises(ValueError, match="foreign-key references"):
+        KnowledgeStore(target_db).import_workspace(export_path, safety_backup)
+
+    assert [record.title for record in KnowledgeStore(target_db).list()] == [
+        "Preserve target"
+    ]
+    assert not safety_backup.exists()
