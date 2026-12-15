@@ -877,12 +877,16 @@ def test_nested_memory_routes_hide_foreign_proposal_memory_and_event_ids(tmp_pat
         workspace_id="workspace:isolated",
         actor_id=OWNER_PRINCIPAL_ID,
     )
-    initial_events = store.list_events(
+    initial_proposal_events = store.list_events(
         proposal_id=proposal["id"],
+        workspace_id="workspace:isolated",
+    )
+    initial_memory_events = store.list_events(
         memory_id=memory["id"],
         workspace_id="workspace:isolated",
     )
-    assert initial_events
+    assert initial_proposal_events
+    assert initial_memory_events
 
     client = TestClient(app, client=("127.0.0.1", 50000))
 
@@ -920,6 +924,9 @@ def test_nested_memory_routes_hide_foreign_proposal_memory_and_event_ids(tmp_pat
     )["status"] == "active"
     assert store.list_events(
         proposal_id=proposal["id"],
+        workspace_id="workspace:isolated",
+    ) == initial_proposal_events
+    assert store.list_events(
         memory_id=memory["id"],
         workspace_id="workspace:isolated",
-    ) == initial_events
+    ) == initial_memory_events
