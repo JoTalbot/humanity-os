@@ -550,6 +550,16 @@ def test_memory_events_api_hides_another_principals_personal_private_history(tmp
     assert hidden_memory.status_code == 200
     assert hidden_memory.json() == {"items": []}
 
+    # The unfiltered event feed is a separate query path and must apply the
+    # same personal-private authorship predicate as ID-filtered history.
+    feed = owner.get("/v1/memory/events")
+    assert feed.status_code == 200
+    private_event_ids = {
+        event["id"] for event in author_events + author_memory_events
+    }
+    visible_event_ids = {event["id"] for event in feed.json()["items"]}
+    assert private_event_ids.isdisjoint(visible_event_ids)
+
     # The API's empty result must not delete or mutate the author's event history.
     assert app.state.memory_store.list_events(
         proposal_id=proposal["id"], principal_id=author_id
