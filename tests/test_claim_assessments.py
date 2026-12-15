@@ -284,3 +284,59 @@ def test_private_claim_assessments_remain_author_scoped_across_history_and_lates
         assert connection.execute(
             "SELECT COUNT(*) FROM claim_assessments WHERE id = ?", (denied.id,)
         ).fetchone()[0] == 0
+
+
+
+def test_claim_assessment_api_hides_private_child_from_workspace_admin(tmp_path):
+    database = tmp_path / "private-claim-assessment-api.sqlite3"
+    owner_app = create_app(str(database))
+    owner_client = TestClient(owner_app)
+    claim = _claim(owner_client)
+    admin_id = "principal:private-assessment-api-admin"
+
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO principals(id, kind, display_name, status, created_at)
+               VALUES (?, 'human', 'Assessment API Admin', 'active',
+                       '2026-12-15T00:00:00+00:00')""",
+            (admin_id,),
+        )
+        connection.execute(
+            """INSERT INTO workspace_memberships(
+                   id, workspace_id, principal_id, role, status, created_at
+               ) VALUES (?, 'workspace:local-owner', ?, 'admin', 'active',
+                         '2026-12-15T00:00:00+00:00')""",
+            ("membership:private-assessment-api-admin", admin_id),
+        )
+
+    private_assessment = ClaimAssessment(
+        claim_id=claim["id"],
+        classification="hypothesis",
+        rationale="This private review must not be exposed to workspace administrators.",
+        actor="system",
+    )
+    owner_app.state.claim_assessment_store.create(
+        private_assessment, actor_id="principal:local-owner"
+    )
+
+    admin_app = _create_app(str(database))
+    admin_token, _ = admin_app.state.auth_store.create_session(admin_id)
+    admin_client = TestClient(admin_app)
+    admin_client.cookies.set("humanity_session", admin_token)
+
+    # The parent claim is workspace-visible, but its private assessment is not.
+    visible_claim = admin_client.get(f"/v1/claims/{claim['id']}")
+    hidden_history = admin_client.get(
+        f"/v1/claims/{claim['id']}/assessments"
+    )
+    assert visible_claim.status_code == 200
+    assert hidden_history.status_code == 200
+    assert hidden_history.json() == []
+
+    owner_token, _ = owner_app.state.auth_store.create_session("principal:local-owner")
+    owner_client.cookies.set("humanity_session", owner_token)
+    owner_history = owner_client.get(
+        f"/v1/claims/{claim['id']}/assessments"
+    )
+    assert owner_history.status_code == 200
+    assert [item["id"] for item in owner_history.json()] == [private_assessment.id]
