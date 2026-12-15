@@ -724,6 +724,7 @@ class AgentRuntime:
                         workspace_id=workspace_id,
                         actor_id=None,
                         actor_kind="system",
+                        principal_id=principal_id,
                     )
                     result = {
                         "proposal_id": proposal["id"],
