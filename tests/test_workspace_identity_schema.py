@@ -1104,6 +1104,13 @@ def test_nested_relationship_updates_cannot_retarget_foreign_workspace_objects(t
             sqlite3.IntegrityError, match="cross-workspace relationship denied"
         ):
             connection.execute(
+                "UPDATE claim_relations SET source_claim_id = ? WHERE id = ?",
+                (foreign_claim.id, relation.id),
+            )
+        with pytest.raises(
+            sqlite3.IntegrityError, match="cross-workspace relationship denied"
+        ):
+            connection.execute(
                 "UPDATE document_chunks SET document_id = ? WHERE id = ?",
                 (foreign_document["id"], owner_chunk_id),
             )
@@ -1142,6 +1149,13 @@ def test_nested_relationship_updates_cannot_retarget_foreign_workspace_objects(t
         ):
             connection.execute(
                 "UPDATE knowledge_conflicts SET record_a_id = ? WHERE id = ?",
+                (foreign_source.id, owner_conflict.id),
+            )
+        with pytest.raises(
+            sqlite3.IntegrityError, match="cross-workspace relationship denied"
+        ):
+            connection.execute(
+                "UPDATE knowledge_conflicts SET record_b_id = ? WHERE id = ?",
                 (foreign_source.id, owner_conflict.id),
             )
 
