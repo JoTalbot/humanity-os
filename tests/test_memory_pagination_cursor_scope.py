@@ -83,3 +83,69 @@ def test_memory_pagination_cursor_is_bound_to_workspace_and_principal(tmp_path):
     assert len(owner_next["items"]) == 1
     assert owner_next["next_cursor"] is None
     assert all(item["workspace_id"] == OWNER_WORKSPACE_ID for item in owner_page["items"] + owner_next["items"])
+
+
+def test_memory_proposal_pagination_filters_private_authorship_on_every_page(tmp_path):
+    database = tmp_path / "memory-cursor-private-authorship.sqlite3"
+    app = create_app(str(database))
+    store = app.state.memory_store
+    other_author = "principal:cursor-private-author"
+
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO principals(id, kind, display_name, status, created_at)
+               VALUES (?, 'human', 'Other Author', 'active', '2026-12-15T00:00:00+00:00')""",
+            (other_author,),
+        )
+
+    owner_private_ids = set()
+    for index in range(2):
+        proposal = store.create_proposal(
+            title=f"Owner private proposal {index}",
+            content=f"Owner-only cursor content {index}",
+            rationale="Private cursor pagination regression.",
+            workspace_id=OWNER_WORKSPACE_ID,
+            actor_id=OWNER_PRINCIPAL_ID,
+        )
+        owner_private_ids.add(proposal["id"])
+
+    other_private = store.create_proposal(
+        title="Other author's private proposal",
+        content="Must never appear in the owner's cursor pages.",
+        rationale="Private cursor pagination regression.",
+        workspace_id=OWNER_WORKSPACE_ID,
+        actor_id=other_author,
+    )
+    other_shared = store.create_proposal(
+        title="Other author's shared proposal",
+        content="Workspace-visible cursor content.",
+        rationale="Shared cursor pagination regression.",
+        workspace_id=OWNER_WORKSPACE_ID,
+        actor_id=other_author,
+    )
+    with store._connect() as connection:
+        connection.execute(
+            """UPDATE resource_authorship SET visibility = 'workspace'
+               WHERE resource_type = 'memory_proposals' AND resource_id = ?""",
+            (other_shared["id"],),
+        )
+
+    visible_ids = set()
+    page = store.list_proposals_page(
+        limit=1, workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID
+    )
+    assert page["pending_count"] == 3
+    while True:
+        visible_ids.update(item["id"] for item in page["items"])
+        cursor = page["next_cursor"]
+        if cursor is None:
+            break
+        page = store.list_proposals_page(
+            limit=1,
+            cursor=cursor,
+            workspace_id=OWNER_WORKSPACE_ID,
+            principal_id=OWNER_PRINCIPAL_ID,
+        )
+
+    assert visible_ids == owner_private_ids | {other_shared["id"]}
+    assert other_private["id"] not in visible_ids
