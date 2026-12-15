@@ -188,7 +188,9 @@ class AuthStore:
                        revoked_at = NULL""",
                 (OWNER_PRINCIPAL_ID, password_hash, now, now),
             )
-            connection.execute("DELETE FROM auth_sessions")
+            connection.execute(
+                "DELETE FROM auth_sessions WHERE principal_id = ?", (OWNER_PRINCIPAL_ID,)
+            )
         self.record_audit_event("owner_password_changed")
 
     def verify_owner_password(self, password: str) -> bool:
@@ -297,7 +299,8 @@ class AuthStore:
                 ),
             )
             connection.execute(
-                "DELETE FROM auth_sessions WHERE expires_at <= ?", (now.isoformat(),)
+                "DELETE FROM auth_sessions WHERE expires_at <= ? AND principal_id = ?",
+                (now.isoformat(), principal_id),
             )
         self.record_audit_event("session_created", principal_id, principal_id=principal_id)
         return token, csrf
@@ -387,7 +390,7 @@ class AuthStore:
         return revoked
 
     def change_owner_password(self, current_password: str, new_password: str) -> None:
-        """Atomically verify and rotate the owner credential, revoking all sessions."""
+        """Atomically rotate the owner credential and revoke the owner sessions."""
         if len(new_password) < 12:
             raise ValueError("Owner password must contain at least 12 characters")
         new_hash = _password_hasher.hash(new_password)
@@ -429,7 +432,9 @@ class AuthStore:
                        revoked_at = NULL""",
                 (OWNER_PRINCIPAL_ID, new_hash, now, now),
             )
-            connection.execute("DELETE FROM auth_sessions")
+            connection.execute(
+                "DELETE FROM auth_sessions WHERE principal_id = ?", (OWNER_PRINCIPAL_ID,)
+            )
         self.record_audit_event("owner_password_changed", principal_id=OWNER_PRINCIPAL_ID)
 
     def revoke_session(
