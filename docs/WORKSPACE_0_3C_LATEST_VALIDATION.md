@@ -167,3 +167,16 @@ Any failure must be fixed while the non-owner API gate remains closed. Passing t
 - Test commit: `83fe26f44cb86fb6ed0812cb57c70080b2c66587`.
 - The test adds one nested relation-history/read and relation-create negative route cell. It does not complete all claim relation store operations or Issue #42.
 - Earlier CI run `49409579149` failed at Ruff before pytest; import order was corrected in `c89adb5869f9f87c9ac349e28435e137589e89ee`. The new test commit still requires exact-head CI; no pass is claimed.
+
+
+## Agent-runtime startup recovery workspace isolation — 2026-12-15
+
+- Exact code/test candidate: `64bff04a68791eef1740265ce6e10ea2e467fc8c` on `workspaces/0.3c-onboarding-contract`.
+- GitHub Actions [run #49531854475](https://github.com/JoTalbot/humanity-os/actions/runs/49531854475) completed successfully on that exact HEAD. All quality steps passed.
+- Pytest: **395 passed, 1 warning**. The warning is the existing Starlette/httpx TestClient deprecation warning.
+- Ruff and workspace JavaScript syntax passed. Dependency audit reported **no known vulnerabilities**. Wheel and source distribution build and verification passed. Clean virtual-environment wheel install, CLI entry point, workspace and UI asset smoke tests passed.
+- Automated axe-core WCAG 2.2 A/AA scan passed for login and all primary workspace tabs with no reported violations. The `aria-prohibited-attr` check remains incomplete on Notes and Memory Review; this is automated evidence, not manual WCAG certification.
+- The runtime now constrains startup recovery to `OWNER_WORKSPACE_ID`; an omitted/explicit `None` recovery scope is treated as the owner workspace, never as a global cross-workspace sweep. Regression tests assert that an expired foreign-workspace run remains running and receives no recovery-failure event during store startup, and that explicit `workspace_id=None` recovers only owner-local runs.
+- The earlier request-scoped lease recovery test remains in place and verifies maintenance triggered in one workspace does not recover a foreign workspace's expired run.
+- This closes the identified global startup-recovery side-effect path for agent runs. It does not complete the broader agent/tool invocation matrix or issue #42's full resource-by-resource acceptance criteria.
+- PR #40 remains open and unmerged; `main` is unchanged. Non-owner `/v1/*` access remains fail-closed and loopback-only remains enforced. No public release, remote hosting, federation, registration, or deployment is authorized.
