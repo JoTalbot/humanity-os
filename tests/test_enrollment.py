@@ -802,4 +802,4 @@ def test_enrollment_store_bootstraps_schema_migrations_on_empty_database(tmp_pat
             "SELECT COUNT(*) FROM workspace_capability_grants"
         ).fetchone()[0] == 0
 
-    assert [row[0] for row in versions] == [1, 2, 3, 4, 5]
+    assert [row[0] for row in versions] == [1, 2, 4, 6]
