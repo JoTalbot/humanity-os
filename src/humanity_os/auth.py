@@ -299,7 +299,7 @@ class AuthStore:
             connection.execute(
                 "DELETE FROM auth_sessions WHERE expires_at <= ?", (now.isoformat(),)
             )
-        self.record_audit_event("session_created", principal_id)
+        self.record_audit_event("session_created", principal_id, principal_id=principal_id)
         return token, csrf
 
     def resolve_session_principal(self, token: str) -> str | None:
@@ -372,7 +372,11 @@ class AuthStore:
             cursor = connection.execute(sql, params)
             revoked = cursor.rowcount
         if revoked:
-            self.record_audit_event("other_sessions_revoked", f"count:{revoked}")
+            self.record_audit_event(
+                "other_sessions_revoked",
+                f"count:{revoked}",
+                principal_id=principal_id,
+            )
         return revoked
 
     def change_owner_password(self, current_password: str, new_password: str) -> None:
@@ -419,12 +423,16 @@ class AuthStore:
                 (OWNER_PRINCIPAL_ID, new_hash, now, now),
             )
             connection.execute("DELETE FROM auth_sessions")
-        self.record_audit_event("owner_password_changed")
+        self.record_audit_event("owner_password_changed", principal_id=OWNER_PRINCIPAL_ID)
 
-    def revoke_session(self, token: str) -> None:
+    def revoke_session(
+        self, token: str, *, principal_id: str | None = OWNER_PRINCIPAL_ID
+    ) -> None:
         with self._connect() as connection:
             cursor = connection.execute(
                 "DELETE FROM auth_sessions WHERE token_hash = ?", (self._digest(token),)
             )
         if cursor.rowcount:
-            self.record_audit_event("session_revoked", "owner")
+            self.record_audit_event(
+                "session_revoked", "owner", principal_id=principal_id
+            )
