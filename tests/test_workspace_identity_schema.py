@@ -1345,6 +1345,13 @@ def test_document_source_updates_cannot_retarget_foreign_workspace_documents(tmp
                          'shared', 'workspace', ?, ?)""",
             (foreign_workspace, OWNER_PRINCIPAL_ID, now),
         )
+        connection.execute(
+            """INSERT INTO workspace_memberships(
+                   id, workspace_id, principal_id, role, status, created_at
+               ) VALUES ('membership:document-source-other', ?, ?, 'owner',
+                         'active', ?)""",
+            (foreign_workspace, OWNER_PRINCIPAL_ID, now),
+        )
 
     documents = app.state.document_store
     owner_document = documents.create(
