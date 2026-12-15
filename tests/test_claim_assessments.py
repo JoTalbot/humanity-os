@@ -254,7 +254,7 @@ def test_private_claim_assessments_remain_author_scoped_across_history_and_lates
     ) == []
     assert store.list_for_claim(
         claim["id"], workspace_id=None, principal_id=author_id
-    ) == [assessment]
+    ) == []
     assert store.list_for_claim(
         claim["id"], workspace_id="workspace:unknown", principal_id=author_id
     ) == []
@@ -266,7 +266,7 @@ def test_private_claim_assessments_remain_author_scoped_across_history_and_lates
     ) == []
     assert store.latest_for_claims(
         [claim["id"]], workspace_id=None, principal_id=author_id
-    ) == [assessment]
+    ) == []
     assert store.latest_for_claims(
         [claim["id"]], workspace_id="workspace:unknown", principal_id=author_id
     ) == []
