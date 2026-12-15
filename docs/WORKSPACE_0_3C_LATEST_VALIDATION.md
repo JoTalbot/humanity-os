@@ -230,3 +230,9 @@ Any failure must be fixed while the non-owner API gate remains closed. Passing t
 - axe reported no incomplete checks on login, overview, documents, agents, security, or people/access. It still reports `aria-prohibited-attr` as incomplete on Notes and Memory Review. The workflow pass is not manual WCAG 2.2 AA certification.
 - The passing run validates the agent lease fixture correction and the workspace-isolation regressions present at this exact PR head, including the private claim assessment history/latest-view test. It does not close Issue #42 or prove every acceptance-matrix cell.
 - PR #40 remains open/unmerged; PR #43 remains draft; `main` is unchanged. Non-owner `/v1/*` remains fail-closed and loopback-only operation remains enforced.
+
+## Explicit API route-policy completeness regression — 2026-12-15
+
+- Added `test_every_registered_v1_route_method_has_explicit_workspace_capability` to enumerate FastAPI's registered `/v1/*` routes and declared HTTP methods and require an explicit capability classification for each.
+- This protects the fail-closed middleware policy from silently growing an unclassified route when new endpoints are added. It does not enable non-owner API access or replace resource-level scope tests.
+- Test commit: `b7d6be9340987bcf20e68ec584c6abb83607283c`. Exact-head CI is pending.
