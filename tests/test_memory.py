@@ -409,3 +409,65 @@ def test_memory_pagination_rejects_invalid_cursor(tmp_path):
     )
     assert client.get("/v1/memory/proposals", params={"cursor": "invalid"}).status_code == 400
     assert client.get("/v1/memories", params={"cursor": "invalid"}).status_code == 400
+
+
+def test_memory_proposal_items_and_events_keep_private_authorship_scope(tmp_path):
+    database = tmp_path / "private-memory-authorship.sqlite3"
+    app = create_app(str(database))
+    store = app.state.memory_store
+    other_principal = "principal:memory-private-reader"
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO principals(id, kind, display_name, status, created_at)
+               VALUES (?, 'human', 'Other Memory Reader', 'active',
+                       '2026-12-15T00:00:00+00:00')""",
+            (other_principal,),
+        )
+
+    private_proposal = store.create_proposal(
+        title="Private preference",
+        content="A private memory must remain visible only to its author.",
+        rationale="Authorship boundary regression.",
+    )
+    private_memory = store.approve(private_proposal["id"])
+
+    # System-originated memory is workspace-visible, unlike human personal memory.
+    shared_proposal = store.create_proposal(
+        title="Shared operational note",
+        content="A system note is visible to workspace members.",
+        rationale="Workspace-scoped service observation.",
+        actor="agent:memory-review",
+        actor_id=None,
+        actor_kind="system",
+    )
+    shared_memory = store.approve(shared_proposal["id"], actor_id=None, principal_id=None)
+
+    assert store.get_proposal(
+        private_proposal["id"], principal_id=OWNER_PRINCIPAL_ID
+    ) is not None
+    assert store.get_memory(
+        private_memory["id"], principal_id=OWNER_PRINCIPAL_ID
+    ) is not None
+    assert [event["event_type"] for event in store.list_events(
+        proposal_id=private_proposal["id"], principal_id=OWNER_PRINCIPAL_ID
+    )] == ["proposal_created", "proposal_approved"]
+
+    assert store.get_proposal(
+        private_proposal["id"], principal_id=other_principal
+    ) is None
+    assert store.get_memory(
+        private_memory["id"], principal_id=other_principal
+    ) is None
+    assert store.list_events(
+        proposal_id=private_proposal["id"], principal_id=other_principal
+    ) == []
+    assert store.list_events(
+        memory_id=private_memory["id"], principal_id=other_principal
+    ) == []
+
+    assert store.get_memory(
+        shared_memory["id"], principal_id=other_principal
+    ) is not None
+    assert [event["event_type"] for event in store.list_events(
+        proposal_id=shared_proposal["id"], principal_id=other_principal
+    )] == ["proposal_created", "proposal_approved"]
