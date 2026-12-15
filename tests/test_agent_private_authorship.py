@@ -83,6 +83,27 @@ def test_private_agent_runs_and_events_are_visible_only_to_their_author(tmp_path
     ).json()["items"] == []
     assert owner_client.get("/v1/agents/events").json()["items"] == []
 
+    # The author's authenticated API sees the same resources, while a second
+    # active Editor receives empty collections even when the run ID is known.
+    author_client = TestClient(app, client=("127.0.0.1", 50001))
+    author_session, _ = app.state.auth_store.create_session(author_id)
+    author_client.cookies.set("humanity_session", author_session)
+    assert [item["id"] for item in author_client.get(
+        "/v1/agents/runs"
+    ).json()["items"]] == [run_id]
+    assert {item["event_type"] for item in author_client.get(
+        f"/v1/agents/events?run_id={run_id}"
+    ).json()["items"]} == {"tool_invocation_started", "tool_invocation_completed"}
+
+    other_client = TestClient(app, client=("127.0.0.1", 50002))
+    other_session, _ = app.state.auth_store.create_session(other_editor_id)
+    other_client.cookies.set("humanity_session", other_session)
+    assert other_client.get("/v1/agents/runs").json()["items"] == []
+    assert other_client.get(
+        f"/v1/agents/events?run_id={run_id}"
+    ).json()["items"] == []
+    assert other_client.get("/v1/agents/events").json()["items"] == []
+
     with sqlite3.connect(database) as connection:
         authorship = {
             (row[0], row[1], row[2], row[3])
