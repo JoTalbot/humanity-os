@@ -1,3 +1,4 @@
+import json
 import sqlite3
 
 import pytest
@@ -182,7 +183,7 @@ def test_private_author_export_import_transfers_authorship_to_new_local_owner(tm
     record = _create_private_record(source_app.state.knowledge_store, source_author)
     export_path = tmp_path / "private-author-export.json"
     export_path.write_text(
-        __import__("json").dumps(
+        json.dumps(
             KnowledgeStore(source_db).export_workspace(
                 workspace_id=OWNER_WORKSPACE_ID,
                 principal_id=source_author,
