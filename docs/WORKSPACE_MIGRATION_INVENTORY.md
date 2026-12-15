@@ -466,3 +466,11 @@ Exact-head validation: commit `04a7f078562345b85c2f8ac3465b4c74faac7fe7`, GitHub
 - Extended `test_citation_validation_rejects_a_valid_manifest_from_another_workspace` with a same-workspace admin case.
 - A valid citation manifest built from an author's personal-private document verifies for that author but returns `unverified/source_mismatch` for a workspace admin. This ensures a correct digest and shared workspace membership do not override source-level privacy.
 - Regression test commit: `4392cae29fcd3052f7f4d4ad77362a0e638fd8f9`. Await exact-head CI before treating this case as validated.
+
+
+## Private claim assessment history and latest views — 2026-12-15
+
+- Added `test_private_claim_assessments_remain_author_scoped_across_history_and_latest`.
+- Exercises both `list_for_claim` and `latest_for_claims`: the author can read their private assessment; a same-workspace Admin cannot; unknown workspace returns no rows; omitted/explicit-None scope resolves only to the legacy owner workspace.
+- Verifies a same-workspace Admin cannot create an assessment against another author's private claim, and that the denied attempt has no database side effect.
+- Regression test commit: `3cde9a3d36fbef54046762ae808ec099ec21884f`. Exact-head CI pending.
