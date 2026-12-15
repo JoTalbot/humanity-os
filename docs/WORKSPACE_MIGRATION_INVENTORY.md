@@ -512,3 +512,12 @@ Exact-head validation: commit `04a7f078562345b85c2f8ac3465b4c74faac7fe7`, GitHub
 - These indexes support tenant-bounded filtering and ordering; they do not replace SQL workspace predicates or personal-private authorship checks.
 - Added `tests/test_memory_workspace_indexes.py` for fresh initialization and migration reapplication to an existing workspace database.
 - This performance improvement does not close Issue #42. Non-owner `/v1/*` remains fail-closed and loopback-only operation remains enforced.
+
+
+## Audit-event explicit-null workspace scope — 2026-12-15
+
+- `AuthStore.list_audit_events()` retains the legacy owner-workspace default when the caller omits `workspace_id`.
+- An explicitly supplied `workspace_id=None` now returns an empty result before opening SQLite, rather than silently falling back to the owner workspace.
+- Regression coverage verifies omitted-scope owner behavior, explicit second-workspace filtering, and fail-fast no-database-access behavior for explicit null scope.
+- This closes one audit-store scope cell only. It does not complete the broader Issue #42 audit-event, route, or role/status matrix. Non-owner `/v1/*` remains fail-closed; loopback-only operation remains enforced.
+- Exact-head CI has not yet been observed for this change; no test pass is claimed.

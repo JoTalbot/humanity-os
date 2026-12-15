@@ -104,7 +104,9 @@ def test_bearer_authentication_cannot_manage_browser_sessions(tmp_path):
     ).status_code == 403
 
 
-def test_audit_event_reads_with_explicit_none_are_owner_workspace_scoped(tmp_path):
+def test_audit_event_reads_distinguish_omitted_and_explicit_none_workspace(
+    tmp_path, monkeypatch,
+):
     import sqlite3
 
     from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID
@@ -138,5 +140,16 @@ def test_audit_event_reads_with_explicit_none_are_owner_workspace_scoped(tmp_pat
             (now, OWNER_WORKSPACE_ID),
         )
 
-    events = auth.list_audit_events(workspace_id=None)
-    assert [event["event_type"] for event in events] == ["owner_workspace_event"]
+    # Omitting the scope preserves the legacy local-owner behavior.
+    owner_events = auth.list_audit_events()
+    assert [event["event_type"] for event in owner_events] == ["owner_workspace_event"]
+    assert [
+        event["event_type"]
+        for event in auth.list_audit_events(workspace_id="workspace:private")
+    ] == ["private_workspace_event"]
+
+    def unexpected_database_access():
+        raise AssertionError("explicitly unscoped audit reads must not access SQLite")
+
+    monkeypatch.setattr(auth, "_connect", unexpected_database_access)
+    assert auth.list_audit_events(workspace_id=None) == []

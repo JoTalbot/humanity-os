@@ -112,11 +112,12 @@ class AuthStore:
 
     def list_audit_events(
         self, limit: int = 50, before_id: int | None = None,
-        *, workspace_id: str | None = None,
+        *, workspace_id: str | None = OWNER_WORKSPACE_ID,
     ) -> list[dict]:
         if not 1 <= limit <= 100:
             raise ValueError("Audit event limit must be between 1 and 100")
-        workspace_id = OWNER_WORKSPACE_ID if workspace_id is None else workspace_id
+        if workspace_id is None:
+            return []
         with self._connect() as connection:
             columns = {
                 row["name"] for row in connection.execute(
