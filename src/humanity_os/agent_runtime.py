@@ -375,19 +375,17 @@ class AgentRuntimeStore:
     ) -> int:
         recovered_at = self._timestamp(now).isoformat()
         recovered = 0
+        # A missing scope means the legacy owner workspace, never every tenant.
+        workspace_id = OWNER_WORKSPACE_ID if workspace_id is None else workspace_id
         with self._connect() as connection:
             connection.execute("BEGIN IMMEDIATE")
-            scope_clause = "" if workspace_id is None else " AND workspace_id = ?"
-            params: tuple[object, ...] = (
-                (recovered_at,) if workspace_id is None else (recovered_at, workspace_id)
-            )
             candidates = connection.execute(
                 """SELECT id, workspace_id FROM agent_runs
                    WHERE status = 'running'
-                   AND (lease_expires_at IS NULL OR lease_expires_at <= ?)"""
-                + scope_clause
-                + " ORDER BY started_at, id",
-                params,
+                   AND (lease_expires_at IS NULL OR lease_expires_at <= ?)
+                   AND workspace_id = ?
+                   ORDER BY started_at, id""",
+                (recovered_at, workspace_id),
             ).fetchall()
             for row in candidates:
                 cursor = connection.execute(
