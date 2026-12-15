@@ -519,10 +519,13 @@ def test_memory_proposal_items_and_events_keep_private_authorship_scope(tmp_path
     assert private_memory["id"] in {
         row["id"] for row in owner_export["tables"]["memory_items"]
     }
-    assert {
-        event["proposal_id"] for event in owner_export["tables"]["memory_events"]
+    exported_private_events = [
+        event for event in owner_export["tables"]["memory_events"]
         if event["proposal_id"] == private_proposal["id"]
-    } == {private_proposal["id"]}
+    ]
+    assert {event["event_type"] for event in exported_private_events} == {
+        "proposal_created", "proposal_approved"
+    }
 
     # A second active Editor cannot export another human's personal-private data.
     with pytest.raises(PermissionError, match="personal-private"):
