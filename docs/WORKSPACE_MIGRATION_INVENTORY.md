@@ -552,6 +552,6 @@ Exact-head validation: commit `04a7f078562345b85c2f8ac3465b4c74faac7fe7`, GitHub
 ## Auth-session audit actor propagation — 2026-12-15
 
 - Session creation records the initiating principal in the dedicated `principal_id` field, retaining the existing subject value for compatibility.
-- Revocation of other sessions records the principal whose sessions were affected and whose authenticated action initiated the revocation.
-- Owner password-change audit records are explicitly attributed to the owner principal.
-- Regression tests cover session creation and session revocation attribution. Setup-time password initialization remains unattributed because it may occur without an authenticated actor.
+- Revocation of other sessions and logout events retain the authenticated principal responsible for the action.
+- Authenticated owner password changes are attributed to the owner principal; setup-time password initialization remains unattributed because no authenticated actor is available.
+- Regression tests cover session creation, session revocation, password-change attribution, and cross-principal audit visibility within a selected workspace.
