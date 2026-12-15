@@ -459,3 +459,10 @@ Exact-head validation: commit `04a7f078562345b85c2f8ac3465b4c74faac7fe7`, GitHub
 - One authenticated principal starts with active editor membership in the owner workspace and a second shared workspace, switches successfully between both using `X-Humanity-Workspace`, then loses only the second membership through revocation.
 - The already-issued browser session receives 403 when switching into the revoked workspace while continuing to access its still-active workspace. This demonstrates request-time membership re-resolution during workspace switching, not merely session creation-time authorization.
 - Regression test commit: `2dd0ab56e6d2a86648cc1187feb1ffb7144a3515`. Exact-head CI is pending; do not count this case as validated until it passes.
+
+
+## Private citation provenance remains author-scoped — 2026-12-15
+
+- Extended `test_citation_validation_rejects_a_valid_manifest_from_another_workspace` with a same-workspace admin case.
+- A valid citation manifest built from an author's personal-private document verifies for that author but returns `unverified/source_mismatch` for a workspace admin. This ensures a correct digest and shared workspace membership do not override source-level privacy.
+- Regression test commit: `4392cae29fcd3052f7f4d4ad77362a0e638fd8f9`. Await exact-head CI before treating this case as validated.
