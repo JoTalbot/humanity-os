@@ -542,6 +542,15 @@ def test_private_claim_evidence_and_relation_export_import_rebuilds_local_author
         private_claim["id"], workspace_id=OWNER_WORKSPACE_ID,
         principal_id=other_principal,
     ) == []
+    # Explicitly missing workspace scope must not fall back to the owner workspace.
+    assert claim_assessments.list_for_claim(
+        private_claim["id"], workspace_id=None,
+        principal_id=OWNER_PRINCIPAL_ID,
+    ) == []
+    assert claim_assessments.latest_for_claims(
+        [private_claim["id"]], workspace_id=None,
+        principal_id=OWNER_PRINCIPAL_ID,
+    ) == []
     assert evidence_assessments.list_for_knowledge(
         private_record["id"], workspace_id=OWNER_WORKSPACE_ID,
         principal_id=OWNER_PRINCIPAL_ID,
