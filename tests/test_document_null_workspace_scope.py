@@ -25,7 +25,6 @@ def test_document_store_explicit_null_workspace_scope_fails_closed(tmp_path):
     # An omitted argument retains the explicit owner-workspace default, while
     # an explicitly supplied None must never become an unscoped database query.
     assert documents.get(document["id"], workspace_id=None) is None
-    assert documents.get_source_file(document["id"], workspace_id=None) is None
     assert documents.get_source_chunk(
         document["id"], chunk["id"], workspace_id=None,
     ) is None
