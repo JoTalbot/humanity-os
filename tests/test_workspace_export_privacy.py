@@ -285,3 +285,59 @@ def test_private_document_export_import_transfers_document_and_chunk_authorship(
         and visibility == "personal_private"
         for _, actor_kind, actor_id, visibility in authorship
     )
+
+
+def test_private_memory_proposal_export_import_transfers_authorship(tmp_path):
+    from humanity_os.memory import MemoryStore
+
+    source_db = tmp_path / "private-memory-source.sqlite3"
+    create_app(str(source_db), allow_unauthenticated_local=True)
+    source_author = _add_second_member(source_db)
+    proposal = MemoryStore(source_db).create_proposal(
+        title="Private memory proposal",
+        content="PRIVATE-MEMORY-PROPOSAL-MUST-REMAIN-AUTHOR-SCOPED",
+        rationale="A private proposal export/import regression.",
+        actor="editor",
+        workspace_id=OWNER_WORKSPACE_ID,
+        actor_id=source_author,
+        actor_kind="human",
+    )
+    with pytest.raises(PermissionError, match="personal-private"):
+        KnowledgeStore(source_db).export_workspace(
+            workspace_id=OWNER_WORKSPACE_ID,
+            principal_id=OWNER_PRINCIPAL_ID,
+        )
+
+    export_path = tmp_path / "private-memory-export.json"
+    export_path.write_text(
+        json.dumps(
+            KnowledgeStore(source_db).export_workspace(
+                workspace_id=OWNER_WORKSPACE_ID,
+                principal_id=source_author,
+            )
+        ),
+        encoding="utf-8",
+    )
+    target_db = tmp_path / "private-memory-target.sqlite3"
+    create_app(str(target_db), allow_unauthenticated_local=True)
+    KnowledgeStore(target_db).import_workspace(
+        export_path, tmp_path / "private-memory-target-safety.sqlite3"
+    )
+
+    target_store = MemoryStore(target_db)
+    assert target_store.get_proposal(
+        proposal["id"], workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=OWNER_PRINCIPAL_ID,
+    ) is not None
+    assert target_store.get_proposal(
+        proposal["id"], workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=source_author,
+    ) is None
+    with sqlite3.connect(target_db) as connection:
+        authorship = connection.execute(
+            """SELECT actor_kind, actor_id, visibility
+               FROM resource_authorship
+               WHERE resource_type = 'memory_proposals' AND resource_id = ?""",
+            (proposal["id"],),
+        ).fetchone()
+    assert authorship == ("human", OWNER_PRINCIPAL_ID, "personal_private")
