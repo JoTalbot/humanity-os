@@ -1005,6 +1005,23 @@ def test_nested_relationship_updates_cannot_retarget_foreign_workspace_objects(t
     knowledge.create(foreign_source, workspace_id="workspace:nested-other")
     knowledge.create(foreign_target, workspace_id="workspace:nested-other")
 
+    updated_owner_source = knowledge.update(
+        owner_source.model_copy(update={"title": "Owner source revised"})
+    )
+    assert updated_owner_source is not None
+    with sqlite3.connect(database) as connection:
+        revision_id = connection.execute(
+            "SELECT id FROM knowledge_revisions WHERE record_id = ? ORDER BY created_at DESC, id DESC LIMIT 1",
+            (owner_source.id,),
+        ).fetchone()[0]
+
+    owner_conflict = KnowledgeConflict(
+        record_a_id=min(owner_source.id, owner_target.id),
+        record_b_id=max(owner_source.id, owner_target.id),
+        reason="Owner conflict before attempted retarget",
+    )
+    knowledge.create_conflict(owner_conflict)
+
     graph = app.state.claim_graph_store
     owner_claim = graph.create_claim(
         ClaimNode(
@@ -1113,6 +1130,20 @@ def test_nested_relationship_updates_cannot_retarget_foreign_workspace_objects(t
                 "UPDATE evidence_assessments SET knowledge_id = ? WHERE id = ?",
                 (foreign_source.id, evidence_assessment.id),
             )
+        with pytest.raises(
+            sqlite3.IntegrityError, match="cross-workspace relationship denied"
+        ):
+            connection.execute(
+                "UPDATE knowledge_revisions SET record_id = ? WHERE id = ?",
+                (foreign_source.id, revision_id),
+            )
+        with pytest.raises(
+            sqlite3.IntegrityError, match="cross-workspace relationship denied"
+        ):
+            connection.execute(
+                "UPDATE knowledge_conflicts SET record_a_id = ? WHERE id = ?",
+                (foreign_source.id, owner_conflict.id),
+            )
 
         persisted_claim_assessment_id = connection.execute(
             "SELECT claim_id FROM claim_assessments WHERE id = ?",
@@ -1122,9 +1153,19 @@ def test_nested_relationship_updates_cannot_retarget_foreign_workspace_objects(t
             "SELECT knowledge_id FROM evidence_assessments WHERE id = ?",
             (evidence_assessment.id,),
         ).fetchone()[0]
+        persisted_revision_record_id = connection.execute(
+            "SELECT record_id FROM knowledge_revisions WHERE id = ?",
+            (revision_id,),
+        ).fetchone()[0]
+        persisted_conflict_record_a_id = connection.execute(
+            "SELECT record_a_id FROM knowledge_conflicts WHERE id = ?",
+            (owner_conflict.id,),
+        ).fetchone()[0]
 
     assert persisted_relation == owner_target_claim.id
     assert persisted_document_id == owner_document["id"]
     assert persisted_claim_assessment_id == owner_claim.id
     assert persisted_evidence_knowledge_id == owner_source.id
+    assert persisted_revision_record_id == owner_source.id
+    assert persisted_conflict_record_a_id == min(owner_source.id, owner_target.id)
     assert foreign_target_claim.id != owner_target_claim.id
