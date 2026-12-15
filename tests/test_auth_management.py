@@ -502,6 +502,7 @@ def test_issued_session_rechecks_membership_when_switching_workspaces(tmp_path):
     database = tmp_path / "session-workspace-membership.sqlite3"
     AuthStore(database).set_owner_password(CURRENT_PASSWORD)
     app = create_app(str(database))
+
     def workspace_context(request: Request) -> dict[str, str | None]:
         return {"workspace_id": request.state.workspace_id}
 
@@ -554,7 +555,8 @@ def test_issued_session_rechecks_membership_when_switching_workspaces(tmp_path):
     )
     assert revoked_workspace.status_code == 403
     switched_workspace = client.get(
-        "/test/workspace-context", headers={"X-Humanity-Workspace": OWNER_WORKSPACE_ID}
+        "/test/workspace-context",
+        headers={"X-Humanity-Workspace": OWNER_WORKSPACE_ID},
     )
     assert switched_workspace.status_code == 200
     assert switched_workspace.json() == {"workspace_id": OWNER_WORKSPACE_ID}
