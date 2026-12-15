@@ -1080,3 +1080,32 @@ def test_agent_audit_routes_reject_requests_without_principal_or_workspace(tmp_p
     assert events_response.status_code == 401
     assert runs_response.json() == {"detail": "Authentication required"}
     assert events_response.json() == {"detail": "Authentication required"}
+
+
+def test_agent_invoke_rejects_missing_principal_before_tool_execution(tmp_path):
+    database = tmp_path / "agent-invoke-missing-principal.sqlite3"
+    app = create_app(
+        str(database),
+        allow_unauthenticated_local=True,
+    )
+    assert app.state.agent_runtime.store.list_runs(
+        workspace_id=OWNER_WORKSPACE_ID
+    ) == []
+
+    client = TestClient(app, client=("127.0.0.1", 50000))
+    response = client.post(
+        "/v1/agents/researcher/invoke",
+        json={
+            "tool_name": "documents.search",
+            "arguments": {"query": "must not run without a principal", "limit": 1},
+        },
+    )
+
+    assert response.status_code == 401
+    assert response.json() == {"detail": "Authentication required"}
+    assert app.state.agent_runtime.store.list_runs(
+        workspace_id=OWNER_WORKSPACE_ID
+    ) == []
+    assert app.state.agent_runtime.store.list_events(
+        workspace_id=OWNER_WORKSPACE_ID
+    ) == []
