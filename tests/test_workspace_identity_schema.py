@@ -63,6 +63,8 @@ def test_identity_workspace_migration_bootstraps_local_owner_and_is_idempotent(t
     assert [(row["version"], row["name"]) for row in migrations] == [
         (1, "identity_and_workspace_primitives"),
         (2, "principal_scoped_credentials"),
+        (4, "workspace_capability_grants"),
+        (6, "workspace_enrollment"),
     ]
 
     token, _ = auth.create_session()
