@@ -1860,3 +1860,58 @@ def test_every_registered_v1_route_method_has_explicit_workspace_capability(tmp_
         "unclassified routes are denied by middleware: "
         f"{unclassified}"
     )
+
+
+
+def test_auth_audit_events_are_scoped_to_explicitly_selected_workspace(tmp_path):
+    database = tmp_path / "audit-selected-workspace.sqlite3"
+    app = create_app(str(database))
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO workspaces(
+                   id, slug, name, kind, privacy_mode, created_by_principal_id, created_at
+               ) VALUES (
+                   'workspace:second', 'second', 'Second', 'personal',
+                   'private', ?, '2026-12-06T00:00:00+00:00'
+               )""",
+            (OWNER_PRINCIPAL_ID,),
+        )
+        connection.execute(
+            """INSERT INTO workspace_memberships(
+                   id, workspace_id, principal_id, role, status, created_at
+               ) VALUES (
+                   'membership:owner:second', 'workspace:second', ?,
+                   'owner', 'active', '2026-12-06T00:00:00+00:00'
+               )""",
+            (OWNER_PRINCIPAL_ID,),
+        )
+
+    auth = app.state.auth_store
+    auth.record_audit_event(
+        "owner_workspace_event", "owner", workspace_id=OWNER_WORKSPACE_ID
+    )
+    auth.record_audit_event(
+        "second_workspace_event", "second", workspace_id="workspace:second"
+    )
+    owner, _ = _session_client(app, OWNER_PRINCIPAL_ID)
+
+    owner_events = owner.get(
+        "/auth/events", headers={"X-Humanity-Workspace": OWNER_WORKSPACE_ID}
+    )
+    second_events = owner.get(
+        "/auth/events", headers={"X-Humanity-Workspace": "workspace:second"}
+    )
+
+    assert owner_events.status_code == 200
+    assert [event["event_type"] for event in owner_events.json()["items"]] == [
+        "owner_workspace_event"
+    ]
+    assert second_events.status_code == 200
+    assert [event["event_type"] for event in second_events.json()["items"]] == [
+        "second_workspace_event"
+    ]
+
+    unknown = owner.get(
+        "/auth/events", headers={"X-Humanity-Workspace": "workspace:unknown"}
+    )
+    assert unknown.status_code in {400, 403}

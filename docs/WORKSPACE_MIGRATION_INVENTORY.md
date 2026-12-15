@@ -530,3 +530,11 @@ Exact-head validation: commit `04a7f078562345b85c2f8ac3465b4c74faac7fe7`, GitHub
 - Explicit `workspace_id=None` is a fail-closed no-op before opening SQLite; an unscoped event is never silently attributed to the owner workspace.
 - Regression coverage verifies owner-default writes, explicit second-workspace writes, and no database access for explicit-null writes.
 - This closes one audit-store write-scope cell only. It does not complete the broader Issue #42 matrix or authorize non-owner API access.
+
+
+## Audit API selected-workspace isolation — 2026-12-15
+
+- Added route-level regression coverage for `GET /auth/events` when the owner has more than one active workspace membership.
+- The test creates distinct audit events in the owner and second workspace, selects each workspace through `X-Humanity-Workspace`, and asserts that each response contains only its selected workspace's event.
+- It also checks that an unknown workspace selection is denied.
+- This complements store-level explicit-null read/write coverage; it does not complete Issue #42's full role/status, authorship, or background-operation matrix.
