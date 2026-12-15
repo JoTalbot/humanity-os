@@ -55,3 +55,55 @@ def test_request_scoped_lease_recovery_does_not_mutate_other_workspaces(tmp_path
 
     assert statuses[owner_run] == "failed"
     assert statuses[foreign_run] == "running"
+
+
+
+def test_store_startup_recovery_is_limited_to_legacy_owner_workspace(tmp_path):
+    database = tmp_path / "startup-agent-recovery-scope.sqlite3"
+    store = AgentRuntimeStore(database, worker_id="initial-worker", lease_duration_seconds=30)
+    started_at = datetime.now(UTC)
+    owner_run = store.start_run(
+        "researcher",
+        "documents.search",
+        "d" * 64,
+        now=started_at,
+        workspace_id="workspace:local-owner",
+    )
+    foreign_run = store.start_run(
+        "researcher",
+        "documents.search",
+        "e" * 64,
+        now=started_at,
+        workspace_id="workspace:startup-foreign",
+        principal_id="principal:startup-foreign-owner",
+    )
+
+    expired_at = (started_at - timedelta(seconds=1)).isoformat()
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            "UPDATE agent_runs SET lease_expires_at = ? WHERE id IN (?, ?)",
+            (expired_at, owner_run, foreign_run),
+        )
+
+    # Constructing another store runs startup recovery. It may recover legacy
+    # owner-local rows, but must not fail another workspace's active run or
+    # append an event there as a side effect of application startup.
+    AgentRuntimeStore(database, worker_id="restart-worker", lease_duration_seconds=30)
+
+    with sqlite3.connect(database) as connection:
+        statuses = dict(
+            connection.execute(
+                "SELECT id, status FROM agent_runs WHERE id IN (?, ?)",
+                (owner_run, foreign_run),
+            ).fetchall()
+        )
+        recovery_events = connection.execute(
+            """SELECT workspace_id, COUNT(*) FROM agent_events
+               WHERE event_type = 'tool_invocation_failed'
+               AND run_id IN (?, ?) GROUP BY workspace_id""",
+            (owner_run, foreign_run),
+        ).fetchall()
+
+    assert statuses[owner_run] == "failed"
+    assert statuses[foreign_run] == "running"
+    assert recovery_events == [("workspace:local-owner", 1)]
