@@ -425,6 +425,16 @@ def test_memory_proposal_items_and_events_keep_private_authorship_scope(tmp_path
                        '2026-12-15T00:00:00+00:00')""",
             (other_principal,),
         )
+        connection.execute(
+            """INSERT INTO workspace_memberships(
+                   id, workspace_id, principal_id, role, status, created_at
+               ) VALUES (
+                   'membership:memory-private-reader',
+                   'workspace:local-owner', ?, 'editor', 'active',
+                   '2026-12-15T00:00:00+00:00'
+               )""",
+            (other_principal,),
+        )
 
     private_proposal = store.create_proposal(
         title="Private preference",
@@ -495,6 +505,30 @@ def test_memory_proposal_items_and_events_keep_private_authorship_scope(tmp_path
     with pytest.raises(ValueError, match="Invalid pagination cursor"):
         store.list_memories_page(
             cursor=owner_memories["next_cursor"], principal_id=other_principal
+        )
+
+    # Portable export must apply the same private-authorship boundary as reads.
+    # The owner is the author of the personal-private proposal and memory item.
+    owner_export = KnowledgeStore(database).export_workspace(
+        workspace_id="workspace:local-owner",
+        principal_id=OWNER_PRINCIPAL_ID,
+    )
+    assert [row["id"] for row in owner_export["tables"]["memory_proposals"]] == [
+        private_proposal["id"]
+    ]
+    assert [row["id"] for row in owner_export["tables"]["memory_items"]] == [
+        private_memory["id"]
+    ]
+    assert {
+        event["proposal_id"] for event in owner_export["tables"]["memory_events"]
+        if event["proposal_id"] == private_proposal["id"]
+    } == {private_proposal["id"]}
+
+    # A second active Editor cannot export another human's personal-private data.
+    with pytest.raises(PermissionError, match="personal-private"):
+        KnowledgeStore(database).export_workspace(
+            workspace_id="workspace:local-owner",
+            principal_id=other_principal,
         )
 
 
