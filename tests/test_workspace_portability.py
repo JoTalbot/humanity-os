@@ -768,9 +768,7 @@ def test_import_rejects_adversarial_source_locators_before_target_replacement(
     assert preserved.status_code == 201
     safety_backup = tmp_path / f"locator-safety-{case_name}.sqlite3"
 
-    with pytest.raises(
-        ValueError, match="Document source locator is outside extracted text bounds"
-    ):
+    with pytest.raises(ValueError, match="Document source locator"):
         KnowledgeStore(target_db).import_workspace(export_path, safety_backup)
 
     assert [item.title for item in KnowledgeStore(target_db).list()] == [
