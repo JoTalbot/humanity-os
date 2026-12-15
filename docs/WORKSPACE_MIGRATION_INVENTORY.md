@@ -499,3 +499,10 @@ Exact-head validation: commit `04a7f078562345b85c2f8ac3465b4c74faac7fe7`, GitHub
 - The first exact-head run exposed an overly narrow expected-error regex in the new PDF tests (the validator correctly raised the more specific page-validation error). The test expectation was broadened to the stable locator-error family; no validation was weakened.
 - PDF/DOCX provenance metadata checks are narrower than the full import matrix. Remaining work includes exhaustive malformed payload coverage for every exported table, cross-resource consistency, and route-level authorization coverage. Non-owner `/v1/*` remains fail-closed; loopback-only operation remains enforced.
 - PDF validator commit: `eb648e4e02749b47bf5ccf809d3630cf9bce5791`; PDF tests: `1bba103da0adee8c388ed7c8d0713381ebcdefb7`; expectation correction: `8089d5cb91f707f95cae5ec9370716f4fedd9e46`; DOCX validator: `899ad6cf9fe4cf3b8568cc59bfe9b44ab9616358`; DOCX tests: `bb55211322d5ceb75b5b75fb6a58ad63912d78bf`. Await exact-head CI before counting these additions as validated.
+
+
+## Strict integer validation for portable document rows — 2026-12-15
+
+- Portable import now requires document character and chunk counts, chunk ordinals, and chunk start/end offsets to be actual integers; Python booleans are rejected even though they are subclasses of `int`.
+- Added re-signed adversarial import cases for boolean values in each of those five fields. Each case verifies rejection before the active target database is replaced and before a safety backup is created.
+- This closes a narrow malformed-document-metadata cell. It does not complete the table-by-table import matrix or authorize non-owner API access. Non-owner `/v1/*` remains fail-closed; loopback-only remains enforced.
