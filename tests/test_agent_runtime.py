@@ -1083,7 +1083,10 @@ def test_agent_event_route_does_not_resolve_known_foreign_workspace_run(tmp_path
 
 def test_agent_run_listing_rejects_explicitly_unscoped_workspace(tmp_path):
     store = AgentRuntimeStore(tmp_path / "unscoped-runs.sqlite3")
-    store.start_run("researcher", "documents.search", "d" * 64)
+    store.start_run(
+        "researcher", "documents.search", "d" * 64,
+        workspace_id="workspace:second",
+    )
 
     run = store.start_run("researcher", "documents.search", "d" * 64)
 
