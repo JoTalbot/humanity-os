@@ -2,16 +2,18 @@ import sqlite3
 
 import pytest
 
-from humanity_os.evidence import EvidenceAssessmentStore
+from humanity_os.app import create_app
 from humanity_os.models import EvidenceAssessment, KnowledgeRecord, KnowledgeSource
 from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID
-from humanity_os.store import KnowledgeStore
 
 
 def test_evidence_assessments_inherit_private_knowledge_authorship(tmp_path):
     database = tmp_path / "evidence-assessment-private-authorship.sqlite3"
-    knowledge_store = KnowledgeStore(database)
-    assessment_store = EvidenceAssessmentStore(database)
+    # create_app initializes the coordinated schema migrations, including the
+    # resource_authorship registry required by private-resource stores.
+    app = create_app(str(database))
+    knowledge_store = app.state.knowledge_store
+    assessment_store = app.state.evidence_assessment_store
     author_id = "principal:private-evidence-author"
 
     record = KnowledgeRecord(
