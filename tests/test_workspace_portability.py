@@ -190,6 +190,92 @@ def test_import_preserves_private_visibility_and_source_detached_history(tmp_pat
     assert len(detached) == 1
     assert detached[0]["actor"] == "system"
 
+    # Import regenerates local authorship instead of trusting source identity IDs.
+    # The destination owner becomes the sole author of imported personal-private
+    # memory history; another active workspace member must not inherit access.
+    reader_id = "principal:portable-memory-import-reader"
+    with sqlite3.connect(target_db) as connection:
+        connection.execute(
+            """INSERT INTO principals(id, kind, display_name, status, created_at)
+               VALUES (?, 'human', 'Portable Import Reader', 'active',
+                       '2026-12-15T00:00:00+00:00')""",
+            (reader_id,),
+        )
+        connection.execute(
+            """INSERT INTO workspace_memberships(
+                   id, workspace_id, principal_id, role, status, created_at
+               ) VALUES (
+                   'membership:portable-memory-import-reader',
+                   'workspace:local-owner', ?, 'editor', 'active',
+                   '2026-12-15T00:00:00+00:00'
+               )""",
+            (reader_id,),
+        )
+
+    memory_store = MemoryStore(target_db)
+    imported_proposal = memory_store.get_proposal(
+        proposal["id"],
+        workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=OWNER_PRINCIPAL_ID,
+    )
+    assert imported_proposal is not None
+    assert memory_store.get_memory(
+        approved["id"],
+        workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=OWNER_PRINCIPAL_ID,
+    ) is not None
+    imported_events = memory_store.list_events(
+        proposal_id=proposal["id"],
+        workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=OWNER_PRINCIPAL_ID,
+    )
+    assert {event["event_type"] for event in imported_events} >= {
+        "proposal_created", "proposal_approved", "source_detached"
+    }
+
+    assert memory_store.get_proposal(
+        proposal["id"],
+        workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=reader_id,
+    ) is None
+    assert memory_store.get_memory(
+        approved["id"],
+        workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=reader_id,
+    ) is None
+    assert memory_store.list_events(
+        proposal_id=proposal["id"],
+        workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=reader_id,
+    ) == []
+    assert memory_store.list_events(
+        memory_id=approved["id"],
+        workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=reader_id,
+    ) == []
+
+    expected_authorship = {
+        ("memory_proposals", proposal["id"]),
+        ("memory_items", approved["id"]),
+        *(("memory_events", event["id"]) for event in imported_events),
+    }
+    with sqlite3.connect(target_db) as connection:
+        actual_authorship = {
+            (row[0], row[1])
+            for row in connection.execute(
+                """SELECT resource_type, resource_id
+                   FROM resource_authorship
+                   WHERE resource_type IN (
+                       'memory_proposals', 'memory_items', 'memory_events'
+                   )
+                     AND actor_kind = 'human'
+                     AND actor_id = ?
+                     AND visibility = 'personal_private'""",
+                (OWNER_PRINCIPAL_ID,),
+            )
+        }
+    assert expected_authorship <= actual_authorship
+
 
 def test_portable_workspace_import_rejects_tampering_before_replacement(tmp_path):
     source_db = tmp_path / "source.sqlite3"
