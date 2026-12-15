@@ -33,7 +33,7 @@ def test_full_workspace_export_covers_domain_history_and_excludes_secrets(tmp_pa
     assert response.headers["cache-control"] == "no-store"
     document = response.json()
     assert document["format"] == "humanity-os-workspace"
-    assert document["schema_version"] == "1.5.0"
+    assert document["schema_version"] == "1.6.0"
     assert len(document["tables"]["knowledge"]) == 1
     assert len(document["tables"]["knowledge_revisions"]) == 2
     assert "auth_audit_events" in document["tables"]
@@ -596,7 +596,7 @@ def test_authenticated_owner_journey_covers_workspace_and_portability(tmp_path):
     assert exported.status_code == 200
     assert exported.headers["cache-control"] == "no-store"
     workspace = exported.json()
-    assert workspace["schema_version"] == "1.5.0"
+    assert workspace["schema_version"] == "1.6.0"
     assert len(workspace["tables"]["knowledge"]) == 1
     assert len(workspace["tables"]["documents"]) == 1
     assert len(workspace["tables"]["document_sources"]) == 0
@@ -1022,3 +1022,34 @@ def test_portable_import_rejects_boolean_document_and_chunk_integers_before_repl
 
     assert KnowledgeStore(target_db).get(preserved.json()["id"]) is not None
     assert not safety_backup.exists()
+
+
+
+def test_portable_export_preserves_audit_principal_and_import_rebinds_it_to_local_owner(tmp_path):
+    from humanity_os.auth import AuthStore
+    from humanity_os.schema import OWNER_PRINCIPAL_ID
+
+    source_db = tmp_path / "audit-principal-source.sqlite3"
+    create_app(str(source_db), allow_unauthenticated_local=True)
+    source_auth = AuthStore(source_db)
+    source_auth.record_audit_event(
+        "principal_scoped_action",
+        "source actor",
+        principal_id="principal:source-only",
+    )
+
+    exported = KnowledgeStore(source_db).export_workspace()
+    assert exported["schema_version"] == "1.6.0"
+    assert exported["tables"]["auth_audit_events"][0]["principal_id"] == "principal:source-only"
+
+    export_path = tmp_path / "audit-principal-export.json"
+    export_path.write_text(json.dumps(exported), encoding="utf-8")
+    target_db = tmp_path / "audit-principal-target.sqlite3"
+    create_app(str(target_db), allow_unauthenticated_local=True)
+    KnowledgeStore(target_db).import_workspace(
+        export_path, tmp_path / "audit-principal-target-safety.sqlite3"
+    )
+
+    imported_events = AuthStore(target_db).list_audit_events()
+    imported = next(event for event in imported_events if event["event_type"] == "principal_scoped_action")
+    assert imported["principal_id"] == OWNER_PRINCIPAL_ID
