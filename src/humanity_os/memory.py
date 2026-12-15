@@ -181,6 +181,7 @@ class MemoryStore:
                 source_chunk_id=source_chunk_id,
                 actor=actor,
                 workspace_id=workspace_id, actor_id=actor_id, actor_kind=actor_kind,
+                principal_id=principal_id,
             )
 
     def _create_proposal(
