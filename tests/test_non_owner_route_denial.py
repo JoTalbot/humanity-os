@@ -25,7 +25,7 @@ def _add_editor(database):
     return principal_id
 
 
-def _table_row_counts(database):
+def _database_snapshot(database):
     with sqlite3.connect(database) as connection:
         tables = connection.execute(
             """SELECT name FROM sqlite_master
@@ -33,7 +33,12 @@ def _table_row_counts(database):
                ORDER BY name"""
         ).fetchall()
         return {
-            name: connection.execute(f' SELECT COUNT(*) FROM "{name}"').fetchone()[0]
+            name: tuple(
+                sorted(
+                    connection.execute(f'SELECT * FROM "{name}"').fetchall(),
+                    key=repr,
+                )
+            )
             for (name,) in tables
         }
 
@@ -59,7 +64,7 @@ def test_every_v1_route_method_denies_non_owner_without_database_side_effects(tm
     })
     assert api_methods, "expected registered /v1 routes"
 
-    before = _table_row_counts(database)
+    before = _database_snapshot(database)
     denied = []
     for method, route_path in api_methods:
         request_path = re.sub(r"\{[^{}]+(?::[^{}]+)?\}", "1", route_path)
@@ -71,12 +76,12 @@ def test_every_v1_route_method_denies_non_owner_without_database_side_effects(tm
         )
         denied.append((method, route_path, response.status_code))
 
-    after = _table_row_counts(database)
+    after = _database_snapshot(database)
     assert all(status == 403 for _, _, status in denied), (
         "Every non-owner /v1 route/method must remain denied; "
         f"unexpected responses: {[item for item in denied if item[2] != 403]}"
     )
     assert after == before, (
-        "Denied non-owner /v1 requests must not mutate database tables; "
-        f"before={before}, after={after}"
+        "Denied non-owner /v1 requests must not mutate database contents; "
+        "the before/after table snapshots differ"
     )
