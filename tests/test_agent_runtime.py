@@ -1079,3 +1079,11 @@ def test_agent_event_route_does_not_resolve_known_foreign_workspace_run(tmp_path
     assert foreign_events.status_code == 200
     assert foreign_events.json()["items"] == []
     assert client.get("/v1/agents/runs").json()["items"] == []
+
+
+def test_agent_run_listing_rejects_explicitly_unscoped_workspace(tmp_path):
+    store = AgentRuntimeStore(tmp_path / "unscoped-runs.sqlite3")
+    store.start_run("researcher", "documents.search", "d" * 64)
+
+    assert store.list_runs(workspace_id=None) == []
+    assert len(store.list_runs()) == 1
