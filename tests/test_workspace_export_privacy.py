@@ -550,6 +550,21 @@ def test_private_claim_evidence_and_relation_export_import_rebuilds_local_author
         private_record["id"], workspace_id=OWNER_WORKSPACE_ID,
         principal_id=other_principal,
     ) == []
+    assert evidence_assessments.latest_for_knowledge(
+        private_record["id"], workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=OWNER_PRINCIPAL_ID,
+    )
+    assert evidence_assessments.latest_for_knowledge(
+        private_record["id"], workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=other_principal,
+    ) == []
+    assert evidence_assessments.latest_for_knowledge(
+        private_record["id"], workspace_id=None, principal_id=OWNER_PRINCIPAL_ID,
+    ) == []
+    assert evidence_assessments.latest_for_knowledge(
+        private_record["id"], workspace_id="workspace:unknown",
+        principal_id=OWNER_PRINCIPAL_ID,
+    ) == []
     assert graph.list_relations(
         workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID,
     )
