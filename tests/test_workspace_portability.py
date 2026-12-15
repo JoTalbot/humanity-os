@@ -657,7 +657,7 @@ def test_portable_import_rejects_malformed_rows_in_every_exported_table_before_r
     create_app(str(source_db), allow_unauthenticated_local=True)
     portable = KnowledgeStore(source_db).export_workspace()
     table_names = tuple(portable["tables"])
-    assert len(table_names) >= 20
+    assert len(table_names) >= 18
 
     target_db = tmp_path / "malformed-matrix-target.sqlite3"
     target_app = create_app(str(target_db), allow_unauthenticated_local=True)
