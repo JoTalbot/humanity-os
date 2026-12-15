@@ -217,3 +217,65 @@ def test_private_author_export_import_transfers_authorship_to_new_local_owner(tm
             (record.id,),
         ).fetchone()
     assert authorship == ("human", OWNER_PRINCIPAL_ID, "personal_private")
+
+
+def test_private_document_export_import_transfers_document_and_chunk_authorship(tmp_path):
+    from humanity_os.documents import DocumentStore
+
+    source_db = tmp_path / "private-document-source.sqlite3"
+    source_app = create_app(str(source_db), allow_unauthenticated_local=True)
+    source_author = _add_second_member(source_db)
+    document = source_app.state.document_store.create(
+        "private-author-document.txt",
+        "PRIVATE-DOCUMENT-CONTENT-MUST-REMAIN-AUTHOR-SCOPED",
+        workspace_id=OWNER_WORKSPACE_ID,
+        actor_id=source_author,
+    )
+    export_path = tmp_path / "private-document-export.json"
+    export_path.write_text(
+        json.dumps(
+            KnowledgeStore(source_db).export_workspace(
+                workspace_id=OWNER_WORKSPACE_ID,
+                principal_id=source_author,
+            )
+        ),
+        encoding="utf-8",
+    )
+
+    target_db = tmp_path / "private-document-target.sqlite3"
+    create_app(str(target_db), allow_unauthenticated_local=True)
+    KnowledgeStore(target_db).import_workspace(
+        export_path, tmp_path / "private-document-target-safety.sqlite3"
+    )
+
+    target_store = DocumentStore(target_db)
+    imported = target_store.get(
+        document["id"],
+        workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=OWNER_PRINCIPAL_ID,
+    )
+    assert imported is not None
+    assert imported["content"] == "PRIVATE-DOCUMENT-CONTENT-MUST-REMAIN-AUTHOR-SCOPED"
+    assert target_store.get(
+        document["id"],
+        workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=source_author,
+    ) is None
+    with sqlite3.connect(target_db) as connection:
+        authorship = connection.execute(
+            """SELECT resource_type, actor_kind, actor_id, visibility
+               FROM resource_authorship
+               WHERE resource_type IN ('documents', 'document_chunks')
+                 AND (resource_id = ? OR resource_id IN (
+                     SELECT id FROM document_chunks WHERE document_id = ?
+                 ))
+               ORDER BY resource_type, resource_id""",
+            (document["id"], document["id"]),
+        ).fetchall()
+    assert authorship
+    assert all(
+        actor_kind == "human"
+        and actor_id == OWNER_PRINCIPAL_ID
+        and visibility == "personal_private"
+        for _, actor_kind, actor_id, visibility in authorship
+    )
