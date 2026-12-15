@@ -189,7 +189,7 @@ class AuthStore:
                 (OWNER_PRINCIPAL_ID, password_hash, now, now),
             )
             connection.execute("DELETE FROM auth_sessions")
-        self.record_audit_event("owner_password_changed", principal_id=OWNER_PRINCIPAL_ID)
+        self.record_audit_event("owner_password_changed")
 
     def verify_owner_password(self, password: str) -> bool:
         with self._connect() as connection:
@@ -419,7 +419,7 @@ class AuthStore:
                 (OWNER_PRINCIPAL_ID, new_hash, now, now),
             )
             connection.execute("DELETE FROM auth_sessions")
-        self.record_audit_event("owner_password_changed")
+        self.record_audit_event("owner_password_changed", principal_id=OWNER_PRINCIPAL_ID)
 
     def revoke_session(self, token: str) -> None:
         with self._connect() as connection:
