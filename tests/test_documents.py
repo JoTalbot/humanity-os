@@ -1142,7 +1142,14 @@ def test_private_document_citation_verification_is_principal_scoped(tmp_path):
         principal_id=author_id,
     )
     assert len(author_packet["passages"]) == 1
-    source = author_packet["passages"][0]
+    passage = author_packet["passages"][0]
+    source = store.get_source_chunk(
+        created["id"],
+        passage["chunk_id"],
+        workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=author_id,
+    )
+    assert source is not None
 
     # A citation copied from the author's packet cannot be verified by the
     # workspace owner or another principal after crossing the trust boundary.
