@@ -1269,3 +1269,54 @@ def test_answer_routes_reject_missing_principal_before_service_access(tmp_path, 
         response.json() == {"detail": "Authentication required"}
         for response in responses
     )
+
+
+
+def test_document_routes_reject_missing_principal_before_store_access(tmp_path, monkeypatch):
+    app = create_app(
+        str(tmp_path / "document-routes-unscoped.sqlite3"),
+        allow_unauthenticated_local=True,
+    )
+    client = TestClient(app, client=("127.0.0.1", 50000))
+
+    def unexpected_call(*args, **kwargs):
+        raise AssertionError("document service must not run without a scoped principal")
+
+    store = app.state.document_store
+    for method in (
+        "create",
+        "create_binary",
+        "list",
+        "get",
+        "get_source_file",
+        "delete",
+        "search",
+        "prepare_context",
+    ):
+        monkeypatch.setattr(store, method, unexpected_call)
+    monkeypatch.setattr(app.state.document_answer_service, "answer", unexpected_call)
+
+    responses = [
+        client.post(
+            "/v1/documents",
+            json={"filename": "unscoped.txt", "content": "Must not be stored."},
+        ),
+        client.post(
+            "/v1/documents/file?filename=unscoped.txt",
+            content=b"Must not be stored.",
+            headers={"content-type": "text/plain"},
+        ),
+        client.get("/v1/documents"),
+        client.get("/v1/documents/known-document-id"),
+        client.get("/v1/documents/known-document-id/source"),
+        client.delete("/v1/documents/known-document-id"),
+        client.post("/v1/documents/search", json={"query": "private"}),
+        client.post("/v1/documents/context", json={"query": "private"}),
+        client.post("/v1/documents/answer", json={"query": "private source"}),
+    ]
+
+    assert [response.status_code for response in responses] == [401] * 9
+    assert all(
+        response.json() == {"detail": "Authentication required"}
+        for response in responses
+    )
