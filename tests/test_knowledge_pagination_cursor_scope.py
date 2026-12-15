@@ -45,7 +45,8 @@ def test_knowledge_pagination_cursor_is_bound_to_workspace_and_principal(tmp_pat
                 KnowledgeRecord(
                     kind="observation",
                     title=f"Owner knowledge cursor {index}",
-                    content=f"Owner private knowledge {index}",
+                    content=f"Owner workspace knowledge {index}",
+                    visibility="workspace",
                 ),
                 workspace_id=OWNER_WORKSPACE_ID,
                 actor_id=OWNER_PRINCIPAL_ID,
@@ -56,7 +57,8 @@ def test_knowledge_pagination_cursor_is_bound_to_workspace_and_principal(tmp_pat
                 KnowledgeRecord(
                     kind="observation",
                     title=f"Foreign knowledge cursor {index}",
-                    content=f"Foreign private knowledge {index}",
+                    content=f"Foreign workspace knowledge {index}",
+                    visibility="workspace",
                 ),
                 workspace_id=foreign_workspace,
                 actor_id=foreign_principal,
