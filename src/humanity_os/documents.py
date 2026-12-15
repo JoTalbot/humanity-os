@@ -289,11 +289,13 @@ class DocumentStore:
         self, document_id: str, *, workspace_id: str = OWNER_WORKSPACE_ID,
         principal_id: str | None = OWNER_PRINCIPAL_ID,
     ) -> dict | None:
+        if workspace_id is None:
+            return None
         with self._connect() as connection:
             sql = """SELECT id, filename, media_type, content_hash, character_count,
                             chunk_count, status, created_at FROM documents WHERE id = ?"""
             params: list[object] = [document_id]
-            workspace_id = OWNER_WORKSPACE_ID if workspace_id is None else workspace_id
+            workspace_id
             sql += " AND workspace_id = ?"
             params.append(workspace_id)
             has_authorship = connection.execute(
@@ -316,7 +318,7 @@ class DocumentStore:
                                   c.content_hash, c.content
                            FROM document_chunks c WHERE c.document_id = ?"""
             chunk_params: list[object] = [document_id]
-            workspace_id = OWNER_WORKSPACE_ID if workspace_id is None else workspace_id
+            workspace_id
             chunk_sql += " AND c.workspace_id = ?"
             chunk_params.append(workspace_id)
             if has_authorship:
@@ -338,7 +340,7 @@ class DocumentStore:
                                  parser_version, page_count, source_locators_json
                           FROM document_sources WHERE document_id = ?"""
             source_params: list[object] = [document_id]
-            workspace_id = OWNER_WORKSPACE_ID if workspace_id is None else workspace_id
+            workspace_id
             source_sql += " AND workspace_id = ?"
             source_params.append(workspace_id)
             if has_authorship:
@@ -361,12 +363,14 @@ class DocumentStore:
         principal_id: str | None = OWNER_PRINCIPAL_ID,
     ) -> dict | None:
         """Return verified original binary bytes for one PDF/DOCX document."""
+        if workspace_id is None:
+            return None
         sql = """SELECT d.filename, s.media_type, s.source_sha256, s.source_bytes_base64
                  FROM documents d JOIN document_sources s
                    ON s.document_id = d.id AND s.workspace_id = d.workspace_id
                  WHERE d.id = ?"""
         params: list[object] = [document_id]
-        workspace_id = OWNER_WORKSPACE_ID if workspace_id is None else workspace_id
+        workspace_id
         sql += " AND d.workspace_id = ?"
         params.append(workspace_id)
         with self._connect() as connection:
@@ -416,13 +420,15 @@ class DocumentStore:
         actor_kind: str = "human",
     ) -> bool:
         """Delete one document and detach only provenance in its own workspace."""
+        if workspace_id is None:
+            return False
         if actor not in {"owner", "system"}:
             raise ValueError("Document deletion actor must be owner or system")
         with self._connect() as connection:
             connection.execute("BEGIN IMMEDIATE")
             exists_sql = "SELECT workspace_id FROM documents WHERE id = ?"
             exists_params: list[object] = [document_id]
-            workspace_id = OWNER_WORKSPACE_ID if workspace_id is None else workspace_id
+            workspace_id
             exists_sql += " AND workspace_id = ?"
             exists_params.append(workspace_id)
             has_authorship = connection.execute(
@@ -586,6 +592,8 @@ class DocumentStore:
         principal_id: str | None = OWNER_PRINCIPAL_ID,
     ) -> dict | None:
         """Fetch full current provenance for one exact stored source chunk."""
+        if workspace_id is None:
+            return None
         sql = """SELECT d.id AS document_id, d.filename, d.media_type,
                         d.content_hash AS document_hash, c.id AS chunk_id, c.ordinal,
                         c.start_offset, c.end_offset, c.content_hash AS chunk_hash,
@@ -594,7 +602,7 @@ class DocumentStore:
                    ON c.document_id = d.id AND c.workspace_id = d.workspace_id
                  WHERE d.id = ? AND c.id = ?"""
         params: list[object] = [document_id, chunk_id]
-        workspace_id = OWNER_WORKSPACE_ID if workspace_id is None else workspace_id
+        workspace_id
         sql += " AND d.workspace_id = ? AND c.workspace_id = ?"
         params.extend((workspace_id, workspace_id))
         with self._connect() as connection:
@@ -632,6 +640,8 @@ class DocumentStore:
         principal_id: str | None = OWNER_PRINCIPAL_ID,
     ) -> bool:
         """Verify a context source against the current stored document and chunk."""
+        if workspace_id is None:
+            return False
         sql = """SELECT d.id AS document_id, d.filename, d.media_type,
                           d.content_hash AS document_hash, d.content AS document_content,
                           c.id AS chunk_id, c.ordinal, c.start_offset, c.end_offset,
@@ -641,7 +651,7 @@ class DocumentStore:
                      ON c.document_id = d.id AND c.workspace_id = d.workspace_id
                    WHERE d.id = ? AND c.id = ?"""
         params: list[object] = [source.get("document_id"), source.get("chunk_id")]
-        workspace_id = OWNER_WORKSPACE_ID if workspace_id is None else workspace_id
+        workspace_id
         sql += " AND d.workspace_id = ? AND c.workspace_id = ?"
         params.extend((workspace_id, workspace_id))
         with self._connect() as connection:
@@ -701,12 +711,14 @@ class DocumentStore:
         self, limit: int = 50, *, workspace_id: str = OWNER_WORKSPACE_ID,
         principal_id: str | None = OWNER_PRINCIPAL_ID,
     ) -> list[dict]:
+        if workspace_id is None:
+            return []
         if not 1 <= limit <= 100:
             raise ValueError("Document limit must be between 1 and 100")
         sql = """SELECT id, filename, media_type, content_hash, character_count,
                         chunk_count, status, created_at FROM documents"""
         params: list[object] = []
-        workspace_id = OWNER_WORKSPACE_ID if workspace_id is None else workspace_id
+        workspace_id
         sql += " WHERE workspace_id = ?"
         params.append(workspace_id)
         with self._connect() as connection:
@@ -732,6 +744,8 @@ class DocumentStore:
         self, query: str, limit: int = 20, *, workspace_id: str = OWNER_WORKSPACE_ID,
         principal_id: str | None = OWNER_PRINCIPAL_ID,
     ) -> list[dict]:
+        if workspace_id is None:
+            return []
         if not 1 <= limit <= 50:
             raise ValueError("Search limit must be between 1 and 50")
         terms = [term for term in re.findall(r"[\w-]{2,}", query.casefold())][:12]
@@ -745,7 +759,7 @@ class DocumentStore:
                              c.content AS excerpt
                       FROM document_chunks c JOIN documents d ON d.id = c.document_id"""
             params: list[object] = []
-            workspace_id = OWNER_WORKSPACE_ID if workspace_id is None else workspace_id
+            workspace_id
             sql += " WHERE d.workspace_id = ? AND c.workspace_id = ?"
             params.extend((workspace_id, workspace_id))
             has_authorship = connection.execute(
