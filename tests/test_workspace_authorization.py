@@ -763,6 +763,39 @@ def test_private_document_search_and_chunks_remain_author_scoped(tmp_path):
     ) is not None
 
 
+
+def test_workspace_export_rejects_other_principals_private_resources(tmp_path):
+    database = tmp_path / "private-export.sqlite3"
+    app = create_app(str(database))
+    author = "principal:private-export-author"
+    admin = "principal:private-export-admin"
+    _add_member(database, author, "editor")
+    _add_member(database, admin, "admin")
+    private_document = app.state.document_store.create(
+        "private-export-source.txt",
+        "Private content must not be exported by another principal.",
+        workspace_id=OWNER_WORKSPACE_ID,
+        actor_id=author,
+    )
+
+    author_export = app.state.knowledge_store.export_workspace(
+        OWNER_WORKSPACE_ID, principal_id=author,
+    )
+    assert any(
+        row["id"] == private_document["id"]
+        for row in author_export["tables"]["documents"]
+    )
+
+    for principal_id in (OWNER_PRINCIPAL_ID, admin):
+        with pytest.raises(
+            PermissionError,
+            match="personal-private resources not visible to the requester",
+        ):
+            app.state.knowledge_store.export_workspace(
+                OWNER_WORKSPACE_ID, principal_id=principal_id,
+            )
+
+
 def test_memory_proposals_items_and_events_are_workspace_scoped(tmp_path):
     database = tmp_path / "memory-workspace-scope.sqlite3"
     app = create_app(str(database))
