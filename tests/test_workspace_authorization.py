@@ -1518,9 +1518,11 @@ def test_non_owner_denials_leave_domain_and_audit_state_unchanged(tmp_path):
             ),
         }
 
-    before = snapshot()
+    # Session creation is an expected authentication audit event. Establish the
+    # baseline after it so this assertion isolates denied domain mutations.
     client, csrf = _session_client(app, principal_id)
     headers = {"X-CSRF-Token": csrf}
+    before = snapshot()
 
     denied_requests = [
         ("POST", "/v1/documents", {"filename": "blocked.txt", "content": "must not exist"}),
