@@ -584,8 +584,10 @@ def _migration_006_workspace_enrollment(connection: sqlite3.Connection) -> None:
     )
 
 
-def _migration_007_workspace_query_indexes(connection: sqlite3.Connection) -> None:
-    """Add workspace-leading indexes for the memory lifecycle query paths."""
+def _migration_007_workspace_query_indexes(
+    connection: sqlite3.Connection,
+) -> bool | None:
+    """Add workspace-leading indexes after all memory stores are initialized."""
     indexes = (
         (
             "idx_memory_proposals_workspace_status_created",
@@ -603,6 +605,18 @@ def _migration_007_workspace_query_indexes(connection: sqlite3.Connection) -> No
             "workspace_id, occurred_at DESC, id DESC",
         ),
     )
+    # AuthStore can initialize a database before the memory stores exist. Defer
+    # this migration rather than failing startup or recording an incomplete index set.
+    existing_tables = {
+        row["name"]
+        for row in connection.execute(
+            "SELECT name FROM sqlite_master WHERE type = 'table'"
+        )
+    }
+    if not {table_name for _, table_name, _ in indexes}.issubset(existing_tables):
+        return False
+
+    prepared_indexes = []
     for index_name, table_name, columns in indexes:
         table_columns = {
             row["name"]
@@ -612,10 +626,10 @@ def _migration_007_workspace_query_indexes(connection: sqlite3.Connection) -> No
             column.removesuffix(" DESC") for column in columns.split(", ")
         }
         if not required_columns.issubset(table_columns):
-            raise RuntimeError(
-                f"Cannot create workspace query index {index_name}: "
-                f"{table_name} is missing required columns"
-            )
+            return False
+        prepared_indexes.append((index_name, table_name, columns))
+
+    for index_name, table_name, columns in prepared_indexes:
         connection.execute(
             f'CREATE INDEX IF NOT EXISTS "{index_name}" '
             f'ON "{table_name}"({columns})'
