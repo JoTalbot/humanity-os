@@ -132,7 +132,7 @@ def test_each_reviewer_capability_requires_an_active_workspace_grant_and_members
             "UPDATE workspace_memberships SET status = 'suspended' WHERE id = ?",
             ("membership:matrix-reviewer",),
         )
-    with pytest.raises(PermissionError, match="no active membership"):
+    with pytest.raises(PermissionError, match="No active membership"):
         authorizer.require_capability(reviewer_id, workspace_id, capability)
 
     with sqlite3.connect(database) as connection:
