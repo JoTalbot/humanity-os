@@ -1216,7 +1216,9 @@ def test_claim_routes_reject_missing_principal_before_store_access(tmp_path):
 
 
 
-def test_evidence_independence_rejects_missing_principal_before_analysis(tmp_path, monkeypatch):
+def test_evidence_independence_rejects_missing_principal_before_analysis(
+    tmp_path, monkeypatch
+):
     app = create_app(str(tmp_path / "evidence-independence-unscoped.sqlite3"))
     client = TestClient(app)
 
