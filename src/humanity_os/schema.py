@@ -584,7 +584,6 @@ def _migration_006_workspace_enrollment(connection: sqlite3.Connection) -> None:
     )
 
 
-
 def _migration_008_immutable_resource_workspace_ownership(
     connection: sqlite3.Connection,
 ) -> bool | None:
@@ -602,18 +601,17 @@ def _migration_008_immutable_resource_workspace_ownership(
             "SELECT name FROM sqlite_master WHERE type = 'table'"
         )
     }
-    migrated = []
+    # Match migration 3's all-stores barrier. Applying this migration to a
+    # partially initialized database would permanently skip triggers for tables
+    # created by later store initialization.
+    if not set(tables).issubset(existing):
+        return False
     for table in tables:
-        if table not in existing:
-            continue
         columns = {
             row["name"] for row in connection.execute(f'PRAGMA table_info("{table}")')
         }
-        if "workspace_id" in columns:
-            migrated.append(table)
-    if not migrated:
-        return False
-    for table in migrated:
+        if "workspace_id" not in columns:
+            return False
         trigger = f"prevent_{table}_workspace_reassignment"
         connection.execute(
             f'''CREATE TRIGGER IF NOT EXISTS "{trigger}"
