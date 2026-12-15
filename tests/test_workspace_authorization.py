@@ -1213,3 +1213,27 @@ def test_claim_routes_reject_missing_principal_before_store_access(tmp_path):
         workspace_id=OWNER_WORKSPACE_ID,
         principal_id=OWNER_PRINCIPAL_ID,
     ) == []
+
+
+
+def test_evidence_independence_rejects_missing_principal_before_analysis(
+    tmp_path, monkeypatch
+):
+    app = create_app(str(tmp_path / "evidence-independence-unscoped.sqlite3"))
+    client = TestClient(app)
+
+    def unexpected_analysis(*args, **kwargs):
+        raise AssertionError("analysis must not run without a scoped principal")
+
+    monkeypatch.setattr(
+        app.state.evidence_independence_engine,
+        "analyze",
+        unexpected_analysis,
+    )
+    response = client.post(
+        "/v1/evidence-independence/analyze",
+        json={"knowledge_ids": ["record-a", "record-b"]},
+    )
+
+    assert response.status_code == 401
+    assert response.json() == {"detail": "Authentication required"}
