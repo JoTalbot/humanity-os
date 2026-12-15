@@ -936,3 +936,45 @@ def test_portable_import_rejects_boolean_document_and_chunk_integers_before_repl
 
     assert KnowledgeStore(target_db).get(preserved.json()["id"]) is not None
     assert not safety_backup.exists()
+
+def test_private_document_and_chunk_authorship_is_enforced_by_workspace_export(tmp_path):
+    from humanity_os.documents import DocumentStore
+    from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID
+
+    database = tmp_path / "private-document-export.sqlite3"
+    create_app(str(database), allow_unauthenticated_local=True)
+    author_id = "principal:document-export-author"
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO principals(id, kind, display_name, status, created_at)
+               VALUES (?, 'human', 'Document Export Author', 'active', '2026-12-15T00:00:00+00:00')""",
+            (author_id,),
+        )
+        connection.execute(
+            """INSERT INTO workspace_memberships(
+                   id, workspace_id, principal_id, role, status, created_at
+               ) VALUES (?, ?, ?, 'editor', 'active', '2026-12-15T00:00:00+00:00')""",
+            ("membership:" + author_id, OWNER_WORKSPACE_ID, author_id),
+        )
+
+    created = DocumentStore(database).create(
+        "private-notes.md",
+        "Personal source material that must not be exported by another principal.",
+        workspace_id=OWNER_WORKSPACE_ID,
+        actor_id=author_id,
+    )
+
+    with pytest.raises(PermissionError, match="personal-private"):
+        KnowledgeStore(database).export_workspace(
+            workspace_id=OWNER_WORKSPACE_ID,
+            principal_id=OWNER_PRINCIPAL_ID,
+        )
+
+    exported = KnowledgeStore(database).export_workspace(
+        workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=author_id,
+    )
+    assert [row["id"] for row in exported["tables"]["documents"]] == [created["id"]]
+    assert [row["document_id"] for row in exported["tables"]["document_chunks"]] == [
+        created["id"]
+    ]
