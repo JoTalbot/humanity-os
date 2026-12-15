@@ -506,13 +506,13 @@ class KnowledgeStore:
         return record
 
     def get(
-        self, record_id: str, *, workspace_id: str | None = None,
+        self, record_id: str, *, workspace_id: str | None = OWNER_WORKSPACE_ID,
         principal_id: str | None = OWNER_PRINCIPAL_ID,
     ) -> KnowledgeRecord | None:
         with self._connect() as connection:
             clauses = ["id = ?"]
             params: list[object] = [record_id]
-            workspace_id = OWNER_WORKSPACE_ID if workspace_id is None else workspace_id
+            workspace_id
             clauses.append("workspace_id = ?")
             params.append(workspace_id)
             has_authorship = connection.execute(
@@ -537,7 +537,7 @@ class KnowledgeStore:
 
     def list(
         self, limit: int = 50, cursor: str | None = None, query: str | None = None,
-        *, workspace_id: str | None = None,
+        *, workspace_id: str | None = OWNER_WORKSPACE_ID,
         principal_id: str | None = OWNER_PRINCIPAL_ID,
     ) -> list[KnowledgeRecord]:
         sql = "SELECT payload FROM knowledge"
@@ -547,7 +547,7 @@ class KnowledgeStore:
             has_authorship = connection.execute(
                 "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'resource_authorship'"
             ).fetchone() is not None
-            workspace_id = OWNER_WORKSPACE_ID if workspace_id is None else workspace_id
+            workspace_id
             clauses.append("workspace_id = ?")
             params.append(workspace_id)
             if has_authorship:
@@ -583,7 +583,7 @@ class KnowledgeStore:
         self, record: KnowledgeRecord, change_reason: str = "updated via API",
         actor: str = "system",
         *,
-        workspace_id: str | None = None,
+        workspace_id: str | None = OWNER_WORKSPACE_ID,
         actor_id: str | None = OWNER_PRINCIPAL_ID,
         principal_id: str | None = OWNER_PRINCIPAL_ID,
     ) -> KnowledgeRecord | None:
@@ -596,7 +596,7 @@ class KnowledgeStore:
             connection.execute("BEGIN IMMEDIATE")
             clauses = ["id = ?"]
             params: list[object] = [record.id]
-            workspace_id = OWNER_WORKSPACE_ID if workspace_id is None else workspace_id
+            workspace_id
             clauses.append("workspace_id = ?")
             params.append(workspace_id)
             has_authorship = connection.execute(
@@ -628,7 +628,7 @@ class KnowledgeStore:
             now = updated.updated_at.isoformat()
             update_sql = "UPDATE knowledge SET visibility = ?, payload = ? WHERE id = ?"
             update_params: list[object] = [updated.visibility, updated.model_dump_json(), updated.id]
-            workspace_id = OWNER_WORKSPACE_ID if workspace_id is None else workspace_id
+            workspace_id
             update_sql += " AND workspace_id = ?"
             update_params.append(workspace_id)
             connection.execute(update_sql, update_params)
@@ -677,7 +677,7 @@ class KnowledgeStore:
 
     def list_revisions(
         self, record_id: str, limit: int = 100, *,
-        workspace_id: str | None = None,
+        workspace_id: str | None = OWNER_WORKSPACE_ID,
         principal_id: str | None = OWNER_PRINCIPAL_ID,
     ) -> list[KnowledgeRevision]:
         if not 1 <= limit <= 100:
@@ -686,7 +686,7 @@ class KnowledgeStore:
                   LEFT JOIN knowledge k ON k.id = r.record_id
                   WHERE r.record_id = ?"""
         params: list[object] = [record_id]
-        workspace_id = OWNER_WORKSPACE_ID if workspace_id is None else workspace_id
+        workspace_id
         sql += " AND r.workspace_id = ?"
         params.append(workspace_id)
         with self._connect() as connection:
@@ -737,14 +737,14 @@ class KnowledgeStore:
         return [KnowledgeRevision.model_validate_json(row["payload"]) for row in rows]
 
     def delete(
-        self, record_id: str, *, workspace_id: str | None = None,
+        self, record_id: str, *, workspace_id: str | None = OWNER_WORKSPACE_ID,
         principal_id: str | None = OWNER_PRINCIPAL_ID,
     ) -> bool:
         with self._connect() as connection:
             connection.execute("BEGIN IMMEDIATE")
             clauses = ["id = ?"]
             params: list[object] = [record_id]
-            workspace_id = OWNER_WORKSPACE_ID if workspace_id is None else workspace_id
+            workspace_id
             clauses.append("workspace_id = ?")
             params.append(workspace_id)
             has_authorship = connection.execute(
@@ -836,10 +836,10 @@ class KnowledgeStore:
         )
 
     def get_conflict(
-        self, conflict_id: str, *, workspace_id: str | None = None,
+        self, conflict_id: str, *, workspace_id: str | None = OWNER_WORKSPACE_ID,
         principal_id: str | None = OWNER_PRINCIPAL_ID,
     ) -> KnowledgeConflict | None:
-        workspace_id = OWNER_WORKSPACE_ID if workspace_id is None else workspace_id
+        workspace_id
         with self._connect() as connection:
             row = connection.execute(
                 "SELECT payload FROM knowledge_conflicts WHERE id = ? AND workspace_id = ?",
@@ -855,7 +855,7 @@ class KnowledgeStore:
 
     def list_conflicts(
         self, status: str | None = None, limit: int = 50, *,
-        workspace_id: str | None = None,
+        workspace_id: str | None = OWNER_WORKSPACE_ID,
         principal_id: str | None = OWNER_PRINCIPAL_ID,
     ) -> list[KnowledgeConflict]:
         if not 1 <= limit <= 100:
@@ -865,7 +865,7 @@ class KnowledgeStore:
         if status is not None:
             clauses.append("status = ?")
             params.append(status)
-        workspace_id = OWNER_WORKSPACE_ID if workspace_id is None else workspace_id
+        workspace_id
         clauses.append("workspace_id = ?")
         params.append(workspace_id)
         sql = "SELECT payload FROM knowledge_conflicts"
@@ -882,7 +882,7 @@ class KnowledgeStore:
 
     def decide_conflict(
         self, conflict_id: str, status: str, resolution_note: str, *,
-        workspace_id: str | None = None,
+        workspace_id: str | None = OWNER_WORKSPACE_ID,
         principal_id: str | None = OWNER_PRINCIPAL_ID,
     ) -> KnowledgeConflict | None:
         existing = self.get_conflict(
@@ -901,7 +901,7 @@ class KnowledgeStore:
                  SET status = ?, payload = ?
                  WHERE id = ? AND status = 'pending_review'"""
         params: list[object] = [updated.status, updated.model_dump_json(), conflict_id]
-        workspace_id = OWNER_WORKSPACE_ID if workspace_id is None else workspace_id
+        workspace_id
         sql += " AND workspace_id = ?"
         params.append(workspace_id)
         with self._connect() as connection:
@@ -933,12 +933,12 @@ class KnowledgeStore:
         return decision
 
     def get_decision(
-        self, decision_id: str, *, workspace_id: str | None = None,
+        self, decision_id: str, *, workspace_id: str | None = OWNER_WORKSPACE_ID,
         principal_id: str | None = OWNER_PRINCIPAL_ID,
     ) -> DecisionRecord | None:
         sql = "SELECT payload FROM decisions WHERE id = ?"
         params: list[object] = [decision_id]
-        workspace_id = OWNER_WORKSPACE_ID if workspace_id is None else workspace_id
+        workspace_id
         sql += " AND workspace_id = ?"
         params.append(workspace_id)
         with self._connect() as connection:
@@ -952,14 +952,14 @@ class KnowledgeStore:
         ) else None
 
     def list_decisions(
-        self, limit: int = 50, *, workspace_id: str | None = None,
+        self, limit: int = 50, *, workspace_id: str | None = OWNER_WORKSPACE_ID,
         principal_id: str | None = OWNER_PRINCIPAL_ID,
     ) -> list[DecisionRecord]:
         if not 1 <= limit <= 100:
             raise ValueError("Decision limit must be between 1 and 100")
         sql = "SELECT payload FROM decisions"
         params: list[object] = []
-        workspace_id = OWNER_WORKSPACE_ID if workspace_id is None else workspace_id
+        workspace_id
         sql += " WHERE workspace_id = ?"
         params.append(workspace_id)
         sql += " ORDER BY created_at DESC, id DESC"
@@ -974,7 +974,7 @@ class KnowledgeStore:
 
     def export_workspace(
         self,
-        workspace_id: str | None = None,
+        workspace_id: str | None = OWNER_WORKSPACE_ID,
         *,
         principal_id: str | None = OWNER_PRINCIPAL_ID,
     ) -> dict:
@@ -1567,12 +1567,12 @@ class KnowledgeStore:
             temporary.unlink(missing_ok=True)
 
     def export_all(
-        self, *, workspace_id: str | None = None, principal_id: str | None = OWNER_PRINCIPAL_ID
+        self, *, workspace_id: str | None = OWNER_WORKSPACE_ID, principal_id: str | None = OWNER_PRINCIPAL_ID
     ) -> list[KnowledgeRecord]:
         sql = "SELECT payload FROM knowledge"
         clauses: list[str] = []
         params: list[object] = []
-        workspace_id = OWNER_WORKSPACE_ID if workspace_id is None else workspace_id
+        workspace_id
         clauses.append("workspace_id = ?")
         params.append(workspace_id)
         with self._connect() as connection:
