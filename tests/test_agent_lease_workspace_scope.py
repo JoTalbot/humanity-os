@@ -49,13 +49,13 @@ def test_finish_run_rejects_foreign_workspace_without_mutating_run_or_events(tmp
     app = create_app(str(database))
     store = app.state.agent_runtime.store
     started_at = datetime.now(UTC)
-    foreign_workspace = "workspace:finish-foreign"
+    run_workspace = OWNER_WORKSPACE_ID
     run_id = store.start_run(
         "researcher",
         "documents.search",
         "b" * 64,
         now=started_at,
-        workspace_id=foreign_workspace,
+        workspace_id=run_workspace,
         principal_id=OWNER_PRINCIPAL_ID,
     )
 
@@ -75,7 +75,7 @@ def test_finish_run_rejects_foreign_workspace_without_mutating_run_or_events(tmp
         store.finish_run(
             run_id,
             result_digest="c" * 64,
-            workspace_id=OWNER_WORKSPACE_ID,
+            workspace_id="workspace:finish-foreign",
         )
 
     with sqlite3.connect(database) as connection:
@@ -96,7 +96,7 @@ def test_finish_run_rejects_foreign_workspace_without_mutating_run_or_events(tmp
     store.finish_run(
         run_id,
         result_digest="d" * 64,
-        workspace_id=foreign_workspace,
+        workspace_id=run_workspace,
     )
     with sqlite3.connect(database) as connection:
         finished = connection.execute(
@@ -113,6 +113,6 @@ def test_finish_run_rejects_foreign_workspace_without_mutating_run_or_events(tmp
     assert completed_event is not None
     assert store.list_events(
         run_id,
-        workspace_id=foreign_workspace,
+        workspace_id=run_workspace,
         principal_id=OWNER_PRINCIPAL_ID,
     )[-1]["event_type"] == "tool_invocation_completed"
