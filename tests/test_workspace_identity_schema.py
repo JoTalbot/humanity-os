@@ -968,3 +968,67 @@ def test_claim_graph_hides_private_knowledge_from_non_author_within_workspace(tm
     assert graph.list_relations(
         principal_id="principal:other-human"
     ) == []
+
+
+def test_resource_workspace_ownership_cannot_be_reassigned(tmp_path):
+    database = tmp_path / "immutable-resource-workspace.sqlite3"
+    app = create_app(str(database))
+    now = "2026-12-15T00:00:00+00:00"
+
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO workspaces(
+                   id, slug, name, kind, privacy_mode, created_by_principal_id, created_at
+               ) VALUES (
+                   'workspace:immutable-other', 'immutable-other', 'Immutable other',
+                   'shared', 'workspace', ?, ?
+               )""",
+            (OWNER_PRINCIPAL_ID, now),
+        )
+
+    document = app.state.document_store.create(
+        "immutable-owner.txt", "owner document"
+    )
+    knowledge = KnowledgeRecord(
+        kind="claim",
+        title="Immutable owner claim",
+        content="Knowledge parent must not move between workspaces",
+    )
+    app.state.knowledge_store.create(knowledge)
+    claim = app.state.claim_graph_store.create_claim(
+        ClaimNode(
+            knowledge_id=knowledge.id,
+            statement="Immutable owner claim",
+            actor="owner",
+        )
+    )
+
+    with sqlite3.connect(database) as connection:
+        for table, resource_id in (
+            ("documents", document["id"]),
+            ("document_chunks", document["chunks"][0]["id"]),
+            ("knowledge", knowledge.id),
+            ("claims", claim.id),
+        ):
+            with pytest.raises(
+                sqlite3.IntegrityError,
+                match="resource workspace ownership is immutable",
+            ):
+                connection.execute(
+                    f"UPDATE {table} SET workspace_id = ? WHERE id = ?",
+                    ("workspace:immutable-other", resource_id),
+                )
+
+        assert connection.execute(
+            "SELECT workspace_id FROM documents WHERE id = ?", (document["id"],)
+        ).fetchone()[0] == OWNER_WORKSPACE_ID
+        assert connection.execute(
+            "SELECT workspace_id FROM document_chunks WHERE id = ?",
+            (document["chunks"][0]["id"],),
+        ).fetchone()[0] == OWNER_WORKSPACE_ID
+        assert connection.execute(
+            "SELECT workspace_id FROM knowledge WHERE id = ?", (knowledge.id,)
+        ).fetchone()[0] == OWNER_WORKSPACE_ID
+        assert connection.execute(
+            "SELECT workspace_id FROM claims WHERE id = ?", (claim.id,)
+        ).fetchone()[0] == OWNER_WORKSPACE_ID
