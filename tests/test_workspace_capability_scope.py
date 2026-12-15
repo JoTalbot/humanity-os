@@ -7,7 +7,9 @@ from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID
 from humanity_os.workspaces import WorkspaceAuthorizer
 
 
-def _add_workspace_and_reviewer(database):
+def test_reviewer_capability_grants_cannot_cross_workspace_boundaries(tmp_path):
+    database = tmp_path / "capability-cross-workspace.sqlite3"
+    create_app(str(database))
     workspace_id = "workspace:capability-isolation"
     with sqlite3.connect(database) as connection:
         connection.execute(
@@ -36,16 +38,21 @@ def _add_workspace_and_reviewer(database):
                          'reviewer', 'active', '2026-12-15T00:00:00+00:00')""",
             (workspace_id,),
         )
-    return workspace_id
+        connection.execute(
+            """INSERT INTO principals(id, kind, display_name, status, created_at)
+               VALUES ('principal:other-workspace-admin', 'human', 'Other Workspace Admin',
+                       'active', '2026-12-15T00:00:00+00:00')"""
+        )
+        connection.execute(
+            """INSERT INTO workspace_memberships(
+                   id, workspace_id, principal_id, role, status, created_at
+               ) VALUES ('membership:other-workspace-admin', ?,
+                         'principal:other-workspace-admin', 'admin', 'active',
+                         '2026-12-15T00:00:00+00:00')""",
+            (OWNER_WORKSPACE_ID,),
+        )
 
-
-def test_reviewer_capability_grants_cannot_cross_workspace_boundaries(tmp_path):
-    database = tmp_path / "capability-cross-workspace.sqlite3"
-    create_app(str(database))
-    target_workspace = _add_workspace_and_reviewer(database)
     authorizer = WorkspaceAuthorizer(database)
-
-    # The reviewer is not a member of the owner's other (default) workspace.
     with pytest.raises(sqlite3.IntegrityError, match="active owner or admin"):
         authorizer.grant_reviewer_capability(
             OWNER_WORKSPACE_ID,
@@ -55,17 +62,14 @@ def test_reviewer_capability_grants_cannot_cross_workspace_boundaries(tmp_path):
         )
 
     grant_id = authorizer.grant_reviewer_capability(
-        target_workspace,
+        workspace_id,
         "principal:isolated-reviewer",
         "memory:approve",
         OWNER_PRINCIPAL_ID,
     )
-    # A grant identifier alone must not let an administrator in another
-    # workspace revoke the grant. The database trigger validates the grant's
-    # own workspace, not merely the caller's global identity.
     with pytest.raises(sqlite3.IntegrityError, match="active owner or admin"):
-        authorizer.revoke_capability(grant_id, OWNER_PRINCIPAL_ID)
+        authorizer.revoke_capability(grant_id, "principal:other-workspace-admin")
 
     assert authorizer.require_capability(
-        "principal:isolated-reviewer", target_workspace, "memory:approve"
+        "principal:isolated-reviewer", workspace_id, "memory:approve"
     ).role == "reviewer"
