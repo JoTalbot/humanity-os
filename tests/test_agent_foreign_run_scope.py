@@ -66,3 +66,84 @@ def test_foreign_agent_run_and_event_ids_cannot_be_read_or_finished_from_owner_s
     completed = store.list_runs(workspace_id=foreign_workspace)
     assert completed[0]["status"] == "completed"
     assert len(store.list_events(run_id, workspace_id=foreign_workspace)) == 2
+
+
+def test_private_agent_run_and_completion_events_remain_author_scoped(tmp_path):
+    database = tmp_path / "private-agent-run-events.sqlite3"
+    app = create_app(str(database))
+    store = app.state.agent_runtime.store
+    admin_principal = "principal:private-agent-admin"
+
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO principals(id, kind, display_name, status, created_at)
+               VALUES (?, 'human', 'Workspace Admin', 'active',
+                       '2026-12-15T00:00:00+00:00')""",
+            (admin_principal,),
+        )
+        connection.execute(
+            """INSERT INTO workspace_memberships(
+                   id, workspace_id, principal_id, role, status, created_at
+               ) VALUES (
+                   'membership:private-agent-admin', ?, ?, 'admin', 'active',
+                   '2026-12-15T00:00:00+00:00'
+               )""",
+            (OWNER_WORKSPACE_ID, admin_principal),
+        )
+
+    run_id = store.start_run(
+        "researcher",
+        "documents.search",
+        "d" * 64,
+        workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=OWNER_PRINCIPAL_ID,
+    )
+    store.finish_run(
+        run_id,
+        result_digest="e" * 64,
+        workspace_id=OWNER_WORKSPACE_ID,
+    )
+
+    owner_runs = store.list_runs(
+        workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID
+    )
+    owner_events = store.list_events(
+        run_id,
+        workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=OWNER_PRINCIPAL_ID,
+    )
+    assert [run["id"] for run in owner_runs] == [run_id]
+    assert [event["event_type"] for event in owner_events] == [
+        "tool_invocation_started",
+        "tool_invocation_completed",
+    ]
+
+    # Workspace Admin does not gain access to another principal's private run
+    # or its derived lifecycle events.
+    assert store.list_runs(
+        workspace_id=OWNER_WORKSPACE_ID, principal_id=admin_principal
+    ) == []
+    assert store.list_events(
+        run_id,
+        workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=admin_principal,
+    ) == []
+
+    with sqlite3.connect(database) as connection:
+        authorship = connection.execute(
+            """SELECT resource_type, actor_kind, actor_id, visibility
+               FROM resource_authorship
+               WHERE resource_type IN ('agent_runs', 'agent_events')
+                 AND (resource_id = ? OR resource_id IN (
+                     SELECT id FROM agent_events WHERE run_id = ?
+                 ))
+               ORDER BY resource_type, resource_id""",
+            (run_id, run_id),
+        ).fetchall()
+    assert len(authorship) == 3
+    assert all(
+        actor_kind == "human"
+        and actor_id == OWNER_PRINCIPAL_ID
+        and visibility == "personal_private"
+        for _, actor_kind, actor_id, visibility in authorship
+    )
