@@ -335,6 +335,21 @@ def _migration_003_domain_workspace_ownership(connection: sqlite3.Connection) ->
                     BEGIN SELECT RAISE(ABORT, 'cross-workspace relationship denied'); END'''
             )
 
+    # A resource's workspace is its security boundary, not a mutable label.
+    # Moving a parent row would otherwise strand existing children or make their
+    # relationship checks ambiguous. Require an explicit migration workflow for
+    # any future ownership transfer instead of permitting ad-hoc UPDATEs.
+    for table in sorted(migrated_tables):
+        trigger = f"prevent_{table}_workspace_reassignment"
+        connection.execute(
+            f'''CREATE TRIGGER IF NOT EXISTS "{trigger}"
+                BEFORE UPDATE OF workspace_id ON "{table}"
+                WHEN NEW.workspace_id != OLD.workspace_id
+                BEGIN
+                    SELECT RAISE(ABORT, 'resource workspace ownership is immutable');
+                END'''
+        )
+
     # Chunk references are keyed independently from document IDs.
     if "memory_items" in migrated_tables and "document_chunks" in migrated_tables:
         for operation, suffix in (("INSERT", "insert"), ("UPDATE", "update")):
