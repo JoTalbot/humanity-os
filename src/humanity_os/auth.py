@@ -441,5 +441,5 @@ class AuthStore:
             )
         if cursor.rowcount:
             self.record_audit_event(
-                "session_revoked", "owner", principal_id=principal_id
+                "session_revoked", principal_id, principal_id=principal_id
             )
