@@ -110,6 +110,19 @@ def test_private_knowledge_conflicts_preserve_endpoint_authorship(tmp_path):
         principal_id=author_id,
     ) == []
 
+    # Portable export must preserve the same private authorship boundary.
+    for principal_id in (OWNER_PRINCIPAL_ID, other_author_id):
+        with pytest.raises(PermissionError, match="personal-private"):
+            store.export_workspace(
+                workspace_id=OWNER_WORKSPACE_ID,
+                principal_id=principal_id,
+            )
+    exported_conflicts = store.export_workspace(
+        workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=author_id,
+    )["tables"]["knowledge_conflicts"]
+    assert [row["id"] for row in exported_conflicts] == [conflict.id]
+
     # The human author retains access and may resolve their own private conflict.
     assert store.get_conflict(
         conflict.id,
@@ -207,6 +220,19 @@ def test_private_knowledge_decisions_preserve_source_authorship(tmp_path):
             (unauthorized.id,),
         ).fetchone()[0]
     assert count == 0
+
+    # Portable export must not reveal the derived decision to workspace peers.
+    for principal_id in (OWNER_PRINCIPAL_ID, other_author_id):
+        with pytest.raises(PermissionError, match="personal-private"):
+            store.export_workspace(
+                workspace_id=OWNER_WORKSPACE_ID,
+                principal_id=principal_id,
+            )
+    exported_decisions = store.export_workspace(
+        workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=author_id,
+    )["tables"]["decisions"]
+    assert [row["id"] for row in exported_decisions] == [decision.id]
 
     # Unknown workspace scope cannot retrieve or list the derived decision.
     assert store.get_decision(
