@@ -72,3 +72,13 @@ def test_reasoning_run_derived_from_private_knowledge_is_author_only(tmp_path):
         workspace_id=OWNER_WORKSPACE_ID,
         principal_id=None,
     ) is None
+
+
+def test_reasoning_run_rejects_explicit_null_workspace_scope(tmp_path):
+    database = tmp_path / "null-workspace-reasoning.sqlite3"
+    app = create_app(str(database))
+    assert app.state.reasoning_engine.get(
+        "reasoning-run:does-not-matter",
+        workspace_id=None,
+        principal_id=OWNER_PRINCIPAL_ID,
+    ) is None
