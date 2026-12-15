@@ -1055,6 +1055,26 @@ def test_nested_relationship_updates_cannot_retarget_foreign_workspace_objects(t
     )
     owner_chunk_id = owner_document["chunks"][0]["id"]
 
+    claim_assessment = ClaimAssessmentStore(database).create(
+        ClaimAssessment(
+            claim_id=owner_claim.id,
+            classification="fact",
+            rationale="Owner claim assessment before attempted retarget",
+            actor="owner",
+        )
+    )
+    evidence_assessment = EvidenceAssessmentStore(database).create(
+        EvidenceAssessment(
+            knowledge_id=owner_source.id,
+            source_id="source:owner-nested",
+            stance="supports",
+            status="assessed",
+            method="manual",
+            notes="Owner evidence assessment before attempted retarget",
+            actor="owner",
+        )
+    )
+
     with sqlite3.connect(database) as connection:
         with pytest.raises(
             sqlite3.IntegrityError, match="cross-workspace relationship denied"
@@ -1079,7 +1099,32 @@ def test_nested_relationship_updates_cannot_retarget_foreign_workspace_objects(t
             "SELECT document_id FROM document_chunks WHERE id = ?",
             (owner_chunk_id,),
         ).fetchone()[0]
+        with pytest.raises(
+            sqlite3.IntegrityError, match="cross-workspace relationship denied"
+        ):
+            connection.execute(
+                "UPDATE claim_assessments SET claim_id = ? WHERE id = ?",
+                (foreign_claim.id, claim_assessment.id),
+            )
+        with pytest.raises(
+            sqlite3.IntegrityError, match="cross-workspace relationship denied"
+        ):
+            connection.execute(
+                "UPDATE evidence_assessments SET knowledge_id = ? WHERE id = ?",
+                (foreign_source.id, evidence_assessment.id),
+            )
+
+        persisted_claim_assessment_id = connection.execute(
+            "SELECT claim_id FROM claim_assessments WHERE id = ?",
+            (claim_assessment.id,),
+        ).fetchone()[0]
+        persisted_evidence_knowledge_id = connection.execute(
+            "SELECT knowledge_id FROM evidence_assessments WHERE id = ?",
+            (evidence_assessment.id,),
+        ).fetchone()[0]
 
     assert persisted_relation == owner_target_claim.id
     assert persisted_document_id == owner_document["id"]
+    assert persisted_claim_assessment_id == owner_claim.id
+    assert persisted_evidence_knowledge_id == owner_source.id
     assert foreign_target_claim.id != owner_target_claim.id
