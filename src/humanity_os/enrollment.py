@@ -16,6 +16,8 @@ from uuid import uuid4
 from argon2 import PasswordHasher, Type
 from argon2.exceptions import InvalidHashError, VerifyMismatchError
 
+from humanity_os.schema import run_schema_migrations
+
 _HANDLE_RE = re.compile(r"^[a-z0-9][a-z0-9._-]{2,31}$")
 _ROLES = frozenset({"owner", "admin", "editor", "reviewer", "viewer"})
 _INVITABLE_ROLES = frozenset({"editor", "reviewer", "viewer"})
@@ -33,6 +35,7 @@ class EnrollmentStore:
         raw = str(database_path)
         self.database_path = str(Path(raw).expanduser()) if raw != ":memory:" else raw
         with self._connect() as connection:
+            run_schema_migrations(connection)
             connection.execute(
                 """CREATE TABLE IF NOT EXISTS principal_handles (
                     handle TEXT PRIMARY KEY COLLATE NOCASE,
