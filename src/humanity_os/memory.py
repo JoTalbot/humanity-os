@@ -289,7 +289,6 @@ class MemoryStore:
             return None
         sql = "SELECT * FROM memory_proposals WHERE id = ?"
         params: list[object] = [proposal_id]
-        workspace_id
         sql += " AND workspace_id = ?"
         params.append(workspace_id)
         with self._connect() as connection:
@@ -357,7 +356,6 @@ class MemoryStore:
         if status is not None:
             clauses.append("status = ?")
             params.append(status)
-        workspace_id
         clauses.append("workspace_id = ?")
         params.append(workspace_id)
         if cursor:
@@ -379,7 +377,6 @@ class MemoryStore:
             rows = connection.execute(sql, params).fetchall()
             count_sql = "SELECT COUNT(*) FROM memory_proposals WHERE status = 'pending_review'"
             count_params: list[object] = []
-            workspace_id
             count_sql += " AND workspace_id = ?"
             count_params.append(workspace_id)
             count_sql = self._apply_private_scope(
@@ -542,7 +539,6 @@ class MemoryStore:
             return None
         sql = "SELECT * FROM memory_items WHERE id = ?"
         params: list[object] = [memory_id]
-        workspace_id
         sql += " AND workspace_id = ?"
         params.append(workspace_id)
         with self._connect() as connection:
@@ -567,7 +563,6 @@ class MemoryStore:
         if status is not None:
             clauses.append("status = ?")
             params.append(status)
-        workspace_id
         clauses.append("workspace_id = ?")
         params.append(workspace_id)
         if cursor:
@@ -673,7 +668,6 @@ class MemoryStore:
         elif memory_id is not None:
             clauses.append("memory_id = ?")
             params.append(memory_id)
-        workspace_id
         clauses.append("workspace_id = ?")
         params.append(workspace_id)
         sql = "SELECT * FROM memory_events"
