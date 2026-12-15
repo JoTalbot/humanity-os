@@ -429,7 +429,7 @@ class MemoryStore:
                 connection.execute(
                     """INSERT INTO memory_items(
                         id, proposal_id, title, content, content_hash, rationale,
-                        source_document_id, source_chunk_id, status, created_at, updated_at,
+                        source_document_id, source_chunk_id, status, created_at, updated_at, workspace_id
                     ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'active', ?, ?, ?)""",
                     (
                         memory_id, proposal_id, proposal["title"], proposal["content"],
