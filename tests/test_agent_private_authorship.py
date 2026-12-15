@@ -1,5 +1,7 @@
 import sqlite3
 
+from fastapi.testclient import TestClient
+
 from humanity_os.app import create_app
 from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID
 
@@ -69,6 +71,17 @@ def test_private_agent_runs_and_events_are_visible_only_to_their_author(tmp_path
             }
             for event in author_events
         )
+
+    # The owner-facing HTTP collections must apply the same private-author filter,
+    # including the unfiltered event feed.
+    owner_client = TestClient(app, client=("127.0.0.1", 50000))
+    owner_session, _ = app.state.auth_store.create_session(OWNER_PRINCIPAL_ID)
+    owner_client.cookies.set("humanity_session", owner_session)
+    assert owner_client.get("/v1/agents/runs").json()["items"] == []
+    assert owner_client.get(
+        f"/v1/agents/events?run_id={run_id}"
+    ).json()["items"] == []
+    assert owner_client.get("/v1/agents/events").json()["items"] == []
 
     with sqlite3.connect(database) as connection:
         authorship = {
