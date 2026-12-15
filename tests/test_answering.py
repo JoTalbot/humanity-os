@@ -386,7 +386,7 @@ def test_answer_route_scopes_retrieval_and_citation_verification_to_selected_wor
     )
 
     assert default_workspace.status_code == 404
-    assert selected_workspace.status_code == 200
+    assert selected_workspace.status_code == 200, selected_workspace.text
     body = selected_workspace.json()
     assert [citation["document_id"] for citation in body["citations"]] == [
         document["id"]
