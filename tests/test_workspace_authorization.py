@@ -1420,9 +1420,9 @@ def test_knowledge_routes_reject_missing_principal_before_store_access(tmp_path,
         "create", "list", "export_workspace", "export_all", "get",
         "update", "list_revisions", "delete",
     ):
-        monkeypatch.setattr(app.state.store, method_name, unexpected_call)
+        monkeypatch.setattr(app.state.knowledge_store, method_name, unexpected_call)
 
-    payload = {"title": "Unscoped", "content": "Must not be stored."}
+    payload = {"kind": "observation", "title": "Unscoped", "content": "Must not be stored."}
     responses = [
         client.post("/v1/knowledge", json=payload),
         client.get("/v1/knowledge"),
