@@ -213,3 +213,74 @@ def test_claim_assessment_store_rejects_foreign_workspace_claims(tmp_path):
         ).fetchone()[0]
     assert count == 0
     assert client.get(f"/v1/claims/{claim['id']}/assessments").json() == []
+
+
+def test_private_claim_assessments_remain_author_scoped_across_history_and_latest(tmp_path):
+    database = tmp_path / "private-claim-assessment-scope.sqlite3"
+    client = TestClient(create_app(str(database)))
+    claim = _claim(client)
+    store = ClaimAssessmentStore(database)
+    author_id = "principal:local-owner"
+    admin_id = "principal:claim-assessment-admin"
+
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO principals(id, kind, display_name, status, created_at)
+               VALUES (?, 'human', 'Claim Assessment Admin', 'active',
+                       '2026-12-15T00:00:00+00:00')""",
+            (admin_id,),
+        )
+        connection.execute(
+            """INSERT INTO workspace_memberships(
+                   id, workspace_id, principal_id, role, status, created_at
+               ) VALUES ('membership:claim-assessment-admin', 'workspace:local-owner',
+                         ?, 'admin', 'active', '2026-12-15T00:00:00+00:00')""",
+            (admin_id,),
+        )
+
+    assessment = ClaimAssessment(
+        claim_id=claim["id"],
+        classification="hypothesis",
+        rationale="Private claim review belongs to its author.",
+        actor="system",
+    )
+    store.create(assessment, actor_id=author_id)
+
+    assert [item.id for item in store.list_for_claim(
+        claim["id"], workspace_id="workspace:local-owner", principal_id=author_id
+    )] == [assessment.id]
+    assert store.list_for_claim(
+        claim["id"], workspace_id="workspace:local-owner", principal_id=admin_id
+    ) == []
+    assert store.list_for_claim(
+        claim["id"], workspace_id=None, principal_id=author_id
+    ) == [assessment]
+    assert store.list_for_claim(
+        claim["id"], workspace_id="workspace:unknown", principal_id=author_id
+    ) == []
+    assert store.latest_for_claims(
+        [claim["id"]], workspace_id="workspace:local-owner", principal_id=author_id
+    ) == [assessment]
+    assert store.latest_for_claims(
+        [claim["id"]], workspace_id="workspace:local-owner", principal_id=admin_id
+    ) == []
+    assert store.latest_for_claims(
+        [claim["id"]], workspace_id=None, principal_id=author_id
+    ) == [assessment]
+    assert store.latest_for_claims(
+        [claim["id"]], workspace_id="workspace:unknown", principal_id=author_id
+    ) == []
+
+    denied = ClaimAssessment(
+        claim_id=claim["id"],
+        classification="fact",
+        rationale="An admin must not add private assessments for another author.",
+        actor="system",
+    )
+    with pytest.raises(PermissionError, match="visible only to their author"):
+        store.create(denied, actor_id=admin_id)
+
+    with sqlite3.connect(database) as connection:
+        assert connection.execute(
+            "SELECT COUNT(*) FROM claim_assessments WHERE id = ?", (denied.id,)
+        ).fetchone()[0] == 0
