@@ -324,6 +324,8 @@ class AgentRuntimeStore:
         self, run_id: str, *, workspace_id: str = OWNER_WORKSPACE_ID,
         now: datetime | None = None
     ) -> None:
+        if workspace_id is None:
+            raise PermissionError("An explicit workspace is required to renew agent run leases")
         renewed_at = self._timestamp(now)
         timestamp = renewed_at.isoformat()
         lease_expires_at = (
@@ -351,6 +353,8 @@ class AgentRuntimeStore:
         side effect. Recovery and competing workers cannot pass this write lock
         until the side effect commits or rolls back.
         """
+        if workspace_id is None:
+            raise PermissionError("An explicit workspace is required for agent run transactions")
         renewed_at = self._timestamp()
         timestamp = renewed_at.isoformat()
         lease_expires_at = (
@@ -418,6 +422,8 @@ class AgentRuntimeStore:
         connection: sqlite3.Connection | None = None,
         workspace_id: str = OWNER_WORKSPACE_ID,
     ) -> None:
+        if workspace_id is None:
+            raise PermissionError("An explicit workspace is required to finish agent runs")
         if connection is not None:
             self._finish_run(
                 connection,
