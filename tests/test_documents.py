@@ -1039,18 +1039,23 @@ def test_private_document_authorship_is_enforced_by_search_and_context(tmp_path)
     database = tmp_path / "private-search-context.sqlite3"
     create_app(str(database), allow_unauthenticated_local=True)
     author_id = "principal:private-search-author"
+    reader_id = "principal:authorized-private-search-reader"
     with sqlite3.connect(database) as connection:
-        connection.execute(
-            """INSERT INTO principals(id, kind, display_name, status, created_at)
-               VALUES (?, 'human', 'Private Search Author', 'active', '2026-12-15T00:00:00+00:00')""",
-            (author_id,),
-        )
-        connection.execute(
-            """INSERT INTO workspace_memberships(
-                   id, workspace_id, principal_id, role, status, created_at
-               ) VALUES (?, ?, ?, 'editor', 'active', '2026-12-15T00:00:00+00:00')""",
-            ("membership:" + author_id, OWNER_WORKSPACE_ID, author_id),
-        )
+        for principal_id, display_name in (
+            (author_id, "Private Search Author"),
+            (reader_id, "Authorized Private Search Reader"),
+        ):
+            connection.execute(
+                """INSERT INTO principals(id, kind, display_name, status, created_at)
+                   VALUES (?, 'human', ?, 'active', '2026-12-15T00:00:00+00:00')""",
+                (principal_id, display_name),
+            )
+            connection.execute(
+                """INSERT INTO workspace_memberships(
+                       id, workspace_id, principal_id, role, status, created_at
+                   ) VALUES (?, ?, ?, 'editor', 'active', '2026-12-15T00:00:00+00:00')""",
+                ("membership:" + principal_id, OWNER_WORKSPACE_ID, principal_id),
+            )
 
     store = DocumentStore(database)
     private_doc = store.create(
@@ -1084,7 +1089,7 @@ def test_private_document_authorship_is_enforced_by_search_and_context(tmp_path)
             (shared_doc["id"],),
         )
 
-    for principal_id in (OWNER_PRINCIPAL_ID, "principal:unrelated-member"):
+    for principal_id in (OWNER_PRINCIPAL_ID, reader_id):
         results = store.search(
             "ORCHID-NEBULA", workspace_id=OWNER_WORKSPACE_ID,
             principal_id=principal_id,
@@ -1116,18 +1121,23 @@ def test_private_document_citation_verification_is_principal_scoped(tmp_path):
     database = tmp_path / "private-citation-verification.sqlite3"
     create_app(str(database), allow_unauthenticated_local=True)
     author_id = "principal:private-citation-author"
+    reader_id = "principal:authorized-private-citation-reader"
     with sqlite3.connect(database) as connection:
-        connection.execute(
-            """INSERT INTO principals(id, kind, display_name, status, created_at)
-               VALUES (?, 'human', 'Private Citation Author', 'active', '2026-12-15T00:00:00+00:00')""",
-            (author_id,),
-        )
-        connection.execute(
-            """INSERT INTO workspace_memberships(
-                   id, workspace_id, principal_id, role, status, created_at
-               ) VALUES (?, ?, ?, 'editor', 'active', '2026-12-15T00:00:00+00:00')""",
-            ("membership:" + author_id, OWNER_WORKSPACE_ID, author_id),
-        )
+        for principal_id, display_name in (
+            (author_id, "Private Citation Author"),
+            (reader_id, "Authorized Private Citation Reader"),
+        ):
+            connection.execute(
+                """INSERT INTO principals(id, kind, display_name, status, created_at)
+                   VALUES (?, 'human', ?, 'active', '2026-12-15T00:00:00+00:00')""",
+                (principal_id, display_name),
+            )
+            connection.execute(
+                """INSERT INTO workspace_memberships(
+                       id, workspace_id, principal_id, role, status, created_at
+                   ) VALUES (?, ?, ?, 'editor', 'active', '2026-12-15T00:00:00+00:00')""",
+                ("membership:" + principal_id, OWNER_WORKSPACE_ID, principal_id),
+            )
 
     store = DocumentStore(database)
     created = store.create(
@@ -1158,7 +1168,7 @@ def test_private_document_citation_verification_is_principal_scoped(tmp_path):
         source, workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID
     ) is False
     assert store.verify_source(
-        source, workspace_id=OWNER_WORKSPACE_ID, principal_id="principal:unrelated"
+        source, workspace_id=OWNER_WORKSPACE_ID, principal_id=reader_id
     ) is False
     assert store.verify_source(
         source, workspace_id=OWNER_WORKSPACE_ID, principal_id=author_id
