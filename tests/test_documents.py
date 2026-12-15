@@ -1032,3 +1032,62 @@ def test_document_chunk_workspace_index_is_created(tmp_path):
         }
 
     assert "idx_document_chunks_workspace_document" in indexes
+
+def test_private_document_authorship_is_enforced_by_search_and_context(tmp_path):
+    from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID
+
+    database = tmp_path / "private-search-context.sqlite3"
+    create_app(str(database), allow_unauthenticated_local=True)
+    author_id = "principal:private-search-author"
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO principals(id, kind, display_name, status, created_at)
+               VALUES (?, 'human', 'Private Search Author', 'active', '2026-12-15T00:00:00+00:00')""",
+            (author_id,),
+        )
+        connection.execute(
+            """INSERT INTO workspace_memberships(
+                   id, workspace_id, principal_id, role, status, created_at
+               ) VALUES (?, ?, ?, 'editor', 'active', '2026-12-15T00:00:00+00:00')""",
+            ("membership:" + author_id, OWNER_WORKSPACE_ID, author_id),
+        )
+
+    store = DocumentStore(database)
+    private_doc = store.create(
+        "private-research.md",
+        "ORCHID-NEBULA confidential project evidence and unique retrieval phrase.",
+        workspace_id=OWNER_WORKSPACE_ID,
+        actor_id=author_id,
+    )
+    shared_doc = store.create(
+        "shared-research.md",
+        "ORCHID-NEBULA shared project evidence and public retrieval phrase.",
+        workspace_id=OWNER_WORKSPACE_ID,
+        actor_id=None,
+    )
+
+    for principal_id in (OWNER_PRINCIPAL_ID, "principal:unrelated-member"):
+        results = store.search(
+            "ORCHID-NEBULA", workspace_id=OWNER_WORKSPACE_ID,
+            principal_id=principal_id,
+        )
+        assert [item["document_id"] for item in results] == [shared_doc["id"]]
+        packet = store.prepare_context(
+            "ORCHID-NEBULA", workspace_id=OWNER_WORKSPACE_ID,
+            principal_id=principal_id,
+        )
+        assert private_doc["id"] not in {item["document_id"] for item in packet["passages"]}
+        assert "confidential project evidence" not in packet["context"]
+
+    author_results = store.search(
+        "ORCHID-NEBULA", workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=author_id,
+    )
+    assert {item["document_id"] for item in author_results} == {
+        private_doc["id"], shared_doc["id"]
+    }
+    author_packet = store.prepare_context(
+        "ORCHID-NEBULA", workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=author_id,
+    )
+    assert private_doc["id"] in {item["document_id"] for item in author_packet["passages"]}
