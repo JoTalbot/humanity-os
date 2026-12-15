@@ -98,9 +98,10 @@ class ClaimAssessmentStore:
     ) -> list[ClaimAssessment]:
         if not 1 <= limit <= 100:
             raise ValueError("Assessment limit must be between 1 and 100")
+        if workspace_id is None:
+            return []
         sql = "SELECT payload FROM claim_assessments WHERE claim_id = ?"
         params: list[object] = [claim_id]
-        workspace_id = OWNER_WORKSPACE_ID if workspace_id is None else workspace_id
         sql += " AND workspace_id = ?"
         params.append(workspace_id)
         sql += """ AND EXISTS (
@@ -127,12 +128,11 @@ class ClaimAssessmentStore:
         self, claim_ids: list[str], *, workspace_id: str = OWNER_WORKSPACE_ID,
         principal_id: str | None = OWNER_PRINCIPAL_ID,
     ) -> list[ClaimAssessment]:
-        if not claim_ids:
+        if not claim_ids or workspace_id is None:
             return []
         placeholders = ",".join("?" for _ in claim_ids)
         scope = ""
         params: list[object] = [*claim_ids]
-        workspace_id = OWNER_WORKSPACE_ID if workspace_id is None else workspace_id
         scope = " AND workspace_id = ?"
         params.append(workspace_id)
         visibility = ""
