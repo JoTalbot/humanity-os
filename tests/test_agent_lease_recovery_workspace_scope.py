@@ -162,7 +162,9 @@ def test_store_startup_recovery_is_limited_to_legacy_owner_workspace(tmp_path):
 
 def test_explicit_none_recovery_scope_defaults_to_owner_workspace(tmp_path):
     database = tmp_path / "none-agent-recovery-scope.sqlite3"
-    store = AgentRuntimeStore(database, worker_id="none-worker", lease_duration_seconds=30)
+    app = create_app(str(database))
+    _add_workspace_member(database, "workspace:none-foreign", "principal:none-foreign-owner")
+    store = app.state.agent_runtime.store
     started_at = datetime.now(UTC)
     owner_run = store.start_run(
         "researcher", "documents.search", "f" * 64,
