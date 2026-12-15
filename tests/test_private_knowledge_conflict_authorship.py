@@ -129,3 +129,94 @@ def test_private_knowledge_conflicts_preserve_endpoint_authorship(tmp_path):
     )
     assert resolved is not None
     assert resolved.status == "resolved"
+
+
+
+def test_private_knowledge_decisions_preserve_source_authorship(tmp_path):
+    from humanity_os.models import DecisionRecord
+
+    database = tmp_path / "private-knowledge-decisions.sqlite3"
+    app = create_app(str(database))
+    store = app.state.knowledge_store
+
+    author_id = "principal:private-decision-author"
+    other_author_id = "principal:other-private-decision-author"
+    _add_private_author(database, author_id)
+    _add_private_author(database, other_author_id)
+
+    private_source = _private_record(
+        store, "knowledge:private-decision-source", author_id, "Private decision source"
+    )
+    decision = DecisionRecord(
+        title="Private source decision",
+        question="What should be done with this private proposition?",
+        context="The decision context must not disclose its private source.",
+        alternatives=["retain", "defer"],
+        selected_option="retain",
+        rationale="The author reviewed the private source.",
+        related_knowledge_ids=[private_source.id],
+        actor="owner",
+    )
+    store.create_decision(
+        decision, workspace_id=OWNER_WORKSPACE_ID, actor_id=author_id
+    )
+
+    # The decision inherits the visibility boundary of every related source.
+    for principal_id in (OWNER_PRINCIPAL_ID, other_author_id):
+        assert store.get_decision(
+            decision.id,
+            workspace_id=OWNER_WORKSPACE_ID,
+            principal_id=principal_id,
+        ) is None
+        assert store.list_decisions(
+            workspace_id=OWNER_WORKSPACE_ID,
+            principal_id=principal_id,
+        ) == []
+
+    assert store.get_decision(
+        decision.id,
+        workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=author_id,
+    ) == decision
+    assert store.list_decisions(
+        workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=author_id,
+    ) == [decision]
+
+    # A different principal cannot create a derived decision from this source.
+    unauthorized = DecisionRecord(
+        title="Unauthorized derived decision",
+        question="Can another member use the source?",
+        context="This must be rejected.",
+        alternatives=["yes", "no"],
+        selected_option="no",
+        rationale="The source is not visible to this principal.",
+        related_knowledge_ids=[private_source.id],
+        actor="owner",
+    )
+    try:
+        store.create_decision(
+            unauthorized, workspace_id=OWNER_WORKSPACE_ID, actor_id=other_author_id
+        )
+    except PermissionError as exc:
+        assert "visible" in str(exc)
+    else:
+        raise AssertionError("A non-author created a decision from private knowledge")
+
+    with sqlite3.connect(database) as connection:
+        count = connection.execute(
+            "SELECT COUNT(*) FROM decisions WHERE id = ?",
+            (unauthorized.id,),
+        ).fetchone()[0]
+    assert count == 0
+
+    # Unknown workspace scope cannot retrieve or list the derived decision.
+    assert store.get_decision(
+        decision.id,
+        workspace_id="workspace:unknown",
+        principal_id=author_id,
+    ) is None
+    assert store.list_decisions(
+        workspace_id="workspace:unknown",
+        principal_id=author_id,
+    ) == []
