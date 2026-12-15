@@ -775,3 +775,101 @@ def test_import_rejects_adversarial_source_locators_before_target_replacement(
         "Preserve target"
     ]
     assert not safety_backup.exists()
+
+
+@pytest.mark.parametrize(
+    ("locator", "media_type", "case_name"),
+    [
+        (
+            {"kind": "docx_paragraph", "paragraph": True,
+             "start_offset": 0, "end_offset": 4},
+            "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+            "boolean-paragraph-index",
+        ),
+        (
+            {"kind": "docx_paragraph", "paragraph": -1,
+             "start_offset": 0, "end_offset": 4},
+            "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+            "negative-paragraph-index",
+        ),
+        (
+            {"kind": "docx_table_row", "table": True, "row": 0,
+             "cells": [{"cell": 0, "text": "Cell"}],
+             "start_offset": 0, "end_offset": 4},
+            "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+            "boolean-table-index",
+        ),
+        (
+            {"kind": "docx_table_row", "table": 0, "row": 0,
+             "cells": [{"cell": True, "text": "Cell"}],
+             "start_offset": 0, "end_offset": 4},
+            "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+            "boolean-cell-index",
+        ),
+        (
+            {"kind": "docx_table_row", "table": 0, "row": 0,
+             "cells": [{"cell": 0, "text": 7}],
+             "start_offset": 0, "end_offset": 4},
+            "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+            "non-text-cell",
+        ),
+    ],
+)
+def test_import_rejects_malformed_docx_source_locators_before_target_replacement(
+    tmp_path, monkeypatch, locator, media_type, case_name
+):
+    from humanity_os import documents as document_module
+    from humanity_os.document_parsers import PARSER_VERSION, ParsedDocument
+
+    source_db = tmp_path / f"docx-locator-source-{case_name}.sqlite3"
+    source_app = create_app(str(source_db), allow_unauthenticated_local=True)
+    source_bytes = b"portable DOCX source bytes"
+    extracted_text = "Cell"
+    monkeypatch.setattr(
+        document_module,
+        "parse_document_isolated",
+        lambda filename, data, *, ocr_enabled=False: ParsedDocument(
+            filename=filename,
+            media_type=media_type,
+            text=extracted_text,
+            source_sha256=hashlib.sha256(data).hexdigest(),
+            parser="test-parser",
+            parser_version=PARSER_VERSION,
+            source_locators=[locator],
+        ),
+    )
+    source_app.state.document_store.create_binary(
+        "source.docx", source_bytes, media_type
+    )
+    portable = KnowledgeStore(source_db).export_workspace()
+    source_row = portable["tables"]["document_sources"][0]
+    source_row["source_locators_json"] = json.dumps([locator])
+    unsigned = {key: value for key, value in portable.items() if key != "integrity"}
+    canonical = json.dumps(
+        unsigned, ensure_ascii=False, sort_keys=True, separators=(",", ":")
+    ).encode("utf-8")
+    portable["integrity"]["canonical_document_sha256"] = hashlib.sha256(
+        canonical
+    ).hexdigest()
+    export_path = tmp_path / f"malformed-docx-locator-{case_name}.json"
+    export_path.write_text(json.dumps(portable), encoding="utf-8")
+
+    target_db = tmp_path / f"docx-locator-target-{case_name}.sqlite3"
+    target_app = create_app(str(target_db), allow_unauthenticated_local=True)
+    target_client = TestClient(target_app, client=("127.0.0.1", 50000))
+    preserved = target_client.post(
+        "/v1/knowledge",
+        json={
+            "kind": "observation",
+            "title": "Preserve target",
+            "content": "Malformed DOCX provenance must not replace this database.",
+        },
+    )
+    assert preserved.status_code == 201
+    safety_backup = tmp_path / f"docx-locator-safety-{case_name}.sqlite3"
+
+    with pytest.raises(ValueError, match="Document source locator"):
+        KnowledgeStore(target_db).import_workspace(export_path, safety_backup)
+
+    assert KnowledgeStore(target_db).get(preserved.json()["id"]) is not None
+    assert not safety_backup.exists()
