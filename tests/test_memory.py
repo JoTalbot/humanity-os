@@ -496,3 +496,44 @@ def test_memory_proposal_items_and_events_keep_private_authorship_scope(tmp_path
         store.list_memories_page(
             cursor=owner_memories["next_cursor"], principal_id=other_principal
         )
+
+
+def test_memory_events_api_hides_another_principals_personal_private_history(tmp_path):
+    from humanity_os.schema import OWNER_PRINCIPAL_ID
+
+    database = tmp_path / "private-memory-events-api.sqlite3"
+    app = create_app(str(database))
+    author_id = "principal:private-memory-event-author"
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO principals(id, kind, display_name, status, created_at)
+               VALUES (?, 'human', 'Private Memory Author', 'active',
+                       '2026-12-15T00:00:00+00:00')""",
+            (author_id,),
+        )
+
+    proposal = app.state.memory_store.create_proposal(
+        title="Private event history",
+        content="This history belongs only to its human author.",
+        rationale="API-level personal-private event boundary.",
+        actor_id=author_id,
+        actor_kind="human",
+    )
+    author_events = app.state.memory_store.list_events(
+        proposal_id=proposal["id"], principal_id=author_id
+    )
+    assert [event["event_type"] for event in author_events] == ["proposal_created"]
+
+    token, _ = app.state.auth_store.create_session(OWNER_PRINCIPAL_ID)
+    owner = TestClient(app)
+    owner.cookies.set("humanity_session", token)
+    hidden = owner.get(
+        "/v1/memory/events", params={"proposal_id": proposal["id"]}
+    )
+    assert hidden.status_code == 200
+    assert hidden.json() == {"items": []}
+
+    # The API's empty result must not delete or mutate the author's event history.
+    assert app.state.memory_store.list_events(
+        proposal_id=proposal["id"], principal_id=author_id
+    ) == author_events
