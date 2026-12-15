@@ -489,3 +489,13 @@ Exact-head validation: commit `04a7f078562345b85c2f8ac3465b4c74faac7fe7`, GitHub
 - Added re-signed adversarial-import cases for boolean offsets, page zero, boolean page numbers, and page numbers beyond the source PDF's declared page count. Each case asserts rejection before target replacement and before safety-backup creation.
 - This closes a narrow provenance-metadata validation gap. DOCX locator schema validation and the remaining table-by-table adversarial import matrix are still outstanding. Non-owner `/v1/*` remains fail-closed; loopback-only operation remains enforced.
 - Implementation commit: `eb648e4e02749b47bf5ccf809d3630cf9bce5791`; regression tests: `1bba103da0adee8c388ed7c8d0713381ebcdefb7`. Await exact-head CI for these changes.
+
+
+## PDF and DOCX source-locator schema hardening — 2026-12-15
+
+- Portable import now rejects boolean offsets (Python booleans are not accepted as integer offsets), invalid PDF page values, and PDF page references beyond the source's declared page count.
+- DOCX paragraph locators require a non-negative integer paragraph index. DOCX table-row locators require non-negative integer table/row/cell indexes and string cell text; source media type must match the locator family.
+- Adversarial, re-signed import regressions assert rejection before target database replacement and before safety-backup creation for malformed PDF and DOCX locator metadata.
+- The first exact-head run exposed an overly narrow expected-error regex in the new PDF tests (the validator correctly raised the more specific page-validation error). The test expectation was broadened to the stable locator-error family; no validation was weakened.
+- PDF/DOCX provenance metadata checks are narrower than the full import matrix. Remaining work includes exhaustive malformed payload coverage for every exported table, cross-resource consistency, and route-level authorization coverage. Non-owner `/v1/*` remains fail-closed; loopback-only operation remains enforced.
+- PDF validator commit: `eb648e4e02749b47bf5ccf809d3630cf9bce5791`; PDF tests: `1bba103da0adee8c388ed7c8d0713381ebcdefb7`; expectation correction: `8089d5cb91f707f95cae5ec9370716f4fedd9e46`; DOCX validator: `899ad6cf9fe4cf3b8568cc59bfe9b44ab9616358`; DOCX tests: `bb55211322d5ceb75b5b75fb6a58ad63912d78bf`. Await exact-head CI before counting these additions as validated.
