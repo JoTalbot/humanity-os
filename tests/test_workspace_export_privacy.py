@@ -469,7 +469,7 @@ def test_private_claim_evidence_and_relation_export_import_rebuilds_local_author
         return record_response.json(), claim_response.json()
 
     private_record, private_claim = create_claim("Portable private claim", "private")
-    shared_record, shared_claim = create_claim("Portable shared claim", "shared")
+    _shared_record, shared_claim = create_claim("Portable shared claim", "shared")
 
     claim_assessment = source_client.post(
         f"/v1/claims/{private_claim['id']}/assessments",
