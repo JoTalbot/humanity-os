@@ -135,6 +135,7 @@ class ClaimGraphStore:
                           SELECT 1 FROM resource_authorship a
                           WHERE a.resource_type = 'knowledge'
                             AND a.resource_id = k.id
+                            AND a.workspace_id = k.workspace_id
                             AND a.actor_kind = 'human'
                             AND a.actor_id = ?
                       ))
@@ -176,6 +177,7 @@ class ClaimGraphStore:
                           SELECT 1 FROM resource_authorship a
                           WHERE a.resource_type = 'knowledge'
                             AND a.resource_id = k.id
+                            AND a.workspace_id = k.workspace_id
                             AND a.actor_kind = 'human'
                             AND a.actor_id = ?
                       ))
@@ -319,6 +321,7 @@ class ClaimGraphStore:
                           SELECT 1 FROM resource_authorship a
                           WHERE a.resource_type = 'knowledge'
                             AND a.resource_id = k.id
+                            AND a.workspace_id = k.workspace_id
                             AND a.actor_kind = 'human'
                             AND a.actor_id = ?
                       ))
