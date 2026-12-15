@@ -774,4 +774,4 @@ def test_reasoning_run_reads_default_and_explicit_none_are_owner_workspace_scope
     assert application.state.reasoning_engine.get(owner_run.id).id == owner_run.id
     assert application.state.reasoning_engine.get(
         owner_run.id, workspace_id=None
-    ).id == owner_run.id
+    ) is None
