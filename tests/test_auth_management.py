@@ -363,3 +363,55 @@ def test_listing_sessions_does_not_clean_up_another_principals_expired_session(t
             (auth._digest(other_token),),
         ).fetchone()
     assert remaining == ("principal:other-expired", expired_at)
+
+
+
+def test_creating_session_does_not_clean_up_another_principals_expired_session(tmp_path):
+    database = tmp_path / "session-create-expiry-principal-scope.sqlite3"
+    auth = AuthStore(database)
+    auth.set_owner_password(CURRENT_PASSWORD)
+    now = "2026-12-15T00:00:00+00:00"
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO principals(id, kind, display_name, status, created_at)
+               VALUES ('principal:session-creator', 'human', 'Creator', 'active', ?)""",
+            (now,),
+        )
+
+    owner_token, _ = auth.create_session(OWNER_PRINCIPAL_ID)
+    expired_at = "2000-01-01T00:00:00+00:00"
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            "UPDATE auth_sessions SET expires_at = ? WHERE token_hash = ?",
+            (expired_at, auth._digest(owner_token)),
+        )
+
+    auth.create_session("principal:session-creator")
+
+    with sqlite3.connect(database) as connection:
+        remaining = connection.execute(
+            "SELECT principal_id, expires_at FROM auth_sessions WHERE token_hash = ?",
+            (auth._digest(owner_token),),
+        ).fetchone()
+    assert remaining == (OWNER_PRINCIPAL_ID, expired_at)
+
+
+def test_owner_password_change_does_not_revoke_another_principals_session(tmp_path):
+    database = tmp_path / "owner-password-other-session.sqlite3"
+    auth = AuthStore(database)
+    auth.set_owner_password(CURRENT_PASSWORD)
+    now = "2026-12-15T00:00:00+00:00"
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO principals(id, kind, display_name, status, created_at)
+               VALUES ('principal:password-peer', 'human', 'Peer', 'active', ?)""",
+            (now,),
+        )
+
+    owner_token, _ = auth.create_session(OWNER_PRINCIPAL_ID)
+    peer_token, _ = auth.create_session("principal:password-peer")
+
+    auth.change_owner_password(CURRENT_PASSWORD, NEW_PASSWORD)
+
+    assert auth.validate_session(owner_token) is False
+    assert auth.validate_session(peer_token) is True
