@@ -704,7 +704,7 @@ def test_reasoning_omits_incoming_directed_relations_without_their_source_claim(
 
 
 
-def test_reasoning_run_reads_default_and_explicit_none_are_owner_workspace_scoped(tmp_path):
+def test_reasoning_run_defaults_to_owner_workspace_but_rejects_explicit_none(tmp_path):
     database = tmp_path / "reasoning-workspace-scope.sqlite3"
     application = create_app(str(database))
     client = TestClient(application)
