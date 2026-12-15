@@ -1841,3 +1841,22 @@ def test_explicit_unauthenticated_local_mode_resolves_owner_workspace(tmp_path):
 
     assert response.status_code == 200, response.text
     assert response.json()["items"] == []
+
+def test_every_registered_v1_route_method_has_explicit_workspace_capability(tmp_path):
+    """New data routes must remain denied until an explicit policy is added."""
+    app = create_app(str(tmp_path / "workspace-route-policy.sqlite3"))
+    unclassified = []
+
+    for route in app.router.routes:
+        route_path = getattr(route, "path", "")
+        if not route_path.startswith("/v1/"):
+            continue
+        for method in sorted(getattr(route, "methods", None) or set()):
+            if _workspace_capability_for_route(route_path, method) is None:
+                unclassified.append((method, route_path))
+
+    assert unclassified == [], (
+        "Every registered /v1 route/method must be explicitly classified; "
+        "unclassified routes are denied by middleware: "
+        f"{unclassified}"
+    )
