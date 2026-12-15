@@ -343,3 +343,61 @@ def test_reasoning_context_budget_omits_graph_when_minimum_fallback_cannot_fit()
 
     assert _reasoning_context_budget(almost_full_prompt) == 0
     assert _reasoning_context_budget(exact_fit_prompt) == _MIN_REASONING_CONTEXT_CHARS
+
+
+
+def test_answer_route_scopes_retrieval_and_citation_verification_to_selected_workspace(tmp_path):
+    from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID
+
+    client = _client(tmp_path, CitedProvider())
+    database = tmp_path / "workspace.sqlite3"
+    second_workspace = "workspace:answer-route-second"
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO workspaces(
+                   id, slug, name, kind, privacy_mode, created_by_principal_id, created_at
+               ) VALUES (?, 'answer-route-second', 'Answer Route Second',
+                         'shared', 'workspace', ?, '2026-12-15T00:00:00+00:00')""",
+            (second_workspace, OWNER_PRINCIPAL_ID),
+        )
+        connection.execute(
+            """INSERT INTO workspace_memberships(
+                   id, workspace_id, principal_id, role, status, created_at
+               ) VALUES (?, ?, ?, 'owner', 'active', '2026-12-15T00:00:00+00:00')""",
+            ("membership:answer-route-second", second_workspace, OWNER_PRINCIPAL_ID),
+        )
+
+    document = client.app.state.document_store.create(
+        "workspace-private-answer.txt",
+        "Violet workspace answer evidence must not cross workspace boundaries.",
+        workspace_id=second_workspace,
+        actor_id=OWNER_PRINCIPAL_ID,
+    )
+
+    payload = {
+        "query": "violet workspace answer evidence",
+        "allow_provider_processing": True,
+    }
+    default_workspace = client.post("/v1/answers", json=payload)
+    selected_workspace = client.post(
+        "/v1/answers",
+        json=payload,
+        headers={"X-Humanity-Workspace": second_workspace},
+    )
+
+    assert default_workspace.status_code == 404
+    assert selected_workspace.status_code == 200
+    body = selected_workspace.json()
+    assert [citation["document_id"] for citation in body["citations"]] == [
+        document["id"]
+    ]
+    assert body["citations"][0]["filename"] == "workspace-private-answer.txt"
+    assert body["citations"][0]["workspace_id"] == second_workspace
+    assert body["processing"]["semantic_entailment_verified"] is False
+
+    owner_workspace_replay = client.post(
+        "/v1/answers",
+        json=payload,
+        headers={"X-Humanity-Workspace": OWNER_WORKSPACE_ID},
+    )
+    assert owner_workspace_replay.status_code == 404
