@@ -792,6 +792,7 @@ def test_enrollment_audit_events_are_scoped_to_their_workspace(tmp_path):
 
 def test_enrollment_store_bootstraps_schema_migrations_on_empty_database(tmp_path):
     database = tmp_path / "enrollment-bootstrap.sqlite3"
+    AuthStore(database)
     EnrollmentStore(database)
 
     with sqlite3.connect(database) as connection:
