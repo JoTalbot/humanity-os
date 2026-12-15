@@ -1,7 +1,7 @@
 import sqlite3
 
 from humanity_os.app import create_app
-from humanity_os.models import KnowledgeConflict, KnowledgeRecord
+from humanity_os.models import DecisionRecord, KnowledgeConflict, KnowledgeRecord
 from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID
 
 
@@ -133,8 +133,6 @@ def test_private_knowledge_conflicts_preserve_endpoint_authorship(tmp_path):
 
 
 def test_private_knowledge_decisions_preserve_source_authorship(tmp_path):
-    from humanity_os.models import DecisionRecord
-
     database = tmp_path / "private-knowledge-decisions.sqlite3"
     app = create_app(str(database))
     store = app.state.knowledge_store
@@ -241,7 +239,7 @@ def test_non_owner_http_boundary_blocks_private_decisions_and_conflicts(tmp_path
         store, "knowledge:http-private-b", author_id, "HTTP private source B"
     )
     decision = store.create_decision(
-        __import__("humanity_os.models", fromlist=["DecisionRecord"]).DecisionRecord(
+        DecisionRecord(
             title="HTTP private decision",
             question="Should the private source be retained?",
             context="Private source context.",
