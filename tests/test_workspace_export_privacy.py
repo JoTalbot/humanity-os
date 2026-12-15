@@ -360,6 +360,16 @@ def test_private_memory_proposal_export_import_transfers_authorship(tmp_path):
         principal_id=source_author,
     ) == []
     with sqlite3.connect(target_db) as connection:
+        event_authorship = connection.execute(
+            """SELECT resource_id, actor_kind, actor_id, visibility
+               FROM resource_authorship
+               WHERE resource_type = 'memory_events'
+                 AND resource_id IN (
+                     SELECT id FROM memory_events WHERE proposal_id = ?
+                 )
+               ORDER BY resource_id""",
+            (proposal["id"],),
+        ).fetchall()
         proposal_authorship = connection.execute(
             """SELECT actor_kind, actor_id, visibility
                FROM resource_authorship
@@ -374,3 +384,10 @@ def test_private_memory_proposal_export_import_transfers_authorship(tmp_path):
         ).fetchone()
     assert proposal_authorship == ("human", OWNER_PRINCIPAL_ID, "personal_private")
     assert memory_authorship == ("human", OWNER_PRINCIPAL_ID, "personal_private")
+    assert len(event_authorship) == 2
+    assert all(
+        actor_kind == "human"
+        and actor_id == OWNER_PRINCIPAL_ID
+        and visibility == "personal_private"
+        for _, actor_kind, actor_id, visibility in event_authorship
+    )
