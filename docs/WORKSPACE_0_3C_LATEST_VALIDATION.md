@@ -191,3 +191,12 @@ Any failure must be fixed while the non-owner API gate remains closed. Passing t
 - Automated axe-core WCAG 2.2 A/AA scan passed for login and all primary workspace tabs. The `aria-prohibited-attr` rule remains incomplete on Notes and Memory Review; no manual WCAG 2.2 AA certification is claimed.
 - Review of `tests/test_workspace_export_privacy.py` confirms targeted coverage for private document source-file bytes and authorship transfer, memory proposal/item/event authorship transfer, and private claim/evidence/assessment/relation authorship reconstruction. This corrects the earlier inventory note that these resource families were wholly outstanding; the full adversarial import/export matrix is still incomplete.
 - PR #40 remains open and unmerged. `main` is unchanged. Non-owner `/v1/*` remains fail-closed and loopback-only remains enforced. Issue #42 remains open.
+## Exact-head reasoning scope and local bootstrap validation — 2026-12-15
+
+- ReasoningEngine.get now returns no result when workspace_id=None is explicitly supplied; omitting the argument retains the owner-workspace default. The regression covers owner and foreign-workspace records.
+- The explicitly opted-in allow_unauthenticated_local bootstrap path now resolves the local owner principal and owner workspace only when no API token is configured and no owner password exists. The ASGI loopback guard still applies; once credentials are configured, normal authentication remains required.
+- Corrected the agent-run isolation fixture so its foreign run is actually written to a second workspace, and aligned the previous reasoning test with fail-closed explicit-null semantics.
+- Exact tested HEAD: b92d1a6dbd3be1879f8f3b59bfba06cfc565e898 on workspaces/0.3c-onboarding-contract.
+- GitHub Actions [#49559959159](https://github.com/JoTalbot/humanity-os/actions/runs/49559959159) completed successfully: all 13 quality steps passed, **423 pytest tests passed with 1 existing Starlette/httpx TestClient deprecation warning**, Ruff and JavaScript syntax passed, dependency audit reported no known vulnerabilities, wheel/sdist build and verification passed, and the clean-environment packaged-app smoke test passed.
+- Automated axe-core WCAG 2.2 A/AA scan passed for login and all primary workspace tabs. aria-prohibited-attr remains an incomplete check on Notes and Memory Review; this is not manual WCAG 2.2 AA certification.
+- PR #40 remains open and unmerged. main is unchanged. Non-owner /v1/* access remains fail-closed, loopback-only remains enforced, and Issue #42 remains open.
