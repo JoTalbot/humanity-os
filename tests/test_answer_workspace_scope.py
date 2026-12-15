@@ -179,3 +179,51 @@ def test_citation_validation_rejects_a_valid_manifest_from_another_workspace(tmp
     for rejected in (owner_check, omitted_check, unknown_check):
         assert rejected.status == "unverified"
         assert rejected.checks[0].reason == "source_mismatch"
+
+    # A same-workspace admin must not validate a personal-private citation
+    # authored by someone else merely because the manifest digest is valid.
+    admin_principal = "principal:citation-admin"
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO principals(id, kind, display_name, status, created_at)
+               VALUES (?, 'human', 'Citation Admin', 'active',
+                       '2026-12-15T00:00:00+00:00')""",
+            (admin_principal,),
+        )
+        connection.execute(
+            """INSERT INTO workspace_memberships(
+                   id, workspace_id, principal_id, role, status, created_at
+               ) VALUES ('membership:citation-admin', ?, ?, 'admin', 'active',
+                         '2026-12-15T00:00:00+00:00')""",
+            (foreign_workspace, admin_principal),
+        )
+
+    private_document = documents.create(
+        "private-citation.txt",
+        "Private citation evidence is visible only to its human author.",
+        workspace_id=foreign_workspace,
+        actor_id=OWNER_PRINCIPAL_ID,
+    )
+    private_packet = AnswerContextBuilder(documents).build(
+        AnswerContextRequest(query="private citation evidence"),
+        workspace_id=foreign_workspace,
+        principal_id=OWNER_PRINCIPAL_ID,
+    )
+    assert [item.document_id for item in private_packet.sources] == [private_document["id"]]
+    private_source = private_packet.sources[0]
+    private_request = CitationValidationRequest(
+        answer=f"Private source [{private_source.citation_id}]",
+        manifest_sha256=private_packet.manifest_sha256,
+        sources=private_packet.sources,
+    )
+    author_result = validator.validate(
+        private_request, workspace_id=foreign_workspace,
+        principal_id=OWNER_PRINCIPAL_ID,
+    )
+    admin_result = validator.validate(
+        private_request, workspace_id=foreign_workspace,
+        principal_id=admin_principal,
+    )
+    assert author_result.status == "verified"
+    assert admin_result.status == "unverified"
+    assert admin_result.checks[0].reason == "source_mismatch"
