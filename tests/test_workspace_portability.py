@@ -650,3 +650,45 @@ def test_portable_import_rejects_references_to_missing_claims_before_replacement
         "Preserve target"
     ]
     assert not safety_backup.exists()
+
+
+def test_portable_import_rejects_malformed_rows_in_every_exported_table_before_replacement(tmp_path):
+    source_db = tmp_path / "malformed-matrix-source.sqlite3"
+    create_app(str(source_db), allow_unauthenticated_local=True)
+    portable = KnowledgeStore(source_db).export_workspace()
+    table_names = tuple(portable["tables"])
+    assert len(table_names) >= 20
+
+    target_db = tmp_path / "malformed-matrix-target.sqlite3"
+    target_app = create_app(str(target_db), allow_unauthenticated_local=True)
+    target_client = TestClient(target_app, client=("127.0.0.1", 50000))
+    created = target_client.post(
+        "/v1/knowledge",
+        json={
+            "kind": "observation",
+            "title": "Preserve before malformed import",
+            "content": "The active database must remain untouched.",
+        },
+    )
+    assert created.status_code == 201
+    safety_backup = tmp_path / "malformed-matrix-safety.sqlite3"
+
+    for table_name in table_names:
+        candidate = json.loads(json.dumps(portable))
+        candidate["tables"][table_name].append({})
+        unsigned = {key: value for key, value in candidate.items() if key != "integrity"}
+        canonical = json.dumps(
+            unsigned, ensure_ascii=False, sort_keys=True, separators=(",", ":")
+        ).encode("utf-8")
+        candidate["integrity"]["canonical_document_sha256"] = hashlib.sha256(
+            canonical
+        ).hexdigest()
+        export_path = tmp_path / f"malformed-{table_name}.json"
+        export_path.write_text(json.dumps(candidate), encoding="utf-8")
+
+        with pytest.raises((ValueError, TypeError, sqlite3.Error)):
+            KnowledgeStore(target_db).import_workspace(export_path, safety_backup)
+
+        assert KnowledgeStore(target_db).get(created.json()["id"]) is not None, table_name
+        assert not safety_backup.exists(), table_name
+
