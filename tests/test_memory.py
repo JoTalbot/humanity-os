@@ -13,6 +13,40 @@ from humanity_os.memory import MemoryStore
 from humanity_os.store import KnowledgeStore
 
 
+def test_memory_proposal_rejects_explicit_null_workspace_without_side_effects(tmp_path):
+    database = tmp_path / "memory-null-workspace.sqlite3"
+    create_app(str(database))
+    store = MemoryStore(database)
+
+    with pytest.raises(ValueError, match="explicit workspace"):
+        store.create_proposal(
+            title="Unscoped proposal",
+            content="This must not be persisted.",
+            rationale="Explicit null scope must fail closed.",
+            workspace_id=None,
+        )
+
+    with store._connect() as connection:
+        assert connection.execute("SELECT COUNT(*) FROM memory_proposals").fetchone()[0] == 0
+        assert connection.execute("SELECT COUNT(*) FROM memory_events").fetchone()[0] == 0
+        assert connection.execute("SELECT COUNT(*) FROM resource_authorship").fetchone()[0] == 0
+
+    # The connection-sharing path used by Agent Runtime must reject the same
+    # missing scope before writing into its caller's transaction.
+    with store._connect() as connection:
+        with pytest.raises(ValueError, match="explicit workspace"):
+            store.create_proposal(
+                title="Unscoped agent proposal",
+                content="This must also not be persisted.",
+                rationale="The runtime transaction cannot bypass workspace fencing.",
+                connection=connection,
+                workspace_id=None,
+                actor="agent",
+            )
+        assert connection.execute("SELECT COUNT(*) FROM memory_proposals").fetchone()[0] == 0
+        assert connection.execute("SELECT COUNT(*) FROM memory_events").fetchone()[0] == 0
+
+
 def test_proposal_is_not_memory_until_explicit_approval(tmp_path):
     database = tmp_path / "workspace.sqlite3"
     store = MemoryStore(database)

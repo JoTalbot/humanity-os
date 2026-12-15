@@ -149,6 +149,8 @@ class MemoryStore:
         that caller's transaction. Agent Runtime uses this to fence writes
         inside the run's live-lease transaction.
         """
+        if workspace_id is None:
+            raise ValueError("Memory proposal requires an explicit workspace")
         if not actor.strip() or len(actor) > 128:
             raise ValueError("Memory proposal actor must contain 1-128 characters")
         # Agent-originated proposals are system/service work, not human owner actions.
