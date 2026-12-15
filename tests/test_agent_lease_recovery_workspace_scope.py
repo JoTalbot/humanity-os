@@ -98,15 +98,34 @@ def test_store_startup_recovery_is_limited_to_legacy_owner_workspace(tmp_path):
             ).fetchall()
         )
         recovery_events = connection.execute(
-            """SELECT workspace_id, COUNT(*) FROM agent_events
+            """SELECT id, workspace_id FROM agent_events
                WHERE event_type = 'tool_invocation_failed'
-               AND run_id IN (?, ?) GROUP BY workspace_id""",
-            (owner_run, foreign_run),
+               AND run_id = ?""",
+            (owner_run,),
         ).fetchall()
+        recovery_authorship = connection.execute(
+            """SELECT actor_kind, actor_id, visibility
+               FROM resource_authorship
+               WHERE resource_type = 'agent_events' AND resource_id = ?""",
+            (recovery_events[0][0],),
+        ).fetchone()
 
     assert statuses[owner_run] == "failed"
     assert statuses[foreign_run] == "running"
-    assert recovery_events == [("workspace:local-owner", 1)]
+    assert recovery_events == [(recovery_events[0][0], OWNER_WORKSPACE_ID)]
+    # Recovery is a system operation, but its event inherits the initiating
+    # principal's private visibility rather than becoming workspace-visible.
+    assert recovery_authorship == ("human", OWNER_PRINCIPAL_ID, "personal_private")
+    assert store.list_events(
+        owner_run,
+        workspace_id=OWNER_WORKSPACE_ID,
+        principal_id="principal:unrelated-admin",
+    ) == []
+    assert len(store.list_events(
+        owner_run,
+        workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=OWNER_PRINCIPAL_ID,
+    )) == 2
 
 
 
