@@ -153,3 +153,32 @@ def test_audit_event_reads_distinguish_omitted_and_explicit_none_workspace(
 
     monkeypatch.setattr(auth, "_connect", unexpected_database_access)
     assert auth.list_audit_events(workspace_id=None) == []
+
+
+
+def test_audit_event_writes_preserve_explicit_workspace_scope_and_reject_none(
+    tmp_path, monkeypatch,
+):
+    auth = AuthStore(tmp_path / "audit-write-workspace-scope.sqlite3")
+
+    # Omitting the argument retains the legacy local-owner default.
+    auth.record_audit_event("owner_default_event", "owner")
+    auth.record_audit_event(
+        "private_workspace_event", "private", workspace_id="workspace:private"
+    )
+
+    assert [
+        event["event_type"] for event in auth.list_audit_events()
+    ] == ["owner_default_event"]
+    assert [
+        event["event_type"]
+        for event in auth.list_audit_events(workspace_id="workspace:private")
+    ] == ["private_workspace_event"]
+
+    def unexpected_database_access():
+        raise AssertionError("explicitly unscoped audit writes must not access SQLite")
+
+    monkeypatch.setattr(auth, "_connect", unexpected_database_access)
+    assert auth.record_audit_event(
+        "unscoped_event", "nobody", workspace_id=None
+    ) is None
