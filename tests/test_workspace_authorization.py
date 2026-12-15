@@ -1899,6 +1899,20 @@ def test_auth_audit_events_are_scoped_to_explicitly_selected_workspace(tmp_path)
                )""",
             (OWNER_PRINCIPAL_ID,),
         )
+        connection.execute(
+            """INSERT INTO principals(id, kind, display_name, status, created_at)
+               VALUES ('principal:second-auditor', 'human', 'Second Auditor',
+                       'active', '2026-12-06T00:00:00+00:00')"""
+        )
+        connection.execute(
+            """INSERT INTO workspace_memberships(
+                   id, workspace_id, principal_id, role, status, created_at
+               ) VALUES (
+                   'membership:second-auditor', 'workspace:second',
+                   'principal:second-auditor', 'editor', 'active',
+                   '2026-12-06T00:00:00+00:00'
+               )"""
+        )
 
     auth = app.state.auth_store
     auth.record_audit_event(
