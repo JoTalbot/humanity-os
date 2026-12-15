@@ -788,12 +788,12 @@ def test_nested_claim_routes_hide_foreign_parent_and_known_assessment_and_relati
         statement="A second foreign-workspace proposition.",
         actor="system",
     )
-    app.state.claim_graph.create_claim(
+    app.state.claim_graph_store.create_claim(
         source_claim,
         workspace_id="workspace:isolated",
         actor_id=OWNER_PRINCIPAL_ID,
     )
-    app.state.claim_graph.create_claim(
+    app.state.claim_graph_store.create_claim(
         target_claim,
         workspace_id="workspace:isolated",
         actor_id=OWNER_PRINCIPAL_ID,
@@ -804,7 +804,7 @@ def test_nested_claim_routes_hide_foreign_parent_and_known_assessment_and_relati
         rationale="A known assessment belonging to the foreign claim.",
         actor="system",
     )
-    app.state.claim_assessments.create(
+    app.state.claim_assessment_store.create(
         assessment,
         workspace_id="workspace:isolated",
         actor_id=OWNER_PRINCIPAL_ID,
@@ -816,7 +816,7 @@ def test_nested_claim_routes_hide_foreign_parent_and_known_assessment_and_relati
         rationale="A relation between foreign-workspace claims.",
         actor="system",
     )
-    app.state.claim_graph.create_relation(
+    app.state.claim_graph_store.create_relation(
         relation,
         workspace_id="workspace:isolated",
         actor_id=OWNER_PRINCIPAL_ID,
@@ -840,14 +840,14 @@ def test_nested_claim_routes_hide_foreign_parent_and_known_assessment_and_relati
     # A denied assessment write must not mutate the foreign claim's history.
     assert [
         item.id
-        for item in app.state.claim_assessments.list_for_claim(
+        for item in app.state.claim_assessment_store.list_for_claim(
             source_claim.id,
             workspace_id="workspace:isolated",
         )
     ] == [assessment.id]
     assert [
         item.id
-        for item in app.state.claim_graph.list_relations(
+        for item in app.state.claim_graph_store.list_relations(
             claim_id=source_claim.id,
             workspace_id="workspace:isolated",
             principal_id=OWNER_PRINCIPAL_ID,
