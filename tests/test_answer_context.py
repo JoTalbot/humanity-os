@@ -321,8 +321,8 @@ def test_answer_context_and_citations_fail_closed_without_principal_identity(tmp
     )
     from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID
 
-    database = tmp_path / "answer-context-missing-principal.sqlite3"
-    store = DocumentStore(database)
+    app = create_app(str(tmp_path / "answer-context-missing-principal.sqlite3"))
+    store = app.state.document_store
     document = store.create(
         "private-no-principal.txt",
         "Obsidian private source must never enter anonymous answer context.",
