@@ -84,7 +84,7 @@ def test_document_private_authorship_filters_document_chunks_and_search(tmp_path
     assert source_chunk is not None
     assert source_chunk["excerpt"] == authored["chunks"][0]["content"]
     assert [
-        item["id"] for item in app.state.document_store.search(
+        item["document_id"] for item in app.state.document_store.search(
             "private-source sentinel",
             workspace_id=OWNER_WORKSPACE_ID,
             principal_id=author_id,
