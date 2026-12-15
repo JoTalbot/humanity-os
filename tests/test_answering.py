@@ -400,3 +400,52 @@ def test_answer_route_scopes_retrieval_and_citation_verification_to_selected_wor
         headers={"X-Humanity-Workspace": OWNER_WORKSPACE_ID},
     )
     assert owner_workspace_replay.status_code == 404
+
+
+def test_answer_route_excludes_another_principals_personal_private_document(tmp_path):
+    from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID
+
+    client = _client(tmp_path, CitedProvider())
+    database = tmp_path / "workspace.sqlite3"
+    private_author = "principal:answer-private-author"
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO principals(id, kind, display_name, status, created_at)
+               VALUES (?, 'human', 'Private Author', 'active', '2026-12-15T00:00:00+00:00')""",
+            (private_author,),
+        )
+        connection.execute(
+            """INSERT INTO workspace_memberships(
+                   id, workspace_id, principal_id, role, status, created_at
+               ) VALUES (?, ?, ?, 'editor', 'active', '2026-12-15T00:00:00+00:00')""",
+            ("membership:answer-private-author", OWNER_WORKSPACE_ID, private_author),
+        )
+
+    private_document = client.app.state.document_store.create(
+        "private-answer-evidence.txt",
+        "Quartz private answer evidence belongs only to its author.",
+        workspace_id=OWNER_WORKSPACE_ID,
+        actor_id=private_author,
+    )
+
+    assert client.app.state.document_store.get(
+        private_document["id"],
+        workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=private_author,
+    ) is not None
+    assert client.app.state.document_store.get(
+        private_document["id"],
+        workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=OWNER_PRINCIPAL_ID,
+    ) is None
+
+    response = client.post(
+        "/v1/answers",
+        json={
+            "query": "quartz private answer evidence",
+            "allow_provider_processing": True,
+        },
+    )
+
+    assert response.status_code == 404
+    assert response.json()["detail"] == "No source context is available for this query"
