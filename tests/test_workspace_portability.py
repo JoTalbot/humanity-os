@@ -936,3 +936,125 @@ def test_portable_import_rejects_boolean_document_and_chunk_integers_before_repl
 
     assert KnowledgeStore(target_db).get(preserved.json()["id"]) is not None
     assert not safety_backup.exists()
+
+def test_private_document_and_chunk_authorship_is_enforced_by_workspace_export(tmp_path):
+    from humanity_os.documents import DocumentStore
+    from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID
+
+    database = tmp_path / "private-document-export.sqlite3"
+    create_app(str(database), allow_unauthenticated_local=True)
+    author_id = "principal:document-export-author"
+    reader_id = "principal:document-export-reader"
+    with sqlite3.connect(database) as connection:
+        for principal_id, display_name in (
+            (author_id, "Document Export Author"),
+            (reader_id, "Document Export Reader"),
+        ):
+            connection.execute(
+                """INSERT INTO principals(id, kind, display_name, status, created_at)
+                   VALUES (?, 'human', ?, 'active', '2026-12-15T00:00:00+00:00')""",
+                (principal_id, display_name),
+            )
+            connection.execute(
+                """INSERT INTO workspace_memberships(
+                       id, workspace_id, principal_id, role, status, created_at
+                   ) VALUES (?, ?, ?, 'editor', 'active', '2026-12-15T00:00:00+00:00')""",
+                ("membership:" + principal_id, OWNER_WORKSPACE_ID, principal_id),
+            )
+
+    created = DocumentStore(database).create(
+        "private-notes.md",
+        "Personal source material that must not be exported by another principal.",
+        workspace_id=OWNER_WORKSPACE_ID,
+        actor_id=author_id,
+    )
+
+    for principal_id in (OWNER_PRINCIPAL_ID, reader_id):
+        with pytest.raises(PermissionError, match="personal-private"):
+            KnowledgeStore(database).export_workspace(
+                workspace_id=OWNER_WORKSPACE_ID,
+                principal_id=principal_id,
+            )
+
+    exported = KnowledgeStore(database).export_workspace(
+        workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=author_id,
+    )
+    assert [row["id"] for row in exported["tables"]["documents"]] == [created["id"]]
+    assert [row["document_id"] for row in exported["tables"]["document_chunks"]] == [
+        created["id"]
+    ]
+
+def test_private_binary_source_file_authorship_is_enforced_by_export(tmp_path, monkeypatch):
+    import base64
+    import hashlib
+
+    from humanity_os import documents
+    from humanity_os.document_parsers import PARSER_VERSION, ParsedDocument
+    from humanity_os.documents import DocumentStore
+    from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID
+
+    database = tmp_path / "private-binary-export.sqlite3"
+    create_app(str(database), allow_unauthenticated_local=True)
+    author_id = "principal:binary-export-author"
+    reader_id = "principal:binary-export-reader"
+    with sqlite3.connect(database) as connection:
+        for principal_id, display_name in (
+            (author_id, "Binary Export Author"),
+            (reader_id, "Binary Export Reader"),
+        ):
+            connection.execute(
+                """INSERT INTO principals(id, kind, display_name, status, created_at)
+                   VALUES (?, 'human', ?, 'active', '2026-12-15T00:00:00+00:00')""",
+                (principal_id, display_name),
+            )
+            connection.execute(
+                """INSERT INTO workspace_memberships(
+                       id, workspace_id, principal_id, role, status, created_at
+                   ) VALUES (?, ?, ?, 'editor', 'active', '2026-12-15T00:00:00+00:00')""",
+                ("membership:" + principal_id, OWNER_WORKSPACE_ID, principal_id),
+            )
+
+    source_bytes = b"%PDF-1.7 private source fixture"
+
+    def fake_parser(filename, data, *, ocr_enabled=False):
+        assert data == source_bytes
+        text = "[Page 1]\\nPrivate binary source text."
+        return ParsedDocument(
+            filename=filename,
+            media_type="application/pdf",
+            text=text,
+            source_sha256=hashlib.sha256(data).hexdigest(),
+            parser="pypdf",
+            parser_version=PARSER_VERSION,
+            page_count=1,
+            source_locators=[{
+                "kind": "pdf_page", "page": 1,
+                "start_offset": 0, "end_offset": len(text),
+            }],
+        )
+
+    monkeypatch.setattr(documents, "parse_document_isolated", fake_parser)
+    created = DocumentStore(database).create_binary(
+        "private-source.pdf",
+        source_bytes,
+        "application/pdf",
+        workspace_id=OWNER_WORKSPACE_ID,
+        actor_id=author_id,
+    )
+
+    for principal_id in (OWNER_PRINCIPAL_ID, reader_id):
+        with pytest.raises(PermissionError, match="personal-private"):
+            KnowledgeStore(database).export_workspace(
+                workspace_id=OWNER_WORKSPACE_ID,
+                principal_id=principal_id,
+            )
+
+    exported = KnowledgeStore(database).export_workspace(
+        workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=author_id,
+    )
+    source_rows = exported["tables"]["document_sources"]
+    assert [row["document_id"] for row in source_rows] == [created["id"]]
+    assert base64.b64decode(source_rows[0]["source_bytes_base64"]) == source_bytes
+    assert source_rows[0]["source_sha256"] == hashlib.sha256(source_bytes).hexdigest()
