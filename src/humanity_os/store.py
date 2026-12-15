@@ -963,7 +963,7 @@ class KnowledgeStore:
 
     def export_workspace(
         self,
-        workspace_id: str | None = OWNER_WORKSPACE_ID,
+        workspace_id: str | None = None,
         *,
         principal_id: str | None = OWNER_PRINCIPAL_ID,
     ) -> dict:
