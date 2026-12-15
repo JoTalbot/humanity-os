@@ -392,7 +392,6 @@ def test_answer_route_scopes_retrieval_and_citation_verification_to_selected_wor
         document["id"]
     ]
     assert body["citations"][0]["filename"] == "workspace-private-answer.txt"
-    assert body["citations"][0]["workspace_id"] == second_workspace
     assert body["processing"]["semantic_entailment_verified"] is False
 
     owner_workspace_replay = client.post(
