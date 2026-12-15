@@ -15,6 +15,7 @@ from humanity_os.store import KnowledgeStore
 
 def test_memory_proposal_rejects_explicit_null_workspace_without_side_effects(tmp_path):
     database = tmp_path / "memory-null-workspace.sqlite3"
+    create_app(str(database))
     store = MemoryStore(database)
 
     with pytest.raises(ValueError, match="explicit workspace"):
