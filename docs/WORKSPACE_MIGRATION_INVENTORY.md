@@ -506,3 +506,9 @@ Exact-head validation: commit `04a7f078562345b85c2f8ac3465b4c74faac7fe7`, GitHub
 - Portable import now requires document character and chunk counts, chunk ordinals, and chunk start/end offsets to be actual integers; Python booleans are rejected even though they are subclasses of `int`.
 - Added re-signed adversarial import cases for boolean values in each of those five fields. Each case verifies rejection before the active target database is replaced and before a safety backup is created.
 - This closes a narrow malformed-document-metadata cell. It does not complete the table-by-table import matrix or authorize non-owner API access. Non-owner `/v1/*` remains fail-closed; loopback-only remains enforced.
+## Workspace-leading memory query indexes — 2026-12-15
+
+- Added schema migration 7 with workspace-leading composite indexes for `memory_proposals` (`workspace_id, status, created_at, id`), `memory_items` (`workspace_id, status, updated_at, id`), and `memory_events` (`workspace_id, occurred_at, id`).
+- These indexes support tenant-bounded filtering and ordering; they do not replace SQL workspace predicates or personal-private authorship checks.
+- Added `tests/test_memory_workspace_indexes.py` for fresh initialization and migration reapplication to an existing workspace database.
+- This performance improvement does not close Issue #42. Non-owner `/v1/*` remains fail-closed and loopback-only operation remains enforced.
