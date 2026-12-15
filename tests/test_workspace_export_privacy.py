@@ -436,3 +436,145 @@ def test_private_memory_proposal_export_import_transfers_authorship(tmp_path):
         and visibility == "personal_private"
         for _, actor_kind, actor_id, visibility in event_authorship
     )
+
+
+def test_private_claim_evidence_and_relation_export_import_rebuilds_local_authorship(tmp_path):
+    from humanity_os.claim_assessments import ClaimAssessmentStore
+    from humanity_os.claim_graph import ClaimGraphStore
+    from humanity_os.evidence import EvidenceAssessmentStore
+
+    source_db = tmp_path / "private-derived-source.sqlite3"
+    source_app = create_app(str(source_db), allow_unauthenticated_local=True)
+    source_client = TestClient(source_app, client=("127.0.0.1", 50610))
+
+    def create_claim(title, visibility):
+        record_response = source_client.post("/v1/knowledge", json={
+            "kind": "claim",
+            "title": title,
+            "content": f"{title} content for portable privacy verification.",
+            "visibility": visibility,
+            "sources": [{"id": "source", "uri": f"https://example.org/{title.lower().replace(' ', '-')}"}],
+            "evidence": [{
+                "id": "evidence", "source_id": "source",
+                "relation": "supports", "excerpt": "A bounded source excerpt.",
+            }],
+        })
+        assert record_response.status_code == 201, record_response.text
+        claim_response = source_client.post("/v1/claims", json={
+            "knowledge_id": record_response.json()["id"],
+            "statement": title,
+            "evidence_ids": ["evidence"],
+        })
+        assert claim_response.status_code == 201, claim_response.text
+        return record_response.json(), claim_response.json()
+
+    private_record, private_claim = create_claim("Portable private claim", "private")
+    shared_record, shared_claim = create_claim("Portable shared claim", "shared")
+
+    claim_assessment = source_client.post(
+        f"/v1/claims/{private_claim['id']}/assessments",
+        json={"classification": "hypothesis", "rationale": "Private claim assessment."},
+    )
+    assert claim_assessment.status_code == 201, claim_assessment.text
+    evidence_assessment = source_client.post("/v1/evidence-assessments", json={
+        "knowledge_id": private_record["id"],
+        "source_id": "source",
+        "evidence_id": "evidence",
+        "stance": "supports",
+        "status": "assessed",
+        "method": "manual",
+        "notes": "Private evidence assessment.",
+    })
+    assert evidence_assessment.status_code == 201, evidence_assessment.text
+    relation = source_client.post("/v1/claim-relations", json={
+        "source_claim_id": private_claim["id"],
+        "target_claim_id": shared_claim["id"],
+        "relation": "supports",
+        "rationale": "Private endpoint must constrain the derived relation.",
+    })
+    assert relation.status_code == 201, relation.text
+
+    export_path = tmp_path / "private-derived-export.json"
+    export_path.write_text(
+        json.dumps(KnowledgeStore(source_db).export_workspace(
+            workspace_id=OWNER_WORKSPACE_ID,
+            principal_id=OWNER_PRINCIPAL_ID,
+        )),
+        encoding="utf-8",
+    )
+    target_db = tmp_path / "private-derived-target.sqlite3"
+    create_app(str(target_db), allow_unauthenticated_local=True)
+    KnowledgeStore(target_db).import_workspace(
+        export_path, tmp_path / "private-derived-target-safety.sqlite3"
+    )
+
+    other_principal = "principal:portable-derived-reader"
+    with sqlite3.connect(target_db) as connection:
+        connection.execute(
+            """INSERT INTO principals(id, kind, display_name, status, created_at)
+               VALUES (?, 'human', 'Portable Derived Reader', 'active', '2026-12-15T00:00:00+00:00')""",
+            (other_principal,),
+        )
+        connection.execute(
+            """INSERT INTO workspace_memberships(
+                   id, workspace_id, principal_id, role, status, created_at
+               ) VALUES ('membership:portable-derived-reader', ?, ?, 'admin', 'active',
+                         '2026-12-15T00:00:00+00:00')""",
+            (OWNER_WORKSPACE_ID, other_principal),
+        )
+
+    graph = ClaimGraphStore(target_db)
+    claim_assessments = ClaimAssessmentStore(target_db)
+    evidence_assessments = EvidenceAssessmentStore(target_db)
+    assert graph.get_claim(
+        private_claim["id"], workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=OWNER_PRINCIPAL_ID,
+    ) is not None
+    assert graph.get_claim(
+        private_claim["id"], workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=other_principal,
+    ) is None
+    assert claim_assessments.list_for_claim(
+        private_claim["id"], workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=OWNER_PRINCIPAL_ID,
+    )
+    assert claim_assessments.list_for_claim(
+        private_claim["id"], workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=other_principal,
+    ) == []
+    assert evidence_assessments.list_for_knowledge(
+        private_record["id"], workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=OWNER_PRINCIPAL_ID,
+    )
+    assert evidence_assessments.list_for_knowledge(
+        private_record["id"], workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=other_principal,
+    ) == []
+    assert graph.list_relations(
+        workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID,
+    )
+    assert graph.list_relations(
+        workspace_id=OWNER_WORKSPACE_ID, principal_id=other_principal,
+    ) == []
+
+    with sqlite3.connect(target_db) as connection:
+        authorship = connection.execute(
+            """SELECT resource_type, actor_kind, actor_id, visibility
+               FROM resource_authorship
+               WHERE resource_type IN (
+                   'claims', 'claim_relations', 'claim_assessments', 'evidence_assessments'
+               )
+               AND workspace_id = ?
+               ORDER BY resource_type, resource_id""",
+            (OWNER_WORKSPACE_ID,),
+        ).fetchall()
+    expected_types = {
+        "claims", "claim_relations", "claim_assessments", "evidence_assessments"
+    }
+    assert expected_types.issubset({row[0] for row in authorship})
+    assert all(
+        actor_kind == "human"
+        and actor_id == OWNER_PRINCIPAL_ID
+        and visibility == "personal_private"
+        for _, actor_kind, actor_id, visibility in authorship
+    )
