@@ -72,6 +72,19 @@ def test_private_assessments_and_reasoning_are_visible_only_to_source_author(tmp
                          '2026-12-08T00:00:00+00:00')""",
             (OWNER_WORKSPACE_ID, other_principal),
         )
+        admin_principal = "principal:derived-visibility-admin"
+        connection.execute(
+            """INSERT INTO principals(id, kind, display_name, status, created_at)
+               VALUES (?, 'human', 'Workspace Admin', 'active', '2026-12-08T00:00:00+00:00')""",
+            (admin_principal,),
+        )
+        connection.execute(
+            """INSERT INTO workspace_memberships(
+                   id, workspace_id, principal_id, role, status, created_at
+               ) VALUES ('membership:derived-visibility-admin', ?, ?, 'admin', 'active',
+                         '2026-12-08T00:00:00+00:00')""",
+            (OWNER_WORKSPACE_ID, admin_principal),
+        )
 
     graph_store = ClaimGraphStore(database)
     assert graph_store.get_claim(
@@ -81,6 +94,15 @@ def test_private_assessments_and_reasoning_are_visible_only_to_source_author(tmp
     assert graph_store.get_claim(
         shared_claim["id"], workspace_id=OWNER_WORKSPACE_ID,
         principal_id=other_principal,
+    ).id == shared_claim["id"]
+    # Admin's workspace-wide role does not override personal-private authorship.
+    assert graph_store.get_claim(
+        private_claim["id"], workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=admin_principal,
+    ) is None
+    assert graph_store.get_claim(
+        shared_claim["id"], workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=admin_principal,
     ).id == shared_claim["id"]
     assert {
         item.id for item in graph_store.list_claims(
@@ -112,6 +134,10 @@ def test_private_assessments_and_reasoning_are_visible_only_to_source_author(tmp
     assert claim_store.list_for_claim(
         private_claim["id"], workspace_id=OWNER_WORKSPACE_ID,
         principal_id=other_principal,
+    ) == []
+    assert claim_store.list_for_claim(
+        private_claim["id"], workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=admin_principal,
     ) == []
     assert claim_store.latest_for_claims(
         [private_claim["id"]], workspace_id=OWNER_WORKSPACE_ID,
@@ -147,6 +173,10 @@ def test_private_assessments_and_reasoning_are_visible_only_to_source_author(tmp
     assert evidence_store.list_for_knowledge(
         private_record["id"], workspace_id=OWNER_WORKSPACE_ID,
         principal_id=other_principal,
+    ) == []
+    assert evidence_store.list_for_knowledge(
+        private_record["id"], workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=admin_principal,
     ) == []
     assert evidence_store.latest_for_knowledge(
         private_record["id"], workspace_id=OWNER_WORKSPACE_ID,
