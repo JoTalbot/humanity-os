@@ -643,7 +643,7 @@ def test_portable_import_rejects_references_to_missing_claims_before_replacement
     assert preserved.status_code == 201
     safety_backup = tmp_path / "broken-relation-safety.sqlite3"
 
-    with pytest.raises(ValueError, match="foreign-key references"):
+    with pytest.raises(sqlite3.IntegrityError, match="cross-workspace relationship denied"):
         KnowledgeStore(target_db).import_workspace(export_path, safety_backup)
 
     assert [record.title for record in KnowledgeStore(target_db).list()] == [
