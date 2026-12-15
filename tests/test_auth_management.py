@@ -253,7 +253,7 @@ def test_session_revocation_audit_event_records_principal_id(tmp_path):
     database = tmp_path / "session-revoke-audit-principal.sqlite3"
     auth = AuthStore(database)
     current_token, _ = auth.create_session()
-    auth.create_session("principal:owner")
+    auth.create_session()
 
     revoked = auth.revoke_other_sessions(current_token, principal_id=OWNER_PRINCIPAL_ID)
     assert revoked == 1
