@@ -7,6 +7,9 @@ from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID
 
 
 def _add_workspace_member(database, workspace_id, principal_id):
+    # Ensure the coordinated workspace schema exists even when a test starts
+    # from the lower-level AgentRuntimeStore constructor.
+    create_app(str(database))
     with sqlite3.connect(database) as connection:
         connection.execute(
             """INSERT INTO principals(id, kind, display_name, status, created_at)
@@ -14,7 +17,7 @@ def _add_workspace_member(database, workspace_id, principal_id):
             (principal_id, principal_id),
         )
         connection.execute(
-            """INSERT INTO workspaces(
+            """INSERT OR IGNORE INTO workspaces(
                    id, slug, name, kind, privacy_mode, created_by_principal_id, created_at
                ) VALUES (?, ?, ?, 'personal', 'private', ?, '2026-12-06T00:00:00+00:00')""",
             (workspace_id, workspace_id.replace("workspace:", ""), workspace_id,
@@ -36,7 +39,7 @@ def test_request_scoped_lease_recovery_does_not_mutate_other_workspaces(tmp_path
     owner_workspace = "workspace:local-owner"
     foreign_workspace = "workspace:lease-recovery-foreign"
 
-    _add_workspace_member(database, "workspace:startup-foreign", "principal:startup-foreign-owner")
+    _add_workspace_member(database, foreign_workspace, "principal:foreign-owner")
     owner_run = store.start_run(
         "researcher",
         "documents.search",
@@ -86,6 +89,7 @@ def test_request_scoped_lease_recovery_does_not_mutate_other_workspaces(tmp_path
 def test_store_startup_recovery_is_limited_to_legacy_owner_workspace(tmp_path):
     database = tmp_path / "startup-agent-recovery-scope.sqlite3"
     app = create_app(str(database))
+    _add_workspace_member(database, "workspace:startup-foreign", "principal:startup-foreign-owner")
     store = app.state.agent_runtime.store
     started_at = datetime.now(UTC)
     owner_run = store.start_run(
