@@ -978,7 +978,22 @@ def test_every_registered_v1_route_is_blocked_for_all_non_owner_roles(tmp_path):
                     for table in tables
                 }
 
+        def filesystem_snapshot():
+            ignored = {
+                database.name,
+                f"{database.name}-wal",
+                f"{database.name}-shm",
+            }
+            return {
+                item.relative_to(tmp_path).as_posix(): (
+                    "directory" if item.is_dir() else item.read_bytes()
+                )
+                for item in sorted(tmp_path.rglob("*"))
+                if item.name not in ignored
+            }
+
         before = database_snapshot()
+        files_before = filesystem_snapshot()
         for route_path, method in route_methods:
             concrete_path = route_path
             while "{" in concrete_path and "}" in concrete_path:
@@ -1003,6 +1018,12 @@ def test_every_registered_v1_route_is_blocked_for_all_non_owner_roles(tmp_path):
         assert after == before, (
             f"{role} denied-route sweep changed persisted state: "
             f"{sorted(table for table in before if before[table] != after.get(table))}"
+        )
+        files_after = filesystem_snapshot()
+        assert files_after == files_before, (
+            f"{role} denied-route sweep changed filesystem state: "
+            f"{sorted(set(files_before) ^ set(files_after)) or sorted("
+            f"path for path in files_before if files_before[path] != files_after[path])}"
         )
 
 
