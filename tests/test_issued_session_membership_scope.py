@@ -155,7 +155,8 @@ def test_issued_session_is_denied_immediately_when_principal_is_suspended(tmp_pa
             (principal_id,),
         )
     suspended = client.get("/test/session-principal-status")
-    assert suspended.status_code == 403
+    # A suspended principal no longer authenticates; invalid sessions use 401.
+    assert suspended.status_code == 401
 
     # Reactivation restores access through the same unexpired session, proving
     # that the denial comes from live principal status rather than token expiry.
