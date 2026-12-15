@@ -51,6 +51,8 @@ class ClaimAssessmentStore:
         workspace_id: str = OWNER_WORKSPACE_ID,
         actor_id: str | None = OWNER_PRINCIPAL_ID,
     ) -> ClaimAssessment:
+        if workspace_id is None:
+            raise PermissionError("An explicit workspace is required to create assessments")
         with self._connect() as connection:
             parent = connection.execute(
                 """SELECT k.visibility, a.actor_id AS author_id
