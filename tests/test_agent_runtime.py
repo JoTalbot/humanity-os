@@ -809,6 +809,70 @@ def test_document_agent_tools_preserve_initiating_principal_for_private_sources(
     )
     assert owner_search["result"][0]["document_id"] == private_document["id"]
 
+
+def test_curator_cannot_reference_another_principals_private_source(tmp_path):
+    database = tmp_path / "private-agent-proposal.sqlite3"
+    app, _ = _client(tmp_path)
+    private_document = app.state.document_store.create(
+        "private-proposal-source.txt",
+        "A private source that another workspace member must not cite.",
+        actor_id=OWNER_PRINCIPAL_ID,
+    )
+    other_principal = "principal:agent-proposal-reader"
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO principals(id, kind, display_name, status, created_at)
+               VALUES (?, 'human', 'Proposal Reader', 'active', ?)""",
+            (other_principal, datetime.now(UTC).isoformat()),
+        )
+        connection.execute(
+            """INSERT INTO workspace_memberships(
+                   id, workspace_id, principal_id, role, status, created_at
+               ) VALUES (?, 'workspace:local-owner', ?, 'editor', 'active', ?)""",
+            ("membership:" + other_principal, other_principal, datetime.now(UTC).isoformat()),
+        )
+
+    runtime = app.state.agent_runtime
+    arguments = {
+        "title": "Private source proposal",
+        "content": "A summary supplied by the caller.",
+        "rationale": "Verify source access is checked independently of workspace membership.",
+        "source_document_id": private_document["id"],
+        "source_chunk_id": private_document["chunks"][0]["id"],
+    }
+
+    with pytest.raises(LookupError, match="Source document chunk was not found"):
+        runtime.invoke(
+            "curator",
+            "memory.propose",
+            arguments,
+            workspace_id="workspace:local-owner",
+            principal_id=other_principal,
+        )
+
+    assert runtime.memory.list_proposals(
+        workspace_id="workspace:local-owner", principal_id=other_principal
+    ) == []
+    failed_run = runtime.store.list_runs(
+        workspace_id="workspace:local-owner", principal_id=other_principal
+    )[0]
+    assert failed_run["status"] == "failed"
+    failed_events = runtime.store.list_events(
+        failed_run["id"],
+        workspace_id="workspace:local-owner",
+        principal_id=other_principal,
+    )
+    assert failed_events[0]["actor_id"] == other_principal
+
+    owner_result = runtime.invoke(
+        "curator",
+        "memory.propose",
+        arguments,
+        workspace_id="workspace:local-owner",
+        principal_id=OWNER_PRINCIPAL_ID,
+    )
+    assert owner_result["result"]["status"] == "pending_review"
+
 def test_agent_run_and_event_lists_enforce_personal_private_authorship(tmp_path):
     database = tmp_path / "private-agent-history.sqlite3"
     app = create_app(str(database), allow_unauthenticated_local=True)
