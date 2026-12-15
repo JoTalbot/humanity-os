@@ -602,3 +602,62 @@ def test_private_claim_evidence_and_relation_export_import_rebuilds_local_author
         and visibility == "personal_private"
         for _, actor_kind, actor_id, visibility in authorship
     )
+
+def test_memory_and_document_stores_fail_closed_on_explicit_null_workspace(tmp_path):
+    from humanity_os.documents import DocumentStore
+    from humanity_os.memory import MemoryStore
+
+    database = tmp_path / "null-workspace-store-reads.sqlite3"
+    create_app(str(database), allow_unauthenticated_local=True)
+
+    documents = DocumentStore(database)
+    document = documents.create(
+        "null-scope-private.txt",
+        "Private document content must not be returned without an explicit workspace.",
+        workspace_id=OWNER_WORKSPACE_ID,
+        actor_id=OWNER_PRINCIPAL_ID,
+    )
+    assert documents.get(document["id"], workspace_id=None) is None
+    assert documents.get_source_file(document["id"], workspace_id=None) is None
+    assert documents.get_source_chunk(
+        document["id"], document["chunks"][0]["id"], workspace_id=None,
+    ) is None
+    assert documents.verify_source({
+        "document_id": document["id"],
+        "chunk_id": document["chunks"][0]["id"],
+        "content_hash": document["chunks"][0]["content_hash"],
+    }, workspace_id=None) is False
+    assert documents.list(workspace_id=None) == []
+    assert documents.search("private", workspace_id=None) == []
+    assert documents.delete(document["id"], workspace_id=None) is False
+    assert documents.get(document["id"], workspace_id=OWNER_WORKSPACE_ID) is not None
+
+    memory = MemoryStore(database)
+    proposal = memory.create_proposal(
+        title="Null scope memory",
+        content="This proposal must not be visible without workspace scope.",
+        rationale="Regression coverage for explicit null scope.",
+        workspace_id=OWNER_WORKSPACE_ID,
+        actor_id=OWNER_PRINCIPAL_ID,
+    )
+    assert memory.get_proposal(proposal["id"], workspace_id=None) is None
+    assert memory.list_proposals(workspace_id=None) == []
+    assert memory.list_proposals_page(workspace_id=None) == {
+        "items": [], "next_cursor": None, "pending_count": 0,
+    }
+    assert memory.list_events(
+        proposal_id=proposal["id"], workspace_id=None,
+    ) == []
+
+    approved = memory.approve(
+        proposal["id"], workspace_id=OWNER_WORKSPACE_ID,
+        actor_id=OWNER_PRINCIPAL_ID, principal_id=OWNER_PRINCIPAL_ID,
+    )
+    assert memory.get_memory(approved["id"], workspace_id=None) is None
+    assert memory.list_memories_page(workspace_id=None) == {
+        "items": [], "next_cursor": None,
+    }
+    assert memory.get_memory(
+        approved["id"], workspace_id=OWNER_WORKSPACE_ID,
+    ) is not None
+
