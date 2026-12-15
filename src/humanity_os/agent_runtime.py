@@ -535,9 +535,10 @@ class AgentRuntimeStore:
     ) -> list[dict]:
         if not 1 <= limit <= 100:
             raise ValueError("Agent run limit must be between 1 and 100")
+        if workspace_id is None:
+            return []
         sql = "SELECT * FROM agent_runs"
         params: list[object] = []
-        workspace_id = OWNER_WORKSPACE_ID if workspace_id is None else workspace_id
         sql += " WHERE workspace_id = ?"
         params.append(workspace_id)
         with self._connect() as connection:
