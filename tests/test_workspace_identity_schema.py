@@ -65,7 +65,6 @@ def test_identity_workspace_migration_bootstraps_local_owner_and_is_idempotent(t
         (2, "principal_scoped_credentials"),
         (4, "workspace_capability_grants"),
         (6, "workspace_enrollment"),
-        (7, "workspace_query_indexes"),
     ]
 
     token, _ = auth.create_session()
@@ -75,7 +74,7 @@ def test_identity_workspace_migration_bootstraps_local_owner_and_is_idempotent(t
     with sqlite3.connect(database) as connection:
         assert connection.execute(
             "SELECT COUNT(*) FROM schema_migrations"
-        ).fetchone()[0] == 5
+        ).fetchone()[0] == 4
 
 
 def test_migration_preserves_owner_credential_and_revokes_unbound_legacy_sessions(tmp_path):
@@ -334,8 +333,8 @@ def test_workspace_migration_backfills_all_domain_tables_and_preserves_legacy_ro
         OWNER_WORKSPACE_ID,
     )
     assert revision == (legacy_record.id, 1, OWNER_WORKSPACE_ID)
-    # Migration 7 adds workspace-leading memory query indexes.
-    assert versions == 7
+    # Migrations 7 and 8 apply after all domain stores are initialized.
+    assert versions == 8
 
 
 def test_domain_relationships_cannot_cross_workspace_boundaries(tmp_path):
@@ -490,7 +489,7 @@ def test_domain_relationships_cannot_cross_workspace_boundaries(tmp_path):
                 (OWNER_WORKSPACE_ID,),
             )
         with pytest.raises(
-            sqlite3.IntegrityError, match="controlled migration"
+            sqlite3.IntegrityError, match="resource workspace ownership is immutable"
         ):
             connection.execute(
                 "UPDATE knowledge SET workspace_id = ? WHERE id = ?",
