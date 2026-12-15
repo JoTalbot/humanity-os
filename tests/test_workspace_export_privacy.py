@@ -143,3 +143,33 @@ def test_workspace_export_combines_workspace_and_private_author_filters(tmp_path
         second_record.id
     }
     assert "OWNER-ONLY-EXPORT" not in str(author_export)
+
+
+def test_workspace_export_applies_private_author_filter_to_agent_runs_and_events(tmp_path):
+    from humanity_os.agent_runtime import AgentRuntimeStore
+
+    database = tmp_path / "workspace-export-private-agent.sqlite3"
+    app = create_app(str(database), allow_unauthenticated_local=True)
+    second_author = _add_second_member(database)
+    run_id = AgentRuntimeStore(database).start_run(
+        "researcher",
+        "knowledge.search",
+        "a" * 64,
+        workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=second_author,
+    )
+
+    with pytest.raises(PermissionError, match="personal-private"):
+        KnowledgeStore(database).export_workspace(
+            workspace_id=OWNER_WORKSPACE_ID,
+            principal_id=OWNER_PRINCIPAL_ID,
+        )
+
+    author_export = KnowledgeStore(database).export_workspace(
+        workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=second_author,
+    )
+    assert {row["id"] for row in author_export["tables"]["agent_runs"]} == {run_id}
+    assert {
+        row["run_id"] for row in author_export["tables"]["agent_events"]
+    } == {run_id}
