@@ -1373,11 +1373,14 @@ class KnowledgeStore:
                 "memory_restored",
                 "source_detached",
             }
-            allowed_actor = event.get("actor") == "owner" or (
-                event.get("event_type") == "source_detached"
-                and event.get("actor") == "system"
+            actor = event.get("actor")
+            valid_actor = (
+                isinstance(actor, str)
+                and bool(actor.strip())
+                and len(actor) <= 128
+                and (actor != "system" or event.get("event_type") == "source_detached")
             )
-            if event.get("event_type") not in allowed_event_types or not allowed_actor:
+            if event.get("event_type") not in allowed_event_types or not valid_actor:
                 raise ValueError("Memory event has an unsupported type or actor")
             try:
                 details = json.loads(event.get("details", ""))
