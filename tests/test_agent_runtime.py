@@ -1275,3 +1275,30 @@ def test_agent_history_http_routes_reject_known_run_from_another_selected_worksp
     assert run_id not in {item["id"] for item in foreign_runs.json()["items"]}
     assert foreign_events.json()["items"] == []
 
+
+
+def test_explicit_none_does_not_recover_owner_workspace_agent_runs(tmp_path):
+    store = AgentRuntimeStore(
+        tmp_path / "agent-recovery-null-scope.sqlite3",
+        worker_id="recovery-worker",
+        lease_duration_seconds=30,
+    )
+    started_at = datetime(2026, 12, 15, tzinfo=UTC)
+    run_id = store.start_run(
+        "researcher",
+        "documents.search",
+        "e" * 64,
+        now=started_at,
+        workspace_id=OWNER_WORKSPACE_ID,
+    )
+    recovery_at = started_at + timedelta(seconds=31)
+
+    assert store.recover_expired_runs(
+        now=recovery_at, workspace_id=None
+    ) == 0
+    assert store.list_runs()[0]["id"] == run_id
+    assert store.list_runs()[0]["status"] == "running"
+
+    # Omitting scope retains the documented legacy owner-workspace default.
+    assert store.recover_expired_runs(now=recovery_at) == 1
+    assert store.list_runs()[0]["status"] == "failed"
