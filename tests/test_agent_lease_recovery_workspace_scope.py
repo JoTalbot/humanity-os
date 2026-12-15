@@ -220,6 +220,14 @@ def test_workspace_scoped_recovery_preserves_private_run_authorship(tmp_path):
         principal_id=author_id,
     )
 
+    # create_app uses the production 60-second lease; expire this run
+    # explicitly so the recovery timestamp is deterministic in CI.
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            "UPDATE agent_runs SET lease_expires_at = ? WHERE id = ?",
+            ((started_at - timedelta(seconds=1)).isoformat(), run_id),
+        )
+
     assert store.recover_expired_runs(
         now=recovery_at, workspace_id=workspace_id
     ) == 1
