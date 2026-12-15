@@ -7,6 +7,21 @@ from humanity_os.models import EvidenceAssessment, KnowledgeRecord, KnowledgeSou
 from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID
 
 
+def _add_private_author(database, principal_id):
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO principals(id, kind, display_name, status, created_at)
+               VALUES (?, 'human', ?, 'active', '2026-12-15T00:00:00+00:00')""",
+            (principal_id, principal_id),
+        )
+        connection.execute(
+            """INSERT INTO workspace_memberships(
+                   id, workspace_id, principal_id, role, status, created_at
+               ) VALUES (?, ?, ?, 'editor', 'active', '2026-12-15T00:00:00+00:00')""",
+            (f"membership:{principal_id}", OWNER_WORKSPACE_ID, principal_id),
+        )
+
+
 def test_evidence_assessments_inherit_private_knowledge_authorship(tmp_path):
     database = tmp_path / "evidence-assessment-private-authorship.sqlite3"
     # create_app initializes the coordinated schema migrations, including the
@@ -15,6 +30,7 @@ def test_evidence_assessments_inherit_private_knowledge_authorship(tmp_path):
     knowledge_store = app.state.knowledge_store
     assessment_store = app.state.evidence_assessment_store
     author_id = "principal:private-evidence-author"
+    _add_private_author(database, author_id)
 
     record = KnowledgeRecord(
         kind="claim",
