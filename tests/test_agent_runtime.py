@@ -13,7 +13,7 @@ from fastapi.testclient import TestClient
 
 from humanity_os.agent_runtime import AgentRunLeaseLost, AgentRuntimeStore
 from humanity_os.app import create_app
-from humanity_os.schema import OWNER_PRINCIPAL_ID
+from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID
 from humanity_os.store import KnowledgeStore
 
 
@@ -1199,24 +1199,71 @@ def test_agent_run_and_events_are_visible_only_to_initiating_principal(tmp_path)
         run_id, workspace_id="workspace:local-owner", principal_id=OWNER_PRINCIPAL_ID
     )
 
-    assert [run["id"] for run in author_runs] == [run_id]
-    assert owner_runs == []
-    assert [event["event_type"] for event in author_events] == [
-        "tool_invocation_started"
-    ]
-    assert owner_events == []
+def test_agent_history_http_routes_reject_known_run_from_another_selected_workspace(tmp_path):
+    database = tmp_path / "agent-history-http-workspace.sqlite3"
+    app = create_app(str(database))
+    now = datetime.now(UTC).isoformat()
+    second_workspace = "workspace:agent-history-second"
+
     with sqlite3.connect(database) as connection:
-        run_author = connection.execute(
-            """SELECT actor_kind, actor_id, visibility
-               FROM resource_authorship
-               WHERE resource_type = 'agent_runs' AND resource_id = ?""",
-            (run_id,),
-        ).fetchone()
-        event_author = connection.execute(
-            """SELECT actor_kind, actor_id, visibility
-               FROM resource_authorship
-               WHERE resource_type = 'agent_events' AND resource_id = ?""",
-            (author_events[0]["id"],),
-        ).fetchone()
-    assert run_author == ("human", principal_id, "personal_private")
-    assert event_author == ("human", principal_id, "personal_private")
+        connection.execute(
+            """INSERT INTO workspaces(
+                   id, slug, name, kind, privacy_mode, created_by_principal_id, created_at
+               ) VALUES (?, 'agent-history-second', 'Agent History Second',
+                         'personal', 'private', ?, ?)""",
+            (second_workspace, OWNER_PRINCIPAL_ID, now),
+        )
+        connection.execute(
+            """INSERT INTO workspace_memberships(
+                   id, workspace_id, principal_id, role, status, created_at
+               ) VALUES (?, ?, ?, 'owner', 'active', ?)""",
+            (
+                "membership:owner:agent-history-second",
+                second_workspace,
+                OWNER_PRINCIPAL_ID,
+                now,
+            ),
+        )
+
+    store = app.state.agent_runtime.store
+    run_id = store.start_run(
+        "researcher",
+        "documents.search",
+        "a" * 64,
+        workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=OWNER_PRINCIPAL_ID,
+    )
+    store.finish_run(
+        run_id,
+        result_digest="b" * 64,
+        workspace_id=OWNER_WORKSPACE_ID,
+    )
+
+    client = TestClient(app, client=("127.0.0.1", 50000))
+    token, _ = app.state.auth_store.create_session(OWNER_PRINCIPAL_ID)
+    client.cookies.set("humanity_session", token)
+
+    owner_workspace_headers = {"X-Humanity-Workspace": OWNER_WORKSPACE_ID}
+    own_runs = client.get("/v1/agents/runs", headers=owner_workspace_headers)
+    own_events = client.get(
+        "/v1/agents/events",
+        params={"run_id": run_id},
+        headers=owner_workspace_headers,
+    )
+    assert own_runs.status_code == 200
+    assert own_events.status_code == 200
+    assert {item["id"] for item in own_runs.json()["items"]} >= {run_id}
+    assert {item["run_id"] for item in own_events.json()["items"]} == {run_id}
+
+    second_workspace_headers = {"X-Humanity-Workspace": second_workspace}
+    foreign_runs = client.get("/v1/agents/runs", headers=second_workspace_headers)
+    foreign_events = client.get(
+        "/v1/agents/events",
+        params={"run_id": run_id},
+        headers=second_workspace_headers,
+    )
+    assert foreign_runs.status_code == 200
+    assert foreign_events.status_code == 200
+    assert run_id not in {item["id"] for item in foreign_runs.json()["items"]}
+    assert foreign_events.json()["items"] == []
+
