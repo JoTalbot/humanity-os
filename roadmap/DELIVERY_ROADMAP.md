@@ -300,3 +300,8 @@ The exact-head CI run preceding the export privacy test import correction failed
 ### Claim relation route acceptance update — 2026-12-14
 
 Added foreign-claim relation route tests in PR #40 (`83fe26f44cb86fb6ed0812cb57c70080b2c66587`): relation history lookup by a known foreign claim ID and relation creation using foreign endpoints both require HTTP 404. These are focused route acceptance cells only. Exact-head CI remains pending following a prior Ruff import-order failure and correction; non-owner `/v1/*` remains fail-closed.
+
+
+### Workspace-leading memory query indexes — 2026-12-15
+
+Added schema migration 7 with workspace-first indexes for memory proposal status/creation ordering, approved memory status/update ordering, and memory event ordering. Added fresh-schema and upgrade regression coverage. This is query-path hardening only, not completion of the workspace isolation acceptance matrix. Keep non-owner `/v1/*` fail-closed pending Issue #42.
