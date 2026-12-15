@@ -606,12 +606,16 @@ def _migration_008_immutable_resource_workspace_ownership(
     # created by later store initialization.
     if not set(tables).issubset(existing):
         return False
+    # Validate every table before creating any trigger. The migration runner
+    # rolls back on a deferred migration, but keeping this function atomic also
+    # protects direct maintenance/test callers.
     for table in tables:
         columns = {
             row["name"] for row in connection.execute(f'PRAGMA table_info("{table}")')
         }
         if "workspace_id" not in columns:
             return False
+    for table in tables:
         trigger = f"prevent_{table}_workspace_reassignment"
         connection.execute(
             f'''CREATE TRIGGER IF NOT EXISTS "{trigger}"
