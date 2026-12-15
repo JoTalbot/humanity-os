@@ -692,3 +692,83 @@ def test_portable_import_rejects_malformed_rows_in_every_exported_table_before_r
         assert KnowledgeStore(target_db).get(created.json()["id"]) is not None, table_name
         assert not safety_backup.exists(), table_name
 
+@pytest.mark.parametrize(
+    ("locator_update", "case_name"),
+    [
+        ({"start_offset": -1}, "negative-offset"),
+        ({"kind": "untrusted_locator"}, "unsupported-kind"),
+        ({"end_offset": 10_000}, "out-of-range"),
+    ],
+)
+def test_import_rejects_adversarial_source_locators_before_target_replacement(
+    tmp_path, monkeypatch, locator_update, case_name
+):
+    from humanity_os import documents as document_module
+    from humanity_os.document_parsers import PARSER_VERSION, ParsedDocument
+
+    source_db = tmp_path / f"locator-source-{case_name}.sqlite3"
+    source_app = create_app(str(source_db), allow_unauthenticated_local=True)
+    source_bytes = b"portable source bytes"
+    extracted_text = "Trusted extracted source text."
+    monkeypatch.setattr(
+        document_module,
+        "parse_document_isolated",
+        lambda filename, data, *, ocr_enabled=False: ParsedDocument(
+            filename=filename,
+            media_type="application/pdf",
+            text=extracted_text,
+            source_sha256=hashlib.sha256(data).hexdigest(),
+            parser="test-parser",
+            parser_version=PARSER_VERSION,
+            page_count=1,
+            source_locators=[{
+                "kind": "pdf_page",
+                "page": 1,
+                "start_offset": 0,
+                "end_offset": len(extracted_text),
+            }],
+        ),
+    )
+    source_app.state.document_store.create_binary(
+        "source.pdf", source_bytes, "application/pdf"
+    )
+    portable = KnowledgeStore(source_db).export_workspace()
+    assert len(portable["tables"]["document_sources"]) == 1
+    source_row = portable["tables"]["document_sources"][0]
+    locators = json.loads(source_row["source_locators_json"])
+    locators[0].update(locator_update)
+    source_row["source_locators_json"] = json.dumps(locators)
+
+    unsigned = {key: value for key, value in portable.items() if key != "integrity"}
+    canonical = json.dumps(
+        unsigned, ensure_ascii=False, sort_keys=True, separators=(",", ":")
+    ).encode("utf-8")
+    portable["integrity"]["canonical_document_sha256"] = hashlib.sha256(
+        canonical
+    ).hexdigest()
+    export_path = tmp_path / f"malformed-locator-{case_name}.json"
+    export_path.write_text(json.dumps(portable), encoding="utf-8")
+
+    target_db = tmp_path / f"locator-target-{case_name}.sqlite3"
+    target_app = create_app(str(target_db), allow_unauthenticated_local=True)
+    target_client = TestClient(target_app, client=("127.0.0.1", 50000))
+    preserved = target_client.post(
+        "/v1/knowledge",
+        json={
+            "kind": "observation",
+            "title": "Preserve target",
+            "content": "Malformed source provenance must not replace this database.",
+        },
+    )
+    assert preserved.status_code == 201
+    safety_backup = tmp_path / f"locator-safety-{case_name}.sqlite3"
+
+    with pytest.raises(
+        ValueError, match="Document source locator is outside extracted text bounds"
+    ):
+        KnowledgeStore(target_db).import_workspace(export_path, safety_backup)
+
+    assert [item.title for item in KnowledgeStore(target_db).list()] == [
+        "Preserve target"
+    ]
+    assert not safety_backup.exists()
