@@ -343,3 +343,127 @@ def test_reasoning_context_budget_omits_graph_when_minimum_fallback_cannot_fit()
 
     assert _reasoning_context_budget(almost_full_prompt) == 0
     assert _reasoning_context_budget(exact_fit_prompt) == _MIN_REASONING_CONTEXT_CHARS
+
+
+
+def test_answer_route_scopes_retrieval_and_citation_verification_to_selected_workspace(tmp_path):
+    from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID
+
+    client = _client(tmp_path, CitedProvider())
+    database = tmp_path / "workspace.sqlite3"
+    second_workspace = "workspace:answer-route-second"
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO workspaces(
+                   id, slug, name, kind, privacy_mode, created_by_principal_id, created_at
+               ) VALUES (?, 'answer-route-second', 'Answer Route Second',
+                         'shared', 'workspace', ?, '2026-12-15T00:00:00+00:00')""",
+            (second_workspace, OWNER_PRINCIPAL_ID),
+        )
+        connection.execute(
+            """INSERT INTO workspace_memberships(
+                   id, workspace_id, principal_id, role, status, created_at
+               ) VALUES (?, ?, ?, 'owner', 'active', '2026-12-15T00:00:00+00:00')""",
+            ("membership:answer-route-second", second_workspace, OWNER_PRINCIPAL_ID),
+        )
+
+    document = client.app.state.document_store.create(
+        "workspace-private-answer.txt",
+        "Violet workspace answer evidence must not cross workspace boundaries.",
+        workspace_id=second_workspace,
+        actor_id=OWNER_PRINCIPAL_ID,
+    )
+
+    payload = {
+        "query": "violet workspace answer evidence",
+        "allow_provider_processing": True,
+    }
+    default_workspace = client.post("/v1/answers", json=payload)
+    selected_workspace = client.post(
+        "/v1/answers",
+        json=payload,
+        headers={"X-Humanity-Workspace": second_workspace},
+    )
+
+    assert default_workspace.status_code == 404
+    assert selected_workspace.status_code == 200
+    body = selected_workspace.json()
+    assert [citation["document_id"] for citation in body["citations"]] == [
+        document["id"]
+    ]
+    assert body["citations"][0]["filename"] == "workspace-private-answer.txt"
+    assert body["processing"]["semantic_entailment_verified"] is False
+
+    owner_workspace_replay = client.post(
+        "/v1/answers",
+        json=payload,
+        headers={"X-Humanity-Workspace": OWNER_WORKSPACE_ID},
+    )
+    assert owner_workspace_replay.status_code == 404
+
+
+def test_answer_route_excludes_another_principals_personal_private_document(tmp_path):
+    from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID
+
+    client = _client(tmp_path, CitedProvider())
+    database = tmp_path / "workspace.sqlite3"
+    private_author = "principal:answer-private-author"
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO principals(id, kind, display_name, status, created_at)
+               VALUES (?, 'human', 'Private Author', 'active', '2026-12-15T00:00:00+00:00')""",
+            (private_author,),
+        )
+        connection.execute(
+            """INSERT INTO workspace_memberships(
+                   id, workspace_id, principal_id, role, status, created_at
+               ) VALUES (?, ?, ?, 'editor', 'active', '2026-12-15T00:00:00+00:00')""",
+            ("membership:answer-private-author", OWNER_WORKSPACE_ID, private_author),
+        )
+
+    private_document = client.app.state.document_store.create(
+        "private-answer-evidence.txt",
+        "Quartz private answer evidence belongs only to its author.",
+        workspace_id=OWNER_WORKSPACE_ID,
+        actor_id=private_author,
+    )
+
+    assert client.app.state.document_store.get(
+        private_document["id"],
+        workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=private_author,
+    ) is not None
+    assert client.app.state.document_store.get(
+        private_document["id"],
+        workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=OWNER_PRINCIPAL_ID,
+    ) is None
+
+    response = client.post(
+        "/v1/answers",
+        json={
+            "query": "quartz private answer evidence",
+            "allow_provider_processing": True,
+        },
+    )
+
+    assert response.status_code == 404
+    assert response.json()["detail"] == "No source context is available for this query"
+
+    author_app = create_app(str(database), model_provider=CitedProvider())
+    author_token, _ = author_app.state.auth_store.create_session(private_author)
+    author_client = TestClient(author_app, client=("127.0.0.1", 50001))
+    author_client.cookies.set("humanity_session", author_token)
+
+    author_response = author_client.post(
+        "/v1/answers",
+        json={
+            "query": "quartz private answer evidence",
+            "allow_provider_processing": True,
+        },
+    )
+
+    assert author_response.status_code == 200
+    assert [citation["document_id"] for citation in author_response.json()["citations"]] == [
+        private_document["id"]
+    ]
