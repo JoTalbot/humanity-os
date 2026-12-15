@@ -103,28 +103,54 @@ def test_private_agent_run_and_completion_events_remain_author_scoped(tmp_path):
         result_digest="e" * 64,
         workspace_id=OWNER_WORKSPACE_ID,
     )
+    failed_run_id = store.start_run(
+        "researcher",
+        "documents.context",
+        "f" * 64,
+        workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=OWNER_PRINCIPAL_ID,
+    )
+    store.finish_run(
+        failed_run_id,
+        error_code="ProviderUnavailable",
+        workspace_id=OWNER_WORKSPACE_ID,
+    )
 
     owner_runs = store.list_runs(
         workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID
     )
+    assert {run["id"] for run in owner_runs} == {run_id, failed_run_id}
     owner_events = store.list_events(
         run_id,
         workspace_id=OWNER_WORKSPACE_ID,
         principal_id=OWNER_PRINCIPAL_ID,
     )
-    assert [run["id"] for run in owner_runs] == [run_id]
+    failed_events = store.list_events(
+        failed_run_id,
+        workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=OWNER_PRINCIPAL_ID,
+    )
     assert [event["event_type"] for event in owner_events] == [
         "tool_invocation_started",
         "tool_invocation_completed",
     ]
+    assert [event["event_type"] for event in failed_events] == [
+        "tool_invocation_started",
+        "tool_invocation_failed",
+    ]
 
     # Workspace Admin does not gain access to another principal's private run
-    # or its derived lifecycle events.
+    # or its derived lifecycle events, whether the run completed or failed.
     assert store.list_runs(
         workspace_id=OWNER_WORKSPACE_ID, principal_id=admin_principal
     ) == []
     assert store.list_events(
         run_id,
+        workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=admin_principal,
+    ) == []
+    assert store.list_events(
+        failed_run_id,
         workspace_id=OWNER_WORKSPACE_ID,
         principal_id=admin_principal,
     ) == []
@@ -134,13 +160,13 @@ def test_private_agent_run_and_completion_events_remain_author_scoped(tmp_path):
             """SELECT resource_type, actor_kind, actor_id, visibility
                FROM resource_authorship
                WHERE resource_type IN ('agent_runs', 'agent_events')
-                 AND (resource_id = ? OR resource_id IN (
-                     SELECT id FROM agent_events WHERE run_id = ?
+                 AND (resource_id IN (?, ?) OR resource_id IN (
+                     SELECT id FROM agent_events WHERE run_id IN (?, ?)
                  ))
                ORDER BY resource_type, resource_id""",
-            (run_id, run_id),
+            (run_id, failed_run_id, run_id, failed_run_id),
         ).fetchall()
-    assert len(authorship) == 3
+    assert len(authorship) == 6
     assert all(
         actor_kind == "human"
         and actor_id == OWNER_PRINCIPAL_ID
