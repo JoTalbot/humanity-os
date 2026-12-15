@@ -661,3 +661,44 @@ def test_memory_and_document_stores_fail_closed_on_explicit_null_workspace(tmp_p
         approved["id"], workspace_id=OWNER_WORKSPACE_ID,
     ) is not None
 
+def test_knowledge_and_claim_graph_stores_fail_closed_on_explicit_null_workspace(tmp_path):
+    from humanity_os.claim_graph import ClaimGraphStore
+    from humanity_os.models import ClaimNode
+
+    database = tmp_path / "knowledge-graph-null-scope.sqlite3"
+    create_app(str(database), allow_unauthenticated_local=True)
+    store = KnowledgeStore(database)
+    record = KnowledgeRecord(
+        kind="claim",
+        title="Null scope graph marker",
+        content="Knowledge and graph records require an explicit workspace scope.",
+    )
+    store.create(record, workspace_id=OWNER_WORKSPACE_ID, actor_id=OWNER_PRINCIPAL_ID)
+
+    assert store.get(record.id, workspace_id=None) is None
+    assert store.list(workspace_id=None) == []
+    assert store.list_revisions(record.id, workspace_id=None) == []
+    assert store.get_conflict("missing-conflict", workspace_id=None) is None
+    assert store.list_conflicts(workspace_id=None) == []
+    assert store.get_decision("missing-decision", workspace_id=None) is None
+    assert store.list_decisions(workspace_id=None) == []
+    assert store.export_all(workspace_id=None) == []
+    assert store.get(record.id, workspace_id=OWNER_WORKSPACE_ID) is not None
+    assert [item.id for item in store.export_all(workspace_id=OWNER_WORKSPACE_ID)] == [record.id]
+
+    graph = ClaimGraphStore(database)
+    claim = ClaimNode(
+        knowledge_id=record.id,
+        statement="An explicit workspace is required.",
+        actor="owner",
+    )
+    graph.create_claim(
+        claim, workspace_id=OWNER_WORKSPACE_ID, actor_id=OWNER_PRINCIPAL_ID,
+    )
+    assert graph.get_claim(claim.id, workspace_id=None) is None
+    assert graph.list_claims(knowledge_id=record.id, workspace_id=None) == []
+    assert graph.list_relations(claim_id=claim.id, workspace_id=None) == []
+    assert graph.get_claim(
+        claim.id, workspace_id=OWNER_WORKSPACE_ID,
+    ) is not None
+
