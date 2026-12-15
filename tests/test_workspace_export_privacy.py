@@ -149,7 +149,7 @@ def test_workspace_export_applies_private_author_filter_to_agent_runs_and_events
     from humanity_os.agent_runtime import AgentRuntimeStore
 
     database = tmp_path / "workspace-export-private-agent.sqlite3"
-    app = create_app(str(database), allow_unauthenticated_local=True)
+    create_app(str(database), allow_unauthenticated_local=True)
     second_author = _add_second_member(database)
     run_id = AgentRuntimeStore(database).start_run(
         "researcher",
