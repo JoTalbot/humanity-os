@@ -563,7 +563,8 @@ class AgentRuntimeStore:
         if run_id is not None:
             clauses.append("run_id = ?")
             params.append(run_id)
-        workspace_id = OWNER_WORKSPACE_ID if workspace_id is None else workspace_id
+        if workspace_id is None:
+            return []
         clauses.append("workspace_id = ?")
         params.append(workspace_id)
         sql = "SELECT * FROM agent_events"
