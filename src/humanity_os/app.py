@@ -1338,10 +1338,12 @@ def create_app(
 
     @app.post("/v1/knowledge", response_model=KnowledgeRecord, status_code=201)
     def create_knowledge(payload: KnowledgeCreate, request: Request) -> KnowledgeRecord:
+        if request.state.principal_id is None or request.state.workspace_id is None:
+            raise HTTPException(status_code=401, detail="Authentication required")
         return store.create(
             KnowledgeRecord(**payload.model_dump()),
-            workspace_id=request.state.workspace_id or OWNER_WORKSPACE_ID,
-            actor_id=request.state.principal_id or OWNER_PRINCIPAL_ID,
+            workspace_id=request.state.workspace_id,
+            actor_id=request.state.principal_id,
             actor_kind="human",
         )
 
@@ -1352,11 +1354,13 @@ def create_app(
         cursor: Annotated[str | None, Query(max_length=512)] = None,
         q: Annotated[str | None, Query(min_length=1, max_length=200)] = None,
     ) -> KnowledgeList:
+        if request.state.principal_id is None or request.state.workspace_id is None:
+            raise HTTPException(status_code=401, detail="Authentication required")
         try:
             records = store.list(
                 limit=limit, cursor=cursor, query=q,
-                workspace_id=request.state.workspace_id or OWNER_WORKSPACE_ID,
-                principal_id=request.state.principal_id or OWNER_PRINCIPAL_ID,
+                workspace_id=request.state.workspace_id,
+                principal_id=request.state.principal_id,
             )
         except ValueError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
@@ -1365,8 +1369,10 @@ def create_app(
 
     @app.get("/v1/workspace/export")
     def export_workspace(request: Request) -> JSONResponse:
+        if request.state.principal_id is None or request.state.workspace_id is None:
+            raise HTTPException(status_code=401, detail="Authentication required")
         document = store.export_workspace(
-            workspace_id=request.state.workspace_id or OWNER_WORKSPACE_ID
+            workspace_id=request.state.workspace_id
         )
         return JSONResponse(
             content=document,
@@ -1378,9 +1384,11 @@ def create_app(
 
     @app.get("/v1/knowledge/export")
     def export_knowledge(request: Request) -> JSONResponse:
+        if request.state.principal_id is None or request.state.workspace_id is None:
+            raise HTTPException(status_code=401, detail="Authentication required")
         records = store.export_all(
-            workspace_id=request.state.workspace_id or OWNER_WORKSPACE_ID,
-            principal_id=request.state.principal_id or OWNER_PRINCIPAL_ID,
+            workspace_id=request.state.workspace_id,
+            principal_id=request.state.principal_id,
         )
         return JSONResponse(
             content={
@@ -1393,9 +1401,11 @@ def create_app(
 
     @app.get("/v1/knowledge/{record_id}", response_model=KnowledgeRecord)
     def get_knowledge(record_id: str, request: Request) -> KnowledgeRecord:
+        if request.state.principal_id is None or request.state.workspace_id is None:
+            raise HTTPException(status_code=401, detail="Authentication required")
         record = store.get(
-            record_id, workspace_id=request.state.workspace_id or OWNER_WORKSPACE_ID,
-            principal_id=request.state.principal_id or OWNER_PRINCIPAL_ID,
+            record_id, workspace_id=request.state.workspace_id,
+            principal_id=request.state.principal_id,
         )
         if record is None:
             raise HTTPException(status_code=404, detail="Knowledge record not found")
@@ -1405,9 +1415,11 @@ def create_app(
     def update_knowledge(
         record_id: str, payload: KnowledgeCreate, request: Request
     ) -> KnowledgeRecord:
+        if request.state.principal_id is None or request.state.workspace_id is None:
+            raise HTTPException(status_code=401, detail="Authentication required")
         existing = store.get(
-            record_id, workspace_id=request.state.workspace_id or OWNER_WORKSPACE_ID,
-            principal_id=request.state.principal_id or OWNER_PRINCIPAL_ID,
+            record_id, workspace_id=request.state.workspace_id,
+            principal_id=request.state.principal_id,
         )
         if existing is None:
             raise HTTPException(status_code=404, detail="Knowledge record not found")
@@ -1416,9 +1428,9 @@ def create_app(
         )
         result = store.update(
             updated, actor="owner" if auth.has_owner() else "system",
-            workspace_id=request.state.workspace_id or OWNER_WORKSPACE_ID,
-            actor_id=request.state.principal_id or OWNER_PRINCIPAL_ID,
-            principal_id=request.state.principal_id or OWNER_PRINCIPAL_ID,
+            workspace_id=request.state.workspace_id,
+            actor_id=request.state.principal_id,
+            principal_id=request.state.principal_id,
         )
         if result is None:
             raise HTTPException(status_code=404, detail="Knowledge record not found")
@@ -1432,11 +1444,13 @@ def create_app(
         record_id: str, request: Request,
         limit: Annotated[int, Query(ge=1, le=100)] = 100,
     ) -> list[KnowledgeRevision]:
+        if request.state.principal_id is None or request.state.workspace_id is None:
+            raise HTTPException(status_code=401, detail="Authentication required")
         revisions = store.list_revisions(
             record_id,
             limit=limit,
-            workspace_id=request.state.workspace_id or OWNER_WORKSPACE_ID,
-            principal_id=request.state.principal_id or OWNER_PRINCIPAL_ID,
+            workspace_id=request.state.workspace_id,
+            principal_id=request.state.principal_id,
         )
         if not revisions:
             raise HTTPException(status_code=404, detail="Knowledge record or revision history not found")
@@ -1444,11 +1458,13 @@ def create_app(
 
     @app.delete("/v1/knowledge/{record_id}", status_code=204)
     def delete_knowledge(record_id: str, request: Request) -> Response:
+        if request.state.principal_id is None or request.state.workspace_id is None:
+            raise HTTPException(status_code=401, detail="Authentication required")
         try:
             deleted = store.delete(
                 record_id,
-                workspace_id=request.state.workspace_id or OWNER_WORKSPACE_ID,
-                principal_id=request.state.principal_id or OWNER_PRINCIPAL_ID,
+                workspace_id=request.state.workspace_id,
+                principal_id=request.state.principal_id,
             )
         except sqlite3.IntegrityError as exc:
             raise HTTPException(
