@@ -1032,3 +1032,64 @@ def test_document_chunk_workspace_index_is_created(tmp_path):
         }
 
     assert "idx_document_chunks_workspace_document" in indexes
+
+
+
+def test_document_search_and_context_api_respect_private_authorship(tmp_path):
+    import sqlite3
+
+    from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID
+
+    database = tmp_path / "private-search-api.sqlite3"
+    owner_app = create_app(str(database), allow_unauthenticated_local=True)
+    owner_client = TestClient(owner_app, client=("127.0.0.1", 50603))
+    private_author = "principal:private-search-api-author"
+
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO principals(id, kind, display_name, status, created_at)
+               VALUES (?, 'human', 'Private Search Author', 'active',
+                       '2026-12-15T00:00:00+00:00')""",
+            (private_author,),
+        )
+        connection.execute(
+            """INSERT INTO workspace_memberships(
+                   id, workspace_id, principal_id, role, status, created_at
+               ) VALUES (?, ?, ?, 'editor', 'active', '2026-12-15T00:00:00+00:00')""",
+            ("membership:private-search-api-author", OWNER_WORKSPACE_ID, private_author),
+        )
+
+    document = owner_app.state.document_store.create(
+        "private-search-api.txt",
+        "Cobalt private retrieval evidence belongs to its author alone.",
+        workspace_id=OWNER_WORKSPACE_ID,
+        actor_id=private_author,
+    )
+
+    payload = {"query": "cobalt private retrieval evidence"}
+    owner_search = owner_client.post("/v1/documents/search", json=payload)
+    owner_context = owner_client.post("/v1/documents/context", json=payload)
+
+    assert owner_search.status_code == 200
+    assert owner_search.json()["items"] == []
+    assert owner_context.status_code == 200
+    assert owner_context.json()["passages"] == []
+    assert document["id"] not in str(owner_search.json())
+    assert document["id"] not in str(owner_context.json())
+
+    author_app = create_app(str(database))
+    author_token, _ = author_app.state.auth_store.create_session(private_author)
+    author_client = TestClient(author_app, client=("127.0.0.1", 50604))
+    author_client.cookies.set("humanity_session", author_token)
+
+    author_search = author_client.post("/v1/documents/search", json=payload)
+    author_context = author_client.post("/v1/documents/context", json=payload)
+
+    assert author_search.status_code == 200
+    assert [item["document_id"] for item in author_search.json()["items"]] == [
+        document["id"]
+    ]
+    assert author_context.status_code == 200
+    assert [item["document_id"] for item in author_context.json()["passages"]] == [
+        document["id"]
+    ]
