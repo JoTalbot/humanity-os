@@ -696,8 +696,13 @@ def test_portable_import_rejects_malformed_rows_in_every_exported_table_before_r
     ("locator_update", "case_name"),
     [
         ({"start_offset": -1}, "negative-offset"),
+        ({"start_offset": True}, "boolean-start-offset"),
+        ({"end_offset": False}, "boolean-end-offset"),
         ({"kind": "untrusted_locator"}, "unsupported-kind"),
         ({"end_offset": 10_000}, "out-of-range"),
+        ({"page": 0}, "zero-page"),
+        ({"page": True}, "boolean-page"),
+        ({"page": 2}, "page-beyond-source"),
     ],
 )
 def test_import_rejects_adversarial_source_locators_before_target_replacement(
