@@ -1700,6 +1700,11 @@ def test_existing_session_workspace_switch_rechecks_membership_after_revocation(
     assert owner_scope.json()["workspace_id"] == OWNER_WORKSPACE_ID
     assert second_scope.status_code == 200
     assert second_scope.json()["workspace_id"] == second_workspace
+    unknown_scope = client.get(
+        "/test/workspace-switch",
+        headers={"X-Humanity-Workspace": "workspace:unknown"},
+    )
+    assert unknown_scope.status_code == 403
 
     # The browser session remains valid, but revoking one membership must
     # immediately block switching into that workspace without affecting the
