@@ -975,6 +975,8 @@ class KnowledgeStore:
         """
         legacy_owner_only = workspace_id is _WORKSPACE_SCOPE_UNSET
         if workspace_id is None:
+            if principal_id is None:
+                raise PermissionError("Workspace export requires an authenticated principal")
             raise ValueError("Workspace export requires an explicit workspace scope")
         selected_workspace = OWNER_WORKSPACE_ID if legacy_owner_only else workspace_id
         if not isinstance(selected_workspace, str) or not selected_workspace:
