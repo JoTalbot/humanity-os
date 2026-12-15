@@ -1226,7 +1226,10 @@ class KnowledgeStore:
             if (
                 not isinstance(content, str)
                 or hashlib.sha256(content.encode("utf-8")).hexdigest() != document.get("content_hash")
-                or len(content) != document.get("character_count")
+                or type(document.get("character_count")) is not int
+                or document["character_count"] != len(content)
+                or type(document.get("chunk_count")) is not int
+                or document["chunk_count"] < 0
             ):
                 raise ValueError("Document content hash or character count is invalid")
         sources_by_document = {
@@ -1317,8 +1320,10 @@ class KnowledgeStore:
             if (
                 document is None
                 or not isinstance(content, str)
-                or not isinstance(start, int)
-                or not isinstance(end, int)
+                or type(chunk.get("ordinal")) is not int
+                or chunk["ordinal"] < 0
+                or type(start) is not int
+                or type(end) is not int
                 or start < 0
                 or end < start
                 or document["content"][start:end] != content
