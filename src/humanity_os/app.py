@@ -1009,6 +1009,7 @@ def create_app(
                 workspace_id=request.state.workspace_id,
                 actor_id=request.state.principal_id,
                 actor_kind="human",
+                principal_id=request.state.principal_id,
             )
         except LookupError as exc:
             raise HTTPException(status_code=404, detail=str(exc)) from exc
