@@ -1619,3 +1619,39 @@ def test_non_owner_denials_leave_domain_and_audit_state_unchanged(tmp_path):
         proposal["id"], workspace_id=OWNER_WORKSPACE_ID,
         principal_id=OWNER_PRINCIPAL_ID,
     )["status"] == "pending_review"
+
+
+def test_complete_role_capability_matrix_includes_admin_reviewer_and_viewer(tmp_path):
+    from humanity_os.workspaces import ALL_CAPABILITIES
+
+    database = tmp_path / "complete-role-capability-matrix.sqlite3"
+    create_app(str(database))
+    roles = {
+        "owner": set(ALL_CAPABILITIES),
+        "admin": set(ALL_CAPABILITIES),
+        "editor": {
+            "workspace:read", "resources:read", "resources:create",
+            "resources:update", "agents:invoke",
+        },
+        "reviewer": {"workspace:read", "resources:read"},
+        "viewer": {"workspace:read", "resources:read"},
+    }
+    authorizer = WorkspaceAuthorizer(database)
+
+    for role, expected in roles.items():
+        principal_id = f"principal:matrix-{role}"
+        _add_member(database, principal_id, role)
+        granted = set()
+        denied = set()
+        for capability in ALL_CAPABILITIES:
+            try:
+                authorizer.require_capability(
+                    principal_id, OWNER_WORKSPACE_ID, capability
+                )
+            except WorkspaceAccessDenied:
+                denied.add(capability)
+            else:
+                granted.add(capability)
+
+        assert granted == expected, role
+        assert denied == set(ALL_CAPABILITIES) - expected, role
