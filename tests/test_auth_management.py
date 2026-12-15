@@ -434,3 +434,29 @@ def test_setting_owner_password_does_not_revoke_another_principals_session(tmp_p
 
     assert auth.validate_session(peer_token) is True
     assert auth.verify_owner_password(NEW_PASSWORD) is True
+
+def test_revoking_other_sessions_does_not_revoke_another_principals_sessions(tmp_path):
+    database = tmp_path / "revoke-other-principal-sessions.sqlite3"
+    auth = AuthStore(database)
+    auth.set_owner_password(CURRENT_PASSWORD)
+    now = "2026-12-15T00:00:00+00:00"
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO principals(id, kind, display_name, status, created_at)
+               VALUES ('principal:session-peer', 'human', 'Peer', 'active', ?)""",
+            (now,),
+        )
+
+    owner_current, _ = auth.create_session(OWNER_PRINCIPAL_ID)
+    owner_other, _ = auth.create_session(OWNER_PRINCIPAL_ID)
+    peer_token, _ = auth.create_session("principal:session-peer")
+
+    revoked = auth.revoke_other_sessions(
+        owner_current, principal_id=OWNER_PRINCIPAL_ID
+    )
+
+    assert revoked == 1
+    assert auth.validate_session(owner_current) is True
+    assert auth.validate_session(owner_other) is False
+    assert auth.validate_session(peer_token) is True
+
