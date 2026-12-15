@@ -333,9 +333,11 @@ class AuthStore:
         return row is not None and secrets.compare_digest(row["csrf_hash"], self._digest(csrf))
 
     def list_sessions(
-        self, current_token: str, *, principal_id: str | None = OWNER_PRINCIPAL_ID
+        self, current_token: str, *, principal_id: str | None
     ) -> list[dict]:
         """List one principal's active sessions without exposing token digests."""
+        if principal_id is None:
+            return []
         now = datetime.now(UTC).isoformat()
         current_digest = self._digest(current_token)
         with self._connect() as connection:
@@ -358,9 +360,11 @@ class AuthStore:
         ]
 
     def revoke_other_sessions(
-        self, current_token: str, *, principal_id: str | None = OWNER_PRINCIPAL_ID
+        self, current_token: str, *, principal_id: str | None
     ) -> int:
         """Revoke every active session for this principal except the current one."""
+        if principal_id is None:
+            return 0
         current_digest = self._digest(current_token)
         with self._connect() as connection:
             connection.execute("BEGIN IMMEDIATE")
@@ -426,11 +430,14 @@ class AuthStore:
         self.record_audit_event("owner_password_changed", principal_id=OWNER_PRINCIPAL_ID)
 
     def revoke_session(
-        self, token: str, *, principal_id: str | None = OWNER_PRINCIPAL_ID
+        self, token: str, *, principal_id: str | None
     ) -> None:
+        if principal_id is None:
+            return
         with self._connect() as connection:
             cursor = connection.execute(
-                "DELETE FROM auth_sessions WHERE token_hash = ?", (self._digest(token),)
+                "DELETE FROM auth_sessions WHERE token_hash = ? AND principal_id = ?",
+                (self._digest(token), principal_id),
             )
         if cursor.rowcount:
             self.record_audit_event(
