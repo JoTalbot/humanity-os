@@ -1655,3 +1655,70 @@ def test_complete_role_capability_matrix_includes_admin_reviewer_and_viewer(tmp_
 
         assert granted == expected, role
         assert denied == set(ALL_CAPABILITIES) - expected, role
+
+
+def test_existing_session_workspace_switch_rechecks_membership_after_revocation(tmp_path):
+    database = tmp_path / "workspace-switch-revocation.sqlite3"
+    app = create_app(str(database))
+    principal_id = "principal:workspace-switch"
+    second_workspace = "workspace:workspace-switch-second"
+    _add_member(database, principal_id, "editor")
+
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO workspaces(
+                   id, slug, name, kind, privacy_mode, created_by_principal_id, created_at
+               ) VALUES (?, 'workspace-switch-second', 'Second workspace', 'shared',
+                         'workspace', ?, '2026-12-15T00:00:00+00:00')""",
+            (second_workspace, principal_id),
+        )
+        connection.execute(
+            """INSERT INTO workspace_memberships(
+                   id, workspace_id, principal_id, role, status, created_at
+               ) VALUES (?, ?, ?, 'editor', 'active', '2026-12-15T00:00:00+00:00')""",
+            (f"membership:{principal_id}:second", second_workspace, principal_id),
+        )
+
+    async def workspace_context(request: Request):
+        return {
+            "principal_id": request.state.principal_id,
+            "workspace_id": request.state.workspace_id,
+            "workspace_role": request.state.workspace_role,
+        }
+
+    app.add_api_route("/test/workspace-switch", workspace_context, methods=["GET"])
+    client, _ = _session_client(app, principal_id)
+    owner_scope = client.get(
+        "/test/workspace-switch",
+        headers={"X-Humanity-Workspace": OWNER_WORKSPACE_ID},
+    )
+    second_scope = client.get(
+        "/test/workspace-switch",
+        headers={"X-Humanity-Workspace": second_workspace},
+    )
+    assert owner_scope.status_code == 200
+    assert owner_scope.json()["workspace_id"] == OWNER_WORKSPACE_ID
+    assert second_scope.status_code == 200
+    assert second_scope.json()["workspace_id"] == second_workspace
+
+    # The browser session remains valid, but revoking one membership must
+    # immediately block switching into that workspace without affecting the
+    # principal's still-active membership in the other workspace.
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            "UPDATE workspace_memberships SET status = 'revoked' "
+            "WHERE principal_id = ? AND workspace_id = ?",
+            (principal_id, second_workspace),
+        )
+
+    denied_switch = client.get(
+        "/test/workspace-switch",
+        headers={"X-Humanity-Workspace": second_workspace},
+    )
+    retained_scope = client.get(
+        "/test/workspace-switch",
+        headers={"X-Humanity-Workspace": OWNER_WORKSPACE_ID},
+    )
+    assert denied_switch.status_code == 403
+    assert retained_scope.status_code == 200
+    assert retained_scope.json()["workspace_id"] == OWNER_WORKSPACE_ID
