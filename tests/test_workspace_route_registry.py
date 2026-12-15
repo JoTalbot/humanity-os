@@ -56,7 +56,6 @@ def test_unknown_route_and_unreviewed_method_fail_closed(tmp_path):
     assert _workspace_capability_for_route("/v1/knowledge", "DELETE") is None
 
     app = create_app(str(tmp_path / "unknown-route.sqlite3"))
-    app.state.auth_store.create_session(OWNER_PRINCIPAL_ID)
     session, _ = app.state.auth_store.create_session(OWNER_PRINCIPAL_ID)
 
     def unreviewed_route():
