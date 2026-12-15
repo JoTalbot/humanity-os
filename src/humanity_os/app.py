@@ -552,7 +552,7 @@ def create_app(
         if request.state.principal_id is None or request.state.workspace_id is None:
             raise HTTPException(status_code=401, detail="Authentication required")
         workspace_id = request.state.workspace_id
-        principal_id = request.state.principal_id or OWNER_PRINCIPAL_ID
+        principal_id = request.state.principal_id
         for record_id in payload.related_knowledge_ids:
             if store.get(record_id, workspace_id=workspace_id, principal_id=principal_id) is None:
                 raise HTTPException(
