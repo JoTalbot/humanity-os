@@ -278,6 +278,8 @@ class DocumentStore:
         return self.get(document_id, workspace_id=workspace_id)
 
     def get(self, document_id: str, *, workspace_id: str | None = None) -> dict | None:
+        if workspace_id is None:
+            return None
         with self._connect() as connection:
             sql = """SELECT id, filename, media_type, content_hash, character_count,
                             chunk_count, status, created_at FROM documents WHERE id = ?"""
@@ -314,6 +316,8 @@ class DocumentStore:
     def get_source_file(
         self, document_id: str, *, workspace_id: str | None = None,
     ) -> dict | None:
+        if workspace_id is None:
+            return None
         """Return verified original binary bytes for one PDF/DOCX document."""
         sql = """SELECT d.filename, s.media_type, s.source_sha256, s.source_bytes_base64
                  FROM documents d JOIN document_sources s
@@ -351,6 +355,8 @@ class DocumentStore:
         actor_id: str | None = OWNER_PRINCIPAL_ID,
         actor_kind: str = "human",
     ) -> bool:
+        if workspace_id is None:
+            return False
         """Delete one document and detach only provenance in its own workspace."""
         if actor not in {"owner", "system"}:
             raise ValueError("Document deletion actor must be owner or system")
@@ -456,6 +462,12 @@ class DocumentStore:
             raise ValueError("Passage limit must be between 1 and 10")
         if not 512 <= max_context_chars <= 16_000:
             raise ValueError("Context character limit must be between 512 and 16,000")
+        if workspace_id is None:
+            return {
+                "query": query, "context": "", "passages": [],
+                "processing": {"model_called": False, "external_processing": False,
+                               "retrieval": "local_lexical"},
+            }
 
         candidates = self.search(query, limit=50, workspace_id=workspace_id)
         passages: list[dict] = []
@@ -505,6 +517,8 @@ class DocumentStore:
     def get_source_chunk(
         self, document_id: str, chunk_id: str, *, workspace_id: str | None = None,
     ) -> dict | None:
+        if workspace_id is None:
+            return None
         """Fetch full current provenance for one exact stored source chunk."""
         sql = """SELECT d.id AS document_id, d.filename, d.media_type,
                         d.content_hash AS document_hash, c.id AS chunk_id, c.ordinal,
@@ -532,6 +546,8 @@ class DocumentStore:
     def verify_source(
         self, source: dict, *, workspace_id: str | None = None
     ) -> bool:
+        if workspace_id is None:
+            return False
         """Verify a context source against the current stored document and chunk."""
         sql = """SELECT d.id AS document_id, d.filename, d.media_type,
                           d.content_hash AS document_hash, d.content AS document_content,
@@ -581,6 +597,8 @@ class DocumentStore:
             and expected_chunk_id == item["chunk_id"]
         )
     def list(self, limit: int = 50, *, workspace_id: str | None = None) -> list[dict]:
+        if workspace_id is None:
+            return []
         if not 1 <= limit <= 100:
             raise ValueError("Document limit must be between 1 and 100")
         sql = """SELECT id, filename, media_type, content_hash, character_count,
@@ -598,6 +616,8 @@ class DocumentStore:
     def search(
         self, query: str, limit: int = 20, *, workspace_id: str | None = None,
     ) -> list[dict]:
+        if workspace_id is None:
+            return []
         if not 1 <= limit <= 50:
             raise ValueError("Search limit must be between 1 and 50")
         terms = [term for term in re.findall(r"[\w-]{2,}", query.casefold())][:12]
