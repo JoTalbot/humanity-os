@@ -679,3 +679,39 @@ def test_document_delete_requires_explicit_memory_source_detachment_and_exports_
     ).json()["items"]
     assert any(event["event_type"] == "source_detached" for event in imported_events)
     assert imported_client.get(f"/v1/documents/{document['id']}").status_code == 404
+
+
+def test_document_store_fails_closed_without_workspace_scope(tmp_path, monkeypatch):
+    from humanity_os.documents import DocumentStore
+
+    database = tmp_path / "document-scope.sqlite3"
+    client = TestClient(create_app(str(database), allow_unauthenticated_local=True))
+    created = client.post("/v1/documents", json={
+        "filename": "scope.md",
+        "content": "Workspace scoped document content for isolation testing.",
+    })
+    assert created.status_code == 201
+    document = created.json()
+    store = DocumentStore(database)
+    source_chunk = document["chunks"][0]
+    source = store.get_source_chunk(
+        document["id"], source_chunk["id"], workspace_id="workspace:local-owner"
+    )
+    assert source is not None
+
+    def unexpected_database_access():
+        raise AssertionError("Unscoped document access must not open SQLite")
+
+    monkeypatch.setattr(store, "_connect", unexpected_database_access)
+    assert store.get(document["id"]) is None
+    assert store.get(document["id"], workspace_id=None) is None
+    assert store.get_source_file(document["id"]) is None
+    assert store.get_source_chunk(document["id"], source_chunk["id"]) is None
+    assert store.verify_source(source) is False
+    assert store.list() == []
+    assert store.list(workspace_id=None) == []
+    assert store.search("workspace scoped") == []
+    context = store.prepare_context("workspace scoped")
+    assert context["passages"] == []
+    assert store.delete(document["id"]) is False
+    assert store.delete(document["id"], workspace_id=None) is False
