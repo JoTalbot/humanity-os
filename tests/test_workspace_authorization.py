@@ -1933,15 +1933,23 @@ def test_auth_audit_events_are_scoped_to_explicitly_selected_workspace(tmp_path)
     )
 
     assert owner_events.status_code == 200
-    assert [event["event_type"] for event in owner_events.json()["items"]] == [
-        "owner_workspace_event"
-    ]
-    assert owner_events.json()["items"][0]["principal_id"] == OWNER_PRINCIPAL_ID
+    owner_items = {
+        event["event_type"]: event for event in owner_events.json()["items"]
+    }
+    # Session creation is itself audited in the owner's workspace. Assert the
+    # workspace-specific markers rather than assuming the audit stream has no
+    # unrelated events.
+    assert owner_items["owner_workspace_event"]["principal_id"] == OWNER_PRINCIPAL_ID
+    assert "second_workspace_event" not in owner_items
+
     assert second_events.status_code == 200
-    assert [event["event_type"] for event in second_events.json()["items"]] == [
-        "second_workspace_event"
-    ]
-    assert second_events.json()["items"][0]["principal_id"] == "principal:second-auditor"
+    second_items = {
+        event["event_type"]: event for event in second_events.json()["items"]
+    }
+    assert second_items["second_workspace_event"]["principal_id"] == (
+        "principal:second-auditor"
+    )
+    assert "owner_workspace_event" not in second_items
 
     unknown = owner.get(
         "/auth/events", headers={"X-Humanity-Workspace": "workspace:unknown"}
@@ -2033,6 +2041,24 @@ def test_revoked_selected_workspace_is_not_silently_replaced_by_another_membersh
                    '2026-12-15T00:00:00+00:00'
                )""",
             (OWNER_PRINCIPAL_ID,),
+        )
+        # Keep the workspace invariant intact: another active owner remains
+        # after the session principal's membership is revoked.
+        connection.execute(
+            """INSERT INTO principals(id, kind, display_name, status, created_at)
+               VALUES (
+                   'principal:replacement-owner', 'human', 'Replacement Owner',
+                   'active', '2026-12-15T00:00:00+00:00'
+               )"""
+        )
+        connection.execute(
+            """INSERT INTO workspace_memberships(
+                   id, workspace_id, principal_id, role, status, created_at
+               ) VALUES (
+                   'membership:replacement-owner:selected-revocation',
+                   'workspace:selected-revocation', 'principal:replacement-owner',
+                   'owner', 'active', '2026-12-15T00:00:00+00:00'
+               )"""
         )
 
     async def workspace_context(request: Request):
