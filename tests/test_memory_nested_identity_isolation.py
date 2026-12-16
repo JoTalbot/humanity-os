@@ -2,14 +2,12 @@ from __future__ import annotations
 
 import sqlite3
 
-import pytest
-
 from humanity_os.app import create_app
 from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID
 
 
-def test_memory_event_cannot_join_parent_and_child_from_different_workspaces(tmp_path):
-    """Event scope must agree with every referenced proposal and memory parent."""
+def test_memory_event_listing_rejects_cross_workspace_parent_edges(tmp_path):
+    """Read filters must defend against legacy rows that bypassed write triggers."""
     database = tmp_path / "memory-nested-isolation.sqlite3"
     app = create_app(str(database))
     memory = app.state.memory_store
@@ -52,37 +50,50 @@ def test_memory_event_cannot_join_parent_and_child_from_different_workspaces(tmp
         foreign_proposal["id"], workspace_id=foreign_workspace
     )
 
-    # The schema trigger must reject an event that combines a local proposal
-    # parent with a foreign memory child, even when both IDs exist.
-    with sqlite3.connect(database) as connection, pytest.raises(
-        sqlite3.IntegrityError, match="cross-workspace relationship denied"
-    ):
-        connection.execute(
-                """INSERT INTO memory_events(
-                       id, proposal_id, memory_id, event_type, actor, occurred_at,
-                       details, workspace_id
-                   ) VALUES (?, ?, ?, 'cross_parent_probe', 'test', ?, '{}', ?)""",
+    # Simulate rows left by an older or externally modified database. The
+    # production triggers normally reject these cross-workspace relationships.
+    with sqlite3.connect(database) as connection:
+        connection.execute("DROP TRIGGER validate_memory_events_proposal_id_insert_workspace")
+        connection.execute("DROP TRIGGER validate_memory_events_memory_id_insert_workspace")
+        connection.executemany(
+            """INSERT INTO memory_events(
+                   id, proposal_id, memory_id, event_type, actor, occurred_at,
+                   details, workspace_id
+               ) VALUES (?, ?, ?, ?, 'test', ?, '{}', ?)""",
+            [
                 (
-                    "event:cross-workspace-parent-child",
+                    "event:foreign-proposal-parent",
                     local_proposal["id"],
-                    foreign_memory["id"],
+                    None,
+                    "legacy_cross_workspace_proposal",
                     "2026-12-16T00:01:00+00:00",
                     foreign_workspace,
                 ),
-            )
+                (
+                    "event:foreign-memory-child",
+                    local_proposal["id"],
+                    foreign_memory["id"],
+                    "legacy_cross_workspace_memory",
+                    "2026-12-16T00:02:00+00:00",
+                    OWNER_WORKSPACE_ID,
+                ),
+            ],
+        )
 
-    by_local_parent = memory.list_events(
+    # Each query would match the event's own workspace and requested ID.
+    # It must still reject the row when any populated parent belongs elsewhere.
+    by_foreign_workspace_local_proposal = memory.list_events(
         proposal_id=local_proposal["id"], workspace_id=foreign_workspace
     )
-    by_foreign_child = memory.list_events(
+    by_local_workspace_foreign_memory = memory.list_events(
         memory_id=foreign_memory["id"], workspace_id=OWNER_WORKSPACE_ID
     )
     valid_foreign_events = memory.list_events(
         proposal_id=foreign_proposal["id"], workspace_id=foreign_workspace
     )
 
-    assert by_local_parent == []
-    assert by_foreign_child == []
+    assert by_foreign_workspace_local_proposal == []
+    assert by_local_workspace_foreign_memory == []
     assert {event["event_type"] for event in valid_foreign_events} == {
         "proposal_created",
         "proposal_approved",
