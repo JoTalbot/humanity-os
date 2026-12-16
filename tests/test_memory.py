@@ -360,3 +360,74 @@ def test_memory_pagination_rejects_invalid_cursor(tmp_path):
     )
     assert client.get("/v1/memory/proposals", params={"cursor": "invalid"}).status_code == 400
     assert client.get("/v1/memories", params={"cursor": "invalid"}).status_code == 400
+
+def test_memory_pagination_cursor_cannot_be_reused_across_workspaces(tmp_path):
+    store = MemoryStore(tmp_path / "memory-cursor-workspaces.sqlite3")
+    local_workspace = "workspace:cursor-local"
+    foreign_workspace = "workspace:cursor-foreign"
+
+    local_proposals = [
+        store.create_proposal(
+            title=f"Local proposal {index}",
+            content=f"Local content {index}.",
+            rationale="Cursor scope regression.",
+            workspace_id=local_workspace,
+        )
+        for index in range(2)
+    ]
+    foreign_proposals = [
+        store.create_proposal(
+            title=f"Foreign proposal {index}",
+            content=f"Foreign content {index}.",
+            rationale="Cursor scope regression.",
+            workspace_id=foreign_workspace,
+        )
+        for index in range(2)
+    ]
+
+    foreign_proposal_page = store.list_proposals_page(
+        limit=1, workspace_id=foreign_workspace
+    )
+    assert foreign_proposal_page["next_cursor"]
+    with pytest.raises(ValueError, match="Invalid pagination cursor"):
+        store.list_proposals_page(
+            limit=1,
+            cursor=foreign_proposal_page["next_cursor"],
+            workspace_id=local_workspace,
+        )
+
+    for proposal in local_proposals + foreign_proposals:
+        store.approve(proposal["id"], workspace_id=proposal["workspace_id"])
+
+    foreign_memory_page = store.list_memories_page(
+        limit=1, workspace_id=foreign_workspace
+    )
+    assert foreign_memory_page["next_cursor"]
+    with pytest.raises(ValueError, match="Invalid pagination cursor"):
+        store.list_memories_page(
+            limit=1,
+            cursor=foreign_memory_page["next_cursor"],
+            workspace_id=local_workspace,
+        )
+
+    # A cursor remains usable within the workspace that issued it.
+    local_proposal_page = store.list_proposals_page(
+        limit=1, workspace_id=local_workspace
+    )
+    assert local_proposal_page["next_cursor"]
+    local_proposal_next = store.list_proposals_page(
+        limit=1,
+        cursor=local_proposal_page["next_cursor"],
+        workspace_id=local_workspace,
+    )
+    assert len(local_proposal_next["items"]) == 1
+    local_memory_page = store.list_memories_page(
+        limit=1, workspace_id=local_workspace
+    )
+    assert local_memory_page["next_cursor"]
+    local_memory_next = store.list_memories_page(
+        limit=1,
+        cursor=local_memory_page["next_cursor"],
+        workspace_id=local_workspace,
+    )
+    assert len(local_memory_next["items"]) == 1
