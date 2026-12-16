@@ -79,6 +79,8 @@ class ClaimAssessmentStore:
     ) -> list[ClaimAssessment]:
         if not 1 <= limit <= 100:
             raise ValueError("Assessment limit must be between 1 and 100")
+        if workspace_id is None:
+            return []
         sql = "SELECT payload FROM claim_assessments WHERE claim_id = ?"
         params: list[object] = [claim_id]
         if workspace_id is not None:
@@ -93,7 +95,7 @@ class ClaimAssessmentStore:
     def latest_for_claims(
         self, claim_ids: list[str], *, workspace_id: str | None = None
     ) -> list[ClaimAssessment]:
-        if not claim_ids:
+        if not claim_ids or workspace_id is None:
             return []
         placeholders = ",".join("?" for _ in claim_ids)
         scope = ""
