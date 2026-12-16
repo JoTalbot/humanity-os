@@ -731,6 +731,11 @@ def test_reviewer_capability_grants_are_bound_to_the_admin_and_reviewer_workspac
                )""",
             (OWNER_PRINCIPAL_ID,),
         )
+        connection.execute(
+            """INSERT INTO principals(id, kind, display_name, status, created_at)
+               VALUES ('principal:second-only-admin', 'human', 'Second-only Admin',
+                       'active', '2026-12-06T00:00:00+00:00')"""
+        )
         connection.executemany(
             """INSERT INTO workspace_memberships(
                    id, workspace_id, principal_id, role, status, created_at
