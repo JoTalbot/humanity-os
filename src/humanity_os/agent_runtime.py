@@ -487,7 +487,9 @@ class AgentRuntimeStore:
         if not 1 <= limit <= 100:
             raise ValueError("Agent run limit must be between 1 and 100")
         self.recover_expired_runs(now=now)
-        sql = "SELECT * FROM agent_runs"
+        sql = """SELECT id, agent_id, tool_name, status, started_at, finished_at,
+                 input_digest, result_digest, error_code, workspace_id, worker_id,
+                 lease_expires_at FROM agent_runs"""
         params: list[object] = []
         if workspace_id is not None:
             sql += " WHERE workspace_id = ?"
@@ -512,7 +514,8 @@ class AgentRuntimeStore:
         if workspace_id is not None:
             clauses.append("workspace_id = ?")
             params.append(workspace_id)
-        sql = "SELECT * FROM agent_events"
+        sql = """SELECT id, run_id, event_type, occurred_at, details, workspace_id
+                 FROM agent_events"""
         if clauses:
             sql += " WHERE " + " AND ".join(clauses)
         sql += " ORDER BY occurred_at DESC, id DESC LIMIT ?" if run_id is None else " ORDER BY occurred_at, id LIMIT ?"
