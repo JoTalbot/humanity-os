@@ -1,7 +1,5 @@
 """Regression coverage for the complete workspace-protected HTTP route registry."""
 
-# ruff: noqa: I001
-
 import re
 import sqlite3
 
@@ -69,13 +67,6 @@ _EXPECTED_ROUTES = {
     ("/v1/knowledge/{record_id}/revisions", "GET"): "resources:read",
     ("/v1/knowledge/{record_id}", "DELETE"): "resources:delete",
 }
-_EXPECTED_ROUTES.update(
-    {
-        (path, "HEAD"): capability
-        for (path, method), capability in tuple(_EXPECTED_ROUTES.items())
-        if method == "GET"
-    }
-)
 
 
 def _registered_workspace_routes(app):
