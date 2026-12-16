@@ -694,7 +694,7 @@ def test_workspace_export_filters_private_document_memory_and_agent_resource_tre
     )
 
     exported = KnowledgeStore(database).export_workspace(
-        "workspace:local-owner", principal_id="principal:owner"
+        "workspace:local-owner", principal_id="principal:local-owner"
     )["tables"]
 
     assert document["id"] not in {row["id"] for row in exported["documents"]}
