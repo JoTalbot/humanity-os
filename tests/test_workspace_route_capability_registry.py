@@ -4,8 +4,6 @@ import sqlite3
 
 from fastapi.routing import APIRoute
 
-from humanity_os.app import create_app
-from humanity_os.schema import OWNER_WORKSPACE_ID
 
 
 _EXPECTED_ROUTES = {
@@ -93,19 +91,21 @@ def _table_counts(database):
 
 
 def test_every_registered_workspace_route_has_an_explicit_capability(tmp_path):
-    app = create_app(str(tmp_path / "workspace-route-registry.sqlite3"))
+    app = __import__("humanity_os.app", fromlist=["create_app"]).create_app(
+        str(tmp_path / "workspace-route-registry.sqlite3")
+    )
     registered = _registered_workspace_routes(app)
 
     assert registered == set(_EXPECTED_ROUTES)
     assert {
-        route: getattr(__import__("humanity_os.app", fromlist=["_workspace_capability_for_request"]), "_workspace_capability_for_request")(*route)
+        route: __import__("humanity_os.app", fromlist=["_workspace_capability_for_request"])._workspace_capability_for_request(*route)
         for route in registered
     } == _EXPECTED_ROUTES
 
 
 def test_non_owner_is_denied_before_every_workspace_route_handler_or_write(tmp_path):
     database = tmp_path / "workspace-route-denial.sqlite3"
-    app = create_app(str(database))
+    app = __import__("humanity_os.app", fromlist=["create_app"]).create_app(str(database))
     principal_id = "principal:route-registry-viewer"
     with sqlite3.connect(database) as connection:
         connection.execute(
@@ -118,7 +118,7 @@ def test_non_owner_is_denied_before_every_workspace_route_handler_or_write(tmp_p
             """INSERT INTO workspace_memberships(
                    id, workspace_id, principal_id, role, status, created_at
                ) VALUES (?, ?, ?, 'viewer', 'active', '2026-12-16T00:00:00+00:00')""",
-            ("membership:route-registry-viewer", OWNER_WORKSPACE_ID, principal_id),
+            ("membership:route-registry-viewer", __import__("humanity_os.schema", fromlist=["OWNER_WORKSPACE_ID"]).OWNER_WORKSPACE_ID, principal_id),
         )
 
     from fastapi.testclient import TestClient
