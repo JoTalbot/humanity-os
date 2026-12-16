@@ -2,6 +2,8 @@ from __future__ import annotations
 
 import sqlite3
 
+import pytest
+
 from humanity_os.app import create_app
 from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID
 
@@ -52,20 +54,22 @@ def test_memory_event_cannot_join_parent_and_child_from_different_workspaces(tmp
 
     # The individual foreign keys are valid, but this event illegally combines
     # a local proposal parent with a foreign memory child in the foreign scope.
+    # The schema trigger must reject the invalid cross-workspace parent edge.
     with sqlite3.connect(database) as connection:
-        connection.execute(
-            """INSERT INTO memory_events(
-                   id, proposal_id, memory_id, event_type, actor, occurred_at,
-                   details, workspace_id
-               ) VALUES (?, ?, ?, 'cross_parent_probe', 'test', ?, '{}', ?)""",
-            (
-                "event:cross-workspace-parent-child",
-                local_proposal["id"],
-                foreign_memory["id"],
-                "2026-12-16T00:01:00+00:00",
-                foreign_workspace,
-            ),
-        )
+        with pytest.raises(sqlite3.IntegrityError, match="cross-workspace relationship denied"):
+            connection.execute(
+                """INSERT INTO memory_events(
+                       id, proposal_id, memory_id, event_type, actor, occurred_at,
+                       details, workspace_id
+                   ) VALUES (?, ?, ?, 'cross_parent_probe', 'test', ?, '{}', ?)""",
+                (
+                    "event:cross-workspace-parent-child",
+                    local_proposal["id"],
+                    foreign_memory["id"],
+                    "2026-12-16T00:01:00+00:00",
+                    foreign_workspace,
+                ),
+            )
 
     by_local_parent = memory.list_events(
         proposal_id=local_proposal["id"], workspace_id=foreign_workspace
@@ -77,10 +81,8 @@ def test_memory_event_cannot_join_parent_and_child_from_different_workspaces(tmp
         proposal_id=foreign_proposal["id"], workspace_id=foreign_workspace
     )
 
-    assert all(
-        event["id"] != "event:cross-workspace-parent-child"
-        for event in by_local_parent + by_foreign_child + valid_foreign_events
-    )
+    assert by_local_parent == []
+    assert by_foreign_child == []
     assert {event["event_type"] for event in valid_foreign_events} == {
         "proposal_created",
         "proposal_approved",
