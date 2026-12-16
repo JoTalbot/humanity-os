@@ -591,6 +591,38 @@ def test_workspace_export_excludes_other_members_personal_private_records(tmp_pa
     }
     assert f"{other_private.id}:1" not in exported_revision_ids
 
+    # A portable round-trip must retain the exporting owner's private records,
+    # retain workspace-shared records, and never resurrect another member's
+    # private material or its revision history.
+    export_path = tmp_path / "private-authorship-roundtrip.json"
+    export_path.write_text(json.dumps(response.json()), encoding="utf-8")
+    target_db = tmp_path / "private-authorship-roundtrip.sqlite3"
+    create_app(str(target_db), allow_unauthenticated_local=True)
+    KnowledgeStore(target_db).import_workspace(
+        export_path, tmp_path / "private-authorship-roundtrip-safety.sqlite3"
+    )
+    with sqlite3.connect(target_db) as connection:
+        imported_ids = {
+            row[0] for row in connection.execute("SELECT id FROM knowledge")
+        }
+        imported_private_authorship = connection.execute(
+            """SELECT actor_kind, actor_id, visibility
+               FROM resource_authorship
+               WHERE resource_type = 'knowledge' AND resource_id = ?""",
+            (owner_private["id"],),
+        ).fetchone()
+        imported_revision_ids = {
+            f"{row[0]}:{row[1]}"
+            for row in connection.execute(
+                "SELECT record_id, revision FROM knowledge_revisions"
+            )
+        }
+    assert owner_private["id"] in imported_ids
+    assert other_shared.id in imported_ids
+    assert other_private.id not in imported_ids
+    assert f"{other_private.id}:1" not in imported_revision_ids
+    assert imported_private_authorship == ("human", "principal:local-owner", "personal_private")
+
 
 def test_workspace_export_excludes_global_authentication_audit_events(tmp_path):
     database = tmp_path / "global-auth-audit.sqlite3"
