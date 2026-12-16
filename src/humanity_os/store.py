@@ -965,18 +965,29 @@ class KnowledgeStore:
                     select_params.append(selected_workspace)
                 if principal_id is not None:
                     if table == "knowledge_revisions":
-                        resource_id_expression = (
-                            "record_id || ':' || CAST(revision AS TEXT)"
-                        )
-                    elif table == "document_sources":
+                        resource_type_expression = "'knowledge'"
+                        resource_id_expression = "record_id"
+                    elif table in {"document_chunks", "document_sources"}:
+                        resource_type_expression = "'documents'"
                         resource_id_expression = "document_id"
+                    elif table == "memory_events":
+                        resource_type_expression = (
+                            "CASE WHEN memory_id IS NOT NULL "
+                            "THEN 'memory_items' ELSE 'memory_proposals' END"
+                        )
+                        resource_id_expression = "COALESCE(memory_id, proposal_id)"
+                    elif table == "agent_events":
+                        resource_type_expression = "'agent_runs'"
+                        resource_id_expression = "run_id"
                     else:
+                        resource_type_expression = "?"
                         resource_id_expression = "id"
                     where_clauses.append(
                         """EXISTS (
                             SELECT 1 FROM resource_authorship AS authorship
-                            WHERE authorship.resource_type = ?
-                              AND authorship.resource_id = """
+                            WHERE authorship.resource_type = """
+                        + resource_type_expression
+                        + """ AND authorship.resource_id = """
                         + resource_id_expression
                         + """ AND authorship.workspace_id = ?
                               AND (
@@ -989,7 +1000,9 @@ class KnowledgeStore:
                               )
                         )"""
                     )
-                    select_params.extend((table, selected_workspace, principal_id))
+                    if resource_type_expression == "?":
+                        select_params.append(table)
+                    select_params.extend((selected_workspace, principal_id))
                 if where_clauses:
                     select_sql += " WHERE " + " AND ".join(where_clauses)
                 select_sql += f" ORDER BY {order}"
