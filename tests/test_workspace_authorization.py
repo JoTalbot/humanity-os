@@ -712,11 +712,13 @@ def test_private_knowledge_hides_all_historical_revisions_even_after_deletion(tm
 
 
 
+
 def test_reviewer_capability_grants_are_bound_to_the_admin_and_reviewer_workspace(tmp_path):
     database = tmp_path / "reviewer-grant-workspace-boundary.sqlite3"
     create_app(str(database))
     _add_member(database, "principal:workspace-admin", "admin")
     _add_member(database, "principal:workspace-reviewer", "reviewer")
+    _add_member(database, "principal:local-only-reviewer", "reviewer")
 
     with sqlite3.connect(database) as connection:
         connection.execute(
@@ -756,15 +758,10 @@ def test_reviewer_capability_grants_are_bound_to_the_admin_and_reviewer_workspac
 
     with pytest.raises(sqlite3.IntegrityError, match="active owner or admin"):
         authorizer.grant_reviewer_capability(
-            OWNER_WORKSPACE_ID,
-            "principal:workspace-reviewer",
+            "workspace:second",
+            "principal:local-only-reviewer",
             "evidence:review",
             "principal:workspace-admin",
-        ) if False else authorizer.grant_reviewer_capability(
-            "workspace:second",
-            "principal:workspace-reviewer",
-            "evidence:review",
-            OWNER_PRINCIPAL_ID,
         )
 
     authorizer.revoke_capability(grant_id, "principal:workspace-admin")
