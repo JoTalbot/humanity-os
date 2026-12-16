@@ -118,6 +118,26 @@ def test_every_classified_v1_route_denies_non_owner_before_handler_execution(tmp
     app = create_app(str(database))
     client, csrf = _non_owner_client(app, database)
 
+    def database_snapshot():
+        with sqlite3.connect(database) as connection:
+            tables = connection.execute(
+                """SELECT name FROM sqlite_master
+                   WHERE type = 'table' AND name NOT LIKE 'sqlite_%'
+                   ORDER BY name"""
+            ).fetchall()
+            return {
+                table_name: tuple(
+                    sorted(
+                        connection.execute(
+                            f'SELECT * FROM "{table_name.replace(chr(34), chr(34) * 2)}"'
+                        ).fetchall(),
+                        key=repr,
+                    )
+                )
+                for (table_name,) in tables
+            }
+
+    before = database_snapshot()
     for method, route_path in ROUTE_CLASSIFICATIONS:
         path = route_path
         for parameter in (
@@ -136,4 +156,7 @@ def test_every_classified_v1_route_denies_non_owner_before_handler_execution(tmp
         assert response.status_code == 403, (
             f"{method} {route_path} was not denied for a non-owner: "
             f"{response.status_code} {response.text[:300]}"
+        )
+        assert database_snapshot() == before, (
+            f"{method} {route_path} changed persistent database state despite denial"
         )
