@@ -709,3 +709,66 @@ def test_private_knowledge_hides_all_historical_revisions_even_after_deletion(tm
     assert len(store.list_revisions(
         record.id, workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID
     )) == 3
+
+
+
+def test_reviewer_capability_grants_are_bound_to_the_admin_and_reviewer_workspace(tmp_path):
+    database = tmp_path / "reviewer-grant-workspace-boundary.sqlite3"
+    create_app(str(database))
+    _add_member(database, "principal:workspace-admin", "admin")
+    _add_member(database, "principal:workspace-reviewer", "reviewer")
+
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO workspaces(
+                   id, slug, name, kind, privacy_mode, created_by_principal_id, created_at
+               ) VALUES (
+                   'workspace:second', 'second', 'Second', 'personal',
+                   'private', ?, '2026-12-06T00:00:00+00:00'
+               )""",
+            (OWNER_PRINCIPAL_ID,),
+        )
+        connection.executemany(
+            """INSERT INTO workspace_memberships(
+                   id, workspace_id, principal_id, role, status, created_at
+               ) VALUES (?, 'workspace:second', ?, ?, 'active',
+                         '2026-12-06T00:00:00+00:00')""",
+            [
+                ("membership:admin:second", "principal:workspace-admin", "admin"),
+                ("membership:reviewer:second", "principal:workspace-reviewer", "reviewer"),
+            ],
+        )
+
+    authorizer = WorkspaceAuthorizer(database)
+    grant_id = authorizer.grant_reviewer_capability(
+        OWNER_WORKSPACE_ID,
+        "principal:workspace-reviewer",
+        "claims:assess",
+        "principal:workspace-admin",
+    )
+    assert authorizer.require_capability(
+        "principal:workspace-reviewer", OWNER_WORKSPACE_ID, "claims:assess"
+    ).role == "reviewer"
+    with pytest.raises(WorkspaceAccessDenied):
+        authorizer.require_capability(
+            "principal:workspace-reviewer", "workspace:second", "claims:assess"
+        )
+
+    with pytest.raises(sqlite3.IntegrityError, match="active owner or admin"):
+        authorizer.grant_reviewer_capability(
+            OWNER_WORKSPACE_ID,
+            "principal:workspace-reviewer",
+            "evidence:review",
+            "principal:workspace-admin",
+        ) if False else authorizer.grant_reviewer_capability(
+            "workspace:second",
+            "principal:workspace-reviewer",
+            "evidence:review",
+            OWNER_PRINCIPAL_ID,
+        )
+
+    authorizer.revoke_capability(grant_id, "principal:workspace-admin")
+    with pytest.raises(WorkspaceAccessDenied):
+        authorizer.require_capability(
+            "principal:workspace-reviewer", OWNER_WORKSPACE_ID, "claims:assess"
+        )
