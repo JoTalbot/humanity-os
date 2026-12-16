@@ -1025,7 +1025,7 @@ def test_portable_import_rejects_boolean_document_and_chunk_integers_before_repl
 
 
 
-def test_portable_audit_principal_is_rebound_to_local_owner_on_import(tmp_path):
+def test_portable_audit_principal_and_subject_are_redacted(tmp_path):
     from humanity_os.auth import AuthStore
     from humanity_os.schema import OWNER_PRINCIPAL_ID
 
