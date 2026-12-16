@@ -281,7 +281,7 @@ class DocumentStore:
             raise ValueError("A document with identical content already exists") from exc
         return self.get(document_id, workspace_id=workspace_id)
 
-    def get(self, document_id: str, *, workspace_id: str | None = None) -> dict | None:
+    def get(self, document_id: str, *, workspace_id: str | None = OWNER_WORKSPACE_ID) -> dict | None:
         if workspace_id is None:
             return None
         with self._connect() as connection:
@@ -318,7 +318,7 @@ class DocumentStore:
         return result
 
     def get_source_file(
-        self, document_id: str, *, workspace_id: str | None = None,
+        self, document_id: str, *, workspace_id: str | None = OWNER_WORKSPACE_ID,
     ) -> dict | None:
         """Return verified original binary bytes for one PDF/DOCX document."""
         if workspace_id is None:
@@ -354,7 +354,7 @@ class DocumentStore:
 
     def delete(
         self, document_id: str, *, detach_memory_sources: bool = False,
-        workspace_id: str | None = None,
+        workspace_id: str | None = OWNER_WORKSPACE_ID,
         actor: str = "owner",
         actor_id: str | None = OWNER_PRINCIPAL_ID,
         actor_kind: str = "human",
@@ -459,7 +459,7 @@ class DocumentStore:
         *,
         passage_limit: int = 5,
         max_context_chars: int = 8_000,
-        workspace_id: str | None = None,
+        workspace_id: str | None = OWNER_WORKSPACE_ID,
     ) -> dict:
         """Build a bounded local context packet with exact source offsets."""
         if not 1 <= passage_limit <= 10:
@@ -513,7 +513,7 @@ class DocumentStore:
         }
 
     def get_source_chunk(
-        self, document_id: str, chunk_id: str, *, workspace_id: str | None = None,
+        self, document_id: str, chunk_id: str, *, workspace_id: str | None = OWNER_WORKSPACE_ID,
     ) -> dict | None:
         """Fetch full current provenance for one exact stored source chunk."""
         if workspace_id is None:
@@ -542,7 +542,7 @@ class DocumentStore:
         return source
 
     def verify_source(
-        self, source: dict, *, workspace_id: str | None = None
+        self, source: dict, *, workspace_id: str | None = OWNER_WORKSPACE_ID
     ) -> bool:
         """Verify a context source against the current stored document and chunk."""
         if workspace_id is None:
@@ -594,7 +594,7 @@ class DocumentStore:
             and source.get("citation_id") == expected_citation_id
             and expected_chunk_id == item["chunk_id"]
         )
-    def list(self, limit: int = 50, *, workspace_id: str | None = None) -> list[dict]:
+    def list(self, limit: int = 50, *, workspace_id: str | None = OWNER_WORKSPACE_ID) -> list[dict]:
         if not 1 <= limit <= 100:
             raise ValueError("Document limit must be between 1 and 100")
         if workspace_id is None:
@@ -612,7 +612,7 @@ class DocumentStore:
         return [dict(row) for row in rows]
 
     def search(
-        self, query: str, limit: int = 20, *, workspace_id: str | None = None,
+        self, query: str, limit: int = 20, *, workspace_id: str | None = OWNER_WORKSPACE_ID,
     ) -> list[dict]:
         if not 1 <= limit <= 50:
             raise ValueError("Search limit must be between 1 and 50")
