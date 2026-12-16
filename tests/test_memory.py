@@ -361,6 +361,7 @@ def test_memory_pagination_rejects_invalid_cursor(tmp_path):
     assert client.get("/v1/memory/proposals", params={"cursor": "invalid"}).status_code == 400
     assert client.get("/v1/memories", params={"cursor": "invalid"}).status_code == 400
 
+
 def test_memory_pagination_cursor_cannot_be_reused_across_workspaces(tmp_path):
     store = MemoryStore(tmp_path / "memory-cursor-workspaces.sqlite3")
     local_workspace = "workspace:cursor-local"
