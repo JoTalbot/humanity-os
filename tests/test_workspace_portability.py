@@ -131,6 +131,19 @@ def test_import_preserves_private_visibility_and_source_detached_history(tmp_pat
         "/v1/knowledge",
         json={"kind": "observation", "title": "Private import", "content": "Keep private"},
     ).json()
+    from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID
+
+    shared = KnowledgeRecord(
+        kind="observation",
+        title="Shared import",
+        content="Keep visible to the workspace",
+        visibility="shared",
+    )
+    KnowledgeStore(source_db).create(
+        shared,
+        workspace_id=OWNER_WORKSPACE_ID,
+        actor_id=OWNER_PRINCIPAL_ID,
+    )
     document = source_client.post(
         "/v1/documents",
         json={"filename": "memory.md", "content": "Source-backed memory"},
@@ -164,7 +177,6 @@ def test_import_preserves_private_visibility_and_source_detached_history(tmp_pat
     )
 
     from humanity_os.memory import MemoryStore
-    from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID
 
     target_store = KnowledgeStore(target_db)
     assert count == 1
@@ -178,6 +190,20 @@ def test_import_preserves_private_visibility_and_source_detached_history(tmp_pat
         workspace_id=OWNER_WORKSPACE_ID,
         principal_id="principal:not-the-author",
     ) is None
+    with sqlite3.connect(target_db) as connection:
+        shared_authorship = connection.execute(
+            """SELECT visibility, actor_id FROM resource_authorship
+               WHERE resource_type = 'knowledge' AND resource_id = ?""",
+            (shared.id,),
+        ).fetchone()
+        shared_revision_authorship = connection.execute(
+            """SELECT visibility FROM resource_authorship
+               WHERE resource_type = 'knowledge_revisions'
+                 AND resource_id = ?""",
+            (f"{shared.id}:1",),
+        ).fetchone()
+    assert shared_authorship == ("workspace", OWNER_PRINCIPAL_ID)
+    assert shared_revision_authorship == ("workspace",)
     imported_memory = MemoryStore(target_db).get_memory(
         approved["id"], workspace_id=OWNER_WORKSPACE_ID
     )
