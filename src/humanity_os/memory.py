@@ -307,7 +307,9 @@ class MemoryStore:
         has_more = len(rows) > limit
         items = [dict(row) for row in rows[:limit]]
         next_cursor = (
-            self._encode_cursor(\n                items[-1]["created_at"], items[-1]["id"], workspace_id\n            )
+            self._encode_cursor(
+                items[-1]["created_at"], items[-1]["id"], workspace_id
+            )
             if has_more and items else None
         )
         return {"items": items, "next_cursor": next_cursor, "pending_count": pending_count}
@@ -453,7 +455,9 @@ class MemoryStore:
         has_more = len(rows) > limit
         items = [dict(row) for row in rows[:limit]]
         next_cursor = (
-            self._encode_cursor(\n                items[-1]["updated_at"], items[-1]["id"], workspace_id\n            )
+            self._encode_cursor(
+                items[-1]["updated_at"], items[-1]["id"], workspace_id
+            )
             if has_more and items else None
         )
         return {"items": items, "next_cursor": next_cursor}
