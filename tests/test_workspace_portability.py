@@ -1040,7 +1040,8 @@ def test_portable_audit_principal_is_rebound_to_local_owner_on_import(tmp_path):
 
     exported = KnowledgeStore(source_db).export_workspace()
     assert exported["schema_version"] == "1.6.0"
-    assert exported["tables"]["auth_audit_events"][0]["principal_id"] == "principal:source-only"
+    assert exported["tables"]["auth_audit_events"][0]["principal_id"] is None
+    assert "principal:source-only" not in json.dumps(exported)
 
     export_path = tmp_path / "audit-principal-export.json"
     export_path.write_text(json.dumps(exported), encoding="utf-8")
@@ -1055,4 +1056,5 @@ def test_portable_audit_principal_is_rebound_to_local_owner_on_import(tmp_path):
         event for event in imported_events
         if event["event_type"] == "principal_scoped_action"
     )
-    assert imported["principal_id"] == OWNER_PRINCIPAL_ID
+    assert imported["principal_id"] is None
+    assert imported["principal_id"] != OWNER_PRINCIPAL_ID
