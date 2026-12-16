@@ -1,9 +1,7 @@
 """Regression coverage for the complete workspace-protected HTTP route registry."""
 
 import sqlite3
-
 from fastapi.routing import APIRoute
-
 
 _EXPECTED_ROUTES = {
     ("/v1/answers/validate", "POST"): "resources:read",
