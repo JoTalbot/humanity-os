@@ -180,3 +180,32 @@ def test_restore_initializes_evidence_schema_from_legacy_backup(tmp_path):
             "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'evidence_assessments'"
         ).fetchone()
     assert table is not None
+
+
+def test_evidence_assessment_reads_fail_closed_without_workspace_scope(tmp_path, monkeypatch):
+    from humanity_os.evidence import EvidenceAssessmentStore
+
+    database = tmp_path / "evidence-assessment-explicit-scope.sqlite3"
+    client = TestClient(create_app(str(database)))
+    record = client.post("/v1/knowledge", json=_knowledge_payload()).json()
+    created = client.post("/v1/evidence-assessments", json={
+        "knowledge_id": record["id"],
+        "source_id": "primary",
+        "evidence_id": "evidence-1",
+        "stance": "supports",
+        "status": "review_required",
+        "method": "manual",
+        "notes": "Explicitly scoped record.",
+    })
+    assert created.status_code == 201
+
+    store = EvidenceAssessmentStore(database)
+
+    def unexpected_database_access():
+        raise AssertionError("Unscoped assessment read must not open SQLite")
+
+    monkeypatch.setattr(store, "_connect", unexpected_database_access)
+    assert store.list_for_knowledge(record["id"]) == []
+    assert store.list_for_knowledge(record["id"], workspace_id=None) == []
+    assert store.latest_for_knowledge(record["id"]) == []
+    assert store.latest_for_knowledge(record["id"], workspace_id=None) == []
