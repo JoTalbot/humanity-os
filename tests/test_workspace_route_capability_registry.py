@@ -4,8 +4,7 @@ import sqlite3
 
 from fastapi.routing import APIRoute
 
-from humanity_os import app as app_module
-from humanity_os.schema import OWNER_WORKSPACE_ID
+from humanity_os import app as app_module, schema
 
 
 _EXPECTED_ROUTES = {
@@ -118,7 +117,7 @@ def test_non_owner_is_denied_before_every_workspace_route_handler_or_write(tmp_p
             """INSERT INTO workspace_memberships(
                    id, workspace_id, principal_id, role, status, created_at
                ) VALUES (?, ?, ?, 'viewer', 'active', '2026-12-16T00:00:00+00:00')""",
-            ("membership:route-registry-viewer", OWNER_WORKSPACE_ID, principal_id),
+            ("membership:route-registry-viewer", schema.OWNER_WORKSPACE_ID, principal_id),
         )
 
     from fastapi.testclient import TestClient
