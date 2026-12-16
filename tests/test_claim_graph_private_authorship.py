@@ -5,6 +5,7 @@ from fastapi.testclient import TestClient as _TestClient
 
 from humanity_os.app import create_app as _create_app
 from humanity_os.claim_graph import ClaimGraphStore
+from humanity_os.models import ClaimRelation
 
 
 # These tests use the isolated loopback-only anonymous mode for fixture setup.
@@ -79,8 +80,6 @@ def test_private_knowledge_claims_are_author_only_and_cannot_be_related_by_admin
             workspace_id="workspace:local-owner", principal_id=admin_id
         )
     ] == [public_claim["id"]]
-
-    from humanity_os.models import ClaimRelation
 
     denied_relation = ClaimRelation(
         source_claim_id=private_claim["id"],
