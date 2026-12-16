@@ -131,7 +131,6 @@ def test_non_owner_is_denied_before_every_workspace_route_handler_or_write(tmp_p
             ("membership:route-registry-viewer", OWNER_WORKSPACE_ID, principal_id),
         )
 
-    client = app.test_client if hasattr(app, "test_client") else None
     from fastapi.testclient import TestClient
 
     client = TestClient(app, client=("127.0.0.1", 50000))
