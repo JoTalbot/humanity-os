@@ -498,9 +498,13 @@ def test_agent_run_initiator_is_retained_on_completion_and_recovery_events(tmp_p
 
 def test_agent_initiator_metadata_is_excluded_from_portable_workspace_export(tmp_path):
     database = tmp_path / "agent-portable-initiator.sqlite3"
-    AgentRuntimeStore(database)
+    app = create_app(str(database), allow_unauthenticated_local=True)
+    run_id = app.state.agent_runtime.store.start_run(
+        "researcher", "documents.search", "a" * 64
+    )
     exported = KnowledgeStore(database).export_workspace()
 
+    assert exported["tables"]["agent_runs"][0]["id"] == run_id
     assert "initiating_principal_id" not in exported["tables"]["agent_runs"][0]
     assert all(
         "initiating_principal_id" not in event
