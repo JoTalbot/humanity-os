@@ -4,7 +4,8 @@ import sqlite3
 
 from fastapi.routing import APIRoute
 
-from humanity_os.app import _workspace_capability_for_request, create_app
+import humanity_os.app as app_module
+from humanity_os.app import create_app
 from humanity_os.schema import OWNER_WORKSPACE_ID
 
 
@@ -98,7 +99,7 @@ def test_every_registered_workspace_route_has_an_explicit_capability(tmp_path):
 
     assert registered == set(_EXPECTED_ROUTES)
     assert {
-        route: _workspace_capability_for_request(*route)
+        route: app_module._workspace_capability_for_request(*route)
         for route in registered
     } == _EXPECTED_ROUTES
 
