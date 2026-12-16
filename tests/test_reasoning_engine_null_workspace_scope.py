@@ -13,7 +13,9 @@ def test_reasoning_run_rejects_explicit_null_workspace_without_database_access(
     def unexpected_database_access():
         raise AssertionError("null workspace scope must not access SQLite")
 
-    monkeypatch.setattr(app.state.claim_graph_store, "_connect", unexpected_database_access)
+    monkeypatch.setattr(
+        app.state.claim_graph_store, "_connect", unexpected_database_access
+    )
 
     with pytest.raises(LookupError, match="Root claim not found"):
         engine.run(
