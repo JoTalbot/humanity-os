@@ -1376,7 +1376,10 @@ class KnowledgeStore:
                     ]
                     columns = [
                         column for column in columns
-                        if column not in {"workspace_id", "worker_id", "lease_expires_at"}
+                        if column not in {
+                            "workspace_id", "worker_id", "lease_expires_at",
+                            "initiating_principal_id",
+                        }
                     ]
                     if not columns:
                         raise ValueError(f"Workspace schema is missing table: {table}")
