@@ -709,3 +709,104 @@ def test_private_knowledge_hides_all_historical_revisions_even_after_deletion(tm
     assert len(store.list_revisions(
         record.id, workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID
     )) == 3
+
+
+
+def test_existing_session_rechecks_membership_after_revocation_and_workspace_switch(tmp_path):
+    database = tmp_path / "session-membership-revocation.sqlite3"
+    app = create_app(str(database))
+    principal_id = "principal:revocation-test"
+    _add_member(database, principal_id, "editor")
+
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO workspaces(
+                   id, slug, name, kind, privacy_mode, created_by_principal_id, created_at
+               ) VALUES (
+                   'workspace:revocation-second', 'revocation-second', 'Second',
+                   'personal', 'private', ?, '2026-12-06T00:00:00+00:00'
+               )""",
+            (OWNER_PRINCIPAL_ID,),
+        )
+        connection.execute(
+            """INSERT INTO workspace_memberships(
+                   id, workspace_id, principal_id, role, status, created_at
+               ) VALUES (
+                   'membership:revocation-second', 'workspace:revocation-second', ?,
+                   'editor', 'active', '2026-12-06T00:00:00+00:00'
+               )""",
+            (principal_id,),
+        )
+
+    async def workspace_context(request: Request):
+        return {
+            "principal_id": request.state.principal_id,
+            "workspace_id": request.state.workspace_id,
+        }
+
+    app.add_api_route(
+        "/test/workspace-context", workspace_context, methods=["GET"]
+    )
+    client, _ = _session_client(app, principal_id)
+
+    # A session with multiple memberships must choose a workspace explicitly.
+    assert client.get("/test/workspace-context").status_code == 400
+    selected = client.get(
+        "/test/workspace-context",
+        headers={"X-Humanity-Workspace": "workspace:revocation-second"},
+    )
+    assert selected.status_code == 200
+    assert selected.json() == {
+        "principal_id": principal_id,
+        "workspace_id": "workspace:revocation-second",
+    }
+
+    # Suspending one membership takes effect on the next request without
+    # revoking the principal's session or its membership in another workspace.
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """UPDATE workspace_memberships SET status = 'suspended'
+               WHERE id = 'membership:revocation-second'"""
+        )
+    denied_suspended = client.get(
+        "/test/workspace-context",
+        headers={"X-Humanity-Workspace": "workspace:revocation-second"},
+    )
+    assert denied_suspended.status_code == 403
+
+    still_authorized = client.get(
+        "/test/workspace-context",
+        headers={"X-Humanity-Workspace": OWNER_WORKSPACE_ID},
+    )
+    assert still_authorized.status_code == 200
+    assert still_authorized.json()["workspace_id"] == OWNER_WORKSPACE_ID
+
+    # Re-activation restores only that workspace; revocation removes it again.
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """UPDATE workspace_memberships SET status = 'active'
+               WHERE id = 'membership:revocation-second'"""
+        )
+    assert client.get(
+        "/test/workspace-context",
+        headers={"X-Humanity-Workspace": "workspace:revocation-second"},
+    ).status_code == 200
+
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """UPDATE workspace_memberships SET status = 'revoked'
+               WHERE id = 'membership:revocation-second'"""
+        )
+    denied_revoked = client.get(
+        "/test/workspace-context",
+        headers={"X-Humanity-Workspace": "workspace:revocation-second"},
+    )
+    assert denied_revoked.status_code == 403
+
+    # The same still-valid session can continue only in its remaining workspace.
+    remaining_membership = client.get(
+        "/test/workspace-context",
+        headers={"X-Humanity-Workspace": OWNER_WORKSPACE_ID},
+    )
+    assert remaining_membership.status_code == 200
+    assert remaining_membership.json()["workspace_id"] == OWNER_WORKSPACE_ID
