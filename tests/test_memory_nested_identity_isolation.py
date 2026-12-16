@@ -55,8 +55,9 @@ def test_memory_event_cannot_join_parent_and_child_from_different_workspaces(tmp
     # The individual foreign keys are valid, but this event illegally combines
     # a local proposal parent with a foreign memory child in the foreign scope.
     # The schema trigger must reject the invalid cross-workspace parent edge.
-    with sqlite3.connect(database) as connection:
-        with pytest.raises(sqlite3.IntegrityError, match="cross-workspace relationship denied"):
+    with sqlite3.connect(database) as connection, pytest.raises(
+        sqlite3.IntegrityError, match="cross-workspace relationship denied"
+    ):
             connection.execute(
                 """INSERT INTO memory_events(
                        id, proposal_id, memory_id, event_type, actor, occurred_at,
