@@ -1,7 +1,6 @@
 """Regression coverage for the complete workspace-protected HTTP route registry."""
 
 import sqlite3
-import re
 
 from fastapi.routing import APIRoute
 
@@ -130,7 +129,12 @@ def test_non_owner_is_denied_before_every_workspace_route_handler_or_write(tmp_p
     before = _table_counts(database)
 
     for route_path, method in sorted(_registered_workspace_routes(app)):
-        request_path = re.sub(r"\\{[^}]+\\}", "route-registry-test-id", route_path)
+        request_path = "/".join(
+            "route-registry-test-id"
+            if segment.startswith("{") and segment.endswith("}")
+            else segment
+            for segment in route_path.split("/")
+        )
         response = client.request(
             method,
             request_path,
