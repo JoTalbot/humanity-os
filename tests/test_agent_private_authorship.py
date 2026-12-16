@@ -44,11 +44,11 @@ def test_private_agent_runs_and_events_are_visible_only_to_their_author(tmp_path
     author_runs = runtime_store.list_runs(
         workspace_id=OWNER_WORKSPACE_ID, principal_id=author_id
     )
-    author_events = runtime_store.list_events(
+    author_event_records = runtime_store.list_events(
         run_id=run_id, workspace_id=OWNER_WORKSPACE_ID, principal_id=author_id
     )
     assert [run["id"] for run in author_runs] == [run_id]
-    assert {event["event_type"] for event in author_events} == {
+    assert {event["event_type"] for event in author_event_records} == {
         "tool_invocation_started", "tool_invocation_completed"
     }
 
@@ -69,7 +69,7 @@ def test_private_agent_runs_and_events_are_visible_only_to_their_author(tmp_path
                     workspace_id=OWNER_WORKSPACE_ID, principal_id=principal_id
                 )
             }
-            for event in author_events
+            for event in author_event_records
         )
 
     # The owner-facing HTTP collections must apply the same private-author filter,
@@ -89,12 +89,12 @@ def test_private_agent_runs_and_events_are_visible_only_to_their_author(tmp_path
     author_session, _ = app.state.auth_store.create_session(author_id)
     author_client.cookies.set("humanity_session", author_session)
     author_runs = author_client.get("/v1/agents/runs")
-    author_events = author_client.get(f"/v1/agents/events?run_id={run_id}")
+    author_events_response = author_client.get(f"/v1/agents/events?run_id={run_id}")
     assert author_runs.status_code == 403
-    assert author_events.status_code == 403
+    assert author_events_response.status_code == 403
     assert run_id not in author_runs.text
-    assert run_id not in author_events.text
-    assert "private-agent-result-digest" not in author_events.text
+    assert run_id not in author_events_response.text
+    assert "private-agent-result-digest" not in author_events_response.text
 
     other_client = TestClient(app, client=("127.0.0.1", 50002))
     other_session, _ = app.state.auth_store.create_session(other_editor_id)
@@ -124,6 +124,6 @@ def test_private_agent_runs_and_events_are_visible_only_to_their_author(tmp_path
     expected = {
         ("agent_runs", run_id, "human", author_id),
         *(("agent_events", event["id"], "human", author_id)
-          for event in author_events),
+          for event in author_event_records),
     }
     assert expected <= authorship
