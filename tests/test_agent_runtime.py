@@ -1166,7 +1166,7 @@ def test_agent_run_listing_rejects_explicitly_unscoped_workspace(tmp_path):
     assert len(store.list_events(run_id=run)) == 1
 
 
-def test_agent_recovery_explicit_null_scope_is_noop_and_omitted_scope_is_owner(
+def test_agent_recovery_explicit_null_scope_is_a_noop(
     tmp_path, monkeypatch
 ):
     store = AgentRuntimeStore(tmp_path / "agent-recovery-null-scope.sqlite3")
