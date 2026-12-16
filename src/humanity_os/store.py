@@ -768,6 +768,8 @@ class KnowledgeStore:
     def get_conflict(
         self, conflict_id: str, *, workspace_id: str | None = None
     ) -> KnowledgeConflict | None:
+        if workspace_id is None:
+            return None
         sql = "SELECT payload FROM knowledge_conflicts WHERE id = ?"
         params: list[object] = [conflict_id]
         if workspace_id is not None:
@@ -783,6 +785,8 @@ class KnowledgeStore:
     ) -> list[KnowledgeConflict]:
         if not 1 <= limit <= 100:
             raise ValueError("Conflict limit must be between 1 and 100")
+        if workspace_id is None:
+            return []
         clauses: list[str] = []
         params: list[object] = []
         if status is not None:
@@ -804,6 +808,8 @@ class KnowledgeStore:
         self, conflict_id: str, status: str, resolution_note: str, *,
         workspace_id: str | None = None,
     ) -> KnowledgeConflict | None:
+        if workspace_id is None:
+            return None
         existing = self.get_conflict(conflict_id, workspace_id=workspace_id)
         if existing is None or existing.status != "pending_review":
             return None
@@ -847,6 +853,8 @@ class KnowledgeStore:
     def get_decision(
         self, decision_id: str, *, workspace_id: str | None = None
     ) -> DecisionRecord | None:
+        if workspace_id is None:
+            return None
         sql = "SELECT payload FROM decisions WHERE id = ?"
         params: list[object] = [decision_id]
         if workspace_id is not None:
@@ -861,6 +869,8 @@ class KnowledgeStore:
     ) -> list[DecisionRecord]:
         if not 1 <= limit <= 100:
             raise ValueError("Decision limit must be between 1 and 100")
+        if workspace_id is None:
+            return []
         sql = "SELECT payload FROM decisions"
         params: list[object] = []
         if workspace_id is not None:
