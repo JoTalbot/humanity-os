@@ -679,3 +679,57 @@ def test_document_delete_requires_explicit_memory_source_detachment_and_exports_
     ).json()["items"]
     assert any(event["event_type"] == "source_detached" for event in imported_events)
     assert imported_client.get(f"/v1/documents/{document['id']}").status_code == 404
+
+
+def test_document_store_operations_fail_closed_without_workspace_scope(tmp_path):
+    import base64
+    import sqlite3
+
+    store = DocumentStore(tmp_path / "unscoped-documents.sqlite3")
+    document = store.create(
+        "private.txt",
+        "Private workspace document content for scope regression.",
+        workspace_id="workspace:private",
+    )
+    chunk = document["chunks"][0]
+    source_bytes = b"private original source"
+    with sqlite3.connect(store.database_path) as connection:
+        connection.execute(
+            """INSERT INTO document_sources(
+                   document_id, source_sha256, media_type, parser, parser_version,
+                   page_count, source_bytes_base64, source_locators_json, workspace_id
+               ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+            (
+                document["id"], hashlib.sha256(source_bytes).hexdigest(),
+                "application/pdf", "test-parser", "1", 1,
+                base64.b64encode(source_bytes).decode("ascii"), "[]",
+                "workspace:private",
+            ),
+        )
+
+    scoped_source = store.get_source_chunk(
+        document["id"], chunk["id"], workspace_id="workspace:private"
+    )
+    assert scoped_source is not None
+    assert store.verify_source(scoped_source, workspace_id="workspace:private") is True
+
+    assert store.get(document["id"], workspace_id=None) is None
+    assert store.get_source_file(document["id"], workspace_id=None) is None
+    assert store.get_source_chunk(document["id"], chunk["id"], workspace_id=None) is None
+    assert store.verify_source(scoped_source, workspace_id=None) is False
+    assert store.list(workspace_id=None) == []
+    assert store.search("private workspace", workspace_id=None) == []
+    context = store.prepare_context("private workspace", workspace_id=None)
+    assert context["passages"] == []
+    assert context["context"] == ""
+    assert store.delete(document["id"], workspace_id=None) is False
+
+    with pytest.raises(ValueError, match="workspace scope is required"):
+        store.create("unscoped.txt", "Must not be stored", workspace_id=None)
+    with pytest.raises(ValueError, match="workspace scope is required"):
+        store.create_binary("unscoped.pdf", b"%PDF-1.7", "application/pdf", workspace_id=None)
+
+    assert store.get(document["id"], workspace_id="workspace:private") is not None
+    assert store.list(workspace_id="workspace:private") == [
+        {key: value for key, value in store.list(workspace_id="workspace:private")[0].items()}
+    ]
