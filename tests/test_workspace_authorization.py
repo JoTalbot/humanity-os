@@ -719,6 +719,7 @@ def test_reviewer_capability_grants_are_bound_to_the_admin_and_reviewer_workspac
     _add_member(database, "principal:workspace-admin", "admin")
     _add_member(database, "principal:workspace-reviewer", "reviewer")
     _add_member(database, "principal:local-only-reviewer", "reviewer")
+    _add_member(database, "principal:local-only-admin", "admin")
 
     with sqlite3.connect(database) as connection:
         connection.execute(
@@ -738,6 +739,7 @@ def test_reviewer_capability_grants_are_bound_to_the_admin_and_reviewer_workspac
             [
                 ("membership:admin:second", "principal:workspace-admin", "admin"),
                 ("membership:reviewer:second", "principal:workspace-reviewer", "reviewer"),
+                ("membership:admin:second-only", "principal:second-only-admin", "admin"),
             ],
         )
 
@@ -763,6 +765,17 @@ def test_reviewer_capability_grants_are_bound_to_the_admin_and_reviewer_workspac
             "evidence:review",
             "principal:workspace-admin",
         )
+
+    with pytest.raises(sqlite3.IntegrityError, match="active owner or admin"):
+        authorizer.grant_reviewer_capability(
+            "workspace:second",
+            "principal:workspace-reviewer",
+            "evidence:review",
+            "principal:local-only-admin",
+        )
+
+    with pytest.raises(sqlite3.IntegrityError, match="active owner or admin"):
+        authorizer.revoke_capability(grant_id, "principal:second-only-admin")
 
     authorizer.revoke_capability(grant_id, "principal:workspace-admin")
     with pytest.raises(WorkspaceAccessDenied):
