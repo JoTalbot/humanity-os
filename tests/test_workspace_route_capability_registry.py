@@ -4,8 +4,7 @@ import sqlite3
 
 from fastapi.routing import APIRoute
 
-from humanity_os import app as app_module
-import humanity_os.schema as schema
+from humanity_os import app as app_module, schema
 
 
 _EXPECTED_ROUTES = {
