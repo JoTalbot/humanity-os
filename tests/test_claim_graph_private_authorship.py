@@ -106,7 +106,7 @@ def test_private_knowledge_claims_are_author_only_and_cannot_be_related_by_admin
         target_claim_id=public_claim["id"],
         relation="supports",
         rationale="The author may connect their own private claim.",
-        actor="human",
+        actor="owner",
     )
     graph.create_relation(
         owner_relation,
