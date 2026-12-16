@@ -920,7 +920,9 @@ class KnowledgeStore:
                     for row in connection.execute(f'PRAGMA table_info("{table}")').fetchall()
                 }
                 operational_columns = (
-                    {"worker_id", "lease_expires_at"} if table == "agent_runs" else set()
+                    {"worker_id", "lease_expires_at", "initiating_principal_id"}
+                    if table == "agent_runs"
+                    else {"initiating_principal_id"} if table == "agent_events" else set()
                 )
                 allowed_columns = set(columns) | operational_columns | {"workspace_id"}
                 if (
