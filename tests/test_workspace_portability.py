@@ -637,8 +637,10 @@ def test_workspace_import_discards_global_authentication_audit_history(tmp_path)
     assert AuthStore(target_db).list_audit_events() == []
 
 
-def test_workspace_export_filters_private_document_memory_and_agent_resource_trees(tmp_path):
+def test_workspace_export_filters_private_document_memory_and_agent_resource_trees(tmp_path, monkeypatch):
+    from humanity_os import documents as documents_module
     from humanity_os.agent_runtime import AgentRuntimeStore
+    from humanity_os.document_parsers import PARSER_VERSION, ParsedDocument
     from humanity_os.documents import DocumentStore
     from humanity_os.memory import MemoryStore
 
@@ -664,9 +666,38 @@ def test_workspace_export_filters_private_document_memory_and_agent_resource_tre
             ),
         )
 
-    document = DocumentStore(database).create(
+    document_store = DocumentStore(database)
+    document = document_store.create(
         "private-source.txt",
         "Private source text that must not cross the workspace export boundary.",
+        workspace_id="workspace:local-owner",
+        actor_id=other_principal,
+    )
+    binary_source = b"%PDF-1.7 private original source"
+    extracted_text = "Private binary source text."
+    monkeypatch.setattr(
+        documents_module,
+        "parse_document_isolated",
+        lambda filename, data, *, ocr_enabled=False: ParsedDocument(
+            filename=filename,
+            media_type="application/pdf",
+            text=extracted_text,
+            source_sha256=hashlib.sha256(data).hexdigest(),
+            parser="pypdf",
+            parser_version=PARSER_VERSION,
+            page_count=1,
+            source_locators=[{
+                "kind": "pdf_page",
+                "page": 1,
+                "start_offset": 0,
+                "end_offset": len(extracted_text),
+            }],
+        ),
+    )
+    binary_document = document_store.create_binary(
+        "private-original.pdf",
+        binary_source,
+        "application/pdf",
         workspace_id="workspace:local-owner",
         actor_id=other_principal,
     )
@@ -699,6 +730,9 @@ def test_workspace_export_filters_private_document_memory_and_agent_resource_tre
 
     assert document["id"] not in {row["id"] for row in exported["documents"]}
     assert document["id"] not in {row["document_id"] for row in exported["document_chunks"]}
+    assert binary_document["id"] not in {row["id"] for row in exported["documents"]}
+    assert binary_document["id"] not in {row["document_id"] for row in exported["document_chunks"]}
+    assert binary_document["id"] not in {row["document_id"] for row in exported["document_sources"]}
     assert proposal["id"] not in {row["id"] for row in exported["memory_proposals"]}
     assert private_memory["id"] not in {row["id"] for row in exported["memory_items"]}
     assert not any(
