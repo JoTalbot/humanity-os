@@ -13,7 +13,7 @@ from fastapi.testclient import TestClient
 
 from humanity_os.agent_runtime import AgentRunLeaseLost, AgentRuntimeStore
 from humanity_os.app import create_app
-from humanity_os.schema import OWNER_PRINCIPAL_ID
+from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID
 from humanity_os.store import KnowledgeStore
 
 
@@ -510,7 +510,9 @@ def test_curator_memory_proposal_event_identifies_agent_actor(tmp_path):
     )
     assert response.status_code == 201
     proposal_id = response.json()["result"]["proposal_id"]
-    events = app.state.agent_runtime.memory.list_events(proposal_id=proposal_id)
+    events = app.state.agent_runtime.memory.list_events(
+        proposal_id=proposal_id, workspace_id=OWNER_WORKSPACE_ID
+    )
     assert len(events) == 1
     assert events[0]["event_type"] == "proposal_created"
     assert events[0]["actor"] == "curator"
