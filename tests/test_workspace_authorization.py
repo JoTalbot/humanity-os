@@ -709,3 +709,32 @@ def test_private_knowledge_hides_all_historical_revisions_even_after_deletion(tm
     assert len(store.list_revisions(
         record.id, workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID
     )) == 3
+
+
+
+def test_existing_session_is_rejected_after_principal_suspension(tmp_path):
+    database = tmp_path / "suspended-principal-session.sqlite3"
+    app = create_app(str(database))
+    principal_id = "principal:session-suspended"
+    _add_member(database, principal_id, "editor")
+
+    async def principal_context(request: Request):
+        return {"principal_id": request.state.principal_id}
+
+    app.add_api_route("/test/principal-context", principal_context, methods=["GET"])
+    client, _ = _session_client(app, principal_id)
+
+    active_response = client.get("/test/principal-context")
+    assert active_response.status_code == 200
+    assert active_response.json() == {"principal_id": principal_id}
+
+    # Suspension must invalidate an already-issued cookie on the next request.
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            "UPDATE principals SET status = 'suspended' WHERE id = ?",
+            (principal_id,),
+        )
+
+    suspended_response = client.get("/test/principal-context")
+    assert suspended_response.status_code == 401
+    assert suspended_response.json() == {"detail": "Authentication required"}
