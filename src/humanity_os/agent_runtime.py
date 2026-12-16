@@ -257,7 +257,7 @@ class AgentRuntimeStore:
         principal_id: str | None = OWNER_PRINCIPAL_ID,
     ) -> str:
         started = self._timestamp(now)
-        self.recover_expired_runs(now=started)
+        self.recover_expired_runs(now=started, workspace_id=workspace_id)
         started_at = started.isoformat()
         lease_expires_at = (
             started + timedelta(seconds=self.lease_duration_seconds)
@@ -346,18 +346,22 @@ class AgentRuntimeStore:
                 )
             yield connection
 
-    def recover_expired_runs(self, *, now: datetime | None = None) -> int:
+    def recover_expired_runs(
+        self, *, now: datetime | None = None, workspace_id: str | None = None
+    ) -> int:
         recovered_at = self._timestamp(now).isoformat()
         recovered = 0
         with self._connect() as connection:
             connection.execute("BEGIN IMMEDIATE")
-            candidates = connection.execute(
-                """SELECT id, workspace_id FROM agent_runs
-                   WHERE status = 'running'
-                   AND (lease_expires_at IS NULL OR lease_expires_at <= ?)
-                   ORDER BY started_at, id""",
-                (recovered_at,),
-            ).fetchall()
+            candidate_sql = """SELECT id, workspace_id FROM agent_runs
+                               WHERE status = 'running'
+                               AND (lease_expires_at IS NULL OR lease_expires_at <= ?)"""
+            candidate_params: list[object] = [recovered_at]
+            if workspace_id is not None:
+                candidate_sql += " AND workspace_id = ?"
+                candidate_params.append(workspace_id)
+            candidate_sql += " ORDER BY started_at, id"
+            candidates = connection.execute(candidate_sql, candidate_params).fetchall()
             for row in candidates:
                 cursor = connection.execute(
                     """UPDATE agent_runs SET status = 'failed', finished_at = ?,
@@ -472,7 +476,7 @@ class AgentRuntimeStore:
         # Fail closed before recovery can mutate operational run state.
         if principal_id is not None and workspace_id is None:
             return []
-        self.recover_expired_runs(now=now)
+        self.recover_expired_runs(now=now, workspace_id=workspace_id)
         clauses: list[str] = []
         params: list[object] = []
         if workspace_id is not None:
