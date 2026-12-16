@@ -129,6 +129,8 @@ class DocumentStore:
         workspace_id: str = OWNER_WORKSPACE_ID,
         actor_id: str = OWNER_PRINCIPAL_ID,
     ) -> dict:
+        if workspace_id is None:
+            raise ValueError("Document workspace scope is required")
         safe_name, normalized, media_type = self._normalize(filename, content)
         content_hash = hashlib.sha256(normalized.encode("utf-8")).hexdigest()
         document_id = str(uuid4())
@@ -203,6 +205,8 @@ class DocumentStore:
         actor_id: str = OWNER_PRINCIPAL_ID,
     ) -> dict:
         """Atomically parse, persist, and retain a bounded original PDF/DOCX."""
+        if workspace_id is None:
+            raise ValueError("Document workspace scope is required")
         if not isinstance(data, bytes) or not data or len(data) > MAX_SOURCE_BYTES:
             raise ValueError("Source file must contain 1 byte to 10 MiB")
         parsed = parse_document_isolated(filename, data, ocr_enabled=ocr_enabled)
@@ -278,6 +282,8 @@ class DocumentStore:
         return self.get(document_id, workspace_id=workspace_id)
 
     def get(self, document_id: str, *, workspace_id: str | None = None) -> dict | None:
+        if workspace_id is None:
+            return None
         with self._connect() as connection:
             sql = """SELECT id, filename, media_type, content_hash, character_count,
                             chunk_count, status, created_at FROM documents WHERE id = ?"""
@@ -315,6 +321,8 @@ class DocumentStore:
         self, document_id: str, *, workspace_id: str | None = None,
     ) -> dict | None:
         """Return verified original binary bytes for one PDF/DOCX document."""
+        if workspace_id is None:
+            return None
         sql = """SELECT d.filename, s.media_type, s.source_sha256, s.source_bytes_base64
                  FROM documents d JOIN document_sources s
                    ON s.document_id = d.id AND s.workspace_id = d.workspace_id
@@ -352,6 +360,8 @@ class DocumentStore:
         actor_kind: str = "human",
     ) -> bool:
         """Delete one document and detach only provenance in its own workspace."""
+        if workspace_id is None:
+            return False
         if actor not in {"owner", "system"}:
             raise ValueError("Document deletion actor must be owner or system")
         with self._connect() as connection:
@@ -506,6 +516,8 @@ class DocumentStore:
         self, document_id: str, chunk_id: str, *, workspace_id: str | None = None,
     ) -> dict | None:
         """Fetch full current provenance for one exact stored source chunk."""
+        if workspace_id is None:
+            return None
         sql = """SELECT d.id AS document_id, d.filename, d.media_type,
                         d.content_hash AS document_hash, c.id AS chunk_id, c.ordinal,
                         c.start_offset, c.end_offset, c.content_hash AS chunk_hash,
@@ -533,6 +545,8 @@ class DocumentStore:
         self, source: dict, *, workspace_id: str | None = None
     ) -> bool:
         """Verify a context source against the current stored document and chunk."""
+        if workspace_id is None:
+            return False
         sql = """SELECT d.id AS document_id, d.filename, d.media_type,
                           d.content_hash AS document_hash, d.content AS document_content,
                           c.id AS chunk_id, c.ordinal, c.start_offset, c.end_offset,
@@ -583,6 +597,8 @@ class DocumentStore:
     def list(self, limit: int = 50, *, workspace_id: str | None = None) -> list[dict]:
         if not 1 <= limit <= 100:
             raise ValueError("Document limit must be between 1 and 100")
+        if workspace_id is None:
+            return []
         sql = """SELECT id, filename, media_type, content_hash, character_count,
                         chunk_count, status, created_at FROM documents"""
         params: list[object] = []
@@ -600,6 +616,8 @@ class DocumentStore:
     ) -> list[dict]:
         if not 1 <= limit <= 50:
             raise ValueError("Search limit must be between 1 and 50")
+        if workspace_id is None:
+            return []
         terms = [term for term in re.findall(r"[\w-]{2,}", query.casefold())][:12]
         if not terms:
             raise ValueError("Search query must contain at least one word")
