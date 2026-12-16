@@ -1230,6 +1230,7 @@ def test_agent_document_tools_respect_private_document_initiator(
 
     assert len(owner_payload) == 1
     assert owner_payload[0]["document_id"] == private_document["id"]
+    assert "Argon private material" in owner_payload[0]["excerpt"]
     assert reader_payload == []
     assert private_document["id"] not in str(reader_result["result"])
     assert "Argon private material" not in str(reader_result["result"])
