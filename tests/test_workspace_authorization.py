@@ -8,6 +8,7 @@ from humanity_os.app import V1_ROUTE_CAPABILITIES, create_app
 from humanity_os.models import KnowledgeRecord
 from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID
 from humanity_os.workspaces import (
+    ALL_CAPABILITIES,
     WorkspaceAccessDenied,
     WorkspaceAuthorizer,
     WorkspaceSelectionRequired,
@@ -721,7 +722,7 @@ def test_every_registered_v1_route_method_has_an_explicit_capability(tmp_path):
         for method in (getattr(route, "methods", None) or set())
     }
     assert actual == set(V1_ROUTE_CAPABILITIES)
-    assert all(capability in app.state.workspace_authorizer.__class__.__module__ or capability for capability in V1_ROUTE_CAPABILITIES.values())
+    assert set(V1_ROUTE_CAPABILITIES.values()) <= ALL_CAPABILITIES
 
 
 def test_unregistered_v1_route_method_fails_closed_without_side_effect(tmp_path):
