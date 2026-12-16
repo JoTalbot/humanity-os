@@ -761,18 +761,18 @@ def test_non_active_membership_denies_every_role(membership_status, tmp_path):
             (membership_status, "principal:status-check"),
         )
 
-    with pytest.raises(WorkspaceAccessDenied, match="No active membership"):
+    with pytest.raises(WorkspaceAccessDenied, match="no active workspace membership"):
         authorizer.resolve_workspace("principal:status-check")
 
 
-def test_inactive_principal_is_denied_even_with_active_owner_membership(tmp_path):
+def test_suspended_principal_is_denied_even_with_active_owner_membership(tmp_path):
     database = tmp_path / "inactive-principal.sqlite3"
     create_app(str(database))
     authorizer = WorkspaceAuthorizer(database)
 
     with sqlite3.connect(database) as connection:
         connection.execute(
-            "UPDATE principals SET status = 'inactive' WHERE id = ?",
+            "UPDATE principals SET status = 'suspended' WHERE id = ?",
             (OWNER_PRINCIPAL_ID,),
         )
 
