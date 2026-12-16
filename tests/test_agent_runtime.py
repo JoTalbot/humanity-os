@@ -360,7 +360,16 @@ def test_legacy_running_rows_without_lease_columns_are_migrated_and_recovered(tm
     run = migrated.list_runs()[0]
     assert "worker_id" in run
     assert "lease_expires_at" in run
-    assert "initiating_principal_id" in run
+    assert "initiating_principal_id" not in run
+    with sqlite3.connect(database) as connection:
+        run_columns = {
+            row[1] for row in connection.execute("PRAGMA table_info(agent_runs)")
+        }
+        event_columns = {
+            row[1] for row in connection.execute("PRAGMA table_info(agent_events)")
+        }
+    assert "initiating_principal_id" in run_columns
+    assert "initiating_principal_id" in event_columns
     assert run["status"] == "failed"
     assert run["error_code"] == "interrupted"
 
