@@ -13,7 +13,7 @@ from fastapi.testclient import TestClient
 
 from humanity_os.agent_runtime import AgentRunLeaseLost, AgentRuntimeStore
 from humanity_os.app import create_app
-from humanity_os.schema import OWNER_PRINCIPAL_ID
+from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID
 from humanity_os.store import KnowledgeStore
 
 
@@ -1176,3 +1176,62 @@ def test_agent_recovery_explicit_null_scope_is_a_noop(
 
     monkeypatch.setattr(store, "_connect", unexpected_database_access)
     assert store.recover_expired_runs(workspace_id=None) == 0
+
+
+@pytest.mark.parametrize(
+    ("tool_name", "arguments", "result_path"),
+    [
+        ("documents.search", {"query": "argon private material", "limit": 10}, ()),
+        ("documents.context", {"query": "argon private material"}, ("passages",)),
+    ],
+)
+def test_agent_document_tools_respect_private_document_initiator(
+    tmp_path, tool_name, arguments, result_path
+):
+    database = tmp_path / f"agent-private-{tool_name.replace('.', '-')}.sqlite3"
+    app = create_app(str(database), allow_unauthenticated_local=True)
+    other_principal = "principal:agent-document-reader"
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO principals(id, kind, display_name, status, created_at)
+               VALUES (?, 'human', 'Other Agent Reader', 'active',
+                       '2026-12-16T00:00:00+00:00')""",
+            (other_principal,),
+        )
+        connection.execute(
+            """INSERT INTO workspace_memberships(
+                   id, workspace_id, principal_id, role, status, created_at
+               ) VALUES (?, ?, ?, 'editor', 'active', '2026-12-16T00:00:00+00:00')""",
+            ("membership:agent-document-reader", OWNER_WORKSPACE_ID, other_principal),
+        )
+
+    private_document = app.state.document_store.create(
+        "owner-private-agent.txt",
+        "Argon private material belongs only to its author.",
+        workspace_id=OWNER_WORKSPACE_ID,
+        actor_id=OWNER_PRINCIPAL_ID,
+    )
+    runtime = app.state.agent_runtime
+
+    owner_result = runtime.invoke(
+        "researcher", tool_name, arguments,
+        workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID,
+    )
+    reader_result = runtime.invoke(
+        "researcher", tool_name, arguments,
+        workspace_id=OWNER_WORKSPACE_ID, principal_id=other_principal,
+    )
+
+    owner_payload = owner_result["result"]
+    reader_payload = reader_result["result"]
+    for key in result_path:
+        owner_payload = owner_payload[key]
+        reader_payload = reader_payload[key]
+
+    assert len(owner_payload) == 1
+    assert owner_payload[0]["document_id"] == private_document["id"]
+    assert "Argon private material" in owner_payload[0]["excerpt"]
+    assert reader_payload == []
+    assert private_document["id"] not in str(reader_result["result"])
+    assert "Argon private material" not in str(reader_result["result"])
+
