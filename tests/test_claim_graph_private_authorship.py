@@ -5,7 +5,7 @@ from fastapi.testclient import TestClient as _TestClient
 
 from humanity_os.app import create_app as _create_app
 from humanity_os.claim_graph import ClaimGraphStore
-from humanity_os.models import ClaimRelation
+from humanity_os.models import ClaimNode, ClaimRelation
 
 
 # These tests use the isolated loopback-only anonymous mode for fixture setup.
