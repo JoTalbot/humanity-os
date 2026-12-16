@@ -1008,6 +1008,63 @@ class KnowledgeStore:
                     if resource_type_expression == "?":
                         select_params.append(table)
                     select_params.extend((selected_workspace, principal_id))
+                    # A durable memory item inherits the privacy boundary of its
+                    # source proposal; approval must not silently transfer ownership.
+                    if table == "memory_items":
+                        where_clauses.append(
+                            """(proposal_id IS NULL OR EXISTS (
+                                SELECT 1 FROM resource_authorship AS proposal_authorship
+                                WHERE proposal_authorship.resource_type = 'memory_proposals'
+                                  AND proposal_authorship.resource_id = memory_items.proposal_id
+                                  AND proposal_authorship.workspace_id = ?
+                                  AND (
+                                      proposal_authorship.visibility = 'workspace'
+                                      OR (
+                                          proposal_authorship.visibility = 'personal_private'
+                                          AND proposal_authorship.actor_kind = 'human'
+                                          AND proposal_authorship.actor_id = ?
+                                      )
+                                  )
+                            ))"""
+                        )
+                        select_params.extend((selected_workspace, principal_id))
+                    elif table == "memory_events":
+                        # Lifecycle events can point at both a proposal and its
+                        # approved memory item. Both parents must be visible.
+                        where_clauses.append(
+                            """(proposal_id IS NULL OR EXISTS (
+                                SELECT 1 FROM resource_authorship AS proposal_authorship
+                                WHERE proposal_authorship.resource_type = 'memory_proposals'
+                                  AND proposal_authorship.resource_id = memory_events.proposal_id
+                                  AND proposal_authorship.workspace_id = ?
+                                  AND (
+                                      proposal_authorship.visibility = 'workspace'
+                                      OR (
+                                          proposal_authorship.visibility = 'personal_private'
+                                          AND proposal_authorship.actor_kind = 'human'
+                                          AND proposal_authorship.actor_id = ?
+                                      )
+                                  )
+                            ))"""
+                        )
+                        select_params.extend((selected_workspace, principal_id))
+                        where_clauses.append(
+                            """(memory_id IS NULL OR EXISTS (
+                                SELECT 1 FROM resource_authorship AS memory_authorship
+                                WHERE memory_authorship.resource_type = 'memory_items'
+                                  AND memory_authorship.resource_id = memory_events.memory_id
+                                  AND memory_authorship.workspace_id = ?
+                                  AND (
+                                      memory_authorship.visibility = 'workspace'
+                                      OR (
+                                          memory_authorship.visibility = 'personal_private'
+                                          AND memory_authorship.actor_kind = 'human'
+                                          AND memory_authorship.actor_id = ?
+                                      )
+                                  )
+                            ))"""
+                        )
+                        select_params.extend((selected_workspace, principal_id))
                 if where_clauses:
                     select_sql += " WHERE " + " AND ".join(where_clauses)
                 select_sql += f" ORDER BY {order}"
