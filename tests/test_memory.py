@@ -10,6 +10,7 @@ from fastapi.testclient import TestClient
 from humanity_os.app import create_app
 from humanity_os.documents import DocumentStore
 from humanity_os.memory import MemoryStore
+from humanity_os.schema import OWNER_WORKSPACE_ID
 from humanity_os.store import KnowledgeStore
 
 
@@ -23,8 +24,8 @@ def test_proposal_is_not_memory_until_explicit_approval(tmp_path):
     )
 
     assert proposal["status"] == "pending_review"
-    assert store.list_memories() == []
-    assert store.get_memory(proposal["id"]) is None
+    assert store.list_memories(workspace_id=OWNER_WORKSPACE_ID) == []
+    assert store.get_memory(proposal["id"], workspace_id=OWNER_WORKSPACE_ID) is None
 
     memory = store.approve(proposal["id"])
     assert memory["status"] == "active"
@@ -197,13 +198,13 @@ def test_memory_export_import_round_trip_and_secret_exclusion(tmp_path):
         client=("127.0.0.1", 50000),
     )
     KnowledgeStore(target).import_workspace(export_path, tmp_path / "safety.sqlite3")
-    restored = MemoryStore(target).list_memories()
+    restored = MemoryStore(target).list_memories(workspace_id=OWNER_WORKSPACE_ID)
     assert len(restored) == 1
     assert restored[0]["content"] == "Export this selected memory."
     assert restored[0]["status"] == "archived"
     assert [
         event["event_type"]
-        for event in MemoryStore(target).list_events(memory_id=restored[0]["id"])
+        for event in MemoryStore(target).list_events(memory_id=restored[0]["id"], workspace_id=OWNER_WORKSPACE_ID)
     ] == ["proposal_approved", "memory_archived"]
 
 
@@ -360,3 +361,27 @@ def test_memory_pagination_rejects_invalid_cursor(tmp_path):
     )
     assert client.get("/v1/memory/proposals", params={"cursor": "invalid"}).status_code == 400
     assert client.get("/v1/memories", params={"cursor": "invalid"}).status_code == 400
+
+
+def test_memory_item_reads_require_explicit_workspace(tmp_path):
+    store = MemoryStore(tmp_path / "explicit-memory-item-scope.sqlite3")
+    proposal = store.create_proposal(
+        title="Scoped memory item",
+        content="Owner-scoped memory item.",
+        rationale="Regression test for missing workspace.",
+    )
+    item = store.approve(proposal["id"])
+    memory_id = item["id"]
+
+    assert store.get_memory(memory_id) is None
+    assert store.get_memory(memory_id, workspace_id=None) is None
+    assert store.list_memories() == []
+    assert store.list_memories_page()["items"] == []
+    assert store.list_memories_page()["next_cursor"] is None
+
+    assert store.get_memory(
+        memory_id, workspace_id=OWNER_WORKSPACE_ID
+    )["id"] == memory_id
+    assert [row["id"] for row in store.list_memories(
+        workspace_id=OWNER_WORKSPACE_ID
+    )] == [memory_id]
