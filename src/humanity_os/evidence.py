@@ -93,7 +93,7 @@ class EvidenceAssessmentStore:
         if workspace_id is not None:
             sql += " AND assessment.workspace_id = ?"
             params.append(workspace_id)
-        sql += " ORDER BY assessed_at DESC, id DESC LIMIT ?"
+        sql += " ORDER BY assessment.assessed_at DESC, assessment.id DESC LIMIT ?"
         params.append(limit)
         with self._connect() as connection:
             rows = connection.execute(sql, params).fetchall()
