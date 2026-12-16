@@ -873,7 +873,9 @@ class KnowledgeStore:
         return [DecisionRecord.model_validate_json(row["payload"]) for row in rows]
 
 
-    def export_workspace(self, workspace_id: str | None = None) -> dict:
+    def export_workspace(
+        self, workspace_id: str | None = None, *, principal_id: str | None = None
+    ) -> dict:
         """Return a versioned portable export of one workspace.
 
         Omitting ``workspace_id`` preserves the legacy owner-only export guard;
@@ -911,6 +913,8 @@ class KnowledgeStore:
                     "SELECT name FROM sqlite_master WHERE type = 'table'"
                 ).fetchall()
             }
+            if principal_id is not None and "resource_authorship" not in available:
+                raise ValueError("Workspace export requires the resource authorship registry")
             for table, columns in table_columns.items():
                 if table not in available:
                     exported[table] = []
@@ -954,10 +958,40 @@ class KnowledgeStore:
                 order = ", ".join(f'"{name}"' for name in primary_key) or "rowid"
                 column_sql = ", ".join(f'"{name}"' for name in columns)
                 select_sql = f'SELECT {column_sql} FROM "{table}"'
-                select_params: tuple[object, ...] = ()
+                where_clauses: list[str] = []
+                select_params: list[object] = []
                 if "workspace_id" in actual_columns:
-                    select_sql += " WHERE workspace_id = ?"
-                    select_params = (selected_workspace,)
+                    where_clauses.append("workspace_id = ?")
+                    select_params.append(selected_workspace)
+                if principal_id is not None:
+                    if table == "knowledge_revisions":
+                        resource_id_expression = (
+                            "record_id || ':' || CAST(revision AS TEXT)"
+                        )
+                    elif table == "document_sources":
+                        resource_id_expression = "document_id"
+                    else:
+                        resource_id_expression = "id"
+                    where_clauses.append(
+                        """EXISTS (
+                            SELECT 1 FROM resource_authorship AS authorship
+                            WHERE authorship.resource_type = ?
+                              AND authorship.resource_id = """
+                        + resource_id_expression
+                        + """ AND authorship.workspace_id = ?
+                              AND (
+                                  authorship.visibility = 'workspace'
+                                  OR (
+                                      authorship.visibility = 'personal_private'
+                                      AND authorship.actor_kind = 'human'
+                                      AND authorship.actor_id = ?
+                                  )
+                              )
+                        )"""
+                    )
+                    select_params.extend((table, selected_workspace, principal_id))
+                if where_clauses:
+                    select_sql += " WHERE " + " AND ".join(where_clauses)
                 select_sql += f" ORDER BY {order}"
                 rows = connection.execute(select_sql, select_params).fetchall()
                 exported[table] = [dict(row) for row in rows]
