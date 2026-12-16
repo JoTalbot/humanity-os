@@ -635,3 +635,66 @@ def test_workspace_import_discards_global_authentication_audit_history(tmp_path)
     )
 
     assert AuthStore(target_db).list_audit_events() == []
+
+
+def test_workspace_export_filters_private_document_memory_and_agent_resource_trees(tmp_path):
+    from humanity_os.agent_runtime import AgentRuntimeStore
+    from humanity_os.documents import DocumentStore
+    from humanity_os.memory import MemoryStore
+
+    database = tmp_path / "private-resource-trees.sqlite3"
+    create_app(str(database), allow_unauthenticated_local=True)
+    other_principal = "principal:private-resource-author"
+
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO principals(id, kind, display_name, status, created_at)
+               VALUES (?, 'human', 'Private resource author', 'active', ?)""",
+            (other_principal, "2026-12-16T00:00:00+00:00"),
+        )
+        connection.execute(
+            """INSERT INTO workspace_memberships(
+                   id, workspace_id, principal_id, role, status, created_at
+               ) VALUES (?, ?, ?, 'editor', 'active', ?)""",
+            (
+                "membership:private-resource-author",
+                "workspace:local-owner",
+                other_principal,
+                "2026-12-16T00:00:00+00:00",
+            ),
+        )
+
+    document = DocumentStore(database).create(
+        "private-source.txt",
+        "Private source text that must not cross the workspace export boundary.",
+        workspace_id="workspace:local-owner",
+        actor_id=other_principal,
+    )
+    proposal = MemoryStore(database).create_proposal(
+        title="Private memory proposal",
+        content="Private proposal content",
+        rationale="Private author-only rationale",
+        actor="workspace-member",
+        workspace_id="workspace:local-owner",
+        actor_id=other_principal,
+    )
+    run_id = AgentRuntimeStore(database).start_run(
+        "researcher",
+        "documents.search",
+        "private-input-digest",
+        workspace_id="workspace:local-owner",
+        principal_id=other_principal,
+    )
+
+    exported = KnowledgeStore(database).export_workspace(
+        "workspace:local-owner", principal_id="principal:owner"
+    )["tables"]
+
+    assert document["id"] not in {row["id"] for row in exported["documents"]}
+    assert document["id"] not in {row["document_id"] for row in exported["document_chunks"]}
+    assert proposal["id"] not in {row["id"] for row in exported["memory_proposals"]}
+    assert not any(
+        row["proposal_id"] == proposal["id"] for row in exported["memory_events"]
+    )
+    assert run_id not in {row["id"] for row in exported["agent_runs"]}
+    assert not any(row["run_id"] == run_id for row in exported["agent_events"])
