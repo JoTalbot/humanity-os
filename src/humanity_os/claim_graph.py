@@ -95,6 +95,8 @@ class ClaimGraphStore:
         self, claim_id: str, *, workspace_id: str | None = None,
         principal_id: str | None = None,
     ) -> ClaimNode | None:
+        if workspace_id is None:
+            return None
         clauses = ["c.id = ?"]
         params: list[object] = [claim_id]
         if workspace_id is not None:
@@ -129,6 +131,8 @@ class ClaimGraphStore:
     ) -> list[ClaimNode]:
         if not 1 <= limit <= 100:
             raise ValueError("Claim limit must be between 1 and 100")
+        if workspace_id is None:
+            return []
         clauses: list[str] = []
         params: list[object] = []
         if knowledge_id is not None:
@@ -225,6 +229,8 @@ class ClaimGraphStore:
     ) -> list[ClaimRelation]:
         if not 1 <= limit <= 100:
             raise ValueError("Claim relation limit must be between 1 and 100")
+        if workspace_id is None:
+            return []
         clauses: list[str] = []
         params: list[object] = []
         if claim_id is not None:
