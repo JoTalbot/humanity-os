@@ -719,3 +719,39 @@ def test_agent_document_tools_always_pass_selected_workspace(tmp_path):
         "search": "workspace:isolated",
         "context": "workspace:isolated",
     }
+
+
+def test_agent_events_must_match_the_parent_run_workspace(tmp_path):
+    database = tmp_path / "agent-event-parent-workspace.sqlite3"
+    store = AgentRuntimeStore(database, worker_id="workspace-test-worker")
+    local_workspace = "workspace:agent-local"
+    foreign_workspace = "workspace:agent-foreign"
+    local_run = store.start_run(
+        "researcher", "documents.search", "a" * 64,
+        workspace_id=local_workspace, principal_id=None,
+    )
+    foreign_run = store.start_run(
+        "researcher", "documents.search", "b" * 64,
+        workspace_id=foreign_workspace, principal_id=None,
+    )
+
+    with sqlite3.connect(database) as connection:
+        connection.execute("DROP TRIGGER agent_events_no_update")
+        connection.execute(
+            "UPDATE agent_events SET workspace_id = ? WHERE run_id = ?",
+            (foreign_workspace, local_run),
+        )
+        connection.execute(
+            """CREATE TRIGGER agent_events_no_update
+               BEFORE UPDATE ON agent_events
+               BEGIN SELECT RAISE(ABORT, 'agent events are append-only'); END"""
+        )
+
+    # A mismatched child row must not appear under either workspace or by run ID.
+    assert store.list_events(run_id=local_run) == []
+    assert store.list_events(run_id=local_run, workspace_id=local_workspace) == []
+    assert store.list_events(run_id=local_run, workspace_id=foreign_workspace) == []
+    assert len(store.list_events(run_id=foreign_run, workspace_id=foreign_workspace)) == 1
+    assert [
+        event["run_id"] for event in store.list_events(workspace_id=foreign_workspace)
+    ] == [foreign_run]
