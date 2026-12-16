@@ -350,7 +350,7 @@ def test_answer_route_scopes_retrieval_and_citation_verification_to_selected_wor
     from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID
 
     client = _client(tmp_path, CitedProvider(), authenticated=True)
-    owner_token, _ = client.app.state.auth_store.create_session(OWNER_PRINCIPAL_ID)
+    owner_token, owner_csrf = client.app.state.auth_store.create_session(OWNER_PRINCIPAL_ID)
     client.cookies.set("humanity_session", owner_token)
     database = tmp_path / "workspace.sqlite3"
     second_workspace = "workspace:answer-route-second"
@@ -383,12 +383,18 @@ def test_answer_route_scopes_retrieval_and_citation_verification_to_selected_wor
     default_workspace = client.post(
         "/v1/answers",
         json=payload,
-        headers={"X-Humanity-Workspace": OWNER_WORKSPACE_ID},
+        headers={
+            "X-Humanity-Workspace": OWNER_WORKSPACE_ID,
+            "X-CSRF-Token": owner_csrf,
+        },
     )
     selected_workspace = client.post(
         "/v1/answers",
         json=payload,
-        headers={"X-Humanity-Workspace": second_workspace},
+        headers={
+            "X-Humanity-Workspace": second_workspace,
+            "X-CSRF-Token": owner_csrf,
+        },
     )
 
     assert default_workspace.status_code == 404
