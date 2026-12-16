@@ -4,6 +4,7 @@ import sqlite3
 from datetime import UTC, datetime
 
 import pytest
+
 from humanity_os.app import create_app
 from humanity_os.memory import MemoryStore
 from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID
