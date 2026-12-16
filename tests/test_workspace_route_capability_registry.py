@@ -1,5 +1,7 @@
 """Regression coverage for the complete workspace-protected HTTP route registry."""
 
+# ruff: noqa: I001
+
 import re
 import sqlite3
 
