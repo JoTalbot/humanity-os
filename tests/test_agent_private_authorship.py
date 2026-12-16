@@ -105,7 +105,10 @@ def test_private_agent_runs_and_events_are_visible_only_to_their_author(tmp_path
     assert other_events.status_code == 403
     assert run_id not in other_runs.text
     assert run_id not in other_events.text
-    assert other_client.get("/v1/agents/events").json()["items"] == []
+    other_event_feed = other_client.get("/v1/agents/events")
+    assert other_event_feed.status_code == 403
+    assert run_id not in other_event_feed.text
+    assert "private-agent-result-digest" not in other_event_feed.text
 
     with sqlite3.connect(database) as connection:
         authorship = {
