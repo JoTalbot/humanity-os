@@ -1178,14 +1178,14 @@ def test_agent_recovery_explicit_null_scope_is_a_noop(
     assert store.recover_expired_runs(workspace_id=None) == 0
 
 @pytest.mark.parametrize(
-    ("tool_name", "arguments", "result_key"),
+    ("tool_name", "arguments", "result_path"),
     [
-        ("documents.search", {"query": "argon private material", "limit": 10}, "items"),
-        ("documents.context", {"query": "argon private material"}, "passages"),
+        ("documents.search", {"query": "argon private material", "limit": 10}, ()),
+        ("documents.context", {"query": "argon private material"}, ("passages",)),
     ],
 )
 def test_agent_document_tools_respect_private_document_initiator(
-    tmp_path, tool_name, arguments, result_key
+    tmp_path, tool_name, arguments, result_path
 ):
     database = tmp_path / f"agent-private-{tool_name.replace('.', '-')}.sqlite3"
     app = create_app(str(database), allow_unauthenticated_local=True)
@@ -1221,9 +1221,15 @@ def test_agent_document_tools_respect_private_document_initiator(
         workspace_id=OWNER_WORKSPACE_ID, principal_id=other_principal,
     )
 
-    assert len(owner_result["result"][result_key]) == 1
-    assert owner_result["result"][result_key][0]["document_id"] == private_document["id"]
-    assert reader_result["result"][result_key] == []
+    owner_payload = owner_result["result"]
+    reader_payload = reader_result["result"]
+    for key in result_path:
+        owner_payload = owner_payload[key]
+        reader_payload = reader_payload[key]
+
+    assert len(owner_payload) == 1
+    assert owner_payload[0]["document_id"] == private_document["id"]
+    assert reader_payload == []
     assert private_document["id"] not in str(reader_result["result"])
     assert "Argon private material" not in str(reader_result["result"])
 
