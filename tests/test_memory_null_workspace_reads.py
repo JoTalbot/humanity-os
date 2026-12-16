@@ -19,7 +19,11 @@ def store(tmp_path, monkeypatch):
     [
         ("get_proposal", ("proposal:unscoped",), None),
         ("get_memory", ("memory:unscoped",), None),
-        ("list_proposals_page", (), {"items": [], "next_cursor": None, "pending_count": 0}),
+        (
+            "list_proposals_page",
+            (),
+            {"items": [], "next_cursor": None, "pending_count": 0},
+        ),
         ("list_memories_page", (), {"items": [], "next_cursor": None}),
         ("list_events", (), []),
     ],
