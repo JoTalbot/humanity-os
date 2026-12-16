@@ -1,4 +1,4 @@
-""""Regression coverage for the complete workspace-protected HTTP route registry."""
+"""Regression coverage for the complete workspace-protected HTTP route registry."""
 
 import re
 import sqlite3
