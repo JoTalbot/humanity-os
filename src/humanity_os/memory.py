@@ -407,6 +407,8 @@ class MemoryStore:
     def get_memory(
         self, memory_id: str, *, workspace_id: str | None = None
     ) -> dict | None:
+        if workspace_id is None:
+            return None
         sql = "SELECT * FROM memory_items WHERE id = ?"
         params: list[object] = [memory_id]
         if workspace_id is not None:
@@ -422,6 +424,8 @@ class MemoryStore:
     ) -> dict:
         if not 1 <= limit <= 100:
             raise ValueError("Memory limit must be between 1 and 100")
+        if workspace_id is None:
+            return {"items": [], "next_cursor": None}
         clauses: list[str] = []
         params: list[object] = []
         if status is not None:
