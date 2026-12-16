@@ -678,6 +678,11 @@ def test_workspace_export_filters_private_document_memory_and_agent_resource_tre
         workspace_id="workspace:local-owner",
         actor_id=other_principal,
     )
+    private_memory = MemoryStore(database).approve(
+        proposal["id"],
+        workspace_id="workspace:local-owner",
+        actor_id=other_principal,
+    )
     run_id = AgentRuntimeStore(database).start_run(
         "researcher",
         "documents.search",
@@ -693,8 +698,10 @@ def test_workspace_export_filters_private_document_memory_and_agent_resource_tre
     assert document["id"] not in {row["id"] for row in exported["documents"]}
     assert document["id"] not in {row["document_id"] for row in exported["document_chunks"]}
     assert proposal["id"] not in {row["id"] for row in exported["memory_proposals"]}
+    assert private_memory["id"] not in {row["id"] for row in exported["memory_items"]}
     assert not any(
-        row["proposal_id"] == proposal["id"] for row in exported["memory_events"]
+        row["proposal_id"] == proposal["id"] or row["memory_id"] == private_memory["id"]
+        for row in exported["memory_events"]
     )
     assert run_id not in {row["id"] for row in exported["agent_runs"]}
     assert not any(row["run_id"] == run_id for row in exported["agent_events"])
