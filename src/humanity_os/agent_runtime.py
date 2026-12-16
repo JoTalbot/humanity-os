@@ -363,13 +363,15 @@ class AgentRuntimeStore:
             candidate_sql += " ORDER BY started_at, id"
             candidates = connection.execute(candidate_sql, candidate_params).fetchall()
             for row in candidates:
-                cursor = connection.execute(
-                    """UPDATE agent_runs SET status = 'failed', finished_at = ?,
-                       error_code = 'interrupted'
-                       WHERE id = ? AND status = 'running'
-                       AND (lease_expires_at IS NULL OR lease_expires_at <= ?)""",
-                    (recovered_at, row["id"], recovered_at),
-                )
+                update_sql = """UPDATE agent_runs SET status = 'failed', finished_at = ?,
+                                error_code = 'interrupted'
+                                WHERE id = ? AND status = 'running'
+                                AND (lease_expires_at IS NULL OR lease_expires_at <= ?)"""
+                update_params: list[object] = [recovered_at, row["id"], recovered_at]
+                if workspace_id is not None:
+                    update_sql += " AND workspace_id = ?"
+                    update_params.append(workspace_id)
+                cursor = connection.execute(update_sql, update_params)
                 if cursor.rowcount != 1:
                     continue
                 self._append_event(
