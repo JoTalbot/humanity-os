@@ -456,10 +456,27 @@ def backfill_resource_authorship(
             continue
         if table == "knowledge_revisions":
             resource_id = "record_id || ':' || CAST(revision AS TEXT)"
+            parent_resource_id = "record_id"
         elif table == "document_sources":
             resource_id = "document_id"
+            parent_resource_id = "document_id"
         else:
             resource_id = "id"
+            parent_resource_id = "id"
+        # Knowledge rows carry their visibility in the portable domain record.
+        # Preserve shared knowledge on import instead of silently converting it
+        # into owner-private data. Revisions inherit the parent record's scope.
+        if table in {"knowledge", "knowledge_revisions"}:
+            visibility_expression = (
+                f"CASE WHEN (SELECT visibility FROM knowledge "
+                f"WHERE id = {parent_resource_id}) = 'shared' "
+                "THEN 'workspace' "
+                "WHEN workspace_id = ? THEN 'personal_private' ELSE 'workspace' END"
+            )
+        else:
+            visibility_expression = (
+                "CASE WHEN workspace_id = ? THEN 'personal_private' ELSE 'workspace' END"
+            )
         clauses = ""
         filter_params: tuple[object, ...] = ()
         if workspace_id is not None:
@@ -471,7 +488,7 @@ def backfill_resource_authorship(
                     actor_id, visibility, created_at
                 )
                 SELECT ?, {resource_id}, workspace_id, 'human', ?,
-                       CASE WHEN workspace_id = ? THEN 'personal_private' ELSE 'workspace' END,
+                       {visibility_expression},
                        ?
                 FROM "{table}"{clauses}''',
             (table, actor_id, OWNER_WORKSPACE_ID,
