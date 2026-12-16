@@ -1586,12 +1586,11 @@ class KnowledgeStore:
                     for row in tables[table]:
                         if not isinstance(row, dict):
                             raise TypeError(f"Invalid row shape in workspace table: {table}")
-                        if table == "auth_audit_events" and schema_version != "1.6.0":
+                        if table == "auth_audit_events":
+                            # Portable archives cannot prove that a source principal
+                            # is the same human as any destination principal. Keep the
+                            # event, but discard the non-portable identity reference.
                             row = {**row, "principal_id": None}
-                        elif table == "auth_audit_events" and row.get("principal_id") is not None:
-                            # Portable imports establish a new local identity boundary.
-                            # Preserve attribution without importing foreign principal IDs.
-                            row = {**row, "principal_id": OWNER_PRINCIPAL_ID}
                         if set(row) != set(columns):
                             raise ValueError(f"Invalid row shape in workspace table: {table}")
                         values = tuple(row[column] for column in columns)
