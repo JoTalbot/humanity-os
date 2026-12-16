@@ -685,7 +685,7 @@ def test_document_store_fails_closed_without_workspace_scope(tmp_path, monkeypat
     from humanity_os.documents import DocumentStore
 
     database = tmp_path / "document-scope.sqlite3"
-    client = TestClient(create_app(str(database)))
+    client = TestClient(create_app(str(database), allow_unauthenticated_local=True))
     created = client.post("/v1/documents", json={
         "filename": "scope.md",
         "content": "Workspace scoped document content for isolation testing.",
