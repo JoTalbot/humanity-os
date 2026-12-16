@@ -183,7 +183,7 @@ def test_memory_export_import_round_trip_and_secret_exclusion(tmp_path):
     approved = client.post(f"/v1/memory/proposals/{proposal['id']}/approve").json()
     client.post(f"/v1/memories/{approved['id']}/archive")
     exported = KnowledgeStore(source).export_workspace()
-    assert exported["schema_version"] == "1.5.0"
+    assert exported["schema_version"] == "1.6.0"
     assert len(exported["tables"]["memory_proposals"]) == 1
     assert len(exported["tables"]["memory_items"]) == 1
     assert len(exported["tables"]["memory_events"]) == 3
@@ -574,7 +574,7 @@ def test_memory_events_api_hides_another_principals_personal_private_history(tmp
     ]
 
     token, _ = app.state.auth_store.create_session(OWNER_PRINCIPAL_ID)
-    owner = TestClient(app)
+    owner = TestClient(app, client=("127.0.0.1", 50000))
     owner.cookies.set("humanity_session", token)
     hidden = owner.get(
         "/v1/memory/events", params={"proposal_id": proposal["id"]}
