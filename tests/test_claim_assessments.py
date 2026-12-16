@@ -233,9 +233,35 @@ def test_claim_assessments_cannot_cross_the_parent_claim_workspace(tmp_path):
         rationale="Must remain attached to its parent's workspace.",
         actor="system",
     )
-    assessments = ClaimAssessmentStore(database)
-    assessments.create(assessment, workspace_id=local_workspace, actor_id=None)
+    # The schema trigger correctly rejects this malformed relationship on write.
+    # Temporarily bypass it only in this isolated fixture to model a legacy or
+    # externally-corrupted row and verify that read paths still fail closed.
+    with sqlite3.connect(database) as connection:
+        connection.execute("DROP TRIGGER validate_claim_assessments_claim_id_insert_workspace")
+        connection.execute(
+            """INSERT INTO claim_assessments(
+                   id, claim_id, assessed_at, payload, workspace_id
+               ) VALUES (?, ?, ?, ?, ?)""",
+            (
+                assessment.id,
+                assessment.claim_id,
+                assessment.assessed_at.isoformat(),
+                assessment.model_dump_json(),
+                local_workspace,
+            ),
+        )
+        connection.execute(
+            """CREATE TRIGGER validate_claim_assessments_claim_id_insert_workspace
+               BEFORE INSERT ON claim_assessments
+               WHEN NEW.claim_id IS NOT NULL AND NOT EXISTS (
+                   SELECT 1 FROM claims AS parent_row
+                   WHERE parent_row.id = NEW.claim_id
+                     AND parent_row.workspace_id = NEW.workspace_id
+               )
+               BEGIN SELECT RAISE(ABORT, 'cross-workspace relationship denied'); END"""
+        )
 
+    assessments = ClaimAssessmentStore(database)
     assert assessments.list_for_claim(
         foreign_claim.id, workspace_id=local_workspace
     ) == []
