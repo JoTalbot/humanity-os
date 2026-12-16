@@ -179,7 +179,7 @@ def test_import_preserves_private_visibility_and_source_detached_history(tmp_pat
     from humanity_os.memory import MemoryStore
 
     target_store = KnowledgeStore(target_db)
-    assert count == 1
+    assert count == 2
     assert target_store.get(
         private["id"],
         workspace_id=OWNER_WORKSPACE_ID,
