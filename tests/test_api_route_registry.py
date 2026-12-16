@@ -1,5 +1,7 @@
 """Route-registry acceptance guard for the temporary non-owner API boundary."""
 
+# ruff: noqa: I001
+
 import sqlite3
 
 from fastapi.testclient import TestClient
