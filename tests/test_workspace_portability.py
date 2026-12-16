@@ -610,3 +610,28 @@ def test_workspace_export_excludes_global_authentication_audit_events(tmp_path):
         "global authentication audit events that cannot be attributed to one workspace"
         in response.json()["data_policy"]["excluded"]
     )
+
+
+def test_workspace_import_discards_global_authentication_audit_history(tmp_path):
+    source_db = tmp_path / "source-global-audit.sqlite3"
+    create_app(str(source_db), allow_unauthenticated_local=True)
+
+    from humanity_os.auth import AuthStore
+
+    AuthStore(source_db).record_audit_event(
+        "source_installation_event", "must-not-be-imported"
+    )
+    export_path = tmp_path / "source-global-audit.json"
+    export_path.write_text(
+        json.dumps(KnowledgeStore(source_db).export_workspace()), encoding="utf-8"
+    )
+    exported = json.loads(export_path.read_text(encoding="utf-8"))
+    assert exported["tables"]["auth_audit_events"]
+
+    target_db = tmp_path / "target-global-audit.sqlite3"
+    create_app(str(target_db), allow_unauthenticated_local=True)
+    KnowledgeStore(target_db).import_workspace(
+        export_path, tmp_path / "target-global-audit-safety.sqlite3"
+    )
+
+    assert AuthStore(target_db).list_audit_events() == []
