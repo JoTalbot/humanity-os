@@ -621,7 +621,11 @@ def test_workspace_export_excludes_other_members_personal_private_records(tmp_pa
     assert other_shared.id in imported_ids
     assert other_private.id not in imported_ids
     assert f"{other_private.id}:1" not in imported_revision_ids
-    assert imported_private_authorship == ("human", "principal:local-owner", "personal_private")
+    assert imported_private_authorship == (
+        "human",
+        "principal:local-owner",
+        "personal_private",
+    )
 
 
 def test_workspace_export_excludes_global_authentication_audit_events(tmp_path):
