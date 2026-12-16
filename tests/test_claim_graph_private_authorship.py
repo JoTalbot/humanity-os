@@ -20,7 +20,7 @@ class TestClient(_TestClient):
         super().__init__(app, **kwargs)
 
 
-def _create_claim(client, title, visibility="workspace"):
+def _create_claim(client, title, visibility="shared"):
     knowledge = client.post("/v1/knowledge", json={
         "kind": "claim",
         "title": title,
