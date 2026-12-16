@@ -301,17 +301,19 @@ class ReasoningEngine:
 
         evidence: list[EvidenceReference] = []
         assessment_cache: dict[str, list[EvidenceAssessment]] = {}
+        contains_private_source = False
         for claim in selected.values():
             record = self.knowledge.get(
                 claim.knowledge_id, workspace_id=workspace_id, principal_id=principal_id
             )
             if record is None:
                 continue
+            contains_private_source = contains_private_source or record.visibility == "private"
             source_by_id = {source.id: source for source in record.sources}
             evidence_by_id = {item.id: item for item in record.evidence}
             if record.id not in assessment_cache:
                 assessment_cache[record.id] = self.evidence_assessments.latest_for_knowledge(
-                    record.id, workspace_id=workspace_id
+                    record.id, workspace_id=workspace_id, principal_id=principal_id
                 )
             assessments_by_key = {
                 (item.source_id, item.evidence_id): item
@@ -476,7 +478,7 @@ class ReasoningEngine:
             claims=list(selected.values()),
             relations=list(selected_relations.values()),
             claim_assessments=self.assessments.latest_for_claims(
-                list(selected), workspace_id=workspace_id
+                list(selected), workspace_id=workspace_id, principal_id=principal_id
             ),
             paths=paths,
             declared_dependency_paths=declared_dependency_paths,
@@ -500,7 +502,8 @@ class ReasoningEngine:
                 workspace_id=workspace_id,
                 actor_kind="human" if principal_id is not None else "system",
                 actor_id=principal_id,
-                visibility="workspace", created_at=result.created_at.isoformat(),
+                visibility="personal_private" if contains_private_source else "workspace",
+                created_at=result.created_at.isoformat(),
             )
         return result
 
@@ -738,13 +741,23 @@ class ReasoningEngine:
         )
 
     def get(
-        self, run_id: str, *, workspace_id: str | None = None
+        self, run_id: str, *, workspace_id: str | None = None,
+        principal_id: str | None = None,
     ) -> ReasoningRun | None:
-        sql = "SELECT payload FROM reasoning_runs WHERE id = ?"
+        sql = """SELECT r.payload FROM reasoning_runs r WHERE r.id = ?"""
         params: list[object] = [run_id]
         if workspace_id is not None:
-            sql += " AND workspace_id = ?"
+            sql += " AND r.workspace_id = ?"
             params.append(workspace_id)
+        sql += """ AND EXISTS (
+            SELECT 1 FROM resource_authorship a
+            WHERE a.resource_type = 'reasoning_runs' AND a.resource_id = r.id
+              AND a.workspace_id = r.workspace_id
+              AND (a.visibility != 'personal_private' OR (
+                  a.actor_kind = 'human' AND a.actor_id = ?
+              ))
+        )"""
+        params.append(principal_id)
         with self._connect() as connection:
             row = connection.execute(sql, params).fetchone()
         return ReasoningRun.model_validate_json(row["payload"]) if row else None
