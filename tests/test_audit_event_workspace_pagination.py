@@ -27,6 +27,10 @@ def test_auth_audit_pagination_keeps_workspace_filter_on_every_page(tmp_path):
         )
 
     auth = app.state.auth_store
+    token, _ = auth.create_session(OWNER_PRINCIPAL_ID)
+    client = TestClient(app, client=("127.0.0.1", 50000))
+    client.cookies.set("humanity_session", token)
+
     auth.record_audit_event(
         "owner_audit_page_1", workspace_id=OWNER_WORKSPACE_ID,
         principal_id=OWNER_PRINCIPAL_ID,
@@ -43,10 +47,6 @@ def test_auth_audit_pagination_keeps_workspace_filter_on_every_page(tmp_path):
         "second_workspace_newest", workspace_id=second_workspace,
         principal_id=OWNER_PRINCIPAL_ID,
     )
-
-    token, _ = auth.create_session(OWNER_PRINCIPAL_ID)
-    client = TestClient(app, client=("127.0.0.1", 50000))
-    client.cookies.set("humanity_session", token)
 
     first_page = client.get(
         "/auth/events",
