@@ -678,10 +678,12 @@ def test_workspace_export_filters_private_document_memory_and_agent_resource_tre
         workspace_id="workspace:local-owner",
         actor_id=other_principal,
     )
+    # Approval by the workspace owner must not transfer private source data
+    # into an owner-authored exportable memory item.
     private_memory = MemoryStore(database).approve(
         proposal["id"],
         workspace_id="workspace:local-owner",
-        actor_id=other_principal,
+        actor_id="principal:owner",
     )
     run_id = AgentRuntimeStore(database).start_run(
         "researcher",
