@@ -1104,7 +1104,16 @@ class KnowledgeStore:
                     select_params = (selected_workspace,)
                 select_sql += f" ORDER BY {order}"
                 rows = connection.execute(select_sql, select_params).fetchall()
-                exported[table] = [dict(row) for row in rows]
+                exported[table] = [
+                    {
+                        **dict(row),
+                        # Principal IDs are local identity references. A portable
+                        # export must not disclose them or imply that a source
+                        # actor maps to an identity in the destination workspace.
+                        **({"principal_id": None} if table == "auth_audit_events" else {}),
+                    }
+                    for row in rows
+                ]
 
         document = {
             "format": "humanity-os-workspace",
