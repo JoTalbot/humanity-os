@@ -495,6 +495,12 @@ def test_agent_run_initiator_is_retained_on_completion_and_recovery_events(tmp_p
     assert completed["initiating_principal_id"] == OWNER_PRINCIPAL_ID
     assert recovered["initiating_principal_id"] == OWNER_PRINCIPAL_ID
 
+    assert "initiating_principal_id" not in store.list_runs()[0]
+    assert all(
+        "initiating_principal_id" not in event
+        for event in store.list_events(run_id=completed_id)
+    )
+
 
 def test_agent_initiator_metadata_is_excluded_from_portable_workspace_export(tmp_path):
     database = tmp_path / "agent-portable-initiator.sqlite3"
