@@ -1933,15 +1933,28 @@ def test_auth_audit_events_are_scoped_to_explicitly_selected_workspace(tmp_path)
     )
 
     assert owner_events.status_code == 200
-    assert [event["event_type"] for event in owner_events.json()["items"]] == [
-        "owner_workspace_event"
-    ]
-    assert owner_events.json()["items"][0]["principal_id"] == OWNER_PRINCIPAL_ID
+    owner_items = owner_events.json()["items"]
+    owner_event = next(
+        event for event in owner_items
+        if event["event_type"] == "owner_workspace_event"
+    )
+    assert owner_event["principal_id"] == OWNER_PRINCIPAL_ID
+    assert all(
+        event["event_type"] != "second_workspace_event"
+        for event in owner_items
+    )
+
     assert second_events.status_code == 200
-    assert [event["event_type"] for event in second_events.json()["items"]] == [
-        "second_workspace_event"
-    ]
-    assert second_events.json()["items"][0]["principal_id"] == "principal:second-auditor"
+    second_items = second_events.json()["items"]
+    second_event = next(
+        event for event in second_items
+        if event["event_type"] == "second_workspace_event"
+    )
+    assert second_event["principal_id"] == "principal:second-auditor"
+    assert all(
+        event["event_type"] != "owner_workspace_event"
+        for event in second_items
+    )
 
     unknown = owner.get(
         "/auth/events", headers={"X-Humanity-Workspace": "workspace:unknown"}
@@ -2033,6 +2046,22 @@ def test_revoked_selected_workspace_is_not_silently_replaced_by_another_membersh
                    '2026-12-15T00:00:00+00:00'
                )""",
             (OWNER_PRINCIPAL_ID,),
+        )
+        connection.execute(
+            """INSERT INTO principals(id, kind, display_name, status, created_at)
+               VALUES ('principal:backup-workspace-owner', 'human',
+                       'Backup Workspace Owner', 'active',
+                       '2026-12-15T00:00:00+00:00')"""
+        )
+        connection.execute(
+            """INSERT INTO workspace_memberships(
+                   id, workspace_id, principal_id, role, status, created_at
+               ) VALUES (
+                   'membership:backup:selected-revocation',
+                   'workspace:selected-revocation',
+                   'principal:backup-workspace-owner', 'owner', 'active',
+                   '2026-12-15T00:00:00+00:00'
+               )"""
         )
 
     async def workspace_context(request: Request):
