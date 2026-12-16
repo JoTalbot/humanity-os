@@ -934,6 +934,11 @@ class KnowledgeStore:
                     raise ValueError(
                         f"Unsupported {table} schema; update the workspace export version"
                     )
+                # Authentication audit events are global identity records without a
+                # workspace owner. Never copy them into a collaborative workspace export.
+                if principal_id is not None and table == "auth_audit_events":
+                    exported[table] = []
+                    continue
                 if "workspace_id" in actual_columns and legacy_owner_only:
                     workspace_ids = {
                         row["workspace_id"]
@@ -1014,8 +1019,9 @@ class KnowledgeStore:
             "schema_version": "1.5.0",
             "exported_at": datetime.now(UTC).isoformat(),
             "data_policy": {
-                "included": "workspace domain records, document provenance, explicit memory lifecycle, immutable history, and security audit metadata",
+                "included": "workspace domain records, document provenance, explicit memory lifecycle, and immutable resource history",
                 "excluded": [
+                    "global authentication audit events that cannot be attributed to one workspace",
                     "owner password hashes",
                     "live session and CSRF token hashes",
                     "login throttling buckets",
