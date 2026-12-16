@@ -125,3 +125,76 @@ def test_private_knowledge_claims_are_author_only_and_cannot_be_related_by_admin
         workspace_id="workspace:local-owner",
         principal_id=admin_id,
     ) == []
+
+
+def test_claim_graph_operations_fail_closed_for_null_and_unknown_workspace_scopes(
+    tmp_path,
+):
+    database = tmp_path / "claim-graph-null-scope.sqlite3"
+    app = create_app(str(database))
+    client = TestClient(app)
+
+    private_claim_data = _create_claim(client, "Private claim for scope checks", "private")
+    public_claim_data = _create_claim(client, "Shared claim for scope checks")
+    private_claim = ClaimNode.model_validate(private_claim_data)
+    public_claim = ClaimNode.model_validate(public_claim_data)
+    graph = ClaimGraphStore(database)
+
+    # Omitted scope retains the documented owner-workspace compatibility default.
+    assert graph.get_claim(private_claim.id) is not None
+    assert private_claim.id in {item.id for item in graph.list_claims()}
+
+    assert graph.get_claim(
+        private_claim.id, workspace_id=None, principal_id="principal:local-owner"
+    ) is None
+    assert graph.list_claims(
+        workspace_id=None, principal_id="principal:local-owner"
+    ) == []
+    assert graph.list_relations(
+        workspace_id=None, principal_id="principal:local-owner"
+    ) == []
+
+    unknown_workspace = "workspace:does-not-exist"
+    assert graph.get_claim(
+        private_claim.id, workspace_id=unknown_workspace,
+        principal_id="principal:local-owner",
+    ) is None
+    assert graph.list_claims(
+        workspace_id=unknown_workspace, principal_id="principal:local-owner"
+    ) == []
+    assert graph.list_relations(
+        workspace_id=unknown_workspace, principal_id="principal:local-owner"
+    ) == []
+
+    relation = ClaimRelation(
+        source_claim_id=private_claim.id,
+        target_claim_id=public_claim.id,
+        relation="supports",
+        rationale="Scope checks must reject unscoped relation creation.",
+        actor="owner",
+    )
+    with pytest.raises(PermissionError, match="explicit workspace"):
+        graph.create_relation(
+            relation, workspace_id=None, actor_id="principal:local-owner"
+        )
+    with pytest.raises(ValueError, match="same workspace"):
+        graph.create_relation(
+            relation, workspace_id=unknown_workspace,
+            actor_id="principal:local-owner",
+        )
+
+    with pytest.raises(ValueError, match="same workspace"):
+        graph.create_claim(
+            private_claim, workspace_id=None, actor_id="principal:local-owner"
+        )
+    with pytest.raises(ValueError, match="same workspace"):
+        graph.create_claim(
+            private_claim, workspace_id=unknown_workspace,
+            actor_id="principal:local-owner",
+        )
+
+    with sqlite3.connect(database) as connection:
+        assert connection.execute(
+            "SELECT COUNT(*) FROM claim_relations WHERE id = ?",
+            (relation.id,),
+        ).fetchone()[0] == 0
