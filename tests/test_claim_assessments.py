@@ -324,14 +324,18 @@ def test_claim_assessment_api_hides_private_child_from_workspace_admin(tmp_path)
     admin_client = TestClient(admin_app)
     admin_client.cookies.set("humanity_session", admin_token)
 
-    # The parent claim is workspace-visible, but its private assessment is not.
+    # The complete non-owner API remains fail-closed until Issue #42 is
+    # accepted; neither the parent nor private child may be disclosed.
     visible_claim = admin_client.get(f"/v1/claims/{claim['id']}")
     hidden_history = admin_client.get(
         f"/v1/claims/{claim['id']}/assessments"
     )
-    assert visible_claim.status_code == 200
-    assert hidden_history.status_code == 200
-    assert hidden_history.json() == []
+    assert visible_claim.status_code == 403
+    assert hidden_history.status_code == 403
+    assert private_assessment.id not in visible_claim.text
+    assert private_assessment.id not in hidden_history.text
+    assert private_assessment.rationale not in visible_claim.text
+    assert private_assessment.rationale not in hidden_history.text
 
     owner_token, _ = owner_app.state.auth_store.create_session("principal:local-owner")
     owner_client.cookies.set("humanity_session", owner_token)
