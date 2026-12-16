@@ -1,15 +1,11 @@
 """Regression coverage for the complete workspace-protected HTTP route registry."""
 
-import importlib
 import sqlite3
 
 from fastapi.routing import APIRoute
 
-from humanity_os.app import create_app
+from humanity_os.app import _workspace_capability_for_request, create_app
 from humanity_os.schema import OWNER_WORKSPACE_ID
-
-
-app_module = importlib.import_module("humanity_os.app")
 
 
 _EXPECTED_ROUTES = {
@@ -102,7 +98,7 @@ def test_every_registered_workspace_route_has_an_explicit_capability(tmp_path):
 
     assert registered == set(_EXPECTED_ROUTES)
     assert {
-        route: app_module._workspace_capability_for_request(*route)
+        route: _workspace_capability_for_request(*route)
         for route in registered
     } == _EXPECTED_ROUTES
 
