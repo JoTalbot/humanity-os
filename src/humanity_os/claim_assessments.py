@@ -95,7 +95,7 @@ class ClaimAssessmentStore:
               AND ka.actor_kind = 'human' AND ka.actor_id = ?
         ))"""
         params.append(principal_id)
-        sql += " ORDER BY assessed_at DESC, id DESC LIMIT ?"
+        sql += " ORDER BY a.assessed_at DESC, a.id DESC LIMIT ?"
         params.append(limit)
         with self._connect() as connection:
             rows = connection.execute(sql, params).fetchall()
@@ -122,8 +122,8 @@ class ClaimAssessmentStore:
         params.append(principal_id)
         with self._connect() as connection:
             rows = connection.execute(
-                f"""SELECT payload FROM (
-                        SELECT a.payload, a.claim_id,
+                f"""SELECT assessment_payload AS payload FROM (
+                        SELECT a.payload AS assessment_payload, a.claim_id,
                                ROW_NUMBER() OVER (
                                    PARTITION BY a.claim_id
                                    ORDER BY a.assessed_at DESC, a.id DESC
