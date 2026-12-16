@@ -36,11 +36,13 @@ def private_document(tmp_path):
         workspace_id=OWNER_WORKSPACE_ID,
         actor_id=author_id,
     )
-    source = store.search(
-        "private source material",
+    source = store.get_source_chunk(
+        document["id"],
+        document["chunks"][0]["id"],
         workspace_id=OWNER_WORKSPACE_ID,
         principal_id=author_id,
-    )[0]
+    )
+    assert source is not None
     return store, document, source, author_id, admin_id
 
 
