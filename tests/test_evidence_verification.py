@@ -249,12 +249,23 @@ def test_evidence_assessment_api_hides_private_parent_from_workspace_owner(tmp_p
     assert assessment.id not in denied.text
     assert assessment.notes not in denied.text
 
+    # Non-owner API access remains globally fail-closed until Issue #42 is
+    # accepted, even for the private author. Verify the author's scoped store
+    # read directly, while the authenticated route remains unavailable.
+    author_assessments = app.state.evidence_assessment_store.list_for_knowledge(
+        record.id,
+        workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=author_id,
+    )
+    assert [item.id for item in author_assessments] == [assessment.id]
+
     author_token, _ = app.state.auth_store.create_session(author_id)
     author_client = TestClient(app)
     author_client.cookies.set("humanity_session", author_token)
-    allowed = author_client.get(
+    author_denied = author_client.get(
         "/v1/evidence-assessments",
         params={"knowledge_id": record.id},
     )
-    assert allowed.status_code == 200
-    assert [item["id"] for item in allowed.json()] == [assessment.id]
+    assert author_denied.status_code == 403
+    assert assessment.id not in author_denied.text
+    assert assessment.notes not in author_denied.text
