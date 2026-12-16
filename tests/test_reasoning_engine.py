@@ -704,7 +704,7 @@ def test_reasoning_omits_incoming_directed_relations_without_their_source_claim(
 
 
 
-def test_reasoning_run_reads_default_and_explicit_none_are_owner_workspace_scoped(tmp_path):
+def test_reasoning_run_reads_default_and_explicit_none_fail_closed(tmp_path, monkeypatch):
     database = tmp_path / "reasoning-workspace-scope.sqlite3"
     application = create_app(str(database))
     client = TestClient(application)
@@ -772,6 +772,11 @@ def test_reasoning_run_reads_default_and_explicit_none_are_owner_workspace_scope
         actor="owner",
     )
     assert application.state.reasoning_engine.get(owner_run.id).id == owner_run.id
+
+    def unexpected_database_access():
+        raise AssertionError("explicit null workspace scope must not access SQLite")
+
+    monkeypatch.setattr(application.state.reasoning_engine, "_connect", unexpected_database_access)
     assert application.state.reasoning_engine.get(
         owner_run.id, workspace_id=None
-    ).id == owner_run.id
+    ) is None
