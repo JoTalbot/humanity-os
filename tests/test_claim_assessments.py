@@ -187,3 +187,27 @@ def test_reasoning_comparison_rejects_duplicate_or_missing_roots_without_partial
     assert missing.status_code == 404
     runs = client.get("/v1/reasoning/runs/" + "missing")
     assert runs.status_code == 404
+
+
+def test_claim_assessment_reads_fail_closed_without_workspace_scope(tmp_path, monkeypatch):
+    from humanity_os.claim_assessments import ClaimAssessmentStore
+
+    database = tmp_path / "claim-assessment-explicit-scope.sqlite3"
+    client = TestClient(create_app(str(database)))
+    claim = _claim(client)
+    created = client.post(
+        f"/v1/claims/{claim['id']}/assessments",
+        json={"classification": "fact", "rationale": "Explicitly scoped record."},
+    )
+    assert created.status_code == 201
+
+    store = ClaimAssessmentStore(database)
+
+    def unexpected_database_access():
+        raise AssertionError("Unscoped assessment read must not open SQLite")
+
+    monkeypatch.setattr(store, "_connect", unexpected_database_access)
+    assert store.list_for_claim(claim["id"]) == []
+    assert store.list_for_claim(claim["id"], workspace_id=None) == []
+    assert store.latest_for_claims([claim["id"]]) == []
+    assert store.latest_for_claims([claim["id"]], workspace_id=None) == []
