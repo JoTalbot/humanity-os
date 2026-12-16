@@ -1,10 +1,9 @@
-"""Regression coverage for the complete workspace-protected HTTP route registry."""
+""""Regression coverage for the complete workspace-protected HTTP route registry."""
 
 import re
 import sqlite3
 
 from fastapi.routing import APIRoute
-
 from humanity_os import app as app_module
 from humanity_os.schema import OWNER_WORKSPACE_ID
 
@@ -113,7 +112,7 @@ def test_every_registered_workspace_route_has_an_explicit_capability(tmp_path):
 
 def test_non_owner_is_denied_before_every_workspace_route_handler_or_write(tmp_path):
     database = tmp_path / "workspace-route-denial.sqlite3"
-    app = create_app(str(database))
+    app = app_module.create_app(str(database))
     principal_id = "principal:route-registry-viewer"
     with sqlite3.connect(database) as connection:
         connection.execute(
