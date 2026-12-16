@@ -709,3 +709,72 @@ def test_private_knowledge_hides_all_historical_revisions_even_after_deletion(tm
     assert len(store.list_revisions(
         record.id, workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID
     )) == 3
+
+
+
+def test_every_role_matches_the_declared_capability_matrix_and_reviewer_grants(tmp_path):
+    from humanity_os.workspaces import ALL_CAPABILITIES, REVIEW_CAPABILITIES, ROLE_CAPABILITIES
+
+    database = tmp_path / "complete-role-capability-matrix.sqlite3"
+    create_app(str(database))
+    roles = ("owner", "admin", "editor", "reviewer", "viewer")
+    for role in roles:
+        if role != "owner":
+            _add_member(database, f"principal:{role}", role)
+    authorizer = WorkspaceAuthorizer(database)
+
+    for role in roles:
+        principal_id = OWNER_PRINCIPAL_ID if role == "owner" else f"principal:{role}"
+        for capability in ALL_CAPABILITIES:
+            expected = capability in ROLE_CAPABILITIES[role]
+            if role == "reviewer" and capability in REVIEW_CAPABILITIES:
+                with pytest.raises(WorkspaceAccessDenied):
+                    authorizer.require_capability(
+                        principal_id, OWNER_WORKSPACE_ID, capability
+                    )
+                authorizer.grant_reviewer_capability(
+                    OWNER_WORKSPACE_ID, principal_id, capability, OWNER_PRINCIPAL_ID
+                )
+                expected = True
+
+            if expected:
+                assert authorizer.require_capability(
+                    principal_id, OWNER_WORKSPACE_ID, capability
+                ).role == role
+            else:
+                with pytest.raises(WorkspaceAccessDenied):
+                    authorizer.require_capability(
+                        principal_id, OWNER_WORKSPACE_ID, capability
+                    )
+
+
+@pytest.mark.parametrize("membership_status", ["suspended", "revoked"])
+def test_non_active_membership_denies_every_role(membership_status, tmp_path):
+    database = tmp_path / f"membership-{membership_status}.sqlite3"
+    create_app(str(database))
+    _add_member(database, "principal:status-check", "editor")
+    authorizer = WorkspaceAuthorizer(database)
+
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            "UPDATE workspace_memberships SET status = ? WHERE principal_id = ?",
+            (membership_status, "principal:status-check"),
+        )
+
+    with pytest.raises(WorkspaceAccessDenied, match="No active membership"):
+        authorizer.resolve_workspace("principal:status-check")
+
+
+def test_inactive_principal_is_denied_even_with_active_owner_membership(tmp_path):
+    database = tmp_path / "inactive-principal.sqlite3"
+    create_app(str(database))
+    authorizer = WorkspaceAuthorizer(database)
+
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            "UPDATE principals SET status = 'inactive' WHERE id = ?",
+            (OWNER_PRINCIPAL_ID,),
+        )
+
+    with pytest.raises(WorkspaceAccessDenied, match="missing or inactive"):
+        authorizer.resolve_workspace(OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID)
