@@ -683,7 +683,7 @@ def test_workspace_export_filters_private_document_memory_and_agent_resource_tre
     private_memory = MemoryStore(database).approve(
         proposal["id"],
         workspace_id="workspace:local-owner",
-        actor_id="principal:owner",
+        actor_id="principal:local-owner",
     )
     run_id = AgentRuntimeStore(database).start_run(
         "researcher",
