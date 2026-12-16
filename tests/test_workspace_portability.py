@@ -590,3 +590,23 @@ def test_workspace_export_excludes_other_members_personal_private_records(tmp_pa
         for row in tables["knowledge_revisions"]
     }
     assert f"{other_private.id}:1" not in exported_revision_ids
+
+
+def test_workspace_export_excludes_global_authentication_audit_events(tmp_path):
+    database = tmp_path / "global-auth-audit.sqlite3"
+    app = create_app(str(database), allow_unauthenticated_local=True)
+    client = TestClient(app, client=("127.0.0.1", 50000))
+
+    from humanity_os.auth import AuthStore
+
+    AuthStore(database).record_audit_event(
+        "workspace_export_probe", "global-authentication-subject"
+    )
+
+    response = client.get("/v1/workspace/export")
+    assert response.status_code == 200
+    assert response.json()["tables"]["auth_audit_events"] == []
+    assert (
+        "global authentication audit events that cannot be attributed to one workspace"
+        in response.json()["data_policy"]["excluded"]
+    )
