@@ -409,7 +409,10 @@ def test_answer_route_scopes_retrieval_and_citation_verification_to_selected_wor
     owner_workspace_replay = client.post(
         "/v1/answers",
         json=payload,
-        headers={"X-Humanity-Workspace": OWNER_WORKSPACE_ID},
+        headers={
+            "X-Humanity-Workspace": OWNER_WORKSPACE_ID,
+            "X-CSRF-Token": owner_csrf,
+        },
     )
     assert owner_workspace_replay.status_code == 404
 
