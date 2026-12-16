@@ -83,6 +83,8 @@ class EvidenceAssessmentStore:
     ) -> list[EvidenceAssessment]:
         if not 1 <= limit <= 100:
             raise ValueError("Assessment limit must be between 1 and 100")
+        if workspace_id is None:
+            return []
         sql = """SELECT payload FROM evidence_assessments
                    WHERE knowledge_id = ?"""
         params: list[object] = [knowledge_id]
@@ -108,6 +110,8 @@ class EvidenceAssessmentStore:
         """Return the latest assessment event per source/evidence pair."""
         if not 1 <= limit <= 500:
             raise ValueError("Assessment limit must be between 1 and 500")
+        if workspace_id is None:
+            return []
         scope = ""
         params: list[object] = [knowledge_id]
         if workspace_id is not None:
