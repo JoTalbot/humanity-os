@@ -1125,6 +1125,11 @@ class KnowledgeStore:
             ]}
         if any(not isinstance(tables[name], list) for name in table_names):
             raise ValueError("Every exported table must contain a list of rows")
+        # Authentication audit events are local identity history, not portable
+        # workspace data. Drop them even from legacy bundles that predate the
+        # scoped-export policy; importing another installation's auth log would
+        # contaminate the destination's security history.
+        tables = {**tables, "auth_audit_events": []}
 
         # Validate document domain invariants independently of the outer export digest.
         document_rows = {row.get("id"): row for row in tables["documents"] if isinstance(row, dict)}
