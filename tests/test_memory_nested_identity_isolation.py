@@ -7,6 +7,7 @@ from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID
 
 
 def test_memory_event_cannot_join_parent_and_child_from_different_workspaces(tmp_path):
+    """Event scope must agree with every referenced proposal and memory parent."""
     database = tmp_path / "memory-nested-isolation.sqlite3"
     app = create_app(str(database))
     memory = app.state.memory_store
