@@ -709,7 +709,6 @@ def test_workspace_export_filters_private_document_memory_and_agent_resource_tre
     assert not any(row["run_id"] == run_id for row in exported["agent_events"])
 
 
-
 def test_workspace_export_does_not_treat_empty_workspace_id_as_owner_default(tmp_path):
     from humanity_os.schema import OWNER_PRINCIPAL_ID
 
