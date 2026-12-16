@@ -265,13 +265,6 @@ def test_claim_graph_reads_and_relations_are_isolated_by_workspace(tmp_path):
     graph.create_claim(local_claim, workspace_id=local_workspace, actor_id=None)
     graph.create_claim(foreign_claim, workspace_id=foreign_workspace, actor_id=None)
 
-    foreign_relation = ClaimRelation(
-        source_claim_id=foreign_claim.id,
-        target_claim_id=foreign_claim.id + "-other",
-        relation="supports",
-        rationale="Foreign-workspace relation.",
-        actor="system",
-    )
     # Create a second foreign claim so the relation has valid same-workspace endpoints.
     second_foreign_claim = ClaimNode(
         knowledge_id=foreign_record.id, statement="Second foreign claim.", actor="system"
@@ -279,8 +272,12 @@ def test_claim_graph_reads_and_relations_are_isolated_by_workspace(tmp_path):
     graph.create_claim(
         second_foreign_claim, workspace_id=foreign_workspace, actor_id=None
     )
-    foreign_relation = foreign_relation.model_copy(
-        update={"target_claim_id": second_foreign_claim.id}
+    foreign_relation = ClaimRelation(
+        source_claim_id=foreign_claim.id,
+        target_claim_id=second_foreign_claim.id,
+        relation="supports",
+        rationale="Foreign-workspace relation.",
+        actor="system",
     )
     graph.create_relation(
         foreign_relation, workspace_id=foreign_workspace, actor_id=None
