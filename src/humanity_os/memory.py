@@ -149,6 +149,8 @@ class MemoryStore:
         that caller's transaction. Agent Runtime uses this to fence writes
         inside the run's live-lease transaction.
         """
+        if workspace_id is None:
+            raise LookupError("Workspace scope is required")
         if not actor.strip() or len(actor) > 128:
             raise ValueError("Memory proposal actor must contain 1-128 characters")
         # Agent-originated proposals are system/service work, not human owner actions.
@@ -451,6 +453,8 @@ class MemoryStore:
         actor_id: str | None = OWNER_PRINCIPAL_ID,
         principal_id: str | None = OWNER_PRINCIPAL_ID,
     ) -> dict:
+        if workspace_id is None:
+            raise LookupError("Memory proposal was not found")
         approved_at = datetime.now(UTC).isoformat()
         with self._connect() as connection:
             proposal_sql = "SELECT * FROM memory_proposals WHERE id = ? AND workspace_id = ?"
@@ -529,6 +533,8 @@ class MemoryStore:
         actor_id: str | None = OWNER_PRINCIPAL_ID,
         principal_id: str | None = OWNER_PRINCIPAL_ID,
     ) -> dict:
+        if workspace_id is None:
+            raise LookupError("Memory proposal was not found")
         rejected_at = datetime.now(UTC).isoformat()
         with self._connect() as connection:
             proposal_sql = "SELECT status FROM memory_proposals WHERE id = ? AND workspace_id = ?"
@@ -649,6 +655,8 @@ class MemoryStore:
         actor_id: str = OWNER_PRINCIPAL_ID,
         principal_id: str | None = OWNER_PRINCIPAL_ID,
     ) -> dict | None:
+        if workspace_id is None:
+            return None
         occurred_at = datetime.now(UTC).isoformat()
         target = "archived" if archived else "active"
         with self._connect() as connection:
