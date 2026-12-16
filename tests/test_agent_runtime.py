@@ -1177,6 +1177,7 @@ def test_agent_recovery_explicit_null_scope_is_a_noop(
     monkeypatch.setattr(store, "_connect", unexpected_database_access)
     assert store.recover_expired_runs(workspace_id=None) == 0
 
+
 @pytest.mark.parametrize(
     ("tool_name", "arguments", "result_path"),
     [
