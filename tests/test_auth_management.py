@@ -1,10 +1,12 @@
 import sqlite3
 
+import pytest
 from fastapi.testclient import TestClient
 
 from humanity_os.app import create_app
 from humanity_os.auth import AuthStore
-from humanity_os.schema import OWNER_PRINCIPAL_ID
+from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID
+from humanity_os.workspaces import WorkspaceAccessDenied, WorkspaceAuthorizer
 
 CURRENT_PASSWORD = "correct horse battery staple"
 NEW_PASSWORD = "another secure password"
@@ -461,17 +463,23 @@ def test_revoking_other_sessions_does_not_revoke_another_principals_sessions(tmp
     assert auth.validate_session(owner_other) is False
     assert auth.validate_session(peer_token) is True
 
-def test_issued_sessions_are_invalidated_when_principal_is_suspended_or_revoked(tmp_path):
+def test_sessions_reject_suspended_principals_and_revoked_memberships(tmp_path):
     database = tmp_path / "session-principal-status.sqlite3"
     auth = AuthStore(database)
     now = "2026-12-15T00:00:00+00:00"
-    principals = ("principal:suspended-session", "principal:revoked-session")
+    principals = ("principal:suspended-session", "principal:revoked-membership-session")
     with sqlite3.connect(database) as connection:
-        for principal_id in principals:
+        for index, principal_id in enumerate(principals):
             connection.execute(
                 """INSERT INTO principals(id, kind, display_name, status, created_at)
                    VALUES (?, 'human', ?, 'active', ?)""",
                 (principal_id, principal_id, now),
+            )
+            connection.execute(
+                """INSERT INTO workspace_memberships(
+                       id, workspace_id, principal_id, role, status, created_at
+                   ) VALUES (?, ?, ?, 'editor', 'active', ?)""",
+                (f"membership:session-status:{index}", OWNER_WORKSPACE_ID, principal_id, now),
             )
 
     sessions = {
@@ -485,13 +493,22 @@ def test_issued_sessions_are_invalidated_when_principal_is_suspended_or_revoked(
             (principals[0],),
         )
         connection.execute(
-            "UPDATE principals SET status = 'revoked' WHERE id = ?",
-            (principals[1],),
+            """UPDATE workspace_memberships SET status = 'revoked'
+               WHERE principal_id = ? AND workspace_id = ?""",
+            (principals[1], OWNER_WORKSPACE_ID),
         )
 
-    for principal_id, token in sessions.items():
-        assert auth.resolve_session_principal(token) is None
-        assert auth.validate_session(token) is False
+    suspended_token = sessions[principals[0]]
+    assert auth.resolve_session_principal(suspended_token) is None
+    assert auth.validate_session(suspended_token) is False
+
+    # Membership revocation is distinct from principal suspension: the
+    # credential remains valid, but no workspace can be resolved for it.
+    revoked_membership_token = sessions[principals[1]]
+    assert auth.resolve_session_principal(revoked_membership_token) == principals[1]
+    assert auth.validate_session(revoked_membership_token) is True
+    with pytest.raises(WorkspaceAccessDenied):
+        WorkspaceAuthorizer(database).resolve_workspace(principals[1])
 
 
 def test_issued_session_rechecks_membership_when_switching_workspaces(tmp_path):
