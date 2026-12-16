@@ -719,3 +719,18 @@ def test_agent_document_tools_always_pass_selected_workspace(tmp_path):
         "search": "workspace:isolated",
         "context": "workspace:isolated",
     }
+
+    runs = runtime.store.list_runs(workspace_id="workspace:isolated")
+    assert len(runs) == 2
+    with sqlite3.connect(tmp_path / "workspace.sqlite3") as connection:
+        authorship = connection.execute(
+            """SELECT resource_type, actor_kind, actor_id
+               FROM resource_authorship
+               WHERE workspace_id = ?
+                 AND resource_type IN ('agent_runs', 'agent_events')
+               ORDER BY resource_type, resource_id""",
+            ("workspace:isolated",),
+        ).fetchall()
+    assert len([row for row in authorship if row[0] == "agent_runs"]) == 2
+    assert len([row for row in authorship if row[0] == "agent_events"]) == 4
+    assert all(row[1:] == ("human", "principal:member") for row in authorship)
