@@ -532,3 +532,61 @@ def test_authenticated_owner_journey_covers_workspace_and_portability(tmp_path):
 
     assert client.post("/auth/logout", headers=headers).status_code == 204
     assert client.get("/v1/knowledge").status_code == 401
+
+
+
+def test_workspace_export_excludes_other_members_personal_private_records(tmp_path):
+    database = tmp_path / "private-export.sqlite3"
+    app = create_app(str(database), allow_unauthenticated_local=True)
+    client = TestClient(app, client=("127.0.0.1", 50000))
+    owner_private = client.post(
+        "/v1/knowledge",
+        json={"kind": "observation", "title": "Owner private", "content": "Owner secret"},
+    ).json()
+
+    other_principal = "principal:workspace-member"
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO principals(id, kind, display_name, status, created_at)
+               VALUES (?, 'human', 'Workspace member', 'active', ?)""",
+            (other_principal, "2026-12-16T00:00:00+00:00"),
+        )
+        connection.execute(
+            """INSERT INTO workspace_memberships(
+                   id, workspace_id, principal_id, role, status, created_at
+               ) VALUES (?, ?, ?, 'editor', 'active', ?)""",
+            (
+                "membership:workspace-member",
+                "workspace:local-owner",
+                other_principal,
+                "2026-12-16T00:00:00+00:00",
+            ),
+        )
+
+    store = KnowledgeStore(database)
+    other_private = KnowledgeRecord(
+        kind="observation", title="Other private", content="Do not export this"
+    )
+    other_shared = KnowledgeRecord(
+        kind="observation", title="Other shared", content="Shared workspace material",
+        visibility="shared",
+    )
+    store.create(
+        other_private, workspace_id="workspace:local-owner", actor_id=other_principal
+    )
+    store.create(
+        other_shared, workspace_id="workspace:local-owner", actor_id=other_principal
+    )
+
+    response = client.get("/v1/workspace/export")
+    assert response.status_code == 200
+    tables = response.json()["tables"]
+    exported_ids = {row["id"] for row in tables["knowledge"]}
+    assert owner_private["id"] in exported_ids
+    assert other_shared.id in exported_ids
+    assert other_private.id not in exported_ids
+    exported_revision_ids = {
+        f"{row['record_id']}:{row['revision']}"
+        for row in tables["knowledge_revisions"]
+    }
+    assert f"{other_private.id}:1" not in exported_revision_ids
