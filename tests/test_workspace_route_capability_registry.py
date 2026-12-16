@@ -143,4 +143,3 @@ def test_non_owner_is_denied_before_every_workspace_route_handler_or_write(tmp_p
         assert response.status_code == 403, (method, route_path, response.text)
 
     assert _table_counts(database) == before
-}
