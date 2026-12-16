@@ -5,7 +5,7 @@ import sqlite3
 
 from fastapi.routing import APIRoute
 
-from humanity_os.app import _workspace_capability_for_request, create_app
+from humanity_os.app import create_app, _workspace_capability_for_request
 from humanity_os.schema import OWNER_WORKSPACE_ID
 
 
