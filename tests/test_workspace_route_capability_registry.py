@@ -1,12 +1,15 @@
 """Regression coverage for the complete workspace-protected HTTP route registry."""
 
+import importlib
 import sqlite3
 
 from fastapi.routing import APIRoute
 
-from humanity_os import app as app_module
 from humanity_os.app import create_app
 from humanity_os.schema import OWNER_WORKSPACE_ID
+
+
+app_module = importlib.import_module("humanity_os.app")
 
 
 _EXPECTED_ROUTES = {
