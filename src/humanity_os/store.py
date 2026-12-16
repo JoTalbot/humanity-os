@@ -1110,7 +1110,11 @@ class KnowledgeStore:
                         # Principal IDs are local identity references. A portable
                         # export must not disclose them or imply that a source
                         # actor maps to an identity in the destination workspace.
-                        **({"principal_id": None} if table == "auth_audit_events" else {}),
+                        **(
+                            {"principal_id": None, "subject": None}
+                            if table == "auth_audit_events"
+                            else {}
+                        ),
                     }
                     for row in rows
                 ]
@@ -1590,7 +1594,7 @@ class KnowledgeStore:
                             # Portable archives cannot prove that a source principal
                             # is the same human as any destination principal. Keep the
                             # event, but discard the non-portable identity reference.
-                            row = {**row, "principal_id": None}
+                            row = {**row, "principal_id": None, "subject": None}
                         if set(row) != set(columns):
                             raise ValueError(f"Invalid row shape in workspace table: {table}")
                         values = tuple(row[column] for column in columns)
