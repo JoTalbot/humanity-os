@@ -98,7 +98,7 @@ class EvidenceAssessmentStore:
               AND ka.actor_kind = 'human' AND ka.actor_id = ?
         ))"""
         params.append(principal_id)
-        sql += " ORDER BY assessed_at DESC, id DESC LIMIT ?"
+        sql += " ORDER BY e.assessed_at DESC, e.id DESC LIMIT ?"
         params.append(limit)
         with self._connect() as connection:
             rows = connection.execute(sql, params).fetchall()
@@ -133,8 +133,8 @@ class EvidenceAssessmentStore:
         params.append(limit)
         with self._connect() as connection:
             rows = connection.execute(
-                f"""SELECT payload FROM (
-                       SELECT e.payload, e.assessed_at,
+                f"""SELECT e_payload AS payload FROM (
+                       SELECT e.payload AS e_payload, e.assessed_at,
                               ROW_NUMBER() OVER (
                                   PARTITION BY e.source_id,
                                       COALESCE(json_extract(e.payload, '$.evidence_id'), '')
