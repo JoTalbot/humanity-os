@@ -1276,7 +1276,8 @@ def create_app(
     @app.get("/v1/workspace/export")
     def export_workspace(request: Request) -> JSONResponse:
         document = store.export_workspace(
-            workspace_id=request.state.workspace_id or OWNER_WORKSPACE_ID
+            workspace_id=request.state.workspace_id or OWNER_WORKSPACE_ID,
+            principal_id=request.state.principal_id or OWNER_PRINCIPAL_ID,
         )
         return JSONResponse(
             content=document,
