@@ -316,9 +316,9 @@ class DocumentStore:
     def get_source_file(
         self, document_id: str, *, workspace_id: str | None = None,
     ) -> dict | None:
+        """Return verified original binary bytes for one PDF/DOCX document."""
         if workspace_id is None:
             return None
-        """Return verified original binary bytes for one PDF/DOCX document."""
         sql = """SELECT d.filename, s.media_type, s.source_sha256, s.source_bytes_base64
                  FROM documents d JOIN document_sources s
                    ON s.document_id = d.id AND s.workspace_id = d.workspace_id
@@ -355,9 +355,9 @@ class DocumentStore:
         actor_id: str | None = OWNER_PRINCIPAL_ID,
         actor_kind: str = "human",
     ) -> bool:
+        """Delete one document and detach only provenance in its own workspace."""
         if workspace_id is None:
             return False
-        """Delete one document and detach only provenance in its own workspace."""
         if actor not in {"owner", "system"}:
             raise ValueError("Document deletion actor must be owner or system")
         with self._connect() as connection:
@@ -517,9 +517,9 @@ class DocumentStore:
     def get_source_chunk(
         self, document_id: str, chunk_id: str, *, workspace_id: str | None = None,
     ) -> dict | None:
+        """Fetch full current provenance for one exact stored source chunk."""
         if workspace_id is None:
             return None
-        """Fetch full current provenance for one exact stored source chunk."""
         sql = """SELECT d.id AS document_id, d.filename, d.media_type,
                         d.content_hash AS document_hash, c.id AS chunk_id, c.ordinal,
                         c.start_offset, c.end_offset, c.content_hash AS chunk_hash,
@@ -546,9 +546,9 @@ class DocumentStore:
     def verify_source(
         self, source: dict, *, workspace_id: str | None = None
     ) -> bool:
+        """Verify a context source against the current stored document and chunk."""
         if workspace_id is None:
             return False
-        """Verify a context source against the current stored document and chunk."""
         sql = """SELECT d.id AS document_id, d.filename, d.media_type,
                           d.content_hash AS document_hash, d.content AS document_content,
                           c.id AS chunk_id, c.ordinal, c.start_offset, c.end_offset,
