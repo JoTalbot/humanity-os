@@ -4,8 +4,6 @@ import sqlite3
 from datetime import UTC, datetime
 
 import pytest
-from fastapi.testclient import TestClient
-
 from humanity_os.app import create_app
 from humanity_os.memory import MemoryStore
 from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID
@@ -15,10 +13,7 @@ from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID
 def memory_with_private_author(tmp_path):
     database = tmp_path / "private-memory.sqlite3"
     # Initialize all domain tables and the resource-authorship migrations.
-    TestClient(
-        create_app(str(database), allow_unauthenticated_local=True),
-        client=("127.0.0.1", 50000),
-    )
+    create_app(str(database), allow_unauthenticated_local=True)
 
     author_id = "principal:private-author"
     admin_id = "principal:workspace-admin"
