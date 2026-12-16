@@ -549,10 +549,12 @@ class KnowledgeStore:
         self, record: KnowledgeRecord, change_reason: str = "updated via API",
         actor: str = "system",
         *,
-        workspace_id: str | None = None,
+        workspace_id: str | None = OWNER_WORKSPACE_ID,
         actor_id: str | None = OWNER_PRINCIPAL_ID,
         principal_id: str | None = None,
     ) -> KnowledgeRecord | None:
+        if workspace_id is None:
+            return None
         if actor not in {"owner", "system"}:
             raise ValueError("Revision actor must be owner or system")
         reason = change_reason.strip()
@@ -637,11 +639,13 @@ class KnowledgeStore:
 
     def list_revisions(
         self, record_id: str, limit: int = 100, *,
-        workspace_id: str | None = None,
+        workspace_id: str | None = OWNER_WORKSPACE_ID,
         principal_id: str | None = None,
     ) -> list[KnowledgeRevision]:
         if not 1 <= limit <= 100:
             raise ValueError("Revision limit must be between 1 and 100")
+        if workspace_id is None:
+            return []
         sql = """SELECT r.payload FROM knowledge_revisions r
                   LEFT JOIN knowledge k ON k.id = r.record_id
                   WHERE r.record_id = ?"""
@@ -695,9 +699,11 @@ class KnowledgeStore:
         return [KnowledgeRevision.model_validate_json(row["payload"]) for row in rows]
 
     def delete(
-        self, record_id: str, *, workspace_id: str | None = None,
+        self, record_id: str, *, workspace_id: str | None = OWNER_WORKSPACE_ID,
         principal_id: str | None = None,
     ) -> bool:
+        if workspace_id is None:
+            return False
         with self._connect() as connection:
             connection.execute("BEGIN IMMEDIATE")
             clauses = ["id = ?"]
