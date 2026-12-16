@@ -637,7 +637,9 @@ def test_workspace_import_discards_global_authentication_audit_history(tmp_path)
     assert AuthStore(target_db).list_audit_events() == []
 
 
-def test_workspace_export_filters_private_document_memory_and_agent_resource_trees(tmp_path, monkeypatch):
+def test_workspace_export_filters_private_document_memory_and_agent_resource_trees(
+    tmp_path, monkeypatch
+):
     from humanity_os import documents as documents_module
     from humanity_os.agent_runtime import AgentRuntimeStore
     from humanity_os.document_parsers import PARSER_VERSION, ParsedDocument
