@@ -730,6 +730,5 @@ def test_document_store_operations_fail_closed_without_workspace_scope(tmp_path)
         store.create_binary("unscoped.pdf", b"%PDF-1.7", "application/pdf", workspace_id=None)
 
     assert store.get(document["id"], workspace_id="workspace:private") is not None
-    assert store.list(workspace_id="workspace:private") == [
-        {key: value for key, value in store.list(workspace_id="workspace:private")[0].items()}
-    ]
+    assert len(store.list(workspace_id="workspace:private")) == 1
+    assert store.get(document["id"]) is not None
