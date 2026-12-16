@@ -4,7 +4,8 @@ import pytest
 from fastapi.testclient import TestClient as _TestClient
 
 from humanity_os.app import create_app as _create_app
-from humanity_os.models import KnowledgeSource
+from humanity_os.models import EvidenceAssessment, KnowledgeRecord, KnowledgeSource
+from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID
 from humanity_os.store import KnowledgeStore
 
 
@@ -180,3 +181,91 @@ def test_restore_initializes_evidence_schema_from_legacy_backup(tmp_path):
             "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'evidence_assessments'"
         ).fetchone()
     assert table is not None
+
+
+
+def test_evidence_assessment_api_hides_private_parent_from_workspace_owner(tmp_path):
+    database = tmp_path / "private-evidence-assessment-api.sqlite3"
+    app = _create_app(str(database))
+    author_id = "principal:private-evidence-api-author"
+
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO principals(id, kind, display_name, status, created_at)
+               VALUES (?, 'human', 'Private Evidence Author', 'active',
+                       '2026-12-16T00:00:00+00:00')""",
+            (author_id,),
+        )
+        connection.execute(
+            """INSERT INTO workspace_memberships(
+                   id, workspace_id, principal_id, role, status, created_at
+               ) VALUES (?, ?, ?, 'editor', 'active',
+                         '2026-12-16T00:00:00+00:00')""",
+            ("membership:private-evidence-api-author", OWNER_WORKSPACE_ID, author_id),
+        )
+
+    record = KnowledgeRecord(
+        kind="claim",
+        title="Private evidence-backed proposition",
+        content="The source and its assessment belong to one author.",
+        visibility="private",
+        sources=[
+            KnowledgeSource(
+                id="private-source",
+                uri="https://example.org/private-evidence",
+                title="Private evidence source",
+            )
+        ],
+    )
+    app.state.knowledge_store.create(
+        record,
+        workspace_id=OWNER_WORKSPACE_ID,
+        actor_id=author_id,
+        actor_kind="human",
+    )
+    assessment = EvidenceAssessment(
+        knowledge_id=record.id,
+        source_id="private-source",
+        stance="supports",
+        status="assessed",
+        method="manual",
+        notes="Private author assessment.",
+        actor="owner",
+    )
+    app.state.evidence_assessment_store.create(
+        assessment,
+        workspace_id=OWNER_WORKSPACE_ID,
+        actor_id=author_id,
+    )
+
+    owner_token, _ = app.state.auth_store.create_session(OWNER_PRINCIPAL_ID)
+    owner_client = TestClient(app)
+    owner_client.cookies.set("humanity_session", owner_token)
+    denied = owner_client.get(
+        "/v1/evidence-assessments",
+        params={"knowledge_id": record.id},
+    )
+    assert denied.status_code == 404
+    assert assessment.id not in denied.text
+    assert assessment.notes not in denied.text
+
+    # Non-owner API access remains globally fail-closed until Issue #42 is
+    # accepted, even for the private author. Verify the author's scoped store
+    # read directly, while the authenticated route remains unavailable.
+    author_assessments = app.state.evidence_assessment_store.list_for_knowledge(
+        record.id,
+        workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=author_id,
+    )
+    assert [item.id for item in author_assessments] == [assessment.id]
+
+    author_token, _ = app.state.auth_store.create_session(author_id)
+    author_client = TestClient(app)
+    author_client.cookies.set("humanity_session", author_token)
+    author_denied = author_client.get(
+        "/v1/evidence-assessments",
+        params={"knowledge_id": record.id},
+    )
+    assert author_denied.status_code == 403
+    assert assessment.id not in author_denied.text
+    assert assessment.notes not in author_denied.text
