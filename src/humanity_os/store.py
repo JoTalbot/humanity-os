@@ -881,7 +881,7 @@ class KnowledgeStore:
         Omitting ``workspace_id`` preserves the legacy owner-only export guard;
         authenticated callers pass their resolved workspace explicitly.
         """
-        selected_workspace = workspace_id or OWNER_WORKSPACE_ID
+        selected_workspace = OWNER_WORKSPACE_ID if workspace_id is None else workspace_id
         legacy_owner_only = workspace_id is None
         table_columns = {
             "knowledge": ("id", "visibility", "created_at", "payload"),
