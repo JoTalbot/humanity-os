@@ -767,7 +767,7 @@ def test_knowledge_store_reads_fail_closed_without_workspace_scope(tmp_path, mon
     created = client.post(
         "/v1/knowledge",
         json={
-            "kind": "fact",
+            "kind": "observation",
             "title": "Scoped knowledge",
             "content": "This record belongs to the owner workspace.",
             "sources": [],
