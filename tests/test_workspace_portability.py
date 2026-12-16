@@ -1025,7 +1025,7 @@ def test_portable_import_rejects_boolean_document_and_chunk_integers_before_repl
 
 
 
-def test_portable_audit_principal_is_rebound_to_local_owner_on_import(tmp_path):
+def test_portable_audit_principal_and_subject_are_redacted(tmp_path):
     from humanity_os.auth import AuthStore
     from humanity_os.schema import OWNER_PRINCIPAL_ID
 
@@ -1034,13 +1034,15 @@ def test_portable_audit_principal_is_rebound_to_local_owner_on_import(tmp_path):
     source_auth = AuthStore(source_db)
     source_auth.record_audit_event(
         "principal_scoped_action",
-        "source actor",
+        "principal:source-only",
         principal_id="principal:source-only",
     )
 
     exported = KnowledgeStore(source_db).export_workspace()
     assert exported["schema_version"] == "1.6.0"
-    assert exported["tables"]["auth_audit_events"][0]["principal_id"] == "principal:source-only"
+    assert exported["tables"]["auth_audit_events"][0]["principal_id"] is None
+    assert exported["tables"]["auth_audit_events"][0]["subject"] is None
+    assert "principal:source-only" not in json.dumps(exported)
 
     export_path = tmp_path / "audit-principal-export.json"
     export_path.write_text(json.dumps(exported), encoding="utf-8")
@@ -1055,4 +1057,6 @@ def test_portable_audit_principal_is_rebound_to_local_owner_on_import(tmp_path):
         event for event in imported_events
         if event["event_type"] == "principal_scoped_action"
     )
-    assert imported["principal_id"] == OWNER_PRINCIPAL_ID
+    assert imported["principal_id"] is None
+    assert imported["subject"] is None
+    assert imported["principal_id"] != OWNER_PRINCIPAL_ID
