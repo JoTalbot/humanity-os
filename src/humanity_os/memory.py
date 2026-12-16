@@ -442,7 +442,7 @@ class MemoryStore:
             clauses.append("workspace_id = ?")
             params.append(workspace_id)
         if cursor:
-            updated_at, record_id = self._decode_cursor(cursor)
+            updated_at, record_id = self._decode_cursor(cursor, workspace_id)
             clauses.append("(updated_at < ? OR (updated_at = ? AND id < ?))")
             params.extend((updated_at, updated_at, record_id))
         sql = "SELECT * FROM memory_items"
