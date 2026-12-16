@@ -707,3 +707,24 @@ def test_workspace_export_filters_private_document_memory_and_agent_resource_tre
     )
     assert run_id not in {row["id"] for row in exported["agent_runs"]}
     assert not any(row["run_id"] == run_id for row in exported["agent_events"])
+
+
+
+def test_workspace_export_does_not_treat_empty_workspace_id_as_owner_default(tmp_path):
+    from humanity_os.schema import OWNER_PRINCIPAL_ID
+
+    database = tmp_path / "empty-workspace-export.sqlite3"
+    app = create_app(str(database), allow_unauthenticated_local=True)
+    client = TestClient(app, client=("127.0.0.1", 50000))
+    created = client.post(
+        "/v1/knowledge",
+        json={"kind": "observation", "title": "Owner record", "content": "Must not leak"},
+    )
+    assert created.status_code == 201
+
+    exported = KnowledgeStore(database).export_workspace(
+        "", principal_id=OWNER_PRINCIPAL_ID
+    )["tables"]
+
+    assert exported["knowledge"] == []
+    assert exported["knowledge_revisions"] == []
