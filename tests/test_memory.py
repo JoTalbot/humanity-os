@@ -15,6 +15,7 @@ from humanity_os.store import KnowledgeStore
 
 def test_proposal_is_not_memory_until_explicit_approval(tmp_path):
     database = tmp_path / "workspace.sqlite3"
+    create_app(str(database))
     store = MemoryStore(database)
     proposal = store.create_proposal(
         title="Preferred language",
@@ -39,7 +40,9 @@ def test_proposal_is_not_memory_until_explicit_approval(tmp_path):
 
 
 def test_proposal_rejection_never_creates_memory(tmp_path):
-    store = MemoryStore(tmp_path / "workspace.sqlite3")
+    database = tmp_path / "workspace.sqlite3"
+    create_app(str(database))
+    store = MemoryStore(database)
     proposal = store.create_proposal(
         title="Maybe",
         content="A proposed memory.",
@@ -89,7 +92,9 @@ def test_memory_source_must_resolve_to_exact_document_chunk(tmp_path):
 
 
 def test_memory_archive_restore_is_explicit_and_audited(tmp_path):
-    store = MemoryStore(tmp_path / "workspace.sqlite3")
+    database = tmp_path / "workspace.sqlite3"
+    create_app(str(database))
+    store = MemoryStore(database)
     proposal = store.create_proposal(
         title="Archive lifecycle",
         content="This memory can be archived and restored.",
@@ -241,6 +246,7 @@ def test_memory_import_rejects_domain_tampering_even_with_recomputed_digest(tmp_
 
 def test_memory_events_are_append_only(tmp_path):
     database = tmp_path / "workspace.sqlite3"
+    create_app(str(database))
     store = MemoryStore(database)
     proposal = store.create_proposal(
         title="Immutable event",
