@@ -90,6 +90,66 @@ from humanity_os.workspaces import (
 SESSION_COOKIE = "humanity_session"
 SESSION_MAX_AGE = 12 * 60 * 60
 
+V1_ROUTE_CAPABILITIES = {
+    ("POST", "/v1/answers/validate"): "resources:read",
+    ("POST", "/v1/answers/context"): "resources:read",
+    ("POST", "/v1/answers"): "resources:read",
+    ("POST", "/v1/models/generate"): "resources:read",
+    ("POST", "/v1/decisions"): "resources:create",
+    ("GET", "/v1/decisions"): "resources:read",
+    ("GET", "/v1/decisions/{decision_id}"): "resources:read",
+    ("POST", "/v1/conflicts"): "resources:create",
+    ("GET", "/v1/conflicts"): "resources:read",
+    ("POST", "/v1/conflicts/{conflict_id}/decision"): "conflicts:resolve",
+    ("POST", "/v1/claims"): "resources:create",
+    ("GET", "/v1/claims"): "resources:read",
+    ("GET", "/v1/claims/{claim_id}"): "resources:read",
+    ("POST", "/v1/claims/{claim_id}/assessments"): "claims:assess",
+    ("GET", "/v1/claims/{claim_id}/assessments"): "resources:read",
+    ("POST", "/v1/claim-relations"): "resources:create",
+    ("GET", "/v1/claim-relations"): "resources:read",
+    ("POST", "/v1/reasoning/runs"): "resources:create",
+    ("POST", "/v1/reasoning/compare"): "resources:create",
+    ("GET", "/v1/reasoning/runs/{run_id}"): "resources:read",
+    ("POST", "/v1/evidence-independence/analyze"): "resources:read",
+    ("POST", "/v1/evidence-assessments"): "evidence:review",
+    ("GET", "/v1/evidence-assessments"): "resources:read",
+    ("POST", "/v1/memory/proposals"): "resources:create",
+    ("GET", "/v1/memory/proposals"): "resources:read",
+    ("GET", "/v1/memory/proposals/{proposal_id}"): "resources:read",
+    ("POST", "/v1/memory/proposals/{proposal_id}/approve"): "memory:approve",
+    ("POST", "/v1/memory/proposals/{proposal_id}/reject"): "memory:approve",
+    ("GET", "/v1/memories"): "resources:read",
+    ("GET", "/v1/memories/{memory_id}"): "resources:read",
+    ("POST", "/v1/memories/{memory_id}/archive"): "resources:update",
+    ("POST", "/v1/memories/{memory_id}/restore"): "resources:update",
+    ("GET", "/v1/memory/events"): "resources:read",
+    ("POST", "/v1/documents"): "resources:create",
+    ("POST", "/v1/documents/file"): "resources:create",
+    ("GET", "/v1/documents"): "resources:read",
+    ("GET", "/v1/documents/{document_id}"): "resources:read",
+    ("GET", "/v1/documents/{document_id}/source"): "resources:read",
+    ("DELETE", "/v1/documents/{document_id}"): "resources:delete",
+    ("POST", "/v1/documents/search"): "resources:read",
+    ("POST", "/v1/documents/context"): "resources:read",
+    ("GET", "/v1/agents"): "resources:read",
+    ("GET", "/v1/agents/tools"): "resources:read",
+    ("POST", "/v1/agents/{agent_id}/invoke"): "agents:invoke",
+    ("GET", "/v1/agents/runs"): "resources:read",
+    ("GET", "/v1/agents/events"): "resources:read",
+    ("GET", "/v1/models/capabilities"): "resources:read",
+    ("POST", "/v1/documents/answer"): "resources:read",
+    ("POST", "/v1/knowledge"): "resources:create",
+    ("GET", "/v1/knowledge"): "resources:read",
+    ("GET", "/v1/workspace/export"): "workspace:manage",
+    ("GET", "/v1/knowledge/export"): "workspace:manage",
+    ("GET", "/v1/knowledge/{record_id}"): "resources:read",
+    ("PUT", "/v1/knowledge/{record_id}"): "resources:update",
+    ("GET", "/v1/knowledge/{record_id}/revisions"): "resources:read",
+    ("DELETE", "/v1/knowledge/{record_id}"): "resources:delete",
+}
+
+
 
 class ModelGenerationAPIRequest(ModelGenerationRequest):
     """API input requiring explicit consent before provider processing."""
@@ -301,44 +361,31 @@ def create_app(
                 },
             )
 
-        if request.url.path == "/auth/events" and workspace_context is not None:
-            capability = "workspace:manage"
-        elif request.url.path.startswith("/v1/") and workspace_context is not None:
-            path = request.url.path
+        if request.url.path.startswith("/v1/"):
             method = request.method.upper()
-            if path.endswith(("/approve", "/reject")):
-                capability = "memory:approve"
-            elif path in {"/v1/workspace/export", "/v1/knowledge/export"}:
-                capability = "workspace:manage"
-            elif path.endswith(("/archive", "/restore")):
-                capability = "resources:update"
-            elif path.endswith("/decision") and path.startswith("/v1/conflicts/"):
-                capability = "conflicts:resolve"
-            elif path.startswith("/v1/claims/") and path.endswith("/assessments") and method == "POST":
-                capability = "claims:assess"
-            elif path == "/v1/evidence-assessments" and method == "POST":
-                capability = "evidence:review"
-            elif path.startswith("/v1/agents/") and path.endswith("/invoke"):
-                capability = "agents:invoke"
-            elif method in {"GET", "HEAD", "OPTIONS"}:
-                capability = "resources:read"
-            elif method in {"PUT", "PATCH"}:
-                capability = "resources:update"
-            elif method == "DELETE":
-                capability = "resources:delete"
-            elif method == "POST" and path in {
-                "/v1/answers/validate",
-                "/v1/answers/context",
-                "/v1/answers",
-                "/v1/models/generate",
-                "/v1/documents/search",
-                "/v1/documents/context",
-                "/v1/documents/answer",
-                "/v1/evidence-independence/analyze",
-            }:
-                capability = "resources:read"
-            else:
-                capability = "resources:create"
+            matched_route = next(
+                (
+                    route
+                    for route in app.routes
+                    if getattr(route, "path", "").startswith("/v1/")
+                    and method in (getattr(route, "methods", None) or set())
+                    and route.path_regex.fullmatch(request.url.path)
+                ),
+                None,
+            )
+            if matched_route is None:
+                return JSONResponse(
+                    status_code=403,
+                    content={"detail": "API route is not registered for workspace authorization"},
+                )
+            capability = V1_ROUTE_CAPABILITIES.get((method, matched_route.path))
+            if capability is None:
+                return JSONResponse(
+                    status_code=403,
+                    content={"detail": "API route method has no registered workspace capability"},
+                )
+        elif request.url.path == "/auth/events" and workspace_context is not None:
+            capability = "workspace:manage"
         else:
             capability = None
 
