@@ -3,6 +3,7 @@ import sqlite3
 import pytest
 
 from humanity_os.app import create_app
+from humanity_os.reasoning import ReasoningComparisonQuery, ReasoningQuery
 from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID
 
 
@@ -73,8 +74,6 @@ def test_reasoning_run_rejects_explicit_null_workspace_before_graph_access(
 
     monkeypatch.setattr(engine.graph, "get_claim", unexpected_graph_access)
 
-    from humanity_os.reasoning import ReasoningQuery
-
     with pytest.raises(ValueError, match="explicit workspace scope"):
         engine.run(
             ReasoningQuery(query="unscoped", root_claim_id="missing"),
@@ -93,8 +92,6 @@ def test_reasoning_compare_rejects_explicit_null_workspace_before_graph_access(
         raise AssertionError("graph access must not occur for an unscoped comparison")
 
     monkeypatch.setattr(engine.graph, "get_claim", unexpected_graph_access)
-
-    from humanity_os.reasoning import ReasoningComparisonQuery
 
     with pytest.raises(ValueError, match="explicit workspace scope"):
         engine.compare(
