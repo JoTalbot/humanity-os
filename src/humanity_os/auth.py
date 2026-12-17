@@ -86,15 +86,34 @@ class AuthStore:
     def _digest(value: str) -> str:
         return hashlib.sha256(value.encode("utf-8")).hexdigest()
 
-    def record_audit_event(self, event_type: str, subject: str | None = None) -> None:
+    def record_audit_event(
+        self,
+        event_type: str,
+        subject: str | None = None,
+        *,
+        actor_principal_id: str | None = None,
+        workspace_id: str = OWNER_WORKSPACE_ID,
+    ) -> None:
         if not event_type or len(event_type) > 64:
             raise ValueError("Audit event type must contain 1 to 64 characters")
         if subject is not None and len(subject) > 128:
             raise ValueError("Audit subject must not exceed 128 characters")
+        if not workspace_id:
+            raise ValueError("Audit workspace ID cannot be blank")
+        if actor_principal_id is not None and not actor_principal_id:
+            raise ValueError("Audit actor principal ID cannot be blank")
         with self._connect() as connection:
             connection.execute(
-                "INSERT INTO auth_audit_events(occurred_at, event_type, subject) VALUES (?, ?, ?)",
-                (datetime.now(UTC).isoformat(), event_type, subject),
+                """INSERT INTO auth_audit_events(
+                       occurred_at, event_type, subject, workspace_id, actor_principal_id
+                   ) VALUES (?, ?, ?, ?, ?)""",
+                (
+                    datetime.now(UTC).isoformat(),
+                    event_type,
+                    subject,
+                    workspace_id,
+                    actor_principal_id,
+                ),
             )
 
     def list_audit_events(
@@ -114,7 +133,7 @@ class AuthStore:
                 clauses.append("id < ?")
                 params.append(before_id)
             sql = (
-                "SELECT id, occurred_at, event_type, subject "
+                "SELECT id, occurred_at, event_type, subject, actor_principal_id "
                 "FROM auth_audit_events WHERE " + " AND ".join(clauses)
             )
             sql += " ORDER BY id DESC LIMIT ?"
@@ -155,7 +174,7 @@ class AuthStore:
                 (OWNER_PRINCIPAL_ID, password_hash, now, now),
             )
             connection.execute("DELETE FROM auth_sessions")
-        self.record_audit_event("owner_password_changed")
+        self.record_audit_event("owner_password_changed", actor_principal_id=OWNER_PRINCIPAL_ID)
 
     def verify_owner_password(self, password: str) -> bool:
         with self._connect() as connection:
@@ -265,7 +284,7 @@ class AuthStore:
             connection.execute(
                 "DELETE FROM auth_sessions WHERE expires_at <= ?", (now.isoformat(),)
             )
-        self.record_audit_event("session_created", principal_id)
+        self.record_audit_event("session_created", principal_id, actor_principal_id=principal_id)
         return token, csrf
 
     def resolve_session_principal(self, token: str) -> str | None:
@@ -338,7 +357,7 @@ class AuthStore:
             cursor = connection.execute(sql, params)
             revoked = cursor.rowcount
         if revoked:
-            self.record_audit_event("other_sessions_revoked", f"count:{revoked}")
+            self.record_audit_event("other_sessions_revoked", f"count:{revoked}", actor_principal_id=principal_id)
         return revoked
 
     def change_owner_password(self, current_password: str, new_password: str) -> None:
@@ -393,4 +412,4 @@ class AuthStore:
                 "DELETE FROM auth_sessions WHERE token_hash = ?", (self._digest(token),)
             )
         if cursor.rowcount:
-            self.record_audit_event("session_revoked", "owner")
+            self.record_audit_event("session_revoked", "owner", actor_principal_id=OWNER_PRINCIPAL_ID)
