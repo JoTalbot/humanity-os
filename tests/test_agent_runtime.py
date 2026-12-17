@@ -1075,7 +1075,7 @@ def test_list_runs_recovers_expired_runs_only_in_selected_workspace(tmp_path):
     )
 
     store.list_runs(
-        now=started + timedelta(seconds=2), workspace_id="workspace:owner"
+        now=started + timedelta(seconds=2), workspace_id=OWNER_WORKSPACE_ID
     )
 
     with store._connect() as connection:
@@ -1108,7 +1108,7 @@ def test_start_run_recovers_expired_runs_only_in_selected_workspace(tmp_path):
     store.start_run(
         "researcher", "documents.search", "c" * 64,
         now=started + timedelta(seconds=2),
-        workspace_id="workspace:owner",
+        workspace_id=OWNER_WORKSPACE_ID,
         principal_id=None,
     )
 
