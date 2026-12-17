@@ -356,12 +356,14 @@ class DocumentStore:
 
     def delete(
         self, document_id: str, *, detach_memory_sources: bool = False,
-        workspace_id: str | None = None,
+        workspace_id: str | None = OWNER_WORKSPACE_ID,
         actor: str = "owner",
         actor_id: str | None = OWNER_PRINCIPAL_ID,
         actor_kind: str = "human",
     ) -> bool:
         """Delete one document and detach only provenance in its own workspace."""
+        if workspace_id is None:
+            raise ValueError("Document deletion requires an explicit workspace scope")
         if actor not in {"owner", "system"}:
             raise ValueError("Document deletion actor must be owner or system")
         with self._connect() as connection:
