@@ -770,12 +770,14 @@ def test_memory_proposal_cannot_reference_another_authors_private_document_sourc
         actor_id=private_author,
     )
     store = MemoryStore(database)
-    before = {
-        table: sqlite3.connect(database).execute(
-            f"SELECT COUNT(*) FROM {table}"
-        ).fetchone()[0]
-        for table in ("memory_proposals", "memory_events")
-    }
+    def counts():
+        with sqlite3.connect(database) as connection:
+            return {
+                table: connection.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0]
+                for table in ("memory_proposals", "memory_events")
+            }
+
+    before = counts()
 
     with pytest.raises(LookupError, match="Source document chunk was not found"):
         store.create_proposal(
@@ -788,13 +790,7 @@ def test_memory_proposal_cannot_reference_another_authors_private_document_sourc
             actor_id=OWNER_PRINCIPAL_ID,
         )
 
-    after = {
-        table: sqlite3.connect(database).execute(
-            f"SELECT COUNT(*) FROM {table}"
-        ).fetchone()[0]
-        for table in ("memory_proposals", "memory_events")
-    }
-    assert after == before
+    assert counts() == before
 
     owner_document = documents.create(
         "owner-source.txt",
