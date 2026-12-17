@@ -980,3 +980,25 @@ def test_workspace_export_requires_principal_when_workspace_is_explicit(tmp_path
     response = client.get("/v1/workspace/export")
     assert response.status_code == 200
     assert len(response.json()["tables"]["knowledge"]) == 1
+
+
+def test_knowledge_export_fails_closed_without_principal_or_authorship_registry(tmp_path):
+    database = tmp_path / "knowledge-export-scope.sqlite3"
+    app = create_app(str(database), allow_unauthenticated_local=True)
+    client = TestClient(app, client=("127.0.0.1", 50000))
+    assert client.post(
+        "/v1/knowledge",
+        json={"kind": "observation", "title": "Private", "content": "Owner only"},
+    ).status_code == 201
+    store = KnowledgeStore(database)
+
+    with pytest.raises(ValueError, match="explicit principal"):
+        store.export_all(workspace_id="workspace:local-owner")
+
+    with sqlite3.connect(database) as connection:
+        connection.execute("DROP TABLE resource_authorship")
+
+    with pytest.raises(ValueError, match="authorship registry"):
+        store.export_all(
+            workspace_id="workspace:local-owner", principal_id="principal:owner"
+        )
