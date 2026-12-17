@@ -78,29 +78,12 @@ class ClaimGraphStore:
         if workspace_id is None:
             raise ValueError("Claim creation requires an explicit workspace")
         with self._connect() as connection:
-            authorship_table = connection.execute(
-                "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'resource_authorship'"
-            ).fetchone()
             parent = connection.execute(
-                """SELECT knowledge.workspace_id, knowledge.visibility,
-                          EXISTS (
-                              SELECT 1 FROM resource_authorship authorship
-                              WHERE authorship.resource_type = 'knowledge'
-                                AND authorship.resource_id = knowledge.id
-                                AND authorship.workspace_id = knowledge.workspace_id
-                                AND authorship.actor_kind = 'human'
-                                AND authorship.actor_id = ?
-                          ) AS authored_by_actor
-                   FROM knowledge WHERE knowledge.id = ?""",
-                (actor_id, claim.knowledge_id),
-            ).fetchone() if authorship_table is not None else connection.execute(
-                "SELECT workspace_id, visibility, 0 AS authored_by_actor FROM knowledge WHERE id = ?",
+                "SELECT workspace_id FROM knowledge WHERE id = ?",
                 (claim.knowledge_id,),
             ).fetchone()
             if parent is None or parent["workspace_id"] != workspace_id:
                 raise ValueError("Claim knowledge record must belong to the selected workspace")
-            if parent["visibility"] == "private" and actor_id is not None and not parent["authored_by_actor"]:
-                raise ValueError("Private claim knowledge is not authored by this principal")
             connection.execute(
                 """INSERT INTO claims(id, knowledge_id, created_at, payload, workspace_id)
                    VALUES (?, ?, ?, ?, ?)""",
@@ -213,40 +196,12 @@ class ClaimGraphStore:
             # Both endpoints must belong to this exact workspace. Foreign IDs
             # are not valid parent references, even if they are known locally.
             connection.execute("BEGIN IMMEDIATE")
-            authorship_table = connection.execute(
-                "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'resource_authorship'"
-            ).fetchone()
-            endpoint_sql = """SELECT claims.id, knowledge.visibility,
-                                     EXISTS (
-                                         SELECT 1 FROM resource_authorship authorship
-                                         WHERE authorship.resource_type = 'knowledge'
-                                           AND authorship.resource_id = knowledge.id
-                                           AND authorship.workspace_id = knowledge.workspace_id
-                                           AND authorship.actor_kind = 'human'
-                                           AND authorship.actor_id = ?
-                                     ) AS authored_by_actor
-                              FROM claims
-                              JOIN knowledge ON knowledge.id = claims.knowledge_id
-                                           AND knowledge.workspace_id = claims.workspace_id
-                              WHERE claims.id IN (?, ?) AND claims.workspace_id = ?"""
-            endpoint_params = (actor_id, source_id, target_id, workspace_id)
-            if authorship_table is not None:
-                endpoints = connection.execute(endpoint_sql, endpoint_params).fetchall()
-            else:
-                endpoints = connection.execute(
-                    """SELECT claims.id, knowledge.visibility, 0 AS authored_by_actor
-                       FROM claims JOIN knowledge ON knowledge.id = claims.knowledge_id
-                                   AND knowledge.workspace_id = claims.workspace_id
-                       WHERE claims.id IN (?, ?) AND claims.workspace_id = ?""",
-                    (source_id, target_id, workspace_id),
-                ).fetchall()
+            endpoints = connection.execute(
+                "SELECT id FROM claims WHERE id IN (?, ?) AND workspace_id = ?",
+                (source_id, target_id, workspace_id),
+            ).fetchall()
             if len(endpoints) != 2:
                 raise ValueError("Both related claims must belong to the selected workspace")
-            if any(
-                row["visibility"] == "private" and actor_id is not None and not row["authored_by_actor"]
-                for row in endpoints
-            ):
-                raise ValueError("Private claim knowledge is not authored by this principal")
             if relation.relation == "depends_on":
                 cycle = connection.execute(
                     """WITH RECURSIVE reachable(claim_id) AS (
