@@ -118,10 +118,16 @@ def test_workspace_export_uses_explicit_principal_for_private_authorship(tmp_pat
             ("principal:second-author",),
         )
         connection.execute(
-            """UPDATE resource_authorship
-               SET actor_id = ?
-               WHERE resource_type = 'knowledge' AND resource_id = ?""",
-            ("principal:second-author", record_id),
+            "DELETE FROM resource_authorship WHERE resource_type = 'knowledge' AND resource_id = ?",
+            (record_id,),
+        )
+        connection.execute(
+            """INSERT INTO resource_authorship(
+                   resource_type, resource_id, workspace_id, actor_kind,
+                   actor_id, visibility, created_at
+               ) VALUES ('knowledge', ?, ?, 'human', ?, 'personal_private',
+                         '2026-12-17T00:00:00Z')""",
+            (record_id, OWNER_WORKSPACE_ID, "principal:second-author"),
         )
 
     store = KnowledgeStore(database)
