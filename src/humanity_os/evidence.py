@@ -95,7 +95,8 @@ class EvidenceAssessmentStore:
                 workspace_id=workspace_id,
                 actor_kind="human" if actor_id is not None else "system",
                 actor_id=actor_id,
-                visibility="personal_private" if private_parent else "workspace",\n                created_at=assessment.assessed_at.isoformat(),
+                visibility="personal_private" if private_parent else "workspace",
+                created_at=assessment.assessed_at.isoformat(),
             )
         return assessment
 
