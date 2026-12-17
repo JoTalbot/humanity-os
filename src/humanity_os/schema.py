@@ -635,6 +635,21 @@ def _migration_007_capability_grants_require_active_principals(
     )
 
 
+def _migration_008_preserve_deactivated_principal_tombstones(
+    connection: sqlite3.Connection,
+) -> None:
+    """Block principal deletion explicitly while a terminal deactivation exists."""
+    connection.execute(
+        """CREATE TRIGGER IF NOT EXISTS principals_preserve_deactivation_tombstone
+           BEFORE DELETE ON principals
+           WHEN EXISTS (
+               SELECT 1 FROM principal_deactivations
+               WHERE principal_id = OLD.id
+           )
+           BEGIN SELECT RAISE(ABORT, 'cannot delete a deactivated principal'); END"""
+    )
+
+
 _MIGRATIONS = (
     (1, "identity_and_workspace_primitives", _migration_001_identity_workspaces),
     (2, "principal_scoped_credentials", _migration_002_principal_credentials),
@@ -643,6 +658,7 @@ _MIGRATIONS = (
     (5, "resource_authorship_registry", _migration_005_resource_authorship),
     (6, "principal_deactivation_lifecycle", _migration_006_principal_deactivation),
     (7, "capability_grants_require_active_principals", _migration_007_capability_grants_require_active_principals),
+    (8, "preserve_deactivated_principal_tombstones", _migration_008_preserve_deactivated_principal_tombstones),
 )
 
 
