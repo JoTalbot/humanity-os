@@ -949,3 +949,34 @@ def test_agent_history_reads_require_matching_run_and_event_authorship(tmp_path)
 
     assert store.list_runs() == []
     assert store.list_events(run_id) == []
+
+
+def test_agent_history_hides_personal_private_runs_from_other_workspace_members(tmp_path):
+    app, _ = _client(tmp_path)
+    store = app.state.agent_runtime.store
+    database = tmp_path / "workspace.sqlite3"
+    run_id = store.start_run("researcher", "documents.search", "d" * 64)
+    author_id = "principal:agent-history-author"
+
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """UPDATE resource_authorship
+               SET actor_id = ?, visibility = 'personal_private'
+               WHERE resource_type = 'agent_runs' AND resource_id = ?""",
+            (author_id, run_id),
+        )
+        connection.execute(
+            """UPDATE resource_authorship
+               SET actor_id = ?, visibility = 'personal_private'
+               WHERE resource_type = 'agent_events'
+                 AND resource_id IN (SELECT id FROM agent_events WHERE run_id = ?)""",
+            (author_id, run_id),
+        )
+
+    assert store.list_runs(principal_id=author_id)[0]["id"] == run_id
+    assert store.list_events(run_id, principal_id=author_id)
+    # Workspace Owner/Admin privileges must not override personal authorship.
+    assert store.list_runs(principal_id=OWNER_PRINCIPAL_ID) == []
+    assert store.list_events(run_id, principal_id=OWNER_PRINCIPAL_ID) == []
+    assert store.list_runs(principal_id=None) == []
+    assert store.list_events(run_id, principal_id=None) == []
