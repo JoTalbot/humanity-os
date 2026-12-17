@@ -807,3 +807,65 @@ def test_memory_proposal_cannot_reference_another_authors_private_document_sourc
         actor_id=OWNER_PRINCIPAL_ID,
     )
     assert proposal["source_document_id"] == owner_document["id"]
+
+
+def test_workspace_visible_memory_records_are_readable_by_other_member(tmp_path):
+    database = tmp_path / "workspace-visible-memory-reads.sqlite3"
+    create_app(str(database))
+    store = MemoryStore(database)
+    second_principal = "principal:workspace-memory-reader"
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO principals(id, kind, display_name, status, created_at)
+               VALUES (?, 'human', 'Workspace memory reader', 'active', ?)""",
+            (second_principal, "2026-12-17T00:00:00+00:00"),
+        )
+        connection.execute(
+            """INSERT INTO workspace_memberships(
+                   id, workspace_id, principal_id, role, status, created_at
+               ) VALUES (?, ?, ?, 'viewer', 'active', ?)""",
+            (
+                "membership:workspace-memory-reader",
+                OWNER_WORKSPACE_ID,
+                second_principal,
+                "2026-12-17T00:00:00+00:00",
+            ),
+        )
+
+    proposal = store.create_proposal(
+        title="Workspace-visible proposal",
+        content="Members can read workspace-visible memory.",
+        rationale="Visibility must be honored by every memory read path.",
+    )
+    memory = store.approve(proposal["id"])
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """UPDATE resource_authorship SET visibility = 'workspace'
+               WHERE workspace_id = ? AND (
+                   (resource_type = 'memory_proposals' AND resource_id = ?)
+                   OR (resource_type = 'memory_items' AND resource_id = ?)
+                   OR (resource_type = 'memory_events' AND resource_id IN (
+                       SELECT id FROM memory_events WHERE proposal_id = ?
+                   ))
+               )""",
+            (OWNER_WORKSPACE_ID, proposal["id"], memory["id"], proposal["id"]),
+        )
+
+    assert store.get_proposal(
+        proposal["id"], workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=second_principal,
+    )["id"] == proposal["id"]
+    assert [item["id"] for item in store.list_proposals_page(
+        workspace_id=OWNER_WORKSPACE_ID, principal_id=second_principal
+    )["items"]] == [proposal["id"]]
+    assert store.get_memory(
+        memory["id"], workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=second_principal,
+    )["id"] == memory["id"]
+    assert [item["id"] for item in store.list_memories_page(
+        workspace_id=OWNER_WORKSPACE_ID, principal_id=second_principal
+    )["items"]] == [memory["id"]]
+    assert len(store.list_events(
+        proposal_id=proposal["id"], workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=second_principal,
+    )) == 2
