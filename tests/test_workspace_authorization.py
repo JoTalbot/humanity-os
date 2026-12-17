@@ -767,3 +767,52 @@ def test_every_v1_route_fails_closed_for_non_owner_without_side_effects(tmp_path
 
     assert exercised, "The route registry contained no /v1/ routes to validate"
     assert table_counts() == before
+
+
+@pytest.mark.parametrize("status", ["suspended", "revoked", "inactive"])
+@pytest.mark.parametrize("target", ["membership", "principal"])
+def test_existing_session_loses_workspace_access_after_membership_or_principal_status_change(
+    tmp_path, status, target
+):
+    """An issued cookie must not preserve access after its authority is withdrawn."""
+    database = tmp_path / f"session-{target}-{status}.sqlite3"
+    app = create_app(str(database))
+    principal_id = f"principal:session-{target}-{status}"
+    _add_member(database, principal_id, "editor")
+
+    async def workspace_context(request: Request):
+        return {
+            "principal_id": request.state.principal_id,
+            "workspace_id": request.state.workspace_id,
+        }
+
+    app.add_api_route(
+        "/test/session-workspace-context", workspace_context, methods=["GET"]
+    )
+    client, _ = _session_client(app, principal_id)
+
+    allowed = client.get("/test/session-workspace-context")
+    assert allowed.status_code == 200
+    assert allowed.json()["principal_id"] == principal_id
+    assert allowed.json()["workspace_id"] == OWNER_WORKSPACE_ID
+
+    table = "workspace_memberships" if target == "membership" else "principals"
+    key = "principal_id" if target == "membership" else "id"
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            f"UPDATE {table} SET status = ? WHERE {key} = ?",
+            (status, principal_id),
+        )
+
+    denied = client.get("/test/session-workspace-context")
+    assert denied.status_code == 403
+
+    # Principal deactivation invalidates session resolution itself. Membership
+    # status changes are enforced by workspace resolution on every request.
+    resolved = app.state.auth_store.resolve_session_principal(
+        client.cookies.get("humanity_session")
+    )
+    if target == "principal":
+        assert resolved is None
+    else:
+        assert resolved == principal_id
