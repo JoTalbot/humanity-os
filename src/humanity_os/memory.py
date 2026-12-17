@@ -497,7 +497,7 @@ class MemoryStore:
                       AND proposal.workspace_id = item.workspace_id
                 )""",
             ]
-            params: list[object] = [workspace_id, principal_id]
+            params: list[object] = [workspace_id, principal_id, principal_id, OWNER_PRINCIPAL_ID]
             if status is not None:
                 clauses.append("item.status = ?")
                 params.append(status)
@@ -603,7 +603,7 @@ class MemoryStore:
                     ))
                 )""",
             ]
-            params: list[object] = [workspace_id, principal_id]
+            params: list[object] = [workspace_id, principal_id, principal_id, OWNER_PRINCIPAL_ID]
             if proposal_id is not None:
                 clauses.append("event.proposal_id = ?")
                 params.append(proposal_id)
