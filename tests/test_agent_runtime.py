@@ -1182,15 +1182,15 @@ def test_agent_event_cannot_be_relabelled_into_parent_run_workspace(tmp_path):
             (forged_event_id, run_id, now, OWNER_WORKSPACE_ID),
         )
 
+    # Omit principal filtering deliberately: this assertion must be enforced
+    # by the parent-run workspace predicate alone.
     assert store.list_events(
         run_id,
         workspace_id=OWNER_WORKSPACE_ID,
-        principal_id=OWNER_PRINCIPAL_ID,
     ) == []
-    assert forged_event_id not in {
-        event["id"] for event in store.list_events(
-            run_id,
-            workspace_id=foreign_workspace,
-            principal_id=OWNER_PRINCIPAL_ID,
-        )
-    }
+    foreign_events = store.list_events(
+        run_id,
+        workspace_id=foreign_workspace,
+    )
+    assert forged_event_id not in {event["id"] for event in foreign_events}
+    assert all(event["workspace_id"] == foreign_workspace for event in foreign_events)
