@@ -108,6 +108,7 @@ def test_document_reads_fail_closed_without_workspace_or_principal(tmp_path):
         "private.txt", "A private source chunk.",
         workspace_id=OWNER_WORKSPACE_ID, actor_id=OWNER_PRINCIPAL_ID,
     )
+    chunk_id = document["chunks"][0]["id"]
 
     assert store.get(document["id"]) is None
     assert store.get(document["id"], workspace_id=OWNER_WORKSPACE_ID) is None
