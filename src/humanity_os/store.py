@@ -991,7 +991,7 @@ class KnowledgeStore:
                              )
                          )
                        LIMIT 1""",
-                    (selected_workspace, selected_principal, selected_principal),
+                    (selected_workspace, selected_principal, selected_principal, selected_principal, selected_principal),
                 ).fetchone()
                 if foreign_private is not None:
                     raise PermissionError(
