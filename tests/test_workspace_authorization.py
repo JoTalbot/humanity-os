@@ -644,14 +644,14 @@ def test_memory_proposals_items_and_events_are_workspace_scoped(tmp_path):
     )] == [isolated_memory["id"]]
     assert all(
         event["workspace_id"] == OWNER_WORKSPACE_ID
-        for event in store.list_events(workspace_id=OWNER_WORKSPACE_ID)
+        for event in store.list_events(workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID)
     )
     assert all(
         event["workspace_id"] == "workspace:isolated"
-        for event in store.list_events(workspace_id="workspace:isolated")
+        for event in store.list_events(workspace_id="workspace:isolated", principal_id=OWNER_PRINCIPAL_ID)
     )
     assert store.set_archived(
-        isolated_memory["id"], True, workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID
+        isolated_memory["id"], True, workspace_id=OWNER_WORKSPACE_ID
     ) is None
     assert store.get_memory(
         isolated_memory["id"], workspace_id="workspace:isolated", principal_id=OWNER_PRINCIPAL_ID
