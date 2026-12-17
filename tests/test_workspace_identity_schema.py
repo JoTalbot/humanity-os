@@ -416,3 +416,58 @@ def test_legacy_export_refuses_to_mix_other_workspaces(tmp_path):
 
     with pytest.raises(ValueError, match="only the local owner workspace"):
         app.state.knowledge_store.export_workspace()
+
+
+def test_inactive_principal_cannot_create_or_reuse_sessions_or_resolve_workspace(tmp_path):
+    database = tmp_path / "inactive-principal.sqlite3"
+    app = create_app(str(database))
+    auth = app.state.auth_store
+    principal_id = "principal:inactive"
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO principals(id, kind, display_name, status, created_at)
+               VALUES (?, 'human', 'Inactive member', 'active', '2026-12-17T00:00:00+00:00')""",
+            (principal_id,),
+        )
+        connection.execute(
+            """INSERT INTO workspace_memberships(
+                   id, workspace_id, principal_id, role, status, created_at
+               ) VALUES (?, ?, ?, 'viewer', 'active', '2026-12-17T00:00:00+00:00')""",
+            ("membership:inactive", OWNER_WORKSPACE_ID, principal_id),
+        )
+    token, _ = auth.create_session(principal_id)
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO principal_deactivations(principal_id, deactivated_at, reason)
+               VALUES (?, '2026-12-17T00:01:00+00:00', 'account closed')""",
+            (principal_id,),
+        )
+
+    assert auth.resolve_session_principal(token) is None
+    assert auth.validate_session(token) is False
+    with pytest.raises(PermissionError, match="active principal"):
+        auth.create_session(principal_id)
+    from humanity_os.workspaces import WorkspaceAccessDenied, WorkspaceAuthorizer
+    with pytest.raises(WorkspaceAccessDenied, match="missing or inactive"):
+        WorkspaceAuthorizer(database).resolve_workspace(principal_id)
+
+    # Re-running startup/migrations must preserve the terminal deactivation marker.
+    create_app(str(database))
+    with sqlite3.connect(database) as connection:
+        assert connection.execute(
+            "SELECT COUNT(*) FROM principal_deactivations WHERE principal_id = ?",
+            (principal_id,),
+        ).fetchone()[0] == 1
+        assert connection.execute("PRAGMA foreign_key_check").fetchall() == []
+
+
+def test_inactive_marker_cannot_remove_the_last_active_workspace_owner(tmp_path):
+    database = tmp_path / "inactive-owner.sqlite3"
+    create_app(str(database))
+    with sqlite3.connect(database) as connection:
+        with pytest.raises(sqlite3.IntegrityError, match="last active workspace owner"):
+            connection.execute(
+                """INSERT INTO principal_deactivations(principal_id, deactivated_at)
+                   VALUES (?, '2026-12-17T00:01:00+00:00')""",
+                (OWNER_PRINCIPAL_ID,),
+            )
