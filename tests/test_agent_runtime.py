@@ -1271,11 +1271,10 @@ def test_owned_lease_transaction_requires_matching_workspace(tmp_path):
         principal_id=None,
     )
 
-    with pytest.raises(AgentRunLeaseLost, match="lease"):
-        with store.owned_lease_transaction(
-            run_id, workspace_id=OWNER_WORKSPACE_ID
-        ):
-            pytest.fail("A mismatched workspace must not acquire the lease transaction")
+    with pytest.raises(AgentRunLeaseLost, match="lease"), store.owned_lease_transaction(
+        run_id, workspace_id=OWNER_WORKSPACE_ID
+    ):
+        pytest.fail("A mismatched workspace must not acquire the lease transaction")
 
     with store.owned_lease_transaction(
         run_id, workspace_id="workspace:member"
