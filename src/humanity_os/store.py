@@ -510,6 +510,14 @@ class KnowledgeStore:
         *, workspace_id: str | None = None,
         principal_id: str | None = None,
     ) -> list[KnowledgeRecord]:
+        if workspace_id is not None and principal_id is None:
+            raise ValueError(
+                "Workspace knowledge export requires an explicit principal for authorship filtering"
+            )
+        if principal_id is not None and workspace_id is None:
+            raise ValueError(
+                "Principal-scoped knowledge export requires an explicit workspace"
+            )
         sql = "SELECT payload FROM knowledge"
         clauses: list[str] = []
         params: list[object] = []
@@ -1631,7 +1639,11 @@ class KnowledgeStore:
             has_authorship = connection.execute(
                 "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'resource_authorship'"
             ).fetchone() is not None
-            if principal_id is not None and has_authorship:
+            if principal_id is not None and not has_authorship:
+                raise ValueError(
+                    "Principal-scoped knowledge export requires the resource authorship registry"
+                )
+            if principal_id is not None:
                 clauses.append("""(visibility != 'private' OR EXISTS (
                     SELECT 1 FROM resource_authorship a
                     WHERE a.resource_type = 'knowledge' AND a.resource_id = knowledge.id
