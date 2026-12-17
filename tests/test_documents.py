@@ -9,8 +9,8 @@ from fastapi.testclient import TestClient
 
 from humanity_os.app import create_app
 from humanity_os.documents import CHUNK_SIZE, DocumentStore
-from humanity_os.store import KnowledgeStore
 from humanity_os.schema import OWNER_PRINCIPAL_ID
+from humanity_os.store import KnowledgeStore
 
 
 @pytest.fixture(autouse=True)
