@@ -121,7 +121,7 @@ The hidden knowledge-record identifier is intentionally excluded from programmat
 ## 0.3c resource authorship foundation — 2026-12-06
 
 - Exact-head CI for e1a34f697fe9aa0705383d16282141aa9f851fd0 completed successfully: run [#47631466347](https://github.com/JoTalbot/humanity-os/actions/runs/47631466347), quality job passed.
-- Added schema migration 5 with a separate resource_authorship registry for all 18 portable domain resource families. The registry stores resource type/ID, workspace, actor kind/ID, visibility, and creation metadata without altering immutable domain payloads or event rows.
+- Added schema migration 5 with a separate resource_authorship registry for all 18 portable domain resource families. The registry stores resource type/ID, workspace, actor kind/ID, visibility, and creation metadata without altering immutable domain payloads.
 - Existing rows are attributed to the legacy local owner in the private personal workspace. System-authored immutable revision history is preserved as-is; the new registry records legacy ownership separately from the historical revision actor.
 - Human and service actor references are validated against their respective identity tables. Resource identity, workspace, actor, and creation metadata cannot be rewritten; visibility remains a separately controlled field.
 - Added an idempotency/backfill test covering knowledge records and immutable revision rows.
@@ -160,10 +160,9 @@ The hidden knowledge-record identifier is intentionally excluded from programmat
 - This is a partial store tranche only. Knowledge export, workspace export, dependent stores, conflict/claim/evidence relationships, and other read/search/context paths still require complete scoping. The non-owner `/v1/*` fail-closed gate remains enabled.
 - Exact-head CI run [#47634607152](https://github.com/JoTalbot/humanity-os/actions/runs/47634607152) was still running when this note was prepared; no result is claimed until it completes.
 
-
 - Compatibility follow-up: initial CI run [#47634607152](https://github.com/JoTalbot/humanity-os/actions/runs/47634607152) exposed four legacy portable-import test failures because the new store defaults assumed the local workspace ID. The HTTP routes continue to pass workspace explicitly; legacy direct store calls now retain an unscoped compatibility default, and revision writes inherit the imported row's workspace. Corrective code commit: `eef36afcce9e1cb06ae2d94d0c02121aafa11e33`. Exact-head CI run [#47634869541](https://github.com/JoTalbot/humanity-os/actions/runs/47634869541) is in progress; its test result is not yet known.
 
-- Import compatibility refinement: portable imports intentionally do not serialize local authorship identities. Legacy direct store calls therefore omit the optional `principal_id` and preserve the historical read behavior; authenticated HTTP Knowledge routes always provide the resolved principal, activating personal-private author filtering. Workspace-scoped HTTP queries still pass `workspace_id` explicitly. Latest exact-head CI run [#47635019128](https://github.com/JoTalbot/humanity-os/actions/runs/47635019128) is running; no green status is claimed yet.
+- Import compatibility refinement: portable imports intentionally do not serialize local authorship identities. Legacy direct store calls therefore omit the optional `principal_id` and preserve the historical read behavior; authenticated HTTP Knowledge routes always provide the resolved principal, activating personal-private author filtering. Workspace-scoped HTTP queries still pass `workspace_id` explicitly. Latest exact-head CI run [#47635019128](https://github.com/JoTalbot/humanity-os/actions/runs/47635019128) is running; no green status is claimed.
 
 
 ## Current batch — scoped persistence, portable identity, and acceptance validation — 2026-12-06
@@ -188,3 +187,5 @@ This section is the live status for the current branch; earlier sections are his
 - All referenced PRs remain Draft/unmerged. No deployment or production-readiness claim is made.
 
 - PR #270 documentation exact head `e820b5e14571a441d4c764e21dea17982aa0e9a6` passed exact-head CI run [#2210](https://github.com/JoTalbot/humanity-os/actions/runs/50096124611): Ruff, JavaScript syntax, pytest, dependency audit, wheel/sdist build and verification, clean-wheel smoke test, and automated WCAG 2.2 A/AA browser audit all succeeded. This validates the documentation head only and does not close Issue #42.
+
+- PR #270 documentation follow-up exact head `870074d8217a36a42a10b4241a03bb20479de2cb` passed exact-head CI run [#2211](https://github.com/JoTalbot/humanity-os/actions/runs/50097203939): install, Ruff, JavaScript syntax, pytest, dependency audit, wheel/sdist build and verification, clean-wheel smoke test, and automated WCAG 2.2 A/AA browser audit all succeeded. This validates this documentation-only head; it does not close Issue #42 or authorize changes to the non-owner API gate.
