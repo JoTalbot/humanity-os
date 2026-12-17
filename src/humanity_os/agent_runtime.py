@@ -482,8 +482,10 @@ class AgentRuntimeStore:
                WHERE resource_type = 'agent_runs' AND resource_id = ?""",
             (run_id,),
         ).fetchone()
-        if authorship is None or authorship["workspace_id"] != workspace_id:
+        if authorship is None:
             raise RuntimeError("Agent run authorship is required for lifecycle events")
+        if authorship["workspace_id"] != workspace_id:
+            raise AgentRunLeaseLost("Agent run lease belongs to another workspace")
         cursor = connection.execute(
             """UPDATE agent_runs SET status = ?, finished_at = ?,
                result_digest = ?, error_code = ?
