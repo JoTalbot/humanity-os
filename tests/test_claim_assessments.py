@@ -4,6 +4,10 @@ import pytest
 from fastapi.testclient import TestClient as _TestClient
 
 from humanity_os.app import create_app as _create_app
+from humanity_os.claim_assessments import ClaimAssessmentStore
+from humanity_os.claim_graph import ClaimGraphStore
+from humanity_os.models import ClaimAssessment, ClaimNode, KnowledgeRecord
+from humanity_os.schema import OWNER_PRINCIPAL_ID
 from humanity_os.store import KnowledgeStore
 
 
@@ -187,3 +191,80 @@ def test_reasoning_comparison_rejects_duplicate_or_missing_roots_without_partial
     assert missing.status_code == 404
     runs = client.get("/v1/reasoning/runs/" + "missing")
     assert runs.status_code == 404
+
+
+
+def test_claim_assessments_cannot_cross_the_parent_claim_workspace(tmp_path):
+    database = tmp_path / "claim-assessment-parent-workspace.sqlite3"
+    create_app(str(database))
+    local_workspace = "workspace:assessment-local"
+    foreign_workspace = "workspace:assessment-foreign"
+    with sqlite3.connect(database) as connection:
+        for workspace_id, slug, name in (
+            (local_workspace, "assessment-local", "Assessment Local"),
+            (foreign_workspace, "assessment-foreign", "Assessment Foreign"),
+        ):
+            connection.execute(
+                """INSERT INTO workspaces(
+                       id, slug, name, kind, privacy_mode, created_by_principal_id, created_at
+                   ) VALUES (?, ?, ?, 'personal', 'private', ?, '2026-12-16T00:00:00+00:00')""",
+                (workspace_id, slug, name, OWNER_PRINCIPAL_ID),
+            )
+
+    knowledge = KnowledgeStore(database)
+    foreign_record = KnowledgeRecord(
+        kind="claim", title="Foreign claim source", content="Foreign workspace source."
+    )
+    knowledge.create(
+        foreign_record, workspace_id=foreign_workspace, actor_id=None, actor_kind="system"
+    )
+    foreign_claim = ClaimNode(
+        knowledge_id=foreign_record.id, statement="Foreign workspace claim.", actor="system"
+    )
+    ClaimGraphStore(database).create_claim(
+        foreign_claim, workspace_id=foreign_workspace, actor_id=None
+    )
+
+    # Simulate a malformed/orphaned child scope: the assessment row claims the
+    # local workspace even though its parent claim belongs to the foreign one.
+    assessment = ClaimAssessment(
+        claim_id=foreign_claim.id,
+        classification="fact",
+        rationale="Must remain attached to its parent's workspace.",
+        actor="system",
+    )
+    # The schema trigger correctly rejects this malformed relationship on write.
+    # Temporarily bypass it only in this isolated fixture to model a legacy or
+    # externally-corrupted row and verify that read paths still fail closed.
+    with sqlite3.connect(database) as connection:
+        connection.execute("DROP TRIGGER validate_claim_assessments_claim_id_insert_workspace")
+        connection.execute(
+            """INSERT INTO claim_assessments(
+                   id, claim_id, assessed_at, payload, workspace_id
+               ) VALUES (?, ?, ?, ?, ?)""",
+            (
+                assessment.id,
+                assessment.claim_id,
+                assessment.assessed_at.isoformat(),
+                assessment.model_dump_json(),
+                local_workspace,
+            ),
+        )
+        connection.execute(
+            """CREATE TRIGGER validate_claim_assessments_claim_id_insert_workspace
+               BEFORE INSERT ON claim_assessments
+               WHEN NEW.claim_id IS NOT NULL AND NOT EXISTS (
+                   SELECT 1 FROM claims AS parent_row
+                   WHERE parent_row.id = NEW.claim_id
+                     AND parent_row.workspace_id = NEW.workspace_id
+               )
+               BEGIN SELECT RAISE(ABORT, 'cross-workspace relationship denied'); END"""
+        )
+
+    assessments = ClaimAssessmentStore(database)
+    assert assessments.list_for_claim(
+        foreign_claim.id, workspace_id=local_workspace
+    ) == []
+    assert assessments.latest_for_claims(
+        [foreign_claim.id], workspace_id=local_workspace
+    ) == []

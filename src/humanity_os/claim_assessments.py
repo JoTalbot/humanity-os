@@ -79,12 +79,17 @@ class ClaimAssessmentStore:
     ) -> list[ClaimAssessment]:
         if not 1 <= limit <= 100:
             raise ValueError("Assessment limit must be between 1 and 100")
-        sql = "SELECT payload FROM claim_assessments WHERE claim_id = ?"
+        sql = (
+            "SELECT assessment.payload FROM claim_assessments AS assessment "
+            "JOIN claims AS claim ON claim.id = assessment.claim_id "
+            "AND claim.workspace_id = assessment.workspace_id "
+            "WHERE assessment.claim_id = ?"
+        )
         params: list[object] = [claim_id]
         if workspace_id is not None:
-            sql += " AND workspace_id = ?"
+            sql += " AND assessment.workspace_id = ?"
             params.append(workspace_id)
-        sql += " ORDER BY assessed_at DESC, id DESC LIMIT ?"
+        sql += " ORDER BY assessment.assessed_at DESC, assessment.id DESC LIMIT ?"
         params.append(limit)
         with self._connect() as connection:
             rows = connection.execute(sql, params).fetchall()
@@ -99,18 +104,20 @@ class ClaimAssessmentStore:
         scope = ""
         params: list[object] = [*claim_ids]
         if workspace_id is not None:
-            scope = " AND workspace_id = ?"
+            scope = " AND assessment.workspace_id = ?"
             params.append(workspace_id)
         with self._connect() as connection:
             rows = connection.execute(
                 f"""SELECT payload FROM (
-                        SELECT payload, claim_id,
+                        SELECT assessment.payload AS payload, assessment.claim_id,
                                ROW_NUMBER() OVER (
-                                   PARTITION BY claim_id
-                                   ORDER BY assessed_at DESC, id DESC
+                                   PARTITION BY assessment.claim_id
+                                   ORDER BY assessment.assessed_at DESC, assessment.id DESC
                                ) AS position
-                        FROM claim_assessments
-                        WHERE claim_id IN ({placeholders}){scope}
+                        FROM claim_assessments AS assessment
+                        JOIN claims AS claim ON claim.id = assessment.claim_id
+                          AND claim.workspace_id = assessment.workspace_id
+                        WHERE assessment.claim_id IN ({placeholders}){scope}
                     ) WHERE position = 1
                     ORDER BY claim_id""",
                 params,
