@@ -650,6 +650,39 @@ def _migration_008_preserve_deactivated_principal_tombstones(
     )
 
 
+def _migration_009_guard_principal_credentials(
+    connection: sqlite3.Connection,
+) -> None:
+    """Prevent credential creation or reactivation for inactive principals."""
+    connection.execute(
+        """CREATE TRIGGER IF NOT EXISTS principal_credentials_active_insert
+           BEFORE INSERT ON principal_credentials
+           WHEN NEW.revoked_at IS NULL AND NOT EXISTS (
+               SELECT 1 FROM principals AS p
+               WHERE p.id = NEW.principal_id AND p.status = 'active'
+                 AND NOT EXISTS (
+                     SELECT 1 FROM principal_deactivations AS d
+                     WHERE d.principal_id = p.id
+                 )
+           )
+           BEGIN SELECT RAISE(ABORT, 'active principal required for usable credential'); END"""
+    )
+    connection.execute(
+        """CREATE TRIGGER IF NOT EXISTS principal_credentials_active_update
+           BEFORE UPDATE OF principal_id, credential_type, credential_hash, revoked_at
+           ON principal_credentials
+           WHEN NEW.revoked_at IS NULL AND NOT EXISTS (
+               SELECT 1 FROM principals AS p
+               WHERE p.id = NEW.principal_id AND p.status = 'active'
+                 AND NOT EXISTS (
+                     SELECT 1 FROM principal_deactivations AS d
+                     WHERE d.principal_id = p.id
+                 )
+           )
+           BEGIN SELECT RAISE(ABORT, 'active principal required for usable credential'); END"""
+    )
+
+
 _MIGRATIONS = (
     (1, "identity_and_workspace_primitives", _migration_001_identity_workspaces),
     (2, "principal_scoped_credentials", _migration_002_principal_credentials),
@@ -659,6 +692,7 @@ _MIGRATIONS = (
     (6, "principal_deactivation_lifecycle", _migration_006_principal_deactivation),
     (7, "capability_grants_require_active_principals", _migration_007_capability_grants_require_active_principals),
     (8, "preserve_deactivated_principal_tombstones", _migration_008_preserve_deactivated_principal_tombstones),
+    (9, "guard_principal_credentials", _migration_009_guard_principal_credentials),
 )
 
 
