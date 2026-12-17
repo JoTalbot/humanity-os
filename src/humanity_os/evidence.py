@@ -123,7 +123,7 @@ class EvidenceAssessmentStore:
                     AND parent.workspace_id = assessment.workspace_id
                    WHERE assessment.knowledge_id = ?
                      AND assessment.workspace_id = ?
-                     AND (parent.visibility != 'personal_private' OR EXISTS (
+                     AND (parent.visibility != 'private' OR EXISTS (
                          SELECT 1 FROM resource_authorship AS authorship
                          WHERE authorship.resource_type = 'knowledge'
                            AND authorship.resource_id = parent.id
@@ -174,7 +174,7 @@ class EvidenceAssessmentStore:
                         AND parent.workspace_id = assessment.workspace_id
                        WHERE assessment.knowledge_id = ?
                          AND assessment.workspace_id = ?
-                         AND (parent.visibility != 'personal_private' OR EXISTS (
+                         AND (parent.visibility != 'private' OR EXISTS (
                              SELECT 1 FROM resource_authorship AS authorship
                              WHERE authorship.resource_type = 'knowledge'
                                AND authorship.resource_id = parent.id
