@@ -15,7 +15,7 @@ def test_inactive_principal_cannot_resolve_active_workspace_membership(tmp_path)
         connection.execute(
             """INSERT INTO principals(id, kind, display_name, status, created_at)
                VALUES ('principal:inactive', 'human', 'Inactive principal',
-                       'inactive', '2026-12-17T00:00:00+00:00')"""
+                       'suspended', '2026-12-17T00:00:00+00:00')"""
         )
         connection.execute(
             """INSERT INTO workspace_memberships(
