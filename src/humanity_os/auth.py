@@ -133,7 +133,7 @@ class AuthStore:
                 clauses.append("id < ?")
                 params.append(before_id)
             sql = (
-                "SELECT id, occurred_at, event_type, subject, actor_principal_id "
+                "SELECT id, occurred_at, event_type, subject, workspace_id, actor_principal_id "
                 "FROM auth_audit_events WHERE " + " AND ".join(clauses)
             )
             sql += " ORDER BY id DESC LIMIT ?"
