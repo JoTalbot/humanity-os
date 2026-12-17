@@ -842,7 +842,9 @@ def test_agent_run_creation_rolls_back_when_event_authorship_is_missing(
     from humanity_os import agent_runtime
 
     store = AgentRuntimeStore(tmp_path / "agent-audit.sqlite3")
-    monkeypatch.setattr(agent_runtime, "record_resource_authorship", lambda *args, **kwargs: False)
+    monkeypatch.setattr(
+        agent_runtime, "record_resource_authorship", lambda *args, **kwargs: False
+    )
 
     with pytest.raises(RuntimeError, match="event authorship registry"):
         store.start_run("researcher", "documents.search", "a" * 64)
