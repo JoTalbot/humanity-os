@@ -281,7 +281,11 @@ class DocumentStore:
             raise ValueError("A document with identical content already exists") from exc
         return self.get(document_id, workspace_id=workspace_id)
 
-    def get(self, document_id: str, *, workspace_id: str | None = None) -> dict | None:
+    def get(
+        self, document_id: str, *, workspace_id: str | None = OWNER_WORKSPACE_ID
+    ) -> dict | None:
+        if workspace_id is None:
+            raise ValueError("Document reads require an explicit workspace scope")
         with self._connect() as connection:
             sql = """SELECT id, filename, media_type, content_hash, character_count,
                             chunk_count, status, created_at FROM documents WHERE id = ?"""
@@ -316,9 +320,11 @@ class DocumentStore:
         return result
 
     def get_source_file(
-        self, document_id: str, *, workspace_id: str | None = None,
+        self, document_id: str, *, workspace_id: str | None = OWNER_WORKSPACE_ID,
     ) -> dict | None:
         """Return verified original binary bytes for one PDF/DOCX document."""
+        if workspace_id is None:
+            raise ValueError("Document source reads require an explicit workspace scope")
         sql = """SELECT d.filename, s.media_type, s.source_sha256, s.source_bytes_base64
                  FROM documents d JOIN document_sources s
                    ON s.document_id = d.id AND s.workspace_id = d.workspace_id
@@ -350,12 +356,14 @@ class DocumentStore:
 
     def delete(
         self, document_id: str, *, detach_memory_sources: bool = False,
-        workspace_id: str | None = None,
+        workspace_id: str | None = OWNER_WORKSPACE_ID,
         actor: str = "owner",
         actor_id: str | None = OWNER_PRINCIPAL_ID,
         actor_kind: str = "human",
     ) -> bool:
         """Delete one document and detach only provenance in its own workspace."""
+        if workspace_id is None:
+            raise ValueError("Document deletion requires an explicit workspace scope")
         if actor not in {"owner", "system"}:
             raise ValueError("Document deletion actor must be owner or system")
         with self._connect() as connection:
@@ -453,9 +461,11 @@ class DocumentStore:
         *,
         passage_limit: int = 5,
         max_context_chars: int = 8_000,
-        workspace_id: str | None = None,
+        workspace_id: str | None = OWNER_WORKSPACE_ID,
     ) -> dict:
         """Build a bounded local context packet with exact source offsets."""
+        if workspace_id is None:
+            raise ValueError("Document context reads require an explicit workspace scope")
         if not 1 <= passage_limit <= 10:
             raise ValueError("Passage limit must be between 1 and 10")
         if not 512 <= max_context_chars <= 16_000:
@@ -507,9 +517,11 @@ class DocumentStore:
         }
 
     def get_source_chunk(
-        self, document_id: str, chunk_id: str, *, workspace_id: str | None = None,
+        self, document_id: str, chunk_id: str, *, workspace_id: str | None = OWNER_WORKSPACE_ID,
     ) -> dict | None:
         """Fetch full current provenance for one exact stored source chunk."""
+        if workspace_id is None:
+            raise ValueError("Document source reads require an explicit workspace scope")
         sql = """SELECT d.id AS document_id, d.filename, d.media_type,
                         d.content_hash AS document_hash, c.id AS chunk_id, c.ordinal,
                         c.start_offset, c.end_offset, c.content_hash AS chunk_hash,
@@ -534,9 +546,11 @@ class DocumentStore:
         return source
 
     def verify_source(
-        self, source: dict, *, workspace_id: str | None = None
+        self, source: dict, *, workspace_id: str | None = OWNER_WORKSPACE_ID
     ) -> bool:
         """Verify a context source against the current stored document and chunk."""
+        if workspace_id is None:
+            raise ValueError("Document source verification requires an explicit workspace scope")
         sql = """SELECT d.id AS document_id, d.filename, d.media_type,
                           d.content_hash AS document_hash, d.content AS document_content,
                           c.id AS chunk_id, c.ordinal, c.start_offset, c.end_offset,
@@ -584,7 +598,11 @@ class DocumentStore:
             and source.get("citation_id") == expected_citation_id
             and expected_chunk_id == item["chunk_id"]
         )
-    def list(self, limit: int = 50, *, workspace_id: str | None = None) -> list[dict]:
+    def list(
+        self, limit: int = 50, *, workspace_id: str | None = OWNER_WORKSPACE_ID
+    ) -> list[dict]:
+        if workspace_id is None:
+            raise ValueError("Document reads require an explicit workspace scope")
         if not 1 <= limit <= 100:
             raise ValueError("Document limit must be between 1 and 100")
         sql = """SELECT id, filename, media_type, content_hash, character_count,
@@ -600,8 +618,10 @@ class DocumentStore:
         return [dict(row) for row in rows]
 
     def search(
-        self, query: str, limit: int = 20, *, workspace_id: str | None = None,
+        self, query: str, limit: int = 20, *, workspace_id: str | None = OWNER_WORKSPACE_ID,
     ) -> list[dict]:
+        if workspace_id is None:
+            raise ValueError("Document search requires an explicit workspace scope")
         if not 1 <= limit <= 50:
             raise ValueError("Search limit must be between 1 and 50")
         terms = [term for term in re.findall(r"[\w-]{2,}", query.casefold())][:12]
