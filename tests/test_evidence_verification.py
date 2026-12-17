@@ -180,12 +180,31 @@ def test_evidence_assessment_store_enforces_parent_workspace_and_principal(tmp_p
     store = EvidenceAssessmentStore(database)
     foreign_workspace = "workspace:foreign-reviewer"
 
+    # Both an omitted/explicit-null scope and an unknown workspace must fail
+    # closed for writes, even when the caller supplies a known owner record ID.
+    with pytest.raises(ValueError, match="explicit workspace"):
+        store.create(assessment, workspace_id=None, actor_id=OWNER_PRINCIPAL_ID)
     with pytest.raises(ValueError, match="must belong to the selected workspace"):
         store.create(
             assessment,
             workspace_id=foreign_workspace,
             actor_id="principal:foreign-reviewer",
         )
+
+    assert store.list_for_knowledge(
+        record["id"], workspace_id=None, principal_id=OWNER_PRINCIPAL_ID
+    ) == []
+    assert store.latest_for_knowledge(
+        record["id"], workspace_id=None, principal_id=OWNER_PRINCIPAL_ID
+    ) == []
+    assert store.list_for_knowledge(
+        record["id"], workspace_id=foreign_workspace,
+        principal_id="principal:foreign-reviewer",
+    ) == []
+    assert store.latest_for_knowledge(
+        record["id"], workspace_id=foreign_workspace,
+        principal_id="principal:foreign-reviewer",
+    ) == []
 
     assert store.list_for_knowledge(record["id"]) == []
     assert store.list_for_knowledge(
