@@ -14,7 +14,6 @@ from humanity_os.schema import (
     OWNER_PRINCIPAL_ID,
     OWNER_WORKSPACE_ID,
     record_resource_authorship,
-    run_schema_migrations,
 )
 
 
@@ -90,7 +89,6 @@ class MemoryStore:
                 "CREATE INDEX IF NOT EXISTS idx_memory_events_time "
                 "ON memory_events(occurred_at DESC, id DESC)"
             )
-            run_schema_migrations(connection)
 
     def _connect(self) -> sqlite3.Connection:
         connection = sqlite3.connect(self.database_path, timeout=10)
