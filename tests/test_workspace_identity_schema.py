@@ -418,7 +418,6 @@ def test_legacy_export_refuses_to_mix_other_workspaces(tmp_path):
         app.state.knowledge_store.export_workspace()
 
 
-
 def test_domain_relationship_triggers_cover_document_memory_and_claim_edges(tmp_path):
     from humanity_os.claim_graph import ClaimGraphStore
     from humanity_os.documents import DocumentStore
@@ -493,7 +492,7 @@ def test_domain_relationship_triggers_cover_document_memory_and_claim_edges(tmp_
                 """INSERT INTO memory_proposals(
                        id, title, content, rationale, source_document_id,
                        status, created_at, workspace_id
-                   ) VALUES ('foreign-document-proposal', 'x', 'x', 'x', ?, 
+                   ) VALUES ('foreign-document-proposal', 'x', 'x', 'x', ?,
                              'pending_review', ?, ?)""",
                 (owner_document["id"], now, other_workspace),
             )
