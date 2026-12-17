@@ -268,6 +268,7 @@ def test_reasoning_runs_are_append_only_and_backup_verified(tmp_path):
     assert store.verify_backup(backup) == 1
     restored = TestClient(create_app(str(backup)))
     run_url = "/v1/reasoning/runs/" + run["id"]
+    restored.cookies.delete("humanity_session")
     assert restored.get(run_url).status_code == 404
     _authenticate_owner(restored)
     assert restored.get(run_url).status_code == 200
