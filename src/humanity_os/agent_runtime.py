@@ -427,7 +427,7 @@ class AgentRuntimeStore:
             """UPDATE agent_runs SET status = ?, finished_at = ?,
                result_digest = ?, error_code = ?
                WHERE id = ? AND status = 'running' AND worker_id = ?
-               AND lease_expires_at > ?""",
+               AND workspace_id = ? AND lease_expires_at > ?""",
             (
                 status,
                 finished_at,
@@ -435,6 +435,7 @@ class AgentRuntimeStore:
                 error_code,
                 run_id,
                 self.worker_id,
+                workspace_id,
                 finished_at,
             ),
         )
