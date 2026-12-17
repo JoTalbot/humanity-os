@@ -217,3 +217,25 @@ def test_assessment_store_creation_requires_explicit_workspace_before_database_a
         claim_store.create(claim_assessment, workspace_id=None)
     with pytest.raises(ValueError, match="explicit workspace scope"):
         evidence_store.create(evidence_assessment, workspace_id=None)
+
+
+
+@pytest.mark.parametrize("method_name, args", [
+    ("list_for_claim", ("claim-test",)),
+    ("latest_for_claims", (["claim-test"],)),
+])
+def test_claim_assessment_reads_reject_explicit_null_scope_before_database_access(
+    tmp_path, monkeypatch, method_name, args
+):
+    from humanity_os.claim_assessments import ClaimAssessmentStore
+
+    store = ClaimAssessmentStore(tmp_path / "claim-assessment-null-read.sqlite3")
+
+    def unexpected_database_access():
+        raise AssertionError("Unscoped assessment reads must not open SQLite")
+
+    monkeypatch.setattr(store, "_connect", unexpected_database_access)
+    method = getattr(store, method_name)
+
+    with pytest.raises(ValueError, match="explicit workspace scope"):
+        method(*args, workspace_id=None)
