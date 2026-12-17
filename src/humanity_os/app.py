@@ -388,7 +388,7 @@ def create_app(
                         temporal_scope=payload.reasoning_temporal_scope,
                     ),
                     actor="owner" if request.state.auth_session_token else "system",
-                    workspace_id=request.state.workspace_id,
+                    workspace_id=request.state.workspace_id or OWNER_WORKSPACE_ID,
                     principal_id=request.state.principal_id or OWNER_PRINCIPAL_ID,
                 )
                 reasoning_context = reasoning_run.model_dump(mode="json")
@@ -493,7 +493,7 @@ def create_app(
         return {"items": auth.list_audit_events(
             limit=limit,
             before_id=before_id,
-            workspace_id=request.state.workspace_id or OWNER_WORKSPACE_ID,
+            workspace_id=request.state.workspace_id,
         )}
 
     @app.get("/auth/sessions")
