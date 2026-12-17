@@ -103,23 +103,20 @@ class AuthStore:
     ) -> list[dict]:
         if not 1 <= limit <= 100:
             raise ValueError("Audit event limit must be between 1 and 100")
+        # An omitted workspace is not permission to inspect the global audit log.
+        # Callers must supply an explicit scope; fail closed when context is absent.
+        if workspace_id is None:
+            return []
         with self._connect() as connection:
-            columns = {
-                row["name"] for row in connection.execute(
-                    "PRAGMA table_info(auth_audit_events)"
-                )
-            }
-            clauses: list[str] = []
-            params: list[object] = []
+            clauses = ["workspace_id = ?"]
+            params: list[object] = [workspace_id]
             if before_id is not None:
                 clauses.append("id < ?")
                 params.append(before_id)
-            if workspace_id is not None and "workspace_id" in columns:
-                clauses.append("workspace_id = ?")
-                params.append(workspace_id)
-            sql = "SELECT id, occurred_at, event_type, subject FROM auth_audit_events"
-            if clauses:
-                sql += " WHERE " + " AND ".join(clauses)
+            sql = (
+                "SELECT id, occurred_at, event_type, subject "
+                "FROM auth_audit_events WHERE " + " AND ".join(clauses)
+            )
             sql += " ORDER BY id DESC LIMIT ?"
             params.append(limit)
             rows = connection.execute(sql, params).fetchall()
