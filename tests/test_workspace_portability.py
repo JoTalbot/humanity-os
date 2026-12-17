@@ -93,6 +93,51 @@ def test_workspace_export_denies_another_principals_personal_private_resources(t
     assert "personal-private resources authored by another principal" in response.json()["detail"]
 
 
+def test_workspace_export_uses_explicit_principal_for_private_authorship(tmp_path):
+    from humanity_os.schema import OWNER_WORKSPACE_ID, OWNER_PRINCIPAL_ID
+
+    database = tmp_path / "principal-aware-export.sqlite3"
+    app = create_app(str(database), allow_unauthenticated_local=True)
+    client = TestClient(app, client=("127.0.0.1", 50000))
+    created = client.post(
+        "/v1/knowledge",
+        json={
+            "kind": "observation",
+            "title": "Second principal private record",
+            "content": "Only the attributed principal may export this workspace.",
+            "visibility": "private",
+        },
+    )
+    assert created.status_code == 201
+    record_id = created.json()["id"]
+
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO principals(id, kind, display_name, status, created_at)
+               VALUES (?, 'human', 'Second author', 'active', '2026-12-17T00:00:00Z')""",
+            ("principal:second-author",),
+        )
+        connection.execute(
+            """UPDATE resource_authorship
+               SET actor_id = ?
+               WHERE resource_type = 'knowledge' AND resource_id = ?""",
+            ("principal:second-author", record_id),
+        )
+
+    store = KnowledgeStore(database)
+    with pytest.raises(PermissionError, match="authored by another principal"):
+        store.export_workspace(
+            workspace_id=OWNER_WORKSPACE_ID,
+            principal_id=OWNER_PRINCIPAL_ID,
+        )
+
+    exported = store.export_workspace(
+        workspace_id=OWNER_WORKSPACE_ID,
+        principal_id="principal:second-author",
+    )
+    assert [row["id"] for row in exported["tables"]["knowledge"]] == [record_id]
+
+
 def test_workspace_export_allows_system_authored_private_revisions_of_own_record(tmp_path):
     database = tmp_path / "system-revision-export.sqlite3"
     app = create_app(str(database), allow_unauthenticated_local=True)
