@@ -84,27 +84,42 @@ class ClaimAssessmentStore:
     def list_for_claim(
         self, claim_id: str, limit: int = 100, *,
         workspace_id: str | None = None,
+        principal_id: str | None = None,
     ) -> list[ClaimAssessment]:
         if not 1 <= limit <= 100:
             raise ValueError("Assessment limit must be between 1 and 100")
-        if workspace_id is None:
+        if workspace_id is None or principal_id is None:
             return []
         sql = (
             "SELECT assessment.payload FROM claim_assessments AS assessment "
             "JOIN claims AS parent ON parent.id = assessment.claim_id "
+            "JOIN knowledge AS source ON source.id = parent.knowledge_id "
+            "AND source.workspace_id = parent.workspace_id "
             "WHERE assessment.claim_id = ? AND assessment.workspace_id = ? "
             "AND parent.workspace_id = assessment.workspace_id "
+            "AND (source.visibility != 'private' OR EXISTS ("
+            "SELECT 1 FROM resource_authorship AS authorship "
+            "WHERE authorship.resource_type = 'knowledge' "
+            "AND authorship.resource_id = source.id "
+            "AND authorship.workspace_id = source.workspace_id "
+            "AND authorship.actor_kind = 'human' AND authorship.actor_id = ?)) "
             "ORDER BY assessment.assessed_at DESC, assessment.id DESC LIMIT ?"
         )
-        params: list[object] = [claim_id, workspace_id, limit]
+        params: list[object] = [claim_id, workspace_id, principal_id, limit]
         with self._connect() as connection:
+            has_authorship = connection.execute(
+                "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'resource_authorship'"
+            ).fetchone() is not None
+            if not has_authorship:
+                return []
             rows = connection.execute(sql, params).fetchall()
         return [ClaimAssessment.model_validate_json(row["payload"]) for row in rows]
 
     def latest_for_claims(
-        self, claim_ids: list[str], *, workspace_id: str | None = None
+        self, claim_ids: list[str], *, workspace_id: str | None = None,
+        principal_id: str | None = None,
     ) -> list[ClaimAssessment]:
-        if not claim_ids or workspace_id is None:
+        if not claim_ids or workspace_id is None or principal_id is None:
             return []
         placeholders = ",".join("?" for _ in claim_ids)
         params: list[object] = [*claim_ids, workspace_id]
@@ -118,12 +133,22 @@ class ClaimAssessmentStore:
                                ) AS position
                         FROM claim_assessments AS assessment
                         JOIN claims AS parent ON parent.id = assessment.claim_id
+                        JOIN knowledge AS source ON source.id = parent.knowledge_id
+                                                AND source.workspace_id = parent.workspace_id
                         WHERE assessment.claim_id IN ({placeholders})
                           AND assessment.workspace_id = ?
                           AND parent.workspace_id = assessment.workspace_id
+                          AND (source.visibility != 'private' OR EXISTS (
+                              SELECT 1 FROM resource_authorship AS authorship
+                              WHERE authorship.resource_type = 'knowledge'
+                                AND authorship.resource_id = source.id
+                                AND authorship.workspace_id = source.workspace_id
+                                AND authorship.actor_kind = 'human'
+                                AND authorship.actor_id = ?
+                          ))
                     ) WHERE position = 1
                     ORDER BY claim_id""",
-                params,
+                [*params, principal_id],
             ).fetchall()
         return [ClaimAssessment.model_validate_json(row["payload"]) for row in rows]
 
