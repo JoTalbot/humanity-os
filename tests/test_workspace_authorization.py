@@ -912,6 +912,7 @@ def test_document_store_reads_default_to_owner_workspace_and_reject_null(
     assert source is not None
     assert store.verify_source(source)
     assert store.get_source_file(isolated["id"]) is None
+    assert store.delete(isolated["id"]) is False
 
     def unexpected_database_access():
         raise AssertionError("Explicit-null document reads must not open SQLite")
@@ -931,3 +932,5 @@ def test_document_store_reads_default_to_owner_workspace_and_reject_null(
         store.list(workspace_id=None)
     with pytest.raises(ValueError, match="explicit workspace scope"):
         store.search("orchid evidence", workspace_id=None)
+    with pytest.raises(ValueError, match="explicit workspace scope"):
+        store.delete(local["id"], workspace_id=None)
