@@ -5,6 +5,7 @@ import pytest
 from fastapi.testclient import TestClient as _TestClient
 
 from humanity_os.app import create_app as _create_app
+from humanity_os.schema import OWNER_WORKSPACE_ID
 from humanity_os.store import KnowledgeStore
 
 
@@ -500,7 +501,7 @@ def test_conflicts_survive_backup_and_restore_verification(tmp_path):
     assert created.status_code == 201
     KnowledgeStore(database).backup(backup)
     assert KnowledgeStore.verify_backup(backup) == 2
-    assert len(KnowledgeStore(backup).list_conflicts()) == 1
+    assert len(KnowledgeStore(backup).list_conflicts(workspace_id=OWNER_WORKSPACE_ID)) == 1
 
 
 def test_knowledge_record_with_conflict_cannot_be_deleted_silently(tmp_path):
@@ -741,7 +742,7 @@ def test_decision_ledger_is_append_only_and_included_in_backup(tmp_path):
     store.backup(backup)
     assert store.verify_backup(backup) == 0
     restored = KnowledgeStore(backup)
-    assert restored.get_decision(decision_id).title == "Immutable decision"
+    assert restored.get_decision(decision_id, workspace_id=OWNER_WORKSPACE_ID).title == "Immutable decision"
 
 
 def test_knowledge_revision_history_is_readable_after_update(tmp_path):
@@ -759,3 +760,63 @@ def test_knowledge_revision_history_is_readable_after_update(tmp_path):
     assert history.status_code == 200
     assert [entry["revision"] for entry in history.json()] == [2, 1]
     assert history.json()[1]["snapshot"]["content"] == "Original text"
+
+
+def test_conflict_and_decision_reads_fail_closed_without_workspace_scope(tmp_path):
+    database = tmp_path / "conflict-decision-explicit-scope.sqlite3"
+    client = TestClient(create_app(str(database)))
+    first = client.post("/v1/knowledge", json={
+        "kind": "claim", "title": "Scoped A", "content": "First claim"
+    }).json()["id"]
+    second = client.post("/v1/knowledge", json={
+        "kind": "claim", "title": "Scoped B", "content": "Second claim"
+    }).json()["id"]
+    conflict_response = client.post("/v1/conflicts", json={
+        "record_a_id": first, "record_b_id": second, "reason": "Scope regression."
+    })
+    assert conflict_response.status_code == 201
+    conflict_id = conflict_response.json()["id"]
+
+    decision_response = client.post("/v1/decisions", json={
+        "title": "Scoped decision",
+        "question": "Which scope should be used?",
+        "context": "Store reads require explicit scope.",
+        "alternatives": ["Explicit", "Implicit"],
+        "selected_option": "Explicit",
+        "rationale": "Implicit scope can disclose another workspace.",
+    })
+    assert decision_response.status_code == 201
+    decision_id = decision_response.json()["id"]
+
+    store = KnowledgeStore(database)
+    # Omitted and explicit-null scopes must not become unfiltered queries.
+    assert store.get_conflict(conflict_id) is None
+    assert store.get_conflict(conflict_id, workspace_id=None) is None
+    assert store.list_conflicts() == []
+    assert store.list_conflicts(workspace_id=None) == []
+    assert store.get_decision(decision_id) is None
+    assert store.get_decision(decision_id, workspace_id=None) is None
+    assert store.list_decisions() == []
+    assert store.list_decisions(workspace_id=None) == []
+
+    # Explicitly selected workspace continues to read its own records.
+    assert store.get_conflict(
+        conflict_id, workspace_id=OWNER_WORKSPACE_ID
+    ) is not None
+    assert [item.id for item in store.list_conflicts(
+        workspace_id=OWNER_WORKSPACE_ID
+    )] == [conflict_id]
+    assert store.get_decision(
+        decision_id, workspace_id=OWNER_WORKSPACE_ID
+    ) is not None
+    assert [item.id for item in store.list_decisions(
+        workspace_id=OWNER_WORKSPACE_ID
+    )] == [decision_id]
+
+    # A mutation without scope is denied and leaves the conflict pending.
+    assert store.decide_conflict(
+        conflict_id, "resolved", "Must be scoped.", workspace_id=None
+    ) is None
+    assert store.get_conflict(
+        conflict_id, workspace_id=OWNER_WORKSPACE_ID
+    ).status == "pending_review"
