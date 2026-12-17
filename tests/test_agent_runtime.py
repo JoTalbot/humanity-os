@@ -797,9 +797,9 @@ def test_agent_run_and_lifecycle_events_preserve_initiating_workspace_provenance
     ]
     assert all(row[1] == "workspace:worker-isolated" for row in event_rows)
     assert event_rows[0][2:] == ("human", "principal:worker-requester")
-    # Terminal events are system-authored, but remain linked to the initiating
-    # run and its selected workspace rather than becoming owner-workspace data.
-    assert event_rows[1][2:] == ("system", None)
+    # Lifecycle events retain the initiating human author so private history
+    # remains visible to its author and hidden from other workspace members.
+    assert event_rows[1][2:] == ("human", "principal:worker-requester")
 
 
 def test_agent_run_and_event_reads_are_workspace_scoped_and_reject_null(
@@ -955,23 +955,10 @@ def test_agent_history_hides_personal_private_runs_from_other_workspace_members(
     app, _ = _client(tmp_path)
     store = app.state.agent_runtime.store
     database = tmp_path / "workspace.sqlite3"
-    run_id = store.start_run("researcher", "documents.search", "d" * 64)
     author_id = "principal:agent-history-author"
-
-    with sqlite3.connect(database) as connection:
-        connection.execute(
-            """UPDATE resource_authorship
-               SET actor_id = ?, visibility = 'personal_private'
-               WHERE resource_type = 'agent_runs' AND resource_id = ?""",
-            (author_id, run_id),
-        )
-        connection.execute(
-            """UPDATE resource_authorship
-               SET actor_id = ?, visibility = 'personal_private'
-               WHERE resource_type = 'agent_events'
-                 AND resource_id IN (SELECT id FROM agent_events WHERE run_id = ?)""",
-            (author_id, run_id),
-        )
+    run_id = store.start_run(
+        "researcher", "documents.search", "d" * 64, principal_id=author_id
+    )
 
     assert store.list_runs(principal_id=author_id)[0]["id"] == run_id
     assert store.list_events(run_id, principal_id=author_id)
