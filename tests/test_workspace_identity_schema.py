@@ -317,7 +317,7 @@ def test_workspace_migration_backfills_all_domain_tables_and_preserves_legacy_ro
         OWNER_WORKSPACE_ID,
     )
     assert revision == (legacy_record.id, 1, OWNER_WORKSPACE_ID)
-    assert versions == 7
+    assert versions == 8
 
 
 def test_domain_relationships_cannot_cross_workspace_boundaries(tmp_path):
@@ -459,6 +459,17 @@ def test_inactive_principal_cannot_create_or_reuse_sessions_or_resolve_workspace
             (principal_id,),
         ).fetchone()[0] == 1
         assert connection.execute("PRAGMA foreign_key_check").fetchall() == []
+        with pytest.raises(
+            sqlite3.IntegrityError, match="cannot delete a deactivated principal"
+        ):
+            connection.execute("DELETE FROM principals WHERE id = ?", (principal_id,))
+        assert connection.execute(
+            "SELECT COUNT(*) FROM principals WHERE id = ?", (principal_id,)
+        ).fetchone()[0] == 1
+        assert connection.execute(
+            "SELECT COUNT(*) FROM principal_deactivations WHERE principal_id = ?",
+            (principal_id,),
+        ).fetchone()[0] == 1
 
 
 def test_inactive_marker_cannot_remove_the_last_active_workspace_owner(tmp_path):
