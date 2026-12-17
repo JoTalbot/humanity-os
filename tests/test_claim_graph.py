@@ -256,10 +256,13 @@ def test_claim_graph_fails_closed_without_workspace_and_rejects_foreign_parent_i
     # Omitting scope must never produce an installation-wide graph listing.
     assert store.get_claim(first["id"]) is None
     assert store.get_claim(first["id"], workspace_id=None) is None
+    assert store.get_claim(first["id"], workspace_id=OWNER_WORKSPACE_ID) is None
     assert store.list_claims() == []
     assert store.list_claims(workspace_id=None) == []
+    assert store.list_claims(workspace_id=OWNER_WORKSPACE_ID) == []
     assert store.list_relations() == []
     assert store.list_relations(workspace_id=None) == []
+    assert store.list_relations(workspace_id=OWNER_WORKSPACE_ID) == []
 
     # A known knowledge ID from the owner workspace is not a valid parent
     # for a claim being created in a different workspace.
