@@ -148,3 +148,64 @@ def test_evidence_assessment_creation_preserves_private_parent_authorship(tmp_pa
         workspace_id=OWNER_WORKSPACE_ID,
         principal_id=other_principal,
     ) == []
+
+
+@pytest.mark.parametrize("visibility", ["shared", "public"])
+def test_derived_assessments_remain_private_after_parent_visibility_changes(tmp_path, visibility):
+    app, record, claim, other_principal = _private_source_database(tmp_path)
+    claim_store = app.state.claim_assessment_store
+    evidence_store = app.state.evidence_assessment_store
+
+    claim_assessment = ClaimAssessment(
+        claim_id=claim.id,
+        classification="hypothesis",
+        rationale="Private review by the source author.",
+        actor="owner",
+    )
+    evidence_assessment = EvidenceAssessment(
+        knowledge_id=record.id,
+        source_id="source:private",
+        evidence_id="evidence:private",
+        stance="supports",
+        status="assessed",
+        method="manual",
+        notes="Private evidence review by the source author.",
+        actor="owner",
+    )
+    claim_store.create(claim_assessment, workspace_id=OWNER_WORKSPACE_ID,
+                       actor_id=OWNER_PRINCIPAL_ID)
+    evidence_store.create(evidence_assessment, workspace_id=OWNER_WORKSPACE_ID,
+                          actor_id=OWNER_PRINCIPAL_ID)
+
+    # Simulate the supported source-visibility transition while preserving the
+    # independently recorded authorship of each derived assessment.
+    with sqlite3.connect(app.state.knowledge_store.database_path) as connection:
+        connection.execute(
+            "UPDATE knowledge SET visibility = ? WHERE id = ?", (visibility, record.id)
+        )
+
+    assert claim_store.list_for_claim(
+        claim.id, workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID
+    ) == [claim_assessment]
+    assert claim_store.latest_for_claims(
+        [claim.id], workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID
+    ) == [claim_assessment]
+    assert claim_store.list_for_claim(
+        claim.id, workspace_id=OWNER_WORKSPACE_ID, principal_id=other_principal
+    ) == []
+    assert claim_store.latest_for_claims(
+        [claim.id], workspace_id=OWNER_WORKSPACE_ID, principal_id=other_principal
+    ) == []
+
+    assert evidence_store.list_for_knowledge(
+        record.id, workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID
+    ) == [evidence_assessment]
+    assert evidence_store.latest_for_knowledge(
+        record.id, workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID
+    ) == [evidence_assessment]
+    assert evidence_store.list_for_knowledge(
+        record.id, workspace_id=OWNER_WORKSPACE_ID, principal_id=other_principal
+    ) == []
+    assert evidence_store.latest_for_knowledge(
+        record.id, workspace_id=OWNER_WORKSPACE_ID, principal_id=other_principal
+    ) == []
