@@ -218,8 +218,6 @@ def test_assessment_store_creation_requires_explicit_workspace_before_database_a
     with pytest.raises(ValueError, match="explicit workspace scope"):
         evidence_store.create(evidence_assessment, workspace_id=None)
 
-
-
 @pytest.mark.parametrize("method_name, args", [
     ("list_for_claim", ("claim-test",)),
     ("latest_for_claims", (["claim-test"],)),
