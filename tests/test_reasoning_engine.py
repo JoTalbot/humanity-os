@@ -119,7 +119,8 @@ def test_reasoning_run_traverses_typed_edges_and_returns_evidence_paths(tmp_path
 
 
 def test_reasoning_run_and_comparison_fail_closed_without_request_scope(tmp_path):
-    app = create_app(str(tmp_path / "reasoning-explicit-scope.sqlite3"))
+    database = tmp_path / "reasoning-explicit-scope.sqlite3"
+    app = create_app(str(database))
     setup = TestClient(app)
     first_record = _record(setup, "Scoped first")
     second_record = _record(setup, "Scoped second")
@@ -135,7 +136,7 @@ def test_reasoning_run_and_comparison_fail_closed_without_request_scope(tmp_path
         "query": "Compare without implicit owner scope",
         "root_claim_ids": [first["id"], second["id"]],
     }
-    with sqlite3.connect(app.state.database_path) as connection:
+    with sqlite3.connect(database) as connection:
         before = connection.execute("SELECT COUNT(*) FROM reasoning_runs").fetchone()[0]
 
     denied_run = anonymous.post("/v1/reasoning/runs", json=run_payload)
