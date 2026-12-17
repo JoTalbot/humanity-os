@@ -99,7 +99,7 @@ class ClaimGraphStore:
             ).fetchone()
             if parent is None or parent["workspace_id"] != workspace_id:
                 raise ValueError("Claim knowledge record must belong to the selected workspace")
-            if parent["visibility"] == "private" and not parent["authored_by_actor"]:
+            if parent["visibility"] == "private" and actor_id is not None and not parent["authored_by_actor"]:
                 raise ValueError("Private claim knowledge is not authored by this principal")
             connection.execute(
                 """INSERT INTO claims(id, knowledge_id, created_at, payload, workspace_id)
@@ -243,7 +243,7 @@ class ClaimGraphStore:
             if len(endpoints) != 2:
                 raise ValueError("Both related claims must belong to the selected workspace")
             if any(
-                row["visibility"] == "private" and not row["authored_by_actor"]
+                row["visibility"] == "private" and actor_id is not None and not row["authored_by_actor"]
                 for row in endpoints
             ):
                 raise ValueError("Private claim knowledge is not authored by this principal")
