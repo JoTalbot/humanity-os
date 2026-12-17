@@ -257,7 +257,6 @@ def test_claim_graph_writes_require_explicit_workspace_before_database_access(tm
         store.create_relation(relation, workspace_id=None)
 
 
-
 def test_claim_graph_reads_default_to_owner_workspace_and_reject_explicit_null(
     tmp_path, monkeypatch
 ):
