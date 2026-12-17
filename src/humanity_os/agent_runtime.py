@@ -136,6 +136,7 @@ class AgentRuntimeStore:
                     result_digest TEXT,
                     error_code TEXT,
                     workspace_id TEXT NOT NULL DEFAULT 'workspace:local-owner',
+                    initiating_principal_id TEXT,
                     worker_id TEXT,
                     lease_expires_at TEXT
                 )"""
@@ -143,6 +144,8 @@ class AgentRuntimeStore:
             columns = {
                 row["name"] for row in connection.execute("PRAGMA table_info(agent_runs)")
             }
+            if "initiating_principal_id" not in columns:
+                connection.execute("ALTER TABLE agent_runs ADD COLUMN initiating_principal_id TEXT")
             if "worker_id" not in columns:
                 connection.execute("ALTER TABLE agent_runs ADD COLUMN worker_id TEXT")
             if "lease_expires_at" not in columns:
@@ -159,7 +162,8 @@ class AgentRuntimeStore:
                     event_type TEXT NOT NULL,
                     occurred_at TEXT NOT NULL,
                     details TEXT NOT NULL,
-                    workspace_id TEXT NOT NULL DEFAULT 'workspace:local-owner'
+                    workspace_id TEXT NOT NULL DEFAULT 'workspace:local-owner',
+                    initiating_principal_id TEXT
                 )"""
             )
             event_columns = {
@@ -169,6 +173,10 @@ class AgentRuntimeStore:
                 connection.execute(
                     "ALTER TABLE agent_events ADD COLUMN workspace_id TEXT "
                     "NOT NULL DEFAULT 'workspace:local-owner'"
+                )
+            if "initiating_principal_id" not in event_columns:
+                connection.execute(
+                    "ALTER TABLE agent_events ADD COLUMN initiating_principal_id TEXT"
                 )
             connection.execute(
                 """CREATE TRIGGER IF NOT EXISTS agent_events_no_update
@@ -225,12 +233,14 @@ class AgentRuntimeStore:
         workspace_id: str = OWNER_WORKSPACE_ID,
         actor_kind: str = "system",
         actor_id: str | None = None,
+        initiating_principal_id: str | None = None,
     ) -> None:
         event_id = str(uuid4())
         connection.execute(
             """INSERT INTO agent_events(
-                   id, run_id, event_type, occurred_at, details, workspace_id
-               ) VALUES (?, ?, ?, ?, ?, ?)""",
+                   id, run_id, event_type, occurred_at, details, workspace_id,
+                   initiating_principal_id
+               ) VALUES (?, ?, ?, ?, ?, ?, ?)""",
             (
                 event_id,
                 run_id,
@@ -238,6 +248,7 @@ class AgentRuntimeStore:
                 occurred_at,
                 json.dumps(details, ensure_ascii=False, sort_keys=True),
                 workspace_id,
+                initiating_principal_id,
             ),
         )
         record_resource_authorship(
@@ -267,8 +278,8 @@ class AgentRuntimeStore:
             connection.execute(
                 """INSERT INTO agent_runs(
                     id, agent_id, tool_name, status, started_at, input_digest,
-                    workspace_id, worker_id, lease_expires_at
-                ) VALUES (?, ?, ?, 'running', ?, ?, ?, ?, ?)""",
+                    workspace_id, initiating_principal_id, worker_id, lease_expires_at
+                ) VALUES (?, ?, ?, 'running', ?, ?, ?, ?, ?, ?)""",
                 (
                     run_id,
                     agent_id,
@@ -276,6 +287,7 @@ class AgentRuntimeStore:
                     started_at,
                     input_digest,
                     workspace_id,
+                    principal_id,
                     self.worker_id,
                     lease_expires_at,
                 ),
@@ -289,6 +301,7 @@ class AgentRuntimeStore:
                 workspace_id=workspace_id,
                 actor_kind="human" if principal_id is not None else "system",
                 actor_id=principal_id,
+                initiating_principal_id=principal_id,
             )
             record_resource_authorship(
                 connection, resource_type="agent_runs", resource_id=run_id,
@@ -352,7 +365,7 @@ class AgentRuntimeStore:
         with self._connect() as connection:
             connection.execute("BEGIN IMMEDIATE")
             candidates = connection.execute(
-                """SELECT id, workspace_id FROM agent_runs
+                """SELECT id, workspace_id, initiating_principal_id FROM agent_runs
                    WHERE status = 'running'
                    AND (lease_expires_at IS NULL OR lease_expires_at <= ?)
                    ORDER BY started_at, id""",
@@ -375,6 +388,7 @@ class AgentRuntimeStore:
                     recovered_at,
                     {"status": "failed", "error_code": "interrupted"},
                     workspace_id=row["workspace_id"],
+                    initiating_principal_id=row["initiating_principal_id"],
                 )
                 recovered += 1
         return recovered
@@ -453,6 +467,9 @@ class AgentRuntimeStore:
             raise AgentRunLeaseLost(
                 "Agent run lease is expired or owned by another worker"
             )
+        run = connection.execute(
+            "SELECT initiating_principal_id FROM agent_runs WHERE id = ?", (run_id,)
+        ).fetchone()
         self._append_event(
             connection,
             run_id,
@@ -460,6 +477,7 @@ class AgentRuntimeStore:
             finished_at,
             {"status": status, "error_code": error_code},
             workspace_id=workspace_id,
+            initiating_principal_id=run["initiating_principal_id"],
         )
 
     def list_runs(
@@ -469,7 +487,9 @@ class AgentRuntimeStore:
         if not 1 <= limit <= 100:
             raise ValueError("Agent run limit must be between 1 and 100")
         self.recover_expired_runs(now=now)
-        sql = "SELECT * FROM agent_runs"
+        sql = """SELECT id, agent_id, tool_name, status, started_at, finished_at,
+                 input_digest, result_digest, error_code, workspace_id, worker_id,
+                 lease_expires_at FROM agent_runs"""
         params: list[object] = []
         if workspace_id is not None:
             sql += " WHERE workspace_id = ?"
@@ -494,7 +514,8 @@ class AgentRuntimeStore:
         if workspace_id is not None:
             clauses.append("workspace_id = ?")
             params.append(workspace_id)
-        sql = "SELECT * FROM agent_events"
+        sql = """SELECT id, run_id, event_type, occurred_at, details, workspace_id
+                 FROM agent_events"""
         if clauses:
             sql += " WHERE " + " AND ".join(clauses)
         sql += " ORDER BY occurred_at DESC, id DESC LIMIT ?" if run_id is None else " ORDER BY occurred_at, id LIMIT ?"

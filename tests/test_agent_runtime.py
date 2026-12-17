@@ -360,6 +360,16 @@ def test_legacy_running_rows_without_lease_columns_are_migrated_and_recovered(tm
     run = migrated.list_runs()[0]
     assert "worker_id" in run
     assert "lease_expires_at" in run
+    assert "initiating_principal_id" not in run
+    with sqlite3.connect(database) as connection:
+        run_columns = {
+            row[1] for row in connection.execute("PRAGMA table_info(agent_runs)")
+        }
+        event_columns = {
+            row[1] for row in connection.execute("PRAGMA table_info(agent_events)")
+        }
+    assert "initiating_principal_id" in run_columns
+    assert "initiating_principal_id" in event_columns
     assert run["status"] == "failed"
     assert run["error_code"] == "interrupted"
 
@@ -460,6 +470,61 @@ def test_imported_running_agent_run_is_recovered_without_a_live_owner_lease(tmp_
         event["event_type"]
         for event in app.state.agent_runtime.store.list_events(run_id)
     ] == ["tool_invocation_started", "tool_invocation_failed"]
+
+
+def test_agent_run_initiator_is_retained_on_completion_and_recovery_events(tmp_path):
+    database = tmp_path / "agent-initiator.sqlite3"
+    store = AgentRuntimeStore(database, worker_id="worker-a", lease_duration_seconds=30)
+
+    completed_id = store.start_run("researcher", "documents.search", "a" * 64)
+    store.finish_run(completed_id, result_digest="b" * 64)
+
+    recovered_at = datetime.now(UTC)
+    interrupted_id = store.start_run(
+        "researcher",
+        "documents.search",
+        "c" * 64,
+        now=recovered_at - timedelta(seconds=60),
+    )
+    assert store.recover_expired_runs(now=recovered_at) == 1
+
+    with sqlite3.connect(database) as connection:
+        connection.row_factory = sqlite3.Row
+        completed = connection.execute(
+            """SELECT initiating_principal_id FROM agent_events
+               WHERE run_id = ? ORDER BY occurred_at DESC LIMIT 1""",
+            (completed_id,),
+        ).fetchone()
+        recovered = connection.execute(
+            """SELECT initiating_principal_id FROM agent_events
+               WHERE run_id = ? AND event_type = 'tool_invocation_failed'""",
+            (interrupted_id,),
+        ).fetchone()
+
+    assert completed["initiating_principal_id"] == OWNER_PRINCIPAL_ID
+    assert recovered["initiating_principal_id"] == OWNER_PRINCIPAL_ID
+
+    assert "initiating_principal_id" not in store.list_runs()[0]
+    assert all(
+        "initiating_principal_id" not in event
+        for event in store.list_events(run_id=completed_id)
+    )
+
+
+def test_agent_initiator_metadata_is_excluded_from_portable_workspace_export(tmp_path):
+    database = tmp_path / "agent-portable-initiator.sqlite3"
+    app = create_app(str(database), allow_unauthenticated_local=True)
+    run_id = app.state.agent_runtime.store.start_run(
+        "researcher", "documents.search", "a" * 64
+    )
+    exported = KnowledgeStore(database).export_workspace()
+
+    assert exported["tables"]["agent_runs"][0]["id"] == run_id
+    assert "initiating_principal_id" not in exported["tables"]["agent_runs"][0]
+    assert all(
+        "initiating_principal_id" not in event
+        for event in exported["tables"]["agent_events"]
+    )
 
 
 def test_agent_events_are_bounded_and_run_completion_is_single_use(tmp_path):
