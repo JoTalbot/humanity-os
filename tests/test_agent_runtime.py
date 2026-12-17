@@ -1006,3 +1006,57 @@ def test_expired_agent_run_without_run_authorship_is_not_recovered(tmp_path):
 
     assert run == ("running", None, None)
     assert event_types == [("tool_invocation_started",)]
+
+def test_expired_agent_run_with_foreign_workspace_authorship_is_not_recovered(
+    tmp_path,
+):
+    app, _ = _client(tmp_path)
+    store = app.state.agent_runtime.store
+    database = tmp_path / "workspace.sqlite3"
+    started_at = datetime.now(UTC) - timedelta(seconds=120)
+    run_id = store.start_run(
+        "researcher",
+        "documents.search",
+        "f" * 64,
+        now=started_at,
+    )
+    foreign_workspace_id = "workspace:foreign-recovery-author"
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO workspaces(
+                   id, slug, name, kind, privacy_mode, created_by_principal_id, created_at
+               ) VALUES (?, 'foreign-recovery-author', 'Foreign recovery author',
+                         'shared', 'workspace', ?, ?)""",
+            (
+                foreign_workspace_id,
+                OWNER_PRINCIPAL_ID,
+                datetime.now(UTC).isoformat(),
+            ),
+        )
+        connection.execute(
+            """DELETE FROM resource_authorship
+               WHERE resource_type = 'agent_runs' AND resource_id = ?""",
+            (run_id,),
+        )
+        connection.execute(
+            """INSERT INTO resource_authorship(
+                   resource_type, resource_id, workspace_id, actor_kind,
+                   actor_id, visibility, created_at
+               ) VALUES ('agent_runs', ?, ?, 'system', NULL, 'workspace', ?)""",
+            (run_id, foreign_workspace_id, started_at.isoformat()),
+        )
+
+    assert store.recover_expired_runs(now=datetime.now(UTC)) == 0
+
+    with sqlite3.connect(database) as connection:
+        run = connection.execute(
+            "SELECT status, finished_at, error_code FROM agent_runs WHERE id = ?",
+            (run_id,),
+        ).fetchone()
+        event_types = connection.execute(
+            "SELECT event_type FROM agent_events WHERE run_id = ? ORDER BY occurred_at, id",
+            (run_id,),
+        ).fetchall()
+
+    assert run == ("running", None, None)
+    assert event_types == [("tool_invocation_started",)]
