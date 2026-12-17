@@ -94,7 +94,7 @@ def test_workspace_export_denies_another_principals_personal_private_resources(t
 
 
 def test_workspace_export_uses_explicit_principal_for_private_authorship(tmp_path):
-    from humanity_os.schema import OWNER_WORKSPACE_ID, OWNER_PRINCIPAL_ID
+    from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID
 
     database = tmp_path / "principal-aware-export.sqlite3"
     app = create_app(str(database), allow_unauthenticated_local=True)
