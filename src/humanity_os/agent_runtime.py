@@ -534,6 +534,14 @@ class AgentRuntimeStore:
         if workspace_id is not None:
             clauses.append("agent_events.workspace_id = ?")
             params.append(workspace_id)
+        # Treat the parent run as the authority for an event's workspace.
+        # Imported or corrupted rows must not be able to relabel a foreign
+        # event with the caller's workspace_id and bypass parent isolation.
+        clauses.append(
+            "EXISTS (SELECT 1 FROM agent_runs AS parent_run "
+            "WHERE parent_run.id = agent_events.run_id "
+            "AND parent_run.workspace_id = agent_events.workspace_id)"
+        )
         with self._connect() as connection:
             if principal_id is not None:
                 authorship_table = connection.execute(
