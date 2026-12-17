@@ -616,13 +616,13 @@ def test_memory_proposals_items_and_events_are_workspace_scoped(tmp_path):
     )
 
     assert [item["id"] for item in store.list_proposals(
-        workspace_id=OWNER_WORKSPACE_ID
+        workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID
     )] == [local["id"]]
     assert [item["id"] for item in store.list_proposals(
-        workspace_id="workspace:isolated"
+        workspace_id="workspace:isolated", principal_id=OWNER_PRINCIPAL_ID
     )] == [isolated["id"]]
     assert store.get_proposal(
-        isolated["id"], workspace_id=OWNER_WORKSPACE_ID
+        isolated["id"], workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID
     ) is None
     with pytest.raises(LookupError, match="not found"):
         store.approve(isolated["id"], workspace_id=OWNER_WORKSPACE_ID)
@@ -634,13 +634,13 @@ def test_memory_proposals_items_and_events_are_workspace_scoped(tmp_path):
         isolated["id"], workspace_id="workspace:isolated", actor_id=OWNER_PRINCIPAL_ID
     )
     assert store.get_memory(
-        isolated_memory["id"], workspace_id=OWNER_WORKSPACE_ID
+        isolated_memory["id"], workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID
     ) is None
     assert [item["id"] for item in store.list_memories(
-        workspace_id=OWNER_WORKSPACE_ID
+        workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID
     )] == [local_memory["id"]]
     assert [item["id"] for item in store.list_memories(
-        workspace_id="workspace:isolated"
+        workspace_id="workspace:isolated", principal_id=OWNER_PRINCIPAL_ID
     )] == [isolated_memory["id"]]
     assert all(
         event["workspace_id"] == OWNER_WORKSPACE_ID
@@ -651,10 +651,10 @@ def test_memory_proposals_items_and_events_are_workspace_scoped(tmp_path):
         for event in store.list_events(workspace_id="workspace:isolated")
     )
     assert store.set_archived(
-        isolated_memory["id"], True, workspace_id=OWNER_WORKSPACE_ID
+        isolated_memory["id"], True, workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID
     ) is None
     assert store.get_memory(
-        isolated_memory["id"], workspace_id="workspace:isolated"
+        isolated_memory["id"], workspace_id="workspace:isolated", principal_id=OWNER_PRINCIPAL_ID
     )["status"] == "active"
 
 
