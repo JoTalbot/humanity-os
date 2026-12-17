@@ -14,6 +14,17 @@ from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID
 from humanity_os.store import KnowledgeStore
 
 
+def _owner_client(app):
+    client = TestClient(app, client=("127.0.0.1", 50000))
+    token, csrf = app.state.auth_store.create_session(OWNER_PRINCIPAL_ID)
+    client.cookies.set("humanity_session", token)
+    client.headers.update({
+        "X-CSRF-Token": csrf,
+        "X-Humanity-Workspace": OWNER_WORKSPACE_ID,
+    })
+    return client
+
+
 def test_proposal_is_not_memory_until_explicit_approval(tmp_path):
     database = tmp_path / "workspace.sqlite3"
     create_app(str(database))
@@ -201,10 +212,7 @@ def test_memory_api_requires_authentication_and_separate_approval(tmp_path):
         json={"title": "x", "content": "y", "rationale": "z"},
     ).status_code == 401
 
-    client = TestClient(
-        create_app(str(tmp_path / "local.sqlite3"), allow_unauthenticated_local=True),
-        client=("127.0.0.1", 50000),
-    )
+    client = _owner_client(create_app(str(tmp_path / "local.sqlite3")))
     response = client.post(
         "/v1/memory/proposals",
         json={
@@ -225,10 +233,7 @@ def test_memory_api_requires_authentication_and_separate_approval(tmp_path):
 
 
 def test_memory_api_validates_document_source_and_archives(tmp_path):
-    client = TestClient(
-        create_app(str(tmp_path / "workspace.sqlite3"), allow_unauthenticated_local=True),
-        client=("127.0.0.1", 50000),
-    )
+    client = _owner_client(create_app(str(tmp_path / "workspace.sqlite3")))
     document = client.post(
         "/v1/documents",
         json={"filename": "source.txt", "content": "Source for a saved memory."},
@@ -254,10 +259,7 @@ def test_memory_api_validates_document_source_and_archives(tmp_path):
 
 def test_memory_export_import_round_trip_and_secret_exclusion(tmp_path):
     source = tmp_path / "source.sqlite3"
-    client = TestClient(
-        create_app(str(source), allow_unauthenticated_local=True),
-        client=("127.0.0.1", 50000),
-    )
+    client = _owner_client(create_app(str(source)))
     proposal = client.post(
         "/v1/memory/proposals",
         json={"title": "Portable memory", "content": "Export this selected memory.", "rationale": "Owner choice."},
@@ -296,10 +298,7 @@ def test_memory_export_import_round_trip_and_secret_exclusion(tmp_path):
 
 def test_memory_import_rejects_domain_tampering_even_with_recomputed_digest(tmp_path):
     source = tmp_path / "source.sqlite3"
-    client = TestClient(
-        create_app(str(source), allow_unauthenticated_local=True),
-        client=("127.0.0.1", 50000),
-    )
+    client = _owner_client(create_app(str(source)))
     proposal = client.post(
         "/v1/memory/proposals",
         json={"title": "Tamper", "content": "Original memory content.", "rationale": "Test."},
@@ -353,10 +352,7 @@ def test_legacy_workspace_exports_remain_importable_after_memory_schema_upgrade(
     tmp_path, legacy_version
 ):
     source = tmp_path / "source.sqlite3"
-    client = TestClient(
-        create_app(str(source), allow_unauthenticated_local=True),
-        client=("127.0.0.1", 50000),
-    )
+    client = _owner_client(create_app(str(source)))
     client.post(
         "/v1/knowledge",
         json={"kind": "concept", "title": "Legacy data", "content": "Keep this record."},
@@ -395,10 +391,7 @@ def test_legacy_workspace_exports_remain_importable_after_memory_schema_upgrade(
 
 
 def test_memory_proposal_and_library_cursor_pagination(tmp_path):
-    client = TestClient(
-        create_app(str(tmp_path / "workspace.sqlite3"), allow_unauthenticated_local=True),
-        client=("127.0.0.1", 50000),
-    )
+    client = _owner_client(create_app(str(tmp_path / "workspace.sqlite3")))
     proposal_ids = []
     for index in range(3):
         response = client.post(
@@ -442,9 +435,52 @@ def test_memory_proposal_and_library_cursor_pagination(tmp_path):
 
 
 def test_memory_pagination_rejects_invalid_cursor(tmp_path):
-    client = TestClient(
-        create_app(str(tmp_path / "workspace.sqlite3"), allow_unauthenticated_local=True),
-        client=("127.0.0.1", 50000),
-    )
+    client = _owner_client(create_app(str(tmp_path / "workspace.sqlite3")))
     assert client.get("/v1/memory/proposals", params={"cursor": "invalid"}).status_code == 400
     assert client.get("/v1/memories", params={"cursor": "invalid"}).status_code == 400
+
+
+def test_memory_api_requires_explicit_scope_for_all_operations(tmp_path):
+    app = create_app(str(tmp_path / "memory-api-scope.sqlite3"))
+    owner = _owner_client(app)
+    payload = {
+        "title": "Owner memory proposal",
+        "content": "This content belongs to the authenticated owner.",
+        "rationale": "Explicit owner-authenticated test fixture.",
+    }
+    pending_response = owner.post("/v1/memory/proposals", json=payload)
+    assert pending_response.status_code == 201
+    pending_id = pending_response.json()["id"]
+    approved_response = owner.post(f"/v1/memory/proposals/{pending_id}/approve")
+    assert approved_response.status_code == 201
+    memory_id = approved_response.json()["id"]
+    second_pending = owner.post("/v1/memory/proposals", json={
+        **payload, "title": "Pending proposal for rejection test",
+    })
+    assert second_pending.status_code == 201
+    second_pending_id = second_pending.json()["id"]
+
+    anonymous = TestClient(app, client=("127.0.0.1", 50001))
+    requests = [
+        ("POST", "/v1/memory/proposals", payload),
+        ("GET", "/v1/memory/proposals", None),
+        ("GET", f"/v1/memory/proposals/{pending_id}", None),
+        ("POST", f"/v1/memory/proposals/{second_pending_id}/approve", None),
+        ("POST", f"/v1/memory/proposals/{second_pending_id}/reject", None),
+        ("GET", "/v1/memories", None),
+        ("GET", f"/v1/memories/{memory_id}", None),
+        ("POST", f"/v1/memories/{memory_id}/archive", None),
+        ("POST", f"/v1/memories/{memory_id}/restore", None),
+        ("GET", "/v1/memory/events", None),
+    ]
+    for method, path, body in requests:
+        response = anonymous.request(method, path, json=body)
+        assert response.status_code in {401, 404}, (method, path, response.text)
+        assert response.json()["detail"] in {"Authentication required", "Request context not found"}
+
+    assert owner.get(f"/v1/memory/proposals/{pending_id}").status_code == 200
+    assert owner.get(f"/v1/memory/proposals/{second_pending_id}").json()["status"] == "pending_review"
+    assert owner.get(f"/v1/memories/{memory_id}").json()["status"] == "active"
+    events = owner.get("/v1/memory/events").json()["items"]
+    assert [event["event_type"] for event in events].count("proposal_created") == 2
+    assert [event["event_type"] for event in events].count("proposal_approved") == 1
