@@ -719,6 +719,52 @@ def test_workspace_export_filters_private_document_memory_and_agent_resource_tre
         principal_id=other_principal,
     )
 
+    # Derived claim/evidence records must follow the source knowledge privacy
+    # boundary even when their own assessment authorship is workspace-visible.
+    app = create_app(str(database), allow_unauthenticated_local=True)
+    client = TestClient(app, client=("127.0.0.1", 50000))
+    private_record = client.post("/v1/knowledge", json={
+        "kind": "claim",
+        "title": "Private derived source",
+        "content": "Derived claim and assessment data must remain private.",
+        "visibility": "private",
+        "sources": [{"id": "private-source", "uri": "https://example.org/private"}],
+        "evidence": [{
+            "id": "private-evidence", "source_id": "private-source",
+            "relation": "supports", "excerpt": "Private excerpt",
+        }],
+    })
+    assert private_record.status_code == 201
+    private_knowledge_id = private_record.json()["id"]
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """UPDATE resource_authorship SET actor_id = ?
+               WHERE resource_type = 'knowledge' AND resource_id = ?""",
+            (other_principal, private_knowledge_id),
+        )
+    private_claim = client.post("/v1/claims", json={
+        "knowledge_id": private_knowledge_id,
+        "statement": "Private derived proposition",
+        "evidence_ids": ["private-evidence"],
+    })
+    assert private_claim.status_code == 201
+    private_claim_id = private_claim.json()["id"]
+    claim_assessment = client.post(
+        f"/v1/claims/{private_claim_id}/assessments",
+        json={"classification": "hypothesis", "rationale": "Private rationale"},
+    )
+    assert claim_assessment.status_code == 201
+    evidence_assessment = client.post("/v1/evidence-assessments", json={
+        "knowledge_id": private_knowledge_id,
+        "source_id": "private-source",
+        "evidence_id": "private-evidence",
+        "stance": "supports",
+        "status": "assessed",
+        "method": "manual",
+        "notes": "Private assessment",
+    })
+    assert evidence_assessment.status_code == 201
+
     exported = KnowledgeStore(database).export_workspace(
         "workspace:local-owner", principal_id="principal:owner"
     )["tables"]
@@ -733,3 +779,7 @@ def test_workspace_export_filters_private_document_memory_and_agent_resource_tre
     )
     assert run_id not in {row["id"] for row in exported["agent_runs"]}
     assert not any(row["run_id"] == run_id for row in exported["agent_events"])
+    assert private_knowledge_id not in {row["id"] for row in exported["knowledge"]}
+    assert private_claim_id not in {row["id"] for row in exported["claims"]}
+    assert not any(row["claim_id"] == private_claim_id for row in exported["claim_assessments"])
+    assert not any(row["knowledge_id"] == private_knowledge_id for row in exported["evidence_assessments"])
