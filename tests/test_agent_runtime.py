@@ -1065,3 +1065,63 @@ def test_imported_agent_recovery_event_keeps_system_authorship(tmp_path):
 
     assert row == ("tool_invocation_failed", "system", None)
     assert restored.list_runs(workspace_id=OWNER_WORKSPACE_ID)[0]["status"] == "failed"
+
+
+def test_startup_recovery_does_not_mutate_another_workspace_background_runs(tmp_path):
+    database = tmp_path / "background-recovery-workspace-isolation.sqlite3"
+    create_app(str(database), allow_unauthenticated_local=True)
+    isolated_workspace = "workspace:background-recovery-isolated"
+    now = datetime.now(UTC)
+    expired_start = now - timedelta(minutes=2)
+    creator = AgentRuntimeStore(
+        database, worker_id="creator", lease_duration_seconds=30
+    )
+    run_id = creator.start_run(
+        "researcher",
+        "documents.search",
+        "9" * 64,
+        now=expired_start,
+        workspace_id=isolated_workspace,
+        principal_id=None,
+    )
+
+    # Constructing a worker performs startup recovery, but startup has no
+    # selected workspace and must not sweep another workspace's queue.
+    restarted = AgentRuntimeStore(
+        database, worker_id="restarted", lease_duration_seconds=30
+    )
+    with sqlite3.connect(database) as connection:
+        run = connection.execute(
+            "SELECT status, workspace_id FROM agent_runs WHERE id = ?",
+            (run_id,),
+        ).fetchone()
+        events = connection.execute(
+            "SELECT event_type, workspace_id FROM agent_events WHERE run_id = ? "
+            "ORDER BY occurred_at, id",
+            (run_id,),
+        ).fetchall()
+
+    assert run == ("running", isolated_workspace)
+    assert events == [("tool_invocation_started", isolated_workspace)]
+
+    # Recovery is permitted only after the worker explicitly selects that
+    # workspace, and the generated event retains the same workspace scope.
+    assert restarted.recover_expired_runs(
+        now=now, workspace_id=isolated_workspace
+    ) == 1
+    with sqlite3.connect(database) as connection:
+        recovered = connection.execute(
+            "SELECT status, workspace_id, error_code FROM agent_runs WHERE id = ?",
+            (run_id,),
+        ).fetchone()
+        events = connection.execute(
+            "SELECT event_type, workspace_id FROM agent_events WHERE run_id = ? "
+            "ORDER BY occurred_at, id",
+            (run_id,),
+        ).fetchall()
+
+    assert recovered == ("failed", isolated_workspace, "interrupted")
+    assert events == [
+        ("tool_invocation_started", isolated_workspace),
+        ("tool_invocation_failed", isolated_workspace),
+    ]
