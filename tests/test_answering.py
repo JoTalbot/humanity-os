@@ -461,9 +461,10 @@ def test_answer_route_excludes_another_principals_personal_private_document(tmp_
             "query": "quartz private answer evidence",
             "allow_provider_processing": True,
         },
+        headers={"X-CSRF-Token": author_csrf},
     )
 
-    assert author_response.status_code == 200
-    assert [citation["document_id"] for citation in author_response.json()["citations"]] == [
-        private_document["id"]
-    ]
+    # The author-scoped store can retrieve this source, but the HTTP
+    # collaboration gate intentionally remains closed until Issue #42 passes.
+    assert author_response.status_code == 403
+    assert "Collaborative data access is not enabled" in author_response.json()["detail"]
