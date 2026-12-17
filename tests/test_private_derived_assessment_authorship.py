@@ -70,7 +70,7 @@ def test_claim_assessment_creation_preserves_private_parent_authorship(tmp_path)
         rationale="Reviewed by the source author.",
         actor="owner",
     )
-    with pytest.raises(ValueError, match="private"):
+    with pytest.raises(ValueError, match="(?i)private"):
         store.create(
             assessment,
             workspace_id=OWNER_WORKSPACE_ID,
@@ -117,7 +117,7 @@ def test_evidence_assessment_creation_preserves_private_parent_authorship(tmp_pa
         notes="Reviewed by the source author.",
         actor="owner",
     )
-    with pytest.raises(ValueError, match="private"):
+    with pytest.raises(ValueError, match="(?i)private"):
         store.create(
             assessment,
             workspace_id=OWNER_WORKSPACE_ID,
