@@ -172,3 +172,56 @@ def test_malformed_source_markers_are_explicitly_unverified(tmp_path):
     assert "malformed_citation" in result.reasons
     assert result.checks[0].status == "unverified"
     assert result.checks[0].reason == "invalid_format"
+
+
+def test_answer_context_and_citations_cannot_cross_workspace_boundaries(tmp_path):
+    from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID
+
+    database = tmp_path / "answer-workspace-isolation.sqlite3"
+    create_app(str(database))
+    other_workspace = "workspace:answer-context-isolation"
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO workspaces(
+                   id, slug, name, kind, privacy_mode, created_by_principal_id, created_at
+               ) VALUES (?, 'answer-context-isolation', 'Answer Context Isolation',
+                         'personal', 'private', ?, '2026-12-17T00:00:00+00:00')""",
+            (other_workspace, OWNER_PRINCIPAL_ID),
+        )
+        connection.execute(
+            """INSERT INTO workspace_memberships(
+                   id, workspace_id, principal_id, role, status, created_at
+               ) VALUES ('membership:answer-context-isolation', ?, ?,
+                         'owner', 'active', '2026-12-17T00:00:00+00:00')""",
+            (other_workspace, OWNER_PRINCIPAL_ID),
+        )
+
+    documents = DocumentStore(database)
+    local = documents.create(
+        "local.txt", "Orion needle evidence belongs to the owner workspace.",
+        workspace_id=OWNER_WORKSPACE_ID, actor_id=OWNER_PRINCIPAL_ID,
+    )
+    foreign = documents.create(
+        "foreign.txt", "Orion needle evidence belongs to another workspace.",
+        workspace_id=other_workspace, actor_id=OWNER_PRINCIPAL_ID,
+    )
+    builder = AnswerContextBuilder(documents)
+    query = AnswerContextRequest(query="orion needle")
+
+    local_context = builder.build(query, workspace_id=OWNER_WORKSPACE_ID)
+    foreign_context = builder.build(query, workspace_id=other_workspace)
+
+    assert {item.document_id for item in local_context.sources} == {local["id"]}
+    assert {item.document_id for item in foreign_context.sources} == {foreign["id"]}
+
+    foreign_source = foreign_context.sources[0]
+    result = CitationValidator(documents).validate(
+        CitationValidationRequest(
+            answer=f"Foreign citation [{foreign_source.citation_id}].",
+            manifest_sha256=foreign_context.manifest_sha256,
+            sources=foreign_context.sources,
+        ),
+        workspace_id=OWNER_WORKSPACE_ID,
+    )
+    assert result.status == "unverified"
+    assert result.checks[0].reason == "source_mismatch"
