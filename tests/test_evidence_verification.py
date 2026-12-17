@@ -4,7 +4,9 @@ import pytest
 from fastapi.testclient import TestClient as _TestClient
 
 from humanity_os.app import create_app as _create_app
-from humanity_os.models import KnowledgeSource
+from humanity_os.evidence import EvidenceAssessmentStore
+from humanity_os.models import EvidenceAssessment, KnowledgeRecord, KnowledgeSource
+from humanity_os.schema import OWNER_PRINCIPAL_ID
 from humanity_os.store import KnowledgeStore
 
 
@@ -180,3 +182,74 @@ def test_restore_initializes_evidence_schema_from_legacy_backup(tmp_path):
             "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'evidence_assessments'"
         ).fetchone()
     assert table is not None
+
+
+
+def test_evidence_assessments_cannot_cross_the_parent_knowledge_workspace(tmp_path):
+    database = tmp_path / "evidence-assessment-parent-workspace.sqlite3"
+    create_app(str(database))
+    local_workspace = "workspace:evidence-local"
+    foreign_workspace = "workspace:evidence-foreign"
+    with sqlite3.connect(database) as connection:
+        for workspace_id, slug, name in (
+            (local_workspace, "evidence-local", "Evidence Local"),
+            (foreign_workspace, "evidence-foreign", "Evidence Foreign"),
+        ):
+            connection.execute(
+                """INSERT INTO workspaces(
+                       id, slug, name, kind, privacy_mode, created_by_principal_id, created_at
+                   ) VALUES (?, ?, ?, 'personal', 'private', ?, '2026-12-16T00:00:00+00:00')""",
+                (workspace_id, slug, name, OWNER_PRINCIPAL_ID),
+            )
+
+    knowledge = KnowledgeStore(database)
+    foreign_record = KnowledgeRecord(
+        kind="claim", title="Foreign evidence parent", content="Belongs to another workspace."
+    )
+    knowledge.create(
+        foreign_record, workspace_id=foreign_workspace, actor_id=None, actor_kind="system"
+    )
+    assessment = EvidenceAssessment(
+        knowledge_id=foreign_record.id,
+        source_id="primary",
+        stance="supports",
+        status="assessed",
+        method="manual",
+        notes="This malformed child must not be readable.",
+        actor="system",
+    )
+
+    # Model a legacy/corrupted row that bypassed the database relationship guard.
+    with sqlite3.connect(database) as connection:
+        connection.execute("DROP TRIGGER validate_evidence_assessments_knowledge_id_insert_workspace")
+        connection.execute(
+            """INSERT INTO evidence_assessments(
+                   id, knowledge_id, source_id, assessed_at, payload, workspace_id
+               ) VALUES (?, ?, ?, ?, ?, ?)""",
+            (
+                assessment.id,
+                assessment.knowledge_id,
+                assessment.source_id,
+                assessment.assessed_at.isoformat(),
+                assessment.model_dump_json(),
+                local_workspace,
+            ),
+        )
+        connection.execute(
+            """CREATE TRIGGER validate_evidence_assessments_knowledge_id_insert_workspace
+               BEFORE INSERT ON evidence_assessments
+               WHEN NOT EXISTS (
+                   SELECT 1 FROM knowledge AS parent_row
+                   WHERE parent_row.id = NEW.knowledge_id
+                     AND parent_row.workspace_id = NEW.workspace_id
+               )
+               BEGIN SELECT RAISE(ABORT, 'cross-workspace relationship denied'); END"""
+        )
+
+    assessments = EvidenceAssessmentStore(database)
+    assert assessments.list_for_knowledge(
+        foreign_record.id, workspace_id=local_workspace
+    ) == []
+    assert assessments.latest_for_knowledge(
+        foreign_record.id, workspace_id=local_workspace
+    ) == []

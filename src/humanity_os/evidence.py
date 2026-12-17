@@ -83,13 +83,17 @@ class EvidenceAssessmentStore:
     ) -> list[EvidenceAssessment]:
         if not 1 <= limit <= 100:
             raise ValueError("Assessment limit must be between 1 and 100")
-        sql = """SELECT payload FROM evidence_assessments
-                   WHERE knowledge_id = ?"""
+        sql = (
+            "SELECT assessment.payload FROM evidence_assessments AS assessment "
+            "JOIN knowledge AS parent ON parent.id = assessment.knowledge_id "
+            "AND parent.workspace_id = assessment.workspace_id "
+            "WHERE assessment.knowledge_id = ?"
+        )
         params: list[object] = [knowledge_id]
         if workspace_id is not None:
-            sql += " AND workspace_id = ?"
+            sql += " AND assessment.workspace_id = ?"
             params.append(workspace_id)
-        sql += " ORDER BY assessed_at DESC, id DESC LIMIT ?"
+        sql += " ORDER BY assessment.assessed_at DESC, assessment.id DESC LIMIT ?"
         params.append(limit)
         with self._connect() as connection:
             rows = connection.execute(sql, params).fetchall()
@@ -111,20 +115,22 @@ class EvidenceAssessmentStore:
         scope = ""
         params: list[object] = [knowledge_id]
         if workspace_id is not None:
-            scope = " AND workspace_id = ?"
+            scope = " AND assessment.workspace_id = ?"
             params.append(workspace_id)
         params.append(limit)
         with self._connect() as connection:
             rows = connection.execute(
                 f"""SELECT payload FROM (
-                       SELECT payload, assessed_at,
+                       SELECT assessment.payload AS payload, assessment.assessed_at,
                               ROW_NUMBER() OVER (
-                                  PARTITION BY source_id,
-                                      COALESCE(json_extract(payload, '$.evidence_id'), '')
-                                  ORDER BY assessed_at DESC, id DESC
+                                  PARTITION BY assessment.source_id,
+                                      COALESCE(json_extract(assessment.payload, '$.evidence_id'), '')
+                                  ORDER BY assessment.assessed_at DESC, assessment.id DESC
                               ) AS position
-                       FROM evidence_assessments
-                       WHERE knowledge_id = ?{scope}
+                       FROM evidence_assessments AS assessment
+                       JOIN knowledge AS parent ON parent.id = assessment.knowledge_id
+                         AND parent.workspace_id = assessment.workspace_id
+                       WHERE assessment.knowledge_id = ?{scope}
                    ) WHERE position = 1
                    ORDER BY assessed_at DESC LIMIT ?""",
                 params,
