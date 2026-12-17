@@ -972,3 +972,37 @@ def test_agent_history_hides_personal_private_runs_from_other_workspace_members(
     assert store.list_events(run_id, principal_id=OWNER_PRINCIPAL_ID) == []
     assert store.list_runs(principal_id=None) == []
     assert store.list_events(run_id, principal_id=None) == []
+
+def test_expired_agent_run_without_run_authorship_is_not_recovered(tmp_path):
+    app, _ = _client(tmp_path)
+    store = app.state.agent_runtime.store
+    database = tmp_path / "workspace.sqlite3"
+    started_at = datetime.now(UTC) - timedelta(seconds=120)
+    run_id = store.start_run(
+        "researcher",
+        "documents.search",
+        "e" * 64,
+        now=started_at,
+    )
+
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """DELETE FROM resource_authorship
+               WHERE resource_type = 'agent_runs' AND resource_id = ?""",
+            (run_id,),
+        )
+
+    assert store.recover_expired_runs(now=datetime.now(UTC)) == 0
+
+    with sqlite3.connect(database) as connection:
+        run = connection.execute(
+            "SELECT status, finished_at, error_code FROM agent_runs WHERE id = ?",
+            (run_id,),
+        ).fetchone()
+        event_types = connection.execute(
+            "SELECT event_type FROM agent_events WHERE run_id = ? ORDER BY occurred_at, id",
+            (run_id,),
+        ).fetchall()
+
+    assert run == ("running", None, None)
+    assert event_types == [("tool_invocation_started",)]
