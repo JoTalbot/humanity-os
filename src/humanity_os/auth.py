@@ -162,6 +162,17 @@ class AuthStore:
 
     def verify_owner_password(self, password: str) -> bool:
         with self._connect() as connection:
+            principal = connection.execute(
+                """SELECT 1 FROM principals AS p
+                   WHERE p.id = ? AND p.status = 'active'
+                     AND NOT EXISTS (
+                         SELECT 1 FROM principal_deactivations AS d
+                         WHERE d.principal_id = p.id
+                     )""",
+                (OWNER_PRINCIPAL_ID,),
+            ).fetchone()
+            if principal is None:
+                return False
             row = connection.execute(
                 """SELECT credential_hash AS password_hash, revoked_at
                    FROM principal_credentials
@@ -372,6 +383,17 @@ class AuthStore:
         new_hash = _password_hasher.hash(new_password)
         with self._connect() as connection:
             connection.execute("BEGIN IMMEDIATE")
+            principal = connection.execute(
+                """SELECT 1 FROM principals AS p
+                   WHERE p.id = ? AND p.status = 'active'
+                     AND NOT EXISTS (
+                         SELECT 1 FROM principal_deactivations AS d
+                         WHERE d.principal_id = p.id
+                     )""",
+                (OWNER_PRINCIPAL_ID,),
+            ).fetchone()
+            if principal is None:
+                raise PermissionError("An active principal is required to change credentials")
             row = connection.execute(
                 """SELECT credential_hash AS password_hash, revoked_at
                    FROM principal_credentials
