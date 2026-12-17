@@ -448,3 +448,55 @@ def test_memory_pagination_rejects_invalid_cursor(tmp_path):
     )
     assert client.get("/v1/memory/proposals", params={"cursor": "invalid"}).status_code == 400
     assert client.get("/v1/memories", params={"cursor": "invalid"}).status_code == 400
+
+
+def test_memory_private_writes_require_the_recorded_author(tmp_path):
+    database = tmp_path / "memory-private-write-authorship.sqlite3"
+    create_app(str(database))
+    store = MemoryStore(database)
+    author_id = "principal:memory-private-author"
+
+    proposal = store.create_proposal(
+        title="Author-only proposal",
+        content="Only its author may approve or reject this private proposal.",
+        rationale="Private write authorization regression.",
+        actor="author",
+        actor_id=author_id,
+    )
+
+    # Workspace ownership alone must not let the owner approve another
+    # principal's personal-private proposal.
+    with pytest.raises(LookupError, match="not found"):
+        store.approve(proposal["id"], actor_id=OWNER_PRINCIPAL_ID)
+    assert store.get_proposal(
+        proposal["id"], workspace_id=OWNER_WORKSPACE_ID, principal_id=author_id
+    )["status"] == "pending_review"
+
+    memory = store.approve(proposal["id"], actor_id=author_id)
+    assert memory["status"] == "active"
+
+    # Nor may the owner mutate the resulting private memory by guessing its ID.
+    assert store.set_archived(
+        memory["id"], True, actor_id=OWNER_PRINCIPAL_ID
+    ) is None
+    assert store.get_memory(
+        memory["id"], workspace_id=OWNER_WORKSPACE_ID, principal_id=author_id
+    )["status"] == "active"
+
+    archived = store.set_archived(memory["id"], True, actor_id=author_id)
+    assert archived["status"] == "archived"
+
+    rejected_proposal = store.create_proposal(
+        title="Author-only rejection",
+        content="Only its author may reject this private proposal.",
+        rationale="Private reject authorization regression.",
+        actor="author",
+        actor_id=author_id,
+    )
+    with pytest.raises(LookupError, match="not found"):
+        store.reject(rejected_proposal["id"], actor_id=OWNER_PRINCIPAL_ID)
+    assert store.get_proposal(
+        rejected_proposal["id"], workspace_id=OWNER_WORKSPACE_ID, principal_id=author_id
+    )["status"] == "pending_review"
+    rejected = store.reject(rejected_proposal["id"], actor_id=author_id)
+    assert rejected["status"] == "rejected"
