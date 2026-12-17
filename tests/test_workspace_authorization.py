@@ -553,14 +553,12 @@ def test_document_reads_search_context_and_source_verification_are_workspace_sco
     local = store.create(
         "local.md",
         "Local orchid evidence belongs only to the local workspace.",
-        workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID,
-        actor_id=OWNER_PRINCIPAL_ID,
+        workspace_id=OWNER_WORKSPACE_ID, actor_id=OWNER_PRINCIPAL_ID,
     )
     isolated = store.create(
         "isolated.md",
         "Isolated telescope evidence belongs only to another workspace.",
-        workspace_id="workspace:isolated", principal_id=OWNER_PRINCIPAL_ID,
-        actor_id=OWNER_PRINCIPAL_ID,
+        workspace_id="workspace:isolated", actor_id=OWNER_PRINCIPAL_ID,
     )
 
     assert [item["id"] for item in store.list(workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID)] == [
