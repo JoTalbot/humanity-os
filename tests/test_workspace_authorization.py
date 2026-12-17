@@ -774,7 +774,9 @@ def test_every_v1_route_fails_closed_for_non_owner_without_side_effects(tmp_path
     [
         ("membership", "suspended", 403),
         ("membership", "revoked", 403),
+        ("membership", "inactive", 403),
         ("principal", "suspended", 401),
+        ("principal", "inactive", 401),
     ],
 )
 def test_existing_session_loses_workspace_access_after_membership_or_principal_status_change(
