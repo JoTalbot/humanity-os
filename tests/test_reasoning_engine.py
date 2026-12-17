@@ -929,10 +929,14 @@ def test_reasoning_api_isolates_known_foreign_workspace_claims_and_runs(tmp_path
     owner.headers.update({"X-Humanity-Workspace": second_workspace})
     second_record = _record(owner, "Second workspace reasoning source")
     second_claim = _claim(owner, second_record, "Second workspace proposition")
-    second_run_response = owner.post("/v1/reasoning/runs", json={
-        "query": "Create a second-workspace reasoning run",
-        "root_claim_id": second_claim["id"],
-    })
+    second_run_response = owner.post(
+        "/v1/reasoning/runs",
+        json={
+            "query": "Create a second-workspace reasoning run",
+            "root_claim_id": second_claim["id"],
+        },
+        headers={"X-Humanity-Workspace": second_workspace},
+    )
     assert second_run_response.status_code == 201
     second_run_id = second_run_response.json()["id"]
 
@@ -942,10 +946,14 @@ def test_reasoning_api_isolates_known_foreign_workspace_claims_and_runs(tmp_path
             "SELECT COUNT(*) FROM reasoning_runs"
         ).fetchone()[0]
 
-    foreign_parent = owner.post("/v1/reasoning/runs", json={
-        "query": "Attempt to reason over a known foreign claim",
-        "root_claim_id": second_claim["id"],
-    })
+    foreign_parent = owner.post(
+        "/v1/reasoning/runs",
+        json={
+            "query": "Attempt to reason over a known foreign claim",
+            "root_claim_id": second_claim["id"],
+        },
+        headers={"X-Humanity-Workspace": OWNER_WORKSPACE_ID},
+    )
     assert foreign_parent.status_code == 404
     assert owner.get("/v1/reasoning/runs/" + second_run_id).status_code == 404
 
