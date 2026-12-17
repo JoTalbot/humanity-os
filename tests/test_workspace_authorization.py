@@ -1023,3 +1023,117 @@ def test_legacy_auth_audit_rows_are_migrated_into_owner_workspace(tmp_path):
     events = store.list_audit_events()
     assert [event["event_type"] for event in events] == ["legacy_event"]
     assert events[0]["subject"] == "owner"
+
+
+def test_workspace_role_and_status_acceptance_matrix(tmp_path):
+    database = tmp_path / "workspace-role-status-matrix.sqlite3"
+    create_app(str(database))
+    roles = ("owner", "admin", "editor", "reviewer", "viewer")
+    expected = {
+        "owner": {
+            "workspace:read", "workspace:manage", "members:manage",
+            "resources:read", "resources:create", "resources:update",
+            "resources:delete", "agents:invoke", "memory:approve",
+            "conflicts:resolve", "claims:assess", "evidence:review",
+        },
+        "admin": {
+            "workspace:read", "workspace:manage", "members:manage",
+            "resources:read", "resources:create", "resources:update",
+            "resources:delete", "agents:invoke", "memory:approve",
+            "conflicts:resolve", "claims:assess", "evidence:review",
+        },
+        "editor": {
+            "workspace:read", "resources:read", "resources:create",
+            "resources:update", "agents:invoke",
+        },
+        "reviewer": {"workspace:read", "resources:read"},
+        "viewer": {"workspace:read", "resources:read"},
+    }
+    capabilities = (
+        "workspace:read", "workspace:manage", "members:manage",
+        "resources:read", "resources:create", "resources:update",
+        "resources:delete", "agents:invoke", "memory:approve",
+        "conflicts:resolve", "claims:assess", "evidence:review",
+    )
+
+    with sqlite3.connect(database) as connection:
+        for role in roles:
+            principal_id = f"principal:matrix:{role}"
+            connection.execute(
+                """INSERT INTO principals(id, kind, display_name, status, created_at)
+                   VALUES (?, 'human', ?, 'active', '2026-12-17T00:00:00+00:00')""",
+                (principal_id, principal_id),
+            )
+            connection.execute(
+                """INSERT INTO workspace_memberships(
+                       id, workspace_id, principal_id, role, status, created_at
+                   ) VALUES (?, ?, ?, ?, 'active', '2026-12-17T00:00:00+00:00')""",
+                (f"membership:matrix:{role}", OWNER_WORKSPACE_ID, principal_id, role),
+            )
+        for principal_id, principal_status, membership_status in (
+            ("principal:matrix:suspended-principal", "suspended", "active"),
+            ("principal:matrix:suspended-membership", "active", "suspended"),
+            ("principal:matrix:revoked-membership", "active", "revoked"),
+        ):
+            connection.execute(
+                """INSERT INTO principals(id, kind, display_name, status, created_at)
+                   VALUES (?, 'human', ?, ?, '2026-12-17T00:00:00+00:00')""",
+                (principal_id, principal_id, principal_status),
+            )
+            connection.execute(
+                """INSERT INTO workspace_memberships(
+                       id, workspace_id, principal_id, role, status, created_at
+                   ) VALUES (?, ?, ?, 'admin', ?, '2026-12-17T00:00:00+00:00')""",
+                (
+                    f"membership:{principal_id}",
+                    OWNER_WORKSPACE_ID,
+                    principal_id,
+                    membership_status,
+                ),
+            )
+
+    authorizer = WorkspaceAuthorizer(database)
+    for role in roles:
+        principal_id = f"principal:matrix:{role}"
+        for capability in capabilities:
+            if capability in expected[role]:
+                assert authorizer.require_capability(
+                    principal_id, OWNER_WORKSPACE_ID, capability
+                ).role == role
+            else:
+                with pytest.raises(WorkspaceAccessDenied):
+                    authorizer.require_capability(
+                        principal_id, OWNER_WORKSPACE_ID, capability
+                    )
+
+    reviewer_id = "principal:matrix:reviewer"
+    grant_id = authorizer.grant_reviewer_capability(
+        OWNER_WORKSPACE_ID,
+        reviewer_id,
+        "memory:approve",
+        OWNER_PRINCIPAL_ID,
+    )
+    assert authorizer.require_capability(
+        reviewer_id, OWNER_WORKSPACE_ID, "memory:approve"
+    ).role == "reviewer"
+    with pytest.raises(WorkspaceAccessDenied):
+        authorizer.require_capability(
+            reviewer_id, OWNER_WORKSPACE_ID, "conflicts:resolve"
+        )
+    authorizer.revoke_capability(grant_id, OWNER_PRINCIPAL_ID)
+    with pytest.raises(WorkspaceAccessDenied):
+        authorizer.require_capability(
+            reviewer_id, OWNER_WORKSPACE_ID, "memory:approve"
+        )
+
+    for principal_id in (
+        "principal:matrix:suspended-principal",
+        "principal:matrix:suspended-membership",
+        "principal:matrix:revoked-membership",
+    ):
+        with pytest.raises(WorkspaceAccessDenied):
+            authorizer.resolve_workspace(principal_id, OWNER_WORKSPACE_ID)
+        with pytest.raises(WorkspaceAccessDenied):
+            authorizer.require_capability(
+                principal_id, OWNER_WORKSPACE_ID, "workspace:read"
+            )
