@@ -255,3 +255,32 @@ def test_claim_graph_writes_require_explicit_workspace_before_database_access(tm
         store.create_claim(claim, workspace_id=None)
     with pytest.raises(ValueError, match="explicit workspace scope"):
         store.create_relation(relation, workspace_id=None)
+
+
+def test_claim_graph_reads_default_to_owner_workspace_and_reject_explicit_null(
+    tmp_path, monkeypatch
+):
+    from humanity_os.claim_graph import ClaimGraphStore
+    from humanity_os.models import ClaimNode
+
+    database = tmp_path / "claim-graph-read-scope.sqlite3"
+    client = TestClient(create_app(str(database)))
+    record = _claim_record(client)
+    claim = _create_claim(client, record["id"], "Owner-scoped claim.").json()
+    store = ClaimGraphStore(database)
+
+    # Omitted scope is a safe owner-workspace read, not an unfiltered query.
+    assert store.get_claim(claim["id"]) == ClaimNode.model_validate(claim)
+    assert [item.id for item in store.list_claims()] == [claim["id"]]
+    assert store.list_relations() == []
+
+    def unexpected_database_access():
+        raise AssertionError("Explicit-null claim graph reads must not open SQLite")
+
+    monkeypatch.setattr(store, "_connect", unexpected_database_access)
+    with pytest.raises(ValueError, match="explicit workspace scope"):
+        store.get_claim(claim["id"], workspace_id=None)
+    with pytest.raises(ValueError, match="explicit workspace scope"):
+        store.list_claims(workspace_id=None)
+    with pytest.raises(ValueError, match="explicit workspace scope"):
+        store.list_relations(workspace_id=None)
