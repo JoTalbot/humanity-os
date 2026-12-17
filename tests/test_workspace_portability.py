@@ -770,6 +770,15 @@ def test_workspace_import_discards_global_authentication_audit_history(tmp_path)
             "actor_principal_id": None,
         }
     ]
+    # Re-sign the deliberately modified fixture so the test reaches import's
+    # audit-history discard path instead of failing the integrity guard first.
+    unsigned = {key: value for key, value in exported.items() if key != "integrity"}
+    canonical = json.dumps(
+        unsigned, ensure_ascii=False, sort_keys=True, separators=(",", ":")
+    ).encode("utf-8")
+    exported["integrity"]["canonical_document_sha256"] = hashlib.sha256(
+        canonical
+    ).hexdigest()
     export_path.write_text(json.dumps(exported), encoding="utf-8")
 
     target_db = tmp_path / "target-global-audit.sqlite3"
