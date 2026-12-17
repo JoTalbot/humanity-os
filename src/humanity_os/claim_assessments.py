@@ -77,15 +77,17 @@ class ClaimAssessmentStore:
 
     def list_for_claim(
         self, claim_id: str, limit: int = 100, *,
-        workspace_id: str | None = None,
+        workspace_id: str | None = OWNER_WORKSPACE_ID,
     ) -> list[ClaimAssessment]:
+        if workspace_id is None:
+            raise ValueError("Claim assessment reads require an explicit workspace scope")
         if not 1 <= limit <= 100:
             raise ValueError("Assessment limit must be between 1 and 100")
-        sql = "SELECT payload FROM claim_assessments WHERE claim_id = ?"
-        params: list[object] = [claim_id]
-        if workspace_id is not None:
-            sql += " AND workspace_id = ?"
-            params.append(workspace_id)
+        sql = (
+            "SELECT payload FROM claim_assessments "
+            "WHERE claim_id = ? AND workspace_id = ?"
+        )
+        params: list[object] = [claim_id, workspace_id]
         sql += " ORDER BY assessed_at DESC, id DESC LIMIT ?"
         params.append(limit)
         with self._connect() as connection:
@@ -93,16 +95,14 @@ class ClaimAssessmentStore:
         return [ClaimAssessment.model_validate_json(row["payload"]) for row in rows]
 
     def latest_for_claims(
-        self, claim_ids: list[str], *, workspace_id: str | None = None
+        self, claim_ids: list[str], *, workspace_id: str | None = OWNER_WORKSPACE_ID
     ) -> list[ClaimAssessment]:
+        if workspace_id is None:
+            raise ValueError("Claim assessment reads require an explicit workspace scope")
         if not claim_ids:
             return []
         placeholders = ",".join("?" for _ in claim_ids)
-        scope = ""
-        params: list[object] = [*claim_ids]
-        if workspace_id is not None:
-            scope = " AND workspace_id = ?"
-            params.append(workspace_id)
+        params: list[object] = [*claim_ids, workspace_id]
         with self._connect() as connection:
             rows = connection.execute(
                 f"""SELECT payload FROM (
@@ -112,7 +112,7 @@ class ClaimAssessmentStore:
                                    ORDER BY assessed_at DESC, id DESC
                                ) AS position
                         FROM claim_assessments
-                        WHERE claim_id IN ({placeholders}){scope}
+                        WHERE claim_id IN ({placeholders}) AND workspace_id = ?
                     ) WHERE position = 1
                     ORDER BY claim_id""",
                 params,
