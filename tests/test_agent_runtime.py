@@ -983,3 +983,84 @@ def test_agent_history_hides_other_principals_runs_and_known_run_events(tmp_path
         owner_run, workspace_id=OWNER_WORKSPACE_ID,
         principal_id=OWNER_PRINCIPAL_ID,
     )) == 1
+
+
+
+def test_agent_history_export_preserves_principal_scope(tmp_path):
+    database = tmp_path / "agent-history-export-scope.sqlite3"
+    app = create_app(str(database), allow_unauthenticated_local=True)
+    first_principal = "principal:export-first"
+    second_principal = "principal:export-second"
+    now = datetime.now(UTC).isoformat()
+    with sqlite3.connect(database) as connection:
+        for principal_id in (first_principal, second_principal):
+            connection.execute(
+                """INSERT INTO principals(id, kind, display_name, status, created_at)
+                   VALUES (?, 'human', ?, 'active', ?)""",
+                (principal_id, principal_id, now),
+            )
+
+    store = app.state.agent_runtime.store
+    first_run = store.start_run(
+        "researcher", "knowledge.search", "d" * 64,
+        workspace_id=OWNER_WORKSPACE_ID, principal_id=first_principal,
+    )
+    second_run = store.start_run(
+        "researcher", "knowledge.search", "e" * 64,
+        workspace_id=OWNER_WORKSPACE_ID, principal_id=second_principal,
+    )
+
+    exported = KnowledgeStore(database).export_workspace(
+        workspace_id=OWNER_WORKSPACE_ID, principal_id=first_principal,
+    )
+    assert [row["id"] for row in exported["tables"]["agent_runs"]] == [first_run]
+    assert {
+        row["run_id"] for row in exported["tables"]["agent_events"]
+    } == {first_run}
+    assert second_run not in {
+        row["id"] for row in exported["tables"]["agent_runs"]
+    }
+
+
+def test_imported_agent_recovery_event_keeps_system_authorship(tmp_path):
+    source = tmp_path / "agent-recovery-source.sqlite3"
+    source_store = AgentRuntimeStore(source, worker_id="source-worker")
+    source_principal = "principal:imported-agent-author"
+    now = datetime.now(UTC).isoformat()
+    with sqlite3.connect(source) as connection:
+        connection.execute(
+            """INSERT INTO principals(id, kind, display_name, status, created_at)
+               VALUES (?, 'human', ?, 'active', ?)""",
+            (source_principal, source_principal, now),
+        )
+    run_id = source_store.start_run(
+        "researcher", "documents.search", "f" * 64,
+        workspace_id=OWNER_WORKSPACE_ID, principal_id=source_principal,
+    )
+    export_path = tmp_path / "agent-recovery.json"
+    export_path.write_text(
+        json.dumps(KnowledgeStore(source).export_workspace(
+            workspace_id=OWNER_WORKSPACE_ID, principal_id=source_principal,
+        )),
+        encoding="utf-8",
+    )
+
+    target = tmp_path / "agent-recovery-target.sqlite3"
+    create_app(str(target), allow_unauthenticated_local=True)
+    KnowledgeStore(target).import_workspace(export_path, tmp_path / "agent-recovery-backup.sqlite3")
+    restored = AgentRuntimeStore(target, worker_id="restore-worker")
+
+    with sqlite3.connect(target) as connection:
+        row = connection.execute(
+            """SELECT events.event_type, authorship.actor_kind, authorship.actor_id
+               FROM agent_events AS events
+               JOIN resource_authorship AS authorship
+                 ON authorship.resource_type = 'agent_events'
+                AND authorship.resource_id = events.id
+                AND authorship.workspace_id = events.workspace_id
+               WHERE events.run_id = ? AND events.event_type = 'tool_invocation_failed'""",
+            (run_id,),
+        ).fetchone()
+
+    assert row == ("tool_invocation_failed", "system", None)
+    assert restored.list_runs(workspace_id=OWNER_WORKSPACE_ID)[0]["status"] == "failed"
