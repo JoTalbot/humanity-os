@@ -22,7 +22,7 @@ def _recover_run_in_process(database_path, worker_id, recovery_at, barrier, resu
         database_path, worker_id=worker_id, lease_duration_seconds=30
     )
     barrier.wait(timeout=10)
-    results.put(store.recover_expired_runs(now=datetime.fromisoformat(recovery_at)))
+    results.put(store.recover_expired_runs(now=datetime.fromisoformat(recovery_at), workspace_id=OWNER_WORKSPACE_ID))
 
 
 def _start_run_with_inherited_store(store, results):
@@ -194,9 +194,9 @@ def test_agent_events_are_append_only_and_live_runs_survive_second_worker_startu
     assert run["status"] == "running"
     assert run["worker_id"] == "worker-a"
     assert run["lease_expires_at"] == (started_at + timedelta(seconds=30)).isoformat()
-    assert observer.recover_expired_runs(now=started_at + timedelta(seconds=29)) == 0
+    assert observer.recover_expired_runs(now=started_at + timedelta(seconds=29), workspace_id=OWNER_WORKSPACE_ID) == 0
     assert observer.list_runs(now=started_at + timedelta(seconds=31))[0]["status"] == "failed"
-    assert observer.recover_expired_runs(now=started_at + timedelta(seconds=32)) == 0
+    assert observer.recover_expired_runs(now=started_at + timedelta(seconds=32), workspace_id=OWNER_WORKSPACE_ID) == 0
     with pytest.raises(RuntimeError, match="lease"):
         owner.finish_run(run_id, result_digest="b" * 64, now=started_at + timedelta(seconds=32))
 
@@ -299,7 +299,7 @@ def test_agent_run_lease_can_be_renewed_before_expiry(tmp_path):
 
     run = store.list_runs()[0]
     assert run["lease_expires_at"] == (started_at + timedelta(seconds=50)).isoformat()
-    assert store.recover_expired_runs(now=started_at + timedelta(seconds=31)) == 0
+    assert store.recover_expired_runs(now=started_at + timedelta(seconds=31), workspace_id=OWNER_WORKSPACE_ID) == 0
 
 
 def test_expired_run_is_recovered_exactly_once_by_concurrent_workers(tmp_path):
@@ -317,7 +317,7 @@ def test_expired_run_is_recovered_exactly_once_by_concurrent_workers(tmp_path):
     with ThreadPoolExecutor(max_workers=2) as executor:
         results = list(
             executor.map(
-                lambda store: store.recover_expired_runs(now=now),
+                lambda store: store.recover_expired_runs(now=now, workspace_id=OWNER_WORKSPACE_ID),
                 (worker_a, worker_b),
             )
         )
@@ -610,7 +610,7 @@ def test_curator_proposal_and_run_completion_roll_back_together_on_lease_loss(tm
     ]
 
     recovered_at = datetime.now(UTC) + timedelta(seconds=120)
-    assert runtime.store.recover_expired_runs(now=recovered_at) == 1
+    assert runtime.store.recover_expired_runs(now=recovered_at, workspace_id=OWNER_WORKSPACE_ID) == 1
     recovered = runtime.store.list_runs(now=recovered_at)[0]
     assert recovered["status"] == "failed"
     assert recovered["error_code"] == "interrupted"
@@ -640,7 +640,7 @@ def test_expired_worker_cannot_renew_lease_or_resurrect_run(tmp_path):
     with pytest.raises(AgentRunLeaseLost, match="lease"):
         owner.renew_run_lease(run_id, now=expired_at)
 
-    assert observer.recover_expired_runs(now=expired_at) == 1
+    assert observer.recover_expired_runs(now=expired_at, workspace_id=OWNER_WORKSPACE_ID) == 1
     recovered = observer.list_runs(now=expired_at)[0]
     assert recovered["status"] == "failed"
     assert recovered["error_code"] == "interrupted"
