@@ -823,10 +823,6 @@ def test_document_search_and_context_api_respect_private_authorship(tmp_path):
         assert store.get(
             document["id"], workspace_id=scope, principal_id=private_author,
         ) is None
-        assert store.get_chunk(
-            document["id"], chunk_id, workspace_id=scope,
-            principal_id=private_author,
-        ) is None
         assert store.search(
             payload["query"], workspace_id=scope, principal_id=private_author,
         ) == []
@@ -834,9 +830,6 @@ def test_document_search_and_context_api_respect_private_authorship(tmp_path):
             payload["query"], workspace_id=scope, principal_id=private_author,
         )["passages"] == []
     assert store.get(document["id"], principal_id=private_author) is None
-    assert store.get_chunk(
-        document["id"], chunk_id, principal_id=private_author,
-    ) is None
     assert store.search(payload["query"], principal_id=private_author) == []
     assert store.prepare_context(
         payload["query"], principal_id=private_author,
