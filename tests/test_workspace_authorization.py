@@ -732,3 +732,22 @@ def test_document_store_creation_requires_explicit_workspace_scope(tmp_path, mon
         store.create_binary(
             "unscoped.pdf", b"not parsed", "application/pdf", workspace_id=None
         )
+
+
+def test_memory_proposal_creation_requires_explicit_workspace_before_database_access(tmp_path, monkeypatch):
+    from humanity_os.memory import MemoryStore
+
+    store = MemoryStore(tmp_path / "unscoped-memory-proposal.sqlite3")
+
+    def unexpected_database_access():
+        raise AssertionError("Unscoped proposal creation must not open SQLite")
+
+    monkeypatch.setattr(store, "_connect", unexpected_database_access)
+
+    with pytest.raises(ValueError, match="explicit workspace scope"):
+        store.create_proposal(
+            title="Unscoped proposal",
+            content="This must not be persisted.",
+            rationale="Regression test for explicit-null workspace scope.",
+            workspace_id=None,
+        )
