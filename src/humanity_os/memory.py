@@ -509,6 +509,23 @@ class MemoryStore:
         if workspace_id is not None:
             clauses.append("workspace_id = ?")
             params.append(workspace_id)
+        # An event may reference both a proposal and an approved memory. SQLite's
+        # individual foreign keys do not guarantee those parents belong to the
+        # event's workspace, so validate every populated parent edge at read time.
+        clauses.extend(
+            [
+                """(proposal_id IS NULL OR EXISTS (
+                    SELECT 1 FROM memory_proposals AS proposal
+                    WHERE proposal.id = memory_events.proposal_id
+                      AND proposal.workspace_id = memory_events.workspace_id
+                ))""",
+                """(memory_id IS NULL OR EXISTS (
+                    SELECT 1 FROM memory_items AS memory
+                    WHERE memory.id = memory_events.memory_id
+                      AND memory.workspace_id = memory_events.workspace_id
+                ))""",
+            ]
+        )
         sql = "SELECT * FROM memory_events"
         if clauses:
             sql += " WHERE " + " AND ".join(clauses)
