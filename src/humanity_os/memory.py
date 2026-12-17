@@ -14,6 +14,7 @@ from humanity_os.schema import (
     OWNER_PRINCIPAL_ID,
     OWNER_WORKSPACE_ID,
     record_resource_authorship,
+    run_schema_migrations,
 )
 
 
@@ -89,6 +90,7 @@ class MemoryStore:
                 "CREATE INDEX IF NOT EXISTS idx_memory_events_time "
                 "ON memory_events(occurred_at DESC, id DESC)"
             )
+            run_schema_migrations(connection)
 
     def _connect(self) -> sqlite3.Connection:
         connection = sqlite3.connect(self.database_path, timeout=10)
@@ -493,5 +495,6 @@ class MemoryStore:
                 parent_id = event["proposal_id"] or event["memory_id"]
                 if self._resource_visible(connection, parent_type, parent_id, workspace_id, principal_id):
                     result.append(dict(event))
+        result.sort(key=lambda item: (item["occurred_at"], item["id"]), reverse=proposal_id is None and memory_id is None)
         return result[:100]
 
