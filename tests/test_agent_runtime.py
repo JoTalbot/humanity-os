@@ -903,3 +903,46 @@ def test_agent_document_tools_enforce_private_authorship_scope(tmp_path):
     assert author_context["result"]["passages"][0]["excerpt"] == (
         "needle private evidence belongs to the author"
     )
+
+
+
+def test_agent_terminal_events_preserve_initiating_principal_authorship(tmp_path):
+    database = tmp_path / "agent-event-authorship.sqlite3"
+    app = create_app(str(database), allow_unauthenticated_local=True)
+    principal_id = "principal:agent-event-author"
+    now = datetime.now(UTC).isoformat()
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO principals(id, kind, display_name, status, created_at)
+               VALUES (?, 'human', ?, 'active', ?)""",
+            (principal_id, principal_id, now),
+        )
+
+    result = app.state.agent_runtime.invoke(
+        "researcher",
+        "knowledge.search",
+        {"query": "authorship audit"},
+        workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=principal_id,
+    )
+    with sqlite3.connect(database) as connection:
+        rows = connection.execute(
+            """SELECT events.event_type, authorship.actor_kind, authorship.actor_id
+               FROM agent_events AS events
+               JOIN resource_authorship AS authorship
+                 ON authorship.resource_type = 'agent_events'
+                AND authorship.resource_id = events.id
+                AND authorship.workspace_id = events.workspace_id
+               WHERE events.run_id = ?
+               ORDER BY events.occurred_at, events.id""",
+            (result["run_id"],),
+        ).fetchall()
+
+    assert [row[0] for row in rows] == [
+        "tool_invocation_started",
+        "tool_invocation_completed",
+    ]
+    assert [(row[1], row[2]) for row in rows] == [
+        ("human", principal_id),
+        ("human", principal_id),
+    ]
