@@ -151,3 +151,20 @@ The five governance decisions are approved and recorded in `COLLABORATIVE_WORKSP
 - Compatibility follow-up: initial CI run [#47634607152](https://github.com/JoTalbot/humanity-os/actions/runs/47634607152) exposed four legacy portable-import test failures because the new store defaults assumed the local workspace ID. The HTTP routes continue to pass workspace explicitly; legacy direct store calls now retain an unscoped compatibility default, and revision writes inherit the imported row's workspace. Corrective code commit: `eef36afcce9e1cb06ae2d94d0c02121aafa11e33`. Exact-head CI run [#47634869541](https://github.com/JoTalbot/humanity-os/actions/runs/47634869541) is in progress; its test result is not yet known.
 
 - Import compatibility refinement: portable imports intentionally do not serialize local authorship identities. Legacy direct store calls therefore omit the optional `principal_id` and preserve the historical read behavior; authenticated HTTP Knowledge routes always provide the resolved principal, activating personal-private author filtering. Workspace-scoped HTTP queries still pass `workspace_id` explicitly. Latest exact-head CI run [#47635019128](https://github.com/JoTalbot/humanity-os/actions/runs/47635019128) is running; no green status is claimed yet.
+
+
+## 7. Principal deactivation lifecycle — schema migration 6
+
+- Migration 6 adds an additive `principal_deactivations` marker table referencing `principals`; it deliberately avoids rebuilding the heavily referenced `principals` table or rewriting migration 1.
+- A principal with a deactivation marker is treated as inactive even though the legacy `principals.status` CHECK remains limited to `active`/`suspended`. Session creation, existing-session resolution, and workspace resolution all reject the marker.
+- Deactivation is terminal in this migration: update/delete triggers prevent silent reactivation or erasure of the marker. Account recovery/reactivation requires a separately designed audited workflow.
+- A database trigger prevents deactivating the last active owner of any workspace. This preserves workspace recoverability rather than leaving an ownerless tenant.
+- Migration 6 is sequenced after the existing migrations and retains the central runner's transactional foreign-key check. It does not enable invitations, collaborators, or non-owner API access.
+
+
+- Migration 7 adds database-level capability-grant guards: both the recipient and grantor must be active and not deactivated; a capability revocation must be performed by an active, non-deactivated principal.
+- Migration 8 makes the terminal deletion policy explicit at the parent boundary: a principal with a deactivation marker cannot be physically deleted. This avoids relying only on the interaction between an `ON DELETE CASCADE` foreign key and an immutable child-row delete trigger. The marker remains immutable, and reactivation remains unsupported.
+
+
+- Migration 9 guards principal credentials at the database boundary: usable credentials may only be inserted or reactivated while the principal is active and has no terminal deactivation marker. Revocation remains permitted for inactive principals.
+- Password verification and password rotation now independently require an active, non-deactivated owner principal before accepting or changing credentials. This prevents a valid legacy or principal-scoped password hash from being treated as sufficient authentication after lifecycle state changes.
