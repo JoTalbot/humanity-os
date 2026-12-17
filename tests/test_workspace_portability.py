@@ -164,6 +164,29 @@ def test_workspace_export_denies_system_authored_private_root_resource(tmp_path)
     assert "personal-private resources authored by another principal" in response.json()["detail"]
 
 
+
+def test_workspace_export_denies_system_event_linked_to_unowned_private_proposal(tmp_path):
+    database = tmp_path / "system-event-unowned-proposal.sqlite3"
+    app = create_app(str(database), allow_unauthenticated_local=True)
+    client = TestClient(app, client=("127.0.0.1", 50000))
+
+    from humanity_os.memory import MemoryStore
+
+    proposal = MemoryStore(database).create_proposal(
+        title="Agent-originated private proposal",
+        content="This system-authored proposal is not owned by the exporting human.",
+        rationale="Regression fixture for event export authorization.",
+        actor="agent",
+        actor_id=None,
+        actor_kind="system",
+    )
+    assert proposal["status"] == "pending_review"
+
+    response = client.get("/v1/workspace/export")
+    assert response.status_code == 403
+    assert "personal-private resources authored by another principal" in response.json()["detail"]
+
+
 def test_workspace_export_denies_service_authored_personal_private_resources(tmp_path):
     from humanity_os.schema import OWNER_WORKSPACE_ID
 
