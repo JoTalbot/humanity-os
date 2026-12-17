@@ -866,3 +866,81 @@ def test_workspace_visible_reasoning_run_remains_visible_to_workspace_principals
     assert engine.get(
         run_id, workspace_id=OWNER_WORKSPACE_ID, principal_id="principal:second-human"
     ) is not None
+
+
+
+def test_reasoning_api_isolates_known_foreign_workspace_claims_and_runs(tmp_path):
+    database = tmp_path / "reasoning-cross-workspace.sqlite3"
+    application = create_app(str(database))
+    owner = TestClient(application)
+
+    owner_record = _record(owner, "Owner workspace reasoning source")
+    owner_claim = _claim(owner, owner_record, "Owner workspace proposition")
+    owner_run_response = owner.post("/v1/reasoning/runs", json={
+        "query": "Create an owner-scoped reasoning run",
+        "root_claim_id": owner_claim["id"],
+    })
+    assert owner_run_response.status_code == 201
+    owner_run_id = owner_run_response.json()["id"]
+
+    second_principal = "principal:reasoning-second-workspace-owner"
+    second_workspace = "workspace:reasoning-second"
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO principals(id, kind, display_name, status, created_at)
+               VALUES (?, 'human', ?, 'active', '2026-12-17T00:00:00+00:00')""",
+            (second_principal, second_principal),
+        )
+        connection.execute(
+            """INSERT INTO workspaces(
+                   id, slug, name, kind, privacy_mode, created_by_principal_id, created_at
+               ) VALUES (?, 'reasoning-second', 'Reasoning second', 'shared',
+                         'private', ?, '2026-12-17T00:00:00+00:00')""",
+            (second_workspace, second_principal),
+        )
+        connection.execute(
+            """INSERT INTO workspace_memberships(
+                   id, workspace_id, principal_id, role, status, created_at
+               ) VALUES (?, ?, ?, 'owner', 'active', '2026-12-17T00:00:00+00:00')""",
+            ("membership:reasoning-second-owner", second_workspace, second_principal),
+        )
+
+    token, csrf = application.state.auth_store.create_session(second_principal)
+    second = _TestClient(application, client=("127.0.0.1", 50004))
+    second.cookies.set("humanity_session", token)
+    second.headers.update({
+        "X-CSRF-Token": csrf,
+        "X-Humanity-Workspace": second_workspace,
+    })
+
+    second_record = _record(second, "Second workspace reasoning source")
+    second_claim = _claim(second, second_record, "Second workspace proposition")
+    second_run_response = second.post("/v1/reasoning/runs", json={
+        "query": "Create a second-workspace reasoning run",
+        "root_claim_id": second_claim["id"],
+    })
+    assert second_run_response.status_code == 201
+
+    with sqlite3.connect(database) as connection:
+        before = connection.execute(
+            "SELECT COUNT(*) FROM reasoning_runs"
+        ).fetchone()[0]
+
+    foreign_parent = second.post("/v1/reasoning/runs", json={
+        "query": "Attempt to reason over a known foreign claim",
+        "root_claim_id": owner_claim["id"],
+    })
+    assert foreign_parent.status_code == 404
+    assert second.get(
+        "/v1/reasoning/runs/" + owner_run_id
+    ).status_code == 404
+
+    with sqlite3.connect(database) as connection:
+        after = connection.execute(
+            "SELECT COUNT(*) FROM reasoning_runs"
+        ).fetchone()[0]
+    assert after == before
+
+    assert second.get(
+        "/v1/reasoning/runs/" + second_run_response.json()["id"]
+    ).status_code == 200
