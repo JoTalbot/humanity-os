@@ -2,23 +2,29 @@ from __future__ import annotations
 
 import hashlib
 import json
+import sqlite3
 
 import pytest
 from fastapi.testclient import TestClient
 
 from humanity_os.app import create_app
 from humanity_os.documents import CHUNK_SIZE, DocumentStore
+from humanity_os.schema import OWNER_PRINCIPAL_ID
 from humanity_os.store import KnowledgeStore
 
 
 @pytest.fixture(autouse=True)
-def use_in_process_parser_for_document_store_contract_tests(monkeypatch):
+def use_in_process_parser_for_document_store_contract_tests(monkeypatch, tmp_path):
     """Keep persistence tests independent of host bubblewrap availability.
 
     The worker boundary and fail-closed behavior are covered in
     test_document_parser_isolation.py; these tests focus on storage semantics.
     """
     from humanity_os import document_parsers, documents
+
+    # Direct DocumentStore tests still need the coordinated identity/authorship
+    # migrations that the full application applies after initializing all stores.
+    create_app(str(tmp_path / "workspace.sqlite3"))
 
     monkeypatch.setattr(
         documents, "parse_document_isolated",
@@ -79,6 +85,55 @@ def test_source_aware_search_casefolds_ukrainian_text(tmp_path):
     results = store.search("київ джерела")
     assert len(results) == 1
     assert results[0]["document_id"] == document["id"]
+
+
+def test_document_search_and_context_enforce_personal_private_authorship(tmp_path):
+    database = tmp_path / "workspace.sqlite3"
+    store = DocumentStore(database)
+    author_id = "principal:document-author"
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO principals(id, kind, display_name, status, created_at)
+               VALUES (?, 'human', 'Document author', 'active', 'now')""",
+            (author_id,),
+        )
+
+    owner_document = store.create(
+        "owner-private.txt", "owneronlytoken source material"
+    )
+    author_document = store.create(
+        "author-private.txt",
+        "authoronlytoken source material",
+        actor_id=author_id,
+    )
+
+    assert [
+        item["document_id"] for item in store.search("owneronlytoken")
+    ] == [owner_document["id"]]
+    assert [
+        item["document_id"]
+        for item in store.search("authoronlytoken", principal_id=author_id)
+    ] == [author_document["id"]]
+    assert store.search("owneronlytoken", principal_id=author_id) == []
+    assert store.search("authoronlytoken", principal_id=OWNER_PRINCIPAL_ID) == []
+    assert store.search("authoronlytoken", principal_id=None) == []
+
+    assert store.prepare_context(
+        "authoronlytoken", principal_id=author_id
+    )["passages"][0]["document_id"] == author_document["id"]
+    assert store.prepare_context(
+        "authoronlytoken", principal_id=OWNER_PRINCIPAL_ID
+    )["passages"] == []
+
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """DELETE FROM resource_authorship
+               WHERE resource_type = 'document_chunks' AND resource_id = ?""",
+            (author_document["chunks"][0]["id"],),
+        )
+
+    # Missing chunk authorship is fail-closed even when document authorship matches.
+    assert store.search("authoronlytoken", principal_id=author_id) == []
 
 
 def test_context_packet_is_bounded_and_preserves_exact_citations(tmp_path):

@@ -2,12 +2,20 @@ from __future__ import annotations
 
 import hashlib
 import json
+import sqlite3
 
+import pytest
 from fastapi.testclient import TestClient
 
 from humanity_os.answer_context import AnswerContextBuilder, AnswerContextRequest
 from humanity_os.app import create_app
 from humanity_os.documents import DocumentStore
+
+
+@pytest.fixture(autouse=True)
+def initialize_canonical_authorship_schema(tmp_path):
+    # The application applies migration 5 only after all resource stores exist.
+    create_app(str(tmp_path / "workspace.sqlite3"))
 
 
 def test_context_is_source_grounded_and_has_deterministic_manifest(tmp_path):
@@ -38,6 +46,31 @@ def test_context_is_source_grounded_and_has_deterministic_manifest(tmp_path):
         separators=(",", ":"),
     ).encode("utf-8")
     assert first.manifest_sha256 == hashlib.sha256(canonical).hexdigest()
+
+
+def test_answer_context_builder_respects_private_document_author(tmp_path):
+    database = tmp_path / "workspace.sqlite3"
+    store = DocumentStore(database)
+    author_id = "principal:answer-context-author"
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO principals(id, kind, display_name, status, created_at)
+               VALUES (?, 'human', 'Answer context author', 'active', 'now')""",
+            (author_id,),
+        )
+    document = store.create(
+        "private-context.txt",
+        "privatecontextneedle belongs only to its author",
+        actor_id=author_id,
+    )
+    builder = AnswerContextBuilder(store)
+    request = AnswerContextRequest(query="privatecontextneedle")
+
+    authored = builder.build(request, principal_id=author_id)
+    owner_view = builder.build(request, principal_id="principal:local-owner")
+
+    assert [source.document_id for source in authored.sources] == [document["id"]]
+    assert owner_view.sources == []
 
 
 def test_context_budget_omits_whole_chunks_without_truncation(tmp_path):
@@ -129,3 +162,46 @@ def test_answer_context_api_is_authenticated_and_does_not_call_model_gateway(tmp
         "/v1/answers/context",
         json={"query": "source evidence", "unknown": True},
     ).status_code == 422
+
+def test_answer_context_api_propagates_authenticated_principal_to_document_search(tmp_path):
+    database = tmp_path / "workspace.sqlite3"
+    token = "local-owner-api-token-" + ("x" * 32)
+    app = create_app(str(database), api_token=token)
+    author_id = "principal:answer-context-api-author"
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO principals(id, kind, display_name, status, created_at)
+               VALUES (?, 'human', 'Answer context API author', 'active', 'now')""",
+            (author_id,),
+        )
+    app.state.document_store.create(
+        "private-api-context.txt",
+        "privateapicontextneedle belongs only to its author",
+        actor_id=author_id,
+    )
+    client = TestClient(app, client=("127.0.0.1", 50000))
+    headers = {"Authorization": f"Bearer {token}"}
+
+    search = client.post(
+        "/v1/documents/search",
+        json={"query": "privateapicontextneedle"},
+        headers=headers,
+    )
+    context = client.post(
+        "/v1/documents/context",
+        json={"query": "privateapicontextneedle"},
+        headers=headers,
+    )
+    answer_context = client.post(
+        "/v1/answers/context",
+        json={"query": "privateapicontextneedle"},
+        headers=headers,
+    )
+
+    assert search.status_code == 200
+    assert search.json()["items"] == []
+    assert context.status_code == 200
+    assert context.json()["passages"] == []
+    assert answer_context.status_code == 200
+    assert answer_context.json()["sources"] == []
+

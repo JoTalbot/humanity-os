@@ -23,6 +23,8 @@ def _manifest_digest(sources):
 
 
 def _context(database):
+    # Apply the complete schema before exercising direct document retrieval.
+    create_app(str(database))
     documents = DocumentStore(database)
     document = documents.create(
         "ukrainian.txt", "КИЇВ зберігає перевірене джерело для HUMANITY OS."
