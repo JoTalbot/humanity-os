@@ -125,9 +125,15 @@ class ClaimAssessmentStore:
             "AND authorship.resource_id = source.id "
             "AND authorship.workspace_id = source.workspace_id "
             "AND authorship.actor_kind = 'human' AND authorship.actor_id = ?)) "
+            "AND EXISTS (SELECT 1 FROM resource_authorship AS derived_authorship "
+            "WHERE derived_authorship.resource_type = 'claim_assessments' "
+            "AND derived_authorship.resource_id = assessment.id "
+            "AND derived_authorship.workspace_id = assessment.workspace_id "
+            "AND (derived_authorship.visibility != 'personal_private' OR "
+            "(derived_authorship.actor_kind = 'human' AND derived_authorship.actor_id = ?))) "
             "ORDER BY assessment.assessed_at DESC, assessment.id DESC LIMIT ?"
         )
-        params: list[object] = [claim_id, workspace_id, principal_id, limit]
+        params: list[object] = [claim_id, workspace_id, principal_id, principal_id, limit]
         with self._connect() as connection:
             has_authorship = connection.execute(
                 "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'resource_authorship'"
@@ -173,9 +179,18 @@ class ClaimAssessmentStore:
                                 AND authorship.actor_kind = 'human'
                                 AND authorship.actor_id = ?
                           ))
+                          AND EXISTS (
+                              SELECT 1 FROM resource_authorship AS derived_authorship
+                              WHERE derived_authorship.resource_type = 'claim_assessments'
+                                AND derived_authorship.resource_id = assessment.id
+                                AND derived_authorship.workspace_id = assessment.workspace_id
+                                AND (derived_authorship.visibility != 'personal_private' OR
+                                    (derived_authorship.actor_kind = 'human'
+                                     AND derived_authorship.actor_id = ?))
+                          )
                     ) WHERE position = 1
                     ORDER BY claim_id""",
-                [*params, principal_id],
+                [*params, principal_id, principal_id],
             ).fetchall()
         return [ClaimAssessment.model_validate_json(row["payload"]) for row in rows]
 
