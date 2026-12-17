@@ -737,3 +737,78 @@ def test_memory_sources_and_lifecycle_events_cannot_cross_workspace_parents(tmp_
         workspace_id=foreign_workspace,
         principal_id=OWNER_PRINCIPAL_ID,
     )) == 2
+
+
+
+def test_memory_proposal_cannot_reference_another_authors_private_document_source(tmp_path):
+    database = tmp_path / "memory-private-source-authorship.sqlite3"
+    create_app(str(database))
+    private_author = "principal:memory-source-author"
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO principals(id, kind, display_name, status, created_at)
+               VALUES (?, 'human', 'Private source author', 'active', ?)""",
+            (private_author, "2026-12-17T00:00:00+00:00"),
+        )
+        connection.execute(
+            """INSERT INTO workspace_memberships(
+                   id, workspace_id, principal_id, role, status, created_at
+               ) VALUES (?, ?, ?, 'editor', 'active', ?)""",
+            (
+                "membership:memory-source-author",
+                OWNER_WORKSPACE_ID,
+                private_author,
+                "2026-12-17T00:00:00+00:00",
+            ),
+        )
+
+    documents = DocumentStore(database)
+    private_document = documents.create(
+        "private-source.txt",
+        "This source belongs only to its author.",
+        workspace_id=OWNER_WORKSPACE_ID,
+        actor_id=private_author,
+    )
+    store = MemoryStore(database)
+    before = {
+        table: sqlite3.connect(database).execute(
+            f"SELECT COUNT(*) FROM {table}"
+        ).fetchone()[0]
+        for table in ("memory_proposals", "memory_events")
+    }
+
+    with pytest.raises(LookupError, match="Source document chunk was not found"):
+        store.create_proposal(
+            title="Unauthorized private source",
+            content="A different principal must not attach this source.",
+            rationale="Private source authorship must be respected.",
+            source_document_id=private_document["id"],
+            source_chunk_id=private_document["chunks"][0]["id"],
+            workspace_id=OWNER_WORKSPACE_ID,
+            actor_id=OWNER_PRINCIPAL_ID,
+        )
+
+    after = {
+        table: sqlite3.connect(database).execute(
+            f"SELECT COUNT(*) FROM {table}"
+        ).fetchone()[0]
+        for table in ("memory_proposals", "memory_events")
+    }
+    assert after == before
+
+    owner_document = documents.create(
+        "owner-source.txt",
+        "The owner may attach their own private source.",
+        workspace_id=OWNER_WORKSPACE_ID,
+        actor_id=OWNER_PRINCIPAL_ID,
+    )
+    proposal = store.create_proposal(
+        title="Authorized owner source",
+        content="The owner can attach their own source.",
+        rationale="The source author matches the proposal author.",
+        source_document_id=owner_document["id"],
+        source_chunk_id=owner_document["chunks"][0]["id"],
+        workspace_id=OWNER_WORKSPACE_ID,
+        actor_id=OWNER_PRINCIPAL_ID,
+    )
+    assert proposal["source_document_id"] == owner_document["id"]
