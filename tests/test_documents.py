@@ -734,3 +734,81 @@ def test_document_delete_requires_explicit_memory_source_detachment_and_exports_
     ).json()["items"]
     assert any(event["event_type"] == "source_detached" for event in imported_events)
     assert imported_client.get(f"/v1/documents/{document['id']}").status_code == 404
+
+
+
+def test_document_read_routes_hide_other_authors_personal_private_material(tmp_path):
+    database = tmp_path / "private-document-read.sqlite3"
+    token = "document-read-owner-token-" + ("x" * 32)
+    app = create_app(str(database), api_token=token)
+    author_id = "principal:private-document-read-author"
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO principals(id, kind, display_name, status, created_at)
+               VALUES (?, 'human', 'Private document author', 'active', 'now')""",
+            (author_id,),
+        )
+
+    private = app.state.document_store.create(
+        "private-read.txt",
+        "private document and chunk must remain author-only",
+        actor_id=author_id,
+    )
+    client = TestClient(app, client=("127.0.0.1", 50000))
+    owner_headers = {"Authorization": f"Bearer {token}"}
+
+    assert app.state.document_store.get(private["id"], principal_id=author_id) is not None
+    assert app.state.document_store.get(
+        private["id"], principal_id="principal:local-owner"
+    ) is None
+    assert app.state.document_store.list(
+        principal_id="principal:local-owner"
+    ) == []
+
+    hidden = client.get(f"/v1/documents/{private['id']}", headers=owner_headers)
+    listed = client.get("/v1/documents", headers=owner_headers)
+    assert hidden.status_code == 404
+    assert listed.status_code == 200
+    assert listed.json()["items"] == []
+
+
+def test_original_binary_source_route_hides_other_authors_private_source(tmp_path):
+    import io
+
+    from docx import Document
+
+    database = tmp_path / "private-original-source.sqlite3"
+    token = "private-source-owner-token-" + ("x" * 32)
+    app = create_app(str(database), api_token=token)
+    author_id = "principal:private-original-source-author"
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO principals(id, kind, display_name, status, created_at)
+               VALUES (?, 'human', 'Private source author', 'active', 'now')""",
+            (author_id,),
+        )
+
+    output = io.BytesIO()
+    document = Document()
+    document.add_paragraph("Private original source material.")
+    document.save(output)
+    binary = app.state.document_store.create_binary(
+        "private-source.docx",
+        output.getvalue(),
+        "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        actor_id=author_id,
+    )
+
+    assert app.state.document_store.get_source_file(
+        binary["id"], principal_id=author_id
+    ) is not None
+    assert app.state.document_store.get_source_file(
+        binary["id"], principal_id="principal:local-owner"
+    ) is None
+
+    client = TestClient(app, client=("127.0.0.1", 50000))
+    response = client.get(
+        f"/v1/documents/{binary['id']}/source",
+        headers={"Authorization": f"Bearer {token}"},
+    )
+    assert response.status_code == 404

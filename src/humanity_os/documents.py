@@ -196,7 +196,7 @@ class DocumentStore:
                     )
         except sqlite3.IntegrityError as exc:
             raise ValueError("A document with identical content already exists") from exc
-        return self.get(document_id, workspace_id=workspace_id)
+        return self.get(document_id, workspace_id=workspace_id, principal_id=actor_id, _trusted_creator=True)
 
     def create_binary(
         self, filename: str, data: bytes, declared_media_type: str, *,
@@ -279,39 +279,74 @@ class DocumentStore:
                 )
         except sqlite3.IntegrityError as exc:
             raise ValueError("A document with identical content already exists") from exc
-        return self.get(document_id, workspace_id=workspace_id)
+        return self.get(document_id, workspace_id=workspace_id, principal_id=actor_id, _trusted_creator=True)
 
     def get(
-        self, document_id: str, *, workspace_id: str | None = OWNER_WORKSPACE_ID
+        self, document_id: str, *, workspace_id: str | None = OWNER_WORKSPACE_ID,
+        principal_id: str | None = OWNER_PRINCIPAL_ID,
+        _trusted_creator: bool = False,
     ) -> dict | None:
         if workspace_id is None:
             raise ValueError("Document reads require an explicit workspace scope")
         with self._connect() as connection:
-            sql = """SELECT id, filename, media_type, content_hash, character_count,
-                            chunk_count, status, created_at FROM documents WHERE id = ?"""
-            params: list[object] = [document_id]
+            if _trusted_creator:
+                sql = """SELECT id, filename, media_type, content_hash, character_count,
+                                chunk_count, status, created_at FROM documents WHERE id = ?"""
+                params: list[object] = [document_id]
+            else:
+                sql = """SELECT d.id, d.filename, d.media_type, d.content_hash, d.character_count,
+                                d.chunk_count, d.status, d.created_at
+                         FROM documents d JOIN resource_authorship a
+                           ON a.resource_type = 'documents' AND a.resource_id = d.id
+                          AND a.workspace_id = d.workspace_id
+                         WHERE d.id = ?
+                           AND (a.visibility != 'personal_private' OR a.actor_kind = 'system'
+                                OR (? IS NOT NULL AND a.actor_kind = 'human' AND a.actor_id = ?))"""
+                params = [document_id, principal_id, principal_id]
             if workspace_id is not None:
-                sql += " AND workspace_id = ?"
+                sql += " AND d.workspace_id = ?"
                 params.append(workspace_id)
             row = connection.execute(sql, params).fetchone()
             if row is None:
                 return None
-            chunk_sql = """SELECT id, ordinal, start_offset, end_offset, content_hash, content
-                            FROM document_chunks WHERE document_id = ?"""
-            chunk_params: list[object] = [document_id]
+            if _trusted_creator:
+                chunk_sql = """SELECT id, ordinal, start_offset, end_offset, content_hash, content
+                               FROM document_chunks WHERE document_id = ?"""
+                chunk_params: list[object] = [document_id]
+            else:
+                chunk_sql = """SELECT c.id, c.ordinal, c.start_offset, c.end_offset,
+                                      c.content_hash, c.content
+                               FROM document_chunks c JOIN resource_authorship a
+                                 ON a.resource_type = 'document_chunks' AND a.resource_id = c.id
+                                AND a.workspace_id = c.workspace_id
+                               WHERE c.document_id = ?
+                                 AND (a.visibility != 'personal_private' OR a.actor_kind = 'system'
+                                      OR (? IS NOT NULL AND a.actor_kind = 'human' AND a.actor_id = ?))"""
+                chunk_params = [document_id, principal_id, principal_id]
             if workspace_id is not None:
-                chunk_sql += " AND workspace_id = ?"
+                chunk_sql += " AND c.workspace_id = ?"
                 chunk_params.append(workspace_id)
             chunks = connection.execute(chunk_sql + " ORDER BY ordinal", chunk_params).fetchall()
         result = dict(row)
         result["chunks"] = [dict(item) for item in chunks]
         with self._connect() as connection:
-            source_sql = """SELECT source_sha256, media_type AS source_media_type, parser,
-                                 parser_version, page_count, source_locators_json
-                          FROM document_sources WHERE document_id = ?"""
-            source_params: list[object] = [document_id]
+            if _trusted_creator:
+                source_sql = """SELECT source_sha256, media_type AS source_media_type, parser,
+                                       parser_version, page_count, source_locators_json
+                                FROM document_sources WHERE document_id = ?"""
+                source_params: list[object] = [document_id]
+            else:
+                source_sql = """SELECT s.source_sha256, s.media_type AS source_media_type, s.parser,
+                                       s.parser_version, s.page_count, s.source_locators_json
+                                FROM document_sources s JOIN resource_authorship a
+                                  ON a.resource_type = 'document_sources' AND a.resource_id = s.document_id
+                                 AND a.workspace_id = s.workspace_id
+                                WHERE s.document_id = ?
+                                  AND (a.visibility != 'personal_private' OR a.actor_kind = 'system'
+                                       OR (? IS NOT NULL AND a.actor_kind = 'human' AND a.actor_id = ?))"""
+                source_params = [document_id, principal_id, principal_id]
             if workspace_id is not None:
-                source_sql += " AND workspace_id = ?"
+                source_sql += " AND s.workspace_id = ?"
                 source_params.append(workspace_id)
             source = connection.execute(source_sql, source_params).fetchone()
         if source is not None:
@@ -321,6 +356,7 @@ class DocumentStore:
 
     def get_source_file(
         self, document_id: str, *, workspace_id: str | None = OWNER_WORKSPACE_ID,
+        principal_id: str | None = OWNER_PRINCIPAL_ID,
     ) -> dict | None:
         """Return verified original binary bytes for one PDF/DOCX document."""
         if workspace_id is None:
@@ -328,8 +364,18 @@ class DocumentStore:
         sql = """SELECT d.filename, s.media_type, s.source_sha256, s.source_bytes_base64
                  FROM documents d JOIN document_sources s
                    ON s.document_id = d.id AND s.workspace_id = d.workspace_id
-                 WHERE d.id = ?"""
-        params: list[object] = [document_id]
+                 JOIN resource_authorship da
+                   ON da.resource_type = 'documents' AND da.resource_id = d.id
+                  AND da.workspace_id = d.workspace_id
+                 JOIN resource_authorship sa
+                   ON sa.resource_type = 'document_sources' AND sa.resource_id = s.document_id
+                  AND sa.workspace_id = s.workspace_id
+                 WHERE d.id = ?
+                   AND (da.visibility != 'personal_private' OR da.actor_kind = 'system'
+                        OR (? IS NOT NULL AND da.actor_kind = 'human' AND da.actor_id = ?))
+                   AND (sa.visibility != 'personal_private' OR sa.actor_kind = 'system'
+                        OR (? IS NOT NULL AND sa.actor_kind = 'human' AND sa.actor_id = ?))"""
+        params: list[object] = [document_id, principal_id, principal_id, principal_id, principal_id]
         if workspace_id is not None:
             sql += " AND d.workspace_id = ?"
             params.append(workspace_id)
@@ -602,19 +648,25 @@ class DocumentStore:
             and expected_chunk_id == item["chunk_id"]
         )
     def list(
-        self, limit: int = 50, *, workspace_id: str | None = OWNER_WORKSPACE_ID
+        self, limit: int = 50, *, workspace_id: str | None = OWNER_WORKSPACE_ID,
+        principal_id: str | None = OWNER_PRINCIPAL_ID,
     ) -> list[dict]:
         if workspace_id is None:
             raise ValueError("Document reads require an explicit workspace scope")
         if not 1 <= limit <= 100:
             raise ValueError("Document limit must be between 1 and 100")
-        sql = """SELECT id, filename, media_type, content_hash, character_count,
-                        chunk_count, status, created_at FROM documents"""
-        params: list[object] = []
+        sql = """SELECT d.id, d.filename, d.media_type, d.content_hash, d.character_count,
+                        d.chunk_count, d.status, d.created_at
+                 FROM documents d JOIN resource_authorship a
+                   ON a.resource_type = 'documents' AND a.resource_id = d.id
+                  AND a.workspace_id = d.workspace_id
+                 WHERE (a.visibility != 'personal_private' OR a.actor_kind = 'system'
+                        OR (? IS NOT NULL AND a.actor_kind = 'human' AND a.actor_id = ?))"""
+        params: list[object] = [principal_id, principal_id]
         if workspace_id is not None:
-            sql += " WHERE workspace_id = ?"
+            sql += " AND d.workspace_id = ?"
             params.append(workspace_id)
-        sql += " ORDER BY created_at DESC, id DESC LIMIT ?"
+        sql += " ORDER BY d.created_at DESC, d.id DESC LIMIT ?"
         params.append(limit)
         with self._connect() as connection:
             rows = connection.execute(sql, params).fetchall()
