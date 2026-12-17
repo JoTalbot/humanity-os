@@ -51,6 +51,48 @@ def test_full_workspace_export_covers_domain_history_and_excludes_secrets(tmp_pa
     assert integrity["canonical_document_sha256"] == hashlib.sha256(canonical).hexdigest()
 
 
+def test_workspace_export_denies_another_principals_personal_private_resources(tmp_path):
+    from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID
+
+    database = tmp_path / "private-export.sqlite3"
+    app = create_app(str(database), allow_unauthenticated_local=True)
+    client = TestClient(app, client=("127.0.0.1", 50000))
+    created = client.post(
+        "/v1/knowledge",
+        json={
+            "kind": "observation",
+            "title": "Another author's private record",
+            "content": "This must not appear in a workspace-wide export.",
+            "visibility": "private",
+        },
+    )
+    assert created.status_code == 201
+    record_id = created.json()["id"]
+
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO principals(id, kind, display_name, status, created_at)
+               VALUES (?, 'human', 'Second author', 'active', '2026-12-17T00:00:00Z')""",
+            ("principal:second-author",),
+        )
+        connection.execute(
+            "DELETE FROM resource_authorship WHERE resource_type = 'knowledge' AND resource_id = ?",
+            (record_id,),
+        )
+        connection.execute(
+            """INSERT INTO resource_authorship(
+                   resource_type, resource_id, workspace_id, actor_kind,
+                   actor_id, visibility, created_at
+               ) VALUES ('knowledge', ?, ?, 'human', ?, 'personal_private',
+                         '2026-12-17T00:00:00Z')""",
+            (record_id, OWNER_WORKSPACE_ID, "principal:second-author"),
+        )
+
+    response = client.get("/v1/workspace/export")
+    assert response.status_code == 403
+    assert "personal-private resources authored by another principal" in response.json()["detail"]
+
+
 def test_full_workspace_export_requires_authentication_by_default(tmp_path):
     app = create_app(str(tmp_path / "strict.sqlite3"))
     client = TestClient(app, client=("127.0.0.1", 50000))
