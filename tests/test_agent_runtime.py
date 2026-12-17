@@ -18,7 +18,7 @@ from humanity_os.store import KnowledgeStore
 
 
 def _recover_run_in_process(database_path, worker_id, recovery_at, barrier, results):
-    store = _agent_store(
+    store = AgentRuntimeStore(
         database_path, worker_id=worker_id, lease_duration_seconds=30
     )
     barrier.wait(timeout=10)
