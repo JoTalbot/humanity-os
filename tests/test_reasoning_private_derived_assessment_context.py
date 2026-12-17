@@ -109,6 +109,20 @@ def test_reasoning_context_keeps_private_derived_assessments_private(tmp_path, v
     assert len(author_result.evidence) == 1
     assert author_result.evidence[0].assessments == [evidence_assessment]
 
+    # The saved run embeds private derived assessments and must therefore
+    # retain personal-private authorship even though its parent is now public
+    # or shared. A different principal must not retrieve the serialized copy.
+    assert app.state.reasoning_engine.get(
+        author_result.id,
+        workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=OWNER_PRINCIPAL_ID,
+    ) == author_result
+    assert app.state.reasoning_engine.get(
+        author_result.id,
+        workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=other_principal,
+    ) is None
+
     assert other_result.claim_assessments == []
     assert len(other_result.evidence) == 1
     assert other_result.evidence[0].assessments == []

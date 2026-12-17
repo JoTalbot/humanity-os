@@ -492,6 +492,50 @@ class ReasoningEngine:
             limitations=limitations,
             actor=actor,
         )
+        # A reasoning run inherits the strictest visibility of every
+        # private-derived assessment embedded in its payload. Parent knowledge
+        # may have become shared/public after those assessments were authored.
+        claim_assessment_ids = [item.id for item in result.claim_assessments]
+        evidence_assessment_ids = [
+            item.id
+            for reference in result.evidence
+            for item in reference.assessments
+        ]
+        contains_personal_private_assessment = False
+        if principal_id is not None and (
+            claim_assessment_ids or evidence_assessment_ids
+        ):
+            claim_placeholders = ",".join("?" for _ in claim_assessment_ids) or "NULL"
+            evidence_placeholders = ",".join("?" for _ in evidence_assessment_ids) or "NULL"
+            with self._connect() as connection:
+                contains_personal_private_assessment = connection.execute(
+                    f"""SELECT 1
+                        FROM resource_authorship
+                        WHERE workspace_id = ?
+                          AND visibility = 'personal_private'
+                          AND actor_kind = 'human'
+                          AND actor_id = ?
+                          AND (
+                              (resource_type = 'claim_assessments'
+                               AND resource_id IN ({claim_placeholders}))
+                              OR
+                              (resource_type = 'evidence_assessments'
+                               AND resource_id IN ({evidence_placeholders}))
+                          )
+                        LIMIT 1""",
+                    (
+                        workspace_id,
+                        principal_id,
+                        *claim_assessment_ids,
+                        *evidence_assessment_ids,
+                    ),
+                ).fetchone() is not None
+
+        run_visibility = (
+            "personal_private"
+            if contains_personal_private_source or contains_personal_private_assessment
+            else "workspace"
+        )
         with self._connect() as connection:
             connection.execute(
                 """INSERT INTO reasoning_runs(
@@ -504,9 +548,7 @@ class ReasoningEngine:
                 workspace_id=workspace_id,
                 actor_kind="human" if principal_id is not None else "system",
                 actor_id=principal_id,
-                visibility=(
-                    "personal_private" if contains_personal_private_source else "workspace"
-                ),
+                visibility=run_visibility,
                 created_at=result.created_at.isoformat(),
             )
         return result
