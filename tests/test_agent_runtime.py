@@ -1284,3 +1284,94 @@ def test_owned_lease_transaction_requires_matching_workspace(tmp_path):
             (run_id,),
         ).fetchone()
         assert tuple(row) == ("workspace:member", "running")
+
+
+
+def test_agent_history_hides_personal_private_runs_from_other_workspace_members(tmp_path):
+    app, _ = _client(tmp_path)
+    store = app.state.agent_runtime.store
+    author_id = "principal:agent-history-author"
+    with sqlite3.connect(tmp_path / "workspace.sqlite3") as connection:
+        connection.execute(
+            """INSERT INTO principals(id, kind, display_name, status, created_at)
+               VALUES (?, 'human', 'Agent history author', 'active', ?)""",
+            (author_id, datetime.now(UTC).isoformat()),
+        )
+    run_id = store.start_run(
+        "researcher", "documents.search", "a" * 64, principal_id=author_id
+    )
+
+    assert store.list_runs(principal_id=author_id)[0]["id"] == run_id
+    assert store.list_events(run_id, principal_id=author_id)
+    # Owner/Admin status does not override personal-private authorship.
+    assert store.list_runs(principal_id=OWNER_PRINCIPAL_ID) == []
+    assert store.list_events(run_id, principal_id=OWNER_PRINCIPAL_ID) == []
+    assert store.list_runs(principal_id=None) == []
+    assert store.list_events(run_id, principal_id=None) == []
+
+
+def test_agent_lifecycle_events_retain_private_run_author_on_completion(tmp_path):
+    app, _ = _client(tmp_path)
+    store = app.state.agent_runtime.store
+    author_id = "principal:agent-lifecycle-author"
+    database = tmp_path / "workspace.sqlite3"
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO principals(id, kind, display_name, status, created_at)
+               VALUES (?, 'human', 'Agent lifecycle author', 'active', ?)""",
+            (author_id, datetime.now(UTC).isoformat()),
+        )
+    started = datetime.now(UTC) - timedelta(seconds=5)
+    run_id = store.start_run(
+        "researcher", "documents.search", "b" * 64,
+        now=started, principal_id=author_id,
+    )
+    store.finish_run(
+        run_id, result_digest="c" * 64,
+        now=started + timedelta(seconds=1), workspace_id=OWNER_WORKSPACE_ID,
+    )
+
+    with sqlite3.connect(database) as connection:
+        rows = connection.execute(
+            """SELECT events.event_type, authorship.actor_kind, authorship.actor_id
+               FROM agent_events AS events
+               JOIN resource_authorship AS authorship
+                 ON authorship.resource_type = 'agent_events'
+                AND authorship.resource_id = events.id
+               WHERE events.run_id = ? ORDER BY events.occurred_at, events.id""",
+            (run_id,),
+        ).fetchall()
+
+    assert [row[0] for row in rows] == [
+        "tool_invocation_started", "tool_invocation_completed"
+    ]
+    assert all(row[1:] == ("human", author_id) for row in rows)
+    assert store.list_events(run_id, principal_id=author_id)
+    assert store.list_events(run_id, principal_id=OWNER_PRINCIPAL_ID) == []
+
+
+def test_recovered_agent_lifecycle_event_retains_private_run_author(tmp_path):
+    app, _ = _client(tmp_path)
+    store = app.state.agent_runtime.store
+    author_id = "principal:agent-recovery-author"
+    database = tmp_path / "workspace.sqlite3"
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO principals(id, kind, display_name, status, created_at)
+               VALUES (?, 'human', 'Agent recovery author', 'active', ?)""",
+            (author_id, datetime.now(UTC).isoformat()),
+        )
+    started = datetime.now(UTC) - timedelta(seconds=120)
+    run_id = store.start_run(
+        "researcher", "documents.search", "d" * 64,
+        now=started, principal_id=author_id,
+    )
+
+    assert store.recover_expired_runs(
+        now=datetime.now(UTC), workspace_id=OWNER_WORKSPACE_ID
+    ) == 1
+    events = store.list_events(run_id, principal_id=author_id)
+    assert [event["event_type"] for event in events] == [
+        "tool_invocation_started", "tool_invocation_failed"
+    ]
+    assert store.list_events(run_id, principal_id=OWNER_PRINCIPAL_ID) == []
