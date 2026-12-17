@@ -789,7 +789,6 @@ def test_agent_run_and_lifecycle_events_preserve_initiating_workspace_provenance
     assert event_rows[1][2:] == ("system", None)
 
 
-
 def test_agent_run_and_event_reads_are_workspace_scoped_and_reject_null(
     tmp_path, monkeypatch
 ):
