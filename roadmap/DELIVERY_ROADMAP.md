@@ -114,3 +114,14 @@ Work in coherent milestone batches. Run targeted checks during development and t
 - Compatibility follow-up: initial CI run [#47634607152](https://github.com/JoTalbot/humanity-os/actions/runs/47634607152) exposed four legacy portable-import test failures because the new store defaults assumed the local workspace ID. The HTTP routes continue to pass workspace explicitly; legacy direct store calls now retain an unscoped compatibility default, and revision writes inherit the imported row's workspace. Corrective code commit: `eef36afcce9e1cb06ae2d94d0c02121aafa11e33`. Exact-head CI run [#47634869541](https://github.com/JoTalbot/humanity-os/actions/runs/47634869541) is in progress; its test result is not yet known.
 
 - Import compatibility refinement: portable imports intentionally do not serialize local authorship identities. Legacy direct store calls therefore omit the optional `principal_id` and preserve the historical read behavior; authenticated HTTP Knowledge routes always provide the resolved principal, activating personal-private author filtering. Workspace-scoped HTTP queries still pass `workspace_id` explicitly. Latest exact-head CI run [#47635019128](https://github.com/JoTalbot/humanity-os/actions/runs/47635019128) is running; no green status is claimed yet.
+
+
+### Current workspace-isolation gate — 2026-12-17
+
+- [x] Memory read visibility regression: a second active workspace member can read workspace-visible proposals, durable memory items, and lifecycle events.
+- [x] Preserve author-only reads for `personal_private` resources; missing scope/authorship context fails closed.
+- [x] Exact-head CI for PR #248 passed all steps, including pytest, dependency audit, package build/verification, clean-wheel smoke test, and automated WCAG 2.2 A/AA browser audit (run #2161): https://github.com/JoTalbot/humanity-os/actions/runs/50065986816.
+- [ ] Complete every remaining Issue #42 matrix cell, including route/method inventory, nested foreign-parent IDs, all role/status combinations, background/cache/search paths, and export/import variants.
+- [ ] Complete route-registry classification and verify every denial is side-effect-free.
+- [ ] Do not relax non-owner `/v1/*` denial until all applicable acceptance cells pass on exact PR heads and Issue #42 exit criteria are met.
+- PR #248 remains Draft and unmerged. No production access policy, `main`, deployment, or collaborator access was changed.
