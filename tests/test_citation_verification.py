@@ -12,6 +12,11 @@ from humanity_os.citation_verification import CitationValidationRequest, Citatio
 from humanity_os.documents import DocumentStore
 
 
+def _document_store(path):
+    create_app(str(path))
+    return DocumentStore(path)
+
+
 def _manifest_digest(sources):
     canonical = json.dumps(
         [source.model_dump(mode="json") for source in sources],
@@ -23,7 +28,7 @@ def _manifest_digest(sources):
 
 
 def _context(database):
-    documents = DocumentStore(database)
+    documents = _document_store(database)
     document = documents.create(
         "ukrainian.txt", "КИЇВ зберігає перевірене джерело для HUMANITY OS."
     )
