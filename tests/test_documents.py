@@ -740,6 +740,12 @@ def test_text_document_create_rejects_invalid_workspace_without_partial_rows(
 
     database = tmp_path / "invalid-text-workspace.sqlite3"
     store = DocumentStore(database)
+    monkeypatch.setattr(
+        store, "_normalize",
+        lambda *args, **kwargs: (_ for _ in ()).throw(
+            AssertionError("document content was processed before workspace validation")
+        ),
+    )
 
     with pytest.raises(ValueError):
         store.create(
@@ -767,7 +773,10 @@ def test_binary_document_create_rejects_invalid_workspace_without_partial_rows(
     binary = b"%PDF-1.7 invalid workspace test"
     media_type = "application/pdf"
 
+    parser_calls = []
+
     def fake_parser(filename, data, *, ocr_enabled=False):
+        parser_calls.append(filename)
         return ParsedDocument(
             filename=filename,
             media_type=media_type,
@@ -786,6 +795,7 @@ def test_binary_document_create_rejects_invalid_workspace_without_partial_rows(
             "invalid-scope.pdf", binary, media_type, workspace_id=workspace_id
         )
 
+    assert parser_calls == []
     with sqlite3.connect(database) as connection:
         assert connection.execute("SELECT COUNT(*) FROM documents").fetchone()[0] == 0
         assert connection.execute("SELECT COUNT(*) FROM document_chunks").fetchone()[0] == 0
