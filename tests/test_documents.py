@@ -815,6 +815,25 @@ def test_document_search_and_context_api_respect_private_authorship(tmp_path):
         document["id"], workspace_id=OWNER_WORKSPACE_ID,
         principal_id=private_author,
     ) is not None
+
+    # A known document ID must not cross a workspace boundary.
+    # Missing and explicit-null scopes fail closed as well.
+    for scope in ("workspace:foreign-known", None):
+        assert store.get(
+            document["id"], workspace_id=scope, principal_id=private_author,
+        ) is None
+        assert store.search(
+            payload["query"], workspace_id=scope, principal_id=private_author,
+        ) == []
+        assert store.prepare_context(
+            payload["query"], workspace_id=scope, principal_id=private_author,
+        )["passages"] == []
+    assert store.get(document["id"], principal_id=private_author) is None
+    assert store.search(payload["query"], principal_id=private_author) == []
+    assert store.prepare_context(
+        payload["query"], principal_id=private_author,
+    )["passages"] == []
+
     assert store.search(
         payload["query"], workspace_id=OWNER_WORKSPACE_ID,
         principal_id=OWNER_PRINCIPAL_ID,
