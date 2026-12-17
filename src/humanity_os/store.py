@@ -925,6 +925,7 @@ class KnowledgeStore:
                     """SELECT 1 FROM resource_authorship
                        WHERE workspace_id = ?
                          AND visibility = 'personal_private'
+                         AND actor_kind != 'system'
                          AND NOT (actor_kind = 'human' AND actor_id = ?)
                        LIMIT 1""",
                     (selected_workspace, selected_principal),
