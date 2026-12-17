@@ -8,6 +8,7 @@ from humanity_os.app import create_app
 from humanity_os.models import KnowledgeRecord
 from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID
 from humanity_os.workspaces import (
+    REVIEW_CAPABILITIES,
     WorkspaceAccessDenied,
     WorkspaceAuthorizer,
     WorkspaceSelectionRequired,
@@ -127,6 +128,37 @@ def test_reviewer_capability_requires_explicit_owner_grant_and_can_be_revoked(tm
     authorizer.require_capability(
         "principal:reviewer", OWNER_WORKSPACE_ID, "memory:approve"
     )
+
+
+@pytest.mark.parametrize("capability", sorted(REVIEW_CAPABILITIES))
+def test_each_reviewer_capability_requires_an_active_explicit_grant(
+    tmp_path, capability
+):
+    database = tmp_path / f"reviewer-capability-{capability.replace(':', '-')}.sqlite3"
+    create_app(str(database))
+    _add_member(database, "principal:reviewer-matrix", "reviewer")
+    authorizer = WorkspaceAuthorizer(database)
+
+    with pytest.raises(WorkspaceAccessDenied, match="does not have capability"):
+        authorizer.require_capability(
+            "principal:reviewer-matrix", OWNER_WORKSPACE_ID, capability
+        )
+
+    grant_id = authorizer.grant_reviewer_capability(
+        OWNER_WORKSPACE_ID,
+        "principal:reviewer-matrix",
+        capability,
+        OWNER_PRINCIPAL_ID,
+    )
+    assert authorizer.require_capability(
+        "principal:reviewer-matrix", OWNER_WORKSPACE_ID, capability
+    ).role == "reviewer"
+
+    authorizer.revoke_capability(grant_id, OWNER_PRINCIPAL_ID)
+    with pytest.raises(WorkspaceAccessDenied, match="does not have capability"):
+        authorizer.require_capability(
+            "principal:reviewer-matrix", OWNER_WORKSPACE_ID, capability
+        )
 
 
 def test_roles_have_only_their_declared_baseline_capabilities(tmp_path):
