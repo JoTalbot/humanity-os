@@ -132,6 +132,49 @@ def test_workspace_export_allows_system_authored_private_workspace_history(tmp_p
     }
 
 
+
+def test_workspace_export_denies_service_authored_personal_private_resources(tmp_path):
+    from humanity_os.schema import OWNER_WORKSPACE_ID
+
+    database = tmp_path / "service-private-export.sqlite3"
+    app = create_app(str(database), allow_unauthenticated_local=True)
+    client = TestClient(app, client=("127.0.0.1", 50000))
+    created = client.post(
+        "/v1/knowledge",
+        json={
+            "kind": "observation",
+            "title": "Service-owned private record",
+            "content": "A service-private record must not be exported to a human.",
+            "visibility": "private",
+        },
+    )
+    assert created.status_code == 201
+    record_id = created.json()["id"]
+
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO service_identities(id, name, status, created_at)
+               VALUES ('service:private-worker', 'Private worker', 'active',
+                       '2026-12-17T00:00:00Z')"""
+        )
+        connection.execute(
+            "DELETE FROM resource_authorship WHERE resource_type = 'knowledge' AND resource_id = ?",
+            (record_id,),
+        )
+        connection.execute(
+            """INSERT INTO resource_authorship(
+                   resource_type, resource_id, workspace_id, actor_kind,
+                   actor_id, visibility, created_at
+               ) VALUES ('knowledge', ?, ?, 'service', 'service:private-worker',
+                         'personal_private', '2026-12-17T00:00:00Z')""",
+            (record_id, OWNER_WORKSPACE_ID),
+        )
+
+    response = client.get("/v1/workspace/export")
+    assert response.status_code == 403
+    assert "personal-private resources authored by another principal" in response.json()["detail"]
+
+
 def test_full_workspace_export_requires_authentication_by_default(tmp_path):
     app = create_app(str(tmp_path / "strict.sqlite3"))
     client = TestClient(app, client=("127.0.0.1", 50000))
