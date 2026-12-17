@@ -419,3 +419,43 @@ def test_claim_graph_writes_fail_closed_when_authorship_registry_is_missing(tmp_
         assert connection.execute(
             "SELECT COUNT(*) FROM claim_relations WHERE id = 'relation-without-authorship'"
         ).fetchone()[0] == 0
+
+
+
+def test_claim_graph_respects_authorship_visibility_even_if_legacy_visibility_disagrees(tmp_path):
+    from humanity_os.claim_graph import ClaimGraphStore
+    from humanity_os.schema import OWNER_PRINCIPAL_ID
+
+    database = tmp_path / "authorship-visibility-authority.sqlite3"
+    client = TestClient(create_app(str(database)))
+    record = _claim_record(client, title="Private by authorship only")
+    claim = _create_claim(client, record["id"], "Private by authorship.").json()
+
+    with sqlite3.connect(database) as connection:
+        # Simulate inconsistent legacy metadata: the legacy column says shared,
+        # while the canonical authorship registry marks the source personal-private.
+        connection.execute(
+            "UPDATE knowledge SET visibility = 'shared' WHERE id = ?",
+            (record["id"],),
+        )
+        connection.execute(
+            """UPDATE resource_authorship SET visibility = 'personal_private'
+               WHERE resource_type = 'knowledge' AND resource_id = ?""",
+            (record["id"],),
+        )
+
+    store = ClaimGraphStore(database)
+    assert store.get_claim(claim["id"], principal_id=None) is None
+    assert store.list_claims(principal_id=None) == []
+    assert store.get_claim(claim["id"], principal_id=OWNER_PRINCIPAL_ID) is not None
+
+    # An unregistered source must not become readable merely because the legacy
+    # visibility column happens to be non-private.
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """DELETE FROM resource_authorship
+               WHERE resource_type = 'knowledge' AND resource_id = ?""",
+            (record["id"],),
+        )
+    assert store.get_claim(claim["id"], principal_id=OWNER_PRINCIPAL_ID) is None
+    assert store.list_claims(principal_id=OWNER_PRINCIPAL_ID) == []
