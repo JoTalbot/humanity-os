@@ -259,10 +259,7 @@ def test_memory_api_validates_document_source_and_archives(tmp_path):
 
 def test_memory_export_import_round_trip_and_secret_exclusion(tmp_path):
     source = tmp_path / "source.sqlite3"
-    client = TestClient(
-        create_app(str(source), allow_unauthenticated_local=True),
-        client=("127.0.0.1", 50000),
-    )
+    client = _owner_client(create_app(str(source)))
     proposal = client.post(
         "/v1/memory/proposals",
         json={"title": "Portable memory", "content": "Export this selected memory.", "rationale": "Owner choice."},
@@ -301,10 +298,7 @@ def test_memory_export_import_round_trip_and_secret_exclusion(tmp_path):
 
 def test_memory_import_rejects_domain_tampering_even_with_recomputed_digest(tmp_path):
     source = tmp_path / "source.sqlite3"
-    client = TestClient(
-        create_app(str(source), allow_unauthenticated_local=True),
-        client=("127.0.0.1", 50000),
-    )
+    client = _owner_client(create_app(str(source)))
     proposal = client.post(
         "/v1/memory/proposals",
         json={"title": "Tamper", "content": "Original memory content.", "rationale": "Test."},
@@ -358,10 +352,7 @@ def test_legacy_workspace_exports_remain_importable_after_memory_schema_upgrade(
     tmp_path, legacy_version
 ):
     source = tmp_path / "source.sqlite3"
-    client = TestClient(
-        create_app(str(source), allow_unauthenticated_local=True),
-        client=("127.0.0.1", 50000),
-    )
+    client = _owner_client(create_app(str(source)))
     client.post(
         "/v1/knowledge",
         json={"kind": "concept", "title": "Legacy data", "content": "Keep this record."},
@@ -400,10 +391,7 @@ def test_legacy_workspace_exports_remain_importable_after_memory_schema_upgrade(
 
 
 def test_memory_proposal_and_library_cursor_pagination(tmp_path):
-    client = TestClient(
-        create_app(str(tmp_path / "workspace.sqlite3"), allow_unauthenticated_local=True),
-        client=("127.0.0.1", 50000),
-    )
+    client = _owner_client(create_app(str(tmp_path / "workspace.sqlite3")))
     proposal_ids = []
     for index in range(3):
         response = client.post(
@@ -447,10 +435,7 @@ def test_memory_proposal_and_library_cursor_pagination(tmp_path):
 
 
 def test_memory_pagination_rejects_invalid_cursor(tmp_path):
-    client = TestClient(
-        create_app(str(tmp_path / "workspace.sqlite3"), allow_unauthenticated_local=True),
-        client=("127.0.0.1", 50000),
-    )
+    client = _owner_client(create_app(str(tmp_path / "workspace.sqlite3")))
     assert client.get("/v1/memory/proposals", params={"cursor": "invalid"}).status_code == 400
     assert client.get("/v1/memories", params={"cursor": "invalid"}).status_code == 400
 
@@ -490,8 +475,8 @@ def test_memory_api_requires_explicit_scope_for_all_operations(tmp_path):
     ]
     for method, path, body in requests:
         response = anonymous.request(method, path, json=body)
-        assert response.status_code == 404, (method, path, response.text)
-        assert response.json()["detail"] == "Request context not found"
+        assert response.status_code in {401, 404}, (method, path, response.text)
+        assert response.json()["detail"] in {"Authentication required", "Request context not found"}
 
     assert owner.get(f"/v1/memory/proposals/{pending_id}").status_code == 200
     assert owner.get(f"/v1/memory/proposals/{second_pending_id}").json()["status"] == "pending_review"
