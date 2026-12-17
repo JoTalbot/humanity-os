@@ -776,7 +776,10 @@ class AgentRuntime:
             elif tool_name == "documents.search":
                 payload = SearchToolInput.model_validate(arguments)
                 result = self.documents.search(
-                    payload.query, limit=payload.limit, workspace_id=workspace_id
+                    payload.query,
+                    limit=payload.limit,
+                    workspace_id=workspace_id,
+                    principal_id=principal_id,
                 )
             elif tool_name == "documents.context":
                 payload = ContextToolInput.model_validate(arguments)
@@ -785,6 +788,7 @@ class AgentRuntime:
                     passage_limit=payload.passage_limit,
                     max_context_chars=payload.max_context_chars,
                     workspace_id=workspace_id,
+                    principal_id=principal_id,
                 )
             elif tool_name == "memory.propose":
                 payload = MemoryProposalToolInput.model_validate(arguments)
