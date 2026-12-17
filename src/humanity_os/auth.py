@@ -10,7 +10,11 @@ from pathlib import Path
 from argon2 import PasswordHasher, Type
 from argon2.exceptions import InvalidHashError, VerifyMismatchError
 
-from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID, run_schema_migrations
+from humanity_os.schema import (
+    OWNER_PRINCIPAL_ID,
+    OWNER_WORKSPACE_ID,
+    run_schema_migrations,
+)
 
 SESSION_TTL = timedelta(hours=12)
 LOGIN_WINDOW = timedelta(minutes=15)
