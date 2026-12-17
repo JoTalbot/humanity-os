@@ -1008,10 +1008,9 @@ def test_portable_import_rejects_resigned_invalid_document_before_backup_or_repl
     source_db = tmp_path / "source-invalid-document.sqlite3"
     source_app = create_app(str(source_db), allow_unauthenticated_local=True)
     source_client = TestClient(source_app, client=("127.0.0.1", 50000))
-    assert source_client.post(
-        "/v1/documents",
-        json={"title": "Source document", "content": "Valid source text"},
-    ).status_code == 201
+    from humanity_os.documents import DocumentStore
+
+    DocumentStore(source_db).create("source.txt", "Valid source text")
     document = KnowledgeStore(source_db).export_workspace()
     document["tables"]["documents"][0]["content"] = "Tampered but re-signed text"
     unsigned = {key: value for key, value in document.items() if key != "integrity"}
