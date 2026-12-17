@@ -1,6 +1,7 @@
 from fastapi.testclient import TestClient as _TestClient
 
 from humanity_os.app import create_app as _create_app
+from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID
 
 
 def _record(client, title, sources):
@@ -26,6 +27,12 @@ class TestClient(_TestClient):
     def __init__(self, app, **kwargs):
         kwargs.setdefault("client", ("127.0.0.1", 50000))
         super().__init__(app, **kwargs)
+        token, csrf = app.state.auth_store.create_session(OWNER_PRINCIPAL_ID)
+        self.cookies.set("humanity_session", token)
+        self.headers.update({
+            "X-CSRF-Token": csrf,
+            "X-Humanity-Workspace": OWNER_WORKSPACE_ID,
+        })
 
 
 def test_independence_report_groups_declared_sources_and_preserves_unknown(tmp_path):
@@ -133,3 +140,19 @@ def test_independence_analysis_rejects_duplicate_and_missing_records(tmp_path):
         "knowledge_ids": ["missing-record"],
     })
     assert missing.status_code == 404
+
+
+def test_independence_analysis_requires_explicit_request_scope(tmp_path):
+    app = create_app(str(tmp_path / "independence-explicit-scope.sqlite3"))
+    owner = TestClient(app)
+    record = _record(owner, "Scoped record", [
+        {"id": "source", "uri": "https://example.org/source"},
+    ])
+
+    anonymous = _TestClient(app, client=("127.0.0.1", 50001))
+    response = anonymous.post("/v1/evidence-independence/analyze", json={
+        "knowledge_ids": [record["id"]],
+    })
+
+    assert response.status_code == 404
+    assert response.json()["detail"] == "Request context not found"
