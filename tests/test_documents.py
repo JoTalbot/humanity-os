@@ -735,3 +735,61 @@ def test_document_search_and_context_enforce_personal_private_authorship(tmp_pat
 
     # Missing chunk authorship is fail-closed even when document authorship matches.
     assert store.search("authoronlytoken", principal_id=author_id) == []
+
+
+
+def test_document_read_apis_hide_personal_private_documents_and_sources(tmp_path):
+    import io
+    import sqlite3
+
+    from docx import Document
+    from fastapi.testclient import TestClient
+
+    from humanity_os.schema import OWNER_PRINCIPAL_ID
+
+    database = tmp_path / "private-document-read.sqlite3"
+    app = create_app(str(database), allow_unauthenticated_local=True)
+    author_id = "principal:private-document-reader-test"
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO principals(id, kind, display_name, status, created_at)
+               VALUES (?, 'human', 'Private document author', 'active', 'now')""",
+            (author_id,),
+        )
+
+    output = io.BytesIO()
+    source_doc = Document()
+    source_doc.add_paragraph("private source bytes")
+    source_doc.save(output)
+    private_document = app.state.document_store.create_binary(
+        "private-source.docx",
+        output.getvalue(),
+        "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        actor_id=author_id,
+    )
+    client = TestClient(app, client=("127.0.0.1", 50000))
+
+    assert app.state.document_store.list(principal_id=author_id)[0]["id"] == private_document["id"]
+    assert app.state.document_store.get(
+        private_document["id"], principal_id=author_id
+    ) is not None
+    assert app.state.document_store.get_source_file(
+        private_document["id"], principal_id=author_id
+    ) is not None
+
+    assert app.state.document_store.list(principal_id=OWNER_PRINCIPAL_ID) == []
+    assert app.state.document_store.get(
+        private_document["id"], principal_id=OWNER_PRINCIPAL_ID
+    ) is None
+    assert app.state.document_store.get_source_file(
+        private_document["id"], principal_id=OWNER_PRINCIPAL_ID
+    ) is None
+    assert app.state.document_store.get(
+        private_document["id"], principal_id=None
+    ) is None
+
+    assert client.get("/v1/documents").json()["items"] == []
+    assert client.get(f"/v1/documents/{private_document['id']}").status_code == 404
+    assert client.get(
+        f"/v1/documents/{private_document['id']}/source"
+    ).status_code == 404
