@@ -510,14 +510,6 @@ class KnowledgeStore:
         *, workspace_id: str | None = None,
         principal_id: str | None = None,
     ) -> list[KnowledgeRecord]:
-        if workspace_id is not None and principal_id is None:
-            raise ValueError(
-                "Workspace knowledge export requires an explicit principal for authorship filtering"
-            )
-        if principal_id is not None and workspace_id is None:
-            raise ValueError(
-                "Principal-scoped knowledge export requires an explicit workspace"
-            )
         sql = "SELECT payload FROM knowledge"
         clauses: list[str] = []
         params: list[object] = []
@@ -1629,6 +1621,14 @@ class KnowledgeStore:
     def export_all(
         self, *, workspace_id: str | None = None, principal_id: str | None = None
     ) -> list[KnowledgeRecord]:
+        if workspace_id is not None and principal_id is None:
+            raise ValueError(
+                "Workspace knowledge export requires an explicit principal for authorship filtering"
+            )
+        if principal_id is not None and workspace_id is None:
+            raise ValueError(
+                "Principal-scoped knowledge export requires an explicit workspace"
+            )
         sql = "SELECT payload FROM knowledge"
         clauses: list[str] = []
         params: list[object] = []
