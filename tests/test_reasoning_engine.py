@@ -896,15 +896,21 @@ def test_reasoning_api_isolates_known_foreign_workspace_claims_and_runs(tmp_path
                    id, slug, name, kind, privacy_mode, created_by_principal_id, created_at
                ) VALUES (?, 'reasoning-second', 'Reasoning second', 'shared',
                          'private', ?, '2026-12-17T00:00:00+00:00')""",
-            (second_workspace, second_principal),
+            (second_workspace, OWNER_PRINCIPAL_ID),
         )
-        connection.execute(
-            """INSERT INTO workspace_memberships(
-                   id, workspace_id, principal_id, role, status, created_at
-               ) VALUES (?, ?, ?, 'owner', 'active', '2026-12-17T00:00:00+00:00')""",
-            ("membership:reasoning-second-owner", second_workspace, second_principal),
-        )
+        for principal_id, membership_id in (
+            (OWNER_PRINCIPAL_ID, "membership:reasoning-second-owner"),
+            (second_principal, "membership:reasoning-second-second-principal"),
+        ):
+            connection.execute(
+                """INSERT INTO workspace_memberships(
+                       id, workspace_id, principal_id, role, status, created_at
+                   ) VALUES (?, ?, ?, 'owner', 'active', '2026-12-17T00:00:00+00:00')""",
+                (membership_id, second_workspace, principal_id),
+            )
 
+    # Non-owner principals remain blocked from every /v1/ data route until
+    # the complete acceptance matrix is approved, even in their own workspace.
     token, csrf = application.state.auth_store.create_session(second_principal)
     second = _TestClient(application, client=("127.0.0.1", 50004))
     second.cookies.set("humanity_session", token)
@@ -912,28 +918,36 @@ def test_reasoning_api_isolates_known_foreign_workspace_claims_and_runs(tmp_path
         "X-CSRF-Token": csrf,
         "X-Humanity-Workspace": second_workspace,
     })
+    denied = second.post("/v1/reasoning/runs", json={
+        "query": "Non-owner access must remain fail-closed",
+        "root_claim_id": owner_claim["id"],
+    })
+    assert denied.status_code == 403
 
-    second_record = _record(second, "Second workspace reasoning source")
-    second_claim = _claim(second, second_record, "Second workspace proposition")
-    second_run_response = second.post("/v1/reasoning/runs", json={
+    # The local owner can select either owned workspace while testing the
+    # workspace filter independently of the temporary non-owner API gate.
+    owner.headers.update({"X-Humanity-Workspace": second_workspace})
+    second_record = _record(owner, "Second workspace reasoning source")
+    second_claim = _claim(owner, second_record, "Second workspace proposition")
+    second_run_response = owner.post("/v1/reasoning/runs", json={
         "query": "Create a second-workspace reasoning run",
         "root_claim_id": second_claim["id"],
     })
     assert second_run_response.status_code == 201
+    second_run_id = second_run_response.json()["id"]
 
+    owner.headers.update({"X-Humanity-Workspace": OWNER_WORKSPACE_ID})
     with sqlite3.connect(database) as connection:
         before = connection.execute(
             "SELECT COUNT(*) FROM reasoning_runs"
         ).fetchone()[0]
 
-    foreign_parent = second.post("/v1/reasoning/runs", json={
+    foreign_parent = owner.post("/v1/reasoning/runs", json={
         "query": "Attempt to reason over a known foreign claim",
-        "root_claim_id": owner_claim["id"],
+        "root_claim_id": second_claim["id"],
     })
     assert foreign_parent.status_code == 404
-    assert second.get(
-        "/v1/reasoning/runs/" + owner_run_id
-    ).status_code == 404
+    assert owner.get("/v1/reasoning/runs/" + second_run_id).status_code == 404
 
     with sqlite3.connect(database) as connection:
         after = connection.execute(
@@ -941,6 +955,4 @@ def test_reasoning_api_isolates_known_foreign_workspace_claims_and_runs(tmp_path
         ).fetchone()[0]
     assert after == before
 
-    assert second.get(
-        "/v1/reasoning/runs/" + second_run_response.json()["id"]
-    ).status_code == 200
+    assert owner.get("/v1/reasoning/runs/" + owner_run_id).status_code == 200
