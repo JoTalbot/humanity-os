@@ -69,13 +69,20 @@ class WorkspaceAuthorizer:
         if not principal_id:
             raise WorkspaceAccessDenied("An authenticated principal is required")
         with self._connect() as connection:
+            lifecycle_ready = connection.execute(
+                "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'principal_deactivations'"
+            ).fetchone() is not None
+            lifecycle_filter = (
+                """AND NOT EXISTS (
+                       SELECT 1 FROM principal_deactivations AS d
+                       WHERE d.principal_id = p.id
+                   )"""
+                if lifecycle_ready
+                else ""
+            )
             principal = connection.execute(
-                """SELECT 1 FROM principals AS p
-                   WHERE p.id = ? AND p.status = 'active'
-                     AND NOT EXISTS (
-                         SELECT 1 FROM principal_deactivations AS d
-                         WHERE d.principal_id = p.id
-                     )""",
+                f"""SELECT 1 FROM principals AS p
+                    WHERE p.id = ? AND p.status = 'active' {lifecycle_filter}""",
                 (principal_id,),
             ).fetchone()
             if principal is None:
