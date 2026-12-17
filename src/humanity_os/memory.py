@@ -561,7 +561,7 @@ class MemoryStore:
                 actor_kind="human" if actor_id is not None else "system",
                 actor_id=actor_id,
             )
-        return self.get_memory(memory_id, workspace_id=workspace_id)
+        return self.get_memory(memory_id, workspace_id=workspace_id, principal_id=actor_id)
 
     def list_events(
         self, proposal_id: str | None = None, memory_id: str | None = None, *,
