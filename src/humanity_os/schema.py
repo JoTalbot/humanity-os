@@ -550,12 +550,55 @@ def _migration_005_resource_authorship(connection: sqlite3.Connection) -> bool |
     return True
 
 
+def _migration_006_principal_deactivation(connection: sqlite3.Connection) -> None:
+    """Add an irreversible inactive marker without rebuilding principals or its FKs."""
+    connection.execute(
+        """CREATE TABLE IF NOT EXISTS principal_deactivations (
+            principal_id TEXT PRIMARY KEY REFERENCES principals(id) ON DELETE CASCADE,
+            deactivated_at TEXT NOT NULL,
+            reason TEXT
+        )"""
+    )
+    connection.execute(
+        """CREATE TRIGGER IF NOT EXISTS principal_deactivations_preserve_active_owner
+           BEFORE INSERT ON principal_deactivations
+           WHEN EXISTS (
+               SELECT 1 FROM workspace_memberships AS target
+               WHERE target.principal_id = NEW.principal_id
+                 AND target.role = 'owner' AND target.status = 'active'
+                 AND NOT EXISTS (
+                     SELECT 1
+                     FROM workspace_memberships AS other
+                     JOIN principals AS p ON p.id = other.principal_id
+                     LEFT JOIN principal_deactivations AS d
+                       ON d.principal_id = other.principal_id
+                     WHERE other.workspace_id = target.workspace_id
+                       AND other.principal_id != target.principal_id
+                       AND other.role = 'owner' AND other.status = 'active'
+                       AND p.status = 'active' AND d.principal_id IS NULL
+                 )
+           )
+           BEGIN SELECT RAISE(ABORT, 'cannot deactivate the last active workspace owner'); END"""
+    )
+    connection.execute(
+        """CREATE TRIGGER IF NOT EXISTS principal_deactivations_immutable_update
+           BEFORE UPDATE ON principal_deactivations
+           BEGIN SELECT RAISE(ABORT, 'principal deactivation is irreversible'); END"""
+    )
+    connection.execute(
+        """CREATE TRIGGER IF NOT EXISTS principal_deactivations_immutable_delete
+           BEFORE DELETE ON principal_deactivations
+           BEGIN SELECT RAISE(ABORT, 'principal deactivation is irreversible'); END"""
+    )
+
+
 _MIGRATIONS = (
     (1, "identity_and_workspace_primitives", _migration_001_identity_workspaces),
     (2, "principal_scoped_credentials", _migration_002_principal_credentials),
     (3, "domain_workspace_ownership", _migration_003_domain_workspace_ownership),
     (4, "workspace_capability_grants", _migration_004_workspace_capability_grants),
     (5, "resource_authorship_registry", _migration_005_resource_authorship),
+    (6, "principal_deactivation_lifecycle", _migration_006_principal_deactivation),
 )
 
 
