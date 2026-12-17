@@ -108,19 +108,21 @@ class ClaimGraphStore:
             has_authorship = connection.execute(
                 "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'resource_authorship'"
             ).fetchone() is not None
-            if has_authorship and principal_id is not None:
+            if has_authorship:
                 clauses.append("""EXISTS (
                     SELECT 1 FROM knowledge k
                     WHERE k.id = c.knowledge_id AND k.workspace_id = c.workspace_id
-                      AND (k.visibility != 'private' OR EXISTS (
-                          SELECT 1 FROM resource_authorship a
-                          WHERE a.resource_type = 'knowledge'
-                            AND a.resource_id = k.id
-                            AND a.actor_kind = 'human'
-                            AND a.actor_id = ?
+                      AND (k.visibility != 'private' OR (
+                          ? IS NOT NULL AND EXISTS (
+                              SELECT 1 FROM resource_authorship a
+                              WHERE a.resource_type = 'knowledge'
+                                AND a.resource_id = k.id
+                                AND a.actor_kind = 'human'
+                                AND a.actor_id = ?
+                          )
                       ))
                 )""")
-                params.append(principal_id)
+                params.extend((principal_id, principal_id))
             row = connection.execute(
                 "SELECT c.payload FROM claims c WHERE " + " AND ".join(clauses), params
             ).fetchone()
@@ -148,19 +150,21 @@ class ClaimGraphStore:
             has_authorship = connection.execute(
                 "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'resource_authorship'"
             ).fetchone() is not None
-            if has_authorship and principal_id is not None:
+            if has_authorship:
                 clauses.append("""EXISTS (
                     SELECT 1 FROM knowledge k
                     WHERE k.id = c.knowledge_id AND k.workspace_id = c.workspace_id
-                      AND (k.visibility != 'private' OR EXISTS (
-                          SELECT 1 FROM resource_authorship a
-                          WHERE a.resource_type = 'knowledge'
-                            AND a.resource_id = k.id
-                            AND a.actor_kind = 'human'
-                            AND a.actor_id = ?
+                      AND (k.visibility != 'private' OR (
+                          ? IS NOT NULL AND EXISTS (
+                              SELECT 1 FROM resource_authorship a
+                              WHERE a.resource_type = 'knowledge'
+                                AND a.resource_id = k.id
+                                AND a.actor_kind = 'human'
+                                AND a.actor_id = ?
+                          )
                       ))
                 )""")
-                params.append(principal_id)
+                params.extend((principal_id, principal_id))
             if clauses:
                 sql += " WHERE " + " AND ".join(clauses)
             sql += " ORDER BY c.created_at DESC, c.id DESC LIMIT ?"
@@ -248,23 +252,25 @@ class ClaimGraphStore:
             has_authorship = connection.execute(
                 "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'resource_authorship'"
             ).fetchone() is not None
-            if has_authorship and principal_id is not None:
+            if has_authorship:
                 visibility = """EXISTS (
                     SELECT 1 FROM knowledge k
                     WHERE k.id = c.knowledge_id AND k.workspace_id = c.workspace_id
-                      AND (k.visibility != 'private' OR EXISTS (
-                          SELECT 1 FROM resource_authorship a
-                          WHERE a.resource_type = 'knowledge'
-                            AND a.resource_id = k.id
-                            AND a.actor_kind = 'human'
-                            AND a.actor_id = ?
+                      AND (k.visibility != 'private' OR (
+                          ? IS NOT NULL AND EXISTS (
+                              SELECT 1 FROM resource_authorship a
+                              WHERE a.resource_type = 'knowledge'
+                                AND a.resource_id = k.id
+                                AND a.actor_kind = 'human'
+                                AND a.actor_id = ?
+                          )
                       ))
                 )"""
                 clauses.extend((
                     visibility.replace("c.", "source."),
                     visibility.replace("c.", "target."),
                 ))
-                params.extend((principal_id, principal_id))
+                params.extend((principal_id, principal_id, principal_id, principal_id))
                 sql += (
                     " JOIN claims source ON source.id = r.source_claim_id"
                     " JOIN claims target ON target.id = r.target_claim_id"
