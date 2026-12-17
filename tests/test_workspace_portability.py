@@ -761,3 +761,41 @@ def test_authenticated_owner_journey_covers_workspace_and_portability(tmp_path):
 
     assert client.post("/auth/logout", headers=headers).status_code == 204
     assert client.get("/v1/knowledge").status_code == 401
+
+def test_knowledge_read_methods_reject_explicit_null_workspace_before_database_access(
+    tmp_path, monkeypatch
+):
+    store = KnowledgeStore(tmp_path / "null-read-scope.sqlite3")
+
+    def unexpected_connect():
+        raise AssertionError("database access must not occur without workspace scope")
+
+    monkeypatch.setattr(store, "_connect", unexpected_connect)
+    operations = [
+        lambda: store.get("missing", workspace_id=None),
+        lambda: store.list(workspace_id=None),
+        lambda: store.list_revisions("missing", workspace_id=None),
+        lambda: store.get_conflict("missing", workspace_id=None),
+        lambda: store.list_conflicts(workspace_id=None),
+        lambda: store.get_decision("missing", workspace_id=None),
+        lambda: store.list_decisions(workspace_id=None),
+    ]
+    for operation in operations:
+        with pytest.raises(ValueError, match="explicit workspace scope"):
+            operation()
+
+
+def test_knowledge_read_methods_default_to_owner_workspace_not_all_workspaces(tmp_path):
+    store = KnowledgeStore(tmp_path / "default-read-scope.sqlite3")
+    owner_record = KnowledgeRecord(
+        kind="observation", title="Owner record", content="Visible in the default scope"
+    )
+    other_record = KnowledgeRecord(
+        kind="observation", title="Other workspace record", content="Must stay isolated"
+    )
+    store.create(owner_record)
+    store.create(other_record, workspace_id="workspace:other")
+
+    assert store.get(owner_record.id) is not None
+    assert store.get(other_record.id) is None
+    assert [record.id for record in store.list()] == [owner_record.id]
