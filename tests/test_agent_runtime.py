@@ -834,3 +834,59 @@ def test_agent_run_and_event_reads_are_workspace_scoped_and_reject_null(
         store.list_runs(workspace_id=None)
     with pytest.raises(ValueError, match="explicit workspace scope"):
         store.list_events(workspace_id=None)
+
+
+def test_agent_run_creation_rolls_back_when_event_authorship_is_missing(
+    tmp_path, monkeypatch
+):
+    from humanity_os import agent_runtime
+
+    store = AgentRuntimeStore(tmp_path / "agent-audit.sqlite3")
+    monkeypatch.setattr(agent_runtime, "record_resource_authorship", lambda *args, **kwargs: False)
+
+    with pytest.raises(RuntimeError, match="event authorship registry"):
+        store.start_run("researcher", "documents.search", "a" * 64)
+
+    assert store.list_runs() == []
+
+
+def test_agent_run_creation_rolls_back_when_run_authorship_is_missing(
+    tmp_path, monkeypatch
+):
+    from humanity_os import agent_runtime
+
+    store = AgentRuntimeStore(tmp_path / "agent-audit.sqlite3")
+    original = agent_runtime.record_resource_authorship
+
+    def reject_run_authorship(connection, *, resource_type, **kwargs):
+        if resource_type == "agent_runs":
+            return False
+        return original(connection, resource_type=resource_type, **kwargs)
+
+    monkeypatch.setattr(agent_runtime, "record_resource_authorship", reject_run_authorship)
+
+    with pytest.raises(RuntimeError, match="run authorship registry"):
+        store.start_run("researcher", "documents.search", "a" * 64)
+
+    assert store.list_runs() == []
+    assert store.list_events() == []
+
+
+def test_agent_run_completion_rolls_back_when_event_authorship_is_missing(
+    tmp_path, monkeypatch
+):
+    from humanity_os import agent_runtime
+
+    store = AgentRuntimeStore(tmp_path / "agent-audit.sqlite3")
+    run_id = store.start_run("researcher", "documents.search", "a" * 64)
+    monkeypatch.setattr(agent_runtime, "record_resource_authorship", lambda *args, **kwargs: False)
+
+    with pytest.raises(RuntimeError, match="event authorship registry"):
+        store.finish_run(run_id, result_digest="b" * 64)
+
+    run = store.list_runs()[0]
+    assert run["id"] == run_id
+    assert run["status"] == "running"
+    assert [event["event_type"] for event in store.list_events(run_id)] == [
+        "tool_invocation_started"
+    ]
