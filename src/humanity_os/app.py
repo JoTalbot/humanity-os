@@ -1110,8 +1110,8 @@ def create_app(
         try:
             return documents.create_binary(
                 filename, b"".join(body), declared_type, ocr_enabled=ocr,
-                workspace_id=request.state.workspace_id or OWNER_WORKSPACE_ID,
-                actor_id=request.state.principal_id or OWNER_PRINCIPAL_ID,
+                workspace_id=workspace_id,
+                actor_id=principal_id,
             )
         except RuntimeError as exc:
             raise HTTPException(status_code=503, detail=str(exc)) from exc
