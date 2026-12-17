@@ -607,8 +607,6 @@ def test_rejecting_private_proposal_preserves_authorship_and_hides_payload(tmp_p
         principal_id=private_author,
     ) == []
 
-
-
 def test_memory_sources_and_lifecycle_events_cannot_cross_workspace_parents(tmp_path):
     database = tmp_path / "memory-foreign-source-boundary.sqlite3"
     create_app(str(database))
@@ -738,9 +736,9 @@ def test_memory_sources_and_lifecycle_events_cannot_cross_workspace_parents(tmp_
         principal_id=OWNER_PRINCIPAL_ID,
     )) == 2
 
-
-
-def test_memory_proposal_cannot_reference_another_authors_private_document_source(tmp_path):
+def test_memory_proposal_cannot_reference_another_authors_private_document_source(
+    tmp_path,
+):
     database = tmp_path / "memory-private-source-authorship.sqlite3"
     create_app(str(database))
     private_author = "principal:memory-source-author"
@@ -770,6 +768,7 @@ def test_memory_proposal_cannot_reference_another_authors_private_document_sourc
         actor_id=private_author,
     )
     store = MemoryStore(database)
+
     def counts():
         with sqlite3.connect(database) as connection:
             return {
