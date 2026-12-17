@@ -768,9 +768,10 @@ class ReasoningEngine:
                     AND authorship.workspace_id = run.workspace_id
                    WHERE run.id = ? AND run.workspace_id = ?
                      AND (
-                         authorship.visibility != 'personal_private'
+                         authorship.visibility = 'workspace'
                          OR (
-                             authorship.actor_kind = 'human'
+                             authorship.visibility = 'personal_private'
+                             AND authorship.actor_kind = 'human'
                              AND authorship.actor_id = ?
                          )
                      )""",
