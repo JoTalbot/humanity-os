@@ -10,6 +10,7 @@ from fastapi.testclient import TestClient
 from humanity_os.app import create_app
 from humanity_os.documents import DocumentStore
 from humanity_os.memory import MemoryStore
+from humanity_os.schema import OWNER_WORKSPACE_ID
 from humanity_os.store import KnowledgeStore
 
 
@@ -29,8 +30,8 @@ def test_proposal_is_not_memory_until_explicit_approval(tmp_path):
     memory = store.approve(proposal["id"])
     assert memory["status"] == "active"
     assert memory["proposal_id"] == proposal["id"]
-    assert store.get_proposal(proposal["id"])["approved_memory_id"] == memory["id"]
-    assert [event["event_type"] for event in store.list_events(proposal_id=proposal["id"])] == [
+    assert store.get_proposal(proposal["id"], workspace_id=OWNER_WORKSPACE_ID)["approved_memory_id"] == memory["id"]
+    assert [event["event_type"] for event in store.list_events(proposal_id=proposal["id"], workspace_id=OWNER_WORKSPACE_ID)] == [
         "proposal_created",
         "proposal_approved",
     ]
@@ -99,7 +100,7 @@ def test_memory_archive_restore_is_explicit_and_audited(tmp_path):
     assert archived["status"] == "archived"
     restored = store.set_archived(item["id"], False)
     assert restored["status"] == "active"
-    events = store.list_events(memory_id=item["id"])
+    events = store.list_events(memory_id=item["id"], workspace_id=OWNER_WORKSPACE_ID)
     assert [event["event_type"] for event in events] == [
         "proposal_approved",
         "memory_archived",
@@ -203,7 +204,7 @@ def test_memory_export_import_round_trip_and_secret_exclusion(tmp_path):
     assert restored[0]["status"] == "archived"
     assert [
         event["event_type"]
-        for event in MemoryStore(target).list_events(memory_id=restored[0]["id"])
+        for event in MemoryStore(target).list_events(memory_id=restored[0]["id"], workspace_id=OWNER_WORKSPACE_ID)
     ] == ["proposal_approved", "memory_archived"]
 
 
@@ -246,7 +247,7 @@ def test_memory_events_are_append_only(tmp_path):
         content="The event must not be rewritten.",
         rationale="Audit test.",
     )
-    event = store.list_events(proposal_id=proposal["id"])[0]
+    event = store.list_events(proposal_id=proposal["id"], workspace_id=OWNER_WORKSPACE_ID)[0]
     with sqlite3.connect(database) as connection, pytest.raises(
         sqlite3.IntegrityError, match="append-only"
     ):
@@ -360,3 +361,33 @@ def test_memory_pagination_rejects_invalid_cursor(tmp_path):
     )
     assert client.get("/v1/memory/proposals", params={"cursor": "invalid"}).status_code == 400
     assert client.get("/v1/memories", params={"cursor": "invalid"}).status_code == 400
+
+
+def test_memory_proposal_and_event_reads_require_explicit_workspace(tmp_path):
+    store = MemoryStore(tmp_path / "explicit-memory-scope.sqlite3")
+    proposal = store.create_proposal(
+        title="Scoped proposal",
+        content="This record belongs to the owner workspace.",
+        rationale="Regression test for omitted scope.",
+    )
+    proposal_id = proposal["id"]
+    # Omitted and explicit-null workspace values must not query across workspaces.
+    assert store.get_proposal(proposal_id) is None
+    assert store.get_proposal(proposal_id, workspace_id=None) is None
+    assert store.list_proposals() == []
+    assert store.list_proposals_page()["items"] == []
+    assert store.list_proposals_page()["pending_count"] == 0
+    assert store.list_events() == []
+    assert store.list_events(proposal_id=proposal_id) == []
+    assert store.list_events(proposal_id=proposal_id, workspace_id=None) == []
+
+    # Explicit scope retains normal access to the owner's proposal and events.
+    assert store.get_proposal(
+        proposal_id, workspace_id=OWNER_WORKSPACE_ID
+    )["id"] == proposal_id
+    assert [item["id"] for item in store.list_proposals(
+        workspace_id=OWNER_WORKSPACE_ID
+    )] == [proposal_id]
+    assert [event["event_type"] for event in store.list_events(
+        proposal_id=proposal_id, workspace_id=OWNER_WORKSPACE_ID
+    )] == ["proposal_created"]

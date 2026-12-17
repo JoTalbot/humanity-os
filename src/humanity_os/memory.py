@@ -236,6 +236,8 @@ class MemoryStore:
     def get_proposal(
         self, proposal_id: str, *, workspace_id: str | None = None
     ) -> dict | None:
+        if workspace_id is None:
+            return None
         sql = "SELECT * FROM memory_proposals WHERE id = ?"
         params: list[object] = [proposal_id]
         if workspace_id is not None:
@@ -270,6 +272,8 @@ class MemoryStore:
     ) -> dict:
         if not 1 <= limit <= 100:
             raise ValueError("Proposal limit must be between 1 and 100")
+        if workspace_id is None:
+            return {"items": [], "next_cursor": None, "pending_count": 0}
         clauses: list[str] = []
         params: list[object] = []
         if status is not None:
@@ -498,6 +502,8 @@ class MemoryStore:
     ) -> list[dict]:
         if proposal_id is not None and memory_id is not None:
             raise ValueError("Filter by proposal or memory, not both")
+        if workspace_id is None:
+            return []
         clauses: list[str] = []
         params: list[object] = []
         if proposal_id is not None:
