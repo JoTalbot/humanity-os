@@ -455,6 +455,12 @@ def test_memory_private_writes_require_the_recorded_author(tmp_path):
     create_app(str(database))
     store = MemoryStore(database)
     author_id = "principal:memory-private-author"
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO principals(id, kind, display_name, status, created_at)
+               VALUES (?, 'human', 'Memory private author', 'active', ?)""",
+            (author_id, "2026-12-17T00:00:00+00:00"),
+        )
 
     proposal = store.create_proposal(
         title="Author-only proposal",
