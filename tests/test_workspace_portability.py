@@ -285,30 +285,28 @@ def test_import_preserves_private_visibility_and_source_detached_history(tmp_pat
             (f"{shared.id}:1",),
         ).fetchone()
         derived_authorship = {
-            resource_type: connection.execute(
+            label: connection.execute(
                 """SELECT visibility, actor_id FROM resource_authorship
                    WHERE resource_type = ? AND resource_id = ?""",
                 (resource_type, resource_id),
             ).fetchone()
-            for resource_type, resource_id in (
-                ("claims", shared_claim.id),
-                ("claim_relations", shared_relation.id),
-                ("claim_assessments", shared_claim_assessment.id),
-                ("evidence_assessments", shared_evidence_assessment.id),
-                ("claims", private_claim.id),
+            for label, resource_type, resource_id in (
+                ("shared_claim", "claims", shared_claim.id),
+                ("shared_relation", "claim_relations", shared_relation.id),
+                ("shared_claim_assessment", "claim_assessments", shared_claim_assessment.id),
+                ("shared_evidence_assessment", "evidence_assessments", shared_evidence_assessment.id),
+                ("private_claim", "claims", private_claim.id),
             )
         }
     assert shared_authorship == ("workspace", OWNER_PRINCIPAL_ID)
     assert shared_revision_authorship == ("workspace",)
     assert derived_authorship == {
-        "claims": ("personal_private", OWNER_PRINCIPAL_ID),
-    } or (
-        derived_authorship["claims"] == ("workspace", OWNER_PRINCIPAL_ID)
-        and derived_authorship["claim_relations"] == ("workspace", OWNER_PRINCIPAL_ID)
-        and derived_authorship["claim_assessments"] == ("workspace", OWNER_PRINCIPAL_ID)
-        and derived_authorship["evidence_assessments"] == ("workspace", OWNER_PRINCIPAL_ID)
-        and derived_authorship[("claims", private_claim.id)] == ("personal_private", OWNER_PRINCIPAL_ID)
-    )
+        "shared_claim": ("workspace", OWNER_PRINCIPAL_ID),
+        "shared_relation": ("workspace", OWNER_PRINCIPAL_ID),
+        "shared_claim_assessment": ("workspace", OWNER_PRINCIPAL_ID),
+        "shared_evidence_assessment": ("workspace", OWNER_PRINCIPAL_ID),
+        "private_claim": ("personal_private", OWNER_PRINCIPAL_ID),
+    }
     imported_memory = MemoryStore(target_db).get_memory(
         approved["id"], workspace_id=OWNER_WORKSPACE_ID
     )
