@@ -308,12 +308,13 @@ def test_import_preserves_private_visibility_and_source_detached_history(tmp_pat
         "private_claim": ("personal_private", OWNER_PRINCIPAL_ID),
     }
     imported_memory = MemoryStore(target_db).get_memory(
-        approved["id"], workspace_id=OWNER_WORKSPACE_ID
+        approved["id"], workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=OWNER_PRINCIPAL_ID,
     )
     assert imported_memory["source_document_id"] is None
     detached = [
         event for event in MemoryStore(target_db).list_events(
-            workspace_id=OWNER_WORKSPACE_ID
+            workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID
         ) if event["event_type"] == "source_detached"
     ]
     assert len(detached) == 1
