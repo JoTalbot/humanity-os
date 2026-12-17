@@ -323,19 +323,22 @@ def test_claim_graph_fails_closed_without_workspace_and_rejects_foreign_parent_i
 
     # Simulate a malformed/imported assessment row whose workspace label
     # disagrees with its parent. Scoped reads must still reject the mismatch.
-    with sqlite3.connect(database) as connection:
-        connection.execute(
-            """INSERT INTO claim_assessments(
-                   id, claim_id, assessed_at, payload, workspace_id
-               ) VALUES (?, ?, ?, ?, ?)""",
-            (
-                "assessment:corrupt-foreign-label",
-                first["id"],
-                assessment.assessed_at.isoformat(),
-                assessment.model_dump_json(),
-                foreign_workspace,
-            ),
-        )
+    with pytest.raises(
+        sqlite3.IntegrityError, match="cross-workspace relationship denied"
+    ):
+        with sqlite3.connect(database) as connection:
+            connection.execute(
+                """INSERT INTO claim_assessments(
+                       id, claim_id, assessed_at, payload, workspace_id
+                   ) VALUES (?, ?, ?, ?, ?)""",
+                (
+                    "assessment:corrupt-foreign-label",
+                    first["id"],
+                    assessment.assessed_at.isoformat(),
+                    assessment.model_dump_json(),
+                    foreign_workspace,
+                ),
+            )
     assert assessment_store.list_for_claim(
         first["id"], workspace_id=foreign_workspace
     ) == []
