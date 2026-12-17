@@ -362,7 +362,9 @@ def create_app(
     ) -> AnswerContextResponse:
         try:
             return answer_context.build(
-                payload, workspace_id=request.state.workspace_id or OWNER_WORKSPACE_ID
+                payload,
+                workspace_id=request.state.workspace_id or OWNER_WORKSPACE_ID,
+                principal_id=request.state.principal_id or OWNER_PRINCIPAL_ID,
             )
         except ValueError as exc:
             raise HTTPException(status_code=422, detail=str(exc)) from exc
@@ -408,6 +410,7 @@ def create_app(
                 max_output_tokens=payload.max_output_tokens,
                 reasoning_context=reasoning_context,
                 workspace_id=request.state.workspace_id or OWNER_WORKSPACE_ID,
+                principal_id=request.state.principal_id or OWNER_PRINCIPAL_ID,
             )
         except PermissionError as exc:
             raise HTTPException(status_code=403, detail=str(exc)) from exc
@@ -1144,6 +1147,7 @@ def create_app(
             return {"items": documents.search(
                 payload.query, limit=payload.limit,
                 workspace_id=request.state.workspace_id or OWNER_WORKSPACE_ID,
+                principal_id=request.state.principal_id or OWNER_PRINCIPAL_ID,
             )}
         except ValueError as exc:
             raise HTTPException(status_code=422, detail=str(exc)) from exc
@@ -1156,6 +1160,7 @@ def create_app(
                 passage_limit=payload.passage_limit,
                 max_context_chars=payload.max_context_chars,
                 workspace_id=request.state.workspace_id or OWNER_WORKSPACE_ID,
+                principal_id=request.state.principal_id or OWNER_PRINCIPAL_ID,
             )
         except ValueError as exc:
             raise HTTPException(status_code=422, detail=str(exc)) from exc
@@ -1237,6 +1242,7 @@ def create_app(
                 max_context_chars=payload.max_context_chars,
                 max_output_tokens=payload.max_output_tokens,
                 workspace_id=request.state.workspace_id or OWNER_WORKSPACE_ID,
+                principal_id=request.state.principal_id or OWNER_PRINCIPAL_ID,
             )
         except PermissionError as exc:
             raise HTTPException(status_code=403, detail=str(exc)) from exc
