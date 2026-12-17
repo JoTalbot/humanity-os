@@ -367,17 +367,25 @@ def test_legacy_running_rows_without_lease_columns_are_migrated_and_recovered(tm
 def test_agent_runtime_heartbeat_preserves_a_tool_call_longer_than_its_lease(tmp_path):
     app, _ = _client(tmp_path)
     runtime = app.state.agent_runtime
-    runtime.store.lease_duration_seconds = 0.3
+    runtime.store.lease_duration_seconds = 1.0
     runtime.store.heartbeat_interval_seconds = 0.05
     entered = threading.Event()
+    renewed = threading.Event()
     release = threading.Event()
     original_search = runtime.documents.search
+    original_renew = runtime.store.renew_run_lease
+
+    def tracked_renew(run_id, **kwargs):
+        original_renew(run_id, **kwargs)
+        renewed.set()
+
     def blocked_search(query, limit=10, **kwargs):
         entered.set()
-        if not release.wait(timeout=3):
+        if not release.wait(timeout=5):
             raise TimeoutError("test did not release the blocked tool")
         return original_search(query, limit=limit, **kwargs)
 
+    runtime.store.renew_run_lease = tracked_renew
     runtime.documents.search = blocked_search
 
     with ThreadPoolExecutor(max_workers=1) as executor:
@@ -385,14 +393,15 @@ def test_agent_runtime_heartbeat_preserves_a_tool_call_longer_than_its_lease(tmp
             runtime.invoke, "researcher", "documents.search", {"query": "local"}
         )
         assert entered.wait(timeout=2)
-        time.sleep(0.45)
+        assert renewed.wait(timeout=2), "heartbeat did not renew the run lease"
+        time.sleep(1.1)
 
         observer = AgentRuntimeStore(
             tmp_path / "workspace.sqlite3", worker_id="observer", lease_duration_seconds=30
         )
         assert observer.list_runs()[0]["status"] == "running"
         release.set()
-        result = invocation.result(timeout=3)
+        result = invocation.result(timeout=5)
 
     assert result["run_id"] == observer.list_runs()[0]["id"]
     assert observer.list_runs()[0]["status"] == "completed"
