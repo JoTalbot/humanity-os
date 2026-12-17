@@ -4,12 +4,27 @@ import hashlib
 import json
 
 import pytest
-from fastapi.testclient import TestClient
+from fastapi.testclient import TestClient as _TestClient
 
 from humanity_os.app import create_app
 from humanity_os.documents import CHUNK_SIZE, DocumentStore
 from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID
 from humanity_os.store import KnowledgeStore
+
+
+class TestClient(_TestClient):
+    """Authenticate local-mode test clients unless a test explicitly asks for anonymity."""
+
+    def __init__(self, app, *, authenticated=True, **kwargs):
+        kwargs.setdefault("client", ("127.0.0.1", 50000))
+        super().__init__(app, **kwargs)
+        if authenticated and not app.state.authentication_enabled:
+            token, csrf = app.state.auth_store.create_session(OWNER_PRINCIPAL_ID)
+            self.cookies.set("humanity_session", token)
+            self.headers.update({
+                "X-CSRF-Token": csrf,
+                "X-Humanity-Workspace": OWNER_WORKSPACE_ID,
+            })
 
 
 class _OwnerScopedDocumentStore(DocumentStore):
@@ -224,7 +239,7 @@ def test_document_context_api_requires_auth_and_never_calls_a_model(tmp_path):
         "/v1/documents",
         json={"filename": "context.txt", "content": "A source context packet remains local."},
     )
-    anonymous = TestClient(client.app, client=("127.0.0.1", 50001))
+    anonymous = TestClient(client.app, client=("127.0.0.1", 50001), authenticated=False)
     assert anonymous.post("/v1/documents/context", json=payload).status_code == 404
     token, csrf = client.app.state.auth_store.create_session(OWNER_PRINCIPAL_ID)
     client.cookies.set("humanity_session", token)
@@ -897,7 +912,7 @@ def test_document_api_requires_explicit_authenticated_scope_for_reads_and_writes
     assert created.status_code == 201, created.text
     document_id = created.json()["id"]
 
-    anonymous = TestClient(app, client=("127.0.0.1", 50702))
+    anonymous = TestClient(app, client=("127.0.0.1", 50702), authenticated=False)
     requests = [
         ("POST", "/v1/documents", {
             "filename": "anonymous.txt", "content": "Must not be stored.",
