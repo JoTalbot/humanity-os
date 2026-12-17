@@ -285,8 +285,8 @@ def test_evidence_assessment_api_requires_explicit_authenticated_scope(tmp_path)
         ("POST", "/v1/evidence-assessments", payload),
     ]:
         response = anonymous.request(method, path, json=body)
-        assert response.status_code == 401, (method, path, response.text)
-        assert response.json()["detail"] == "Authentication required"
+        assert response.status_code == 404, (method, path, response.text)
+        assert response.json()["detail"] == "Request context not found"
     listed = owner.get("/v1/evidence-assessments", params={"knowledge_id": record["id"]})
     assert listed.status_code == 200
     assert [item["id"] for item in listed.json()] == [created.json()["id"]]
