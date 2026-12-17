@@ -567,6 +567,7 @@ class DocumentStore:
 
     def get_source_chunk(
         self, document_id: str, chunk_id: str, *, workspace_id: str | None = OWNER_WORKSPACE_ID,
+        principal_id: str | None = OWNER_PRINCIPAL_ID,
     ) -> dict | None:
         """Fetch full current provenance for one exact stored source chunk."""
         if workspace_id is None:
@@ -577,8 +578,18 @@ class DocumentStore:
                         c.content AS excerpt
                  FROM documents d JOIN document_chunks c
                    ON c.document_id = d.id AND c.workspace_id = d.workspace_id
-                 WHERE d.id = ? AND c.id = ?"""
-        params: list[object] = [document_id, chunk_id]
+                 JOIN resource_authorship da
+                   ON da.resource_type = 'documents' AND da.resource_id = d.id
+                  AND da.workspace_id = d.workspace_id
+                 JOIN resource_authorship ca
+                   ON ca.resource_type = 'document_chunks' AND ca.resource_id = c.id
+                  AND ca.workspace_id = c.workspace_id
+                 WHERE d.id = ? AND c.id = ?
+                   AND (da.visibility != 'personal_private' OR da.actor_kind = 'system'
+                        OR (? IS NOT NULL AND da.actor_kind = 'human' AND da.actor_id = ?))
+                   AND (ca.visibility != 'personal_private' OR ca.actor_kind = 'system'
+                        OR (? IS NOT NULL AND ca.actor_kind = 'human' AND ca.actor_id = ?))"""
+        params: list[object] = [document_id, chunk_id, principal_id, principal_id, principal_id, principal_id]
         if workspace_id is not None:
             sql += " AND d.workspace_id = ? AND c.workspace_id = ?"
             params.extend((workspace_id, workspace_id))
@@ -595,7 +606,8 @@ class DocumentStore:
         return source
 
     def verify_source(
-        self, source: dict, *, workspace_id: str | None = OWNER_WORKSPACE_ID
+        self, source: dict, *, workspace_id: str | None = OWNER_WORKSPACE_ID,
+        principal_id: str | None = OWNER_PRINCIPAL_ID,
     ) -> bool:
         """Verify a context source against the current stored document and chunk."""
         if workspace_id is None:
@@ -607,8 +619,18 @@ class DocumentStore:
                    FROM documents d
                    JOIN document_chunks c
                      ON c.document_id = d.id AND c.workspace_id = d.workspace_id
-                   WHERE d.id = ? AND c.id = ?"""
-        params: list[object] = [source.get("document_id"), source.get("chunk_id")]
+                   JOIN resource_authorship da
+                     ON da.resource_type = 'documents' AND da.resource_id = d.id
+                    AND da.workspace_id = d.workspace_id
+                   JOIN resource_authorship ca
+                     ON ca.resource_type = 'document_chunks' AND ca.resource_id = c.id
+                    AND ca.workspace_id = c.workspace_id
+                   WHERE d.id = ? AND c.id = ?
+                     AND (da.visibility != 'personal_private' OR da.actor_kind = 'system'
+                          OR (? IS NOT NULL AND da.actor_kind = 'human' AND da.actor_id = ?))
+                     AND (ca.visibility != 'personal_private' OR ca.actor_kind = 'system'
+                          OR (? IS NOT NULL AND ca.actor_kind = 'human' AND ca.actor_id = ?))"""
+        params: list[object] = [source.get("document_id"), source.get("chunk_id"), principal_id, principal_id, principal_id, principal_id]
         if workspace_id is not None:
             sql += " AND d.workspace_id = ? AND c.workspace_id = ?"
             params.extend((workspace_id, workspace_id))
