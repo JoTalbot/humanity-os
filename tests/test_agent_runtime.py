@@ -946,3 +946,40 @@ def test_agent_terminal_events_preserve_initiating_principal_authorship(tmp_path
         ("human", principal_id),
         ("human", principal_id),
     ]
+
+
+
+def test_agent_history_hides_other_principals_runs_and_known_run_events(tmp_path):
+    database = tmp_path / "agent-history-private-authorship.sqlite3"
+    app = create_app(str(database), allow_unauthenticated_local=True)
+    store = app.state.agent_runtime.store
+    other_principal = "principal:other-agent-author"
+    now = datetime.now(UTC).isoformat()
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO principals(id, kind, display_name, status, created_at)
+               VALUES (?, 'human', ?, 'active', ?)""",
+            (other_principal, other_principal, now),
+        )
+
+    owner_run = store.start_run(
+        "researcher", "knowledge.search", "a" * 64,
+        workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID,
+    )
+    other_run = store.start_run(
+        "researcher", "knowledge.search", "b" * 64,
+        workspace_id=OWNER_WORKSPACE_ID, principal_id=other_principal,
+    )
+
+    visible_runs = store.list_runs(
+        workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID,
+    )
+    assert [row["id"] for row in visible_runs] == [owner_run]
+    assert store.list_events(
+        other_run, workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=OWNER_PRINCIPAL_ID,
+    ) == []
+    assert len(store.list_events(
+        owner_run, workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=OWNER_PRINCIPAL_ID,
+    )) == 1
