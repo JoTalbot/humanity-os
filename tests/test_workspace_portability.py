@@ -1066,3 +1066,131 @@ def test_workspace_export_never_includes_records_from_another_workspace(tmp_path
     }
     assert foreign_record.id not in owner_revision_ids
     assert owner_record.id not in foreign_revision_ids
+
+
+def test_portable_import_rebuilds_private_document_and_memory_authorship(tmp_path):
+    from humanity_os.documents import DocumentStore
+    from humanity_os.memory import MemoryStore
+
+    source_db = tmp_path / "private-source.sqlite3"
+    create_app(str(source_db), allow_unauthenticated_local=True)
+    document = DocumentStore(source_db).create(
+        "private-import.md",
+        "Private document content must remain author-only after portable import.",
+        workspace_id=OWNER_WORKSPACE_ID,
+        actor_id=OWNER_PRINCIPAL_ID,
+    )
+    memory_store = MemoryStore(source_db)
+    proposal = memory_store.create_proposal(
+        title="Private imported proposal",
+        content="Private memory content",
+        rationale="Private memory rationale",
+        actor="owner",
+        workspace_id=OWNER_WORKSPACE_ID,
+        actor_id=OWNER_PRINCIPAL_ID,
+        actor_kind="human",
+    )
+    memory = memory_store.approve(
+        proposal["id"],
+        workspace_id=OWNER_WORKSPACE_ID,
+        actor_id=OWNER_PRINCIPAL_ID,
+    )
+    with sqlite3.connect(source_db) as connection:
+        memory_event_ids = {
+            row[0]
+            for row in connection.execute(
+                "SELECT id FROM memory_events WHERE proposal_id = ?",
+                (proposal["id"],),
+            ).fetchall()
+        }
+    assert memory_event_ids
+
+    export_path = tmp_path / "private-workspace.json"
+    export_path.write_text(
+        json.dumps(
+            KnowledgeStore(source_db).export_workspace(
+                workspace_id=OWNER_WORKSPACE_ID,
+                principal_id=OWNER_PRINCIPAL_ID,
+            )
+        ),
+        encoding="utf-8",
+    )
+
+    target_db = tmp_path / "private-target.sqlite3"
+    create_app(str(target_db), allow_unauthenticated_local=True)
+    KnowledgeStore(target_db).import_workspace(
+        export_path, tmp_path / "private-target-safety.sqlite3"
+    )
+
+    expected_resources = {
+        ("documents", document["id"]),
+        ("document_chunks", document["chunks"][0]["id"]),
+        ("memory_proposals", proposal["id"]),
+        ("memory_items", memory["id"]),
+        *(("memory_events", event_id) for event_id in memory_event_ids),
+    }
+    with sqlite3.connect(target_db) as connection:
+        rows = connection.execute(
+            """SELECT resource_type, resource_id, actor_kind, actor_id, visibility
+               FROM resource_authorship
+               WHERE workspace_id = ? AND resource_type IN (
+                   'documents', 'document_chunks', 'memory_proposals',
+                   'memory_items', 'memory_events'
+               )""",
+            (OWNER_WORKSPACE_ID,),
+        ).fetchall()
+
+    imported_authorship = {
+        (row[0], row[1]): (row[2], row[3], row[4]) for row in rows
+    }
+    assert expected_resources.issubset(imported_authorship)
+    assert all(
+        imported_authorship[resource] == (
+            "human", OWNER_PRINCIPAL_ID, "personal_private"
+        )
+        for resource in expected_resources
+    )
+
+    imported_documents = DocumentStore(target_db)
+    assert imported_documents.get(
+        document["id"],
+        workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=OWNER_PRINCIPAL_ID,
+    ) is not None
+    assert imported_documents.get(
+        document["id"],
+        workspace_id=OWNER_WORKSPACE_ID,
+        principal_id="principal:not-the-author",
+    ) is None
+    assert imported_documents.search(
+        "private document content",
+        workspace_id=OWNER_WORKSPACE_ID,
+        principal_id="principal:not-the-author",
+    ) == []
+
+    imported_memory = MemoryStore(target_db)
+    assert imported_memory.get_proposal(
+        proposal["id"],
+        workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=OWNER_PRINCIPAL_ID,
+    ) is not None
+    assert imported_memory.get_proposal(
+        proposal["id"],
+        workspace_id=OWNER_WORKSPACE_ID,
+        principal_id="principal:not-the-author",
+    ) is None
+    assert imported_memory.get_memory(
+        memory["id"],
+        workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=OWNER_PRINCIPAL_ID,
+    ) is not None
+    assert imported_memory.get_memory(
+        memory["id"],
+        workspace_id=OWNER_WORKSPACE_ID,
+        principal_id="principal:not-the-author",
+    ) is None
+    assert imported_memory.list_events(
+        proposal_id=proposal["id"],
+        workspace_id=OWNER_WORKSPACE_ID,
+        principal_id="principal:not-the-author",
+    ) == []
