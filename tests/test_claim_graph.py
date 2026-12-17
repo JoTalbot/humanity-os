@@ -262,6 +262,7 @@ def test_claim_graph_reads_default_to_owner_workspace_and_reject_explicit_null(
     tmp_path, monkeypatch
 ):
     from humanity_os.claim_graph import ClaimGraphStore
+    from humanity_os.models import ClaimNode
 
     database = tmp_path / "claim-graph-read-scope.sqlite3"
     client = TestClient(create_app(str(database)))
@@ -270,9 +271,7 @@ def test_claim_graph_reads_default_to_owner_workspace_and_reject_explicit_null(
     store = ClaimGraphStore(database)
 
     # Omitted scope is a safe owner-workspace read, not an unfiltered query.
-    assert store.get_claim(claim["id"]) == __import__(
-        "humanity_os.models", fromlist=["ClaimNode"]
-    ).ClaimNode.model_validate(claim)
+    assert store.get_claim(claim["id"]) == ClaimNode.model_validate(claim)
     assert [item.id for item in store.list_claims()] == [claim["id"]]
     assert store.list_relations() == []
 
