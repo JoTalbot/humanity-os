@@ -1,11 +1,14 @@
 from __future__ import annotations
 
+from humanity_os.app import create_app
 from humanity_os.documents import DocumentStore
 from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID
 
 
 def test_document_store_unknown_workspace_cannot_read_or_delete_owner_data(tmp_path):
-    store = DocumentStore(tmp_path / "unknown-workspace.sqlite3")
+    database = tmp_path / "unknown-workspace.sqlite3"
+    create_app(str(database), allow_unauthenticated_local=True)
+    store = DocumentStore(database)
     document = store.create(
         "private-source.md",
         "Private owner workspace source content for isolation testing.",
