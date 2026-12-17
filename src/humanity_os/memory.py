@@ -300,6 +300,8 @@ class MemoryStore:
         workspace_id: str = OWNER_WORKSPACE_ID,
         actor_id: str | None = OWNER_PRINCIPAL_ID,
     ) -> dict:
+        if self.get_proposal(proposal_id, workspace_id=workspace_id, principal_id=actor_id) is None:
+            raise LookupError("Memory proposal was not found")
         approved_at = datetime.now(UTC).isoformat()
         with self._connect() as connection:
             proposal = connection.execute(
@@ -352,13 +354,15 @@ class MemoryStore:
                 actor_kind="human" if actor_id is not None else "system",
                 actor_id=actor_id,
             )
-        return self.get_memory(memory_id, workspace_id=workspace_id)
+        return self.get_memory(memory_id, workspace_id=workspace_id, principal_id=actor_id)
 
     def reject(
         self, proposal_id: str, *,
         workspace_id: str = OWNER_WORKSPACE_ID,
         actor_id: str | None = OWNER_PRINCIPAL_ID,
     ) -> dict:
+        if self.get_proposal(proposal_id, workspace_id=workspace_id, principal_id=actor_id) is None:
+            raise LookupError("Memory proposal was not found")
         rejected_at = datetime.now(UTC).isoformat()
         with self._connect() as connection:
             proposal = connection.execute(
@@ -386,7 +390,7 @@ class MemoryStore:
                 actor_kind="human" if actor_id is not None else "system",
                 actor_id=actor_id,
             )
-        return self.get_proposal(proposal_id, workspace_id=workspace_id)
+        return self.get_proposal(proposal_id, workspace_id=workspace_id, principal_id=actor_id)
 
     def get_memory(self, memory_id: str, *, workspace_id: str | None = OWNER_WORKSPACE_ID, principal_id: str | None = OWNER_PRINCIPAL_ID) -> dict | None:
         if workspace_id is None:
@@ -433,6 +437,8 @@ class MemoryStore:
         workspace_id: str = OWNER_WORKSPACE_ID,
         actor_id: str = OWNER_PRINCIPAL_ID,
     ) -> dict | None:
+        if self.get_memory(memory_id, workspace_id=workspace_id, principal_id=actor_id) is None:
+            return None
         occurred_at = datetime.now(UTC).isoformat()
         target = "archived" if archived else "active"
         with self._connect() as connection:
@@ -461,7 +467,7 @@ class MemoryStore:
                 actor_kind="human" if actor_id is not None else "system",
                 actor_id=actor_id,
             )
-        return self.get_memory(memory_id, workspace_id=workspace_id)
+        return self.get_memory(memory_id, workspace_id=workspace_id, principal_id=actor_id)
 
     def list_events(self, proposal_id: str | None = None, memory_id: str | None = None, *, workspace_id: str | None = OWNER_WORKSPACE_ID, principal_id: str | None = OWNER_PRINCIPAL_ID) -> list[dict]:
         if workspace_id is None:
