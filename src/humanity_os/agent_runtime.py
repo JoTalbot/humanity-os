@@ -369,10 +369,16 @@ class AgentRuntimeStore:
         with self._connect() as connection:
             connection.execute("BEGIN IMMEDIATE")
             candidates = connection.execute(
-                """SELECT id, workspace_id FROM agent_runs
-                   WHERE status = 'running'
-                   AND (lease_expires_at IS NULL OR lease_expires_at <= ?)
-                   ORDER BY started_at, id""",
+                """SELECT runs.id, runs.workspace_id,
+                          authorship.actor_kind, authorship.actor_id
+                   FROM agent_runs AS runs
+                   LEFT JOIN resource_authorship AS authorship
+                     ON authorship.resource_type = 'agent_runs'
+                    AND authorship.resource_id = runs.id
+                    AND authorship.workspace_id = runs.workspace_id
+                   WHERE runs.status = 'running'
+                   AND (runs.lease_expires_at IS NULL OR runs.lease_expires_at <= ?)
+                   ORDER BY runs.started_at, runs.id""",
                 (recovered_at,),
             ).fetchall()
             for row in candidates:
@@ -392,6 +398,8 @@ class AgentRuntimeStore:
                     recovered_at,
                     {"status": "failed", "error_code": "interrupted"},
                     workspace_id=row["workspace_id"],
+                    actor_kind=row["actor_kind"] or "system",
+                    actor_id=row["actor_id"],
                 )
                 recovered += 1
         return recovered
@@ -438,6 +446,14 @@ class AgentRuntimeStore:
     ) -> None:
         finished_at = self._timestamp(now).isoformat()
         status = "failed" if error_code else "completed"
+        authorship = connection.execute(
+            """SELECT actor_kind, actor_id, workspace_id
+               FROM resource_authorship
+               WHERE resource_type = 'agent_runs' AND resource_id = ?""",
+            (run_id,),
+        ).fetchone()
+        if authorship is None or authorship["workspace_id"] != workspace_id:
+            raise RuntimeError("Agent run authorship is required for lifecycle events")
         cursor = connection.execute(
             """UPDATE agent_runs SET status = ?, finished_at = ?,
                result_digest = ?, error_code = ?
@@ -477,6 +493,8 @@ class AgentRuntimeStore:
             finished_at,
             {"status": status, "error_code": error_code},
             workspace_id=workspace_id,
+            actor_kind=authorship["actor_kind"],
+            actor_id=authorship["actor_id"],
         )
 
     def list_runs(
@@ -503,6 +521,7 @@ class AgentRuntimeStore:
                    WHERE runs.workspace_id = ?
                      AND (
                          authorship.visibility != 'personal_private'
+                         OR authorship.actor_kind = 'system'
                          OR (
                              ? IS NOT NULL
                              AND authorship.actor_kind = 'human'
@@ -533,6 +552,7 @@ class AgentRuntimeStore:
                 "run_authorship.workspace_id = runs.workspace_id",
                 """(
                     event_authorship.visibility != 'personal_private'
+                    OR event_authorship.actor_kind = 'system'
                     OR (
                         ? IS NOT NULL
                         AND event_authorship.actor_kind = 'human'
