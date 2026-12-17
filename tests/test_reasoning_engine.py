@@ -924,6 +924,14 @@ def test_reasoning_api_isolates_known_foreign_workspace_claims_and_runs(tmp_path
     })
     assert denied.status_code == 403
 
+    # The TestClient helper rotates the owner session for reasoning POSTs.
+    # Refresh both cookie and CSRF header before subsequent write requests.
+    owner_token, owner_csrf = application.state.auth_store.create_session(
+        OWNER_PRINCIPAL_ID
+    )
+    owner.cookies.set("humanity_session", owner_token)
+    owner.headers.update({"X-CSRF-Token": owner_csrf})
+
     # The local owner can select either owned workspace while testing the
     # workspace filter independently of the temporary non-owner API gate.
     owner.headers.update({"X-Humanity-Workspace": second_workspace})
