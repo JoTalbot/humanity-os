@@ -37,7 +37,31 @@ def _client(tmp_path, authenticated=False):
         str(tmp_path / "workspace.sqlite3"),
         allow_unauthenticated_local=not authenticated,
     )
-    return app, TestClient(app, client=("127.0.0.1", 50000))
+    client = TestClient(app, client=("127.0.0.1", 50000))
+    if not authenticated:
+        token, csrf = app.state.auth_store.create_session(OWNER_PRINCIPAL_ID)
+        client.cookies.set("humanity_session", token)
+        client.headers.update({
+            "X-CSRF-Token": csrf, "X-Humanity-Workspace": OWNER_WORKSPACE_ID,
+        })
+    return app, client
+
+
+def test_agent_derived_routes_fail_closed_without_explicit_request_scope(tmp_path):
+    app = create_app(
+        str(tmp_path / "anonymous-agent.sqlite3"), allow_unauthenticated_local=True
+    )
+    anonymous = TestClient(app, client=("127.0.0.1", 50002))
+    payload = {
+        "tool_name": "knowledge.search",
+        "arguments": {"query": "private source"},
+    }
+    assert anonymous.post("/v1/agents/researcher/invoke", json=payload).status_code == 404
+    assert anonymous.get("/v1/agents/runs").status_code == 404
+    assert anonymous.get("/v1/agents/events").status_code == 404
+    with sqlite3.connect(app.state.knowledge_store.database_path) as connection:
+        assert connection.execute("SELECT COUNT(*) FROM agent_runs").fetchone()[0] == 0
+        assert connection.execute("SELECT COUNT(*) FROM agent_events").fetchone()[0] == 0
 
 
 def test_profiles_expose_only_declared_local_capabilities(tmp_path):
