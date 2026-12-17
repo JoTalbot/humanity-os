@@ -464,9 +464,10 @@ def test_inactive_principal_cannot_create_or_reuse_sessions_or_resolve_workspace
 def test_inactive_marker_cannot_remove_the_last_active_workspace_owner(tmp_path):
     database = tmp_path / "inactive-owner.sqlite3"
     create_app(str(database))
-    with sqlite3.connect(database) as connection:
-        with pytest.raises(sqlite3.IntegrityError, match="last active workspace owner"):
-            connection.execute(
+    with sqlite3.connect(database) as connection, pytest.raises(
+        sqlite3.IntegrityError, match="last active workspace owner"
+    ):
+        connection.execute(
                 """INSERT INTO principal_deactivations(principal_id, deactivated_at)
                    VALUES (?, '2026-12-17T00:01:00+00:00')""",
                 (OWNER_PRINCIPAL_ID,),
