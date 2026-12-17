@@ -124,6 +124,11 @@ class ClaimAssessmentStore:
         placeholders = ",".join("?" for _ in claim_ids)
         params: list[object] = [*claim_ids, workspace_id]
         with self._connect() as connection:
+            has_authorship = connection.execute(
+                "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'resource_authorship'"
+            ).fetchone() is not None
+            if not has_authorship:
+                return []
             rows = connection.execute(
                 f"""SELECT payload FROM (
                         SELECT assessment.payload AS payload, assessment.claim_id,
