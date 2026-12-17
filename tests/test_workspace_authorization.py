@@ -1,3 +1,5 @@
+import base64
+import hashlib
 import sqlite3
 
 import pytest
@@ -900,6 +902,20 @@ def test_document_store_reads_default_to_owner_workspace_and_reject_null(
         workspace_id="workspace:isolated",
         actor_id=OWNER_PRINCIPAL_ID,
     )
+    source_bytes = b"private original file from isolated workspace"
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO document_sources(
+                   document_id, source_sha256, media_type, parser, parser_version,
+                   page_count, source_bytes_base64, source_locators_json, workspace_id
+               ) VALUES (?, ?, 'application/pdf', 'test', '1', 1, ?, '[]', ?)""",
+            (
+                isolated["id"],
+                hashlib.sha256(source_bytes).hexdigest(),
+                base64.b64encode(source_bytes).decode("ascii"),
+                "workspace:isolated",
+            ),
+        )
 
     assert [item["id"] for item in store.list()] == [local["id"]]
     assert store.get(local["id"])["id"] == local["id"]
