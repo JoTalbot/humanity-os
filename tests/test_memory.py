@@ -88,6 +88,80 @@ def test_memory_source_must_resolve_to_exact_document_chunk(tmp_path):
         )
 
 
+def test_memory_reads_fail_closed_and_filter_private_authorship(tmp_path):
+    database = tmp_path / "memory-scope.sqlite3"
+    store = MemoryStore(database)
+    proposal = store.create_proposal(
+        title="Private memory",
+        content="Only its author may retrieve this item.",
+        rationale="Principal isolation regression.",
+    )
+    memory = store.approve(proposal["id"])
+
+    assert store.get_proposal(proposal["id"]) is None
+    assert store.get_memory(memory["id"]) is None
+    assert store.list_proposals() == []
+    assert store.list_proposals_page()["items"] == []
+    assert store.list_memories() == []
+    assert store.list_memories_page()["items"] == []
+    assert store.list_events(proposal_id=proposal["id"]) == []
+
+    foreign = "principal:unrelated-reviewer"
+    assert store.get_proposal(
+        proposal["id"], workspace_id=OWNER_WORKSPACE_ID, principal_id=foreign
+    ) is None
+    assert store.get_memory(
+        memory["id"], workspace_id=OWNER_WORKSPACE_ID, principal_id=foreign
+    ) is None
+    assert store.list_proposals_page(
+        workspace_id=OWNER_WORKSPACE_ID, principal_id=foreign
+    )["items"] == []
+    assert store.list_memories_page(
+        workspace_id=OWNER_WORKSPACE_ID, principal_id=foreign
+    )["items"] == []
+    assert store.list_events(
+        proposal_id=proposal["id"], workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=foreign,
+    ) == []
+
+    assert store.get_proposal(
+        proposal["id"], workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=OWNER_PRINCIPAL_ID,
+    )["id"] == proposal["id"]
+    assert store.get_memory(
+        memory["id"], workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=OWNER_PRINCIPAL_ID,
+    )["id"] == memory["id"]
+    assert len(store.list_proposals_page(
+        workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID
+    )["items"]) == 1
+    assert len(store.list_memories_page(
+        workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID
+    )["items"]) == 1
+    assert len(store.list_events(
+        proposal_id=proposal["id"], workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=OWNER_PRINCIPAL_ID,
+    )) == 2
+
+    # Database-level relationship guards reject a child relabelled into
+    # another workspace even if the payload and identifiers are otherwise valid.
+    with sqlite3.connect(database) as connection, pytest.raises(
+        sqlite3.IntegrityError, match="cross-workspace relationship denied"
+    ):
+        connection.execute(
+            """INSERT INTO memory_items(
+                   id, proposal_id, title, content, content_hash, rationale,
+                   source_document_id, source_chunk_id, status, created_at,
+                   updated_at, workspace_id
+               ) VALUES (?, ?, ?, ?, ?, ?, NULL, NULL, 'active', ?, ?, ?)""",
+            (
+                "memory:foreign-child", proposal["id"], "Foreign", "Payload",
+                "a" * 64, "Corruption attempt", memory["created_at"],
+                memory["updated_at"], "workspace:foreign",
+            ),
+        )
+
+
 def test_memory_archive_restore_is_explicit_and_audited(tmp_path):
     store = MemoryStore(tmp_path / "workspace.sqlite3")
     proposal = store.create_proposal(
