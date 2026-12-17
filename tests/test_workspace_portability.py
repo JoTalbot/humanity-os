@@ -719,51 +719,92 @@ def test_workspace_export_filters_private_document_memory_and_agent_resource_tre
         principal_id=other_principal,
     )
 
-    # Derived claim/evidence records must follow the source knowledge privacy
-    # boundary even when their own assessment authorship is workspace-visible.
-    app = create_app(str(database), allow_unauthenticated_local=True)
-    client = TestClient(app, client=("127.0.0.1", 50000))
-    private_record = client.post("/v1/knowledge", json={
-        "kind": "claim",
-        "title": "Private derived source",
-        "content": "Derived claim and assessment data must remain private.",
-        "visibility": "private",
-        "sources": [{"id": "private-source", "uri": "https://example.org/private"}],
-        "evidence": [{
-            "id": "private-evidence", "source_id": "private-source",
-            "relation": "supports", "excerpt": "Private excerpt",
-        }],
-    })
-    assert private_record.status_code == 201
-    private_knowledge_id = private_record.json()["id"]
-    with sqlite3.connect(database) as connection:
-        connection.execute(
-            """UPDATE resource_authorship SET actor_id = ?
-               WHERE resource_type = 'knowledge' AND resource_id = ?""",
-            (other_principal, private_knowledge_id),
-        )
-    private_claim = client.post("/v1/claims", json={
-        "knowledge_id": private_knowledge_id,
-        "statement": "Private derived proposition",
-        "evidence_ids": ["private-evidence"],
-    })
-    assert private_claim.status_code == 201
-    private_claim_id = private_claim.json()["id"]
-    claim_assessment = client.post(
-        f"/v1/claims/{private_claim_id}/assessments",
-        json={"classification": "hypothesis", "rationale": "Private rationale"},
+    # Derived claim/evidence records inherit the source knowledge privacy
+    # boundary even when their own authorship rows are workspace-visible.
+    from humanity_os.claim_assessments import ClaimAssessmentStore
+    from humanity_os.claim_graph import ClaimGraphStore
+    from humanity_os.evidence import EvidenceAssessmentStore
+    from humanity_os.models import (
+        ClaimAssessment,
+        ClaimNode,
+        ClaimRelation,
+        EvidenceAssessment,
+        KnowledgeRecord,
     )
-    assert claim_assessment.status_code == 201
-    evidence_assessment = client.post("/v1/evidence-assessments", json={
-        "knowledge_id": private_knowledge_id,
-        "source_id": "private-source",
-        "evidence_id": "private-evidence",
-        "stance": "supports",
-        "status": "assessed",
-        "method": "manual",
-        "notes": "Private assessment",
-    })
-    assert evidence_assessment.status_code == 201
+
+    private_record = KnowledgeRecord(
+        kind="claim",
+        title="Private derived source",
+        content="Derived claim and assessment data must remain private.",
+        visibility="private",
+        sources=[{"id": "private-source", "uri": "https://example.org/private"}],
+        evidence=[{
+            "id": "private-evidence",
+            "source_id": "private-source",
+            "relation": "supports",
+            "excerpt": "Private excerpt",
+        }],
+    )
+    KnowledgeStore(database).create(
+        private_record,
+        workspace_id="workspace:local-owner",
+        actor_id=other_principal,
+    )
+    graph = ClaimGraphStore(database)
+    private_claim = graph.create_claim(
+        ClaimNode(
+            knowledge_id=private_record.id,
+            statement="Private derived proposition",
+            evidence_ids=["private-evidence"],
+            actor="owner",
+        ),
+        workspace_id="workspace:local-owner",
+        actor_id="principal:local-owner",
+    )
+    second_private_claim = graph.create_claim(
+        ClaimNode(
+            knowledge_id=private_record.id,
+            statement="Second private derived proposition",
+            actor="owner",
+        ),
+        workspace_id="workspace:local-owner",
+        actor_id="principal:local-owner",
+    )
+    graph.create_relation(
+        ClaimRelation(
+            source_claim_id=private_claim.id,
+            target_claim_id=second_private_claim.id,
+            relation="supports",
+            rationale="Private relation rationale",
+            actor="owner",
+        ),
+        workspace_id="workspace:local-owner",
+        actor_id="principal:local-owner",
+    )
+    ClaimAssessmentStore(database).create(
+        ClaimAssessment(
+            claim_id=private_claim.id,
+            classification="hypothesis",
+            rationale="Private rationale",
+            actor="owner",
+        ),
+        workspace_id="workspace:local-owner",
+        actor_id="principal:local-owner",
+    )
+    EvidenceAssessmentStore(database).create(
+        EvidenceAssessment(
+            knowledge_id=private_record.id,
+            source_id="private-source",
+            evidence_id="private-evidence",
+            stance="supports",
+            status="assessed",
+            method="manual",
+            notes="Private assessment",
+            actor="owner",
+        ),
+        workspace_id="workspace:local-owner",
+        actor_id="principal:local-owner",
+    )
 
     exported = KnowledgeStore(database).export_workspace(
         "workspace:local-owner", principal_id="principal:owner"
@@ -779,7 +820,17 @@ def test_workspace_export_filters_private_document_memory_and_agent_resource_tre
     )
     assert run_id not in {row["id"] for row in exported["agent_runs"]}
     assert not any(row["run_id"] == run_id for row in exported["agent_events"])
-    assert private_knowledge_id not in {row["id"] for row in exported["knowledge"]}
-    assert private_claim_id not in {row["id"] for row in exported["claims"]}
-    assert not any(row["claim_id"] == private_claim_id for row in exported["claim_assessments"])
-    assert not any(row["knowledge_id"] == private_knowledge_id for row in exported["evidence_assessments"])
+    assert private_record.id not in {row["id"] for row in exported["knowledge"]}
+    assert private_claim.id not in {row["id"] for row in exported["claims"]}
+    assert second_private_claim.id not in {row["id"] for row in exported["claims"]}
+    assert not any(
+        row["source_claim_id"] in {private_claim.id, second_private_claim.id}
+        or row["target_claim_id"] in {private_claim.id, second_private_claim.id}
+        for row in exported["claim_relations"]
+    )
+    assert not any(
+        row["claim_id"] == private_claim.id for row in exported["claim_assessments"]
+    )
+    assert not any(
+        row["knowledge_id"] == private_record.id for row in exported["evidence_assessments"]
+    )
