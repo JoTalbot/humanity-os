@@ -1006,8 +1006,7 @@ def test_knowledge_export_fails_closed_without_principal_or_authorship_registry(
 
 def test_portable_import_rejects_resigned_invalid_document_before_backup_or_replacement(tmp_path):
     source_db = tmp_path / "source-invalid-document.sqlite3"
-    source_app = create_app(str(source_db), allow_unauthenticated_local=True)
-    source_client = TestClient(source_app, client=("127.0.0.1", 50000))
+    create_app(str(source_db), allow_unauthenticated_local=True)
     from humanity_os.documents import DocumentStore
 
     DocumentStore(source_db).create("source.txt", "Valid source text")
