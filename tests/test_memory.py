@@ -361,3 +361,41 @@ def test_memory_pagination_rejects_invalid_cursor(tmp_path):
     )
     assert client.get("/v1/memory/proposals", params={"cursor": "invalid"}).status_code == 400
     assert client.get("/v1/memories", params={"cursor": "invalid"}).status_code == 400
+
+def test_memory_resources_and_events_enforce_private_authorship(tmp_path):
+    database = tmp_path / "private-memory.sqlite3"
+    create_app(str(database))
+    store = MemoryStore(database)
+    alice = "principal:memory-alice"
+    bob = "principal:memory-bob"
+
+    alice_proposal = store.create_proposal(
+        title="Alice private",
+        content="Alice's private memory content.",
+        rationale="Private to Alice.",
+        actor="alice",
+        actor_id=alice,
+    )
+    bob_proposal = store.create_proposal(
+        title="Bob private",
+        content="Bob's private memory content.",
+        rationale="Private to Bob.",
+        actor="bob",
+        actor_id=bob,
+    )
+    alice_memory = store.approve(alice_proposal["id"], actor_id=alice)
+    bob_memory = store.approve(bob_proposal["id"], actor_id=bob)
+
+    assert store.get_proposal(alice_proposal["id"], principal_id=alice) is not None
+    assert store.get_proposal(alice_proposal["id"], principal_id=bob) is None
+    assert store.get_memory(alice_memory["id"], principal_id=alice) is not None
+    assert store.get_memory(alice_memory["id"], principal_id=bob) is None
+    assert [item["id"] for item in store.list_proposals(principal_id=alice)] == [alice_proposal["id"]]
+    assert [item["id"] for item in store.list_memories(principal_id=bob)] == [bob_memory["id"]]
+    assert store.list_events(proposal_id=alice_proposal["id"], principal_id=bob) == []
+    assert store.list_events(memory_id=alice_memory["id"], principal_id=alice)
+    assert store.list_events(memory_id=alice_memory["id"], principal_id=bob) == []
+
+    with pytest.raises(LookupError, match="not found"):
+        store.approve(alice_proposal["id"], actor_id=bob)
+    assert store.set_archived(alice_memory["id"], True, actor_id=bob) is None
