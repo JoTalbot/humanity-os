@@ -380,3 +380,42 @@ def test_claim_graph_fails_closed_when_authorship_registry_is_missing(tmp_path):
     assert store.get_claim(first["id"]) is None
     assert store.list_claims() == []
     assert store.list_relations() == []
+
+
+
+def test_claim_graph_writes_fail_closed_when_authorship_registry_is_missing(tmp_path):
+    from humanity_os.claim_graph import ClaimGraphStore
+    from humanity_os.models import ClaimNode, ClaimRelation
+
+    database = tmp_path / "missing-authorship-write.sqlite3"
+    client = TestClient(create_app(str(database)))
+    record = _claim_record(client)
+    first = _create_claim(client, record["id"], "First proposition.").json()
+    second = _create_claim(client, record["id"], "Second proposition.").json()
+
+    with sqlite3.connect(database) as connection:
+        connection.execute("DROP TABLE resource_authorship")
+
+    store = ClaimGraphStore(database)
+    new_claim = ClaimNode.model_validate(first).model_copy(update={"id": "claim-without-authorship"})
+    with pytest.raises(RuntimeError, match="Claim authorship registry is required"):
+        store.create_claim(new_claim)
+
+    new_relation = ClaimRelation.model_validate({
+        "id": "relation-without-authorship",
+        "source_claim_id": first["id"],
+        "target_claim_id": second["id"],
+        "relation": "supports",
+        "created_at": first["created_at"],
+        "rationale": "Must not persist without authorship metadata.",
+    })
+    with pytest.raises(RuntimeError, match="Claim authorship registry is required"):
+        store.create_relation(new_relation)
+
+    with sqlite3.connect(database) as connection:
+        assert connection.execute(
+            "SELECT COUNT(*) FROM claims WHERE id = 'claim-without-authorship'"
+        ).fetchone()[0] == 0
+        assert connection.execute(
+            "SELECT COUNT(*) FROM claim_relations WHERE id = 'relation-without-authorship'"
+        ).fetchone()[0] == 0
