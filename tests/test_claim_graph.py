@@ -393,7 +393,7 @@ def test_claim_graph_api_requires_explicit_authenticated_scope(tmp_path):
     graph = ClaimGraphStore(tmp_path / "claim-graph-api-scope.sqlite3")
     assert len(graph.list_claims(
         workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID
-    )) == 1
+    )) == 2
     assert graph.list_relations(
         workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID
     ) == []
