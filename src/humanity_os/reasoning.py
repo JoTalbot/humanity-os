@@ -476,7 +476,7 @@ class ReasoningEngine:
             claims=list(selected.values()),
             relations=list(selected_relations.values()),
             claim_assessments=self.assessments.latest_for_claims(
-                list(selected), workspace_id=workspace_id
+                list(selected), workspace_id=workspace_id, principal_id=principal_id
             ),
             paths=paths,
             declared_dependency_paths=declared_dependency_paths,
