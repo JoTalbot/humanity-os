@@ -178,6 +178,76 @@ def test_memory_reads_fail_closed_and_filter_private_authorship(tmp_path):
         )
 
 
+def test_memory_mutations_preserve_private_authorship(tmp_path):
+    database = tmp_path / "private-memory-mutations.sqlite3"
+    app = create_app(str(database))
+    owner = _owner_client(app)
+    store = MemoryStore(database)
+    private_author = "principal:private-memory-author"
+
+    pending_for_approval = store.create_proposal(
+        title="Private pending approval",
+        content="The owner must not approve another author's proposal.",
+        rationale="Private authorship mutation regression.",
+        actor="workspace-member",
+        workspace_id=OWNER_WORKSPACE_ID,
+        actor_id=private_author,
+        actor_kind="human",
+    )
+    approval = owner.post(
+        f"/v1/memory/proposals/{pending_for_approval['id']}/approve"
+    )
+    assert approval.status_code == 404
+    assert store.get_proposal(
+        pending_for_approval["id"],
+        workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=private_author,
+    )["status"] == "pending_review"
+
+    pending_for_rejection = store.create_proposal(
+        title="Private pending rejection",
+        content="The owner must not reject another author's proposal.",
+        rationale="Private authorship mutation regression.",
+        actor="workspace-member",
+        workspace_id=OWNER_WORKSPACE_ID,
+        actor_id=private_author,
+        actor_kind="human",
+    )
+    rejection = owner.post(
+        f"/v1/memory/proposals/{pending_for_rejection['id']}/reject"
+    )
+    assert rejection.status_code == 404
+    assert store.get_proposal(
+        pending_for_rejection["id"],
+        workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=private_author,
+    )["status"] == "pending_review"
+
+    private_proposal = store.create_proposal(
+        title="Private active memory",
+        content="The owner must not archive another author's memory.",
+        rationale="Private authorship mutation regression.",
+        actor="workspace-member",
+        workspace_id=OWNER_WORKSPACE_ID,
+        actor_id=private_author,
+        actor_kind="human",
+    )
+    private_memory = store.approve(
+        private_proposal["id"],
+        workspace_id=OWNER_WORKSPACE_ID,
+        actor_id=private_author,
+    )
+    archive = owner.post(f"/v1/memories/{private_memory['id']}/archive")
+    restore = owner.post(f"/v1/memories/{private_memory['id']}/restore")
+    assert archive.status_code == 404
+    assert restore.status_code == 404
+    assert store.get_memory(
+        private_memory["id"],
+        workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=private_author,
+    )["status"] == "active"
+
+
 def test_memory_archive_restore_is_explicit_and_audited(tmp_path):
     database = tmp_path / "workspace.sqlite3"
     create_app(str(database))
