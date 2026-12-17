@@ -705,7 +705,6 @@ def test_reasoning_omits_incoming_directed_relations_without_their_source_claim(
     )
 
 
-
 def test_anonymous_local_caller_cannot_read_owner_private_reasoning_run(tmp_path):
     application = create_app(str(tmp_path / "anonymous-private-reasoning.sqlite3"))
     client = TestClient(application)
