@@ -5,7 +5,7 @@ import pytest
 from fastapi.testclient import TestClient as _TestClient
 
 from humanity_os.app import create_app as _create_app
-from humanity_os.schema import OWNER_WORKSPACE_ID
+from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID
 from humanity_os.store import KnowledgeStore
 
 
@@ -305,6 +305,20 @@ def test_auth_audit_events_are_recorded_and_append_only(tmp_path):
     assert "login_failed" in event_types
     assert "login_succeeded" in event_types
     assert "session_created" in event_types
+    # Authenticated actions carry an explicit principal; unauthenticated login
+    # failures retain NULL rather than inventing an actor.
+    assert all(
+        event["actor_principal_id"] == OWNER_PRINCIPAL_ID
+        for event in events
+        if event["event_type"] in {
+            "owner_password_changed", "login_succeeded", "session_created"
+        }
+    )
+    assert all(
+        event["actor_principal_id"] is None
+        for event in events if event["event_type"] == "login_failed"
+    )
+    assert all(event["workspace_id"] == OWNER_WORKSPACE_ID for event in events)
     assert all("a long secure test password" not in str(event) for event in events)
 
     event_id = events[0]["id"]

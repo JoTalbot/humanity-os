@@ -623,12 +623,29 @@ def _migration_005_resource_authorship(connection: sqlite3.Connection) -> bool |
     return True
 
 
+def _migration_006_audit_actor_attribution(connection: sqlite3.Connection) -> None:
+    """Add nullable actor attribution without guessing identities for historical events."""
+    columns = {
+        row["name"] for row in connection.execute("PRAGMA table_info(auth_audit_events)")
+    }
+    if "actor_principal_id" not in columns:
+        connection.execute(
+            "ALTER TABLE auth_audit_events ADD COLUMN actor_principal_id TEXT "
+            "REFERENCES principals(id)"
+        )
+    connection.execute(
+        """CREATE INDEX IF NOT EXISTS idx_auth_audit_events_workspace_actor
+           ON auth_audit_events(workspace_id, actor_principal_id, id DESC)"""
+    )
+
+
 _MIGRATIONS = (
     (1, "identity_and_workspace_primitives", _migration_001_identity_workspaces),
     (2, "principal_scoped_credentials", _migration_002_principal_credentials),
     (3, "domain_workspace_ownership", _migration_003_domain_workspace_ownership),
     (4, "workspace_capability_grants", _migration_004_workspace_capability_grants),
     (5, "resource_authorship_registry", _migration_005_resource_authorship),
+    (6, "audit_event_actor_attribution", _migration_006_audit_actor_attribution),
 )
 
 
