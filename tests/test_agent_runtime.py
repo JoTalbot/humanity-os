@@ -1134,3 +1134,63 @@ def test_startup_recovery_does_not_mutate_another_workspace_background_runs(tmp_
         ("tool_invocation_started", isolated_workspace),
         ("tool_invocation_failed", isolated_workspace),
     ]
+
+
+def test_agent_event_cannot_be_relabelled_into_parent_run_workspace(tmp_path):
+    database = tmp_path / "agent-event-parent-workspace.sqlite3"
+    app = create_app(str(database), allow_unauthenticated_local=True)
+    store = app.state.agent_runtime.store
+    foreign_workspace = "workspace:agent-event-foreign"
+    now = datetime.now(UTC).isoformat()
+
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO workspaces(
+                   id, slug, name, kind, privacy_mode,
+                   created_by_principal_id, created_at
+               ) VALUES (?, 'agent-event-foreign', 'Agent Event Foreign',
+                         'shared', 'workspace', ?, ?)""",
+            (foreign_workspace, OWNER_PRINCIPAL_ID, now),
+        )
+        connection.execute(
+            """INSERT INTO workspace_memberships(
+                   id, workspace_id, principal_id, role, status, created_at
+               ) VALUES (?, ?, ?, 'owner', 'active', ?)""",
+            (
+                "membership:agent-event-foreign",
+                foreign_workspace,
+                OWNER_PRINCIPAL_ID,
+                now,
+            ),
+        )
+
+    run_id = store.start_run(
+        "researcher",
+        "knowledge.search",
+        "c" * 64,
+        workspace_id=foreign_workspace,
+        principal_id=OWNER_PRINCIPAL_ID,
+    )
+    forged_event_id = "event:foreign-parent-labelled-owner"
+    # Simulate a malformed imported/corrupted child row whose workspace label
+    # disagrees with its parent run. The event ID and parent run ID are known.
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO agent_events(
+                   id, run_id, event_type, occurred_at, details, workspace_id
+               ) VALUES (?, ?, 'tool_invocation_completed', ?, '{}', ?)""",
+            (forged_event_id, run_id, now, OWNER_WORKSPACE_ID),
+        )
+
+    assert store.list_events(
+        run_id,
+        workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=OWNER_PRINCIPAL_ID,
+    ) == []
+    assert forged_event_id not in {
+        event["id"] for event in store.list_events(
+            run_id,
+            workspace_id=foreign_workspace,
+            principal_id=OWNER_PRINCIPAL_ID,
+        )
+    }
