@@ -360,3 +360,49 @@ def test_memory_pagination_rejects_invalid_cursor(tmp_path):
     )
     assert client.get("/v1/memory/proposals", params={"cursor": "invalid"}).status_code == 400
     assert client.get("/v1/memories", params={"cursor": "invalid"}).status_code == 400
+
+
+def test_memory_proposal_reads_are_workspace_scoped_and_reject_explicit_null(
+    tmp_path, monkeypatch
+):
+    store = MemoryStore(tmp_path / "memory-proposal-read-scope.sqlite3")
+    owner_proposal = store.create_proposal(
+        title="Owner proposal",
+        content="Visible only in the owner workspace.",
+        rationale="Workspace isolation regression.",
+    )
+    isolated_proposal = store.create_proposal(
+        title="Isolated proposal",
+        content="Visible only in the isolated workspace.",
+        rationale="Workspace isolation regression.",
+        workspace_id="workspace:isolated",
+        actor_id="principal:isolated",
+    )
+
+    assert store.get_proposal(owner_proposal["id"])["id"] == owner_proposal["id"]
+    assert store.get_proposal(isolated_proposal["id"]) is None
+    assert store.get_proposal(
+        isolated_proposal["id"], workspace_id="workspace:isolated"
+    )["id"] == isolated_proposal["id"]
+
+    owner_page = store.list_proposals_page()
+    assert [item["id"] for item in owner_page["items"]] == [owner_proposal["id"]]
+    assert owner_page["pending_count"] == 1
+    isolated_page = store.list_proposals_page(workspace_id="workspace:isolated")
+    assert [item["id"] for item in isolated_page["items"]] == [isolated_proposal["id"]]
+    assert isolated_page["pending_count"] == 1
+    assert [item["id"] for item in store.list_proposals()] == [owner_proposal["id"]]
+    assert [item["id"] for item in store.list_proposals(
+        workspace_id="workspace:isolated"
+    )] == [isolated_proposal["id"]]
+
+    def unexpected_database_access():
+        raise AssertionError("Explicit-null proposal reads must not open SQLite")
+
+    monkeypatch.setattr(store, "_connect", unexpected_database_access)
+    with pytest.raises(ValueError, match="explicit workspace scope"):
+        store.get_proposal(owner_proposal["id"], workspace_id=None)
+    with pytest.raises(ValueError, match="explicit workspace scope"):
+        store.list_proposals_page(workspace_id=None)
+    with pytest.raises(ValueError, match="explicit workspace scope"):
+        store.list_proposals(workspace_id=None)
