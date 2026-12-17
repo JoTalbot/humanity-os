@@ -904,7 +904,7 @@ def test_workspace_switch_revalidates_membership_and_role_on_each_request(tmp_pa
 
 
 
-def test_every_v1_route_method_is_explicitly_classified_in_the_acceptance_inventory():
+def test_every_v1_route_method_is_explicitly_classified_in_the_acceptance_inventory(tmp_path):
     """Fail when an API route or method is added without an isolation review entry."""
     from fastapi.routing import APIRoute
 
@@ -967,7 +967,7 @@ def test_every_v1_route_method_is_explicitly_classified_in_the_acceptance_invent
         ("DELETE", "/v1/knowledge/{record_id}"),
     }
 
-    app = create_app(":memory:")
+    app = create_app(str(tmp_path / "route-method-inventory.sqlite3"))
     registered = {
         (method, route.path)
         for route in app.routes
