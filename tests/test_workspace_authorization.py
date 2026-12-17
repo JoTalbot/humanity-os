@@ -952,7 +952,6 @@ def test_document_store_reads_default_to_owner_workspace_and_reject_null(
         store.delete(local["id"], workspace_id=None)
 
 
-
 def test_auth_audit_events_are_workspace_scoped_and_reject_null(
     tmp_path, monkeypatch
 ):
@@ -981,7 +980,6 @@ def test_auth_audit_events_are_workspace_scoped_and_reject_null(
         store.list_audit_events(workspace_id=None)
     with pytest.raises(ValueError, match="explicit workspace scope"):
         store.record_audit_event("invalid_scope", workspace_id=None)
-
 
 
 def test_legacy_auth_audit_rows_are_migrated_into_owner_workspace(tmp_path):
