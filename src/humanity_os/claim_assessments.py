@@ -51,7 +51,15 @@ class ClaimAssessmentStore:
         workspace_id: str = OWNER_WORKSPACE_ID,
         actor_id: str | None = OWNER_PRINCIPAL_ID,
     ) -> ClaimAssessment:
+        if workspace_id is None:
+            raise ValueError("Claim assessment creation requires an explicit workspace")
         with self._connect() as connection:
+            parent = connection.execute(
+                "SELECT workspace_id FROM claims WHERE id = ?",
+                (assessment.claim_id,),
+            ).fetchone()
+            if parent is None or parent["workspace_id"] != workspace_id:
+                raise ValueError("Assessed claim must belong to the selected workspace")
             connection.execute(
                 """INSERT INTO claim_assessments(
                        id, claim_id, assessed_at, payload, workspace_id
@@ -76,44 +84,76 @@ class ClaimAssessmentStore:
     def list_for_claim(
         self, claim_id: str, limit: int = 100, *,
         workspace_id: str | None = None,
+        principal_id: str | None = None,
     ) -> list[ClaimAssessment]:
         if not 1 <= limit <= 100:
             raise ValueError("Assessment limit must be between 1 and 100")
-        sql = "SELECT payload FROM claim_assessments WHERE claim_id = ?"
-        params: list[object] = [claim_id]
-        if workspace_id is not None:
-            sql += " AND workspace_id = ?"
-            params.append(workspace_id)
-        sql += " ORDER BY assessed_at DESC, id DESC LIMIT ?"
-        params.append(limit)
+        if workspace_id is None or principal_id is None:
+            return []
+        sql = (
+            "SELECT assessment.payload FROM claim_assessments AS assessment "
+            "JOIN claims AS parent ON parent.id = assessment.claim_id "
+            "JOIN knowledge AS source ON source.id = parent.knowledge_id "
+            "AND source.workspace_id = parent.workspace_id "
+            "WHERE assessment.claim_id = ? AND assessment.workspace_id = ? "
+            "AND parent.workspace_id = assessment.workspace_id "
+            "AND (source.visibility != 'private' OR EXISTS ("
+            "SELECT 1 FROM resource_authorship AS authorship "
+            "WHERE authorship.resource_type = 'knowledge' "
+            "AND authorship.resource_id = source.id "
+            "AND authorship.workspace_id = source.workspace_id "
+            "AND authorship.actor_kind = 'human' AND authorship.actor_id = ?)) "
+            "ORDER BY assessment.assessed_at DESC, assessment.id DESC LIMIT ?"
+        )
+        params: list[object] = [claim_id, workspace_id, principal_id, limit]
         with self._connect() as connection:
+            has_authorship = connection.execute(
+                "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'resource_authorship'"
+            ).fetchone() is not None
+            if not has_authorship:
+                return []
             rows = connection.execute(sql, params).fetchall()
         return [ClaimAssessment.model_validate_json(row["payload"]) for row in rows]
 
     def latest_for_claims(
-        self, claim_ids: list[str], *, workspace_id: str | None = None
+        self, claim_ids: list[str], *, workspace_id: str | None = None,
+        principal_id: str | None = None,
     ) -> list[ClaimAssessment]:
-        if not claim_ids:
+        if not claim_ids or workspace_id is None or principal_id is None:
             return []
         placeholders = ",".join("?" for _ in claim_ids)
-        scope = ""
-        params: list[object] = [*claim_ids]
-        if workspace_id is not None:
-            scope = " AND workspace_id = ?"
-            params.append(workspace_id)
+        params: list[object] = [*claim_ids, workspace_id]
         with self._connect() as connection:
+            has_authorship = connection.execute(
+                "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'resource_authorship'"
+            ).fetchone() is not None
+            if not has_authorship:
+                return []
             rows = connection.execute(
                 f"""SELECT payload FROM (
-                        SELECT payload, claim_id,
+                        SELECT assessment.payload AS payload, assessment.claim_id,
                                ROW_NUMBER() OVER (
-                                   PARTITION BY claim_id
-                                   ORDER BY assessed_at DESC, id DESC
+                                   PARTITION BY assessment.claim_id
+                                   ORDER BY assessment.assessed_at DESC, assessment.id DESC
                                ) AS position
-                        FROM claim_assessments
-                        WHERE claim_id IN ({placeholders}){scope}
+                        FROM claim_assessments AS assessment
+                        JOIN claims AS parent ON parent.id = assessment.claim_id
+                        JOIN knowledge AS source ON source.id = parent.knowledge_id
+                                                AND source.workspace_id = parent.workspace_id
+                        WHERE assessment.claim_id IN ({placeholders})
+                          AND assessment.workspace_id = ?
+                          AND parent.workspace_id = assessment.workspace_id
+                          AND (source.visibility != 'private' OR EXISTS (
+                              SELECT 1 FROM resource_authorship AS authorship
+                              WHERE authorship.resource_type = 'knowledge'
+                                AND authorship.resource_id = source.id
+                                AND authorship.workspace_id = source.workspace_id
+                                AND authorship.actor_kind = 'human'
+                                AND authorship.actor_id = ?
+                          ))
                     ) WHERE position = 1
                     ORDER BY claim_id""",
-                params,
+                [*params, principal_id],
             ).fetchall()
         return [ClaimAssessment.model_validate_json(row["payload"]) for row in rows]
 

@@ -10,11 +10,13 @@ from fastapi.testclient import TestClient
 from humanity_os.app import create_app
 from humanity_os.documents import DocumentStore
 from humanity_os.memory import MemoryStore
+from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID
 from humanity_os.store import KnowledgeStore
 
 
 def test_proposal_is_not_memory_until_explicit_approval(tmp_path):
     database = tmp_path / "workspace.sqlite3"
+    create_app(str(database))
     store = MemoryStore(database)
     proposal = store.create_proposal(
         title="Preferred language",
@@ -23,14 +25,14 @@ def test_proposal_is_not_memory_until_explicit_approval(tmp_path):
     )
 
     assert proposal["status"] == "pending_review"
-    assert store.list_memories() == []
-    assert store.get_memory(proposal["id"]) is None
+    assert store.list_memories(workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID) == []
+    assert store.get_memory(proposal["id"], workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID) is None
 
     memory = store.approve(proposal["id"])
     assert memory["status"] == "active"
     assert memory["proposal_id"] == proposal["id"]
-    assert store.get_proposal(proposal["id"])["approved_memory_id"] == memory["id"]
-    assert [event["event_type"] for event in store.list_events(proposal_id=proposal["id"])] == [
+    assert store.get_proposal(proposal["id"], workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID)["approved_memory_id"] == memory["id"]
+    assert [event["event_type"] for event in store.list_events(proposal_id=proposal["id"], workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID)] == [
         "proposal_created",
         "proposal_approved",
     ]
@@ -39,7 +41,9 @@ def test_proposal_is_not_memory_until_explicit_approval(tmp_path):
 
 
 def test_proposal_rejection_never_creates_memory(tmp_path):
-    store = MemoryStore(tmp_path / "workspace.sqlite3")
+    database = tmp_path / "workspace.sqlite3"
+    create_app(str(database))
+    store = MemoryStore(database)
     proposal = store.create_proposal(
         title="Maybe",
         content="A proposed memory.",
@@ -54,6 +58,7 @@ def test_proposal_rejection_never_creates_memory(tmp_path):
 
 def test_memory_source_must_resolve_to_exact_document_chunk(tmp_path):
     database = tmp_path / "workspace.sqlite3"
+    create_app(str(database))
     documents = DocumentStore(database)
     document = documents.create("source.md", "A source paragraph.")
     chunk = document["chunks"][0]
@@ -87,8 +92,85 @@ def test_memory_source_must_resolve_to_exact_document_chunk(tmp_path):
         )
 
 
+def test_memory_reads_fail_closed_and_filter_private_authorship(tmp_path):
+    database = tmp_path / "memory-scope.sqlite3"
+    create_app(str(database))
+    store = MemoryStore(database)
+    proposal = store.create_proposal(
+        title="Private memory",
+        content="Only its author may retrieve this item.",
+        rationale="Principal isolation regression.",
+    )
+    memory = store.approve(proposal["id"])
+
+    assert store.get_proposal(proposal["id"]) is None
+    assert store.get_memory(memory["id"]) is None
+    assert store.list_proposals() == []
+    assert store.list_proposals_page()["items"] == []
+    assert store.list_memories() == []
+    assert store.list_memories_page()["items"] == []
+    assert store.list_events(proposal_id=proposal["id"]) == []
+
+    foreign = "principal:unrelated-reviewer"
+    assert store.get_proposal(
+        proposal["id"], workspace_id=OWNER_WORKSPACE_ID, principal_id=foreign
+    ) is None
+    assert store.get_memory(
+        memory["id"], workspace_id=OWNER_WORKSPACE_ID, principal_id=foreign
+    ) is None
+    assert store.list_proposals_page(
+        workspace_id=OWNER_WORKSPACE_ID, principal_id=foreign
+    )["items"] == []
+    assert store.list_memories_page(
+        workspace_id=OWNER_WORKSPACE_ID, principal_id=foreign
+    )["items"] == []
+    assert store.list_events(
+        proposal_id=proposal["id"], workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=foreign,
+    ) == []
+
+    assert store.get_proposal(
+        proposal["id"], workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=OWNER_PRINCIPAL_ID,
+    )["id"] == proposal["id"]
+    assert store.get_memory(
+        memory["id"], workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=OWNER_PRINCIPAL_ID,
+    )["id"] == memory["id"]
+    assert len(store.list_proposals_page(
+        workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID
+    )["items"]) == 1
+    assert len(store.list_memories_page(
+        workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID
+    )["items"]) == 1
+    assert len(store.list_events(
+        proposal_id=proposal["id"], workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=OWNER_PRINCIPAL_ID,
+    )) == 2
+
+    # Database-level relationship guards reject a child relabelled into
+    # another workspace even if the payload and identifiers are otherwise valid.
+    with sqlite3.connect(database) as connection, pytest.raises(
+        sqlite3.IntegrityError, match="cross-workspace relationship denied"
+    ):
+        connection.execute(
+            """INSERT INTO memory_items(
+                   id, proposal_id, title, content, content_hash, rationale,
+                   source_document_id, source_chunk_id, status, created_at,
+                   updated_at, workspace_id
+               ) VALUES (?, ?, ?, ?, ?, ?, NULL, NULL, 'active', ?, ?, ?)""",
+            (
+                "memory:foreign-child", proposal["id"], "Foreign", "Payload",
+                "a" * 64, "Corruption attempt", memory["created_at"],
+                memory["updated_at"], "workspace:foreign",
+            ),
+        )
+
+
 def test_memory_archive_restore_is_explicit_and_audited(tmp_path):
-    store = MemoryStore(tmp_path / "workspace.sqlite3")
+    database = tmp_path / "workspace.sqlite3"
+    create_app(str(database))
+    store = MemoryStore(database)
     proposal = store.create_proposal(
         title="Archive lifecycle",
         content="This memory can be archived and restored.",
@@ -99,7 +181,7 @@ def test_memory_archive_restore_is_explicit_and_audited(tmp_path):
     assert archived["status"] == "archived"
     restored = store.set_archived(item["id"], False)
     assert restored["status"] == "active"
-    events = store.list_events(memory_id=item["id"])
+    events = store.list_events(memory_id=item["id"], workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID)
     assert [event["event_type"] for event in events] == [
         "proposal_approved",
         "memory_archived",
@@ -197,13 +279,18 @@ def test_memory_export_import_round_trip_and_secret_exclusion(tmp_path):
         client=("127.0.0.1", 50000),
     )
     KnowledgeStore(target).import_workspace(export_path, tmp_path / "safety.sqlite3")
-    restored = MemoryStore(target).list_memories()
+    restored = MemoryStore(target).list_memories(
+        workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID
+    )
     assert len(restored) == 1
     assert restored[0]["content"] == "Export this selected memory."
     assert restored[0]["status"] == "archived"
     assert [
         event["event_type"]
-        for event in MemoryStore(target).list_events(memory_id=restored[0]["id"])
+        for event in MemoryStore(target).list_events(
+            memory_id=restored[0]["id"], workspace_id=OWNER_WORKSPACE_ID,
+            principal_id=OWNER_PRINCIPAL_ID,
+        )
     ] == ["proposal_approved", "memory_archived"]
 
 
@@ -240,13 +327,14 @@ def test_memory_import_rejects_domain_tampering_even_with_recomputed_digest(tmp_
 
 def test_memory_events_are_append_only(tmp_path):
     database = tmp_path / "workspace.sqlite3"
+    create_app(str(database))
     store = MemoryStore(database)
     proposal = store.create_proposal(
         title="Immutable event",
         content="The event must not be rewritten.",
         rationale="Audit test.",
     )
-    event = store.list_events(proposal_id=proposal["id"])[0]
+    event = store.list_events(proposal_id=proposal["id"], workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID)[0]
     with sqlite3.connect(database) as connection, pytest.raises(
         sqlite3.IntegrityError, match="append-only"
     ):
@@ -360,3 +448,61 @@ def test_memory_pagination_rejects_invalid_cursor(tmp_path):
     )
     assert client.get("/v1/memory/proposals", params={"cursor": "invalid"}).status_code == 400
     assert client.get("/v1/memories", params={"cursor": "invalid"}).status_code == 400
+
+
+def test_memory_private_writes_require_the_recorded_author(tmp_path):
+    database = tmp_path / "memory-private-write-authorship.sqlite3"
+    create_app(str(database))
+    store = MemoryStore(database)
+    author_id = "principal:memory-private-author"
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO principals(id, kind, display_name, status, created_at)
+               VALUES (?, 'human', 'Memory private author', 'active', ?)""",
+            (author_id, "2026-12-17T00:00:00+00:00"),
+        )
+
+    proposal = store.create_proposal(
+        title="Author-only proposal",
+        content="Only its author may approve or reject this private proposal.",
+        rationale="Private write authorization regression.",
+        actor="author",
+        actor_id=author_id,
+    )
+
+    # Workspace ownership alone must not let the owner approve another
+    # principal's personal-private proposal.
+    with pytest.raises(LookupError, match="not found"):
+        store.approve(proposal["id"], actor_id=OWNER_PRINCIPAL_ID)
+    assert store.get_proposal(
+        proposal["id"], workspace_id=OWNER_WORKSPACE_ID, principal_id=author_id
+    )["status"] == "pending_review"
+
+    memory = store.approve(proposal["id"], actor_id=author_id)
+    assert memory["status"] == "active"
+
+    # Nor may the owner mutate the resulting private memory by guessing its ID.
+    assert store.set_archived(
+        memory["id"], True, actor_id=OWNER_PRINCIPAL_ID
+    ) is None
+    assert store.get_memory(
+        memory["id"], workspace_id=OWNER_WORKSPACE_ID, principal_id=author_id
+    )["status"] == "active"
+
+    archived = store.set_archived(memory["id"], True, actor_id=author_id)
+    assert archived["status"] == "archived"
+
+    rejected_proposal = store.create_proposal(
+        title="Author-only rejection",
+        content="Only its author may reject this private proposal.",
+        rationale="Private reject authorization regression.",
+        actor="author",
+        actor_id=author_id,
+    )
+    with pytest.raises(LookupError, match="not found"):
+        store.reject(rejected_proposal["id"], actor_id=OWNER_PRINCIPAL_ID)
+    assert store.get_proposal(
+        rejected_proposal["id"], workspace_id=OWNER_WORKSPACE_ID, principal_id=author_id
+    )["status"] == "pending_review"
+    rejected = store.reject(rejected_proposal["id"], actor_id=author_id)
+    assert rejected["status"] == "rejected"

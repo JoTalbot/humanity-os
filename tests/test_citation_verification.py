@@ -12,6 +12,46 @@ from humanity_os.citation_verification import CitationValidationRequest, Citatio
 from humanity_os.documents import DocumentStore
 
 
+class _OwnerScopedDocumentStore(DocumentStore):
+    """Test adapter: make legacy direct-store assertions explicit about owner scope."""
+
+    def _scope(self, kwargs):
+        if kwargs.get("workspace_id") is None:
+            kwargs["workspace_id"] = "workspace:local-owner"
+        if kwargs.get("principal_id") is None:
+            kwargs["principal_id"] = "principal:local-owner"
+        return kwargs
+
+    def get(self, *args, **kwargs):
+        return super().get(*args, **self._scope(kwargs))
+
+    def get_source_file(self, *args, **kwargs):
+        return super().get_source_file(*args, **self._scope(kwargs))
+
+    def get_source_chunk(self, *args, **kwargs):
+        return super().get_source_chunk(*args, **self._scope(kwargs))
+
+    def verify_source(self, *args, **kwargs):
+        return super().verify_source(*args, **self._scope(kwargs))
+
+    def list(self, *args, **kwargs):
+        return super().list(*args, **self._scope(kwargs))
+
+    def search(self, *args, **kwargs):
+        return super().search(*args, **self._scope(kwargs))
+
+    def prepare_context(self, *args, **kwargs):
+        return super().prepare_context(*args, **self._scope(kwargs))
+
+    def delete(self, *args, **kwargs):
+        return super().delete(*args, **self._scope(kwargs))
+
+
+def _document_store(path):
+    create_app(str(path))
+    return _OwnerScopedDocumentStore(path)
+
+
 def _manifest_digest(sources):
     canonical = json.dumps(
         [source.model_dump(mode="json") for source in sources],
@@ -23,7 +63,7 @@ def _manifest_digest(sources):
 
 
 def _context(database):
-    documents = DocumentStore(database)
+    documents = _document_store(database)
     document = documents.create(
         "ukrainian.txt", "КИЇВ зберігає перевірене джерело для HUMANITY OS."
     )
@@ -172,3 +212,68 @@ def test_malformed_source_markers_are_explicitly_unverified(tmp_path):
     assert "malformed_citation" in result.reasons
     assert result.checks[0].status == "unverified"
     assert result.checks[0].reason == "invalid_format"
+
+
+
+def test_answer_context_and_citation_validation_enforce_private_authorship(tmp_path):
+    from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID
+
+    database = tmp_path / "private-context.sqlite3"
+    app = create_app(str(database), allow_unauthenticated_local=True)
+    client = TestClient(app, client=("127.0.0.1", 50608))
+    private_author = "principal:private-context-author"
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO principals(id, kind, display_name, status, created_at)
+               VALUES (?, 'human', 'Private Context Author', 'active',
+                       '2026-12-15T00:00:00+00:00')""",
+            (private_author,),
+        )
+        connection.execute(
+            """INSERT INTO workspace_memberships(
+                   id, workspace_id, principal_id, role, status, created_at
+               ) VALUES (?, ?, ?, 'editor', 'active', '2026-12-15T00:00:00+00:00')""",
+            ("membership:private-context-author", OWNER_WORKSPACE_ID, private_author),
+        )
+
+    document = app.state.document_store.create(
+        "private-context.txt",
+        "Indigo private context material belongs only to its human author.",
+        workspace_id=OWNER_WORKSPACE_ID,
+        actor_id=private_author,
+    )
+    owner_context = client.post(
+        "/v1/answers/context", json={"query": "indigo private context material"}
+    )
+    assert owner_context.status_code == 200
+    assert owner_context.json()["sources"] == []
+    assert document["id"] not in str(owner_context.json())
+
+    author_context = AnswerContextBuilder(app.state.document_store).build(
+        AnswerContextRequest(query="indigo private context material"),
+        workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=private_author,
+    )
+    source = author_context.sources[0]
+    request = CitationValidationRequest(
+        answer=f"Private statement [{source.citation_id}].",
+        manifest_sha256=author_context.manifest_sha256,
+        sources=author_context.sources,
+    )
+    owner_validation = CitationValidator(app.state.document_store).validate(
+        request, workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID
+    )
+    assert owner_validation.status == "unverified"
+    assert owner_validation.checks[0].reason == "source_mismatch"
+
+    owner_api_validation = client.post(
+        "/v1/answers/validate", json=request.model_dump(mode="json")
+    )
+    assert owner_api_validation.status_code == 200
+    assert owner_api_validation.json()["status"] == "unverified"
+    assert owner_api_validation.json()["checks"][0]["reason"] == "source_mismatch"
+
+    author_validation = CitationValidator(app.state.document_store).validate(
+        request, workspace_id=OWNER_WORKSPACE_ID, principal_id=private_author
+    )
+    assert author_validation.status == "verified"

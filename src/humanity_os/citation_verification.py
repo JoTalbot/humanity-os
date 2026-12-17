@@ -56,7 +56,8 @@ class CitationValidator:
         return hashlib.sha256(canonical).hexdigest()
 
     def validate(
-        self, request: CitationValidationRequest, *, workspace_id: str | None = None
+        self, request: CitationValidationRequest, *, workspace_id: str | None = None,
+        principal_id: str | None = None,
     ) -> CitationValidationResponse:
         citation_ids = list(dict.fromkeys(self._citation_pattern.findall(request.answer)))
         source_markers = self._source_marker_pattern.findall(request.answer)
@@ -90,7 +91,8 @@ class CitationValidator:
                     citation_id=citation_id, status="unverified", reason="not_in_manifest"
                 ))
             elif not self.documents.verify_source(
-                source.model_dump(mode="python"), workspace_id=workspace_id
+                source.model_dump(mode="python"), workspace_id=workspace_id,
+                principal_id=principal_id,
             ):
                 checks.append(CitationCheck(
                     citation_id=citation_id, status="unverified", reason="source_mismatch"

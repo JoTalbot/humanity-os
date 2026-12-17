@@ -75,7 +75,15 @@ class ClaimGraphStore:
         workspace_id: str = OWNER_WORKSPACE_ID,
         actor_id: str | None = OWNER_PRINCIPAL_ID,
     ) -> ClaimNode:
+        if workspace_id is None:
+            raise ValueError("Claim creation requires an explicit workspace")
         with self._connect() as connection:
+            parent = connection.execute(
+                "SELECT workspace_id FROM knowledge WHERE id = ?",
+                (claim.knowledge_id,),
+            ).fetchone()
+            if parent is None or parent["workspace_id"] != workspace_id:
+                raise ValueError("Claim knowledge record must belong to the selected workspace")
             connection.execute(
                 """INSERT INTO claims(id, knowledge_id, created_at, payload, workspace_id)
                    VALUES (?, ?, ?, ?, ?)""",
@@ -95,7 +103,9 @@ class ClaimGraphStore:
         self, claim_id: str, *, workspace_id: str | None = None,
         principal_id: str | None = None,
     ) -> ClaimNode | None:
-        clauses = ["c.id = ?"]
+        if workspace_id is None or principal_id is None:
+            return None
+        clauses = ["c.id = ?", "EXISTS (SELECT 1 FROM knowledge parent WHERE parent.id = c.knowledge_id AND parent.workspace_id = c.workspace_id)"]
         params: list[object] = [claim_id]
         if workspace_id is not None:
             clauses.append("c.workspace_id = ?")
@@ -104,6 +114,8 @@ class ClaimGraphStore:
             has_authorship = connection.execute(
                 "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'resource_authorship'"
             ).fetchone() is not None
+            if not has_authorship:
+                return None
             if has_authorship and principal_id is not None:
                 clauses.append("""EXISTS (
                     SELECT 1 FROM knowledge k
@@ -129,7 +141,11 @@ class ClaimGraphStore:
     ) -> list[ClaimNode]:
         if not 1 <= limit <= 100:
             raise ValueError("Claim limit must be between 1 and 100")
-        clauses: list[str] = []
+        if workspace_id is None or principal_id is None:
+            return []
+        clauses: list[str] = [
+            "EXISTS (SELECT 1 FROM knowledge parent WHERE parent.id = c.knowledge_id AND parent.workspace_id = c.workspace_id)"
+        ]
         params: list[object] = []
         if knowledge_id is not None:
             clauses.append("c.knowledge_id = ?")
@@ -142,6 +158,8 @@ class ClaimGraphStore:
             has_authorship = connection.execute(
                 "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'resource_authorship'"
             ).fetchone() is not None
+            if not has_authorship:
+                return []
             if has_authorship and principal_id is not None:
                 clauses.append("""EXISTS (
                     SELECT 1 FROM knowledge k
@@ -167,16 +185,23 @@ class ClaimGraphStore:
         workspace_id: str = OWNER_WORKSPACE_ID,
         actor_id: str | None = OWNER_PRINCIPAL_ID,
     ) -> ClaimRelation:
+        if workspace_id is None:
+            raise ValueError("Claim relation creation requires an explicit workspace")
         source_id, target_id = relation.source_claim_id, relation.target_claim_id
         if relation.relation in {"contradicts", "duplicates"} and target_id < source_id:
             relation = relation.model_copy(
                 update={"source_claim_id": target_id, "target_claim_id": source_id}
             )
         with self._connect() as connection:
-            # The cycle check and insert must share one reserved write
-            # transaction. Otherwise two workers can validate opposite edges
-            # against the same pre-insert graph and jointly create a cycle.
+            # Both endpoints must belong to this exact workspace. Foreign IDs
+            # are not valid parent references, even if they are known locally.
             connection.execute("BEGIN IMMEDIATE")
+            endpoints = connection.execute(
+                "SELECT id FROM claims WHERE id IN (?, ?) AND workspace_id = ?",
+                (source_id, target_id, workspace_id),
+            ).fetchall()
+            if len(endpoints) != 2:
+                raise ValueError("Both related claims must belong to the selected workspace")
             if relation.relation == "depends_on":
                 cycle = connection.execute(
                     """WITH RECURSIVE reachable(claim_id) AS (
@@ -225,7 +250,11 @@ class ClaimGraphStore:
     ) -> list[ClaimRelation]:
         if not 1 <= limit <= 100:
             raise ValueError("Claim relation limit must be between 1 and 100")
-        clauses: list[str] = []
+        if workspace_id is None or principal_id is None:
+            return []
+        clauses: list[str] = [
+            "EXISTS (SELECT 1 FROM claims source_parent JOIN claims target_parent ON target_parent.id = r.target_claim_id WHERE source_parent.id = r.source_claim_id AND source_parent.workspace_id = r.workspace_id AND target_parent.workspace_id = r.workspace_id)"
+        ]
         params: list[object] = []
         if claim_id is not None:
             clauses.append("(r.source_claim_id = ? OR r.target_claim_id = ?)")
@@ -238,6 +267,8 @@ class ClaimGraphStore:
             has_authorship = connection.execute(
                 "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'resource_authorship'"
             ).fetchone() is not None
+            if not has_authorship:
+                return []
             if has_authorship and principal_id is not None:
                 visibility = """EXISTS (
                     SELECT 1 FROM knowledge k
