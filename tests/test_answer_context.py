@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import sqlite3
 
 from fastapi.testclient import TestClient
 
@@ -38,6 +39,31 @@ def test_context_is_source_grounded_and_has_deterministic_manifest(tmp_path):
         separators=(",", ":"),
     ).encode("utf-8")
     assert first.manifest_sha256 == hashlib.sha256(canonical).hexdigest()
+
+
+def test_answer_context_builder_respects_private_document_author(tmp_path):
+    database = tmp_path / "workspace.sqlite3"
+    store = DocumentStore(database)
+    author_id = "principal:answer-context-author"
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO principals(id, kind, display_name, status, created_at)
+               VALUES (?, 'human', 'Answer context author', 'active', 'now')""",
+            (author_id,),
+        )
+    document = store.create(
+        "private-context.txt",
+        "privatecontextneedle belongs only to its author",
+        actor_id=author_id,
+    )
+    builder = AnswerContextBuilder(store)
+    request = AnswerContextRequest(query="privatecontextneedle")
+
+    authored = builder.build(request, principal_id=author_id)
+    owner_view = builder.build(request, principal_id="principal:local-owner")
+
+    assert [source.document_id for source in authored.sources] == [document["id"]]
+    assert owner_view.sources == []
 
 
 def test_context_budget_omits_whole_chunks_without_truncation(tmp_path):
