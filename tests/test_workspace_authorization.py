@@ -781,3 +781,27 @@ def test_knowledge_store_creates_require_explicit_workspace_before_database_acce
         store.create_conflict(conflict, workspace_id=None)
     with pytest.raises(ValueError, match="explicit workspace scope"):
         store.create_decision(decision, workspace_id=None)
+
+
+def test_knowledge_store_mutations_require_workspace_before_database_access(tmp_path, monkeypatch):
+    from datetime import UTC, datetime
+
+    from humanity_os.models import KnowledgeConflict, KnowledgeRecord
+    from humanity_os.store import KnowledgeStore
+
+    store = KnowledgeStore(tmp_path / "knowledge-store-mutation-null-scope.sqlite3")
+
+    def unexpected_database_access():
+        raise AssertionError("Unscoped knowledge mutations must not open SQLite")
+
+    monkeypatch.setattr(store, "_connect", unexpected_database_access)
+    now = datetime.now(UTC)
+    record = KnowledgeRecord.model_construct(
+        id="knowledge-mutation-test", created_at=now, visibility="workspace"
+    )
+    with pytest.raises(ValueError, match="explicit workspace scope"):
+        store.update(record, workspace_id=None)
+    with pytest.raises(ValueError, match="explicit workspace scope"):
+        store.delete("knowledge-mutation-test", workspace_id=None)
+    with pytest.raises(ValueError, match="explicit workspace scope"):
+        store.decide_conflict("conflict-mutation-test", "resolved", "reviewed", workspace_id=None)
