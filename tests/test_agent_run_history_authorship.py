@@ -1,6 +1,9 @@
 import sqlite3
+from datetime import UTC, datetime, timedelta
 
 from fastapi.testclient import TestClient
+
+from humanity_os.agent_runtime import AgentRuntimeStore
 
 from humanity_os.app import create_app
 from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID
@@ -105,3 +108,57 @@ def test_principal_scoped_agent_history_requires_explicit_workspace(tmp_path):
     assert {row["run_id"] for row in store.list_events(
         workspace_id=OWNER_WORKSPACE_ID, principal_id=principal_id
     )} == {run_id}
+
+
+
+def test_agent_runtime_startup_recovery_is_scoped_to_owner_workspace(tmp_path):
+    database = tmp_path / "agent-recovery-workspace-scope.sqlite3"
+    app = create_app(str(database))
+    foreign_workspace = "workspace:agent-recovery-foreign"
+    now = datetime.now(UTC)
+    expired_at = (now - timedelta(minutes=5)).isoformat()
+    started_at = (now - timedelta(minutes=10)).isoformat()
+
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO workspaces(
+                   id, slug, name, kind, privacy_mode,
+                   created_by_principal_id, created_at
+               ) VALUES (?, 'agent-recovery-foreign', 'Foreign workspace',
+                         'shared', 'private', ?, ?)""",
+            (foreign_workspace, OWNER_PRINCIPAL_ID, started_at),
+        )
+        for run_id, workspace_id in (
+            ("owner-expired-run", OWNER_WORKSPACE_ID),
+            ("foreign-expired-run", foreign_workspace),
+        ):
+            connection.execute(
+                """INSERT INTO agent_runs(
+                       id, agent_id, tool_name, status, started_at, input_digest,
+                       workspace_id, worker_id, lease_expires_at
+                   ) VALUES (?, 'researcher', 'documents.search', 'running',
+                             ?, ?, ?, 'stale-worker', ?)""",
+                (run_id, started_at, "a" * 64, workspace_id, expired_at),
+            )
+
+    # Constructing another runtime simulates service startup. It may recover
+    # owner-local legacy runs, but must not mutate an unrelated workspace.
+    restarted = AgentRuntimeStore(database, worker_id="restarted-worker")
+    with sqlite3.connect(database) as connection:
+        statuses = dict(connection.execute(
+            "SELECT id, status FROM agent_runs"
+        ).fetchall())
+    assert statuses == {
+        "owner-expired-run": "failed",
+        "foreign-expired-run": "running",
+    }
+
+    # The foreign workspace is recovered only when its scope is explicit.
+    assert restarted.recover_expired_runs(
+        now=now, workspace_id=foreign_workspace
+    ) == 1
+    with sqlite3.connect(database) as connection:
+        foreign_status = connection.execute(
+            "SELECT status FROM agent_runs WHERE id = 'foreign-expired-run'"
+        ).fetchone()[0]
+    assert foreign_status == "failed"
