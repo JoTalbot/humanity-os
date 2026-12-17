@@ -351,6 +351,10 @@ class AgentRuntimeStore:
     def recover_expired_runs(
         self, *, now: datetime | None = None, workspace_id: str | None = None
     ) -> int:
+        # Recovery changes durable run and audit-event state. Without an
+        # explicit workspace, there is no safe mutation boundary.
+        if workspace_id is None:
+            return 0
         recovered_at = self._timestamp(now).isoformat()
         recovered = 0
         with self._connect() as connection:
