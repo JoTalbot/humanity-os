@@ -710,7 +710,8 @@ def test_reasoning_omits_incoming_directed_relations_without_their_source_claim(
 
 
 def test_reasoning_runs_inherit_private_source_authorship_and_fail_closed(tmp_path):
-    application = create_app(str(tmp_path / "reasoning-private-authorship.sqlite3"))
+    database = tmp_path / "reasoning-private-authorship.sqlite3"
+    application = create_app(str(database))
     client = TestClient(application)
     record = _record(client, "Private reasoning source")
     claim = _claim(client, record, "Private proposition")
@@ -724,7 +725,7 @@ def test_reasoning_runs_inherit_private_source_authorship_and_fail_closed(tmp_pa
     run_id = response.json()["id"]
     engine = application.state.reasoning_engine
 
-    with sqlite3.connect(application.state.database_path) as connection:
+    with sqlite3.connect(database) as connection:
         authorship = connection.execute(
             """SELECT visibility, actor_kind, actor_id
                FROM resource_authorship
@@ -744,7 +745,8 @@ def test_reasoning_runs_inherit_private_source_authorship_and_fail_closed(tmp_pa
 
 
 def test_workspace_visible_reasoning_run_remains_visible_to_workspace_principals(tmp_path):
-    application = create_app(str(tmp_path / "reasoning-shared-authorship.sqlite3"))
+    database = tmp_path / "reasoning-shared-authorship.sqlite3"
+    application = create_app(str(database))
     client = TestClient(application)
     record = _record(
         client, "Workspace-visible reasoning source", visibility="shared"
@@ -760,7 +762,7 @@ def test_workspace_visible_reasoning_run_remains_visible_to_workspace_principals
     run_id = response.json()["id"]
     engine = application.state.reasoning_engine
 
-    with sqlite3.connect(application.state.database_path) as connection:
+    with sqlite3.connect(database) as connection:
         visibility = connection.execute(
             """SELECT visibility FROM resource_authorship
                WHERE resource_type = 'reasoning_runs' AND resource_id = ?""",
