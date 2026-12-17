@@ -101,6 +101,28 @@ def test_context_packet_is_bounded_and_preserves_exact_citations(tmp_path):
     assert passage["truncated"] is True
 
 
+def test_derived_document_context_and_provenance_reject_explicit_null_workspace(
+    tmp_path, monkeypatch,
+):
+    store = DocumentStore(tmp_path / "explicit-scope.sqlite3")
+
+    def forbidden_search(*args, **kwargs):
+        pytest.fail("unscoped context search must not be reached")
+
+    def forbidden_connect():
+        pytest.fail("unscoped provenance access must not open SQLite")
+
+    monkeypatch.setattr(store, "search", forbidden_search)
+    monkeypatch.setattr(store, "_connect", forbidden_connect)
+
+    with pytest.raises(ValueError, match="workspace_id is required"):
+        store.prepare_context("private evidence", workspace_id=None)
+    with pytest.raises(ValueError, match="workspace_id is required"):
+        store.get_source_chunk("foreign-document", "foreign-chunk", workspace_id=None)
+    with pytest.raises(ValueError, match="workspace_id is required"):
+        store.verify_source({}, workspace_id=None)
+
+
 def test_context_packet_supports_unicode_and_empty_results(tmp_path):
     store = DocumentStore(tmp_path / "workspace.sqlite3")
     store.create("ukrainian.md", "Кропивницький — локальне джерело знань.")
