@@ -256,7 +256,7 @@ def test_document_context_api_requires_auth_and_never_calls_a_model(tmp_path):
 
 
 def test_document_api_is_authenticated_by_default_and_supports_search(tmp_path):
-    strict = TestClient(create_app(str(tmp_path / "strict.sqlite3")), client=("127.0.0.1", 50000))
+    strict = TestClient(create_app(str(tmp_path / "strict.sqlite3")), authenticated=False, client=("127.0.0.1", 50000))
     assert strict.post(
         "/v1/documents", json={"filename": "notes.txt", "content": "Private text"}
     ).status_code == 401
