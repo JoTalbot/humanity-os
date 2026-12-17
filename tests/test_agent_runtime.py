@@ -1165,3 +1165,57 @@ def test_direct_recovery_defaults_to_owner_workspace_only(tmp_path):
 
     assert statuses[owner_run] == "failed"
     assert statuses[member_run] == "running"
+
+
+
+def test_finish_run_cannot_complete_run_outside_selected_workspace(tmp_path):
+    store = _agent_store(
+        tmp_path / "workspace.sqlite3",
+        worker_id="shared-worker",
+        lease_duration_seconds=30,
+    )
+    _create_agent_workspace(store, "workspace:member")
+    started = datetime.now(UTC)
+    run_id = store.start_run(
+        "researcher",
+        "documents.search",
+        "a" * 64,
+        now=started,
+        workspace_id="workspace:member",
+        principal_id=None,
+    )
+
+    with pytest.raises(AgentRunLeaseLost, match="lease"):
+        store.finish_run(
+            run_id,
+            result_digest="b" * 64,
+            now=started + timedelta(seconds=1),
+            workspace_id=OWNER_WORKSPACE_ID,
+        )
+
+    with store._connect() as connection:
+        run = connection.execute(
+            "SELECT status, workspace_id FROM agent_runs WHERE id = ?",
+            (run_id,),
+        ).fetchone()
+        events = connection.execute(
+            "SELECT event_type, workspace_id FROM agent_events WHERE run_id = ?",
+            (run_id,),
+        ).fetchall()
+
+    assert tuple(run) == ("running", "workspace:member")
+    assert [tuple(event) for event in events] == [
+        ("tool_invocation_started", "workspace:member")
+    ]
+
+    store.finish_run(
+        run_id,
+        result_digest="c" * 64,
+        now=started + timedelta(seconds=2),
+        workspace_id="workspace:member",
+    )
+    assert store.list_runs(workspace_id="workspace:member")[0]["status"] == "completed"
+    assert [
+        event["workspace_id"]
+        for event in store.list_events(run_id, workspace_id="workspace:member")
+    ] == ["workspace:member", "workspace:member"]
