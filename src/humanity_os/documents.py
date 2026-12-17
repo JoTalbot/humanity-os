@@ -449,9 +449,11 @@ class DocumentStore:
         *,
         passage_limit: int = 5,
         max_context_chars: int = 8_000,
-        workspace_id: str | None = None,
+        workspace_id: str | None = OWNER_WORKSPACE_ID,
     ) -> dict:
         """Build a bounded local context packet with exact source offsets."""
+        if workspace_id is None:
+            raise ValueError("workspace_id is required")
         if not 1 <= passage_limit <= 10:
             raise ValueError("Passage limit must be between 1 and 10")
         if not 512 <= max_context_chars <= 16_000:
@@ -503,9 +505,12 @@ class DocumentStore:
         }
 
     def get_source_chunk(
-        self, document_id: str, chunk_id: str, *, workspace_id: str | None = None,
+        self, document_id: str, chunk_id: str, *,
+        workspace_id: str | None = OWNER_WORKSPACE_ID,
     ) -> dict | None:
         """Fetch full current provenance for one exact stored source chunk."""
+        if workspace_id is None:
+            raise ValueError("workspace_id is required")
         sql = """SELECT d.id AS document_id, d.filename, d.media_type,
                         d.content_hash AS document_hash, c.id AS chunk_id, c.ordinal,
                         c.start_offset, c.end_offset, c.content_hash AS chunk_hash,
@@ -530,9 +535,11 @@ class DocumentStore:
         return source
 
     def verify_source(
-        self, source: dict, *, workspace_id: str | None = None
+        self, source: dict, *, workspace_id: str | None = OWNER_WORKSPACE_ID
     ) -> bool:
         """Verify a context source against the current stored document and chunk."""
+        if workspace_id is None:
+            raise ValueError("workspace_id is required")
         sql = """SELECT d.id AS document_id, d.filename, d.media_type,
                           d.content_hash AS document_hash, d.content AS document_content,
                           c.id AS chunk_id, c.ordinal, c.start_offset, c.end_offset,
