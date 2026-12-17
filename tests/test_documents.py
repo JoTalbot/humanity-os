@@ -789,6 +789,11 @@ def test_document_search_and_context_api_respect_private_authorship(tmp_path):
     database = tmp_path / "private-search-api.sqlite3"
     owner_app = create_app(str(database), allow_unauthenticated_local=True)
     owner_client = TestClient(owner_app, client=("127.0.0.1", 50603))
+    owner_token, owner_csrf = owner_app.state.auth_store.create_session(OWNER_PRINCIPAL_ID)
+    owner_client.cookies.set("humanity_session", owner_token)
+    owner_client.headers.update({
+        "X-CSRF-Token": owner_csrf, "X-Humanity-Workspace": OWNER_WORKSPACE_ID,
+    })
     private_author = "principal:private-search-api-author"
 
     with sqlite3.connect(database) as connection:
