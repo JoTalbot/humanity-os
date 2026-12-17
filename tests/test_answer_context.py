@@ -187,6 +187,13 @@ def test_answer_context_hides_another_principals_personal_private_document(tmp_p
     create_app(str(database))
     store = DocumentStore(database)
     private_author = "principal:answer-context-private-author"
+    import sqlite3
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO principals(id, kind, display_name, status, created_at)
+               VALUES (?, 'human', ?, 'active', '2026-12-17T00:00:00+00:00')""",
+            (private_author, private_author),
+        )
     document = store.create(
         "private-evidence.txt",
         "Needle evidence belongs only to its author.",
