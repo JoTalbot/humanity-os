@@ -85,7 +85,10 @@ def test_context_packet_is_bounded_and_preserves_exact_citations(tmp_path):
     store = DocumentStore(tmp_path / "workspace.sqlite3")
     content = "Context evidence. " * 120
     document = store.create("context.txt", content)
-    packet = store.prepare_context("context evidence", passage_limit=1, max_context_chars=512, workspace_id="workspace:local-owner")
+    packet = store.prepare_context(
+        "context evidence", passage_limit=1, max_context_chars=512,
+        workspace_id="workspace:local-owner",
+    )
 
     assert len(packet["context"]) <= 512
     assert packet["processing"] == {
@@ -113,7 +116,9 @@ def test_context_packet_supports_unicode_and_empty_results(tmp_path):
     assert empty["passages"] == []
     assert empty["context"] == ""
     with pytest.raises(ValueError, match="Context character limit"):
-        store.prepare_context("knowledge", max_context_chars=128, workspace_id="workspace:local-owner")
+        store.prepare_context(
+            "knowledge", max_context_chars=128, workspace_id="workspace:local-owner"
+        )
 
 
 def test_document_context_api_requires_auth_and_never_calls_a_model(tmp_path):
