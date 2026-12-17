@@ -187,3 +187,33 @@ def test_reasoning_comparison_rejects_duplicate_or_missing_roots_without_partial
     assert missing.status_code == 404
     runs = client.get("/v1/reasoning/runs/" + "missing")
     assert runs.status_code == 404
+
+
+def test_assessment_store_creation_requires_explicit_workspace_before_database_access(tmp_path, monkeypatch):
+    from datetime import UTC, datetime
+
+    from humanity_os.claim_assessments import ClaimAssessmentStore
+    from humanity_os.evidence import EvidenceAssessmentStore
+    from humanity_os.models import ClaimAssessment, EvidenceAssessment
+
+    claim_store = ClaimAssessmentStore(tmp_path / "claim-assessment-null-scope.sqlite3")
+    evidence_store = EvidenceAssessmentStore(tmp_path / "evidence-assessment-null-scope.sqlite3")
+
+    def unexpected_database_access():
+        raise AssertionError("Unscoped assessment creation must not open SQLite")
+
+    monkeypatch.setattr(claim_store, "_connect", unexpected_database_access)
+    monkeypatch.setattr(evidence_store, "_connect", unexpected_database_access)
+    now = datetime.now(UTC)
+    claim_assessment = ClaimAssessment.model_construct(
+        id="assessment-test", claim_id="claim-test", assessed_at=now
+    )
+    evidence_assessment = EvidenceAssessment.model_construct(
+        id="evidence-assessment-test", knowledge_id="knowledge-test",
+        source_id="source-test", assessed_at=now,
+    )
+
+    with pytest.raises(ValueError, match="explicit workspace scope"):
+        claim_store.create(claim_assessment, workspace_id=None)
+    with pytest.raises(ValueError, match="explicit workspace scope"):
+        evidence_store.create(evidence_assessment, workspace_id=None)
