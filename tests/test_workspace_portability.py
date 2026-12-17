@@ -832,12 +832,19 @@ def test_workspace_export_filters_private_document_memory_and_agent_resource_tre
         workspace_id="workspace:local-owner",
         actor_id=other_principal,
     )
-    # Approval by the workspace owner must not transfer private source data
-    # into an owner-authored exportable memory item.
+    # Workspace ownership must not grant access to another member's
+    # personal-private proposal. Its author may approve it without changing
+    # the private authorship of the resulting memory item.
+    with pytest.raises(LookupError, match="not found"):
+        MemoryStore(database).approve(
+            proposal["id"],
+            workspace_id="workspace:local-owner",
+            actor_id="principal:local-owner",
+        )
     private_memory = MemoryStore(database).approve(
         proposal["id"],
         workspace_id="workspace:local-owner",
-        actor_id="principal:local-owner",
+        actor_id=other_principal,
     )
     run_id = AgentRuntimeStore(database).start_run(
         "researcher",
