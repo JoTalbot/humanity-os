@@ -160,3 +160,7 @@ The five governance decisions are approved and recorded in `COLLABORATIVE_WORKSP
 - Deactivation is terminal in this migration: update/delete triggers prevent silent reactivation or erasure of the marker. Account recovery/reactivation requires a separately designed audited workflow.
 - A database trigger prevents deactivating the last active owner of any workspace. This preserves workspace recoverability rather than leaving an ownerless tenant.
 - Migration 6 is sequenced after the existing migrations and retains the central runner's transactional foreign-key check. It does not enable invitations, collaborators, or non-owner API access.
+
+
+- Migration 7 adds database-level capability-grant guards: both the recipient and grantor must be active and not deactivated; a capability revocation must be performed by an active, non-deactivated principal.
+- Migration 8 makes the terminal deletion policy explicit at the parent boundary: a principal with a deactivation marker cannot be physically deleted. This avoids relying only on the interaction between an `ON DELETE CASCADE` foreign key and an immutable child-row delete trigger. The marker remains immutable, and reactivation remains unsupported.
