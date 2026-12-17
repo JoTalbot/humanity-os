@@ -846,9 +846,12 @@ def test_memory_reads_default_to_owner_workspace_and_reject_explicit_null(
     assert {event["workspace_id"] for event in store.list_events()} == {
         OWNER_WORKSPACE_ID
     }
-    assert {event["workspace_id"] for event in store.list_events(
+    isolated_events = store.list_events(
         proposal_id=isolated["id"], workspace_id="workspace:isolated"
-    )} == {"workspace:isolated"}
+    )
+    assert {event["workspace_id"] for event in isolated_events} == {
+        "workspace:isolated"
+    }
 
     def unexpected_database_access():
         raise AssertionError("Explicit-null memory reads must not open SQLite")
