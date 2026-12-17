@@ -489,15 +489,23 @@ class AgentRuntimeStore:
         clauses: list[str] = []
         params: list[object] = []
         if run_id is not None:
-            clauses.append("run_id = ?")
+            clauses.append("event.run_id = ?")
             params.append(run_id)
         if workspace_id is not None:
-            clauses.append("workspace_id = ?")
+            clauses.append("event.workspace_id = ?")
             params.append(workspace_id)
-        sql = "SELECT * FROM agent_events"
+        sql = (
+            "SELECT event.* FROM agent_events AS event "
+            "JOIN agent_runs AS parent ON parent.id = event.run_id "
+            "AND parent.workspace_id = event.workspace_id"
+        )
         if clauses:
             sql += " WHERE " + " AND ".join(clauses)
-        sql += " ORDER BY occurred_at DESC, id DESC LIMIT ?" if run_id is None else " ORDER BY occurred_at, id LIMIT ?"
+        sql += (
+            " ORDER BY event.occurred_at DESC, event.id DESC LIMIT ?"
+            if run_id is None
+            else " ORDER BY event.occurred_at, event.id LIMIT ?"
+        )
         params.append(limit)
         with self._connect() as connection:
             rows = connection.execute(sql, params).fetchall()
