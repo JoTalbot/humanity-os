@@ -430,6 +430,14 @@ def test_claim_graph_respects_authorship_visibility_even_if_legacy_visibility_di
     client = TestClient(create_app(str(database)))
     record = _claim_record(client, title="Private by authorship only")
     claim = _create_claim(client, record["id"], "Private by authorship.").json()
+    other = _create_claim(client, record["id"], "Second private proposition.").json()
+    relation = client.post("/v1/claim-relations", json={
+        "source_claim_id": claim["id"],
+        "target_claim_id": other["id"],
+        "relation": "supports",
+        "rationale": "Private source relation.",
+    })
+    assert relation.status_code == 201
 
     with sqlite3.connect(database) as connection:
         # Simulate inconsistent legacy metadata: the legacy column says shared,
@@ -447,7 +455,11 @@ def test_claim_graph_respects_authorship_visibility_even_if_legacy_visibility_di
     store = ClaimGraphStore(database)
     assert store.get_claim(claim["id"], principal_id=None) is None
     assert store.list_claims(principal_id=None) == []
+    assert store.list_relations(principal_id=None) == []
     assert store.get_claim(claim["id"], principal_id=OWNER_PRINCIPAL_ID) is not None
+    assert [item.id for item in store.list_relations(principal_id=OWNER_PRINCIPAL_ID)] == [
+        relation.json()["id"]
+    ]
 
     # An unregistered source must not become readable merely because the legacy
     # visibility column happens to be non-private.
@@ -459,3 +471,4 @@ def test_claim_graph_respects_authorship_visibility_even_if_legacy_visibility_di
         )
     assert store.get_claim(claim["id"], principal_id=OWNER_PRINCIPAL_ID) is None
     assert store.list_claims(principal_id=OWNER_PRINCIPAL_ID) == []
+    assert store.list_relations(principal_id=OWNER_PRINCIPAL_ID) == []
