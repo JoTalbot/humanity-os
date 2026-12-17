@@ -72,7 +72,7 @@ def test_claim_node_is_atomic_and_grounded_in_existing_knowledge_evidence(tmp_pa
     assert claim["knowledge_id"] == record["id"]
     assert claim["evidence_ids"] == ["evidence-1"]
     assert claim["polarity"] == "affirmed"
-    assert claim["actor"] == "system"
+    assert claim["actor"] == "owner"
     assert client.get(f"/v1/claims/{claim['id']}").json()["statement"] == claim["statement"]
     assert client.get("/v1/claims", params={"knowledge_id": record["id"]}).json()[0]["id"] == claim["id"]
 
@@ -363,6 +363,9 @@ def test_claim_graph_api_requires_explicit_authenticated_scope(tmp_path):
     claim_response = _create_claim(owner, record["id"], "Owner-only proposition.")
     assert claim_response.status_code == 201
     claim_id = claim_response.json()["id"]
+    second_response = _create_claim(owner, record["id"], "Second owner-only proposition.")
+    assert second_response.status_code == 201
+    second_claim_id = second_response.json()["id"]
 
     anonymous = _TestClient(app, client=("127.0.0.1", 50001))
     requests = [
@@ -378,7 +381,7 @@ def test_claim_graph_api_requires_explicit_authenticated_scope(tmp_path):
         }),
         ("GET", "/v1/claim-relations", None),
         ("POST", "/v1/claim-relations", {
-            "source_claim_id": claim_id, "target_claim_id": claim_id,
+            "source_claim_id": claim_id, "target_claim_id": second_claim_id,
             "relation": "supports", "rationale": "Anonymous relation must be denied.",
         }),
     ]
