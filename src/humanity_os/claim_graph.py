@@ -84,13 +84,15 @@ class ClaimGraphStore:
                 (claim.id, claim.knowledge_id, claim.created_at.isoformat(),
                  claim.model_dump_json(), workspace_id),
             )
-            record_resource_authorship(
+            recorded = record_resource_authorship(
                 connection, resource_type="claims", resource_id=claim.id,
                 workspace_id=workspace_id,
                 actor_kind="human" if actor_id is not None else "system",
                 actor_id=actor_id,
                 visibility="workspace", created_at=claim.created_at.isoformat(),
             )
+            if not recorded:
+                raise RuntimeError("Claim authorship registry is required for writes")
         return claim
 
     def get_claim(
@@ -108,19 +110,24 @@ class ClaimGraphStore:
             has_authorship = connection.execute(
                 "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'resource_authorship'"
             ).fetchone() is not None
+            if not has_authorship:
+                return None
             if has_authorship:
                 clauses.append("""EXISTS (
                     SELECT 1 FROM knowledge k
+                    JOIN resource_authorship ka
+                      ON ka.resource_type = 'knowledge'
+                     AND ka.resource_id = k.id
+                     AND ka.workspace_id = k.workspace_id
                     WHERE k.id = c.knowledge_id AND k.workspace_id = c.workspace_id
-                      AND (k.visibility != 'private' OR (
-                          ? IS NOT NULL AND EXISTS (
-                              SELECT 1 FROM resource_authorship a
-                              WHERE a.resource_type = 'knowledge'
-                                AND a.resource_id = k.id
-                                AND a.actor_kind = 'human'
-                                AND a.actor_id = ?
+                      AND (
+                          (k.visibility != 'private' AND ka.visibility != 'personal_private')
+                          OR (
+                              ? IS NOT NULL
+                              AND ka.actor_kind = 'human'
+                              AND ka.actor_id = ?
                           )
-                      ))
+                      )
                 )""")
                 params.extend((principal_id, principal_id))
             row = connection.execute(
@@ -150,19 +157,24 @@ class ClaimGraphStore:
             has_authorship = connection.execute(
                 "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'resource_authorship'"
             ).fetchone() is not None
+            if not has_authorship:
+                return []
             if has_authorship:
                 clauses.append("""EXISTS (
                     SELECT 1 FROM knowledge k
+                    JOIN resource_authorship ka
+                      ON ka.resource_type = 'knowledge'
+                     AND ka.resource_id = k.id
+                     AND ka.workspace_id = k.workspace_id
                     WHERE k.id = c.knowledge_id AND k.workspace_id = c.workspace_id
-                      AND (k.visibility != 'private' OR (
-                          ? IS NOT NULL AND EXISTS (
-                              SELECT 1 FROM resource_authorship a
-                              WHERE a.resource_type = 'knowledge'
-                                AND a.resource_id = k.id
-                                AND a.actor_kind = 'human'
-                                AND a.actor_id = ?
+                      AND (
+                          (k.visibility != 'private' AND ka.visibility != 'personal_private')
+                          OR (
+                              ? IS NOT NULL
+                              AND ka.actor_kind = 'human'
+                              AND ka.actor_id = ?
                           )
-                      ))
+                      )
                 )""")
                 params.extend((principal_id, principal_id))
             if clauses:
@@ -221,13 +233,15 @@ class ClaimGraphStore:
                     workspace_id,
                 ),
             )
-            record_resource_authorship(
+            recorded = record_resource_authorship(
                 connection, resource_type="claim_relations", resource_id=relation.id,
                 workspace_id=workspace_id,
                 actor_kind="human" if actor_id is not None else "system",
                 actor_id=actor_id,
                 visibility="workspace", created_at=relation.created_at.isoformat(),
             )
+            if not recorded:
+                raise RuntimeError("Claim authorship registry is required for writes")
         return relation
 
     def list_relations(
@@ -252,19 +266,24 @@ class ClaimGraphStore:
             has_authorship = connection.execute(
                 "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'resource_authorship'"
             ).fetchone() is not None
+            if not has_authorship:
+                return []
             if has_authorship:
                 visibility = """EXISTS (
                     SELECT 1 FROM knowledge k
+                    JOIN resource_authorship ka
+                      ON ka.resource_type = 'knowledge'
+                     AND ka.resource_id = k.id
+                     AND ka.workspace_id = k.workspace_id
                     WHERE k.id = c.knowledge_id AND k.workspace_id = c.workspace_id
-                      AND (k.visibility != 'private' OR (
-                          ? IS NOT NULL AND EXISTS (
-                              SELECT 1 FROM resource_authorship a
-                              WHERE a.resource_type = 'knowledge'
-                                AND a.resource_id = k.id
-                                AND a.actor_kind = 'human'
-                                AND a.actor_id = ?
+                      AND (
+                          (k.visibility != 'private' AND ka.visibility != 'personal_private')
+                          OR (
+                              ? IS NOT NULL
+                              AND ka.actor_kind = 'human'
+                              AND ka.actor_id = ?
                           )
-                      ))
+                      )
                 )"""
                 clauses.extend((
                     visibility.replace("c.", "source."),

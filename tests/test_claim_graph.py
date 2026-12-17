@@ -353,3 +353,123 @@ def test_claim_graph_hides_private_knowledge_from_reads_without_principal(tmp_pa
     assert store.get_claim(first["id"], principal_id=other_principal) is None
     assert store.list_claims(principal_id=other_principal) == []
     assert store.list_relations(principal_id=other_principal) == []
+
+
+def test_claim_graph_fails_closed_when_authorship_registry_is_missing(tmp_path):
+    database = tmp_path / "missing-authorship-registry.sqlite3"
+    client = TestClient(create_app(str(database)))
+    record = _claim_record(client, title="Registry-missing source")
+    first = _create_claim(client, record["id"], "Private proposition one.").json()
+    second = _create_claim(client, record["id"], "Private proposition two.").json()
+    relation = client.post("/v1/claim-relations", json={
+        "source_claim_id": first["id"],
+        "target_claim_id": second["id"],
+        "relation": "supports",
+        "rationale": "Private source relation.",
+    })
+    assert relation.status_code == 201
+
+    # Simulate an incomplete/legacy database where the authorship registry is
+    # unavailable. Claim reads must not silently skip private-source filtering.
+    with sqlite3.connect(database) as connection:
+        connection.execute("DROP TABLE resource_authorship")
+
+    from humanity_os.claim_graph import ClaimGraphStore
+
+    store = ClaimGraphStore(database)
+    assert store.get_claim(first["id"]) is None
+    assert store.list_claims() == []
+    assert store.list_relations() == []
+
+
+
+def test_claim_graph_writes_fail_closed_when_authorship_registry_is_missing(tmp_path):
+    from humanity_os.claim_graph import ClaimGraphStore
+    from humanity_os.models import ClaimNode, ClaimRelation
+
+    database = tmp_path / "missing-authorship-write.sqlite3"
+    client = TestClient(create_app(str(database)))
+    record = _claim_record(client)
+    first = _create_claim(client, record["id"], "First proposition.").json()
+    second = _create_claim(client, record["id"], "Second proposition.").json()
+
+    with sqlite3.connect(database) as connection:
+        connection.execute("DROP TABLE resource_authorship")
+
+    store = ClaimGraphStore(database)
+    new_claim = ClaimNode.model_validate(first).model_copy(update={"id": "claim-without-authorship"})
+    with pytest.raises(RuntimeError, match="Claim authorship registry is required"):
+        store.create_claim(new_claim)
+
+    new_relation = ClaimRelation.model_validate({
+        "id": "relation-without-authorship",
+        "source_claim_id": first["id"],
+        "target_claim_id": second["id"],
+        "relation": "supports",
+        "actor": "system",
+        "created_at": first["created_at"],
+        "rationale": "Must not persist without authorship metadata.",
+    })
+    with pytest.raises(RuntimeError, match="Claim authorship registry is required"):
+        store.create_relation(new_relation)
+
+    with sqlite3.connect(database) as connection:
+        assert connection.execute(
+            "SELECT COUNT(*) FROM claims WHERE id = 'claim-without-authorship'"
+        ).fetchone()[0] == 0
+        assert connection.execute(
+            "SELECT COUNT(*) FROM claim_relations WHERE id = 'relation-without-authorship'"
+        ).fetchone()[0] == 0
+
+
+
+def test_claim_graph_respects_authorship_visibility_even_if_legacy_visibility_disagrees(tmp_path):
+    from humanity_os.claim_graph import ClaimGraphStore
+    from humanity_os.schema import OWNER_PRINCIPAL_ID
+
+    database = tmp_path / "authorship-visibility-authority.sqlite3"
+    client = TestClient(create_app(str(database)))
+    record = _claim_record(client, title="Private by authorship only")
+    claim = _create_claim(client, record["id"], "Private by authorship.").json()
+    other = _create_claim(client, record["id"], "Second private proposition.").json()
+    relation = client.post("/v1/claim-relations", json={
+        "source_claim_id": claim["id"],
+        "target_claim_id": other["id"],
+        "relation": "supports",
+        "rationale": "Private source relation.",
+    })
+    assert relation.status_code == 201
+
+    with sqlite3.connect(database) as connection:
+        # Simulate inconsistent legacy metadata: the legacy column says shared,
+        # while the canonical authorship registry marks the source personal-private.
+        connection.execute(
+            "UPDATE knowledge SET visibility = 'shared' WHERE id = ?",
+            (record["id"],),
+        )
+        connection.execute(
+            """UPDATE resource_authorship SET visibility = 'personal_private'
+               WHERE resource_type = 'knowledge' AND resource_id = ?""",
+            (record["id"],),
+        )
+
+    store = ClaimGraphStore(database)
+    assert store.get_claim(claim["id"], principal_id=None) is None
+    assert store.list_claims(principal_id=None) == []
+    assert store.list_relations(principal_id=None) == []
+    assert store.get_claim(claim["id"], principal_id=OWNER_PRINCIPAL_ID) is not None
+    assert [item.id for item in store.list_relations(principal_id=OWNER_PRINCIPAL_ID)] == [
+        relation.json()["id"]
+    ]
+
+    # An unregistered source must not become readable merely because the legacy
+    # visibility column happens to be non-private.
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """DELETE FROM resource_authorship
+               WHERE resource_type = 'knowledge' AND resource_id = ?""",
+            (record["id"],),
+        )
+    assert store.get_claim(claim["id"], principal_id=OWNER_PRINCIPAL_ID) is None
+    assert store.list_claims(principal_id=OWNER_PRINCIPAL_ID) == []
+    assert store.list_relations(principal_id=OWNER_PRINCIPAL_ID) == []
