@@ -348,7 +348,9 @@ def test_reasoning_context_budget_omits_graph_when_minimum_fallback_cannot_fit()
 def test_answer_route_scopes_retrieval_and_citation_verification_to_selected_workspace(tmp_path):
     from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID
 
-    client = _client(tmp_path, CitedProvider())
+    client = _client(tmp_path, CitedProvider(), authenticated=True)
+    session_token, csrf_token = client.app.state.auth_store.create_session(OWNER_PRINCIPAL_ID)
+    client.cookies.set("humanity_session", session_token)
     database = tmp_path / "workspace.sqlite3"
     second_workspace = "workspace:answer-route-second"
     with sqlite3.connect(database) as connection:
@@ -372,31 +374,30 @@ def test_answer_route_scopes_retrieval_and_citation_verification_to_selected_wor
         workspace_id=second_workspace,
         actor_id=OWNER_PRINCIPAL_ID,
     )
-
     payload = {
         "query": "violet workspace answer evidence",
         "allow_provider_processing": True,
     }
-    default_workspace = client.post("/v1/answers", json=payload)
+    csrf_headers = {"X-CSRF-Token": csrf_token}
+    default_workspace = client.post(
+        "/v1/answers", json=payload,
+        headers={**csrf_headers, "X-Humanity-Workspace": OWNER_WORKSPACE_ID},
+    )
     selected_workspace = client.post(
-        "/v1/answers",
-        json=payload,
-        headers={"X-Humanity-Workspace": second_workspace},
+        "/v1/answers", json=payload,
+        headers={**csrf_headers, "X-Humanity-Workspace": second_workspace},
     )
 
     assert default_workspace.status_code == 404
     assert selected_workspace.status_code == 200
     body = selected_workspace.json()
-    assert [citation["document_id"] for citation in body["citations"]] == [
-        document["id"]
-    ]
+    assert [citation["document_id"] for citation in body["citations"]] == [document["id"]]
     assert body["citations"][0]["filename"] == "workspace-private-answer.txt"
     assert body["processing"]["semantic_entailment_verified"] is False
 
     owner_workspace_replay = client.post(
-        "/v1/answers",
-        json=payload,
-        headers={"X-Humanity-Workspace": OWNER_WORKSPACE_ID},
+        "/v1/answers", json=payload,
+        headers={**csrf_headers, "X-Humanity-Workspace": OWNER_WORKSPACE_ID},
     )
     assert owner_workspace_replay.status_code == 404
 
@@ -447,10 +448,10 @@ def test_answer_route_excludes_another_principals_personal_private_document(tmp_
     )
 
     assert response.status_code == 404
-    assert response.json()["detail"] == "No source context is available for this query"
+    assert response.json()["detail"] == "No matching source passages were found"
 
     author_app = create_app(str(database), model_provider=CitedProvider())
-    author_token, _ = author_app.state.auth_store.create_session(private_author)
+    author_token, author_csrf = author_app.state.auth_store.create_session(private_author)
     author_client = TestClient(author_app, client=("127.0.0.1", 50001))
     author_client.cookies.set("humanity_session", author_token)
 
