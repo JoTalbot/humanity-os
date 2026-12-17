@@ -162,13 +162,20 @@ class AuthStore:
 
     def verify_owner_password(self, password: str) -> bool:
         with self._connect() as connection:
+            lifecycle_ready = connection.execute(
+                "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'principal_deactivations'"
+            ).fetchone() is not None
+            lifecycle_filter = (
+                """AND NOT EXISTS (
+                       SELECT 1 FROM principal_deactivations AS d
+                       WHERE d.principal_id = p.id
+                   )"""
+                if lifecycle_ready
+                else ""
+            )
             principal = connection.execute(
-                """SELECT 1 FROM principals AS p
-                   WHERE p.id = ? AND p.status = 'active'
-                     AND NOT EXISTS (
-                         SELECT 1 FROM principal_deactivations AS d
-                         WHERE d.principal_id = p.id
-                     )""",
+                f"""SELECT 1 FROM principals AS p
+                    WHERE p.id = ? AND p.status = 'active' {lifecycle_filter}""",
                 (OWNER_PRINCIPAL_ID,),
             ).fetchone()
             if principal is None:
@@ -383,13 +390,20 @@ class AuthStore:
         new_hash = _password_hasher.hash(new_password)
         with self._connect() as connection:
             connection.execute("BEGIN IMMEDIATE")
+            lifecycle_ready = connection.execute(
+                "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'principal_deactivations'"
+            ).fetchone() is not None
+            lifecycle_filter = (
+                """AND NOT EXISTS (
+                       SELECT 1 FROM principal_deactivations AS d
+                       WHERE d.principal_id = p.id
+                   )"""
+                if lifecycle_ready
+                else ""
+            )
             principal = connection.execute(
-                """SELECT 1 FROM principals AS p
-                   WHERE p.id = ? AND p.status = 'active'
-                     AND NOT EXISTS (
-                         SELECT 1 FROM principal_deactivations AS d
-                         WHERE d.principal_id = p.id
-                     )""",
+                f"""SELECT 1 FROM principals AS p
+                    WHERE p.id = ? AND p.status = 'active' {lifecycle_filter}""",
                 (OWNER_PRINCIPAL_ID,),
             ).fetchone()
             if principal is None:
