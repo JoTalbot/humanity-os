@@ -36,14 +36,17 @@ class TestClient(_TestClient):
 
     def post(self, url, *args, **kwargs):
         path = str(url).split("?", 1)[0]
+        headers = dict(kwargs.get("headers") or {})
         if path in {"/v1/reasoning/runs", "/v1/reasoning/compare"}:
             token, csrf = self.app.state.auth_store.create_session(
                 "principal:local-owner"
             )
             self.cookies.set("humanity_session", token)
-            headers = dict(kwargs.get("headers") or {})
-            headers.setdefault("X-CSRF-Token", csrf)
+            self._csrf_token = csrf
             headers.setdefault("X-Humanity-Workspace", "workspace:local-owner")
+        if getattr(self, "_csrf_token", None):
+            headers.setdefault("X-CSRF-Token", self._csrf_token)
+        if headers:
             kwargs["headers"] = headers
         return super().post(url, *args, **kwargs)
 
