@@ -354,23 +354,15 @@ class MemoryStore:
         approved_at = datetime.now(UTC).isoformat()
         with self._connect() as connection:
             proposal = connection.execute(
-                """SELECT proposal.* FROM memory_proposals AS proposal
-                   WHERE proposal.id = ? AND proposal.workspace_id = ?
-                     AND EXISTS (
-                         SELECT 1 FROM resource_authorship AS authorship
-                         WHERE authorship.resource_type = 'memory_proposals'
-                           AND authorship.resource_id = proposal.id
-                           AND authorship.workspace_id = proposal.workspace_id
-                           AND authorship.visibility = 'personal_private'
-                           AND (
-                               authorship.actor_id = ?
-                               OR (authorship.actor_kind = 'system' AND ? = ?)
-                           )
-                     )""",
-                (
-                    proposal_id, workspace_id, actor_id, actor_id,
-                    OWNER_PRINCIPAL_ID,
-                ),
+                """SELECT proposal.*, authorship.actor_kind AS resource_actor_kind,
+                          authorship.actor_id AS resource_actor_id
+                   FROM memory_proposals AS proposal
+                   LEFT JOIN resource_authorship AS authorship
+                     ON authorship.resource_type = 'memory_proposals'
+                    AND authorship.resource_id = proposal.id
+                    AND authorship.workspace_id = proposal.workspace_id
+                   WHERE proposal.id = ? AND proposal.workspace_id = ?""",
+                (proposal_id, workspace_id),
             ).fetchone()
             if proposal is None:
                 raise LookupError("Memory proposal was not found")
@@ -398,11 +390,18 @@ class MemoryStore:
                    reviewed_at = ?, approved_memory_id = ? WHERE id = ?""",
                 (approved_at, memory_id, proposal_id),
             )
+            # Approval changes proposal state, not its author or privacy boundary.
+            source_actor_kind = proposal["resource_actor_kind"] or (
+                "human" if actor_id is not None else "system"
+            )
+            source_actor_id = proposal["resource_actor_id"]
+            if source_actor_kind != "system" and source_actor_id is None:
+                source_actor_id = actor_id
             record_resource_authorship(
                 connection, resource_type="memory_items", resource_id=memory_id,
                 workspace_id=workspace_id,
-                actor_kind="human" if actor_id is not None else "system",
-                actor_id=actor_id,
+                actor_kind=source_actor_kind,
+                actor_id=source_actor_id,
                 created_at=approved_at,
             )
             self._event(
@@ -417,7 +416,10 @@ class MemoryStore:
                 actor_kind="human" if actor_id is not None else "system",
                 actor_id=actor_id,
             )
-        return self.get_memory(memory_id, workspace_id=workspace_id, principal_id=actor_id)
+        return self.get_memory(
+            memory_id, workspace_id=workspace_id,
+            principal_id=source_actor_id,
+        )
 
     def reject(
         self, proposal_id: str, *,
@@ -427,23 +429,9 @@ class MemoryStore:
         rejected_at = datetime.now(UTC).isoformat()
         with self._connect() as connection:
             proposal = connection.execute(
-                """SELECT proposal.status FROM memory_proposals AS proposal
-                   WHERE proposal.id = ? AND proposal.workspace_id = ?
-                     AND EXISTS (
-                         SELECT 1 FROM resource_authorship AS authorship
-                         WHERE authorship.resource_type = 'memory_proposals'
-                           AND authorship.resource_id = proposal.id
-                           AND authorship.workspace_id = proposal.workspace_id
-                           AND authorship.visibility = 'personal_private'
-                           AND (
-                               authorship.actor_id = ?
-                               OR (authorship.actor_kind = 'system' AND ? = ?)
-                           )
-                     )""",
-                (
-                    proposal_id, workspace_id, actor_id, actor_id,
-                    OWNER_PRINCIPAL_ID,
-                ),
+                """SELECT status FROM memory_proposals
+                   WHERE id = ? AND workspace_id = ?""",
+                (proposal_id, workspace_id),
             ).fetchone()
             if proposal is None:
                 raise LookupError("Memory proposal was not found")
@@ -572,9 +560,9 @@ class MemoryStore:
                          WHERE authorship.resource_type = 'memory_items'
                            AND authorship.resource_id = item.id
                            AND authorship.workspace_id = item.workspace_id
-                           AND authorship.visibility = 'personal_private'
                            AND (
-                               authorship.actor_id = ?
+                               authorship.visibility = 'workspace'
+                               OR authorship.actor_id = ?
                                OR (authorship.actor_kind = 'system' AND ? = ?)
                            )
                      )""",
