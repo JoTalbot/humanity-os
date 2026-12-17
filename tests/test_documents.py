@@ -414,7 +414,9 @@ def test_binary_duplicate_failure_is_atomic(tmp_path):
     source.add_paragraph("Atomic binary ingestion duplicate.")
     source.save(output)
     binary = output.getvalue()
-    store = DocumentStore(tmp_path / "atomic.sqlite3")
+    database = tmp_path / "atomic.sqlite3"
+    create_app(str(database))
+    store = DocumentStore(database)
     media_type = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
     store.create_binary("first.docx", binary, media_type)
     with pytest.raises(ValueError, match="identical content"):
@@ -470,6 +472,7 @@ def test_schema_1_4_binary_export_import_defaults_missing_locators(tmp_path):
     source_doc.save(output)
     binary = output.getvalue()
     source_db = tmp_path / "legacy-source.sqlite3"
+    create_app(str(source_db))
     store = DocumentStore(source_db)
     media_type = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
     created = store.create_binary("legacy.docx", binary, media_type)
@@ -486,7 +489,7 @@ def test_schema_1_4_binary_export_import_defaults_missing_locators(tmp_path):
     export_path.write_text(json.dumps(exported), encoding="utf-8")
 
     target = tmp_path / "legacy-target.sqlite3"
-    DocumentStore(target)
+    create_app(str(target))
     KnowledgeStore(target).import_workspace(export_path, tmp_path / "legacy-safety.sqlite3")
     imported = DocumentStore(target).get(created["id"])
     assert imported["source"]["source_locators"] == []
@@ -538,6 +541,7 @@ def test_original_binary_source_is_verified_and_served_with_safe_disposition(tmp
     from docx import Document
 
     database = tmp_path / "originals.sqlite3"
+    create_app(str(database))
     store = DocumentStore(database)
     pdf_bytes = b"%PDF-1.7\\nsource fixture"
     pdf = store.create("source.txt", "PDF source fixture")
@@ -599,6 +603,7 @@ def test_document_delete_removes_text_chunks_and_original_binary(tmp_path):
     from docx import Document
 
     database = tmp_path / "delete-document.sqlite3"
+    create_app(str(database))
     store = DocumentStore(database)
     output = io.BytesIO()
     word = Document()
