@@ -426,6 +426,11 @@ def test_agent_run_events_are_included_in_portable_export(tmp_path):
     database = tmp_path / "workspace.sqlite3"
     app = create_app(str(database), allow_unauthenticated_local=True)
     client = TestClient(app, client=("127.0.0.1", 50000))
+    token, csrf = app.state.auth_store.create_session(OWNER_PRINCIPAL_ID)
+    client.cookies.set("humanity_session", token)
+    client.headers.update({
+        "X-CSRF-Token": csrf, "X-Humanity-Workspace": OWNER_WORKSPACE_ID,
+    })
     client.post(
         "/v1/knowledge",
         json={"kind": "observation", "title": "Portable", "content": "Agent history is portable."},
@@ -474,6 +479,11 @@ def test_imported_running_agent_run_is_recovered_without_a_live_owner_lease(tmp_
     target = tmp_path / "target.sqlite3"
     app = create_app(str(target), allow_unauthenticated_local=True)
     client = TestClient(app, client=("127.0.0.1", 50000))
+    token, csrf = app.state.auth_store.create_session(OWNER_PRINCIPAL_ID)
+    client.cookies.set("humanity_session", token)
+    client.headers.update({
+        "X-CSRF-Token": csrf, "X-Humanity-Workspace": OWNER_WORKSPACE_ID,
+    })
     KnowledgeStore(target).import_workspace(export_path, tmp_path / "safety.sqlite3")
 
     response = client.get("/v1/agents/runs")
