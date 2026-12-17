@@ -403,7 +403,7 @@ class MemoryStore:
                 actor_kind="human" if actor_id is not None else "system",
                 actor_id=actor_id,
             )
-        return self.get_memory(memory_id, workspace_id=workspace_id)
+        return self.get_memory(memory_id, workspace_id=workspace_id, principal_id=actor_id)
 
     def reject(
         self, proposal_id: str, *,
@@ -437,7 +437,7 @@ class MemoryStore:
                 actor_kind="human" if actor_id is not None else "system",
                 actor_id=actor_id,
             )
-        return self.get_proposal(proposal_id, workspace_id=workspace_id)
+        return self.get_proposal(proposal_id, workspace_id=workspace_id, principal_id=actor_id)
 
     def get_memory(
         self, memory_id: str, *, workspace_id: str | None = None,
@@ -565,29 +565,59 @@ class MemoryStore:
 
     def list_events(
         self, proposal_id: str | None = None, memory_id: str | None = None, *,
-        workspace_id: str | None = None,
+        workspace_id: str | None = None, principal_id: str | None = None,
     ) -> list[dict]:
         if proposal_id is not None and memory_id is not None:
             raise ValueError("Filter by proposal or memory, not both")
-        clauses: list[str] = []
-        params: list[object] = []
-        if proposal_id is not None:
-            clauses.append("proposal_id = ?")
-            params.append(proposal_id)
-        elif memory_id is not None:
-            clauses.append("memory_id = ?")
-            params.append(memory_id)
-        if workspace_id is not None:
-            clauses.append("workspace_id = ?")
-            params.append(workspace_id)
-        sql = "SELECT * FROM memory_events"
-        if clauses:
-            sql += " WHERE " + " AND ".join(clauses)
-        sql += (
-            " ORDER BY occurred_at, id"
-            if proposal_id is not None or memory_id is not None
-            else " ORDER BY occurred_at DESC, id DESC LIMIT 100"
-        )
+        if workspace_id is None or principal_id is None:
+            return []
         with self._connect() as connection:
-            rows = connection.execute(sql, params).fetchall()
+            if connection.execute(
+                "SELECT 1 FROM sqlite_master WHERE type='table' AND name='resource_authorship'"
+            ).fetchone() is None:
+                return []
+            clauses = [
+                "event.workspace_id = ?",
+                """EXISTS (
+                    SELECT 1 FROM resource_authorship AS authorship
+                    WHERE authorship.resource_type = 'memory_events'
+                      AND authorship.resource_id = event.id
+                      AND authorship.workspace_id = event.workspace_id
+                      AND authorship.visibility = 'personal_private'
+                      AND authorship.actor_id = ?
+                )""",
+                """(
+                    (event.proposal_id IS NOT NULL AND EXISTS (
+                        SELECT 1 FROM memory_proposals AS proposal
+                        WHERE proposal.id = event.proposal_id
+                          AND proposal.workspace_id = event.workspace_id
+                    ))
+                    OR
+                    (event.memory_id IS NOT NULL AND EXISTS (
+                        SELECT 1 FROM memory_items AS item
+                        JOIN memory_proposals AS proposal
+                          ON proposal.id = item.proposal_id
+                         AND proposal.workspace_id = item.workspace_id
+                        WHERE item.id = event.memory_id
+                          AND item.workspace_id = event.workspace_id
+                    ))
+                )""",
+            ]
+            params: list[object] = [workspace_id, principal_id]
+            if proposal_id is not None:
+                clauses.append("event.proposal_id = ?")
+                params.append(proposal_id)
+            elif memory_id is not None:
+                clauses.append("event.memory_id = ?")
+                params.append(memory_id)
+            rows = connection.execute(
+                "SELECT event.* FROM memory_events AS event WHERE "
+                + " AND ".join(clauses)
+                + (
+                    " ORDER BY event.occurred_at, event.id"
+                    if proposal_id is not None or memory_id is not None
+                    else " ORDER BY event.occurred_at DESC, event.id DESC LIMIT 100"
+                ),
+                params,
+            ).fetchall()
         return [dict(row) for row in rows]
