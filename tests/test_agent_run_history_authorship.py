@@ -1,8 +1,8 @@
 import sqlite3
 from datetime import UTC, datetime, timedelta
 
-from fastapi.testclient import TestClient
 import pytest
+from fastapi.testclient import TestClient
 
 from humanity_os.agent_runtime import AgentRuntimeStore
 from humanity_os.app import create_app
