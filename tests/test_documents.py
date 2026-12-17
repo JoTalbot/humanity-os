@@ -809,3 +809,38 @@ def test_document_read_apis_hide_personal_private_documents_and_sources(tmp_path
     assert client.get(
         f"/v1/documents/{private_document['id']}/source"
     ).status_code == 404
+
+def test_get_source_file_fails_closed_when_authorship_registry_is_missing(tmp_path):
+    import base64
+    import hashlib
+    import sqlite3
+
+    from humanity_os.documents import DocumentStore
+    from humanity_os.schema import OWNER_WORKSPACE_ID
+
+    database = tmp_path / "missing-source-authorship.sqlite3"
+    app = create_app(str(database))
+    source_bytes = b"private source payload"
+    source_hash = hashlib.sha256(source_bytes).hexdigest()
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO documents(
+                   id, filename, media_type, content_hash, character_count,
+                   chunk_count, status, created_at, content, workspace_id
+               ) VALUES (?, ?, ?, ?, 0, 0, 'ready', 'now', '', ?)""",
+            ("doc:missing-authorship", "private.pdf", "application/pdf", source_hash, OWNER_WORKSPACE_ID),
+        )
+        connection.execute(
+            """INSERT INTO document_sources(
+                   document_id, source_sha256, media_type, parser, parser_version,
+                   page_count, source_bytes_base64, source_locators_json, workspace_id
+               ) VALUES (?, ?, ?, 'test', '1', 1, ?, '[]', ?)""",
+            (
+                "doc:missing-authorship", source_hash, "application/pdf",
+                base64.b64encode(source_bytes).decode("ascii"), OWNER_WORKSPACE_ID,
+            ),
+        )
+        connection.execute("DROP TABLE resource_authorship")
+
+    store = DocumentStore(database)
+    assert store.get_source_file("doc:missing-authorship") is None
