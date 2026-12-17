@@ -815,9 +815,8 @@ def test_document_search_and_context_api_respect_private_authorship(tmp_path):
         principal_id=private_author,
     ) is not None
 
-    # A known document ID and chunk ID must not cross a workspace boundary.
+    # A known document ID must not cross a workspace boundary.
     # Missing and explicit-null scopes fail closed as well.
-    chunk_id = document["chunks"][0]["id"]
     for scope in ("workspace:foreign-known", None):
         assert store.get(
             document["id"], workspace_id=scope, principal_id=private_author,
