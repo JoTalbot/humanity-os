@@ -112,19 +112,20 @@ def test_agent_event_lookup_cannot_cross_workspace_run_boundary(tmp_path):
         run_id=foreign_run, workspace_id=OWNER_WORKSPACE_ID,
     ) == []
 
-    # A mismatched/import-corrupted child workspace label cannot override the
-    # parent run's workspace boundary.
-    with sqlite3.connect(database) as connection:
-        connection.execute(
-            "UPDATE agent_events SET workspace_id = ? WHERE run_id = ?",
-            (OWNER_WORKSPACE_ID, foreign_run),
-        )
+    # The database rejects a mismatched child workspace label before it
+    # can corrupt the parent/child relationship.
+    with pytest.raises(sqlite3.IntegrityError, match="cross-workspace relationship denied"):
+        with sqlite3.connect(database) as connection:
+            connection.execute(
+                "UPDATE agent_events SET workspace_id = ? WHERE run_id = ?",
+                (OWNER_WORKSPACE_ID, foreign_run),
+            )
     assert store.list_events(
         run_id=foreign_run, workspace_id=OWNER_WORKSPACE_ID,
     ) == []
-    assert store.list_events(
+    assert len(store.list_events(
         run_id=foreign_run, workspace_id=foreign_workspace,
-    ) == []
+    )) == 2
     assert store.list_events(
         run_id=foreign_run, workspace_id=foreign_workspace,
         principal_id=OWNER_PRINCIPAL_ID,
