@@ -509,10 +509,10 @@ def test_agent_events_are_bounded_and_run_completion_is_single_use(tmp_path):
     with pytest.raises(ValueError, match="already finished"):
         store.finish_run(run_id, result_digest="c" * 64)
 
-    assert len(store.list_events(run_id=run_id, limit=1)) == 1
-    assert len(store.list_events(run_id=run_id, limit=2)) == 2
+    assert len(store.list_events(run_id=run_id, limit=1, workspace_id=OWNER_WORKSPACE_ID)) == 1
+    assert len(store.list_events(run_id=run_id, limit=2, workspace_id=OWNER_WORKSPACE_ID)) == 2
     with pytest.raises(ValueError, match="event limit"):
-        store.list_events(run_id=run_id, limit=101)
+        store.list_events(run_id=run_id, limit=101, workspace_id=OWNER_WORKSPACE_ID)
 
 
 
