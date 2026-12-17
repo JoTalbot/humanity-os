@@ -448,7 +448,7 @@ def test_answer_route_excludes_another_principals_personal_private_document(tmp_
     )
 
     assert response.status_code == 404
-    assert response.json()["detail"] == "No source context is available for this query"
+    assert response.json()["detail"] == "No matching source passages were found"
 
     author_app = create_app(str(database), model_provider=CitedProvider())
     author_token, author_csrf = author_app.state.auth_store.create_session(private_author)
