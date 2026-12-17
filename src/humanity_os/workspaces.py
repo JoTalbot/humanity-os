@@ -70,7 +70,12 @@ class WorkspaceAuthorizer:
             raise WorkspaceAccessDenied("An authenticated principal is required")
         with self._connect() as connection:
             principal = connection.execute(
-                "SELECT 1 FROM principals WHERE id = ? AND status = 'active'",
+                """SELECT 1 FROM principals AS p
+                   WHERE p.id = ? AND p.status = 'active'
+                     AND NOT EXISTS (
+                         SELECT 1 FROM principal_deactivations AS d
+                         WHERE d.principal_id = p.id
+                     )""",
                 (principal_id,),
             ).fetchone()
             if principal is None:
