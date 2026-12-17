@@ -4,7 +4,6 @@ from datetime import UTC, datetime, timedelta
 from fastapi.testclient import TestClient
 
 from humanity_os.agent_runtime import AgentRuntimeStore
-
 from humanity_os.app import create_app
 from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID
 
@@ -113,7 +112,7 @@ def test_principal_scoped_agent_history_requires_explicit_workspace(tmp_path):
 
 def test_agent_runtime_startup_recovery_is_scoped_to_owner_workspace(tmp_path):
     database = tmp_path / "agent-recovery-workspace-scope.sqlite3"
-    app = create_app(str(database))
+    create_app(str(database))
     foreign_workspace = "workspace:agent-recovery-foreign"
     now = datetime.now(UTC)
     expired_at = (now - timedelta(minutes=5)).isoformat()
