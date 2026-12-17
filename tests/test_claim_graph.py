@@ -330,3 +330,10 @@ def test_claim_graph_hides_private_knowledge_from_reads_without_principal(tmp_pa
     assert [item.id for item in store.list_relations(principal_id=OWNER_PRINCIPAL_ID)] == [
         relation.json()["id"]
     ]
+
+    # Workspace membership or an elevated role must not substitute for the
+    # recorded author when the source is personal-private.
+    other_principal = "principal:another-human"
+    assert store.get_claim(first["id"], principal_id=other_principal) is None
+    assert store.list_claims(principal_id=other_principal) == []
+    assert store.list_relations(principal_id=other_principal) == []
