@@ -544,6 +544,30 @@ def test_domain_relationship_triggers_cover_document_memory_and_claim_edges(tmp_
                    VALUES ('foreign-knowledge-claim', ?, ?, '{}', ?)""",
                 (knowledge.id, now, other_workspace),
             )
+        other_knowledge = KnowledgeRecord(
+            kind="claim",
+            title="Other workspace relationship parent",
+            content="A valid parent for the foreign claim endpoint.",
+            visibility="private",
+        )
+        connection.execute(
+            """INSERT INTO knowledge(
+                   id, visibility, created_at, payload, workspace_id
+               ) VALUES (?, ?, ?, ?, ?)""",
+            (
+                other_knowledge.id,
+                other_knowledge.visibility,
+                now,
+                other_knowledge.model_dump_json(),
+                other_workspace,
+            ),
+        )
+        connection.execute(
+            """INSERT INTO claims(
+                   id, knowledge_id, created_at, payload, workspace_id
+               ) VALUES ('other-claim', ?, ?, '{}', ?)""",
+            (other_knowledge.id, now, other_workspace),
+        )
         with pytest.raises(
             sqlite3.IntegrityError, match="cross-workspace relationship denied"
         ):
@@ -551,7 +575,7 @@ def test_domain_relationship_triggers_cover_document_memory_and_claim_edges(tmp_
                 """INSERT INTO claim_relations(
                        id, source_claim_id, target_claim_id, relation, created_at,
                        payload, workspace_id
-                   ) VALUES ('foreign-claim-edge', 'owner-claim', 'owner-claim-target',
+                   ) VALUES ('foreign-claim-edge', 'owner-claim', 'other-claim',
                              'supports', ?, '{}', ?)""",
-                (now, other_workspace),
+                (now, OWNER_WORKSPACE_ID),
             )
