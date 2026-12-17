@@ -878,3 +878,57 @@ def test_memory_reads_default_to_owner_workspace_and_reject_explicit_null(
         store.list_memories(workspace_id=None)
     with pytest.raises(ValueError, match="explicit workspace scope"):
         store.list_events(workspace_id=None)
+
+
+
+def test_document_store_reads_default_to_owner_workspace_and_reject_null(
+    tmp_path, monkeypatch
+):
+    database = tmp_path / "document-read-scope.sqlite3"
+    app = create_app(str(database))
+    store = app.state.document_store
+    _add_owner_workspace(database)
+
+    local = store.create(
+        "local.md",
+        "Local orchid evidence belongs to the owner workspace.",
+        workspace_id=OWNER_WORKSPACE_ID,
+        actor_id=OWNER_PRINCIPAL_ID,
+    )
+    isolated = store.create(
+        "isolated.md",
+        "Isolated telescope evidence belongs to another workspace.",
+        workspace_id="workspace:isolated",
+        actor_id=OWNER_PRINCIPAL_ID,
+    )
+
+    assert [item["id"] for item in store.list()] == [local["id"]]
+    assert store.get(local["id"])["id"] == local["id"]
+    assert store.get(isolated["id"]) is None
+    assert store.search("orchid evidence")[0]["document_id"] == local["id"]
+    assert store.search("telescope evidence") == []
+    assert store.prepare_context("telescope evidence")["passages"] == []
+    local_chunk = local["chunks"][0]
+    source = store.get_source_chunk(local["id"], local_chunk["id"])
+    assert source is not None
+    assert store.verify_source(source)
+    assert store.get_source_file(isolated["id"]) is None
+
+    def unexpected_database_access():
+        raise AssertionError("Explicit-null document reads must not open SQLite")
+
+    monkeypatch.setattr(store, "_connect", unexpected_database_access)
+    with pytest.raises(ValueError, match="explicit workspace scope"):
+        store.get(local["id"], workspace_id=None)
+    with pytest.raises(ValueError, match="explicit workspace scope"):
+        store.get_source_file(local["id"], workspace_id=None)
+    with pytest.raises(ValueError, match="explicit workspace scope"):
+        store.prepare_context("orchid evidence", workspace_id=None)
+    with pytest.raises(ValueError, match="explicit workspace scope"):
+        store.get_source_chunk(local["id"], local_chunk["id"], workspace_id=None)
+    with pytest.raises(ValueError, match="explicit workspace scope"):
+        store.verify_source(source, workspace_id=None)
+    with pytest.raises(ValueError, match="explicit workspace scope"):
+        store.list(workspace_id=None)
+    with pytest.raises(ValueError, match="explicit workspace scope"):
+        store.search("orchid evidence", workspace_id=None)
