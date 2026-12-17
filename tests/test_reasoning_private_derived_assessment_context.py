@@ -1,3 +1,4 @@
+import json
 import sqlite3
 from datetime import UTC, datetime
 
@@ -14,6 +15,7 @@ from humanity_os.models import (
 )
 from humanity_os.reasoning import ReasoningComparisonQuery, ReasoningQuery
 from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID
+from humanity_os.store import KnowledgeStore
 
 
 @pytest.mark.parametrize("visibility", ["shared", "public"])
@@ -170,3 +172,62 @@ def test_reasoning_context_keeps_private_derived_assessments_private(tmp_path, v
             workspace_id=OWNER_WORKSPACE_ID,
             principal_id=other_principal,
         ) is None
+
+
+    # Portable export must apply the same private-authorship boundary as
+    # direct retrieval. The author can export the saved private runs, while a
+    # different principal cannot export those serialized copies.
+    private_run_ids = {
+        author_result.id,
+        *(saved_run.id for saved_run in comparison.runs),
+    }
+    author_export = app.state.knowledge_store.export_workspace(
+        workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=OWNER_PRINCIPAL_ID,
+    )
+    other_export = app.state.knowledge_store.export_workspace(
+        workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=other_principal,
+    )
+    author_exported_run_ids = {
+        row["id"] for row in author_export["tables"]["reasoning_runs"]
+    }
+    other_exported_run_ids = {
+        row["id"] for row in other_export["tables"]["reasoning_runs"]
+    }
+
+    assert private_run_ids <= author_exported_run_ids
+    assert private_run_ids.isdisjoint(other_exported_run_ids)
+    assert other_result.id in other_exported_run_ids
+
+
+    # Import must re-establish the exported private run under the destination
+    # owner's identity, rather than preserving a source-installation principal
+    # or widening visibility to another destination principal.
+    export_path = tmp_path / "private-reasoning-export.json"
+    export_path.write_text(json.dumps(author_export), encoding="utf-8")
+    target_database = tmp_path / "private-reasoning-import.sqlite3"
+    target_app = create_app(str(target_database), allow_unauthenticated_local=True)
+    KnowledgeStore(target_database).import_workspace(
+        export_path, tmp_path / "private-reasoning-import-safety.sqlite3"
+    )
+
+    for run_id in private_run_ids:
+        assert target_app.state.reasoning_engine.get(
+            run_id,
+            workspace_id=OWNER_WORKSPACE_ID,
+            principal_id=OWNER_PRINCIPAL_ID,
+        ) is not None
+        assert target_app.state.reasoning_engine.get(
+            run_id,
+            workspace_id=OWNER_WORKSPACE_ID,
+            principal_id=other_principal,
+        ) is None
+
+    with sqlite3.connect(target_database) as connection:
+        imported_authorship = connection.execute(
+            """SELECT actor_kind, actor_id, visibility FROM resource_authorship
+               WHERE resource_type = 'reasoning_runs' AND resource_id = ?""",
+            (author_result.id,),
+        ).fetchone()
+    assert imported_authorship == ("human", OWNER_PRINCIPAL_ID, "personal_private")
