@@ -684,7 +684,7 @@ def test_document_delete_requires_explicit_memory_source_detachment_and_exports_
 def test_document_search_and_context_api_respect_private_authorship(tmp_path):
     import sqlite3
 
-    from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID
+    from humanity_os.schema import OWNER_WORKSPACE_ID
 
     database = tmp_path / "private-search-api.sqlite3"
     owner_app = create_app(str(database), allow_unauthenticated_local=True)
