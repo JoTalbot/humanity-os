@@ -4,6 +4,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from humanity_os.app import create_app
+from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID
 from humanity_os.model_gateway import (
     ModelGateway,
     ModelGenerationRequest,
@@ -12,6 +13,20 @@ from humanity_os.model_gateway import (
     ModelUsage,
     ProviderGeneration,
 )
+
+
+
+
+
+def _authenticated_client(app):
+    client = TestClient(app, client=("127.0.0.1", 50000))
+    token, csrf = app.state.auth_store.create_session(OWNER_PRINCIPAL_ID)
+    client.cookies.set("humanity_session", token)
+    client.headers.update({
+        "X-CSRF-Token": csrf,
+        "X-Humanity-Workspace": OWNER_WORKSPACE_ID,
+    })
+    return client
 
 
 class DeterministicProvider:
@@ -83,7 +98,7 @@ def test_default_app_has_no_provider_and_returns_unavailable(tmp_path):
     client = TestClient(app, client=("127.0.0.1", 50000))
 
     response = client.post(
-        "/v1/models/generate", json={"prompt": "private content"}
+        "/v1/models/generate", json={"prompt": "private content", "allow_provider_processing": True}
     )
 
     assert response.status_code == 503
@@ -100,7 +115,7 @@ def test_injected_provider_returns_versioned_provider_neutral_response(tmp_path)
 
     response = client.post(
         "/v1/models/generate",
-        json={"prompt": "hello", "max_output_tokens": 64, "temperature": 0},
+        json={"prompt": "hello", "max_output_tokens": 64, "temperature": 0, "allow_provider_processing": True},
     )
 
     assert response.status_code == 200
@@ -120,11 +135,11 @@ def test_generation_request_rejects_oversized_prompt_and_unbounded_settings(tmp_
     client = TestClient(app, client=("127.0.0.1", 50000))
 
     oversized = client.post(
-        "/v1/models/generate", json={"prompt": "x" * 20_001}
+        "/v1/models/generate", json={"prompt": "x" * 20_001, "allow_provider_processing": True}
     )
     unbounded = client.post(
         "/v1/models/generate",
-        json={"prompt": "hello", "max_output_tokens": 100_000},
+        json={"prompt": "hello", "max_output_tokens": 100_000, "allow_provider_processing": True},
     )
 
     assert oversized.status_code == 422
@@ -140,7 +155,7 @@ def test_provider_failure_is_sanitized_and_prompt_is_not_logged(tmp_path, caplog
     client = TestClient(app, client=("127.0.0.1", 50000))
 
     response = client.post(
-        "/v1/models/generate", json={"prompt": "private prompt marker"}
+        "/v1/models/generate", json={"prompt": "private prompt marker", "allow_provider_processing": True}
     )
 
     assert response.status_code == 502
@@ -165,6 +180,31 @@ def test_model_endpoint_remains_authenticated_by_default(tmp_path):
     )
 
     assert response.status_code == 401
+
+
+
+
+
+def test_model_endpoint_requires_explicit_scope_and_provider_consent(tmp_path):
+    app = create_app(
+        str(tmp_path / "workspace.sqlite3"),
+        allow_unauthenticated_local=True,
+        model_provider=DeterministicProvider(),
+    )
+    anonymous = TestClient(app, client=("127.0.0.1", 50001))
+    assert anonymous.post(
+        "/v1/models/generate",
+        json={"prompt": "private", "allow_provider_processing": True},
+    ).status_code == 404
+
+    client = _authenticated_client(app)
+    denied = client.post(
+        "/v1/models/generate", json={"prompt": "private"}
+    )
+    assert denied.status_code == 403
+    assert denied.json()["detail"] == (
+        "Explicit consent for provider processing is required"
+    )
 
 
 def test_malformed_provider_response_is_sanitized():
