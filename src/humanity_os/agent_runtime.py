@@ -372,7 +372,7 @@ class AgentRuntimeStore:
                 """SELECT runs.id, runs.workspace_id,
                           authorship.actor_kind, authorship.actor_id
                    FROM agent_runs AS runs
-                   LEFT JOIN resource_authorship AS authorship
+                   JOIN resource_authorship AS authorship
                      ON authorship.resource_type = 'agent_runs'
                     AND authorship.resource_id = runs.id
                     AND authorship.workspace_id = runs.workspace_id
@@ -398,7 +398,7 @@ class AgentRuntimeStore:
                     recovered_at,
                     {"status": "failed", "error_code": "interrupted"},
                     workspace_id=row["workspace_id"],
-                    actor_kind=row["actor_kind"] or "system",
+                    actor_kind=row["actor_kind"],
                     actor_id=row["actor_id"],
                 )
                 recovered += 1
