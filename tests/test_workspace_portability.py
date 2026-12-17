@@ -813,3 +813,90 @@ def test_knowledge_read_methods_default_to_owner_workspace_not_all_workspaces(tm
     assert store.get(owner_record.id) is not None
     assert store.get(other_record.id) is None
     assert [record.id for record in store.list()] == [owner_record.id]
+
+
+
+def test_portable_import_regenerates_authorship_for_document_and_memory_resources(tmp_path):
+    from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID
+
+    source_db = tmp_path / "authorship-source.sqlite3"
+    source_client = TestClient(
+        create_app(str(source_db), allow_unauthenticated_local=True),
+        client=("127.0.0.1", 50000),
+    )
+    document = source_client.post(
+        "/v1/documents",
+        json={"filename": "source.txt", "content": "A portable source for a saved memory."},
+    ).json()
+    proposal = source_client.post(
+        "/v1/memory/proposals",
+        json={
+            "title": "Portable sourced memory",
+            "content": "The imported memory remains attributed locally.",
+            "rationale": "Verify authorship identity regeneration.",
+            "source_document_id": document["id"],
+            "source_chunk_id": document["chunks"][0]["id"],
+        },
+    ).json()
+    memory = source_client.post(
+        f"/v1/memory/proposals/{proposal['id']}/approve"
+    ).json()
+
+    source_author = "principal:portable-source-author"
+    with sqlite3.connect(source_db) as connection:
+        connection.execute(
+            """INSERT INTO principals(id, kind, display_name, status, created_at)
+               VALUES (?, 'human', 'Source-only author', 'active',
+                       '2026-12-17T00:00:00+00:00')""",
+            (source_author,),
+        )
+        connection.execute(
+            """UPDATE resource_authorship SET actor_id = ?
+               WHERE resource_type IN (
+                   'documents', 'document_chunks', 'memory_proposals',
+                   'memory_items', 'memory_events'
+               )""",
+            (source_author,),
+        )
+
+    export_path = tmp_path / "authorship-portable.json"
+    export_path.write_text(
+        json.dumps(KnowledgeStore(source_db).export_workspace()), encoding="utf-8"
+    )
+
+    target_db = tmp_path / "authorship-target.sqlite3"
+    create_app(str(target_db), allow_unauthenticated_local=True)
+    KnowledgeStore(target_db).import_workspace(
+        export_path, tmp_path / "authorship-target-safety.sqlite3"
+    )
+
+    expected = {
+        "documents": document["id"],
+        "document_chunks": document["chunks"][0]["id"],
+        "memory_proposals": proposal["id"],
+        "memory_items": memory["id"],
+    }
+    with sqlite3.connect(target_db) as connection:
+        rows = connection.execute(
+            """SELECT resource_type, resource_id, workspace_id, actor_kind,
+                      actor_id, visibility
+               FROM resource_authorship
+               WHERE resource_type IN (
+                   'documents', 'document_chunks', 'memory_proposals',
+                   'memory_items'
+               )"""
+        ).fetchall()
+
+    imported = {
+        resource_type: (resource_id, workspace_id, actor_kind, actor_id, visibility)
+        for resource_type, resource_id, workspace_id, actor_kind, actor_id, visibility in rows
+    }
+    for resource_type, resource_id in expected.items():
+        assert imported[resource_type] == (
+            resource_id,
+            OWNER_WORKSPACE_ID,
+            "human",
+            OWNER_PRINCIPAL_ID,
+            "personal_private",
+        )
+    assert all(source_author not in str(row) for row in imported.values())
