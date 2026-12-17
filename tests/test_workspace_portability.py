@@ -93,18 +93,52 @@ def test_workspace_export_denies_another_principals_personal_private_resources(t
     assert "personal-private resources authored by another principal" in response.json()["detail"]
 
 
-def test_workspace_export_allows_system_authored_private_workspace_history(tmp_path):
-    from humanity_os.schema import OWNER_WORKSPACE_ID
-
-    database = tmp_path / "system-export.sqlite3"
+def test_workspace_export_allows_system_authored_private_revisions_of_own_record(tmp_path):
+    database = tmp_path / "system-revision-export.sqlite3"
     app = create_app(str(database), allow_unauthenticated_local=True)
     client = TestClient(app, client=("127.0.0.1", 50000))
     created = client.post(
         "/v1/knowledge",
         json={
             "kind": "observation",
-            "title": "System-maintained history",
-            "content": "Application-generated history remains portable.",
+            "title": "Owner's private history",
+            "content": "The owner-authored record has system-attributed immutable revisions.",
+            "visibility": "private",
+        },
+    )
+    assert created.status_code == 201
+    record_id = created.json()["id"]
+    updated = client.put(
+        f"/v1/knowledge/{record_id}",
+        json={
+            "kind": "observation",
+            "title": "Owner's private history updated",
+            "content": "The second immutable revision remains portable.",
+            "visibility": "private",
+        },
+    )
+    assert updated.status_code == 200
+
+    response = client.get("/v1/workspace/export")
+    assert response.status_code == 200
+    exported = response.json()["tables"]
+    assert len(exported["knowledge"]) == 1
+    revisions = [row for row in exported["knowledge_revisions"] if row["record_id"] == record_id]
+    assert len(revisions) == 2
+
+
+def test_workspace_export_denies_system_authored_private_root_resource(tmp_path):
+    from humanity_os.schema import OWNER_WORKSPACE_ID
+
+    database = tmp_path / "system-root-export.sqlite3"
+    app = create_app(str(database), allow_unauthenticated_local=True)
+    client = TestClient(app, client=("127.0.0.1", 50000))
+    created = client.post(
+        "/v1/knowledge",
+        json={
+            "kind": "observation",
+            "title": "Unattributed private root",
+            "content": "System attribution alone must not authorize export.",
             "visibility": "private",
         },
     )
@@ -126,11 +160,8 @@ def test_workspace_export_allows_system_authored_private_workspace_history(tmp_p
         )
 
     response = client.get("/v1/workspace/export")
-    assert response.status_code == 200
-    assert record_id in {
-        row["id"] for row in response.json()["tables"]["knowledge"]
-    }
-
+    assert response.status_code == 403
+    assert "personal-private resources authored by another principal" in response.json()["detail"]
 
 
 def test_workspace_export_denies_service_authored_personal_private_resources(tmp_path):
