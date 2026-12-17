@@ -138,9 +138,91 @@ def test_import_preserves_private_visibility_and_source_detached_history(tmp_pat
         title="Shared import",
         content="Keep visible to the workspace",
         visibility="shared",
+        sources=[{"id": "shared-source", "uri": "https://example.org/shared"}],
+        evidence=[{
+            "id": "shared-evidence",
+            "source_id": "shared-source",
+            "relation": "supports",
+            "excerpt": "Shared source excerpt",
+        }],
     )
     KnowledgeStore(source_db).create(
         shared,
+        workspace_id=OWNER_WORKSPACE_ID,
+        actor_id=OWNER_PRINCIPAL_ID,
+    )
+
+    # Derived resources must inherit the parent knowledge visibility on import.
+    from humanity_os.claim_assessments import ClaimAssessmentStore
+    from humanity_os.claim_graph import ClaimGraphStore
+    from humanity_os.evidence import EvidenceAssessmentStore
+    from humanity_os.models import (
+        ClaimAssessment,
+        ClaimNode,
+        ClaimRelation,
+        EvidenceAssessment,
+    )
+
+    graph = ClaimGraphStore(source_db)
+    shared_claim = graph.create_claim(
+        ClaimNode(
+            knowledge_id=shared.id,
+            statement="Shared derived proposition",
+            actor="owner",
+        ),
+        workspace_id=OWNER_WORKSPACE_ID,
+        actor_id=OWNER_PRINCIPAL_ID,
+    )
+    second_shared_claim = graph.create_claim(
+        ClaimNode(
+            knowledge_id=shared.id,
+            statement="Second shared derived proposition",
+            actor="owner",
+        ),
+        workspace_id=OWNER_WORKSPACE_ID,
+        actor_id=OWNER_PRINCIPAL_ID,
+    )
+    shared_relation = graph.create_relation(
+        ClaimRelation(
+            source_claim_id=shared_claim.id,
+            target_claim_id=second_shared_claim.id,
+            relation="supports",
+            rationale="Shared relation rationale",
+            actor="owner",
+        ),
+        workspace_id=OWNER_WORKSPACE_ID,
+        actor_id=OWNER_PRINCIPAL_ID,
+    )
+    shared_claim_assessment = ClaimAssessmentStore(source_db).create(
+        ClaimAssessment(
+            claim_id=shared_claim.id,
+            classification="fact",
+            rationale="Shared claim assessment",
+            actor="owner",
+        ),
+        workspace_id=OWNER_WORKSPACE_ID,
+        actor_id=OWNER_PRINCIPAL_ID,
+    )
+    shared_evidence_assessment = EvidenceAssessmentStore(source_db).create(
+        EvidenceAssessment(
+            knowledge_id=shared.id,
+            source_id="shared-source",
+            evidence_id="shared-evidence",
+            stance="supports",
+            status="assessed",
+            method="manual",
+            notes="Shared evidence assessment",
+            actor="owner",
+        ),
+        workspace_id=OWNER_WORKSPACE_ID,
+        actor_id=OWNER_PRINCIPAL_ID,
+    )
+    private_claim = graph.create_claim(
+        ClaimNode(
+            knowledge_id=private["id"],
+            statement="Private derived proposition",
+            actor="owner",
+        ),
         workspace_id=OWNER_WORKSPACE_ID,
         actor_id=OWNER_PRINCIPAL_ID,
     )
@@ -202,8 +284,31 @@ def test_import_preserves_private_visibility_and_source_detached_history(tmp_pat
                  AND resource_id = ?""",
             (f"{shared.id}:1",),
         ).fetchone()
+        derived_authorship = {
+            resource_type: connection.execute(
+                """SELECT visibility, actor_id FROM resource_authorship
+                   WHERE resource_type = ? AND resource_id = ?""",
+                (resource_type, resource_id),
+            ).fetchone()
+            for resource_type, resource_id in (
+                ("claims", shared_claim.id),
+                ("claim_relations", shared_relation.id),
+                ("claim_assessments", shared_claim_assessment.id),
+                ("evidence_assessments", shared_evidence_assessment.id),
+                ("claims", private_claim.id),
+            )
+        }
     assert shared_authorship == ("workspace", OWNER_PRINCIPAL_ID)
     assert shared_revision_authorship == ("workspace",)
+    assert derived_authorship == {
+        "claims": ("personal_private", OWNER_PRINCIPAL_ID),
+    } or (
+        derived_authorship["claims"] == ("workspace", OWNER_PRINCIPAL_ID)
+        and derived_authorship["claim_relations"] == ("workspace", OWNER_PRINCIPAL_ID)
+        and derived_authorship["claim_assessments"] == ("workspace", OWNER_PRINCIPAL_ID)
+        and derived_authorship["evidence_assessments"] == ("workspace", OWNER_PRINCIPAL_ID)
+        and derived_authorship[("claims", private_claim.id)] == ("personal_private", OWNER_PRINCIPAL_ID)
+    )
     imported_memory = MemoryStore(target_db).get_memory(
         approved["id"], workspace_id=OWNER_WORKSPACE_ID
     )
