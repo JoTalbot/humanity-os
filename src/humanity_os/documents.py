@@ -94,16 +94,20 @@ class DocumentStore:
     @staticmethod
     def _append_private_author_scope(
         connection: sqlite3.Connection, clauses: list[str], params: list[object],
-        *, principal_id: str | None, alias: str = "d",
+        *, workspace_id: str | None, principal_id: str | None, alias: str = "d",
     ) -> None:
-        """Restrict personal-private documents to their recorded human author."""
-        if principal_id is None:
+        """Fail closed unless reads are explicitly scoped to a workspace and principal."""
+        if workspace_id is None or principal_id is None:
+            clauses.append("0 = 1")
             return
         exists = connection.execute(
             "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'resource_authorship'"
         ).fetchone()
         if exists is None:
+            clauses.append("0 = 1")
             return
+        clauses.append(f"{alias}.workspace_id = ?")
+        params.append(workspace_id)
         clauses.append(
             f"""(
                 NOT EXISTS (
@@ -322,7 +326,7 @@ class DocumentStore:
             if workspace_id is not None:
                 clauses.append("d.workspace_id = ?")
                 params.append(workspace_id)
-            self._append_private_author_scope(connection, clauses, params, principal_id=principal_id)
+            self._append_private_author_scope(connection, clauses, params, workspace_id=workspace_id, principal_id=principal_id)
             row = connection.execute(
                 """SELECT d.id, d.filename, d.media_type, d.content_hash,
                           d.character_count, d.chunk_count, d.status, d.created_at,
@@ -361,7 +365,7 @@ class DocumentStore:
             clauses.append("d.workspace_id = ?")
             params.append(workspace_id)
         with self._connect() as connection:
-            self._append_private_author_scope(connection, clauses, params, principal_id=principal_id)
+            self._append_private_author_scope(connection, clauses, params, workspace_id=workspace_id, principal_id=principal_id)
             row = connection.execute(
                 """SELECT d.filename, s.media_type, s.source_sha256, s.source_bytes_base64
                    FROM documents d JOIN document_sources s
@@ -499,7 +503,7 @@ class DocumentStore:
             raise ValueError("Passage limit must be between 1 and 10")
         if not 512 <= max_context_chars <= 16_000:
             raise ValueError("Context character limit must be between 512 and 16,000")
-        candidates = self.search(query, limit=50, workspace_id=workspace_id, principal_id=principal_id)
+        candidates = self.search(query, limit=50, workspace_id=workspace_id, workspace_id=workspace_id, principal_id=principal_id)
         passages: list[dict] = []
         context_parts: list[str] = []
         context_length = 0
@@ -541,7 +545,7 @@ class DocumentStore:
             clauses.append("d.workspace_id = ? AND c.workspace_id = ?")
             params.extend((workspace_id, workspace_id))
         with self._connect() as connection:
-            self._append_private_author_scope(connection, clauses, params, principal_id=principal_id)
+            self._append_private_author_scope(connection, clauses, params, workspace_id=workspace_id, principal_id=principal_id)
             row = connection.execute(
                 """SELECT d.id AS document_id, d.filename, d.media_type,
                           d.content_hash AS document_hash, c.id AS chunk_id, c.ordinal,
@@ -571,7 +575,7 @@ class DocumentStore:
             clauses.append("d.workspace_id = ? AND c.workspace_id = ?")
             params.extend((workspace_id, workspace_id))
         with self._connect() as connection:
-            self._append_private_author_scope(connection, clauses, params, principal_id=principal_id)
+            self._append_private_author_scope(connection, clauses, params, workspace_id=workspace_id, principal_id=principal_id)
             row = connection.execute(
                 """SELECT d.id AS document_id, d.filename, d.media_type,
                           d.content_hash AS document_hash, d.content AS document_content,
@@ -617,7 +621,7 @@ class DocumentStore:
             if workspace_id is not None:
                 clauses.append("d.workspace_id = ?")
                 params.append(workspace_id)
-            self._append_private_author_scope(connection, clauses, params, principal_id=principal_id)
+            self._append_private_author_scope(connection, clauses, params, workspace_id=workspace_id, principal_id=principal_id)
             sql = """SELECT d.id, d.filename, d.media_type, d.content_hash,
                             d.character_count, d.chunk_count, d.status, d.created_at
                      FROM documents AS d"""
@@ -644,7 +648,7 @@ class DocumentStore:
             if workspace_id is not None:
                 clauses.append("d.workspace_id = ? AND c.workspace_id = ?")
                 params.extend((workspace_id, workspace_id))
-            self._append_private_author_scope(connection, clauses, params, principal_id=principal_id)
+            self._append_private_author_scope(connection, clauses, params, workspace_id=workspace_id, principal_id=principal_id)
             sql = """SELECT d.id AS document_id, d.filename, d.media_type,
                              d.content_hash AS document_hash, d.created_at, c.id AS chunk_id,
                              c.ordinal, c.start_offset, c.end_offset, c.content_hash AS chunk_hash,
