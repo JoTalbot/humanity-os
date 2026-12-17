@@ -224,6 +224,14 @@ def test_document_context_api_requires_auth_and_never_calls_a_model(tmp_path):
         "/v1/documents",
         json={"filename": "context.txt", "content": "A source context packet remains local."},
     )
+    anonymous = TestClient(client.app, client=("127.0.0.1", 50001))
+    assert anonymous.post("/v1/documents/context", json=payload).status_code == 404
+    token, csrf = client.app.state.auth_store.create_session(OWNER_PRINCIPAL_ID)
+    client.cookies.set("humanity_session", token)
+    client.headers.update({
+        "X-CSRF-Token": csrf,
+        "X-Humanity-Workspace": OWNER_WORKSPACE_ID,
+    })
     response = client.post("/v1/documents/context", json=payload)
     assert response.status_code == 200
     assert response.json()["processing"]["model_called"] is False
