@@ -456,7 +456,10 @@ def backfill_resource_authorship(
             continue
         if table == "knowledge_revisions":
             resource_id = "record_id || ':' || CAST(revision AS TEXT)"
-            parent_resource_id = "record_id"
+            parent_resource_id = "knowledge_revisions.record_id"
+        elif table == "knowledge":
+            resource_id = "id"
+            parent_resource_id = "knowledge.id"
         elif table == "document_sources":
             resource_id = "document_id"
             parent_resource_id = "document_id"
@@ -468,8 +471,8 @@ def backfill_resource_authorship(
         # being silently converted to owner-private data.
         if table in {"knowledge", "knowledge_revisions"}:
             visibility_expression = (
-                f"CASE WHEN (SELECT visibility FROM knowledge "
-                f"WHERE id = {parent_resource_id}) = 'shared' "
+                f"CASE WHEN (SELECT parent_knowledge.visibility FROM knowledge AS parent_knowledge "
+                f"WHERE parent_knowledge.id = {parent_resource_id}) = 'shared' "
                 "THEN 'workspace' "
                 "WHEN workspace_id = ? THEN 'personal_private' ELSE 'workspace' END"
             )
