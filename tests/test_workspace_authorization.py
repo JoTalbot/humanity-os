@@ -1005,12 +1005,16 @@ def test_unregistered_method_on_known_v1_path_fails_closed_without_side_effect(t
 
 def test_every_v1_route_method_has_explicit_workspace_capability(tmp_path):
     app = create_app(str(tmp_path / "route-registry.sqlite3"))
-    registered_routes = {
+    registered_route_pairs = [
         (method.upper(), route.path)
         for route in app.routes
         if getattr(route, "path", "").startswith("/v1/")
         for method in (getattr(route, "methods", None) or set())
-    }
+    ]
+    registered_routes = set(registered_route_pairs)
 
+    # Duplicate registrations can shadow a route while still disappearing in
+    # a set comparison, so reject them explicitly as well.
+    assert len(registered_route_pairs) == len(registered_routes)
     assert registered_routes == set(V1_ROUTE_CAPABILITIES)
     assert set(V1_ROUTE_CAPABILITIES.values()).issubset(ALL_CAPABILITIES)
