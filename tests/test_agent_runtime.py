@@ -955,6 +955,12 @@ def test_agent_history_hides_personal_private_runs_from_other_workspace_members(
     app, _ = _client(tmp_path)
     store = app.state.agent_runtime.store
     author_id = "principal:agent-history-author"
+    with sqlite3.connect(tmp_path / "workspace.sqlite3") as connection:
+        connection.execute(
+            """INSERT INTO principals(id, kind, display_name, status, created_at)
+               VALUES (?, 'human', 'Agent history author', 'active', ?)""",
+            (author_id, datetime.now(UTC).isoformat()),
+        )
     run_id = store.start_run(
         "researcher", "documents.search", "d" * 64, principal_id=author_id
     )
