@@ -1,7 +1,9 @@
+import sqlite3
+
 import pytest
 
 from humanity_os.app import create_app
-from humanity_os.schema import OWNER_WORKSPACE_ID
+from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID
 
 
 def test_reasoning_run_get_rejects_explicit_null_workspace_before_database_access(
@@ -19,9 +21,41 @@ def test_reasoning_run_get_rejects_explicit_null_workspace_before_database_acces
         engine.get("missing-run", workspace_id=None)
 
 
-def test_reasoning_run_get_defaults_to_owner_workspace(tmp_path):
-    app = create_app(str(tmp_path / "reasoning-owner-default.sqlite3"))
+def test_reasoning_run_get_defaults_to_owner_workspace_and_excludes_other_workspaces(
+    tmp_path,
+):
+    database = str(tmp_path / "reasoning-owner-default.sqlite3")
+    app = create_app(database)
     engine = app.state.reasoning_engine
+    other_workspace_id = "workspace:reasoning-scope-probe"
 
-    assert engine.get("missing-run") is None
-    assert OWNER_WORKSPACE_ID == "workspace:local-owner"
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO workspaces(
+                   id, slug, name, kind, privacy_mode, created_by_principal_id, created_at
+               ) VALUES (?, 'reasoning-scope-probe', 'Reasoning scope probe',
+                         'shared', 'workspace', ?, '2026-12-17T00:00:00+00:00')""",
+            (other_workspace_id, OWNER_PRINCIPAL_ID),
+        )
+        connection.execute(
+            """INSERT INTO workspace_memberships(
+                   id, workspace_id, principal_id, role, status, created_at
+               ) VALUES (?, ?, ?, 'owner', 'active', '2026-12-17T00:00:00+00:00')""",
+            ("membership:reasoning-scope-probe", other_workspace_id, OWNER_PRINCIPAL_ID),
+        )
+        connection.execute(
+            """INSERT INTO reasoning_runs(id, created_at, payload, workspace_id)
+               VALUES (?, '2026-12-17T00:00:00+00:00', '{}', ?)""",
+            ("run:other-workspace", other_workspace_id),
+        )
+        connection.execute(
+            """INSERT INTO resource_authorship(
+                   resource_type, resource_id, workspace_id, actor_kind, actor_id,
+                   visibility, created_at
+               ) VALUES ('reasoning_runs', ?, ?, 'human', ?, 'workspace',
+                         '2026-12-17T00:00:00+00:00')""",
+            ("run:other-workspace", other_workspace_id, OWNER_PRINCIPAL_ID),
+        )
+
+    assert engine.get("run:other-workspace") is None
+    assert engine.get("missing-run", workspace_id=OWNER_WORKSPACE_ID) is None
