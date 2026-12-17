@@ -164,3 +164,7 @@ The five governance decisions are approved and recorded in `COLLABORATIVE_WORKSP
 
 - Migration 7 adds database-level capability-grant guards: both the recipient and grantor must be active and not deactivated; a capability revocation must be performed by an active, non-deactivated principal.
 - Migration 8 makes the terminal deletion policy explicit at the parent boundary: a principal with a deactivation marker cannot be physically deleted. This avoids relying only on the interaction between an `ON DELETE CASCADE` foreign key and an immutable child-row delete trigger. The marker remains immutable, and reactivation remains unsupported.
+
+
+- Migration 9 guards principal credentials at the database boundary: usable credentials may only be inserted or reactivated while the principal is active and has no terminal deactivation marker. Revocation remains permitted for inactive principals.
+- Password verification and password rotation now independently require an active, non-deactivated owner principal before accepting or changing credentials. This prevents a valid legacy or principal-scoped password hash from being treated as sufficient authentication after lifecycle state changes.
