@@ -354,3 +354,43 @@ def test_claim_graph_fails_closed_without_workspace_and_rejects_foreign_parent_i
         [first["id"]], workspace_id=foreign_workspace
     ) == []
 
+
+
+def test_claim_graph_api_requires_explicit_authenticated_scope(tmp_path):
+    app = create_app(str(tmp_path / "claim-graph-api-scope.sqlite3"))
+    owner = TestClient(app)
+    record = _claim_record(owner, "Owner-scoped claim source")
+    claim_response = _create_claim(owner, record["id"], "Owner-only proposition.")
+    assert claim_response.status_code == 201
+    claim_id = claim_response.json()["id"]
+
+    anonymous = _TestClient(app, client=("127.0.0.1", 50001))
+    requests = [
+        ("GET", "/v1/claims", None),
+        ("GET", f"/v1/claims/{claim_id}", None),
+        ("POST", "/v1/claims", {
+            "knowledge_id": record["id"],
+            "statement": "Anonymous creation must be denied.",
+        }),
+        ("GET", f"/v1/claims/{claim_id}/assessments", None),
+        ("POST", f"/v1/claims/{claim_id}/assessments", {
+            "classification": "hypothesis", "rationale": "Anonymous assessment must be denied.",
+        }),
+        ("GET", "/v1/claim-relations", None),
+        ("POST", "/v1/claim-relations", {
+            "source_claim_id": claim_id, "target_claim_id": claim_id,
+            "relation": "supports", "rationale": "Anonymous relation must be denied.",
+        }),
+    ]
+    for method, path, payload in requests:
+        response = anonymous.request(method, path, json=payload)
+        assert response.status_code == 404, (method, path, response.text)
+        assert response.json()["detail"] == "Request context not found"
+
+    graph = ClaimGraphStore(tmp_path / "claim-graph-api-scope.sqlite3")
+    assert len(graph.list_claims(
+        workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID
+    )) == 1
+    assert graph.list_relations(
+        workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID
+    ) == []
