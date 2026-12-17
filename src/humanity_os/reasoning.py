@@ -767,11 +767,14 @@ class ReasoningEngine:
         )
 
     def get(
-        self, run_id: str, *, workspace_id: str | None = None,
+        self, run_id: str, *, workspace_id: str | None = OWNER_WORKSPACE_ID,
         principal_id: str | None = OWNER_PRINCIPAL_ID,
     ) -> ReasoningRun | None:
+        if workspace_id is None:
+            raise ValueError("Reasoning run reads require an explicit workspace scope")
         sql = """SELECT r.payload FROM reasoning_runs r
                  WHERE r.id = ?
+                   AND r.workspace_id = ?
                    AND EXISTS (
                        SELECT 1 FROM resource_authorship author
                        WHERE author.resource_type = 'reasoning_runs'
@@ -783,10 +786,7 @@ class ReasoningEngine:
                              AND author.actor_id = ?
                          ))
                    )"""
-        params: list[object] = [run_id, principal_id]
-        if workspace_id is not None:
-            sql += " AND r.workspace_id = ?"
-            params.append(workspace_id)
+        params: list[object] = [run_id, workspace_id, principal_id]
         with self._connect() as connection:
             row = connection.execute(sql, params).fetchone()
         return ReasoningRun.model_validate_json(row["payload"]) if row else None
