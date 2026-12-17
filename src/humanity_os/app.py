@@ -1089,6 +1089,7 @@ def create_app(
     ) -> dict[str, list[dict]]:
         return {"items": documents.list(
             limit=limit, workspace_id=request.state.workspace_id or OWNER_WORKSPACE_ID,
+            principal_id=request.state.principal_id or OWNER_PRINCIPAL_ID,
         )}
 
     @app.get("/v1/documents/{document_id}")
@@ -1106,6 +1107,7 @@ def create_app(
         try:
             source = documents.get_source_file(
                 document_id, workspace_id=request.state.workspace_id or OWNER_WORKSPACE_ID,
+                principal_id=request.state.principal_id or OWNER_PRINCIPAL_ID,
             )
         except RuntimeError as exc:
             raise HTTPException(status_code=500, detail="Stored document source failed integrity validation") from exc
@@ -1136,6 +1138,7 @@ def create_app(
                 actor="owner" if request.state.auth_session_token else "system",
                 actor_id=request.state.principal_id if request.state.principal_id else None,
                 actor_kind="human" if request.state.principal_id else "system",
+                principal_id=request.state.principal_id or OWNER_PRINCIPAL_ID,
             )
         except ValueError as exc:
             raise HTTPException(status_code=409, detail=str(exc)) from exc
