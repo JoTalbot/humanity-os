@@ -458,7 +458,9 @@ def create_app(
         buckets = ("owner", ip_bucket)
         retry_after = auth.consume_login_attempts(buckets)
         if retry_after:
-            auth.record_audit_event("login_rate_limited", "owner")
+            auth.record_audit_event(
+                "login_rate_limited", "owner", workspace_id=OWNER_WORKSPACE_ID
+            )
             raise HTTPException(
                 status_code=429,
                 detail="Too many login attempts; try again later",
@@ -466,12 +468,18 @@ def create_app(
             )
 
         if not auth.verify_owner_password(payload.password):
-            auth.record_audit_event("login_failed", ip_bucket)
+            auth.record_audit_event(
+                "login_failed", ip_bucket, workspace_id=OWNER_WORKSPACE_ID
+            )
             raise HTTPException(status_code=401, detail="Invalid credentials")
 
         for bucket in buckets:
             auth.clear_login_failures(bucket)
-        auth.record_audit_event("login_succeeded", "owner")
+        auth.record_audit_event(
+            "login_succeeded", "owner",
+            actor_principal_id=OWNER_PRINCIPAL_ID,
+            workspace_id=OWNER_WORKSPACE_ID,
+        )
         session_token, csrf_token = auth.create_session()
         response.set_cookie(
             SESSION_COOKIE,
@@ -493,7 +501,7 @@ def create_app(
         return {"items": auth.list_audit_events(
             limit=limit,
             before_id=before_id,
-            workspace_id=request.state.workspace_id or OWNER_WORKSPACE_ID,
+            workspace_id=request.state.workspace_id,
         )}
 
     @app.get("/auth/sessions")
@@ -1200,6 +1208,7 @@ def create_app(
         return {"items": agents.store.list_runs(
             limit=limit,
             workspace_id=request.state.workspace_id or OWNER_WORKSPACE_ID,
+            principal_id=request.state.principal_id or OWNER_PRINCIPAL_ID,
         )}
 
     @app.get("/v1/agents/events")
@@ -1212,6 +1221,7 @@ def create_app(
             run_id=run_id,
             limit=limit,
             workspace_id=request.state.workspace_id or OWNER_WORKSPACE_ID,
+            principal_id=request.state.principal_id or OWNER_PRINCIPAL_ID,
         )}
 
     @app.get("/v1/models/capabilities")
@@ -1274,7 +1284,8 @@ def create_app(
     @app.get("/v1/workspace/export")
     def export_workspace(request: Request) -> JSONResponse:
         document = store.export_workspace(
-            workspace_id=request.state.workspace_id or OWNER_WORKSPACE_ID
+            workspace_id=request.state.workspace_id or OWNER_WORKSPACE_ID,
+            principal_id=request.state.principal_id or OWNER_PRINCIPAL_ID,
         )
         return JSONResponse(
             content=document,
