@@ -14,12 +14,15 @@ from humanity_os.store import KnowledgeStore
 
 
 @pytest.fixture(autouse=True)
-def use_in_process_parser_for_document_store_contract_tests(monkeypatch):
+def use_in_process_parser_for_document_store_contract_tests(monkeypatch, tmp_path):
     """Keep persistence tests independent of host bubblewrap availability.
 
     The worker boundary and fail-closed behavior are covered in
     test_document_parser_isolation.py; these tests focus on storage semantics.
     """
+    # Search now requires canonical authorship metadata. Initialize the coordinated
+    # application schema before direct DocumentStore contract tests use this DB.
+    create_app(str(tmp_path / "workspace.sqlite3"))
     from humanity_os import document_parsers, documents
 
     monkeypatch.setattr(
