@@ -950,3 +950,34 @@ def test_document_store_reads_default_to_owner_workspace_and_reject_null(
         store.search("orchid evidence", workspace_id=None)
     with pytest.raises(ValueError, match="explicit workspace scope"):
         store.delete(local["id"], workspace_id=None)
+
+
+
+def test_auth_audit_events_are_workspace_scoped_and_reject_null(
+    tmp_path, monkeypatch
+):
+    app = create_app(str(tmp_path / "audit-read-scope.sqlite3"))
+    store = app.state.auth_store
+    store.record_audit_event("owner_only")
+    store.record_audit_event(
+        "other_workspace_only", workspace_id="workspace:audit-isolated"
+    )
+
+    assert [event["event_type"] for event in store.list_audit_events()] == [
+        "owner_only"
+    ]
+    assert [
+        event["event_type"]
+        for event in store.list_audit_events(
+            workspace_id="workspace:audit-isolated"
+        )
+    ] == ["other_workspace_only"]
+
+    def unexpected_database_access():
+        raise AssertionError("Explicit-null audit reads must not access SQLite")
+
+    monkeypatch.setattr(store, "_connect", unexpected_database_access)
+    with pytest.raises(ValueError, match="explicit workspace scope"):
+        store.list_audit_events(workspace_id=None)
+    with pytest.raises(ValueError, match="explicit workspace scope"):
+        store.record_audit_event("invalid_scope", workspace_id=None)
