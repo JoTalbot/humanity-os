@@ -802,3 +802,41 @@ def test_finish_run_rejects_mismatched_workspace_without_writing_event(tmp_path)
         workspace_id="workspace:actual",
     )
 
+
+
+def test_renew_run_lease_rejects_mismatched_workspace(tmp_path):
+    store = AgentRuntimeStore(tmp_path / "workspace.sqlite3")
+    run_id = store.start_run(
+        "researcher",
+        "documents.search",
+        "a" * 64,
+        workspace_id="workspace:actual",
+        principal_id=None,
+    )
+
+    with pytest.raises(AgentRunLeaseLost, match="lease"):
+        store.renew_run_lease(run_id, workspace_id="workspace:other")
+
+    store.renew_run_lease(run_id, workspace_id="workspace:actual")
+
+
+def test_owned_lease_transaction_rejects_mismatched_workspace(tmp_path):
+    store = AgentRuntimeStore(tmp_path / "workspace.sqlite3")
+    run_id = store.start_run(
+        "curator",
+        "memory.propose",
+        "a" * 64,
+        workspace_id="workspace:actual",
+        principal_id=None,
+    )
+
+    with pytest.raises(AgentRunLeaseLost, match="lease"):
+        with store.owned_lease_transaction(
+            run_id, workspace_id="workspace:other"
+        ):
+            pytest.fail("a mismatched workspace must not acquire the lease")
+
+    with store.owned_lease_transaction(
+        run_id, workspace_id="workspace:actual"
+    ):
+        pass
