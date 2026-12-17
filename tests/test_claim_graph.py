@@ -7,6 +7,7 @@ from humanity_os.app import create_app as _create_app
 from humanity_os.claim_assessments import ClaimAssessmentStore
 from humanity_os.claim_graph import ClaimGraphStore
 from humanity_os.models import ClaimAssessment, ClaimNode, ClaimRelation
+from humanity_os.schema import OWNER_WORKSPACE_ID
 from humanity_os.store import KnowledgeStore
 
 
