@@ -82,15 +82,27 @@ class EvidenceAssessmentStore:
     def list_for_knowledge(
         self, knowledge_id: str, limit: int = 100, *,
         workspace_id: str | None = OWNER_WORKSPACE_ID,
+        principal_id: str | None = OWNER_PRINCIPAL_ID,
     ) -> list[EvidenceAssessment]:
         if workspace_id is None:
             raise ValueError("Evidence assessment reads require an explicit workspace scope")
         if not 1 <= limit <= 100:
             raise ValueError("Assessment limit must be between 1 and 100")
-        sql = """SELECT payload FROM evidence_assessments
-                   WHERE knowledge_id = ? AND workspace_id = ?"""
-        params: list[object] = [knowledge_id, workspace_id]
-        sql += " ORDER BY assessed_at DESC, id DESC LIMIT ?"
+        sql = """SELECT e.payload FROM evidence_assessments e
+                   JOIN knowledge k ON k.id = e.knowledge_id AND k.workspace_id = e.workspace_id
+                   WHERE e.knowledge_id = ? AND e.workspace_id = ?
+                     AND (k.visibility != 'private' OR (
+                         ? IS NOT NULL AND EXISTS (
+                             SELECT 1 FROM resource_authorship author
+                             WHERE author.resource_type = 'knowledge'
+                               AND author.resource_id = k.id
+                               AND author.workspace_id = k.workspace_id
+                               AND author.actor_kind = 'human'
+                               AND author.actor_id = ?
+                         )
+                     ))"""
+        params: list[object] = [knowledge_id, workspace_id, principal_id, principal_id]
+        sql += " ORDER BY e.assessed_at DESC, e.id DESC LIMIT ?"
         params.append(limit)
         with self._connect() as connection:
             rows = connection.execute(sql, params).fetchall()
@@ -105,25 +117,37 @@ class EvidenceAssessmentStore:
     def latest_for_knowledge(
         self, knowledge_id: str, limit: int = 500, *,
         workspace_id: str | None = OWNER_WORKSPACE_ID,
+        principal_id: str | None = OWNER_PRINCIPAL_ID,
     ) -> list[EvidenceAssessment]:
-        """Return the latest assessment event per source/evidence pair."""
+        """Return the latest visible assessment event per source/evidence pair."""
         if workspace_id is None:
             raise ValueError("Evidence assessment reads require an explicit workspace scope")
         if not 1 <= limit <= 500:
             raise ValueError("Assessment limit must be between 1 and 500")
-        scope = " AND workspace_id = ?"
-        params: list[object] = [knowledge_id, workspace_id, limit]
+        scope = """ AND e.workspace_id = ?
+                    AND (k.visibility != 'private' OR (
+                        ? IS NOT NULL AND EXISTS (
+                            SELECT 1 FROM resource_authorship author
+                            WHERE author.resource_type = 'knowledge'
+                              AND author.resource_id = k.id
+                              AND author.workspace_id = k.workspace_id
+                              AND author.actor_kind = 'human'
+                              AND author.actor_id = ?
+                        )
+                    ))"""
+        params: list[object] = [knowledge_id, workspace_id, principal_id, principal_id, limit]
         with self._connect() as connection:
             rows = connection.execute(
                 f"""SELECT payload FROM (
-                       SELECT payload, assessed_at,
+                       SELECT e.payload, e.assessed_at,
                               ROW_NUMBER() OVER (
-                                  PARTITION BY source_id,
-                                      COALESCE(json_extract(payload, '$.evidence_id'), '')
-                                  ORDER BY assessed_at DESC, id DESC
+                                  PARTITION BY e.source_id,
+                                      COALESCE(json_extract(e.payload, '$.evidence_id'), '')
+                                  ORDER BY e.assessed_at DESC, e.id DESC
                               ) AS position
-                       FROM evidence_assessments
-                       WHERE knowledge_id = ?{scope}
+                       FROM evidence_assessments e
+                       JOIN knowledge k ON k.id = e.knowledge_id AND k.workspace_id = e.workspace_id
+                       WHERE e.knowledge_id = ?{scope}
                    ) WHERE position = 1
                    ORDER BY assessed_at DESC LIMIT ?""",
                 params,
