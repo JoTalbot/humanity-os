@@ -464,42 +464,87 @@ class AgentRuntimeStore:
 
     def list_runs(
         self, limit: int = 50, *, now: datetime | None = None,
-        workspace_id: str | None = None,
+        workspace_id: str | None = None, principal_id: str | None = None,
     ) -> list[dict]:
         if not 1 <= limit <= 100:
             raise ValueError("Agent run limit must be between 1 and 100")
+        # A principal identity alone is not a workspace authorization scope.
+        # Fail closed before recovery can mutate operational run state.
+        if principal_id is not None and workspace_id is None:
+            return []
         self.recover_expired_runs(now=now)
-        sql = "SELECT * FROM agent_runs"
+        clauses: list[str] = []
         params: list[object] = []
         if workspace_id is not None:
-            sql += " WHERE workspace_id = ?"
+            clauses.append("agent_runs.workspace_id = ?")
             params.append(workspace_id)
-        sql += " ORDER BY started_at DESC, id DESC LIMIT ?"
-        params.append(limit)
         with self._connect() as connection:
+            if principal_id is not None:
+                authorship_table = connection.execute(
+                    "SELECT 1 FROM sqlite_master WHERE type = 'table' "
+                    "AND name = 'resource_authorship'"
+                ).fetchone()
+                if authorship_table is None:
+                    return []
+                clauses.append(
+                    "EXISTS (SELECT 1 FROM resource_authorship AS authorship "
+                    "WHERE authorship.resource_type = 'agent_runs' "
+                    "AND authorship.resource_id = agent_runs.id "
+                    "AND authorship.workspace_id = agent_runs.workspace_id "
+                    "AND authorship.actor_kind = 'human' "
+                    "AND authorship.actor_id = ?)"
+                )
+                params.append(principal_id)
+            sql = "SELECT * FROM agent_runs"
+            if clauses:
+                sql += " WHERE " + " AND ".join(clauses)
+            sql += " ORDER BY started_at DESC, id DESC LIMIT ?"
+            params.append(limit)
             rows = connection.execute(sql, params).fetchall()
         return [dict(row) for row in rows]
 
     def list_events(
         self, run_id: str | None = None, limit: int = 100, *,
-        workspace_id: str | None = None,
+        workspace_id: str | None = None, principal_id: str | None = None,
     ) -> list[dict]:
         if not 1 <= limit <= 100:
             raise ValueError("Agent event limit must be between 1 and 100")
+        # Never turn a principal-only event query into a cross-workspace feed.
+        if principal_id is not None and workspace_id is None:
+            return []
         clauses: list[str] = []
         params: list[object] = []
         if run_id is not None:
-            clauses.append("run_id = ?")
+            clauses.append("agent_events.run_id = ?")
             params.append(run_id)
         if workspace_id is not None:
-            clauses.append("workspace_id = ?")
+            clauses.append("agent_events.workspace_id = ?")
             params.append(workspace_id)
-        sql = "SELECT * FROM agent_events"
-        if clauses:
-            sql += " WHERE " + " AND ".join(clauses)
-        sql += " ORDER BY occurred_at DESC, id DESC LIMIT ?" if run_id is None else " ORDER BY occurred_at, id LIMIT ?"
-        params.append(limit)
         with self._connect() as connection:
+            if principal_id is not None:
+                authorship_table = connection.execute(
+                    "SELECT 1 FROM sqlite_master WHERE type = 'table' "
+                    "AND name = 'resource_authorship'"
+                ).fetchone()
+                if authorship_table is None:
+                    return []
+                clauses.append(
+                    "EXISTS (SELECT 1 FROM agent_runs "
+                    "JOIN resource_authorship AS authorship "
+                    "ON authorship.resource_type = 'agent_runs' "
+                    "AND authorship.resource_id = agent_runs.id "
+                    "AND authorship.workspace_id = agent_runs.workspace_id "
+                    "WHERE agent_runs.id = agent_events.run_id "
+                    "AND agent_runs.workspace_id = agent_events.workspace_id "
+                    "AND authorship.actor_kind = 'human' "
+                    "AND authorship.actor_id = ?)"
+                )
+                params.append(principal_id)
+            sql = "SELECT agent_events.* FROM agent_events"
+            if clauses:
+                sql += " WHERE " + " AND ".join(clauses)
+            sql += " ORDER BY occurred_at DESC, id DESC LIMIT ?" if run_id is None else " ORDER BY occurred_at, id LIMIT ?"
+            params.append(limit)
             rows = connection.execute(sql, params).fetchall()
         return [dict(row) for row in rows]
 
