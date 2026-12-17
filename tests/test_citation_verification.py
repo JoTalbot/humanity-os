@@ -207,6 +207,13 @@ def test_private_document_source_chunk_and_citation_verification_are_author_scop
         author_source, principal_id="principal:local-owner"
     )
 
+    # An absent principal is not an implicit owner identity. Private source
+    # provenance must remain unavailable when caller identity is missing.
+    assert documents.get_source_chunk(
+        document["id"], chunk_id, principal_id=None
+    ) is None
+    assert not documents.verify_source(author_source, principal_id=None)
+
     author_context = AnswerContextBuilder(documents).build(
         AnswerContextRequest(query="private author source"),
         principal_id=author_id,
@@ -222,3 +229,9 @@ def test_private_document_source_chunk_and_citation_verification_are_author_scop
     )
     assert owner_validation.status == "unverified"
     assert owner_validation.checks[0].reason == "source_mismatch"
+
+    missing_identity_validation = CitationValidator(documents).validate(
+        request, principal_id=None
+    )
+    assert missing_identity_validation.status == "unverified"
+    assert missing_identity_validation.checks[0].reason == "source_mismatch"
