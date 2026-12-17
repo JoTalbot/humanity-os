@@ -816,9 +816,9 @@ def test_agent_run_and_lifecycle_events_preserve_initiating_workspace_provenance
     ]
     assert all(row[1] == "workspace:worker-isolated" for row in event_rows)
     assert event_rows[0][2:] == ("human", "principal:worker-requester")
-    # Terminal events are system-authored, but remain linked to the initiating
-    # run and its selected workspace rather than becoming owner-workspace data.
-    assert event_rows[1][2:] == ("system", None)
+    # Lifecycle events retain the initiating human author so private history
+    # remains visible to its author and hidden from other workspace members.
+    assert event_rows[1][2:] == ("human", "principal:worker-requester")
 
 
 def test_agent_run_and_event_reads_are_workspace_scoped_and_reject_null(
@@ -1014,13 +1014,13 @@ def test_expired_run_recovery_keeps_system_event_in_initiating_workspace(tmp_pat
     # Recovery must preserve the normal workspace-scoped read boundary too.
     assert store.list_runs() == []
     isolated_runs = store.list_runs(
-        workspace_id=workspace_id, now=recovered_at
+        workspace_id=workspace_id, now=recovered_at, principal_id=principal_id
     )
     assert [run["id"] for run in isolated_runs] == [run_id]
     assert isolated_runs[0]["status"] == "failed"
     assert store.list_events(run_id=run_id) == []
     isolated_events = store.list_events(
-        run_id=run_id, workspace_id=workspace_id
+        run_id=run_id, workspace_id=workspace_id, principal_id=principal_id
     )
     assert [event["event_type"] for event in isolated_events] == [
         "tool_invocation_started",
@@ -1051,8 +1051,8 @@ def test_expired_run_recovery_keeps_system_event_in_initiating_workspace(tmp_pat
     assert recovered_event == (
         workspace_id,
         workspace_id,
-        "system",
-        None,
+        "human",
+        principal_id,
         run_id,
         workspace_id,
         "failed",
