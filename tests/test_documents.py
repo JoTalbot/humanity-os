@@ -842,7 +842,7 @@ def test_document_search_and_context_api_respect_private_authorship(tmp_path):
     assert document["id"] not in str(owner_context.json())
 
     author_app = create_app(str(database))
-    author_token, author_csrf = author_app.state.auth_store.create_session(private_author)
+    author_token, _ = author_app.state.auth_store.create_session(private_author)
     author_client = TestClient(author_app, client=("127.0.0.1", 50604))
     author_client.cookies.set("humanity_session", author_token)
     author_headers = {"X-CSRF-Token": author_csrf}
