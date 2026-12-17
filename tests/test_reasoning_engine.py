@@ -8,6 +8,7 @@ from fastapi.testclient import TestClient as _TestClient
 
 from humanity_os.app import create_app as _create_app
 from humanity_os.models import ClaimNode, ClaimRelation
+from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID
 from humanity_os.store import KnowledgeStore
 
 
@@ -665,7 +666,9 @@ def test_concurrent_dependency_insertions_cannot_create_a_cycle(tmp_path):
 
     assert results.count("created") == 1
     assert results.count("Claim dependency relations cannot contain cycles") == 1
-    edges = graph.list_relations(limit=100)
+    edges = graph.list_relations(
+        limit=100, workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID
+    )
     assert len([edge for edge in edges if edge.relation == "depends_on"]) == 1
 
 
