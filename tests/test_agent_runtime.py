@@ -40,10 +40,16 @@ def _client(tmp_path, authenticated=False):
     return app, TestClient(app, client=("127.0.0.1", 50000))
 
 
+_DATABASES_WITH_CANONICAL_SCHEMA = set()
+
+
 def _agent_store(database_path, **kwargs):
     # Direct-store tests must use the same canonical schema migrations as the app.
     # AgentRuntimeStore deliberately fails closed when resource_authorship is absent.
-    create_app(str(database_path), allow_unauthenticated_local=True)
+    database_key = str(database_path)
+    if database_key not in _DATABASES_WITH_CANONICAL_SCHEMA:
+        create_app(database_key, allow_unauthenticated_local=True)
+        _DATABASES_WITH_CANONICAL_SCHEMA.add(database_key)
     return AgentRuntimeStore(database_path, **kwargs)
 
 
