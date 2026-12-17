@@ -4,10 +4,11 @@ import pytest
 from fastapi import Request
 from fastapi.testclient import TestClient
 
-from humanity_os.app import create_app
+from humanity_os.app import V1_ROUTE_CAPABILITIES, create_app
 from humanity_os.models import KnowledgeRecord
 from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID
 from humanity_os.workspaces import (
+    ALL_CAPABILITIES,
     WorkspaceAccessDenied,
     WorkspaceAuthorizer,
     WorkspaceSelectionRequired,
@@ -949,3 +950,35 @@ def test_suspended_principal_cannot_resolve_active_workspace_membership(tmp_path
         WorkspaceAuthorizer(database).resolve_workspace(
             principal_id, OWNER_WORKSPACE_ID
         )
+
+
+
+def test_every_registered_v1_route_method_has_an_explicit_capability(tmp_path):
+    app = create_app(str(tmp_path / "route-registry.sqlite3"))
+    actual = {
+        (method, route.path)
+        for route in app.routes
+        if getattr(route, "path", "").startswith("/v1/")
+        for method in (getattr(route, "methods", None) or set())
+    }
+    assert actual == set(V1_ROUTE_CAPABILITIES)
+    assert set(V1_ROUTE_CAPABILITIES.values()) <= ALL_CAPABILITIES
+
+
+def test_unregistered_v1_route_method_fails_closed_without_side_effect(tmp_path):
+    database = tmp_path / "unknown-route-registry.sqlite3"
+    app = create_app(str(database))
+    effects = []
+
+    def unregistered_write():
+        effects.append("executed")
+        return {"ok": True}
+
+    app.add_api_route("/v1/unregistered-write", unregistered_write, methods=["POST"])
+    client, csrf = _session_client(app, OWNER_PRINCIPAL_ID)
+    response = client.post(
+        "/v1/unregistered-write",
+        headers={"X-CSRF-Token": csrf},
+    )
+    assert response.status_code == 403
+    assert effects == []
