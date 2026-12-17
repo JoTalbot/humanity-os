@@ -787,3 +787,22 @@ def test_agent_run_and_lifecycle_events_preserve_initiating_workspace_provenance
     # Terminal events are system-authored, but remain linked to the initiating
     # run and its selected workspace rather than becoming owner-workspace data.
     assert event_rows[1][2:] == ("system", None)
+
+
+
+def test_start_run_rejects_explicit_null_workspace_before_side_effects(tmp_path, monkeypatch):
+    store = AgentRuntimeStore(tmp_path / "workspace.sqlite3")
+
+    def unexpected_side_effect(*args, **kwargs):
+        raise AssertionError("workspace validation must happen before recovery or SQLite")
+
+    monkeypatch.setattr(store, "recover_expired_runs", unexpected_side_effect)
+    monkeypatch.setattr(store, "_connect", unexpected_side_effect)
+
+    with pytest.raises(ValueError, match="workspace"):
+        store.start_run(
+            "researcher",
+            "documents.search",
+            "a" * 64,
+            workspace_id=None,
+        )
