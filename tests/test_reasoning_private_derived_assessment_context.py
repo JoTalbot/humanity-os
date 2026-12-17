@@ -170,3 +170,30 @@ def test_reasoning_context_keeps_private_derived_assessments_private(tmp_path, v
             workspace_id=OWNER_WORKSPACE_ID,
             principal_id=other_principal,
         ) is None
+
+
+    # Portable export must apply the same private-authorship boundary as
+    # direct retrieval. The author can export the saved private runs, while a
+    # different principal cannot export those serialized copies.
+    private_run_ids = {
+        author_result.id,
+        *(saved_run.id for saved_run in comparison.runs),
+    }
+    author_export = app.state.knowledge_store.export_workspace(
+        workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=OWNER_PRINCIPAL_ID,
+    )
+    other_export = app.state.knowledge_store.export_workspace(
+        workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=other_principal,
+    )
+    author_exported_run_ids = {
+        row["id"] for row in author_export["tables"]["reasoning_runs"]
+    }
+    other_exported_run_ids = {
+        row["id"] for row in other_export["tables"]["reasoning_runs"]
+    }
+
+    assert private_run_ids <= author_exported_run_ids
+    assert private_run_ids.isdisjoint(other_exported_run_ids)
+    assert other_result.id in other_exported_run_ids
