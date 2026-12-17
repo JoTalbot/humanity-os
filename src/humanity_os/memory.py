@@ -234,15 +234,29 @@ class MemoryStore:
         return dict(row)
 
     def get_proposal(
-        self, proposal_id: str, *, workspace_id: str | None = None
+        self, proposal_id: str, *, workspace_id: str | None = None,
+        principal_id: str | None = None,
     ) -> dict | None:
-        sql = "SELECT * FROM memory_proposals WHERE id = ?"
-        params: list[object] = [proposal_id]
-        if workspace_id is not None:
-            sql += " AND workspace_id = ?"
-            params.append(workspace_id)
+        if workspace_id is None or principal_id is None:
+            return None
         with self._connect() as connection:
-            row = connection.execute(sql, params).fetchone()
+            if connection.execute(
+                "SELECT 1 FROM sqlite_master WHERE type='table' AND name='resource_authorship'"
+            ).fetchone() is None:
+                return None
+            row = connection.execute(
+                """SELECT proposal.* FROM memory_proposals AS proposal
+                   WHERE proposal.id = ? AND proposal.workspace_id = ?
+                     AND EXISTS (
+                         SELECT 1 FROM resource_authorship AS authorship
+                         WHERE authorship.resource_type = 'memory_proposals'
+                           AND authorship.resource_id = proposal.id
+                           AND authorship.workspace_id = proposal.workspace_id
+                           AND authorship.visibility = 'personal_private'
+                           AND authorship.actor_id = ?
+                     )""",
+                (proposal_id, workspace_id, principal_id),
+            ).fetchone()
         return dict(row) if row else None
 
     @staticmethod
@@ -405,15 +419,32 @@ class MemoryStore:
         return self.get_proposal(proposal_id, workspace_id=workspace_id)
 
     def get_memory(
-        self, memory_id: str, *, workspace_id: str | None = None
+        self, memory_id: str, *, workspace_id: str | None = None,
+        principal_id: str | None = None,
     ) -> dict | None:
-        sql = "SELECT * FROM memory_items WHERE id = ?"
-        params: list[object] = [memory_id]
-        if workspace_id is not None:
-            sql += " AND workspace_id = ?"
-            params.append(workspace_id)
+        if workspace_id is None or principal_id is None:
+            return None
         with self._connect() as connection:
-            row = connection.execute(sql, params).fetchone()
+            if connection.execute(
+                "SELECT 1 FROM sqlite_master WHERE type='table' AND name='resource_authorship'"
+            ).fetchone() is None:
+                return None
+            row = connection.execute(
+                """SELECT item.* FROM memory_items AS item
+                   JOIN memory_proposals AS proposal
+                     ON proposal.id = item.proposal_id
+                    AND proposal.workspace_id = item.workspace_id
+                   WHERE item.id = ? AND item.workspace_id = ?
+                     AND EXISTS (
+                         SELECT 1 FROM resource_authorship AS authorship
+                         WHERE authorship.resource_type = 'memory_items'
+                           AND authorship.resource_id = item.id
+                           AND authorship.workspace_id = item.workspace_id
+                           AND authorship.visibility = 'personal_private'
+                           AND authorship.actor_id = ?
+                     )""",
+                (memory_id, workspace_id, principal_id),
+            ).fetchone()
         return dict(row) if row else None
 
     def list_memories_page(
