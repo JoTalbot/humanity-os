@@ -369,10 +369,16 @@ class AgentRuntimeStore:
         with self._connect() as connection:
             connection.execute("BEGIN IMMEDIATE")
             candidates = connection.execute(
-                """SELECT id, workspace_id FROM agent_runs
-                   WHERE status = 'running'
-                   AND (lease_expires_at IS NULL OR lease_expires_at <= ?)
-                   ORDER BY started_at, id""",
+                """SELECT runs.id, runs.workspace_id,
+                          authorship.actor_kind, authorship.actor_id
+                   FROM agent_runs AS runs
+                   JOIN resource_authorship AS authorship
+                     ON authorship.resource_type = 'agent_runs'
+                    AND authorship.resource_id = runs.id
+                    AND authorship.workspace_id = runs.workspace_id
+                   WHERE runs.status = 'running'
+                   AND (runs.lease_expires_at IS NULL OR runs.lease_expires_at <= ?)
+                   ORDER BY runs.started_at, runs.id""",
                 (recovered_at,),
             ).fetchall()
             for row in candidates:
@@ -392,6 +398,8 @@ class AgentRuntimeStore:
                     recovered_at,
                     {"status": "failed", "error_code": "interrupted"},
                     workspace_id=row["workspace_id"],
+                    actor_kind=row["actor_kind"],
+                    actor_id=row["actor_id"],
                 )
                 recovered += 1
         return recovered
@@ -438,6 +446,14 @@ class AgentRuntimeStore:
     ) -> None:
         finished_at = self._timestamp(now).isoformat()
         status = "failed" if error_code else "completed"
+        authorship = connection.execute(
+            """SELECT actor_kind, actor_id, workspace_id
+               FROM resource_authorship
+               WHERE resource_type = 'agent_runs' AND resource_id = ?""",
+            (run_id,),
+        ).fetchone()
+        if authorship is None or authorship["workspace_id"] != workspace_id:
+            raise RuntimeError("Agent run authorship is required for lifecycle events")
         cursor = connection.execute(
             """UPDATE agent_runs SET status = ?, finished_at = ?,
                result_digest = ?, error_code = ?
@@ -477,11 +493,14 @@ class AgentRuntimeStore:
             finished_at,
             {"status": status, "error_code": error_code},
             workspace_id=workspace_id,
+            actor_kind=authorship["actor_kind"],
+            actor_id=authorship["actor_id"],
         )
 
     def list_runs(
         self, limit: int = 50, *, now: datetime | None = None,
         workspace_id: str | None = OWNER_WORKSPACE_ID,
+        principal_id: str | None = OWNER_PRINCIPAL_ID,
     ) -> list[dict]:
         if workspace_id is None:
             raise ValueError("Agent run reads require an explicit workspace scope")
@@ -500,15 +519,25 @@ class AgentRuntimeStore:
                     AND authorship.resource_id = runs.id
                     AND authorship.workspace_id = runs.workspace_id
                    WHERE runs.workspace_id = ?
+                     AND (
+                         authorship.visibility != 'personal_private'
+                         OR authorship.actor_kind = 'system'
+                         OR (
+                             ? IS NOT NULL
+                             AND authorship.actor_kind = 'human'
+                             AND authorship.actor_id = ?
+                         )
+                     )
                    ORDER BY runs.started_at DESC, runs.id DESC
                    LIMIT ?""",
-                (workspace_id, limit),
+                (workspace_id, principal_id, principal_id, limit),
             ).fetchall()
         return [dict(row) for row in rows]
 
     def list_events(
         self, run_id: str | None = None, limit: int = 100, *,
         workspace_id: str | None = OWNER_WORKSPACE_ID,
+        principal_id: str | None = OWNER_PRINCIPAL_ID,
     ) -> list[dict]:
         if workspace_id is None:
             raise ValueError("Agent event reads require an explicit workspace scope")
@@ -521,8 +550,28 @@ class AgentRuntimeStore:
                 "events.workspace_id = ?",
                 "event_authorship.workspace_id = events.workspace_id",
                 "run_authorship.workspace_id = runs.workspace_id",
+                """(
+                    event_authorship.visibility != 'personal_private'
+                    OR event_authorship.actor_kind = 'system'
+                    OR (
+                        ? IS NOT NULL
+                        AND event_authorship.actor_kind = 'human'
+                        AND event_authorship.actor_id = ?
+                    )
+                )""",
+                """(
+                    run_authorship.visibility != 'personal_private'
+                    OR run_authorship.actor_kind = 'system'
+                    OR (
+                        ? IS NOT NULL
+                        AND run_authorship.actor_kind = 'human'
+                        AND run_authorship.actor_id = ?
+                    )
+                )""",
             ]
-            params: list[object] = [workspace_id]
+            params: list[object] = [
+                workspace_id, principal_id, principal_id, principal_id, principal_id
+            ]
             if run_id is not None:
                 clauses.append("events.run_id = ?")
                 params.append(run_id)

@@ -797,9 +797,9 @@ def test_agent_run_and_lifecycle_events_preserve_initiating_workspace_provenance
     ]
     assert all(row[1] == "workspace:worker-isolated" for row in event_rows)
     assert event_rows[0][2:] == ("human", "principal:worker-requester")
-    # Terminal events are system-authored, but remain linked to the initiating
-    # run and its selected workspace rather than becoming owner-workspace data.
-    assert event_rows[1][2:] == ("system", None)
+    # Lifecycle events retain the initiating human author so private history
+    # remains visible to its author and hidden from other workspace members.
+    assert event_rows[1][2:] == ("human", "principal:worker-requester")
 
 
 def test_agent_run_and_event_reads_are_workspace_scoped_and_reject_null(
@@ -949,3 +949,114 @@ def test_agent_history_reads_require_matching_run_and_event_authorship(tmp_path)
 
     assert store.list_runs() == []
     assert store.list_events(run_id) == []
+
+
+def test_agent_history_hides_personal_private_runs_from_other_workspace_members(tmp_path):
+    app, _ = _client(tmp_path)
+    store = app.state.agent_runtime.store
+    author_id = "principal:agent-history-author"
+    with sqlite3.connect(tmp_path / "workspace.sqlite3") as connection:
+        connection.execute(
+            """INSERT INTO principals(id, kind, display_name, status, created_at)
+               VALUES (?, 'human', 'Agent history author', 'active', ?)""",
+            (author_id, datetime.now(UTC).isoformat()),
+        )
+    run_id = store.start_run(
+        "researcher", "documents.search", "d" * 64, principal_id=author_id
+    )
+
+    assert store.list_runs(principal_id=author_id)[0]["id"] == run_id
+    assert store.list_events(run_id, principal_id=author_id)
+    # Workspace Owner/Admin privileges must not override personal authorship.
+    assert store.list_runs(principal_id=OWNER_PRINCIPAL_ID) == []
+    assert store.list_events(run_id, principal_id=OWNER_PRINCIPAL_ID) == []
+    assert store.list_runs(principal_id=None) == []
+    assert store.list_events(run_id, principal_id=None) == []
+
+def test_expired_agent_run_without_run_authorship_is_not_recovered(tmp_path):
+    app, _ = _client(tmp_path)
+    store = app.state.agent_runtime.store
+    database = tmp_path / "workspace.sqlite3"
+    started_at = datetime.now(UTC) - timedelta(seconds=120)
+    run_id = store.start_run(
+        "researcher",
+        "documents.search",
+        "e" * 64,
+        now=started_at,
+    )
+
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """DELETE FROM resource_authorship
+               WHERE resource_type = 'agent_runs' AND resource_id = ?""",
+            (run_id,),
+        )
+
+    assert store.recover_expired_runs(now=datetime.now(UTC)) == 0
+
+    with sqlite3.connect(database) as connection:
+        run = connection.execute(
+            "SELECT status, finished_at, error_code FROM agent_runs WHERE id = ?",
+            (run_id,),
+        ).fetchone()
+        event_types = connection.execute(
+            "SELECT event_type FROM agent_events WHERE run_id = ? ORDER BY occurred_at, id",
+            (run_id,),
+        ).fetchall()
+
+    assert run == ("running", None, None)
+    assert event_types == [("tool_invocation_started",)]
+
+def test_expired_agent_run_with_foreign_workspace_authorship_is_not_recovered(
+    tmp_path,
+):
+    app, _ = _client(tmp_path)
+    store = app.state.agent_runtime.store
+    database = tmp_path / "workspace.sqlite3"
+    started_at = datetime.now(UTC) - timedelta(seconds=120)
+    run_id = store.start_run(
+        "researcher",
+        "documents.search",
+        "f" * 64,
+        now=started_at,
+    )
+    foreign_workspace_id = "workspace:foreign-recovery-author"
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO workspaces(
+                   id, slug, name, kind, privacy_mode, created_by_principal_id, created_at
+               ) VALUES (?, 'foreign-recovery-author', 'Foreign recovery author',
+                         'shared', 'workspace', ?, ?)""",
+            (
+                foreign_workspace_id,
+                OWNER_PRINCIPAL_ID,
+                datetime.now(UTC).isoformat(),
+            ),
+        )
+        connection.execute(
+            """DELETE FROM resource_authorship
+               WHERE resource_type = 'agent_runs' AND resource_id = ?""",
+            (run_id,),
+        )
+        connection.execute(
+            """INSERT INTO resource_authorship(
+                   resource_type, resource_id, workspace_id, actor_kind,
+                   actor_id, visibility, created_at
+               ) VALUES ('agent_runs', ?, ?, 'system', NULL, 'workspace', ?)""",
+            (run_id, foreign_workspace_id, started_at.isoformat()),
+        )
+
+    assert store.recover_expired_runs(now=datetime.now(UTC)) == 0
+
+    with sqlite3.connect(database) as connection:
+        run = connection.execute(
+            "SELECT status, finished_at, error_code FROM agent_runs WHERE id = ?",
+            (run_id,),
+        ).fetchone()
+        event_types = connection.execute(
+            "SELECT event_type FROM agent_events WHERE run_id = ? ORDER BY occurred_at, id",
+            (run_id,),
+        ).fetchall()
+
+    assert run == ("running", None, None)
+    assert event_types == [("tool_invocation_started",)]
