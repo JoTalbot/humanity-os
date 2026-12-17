@@ -16,6 +16,7 @@ from humanity_os.store import KnowledgeStore
 
 def test_proposal_is_not_memory_until_explicit_approval(tmp_path):
     database = tmp_path / "workspace.sqlite3"
+    create_app(str(database))
     store = MemoryStore(database)
     proposal = store.create_proposal(
         title="Preferred language",
@@ -40,7 +41,9 @@ def test_proposal_is_not_memory_until_explicit_approval(tmp_path):
 
 
 def test_proposal_rejection_never_creates_memory(tmp_path):
-    store = MemoryStore(tmp_path / "workspace.sqlite3")
+    database = tmp_path / "workspace.sqlite3"
+    create_app(str(database))
+    store = MemoryStore(database)
     proposal = store.create_proposal(
         title="Maybe",
         content="A proposed memory.",
@@ -55,6 +58,7 @@ def test_proposal_rejection_never_creates_memory(tmp_path):
 
 def test_memory_source_must_resolve_to_exact_document_chunk(tmp_path):
     database = tmp_path / "workspace.sqlite3"
+    create_app(str(database))
     documents = DocumentStore(database)
     document = documents.create("source.md", "A source paragraph.")
     chunk = document["chunks"][0]
@@ -90,6 +94,7 @@ def test_memory_source_must_resolve_to_exact_document_chunk(tmp_path):
 
 def test_memory_reads_fail_closed_and_filter_private_authorship(tmp_path):
     database = tmp_path / "memory-scope.sqlite3"
+    create_app(str(database))
     store = MemoryStore(database)
     proposal = store.create_proposal(
         title="Private memory",
@@ -315,6 +320,7 @@ def test_memory_import_rejects_domain_tampering_even_with_recomputed_digest(tmp_
 
 def test_memory_events_are_append_only(tmp_path):
     database = tmp_path / "workspace.sqlite3"
+    create_app(str(database))
     store = MemoryStore(database)
     proposal = store.create_proposal(
         title="Immutable event",
