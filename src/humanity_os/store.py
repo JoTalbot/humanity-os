@@ -873,13 +873,18 @@ class KnowledgeStore:
         return [DecisionRecord.model_validate_json(row["payload"]) for row in rows]
 
 
-    def export_workspace(self, workspace_id: str | None = None) -> dict:
+    def export_workspace(
+        self,
+        workspace_id: str | None = None,
+        principal_id: str | None = None,
+    ) -> dict:
         """Return a versioned portable export of one workspace.
 
         Omitting ``workspace_id`` preserves the legacy owner-only export guard;
         authenticated callers pass their resolved workspace explicitly.
         """
         selected_workspace = workspace_id or OWNER_WORKSPACE_ID
+        selected_principal = principal_id or OWNER_PRINCIPAL_ID
         legacy_owner_only = workspace_id is None
         table_columns = {
             "knowledge": ("id", "visibility", "created_at", "payload"),
@@ -911,6 +916,24 @@ class KnowledgeStore:
                     "SELECT name FROM sqlite_master WHERE type = 'table'"
                 ).fetchall()
             }
+            # A workspace export is an aggregate read. Do not let an Owner/Admin
+            # export another human's personal-private material merely because
+            # they can manage the workspace itself. Until per-resource export
+            # filtering is implemented, reject the whole export fail-closed.
+            if "resource_authorship" in available:
+                foreign_private = connection.execute(
+                    """SELECT 1 FROM resource_authorship
+                       WHERE workspace_id = ?
+                         AND visibility = 'personal_private'
+                         AND NOT (actor_kind = 'human' AND actor_id = ?)
+                       LIMIT 1""",
+                    (selected_workspace, selected_principal),
+                ).fetchone()
+                if foreign_private is not None:
+                    raise PermissionError(
+                        "Workspace export contains personal-private resources "
+                        "authored by another principal"
+                    )
             for table, columns in table_columns.items():
                 if table not in available:
                     exported[table] = []
