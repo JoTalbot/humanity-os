@@ -1038,7 +1038,7 @@ def test_document_chunk_workspace_index_is_created(tmp_path):
 def test_document_search_and_context_api_respect_private_authorship(tmp_path):
     import sqlite3
 
-    from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID
+    from humanity_os.schema import OWNER_WORKSPACE_ID
 
     database = tmp_path / "private-search-api.sqlite3"
     owner_app = create_app(str(database), allow_unauthenticated_local=True)
@@ -1101,7 +1101,7 @@ def test_document_id_routes_enforce_personal_private_authorship(tmp_path):
     import hashlib
     import sqlite3
 
-    from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID
+    from humanity_os.schema import OWNER_WORKSPACE_ID
 
     database = tmp_path / "private-document-routes.sqlite3"
     owner_app = create_app(str(database), allow_unauthenticated_local=True)
