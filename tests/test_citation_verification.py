@@ -174,7 +174,6 @@ def test_malformed_source_markers_are_explicitly_unverified(tmp_path):
     assert result.checks[0].reason == "invalid_format"
 
 
-
 def test_answer_context_and_citations_cannot_cross_workspace_boundaries(tmp_path):
     from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID
 
