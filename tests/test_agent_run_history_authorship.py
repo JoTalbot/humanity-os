@@ -255,3 +255,50 @@ def test_agent_run_recovery_requires_explicit_workspace_scope(tmp_path):
             "SELECT status FROM agent_runs WHERE id = ?", (run_id,)
         ).fetchone()[0]
     assert status == "failed"
+
+
+def test_agent_run_and_event_history_fail_closed_for_unknown_workspace(tmp_path):
+    database = tmp_path / "agent-history-unknown-workspace.sqlite3"
+    app = create_app(str(database))
+    principal_id = "principal:agent-history-unknown-scope"
+    _add_principal(database, principal_id)
+    store = app.state.agent_runtime.store
+    now = datetime.now(UTC)
+    run_id = store.start_run(
+        "researcher", "documents.search", "a" * 64,
+        now=now - timedelta(minutes=10),
+        workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=principal_id,
+    )
+
+    unknown_workspace = "workspace:does-not-exist"
+    assert store.list_runs(
+        workspace_id=unknown_workspace, principal_id=principal_id
+    ) == []
+    assert store.list_events(
+        workspace_id=unknown_workspace, principal_id=principal_id
+    ) == []
+    assert store.list_events(
+        run_id=run_id, workspace_id=unknown_workspace,
+        principal_id=principal_id,
+    ) == []
+
+    # An unknown workspace selection must not recover or otherwise mutate a
+    # known run in the owner's workspace as a side effect of a history read.
+    with sqlite3.connect(database) as connection:
+        status = connection.execute(
+            "SELECT status FROM agent_runs WHERE id = ?", (run_id,)
+        ).fetchone()[0]
+    assert status == "running"
+
+    # The same expired run is recoverable only with its actual, explicitly
+    # selected workspace. Call recovery directly so list_runs' intentional
+    # opportunistic recovery does not consume the expected transition first.
+    assert store.recover_expired_runs(
+        now=now, workspace_id=OWNER_WORKSPACE_ID
+    ) == 1
+    with sqlite3.connect(database) as connection:
+        status = connection.execute(
+            "SELECT status FROM agent_runs WHERE id = ?", (run_id,)
+        ).fetchone()[0]
+    assert status == "failed"
