@@ -131,9 +131,18 @@ class EvidenceAssessmentStore:
                            AND authorship.actor_kind = 'human'
                            AND authorship.actor_id = ?
                      ))
+                     AND EXISTS (
+                         SELECT 1 FROM resource_authorship AS derived_authorship
+                         WHERE derived_authorship.resource_type = 'evidence_assessments'
+                           AND derived_authorship.resource_id = assessment.id
+                           AND derived_authorship.workspace_id = assessment.workspace_id
+                           AND (derived_authorship.visibility != 'personal_private' OR
+                               (derived_authorship.actor_kind = 'human'
+                                AND derived_authorship.actor_id = ?))
+                     )
                    ORDER BY assessment.assessed_at DESC, assessment.id DESC
                    LIMIT ?""",
-                (knowledge_id, workspace_id, principal_id, limit),
+                (knowledge_id, workspace_id, principal_id, principal_id, limit),
             ).fetchall()
         return [EvidenceAssessment.model_validate_json(row["payload"]) for row in rows]
 
@@ -182,8 +191,17 @@ class EvidenceAssessmentStore:
                                AND authorship.actor_kind = 'human'
                                AND authorship.actor_id = ?
                          ))
+                         AND EXISTS (
+                             SELECT 1 FROM resource_authorship AS derived_authorship
+                             WHERE derived_authorship.resource_type = 'evidence_assessments'
+                               AND derived_authorship.resource_id = assessment.id
+                               AND derived_authorship.workspace_id = assessment.workspace_id
+                               AND (derived_authorship.visibility != 'personal_private' OR
+                                   (derived_authorship.actor_kind = 'human'
+                                    AND derived_authorship.actor_id = ?))
+                         )
                    ) WHERE position = 1
                    ORDER BY assessed_at DESC LIMIT ?""",
-                (knowledge_id, workspace_id, principal_id, limit),
+                (knowledge_id, workspace_id, principal_id, principal_id, limit),
             ).fetchall()
         return [EvidenceAssessment.model_validate_json(row["payload"]) for row in rows]
