@@ -684,7 +684,7 @@ def test_document_delete_requires_explicit_memory_source_detachment_and_exports_
 def test_document_search_and_context_api_respect_private_authorship(tmp_path):
     import sqlite3
 
-    from humanity_os.schema import OWNER_WORKSPACE_ID
+    from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID
 
     database = tmp_path / "private-search-api.sqlite3"
     owner_app = create_app(str(database), allow_unauthenticated_local=True)
@@ -711,11 +711,37 @@ def test_document_search_and_context_api_respect_private_authorship(tmp_path):
         workspace_id=OWNER_WORKSPACE_ID,
         actor_id=private_author,
     )
-
+    store = owner_app.state.document_store
     payload = {"query": "cobalt private retrieval evidence"}
+
+    # Store-level retrieval must enforce authorship even for the workspace owner.
+    assert store.get(
+        document["id"], workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=OWNER_PRINCIPAL_ID,
+    ) is None
+    assert store.get(
+        document["id"], workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=private_author,
+    ) is not None
+    assert store.search(
+        payload["query"], workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=OWNER_PRINCIPAL_ID,
+    ) == []
+    assert [item["document_id"] for item in store.search(
+        payload["query"], workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=private_author,
+    )] == [document["id"]]
+    assert store.prepare_context(
+        payload["query"], workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=OWNER_PRINCIPAL_ID,
+    )["passages"] == []
+    assert [item["document_id"] for item in store.prepare_context(
+        payload["query"], workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=private_author,
+    )["passages"]] == [document["id"]]
+
     owner_search = owner_client.post("/v1/documents/search", json=payload)
     owner_context = owner_client.post("/v1/documents/context", json=payload)
-
     assert owner_search.status_code == 200
     assert owner_search.json()["items"] == []
     assert owner_context.status_code == 200
@@ -724,18 +750,18 @@ def test_document_search_and_context_api_respect_private_authorship(tmp_path):
     assert document["id"] not in str(owner_context.json())
 
     author_app = create_app(str(database))
-    author_token, _ = author_app.state.auth_store.create_session(private_author)
+    author_token, author_csrf = author_app.state.auth_store.create_session(private_author)
     author_client = TestClient(author_app, client=("127.0.0.1", 50604))
     author_client.cookies.set("humanity_session", author_token)
+    author_headers = {"X-CSRF-Token": author_csrf}
+    author_search = author_client.post(
+        "/v1/documents/search", json=payload, headers=author_headers
+    )
+    author_context = author_client.post(
+        "/v1/documents/context", json=payload, headers=author_headers
+    )
 
-    author_search = author_client.post("/v1/documents/search", json=payload)
-    author_context = author_client.post("/v1/documents/context", json=payload)
-
-    assert author_search.status_code == 200
-    assert [item["document_id"] for item in author_search.json()["items"]] == [
-        document["id"]
-    ]
-    assert author_context.status_code == 200
-    assert [item["document_id"] for item in author_context.json()["passages"]] == [
-        document["id"]
-    ]
+    # Store authorization is implemented, but non-owner API access remains
+    # fail-closed until the full workspace acceptance matrix is approved.
+    assert author_search.status_code == 403
+    assert author_context.status_code == 403
