@@ -957,6 +957,25 @@ def test_auth_audit_events_are_workspace_scoped_and_reject_null(
 ):
     app = create_app(str(tmp_path / "audit-read-scope.sqlite3"))
     store = app.state.auth_store
+    with sqlite3.connect(store.database_path) as connection:
+        connection.execute(
+            """INSERT INTO workspaces(
+                   id, slug, name, kind, privacy_mode, created_by_principal_id, created_at
+               ) VALUES (
+                   'workspace:audit-isolated', 'audit-isolated', 'Audit isolated',
+                   'personal', 'private', ?, '2026-12-06T00:00:00+00:00'
+               )""",
+            (OWNER_PRINCIPAL_ID,),
+        )
+        connection.execute(
+            """INSERT INTO workspace_memberships(
+                   id, workspace_id, principal_id, role, status, created_at
+               ) VALUES (
+                   'membership:audit-isolated', 'workspace:audit-isolated', ?,
+                   'owner', 'active', '2026-12-06T00:00:00+00:00'
+               )""",
+            (OWNER_PRINCIPAL_ID,),
+        )
     store.record_audit_event("owner_only")
     store.record_audit_event(
         "other_workspace_only", workspace_id="workspace:audit-isolated"
