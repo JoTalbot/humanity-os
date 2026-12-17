@@ -815,7 +815,6 @@ def test_knowledge_read_methods_default_to_owner_workspace_not_all_workspaces(tm
     assert [record.id for record in store.list()] == [owner_record.id]
 
 
-
 def test_portable_import_resets_document_and_memory_authorship(tmp_path):
     from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID
 
