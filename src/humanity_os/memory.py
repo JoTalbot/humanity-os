@@ -275,8 +275,13 @@ class MemoryStore:
                          WHERE authorship.resource_type = 'memory_proposals'
                            AND authorship.resource_id = proposal.id
                            AND authorship.workspace_id = proposal.workspace_id
-                           AND authorship.visibility = 'personal_private'
-                           AND (authorship.actor_id = ? OR (authorship.actor_kind = 'system' AND ? = ?))
+                           AND (
+                               authorship.visibility = 'workspace'
+                               OR (
+                                   authorship.visibility = 'personal_private'
+                                   AND (authorship.actor_id = ? OR (authorship.actor_kind = 'system' AND ? = ?))
+                               )
+                           )
                      )""",
                 (proposal_id, workspace_id, principal_id, principal_id, OWNER_PRINCIPAL_ID),
             ).fetchone()
@@ -321,8 +326,13 @@ class MemoryStore:
                     WHERE authorship.resource_type = 'memory_proposals'
                       AND authorship.resource_id = proposal.id
                       AND authorship.workspace_id = proposal.workspace_id
-                      AND authorship.visibility = 'personal_private'
-                      AND (authorship.actor_id = ? OR (authorship.actor_kind = 'system' AND ? = ?))
+                      AND (
+                          authorship.visibility = 'workspace'
+                          OR (
+                              authorship.visibility = 'personal_private'
+                              AND (authorship.actor_id = ? OR (authorship.actor_kind = 'system' AND ? = ?))
+                          )
+                      )
                 )""",
             ]
             params: list[object] = [workspace_id, principal_id, principal_id, OWNER_PRINCIPAL_ID]
@@ -347,8 +357,13 @@ class MemoryStore:
                          WHERE authorship.resource_type = 'memory_proposals'
                            AND authorship.resource_id = proposal.id
                            AND authorship.workspace_id = proposal.workspace_id
-                           AND authorship.visibility = 'personal_private'
-                           AND (authorship.actor_id = ? OR (authorship.actor_kind = 'system' AND ? = ?))
+                           AND (
+                               authorship.visibility = 'workspace'
+                               OR (
+                                   authorship.visibility = 'personal_private'
+                                   AND (authorship.actor_id = ? OR (authorship.actor_kind = 'system' AND ? = ?))
+                               )
+                           )
                      )""",
                 (workspace_id, principal_id, principal_id, OWNER_PRINCIPAL_ID),
             ).fetchone()[0]
@@ -500,8 +515,13 @@ class MemoryStore:
                          WHERE authorship.resource_type = 'memory_items'
                            AND authorship.resource_id = item.id
                            AND authorship.workspace_id = item.workspace_id
-                           AND authorship.visibility = 'personal_private'
-                           AND (authorship.actor_id = ? OR (authorship.actor_kind = 'system' AND ? = ?))
+                           AND (
+                               authorship.visibility = 'workspace'
+                               OR (
+                                   authorship.visibility = 'personal_private'
+                                   AND (authorship.actor_id = ? OR (authorship.actor_kind = 'system' AND ? = ?))
+                               )
+                           )
                      )""",
                 (memory_id, workspace_id, principal_id, principal_id, OWNER_PRINCIPAL_ID),
             ).fetchone()
@@ -527,8 +547,13 @@ class MemoryStore:
                     WHERE authorship.resource_type = 'memory_items'
                       AND authorship.resource_id = item.id
                       AND authorship.workspace_id = item.workspace_id
-                      AND authorship.visibility = 'personal_private'
-                      AND (authorship.actor_id = ? OR (authorship.actor_kind = 'system' AND ? = ?))
+                      AND (
+                          authorship.visibility = 'workspace'
+                          OR (
+                              authorship.visibility = 'personal_private'
+                              AND (authorship.actor_id = ? OR (authorship.actor_kind = 'system' AND ? = ?))
+                          )
+                      )
                 )""",
                 """EXISTS (
                     SELECT 1 FROM memory_proposals AS proposal
@@ -636,8 +661,13 @@ class MemoryStore:
                     WHERE authorship.resource_type = 'memory_events'
                       AND authorship.resource_id = event.id
                       AND authorship.workspace_id = event.workspace_id
-                      AND authorship.visibility = 'personal_private'
-                      AND (authorship.actor_id = ? OR (authorship.actor_kind = 'system' AND ? = ?))
+                      AND (
+                          authorship.visibility = 'workspace'
+                          OR (
+                              authorship.visibility = 'personal_private'
+                              AND (authorship.actor_id = ? OR (authorship.actor_kind = 'system' AND ? = ?))
+                          )
+                      )
                 )""",
                 """(
                     (event.proposal_id IS NOT NULL AND EXISTS (
