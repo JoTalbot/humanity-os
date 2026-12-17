@@ -489,7 +489,8 @@ class KnowledgeStore:
     ) -> KnowledgeRecord | None:
 
         if workspace_id is None:
-            raise ValueError("get requires an explicit workspace scope")        with self._connect() as connection:
+            raise ValueError("get requires an explicit workspace scope")
+        with self._connect() as connection:
             clauses = ["id = ?"]
             params: list[object] = [record_id]
             if workspace_id is not None:
@@ -516,7 +517,8 @@ class KnowledgeStore:
     ) -> list[KnowledgeRecord]:
 
         if workspace_id is None:
-            raise ValueError("list requires an explicit workspace scope")        sql = "SELECT payload FROM knowledge"
+            raise ValueError("list requires an explicit workspace scope")
+        sql = "SELECT payload FROM knowledge"
         clauses: list[str] = []
         params: list[object] = []
         with self._connect() as connection:
@@ -646,7 +648,8 @@ class KnowledgeStore:
     ) -> list[KnowledgeRevision]:
 
         if workspace_id is None:
-            raise ValueError("list_revisions requires an explicit workspace scope")        if not 1 <= limit <= 100:
+            raise ValueError("list_revisions requires an explicit workspace scope")
+        if not 1 <= limit <= 100:
             raise ValueError("Revision limit must be between 1 and 100")
         sql = """SELECT r.payload FROM knowledge_revisions r
                   LEFT JOIN knowledge k ON k.id = r.record_id
@@ -784,7 +787,8 @@ class KnowledgeStore:
     ) -> KnowledgeConflict | None:
 
         if workspace_id is None:
-            raise ValueError("get_conflict requires an explicit workspace scope")        sql = "SELECT payload FROM knowledge_conflicts WHERE id = ?"
+            raise ValueError("get_conflict requires an explicit workspace scope")
+        sql = "SELECT payload FROM knowledge_conflicts WHERE id = ?"
         params: list[object] = [conflict_id]
         if workspace_id is not None:
             sql += " AND workspace_id = ?"
@@ -799,7 +803,8 @@ class KnowledgeStore:
     ) -> list[KnowledgeConflict]:
 
         if workspace_id is None:
-            raise ValueError("list_conflicts requires an explicit workspace scope")        if not 1 <= limit <= 100:
+            raise ValueError("list_conflicts requires an explicit workspace scope")
+        if not 1 <= limit <= 100:
             raise ValueError("Conflict limit must be between 1 and 100")
         clauses: list[str] = []
         params: list[object] = []
@@ -871,7 +876,8 @@ class KnowledgeStore:
     ) -> DecisionRecord | None:
 
         if workspace_id is None:
-            raise ValueError("get_decision requires an explicit workspace scope")        sql = "SELECT payload FROM decisions WHERE id = ?"
+            raise ValueError("get_decision requires an explicit workspace scope")
+        sql = "SELECT payload FROM decisions WHERE id = ?"
         params: list[object] = [decision_id]
         if workspace_id is not None:
             sql += " AND workspace_id = ?"
@@ -885,7 +891,8 @@ class KnowledgeStore:
     ) -> list[DecisionRecord]:
 
         if workspace_id is None:
-            raise ValueError("list_decisions requires an explicit workspace scope")        if not 1 <= limit <= 100:
+            raise ValueError("list_decisions requires an explicit workspace scope")
+        if not 1 <= limit <= 100:
             raise ValueError("Decision limit must be between 1 and 100")
         sql = "SELECT payload FROM decisions"
         params: list[object] = []
