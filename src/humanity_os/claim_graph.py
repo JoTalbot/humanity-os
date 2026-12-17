@@ -115,16 +115,19 @@ class ClaimGraphStore:
             if has_authorship:
                 clauses.append("""EXISTS (
                     SELECT 1 FROM knowledge k
+                    JOIN resource_authorship ka
+                      ON ka.resource_type = 'knowledge'
+                     AND ka.resource_id = k.id
+                     AND ka.workspace_id = k.workspace_id
                     WHERE k.id = c.knowledge_id AND k.workspace_id = c.workspace_id
-                      AND (k.visibility != 'private' OR (
-                          ? IS NOT NULL AND EXISTS (
-                              SELECT 1 FROM resource_authorship a
-                              WHERE a.resource_type = 'knowledge'
-                                AND a.resource_id = k.id
-                                AND a.actor_kind = 'human'
-                                AND a.actor_id = ?
+                      AND (
+                          (k.visibility != 'private' AND ka.visibility != 'personal_private')
+                          OR (
+                              ? IS NOT NULL
+                              AND ka.actor_kind = 'human'
+                              AND ka.actor_id = ?
                           )
-                      ))
+                      )
                 )""")
                 params.extend((principal_id, principal_id))
             row = connection.execute(
@@ -159,16 +162,19 @@ class ClaimGraphStore:
             if has_authorship:
                 clauses.append("""EXISTS (
                     SELECT 1 FROM knowledge k
+                    JOIN resource_authorship ka
+                      ON ka.resource_type = 'knowledge'
+                     AND ka.resource_id = k.id
+                     AND ka.workspace_id = k.workspace_id
                     WHERE k.id = c.knowledge_id AND k.workspace_id = c.workspace_id
-                      AND (k.visibility != 'private' OR (
-                          ? IS NOT NULL AND EXISTS (
-                              SELECT 1 FROM resource_authorship a
-                              WHERE a.resource_type = 'knowledge'
-                                AND a.resource_id = k.id
-                                AND a.actor_kind = 'human'
-                                AND a.actor_id = ?
+                      AND (
+                          (k.visibility != 'private' AND ka.visibility != 'personal_private')
+                          OR (
+                              ? IS NOT NULL
+                              AND ka.actor_kind = 'human'
+                              AND ka.actor_id = ?
                           )
-                      ))
+                      )
                 )""")
                 params.extend((principal_id, principal_id))
             if clauses:
@@ -265,16 +271,19 @@ class ClaimGraphStore:
             if has_authorship:
                 visibility = """EXISTS (
                     SELECT 1 FROM knowledge k
+                    JOIN resource_authorship ka
+                      ON ka.resource_type = 'knowledge'
+                     AND ka.resource_id = k.id
+                     AND ka.workspace_id = k.workspace_id
                     WHERE k.id = c.knowledge_id AND k.workspace_id = c.workspace_id
-                      AND (k.visibility != 'private' OR (
-                          ? IS NOT NULL AND EXISTS (
-                              SELECT 1 FROM resource_authorship a
-                              WHERE a.resource_type = 'knowledge'
-                                AND a.resource_id = k.id
-                                AND a.actor_kind = 'human'
-                                AND a.actor_id = ?
+                      AND (
+                          (k.visibility != 'private' AND ka.visibility != 'personal_private')
+                          OR (
+                              ? IS NOT NULL
+                              AND ka.actor_kind = 'human'
+                              AND ka.actor_id = ?
                           )
-                      ))
+                      )
                 )"""
                 clauses.extend((
                     visibility.replace("c.", "source."),
