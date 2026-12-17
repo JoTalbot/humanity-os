@@ -523,7 +523,7 @@ class AgentRuntimeStore:
         if not 1 <= limit <= 100:
             raise ValueError("Agent event limit must be between 1 and 100")
         # Event history is workspace-owned. A run ID is not an authorization
-        # boundary, so missing workspace scope must fail closed.
+        # boundary, so missing workspace scope must fail closed before querying.
         if workspace_id is None:
             return []
         clauses: list[str] = []
