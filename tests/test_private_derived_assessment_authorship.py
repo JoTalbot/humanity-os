@@ -61,7 +61,7 @@ def _private_source_database(tmp_path):
 
 
 def test_claim_assessment_creation_preserves_private_parent_authorship(tmp_path):
-    app, record, claim, other_principal = _private_source_database(tmp_path)
+    app, _record, claim, other_principal = _private_source_database(tmp_path)
     store = app.state.claim_assessment_store
 
     assessment = ClaimAssessment(
