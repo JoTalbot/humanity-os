@@ -607,6 +607,92 @@ def test_rejecting_private_proposal_preserves_authorship_and_hides_payload(tmp_p
         principal_id=private_author,
     ) == []
 
+
+def test_private_approved_memory_remains_author_only_across_reads_and_events(tmp_path):
+    database = tmp_path / "private-approved-memory.sqlite3"
+    create_app(str(database))
+    author = "principal:private-approved-memory-author"
+    other_member = "principal:private-approved-memory-reader"
+    with sqlite3.connect(database) as connection:
+        for principal_id, display_name in (
+            (author, "Private memory author"),
+            (other_member, "Other workspace member"),
+        ):
+            connection.execute(
+                """INSERT INTO principals(id, kind, display_name, status, created_at)
+                   VALUES (?, 'human', ?, 'active', ?)""",
+                (principal_id, display_name, "2026-12-17T00:00:00+00:00"),
+            )
+            connection.execute(
+                """INSERT INTO workspace_memberships(
+                       id, workspace_id, principal_id, role, status, created_at
+                   ) VALUES (?, ?, ?, 'editor', 'active', ?)""",
+                (
+                    f"membership:{principal_id}",
+                    OWNER_WORKSPACE_ID,
+                    principal_id,
+                    "2026-12-17T00:00:00+00:00",
+                ),
+            )
+
+    store = MemoryStore(database)
+    proposal = store.create_proposal(
+        title="Private approved memory",
+        content="Only the author should read this durable memory.",
+        rationale="Regression for private memory read isolation.",
+        actor="workspace-member",
+        workspace_id=OWNER_WORKSPACE_ID,
+        actor_id=author,
+        actor_kind="human",
+    )
+    memory = store.approve(
+        proposal["id"],
+        workspace_id=OWNER_WORKSPACE_ID,
+        actor_id=author,
+    )
+
+    assert store.get_proposal(
+        proposal["id"], workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=other_member,
+    ) is None
+    assert store.list_proposals(
+        workspace_id=OWNER_WORKSPACE_ID, principal_id=other_member,
+    ) == []
+    assert store.get_memory(
+        memory["id"], workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=other_member,
+    ) is None
+    assert store.list_memories(
+        workspace_id=OWNER_WORKSPACE_ID, principal_id=other_member,
+    ) == []
+    assert store.list_events(
+        proposal_id=proposal["id"], workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=other_member,
+    ) == []
+    assert store.list_events(
+        memory_id=memory["id"], workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=other_member,
+    ) == []
+
+    assert store.get_proposal(
+        proposal["id"], workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=author,
+    )["content"] == proposal["content"]
+    assert store.get_memory(
+        memory["id"], workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=author,
+    )["content"] == memory["content"]
+    assert len(store.list_proposals(
+        workspace_id=OWNER_WORKSPACE_ID, principal_id=author,
+    )) == 1
+    assert len(store.list_memories(
+        workspace_id=OWNER_WORKSPACE_ID, principal_id=author,
+    )) == 1
+    assert len(store.list_events(
+        proposal_id=proposal["id"], workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=author,
+    )) == 2
+
 def test_memory_sources_and_lifecycle_events_cannot_cross_workspace_parents(tmp_path):
     database = tmp_path / "memory-foreign-source-boundary.sqlite3"
     create_app(str(database))
