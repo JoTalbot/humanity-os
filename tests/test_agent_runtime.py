@@ -745,15 +745,16 @@ def test_agent_run_and_lifecycle_events_preserve_initiating_workspace_provenance
             (now,),
         )
 
-    runtime = app.state.agent_runtime.store
-    run_id = runtime.start_run(
+    runtime = app.state.agent_runtime
+    runtime.documents.search = lambda query, limit=10, **kwargs: []
+    result = runtime.invoke(
         "researcher",
         "documents.search",
-        "a" * 64,
+        {"query": "workspace"},
         workspace_id="workspace:worker-isolated",
         principal_id="principal:worker-requester",
     )
-    runtime.finish_run(run_id, result_digest="b" * 64)
+    run_id = result["run_id"]
 
     with sqlite3.connect(database) as connection:
         run_author = connection.execute(
