@@ -962,3 +962,21 @@ def test_workspace_export_filters_private_document_memory_and_agent_resource_tre
     assert not any(
         row["knowledge_id"] == private_record.id for row in exported["evidence_assessments"]
     )
+
+
+def test_workspace_export_requires_principal_when_workspace_is_explicit(tmp_path):
+    database = tmp_path / "scoped-export-principal.sqlite3"
+    app = create_app(str(database), allow_unauthenticated_local=True)
+    client = TestClient(app, client=("127.0.0.1", 50000))
+    assert client.post(
+        "/v1/knowledge",
+        json={"kind": "observation", "title": "Private", "content": "Owner only"},
+    ).status_code == 201
+
+    with pytest.raises(ValueError, match="explicit principal"):
+        KnowledgeStore(database).export_workspace("workspace:local-owner")
+
+    # The supported API path supplies both scope dimensions and still exports.
+    response = client.get("/v1/workspace/export")
+    assert response.status_code == 200
+    assert len(response.json()["tables"]["knowledge"]) == 1
