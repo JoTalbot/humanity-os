@@ -407,7 +407,8 @@ class DocumentStore:
                 exists_clauses.append("d.workspace_id = ?")
                 exists_params.append(workspace_id)
             self._append_private_author_scope(
-                connection, exists_clauses, exists_params, principal_id=principal_id
+                connection, exists_clauses, exists_params,
+                workspace_id=workspace_id, principal_id=principal_id
             )
             exists = connection.execute(
                 "SELECT d.workspace_id FROM documents AS d WHERE "
@@ -503,7 +504,7 @@ class DocumentStore:
             raise ValueError("Passage limit must be between 1 and 10")
         if not 512 <= max_context_chars <= 16_000:
             raise ValueError("Context character limit must be between 512 and 16,000")
-        candidates = self.search(query, limit=50, workspace_id=workspace_id, workspace_id=workspace_id, principal_id=principal_id)
+        candidates = self.search(query, limit=50, workspace_id=workspace_id, principal_id=principal_id)
         passages: list[dict] = []
         context_parts: list[str] = []
         context_length = 0
