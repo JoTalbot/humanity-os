@@ -7,7 +7,10 @@ import pytest
 from fastapi.testclient import TestClient as _TestClient
 
 from humanity_os.app import create_app as _create_app
-from humanity_os.models import ClaimNode, ClaimRelation
+from humanity_os.claim_graph import ClaimGraphStore
+from humanity_os.models import ClaimNode, ClaimRelation, KnowledgeRecord
+from humanity_os.reasoning import ReasoningQuery
+from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID
 from humanity_os.store import KnowledgeStore
 
 
@@ -700,3 +703,40 @@ def test_reasoning_omits_incoming_directed_relations_without_their_source_claim(
         and edge["target_claim_id"] in included_claim_ids
         for edge in body["relations"]
     )
+
+
+
+def test_anonymous_local_caller_cannot_read_owner_private_reasoning_run(tmp_path):
+    application = create_app(str(tmp_path / "anonymous-private-reasoning.sqlite3"))
+    client = TestClient(application)
+    record = KnowledgeRecord(
+        kind="claim",
+        title="Owner private reasoning source",
+        content="Private source material for an owner-only reasoning run.",
+        visibility="private",
+    )
+    application.state.knowledge_store.create(
+        record, workspace_id=OWNER_WORKSPACE_ID, actor_id=OWNER_PRINCIPAL_ID
+    )
+    claim = ClaimNode(
+        knowledge_id=record.id,
+        statement="Owner-only private proposition",
+        actor="owner",
+    )
+    ClaimGraphStore(application.state.knowledge_store.database_path).create_claim(
+        claim, workspace_id=OWNER_WORKSPACE_ID, actor_id=OWNER_PRINCIPAL_ID
+    )
+    run = application.state.reasoning_engine.run(
+        ReasoningQuery(
+            query="Retrieve private owner reasoning",
+            root_claim_id=claim.id,
+            max_depth=0,
+        ),
+        actor="owner",
+        workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=OWNER_PRINCIPAL_ID,
+    )
+
+    response = client.get(f"/v1/reasoning/runs/{run.id}")
+
+    assert response.status_code == 404
