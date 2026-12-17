@@ -95,7 +95,7 @@ class ClaimGraphStore:
 
     def get_claim(
         self, claim_id: str, *, workspace_id: str | None = OWNER_WORKSPACE_ID,
-        principal_id: str | None = None,
+        principal_id: str | None = OWNER_PRINCIPAL_ID,
     ) -> ClaimNode | None:
         if workspace_id is None:
             raise ValueError("Claim reads require an explicit workspace scope")
@@ -131,7 +131,7 @@ class ClaimGraphStore:
     def list_claims(
         self, knowledge_id: str | None = None, limit: int = 100, *,
         workspace_id: str | None = OWNER_WORKSPACE_ID,
-        principal_id: str | None = None,
+        principal_id: str | None = OWNER_PRINCIPAL_ID,
     ) -> list[ClaimNode]:
         if workspace_id is None:
             raise ValueError("Claim reads require an explicit workspace scope")
@@ -233,7 +233,7 @@ class ClaimGraphStore:
     def list_relations(
         self, claim_id: str | None = None, limit: int = 100, *,
         workspace_id: str | None = OWNER_WORKSPACE_ID,
-        principal_id: str | None = None,
+        principal_id: str | None = OWNER_PRINCIPAL_ID,
     ) -> list[ClaimRelation]:
         if workspace_id is None:
             raise ValueError("Claim relation reads require an explicit workspace scope")
