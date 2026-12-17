@@ -62,7 +62,6 @@ def test_reasoning_run_get_defaults_to_owner_workspace_and_excludes_other_worksp
     assert engine.get("missing-run", workspace_id=OWNER_WORKSPACE_ID) is None
 
 
-
 def test_reasoning_run_rejects_explicit_null_workspace_before_graph_access(
     tmp_path, monkeypatch
 ):
