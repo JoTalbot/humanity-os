@@ -18,7 +18,7 @@ class TestClient(_TestClient):
     def __init__(self, app, *, authenticated=True, **kwargs):
         kwargs.setdefault("client", ("127.0.0.1", 50000))
         super().__init__(app, **kwargs)
-        if authenticated and not app.state.authentication_enabled:
+        if authenticated:
             token, csrf = app.state.auth_store.create_session(OWNER_PRINCIPAL_ID)
             self.cookies.set("humanity_session", token)
             self.headers.update({
@@ -226,6 +226,7 @@ def test_context_packet_supports_unicode_and_empty_results(tmp_path):
 def test_document_context_api_requires_auth_and_never_calls_a_model(tmp_path):
     strict = TestClient(
         create_app(str(tmp_path / "strict.sqlite3")),
+        authenticated=False,
         client=("127.0.0.1", 50000),
     )
     payload = {"query": "source context", "passage_limit": 2, "max_context_chars": 512}
@@ -492,6 +493,7 @@ def test_binary_docx_upload_retains_original_and_round_trips_workspace(tmp_path)
 def test_binary_document_endpoint_requires_auth_and_checks_content_type(tmp_path):
     strict = TestClient(
         create_app(str(tmp_path / "strict-binary.sqlite3")),
+        authenticated=False,
         client=("127.0.0.1", 50000),
     )
     assert strict.post(
