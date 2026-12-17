@@ -775,8 +775,11 @@ def test_document_delete_requires_explicit_memory_source_detachment_and_exports_
     export_path.write_text(json.dumps(exported, ensure_ascii=False), encoding="utf-8")
     target = tmp_path / "imported.sqlite3"
     KnowledgeStore(target).import_workspace(export_path, tmp_path / "pre-import.sqlite3")
-    imported_app = create_app(str(target), allow_unauthenticated_local=True)
+    imported_app = create_app(str(target))
     imported_client = TestClient(imported_app, client=("127.0.0.1", 50000))
+    token, csrf = imported_app.state.auth_store.create_session(OWNER_PRINCIPAL_ID)
+    imported_client.cookies.set("humanity_session", token)
+    imported_client.headers.update({"X-CSRF-Token": csrf, "X-Humanity-Workspace": OWNER_WORKSPACE_ID})
     imported_events = imported_client.get(
         "/v1/memory/events", params={"proposal_id": proposal["id"]}
     ).json()["items"]
