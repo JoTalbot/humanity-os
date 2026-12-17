@@ -922,13 +922,34 @@ class KnowledgeStore:
             # filtering is implemented, reject the whole export fail-closed.
             if "resource_authorship" in available:
                 foreign_private = connection.execute(
-                    """SELECT 1 FROM resource_authorship
-                       WHERE workspace_id = ?
-                         AND visibility = 'personal_private'
-                         AND actor_kind != 'system'
-                         AND NOT (actor_kind = 'human' AND actor_id = ?)
+                    """SELECT 1
+                       FROM resource_authorship AS resource
+                       WHERE resource.workspace_id = ?
+                         AND resource.visibility = 'personal_private'
+                         AND NOT (
+                             (resource.actor_kind = 'human'
+                              AND resource.actor_id = ?)
+                             OR (
+                                 resource.actor_kind = 'system'
+                                 AND resource.resource_type = 'knowledge_revisions'
+                                 AND EXISTS (
+                                     SELECT 1
+                                     FROM knowledge_revisions AS revision
+                                     JOIN resource_authorship AS parent
+                                       ON parent.resource_type = 'knowledge'
+                                      AND parent.resource_id = revision.record_id
+                                      AND parent.workspace_id = resource.workspace_id
+                                     WHERE resource.resource_id =
+                                           revision.record_id || ':' ||
+                                           CAST(revision.revision AS TEXT)
+                                       AND parent.actor_kind = 'human'
+                                       AND parent.actor_id = ?
+                                       AND parent.visibility = 'personal_private'
+                                 )
+                             )
+                         )
                        LIMIT 1""",
-                    (selected_workspace, selected_principal),
+                    (selected_workspace, selected_principal, selected_principal),
                 ).fetchone()
                 if foreign_private is not None:
                     raise PermissionError(
