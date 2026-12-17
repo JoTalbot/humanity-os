@@ -248,7 +248,12 @@ class AuthStore:
         now = datetime.now(UTC)
         with self._connect() as connection:
             principal = connection.execute(
-                "SELECT 1 FROM principals WHERE id = ? AND status = 'active'",
+                """SELECT 1 FROM principals AS p
+                   WHERE p.id = ? AND p.status = 'active'
+                     AND NOT EXISTS (
+                         SELECT 1 FROM principal_deactivations AS d
+                         WHERE d.principal_id = p.id
+                     )""",
                 (principal_id,),
             ).fetchone()
             if principal is None:
@@ -280,7 +285,11 @@ class AuthStore:
                 """SELECT s.expires_at, s.principal_id
                    FROM auth_sessions AS s
                    JOIN principals AS p ON p.id = s.principal_id
-                   WHERE s.token_hash = ? AND p.status = 'active'""",
+                   WHERE s.token_hash = ? AND p.status = 'active'
+                     AND NOT EXISTS (
+                         SELECT 1 FROM principal_deactivations AS d
+                         WHERE d.principal_id = p.id
+                     )""",
                 (digest,),
             ).fetchone()
             if row is None:
