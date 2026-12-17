@@ -709,3 +709,82 @@ def test_private_knowledge_hides_all_historical_revisions_even_after_deletion(tm
     assert len(store.list_revisions(
         record.id, workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID
     )) == 3
+
+
+def test_inactive_principal_denial_overrides_every_membership_role_and_reviewer_grants(tmp_path):
+    database = tmp_path / "inactive-role-matrix.sqlite3"
+    app = create_app(str(database))
+    auth = app.state.auth_store
+    authorizer = WorkspaceAuthorizer(database)
+    roles = ("admin", "editor", "reviewer", "viewer")
+    sessions = {}
+
+    for role in roles:
+        principal_id = f"principal:inactive-{role}"
+        _add_member(database, principal_id, role)
+        sessions[principal_id] = auth.create_session(principal_id)[0]
+        if role == "reviewer":
+            authorizer.grant_reviewer_capability(
+                OWNER_WORKSPACE_ID,
+                principal_id,
+                "memory:approve",
+                OWNER_PRINCIPAL_ID,
+            )
+
+    with sqlite3.connect(database) as connection:
+        for role in roles:
+            connection.execute(
+                """INSERT INTO principal_deactivations(principal_id, deactivated_at, reason)
+                   VALUES (?, '2026-12-17T00:01:00+00:00', 'account closed')""",
+                (f"principal:inactive-{role}",),
+            )
+
+    for role in roles:
+        principal_id = f"principal:inactive-{role}"
+        assert auth.resolve_session_principal(sessions[principal_id]) is None
+        with pytest.raises(WorkspaceAccessDenied, match="missing or inactive"):
+            authorizer.resolve_workspace(principal_id)
+
+    # A still-present reviewer grant must not restore access after principal deactivation.
+    with pytest.raises(WorkspaceAccessDenied, match="missing or inactive"):
+        authorizer.require_capability(
+            "principal:inactive-reviewer", OWNER_WORKSPACE_ID, "memory:approve"
+        )
+
+
+def test_inactive_principals_cannot_receive_or_issue_capability_grants(tmp_path):
+    database = tmp_path / "inactive-grant-authority.sqlite3"
+    create_app(str(database))
+    _add_member(database, "principal:inactive-reviewer", "reviewer")
+    _add_member(database, "principal:inactive-admin", "admin")
+    with sqlite3.connect(database) as connection:
+        connection.executemany(
+            """INSERT INTO principal_deactivations(principal_id, deactivated_at, reason)
+               VALUES (?, '2026-12-17T00:01:00+00:00', 'account closed')""",
+            (
+                ("principal:inactive-reviewer",),
+                ("principal:inactive-admin",),
+            ),
+        )
+        with pytest.raises(sqlite3.IntegrityError, match="active principals required"):
+            connection.execute(
+                """INSERT INTO workspace_capability_grants(
+                       id, workspace_id, principal_id, capability,
+                       granted_by_principal_id, granted_at, revoked_at
+                   ) VALUES (
+                       'grant:inactive-target', ?, 'principal:inactive-reviewer',
+                       'memory:approve', ?, '2026-12-17T00:02:00+00:00', NULL
+                   )""",
+                (OWNER_WORKSPACE_ID, OWNER_PRINCIPAL_ID),
+            )
+        with pytest.raises(sqlite3.IntegrityError, match="active principals required"):
+            connection.execute(
+                """INSERT INTO workspace_capability_grants(
+                       id, workspace_id, principal_id, capability,
+                       granted_by_principal_id, granted_at, revoked_at
+                   ) VALUES (
+                       'grant:inactive-grantor', ?, ?, 'memory:approve',
+                       'principal:inactive-admin', '2026-12-17T00:02:00+00:00', NULL
+                   )""",
+                (OWNER_WORKSPACE_ID, OWNER_PRINCIPAL_ID),
+            )
