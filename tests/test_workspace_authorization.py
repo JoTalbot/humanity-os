@@ -822,3 +822,82 @@ def test_existing_session_loses_workspace_access_after_membership_or_principal_s
         assert resolved is None
     else:
         assert resolved == principal_id
+
+
+
+def test_workspace_switch_revalidates_membership_and_role_on_each_request(tmp_path):
+    database = tmp_path / "workspace-switch-membership-revalidation.sqlite3"
+    app = create_app(str(database))
+    principal_id = "principal:switching-editor"
+    _add_member(database, principal_id, "editor")
+    _add_owner_workspace(database, "workspace:second")
+
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO workspace_memberships(
+                   id, workspace_id, principal_id, role, status, created_at
+               ) VALUES (
+                   'membership:switching-editor:second', 'workspace:second', ?,
+                   'editor', 'active', '2026-12-06T00:00:00+00:00'
+               )""",
+            (principal_id,),
+        )
+
+    async def workspace_context(request: Request):
+        return {
+            "workspace_id": request.state.workspace_id,
+            "role": request.state.workspace_role,
+        }
+
+    app.add_api_route(
+        "/test/workspace-switch-context", workspace_context, methods=["GET"]
+    )
+    client, _ = _session_client(app, principal_id)
+
+    second_workspace = client.get(
+        "/test/workspace-switch-context",
+        headers={"X-Humanity-Workspace": "workspace:second"},
+    )
+    assert second_workspace.status_code == 200
+    assert second_workspace.json() == {
+        "workspace_id": "workspace:second",
+        "role": "editor",
+    }
+
+    # A role change must be reflected immediately, not cached in the session.
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """UPDATE workspace_memberships SET role = 'viewer'
+               WHERE workspace_id = 'workspace:second' AND principal_id = ?""",
+            (principal_id,),
+        )
+    changed_role = client.get(
+        "/test/workspace-switch-context",
+        headers={"X-Humanity-Workspace": "workspace:second"},
+    )
+    assert changed_role.status_code == 200
+    assert changed_role.json()["role"] == "viewer"
+
+    # Revoking the selected workspace membership must deny that selection,
+    # while the same session may still select its other active workspace.
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """UPDATE workspace_memberships SET status = 'revoked'
+               WHERE workspace_id = 'workspace:second' AND principal_id = ?""",
+            (principal_id,),
+        )
+    revoked_workspace = client.get(
+        "/test/workspace-switch-context",
+        headers={"X-Humanity-Workspace": "workspace:second"},
+    )
+    assert revoked_workspace.status_code == 403
+
+    remaining_workspace = client.get(
+        "/test/workspace-switch-context",
+        headers={"X-Humanity-Workspace": OWNER_WORKSPACE_ID},
+    )
+    assert remaining_workspace.status_code == 200
+    assert remaining_workspace.json() == {
+        "workspace_id": OWNER_WORKSPACE_ID,
+        "role": "editor",
+    }
