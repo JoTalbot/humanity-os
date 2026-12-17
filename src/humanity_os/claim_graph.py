@@ -84,13 +84,15 @@ class ClaimGraphStore:
                 (claim.id, claim.knowledge_id, claim.created_at.isoformat(),
                  claim.model_dump_json(), workspace_id),
             )
-            record_resource_authorship(
+            recorded = record_resource_authorship(
                 connection, resource_type="claims", resource_id=claim.id,
                 workspace_id=workspace_id,
                 actor_kind="human" if actor_id is not None else "system",
                 actor_id=actor_id,
                 visibility="workspace", created_at=claim.created_at.isoformat(),
             )
+            if not recorded:
+                raise RuntimeError("Claim authorship registry is required for writes")
         return claim
 
     def get_claim(
@@ -225,13 +227,15 @@ class ClaimGraphStore:
                     workspace_id,
                 ),
             )
-            record_resource_authorship(
+            recorded = record_resource_authorship(
                 connection, resource_type="claim_relations", resource_id=relation.id,
                 workspace_id=workspace_id,
                 actor_kind="human" if actor_id is not None else "system",
                 actor_id=actor_id,
                 visibility="workspace", created_at=relation.created_at.isoformat(),
             )
+            if not recorded:
+                raise RuntimeError("Claim authorship registry is required for writes")
         return relation
 
     def list_relations(
