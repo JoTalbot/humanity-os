@@ -876,3 +876,50 @@ def test_document_search_and_context_api_respect_private_authorship(tmp_path):
     # fail-closed until the full workspace acceptance matrix is approved.
     assert author_search.status_code == 403
     assert author_context.status_code == 403
+
+
+def test_document_api_requires_explicit_authenticated_scope_for_reads_and_writes(tmp_path):
+    app = create_app(
+        str(tmp_path / "document-api-scope.sqlite3"),
+        allow_unauthenticated_local=True,
+    )
+    owner = TestClient(app, client=("127.0.0.1", 50701))
+    token, csrf = app.state.auth_store.create_session(OWNER_PRINCIPAL_ID)
+    owner.cookies.set("humanity_session", token)
+    owner.headers.update({
+        "X-CSRF-Token": csrf,
+        "X-Humanity-Workspace": OWNER_WORKSPACE_ID,
+    })
+    created = owner.post(
+        "/v1/documents",
+        json={"filename": "private-scope.txt", "content": "Owner scoped document evidence."},
+    )
+    assert created.status_code == 201, created.text
+    document_id = created.json()["id"]
+
+    anonymous = TestClient(app, client=("127.0.0.1", 50702))
+    requests = [
+        ("POST", "/v1/documents", {
+            "filename": "anonymous.txt", "content": "Must not be stored.",
+        }),
+        ("POST", "/v1/documents/file?filename=anonymous.txt", b"untrusted upload"),
+        ("GET", "/v1/documents", None),
+        ("GET", f"/v1/documents/{document_id}", None),
+        ("GET", f"/v1/documents/{document_id}/source", None),
+        ("POST", "/v1/documents/search", {"query": "owner scoped"}),
+        ("DELETE", f"/v1/documents/{document_id}", None),
+    ]
+    for method, path, body in requests:
+        response = anonymous.request(
+            method, path, content=body if isinstance(body, bytes) else None,
+            json=body if body is not None and not isinstance(body, bytes) else None,
+            headers={"Content-Type": "text/plain"} if isinstance(body, bytes) else None,
+        )
+        assert response.status_code == 404, (method, path, response.text)
+        assert response.json()["detail"] == "Request context not found"
+
+    assert owner.get(f"/v1/documents/{document_id}").status_code == 200
+    assert owner.get("/v1/documents").json()["items"][0]["id"] == document_id
+    assert owner.post(
+        "/v1/documents/search", json={"query": "owner scoped"}
+    ).json()["items"][0]["document_id"] == document_id
