@@ -690,7 +690,10 @@ def test_document_store_fails_closed_without_workspace_scope(tmp_path, monkeypat
     from humanity_os.documents import DocumentStore
 
     database = tmp_path / "document-scope.sqlite3"
-    client = TestClient(create_app(str(database), allow_unauthenticated_local=True))
+    client = TestClient(
+        create_app(str(database), allow_unauthenticated_local=True),
+        client=("127.0.0.1", 50000),
+    )
     created = client.post("/v1/documents", json={
         "filename": "scope.md",
         "content": "Workspace scoped document content for isolation testing.",
@@ -729,3 +732,150 @@ def test_document_store_fails_closed_without_workspace_scope(tmp_path, monkeypat
     assert null_context["processing"]["model_called"] is False
     assert store.delete(document["id"]) is False
     assert store.delete(document["id"], workspace_id=None) is False
+
+
+
+@pytest.mark.parametrize(
+    "workspace_id",
+    [None, "", "   ", 123, [], "workspace:does-not-exist"],
+)
+def test_text_document_create_rejects_invalid_workspace_without_partial_rows(
+    tmp_path, monkeypatch, workspace_id
+):
+    import sqlite3
+
+    database = tmp_path / "invalid-text-workspace.sqlite3"
+    store = DocumentStore(database)
+    monkeypatch.setattr(
+        store, "_normalize",
+        lambda *args, **kwargs: (_ for _ in ()).throw(
+            AssertionError("document content was processed before workspace validation")
+        ),
+    )
+
+    with pytest.raises(ValueError):
+        store.create(
+            "invalid-scope.txt",
+            "This document must not be persisted.",
+            workspace_id=workspace_id,
+        )
+
+    with sqlite3.connect(database) as connection:
+        assert connection.execute("SELECT COUNT(*) FROM documents").fetchone()[0] == 0
+        assert connection.execute("SELECT COUNT(*) FROM document_chunks").fetchone()[0] == 0
+
+
+@pytest.mark.parametrize(
+    "workspace_id",
+    [None, "", "   ", 123, [], "workspace:does-not-exist"],
+)
+def test_binary_document_create_rejects_invalid_workspace_without_partial_rows(
+    tmp_path, monkeypatch, workspace_id
+):
+    import sqlite3
+
+    from humanity_os import documents
+    from humanity_os.document_parsers import PARSER_VERSION, ParsedDocument
+
+    database = tmp_path / "invalid-binary-workspace.sqlite3"
+    store = DocumentStore(database)
+    binary = b"%PDF-1.7 invalid workspace test"
+    media_type = "application/pdf"
+
+    parser_calls = []
+
+    def fake_parser(filename, data, *, ocr_enabled=False):
+        parser_calls.append(filename)
+        return ParsedDocument(
+            filename=filename,
+            media_type=media_type,
+            text="Parsed content must not be persisted.",
+            source_sha256=hashlib.sha256(data).hexdigest(),
+            parser="pypdf",
+            parser_version=PARSER_VERSION,
+            page_count=1,
+            source_locators=[],
+        )
+
+    monkeypatch.setattr(documents, "parse_document_isolated", fake_parser)
+
+    with pytest.raises(ValueError):
+        store.create_binary(
+            "invalid-scope.pdf", binary, media_type, workspace_id=workspace_id
+        )
+
+    assert parser_calls == []
+    with sqlite3.connect(database) as connection:
+        assert connection.execute("SELECT COUNT(*) FROM documents").fetchone()[0] == 0
+        assert connection.execute("SELECT COUNT(*) FROM document_chunks").fetchone()[0] == 0
+        assert connection.execute("SELECT COUNT(*) FROM document_sources").fetchone()[0] == 0
+
+
+@pytest.mark.parametrize("workspace_id", ["workspace:does-not-exist"])
+def test_text_document_create_rejects_unknown_workspace_in_initialized_registry(
+    tmp_path, workspace_id
+):
+    import sqlite3
+
+    from humanity_os.app import create_app
+    from humanity_os.documents import DocumentStore
+
+    database = tmp_path / "registered-invalid-text-workspace.sqlite3"
+    create_app(str(database), allow_unauthenticated_local=True)
+    store = DocumentStore(database)
+
+    with pytest.raises(ValueError, match="Unknown workspace_id"):
+        store.create(
+            "unknown-workspace.txt",
+            "This content must not be persisted.",
+            workspace_id=workspace_id,
+        )
+
+    with sqlite3.connect(database) as connection:
+        assert connection.execute("SELECT COUNT(*) FROM documents").fetchone()[0] == 0
+        assert connection.execute("SELECT COUNT(*) FROM document_chunks").fetchone()[0] == 0
+
+
+def test_binary_document_create_rejects_unknown_workspace_in_initialized_registry(
+    tmp_path, monkeypatch
+):
+    import sqlite3
+
+    from humanity_os import documents
+    from humanity_os.app import create_app
+    from humanity_os.document_parsers import PARSER_VERSION, ParsedDocument
+    from humanity_os.documents import DocumentStore
+
+    database = tmp_path / "registered-invalid-binary-workspace.sqlite3"
+    create_app(str(database), allow_unauthenticated_local=True)
+    store = DocumentStore(database)
+    parser_calls = []
+
+    def fake_parser(filename, data, *, ocr_enabled=False):
+        parser_calls.append(filename)
+        return ParsedDocument(
+            filename=filename,
+            media_type="application/pdf",
+            text="Parsed content must not be persisted.",
+            source_sha256=hashlib.sha256(data).hexdigest(),
+            parser="pypdf",
+            parser_version=PARSER_VERSION,
+            page_count=1,
+            source_locators=[],
+        )
+
+    monkeypatch.setattr(documents, "parse_document_isolated", fake_parser)
+
+    with pytest.raises(ValueError, match="Unknown workspace_id"):
+        store.create_binary(
+            "unknown-workspace.pdf",
+            b"%PDF-1.7 registry validation test",
+            "application/pdf",
+            workspace_id="workspace:does-not-exist",
+        )
+
+    assert parser_calls == []
+    with sqlite3.connect(database) as connection:
+        assert connection.execute("SELECT COUNT(*) FROM documents").fetchone()[0] == 0
+        assert connection.execute("SELECT COUNT(*) FROM document_chunks").fetchone()[0] == 0
+        assert connection.execute("SELECT COUNT(*) FROM document_sources").fetchone()[0] == 0
