@@ -11,9 +11,42 @@ from humanity_os.documents import CHUNK_SIZE, DocumentStore
 from humanity_os.store import KnowledgeStore
 
 
+class _OwnerScopedDocumentStore(DocumentStore):
+    """Test adapter: make legacy direct-store assertions explicit about owner scope."""
+
+    def _scope(self, kwargs):
+        kwargs.setdefault("workspace_id", "workspace:local-owner")
+        kwargs.setdefault("principal_id", "principal:local-owner")
+        return kwargs
+
+    def get(self, *args, **kwargs):
+        return super().get(*args, **self._scope(kwargs))
+
+    def get_source_file(self, *args, **kwargs):
+        return super().get_source_file(*args, **self._scope(kwargs))
+
+    def get_source_chunk(self, *args, **kwargs):
+        return super().get_source_chunk(*args, **self._scope(kwargs))
+
+    def verify_source(self, *args, **kwargs):
+        return super().verify_source(*args, **self._scope(kwargs))
+
+    def list(self, *args, **kwargs):
+        return super().list(*args, **self._scope(kwargs))
+
+    def search(self, *args, **kwargs):
+        return super().search(*args, **self._scope(kwargs))
+
+    def prepare_context(self, *args, **kwargs):
+        return super().prepare_context(*args, **self._scope(kwargs))
+
+    def delete(self, *args, **kwargs):
+        return super().delete(*args, **self._scope(kwargs))
+
+
 def _document_store(path):
     create_app(str(path))
-    return DocumentStore(path)
+    return _OwnerScopedDocumentStore(path)
 
 
 @pytest.fixture(autouse=True)
