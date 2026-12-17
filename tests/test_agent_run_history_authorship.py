@@ -291,11 +291,9 @@ def test_agent_run_and_event_history_fail_closed_for_unknown_workspace(tmp_path)
         ).fetchone()[0]
     assert status == "running"
 
-    # The same expired run is visible and recoverable only with its actual,
-    # explicitly selected workspace.
-    assert [row["id"] for row in store.list_runs(
-        workspace_id=OWNER_WORKSPACE_ID, principal_id=principal_id
-    )] == [run_id]
+    # The same expired run is recoverable only with its actual, explicitly
+    # selected workspace. Call recovery directly so list_runs' intentional
+    # opportunistic recovery does not consume the expected transition first.
     assert store.recover_expired_runs(
         now=now, workspace_id=OWNER_WORKSPACE_ID
     ) == 1
