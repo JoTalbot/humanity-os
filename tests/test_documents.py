@@ -8,8 +8,8 @@ from fastapi.testclient import TestClient
 
 from humanity_os.app import create_app
 from humanity_os.documents import CHUNK_SIZE, DocumentStore
-from humanity_os.store import KnowledgeStore
 from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID
+from humanity_os.store import KnowledgeStore
 
 
 class _OwnerScopedDocumentStore(DocumentStore):
