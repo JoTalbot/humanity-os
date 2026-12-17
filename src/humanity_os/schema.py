@@ -592,6 +592,49 @@ def _migration_006_principal_deactivation(connection: sqlite3.Connection) -> Non
     )
 
 
+def _migration_007_capability_grants_require_active_principals(
+    connection: sqlite3.Connection,
+) -> None:
+    """Prevent inactive principals from receiving or exercising grant authority."""
+    connection.execute(
+        """CREATE TRIGGER IF NOT EXISTS capability_grants_active_principals_insert
+           BEFORE INSERT ON workspace_capability_grants
+           WHEN NOT EXISTS (
+               SELECT 1 FROM principals AS target
+               WHERE target.id = NEW.principal_id AND target.status = 'active'
+                 AND NOT EXISTS (
+                     SELECT 1 FROM principal_deactivations AS d
+                     WHERE d.principal_id = target.id
+                 )
+           ) OR NOT EXISTS (
+               SELECT 1 FROM principals AS grantor
+               WHERE grantor.id = NEW.granted_by_principal_id
+                 AND grantor.status = 'active'
+                 AND NOT EXISTS (
+                     SELECT 1 FROM principal_deactivations AS d
+                     WHERE d.principal_id = grantor.id
+                 )
+           )
+           BEGIN SELECT RAISE(ABORT, 'active principals required for capability grant'); END"""
+    )
+    connection.execute(
+        """CREATE TRIGGER IF NOT EXISTS capability_grants_active_revoker_update
+           BEFORE UPDATE OF revoked_at, revoked_by_principal_id
+           ON workspace_capability_grants
+           WHEN OLD.revoked_at IS NULL AND NEW.revoked_at IS NOT NULL
+             AND NOT EXISTS (
+                 SELECT 1 FROM principals AS revoker
+                 WHERE revoker.id = NEW.revoked_by_principal_id
+                   AND revoker.status = 'active'
+                   AND NOT EXISTS (
+                       SELECT 1 FROM principal_deactivations AS d
+                       WHERE d.principal_id = revoker.id
+                   )
+             )
+           BEGIN SELECT RAISE(ABORT, 'active principal required to revoke capability'); END"""
+    )
+
+
 _MIGRATIONS = (
     (1, "identity_and_workspace_primitives", _migration_001_identity_workspaces),
     (2, "principal_scoped_credentials", _migration_002_principal_credentials),
@@ -599,6 +642,7 @@ _MIGRATIONS = (
     (4, "workspace_capability_grants", _migration_004_workspace_capability_grants),
     (5, "resource_authorship_registry", _migration_005_resource_authorship),
     (6, "principal_deactivation_lifecycle", _migration_006_principal_deactivation),
+    (7, "capability_grants_require_active_principals", _migration_007_capability_grants_require_active_principals),
 )
 
 
