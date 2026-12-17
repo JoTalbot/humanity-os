@@ -686,7 +686,7 @@ def test_document_delete_requires_explicit_memory_source_detachment_and_exports_
 def test_document_search_context_and_source_reads_are_workspace_scoped(tmp_path):
     import sqlite3
 
-    from humanity_os.schema import OWNER_WORKSPACE_ID
+    from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID
 
     database = tmp_path / "document-workspace-isolation.sqlite3"
     app = create_app(str(database))
@@ -921,7 +921,7 @@ def test_document_reads_and_original_source_are_personal_private_to_the_author(t
 def test_private_chunk_authorship_is_enforced_on_get_search_and_citations(tmp_path):
     import sqlite3
 
-    from humanity_os.schema import OWNER_WORKSPACE_ID
+    from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID
 
     database = tmp_path / "private-document-chunk.sqlite3"
     create_app(str(database), allow_unauthenticated_local=True)
