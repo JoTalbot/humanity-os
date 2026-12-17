@@ -374,6 +374,13 @@ def test_memory_resources_and_events_enforce_private_authorship(tmp_path):
     store = MemoryStore(database)
     alice = "principal:memory-alice"
     bob = "principal:memory-bob"
+    with store._connect() as connection:
+        for principal_id, display_name in ((alice, "Alice"), (bob, "Bob")):
+            connection.execute(
+                """INSERT INTO principals(id, kind, display_name, status, created_at)
+                   VALUES (?, 'human', ?, 'active', '2026-12-17T00:00:00+00:00')""",
+                (principal_id, display_name),
+            )
 
     alice_proposal = store.create_proposal(
         title="Alice private",
