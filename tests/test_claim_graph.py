@@ -4,6 +4,8 @@ import pytest
 from fastapi.testclient import TestClient as _TestClient
 
 from humanity_os.app import create_app as _create_app
+from humanity_os.claim_graph import ClaimGraphStore
+from humanity_os.models import ClaimNode, ClaimRelation
 from humanity_os.store import KnowledgeStore
 
 
@@ -228,3 +230,65 @@ def test_claim_dependency_cycles_are_rejected(tmp_path):
         "rationale": "Would create a dependency cycle.",
     })
     assert cycle.status_code == 422
+
+def test_claim_graph_fails_closed_without_workspace_and_rejects_foreign_parent_ids(tmp_path):
+    database = tmp_path / "claim-graph-workspace-boundaries.sqlite3"
+    client = TestClient(create_app(str(database)))
+    record = _claim_record(client, "Owner claim source")
+    first = _create_claim(client, record["id"], "First proposition.").json()
+    second = _create_claim(client, record["id"], "Second proposition.").json()
+    store = ClaimGraphStore(database)
+    foreign_workspace = "workspace:claim-graph-foreign"
+
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO workspaces(
+                   id, slug, name, kind, privacy_mode,
+                   created_by_principal_id, created_at
+               ) VALUES (?, 'claim-graph-foreign', 'Foreign claims',
+                         'shared', 'private', 'principal:local-owner',
+                         '2026-12-17T00:00:00+00:00')""",
+            (foreign_workspace,),
+        )
+
+    # Omitting scope must never produce an installation-wide graph listing.
+    assert store.get_claim(first["id"]) is None
+    assert store.get_claim(first["id"], workspace_id=None) is None
+    assert store.list_claims() == []
+    assert store.list_claims(workspace_id=None) == []
+    assert store.list_relations() == []
+    assert store.list_relations(workspace_id=None) == []
+
+    # A known knowledge ID from the owner workspace is not a valid parent
+    # for a claim being created in a different workspace.
+    foreign_claim = ClaimNode(
+        knowledge_id=record["id"],
+        statement="Foreign workspace must not adopt this owner source.",
+        actor="owner",
+    )
+    with pytest.raises(ValueError, match="must belong to the selected workspace"):
+        store.create_claim(
+            foreign_claim,
+            workspace_id=foreign_workspace,
+            actor_id="principal:local-owner",
+        )
+
+    # Likewise, knowing two valid claim IDs cannot create a foreign relation.
+    foreign_relation = ClaimRelation(
+        source_claim_id=first["id"],
+        target_claim_id=second["id"],
+        relation="supports",
+        rationale="Cross-workspace edge must be rejected.",
+        actor="owner",
+    )
+    with pytest.raises(ValueError, match="Both related claims must belong"):
+        store.create_relation(
+            foreign_relation,
+            workspace_id=foreign_workspace,
+            actor_id="principal:local-owner",
+        )
+
+    assert store.get_claim(first["id"], workspace_id=foreign_workspace) is None
+    assert store.list_claims(workspace_id=foreign_workspace) == []
+    assert store.list_relations(workspace_id=foreign_workspace) == []
+
