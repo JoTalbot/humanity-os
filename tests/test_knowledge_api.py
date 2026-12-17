@@ -325,7 +325,8 @@ def test_auth_audit_events_are_recorded_and_append_only(tmp_path):
 
 
 def test_auth_audit_event_pagination_is_bounded(tmp_path):
-    app = create_app(str(tmp_path / "owner.sqlite3"))
+    database = tmp_path / "owner.sqlite3"
+    app = create_app(str(database))
     auth = app.state.auth_store
     for index in range(5):
         auth.record_audit_event("test_event", f"item-{index}")
@@ -342,7 +343,7 @@ def test_auth_audit_event_pagination_is_bounded(tmp_path):
     assert auth.list_audit_events(workspace_id=None) == []
 
     other_workspace = "workspace:audit-isolation"
-    with sqlite3.connect(app.state.database_path) as connection:
+    with sqlite3.connect(database) as connection:
         connection.execute(
             """INSERT INTO workspaces(
                    id, slug, name, kind, privacy_mode, created_by_principal_id, created_at
