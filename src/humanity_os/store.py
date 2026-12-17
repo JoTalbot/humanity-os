@@ -551,6 +551,8 @@ class KnowledgeStore:
         actor_id: str | None = OWNER_PRINCIPAL_ID,
         principal_id: str | None = None,
     ) -> KnowledgeRecord | None:
+        if workspace_id is None:
+            raise ValueError("Knowledge update requires an explicit workspace scope")
         if actor not in {"owner", "system"}:
             raise ValueError("Revision actor must be owner or system")
         reason = change_reason.strip()
@@ -696,6 +698,8 @@ class KnowledgeStore:
         self, record_id: str, *, workspace_id: str | None = None,
         principal_id: str | None = None,
     ) -> bool:
+        if workspace_id is None:
+            raise ValueError("Knowledge deletion requires an explicit workspace scope")
         with self._connect() as connection:
             connection.execute("BEGIN IMMEDIATE")
             clauses = ["id = ?"]
@@ -808,6 +812,8 @@ class KnowledgeStore:
         self, conflict_id: str, status: str, resolution_note: str, *,
         workspace_id: str | None = None,
     ) -> KnowledgeConflict | None:
+        if workspace_id is None:
+            raise ValueError("Conflict decisions require an explicit workspace scope")
         existing = self.get_conflict(conflict_id, workspace_id=workspace_id)
         if existing is None or existing.status != "pending_review":
             return None
