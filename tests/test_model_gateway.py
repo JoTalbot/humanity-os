@@ -15,9 +15,6 @@ from humanity_os.model_gateway import (
 from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID
 
 
-
-
-
 def _authenticated_client(app):
     client = TestClient(app, client=("127.0.0.1", 50000))
     token, csrf = app.state.auth_store.create_session(OWNER_PRINCIPAL_ID)
