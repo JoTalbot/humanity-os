@@ -787,3 +787,50 @@ def test_agent_run_and_lifecycle_events_preserve_initiating_workspace_provenance
     # Terminal events are system-authored, but remain linked to the initiating
     # run and its selected workspace rather than becoming owner-workspace data.
     assert event_rows[1][2:] == ("system", None)
+
+
+def test_agent_run_and_event_reads_are_workspace_scoped_and_reject_null(
+    tmp_path, monkeypatch
+):
+    app, _ = _client(tmp_path)
+    store = app.state.agent_runtime.store
+    database = tmp_path / "workspace.sqlite3"
+    now = datetime.now(UTC).isoformat()
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO workspaces(
+                   id, slug, name, kind, privacy_mode, created_by_principal_id, created_at
+               ) VALUES ('workspace:agent-isolated', 'agent-isolated', 'Agent isolated',
+                         'shared', 'workspace', ?, ?)""",
+            (OWNER_PRINCIPAL_ID, now),
+        )
+
+    owner_run = store.start_run(
+        "researcher", "documents.search", "a" * 64
+    )
+    isolated_run = store.start_run(
+        "researcher",
+        "documents.search",
+        "b" * 64,
+        workspace_id="workspace:agent-isolated",
+        principal_id=None,
+    )
+
+    assert [run["id"] for run in store.list_runs()] == [owner_run]
+    assert [run["id"] for run in store.list_runs(
+        workspace_id="workspace:agent-isolated"
+    )] == [isolated_run]
+    assert {event["run_id"] for event in store.list_events()} == {owner_run}
+    assert store.list_events(run_id=isolated_run) == []
+    assert {event["run_id"] for event in store.list_events(
+        workspace_id="workspace:agent-isolated"
+    )} == {isolated_run}
+
+    def unexpected_database_access():
+        raise AssertionError("Explicit-null agent reads must not access SQLite")
+
+    monkeypatch.setattr(store, "_connect", unexpected_database_access)
+    with pytest.raises(ValueError, match="explicit workspace scope"):
+        store.list_runs(workspace_id=None)
+    with pytest.raises(ValueError, match="explicit workspace scope"):
+        store.list_events(workspace_id=None)
