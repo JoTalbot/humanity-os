@@ -788,7 +788,7 @@ def test_knowledge_store_creates_require_explicit_workspace_before_database_acce
 def test_knowledge_store_mutations_require_workspace_before_database_access(tmp_path, monkeypatch):
     from datetime import UTC, datetime
 
-    from humanity_os.models import KnowledgeConflict, KnowledgeRecord
+    from humanity_os.models import KnowledgeRecord
     from humanity_os.store import KnowledgeStore
 
     store = KnowledgeStore(tmp_path / "knowledge-store-mutation-null-scope.sqlite3")
