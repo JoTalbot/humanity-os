@@ -949,3 +949,92 @@ def test_agent_history_reads_require_matching_run_and_event_authorship(tmp_path)
 
     assert store.list_runs() == []
     assert store.list_events(run_id) == []
+
+
+def test_expired_run_recovery_keeps_system_event_in_initiating_workspace(tmp_path):
+    app, _ = _client(tmp_path)
+    database = tmp_path / "workspace.sqlite3"
+    started_at = datetime.now(UTC)
+    now = started_at.isoformat()
+    workspace_id = "workspace:recovery-isolated"
+    principal_id = "principal:recovery-requester"
+
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO principals(id, kind, display_name, status, created_at)
+               VALUES (?, 'human', 'Recovery requester', 'active', ?)""",
+            (principal_id, now),
+        )
+        connection.execute(
+            """INSERT INTO workspaces(
+                   id, slug, name, kind, privacy_mode, created_by_principal_id, created_at
+               ) VALUES (?, 'recovery-isolated', 'Recovery isolated', 'shared',
+                         'workspace', ?, ?)""",
+            (workspace_id, OWNER_PRINCIPAL_ID, now),
+        )
+        connection.execute(
+            """INSERT INTO workspace_memberships(
+                   id, workspace_id, principal_id, role, status, created_at
+               ) VALUES ('membership:recovery-requester', ?, ?, 'editor', 'active', ?)""",
+            (workspace_id, principal_id, now),
+        )
+
+    store = app.state.agent_runtime.store
+    run_id = store.start_run(
+        "researcher",
+        "documents.search",
+        "c" * 64,
+        now=started_at,
+        workspace_id=workspace_id,
+        principal_id=principal_id,
+    )
+    recovered_at = started_at + timedelta(seconds=store.lease_duration_seconds + 1)
+
+    assert store.recover_expired_runs(now=recovered_at) == 1
+
+    # Recovery must preserve the normal workspace-scoped read boundary too.
+    assert store.list_runs() == []
+    isolated_runs = store.list_runs(
+        workspace_id=workspace_id, now=recovered_at
+    )
+    assert [run["id"] for run in isolated_runs] == [run_id]
+    assert isolated_runs[0]["status"] == "failed"
+    assert store.list_events(run_id=run_id) == []
+    isolated_events = store.list_events(
+        run_id=run_id, workspace_id=workspace_id
+    )
+    assert [event["event_type"] for event in isolated_events] == [
+        "tool_invocation_started",
+        "tool_invocation_failed",
+    ]
+
+    with sqlite3.connect(database) as connection:
+        run_author = connection.execute(
+            """SELECT workspace_id, actor_kind, actor_id
+               FROM resource_authorship
+               WHERE resource_type = 'agent_runs' AND resource_id = ?""",
+            (run_id,),
+        ).fetchone()
+        recovered_event = connection.execute(
+            """SELECT events.workspace_id, authorship.workspace_id,
+                      authorship.actor_kind, authorship.actor_id,
+                      events.run_id, runs.workspace_id, runs.status
+               FROM agent_events AS events
+               JOIN resource_authorship AS authorship
+                 ON authorship.resource_type = 'agent_events'
+                AND authorship.resource_id = events.id
+               JOIN agent_runs AS runs ON runs.id = events.run_id
+               WHERE events.run_id = ? AND events.event_type = 'tool_invocation_failed'""",
+            (run_id,),
+        ).fetchone()
+
+    assert run_author == (workspace_id, "human", principal_id)
+    assert recovered_event == (
+        workspace_id,
+        workspace_id,
+        "system",
+        None,
+        run_id,
+        workspace_id,
+        "failed",
+    )
