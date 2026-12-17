@@ -781,7 +781,10 @@ def test_reasoning_run_write_rolls_back_when_authorship_registration_fails(tmp_p
     with sqlite3.connect(database) as connection:
         before = connection.execute("SELECT COUNT(*) FROM reasoning_runs").fetchone()[0]
 
-    monkeypatch.setattr("humanity_os.reasoning.record_resource_authorship", lambda *args, **kwargs: False)
+    monkeypatch.setattr(
+        "humanity_os.reasoning.record_resource_authorship",
+        lambda *args, **kwargs: False,
+    )
     from humanity_os.reasoning import ReasoningQuery
 
     with pytest.raises(RuntimeError, match="Reasoning run authorship registry is required"):
