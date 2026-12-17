@@ -734,7 +734,7 @@ def test_document_store_fails_closed_without_workspace_scope(tmp_path, monkeypat
 
 @pytest.mark.parametrize("workspace_id", [None, "workspace:does-not-exist"])
 def test_text_document_create_rejects_invalid_workspace_without_partial_rows(
-    tmp_path, workspace_id
+    tmp_path, monkeypatch, workspace_id
 ):
     import sqlite3
 
