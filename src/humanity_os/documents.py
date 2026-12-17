@@ -352,18 +352,22 @@ class DocumentStore:
 
     def get_source_file(
         self, document_id: str, *, workspace_id: str | None = None,
+        principal_id: str | None = None,
     ) -> dict | None:
-        """Return verified original binary bytes for one PDF/DOCX document."""
-        sql = """SELECT d.filename, s.media_type, s.source_sha256, s.source_bytes_base64
-                 FROM documents d JOIN document_sources s
-                   ON s.document_id = d.id AND s.workspace_id = d.workspace_id
-                 WHERE d.id = ?"""
+        """Return verified original binary bytes for one authorized PDF/DOCX document."""
+        clauses = ["d.id = ?"]
         params: list[object] = [document_id]
         if workspace_id is not None:
-            sql += " AND d.workspace_id = ?"
+            clauses.append("d.workspace_id = ?")
             params.append(workspace_id)
         with self._connect() as connection:
-            row = connection.execute(sql, params).fetchone()
+            self._append_private_author_scope(connection, clauses, params, principal_id=principal_id)
+            row = connection.execute(
+                """SELECT d.filename, s.media_type, s.source_sha256, s.source_bytes_base64
+                   FROM documents d JOIN document_sources s
+                     ON s.document_id = d.id AND s.workspace_id = d.workspace_id
+                   WHERE """ + " AND ".join(clauses), params
+            ).fetchone()
         if row is None:
             return None
         try:
@@ -371,16 +375,13 @@ class DocumentStore:
         except (ValueError, base64.binascii.Error) as exc:
             raise RuntimeError("Stored document source has invalid binary encoding") from exc
         if (
-            not source_bytes
-            or len(source_bytes) > MAX_SOURCE_BYTES
+            not source_bytes or len(source_bytes) > MAX_SOURCE_BYTES
             or hashlib.sha256(source_bytes).hexdigest() != row["source_sha256"]
         ):
             raise RuntimeError("Stored document source failed its integrity check")
         return {
-            "filename": row["filename"],
-            "media_type": row["media_type"],
-            "content": source_bytes,
-            "sha256": row["source_sha256"],
+            "filename": row["filename"], "media_type": row["media_type"],
+            "content": source_bytes, "sha256": row["source_sha256"],
         }
 
     def delete(
@@ -389,18 +390,25 @@ class DocumentStore:
         actor: str = "owner",
         actor_id: str | None = OWNER_PRINCIPAL_ID,
         actor_kind: str = "human",
+        principal_id: str | None = None,
     ) -> bool:
         """Delete one document and detach only provenance in its own workspace."""
         if actor not in {"owner", "system"}:
             raise ValueError("Document deletion actor must be owner or system")
         with self._connect() as connection:
             connection.execute("BEGIN IMMEDIATE")
-            exists_sql = "SELECT workspace_id FROM documents WHERE id = ?"
+            exists_clauses = ["d.id = ?"]
             exists_params: list[object] = [document_id]
             if workspace_id is not None:
-                exists_sql += " AND workspace_id = ?"
+                exists_clauses.append("d.workspace_id = ?")
                 exists_params.append(workspace_id)
-            exists = connection.execute(exists_sql, exists_params).fetchone()
+            self._append_private_author_scope(
+                connection, exists_clauses, exists_params, principal_id=principal_id
+            )
+            exists = connection.execute(
+                "SELECT d.workspace_id FROM documents AS d WHERE "
+                + " AND ".join(exists_clauses), exists_params
+            ).fetchone()
             if exists is None:
                 return False
 
@@ -597,18 +605,26 @@ class DocumentStore:
         ).hexdigest()[:24]
         return source.get("chunk_id") == item["chunk_id"] and source.get("citation_id") == expected_citation_id and expected_chunk_id == item["chunk_id"]
 
-    def list(self, limit: int = 50, *, workspace_id: str | None = None) -> list[dict]:
+    def list(
+        self, limit: int = 50, *, workspace_id: str | None = None,
+        principal_id: str | None = None,
+    ) -> list[dict]:
         if not 1 <= limit <= 100:
             raise ValueError("Document limit must be between 1 and 100")
-        sql = """SELECT id, filename, media_type, content_hash, character_count,
-                        chunk_count, status, created_at FROM documents"""
+        clauses: list[str] = []
         params: list[object] = []
-        if workspace_id is not None:
-            sql += " WHERE workspace_id = ?"
-            params.append(workspace_id)
-        sql += " ORDER BY created_at DESC, id DESC LIMIT ?"
-        params.append(limit)
         with self._connect() as connection:
+            if workspace_id is not None:
+                clauses.append("d.workspace_id = ?")
+                params.append(workspace_id)
+            self._append_private_author_scope(connection, clauses, params, principal_id=principal_id)
+            sql = """SELECT d.id, d.filename, d.media_type, d.content_hash,
+                            d.character_count, d.chunk_count, d.status, d.created_at
+                     FROM documents AS d"""
+            if clauses:
+                sql += " WHERE " + " AND ".join(clauses)
+            sql += " ORDER BY d.created_at DESC, d.id DESC LIMIT ?"
+            params.append(limit)
             rows = connection.execute(sql, params).fetchall()
         return [dict(row) for row in rows]
 
@@ -618,7 +634,7 @@ class DocumentStore:
     ) -> list[dict]:
         if not 1 <= limit <= 50:
             raise ValueError("Search limit must be between 1 and 50")
-        terms = [term for term in re.findall(r"[\\w-]{2,}", query.casefold())][:12]
+        terms = [term for term in re.findall(r"[\w-]{2,}", query.casefold())][:12]
         if not terms:
             raise ValueError("Search query must contain at least one word")
         results = []
