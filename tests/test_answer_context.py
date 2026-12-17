@@ -9,6 +9,8 @@ from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID
 
 
 class TestClient(_TestClient):
+    """Use an authenticated owner session unless a test explicitly opts out."""
+
     def __init__(self, app, *, authenticated=True, **kwargs):
         kwargs.setdefault("client", ("127.0.0.1", 50000))
         super().__init__(app, **kwargs)
