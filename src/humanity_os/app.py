@@ -405,6 +405,7 @@ def create_app(
                 max_output_tokens=payload.max_output_tokens,
                 reasoning_context=reasoning_context,
                 workspace_id=request.state.workspace_id or OWNER_WORKSPACE_ID,
+                principal_id=request.state.principal_id or OWNER_PRINCIPAL_ID,
             )
         except PermissionError as exc:
             raise HTTPException(status_code=403, detail=str(exc)) from exc
@@ -1088,12 +1089,14 @@ def create_app(
     ) -> dict[str, list[dict]]:
         return {"items": documents.list(
             limit=limit, workspace_id=request.state.workspace_id or OWNER_WORKSPACE_ID,
+            principal_id=request.state.principal_id or OWNER_PRINCIPAL_ID,
         )}
 
     @app.get("/v1/documents/{document_id}")
     def get_document(document_id: str, request: Request) -> dict:
         result = documents.get(
             document_id, workspace_id=request.state.workspace_id or OWNER_WORKSPACE_ID,
+            principal_id=request.state.principal_id or OWNER_PRINCIPAL_ID,
         )
         if result is None:
             raise HTTPException(status_code=404, detail="Document not found")
@@ -1104,6 +1107,7 @@ def create_app(
         try:
             source = documents.get_source_file(
                 document_id, workspace_id=request.state.workspace_id or OWNER_WORKSPACE_ID,
+                principal_id=request.state.principal_id or OWNER_PRINCIPAL_ID,
             )
         except RuntimeError as exc:
             raise HTTPException(status_code=500, detail="Stored document source failed integrity validation") from exc
@@ -1134,6 +1138,7 @@ def create_app(
                 actor="owner" if request.state.auth_session_token else "system",
                 actor_id=request.state.principal_id if request.state.principal_id else None,
                 actor_kind="human" if request.state.principal_id else "system",
+                principal_id=request.state.principal_id or OWNER_PRINCIPAL_ID,
             )
         except ValueError as exc:
             raise HTTPException(status_code=409, detail=str(exc)) from exc
@@ -1147,6 +1152,7 @@ def create_app(
             return {"items": documents.search(
                 payload.query, limit=payload.limit,
                 workspace_id=request.state.workspace_id or OWNER_WORKSPACE_ID,
+                principal_id=request.state.principal_id or OWNER_PRINCIPAL_ID,
             )}
         except ValueError as exc:
             raise HTTPException(status_code=422, detail=str(exc)) from exc
@@ -1159,6 +1165,7 @@ def create_app(
                 passage_limit=payload.passage_limit,
                 max_context_chars=payload.max_context_chars,
                 workspace_id=request.state.workspace_id or OWNER_WORKSPACE_ID,
+                principal_id=request.state.principal_id or OWNER_PRINCIPAL_ID,
             )
         except ValueError as exc:
             raise HTTPException(status_code=422, detail=str(exc)) from exc
