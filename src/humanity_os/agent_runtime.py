@@ -480,9 +480,10 @@ class AgentRuntimeStore:
     ) -> list[dict]:
         if not 1 <= limit <= 100:
             raise ValueError("Agent run limit must be between 1 and 100")
-        # A principal identity alone is not a workspace authorization scope.
-        # Fail closed before recovery can mutate operational run state.
-        if principal_id is not None and workspace_id is None:
+        # Agent history is workspace-owned. Never expose an installation-wide
+        # feed, even to internal callers that omit a principal identifier.
+        # Return before recovery so an unscoped read has no mutation side effects.
+        if workspace_id is None:
             return []
         self.recover_expired_runs(now=now, workspace_id=workspace_id)
         clauses: list[str] = []
@@ -521,8 +522,9 @@ class AgentRuntimeStore:
     ) -> list[dict]:
         if not 1 <= limit <= 100:
             raise ValueError("Agent event limit must be between 1 and 100")
-        # Never turn a principal-only event query into a cross-workspace feed.
-        if principal_id is not None and workspace_id is None:
+        # Event history is workspace-owned. A run ID is not an authorization
+        # boundary, so missing workspace scope must fail closed.
+        if workspace_id is None:
             return []
         clauses: list[str] = []
         params: list[object] = []
