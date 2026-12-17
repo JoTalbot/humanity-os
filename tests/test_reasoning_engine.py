@@ -63,6 +63,19 @@ class TestClient(_TestClient):
         kwargs.setdefault("client", ("127.0.0.1", 50000))
         super().__init__(app, **kwargs)
 
+    def post(self, url, *args, **kwargs):
+        # Reasoning creation now requires an authenticated, explicitly scoped
+        # request. Keep the historical API behavior tests on that real boundary.
+        path = str(url).split("?", 1)[0]
+        if path in {"/v1/reasoning/runs", "/v1/reasoning/compare"}:
+            token, csrf = self.app.state.auth_store.create_session(OWNER_PRINCIPAL_ID)
+            self.cookies.set("humanity_session", token)
+            headers = dict(kwargs.get("headers") or {})
+            headers.setdefault("X-CSRF-Token", csrf)
+            headers.setdefault("X-Humanity-Workspace", OWNER_WORKSPACE_ID)
+            kwargs["headers"] = headers
+        return super().post(url, *args, **kwargs)
+
 
 def _authenticate_owner(client):
     token, _csrf = client.app.state.auth_store.create_session(OWNER_PRINCIPAL_ID)
@@ -98,9 +111,56 @@ def test_reasoning_run_traverses_typed_edges_and_returns_evidence_paths(tmp_path
     assert run["evidence"][0]["locator"] == "page 2"
     assert "This is a graph explanation, not a proof of truth." in run["limitations"]
     run_url = "/v1/reasoning/runs/" + run["id"]
-    assert client.get(run_url).status_code == 404
-    _authenticate_owner(client)
+    anonymous = _TestClient(client.app, client=("127.0.0.1", 50001))
+    assert anonymous.get(run_url).status_code == 404
     assert client.get(run_url).json() == run
+
+
+
+
+def test_reasoning_run_and_comparison_fail_closed_without_request_scope(tmp_path):
+    database = tmp_path / "reasoning-explicit-scope.sqlite3"
+    app = create_app(str(database))
+    setup = TestClient(app)
+    first_record = _record(setup, "Scoped first")
+    second_record = _record(setup, "Scoped second")
+    first = _claim(setup, first_record, "First scoped proposition")
+    second = _claim(setup, second_record, "Second scoped proposition")
+
+    anonymous = _TestClient(app, client=("127.0.0.1", 50002))
+    run_payload = {
+        "query": "Explain without implicit owner scope",
+        "root_claim_id": first["id"],
+    }
+    compare_payload = {
+        "query": "Compare without implicit owner scope",
+        "root_claim_ids": [first["id"], second["id"]],
+    }
+    with sqlite3.connect(database) as connection:
+        before = connection.execute("SELECT COUNT(*) FROM reasoning_runs").fetchone()[0]
+
+    denied_run = anonymous.post("/v1/reasoning/runs", json=run_payload)
+    denied_compare = anonymous.post("/v1/reasoning/compare", json=compare_payload)
+    assert denied_run.status_code == 404
+    assert denied_compare.status_code == 404
+
+    with sqlite3.connect(database) as connection:
+        after = connection.execute("SELECT COUNT(*) FROM reasoning_runs").fetchone()[0]
+    assert after == before
+
+    token, csrf = app.state.auth_store.create_session(OWNER_PRINCIPAL_ID)
+    authenticated = _TestClient(app, client=("127.0.0.1", 50003))
+    authenticated.cookies.set("humanity_session", token)
+    headers = {
+        "X-CSRF-Token": csrf,
+        "X-Humanity-Workspace": OWNER_WORKSPACE_ID,
+    }
+    assert authenticated.post(
+        "/v1/reasoning/runs", json=run_payload, headers=headers
+    ).status_code == 201
+    assert authenticated.post(
+        "/v1/reasoning/compare", json=compare_payload, headers=headers
+    ).status_code == 201
 
 
 def test_reasoning_respects_exact_scope_and_temporal_filters(tmp_path):

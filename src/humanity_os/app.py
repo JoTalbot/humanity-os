@@ -798,13 +798,17 @@ def create_app(
 
     @app.post("/v1/reasoning/runs", response_model=ReasoningRun, status_code=201)
     def create_reasoning_run(payload: ReasoningQuery, request: Request) -> ReasoningRun:
+        workspace_id = request.state.workspace_id
+        principal_id = request.state.principal_id
+        if workspace_id is None or principal_id is None:
+            raise HTTPException(status_code=404, detail="Reasoning context not found")
         actor = "owner" if request.state.auth_session_token else "system"
         try:
             return reasoning.run(
                 payload,
                 actor=actor,
-                workspace_id=request.state.workspace_id or OWNER_WORKSPACE_ID,
-                principal_id=request.state.principal_id or OWNER_PRINCIPAL_ID,
+                workspace_id=workspace_id,
+                principal_id=principal_id,
             )
         except LookupError as exc:
             raise HTTPException(status_code=404, detail=str(exc)) from exc
@@ -819,13 +823,17 @@ def create_app(
     def compare_reasoning_paths(
         payload: ReasoningComparisonQuery, request: Request
     ) -> ReasoningComparison:
+        workspace_id = request.state.workspace_id
+        principal_id = request.state.principal_id
+        if workspace_id is None or principal_id is None:
+            raise HTTPException(status_code=404, detail="Reasoning context not found")
         actor = "owner" if request.state.auth_session_token else "system"
         try:
             return reasoning.compare(
                 payload,
                 actor=actor,
-                workspace_id=request.state.workspace_id or OWNER_WORKSPACE_ID,
-                principal_id=request.state.principal_id or OWNER_PRINCIPAL_ID,
+                workspace_id=workspace_id,
+                principal_id=principal_id,
             )
         except LookupError as exc:
             raise HTTPException(status_code=404, detail=str(exc)) from exc

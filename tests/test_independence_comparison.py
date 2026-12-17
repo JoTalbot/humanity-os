@@ -15,6 +15,19 @@ class TestClient(_TestClient):
         kwargs.setdefault("client", ("127.0.0.1", 50000))
         super().__init__(app, **kwargs)
 
+    def post(self, url, *args, **kwargs):
+        path = str(url).split("?", 1)[0]
+        if path in {"/v1/reasoning/runs", "/v1/reasoning/compare"}:
+            token, csrf = self.app.state.auth_store.create_session(
+                "principal:local-owner"
+            )
+            self.cookies.set("humanity_session", token)
+            headers = dict(kwargs.get("headers") or {})
+            headers.setdefault("X-CSRF-Token", csrf)
+            headers.setdefault("X-Humanity-Workspace", "workspace:local-owner")
+            kwargs["headers"] = headers
+        return super().post(url, *args, **kwargs)
+
 
 def test_reasoning_comparison_includes_independence_metadata(tmp_path):
     client = TestClient(create_app(str(tmp_path / "reasoning-independence.sqlite3")))
