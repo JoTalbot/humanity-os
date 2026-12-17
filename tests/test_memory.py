@@ -184,59 +184,52 @@ def test_memory_mutations_preserve_private_authorship(tmp_path):
     owner = _owner_client(app)
     store = MemoryStore(database)
     private_author = "principal:private-memory-author"
-
-    pending_for_approval = store.create_proposal(
-        title="Private pending approval",
-        content="The owner must not approve another author's proposal.",
-        rationale="Private authorship mutation regression.",
-        actor="workspace-member",
-        workspace_id=OWNER_WORKSPACE_ID,
-        actor_id=private_author,
-        actor_kind="human",
-    )
-    approval = owner.post(
-        f"/v1/memory/proposals/{pending_for_approval['id']}/approve"
-    )
-    assert approval.status_code == 404
-    assert store.get_proposal(
-        pending_for_approval["id"],
-        workspace_id=OWNER_WORKSPACE_ID,
-        principal_id=private_author,
-    )["status"] == "pending_review"
-
-    pending_for_rejection = store.create_proposal(
-        title="Private pending rejection",
-        content="The owner must not reject another author's proposal.",
-        rationale="Private authorship mutation regression.",
-        actor="workspace-member",
-        workspace_id=OWNER_WORKSPACE_ID,
-        actor_id=private_author,
-        actor_kind="human",
-    )
-    rejection = owner.post(
-        f"/v1/memory/proposals/{pending_for_rejection['id']}/reject"
-    )
-    assert rejection.status_code == 404
-    assert store.get_proposal(
-        pending_for_rejection["id"],
-        workspace_id=OWNER_WORKSPACE_ID,
-        principal_id=private_author,
-    )["status"] == "pending_review"
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO principals(id, kind, display_name, status, created_at)
+               VALUES (?, 'human', 'Private memory author', 'active', ?)""",
+            (private_author, "2026-12-17T00:00:00+00:00"),
+        )
+        connection.execute(
+            """INSERT INTO workspace_memberships(
+                   id, workspace_id, principal_id, role, status, created_at
+               ) VALUES (?, ?, ?, 'editor', 'active', ?)""",
+            (
+                "membership:private-memory-author",
+                OWNER_WORKSPACE_ID,
+                private_author,
+                "2026-12-17T00:00:00+00:00",
+            ),
+        )
 
     private_proposal = store.create_proposal(
         title="Private active memory",
-        content="The owner must not archive another author's memory.",
+        content="Approval must preserve the proposal author's privacy.",
         rationale="Private authorship mutation regression.",
         actor="workspace-member",
         workspace_id=OWNER_WORKSPACE_ID,
         actor_id=private_author,
         actor_kind="human",
     )
+    # The owner may perform the review action, but approval must not transfer
+    # ownership of the resulting memory item to the reviewer.
     private_memory = store.approve(
         private_proposal["id"],
         workspace_id=OWNER_WORKSPACE_ID,
-        actor_id=private_author,
+        actor_id=OWNER_PRINCIPAL_ID,
     )
+    assert private_memory is not None
+    assert store.get_memory(
+        private_memory["id"],
+        workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=OWNER_PRINCIPAL_ID,
+    ) is None
+    assert store.get_memory(
+        private_memory["id"],
+        workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=private_author,
+    ) is not None
+
     archive = owner.post(f"/v1/memories/{private_memory['id']}/archive")
     restore = owner.post(f"/v1/memories/{private_memory['id']}/restore")
     assert archive.status_code == 404
