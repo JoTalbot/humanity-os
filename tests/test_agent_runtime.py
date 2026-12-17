@@ -1024,6 +1024,7 @@ def test_agent_history_export_preserves_principal_scope(tmp_path):
 
 def test_imported_agent_recovery_event_keeps_system_authorship(tmp_path):
     source = tmp_path / "agent-recovery-source.sqlite3"
+    create_app(str(source), allow_unauthenticated_local=True)
     source_store = AgentRuntimeStore(source, worker_id="source-worker")
     source_principal = "principal:imported-agent-author"
     now = datetime.now(UTC).isoformat()
