@@ -114,3 +114,25 @@ Work in coherent milestone batches. Run targeted checks during development and t
 - Compatibility follow-up: initial CI run [#47634607152](https://github.com/JoTalbot/humanity-os/actions/runs/47634607152) exposed four legacy portable-import test failures because the new store defaults assumed the local workspace ID. The HTTP routes continue to pass workspace explicitly; legacy direct store calls now retain an unscoped compatibility default, and revision writes inherit the imported row's workspace. Corrective code commit: `eef36afcce9e1cb06ae2d94d0c02121aafa11e33`. Exact-head CI run [#47634869541](https://github.com/JoTalbot/humanity-os/actions/runs/47634869541) is in progress; its test result is not yet known.
 
 - Import compatibility refinement: portable imports intentionally do not serialize local authorship identities. Legacy direct store calls therefore omit the optional `principal_id` and preserve the historical read behavior; authenticated HTTP Knowledge routes always provide the resolved principal, activating personal-private author filtering. Workspace-scoped HTTP queries still pass `workspace_id` explicitly. Latest exact-head CI run [#47635019128](https://github.com/JoTalbot/humanity-os/actions/runs/47635019128) is running; no green status is claimed yet.
+
+
+### Current workspace-isolation gate — 2026-12-17
+
+- [x] Memory read visibility regression: a second active workspace member can read workspace-visible proposals, durable memory items, and lifecycle events.
+- [x] Preserve author-only reads for `personal_private` resources; missing scope/authorship context fails closed.
+- [x] Exact-head CI for PR #248 passed all steps, including pytest, dependency audit, package build/verification, clean-wheel smoke test, and automated WCAG 2.2 A/AA browser audit (run #2161): https://github.com/JoTalbot/humanity-os/actions/runs/50065986816.
+- [ ] Complete every remaining Issue #42 matrix cell, including route/method inventory, nested foreign-parent IDs, all role/status combinations, background/cache/search paths, and export/import variants.
+- [x] Complete explicit route/method capability registry for all 56 current `/v1/*` route/method pairs; unknown routes and unregistered methods are denied before endpoint execution.
+- [x] Add regression tests proving unknown route and method denials have no handler side effects.
+- [x] Exact-head CI for PR #250 passed all workflow stages on `68c9c4e3e65ada591a7f20e038734a5c209602bf`, including pytest, dependency audit, wheel/sdist build and verification, clean-wheel smoke test, and automated WCAG 2.2 A/AA browser audit (run #50068147253).
+- [ ] Complete every remaining Issue #42 matrix cell, including nested foreign-parent IDs, all applicable role/status combinations, background/cache/search paths, and export/import variants.
+- [ ] Do not relax non-owner `/v1/*` denial until all applicable acceptance cells pass on exact PR heads and Issue #42 exit criteria are met.
+- PR #250 remains Draft and unmerged. No production access policy, `main`, deployment, or collaborator access was changed.
+
+#### 0.3f — Explicit API route capability registry — 2026-12-17
+
+- The registry contains 56 explicit `(HTTP method, route template) -> capability` entries for the current `/v1/*` surface.
+- Middleware resolves the registered route template and rejects unknown routes or methods without a capability mapping before invoking the endpoint; the previous generic HTTP-method fallback is removed.
+- The temporary non-owner `/v1/*` fail-closed boundary remains in place.
+- Exact-head CI run [#50068147253](https://github.com/JoTalbot/humanity-os/actions/runs/50068147253) passed all stages on commit `68c9c4e3e65ada591a7f20e038734a5c209602bf`.
+- This closes route classification only. It does not close the nested-parent, background/cache/search, export/import, or remaining acceptance-matrix work in Issue #42.
