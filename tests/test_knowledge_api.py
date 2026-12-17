@@ -5,6 +5,7 @@ import pytest
 from fastapi.testclient import TestClient as _TestClient
 
 from humanity_os.app import create_app as _create_app
+from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID
 from humanity_os.store import KnowledgeStore
 
 
@@ -16,9 +17,27 @@ def create_app(*args, **kwargs):
 
 
 class TestClient(_TestClient):
-    def __init__(self, app, **kwargs):
+    def __init__(self, app, *, authenticated=True, **kwargs):
         kwargs.setdefault("client", ("127.0.0.1", 50000))
         super().__init__(app, **kwargs)
+        if authenticated and not app.state.authentication_enabled:
+            token, csrf = app.state.auth_store.create_session(OWNER_PRINCIPAL_ID)
+            self.cookies.set("humanity_session", token)
+            self.headers.update({
+                "X-CSRF-Token": csrf,
+                "X-Humanity-Workspace": OWNER_WORKSPACE_ID,
+            })
+
+
+def _owner_client(app):
+    client = TestClient(app)
+    token, csrf = app.state.auth_store.create_session(OWNER_PRINCIPAL_ID)
+    client.cookies.set("humanity_session", token)
+    client.headers.update({
+        "X-CSRF-Token": csrf,
+        "X-Humanity-Workspace": OWNER_WORKSPACE_ID,
+    })
+    return client
 
 
 def test_create_read_update_list_and_delete_knowledge(tmp_path):
@@ -109,7 +128,7 @@ def test_owner_session_requires_csrf_and_can_be_revoked(tmp_path):
     database = str(tmp_path / "owner.sqlite3")
     app = create_app(database)
     app.state.auth_store.set_owner_password("a long secure test password")
-    client = TestClient(app)
+    client = TestClient(app, authenticated=False)
 
     assert client.get("/v1/knowledge").status_code == 401
     login = client.post("/auth/login", json={"password": "a long secure test password"})
@@ -141,14 +160,14 @@ def test_owner_login_rejects_wrong_password_and_short_password_is_rejected(tmp_p
     with pytest.raises(ValueError, match="12 characters"):
         app.state.auth_store.set_owner_password("short")
     app.state.auth_store.set_owner_password("a long secure test password")
-    client = TestClient(app)
+    client = TestClient(app, authenticated=False)
     assert client.post("/auth/login", json={"password": "incorrect password"}).status_code == 401
 
 
 def test_password_rotation_revokes_existing_sessions(tmp_path):
     app = create_app(str(tmp_path / "owner.sqlite3"))
     app.state.auth_store.set_owner_password("first secure password")
-    client = TestClient(app)
+    client = TestClient(app, authenticated=False)
     login = client.post("/auth/login", json={"password": "first secure password"})
     assert login.status_code == 200
     app.state.auth_store.set_owner_password("second secure password")
@@ -304,6 +323,20 @@ def test_auth_audit_events_are_recorded_and_append_only(tmp_path):
     assert "login_failed" in event_types
     assert "login_succeeded" in event_types
     assert "session_created" in event_types
+    # Authenticated actions carry an explicit principal; unauthenticated login
+    # failures retain NULL rather than inventing an actor.
+    assert all(
+        event["actor_principal_id"] == OWNER_PRINCIPAL_ID
+        for event in events
+        if event["event_type"] in {
+            "owner_password_changed", "login_succeeded", "session_created"
+        }
+    )
+    assert all(
+        event["actor_principal_id"] is None
+        for event in events if event["event_type"] == "login_failed"
+    )
+    assert all(event["workspace_id"] == OWNER_WORKSPACE_ID for event in events)
     assert all("a long secure test password" not in str(event) for event in events)
 
     event_id = events[0]["id"]
@@ -319,22 +352,53 @@ def test_auth_audit_events_are_recorded_and_append_only(tmp_path):
     assert client.post("/auth/logout", headers={"X-CSRF-Token": csrf}).status_code == 204
     assert any(
         event["event_type"] == "session_revoked"
-        for event in app.state.auth_store.list_audit_events()
+        for event in app.state.auth_store.list_audit_events(workspace_id=OWNER_WORKSPACE_ID)
     )
 
 
 def test_auth_audit_event_pagination_is_bounded(tmp_path):
-    app = create_app(str(tmp_path / "owner.sqlite3"))
+    database = tmp_path / "owner.sqlite3"
+    app = create_app(str(database))
     auth = app.state.auth_store
     for index in range(5):
         auth.record_audit_event("test_event", f"item-{index}")
-    first = auth.list_audit_events(limit=2)
+    first = auth.list_audit_events(limit=2, workspace_id=OWNER_WORKSPACE_ID)
     assert len(first) == 2
-    second = auth.list_audit_events(limit=2, before_id=first[-1]["id"])
+    second = auth.list_audit_events(
+        limit=2, before_id=first[-1]["id"], workspace_id=OWNER_WORKSPACE_ID
+    )
     assert len(second) == 2
     assert first[0]["id"] > second[0]["id"]
     with pytest.raises(ValueError, match="between 1 and 100"):
-        auth.list_audit_events(limit=101)
+        auth.list_audit_events(limit=101, workspace_id=OWNER_WORKSPACE_ID)
+
+    # Missing scope must never fall back to a global audit history.
+    assert auth.list_audit_events() == []
+    assert auth.list_audit_events(workspace_id=None) == []
+
+    other_workspace = "workspace:audit-isolation"
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO workspaces(
+                   id, slug, name, kind, privacy_mode, created_by_principal_id, created_at
+               ) VALUES (?, 'audit-isolation', 'Audit isolation', 'personal', 'private',
+                         'principal:local-owner', '2026-12-17T00:00:00+00:00')""",
+            (other_workspace,),
+        )
+        connection.execute(
+            """INSERT INTO auth_audit_events(
+                   occurred_at, event_type, subject, workspace_id
+               ) VALUES (?, 'isolated_event', 'other workspace', ?)""",
+            ("2026-12-17T00:00:00+00:00", other_workspace),
+        )
+    assert all(
+        event["event_type"] != "isolated_event"
+        for event in auth.list_audit_events(workspace_id=OWNER_WORKSPACE_ID)
+    )
+    assert [
+        event["event_type"]
+        for event in auth.list_audit_events(workspace_id=other_workspace)
+    ] == ["isolated_event"]
 
 
 def test_knowledge_provenance_sources_and_evidence_round_trip(tmp_path):
@@ -408,7 +472,7 @@ def test_knowledge_provenance_rejects_invalid_hash_and_duplicate_source_ids(tmp_
 
 
 def test_conflict_registry_requires_two_records_and_human_decision(tmp_path):
-    client = TestClient(create_app(str(tmp_path / "conflicts.sqlite3")))
+    client = _owner_client(create_app(str(tmp_path / "conflicts.sqlite3")))
     records = []
     for title in ("Claim A", "Claim B"):
         response = client.post(
@@ -467,7 +531,7 @@ def test_conflict_registry_requires_two_records_and_human_decision(tmp_path):
 
 
 def test_conflict_decision_requires_a_resolution_note(tmp_path):
-    client = TestClient(create_app(str(tmp_path / "conflicts.sqlite3")))
+    client = _owner_client(create_app(str(tmp_path / "conflicts.sqlite3")))
     first = client.post("/v1/knowledge", json={
         "kind": "claim", "title": "One", "content": "One"
     }).json()["id"]
@@ -487,7 +551,7 @@ def test_conflict_decision_requires_a_resolution_note(tmp_path):
 def test_conflicts_survive_backup_and_restore_verification(tmp_path):
     database = tmp_path / "active.sqlite3"
     backup = tmp_path / "snapshot.sqlite3"
-    client = TestClient(create_app(str(database)))
+    client = _owner_client(create_app(str(database)))
     first = client.post("/v1/knowledge", json={
         "kind": "claim", "title": "First", "content": "First claim"
     }).json()["id"]
@@ -504,7 +568,7 @@ def test_conflicts_survive_backup_and_restore_verification(tmp_path):
 
 
 def test_knowledge_record_with_conflict_cannot_be_deleted_silently(tmp_path):
-    client = TestClient(create_app(str(tmp_path / "conflicts.sqlite3")))
+    client = _owner_client(create_app(str(tmp_path / "conflicts.sqlite3")))
     first = client.post("/v1/knowledge", json={
         "kind": "claim", "title": "Protected A", "content": "Claim A"
     }).json()["id"]
@@ -667,7 +731,7 @@ def test_deleted_knowledge_keeps_its_revision_audit_trail(tmp_path):
 
 
 def test_decision_ledger_records_alternatives_rationale_and_actor(tmp_path):
-    client = TestClient(create_app(str(tmp_path / "decisions.sqlite3")))
+    client = _owner_client(create_app(str(tmp_path / "decisions.sqlite3")))
     payload = {
         "title": "Choose knowledge storage",
         "question": "Which storage model should the first node use?",
@@ -683,7 +747,7 @@ def test_decision_ledger_records_alternatives_rationale_and_actor(tmp_path):
     assert decision["selected_option"] == "SQLite"
     assert decision["alternatives"] == payload["alternatives"]
     assert decision["rationale"] == payload["rationale"]
-    assert decision["actor"] == "system"
+    assert decision["actor"] == "owner"
     assert decision["action"] == "made"
     fetched = client.get(f"/v1/decisions/{decision['id']}")
     assert fetched.status_code == 200
@@ -692,7 +756,7 @@ def test_decision_ledger_records_alternatives_rationale_and_actor(tmp_path):
 
 
 def test_decision_requires_selected_option_from_unique_alternatives(tmp_path):
-    client = TestClient(create_app(str(tmp_path / "decisions.sqlite3")))
+    client = _owner_client(create_app(str(tmp_path / "decisions.sqlite3")))
     payload = {
         "title": "Invalid decision",
         "question": "Which option?",
@@ -705,7 +769,7 @@ def test_decision_requires_selected_option_from_unique_alternatives(tmp_path):
 
 
 def test_decision_related_knowledge_must_exist(tmp_path):
-    client = TestClient(create_app(str(tmp_path / "decisions.sqlite3")))
+    client = _owner_client(create_app(str(tmp_path / "decisions.sqlite3")))
     response = client.post("/v1/decisions", json={
         "title": "Grounded decision",
         "question": "Which claim applies?",
@@ -721,7 +785,7 @@ def test_decision_related_knowledge_must_exist(tmp_path):
 def test_decision_ledger_is_append_only_and_included_in_backup(tmp_path):
     database = tmp_path / "decisions.sqlite3"
     backup = tmp_path / "decisions-backup.sqlite3"
-    client = TestClient(create_app(str(database)))
+    client = _owner_client(create_app(str(database)))
     created = client.post("/v1/decisions", json={
         "title": "Immutable decision",
         "question": "Should history be preserved?",
@@ -759,3 +823,79 @@ def test_knowledge_revision_history_is_readable_after_update(tmp_path):
     assert history.status_code == 200
     assert [entry["revision"] for entry in history.json()] == [2, 1]
     assert history.json()[1]["snapshot"]["content"] == "Original text"
+
+
+def test_decision_and_conflict_api_require_explicit_authenticated_scope(tmp_path):
+    app = create_app(str(tmp_path / "decision-conflict-api-scope.sqlite3"))
+    owner = _owner_client(app)
+    first = owner.post("/v1/knowledge", json={
+        "kind": "claim", "title": "Scoped claim A", "content": "Claim A",
+    }).json()
+    second = owner.post("/v1/knowledge", json={
+        "kind": "claim", "title": "Scoped claim B", "content": "Claim B",
+    }).json()
+    decision_payload = {
+        "title": "Scoped decision", "question": "Which claim is preferred?",
+        "context": "An authenticated owner made this decision.",
+        "alternatives": ["A", "B"], "selected_option": "A",
+        "rationale": "A is supported by the reviewed evidence.",
+    }
+    decision = owner.post("/v1/decisions", json=decision_payload)
+    assert decision.status_code == 201
+    conflict = owner.post("/v1/conflicts", json={
+        "record_a_id": first["id"], "record_b_id": second["id"],
+        "reason": "The claims require human review.",
+    })
+    assert conflict.status_code == 201
+
+    anonymous = _TestClient(app, client=("127.0.0.1", 50001))
+    requests = [
+        ("GET", "/v1/decisions", None),
+        ("GET", f"/v1/decisions/{decision.json()['id']}", None),
+        ("POST", "/v1/decisions", decision_payload),
+        ("GET", "/v1/conflicts", None),
+        ("POST", "/v1/conflicts", {
+            "record_a_id": first["id"], "record_b_id": second["id"],
+            "reason": "Anonymous conflict creation must be denied.",
+        }),
+        ("POST", f"/v1/conflicts/{conflict.json()['id']}/decision", {
+            "status": "resolved", "resolution_note": "Anonymous decision must be denied.",
+        }),
+    ]
+    for method, path, payload in requests:
+        response = anonymous.request(method, path, json=payload)
+        assert response.status_code == 404, (method, path, response.text)
+        assert response.json()["detail"] == "Request context not found"
+
+    assert len(owner.get("/v1/decisions").json()) == 1
+    pending = owner.get("/v1/conflicts?status=pending_review").json()["items"]
+    assert len(pending) == 1
+    assert pending[0]["id"] == conflict.json()["id"]
+
+def test_knowledge_api_requires_explicit_authenticated_scope_for_reads_and_writes(tmp_path):
+    app = create_app(str(tmp_path / "knowledge-explicit-scope.sqlite3"))
+    owner = _owner_client(app)
+    payload = {"kind": "observation", "title": "Scoped record", "content": "Private owner data."}
+    created = owner.post("/v1/knowledge", json=payload)
+    assert created.status_code == 201, created.text
+    record_id = created.json()["id"]
+
+    anonymous = TestClient(app, authenticated=False, client=("127.0.0.1", 50711))
+    operations = [
+        ("POST", "/v1/knowledge", payload),
+        ("GET", "/v1/knowledge", None),
+        ("GET", f"/v1/knowledge/{record_id}", None),
+        ("PUT", f"/v1/knowledge/{record_id}", {**payload, "title": "Tampered"}),
+        ("GET", f"/v1/knowledge/{record_id}/revisions", None),
+        ("DELETE", f"/v1/knowledge/{record_id}", None),
+        ("GET", "/v1/knowledge/export", None),
+        ("GET", "/v1/workspace/export", None),
+    ]
+    for method, path, body in operations:
+        response = anonymous.request(method, path, json=body)
+        assert response.status_code == 404, (method, path, response.text)
+        assert response.json()["detail"] == "Request context not found"
+
+    assert owner.get(f"/v1/knowledge/{record_id}").status_code == 200
+    assert owner.get("/v1/knowledge").json()["items"][0]["id"] == record_id
+

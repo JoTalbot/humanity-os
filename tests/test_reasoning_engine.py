@@ -8,14 +8,18 @@ from fastapi.testclient import TestClient as _TestClient
 
 from humanity_os.app import create_app as _create_app
 from humanity_os.models import ClaimNode, ClaimRelation
+from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID
 from humanity_os.store import KnowledgeStore
 
 
-def _record(client, title, scope="test-scope", temporal_scope="2026"):
+def _record(
+    client, title, scope="test-scope", temporal_scope="2026", visibility="private"
+):
     created = client.post("/v1/knowledge", json={
         "kind": "claim",
         "title": title,
         "content": "A source-backed proposition.",
+        "visibility": visibility,
         "sources": [{
             "id": "source-1",
             "uri": "https://example.org/" + title.lower().replace(" ", "-"),
@@ -58,6 +62,30 @@ class TestClient(_TestClient):
     def __init__(self, app, **kwargs):
         kwargs.setdefault("client", ("127.0.0.1", 50000))
         super().__init__(app, **kwargs)
+        token, csrf = app.state.auth_store.create_session(OWNER_PRINCIPAL_ID)
+        self.cookies.set("humanity_session", token)
+        self.headers.update({
+            "X-CSRF-Token": csrf,
+            "X-Humanity-Workspace": OWNER_WORKSPACE_ID,
+        })
+
+    def post(self, url, *args, **kwargs):
+        # Reasoning creation now requires an authenticated, explicitly scoped
+        # request. Keep the historical API behavior tests on that real boundary.
+        path = str(url).split("?", 1)[0]
+        if path in {"/v1/reasoning/runs", "/v1/reasoning/compare"}:
+            token, csrf = self.app.state.auth_store.create_session(OWNER_PRINCIPAL_ID)
+            self.cookies.set("humanity_session", token)
+            headers = dict(kwargs.get("headers") or {})
+            headers.setdefault("X-CSRF-Token", csrf)
+            headers.setdefault("X-Humanity-Workspace", OWNER_WORKSPACE_ID)
+            kwargs["headers"] = headers
+        return super().post(url, *args, **kwargs)
+
+
+def _authenticate_owner(client):
+    token, _csrf = client.app.state.auth_store.create_session(OWNER_PRINCIPAL_ID)
+    client.cookies.set("humanity_session", token)
 
 
 def test_reasoning_run_traverses_typed_edges_and_returns_evidence_paths(tmp_path):
@@ -88,7 +116,57 @@ def test_reasoning_run_traverses_typed_edges_and_returns_evidence_paths(tmp_path
     assert {item["source_id"] for item in run["evidence"]} == {"source-1"}
     assert run["evidence"][0]["locator"] == "page 2"
     assert "This is a graph explanation, not a proof of truth." in run["limitations"]
-    assert client.get("/v1/reasoning/runs/" + run["id"]).json() == run
+    run_url = "/v1/reasoning/runs/" + run["id"]
+    anonymous = _TestClient(client.app, client=("127.0.0.1", 50001))
+    assert anonymous.get(run_url).status_code == 404
+    assert client.get(run_url).json() == run
+
+
+
+
+def test_reasoning_run_and_comparison_fail_closed_without_request_scope(tmp_path):
+    database = tmp_path / "reasoning-explicit-scope.sqlite3"
+    app = create_app(str(database))
+    setup = TestClient(app)
+    first_record = _record(setup, "Scoped first")
+    second_record = _record(setup, "Scoped second")
+    first = _claim(setup, first_record, "First scoped proposition")
+    second = _claim(setup, second_record, "Second scoped proposition")
+
+    anonymous = _TestClient(app, client=("127.0.0.1", 50002))
+    run_payload = {
+        "query": "Explain without implicit owner scope",
+        "root_claim_id": first["id"],
+    }
+    compare_payload = {
+        "query": "Compare without implicit owner scope",
+        "root_claim_ids": [first["id"], second["id"]],
+    }
+    with sqlite3.connect(database) as connection:
+        before = connection.execute("SELECT COUNT(*) FROM reasoning_runs").fetchone()[0]
+
+    denied_run = anonymous.post("/v1/reasoning/runs", json=run_payload)
+    denied_compare = anonymous.post("/v1/reasoning/compare", json=compare_payload)
+    assert denied_run.status_code == 404
+    assert denied_compare.status_code == 404
+
+    with sqlite3.connect(database) as connection:
+        after = connection.execute("SELECT COUNT(*) FROM reasoning_runs").fetchone()[0]
+    assert after == before
+
+    token, csrf = app.state.auth_store.create_session(OWNER_PRINCIPAL_ID)
+    authenticated = _TestClient(app, client=("127.0.0.1", 50003))
+    authenticated.cookies.set("humanity_session", token)
+    headers = {
+        "X-CSRF-Token": csrf,
+        "X-Humanity-Workspace": OWNER_WORKSPACE_ID,
+    }
+    assert authenticated.post(
+        "/v1/reasoning/runs", json=run_payload, headers=headers
+    ).status_code == 201
+    assert authenticated.post(
+        "/v1/reasoning/compare", json=compare_payload, headers=headers
+    ).status_code == 201
 
 
 def test_reasoning_respects_exact_scope_and_temporal_filters(tmp_path):
@@ -189,7 +267,11 @@ def test_reasoning_runs_are_append_only_and_backup_verified(tmp_path):
     store.backup(backup)
     assert store.verify_backup(backup) == 1
     restored = TestClient(create_app(str(backup)))
-    assert restored.get("/v1/reasoning/runs/" + run["id"]).status_code == 200
+    run_url = "/v1/reasoning/runs/" + run["id"]
+    restored.cookies.delete("humanity_session")
+    assert restored.get(run_url).status_code == 404
+    _authenticate_owner(restored)
+    assert restored.get(run_url).status_code == 200
 
 
 def test_reasoning_rejects_missing_root_and_oversized_limits(tmp_path):
@@ -665,7 +747,9 @@ def test_concurrent_dependency_insertions_cannot_create_a_cycle(tmp_path):
 
     assert results.count("created") == 1
     assert results.count("Claim dependency relations cannot contain cycles") == 1
-    edges = graph.list_relations(limit=100)
+    edges = graph.list_relations(
+        limit=100, workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID
+    )
     assert len([edge for edge in edges if edge.relation == "depends_on"]) == 1
 
 
@@ -700,3 +784,191 @@ def test_reasoning_omits_incoming_directed_relations_without_their_source_claim(
         and edge["target_claim_id"] in included_claim_ids
         for edge in body["relations"]
     )
+
+
+
+def test_reasoning_runs_inherit_private_source_authorship_and_fail_closed(tmp_path):
+    database = tmp_path / "reasoning-private-authorship.sqlite3"
+    application = create_app(str(database))
+    client = TestClient(application)
+    record = _record(client, "Private reasoning source")
+    claim = _claim(client, record, "Private proposition")
+    shared_record = _record(
+        client, "Shared reasoning source", visibility="shared"
+    )
+    shared_claim = _claim(client, shared_record, "Shared proposition")
+    relation = client.post("/v1/claim-relations", json={
+        "source_claim_id": claim["id"],
+        "target_claim_id": shared_claim["id"],
+        "relation": "supports",
+        "rationale": "The private root connects to workspace-visible supporting material.",
+    })
+    assert relation.status_code == 201
+
+    response = client.post("/v1/reasoning/runs", json={
+        "query": "Reason over private source material",
+        "root_claim_id": claim["id"],
+        "max_depth": 1,
+    })
+    assert response.status_code == 201
+    run_body = response.json()
+    run_id = run_body["id"]
+    assert {item["id"] for item in run_body["claims"]} == {
+        claim["id"], shared_claim["id"]
+    }
+    engine = application.state.reasoning_engine
+
+    with sqlite3.connect(database) as connection:
+        authorship = connection.execute(
+            """SELECT visibility, actor_kind, actor_id
+               FROM resource_authorship
+               WHERE resource_type = 'reasoning_runs' AND resource_id = ?""",
+            (run_id,),
+        ).fetchone()
+
+    assert authorship == ("personal_private", "human", OWNER_PRINCIPAL_ID)
+    assert engine.get(
+        run_id, workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID
+    ) is not None
+    assert engine.get(
+        run_id, workspace_id=OWNER_WORKSPACE_ID, principal_id="principal:second-human"
+    ) is None
+    assert engine.get(run_id, workspace_id=OWNER_WORKSPACE_ID) is None
+    assert engine.get(run_id, principal_id=OWNER_PRINCIPAL_ID) is None
+
+
+def test_workspace_visible_reasoning_run_remains_visible_to_workspace_principals(tmp_path):
+    database = tmp_path / "reasoning-shared-authorship.sqlite3"
+    application = create_app(str(database))
+    client = TestClient(application)
+    record = _record(
+        client, "Workspace-visible reasoning source", visibility="shared"
+    )
+    claim = _claim(client, record, "Workspace-visible proposition")
+
+    response = client.post("/v1/reasoning/runs", json={
+        "query": "Reason over workspace-visible source material",
+        "root_claim_id": claim["id"],
+        "max_depth": 1,
+    })
+    assert response.status_code == 201
+    run_id = response.json()["id"]
+    engine = application.state.reasoning_engine
+
+    with sqlite3.connect(database) as connection:
+        visibility = connection.execute(
+            """SELECT visibility FROM resource_authorship
+               WHERE resource_type = 'reasoning_runs' AND resource_id = ?""",
+            (run_id,),
+        ).fetchone()[0]
+
+    assert visibility == "workspace"
+    assert engine.get(
+        run_id, workspace_id=OWNER_WORKSPACE_ID, principal_id="principal:second-human"
+    ) is not None
+
+
+
+def test_reasoning_api_isolates_known_foreign_workspace_claims_and_runs(tmp_path):
+    database = tmp_path / "reasoning-cross-workspace.sqlite3"
+    application = create_app(str(database))
+    owner = TestClient(application)
+
+    owner_record = _record(owner, "Owner workspace reasoning source")
+    owner_claim = _claim(owner, owner_record, "Owner workspace proposition")
+    owner_run_response = owner.post("/v1/reasoning/runs", json={
+        "query": "Create an owner-scoped reasoning run",
+        "root_claim_id": owner_claim["id"],
+    })
+    assert owner_run_response.status_code == 201
+    owner_run_id = owner_run_response.json()["id"]
+
+    second_principal = "principal:reasoning-second-workspace-owner"
+    second_workspace = "workspace:reasoning-second"
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO principals(id, kind, display_name, status, created_at)
+               VALUES (?, 'human', ?, 'active', '2026-12-17T00:00:00+00:00')""",
+            (second_principal, second_principal),
+        )
+        connection.execute(
+            """INSERT INTO workspaces(
+                   id, slug, name, kind, privacy_mode, created_by_principal_id, created_at
+               ) VALUES (?, 'reasoning-second', 'Reasoning second', 'shared',
+                         'private', ?, '2026-12-17T00:00:00+00:00')""",
+            (second_workspace, OWNER_PRINCIPAL_ID),
+        )
+        for principal_id, membership_id in (
+            (OWNER_PRINCIPAL_ID, "membership:reasoning-second-owner"),
+            (second_principal, "membership:reasoning-second-second-principal"),
+        ):
+            connection.execute(
+                """INSERT INTO workspace_memberships(
+                       id, workspace_id, principal_id, role, status, created_at
+                   ) VALUES (?, ?, ?, 'owner', 'active', '2026-12-17T00:00:00+00:00')""",
+                (membership_id, second_workspace, principal_id),
+            )
+
+    # Non-owner principals remain blocked from every /v1/ data route until
+    # the complete acceptance matrix is approved, even in their own workspace.
+    token, csrf = application.state.auth_store.create_session(second_principal)
+    second = _TestClient(application, client=("127.0.0.1", 50004))
+    second.cookies.set("humanity_session", token)
+    second.headers.update({
+        "X-CSRF-Token": csrf,
+        "X-Humanity-Workspace": second_workspace,
+    })
+    denied = second.post("/v1/reasoning/runs", json={
+        "query": "Non-owner access must remain fail-closed",
+        "root_claim_id": owner_claim["id"],
+    })
+    assert denied.status_code == 403
+
+    # The TestClient helper rotates the owner session for reasoning POSTs.
+    # Refresh both cookie and CSRF header before subsequent write requests.
+    owner_token, owner_csrf = application.state.auth_store.create_session(
+        OWNER_PRINCIPAL_ID
+    )
+    owner.cookies.set("humanity_session", owner_token)
+    owner.headers.update({"X-CSRF-Token": owner_csrf})
+
+    # The local owner can select either owned workspace while testing the
+    # workspace filter independently of the temporary non-owner API gate.
+    owner.headers.update({"X-Humanity-Workspace": second_workspace})
+    second_record = _record(owner, "Second workspace reasoning source")
+    second_claim = _claim(owner, second_record, "Second workspace proposition")
+    second_run_response = owner.post(
+        "/v1/reasoning/runs",
+        json={
+            "query": "Create a second-workspace reasoning run",
+            "root_claim_id": second_claim["id"],
+        },
+        headers={"X-Humanity-Workspace": second_workspace},
+    )
+    assert second_run_response.status_code == 201
+    second_run_id = second_run_response.json()["id"]
+
+    owner.headers.update({"X-Humanity-Workspace": OWNER_WORKSPACE_ID})
+    with sqlite3.connect(database) as connection:
+        before = connection.execute(
+            "SELECT COUNT(*) FROM reasoning_runs"
+        ).fetchone()[0]
+
+    foreign_parent = owner.post(
+        "/v1/reasoning/runs",
+        json={
+            "query": "Attempt to reason over a known foreign claim",
+            "root_claim_id": second_claim["id"],
+        },
+        headers={"X-Humanity-Workspace": OWNER_WORKSPACE_ID},
+    )
+    assert foreign_parent.status_code == 404
+    assert owner.get("/v1/reasoning/runs/" + second_run_id).status_code == 404
+
+    with sqlite3.connect(database) as connection:
+        after = connection.execute(
+            "SELECT COUNT(*) FROM reasoning_runs"
+        ).fetchone()[0]
+    assert after == before
+
+    assert owner.get("/v1/reasoning/runs/" + owner_run_id).status_code == 200

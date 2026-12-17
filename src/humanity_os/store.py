@@ -873,7 +873,9 @@ class KnowledgeStore:
         return [DecisionRecord.model_validate_json(row["payload"]) for row in rows]
 
 
-    def export_workspace(self, workspace_id: str | None = None) -> dict:
+    def export_workspace(
+        self, workspace_id: str | None = None, *, principal_id: str | None = None
+    ) -> dict:
         """Return a versioned portable export of one workspace.
 
         Omitting ``workspace_id`` preserves the legacy owner-only export guard;
@@ -911,6 +913,8 @@ class KnowledgeStore:
                     "SELECT name FROM sqlite_master WHERE type = 'table'"
                 ).fetchall()
             }
+            if principal_id is not None and "resource_authorship" not in available:
+                raise ValueError("Workspace export requires the resource authorship registry")
             for table, columns in table_columns.items():
                 if table not in available:
                     exported[table] = []
@@ -923,6 +927,13 @@ class KnowledgeStore:
                     {"worker_id", "lease_expires_at"} if table == "agent_runs" else set()
                 )
                 allowed_columns = set(columns) | operational_columns | {"workspace_id"}
+                # Authentication audit history is local security metadata, not
+                # portable workspace content. Exclude it before validating its
+                # installation-specific columns so additive audit migrations do not
+                # invalidate otherwise compatible workspace exports.
+                if table == "auth_audit_events":
+                    exported[table] = []
+                    continue
                 if (
                     not set(columns).issubset(actual_columns)
                     or not actual_columns.issubset(allowed_columns)
@@ -954,10 +965,200 @@ class KnowledgeStore:
                 order = ", ".join(f'"{name}"' for name in primary_key) or "rowid"
                 column_sql = ", ".join(f'"{name}"' for name in columns)
                 select_sql = f'SELECT {column_sql} FROM "{table}"'
-                select_params: tuple[object, ...] = ()
+                where_clauses: list[str] = []
+                select_params: list[object] = []
                 if "workspace_id" in actual_columns:
-                    select_sql += " WHERE workspace_id = ?"
-                    select_params = (selected_workspace,)
+                    where_clauses.append("workspace_id = ?")
+                    select_params.append(selected_workspace)
+                if principal_id is not None:
+                    if table == "knowledge_revisions":
+                        resource_type_expression = "'knowledge'"
+                        resource_id_expression = "record_id"
+                    elif table in {"document_chunks", "document_sources"}:
+                        resource_type_expression = "'documents'"
+                        resource_id_expression = "document_id"
+                    elif table == "memory_events":
+                        resource_type_expression = (
+                            "CASE WHEN memory_id IS NOT NULL "
+                            "THEN 'memory_items' ELSE 'memory_proposals' END"
+                        )
+                        resource_id_expression = "COALESCE(memory_id, proposal_id)"
+                    elif table == "agent_events":
+                        resource_type_expression = "'agent_runs'"
+                        resource_id_expression = "run_id"
+                    else:
+                        resource_type_expression = "?"
+                        resource_id_expression = "id"
+                    where_clauses.append(
+                        """EXISTS (
+                            SELECT 1 FROM resource_authorship AS authorship
+                            WHERE authorship.resource_type = """
+                        + resource_type_expression
+                        + """ AND authorship.resource_id = """
+                        + resource_id_expression
+                        + """ AND authorship.workspace_id = ?
+                              AND (
+                                  authorship.visibility = 'workspace'
+                                  OR (
+                                      authorship.visibility = 'personal_private'
+                                      AND authorship.actor_kind = 'human'
+                                      AND authorship.actor_id = ?
+                                  )
+                              )
+                        )"""
+                    )
+                    if resource_type_expression == "?":
+                        select_params.append(table)
+                    select_params.extend((selected_workspace, principal_id))
+                    # A durable memory item inherits the privacy boundary of its
+                    # source proposal; approval must not silently transfer ownership.
+                    # Derived claim/evidence records inherit the privacy of
+                    # their source knowledge. Their own authorship rows describe
+                    # who created the assessment, not who may export its source.
+                    if table == "claims":
+                        where_clauses.append(
+                            """EXISTS (
+                                SELECT 1 FROM knowledge AS parent
+                                WHERE parent.id = claims.knowledge_id
+                                  AND parent.workspace_id = claims.workspace_id
+                                  AND (
+                                      parent.visibility != 'private'
+                                      OR EXISTS (
+                                          SELECT 1 FROM resource_authorship AS parent_authorship
+                                          WHERE parent_authorship.resource_type = 'knowledge'
+                                            AND parent_authorship.resource_id = parent.id
+                                            AND parent_authorship.workspace_id = parent.workspace_id
+                                            AND parent_authorship.actor_kind = 'human'
+                                            AND parent_authorship.actor_id = ?
+                                      )
+                                  )
+                            )"""
+                        )
+                        select_params.append(principal_id)
+                    elif table == "claim_relations":
+                        for endpoint in ("source_claim_id", "target_claim_id"):
+                            where_clauses.append(
+                                f"""EXISTS (
+                                    SELECT 1 FROM claims AS parent_claim
+                                    JOIN knowledge AS parent
+                                      ON parent.id = parent_claim.knowledge_id
+                                     AND parent.workspace_id = parent_claim.workspace_id
+                                    WHERE parent_claim.id = claim_relations.{endpoint}
+                                      AND parent_claim.workspace_id = claim_relations.workspace_id
+                                      AND (
+                                          parent.visibility != 'private'
+                                          OR EXISTS (
+                                              SELECT 1 FROM resource_authorship AS parent_authorship
+                                              WHERE parent_authorship.resource_type = 'knowledge'
+                                                AND parent_authorship.resource_id = parent.id
+                                                AND parent_authorship.workspace_id = parent.workspace_id
+                                                AND parent_authorship.actor_kind = 'human'
+                                                AND parent_authorship.actor_id = ?
+                                          )
+                                      )
+                                )"""
+                            )
+                            select_params.append(principal_id)
+                    elif table == "claim_assessments":
+                        where_clauses.append(
+                            """EXISTS (
+                                SELECT 1 FROM claims AS parent_claim
+                                JOIN knowledge AS parent
+                                  ON parent.id = parent_claim.knowledge_id
+                                 AND parent.workspace_id = parent_claim.workspace_id
+                                WHERE parent_claim.id = claim_assessments.claim_id
+                                  AND parent_claim.workspace_id = claim_assessments.workspace_id
+                                  AND (
+                                      parent.visibility != 'private'
+                                      OR EXISTS (
+                                          SELECT 1 FROM resource_authorship AS parent_authorship
+                                          WHERE parent_authorship.resource_type = 'knowledge'
+                                            AND parent_authorship.resource_id = parent.id
+                                            AND parent_authorship.workspace_id = parent.workspace_id
+                                            AND parent_authorship.actor_kind = 'human'
+                                            AND parent_authorship.actor_id = ?
+                                      )
+                                  )
+                            )"""
+                        )
+                        select_params.append(principal_id)
+                    elif table == "evidence_assessments":
+                        where_clauses.append(
+                            """EXISTS (
+                                SELECT 1 FROM knowledge AS parent
+                                WHERE parent.id = evidence_assessments.knowledge_id
+                                  AND parent.workspace_id = evidence_assessments.workspace_id
+                                  AND (
+                                      parent.visibility != 'private'
+                                      OR EXISTS (
+                                          SELECT 1 FROM resource_authorship AS parent_authorship
+                                          WHERE parent_authorship.resource_type = 'knowledge'
+                                            AND parent_authorship.resource_id = parent.id
+                                            AND parent_authorship.workspace_id = parent.workspace_id
+                                            AND parent_authorship.actor_kind = 'human'
+                                            AND parent_authorship.actor_id = ?
+                                      )
+                                  )
+                            )"""
+                        )
+                        select_params.append(principal_id)
+                    if table == "memory_items":
+                        where_clauses.append(
+                            """(proposal_id IS NULL OR EXISTS (
+                                SELECT 1 FROM resource_authorship AS proposal_authorship
+                                WHERE proposal_authorship.resource_type = 'memory_proposals'
+                                  AND proposal_authorship.resource_id = memory_items.proposal_id
+                                  AND proposal_authorship.workspace_id = ?
+                                  AND (
+                                      proposal_authorship.visibility = 'workspace'
+                                      OR (
+                                          proposal_authorship.visibility = 'personal_private'
+                                          AND proposal_authorship.actor_kind = 'human'
+                                          AND proposal_authorship.actor_id = ?
+                                      )
+                                  )
+                            ))"""
+                        )
+                        select_params.extend((selected_workspace, principal_id))
+                    elif table == "memory_events":
+                        # Lifecycle events can point at both a proposal and its
+                        # approved memory item. Both parents must be visible.
+                        where_clauses.append(
+                            """(proposal_id IS NULL OR EXISTS (
+                                SELECT 1 FROM resource_authorship AS proposal_authorship
+                                WHERE proposal_authorship.resource_type = 'memory_proposals'
+                                  AND proposal_authorship.resource_id = memory_events.proposal_id
+                                  AND proposal_authorship.workspace_id = ?
+                                  AND (
+                                      proposal_authorship.visibility = 'workspace'
+                                      OR (
+                                          proposal_authorship.visibility = 'personal_private'
+                                          AND proposal_authorship.actor_kind = 'human'
+                                          AND proposal_authorship.actor_id = ?
+                                      )
+                                  )
+                            ))"""
+                        )
+                        select_params.extend((selected_workspace, principal_id))
+                        where_clauses.append(
+                            """(memory_id IS NULL OR EXISTS (
+                                SELECT 1 FROM resource_authorship AS memory_authorship
+                                WHERE memory_authorship.resource_type = 'memory_items'
+                                  AND memory_authorship.resource_id = memory_events.memory_id
+                                  AND memory_authorship.workspace_id = ?
+                                  AND (
+                                      memory_authorship.visibility = 'workspace'
+                                      OR (
+                                          memory_authorship.visibility = 'personal_private'
+                                          AND memory_authorship.actor_kind = 'human'
+                                          AND memory_authorship.actor_id = ?
+                                      )
+                                  )
+                            ))"""
+                        )
+                        select_params.extend((selected_workspace, principal_id))
+                if where_clauses:
+                    select_sql += " WHERE " + " AND ".join(where_clauses)
                 select_sql += f" ORDER BY {order}"
                 rows = connection.execute(select_sql, select_params).fetchall()
                 exported[table] = [dict(row) for row in rows]
@@ -967,8 +1168,9 @@ class KnowledgeStore:
             "schema_version": "1.5.0",
             "exported_at": datetime.now(UTC).isoformat(),
             "data_policy": {
-                "included": "workspace domain records, document provenance, explicit memory lifecycle, immutable history, and security audit metadata",
+                "included": "workspace domain records, document provenance, explicit memory lifecycle, and immutable resource history",
                 "excluded": [
+                    "global authentication audit events that cannot be attributed to one workspace",
                     "owner password hashes",
                     "live session and CSRF token hashes",
                     "login throttling buckets",
@@ -1072,6 +1274,11 @@ class KnowledgeStore:
             ]}
         if any(not isinstance(tables[name], list) for name in table_names):
             raise ValueError("Every exported table must contain a list of rows")
+        # Authentication audit events are local identity history, not portable
+        # workspace data. Drop them even from legacy bundles that predate the
+        # scoped-export policy; importing another installation's auth log would
+        # contaminate the destination's security history.
+        tables = {**tables, "auth_audit_events": []}
 
         # Validate document domain invariants independently of the outer export digest.
         document_rows = {row.get("id"): row for row in tables["documents"] if isinstance(row, dict)}

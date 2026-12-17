@@ -4,6 +4,10 @@ import pytest
 from fastapi.testclient import TestClient as _TestClient
 
 from humanity_os.app import create_app as _create_app
+from humanity_os.claim_assessments import ClaimAssessmentStore
+from humanity_os.claim_graph import ClaimGraphStore
+from humanity_os.models import ClaimAssessment, ClaimNode, ClaimRelation
+from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID
 from humanity_os.store import KnowledgeStore
 
 
@@ -51,6 +55,12 @@ class TestClient(_TestClient):
     def __init__(self, app, **kwargs):
         kwargs.setdefault("client", ("127.0.0.1", 50000))
         super().__init__(app, **kwargs)
+        token, csrf = app.state.auth_store.create_session(OWNER_PRINCIPAL_ID)
+        self.cookies.set("humanity_session", token)
+        self.headers.update({
+            "X-CSRF-Token": csrf,
+            "X-Humanity-Workspace": OWNER_WORKSPACE_ID,
+        })
 
 
 def test_claim_node_is_atomic_and_grounded_in_existing_knowledge_evidence(tmp_path):
@@ -62,7 +72,7 @@ def test_claim_node_is_atomic_and_grounded_in_existing_knowledge_evidence(tmp_pa
     assert claim["knowledge_id"] == record["id"]
     assert claim["evidence_ids"] == ["evidence-1"]
     assert claim["polarity"] == "affirmed"
-    assert claim["actor"] == "system"
+    assert claim["actor"] == "owner"
     assert client.get(f"/v1/claims/{claim['id']}").json()["statement"] == claim["statement"]
     assert client.get("/v1/claims", params={"knowledge_id": record["id"]}).json()[0]["id"] == claim["id"]
 
@@ -228,3 +238,162 @@ def test_claim_dependency_cycles_are_rejected(tmp_path):
         "rationale": "Would create a dependency cycle.",
     })
     assert cycle.status_code == 422
+
+def test_claim_graph_fails_closed_without_workspace_and_rejects_foreign_parent_ids(tmp_path):
+    database = tmp_path / "claim-graph-workspace-boundaries.sqlite3"
+    client = TestClient(create_app(str(database)))
+    record = _claim_record(client, "Owner claim source")
+    first = _create_claim(client, record["id"], "First proposition.").json()
+    second = _create_claim(client, record["id"], "Second proposition.").json()
+    store = ClaimGraphStore(database)
+    foreign_workspace = "workspace:claim-graph-foreign"
+
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO workspaces(
+                   id, slug, name, kind, privacy_mode,
+                   created_by_principal_id, created_at
+               ) VALUES (?, 'claim-graph-foreign', 'Foreign claims',
+                         'shared', 'private', 'principal:local-owner',
+                         '2026-12-17T00:00:00+00:00')""",
+            (foreign_workspace,),
+        )
+
+    # Omitting scope must never produce an installation-wide graph listing.
+    assert store.get_claim(first["id"]) is None
+    assert store.get_claim(first["id"], workspace_id=None) is None
+    assert store.get_claim(first["id"], workspace_id=OWNER_WORKSPACE_ID) is None
+    assert store.list_claims() == []
+    assert store.list_claims(workspace_id=None) == []
+    assert store.list_claims(workspace_id=OWNER_WORKSPACE_ID) == []
+    assert store.list_relations() == []
+    assert store.list_relations(workspace_id=None) == []
+    assert store.list_relations(workspace_id=OWNER_WORKSPACE_ID) == []
+
+    # A known knowledge ID from the owner workspace is not a valid parent
+    # for a claim being created in a different workspace.
+    foreign_claim = ClaimNode(
+        knowledge_id=record["id"],
+        statement="Foreign workspace must not adopt this owner source.",
+        actor="owner",
+    )
+    with pytest.raises(ValueError, match="must belong to the selected workspace"):
+        store.create_claim(
+            foreign_claim,
+            workspace_id=foreign_workspace,
+            actor_id="principal:local-owner",
+        )
+
+    # Likewise, knowing two valid claim IDs cannot create a foreign relation.
+    foreign_relation = ClaimRelation(
+        source_claim_id=first["id"],
+        target_claim_id=second["id"],
+        relation="supports",
+        rationale="Cross-workspace edge must be rejected.",
+        actor="owner",
+    )
+    with pytest.raises(ValueError, match="Both related claims must belong"):
+        store.create_relation(
+            foreign_relation,
+            workspace_id=foreign_workspace,
+            actor_id="principal:local-owner",
+        )
+
+    assert store.get_claim(first["id"], workspace_id=foreign_workspace) is None
+    assert store.list_claims(workspace_id=foreign_workspace) == []
+    assert store.list_relations(workspace_id=foreign_workspace) == []
+
+    # Claim assessments are nested children too: the store must check both
+    # explicit scope and the parent claim's authoritative workspace.
+    assessment_store = ClaimAssessmentStore(database)
+    assessment = ClaimAssessment(
+        claim_id=first["id"],
+        classification="fact",
+        rationale="Test assessment.",
+        actor="owner",
+    )
+    with pytest.raises(ValueError, match="must belong to the selected workspace"):
+        assessment_store.create(
+            assessment,
+            workspace_id=foreign_workspace,
+            actor_id="principal:local-owner",
+        )
+    assert assessment_store.list_for_claim(first["id"]) == []
+    assert assessment_store.list_for_claim(
+        first["id"], workspace_id=None
+    ) == []
+    assert assessment_store.latest_for_claims([first["id"]]) == []
+    assert assessment_store.list_for_claim(
+        first["id"], workspace_id=OWNER_WORKSPACE_ID
+    ) == []
+
+    # Simulate a malformed/imported assessment row whose workspace label
+    # disagrees with its parent. Scoped reads must still reject the mismatch.
+    with (
+        pytest.raises(
+            sqlite3.IntegrityError, match="cross-workspace relationship denied"
+        ),
+        sqlite3.connect(database) as connection,
+    ):
+        connection.execute(
+                """INSERT INTO claim_assessments(
+                       id, claim_id, assessed_at, payload, workspace_id
+                   ) VALUES (?, ?, ?, ?, ?)""",
+                (
+                    "assessment:corrupt-foreign-label",
+                    first["id"],
+                    assessment.assessed_at.isoformat(),
+                    assessment.model_dump_json(),
+                    foreign_workspace,
+                ),
+            )
+    assert assessment_store.list_for_claim(
+        first["id"], workspace_id=foreign_workspace
+    ) == []
+    assert assessment_store.latest_for_claims(
+        [first["id"]], workspace_id=foreign_workspace
+    ) == []
+
+
+
+def test_claim_graph_api_requires_explicit_authenticated_scope(tmp_path):
+    app = create_app(str(tmp_path / "claim-graph-api-scope.sqlite3"))
+    owner = TestClient(app)
+    record = _claim_record(owner, "Owner-scoped claim source")
+    claim_response = _create_claim(owner, record["id"], "Owner-only proposition.")
+    assert claim_response.status_code == 201
+    claim_id = claim_response.json()["id"]
+    second_response = _create_claim(owner, record["id"], "Second owner-only proposition.")
+    assert second_response.status_code == 201
+    second_claim_id = second_response.json()["id"]
+
+    anonymous = _TestClient(app, client=("127.0.0.1", 50001))
+    requests = [
+        ("GET", "/v1/claims", None),
+        ("GET", f"/v1/claims/{claim_id}", None),
+        ("POST", "/v1/claims", {
+            "knowledge_id": record["id"],
+            "statement": "Anonymous creation must be denied.",
+        }),
+        ("GET", f"/v1/claims/{claim_id}/assessments", None),
+        ("POST", f"/v1/claims/{claim_id}/assessments", {
+            "classification": "hypothesis", "rationale": "Anonymous assessment must be denied.",
+        }),
+        ("GET", "/v1/claim-relations", None),
+        ("POST", "/v1/claim-relations", {
+            "source_claim_id": claim_id, "target_claim_id": second_claim_id,
+            "relation": "supports", "rationale": "Anonymous relation must be denied.",
+        }),
+    ]
+    for method, path, payload in requests:
+        response = anonymous.request(method, path, json=payload)
+        assert response.status_code == 404, (method, path, response.text)
+        assert response.json()["detail"] == "Request context not found"
+
+    graph = ClaimGraphStore(tmp_path / "claim-graph-api-scope.sqlite3")
+    assert len(graph.list_claims(
+        workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID
+    )) == 2
+    assert graph.list_relations(
+        workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID
+    ) == []

@@ -553,45 +553,43 @@ def test_document_reads_search_context_and_source_verification_are_workspace_sco
     local = store.create(
         "local.md",
         "Local orchid evidence belongs only to the local workspace.",
-        workspace_id=OWNER_WORKSPACE_ID,
-        actor_id=OWNER_PRINCIPAL_ID,
+        workspace_id=OWNER_WORKSPACE_ID, actor_id=OWNER_PRINCIPAL_ID,
     )
     isolated = store.create(
         "isolated.md",
         "Isolated telescope evidence belongs only to another workspace.",
-        workspace_id="workspace:isolated",
-        actor_id=OWNER_PRINCIPAL_ID,
+        workspace_id="workspace:isolated", actor_id=OWNER_PRINCIPAL_ID,
     )
 
-    assert [item["id"] for item in store.list(workspace_id=OWNER_WORKSPACE_ID)] == [
+    assert [item["id"] for item in store.list(workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID)] == [
         local["id"]
     ]
-    assert [item["id"] for item in store.list(workspace_id="workspace:isolated")] == [
+    assert [item["id"] for item in store.list(workspace_id="workspace:isolated", principal_id=OWNER_PRINCIPAL_ID)] == [
         isolated["id"]
     ]
-    assert store.get(isolated["id"], workspace_id=OWNER_WORKSPACE_ID) is None
-    assert store.get(local["id"], workspace_id="workspace:isolated") is None
+    assert store.get(isolated["id"], workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID) is None
+    assert store.get(local["id"], workspace_id="workspace:isolated", principal_id=OWNER_PRINCIPAL_ID) is None
     assert store.search(
-        "orchid evidence", workspace_id=OWNER_WORKSPACE_ID
+        "orchid evidence", workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID
     )[0]["document_id"] == local["id"]
     assert store.search(
-        "telescope evidence", workspace_id=OWNER_WORKSPACE_ID
+        "telescope evidence", workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID
     ) == []
     assert store.prepare_context(
-        "telescope evidence", workspace_id=OWNER_WORKSPACE_ID
+        "telescope evidence", workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID
     )["passages"] == []
 
     local_source = store.get_source_chunk(
-        local["id"], local["chunks"][0]["id"], workspace_id=OWNER_WORKSPACE_ID
+        local["id"], local["chunks"][0]["id"], workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID
     )
     assert local_source is not None
-    assert store.verify_source(local_source, workspace_id=OWNER_WORKSPACE_ID)
+    assert store.verify_source(local_source, workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID)
     assert store.get_source_chunk(
-        isolated["id"], isolated["chunks"][0]["id"], workspace_id=OWNER_WORKSPACE_ID
+        isolated["id"], isolated["chunks"][0]["id"], workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID
     ) is None
-    assert not store.verify_source(local_source, workspace_id="workspace:isolated")
-    assert store.delete(isolated["id"], workspace_id=OWNER_WORKSPACE_ID) is False
-    assert store.get(isolated["id"], workspace_id="workspace:isolated") is not None
+    assert not store.verify_source(local_source, workspace_id="workspace:isolated", principal_id=OWNER_PRINCIPAL_ID)
+    assert store.delete(isolated["id"], workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID) is False
+    assert store.get(isolated["id"], workspace_id="workspace:isolated", principal_id=OWNER_PRINCIPAL_ID) is not None
 
 
 def test_memory_proposals_items_and_events_are_workspace_scoped(tmp_path):
@@ -616,13 +614,13 @@ def test_memory_proposals_items_and_events_are_workspace_scoped(tmp_path):
     )
 
     assert [item["id"] for item in store.list_proposals(
-        workspace_id=OWNER_WORKSPACE_ID
+        workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID
     )] == [local["id"]]
     assert [item["id"] for item in store.list_proposals(
-        workspace_id="workspace:isolated"
+        workspace_id="workspace:isolated", principal_id=OWNER_PRINCIPAL_ID
     )] == [isolated["id"]]
     assert store.get_proposal(
-        isolated["id"], workspace_id=OWNER_WORKSPACE_ID
+        isolated["id"], workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID
     ) is None
     with pytest.raises(LookupError, match="not found"):
         store.approve(isolated["id"], workspace_id=OWNER_WORKSPACE_ID)
@@ -634,27 +632,27 @@ def test_memory_proposals_items_and_events_are_workspace_scoped(tmp_path):
         isolated["id"], workspace_id="workspace:isolated", actor_id=OWNER_PRINCIPAL_ID
     )
     assert store.get_memory(
-        isolated_memory["id"], workspace_id=OWNER_WORKSPACE_ID
+        isolated_memory["id"], workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID
     ) is None
     assert [item["id"] for item in store.list_memories(
-        workspace_id=OWNER_WORKSPACE_ID
+        workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID
     )] == [local_memory["id"]]
     assert [item["id"] for item in store.list_memories(
-        workspace_id="workspace:isolated"
+        workspace_id="workspace:isolated", principal_id=OWNER_PRINCIPAL_ID
     )] == [isolated_memory["id"]]
     assert all(
         event["workspace_id"] == OWNER_WORKSPACE_ID
-        for event in store.list_events(workspace_id=OWNER_WORKSPACE_ID)
+        for event in store.list_events(workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID)
     )
     assert all(
         event["workspace_id"] == "workspace:isolated"
-        for event in store.list_events(workspace_id="workspace:isolated")
+        for event in store.list_events(workspace_id="workspace:isolated", principal_id=OWNER_PRINCIPAL_ID)
     )
     assert store.set_archived(
         isolated_memory["id"], True, workspace_id=OWNER_WORKSPACE_ID
     ) is None
     assert store.get_memory(
-        isolated_memory["id"], workspace_id="workspace:isolated"
+        isolated_memory["id"], workspace_id="workspace:isolated", principal_id=OWNER_PRINCIPAL_ID
     )["status"] == "active"
 
 
@@ -709,3 +707,245 @@ def test_private_knowledge_hides_all_historical_revisions_even_after_deletion(tm
     assert len(store.list_revisions(
         record.id, workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID
     )) == 3
+
+
+
+def test_every_v1_route_fails_closed_for_non_owner_without_side_effects(tmp_path):
+    """Every registered data route must hit the non-owner gate before handlers."""
+    import re
+
+    from fastapi.routing import APIRoute
+
+    database = tmp_path / "route-denial-matrix.sqlite3"
+    app = create_app(str(database))
+    principal_id = "principal:route-matrix-editor"
+    _add_member(database, principal_id, "editor")
+    client, csrf = _session_client(app, principal_id)
+
+    def table_counts():
+        with sqlite3.connect(database) as connection:
+            names = [
+                row[0]
+                for row in connection.execute(
+                    "SELECT name FROM sqlite_master "
+                    "WHERE type = 'table' AND name NOT LIKE 'sqlite_%' "
+                    "ORDER BY name"
+                )
+            ]
+            return {
+                name: connection.execute(
+                    f'SELECT COUNT(*) FROM "{name.replace(chr(34), chr(34) * 2)}"'
+                ).fetchone()[0]
+                for name in names
+            }
+
+    before = table_counts()
+    exercised = set()
+    for route in app.routes:
+        if not isinstance(route, APIRoute) or not route.path.startswith("/v1/"):
+            continue
+        path = re.sub(r"\{[^}]+\}", "route-matrix-resource-id", route.path)
+        for method in sorted(route.methods or set()):
+            if method not in {"GET", "HEAD", "POST", "PUT", "PATCH", "DELETE"}:
+                continue
+            headers = (
+                {"X-CSRF-Token": csrf}
+                if method in {"POST", "PUT", "PATCH", "DELETE"}
+                else {}
+            )
+            response = client.request(
+                method,
+                path,
+                json={} if method in {"POST", "PUT", "PATCH"} else None,
+                headers=headers,
+            )
+            assert response.status_code == 403, (
+                f"{method} {route.path} escaped the non-owner data gate: "
+                f"{response.status_code} {response.text}"
+            )
+            exercised.add((method, route.path))
+
+    assert exercised, "The route registry contained no /v1/ routes to validate"
+    assert table_counts() == before
+
+@pytest.mark.parametrize("membership_status", ["suspended", "revoked"])
+def test_existing_session_loses_workspace_access_after_membership_status_change(
+    tmp_path, membership_status
+):
+    """An issued browser session must not outlive its active workspace membership."""
+    database = tmp_path / f"membership-{membership_status}-session.sqlite3"
+    app = create_app(str(database))
+    principal_id = f"principal:session-{membership_status}"
+    _add_member(database, principal_id, "editor")
+
+    token, _csrf = app.state.auth_store.create_session(principal_id)
+    client = TestClient(app, client=("127.0.0.1", 50000))
+    client.cookies.set("humanity_session", token)
+
+    # The authentication session itself remains valid; authorization is rechecked
+    # against current membership state on every request.
+    assert app.state.auth_store.validate_session(token) is True
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            "UPDATE workspace_memberships SET status = ? WHERE principal_id = ?",
+            (membership_status, principal_id),
+        )
+
+    assert app.state.auth_store.validate_session(token) is True
+    denied = client.get("/v1/knowledge")
+    assert denied.status_code == 403
+    assert denied.json()["detail"] == "Principal has no active workspace membership"
+
+def test_existing_session_can_switch_only_to_still_active_workspace_membership(tmp_path):
+    database = tmp_path / "workspace-session-switch.sqlite3"
+    app = create_app(str(database))
+    principal_id = "principal:session-workspace-switch"
+    _add_member(database, principal_id, "editor")
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO workspaces(
+                   id, slug, name, kind, privacy_mode, created_by_principal_id, created_at
+               ) VALUES (
+                   'workspace:alternate', 'alternate', 'Alternate', 'shared',
+                   'private', ?, '2026-12-17T00:00:00+00:00'
+               )""",
+            (OWNER_PRINCIPAL_ID,),
+        )
+        connection.execute(
+            """INSERT INTO workspace_memberships(
+                   id, workspace_id, principal_id, role, status, created_at
+               ) VALUES (
+                   'membership:session-workspace-switch:alternate',
+                   'workspace:alternate', ?, 'viewer', 'active',
+                   '2026-12-17T00:00:00+00:00'
+               )""",
+            (principal_id,),
+        )
+
+    async def workspace_context(request: Request):
+        return {"workspace_id": request.state.workspace_id}
+
+    app.add_api_route("/test/session-workspace-context", workspace_context, methods=["GET"])
+    token, _csrf = app.state.auth_store.create_session(principal_id)
+    client = TestClient(app, client=("127.0.0.1", 50000))
+    client.cookies.set("humanity_session", token)
+
+    switched = client.get(
+        "/test/session-workspace-context",
+        headers={"X-Humanity-Workspace": "workspace:alternate"},
+    )
+    assert switched.status_code == 200
+    assert switched.json()["workspace_id"] == "workspace:alternate"
+
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """UPDATE workspace_memberships SET status = 'revoked'
+               WHERE principal_id = ? AND workspace_id = ?""",
+            (principal_id, OWNER_WORKSPACE_ID),
+        )
+
+    stale = client.get(
+        "/test/session-workspace-context",
+        headers={"X-Humanity-Workspace": OWNER_WORKSPACE_ID},
+    )
+    assert stale.status_code == 403
+    still_active = client.get(
+        "/test/session-workspace-context",
+        headers={"X-Humanity-Workspace": "workspace:alternate"},
+    )
+    assert still_active.status_code == 200
+    assert still_active.json()["workspace_id"] == "workspace:alternate"
+
+
+@pytest.mark.parametrize(
+    ("role", "allowed"),
+    [
+        (
+            "owner",
+            {
+                "workspace:read", "workspace:manage", "members:manage",
+                "resources:read", "resources:create", "resources:update",
+                "resources:delete", "agents:invoke", "memory:approve",
+                "conflicts:resolve", "claims:assess", "evidence:review",
+            },
+        ),
+        (
+            "admin",
+            {
+                "workspace:read", "workspace:manage", "members:manage",
+                "resources:read", "resources:create", "resources:update",
+                "resources:delete", "agents:invoke", "memory:approve",
+                "conflicts:resolve", "claims:assess", "evidence:review",
+            },
+        ),
+        (
+            "editor",
+            {
+                "workspace:read", "resources:read", "resources:create",
+                "resources:update", "agents:invoke",
+            },
+        ),
+        ("reviewer", {"workspace:read", "resources:read"}),
+        ("viewer", {"workspace:read", "resources:read"}),
+    ],
+)
+def test_complete_role_capability_matrix_is_deny_by_default(
+    tmp_path, role, allowed
+):
+    database = tmp_path / f"role-matrix-{role}.sqlite3"
+    create_app(str(database))
+    principal_id = f"principal:matrix-{role}"
+    _add_member(database, principal_id, role)
+    authorizer = WorkspaceAuthorizer(database)
+    capabilities = {
+        "workspace:read", "workspace:manage", "members:manage",
+        "resources:read", "resources:create", "resources:update",
+        "resources:delete", "agents:invoke", "memory:approve",
+        "conflicts:resolve", "claims:assess", "evidence:review",
+    }
+
+    for capability in capabilities:
+        if capability in allowed:
+            assert authorizer.require_capability(
+                principal_id, OWNER_WORKSPACE_ID, capability
+            ).role == role
+        else:
+            with pytest.raises(WorkspaceAccessDenied):
+                authorizer.require_capability(
+                    principal_id, OWNER_WORKSPACE_ID, capability
+                )
+
+
+@pytest.mark.parametrize("membership_status", ["suspended", "revoked"])
+def test_non_active_membership_statuses_never_resolve_workspace(
+    tmp_path, membership_status
+):
+    database = tmp_path / f"membership-{membership_status}.sqlite3"
+    create_app(str(database))
+    principal_id = f"principal:membership-{membership_status}"
+    _add_member(database, principal_id, "editor")
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            "UPDATE workspace_memberships SET status = ? WHERE principal_id = ?",
+            (membership_status, principal_id),
+        )
+
+    with pytest.raises(WorkspaceAccessDenied, match="no active workspace membership"):
+        WorkspaceAuthorizer(database).resolve_workspace(principal_id)
+
+
+def test_suspended_principal_cannot_resolve_active_workspace_membership(tmp_path):
+    database = tmp_path / "suspended-principal.sqlite3"
+    create_app(str(database))
+    principal_id = "principal:suspended-with-active-membership"
+    _add_member(database, principal_id, "admin")
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            "UPDATE principals SET status = 'suspended' WHERE id = ?",
+            (principal_id,),
+        )
+
+    with pytest.raises(WorkspaceAccessDenied, match="missing or inactive"):
+        WorkspaceAuthorizer(database).resolve_workspace(
+            principal_id, OWNER_WORKSPACE_ID
+        )

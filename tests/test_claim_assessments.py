@@ -4,6 +4,7 @@ import pytest
 from fastapi.testclient import TestClient as _TestClient
 
 from humanity_os.app import create_app as _create_app
+from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID
 from humanity_os.store import KnowledgeStore
 
 
@@ -33,6 +34,28 @@ class TestClient(_TestClient):
     def __init__(self, app, **kwargs):
         kwargs.setdefault("client", ("127.0.0.1", 50000))
         super().__init__(app, **kwargs)
+        token, csrf = app.state.auth_store.create_session(OWNER_PRINCIPAL_ID)
+        self.cookies.set("humanity_session", token)
+        self.headers.update({
+            "X-CSRF-Token": csrf,
+            "X-Humanity-Workspace": OWNER_WORKSPACE_ID,
+        })
+
+    def post(self, url, *args, **kwargs):
+        path = str(url).split("?", 1)[0]
+        headers = dict(kwargs.get("headers") or {})
+        if path in {"/v1/reasoning/runs", "/v1/reasoning/compare"}:
+            token, csrf = self.app.state.auth_store.create_session(
+                "principal:local-owner"
+            )
+            self.cookies.set("humanity_session", token)
+            self._csrf_token = csrf
+            headers.setdefault("X-Humanity-Workspace", "workspace:local-owner")
+        if getattr(self, "_csrf_token", None):
+            headers.setdefault("X-CSRF-Token", self._csrf_token)
+        if headers:
+            kwargs["headers"] = headers
+        return super().post(url, *args, **kwargs)
 
 
 def test_claim_assessment_is_explicit_and_append_only(tmp_path):

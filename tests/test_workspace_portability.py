@@ -4,12 +4,28 @@ import sqlite3
 from pathlib import Path
 
 import pytest
-from fastapi.testclient import TestClient
+from fastapi.testclient import TestClient as _TestClient
 
 from humanity_os.app import create_app
 from humanity_os.cli import main
 from humanity_os.models import KnowledgeRecord
+from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID
 from humanity_os.store import KnowledgeStore
+
+
+class TestClient(_TestClient):
+    """Use an explicit owner session for local workspace API test operations."""
+
+    def __init__(self, app, *, authenticated=True, **kwargs):
+        kwargs.setdefault("client", ("127.0.0.1", 50000))
+        super().__init__(app, **kwargs)
+        if authenticated and not app.state.authentication_enabled:
+            token, csrf = app.state.auth_store.create_session(OWNER_PRINCIPAL_ID)
+            self.cookies.set("humanity_session", token)
+            self.headers.update({
+                "X-CSRF-Token": csrf,
+                "X-Humanity-Workspace": OWNER_WORKSPACE_ID,
+            })
 
 
 def test_full_workspace_export_covers_domain_history_and_excludes_secrets(tmp_path):
@@ -53,7 +69,7 @@ def test_full_workspace_export_covers_domain_history_and_excludes_secrets(tmp_pa
 
 def test_full_workspace_export_requires_authentication_by_default(tmp_path):
     app = create_app(str(tmp_path / "strict.sqlite3"))
-    client = TestClient(app, client=("127.0.0.1", 50000))
+    client = TestClient(app, authenticated=False, client=("127.0.0.1", 50000))
     assert client.get("/v1/workspace/export").status_code == 401
 
 
@@ -85,8 +101,12 @@ def test_cli_workspace_deletion_requires_backup_and_removes_active_database(
 
 def test_portable_workspace_import_round_trips_domain_history_and_resets_identity(tmp_path):
     source_db = tmp_path / "source.sqlite3"
-    source_app = create_app(str(source_db), allow_unauthenticated_local=True)
+    source_app = create_app(str(source_db))
     source_client = TestClient(source_app, client=("127.0.0.1", 50000))
+    from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID
+    token, csrf = source_app.state.auth_store.create_session(OWNER_PRINCIPAL_ID)
+    source_client.cookies.set("humanity_session", token)
+    source_client.headers.update({"X-CSRF-Token": csrf, "X-Humanity-Workspace": OWNER_WORKSPACE_ID})
     created = source_client.post(
         "/v1/knowledge",
         json={"kind": "concept", "title": "Portable", "content": "Original"},
@@ -125,12 +145,111 @@ def test_portable_workspace_import_round_trips_domain_history_and_resets_identit
 
 def test_import_preserves_private_visibility_and_source_detached_history(tmp_path):
     source_db = tmp_path / "source-detached.sqlite3"
-    source_app = create_app(str(source_db), allow_unauthenticated_local=True)
+    source_app = create_app(str(source_db))
     source_client = TestClient(source_app, client=("127.0.0.1", 50000))
+    from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID
+    token, csrf = source_app.state.auth_store.create_session(OWNER_PRINCIPAL_ID)
+    source_client.cookies.set("humanity_session", token)
+    source_client.headers.update({"X-CSRF-Token": csrf, "X-Humanity-Workspace": OWNER_WORKSPACE_ID})
     private = source_client.post(
         "/v1/knowledge",
         json={"kind": "observation", "title": "Private import", "content": "Keep private"},
     ).json()
+    from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID
+
+    shared = KnowledgeRecord(
+        kind="observation",
+        title="Shared import",
+        content="Keep visible to the workspace",
+        visibility="shared",
+        sources=[{"id": "shared-source", "uri": "https://example.org/shared"}],
+        evidence=[{
+            "id": "shared-evidence",
+            "source_id": "shared-source",
+            "relation": "supports",
+            "excerpt": "Shared source excerpt",
+        }],
+    )
+    KnowledgeStore(source_db).create(
+        shared,
+        workspace_id=OWNER_WORKSPACE_ID,
+        actor_id=OWNER_PRINCIPAL_ID,
+    )
+
+    # Derived resources must inherit the parent knowledge visibility on import.
+    from humanity_os.claim_assessments import ClaimAssessmentStore
+    from humanity_os.claim_graph import ClaimGraphStore
+    from humanity_os.evidence import EvidenceAssessmentStore
+    from humanity_os.models import (
+        ClaimAssessment,
+        ClaimNode,
+        ClaimRelation,
+        EvidenceAssessment,
+    )
+
+    graph = ClaimGraphStore(source_db)
+    shared_claim = graph.create_claim(
+        ClaimNode(
+            knowledge_id=shared.id,
+            statement="Shared derived proposition",
+            actor="owner",
+        ),
+        workspace_id=OWNER_WORKSPACE_ID,
+        actor_id=OWNER_PRINCIPAL_ID,
+    )
+    second_shared_claim = graph.create_claim(
+        ClaimNode(
+            knowledge_id=shared.id,
+            statement="Second shared derived proposition",
+            actor="owner",
+        ),
+        workspace_id=OWNER_WORKSPACE_ID,
+        actor_id=OWNER_PRINCIPAL_ID,
+    )
+    shared_relation = graph.create_relation(
+        ClaimRelation(
+            source_claim_id=shared_claim.id,
+            target_claim_id=second_shared_claim.id,
+            relation="supports",
+            rationale="Shared relation rationale",
+            actor="owner",
+        ),
+        workspace_id=OWNER_WORKSPACE_ID,
+        actor_id=OWNER_PRINCIPAL_ID,
+    )
+    shared_claim_assessment = ClaimAssessmentStore(source_db).create(
+        ClaimAssessment(
+            claim_id=shared_claim.id,
+            classification="fact",
+            rationale="Shared claim assessment",
+            actor="owner",
+        ),
+        workspace_id=OWNER_WORKSPACE_ID,
+        actor_id=OWNER_PRINCIPAL_ID,
+    )
+    shared_evidence_assessment = EvidenceAssessmentStore(source_db).create(
+        EvidenceAssessment(
+            knowledge_id=shared.id,
+            source_id="shared-source",
+            evidence_id="shared-evidence",
+            stance="supports",
+            status="assessed",
+            method="manual",
+            notes="Shared evidence assessment",
+            actor="owner",
+        ),
+        workspace_id=OWNER_WORKSPACE_ID,
+        actor_id=OWNER_PRINCIPAL_ID,
+    )
+    private_claim = graph.create_claim(
+        ClaimNode(
+            knowledge_id=private["id"],
+            statement="Private derived proposition",
+            actor="owner",
+        ),
+        workspace_id=OWNER_WORKSPACE_ID,
+        actor_id=OWNER_PRINCIPAL_ID,
+    )
     document = source_client.post(
         "/v1/documents",
         json={"filename": "memory.md", "content": "Source-backed memory"},
@@ -164,10 +283,9 @@ def test_import_preserves_private_visibility_and_source_detached_history(tmp_pat
     )
 
     from humanity_os.memory import MemoryStore
-    from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID
 
     target_store = KnowledgeStore(target_db)
-    assert count == 1
+    assert count == 2
     assert target_store.get(
         private["id"],
         workspace_id=OWNER_WORKSPACE_ID,
@@ -178,17 +296,53 @@ def test_import_preserves_private_visibility_and_source_detached_history(tmp_pat
         workspace_id=OWNER_WORKSPACE_ID,
         principal_id="principal:not-the-author",
     ) is None
+    with sqlite3.connect(target_db) as connection:
+        shared_authorship = connection.execute(
+            """SELECT visibility, actor_id FROM resource_authorship
+               WHERE resource_type = 'knowledge' AND resource_id = ?""",
+            (shared.id,),
+        ).fetchone()
+        shared_revision_authorship = connection.execute(
+            """SELECT visibility FROM resource_authorship
+               WHERE resource_type = 'knowledge_revisions'
+                 AND resource_id = ?""",
+            (f"{shared.id}:1",),
+        ).fetchone()
+        derived_authorship = {
+            label: connection.execute(
+                """SELECT visibility, actor_id FROM resource_authorship
+                   WHERE resource_type = ? AND resource_id = ?""",
+                (resource_type, resource_id),
+            ).fetchone()
+            for label, resource_type, resource_id in (
+                ("shared_claim", "claims", shared_claim.id),
+                ("shared_relation", "claim_relations", shared_relation.id),
+                ("shared_claim_assessment", "claim_assessments", shared_claim_assessment.id),
+                ("shared_evidence_assessment", "evidence_assessments", shared_evidence_assessment.id),
+                ("private_claim", "claims", private_claim.id),
+            )
+        }
+    assert shared_authorship == ("workspace", OWNER_PRINCIPAL_ID)
+    assert shared_revision_authorship == ("workspace",)
+    assert derived_authorship == {
+        "shared_claim": ("workspace", OWNER_PRINCIPAL_ID),
+        "shared_relation": ("workspace", OWNER_PRINCIPAL_ID),
+        "shared_claim_assessment": ("workspace", OWNER_PRINCIPAL_ID),
+        "shared_evidence_assessment": ("workspace", OWNER_PRINCIPAL_ID),
+        "private_claim": ("personal_private", OWNER_PRINCIPAL_ID),
+    }
     imported_memory = MemoryStore(target_db).get_memory(
-        approved["id"], workspace_id=OWNER_WORKSPACE_ID
+        approved["id"], workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=OWNER_PRINCIPAL_ID,
     )
     assert imported_memory["source_document_id"] is None
     detached = [
         event for event in MemoryStore(target_db).list_events(
-            workspace_id=OWNER_WORKSPACE_ID
+            workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID
         ) if event["event_type"] == "source_detached"
     ]
     assert len(detached) == 1
-    assert detached[0]["actor"] == "system"
+    assert detached[0]["actor"] == "owner"
 
 
 def test_portable_workspace_import_rejects_tampering_before_replacement(tmp_path):
@@ -417,7 +571,7 @@ def test_authenticated_owner_journey_covers_workspace_and_portability(tmp_path):
     database = tmp_path / "owner-journey.sqlite3"
     AuthStore(database).set_owner_password("correct horse battery staple")
     app = create_app(str(database))
-    client = TestClient(app, client=("127.0.0.1", 50000))
+    client = TestClient(app, authenticated=False, client=("127.0.0.1", 50000))
 
     assert client.get("/v1/knowledge").status_code == 401
     login = client.post("/auth/login", json={"password": "correct horse battery staple"})
@@ -532,3 +686,303 @@ def test_authenticated_owner_journey_covers_workspace_and_portability(tmp_path):
 
     assert client.post("/auth/logout", headers=headers).status_code == 204
     assert client.get("/v1/knowledge").status_code == 401
+
+
+
+def test_workspace_export_excludes_other_members_personal_private_records(tmp_path):
+    database = tmp_path / "private-export.sqlite3"
+    app = create_app(str(database), allow_unauthenticated_local=True)
+    client = TestClient(app, client=("127.0.0.1", 50000))
+    owner_private = client.post(
+        "/v1/knowledge",
+        json={"kind": "observation", "title": "Owner private", "content": "Owner secret"},
+    ).json()
+
+    other_principal = "principal:workspace-member"
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO principals(id, kind, display_name, status, created_at)
+               VALUES (?, 'human', 'Workspace member', 'active', ?)""",
+            (other_principal, "2026-12-16T00:00:00+00:00"),
+        )
+        connection.execute(
+            """INSERT INTO workspace_memberships(
+                   id, workspace_id, principal_id, role, status, created_at
+               ) VALUES (?, ?, ?, 'editor', 'active', ?)""",
+            (
+                "membership:workspace-member",
+                "workspace:local-owner",
+                other_principal,
+                "2026-12-16T00:00:00+00:00",
+            ),
+        )
+
+    store = KnowledgeStore(database)
+    other_private = KnowledgeRecord(
+        kind="observation", title="Other private", content="Do not export this"
+    )
+    other_shared = KnowledgeRecord(
+        kind="observation", title="Other shared", content="Shared workspace material",
+        visibility="shared",
+    )
+    store.create(
+        other_private, workspace_id="workspace:local-owner", actor_id=other_principal
+    )
+    store.create(
+        other_shared, workspace_id="workspace:local-owner", actor_id=other_principal
+    )
+
+    response = client.get("/v1/workspace/export")
+    assert response.status_code == 200
+    tables = response.json()["tables"]
+    exported_ids = {row["id"] for row in tables["knowledge"]}
+    assert owner_private["id"] in exported_ids
+    assert other_shared.id in exported_ids
+    assert other_private.id not in exported_ids
+    exported_revision_ids = {
+        f"{row['record_id']}:{row['revision']}"
+        for row in tables["knowledge_revisions"]
+    }
+    assert f"{other_private.id}:1" not in exported_revision_ids
+
+
+def test_workspace_export_excludes_global_authentication_audit_events(tmp_path):
+    database = tmp_path / "global-auth-audit.sqlite3"
+    app = create_app(str(database), allow_unauthenticated_local=True)
+    client = TestClient(app, client=("127.0.0.1", 50000))
+
+    from humanity_os.auth import AuthStore
+
+    AuthStore(database).record_audit_event(
+        "workspace_export_probe", "global-authentication-subject"
+    )
+
+    response = client.get("/v1/workspace/export")
+    assert response.status_code == 200
+    assert response.json()["tables"]["auth_audit_events"] == []
+    assert (
+        "global authentication audit events that cannot be attributed to one workspace"
+        in response.json()["data_policy"]["excluded"]
+    )
+
+
+def test_workspace_import_discards_global_authentication_audit_history(tmp_path):
+    source_db = tmp_path / "source-global-audit.sqlite3"
+    create_app(str(source_db), allow_unauthenticated_local=True)
+
+    from humanity_os.auth import AuthStore
+
+    AuthStore(source_db).record_audit_event(
+        "source_installation_event", "must-not-be-imported"
+    )
+    export_path = tmp_path / "source-global-audit.json"
+    export_path.write_text(
+        json.dumps(KnowledgeStore(source_db).export_workspace()), encoding="utf-8"
+    )
+    exported = json.loads(export_path.read_text(encoding="utf-8"))
+    # Current exports omit installation-local audit history entirely.
+    assert exported["tables"]["auth_audit_events"] == []
+
+    # Older/externally produced bundles may still contain this table. Import
+    # must discard it rather than transplant another installation's history.
+    exported["tables"]["auth_audit_events"] = [
+        {
+            "id": 1,
+            "occurred_at": "2026-12-17T00:00:00+00:00",
+            "event_type": "source_installation_event",
+            "subject": "must-not-be-imported",
+            "workspace_id": "workspace:local-owner",
+            "actor_principal_id": None,
+        }
+    ]
+    # Re-sign the deliberately modified fixture so the test reaches import's
+    # audit-history discard path instead of failing the integrity guard first.
+    unsigned = {key: value for key, value in exported.items() if key != "integrity"}
+    canonical = json.dumps(
+        unsigned, ensure_ascii=False, sort_keys=True, separators=(",", ":")
+    ).encode("utf-8")
+    exported["integrity"]["canonical_document_sha256"] = hashlib.sha256(
+        canonical
+    ).hexdigest()
+    export_path.write_text(json.dumps(exported), encoding="utf-8")
+
+    target_db = tmp_path / "target-global-audit.sqlite3"
+    create_app(str(target_db), allow_unauthenticated_local=True)
+    KnowledgeStore(target_db).import_workspace(
+        export_path, tmp_path / "target-global-audit-safety.sqlite3"
+    )
+
+    assert AuthStore(target_db).list_audit_events() == []
+
+
+def test_workspace_export_filters_private_document_memory_and_agent_resource_trees(tmp_path):
+    from humanity_os.agent_runtime import AgentRuntimeStore
+    from humanity_os.documents import DocumentStore
+    from humanity_os.memory import MemoryStore
+
+    database = tmp_path / "private-resource-trees.sqlite3"
+    create_app(str(database), allow_unauthenticated_local=True)
+    other_principal = "principal:private-resource-author"
+
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO principals(id, kind, display_name, status, created_at)
+               VALUES (?, 'human', 'Private resource author', 'active', ?)""",
+            (other_principal, "2026-12-16T00:00:00+00:00"),
+        )
+        connection.execute(
+            """INSERT INTO workspace_memberships(
+                   id, workspace_id, principal_id, role, status, created_at
+               ) VALUES (?, ?, ?, 'editor', 'active', ?)""",
+            (
+                "membership:private-resource-author",
+                "workspace:local-owner",
+                other_principal,
+                "2026-12-16T00:00:00+00:00",
+            ),
+        )
+
+    document = DocumentStore(database).create(
+        "private-source.txt",
+        "Private source text that must not cross the workspace export boundary.",
+        workspace_id="workspace:local-owner",
+        actor_id=other_principal,
+    )
+    proposal = MemoryStore(database).create_proposal(
+        title="Private memory proposal",
+        content="Private proposal content",
+        rationale="Private author-only rationale",
+        actor="workspace-member",
+        workspace_id="workspace:local-owner",
+        actor_id=other_principal,
+    )
+    # Approval by the workspace owner must not transfer private source data
+    # into an owner-authored exportable memory item.
+    private_memory = MemoryStore(database).approve(
+        proposal["id"],
+        workspace_id="workspace:local-owner",
+        actor_id="principal:local-owner",
+    )
+    run_id = AgentRuntimeStore(database).start_run(
+        "researcher",
+        "documents.search",
+        "private-input-digest",
+        workspace_id="workspace:local-owner",
+        principal_id=other_principal,
+    )
+
+    # Derived claim/evidence records inherit the source knowledge privacy
+    # boundary even when their own authorship rows are workspace-visible.
+    from humanity_os.claim_assessments import ClaimAssessmentStore
+    from humanity_os.claim_graph import ClaimGraphStore
+    from humanity_os.evidence import EvidenceAssessmentStore
+    from humanity_os.models import (
+        ClaimAssessment,
+        ClaimNode,
+        ClaimRelation,
+        EvidenceAssessment,
+        KnowledgeRecord,
+    )
+
+    private_record = KnowledgeRecord(
+        kind="claim",
+        title="Private derived source",
+        content="Derived claim and assessment data must remain private.",
+        visibility="private",
+        sources=[{"id": "private-source", "uri": "https://example.org/private"}],
+        evidence=[{
+            "id": "private-evidence",
+            "source_id": "private-source",
+            "relation": "supports",
+            "excerpt": "Private excerpt",
+        }],
+    )
+    KnowledgeStore(database).create(
+        private_record,
+        workspace_id="workspace:local-owner",
+        actor_id=other_principal,
+    )
+    graph = ClaimGraphStore(database)
+    private_claim = graph.create_claim(
+        ClaimNode(
+            knowledge_id=private_record.id,
+            statement="Private derived proposition",
+            evidence_ids=["private-evidence"],
+            actor="owner",
+        ),
+        workspace_id="workspace:local-owner",
+        actor_id="principal:local-owner",
+    )
+    second_private_claim = graph.create_claim(
+        ClaimNode(
+            knowledge_id=private_record.id,
+            statement="Second private derived proposition",
+            actor="owner",
+        ),
+        workspace_id="workspace:local-owner",
+        actor_id="principal:local-owner",
+    )
+    graph.create_relation(
+        ClaimRelation(
+            source_claim_id=private_claim.id,
+            target_claim_id=second_private_claim.id,
+            relation="supports",
+            rationale="Private relation rationale",
+            actor="owner",
+        ),
+        workspace_id="workspace:local-owner",
+        actor_id="principal:local-owner",
+    )
+    ClaimAssessmentStore(database).create(
+        ClaimAssessment(
+            claim_id=private_claim.id,
+            classification="hypothesis",
+            rationale="Private rationale",
+            actor="owner",
+        ),
+        workspace_id="workspace:local-owner",
+        actor_id=other_principal,
+    )
+    EvidenceAssessmentStore(database).create(
+        EvidenceAssessment(
+            knowledge_id=private_record.id,
+            source_id="private-source",
+            evidence_id="private-evidence",
+            stance="supports",
+            status="assessed",
+            method="manual",
+            notes="Private assessment",
+            actor="owner",
+        ),
+        workspace_id="workspace:local-owner",
+        actor_id=other_principal,
+    )
+
+    exported = KnowledgeStore(database).export_workspace(
+        "workspace:local-owner", principal_id="principal:owner"
+    )["tables"]
+
+    assert document["id"] not in {row["id"] for row in exported["documents"]}
+    assert document["id"] not in {row["document_id"] for row in exported["document_chunks"]}
+    assert proposal["id"] not in {row["id"] for row in exported["memory_proposals"]}
+    assert private_memory["id"] not in {row["id"] for row in exported["memory_items"]}
+    assert not any(
+        row["proposal_id"] == proposal["id"] or row["memory_id"] == private_memory["id"]
+        for row in exported["memory_events"]
+    )
+    assert run_id not in {row["id"] for row in exported["agent_runs"]}
+    assert not any(row["run_id"] == run_id for row in exported["agent_events"])
+    assert private_record.id not in {row["id"] for row in exported["knowledge"]}
+    assert private_claim.id not in {row["id"] for row in exported["claims"]}
+    assert second_private_claim.id not in {row["id"] for row in exported["claims"]}
+    assert not any(
+        row["source_claim_id"] in {private_claim.id, second_private_claim.id}
+        or row["target_claim_id"] in {private_claim.id, second_private_claim.id}
+        for row in exported["claim_relations"]
+    )
+    assert not any(
+        row["claim_id"] == private_claim.id for row in exported["claim_assessments"]
+    )
+    assert not any(
+        row["knowledge_id"] == private_record.id for row in exported["evidence_assessments"]
+    )

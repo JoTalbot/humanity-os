@@ -192,8 +192,10 @@ class AgentRuntimeStore:
                 "CREATE INDEX IF NOT EXISTS idx_agent_events_run "
                 "ON agent_events(run_id, occurred_at, id)"
             )
-        # Old rows have no owner or expiry and are therefore orphaned.
-        self.recover_expired_runs()
+        # Startup has no selected workspace. Recover only legacy owner-local
+        # rows here; other workspaces are recovered by explicitly scoped
+        # start/list operations, never by an installation-wide sweep.
+        self.recover_expired_runs(workspace_id=OWNER_WORKSPACE_ID)
 
     def _connect(self) -> sqlite3.Connection:
         current_process_id = os.getpid()
@@ -257,7 +259,7 @@ class AgentRuntimeStore:
         principal_id: str | None = OWNER_PRINCIPAL_ID,
     ) -> str:
         started = self._timestamp(now)
-        self.recover_expired_runs(now=started)
+        self.recover_expired_runs(now=started, workspace_id=workspace_id)
         started_at = started.isoformat()
         lease_expires_at = (
             started + timedelta(seconds=self.lease_duration_seconds)
@@ -346,26 +348,36 @@ class AgentRuntimeStore:
                 )
             yield connection
 
-    def recover_expired_runs(self, *, now: datetime | None = None) -> int:
+    def recover_expired_runs(
+        self, *, now: datetime | None = None, workspace_id: str | None = None
+    ) -> int:
+        # Recovery changes durable run and audit-event state. Without an
+        # explicit workspace, there is no safe mutation boundary.
+        if workspace_id is None:
+            return 0
         recovered_at = self._timestamp(now).isoformat()
         recovered = 0
         with self._connect() as connection:
             connection.execute("BEGIN IMMEDIATE")
-            candidates = connection.execute(
-                """SELECT id, workspace_id FROM agent_runs
-                   WHERE status = 'running'
-                   AND (lease_expires_at IS NULL OR lease_expires_at <= ?)
-                   ORDER BY started_at, id""",
-                (recovered_at,),
-            ).fetchall()
+            candidate_sql = """SELECT id, workspace_id FROM agent_runs
+                               WHERE status = 'running'
+                               AND (lease_expires_at IS NULL OR lease_expires_at <= ?)"""
+            candidate_params: list[object] = [recovered_at]
+            if workspace_id is not None:
+                candidate_sql += " AND workspace_id = ?"
+                candidate_params.append(workspace_id)
+            candidate_sql += " ORDER BY started_at, id"
+            candidates = connection.execute(candidate_sql, candidate_params).fetchall()
             for row in candidates:
-                cursor = connection.execute(
-                    """UPDATE agent_runs SET status = 'failed', finished_at = ?,
-                       error_code = 'interrupted'
-                       WHERE id = ? AND status = 'running'
-                       AND (lease_expires_at IS NULL OR lease_expires_at <= ?)""",
-                    (recovered_at, row["id"], recovered_at),
-                )
+                update_sql = """UPDATE agent_runs SET status = 'failed', finished_at = ?,
+                                error_code = 'interrupted'
+                                WHERE id = ? AND status = 'running'
+                                AND (lease_expires_at IS NULL OR lease_expires_at <= ?)"""
+                update_params: list[object] = [recovered_at, row["id"], recovered_at]
+                if workspace_id is not None:
+                    update_sql += " AND workspace_id = ?"
+                    update_params.append(workspace_id)
+                cursor = connection.execute(update_sql, update_params)
                 if cursor.rowcount != 1:
                     continue
                 self._append_event(
@@ -388,6 +400,7 @@ class AgentRuntimeStore:
         now: datetime | None = None,
         connection: sqlite3.Connection | None = None,
         workspace_id: str = OWNER_WORKSPACE_ID,
+        principal_id: str | None = None,
     ) -> None:
         if connection is not None:
             self._finish_run(
@@ -397,6 +410,7 @@ class AgentRuntimeStore:
                 error_code=error_code,
                 now=now,
                 workspace_id=workspace_id,
+                principal_id=principal_id,
             )
             return
         with self._connect() as active_connection:
@@ -407,6 +421,7 @@ class AgentRuntimeStore:
                 error_code=error_code,
                 now=now,
                 workspace_id=workspace_id,
+                principal_id=principal_id,
             )
 
     def _finish_run(
@@ -418,6 +433,7 @@ class AgentRuntimeStore:
         error_code: str | None = None,
         now: datetime | None = None,
         workspace_id: str = OWNER_WORKSPACE_ID,
+        principal_id: str | None = None,
     ) -> None:
         finished_at = self._timestamp(now).isoformat()
         status = "failed" if error_code else "completed"
@@ -460,46 +476,103 @@ class AgentRuntimeStore:
             finished_at,
             {"status": status, "error_code": error_code},
             workspace_id=workspace_id,
+            actor_kind="human" if principal_id is not None else "system",
+            actor_id=principal_id,
         )
 
     def list_runs(
         self, limit: int = 50, *, now: datetime | None = None,
-        workspace_id: str | None = None,
+        workspace_id: str | None = None, principal_id: str | None = None,
     ) -> list[dict]:
         if not 1 <= limit <= 100:
             raise ValueError("Agent run limit must be between 1 and 100")
-        self.recover_expired_runs(now=now)
-        sql = "SELECT * FROM agent_runs"
+        # Agent history is workspace-owned. Never expose an installation-wide
+        # feed, even to internal callers that omit a principal identifier.
+        # Return before recovery so an unscoped read has no mutation side effects.
+        if workspace_id is None:
+            return []
+        self.recover_expired_runs(now=now, workspace_id=workspace_id)
+        clauses: list[str] = []
         params: list[object] = []
         if workspace_id is not None:
-            sql += " WHERE workspace_id = ?"
+            clauses.append("agent_runs.workspace_id = ?")
             params.append(workspace_id)
-        sql += " ORDER BY started_at DESC, id DESC LIMIT ?"
-        params.append(limit)
         with self._connect() as connection:
+            if principal_id is not None:
+                authorship_table = connection.execute(
+                    "SELECT 1 FROM sqlite_master WHERE type = 'table' "
+                    "AND name = 'resource_authorship'"
+                ).fetchone()
+                if authorship_table is None:
+                    return []
+                clauses.append(
+                    "EXISTS (SELECT 1 FROM resource_authorship AS authorship "
+                    "WHERE authorship.resource_type = 'agent_runs' "
+                    "AND authorship.resource_id = agent_runs.id "
+                    "AND authorship.workspace_id = agent_runs.workspace_id "
+                    "AND authorship.actor_kind = 'human' "
+                    "AND authorship.actor_id = ?)"
+                )
+                params.append(principal_id)
+            sql = "SELECT * FROM agent_runs"
+            if clauses:
+                sql += " WHERE " + " AND ".join(clauses)
+            sql += " ORDER BY started_at DESC, id DESC LIMIT ?"
+            params.append(limit)
             rows = connection.execute(sql, params).fetchall()
         return [dict(row) for row in rows]
 
     def list_events(
         self, run_id: str | None = None, limit: int = 100, *,
-        workspace_id: str | None = None,
+        workspace_id: str | None = None, principal_id: str | None = None,
     ) -> list[dict]:
         if not 1 <= limit <= 100:
             raise ValueError("Agent event limit must be between 1 and 100")
+        # Event history is workspace-owned. A run ID is not an authorization
+        # boundary, so missing workspace scope must fail closed before querying.
+        if workspace_id is None:
+            return []
         clauses: list[str] = []
         params: list[object] = []
         if run_id is not None:
-            clauses.append("run_id = ?")
+            clauses.append("agent_events.run_id = ?")
             params.append(run_id)
         if workspace_id is not None:
-            clauses.append("workspace_id = ?")
+            clauses.append("agent_events.workspace_id = ?")
             params.append(workspace_id)
-        sql = "SELECT * FROM agent_events"
-        if clauses:
-            sql += " WHERE " + " AND ".join(clauses)
-        sql += " ORDER BY occurred_at DESC, id DESC LIMIT ?" if run_id is None else " ORDER BY occurred_at, id LIMIT ?"
-        params.append(limit)
+        # Treat the parent run as the authority for an event's workspace.
+        # Imported or corrupted rows must not be able to relabel a foreign
+        # event with the caller's workspace_id and bypass parent isolation.
+        clauses.append(
+            "EXISTS (SELECT 1 FROM agent_runs AS parent_run "
+            "WHERE parent_run.id = agent_events.run_id "
+            "AND parent_run.workspace_id = agent_events.workspace_id)"
+        )
         with self._connect() as connection:
+            if principal_id is not None:
+                authorship_table = connection.execute(
+                    "SELECT 1 FROM sqlite_master WHERE type = 'table' "
+                    "AND name = 'resource_authorship'"
+                ).fetchone()
+                if authorship_table is None:
+                    return []
+                clauses.append(
+                    "EXISTS (SELECT 1 FROM agent_runs "
+                    "JOIN resource_authorship AS authorship "
+                    "ON authorship.resource_type = 'agent_runs' "
+                    "AND authorship.resource_id = agent_runs.id "
+                    "AND authorship.workspace_id = agent_runs.workspace_id "
+                    "WHERE agent_runs.id = agent_events.run_id "
+                    "AND agent_runs.workspace_id = agent_events.workspace_id "
+                    "AND authorship.actor_kind = 'human' "
+                    "AND authorship.actor_id = ?)"
+                )
+                params.append(principal_id)
+            sql = "SELECT agent_events.* FROM agent_events"
+            if clauses:
+                sql += " WHERE " + " AND ".join(clauses)
+            sql += " ORDER BY occurred_at DESC, id DESC LIMIT ?" if run_id is None else " ORDER BY occurred_at, id LIMIT ?"
+            params.append(limit)
             rows = connection.execute(sql, params).fetchall()
         return [dict(row) for row in rows]
 
@@ -615,7 +688,10 @@ class AgentRuntime:
             elif tool_name == "documents.search":
                 payload = SearchToolInput.model_validate(arguments)
                 result = self.documents.search(
-                    payload.query, limit=payload.limit, workspace_id=workspace_id
+                    payload.query,
+                    limit=payload.limit,
+                    workspace_id=workspace_id,
+                    principal_id=principal_id,
                 )
             elif tool_name == "documents.context":
                 payload = ContextToolInput.model_validate(arguments)
@@ -624,6 +700,7 @@ class AgentRuntime:
                     passage_limit=payload.passage_limit,
                     max_context_chars=payload.max_context_chars,
                     workspace_id=workspace_id,
+                    principal_id=principal_id,
                 )
             elif tool_name == "memory.propose":
                 payload = MemoryProposalToolInput.model_validate(arguments)
@@ -662,6 +739,7 @@ class AgentRuntime:
                         result_digest=result_digest,
                         connection=connection,
                         workspace_id=workspace_id,
+                        principal_id=principal_id,
                     )
                 run_finished = True
             else:
@@ -679,7 +757,8 @@ class AgentRuntime:
                 )
             if not run_finished:
                 self.store.finish_run(
-                    run_id, result_digest=result_digest, workspace_id=workspace_id
+                    run_id, result_digest=result_digest, workspace_id=workspace_id,
+                    principal_id=principal_id,
                 )
             return {
                 "run_id": run_id,
@@ -697,6 +776,7 @@ class AgentRuntime:
                     run_id,
                     error_code=type(exc).__name__,
                     workspace_id=workspace_id,
+                    principal_id=principal_id,
                 )
             except AgentRunLeaseLost as lease_error:
                 raise lease_error from exc
