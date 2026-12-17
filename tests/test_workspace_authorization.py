@@ -750,7 +750,11 @@ def test_every_v1_route_fails_closed_for_non_owner_without_side_effects(tmp_path
         for method in sorted(route.methods or set()):
             if method not in {"GET", "HEAD", "POST", "PUT", "PATCH", "DELETE"}:
                 continue
-            headers = {"X-CSRF-Token": csrf} if method in {"POST", "PUT", "PATCH", "DELETE"} else {}
+            headers = (
+                {"X-CSRF-Token": csrf}
+                if method in {"POST", "PUT", "PATCH", "DELETE"}
+                else {}
+            )
             response = client.request(
                 method,
                 path,
