@@ -631,7 +631,9 @@ def test_memory_proposals_items_and_events_are_workspace_scoped(tmp_path):
         local["id"], workspace_id=OWNER_WORKSPACE_ID, actor_id=OWNER_PRINCIPAL_ID
     )
     isolated_memory = store.approve(
-        isolated["id"], workspace_id="workspace:isolated", actor_id=OWNER_PRINCIPAL_ID
+        isolated["id"],
+        workspace_id="workspace:isolated",
+        actor_id=OWNER_PRINCIPAL_ID,
     )
     assert store.get_memory(
         isolated_memory["id"], workspace_id=OWNER_WORKSPACE_ID
@@ -807,7 +809,6 @@ def test_knowledge_store_mutations_require_workspace_before_database_access(tmp_
         store.decide_conflict("conflict-mutation-test", "resolved", "reviewed", workspace_id=None)
 
 
-
 def test_memory_reads_default_to_owner_workspace_and_reject_explicit_null(
     tmp_path, monkeypatch
 ):
@@ -840,9 +841,15 @@ def test_memory_reads_default_to_owner_workspace_and_reject_explicit_null(
     assert store.get_proposal(local["id"])["id"] == local["id"]
     assert store.get_proposal(isolated["id"]) is None
     assert [item["id"] for item in store.list_proposals()] == [local["id"]]
+    assert [
+        item["id"] for item in store.list_proposals_page()["items"]
+    ] == [local["id"]]
     assert store.get_memory(local_memory["id"])["id"] == local_memory["id"]
     assert store.get_memory(isolated_memory["id"]) is None
     assert [item["id"] for item in store.list_memories()] == [local_memory["id"]]
+    assert [
+        item["id"] for item in store.list_memories_page()["items"]
+    ] == [local_memory["id"]]
     assert {event["workspace_id"] for event in store.list_events()} == {
         OWNER_WORKSPACE_ID
     }
