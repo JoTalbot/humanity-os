@@ -144,7 +144,7 @@ def test_reasoning_run_and_comparison_fail_closed_without_request_scope(tmp_path
     assert denied_run.status_code == 404
     assert denied_compare.status_code == 404
 
-    with sqlite3.connect(app.state.database_path) as connection:
+    with sqlite3.connect(database) as connection:
         after = connection.execute("SELECT COUNT(*) FROM reasoning_runs").fetchone()[0]
     assert after == before
 
