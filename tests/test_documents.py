@@ -732,7 +732,10 @@ def test_document_store_fails_closed_without_workspace_scope(tmp_path, monkeypat
 
 
 
-@pytest.mark.parametrize("workspace_id", [None, "workspace:does-not-exist"])
+@pytest.mark.parametrize(
+    "workspace_id",
+    [None, "", "   ", 123, [], "workspace:does-not-exist"],
+)
 def test_text_document_create_rejects_invalid_workspace_without_partial_rows(
     tmp_path, monkeypatch, workspace_id
 ):
@@ -759,7 +762,10 @@ def test_text_document_create_rejects_invalid_workspace_without_partial_rows(
         assert connection.execute("SELECT COUNT(*) FROM document_chunks").fetchone()[0] == 0
 
 
-@pytest.mark.parametrize("workspace_id", [None, "workspace:does-not-exist"])
+@pytest.mark.parametrize(
+    "workspace_id",
+    [None, "", "   ", 123, [], "workspace:does-not-exist"],
+)
 def test_binary_document_create_rejects_invalid_workspace_without_partial_rows(
     tmp_path, monkeypatch, workspace_id
 ):
