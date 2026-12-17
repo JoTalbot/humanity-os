@@ -90,6 +90,13 @@ TOOL_CATALOG = {
 }
 
 
+class _DefaultWorkspaceScope:
+    """Sentinel distinguishing an omitted workspace from an explicit null scope."""
+
+
+_DEFAULT_WORKSPACE_SCOPE = _DefaultWorkspaceScope()
+
+
 class AgentRunLeaseLost(RuntimeError):
     """Raised when a worker no longer owns a live agent run lease."""
 
@@ -358,8 +365,13 @@ class AgentRuntimeStore:
         self,
         *,
         now: datetime | None = None,
-        workspace_id: str | None = None,
+        workspace_id: str | None | _DefaultWorkspaceScope = _DEFAULT_WORKSPACE_SCOPE,
     ) -> int:
+        # An explicit null scope must never become an unscoped recovery operation.
+        if workspace_id is None:
+            return 0
+        if isinstance(workspace_id, _DefaultWorkspaceScope):
+            workspace_id = OWNER_WORKSPACE_ID
         recovered_at = self._timestamp(now).isoformat()
         recovered = 0
         scope_clause = " AND workspace_id = ?" if workspace_id is not None else ""
