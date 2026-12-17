@@ -764,14 +764,15 @@ def test_agent_document_tools_always_pass_selected_workspace(tmp_path):
         )
     observed = {}
 
-    def search(query, limit=10, *, workspace_id=None):
-        observed["search"] = workspace_id
+    def search(query, limit=10, *, workspace_id=None, principal_id=None):
+        observed["search"] = (workspace_id, principal_id)
         return []
 
     def prepare_context(
-        query, *, passage_limit=5, max_context_chars=4_000, workspace_id=None
+        query, *, passage_limit=5, max_context_chars=4_000,
+        workspace_id=None, principal_id=None
     ):
-        observed["context"] = workspace_id
+        observed["context"] = (workspace_id, principal_id)
         return {"passages": []}
 
     runtime.documents.search = search
@@ -793,8 +794,8 @@ def test_agent_document_tools_always_pass_selected_workspace(tmp_path):
     )
 
     assert observed == {
-        "search": "workspace:isolated",
-        "context": "workspace:isolated",
+        "search": ("workspace:isolated", "principal:member"),
+        "context": ("workspace:isolated", "principal:member"),
     }
 
 
@@ -853,3 +854,214 @@ def test_listing_agent_runs_recovers_only_the_selected_workspace(tmp_path):
             "SELECT status FROM agent_runs WHERE id = ?", (foreign_run,)
         ).fetchone()[0]
     assert foreign_status == "failed"
+
+
+
+def test_agent_document_tools_enforce_private_authorship_scope(tmp_path):
+    database = tmp_path / "agent-private-authorship.sqlite3"
+    app = create_app(str(database), allow_unauthenticated_local=True)
+    private_author = "principal:agent-private-author"
+    now = datetime.now(UTC).isoformat()
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO principals(id, kind, display_name, status, created_at)
+               VALUES (?, 'human', ?, 'active', ?)""",
+            (private_author, private_author, now),
+        )
+    app.state.document_store.create(
+        "agent-private.txt",
+        "needle private evidence belongs to the author",
+        workspace_id=OWNER_WORKSPACE_ID,
+        actor_id=private_author,
+    )
+    runtime = app.state.agent_runtime
+
+    owner_search = runtime.invoke(
+        "researcher", "documents.search", {"query": "needle private"},
+        workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID,
+    )
+    owner_context = runtime.invoke(
+        "researcher", "documents.context", {"query": "needle private"},
+        workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID,
+    )
+    assert owner_search["result"] == []
+    assert owner_context["result"]["passages"] == []
+
+    author_search = runtime.invoke(
+        "researcher", "documents.search", {"query": "needle private"},
+        workspace_id=OWNER_WORKSPACE_ID, principal_id=private_author,
+    )
+    author_context = runtime.invoke(
+        "researcher", "documents.context", {"query": "needle private"},
+        workspace_id=OWNER_WORKSPACE_ID, principal_id=private_author,
+    )
+    assert len(author_search["result"]) == 1
+    assert author_search["result"][0]["excerpt"] == (
+        "needle private evidence belongs to the author"
+    )
+    assert len(author_context["result"]["passages"]) == 1
+    assert author_context["result"]["passages"][0]["excerpt"] == (
+        "needle private evidence belongs to the author"
+    )
+
+
+
+def test_agent_terminal_events_preserve_initiating_principal_authorship(tmp_path):
+    database = tmp_path / "agent-event-authorship.sqlite3"
+    app = create_app(str(database), allow_unauthenticated_local=True)
+    principal_id = "principal:agent-event-author"
+    now = datetime.now(UTC).isoformat()
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO principals(id, kind, display_name, status, created_at)
+               VALUES (?, 'human', ?, 'active', ?)""",
+            (principal_id, principal_id, now),
+        )
+
+    result = app.state.agent_runtime.invoke(
+        "researcher",
+        "knowledge.search",
+        {"query": "authorship audit"},
+        workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=principal_id,
+    )
+    with sqlite3.connect(database) as connection:
+        rows = connection.execute(
+            """SELECT events.event_type, authorship.actor_kind, authorship.actor_id
+               FROM agent_events AS events
+               JOIN resource_authorship AS authorship
+                 ON authorship.resource_type = 'agent_events'
+                AND authorship.resource_id = events.id
+                AND authorship.workspace_id = events.workspace_id
+               WHERE events.run_id = ?
+               ORDER BY events.occurred_at, events.id""",
+            (result["run_id"],),
+        ).fetchall()
+
+    assert [row[0] for row in rows] == [
+        "tool_invocation_started",
+        "tool_invocation_completed",
+    ]
+    assert [(row[1], row[2]) for row in rows] == [
+        ("human", principal_id),
+        ("human", principal_id),
+    ]
+
+
+
+def test_agent_history_hides_other_principals_runs_and_known_run_events(tmp_path):
+    database = tmp_path / "agent-history-private-authorship.sqlite3"
+    app = create_app(str(database), allow_unauthenticated_local=True)
+    store = app.state.agent_runtime.store
+    other_principal = "principal:other-agent-author"
+    now = datetime.now(UTC).isoformat()
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO principals(id, kind, display_name, status, created_at)
+               VALUES (?, 'human', ?, 'active', ?)""",
+            (other_principal, other_principal, now),
+        )
+
+    owner_run = store.start_run(
+        "researcher", "knowledge.search", "a" * 64,
+        workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID,
+    )
+    other_run = store.start_run(
+        "researcher", "knowledge.search", "b" * 64,
+        workspace_id=OWNER_WORKSPACE_ID, principal_id=other_principal,
+    )
+
+    visible_runs = store.list_runs(
+        workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID,
+    )
+    assert [row["id"] for row in visible_runs] == [owner_run]
+    assert store.list_events(
+        other_run, workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=OWNER_PRINCIPAL_ID,
+    ) == []
+    assert len(store.list_events(
+        owner_run, workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=OWNER_PRINCIPAL_ID,
+    )) == 1
+
+
+
+def test_agent_history_export_preserves_principal_scope(tmp_path):
+    database = tmp_path / "agent-history-export-scope.sqlite3"
+    app = create_app(str(database), allow_unauthenticated_local=True)
+    first_principal = "principal:export-first"
+    second_principal = "principal:export-second"
+    now = datetime.now(UTC).isoformat()
+    with sqlite3.connect(database) as connection:
+        for principal_id in (first_principal, second_principal):
+            connection.execute(
+                """INSERT INTO principals(id, kind, display_name, status, created_at)
+                   VALUES (?, 'human', ?, 'active', ?)""",
+                (principal_id, principal_id, now),
+            )
+
+    store = app.state.agent_runtime.store
+    first_run = store.start_run(
+        "researcher", "knowledge.search", "d" * 64,
+        workspace_id=OWNER_WORKSPACE_ID, principal_id=first_principal,
+    )
+    second_run = store.start_run(
+        "researcher", "knowledge.search", "e" * 64,
+        workspace_id=OWNER_WORKSPACE_ID, principal_id=second_principal,
+    )
+
+    exported = KnowledgeStore(database).export_workspace(
+        workspace_id=OWNER_WORKSPACE_ID, principal_id=first_principal,
+    )
+    assert [row["id"] for row in exported["tables"]["agent_runs"]] == [first_run]
+    assert {
+        row["run_id"] for row in exported["tables"]["agent_events"]
+    } == {first_run}
+    assert second_run not in {
+        row["id"] for row in exported["tables"]["agent_runs"]
+    }
+
+
+def test_imported_agent_recovery_event_keeps_system_authorship(tmp_path):
+    source = tmp_path / "agent-recovery-source.sqlite3"
+    create_app(str(source), allow_unauthenticated_local=True)
+    source_store = AgentRuntimeStore(source, worker_id="source-worker")
+    source_principal = "principal:imported-agent-author"
+    now = datetime.now(UTC).isoformat()
+    with sqlite3.connect(source) as connection:
+        connection.execute(
+            """INSERT INTO principals(id, kind, display_name, status, created_at)
+               VALUES (?, 'human', ?, 'active', ?)""",
+            (source_principal, source_principal, now),
+        )
+    run_id = source_store.start_run(
+        "researcher", "documents.search", "f" * 64,
+        workspace_id=OWNER_WORKSPACE_ID, principal_id=source_principal,
+    )
+    export_path = tmp_path / "agent-recovery.json"
+    export_path.write_text(
+        json.dumps(KnowledgeStore(source).export_workspace(
+            workspace_id=OWNER_WORKSPACE_ID, principal_id=source_principal,
+        )),
+        encoding="utf-8",
+    )
+
+    target = tmp_path / "agent-recovery-target.sqlite3"
+    create_app(str(target), allow_unauthenticated_local=True)
+    KnowledgeStore(target).import_workspace(export_path, tmp_path / "agent-recovery-backup.sqlite3")
+    restored = AgentRuntimeStore(target, worker_id="restore-worker")
+
+    with sqlite3.connect(target) as connection:
+        row = connection.execute(
+            """SELECT events.event_type, authorship.actor_kind, authorship.actor_id
+               FROM agent_events AS events
+               JOIN resource_authorship AS authorship
+                 ON authorship.resource_type = 'agent_events'
+                AND authorship.resource_id = events.id
+                AND authorship.workspace_id = events.workspace_id
+               WHERE events.run_id = ? AND events.event_type = 'tool_invocation_failed'""",
+            (run_id,),
+        ).fetchone()
+
+    assert row == ("tool_invocation_failed", "system", None)
+    assert restored.list_runs(workspace_id=OWNER_WORKSPACE_ID)[0]["status"] == "failed"
