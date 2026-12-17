@@ -236,13 +236,14 @@ class MemoryStore:
         return dict(row)
 
     def get_proposal(
-        self, proposal_id: str, *, workspace_id: str | None = None
+        self, proposal_id: str, *, workspace_id: str | None = OWNER_WORKSPACE_ID
     ) -> dict | None:
+        if workspace_id is None:
+            raise ValueError("Memory proposal reads require an explicit workspace scope")
         sql = "SELECT * FROM memory_proposals WHERE id = ?"
         params: list[object] = [proposal_id]
-        if workspace_id is not None:
-            sql += " AND workspace_id = ?"
-            params.append(workspace_id)
+        sql += " AND workspace_id = ?"
+        params.append(workspace_id)
         with self._connect() as connection:
             row = connection.execute(sql, params).fetchone()
         return dict(row) if row else None
@@ -268,8 +269,10 @@ class MemoryStore:
 
     def list_proposals_page(
         self, status: str | None = None, limit: int = 30, cursor: str | None = None,
-        *, workspace_id: str | None = None,
+        *, workspace_id: str | None = OWNER_WORKSPACE_ID,
     ) -> dict:
+        if workspace_id is None:
+            raise ValueError("Memory proposal reads require an explicit workspace scope")
         if not 1 <= limit <= 100:
             raise ValueError("Proposal limit must be between 1 and 100")
         clauses: list[str] = []
@@ -277,9 +280,8 @@ class MemoryStore:
         if status is not None:
             clauses.append("status = ?")
             params.append(status)
-        if workspace_id is not None:
-            clauses.append("workspace_id = ?")
-            params.append(workspace_id)
+        clauses.append("workspace_id = ?")
+        params.append(workspace_id)
         if cursor:
             created_at, record_id = self._decode_cursor(cursor)
             clauses.append("(created_at < ? OR (created_at = ? AND id < ?))")
@@ -293,9 +295,8 @@ class MemoryStore:
             rows = connection.execute(sql, params).fetchall()
             count_sql = "SELECT COUNT(*) FROM memory_proposals WHERE status = 'pending_review'"
             count_params: list[object] = []
-            if workspace_id is not None:
-                count_sql += " AND workspace_id = ?"
-                count_params.append(workspace_id)
+            count_sql += " AND workspace_id = ?"
+            count_params.append(workspace_id)
             pending_count = connection.execute(count_sql, count_params).fetchone()[0]
         has_more = len(rows) > limit
         items = [dict(row) for row in rows[:limit]]
@@ -307,7 +308,7 @@ class MemoryStore:
 
     def list_proposals(
         self, status: str | None = None, limit: int = 50, *,
-        workspace_id: str | None = None,
+        workspace_id: str | None = OWNER_WORKSPACE_ID,
     ) -> list[dict]:
         return self.list_proposals_page(
             status=status, limit=limit, workspace_id=workspace_id
