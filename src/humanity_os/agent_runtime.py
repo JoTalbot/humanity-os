@@ -192,8 +192,16 @@ class AgentRuntimeStore:
                 "CREATE INDEX IF NOT EXISTS idx_agent_events_run "
                 "ON agent_events(run_id, occurred_at, id)"
             )
-        # Old rows have no owner or expiry and are therefore orphaned.
-        self.recover_expired_runs()
+        # During application startup the coordinated authorship migration runs
+        # after all stores have created their tables. Do not recover rows before
+        # that registry exists: recovery itself appends an attributed audit event.
+        with self._connect() as connection:
+            authorship_registry_ready = connection.execute(
+                "SELECT 1 FROM sqlite_master WHERE type = 'table' "
+                "AND name = 'resource_authorship'"
+            ).fetchone() is not None
+        if authorship_registry_ready:
+            self.recover_expired_runs()
 
     def _connect(self) -> sqlite3.Connection:
         current_process_id = os.getpid()
