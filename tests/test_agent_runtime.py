@@ -1375,3 +1375,27 @@ def test_recovered_agent_lifecycle_event_retains_private_run_author(tmp_path):
         "tool_invocation_started", "tool_invocation_failed"
     ]
     assert store.list_events(run_id, principal_id=OWNER_PRINCIPAL_ID) == []
+
+
+
+def test_system_authored_private_agent_history_does_not_bypass_visibility(tmp_path):
+    app, _ = _client(tmp_path)
+    store = app.state.agent_runtime.store
+    database = tmp_path / "workspace.sqlite3"
+    run_id = store.start_run(
+        "researcher", "documents.search", "e" * 64, principal_id=None
+    )
+
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """UPDATE resource_authorship SET visibility = 'personal_private'
+               WHERE (resource_type = 'agent_runs' AND resource_id = ?)
+                  OR (resource_type = 'agent_events' AND resource_id IN (
+                      SELECT id FROM agent_events WHERE run_id = ?
+                  ))""",
+            (run_id, run_id),
+        )
+
+    # System authorship is not an access-control bypass for private resources.
+    assert store.list_runs(principal_id=OWNER_PRINCIPAL_ID) == []
+    assert store.list_events(run_id, principal_id=OWNER_PRINCIPAL_ID) == []
