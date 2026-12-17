@@ -558,6 +558,17 @@ def test_original_binary_source_is_verified_and_served_with_safe_disposition(tmp
                 base64.b64encode(pdf_bytes).decode("ascii"),
             ),
         )
+        from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID, record_resource_authorship
+
+        record_resource_authorship(
+            connection,
+            resource_type="document_sources",
+            resource_id=pdf["id"],
+            workspace_id=OWNER_WORKSPACE_ID,
+            actor_kind="human",
+            actor_id=OWNER_PRINCIPAL_ID,
+            created_at=datetime.now(UTC).isoformat(),
+        )
 
     docx_output = io.BytesIO()
     word = Document()
