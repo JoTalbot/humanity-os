@@ -729,3 +729,64 @@ def test_document_store_fails_closed_without_workspace_scope(tmp_path, monkeypat
     assert null_context["processing"]["model_called"] is False
     assert store.delete(document["id"]) is False
     assert store.delete(document["id"], workspace_id=None) is False
+
+
+
+@pytest.mark.parametrize("workspace_id", [None, "workspace:does-not-exist"])
+def test_text_document_create_rejects_invalid_workspace_without_partial_rows(
+    tmp_path, workspace_id
+):
+    import sqlite3
+
+    database = tmp_path / "invalid-text-workspace.sqlite3"
+    store = DocumentStore(database)
+
+    with pytest.raises(ValueError):
+        store.create(
+            "invalid-scope.txt",
+            "This document must not be persisted.",
+            workspace_id=workspace_id,
+        )
+
+    with sqlite3.connect(database) as connection:
+        assert connection.execute("SELECT COUNT(*) FROM documents").fetchone()[0] == 0
+        assert connection.execute("SELECT COUNT(*) FROM document_chunks").fetchone()[0] == 0
+
+
+@pytest.mark.parametrize("workspace_id", [None, "workspace:does-not-exist"])
+def test_binary_document_create_rejects_invalid_workspace_without_partial_rows(
+    tmp_path, monkeypatch, workspace_id
+):
+    import sqlite3
+
+    from humanity_os import documents
+    from humanity_os.document_parsers import PARSER_VERSION, ParsedDocument
+
+    database = tmp_path / "invalid-binary-workspace.sqlite3"
+    store = DocumentStore(database)
+    binary = b"%PDF-1.7 invalid workspace test"
+    media_type = "application/pdf"
+
+    def fake_parser(filename, data, *, ocr_enabled=False):
+        return ParsedDocument(
+            filename=filename,
+            media_type=media_type,
+            text="Parsed content must not be persisted.",
+            source_sha256=hashlib.sha256(data).hexdigest(),
+            parser="pypdf",
+            parser_version=PARSER_VERSION,
+            page_count=1,
+            source_locators=[],
+        )
+
+    monkeypatch.setattr(documents, "parse_document_isolated", fake_parser)
+
+    with pytest.raises(ValueError):
+        store.create_binary(
+            "invalid-scope.pdf", binary, media_type, workspace_id=workspace_id
+        )
+
+    with sqlite3.connect(database) as connection:
+        assert connection.execute("SELECT COUNT(*) FROM documents").fetchone()[0] == 0
+        assert connection.execute("SELECT COUNT(*) FROM document_chunks").fetchone()[0] == 0
+        assert connection.execute("SELECT COUNT(*) FROM document_sources").fetchone()[0] == 0
