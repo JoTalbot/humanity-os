@@ -462,6 +462,47 @@ def test_imported_running_agent_run_is_recovered_without_a_live_owner_lease(tmp_
     ] == ["tool_invocation_started", "tool_invocation_failed"]
 
 
+
+def test_agent_history_reads_require_workspace_scope_and_have_no_unscoped_side_effects(tmp_path):
+    store = AgentRuntimeStore(
+        tmp_path / "agent-history-scope.sqlite3",
+        lease_duration_seconds=1,
+    )
+    started_at = datetime(2026, 12, 16, 12, 0, tzinfo=UTC)
+    run_id = store.start_run(
+        "researcher",
+        "documents.search",
+        "a" * 64,
+        now=started_at,
+        workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=OWNER_PRINCIPAL_ID,
+    )
+    expired_at = started_at + timedelta(seconds=2)
+
+    assert store.list_runs(now=expired_at) == []
+    assert store.list_runs(now=expired_at, workspace_id=None) == []
+    assert store.list_events(run_id=run_id) == []
+    assert store.list_events(run_id=run_id, workspace_id=None) == []
+
+    with sqlite3.connect(tmp_path / "agent-history-scope.sqlite3") as connection:
+        status = connection.execute(
+            "SELECT status FROM agent_runs WHERE id = ?", (run_id,)
+        ).fetchone()[0]
+    assert status == "running"
+
+    scoped_runs = store.list_runs(
+        now=expired_at, workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=OWNER_PRINCIPAL_ID,
+    )
+    assert [run["id"] for run in scoped_runs] == [run_id]
+    assert scoped_runs[0]["status"] == "failed"
+    assert [event["event_type"] for event in store.list_events(
+        run_id=run_id, workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=OWNER_PRINCIPAL_ID,
+    )] == ["tool_invocation_started", "tool_invocation_failed"]
+
+
+
 def test_agent_events_are_bounded_and_run_completion_is_single_use(tmp_path):
     store = AgentRuntimeStore(tmp_path / "agent-audit.sqlite3")
     run_id = store.start_run("researcher", "knowledge.search", "a" * 64)
