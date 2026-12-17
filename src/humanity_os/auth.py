@@ -10,7 +10,11 @@ from pathlib import Path
 from argon2 import PasswordHasher, Type
 from argon2.exceptions import InvalidHashError, VerifyMismatchError
 
-from humanity_os.schema import OWNER_PRINCIPAL_ID, run_schema_migrations
+from humanity_os.schema import (
+    OWNER_PRINCIPAL_ID,
+    OWNER_WORKSPACE_ID,
+    run_schema_migrations,
+)
 
 SESSION_TTL = timedelta(hours=12)
 LOGIN_WINDOW = timedelta(minutes=15)
@@ -64,11 +68,23 @@ class AuthStore:
                     id INTEGER PRIMARY KEY AUTOINCREMENT,
                     occurred_at TEXT NOT NULL,
                     event_type TEXT NOT NULL,
-                    subject TEXT
+                    subject TEXT,
+                    workspace_id TEXT NOT NULL DEFAULT 'workspace:local-owner'
                 )"""
             )
+            audit_columns = {
+                row["name"] for row in connection.execute(
+                    "PRAGMA table_info(auth_audit_events)"
+                )
+            }
+            if "workspace_id" not in audit_columns:
+                connection.execute(
+                    "ALTER TABLE auth_audit_events ADD COLUMN workspace_id TEXT "
+                    "NOT NULL DEFAULT 'workspace:local-owner'"
+                )
             connection.execute(
-                "CREATE INDEX IF NOT EXISTS idx_auth_audit_events_time ON auth_audit_events(occurred_at DESC)"
+                "CREATE INDEX IF NOT EXISTS idx_auth_audit_events_workspace_time "
+                "ON auth_audit_events(workspace_id, occurred_at DESC, id DESC)"
             )
             connection.execute(
                 """CREATE TRIGGER IF NOT EXISTS auth_audit_events_no_update
@@ -86,21 +102,33 @@ class AuthStore:
     def _digest(value: str) -> str:
         return hashlib.sha256(value.encode("utf-8")).hexdigest()
 
-    def record_audit_event(self, event_type: str, subject: str | None = None) -> None:
+    def record_audit_event(
+        self,
+        event_type: str,
+        subject: str | None = None,
+        *,
+        workspace_id: str | None = OWNER_WORKSPACE_ID,
+    ) -> None:
+        if workspace_id is None:
+            raise ValueError("Audit events require an explicit workspace scope")
         if not event_type or len(event_type) > 64:
             raise ValueError("Audit event type must contain 1 to 64 characters")
         if subject is not None and len(subject) > 128:
             raise ValueError("Audit subject must not exceed 128 characters")
         with self._connect() as connection:
             connection.execute(
-                "INSERT INTO auth_audit_events(occurred_at, event_type, subject) VALUES (?, ?, ?)",
-                (datetime.now(UTC).isoformat(), event_type, subject),
+                """INSERT INTO auth_audit_events(
+                       occurred_at, event_type, subject, workspace_id
+                   ) VALUES (?, ?, ?, ?)""",
+                (datetime.now(UTC).isoformat(), event_type, subject, workspace_id),
             )
 
     def list_audit_events(
         self, limit: int = 50, before_id: int | None = None,
-        *, workspace_id: str | None = None,
+        *, workspace_id: str | None = OWNER_WORKSPACE_ID,
     ) -> list[dict]:
+        if workspace_id is None:
+            raise ValueError("Audit event reads require an explicit workspace scope")
         if not 1 <= limit <= 100:
             raise ValueError("Audit event limit must be between 1 and 100")
         with self._connect() as connection:
@@ -114,9 +142,10 @@ class AuthStore:
             if before_id is not None:
                 clauses.append("id < ?")
                 params.append(before_id)
-            if workspace_id is not None and "workspace_id" in columns:
-                clauses.append("workspace_id = ?")
-                params.append(workspace_id)
+            if "workspace_id" not in columns:
+                raise RuntimeError("Audit event workspace schema is unavailable")
+            clauses.append("workspace_id = ?")
+            params.append(workspace_id)
             sql = "SELECT id, occurred_at, event_type, subject FROM auth_audit_events"
             if clauses:
                 sql += " WHERE " + " AND ".join(clauses)
