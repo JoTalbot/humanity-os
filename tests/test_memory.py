@@ -287,7 +287,10 @@ def test_memory_export_import_round_trip_and_secret_exclusion(tmp_path):
     assert restored[0]["status"] == "archived"
     assert [
         event["event_type"]
-        for event in MemoryStore(target).list_events(memory_id=restored[0]["id"])
+        for event in MemoryStore(target).list_events(
+            memory_id=restored[0]["id"], workspace_id=OWNER_WORKSPACE_ID,
+            principal_id=OWNER_PRINCIPAL_ID,
+        )
     ] == ["proposal_approved", "memory_archived"]
 
 
