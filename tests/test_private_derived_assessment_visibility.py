@@ -3,6 +3,7 @@ from humanity_os.claim_assessments import ClaimAssessmentStore
 from humanity_os.claim_graph import ClaimGraphStore
 from humanity_os.evidence import EvidenceAssessmentStore
 from humanity_os.models import ClaimAssessment, ClaimNode, EvidenceAssessment, KnowledgeRecord
+from humanity_os.reasoning import ReasoningQuery
 from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID
 
 
@@ -87,7 +88,27 @@ def test_private_source_assessments_are_visible_only_to_the_source_author(tmp_pa
     assert claim_store.list_for_claim(
         claim.id, workspace_id=OWNER_WORKSPACE_ID, principal_id=None
     ) == []
+    run = app.state.reasoning_engine.run(
+        ReasoningQuery(query="private derived assessment", root_claim_id=claim.id, max_depth=0),
+        actor="owner", workspace_id=OWNER_WORKSPACE_ID, principal_id=author_id,
+    )
+    assert app.state.reasoning_engine.get(
+        run.id, workspace_id=OWNER_WORKSPACE_ID, principal_id=author_id
+    ) == run
+    assert app.state.reasoning_engine.get(
+        run.id, workspace_id=OWNER_WORKSPACE_ID, principal_id=other_id
+    ) is None
+    assert app.state.reasoning_engine.get(
+        run.id, workspace_id=OWNER_WORKSPACE_ID, principal_id=None
+    ) is None
+
     with app.state.knowledge_store._connect() as connection:
+        run_authorship = connection.execute(
+            "SELECT visibility, actor_id FROM resource_authorship "
+            "WHERE resource_type = 'reasoning_runs' AND resource_id = ?", (run.id,)
+        ).fetchone()
+        assert run_authorship["visibility"] == "personal_private"
+        assert run_authorship["actor_id"] == author_id
         for resource_type, resource_id in (
             ("claim_assessments", claim_assessment.id),
             ("evidence_assessments", evidence_assessment.id),
