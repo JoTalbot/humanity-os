@@ -246,19 +246,28 @@ class MemoryStore:
         return dict(row) if row else None
 
     @staticmethod
-    def _encode_cursor(timestamp: str, record_id: str) -> str:
-        raw = f"{timestamp}|{record_id}".encode()
+    def _encode_cursor(
+        timestamp: str, record_id: str, workspace_id: str | None
+    ) -> str:
+        scope = workspace_id or ""
+        raw = f"{timestamp}|{record_id}|{scope}".encode()
         return base64.urlsafe_b64encode(raw).decode("ascii").rstrip("=")
 
     @staticmethod
-    def _decode_cursor(cursor: str) -> tuple[str, str]:
+    def _decode_cursor(
+        cursor: str, workspace_id: str | None
+    ) -> tuple[str, str]:
         try:
             if not cursor or len(cursor) > 512:
                 raise ValueError
             padded = cursor + "=" * (-len(cursor) % 4)
             raw = base64.b64decode(padded, altchars=b"-_", validate=True).decode("utf-8")
-            timestamp, record_id = raw.split("|", 1)
-            if not timestamp or not record_id:
+            timestamp, record_id, cursor_scope = raw.split("|", 2)
+            if (
+                not timestamp
+                or not record_id
+                or cursor_scope != (workspace_id or "")
+            ):
                 raise ValueError
             return timestamp, record_id
         except (ValueError, UnicodeDecodeError, binascii.Error) as exc:
@@ -279,7 +288,7 @@ class MemoryStore:
             clauses.append("workspace_id = ?")
             params.append(workspace_id)
         if cursor:
-            created_at, record_id = self._decode_cursor(cursor)
+            created_at, record_id = self._decode_cursor(cursor, workspace_id)
             clauses.append("(created_at < ? OR (created_at = ? AND id < ?))")
             params.extend((created_at, created_at, record_id))
         sql = "SELECT * FROM memory_proposals"
@@ -298,7 +307,9 @@ class MemoryStore:
         has_more = len(rows) > limit
         items = [dict(row) for row in rows[:limit]]
         next_cursor = (
-            self._encode_cursor(items[-1]["created_at"], items[-1]["id"])
+            self._encode_cursor(
+                items[-1]["created_at"], items[-1]["id"], workspace_id
+            )
             if has_more and items else None
         )
         return {"items": items, "next_cursor": next_cursor, "pending_count": pending_count}
@@ -431,7 +442,7 @@ class MemoryStore:
             clauses.append("workspace_id = ?")
             params.append(workspace_id)
         if cursor:
-            updated_at, record_id = self._decode_cursor(cursor)
+            updated_at, record_id = self._decode_cursor(cursor, workspace_id)
             clauses.append("(updated_at < ? OR (updated_at = ? AND id < ?))")
             params.extend((updated_at, updated_at, record_id))
         sql = "SELECT * FROM memory_items"
@@ -444,7 +455,9 @@ class MemoryStore:
         has_more = len(rows) > limit
         items = [dict(row) for row in rows[:limit]]
         next_cursor = (
-            self._encode_cursor(items[-1]["updated_at"], items[-1]["id"])
+            self._encode_cursor(
+                items[-1]["updated_at"], items[-1]["id"], workspace_id
+            )
             if has_more and items else None
         )
         return {"items": items, "next_cursor": next_cursor}
