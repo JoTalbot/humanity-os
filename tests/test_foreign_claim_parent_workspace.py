@@ -11,7 +11,7 @@ from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID
 def _create_claim(client: TestClient, csrf: str, statement: str) -> dict:
     record = client.post(
         "/v1/knowledge",
-        headers={"X-CSRF-Token": csrf},
+        headers={"X-CSRF-Token": csrf, "X-Humanity-Workspace": OWNER_WORKSPACE_ID},
         json={
             "kind": "claim",
             "title": statement,
@@ -65,7 +65,7 @@ def test_foreign_workspace_claim_parent_cannot_expose_assessments_or_relations(t
     second = _create_claim(client, csrf, "Second private claim")
     relation = client.post(
         "/v1/claim-relations",
-        headers={"X-CSRF-Token": csrf},
+        headers={"X-CSRF-Token": csrf, "X-Humanity-Workspace": OWNER_WORKSPACE_ID},
         json={
             "source_claim_id": first["id"],
             "target_claim_id": second["id"],
