@@ -816,7 +816,7 @@ def test_knowledge_read_methods_default_to_owner_workspace_not_all_workspaces(tm
 
 
 
-def test_portable_import_regenerates_authorship_for_document_and_memory_resources(tmp_path):
+def test_portable_import_resets_document_and_memory_authorship(tmp_path):
     from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID
 
     source_db = tmp_path / "authorship-source.sqlite3"
@@ -859,6 +859,14 @@ def test_portable_import_regenerates_authorship_for_document_and_memory_resource
             (source_author,),
         )
 
+    with sqlite3.connect(source_db) as connection:
+        memory_event_ids = [
+            row[0]
+            for row in connection.execute(
+                "SELECT id FROM memory_events ORDER BY id"
+            ).fetchall()
+        ]
+
     export_path = tmp_path / "authorship-portable.json"
     export_path.write_text(
         json.dumps(KnowledgeStore(source_db).export_workspace()), encoding="utf-8"
@@ -900,3 +908,20 @@ def test_portable_import_regenerates_authorship_for_document_and_memory_resource
             "personal_private",
         )
     assert all(source_author not in str(row) for row in imported.values())
+
+    with sqlite3.connect(target_db) as connection:
+        imported_events = connection.execute(
+            """SELECT resource_id, workspace_id, actor_kind, actor_id, visibility
+               FROM resource_authorship
+               WHERE resource_type = 'memory_events'"""
+        ).fetchall()
+    assert {row[0] for row in imported_events} == set(memory_event_ids)
+    assert all(
+        row[1:] == (
+            OWNER_WORKSPACE_ID,
+            "human",
+            OWNER_PRINCIPAL_ID,
+            "personal_private",
+        )
+        for row in imported_events
+    )
