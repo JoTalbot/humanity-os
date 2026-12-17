@@ -529,3 +529,80 @@ def test_inactive_principal_cannot_authenticate_or_reactivate_credentials(tmp_pa
                WHERE principal_id = ? AND credential_type = 'password'""",
             ("2026-12-17T00:02:00+00:00", OWNER_PRINCIPAL_ID),
         )
+
+
+
+def test_inactive_principal_cannot_revoke_grants_or_mutate_deactivation_marker(tmp_path):
+    database = tmp_path / "inactive-grant-revocation.sqlite3"
+    create_app(str(database))
+    admin_id = "principal:inactive-admin"
+    reviewer_id = "principal:grantee-reviewer"
+    now = "2026-12-17T00:00:00+00:00"
+
+    with sqlite3.connect(database) as connection:
+        for principal_id, display_name in (
+            (admin_id, "Admin to deactivate"),
+            (reviewer_id, "Reviewer"),
+        ):
+            connection.execute(
+                """INSERT INTO principals(id, kind, display_name, status, created_at)
+                   VALUES (?, 'human', ?, 'active', ?)""",
+                (principal_id, display_name, now),
+            )
+        connection.execute(
+            """INSERT INTO workspace_memberships(
+                   id, workspace_id, principal_id, role, status, created_at
+               ) VALUES
+                   ('membership:inactive-admin', ?, ?, 'admin', 'active', ?),
+                   ('membership:reviewer-grantee', ?, ?, 'reviewer', 'active', ?)""",
+            (OWNER_WORKSPACE_ID, admin_id, now, OWNER_WORKSPACE_ID, reviewer_id, now),
+        )
+
+    from humanity_os.workspaces import WorkspaceAuthorizer
+
+    grant_id = WorkspaceAuthorizer(database).grant_reviewer_capability(
+        OWNER_WORKSPACE_ID,
+        reviewer_id,
+        "memory:approve",
+        admin_id,
+    )
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO principal_deactivations(principal_id, deactivated_at, reason)
+               VALUES (?, ?, 'administrator account deactivated')""",
+            (admin_id, "2026-12-17T00:01:00+00:00"),
+        )
+
+        with pytest.raises(sqlite3.IntegrityError, match="active principal required to revoke"):
+            connection.execute(
+                """UPDATE workspace_capability_grants
+                   SET revoked_at = ?, revoked_by_principal_id = ?
+                   WHERE id = ?""",
+                ("2026-12-17T00:02:00+00:00", admin_id, grant_id),
+            )
+
+        grant = connection.execute(
+            """SELECT revoked_at, revoked_by_principal_id
+               FROM workspace_capability_grants WHERE id = ?""",
+            (grant_id,),
+        ).fetchone()
+        assert grant == (None, None)
+
+        with pytest.raises(sqlite3.IntegrityError, match="irreversible"):
+            connection.execute(
+                """UPDATE principal_deactivations SET reason = 'reactivated'
+                   WHERE principal_id = ?""",
+                (admin_id,),
+            )
+        with pytest.raises(sqlite3.IntegrityError, match="irreversible"):
+            connection.execute(
+                "DELETE FROM principal_deactivations WHERE principal_id = ?",
+                (admin_id,),
+            )
+
+        marker = connection.execute(
+            """SELECT deactivated_at, reason FROM principal_deactivations
+               WHERE principal_id = ?""",
+            (admin_id,),
+        ).fetchone()
+        assert marker == ("2026-12-17T00:01:00+00:00", "administrator account deactivated")
