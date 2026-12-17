@@ -91,6 +91,12 @@ SESSION_COOKIE = "humanity_session"
 SESSION_MAX_AGE = 12 * 60 * 60
 
 
+class ModelGenerationAPIRequest(ModelGenerationRequest):
+    """API input requiring explicit consent before provider processing."""
+
+    allow_provider_processing: bool = False
+
+
 class LoginRequest(BaseModel):
     password: str = Field(min_length=1, max_length=1024)
 
@@ -438,10 +444,19 @@ def create_app(
 
     @app.post("/v1/models/generate", response_model=ModelGenerationResponse)
     async def generate_model_output(
-        payload: ModelGenerationRequest,
+        payload: ModelGenerationAPIRequest, request: Request
     ) -> ModelGenerationResponse:
+        require_request_scope(request)
+        if not payload.allow_provider_processing:
+            raise HTTPException(
+                status_code=403,
+                detail="Explicit consent for provider processing is required",
+            )
+        provider_request = ModelGenerationRequest(
+            **payload.model_dump(exclude={"allow_provider_processing"})
+        )
         try:
-            return await model_gateway.generate(payload)
+            return await model_gateway.generate(provider_request)
         except ModelProviderUnavailable as exc:
             raise HTTPException(status_code=503, detail="No model provider is configured") from exc
         except ModelProviderTimeout as exc:
