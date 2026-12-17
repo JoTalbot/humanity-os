@@ -57,6 +57,15 @@ class EvidenceAssessmentStore:
         if workspace_id is None:
             raise ValueError("Evidence assessment creation requires an explicit workspace scope")
         with self._connect() as connection:
+            parent = connection.execute(
+                "SELECT visibility FROM knowledge WHERE id = ? AND workspace_id = ?",
+                (assessment.knowledge_id, workspace_id),
+            ).fetchone()
+            if parent is None:
+                raise ValueError("Evidence assessment parent is unavailable in the selected workspace")
+            authorship_visibility = (
+                "personal_private" if parent["visibility"] == "private" else "workspace"
+            )
             connection.execute(
                 """INSERT INTO evidence_assessments(
                        id, knowledge_id, source_id, assessed_at, payload, workspace_id
@@ -75,7 +84,7 @@ class EvidenceAssessmentStore:
                 workspace_id=workspace_id,
                 actor_kind="human" if actor_id is not None else "system",
                 actor_id=actor_id,
-                visibility="workspace", created_at=assessment.assessed_at.isoformat(),
+                visibility=authorship_visibility, created_at=assessment.assessed_at.isoformat(),
             )
         return assessment
 
@@ -100,8 +109,19 @@ class EvidenceAssessmentStore:
                                AND author.actor_kind = 'human'
                                AND author.actor_id = ?
                          )
-                     ))"""
-        params: list[object] = [knowledge_id, workspace_id, principal_id, principal_id]
+                     ))
+                     AND EXISTS (
+                         SELECT 1 FROM resource_authorship assessment_author
+                         WHERE assessment_author.resource_type = 'evidence_assessments'
+                           AND assessment_author.resource_id = e.id
+                           AND assessment_author.workspace_id = e.workspace_id
+                           AND (assessment_author.visibility = 'workspace' OR (
+                               assessment_author.visibility = 'personal_private'
+                               AND assessment_author.actor_kind = 'human'
+                               AND assessment_author.actor_id = ?
+                           ))
+                     )"""
+        params: list[object] = [knowledge_id, workspace_id, principal_id, principal_id, principal_id]
         sql += " ORDER BY e.assessed_at DESC, e.id DESC LIMIT ?"
         params.append(limit)
         with self._connect() as connection:
@@ -134,8 +154,19 @@ class EvidenceAssessmentStore:
                               AND author.actor_kind = 'human'
                               AND author.actor_id = ?
                         )
-                    ))"""
-        params: list[object] = [knowledge_id, workspace_id, principal_id, principal_id, limit]
+                    ))
+                    AND EXISTS (
+                        SELECT 1 FROM resource_authorship assessment_author
+                        WHERE assessment_author.resource_type = 'evidence_assessments'
+                          AND assessment_author.resource_id = e.id
+                          AND assessment_author.workspace_id = e.workspace_id
+                          AND (assessment_author.visibility = 'workspace' OR (
+                              assessment_author.visibility = 'personal_private'
+                              AND assessment_author.actor_kind = 'human'
+                              AND assessment_author.actor_id = ?
+                          ))
+                    )"""
+        params: list[object] = [knowledge_id, workspace_id, principal_id, principal_id, principal_id, limit]
         with self._connect() as connection:
             rows = connection.execute(
                 f"""SELECT payload FROM (
