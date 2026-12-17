@@ -506,3 +506,74 @@ def test_memory_private_writes_require_the_recorded_author(tmp_path):
     )["status"] == "pending_review"
     rejected = store.reject(rejected_proposal["id"], actor_id=author_id)
     assert rejected["status"] == "rejected"
+
+
+
+def test_memory_nested_api_routes_reject_known_foreign_workspace_parent_ids(tmp_path):
+    database = tmp_path / "memory-nested-api-foreign-parent.sqlite3"
+    client = TestClient(
+        create_app(str(database), allow_unauthenticated_local=True),
+        client=("127.0.0.1", 50000),
+    )
+    foreign_workspace = "workspace:memory-nested-api-foreign"
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO workspaces(
+                   id, slug, name, kind, privacy_mode,
+                   created_by_principal_id, created_at
+               ) VALUES (?, 'memory-nested-api-foreign', 'Foreign memory workspace',
+                         'shared', 'private', ?, '2026-12-17T00:00:00+00:00')""",
+            (foreign_workspace, OWNER_PRINCIPAL_ID),
+        )
+
+    memory_store = MemoryStore(database)
+    foreign_proposal = memory_store.create_proposal(
+        title="Foreign workspace proposal",
+        content="This proposal must remain outside the owner API scope.",
+        rationale="Nested memory route isolation regression.",
+        workspace_id=foreign_workspace,
+        actor_id=OWNER_PRINCIPAL_ID,
+    )
+    foreign_memory = memory_store.approve(
+        foreign_proposal["id"],
+        workspace_id=foreign_workspace,
+        actor_id=OWNER_PRINCIPAL_ID,
+    )
+
+    with sqlite3.connect(database) as connection:
+        before = {
+            table: connection.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0]
+            for table in ("memory_proposals", "memory_items", "memory_events")
+        }
+
+    assert client.get(
+        f"/v1/memory/proposals/{foreign_proposal['id']}"
+    ).status_code == 404
+    assert client.post(
+        f"/v1/memory/proposals/{foreign_proposal['id']}/approve"
+    ).status_code == 404
+    assert client.post(
+        f"/v1/memory/proposals/{foreign_proposal['id']}/reject"
+    ).status_code == 404
+    assert client.get(
+        f"/v1/memories/{foreign_memory['id']}"
+    ).status_code == 404
+    assert client.post(
+        f"/v1/memories/{foreign_memory['id']}/archive"
+    ).status_code == 404
+    assert client.post(
+        f"/v1/memories/{foreign_memory['id']}/restore"
+    ).status_code == 404
+    assert client.get(
+        "/v1/memory/events", params={"proposal_id": foreign_proposal["id"]}
+    ).json() == {"items": []}
+    assert client.get(
+        "/v1/memory/events", params={"memory_id": foreign_memory["id"]}
+    ).json() == {"items": []}
+
+    with sqlite3.connect(database) as connection:
+        after = {
+            table: connection.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0]
+            for table in ("memory_proposals", "memory_items", "memory_events")
+        }
+    assert after == before
