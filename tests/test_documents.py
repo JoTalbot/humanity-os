@@ -123,6 +123,27 @@ def test_derived_document_context_and_provenance_reject_explicit_null_workspace(
         store.verify_source({}, workspace_id=None)
 
 
+def test_document_store_read_and_delete_methods_reject_explicit_null_workspace(
+    tmp_path, monkeypatch,
+):
+    store = DocumentStore(tmp_path / "document-scope.sqlite3")
+
+    def forbidden_connect():
+        pytest.fail("unscoped document access must not open SQLite")
+
+    monkeypatch.setattr(store, "_connect", forbidden_connect)
+    operations = [
+        lambda: store.get("foreign-document", workspace_id=None),
+        lambda: store.get_source_file("foreign-document", workspace_id=None),
+        lambda: store.delete("foreign-document", workspace_id=None),
+        lambda: store.list(workspace_id=None),
+        lambda: store.search("private evidence", workspace_id=None),
+    ]
+    for operation in operations:
+        with pytest.raises(ValueError, match="workspace_id is required"):
+            operation()
+
+
 def test_context_packet_supports_unicode_and_empty_results(tmp_path):
     store = DocumentStore(tmp_path / "workspace.sqlite3")
     store.create("ukrainian.md", "Кропивницький — локальне джерело знань.")
