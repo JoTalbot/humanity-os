@@ -453,6 +453,18 @@ class AgentRuntimeStore:
             raise AgentRunLeaseLost(
                 "Agent run lease is expired or owned by another worker"
             )
+        authorship_table = connection.execute(
+            "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'resource_authorship'"
+        ).fetchone()
+        initiator = (
+            connection.execute(
+                """SELECT actor_kind, actor_id FROM resource_authorship
+                   WHERE resource_type = 'agent_runs' AND resource_id = ?""",
+                (run_id,),
+            ).fetchone()
+            if authorship_table is not None
+            else None
+        )
         self._append_event(
             connection,
             run_id,
@@ -460,6 +472,8 @@ class AgentRuntimeStore:
             finished_at,
             {"status": status, "error_code": error_code},
             workspace_id=workspace_id,
+            actor_kind=initiator["actor_kind"] if initiator is not None else "system",
+            actor_id=initiator["actor_id"] if initiator is not None else None,
         )
 
     def list_runs(
