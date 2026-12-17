@@ -483,3 +483,49 @@ def test_inactive_marker_cannot_remove_the_last_active_workspace_owner(tmp_path)
                    VALUES (?, '2026-12-17T00:01:00+00:00')""",
                 (OWNER_PRINCIPAL_ID,),
             )
+
+
+def test_inactive_principal_cannot_authenticate_or_reactivate_credentials(tmp_path):
+    database = tmp_path / "inactive-credential.sqlite3"
+    auth = AuthStore(database)
+    auth.set_owner_password("initial secure owner password")
+    create_app(str(database))
+    second_owner = "principal:backup-owner"
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO principals(id, kind, display_name, status, created_at)
+               VALUES (?, 'human', 'Backup owner', 'active', '2026-12-17T00:00:00+00:00')""",
+            (second_owner,),
+        )
+        connection.execute(
+            """INSERT INTO workspace_memberships(
+                   id, workspace_id, principal_id, role, status, created_at
+               ) VALUES (?, ?, ?, 'owner', 'active', '2026-12-17T00:00:00+00:00')""",
+            ("membership:backup-owner", OWNER_WORKSPACE_ID, second_owner),
+        )
+        connection.execute(
+            """INSERT INTO principal_deactivations(principal_id, deactivated_at, reason)
+               VALUES (?, '2026-12-17T00:01:00+00:00', 'credential lifecycle test')""",
+            (OWNER_PRINCIPAL_ID,),
+        )
+
+    assert auth.verify_owner_password("initial secure owner password") is False
+    with pytest.raises(PermissionError, match="active principal"):
+        auth.change_owner_password(
+            "initial secure owner password", "replacement secure owner password"
+        )
+    with pytest.raises(sqlite3.IntegrityError, match="active principal required"):
+        auth.set_owner_password("replacement secure owner password")
+
+    with sqlite3.connect(database) as connection:
+        with pytest.raises(sqlite3.IntegrityError, match="active principal required"):
+            connection.execute(
+                """UPDATE principal_credentials SET revoked_at = NULL
+                   WHERE principal_id = ? AND credential_type = 'password'""",
+                (OWNER_PRINCIPAL_ID,),
+            )
+        connection.execute(
+            """UPDATE principal_credentials SET revoked_at = ?
+               WHERE principal_id = ? AND credential_type = 'password'""",
+            ("2026-12-17T00:02:00+00:00", OWNER_PRINCIPAL_ID),
+        )
