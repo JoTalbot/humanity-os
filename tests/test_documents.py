@@ -61,6 +61,59 @@ def test_document_input_is_allowlisted_bounded_and_deduplicated(tmp_path):
         store.create("large.txt", "x" * 1_000_001)
 
 
+def test_document_reads_fail_closed_without_workspace_or_principal(tmp_path):
+    database = tmp_path / "document-scope.sqlite3"
+    create_app(str(database))
+    store = DocumentStore(database)
+    document = store.create(
+        "private.txt", "A private source chunk.",
+        workspace_id="workspace:owner", actor_id="principal:owner",
+    )
+    chunk_id = document["chunks"][0]["id"]
+
+    assert store.get(document["id"]) is None
+    assert store.get(document["id"], workspace_id="workspace:owner") is None
+    assert store.get(document["id"], principal_id="principal:owner") is None
+    assert store.get_source_file(
+        document["id"], workspace_id="workspace:owner",
+        principal_id="principal:owner",
+    ) is None
+    assert store.get_source_chunk(
+        document["id"], chunk_id, workspace_id="workspace:owner",
+    ) is None
+    assert store.verify_source({
+        "document_id": document["id"], "chunk_id": chunk_id,
+    }) is False
+    assert store.list() == []
+    assert store.search("private") == []
+    assert store.prepare_context("private")["passages"] == []
+
+    assert store.get(
+        document["id"], workspace_id="workspace:owner",
+        principal_id="principal:outsider",
+    ) is None
+    assert store.get_source_chunk(
+        document["id"], chunk_id, workspace_id="workspace:owner",
+        principal_id="principal:outsider",
+    ) is None
+    assert store.list(
+        workspace_id="workspace:owner", principal_id="principal:outsider"
+    ) == []
+    assert store.search(
+        "private", workspace_id="workspace:owner",
+        principal_id="principal:outsider",
+    ) == []
+
+    assert store.get(
+        document["id"], workspace_id="workspace:owner",
+        principal_id="principal:owner",
+    ) is not None
+    assert store.get_source_chunk(
+        document["id"], chunk_id, workspace_id="workspace:owner",
+        principal_id="principal:owner",
+    ) is not None
+
+
 def test_source_aware_search_returns_document_and_chunk_references(tmp_path):
     store = DocumentStore(tmp_path / "workspace.sqlite3")
     document = store.create("research.txt", "Quantum systems preserve source provenance.")
