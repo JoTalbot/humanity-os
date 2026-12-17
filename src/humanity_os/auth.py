@@ -80,7 +80,25 @@ class AuthStore:
                    BEFORE DELETE ON auth_audit_events
                    BEGIN SELECT RAISE(ABORT, 'audit events are append-only'); END"""
             )
+            # AuthStore can be used before the complete domain-store catalog exists.
+            # The coordinated workspace migration (v3) intentionally waits for every
+            # domain table, but audit writes must already use the scoped schema.
             run_schema_migrations(connection)
+            audit_columns = {
+                row["name"] for row in connection.execute(
+                    "PRAGMA table_info(auth_audit_events)"
+                )
+            }
+            if "workspace_id" not in audit_columns:
+                connection.execute(
+                    "ALTER TABLE auth_audit_events ADD COLUMN workspace_id TEXT NOT NULL "
+                    "DEFAULT 'workspace:local-owner'"
+                )
+            if "actor_principal_id" not in audit_columns:
+                connection.execute(
+                    "ALTER TABLE auth_audit_events ADD COLUMN actor_principal_id TEXT "
+                    "REFERENCES principals(id)"
+                )
 
     @staticmethod
     def _digest(value: str) -> str:
