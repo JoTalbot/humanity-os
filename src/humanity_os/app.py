@@ -730,7 +730,7 @@ def create_app(
         ) is None:
             raise HTTPException(status_code=404, detail="Claim not found")
         return claim_assessments.list_for_claim(
-            claim_id, limit=limit, workspace_id=workspace_id
+            claim_id, limit=limit, workspace_id=workspace_id, principal_id=principal_id
         )
 
     @app.post("/v1/claim-relations", response_model=ClaimRelation, status_code=201)
@@ -824,7 +824,9 @@ def create_app(
     @app.get("/v1/reasoning/runs/{run_id}", response_model=ReasoningRun)
     def get_reasoning_run(run_id: str, request: Request) -> ReasoningRun:
         result = reasoning.get(
-            run_id, workspace_id=request.state.workspace_id or OWNER_WORKSPACE_ID
+            run_id,
+            workspace_id=request.state.workspace_id or OWNER_WORKSPACE_ID,
+            principal_id=request.state.principal_id or OWNER_PRINCIPAL_ID,
         )
         if result is None:
             raise HTTPException(status_code=404, detail="Reasoning run not found")
@@ -897,7 +899,7 @@ def create_app(
         ) is None:
             raise HTTPException(status_code=404, detail="Knowledge record not found")
         return evidence_assessments.list_for_knowledge(
-            knowledge_id, limit=limit, workspace_id=workspace_id
+            knowledge_id, limit=limit, workspace_id=workspace_id, principal_id=principal_id
         )
 
     @app.post("/v1/memory/proposals", status_code=201)
