@@ -199,6 +199,14 @@ def test_evidence_assessment_store_enforces_parent_workspace_and_principal(tmp_p
         record["id"], workspace_id=OWNER_WORKSPACE_ID,
         principal_id=OWNER_PRINCIPAL_ID,
     )) == 1
+    assert store.list_for_knowledge(
+        record["id"], workspace_id=OWNER_WORKSPACE_ID,
+        principal_id="principal:foreign-reviewer",
+    ) == []
+    assert len(store.latest_for_knowledge(
+        record["id"], workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=OWNER_PRINCIPAL_ID,
+    )) == 1
 
     # A corrupt/imported child row cannot claim a workspace different from
     # its authoritative parent knowledge record.
