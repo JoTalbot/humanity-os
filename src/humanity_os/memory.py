@@ -253,9 +253,9 @@ class MemoryStore:
                            AND authorship.resource_id = proposal.id
                            AND authorship.workspace_id = proposal.workspace_id
                            AND authorship.visibility = 'personal_private'
-                           AND authorship.actor_id = ?
+                           AND (authorship.actor_id = ? OR (authorship.actor_kind = 'system' AND ? = ?))
                      )""",
-                (proposal_id, workspace_id, principal_id),
+                (proposal_id, workspace_id, principal_id, principal_id, OWNER_PRINCIPAL_ID),
             ).fetchone()
         return dict(row) if row else None
 
@@ -299,10 +299,10 @@ class MemoryStore:
                       AND authorship.resource_id = proposal.id
                       AND authorship.workspace_id = proposal.workspace_id
                       AND authorship.visibility = 'personal_private'
-                      AND authorship.actor_id = ?
+                      AND (authorship.actor_id = ? OR (authorship.actor_kind = 'system' AND ? = ?))
                 )""",
             ]
-            params: list[object] = [workspace_id, principal_id]
+            params: list[object] = [workspace_id, principal_id, principal_id, OWNER_PRINCIPAL_ID]
             if status is not None:
                 clauses.append("proposal.status = ?")
                 params.append(status)
@@ -325,9 +325,9 @@ class MemoryStore:
                            AND authorship.resource_id = proposal.id
                            AND authorship.workspace_id = proposal.workspace_id
                            AND authorship.visibility = 'personal_private'
-                           AND authorship.actor_id = ?
+                           AND (authorship.actor_id = ? OR (authorship.actor_kind = 'system' AND ? = ?))
                      )""",
-                (workspace_id, principal_id),
+                (workspace_id, principal_id, principal_id, OWNER_PRINCIPAL_ID),
             ).fetchone()[0]
         has_more = len(rows) > limit
         items = [dict(row) for row in rows[:limit]]
@@ -462,9 +462,9 @@ class MemoryStore:
                            AND authorship.resource_id = item.id
                            AND authorship.workspace_id = item.workspace_id
                            AND authorship.visibility = 'personal_private'
-                           AND authorship.actor_id = ?
+                           AND (authorship.actor_id = ? OR (authorship.actor_kind = 'system' AND ? = ?))
                      )""",
-                (memory_id, workspace_id, principal_id),
+                (memory_id, workspace_id, principal_id, principal_id, OWNER_PRINCIPAL_ID),
             ).fetchone()
         return dict(row) if row else None
 
@@ -489,7 +489,7 @@ class MemoryStore:
                       AND authorship.resource_id = item.id
                       AND authorship.workspace_id = item.workspace_id
                       AND authorship.visibility = 'personal_private'
-                      AND authorship.actor_id = ?
+                      AND (authorship.actor_id = ? OR (authorship.actor_kind = 'system' AND ? = ?))
                 )""",
                 """EXISTS (
                     SELECT 1 FROM memory_proposals AS proposal
@@ -584,7 +584,7 @@ class MemoryStore:
                       AND authorship.resource_id = event.id
                       AND authorship.workspace_id = event.workspace_id
                       AND authorship.visibility = 'personal_private'
-                      AND authorship.actor_id = ?
+                      AND (authorship.actor_id = ? OR (authorship.actor_kind = 'system' AND ? = ?))
                 )""",
                 """(
                     (event.proposal_id IS NOT NULL AND EXISTS (
