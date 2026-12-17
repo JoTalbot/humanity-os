@@ -1,0 +1,81 @@
+from humanity_os.app import create_app
+from humanity_os.claim_assessments import ClaimAssessmentStore
+from humanity_os.claim_graph import ClaimGraphStore
+from humanity_os.evidence import EvidenceAssessmentStore
+from humanity_os.models import ClaimAssessment, ClaimNode, EvidenceAssessment, KnowledgeRecord
+from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID
+
+
+def test_private_source_assessments_are_visible_only_to_the_source_author(tmp_path):
+    app = create_app(str(tmp_path / "private-derived-assessments.sqlite3"))
+    author_id = OWNER_PRINCIPAL_ID
+    other_id = "principal:other-reader"
+    knowledge = KnowledgeRecord(
+        kind="observation",
+        title="Private source",
+        content="Personal source material",
+        visibility="private",
+    )
+    app.state.knowledge_store.create(
+        knowledge, workspace_id=OWNER_WORKSPACE_ID, actor_id=author_id
+    )
+    claim = ClaimNode(
+        knowledge_id=knowledge.id,
+        statement="A private derived claim",
+        actor="owner",
+    )
+    ClaimGraphStore(app.state.knowledge_store.database_path).create_claim(
+        claim, workspace_id=OWNER_WORKSPACE_ID, actor_id=author_id
+    )
+    claim_assessment = ClaimAssessment(
+        claim_id=claim.id,
+        classification="fact",
+        rationale="Private assessment",
+        actor="owner",
+    )
+    evidence_assessment = EvidenceAssessment(
+        knowledge_id=knowledge.id,
+        source_id="source:private",
+        stance="supports",
+        status="assessed",
+        method="manual",
+        notes="Private evidence assessment",
+        actor="owner",
+    )
+    claim_store = ClaimAssessmentStore(app.state.knowledge_store.database_path)
+    evidence_store = EvidenceAssessmentStore(app.state.knowledge_store.database_path)
+    claim_store.create(
+        claim_assessment, workspace_id=OWNER_WORKSPACE_ID, actor_id=author_id
+    )
+    evidence_store.create(
+        evidence_assessment, workspace_id=OWNER_WORKSPACE_ID, actor_id=author_id
+    )
+
+    assert claim_store.list_for_claim(
+        claim.id, workspace_id=OWNER_WORKSPACE_ID, principal_id=author_id
+    ) == [claim_assessment]
+    assert claim_store.latest_for_claims(
+        [claim.id], workspace_id=OWNER_WORKSPACE_ID, principal_id=author_id
+    ) == [claim_assessment]
+    assert claim_store.list_for_claim(
+        claim.id, workspace_id=OWNER_WORKSPACE_ID, principal_id=other_id
+    ) == []
+    assert claim_store.latest_for_claims(
+        [claim.id], workspace_id=OWNER_WORKSPACE_ID, principal_id=other_id
+    ) == []
+
+    assert evidence_store.list_for_knowledge(
+        knowledge.id, workspace_id=OWNER_WORKSPACE_ID, principal_id=author_id
+    ) == [evidence_assessment]
+    assert evidence_store.latest_for_knowledge(
+        knowledge.id, workspace_id=OWNER_WORKSPACE_ID, principal_id=author_id
+    ) == [evidence_assessment]
+    assert evidence_store.list_for_knowledge(
+        knowledge.id, workspace_id=OWNER_WORKSPACE_ID, principal_id=other_id
+    ) == []
+    assert evidence_store.latest_for_knowledge(
+        knowledge.id, workspace_id=OWNER_WORKSPACE_ID, principal_id=other_id
+    ) == []
+    assert evidence_store.list_for_knowledge(
+        knowledge.id, workspace_id=OWNER_WORKSPACE_ID, principal_id=None
+    ) == []
