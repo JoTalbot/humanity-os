@@ -764,14 +764,15 @@ def test_agent_document_tools_always_pass_selected_workspace(tmp_path):
         )
     observed = {}
 
-    def search(query, limit=10, *, workspace_id=None):
-        observed["search"] = workspace_id
+    def search(query, limit=10, *, workspace_id=None, principal_id=None):
+        observed["search"] = (workspace_id, principal_id)
         return []
 
     def prepare_context(
-        query, *, passage_limit=5, max_context_chars=4_000, workspace_id=None
+        query, *, passage_limit=5, max_context_chars=4_000,
+        workspace_id=None, principal_id=None
     ):
-        observed["context"] = workspace_id
+        observed["context"] = (workspace_id, principal_id)
         return {"passages": []}
 
     runtime.documents.search = search
@@ -793,8 +794,8 @@ def test_agent_document_tools_always_pass_selected_workspace(tmp_path):
     )
 
     assert observed == {
-        "search": "workspace:isolated",
-        "context": "workspace:isolated",
+        "search": ("workspace:isolated", "principal:member"),
+        "context": ("workspace:isolated", "principal:member"),
     }
 
 
@@ -853,3 +854,52 @@ def test_listing_agent_runs_recovers_only_the_selected_workspace(tmp_path):
             "SELECT status FROM agent_runs WHERE id = ?", (foreign_run,)
         ).fetchone()[0]
     assert foreign_status == "failed"
+
+
+
+def test_agent_document_tools_enforce_private_authorship_scope(tmp_path):
+    database = tmp_path / "agent-private-authorship.sqlite3"
+    app = create_app(str(database), allow_unauthenticated_local=True)
+    private_author = "principal:agent-private-author"
+    now = datetime.now(UTC).isoformat()
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO principals(id, kind, display_name, status, created_at)
+               VALUES (?, 'human', ?, 'active', ?)""",
+            (private_author, private_author, now),
+        )
+    app.state.document_store.create(
+        "agent-private.txt",
+        "needle private evidence belongs to the author",
+        workspace_id=OWNER_WORKSPACE_ID,
+        actor_id=private_author,
+    )
+    runtime = app.state.agent_runtime
+
+    owner_search = runtime.invoke(
+        "researcher", "documents.search", {"query": "needle private"},
+        workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID,
+    )
+    owner_context = runtime.invoke(
+        "researcher", "documents.context", {"query": "needle private"},
+        workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID,
+    )
+    assert owner_search["result"] == []
+    assert owner_context["result"]["passages"] == []
+
+    author_search = runtime.invoke(
+        "researcher", "documents.search", {"query": "needle private"},
+        workspace_id=OWNER_WORKSPACE_ID, principal_id=private_author,
+    )
+    author_context = runtime.invoke(
+        "researcher", "documents.context", {"query": "needle private"},
+        workspace_id=OWNER_WORKSPACE_ID, principal_id=private_author,
+    )
+    assert len(author_search["result"]) == 1
+    assert author_search["result"][0]["excerpt"] == (
+        "needle private evidence belongs to the author"
+    )
+    assert len(author_context["result"]["passages"]) == 1
+    assert author_context["result"]["passages"][0]["excerpt"] == (
+        "needle private evidence belongs to the author"
+    )
