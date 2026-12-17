@@ -1082,11 +1082,12 @@ def create_app(
 
     @app.post("/v1/documents", status_code=201)
     def create_document(payload: DocumentCreate, request: Request) -> dict:
+        workspace_id, principal_id = require_request_scope(request)
         try:
             return documents.create(
                 payload.filename, payload.content,
-                workspace_id=request.state.workspace_id or OWNER_WORKSPACE_ID,
-                actor_id=request.state.principal_id or OWNER_PRINCIPAL_ID,
+                workspace_id=workspace_id,
+                actor_id=principal_id,
             )
         except ValueError as exc:
             raise HTTPException(status_code=422, detail=str(exc)) from exc
@@ -1097,6 +1098,7 @@ def create_app(
         filename: Annotated[str, Query(min_length=1, max_length=255)],
         ocr: Annotated[bool, Query()] = False,
     ) -> dict:
+        workspace_id, principal_id = require_request_scope(request)
         declared_type = request.headers.get("content-type", "").split(";", 1)[0].strip().lower()
         body: list[bytes] = []
         total = 0
@@ -1108,8 +1110,8 @@ def create_app(
         try:
             return documents.create_binary(
                 filename, b"".join(body), declared_type, ocr_enabled=ocr,
-                workspace_id=request.state.workspace_id or OWNER_WORKSPACE_ID,
-                actor_id=request.state.principal_id or OWNER_PRINCIPAL_ID,
+                workspace_id=workspace_id,
+                actor_id=principal_id,
             )
         except RuntimeError as exc:
             raise HTTPException(status_code=503, detail=str(exc)) from exc
@@ -1121,16 +1123,18 @@ def create_app(
         request: Request,
         limit: Annotated[int, Query(ge=1, le=100)] = 50,
     ) -> dict[str, list[dict]]:
+        workspace_id, principal_id = require_request_scope(request)
         return {"items": documents.list(
-            limit=limit, workspace_id=request.state.workspace_id or OWNER_WORKSPACE_ID,
-            principal_id=request.state.principal_id or OWNER_PRINCIPAL_ID,
+            limit=limit, workspace_id=workspace_id,
+            principal_id=principal_id,
         )}
 
     @app.get("/v1/documents/{document_id}")
     def get_document(document_id: str, request: Request) -> dict:
+        workspace_id, principal_id = require_request_scope(request)
         result = documents.get(
-            document_id, workspace_id=request.state.workspace_id or OWNER_WORKSPACE_ID,
-            principal_id=request.state.principal_id or OWNER_PRINCIPAL_ID,
+            document_id, workspace_id=workspace_id,
+            principal_id=principal_id,
         )
         if result is None:
             raise HTTPException(status_code=404, detail="Document not found")
@@ -1138,10 +1142,11 @@ def create_app(
 
     @app.get("/v1/documents/{document_id}/source")
     def get_document_source(document_id: str, request: Request) -> Response:
+        workspace_id, principal_id = require_request_scope(request)
         try:
             source = documents.get_source_file(
-                document_id, workspace_id=request.state.workspace_id or OWNER_WORKSPACE_ID,
-                principal_id=request.state.principal_id or OWNER_PRINCIPAL_ID,
+                document_id, workspace_id=workspace_id,
+                principal_id=principal_id,
             )
         except RuntimeError as exc:
             raise HTTPException(status_code=500, detail="Stored document source failed integrity validation") from exc
@@ -1164,15 +1169,16 @@ def create_app(
         document_id: str, request: Request,
         detach_memory_sources: Annotated[bool, Query()] = False,
     ) -> Response:
+        workspace_id, principal_id = require_request_scope(request)
         try:
             deleted = documents.delete(
                 document_id,
                 detach_memory_sources=detach_memory_sources,
-                workspace_id=request.state.workspace_id or OWNER_WORKSPACE_ID,
-                actor="owner" if request.state.auth_session_token else "system",
-                actor_id=request.state.principal_id if request.state.principal_id else None,
-                actor_kind="human" if request.state.principal_id else "system",
-                principal_id=request.state.principal_id or OWNER_PRINCIPAL_ID,
+                workspace_id=workspace_id,
+                actor="owner" if principal_id == OWNER_PRINCIPAL_ID else "human",
+                actor_id=principal_id,
+                actor_kind="human",
+                principal_id=principal_id,
             )
         except ValueError as exc:
             raise HTTPException(status_code=409, detail=str(exc)) from exc
@@ -1182,11 +1188,12 @@ def create_app(
 
     @app.post("/v1/documents/search")
     def search_documents(payload: DocumentSearch, request: Request) -> dict[str, list[dict]]:
+        workspace_id, principal_id = require_request_scope(request)
         try:
             return {"items": documents.search(
                 payload.query, limit=payload.limit,
-                workspace_id=request.state.workspace_id or OWNER_WORKSPACE_ID,
-                principal_id=request.state.principal_id or OWNER_PRINCIPAL_ID,
+                workspace_id=workspace_id,
+                principal_id=principal_id,
             )}
         except ValueError as exc:
             raise HTTPException(status_code=422, detail=str(exc)) from exc

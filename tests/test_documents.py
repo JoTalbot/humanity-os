@@ -4,12 +4,27 @@ import hashlib
 import json
 
 import pytest
-from fastapi.testclient import TestClient
+from fastapi.testclient import TestClient as _TestClient
 
 from humanity_os.app import create_app
 from humanity_os.documents import CHUNK_SIZE, DocumentStore
 from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID
 from humanity_os.store import KnowledgeStore
+
+
+class TestClient(_TestClient):
+    """Authenticate local-mode test clients unless a test explicitly asks for anonymity."""
+
+    def __init__(self, app, *, authenticated=True, **kwargs):
+        kwargs.setdefault("client", ("127.0.0.1", 50000))
+        super().__init__(app, **kwargs)
+        if authenticated:
+            token, csrf = app.state.auth_store.create_session(OWNER_PRINCIPAL_ID)
+            self.cookies.set("humanity_session", token)
+            self.headers.update({
+                "X-CSRF-Token": csrf,
+                "X-Humanity-Workspace": OWNER_WORKSPACE_ID,
+            })
 
 
 class _OwnerScopedDocumentStore(DocumentStore):
@@ -211,6 +226,7 @@ def test_context_packet_supports_unicode_and_empty_results(tmp_path):
 def test_document_context_api_requires_auth_and_never_calls_a_model(tmp_path):
     strict = TestClient(
         create_app(str(tmp_path / "strict.sqlite3")),
+        authenticated=False,
         client=("127.0.0.1", 50000),
     )
     payload = {"query": "source context", "passage_limit": 2, "max_context_chars": 512}
@@ -224,7 +240,7 @@ def test_document_context_api_requires_auth_and_never_calls_a_model(tmp_path):
         "/v1/documents",
         json={"filename": "context.txt", "content": "A source context packet remains local."},
     )
-    anonymous = TestClient(client.app, client=("127.0.0.1", 50001))
+    anonymous = TestClient(client.app, client=("127.0.0.1", 50001), authenticated=False)
     assert anonymous.post("/v1/documents/context", json=payload).status_code == 404
     token, csrf = client.app.state.auth_store.create_session(OWNER_PRINCIPAL_ID)
     client.cookies.set("humanity_session", token)
@@ -240,7 +256,7 @@ def test_document_context_api_requires_auth_and_never_calls_a_model(tmp_path):
 
 
 def test_document_api_is_authenticated_by_default_and_supports_search(tmp_path):
-    strict = TestClient(create_app(str(tmp_path / "strict.sqlite3")), client=("127.0.0.1", 50000))
+    strict = TestClient(create_app(str(tmp_path / "strict.sqlite3")), authenticated=False, client=("127.0.0.1", 50000))
     assert strict.post(
         "/v1/documents", json={"filename": "notes.txt", "content": "Private text"}
     ).status_code == 401
@@ -477,6 +493,7 @@ def test_binary_docx_upload_retains_original_and_round_trips_workspace(tmp_path)
 def test_binary_document_endpoint_requires_auth_and_checks_content_type(tmp_path):
     strict = TestClient(
         create_app(str(tmp_path / "strict-binary.sqlite3")),
+        authenticated=False,
         client=("127.0.0.1", 50000),
     )
     assert strict.post(
@@ -876,3 +893,50 @@ def test_document_search_and_context_api_respect_private_authorship(tmp_path):
     # fail-closed until the full workspace acceptance matrix is approved.
     assert author_search.status_code == 403
     assert author_context.status_code == 403
+
+
+def test_document_api_requires_explicit_authenticated_scope_for_reads_and_writes(tmp_path):
+    app = create_app(
+        str(tmp_path / "document-api-scope.sqlite3"),
+        allow_unauthenticated_local=True,
+    )
+    owner = TestClient(app, client=("127.0.0.1", 50701))
+    token, csrf = app.state.auth_store.create_session(OWNER_PRINCIPAL_ID)
+    owner.cookies.set("humanity_session", token)
+    owner.headers.update({
+        "X-CSRF-Token": csrf,
+        "X-Humanity-Workspace": OWNER_WORKSPACE_ID,
+    })
+    created = owner.post(
+        "/v1/documents",
+        json={"filename": "private-scope.txt", "content": "Owner scoped document evidence."},
+    )
+    assert created.status_code == 201, created.text
+    document_id = created.json()["id"]
+
+    anonymous = TestClient(app, client=("127.0.0.1", 50702), authenticated=False)
+    requests = [
+        ("POST", "/v1/documents", {
+            "filename": "anonymous.txt", "content": "Must not be stored.",
+        }),
+        ("POST", "/v1/documents/file?filename=anonymous.txt", b"untrusted upload"),
+        ("GET", "/v1/documents", None),
+        ("GET", f"/v1/documents/{document_id}", None),
+        ("GET", f"/v1/documents/{document_id}/source", None),
+        ("POST", "/v1/documents/search", {"query": "owner scoped"}),
+        ("DELETE", f"/v1/documents/{document_id}", None),
+    ]
+    for method, path, body in requests:
+        response = anonymous.request(
+            method, path, content=body if isinstance(body, bytes) else None,
+            json=body if body is not None and not isinstance(body, bytes) else None,
+            headers={"Content-Type": "text/plain"} if isinstance(body, bytes) else None,
+        )
+        assert response.status_code == 404, (method, path, response.text)
+        assert response.json()["detail"] == "Request context not found"
+
+    assert owner.get(f"/v1/documents/{document_id}").status_code == 200
+    assert owner.get("/v1/documents").json()["items"][0]["id"] == document_id
+    assert owner.post(
+        "/v1/documents/search", json={"query": "owner scoped"}
+    ).json()["items"][0]["document_id"] == document_id

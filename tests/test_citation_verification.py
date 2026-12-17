@@ -4,7 +4,22 @@ import hashlib
 import json
 import sqlite3
 
-from fastapi.testclient import TestClient
+from fastapi.testclient import TestClient as _TestClient
+
+from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID
+
+
+class TestClient(_TestClient):
+    def __init__(self, app, *, authenticated=True, **kwargs):
+        kwargs.setdefault("client", ("127.0.0.1", 50000))
+        super().__init__(app, **kwargs)
+        if authenticated:
+            token, csrf = app.state.auth_store.create_session(OWNER_PRINCIPAL_ID)
+            self.cookies.set("humanity_session", token)
+            self.headers.update({
+                "X-CSRF-Token": csrf,
+                "X-Humanity-Workspace": OWNER_WORKSPACE_ID,
+            })
 
 from humanity_os.answer_context import AnswerContextBuilder, AnswerContextRequest
 from humanity_os.app import create_app
@@ -167,6 +182,7 @@ def test_stale_source_is_rejected_even_when_manifest_digest_is_valid(tmp_path):
 def test_citation_validation_api_is_authenticated_and_provenance_only(tmp_path):
     strict = TestClient(
         create_app(str(tmp_path / "strict.sqlite3")),
+        authenticated=False,
         client=("127.0.0.1", 50000),
     )
     assert strict.post("/v1/answers/validate", json={"answer": "x"}).status_code == 401
@@ -178,11 +194,10 @@ def test_citation_validation_api_is_authenticated_and_provenance_only(tmp_path):
         "/v1/documents",
         json={"filename": "source.txt", "content": "Local source is traceable."},
     )
-    anonymous = TestClient(app, client=("127.0.0.1", 50001))
+    anonymous = TestClient(app, client=("127.0.0.1", 50001), authenticated=False)
     assert anonymous.post(
         "/v1/answers/context", json={"query": "source traceable"}
     ).status_code == 404
-    from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID
     token, csrf = app.state.auth_store.create_session(OWNER_PRINCIPAL_ID)
     client.cookies.set("humanity_session", token)
     client.headers.update({
@@ -228,7 +243,7 @@ def test_answer_context_and_citation_validation_enforce_private_authorship(tmp_p
 
     database = tmp_path / "private-context.sqlite3"
     app = create_app(str(database), allow_unauthenticated_local=True)
-    client = TestClient(app, client=("127.0.0.1", 50608))
+    client = TestClient(app, client=("127.0.0.1", 50608), authenticated=False)
     private_author = "principal:private-context-author"
     with sqlite3.connect(database) as connection:
         connection.execute(

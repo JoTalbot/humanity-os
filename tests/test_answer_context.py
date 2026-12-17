@@ -3,7 +3,24 @@ from __future__ import annotations
 import hashlib
 import json
 
-from fastapi.testclient import TestClient
+from fastapi.testclient import TestClient as _TestClient
+
+from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID
+
+
+class TestClient(_TestClient):
+    """Use an authenticated owner session unless a test explicitly opts out."""
+
+    def __init__(self, app, *, authenticated=True, **kwargs):
+        kwargs.setdefault("client", ("127.0.0.1", 50000))
+        super().__init__(app, **kwargs)
+        if authenticated:
+            token, csrf = app.state.auth_store.create_session(OWNER_PRINCIPAL_ID)
+            self.cookies.set("humanity_session", token)
+            self.headers.update({
+                "X-CSRF-Token": csrf,
+                "X-Humanity-Workspace": OWNER_WORKSPACE_ID,
+            })
 
 from humanity_os.answer_context import AnswerContextBuilder, AnswerContextRequest
 from humanity_os.app import create_app
@@ -142,6 +159,7 @@ def test_context_marks_retrieved_text_as_untrusted_and_returns_empty_status(tmp_
 def test_answer_context_api_is_authenticated_and_does_not_call_model_gateway(tmp_path):
     strict = TestClient(
         create_app(str(tmp_path / "strict.sqlite3")),
+        authenticated=False,
         client=("127.0.0.1", 50000),
     )
     assert strict.post(
@@ -156,11 +174,10 @@ def test_answer_context_api_is_authenticated_and_does_not_call_model_gateway(tmp
         "/v1/documents",
         json={"filename": "notes.txt", "content": "Source evidence remains local."},
     )
-    anonymous = TestClient(app, client=("127.0.0.1", 50001))
+    anonymous = TestClient(app, client=("127.0.0.1", 50001), authenticated=False)
     assert anonymous.post(
         "/v1/answers/context", json={"query": "source evidence"}
     ).status_code == 404
-    from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID
     token, csrf = app.state.auth_store.create_session(OWNER_PRINCIPAL_ID)
     client.cookies.set("humanity_session", token)
     client.headers.update({
