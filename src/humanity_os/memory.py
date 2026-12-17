@@ -353,6 +353,10 @@ class MemoryStore:
     ) -> dict:
         approved_at = datetime.now(UTC).isoformat()
         with self._connect() as connection:
+            if connection.execute(
+                "SELECT 1 FROM sqlite_master WHERE type='table' AND name='resource_authorship'"
+            ).fetchone() is None:
+                raise LookupError("Memory proposal was not found")
             proposal = connection.execute(
                 """SELECT proposal.* FROM memory_proposals AS proposal
                    WHERE proposal.id = ? AND proposal.workspace_id = ?
@@ -421,6 +425,10 @@ class MemoryStore:
     ) -> dict:
         rejected_at = datetime.now(UTC).isoformat()
         with self._connect() as connection:
+            if connection.execute(
+                "SELECT 1 FROM sqlite_master WHERE type='table' AND name='resource_authorship'"
+            ).fetchone() is None:
+                raise LookupError("Memory proposal was not found")
             proposal = connection.execute(
                 """SELECT proposal.status FROM memory_proposals AS proposal
                    WHERE proposal.id = ? AND proposal.workspace_id = ?
@@ -554,6 +562,10 @@ class MemoryStore:
         occurred_at = datetime.now(UTC).isoformat()
         target = "archived" if archived else "active"
         with self._connect() as connection:
+            if connection.execute(
+                "SELECT 1 FROM sqlite_master WHERE type='table' AND name='resource_authorship'"
+            ).fetchone() is None:
+                return None
             row = connection.execute(
                 """SELECT item.status FROM memory_items AS item
                    WHERE item.id = ? AND item.workspace_id = ?
