@@ -503,7 +503,7 @@ def test_claim_graph_rejects_cross_workspace_sources_and_relation_endpoints(tmp_
     })
     assert relation_response.status_code == 201
     relation = ClaimRelation.model_validate(relation_response.json()).model_copy(
-        update={"id": "relation-cross-workspace-write"}
+        update={"id": "relation-cross-workspace-write", "relation": "depends_on"}
     )
     with pytest.raises(ValueError, match="endpoints must belong to the selected workspace"):
         store.create_relation(relation, workspace_id=other_workspace)
