@@ -1197,7 +1197,10 @@ def create_app(
     @app.get("/v1/agents/runs")
     def list_agent_runs(
         request: Request,
-        limit: Annotated[int, Query(ge=1, le=100)] = 50,            limit=limit,
+        limit: Annotated[int, Query(ge=1, le=100)] = 50,
+    ) -> dict[str, list[dict]]:
+        return {"items": agents.store.list_runs(
+            limit=limit,
             workspace_id=request.state.workspace_id or OWNER_WORKSPACE_ID,
         )}
 
