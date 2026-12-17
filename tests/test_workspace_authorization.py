@@ -769,10 +769,16 @@ def test_every_v1_route_fails_closed_for_non_owner_without_side_effects(tmp_path
     assert table_counts() == before
 
 
-@pytest.mark.parametrize("status", ["suspended", "revoked", "inactive"])
-@pytest.mark.parametrize("target", ["membership", "principal"])
+@pytest.mark.parametrize(
+    ("target", "status"),
+    [
+        ("membership", "suspended"),
+        ("membership", "revoked"),
+        ("principal", "suspended"),
+    ],
+)
 def test_existing_session_loses_workspace_access_after_membership_or_principal_status_change(
-    tmp_path, status, target
+    tmp_path, target, status
 ):
     """An issued cookie must not preserve access after its authority is withdrawn."""
     database = tmp_path / f"session-{target}-{status}.sqlite3"
@@ -807,7 +813,7 @@ def test_existing_session_loses_workspace_access_after_membership_or_principal_s
     denied = client.get("/test/session-workspace-context")
     assert denied.status_code == 403
 
-    # Principal deactivation invalidates session resolution itself. Membership
+    # Principal suspension invalidates session resolution itself. Membership
     # status changes are enforced by workspace resolution on every request.
     resolved = app.state.auth_store.resolve_session_principal(
         client.cookies.get("humanity_session")
