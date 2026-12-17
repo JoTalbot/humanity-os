@@ -81,6 +81,49 @@ def test_agent_run_history_is_private_to_initiating_principal(tmp_path):
 
 
 
+
+def test_agent_event_lookup_cannot_cross_workspace_run_boundary(tmp_path):
+    database = tmp_path / "agent-event-workspace-boundary.sqlite3"
+    app = create_app(str(database))
+    store = app.state.agent_runtime.store
+    foreign_workspace = "workspace:agent-events-foreign"
+    foreign_principal = "principal:agent-events-foreign"
+    _add_principal(database, foreign_principal)
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO workspaces(
+                   id, slug, name, kind, privacy_mode,
+                   created_by_principal_id, created_at
+               ) VALUES (?, 'agent-events-foreign', 'Foreign events',
+                         'shared', 'private', ?, '2026-12-16T00:00:00+00:00')""",
+            (foreign_workspace, OWNER_PRINCIPAL_ID),
+        )
+
+    foreign_run = store.start_run(
+        "researcher", "documents.search", "a" * 64,
+        workspace_id=foreign_workspace, principal_id=foreign_principal,
+    )
+    store.finish_run(
+        foreign_run, result_digest="b" * 64, workspace_id=foreign_workspace,
+    )
+
+    # Knowing a foreign run ID does not let the owner workspace read its events.
+    assert store.list_events(
+        run_id=foreign_run, workspace_id=OWNER_WORKSPACE_ID,
+    ) == []
+    assert store.list_events(
+        run_id=foreign_run, workspace_id=foreign_workspace,
+        principal_id=OWNER_PRINCIPAL_ID,
+    ) == []
+    assert {
+        event["event_type"] for event in store.list_events(
+            run_id=foreign_run, workspace_id=foreign_workspace,
+            principal_id=foreign_principal,
+        )
+    } == {"tool_invocation_started", "tool_invocation_completed"}
+
+
+
 def test_principal_scoped_agent_history_requires_explicit_workspace(tmp_path):
     database = tmp_path / "agent-history-scope.sqlite3"
     app = create_app(str(database))
