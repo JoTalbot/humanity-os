@@ -235,19 +235,15 @@ class MemoryStore:
         ).fetchone()
         return dict(row)
 
-    def get_proposal(
-        self, proposal_id: str, *, workspace_id: str | None = OWNER_WORKSPACE_ID
-    ) -> dict | None:
+    def get_proposal(self, proposal_id: str, *, workspace_id: str | None = OWNER_WORKSPACE_ID, principal_id: str | None = OWNER_PRINCIPAL_ID) -> dict | None:
         if workspace_id is None:
             raise ValueError("Memory reads require an explicit workspace scope")
-        sql = "SELECT * FROM memory_proposals WHERE id = ?"
-        params: list[object] = [proposal_id]
-        if workspace_id is not None:
-            sql += " AND workspace_id = ?"
-            params.append(workspace_id)
         with self._connect() as connection:
-            row = connection.execute(sql, params).fetchone()
-        return dict(row) if row else None
+            if not self._authorship_registry_ready(connection):
+                return None
+            rows = connection.execute("SELECT * FROM memory_proposals WHERE id = ? AND workspace_id = ?", (proposal_id, workspace_id)).fetchall()
+            visible = self._visible_rows(connection, "memory_proposals", rows, principal_id)
+        return dict(visible[0]) if visible else None
 
     @staticmethod
     def _encode_cursor(timestamp: str, record_id: str) -> str:
@@ -268,54 +264,36 @@ class MemoryStore:
         except (ValueError, UnicodeDecodeError, binascii.Error) as exc:
             raise ValueError("Invalid pagination cursor") from exc
 
-    def list_proposals_page(
-        self, status: str | None = None, limit: int = 30, cursor: str | None = None,
-        *, workspace_id: str | None = OWNER_WORKSPACE_ID,
-    ) -> dict:
+    def list_proposals_page(self, status: str | None = None, limit: int = 30, cursor: str | None = None, *, workspace_id: str | None = OWNER_WORKSPACE_ID, principal_id: str | None = OWNER_PRINCIPAL_ID) -> dict:
         if workspace_id is None:
             raise ValueError("Memory reads require an explicit workspace scope")
         if not 1 <= limit <= 100:
             raise ValueError("Proposal limit must be between 1 and 100")
-        clauses: list[str] = []
-        params: list[object] = []
+        sql = "SELECT * FROM memory_proposals WHERE workspace_id = ?"
+        params: list[object] = [workspace_id]
         if status is not None:
-            clauses.append("status = ?")
+            sql += " AND status = ?"
             params.append(status)
-        if workspace_id is not None:
-            clauses.append("workspace_id = ?")
-            params.append(workspace_id)
+        sql += " ORDER BY created_at DESC, id DESC"
+        with self._connect() as connection:
+            if not self._authorship_registry_ready(connection):
+                return {"items": [], "next_cursor": None, "pending_count": 0}
+            rows = connection.execute(sql, params).fetchall()
+            visible = self._visible_rows(connection, "memory_proposals", rows, principal_id)
+        pending_count = sum(row["status"] == "pending_review" for row in visible)
         if cursor:
             created_at, record_id = self._decode_cursor(cursor)
-            clauses.append("(created_at < ? OR (created_at = ? AND id < ?))")
-            params.extend((created_at, created_at, record_id))
-        sql = "SELECT * FROM memory_proposals"
-        if clauses:
-            sql += " WHERE " + " AND ".join(clauses)
-        sql += " ORDER BY created_at DESC, id DESC LIMIT ?"
-        params.append(limit + 1)
-        with self._connect() as connection:
-            rows = connection.execute(sql, params).fetchall()
-            count_sql = "SELECT COUNT(*) FROM memory_proposals WHERE status = 'pending_review'"
-            count_params: list[object] = []
-            if workspace_id is not None:
-                count_sql += " AND workspace_id = ?"
-                count_params.append(workspace_id)
-            pending_count = connection.execute(count_sql, count_params).fetchone()[0]
-        has_more = len(rows) > limit
-        items = [dict(row) for row in rows[:limit]]
-        next_cursor = (
-            self._encode_cursor(items[-1]["created_at"], items[-1]["id"])
-            if has_more and items else None
-        )
-        return {"items": items, "next_cursor": next_cursor, "pending_count": pending_count}
+            visible = [row for row in visible if (row["created_at"], row["id"]) < (created_at, record_id)]
+        page = visible[:limit]
+        next_cursor = self._encode_cursor(page[-1]["created_at"], page[-1]["id"]) if len(visible) > limit and page else None
+        return {"items": [dict(row) for row in page], "next_cursor": next_cursor, "pending_count": pending_count}
 
     def list_proposals(
         self, status: str | None = None, limit: int = 50, *,
         workspace_id: str | None = OWNER_WORKSPACE_ID,
+        principal_id: str | None = OWNER_PRINCIPAL_ID,
     ) -> list[dict]:
-        return self.list_proposals_page(
-            status=status, limit=limit, workspace_id=workspace_id
-        )["items"]
+        return self.list_proposals_page(status=status, limit=limit, workspace_id=workspace_id, principal_id=principal_id)["items"]
 
     def approve(
         self, proposal_id: str, *,
@@ -410,62 +388,45 @@ class MemoryStore:
             )
         return self.get_proposal(proposal_id, workspace_id=workspace_id)
 
-    def get_memory(
-        self, memory_id: str, *, workspace_id: str | None = OWNER_WORKSPACE_ID
-    ) -> dict | None:
+    def get_memory(self, memory_id: str, *, workspace_id: str | None = OWNER_WORKSPACE_ID, principal_id: str | None = OWNER_PRINCIPAL_ID) -> dict | None:
         if workspace_id is None:
             raise ValueError("Memory reads require an explicit workspace scope")
-        sql = "SELECT * FROM memory_items WHERE id = ?"
-        params: list[object] = [memory_id]
-        if workspace_id is not None:
-            sql += " AND workspace_id = ?"
-            params.append(workspace_id)
         with self._connect() as connection:
-            row = connection.execute(sql, params).fetchone()
-        return dict(row) if row else None
+            if not self._authorship_registry_ready(connection):
+                return None
+            rows = connection.execute("SELECT * FROM memory_items WHERE id = ? AND workspace_id = ?", (memory_id, workspace_id)).fetchall()
+            visible = self._visible_rows(connection, "memory_items", rows, principal_id)
+        return dict(visible[0]) if visible else None
 
-    def list_memories_page(
-        self, status: str | None = None, limit: int = 30, cursor: str | None = None,
-        *, workspace_id: str | None = OWNER_WORKSPACE_ID,
-    ) -> dict:
+    def list_memories_page(self, status: str | None = None, limit: int = 30, cursor: str | None = None, *, workspace_id: str | None = OWNER_WORKSPACE_ID, principal_id: str | None = OWNER_PRINCIPAL_ID) -> dict:
         if workspace_id is None:
             raise ValueError("Memory reads require an explicit workspace scope")
         if not 1 <= limit <= 100:
             raise ValueError("Memory limit must be between 1 and 100")
-        clauses: list[str] = []
-        params: list[object] = []
+        sql = "SELECT * FROM memory_items WHERE workspace_id = ?"
+        params: list[object] = [workspace_id]
         if status is not None:
-            clauses.append("status = ?")
+            sql += " AND status = ?"
             params.append(status)
-        if workspace_id is not None:
-            clauses.append("workspace_id = ?")
-            params.append(workspace_id)
+        sql += " ORDER BY updated_at DESC, id DESC"
+        with self._connect() as connection:
+            if not self._authorship_registry_ready(connection):
+                return {"items": [], "next_cursor": None}
+            rows = connection.execute(sql, params).fetchall()
+            visible = self._visible_rows(connection, "memory_items", rows, principal_id)
         if cursor:
             updated_at, record_id = self._decode_cursor(cursor)
-            clauses.append("(updated_at < ? OR (updated_at = ? AND id < ?))")
-            params.extend((updated_at, updated_at, record_id))
-        sql = "SELECT * FROM memory_items"
-        if clauses:
-            sql += " WHERE " + " AND ".join(clauses)
-        sql += " ORDER BY updated_at DESC, id DESC LIMIT ?"
-        params.append(limit + 1)
-        with self._connect() as connection:
-            rows = connection.execute(sql, params).fetchall()
-        has_more = len(rows) > limit
-        items = [dict(row) for row in rows[:limit]]
-        next_cursor = (
-            self._encode_cursor(items[-1]["updated_at"], items[-1]["id"])
-            if has_more and items else None
-        )
-        return {"items": items, "next_cursor": next_cursor}
+            visible = [row for row in visible if (row["updated_at"], row["id"]) < (updated_at, record_id)]
+        page = visible[:limit]
+        next_cursor = self._encode_cursor(page[-1]["updated_at"], page[-1]["id"]) if len(visible) > limit and page else None
+        return {"items": [dict(row) for row in page], "next_cursor": next_cursor}
 
     def list_memories(
         self, status: str | None = None, limit: int = 50, *,
         workspace_id: str | None = OWNER_WORKSPACE_ID,
+        principal_id: str | None = OWNER_PRINCIPAL_ID,
     ) -> list[dict]:
-        return self.list_memories_page(
-            status=status, limit=limit, workspace_id=workspace_id
-        )["items"]
+        return self.list_memories_page(status=status, limit=limit, workspace_id=workspace_id, principal_id=principal_id)["items"]
 
     def set_archived(
         self, memory_id: str, archived: bool, *,
@@ -502,33 +463,29 @@ class MemoryStore:
             )
         return self.get_memory(memory_id, workspace_id=workspace_id)
 
-    def list_events(
-        self, proposal_id: str | None = None, memory_id: str | None = None, *,
-        workspace_id: str | None = OWNER_WORKSPACE_ID,
-    ) -> list[dict]:
+    def list_events(self, proposal_id: str | None = None, memory_id: str | None = None, *, workspace_id: str | None = OWNER_WORKSPACE_ID, principal_id: str | None = OWNER_PRINCIPAL_ID) -> list[dict]:
         if workspace_id is None:
             raise ValueError("Memory event reads require an explicit workspace scope")
         if proposal_id is not None and memory_id is not None:
             raise ValueError("Filter by proposal or memory, not both")
-        clauses: list[str] = []
-        params: list[object] = []
+        clauses = ["workspace_id = ?"]
+        params: list[object] = [workspace_id]
         if proposal_id is not None:
             clauses.append("proposal_id = ?")
             params.append(proposal_id)
         elif memory_id is not None:
             clauses.append("memory_id = ?")
             params.append(memory_id)
-        if workspace_id is not None:
-            clauses.append("workspace_id = ?")
-            params.append(workspace_id)
-        sql = "SELECT * FROM memory_events"
-        if clauses:
-            sql += " WHERE " + " AND ".join(clauses)
-        sql += (
-            " ORDER BY occurred_at, id"
-            if proposal_id is not None or memory_id is not None
-            else " ORDER BY occurred_at DESC, id DESC LIMIT 100"
-        )
         with self._connect() as connection:
-            rows = connection.execute(sql, params).fetchall()
-        return [dict(row) for row in rows]
+            if not self._authorship_registry_ready(connection):
+                return []
+            rows = connection.execute("SELECT * FROM memory_events WHERE " + " AND ".join(clauses) + " ORDER BY occurred_at DESC, id DESC LIMIT 500", params).fetchall()
+            events = self._visible_rows(connection, "memory_events", rows, principal_id)
+            result = []
+            for event in events:
+                parent_type = "memory_proposals" if event["proposal_id"] else "memory_items"
+                parent_id = event["proposal_id"] or event["memory_id"]
+                if self._resource_visible(connection, parent_type, parent_id, workspace_id, principal_id):
+                    result.append(dict(event))
+        return result[:100]
+
