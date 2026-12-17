@@ -370,6 +370,12 @@ class DocumentStore:
         """Return verified original binary bytes for one PDF/DOCX document."""
         if workspace_id is None:
             raise ValueError("Document source reads require an explicit workspace scope")
+        with self._connect() as connection:
+            ready = connection.execute(
+                "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'resource_authorship'"
+            ).fetchone()
+            if ready is None:
+                return None
         sql = """SELECT d.filename, s.media_type, s.source_sha256, s.source_bytes_base64
                  FROM documents AS d
                  JOIN document_sources AS s
