@@ -992,6 +992,18 @@ def test_expired_run_recovery_keeps_system_event_in_initiating_workspace(tmp_pat
 
     assert store.recover_expired_runs(now=recovered_at) == 1
 
+    # Recovery must preserve the normal workspace-scoped read boundary too.
+    assert store.list_runs() == []
+    isolated_runs = store.list_runs(workspace_id=workspace_id, now=recovered_at)
+    assert [run["id"] for run in isolated_runs] == [run_id]
+    assert isolated_runs[0]["status"] == "failed"
+    assert store.list_events(run_id=run_id) == []
+    isolated_events = store.list_events(run_id=run_id, workspace_id=workspace_id)
+    assert [event["event_type"] for event in isolated_events] == [
+        "tool_invocation_started",
+        "tool_invocation_failed",
+    ]
+
     with sqlite3.connect(database) as connection:
         run_author = connection.execute(
             """SELECT workspace_id, actor_kind, actor_id
