@@ -247,15 +247,20 @@ class AuthStore:
         csrf = secrets.token_urlsafe(32)
         now = datetime.now(UTC)
         with self._connect() as connection:
-            principal = connection.execute(
+            lifecycle_ready = connection.execute(
+                "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'principal_deactivations'"
+            ).fetchone() is not None
+            principal_sql = (
                 """SELECT 1 FROM principals AS p
                    WHERE p.id = ? AND p.status = 'active'
                      AND NOT EXISTS (
                          SELECT 1 FROM principal_deactivations AS d
                          WHERE d.principal_id = p.id
-                     )""",
-                (principal_id,),
-            ).fetchone()
+                     )"""
+                if lifecycle_ready
+                else "SELECT 1 FROM principals WHERE id = ? AND status = 'active'"
+            )
+            principal = connection.execute(principal_sql, (principal_id,)).fetchone()
             if principal is None:
                 raise PermissionError("An active principal is required to create a session")
             connection.execute(
@@ -281,15 +286,22 @@ class AuthStore:
         now = datetime.now(UTC).isoformat()
         digest = self._digest(token)
         with self._connect() as connection:
+            lifecycle_ready = connection.execute(
+                "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'principal_deactivations'"
+            ).fetchone() is not None
+            lifecycle_filter = (
+                """AND NOT EXISTS (
+                       SELECT 1 FROM principal_deactivations AS d
+                       WHERE d.principal_id = p.id
+                   )"""
+                if lifecycle_ready
+                else ""
+            )
             row = connection.execute(
-                """SELECT s.expires_at, s.principal_id
-                   FROM auth_sessions AS s
-                   JOIN principals AS p ON p.id = s.principal_id
-                   WHERE s.token_hash = ? AND p.status = 'active'
-                     AND NOT EXISTS (
-                         SELECT 1 FROM principal_deactivations AS d
-                         WHERE d.principal_id = p.id
-                     )""",
+                f"""SELECT s.expires_at, s.principal_id
+                    FROM auth_sessions AS s
+                    JOIN principals AS p ON p.id = s.principal_id
+                    WHERE s.token_hash = ? AND p.status = 'active' {lifecycle_filter}""",
                 (digest,),
             ).fetchone()
             if row is None:
