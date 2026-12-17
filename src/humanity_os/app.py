@@ -937,6 +937,7 @@ def create_app(
                 limit=limit,
                 cursor=cursor,
                 workspace_id=request.state.workspace_id or OWNER_WORKSPACE_ID,
+                principal_id=request.state.principal_id or OWNER_PRINCIPAL_ID,
             )
         except ValueError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
@@ -944,7 +945,8 @@ def create_app(
     @app.get("/v1/memory/proposals/{proposal_id}")
     def get_memory_proposal(proposal_id: str, request: Request) -> dict:
         proposal = memory.get_proposal(
-            proposal_id, workspace_id=request.state.workspace_id or OWNER_WORKSPACE_ID
+            proposal_id, workspace_id=request.state.workspace_id or OWNER_WORKSPACE_ID,
+            principal_id=request.state.principal_id or OWNER_PRINCIPAL_ID,
         )
         if proposal is None:
             raise HTTPException(status_code=404, detail="Memory proposal not found")
@@ -989,6 +991,7 @@ def create_app(
                 limit=limit,
                 cursor=cursor,
                 workspace_id=request.state.workspace_id or OWNER_WORKSPACE_ID,
+                principal_id=request.state.principal_id or OWNER_PRINCIPAL_ID,
             )
         except ValueError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
@@ -996,7 +999,8 @@ def create_app(
     @app.get("/v1/memories/{memory_id}")
     def get_memory(memory_id: str, request: Request) -> dict:
         item = memory.get_memory(
-            memory_id, workspace_id=request.state.workspace_id or OWNER_WORKSPACE_ID
+            memory_id, workspace_id=request.state.workspace_id or OWNER_WORKSPACE_ID,
+            principal_id=request.state.principal_id or OWNER_PRINCIPAL_ID,
         )
         if item is None:
             raise HTTPException(status_code=404, detail="Memory item not found")
@@ -1041,6 +1045,7 @@ def create_app(
                 proposal_id=proposal_id,
                 memory_id=memory_id,
                 workspace_id=request.state.workspace_id or OWNER_WORKSPACE_ID,
+                principal_id=request.state.principal_id or OWNER_PRINCIPAL_ID,
             )}
         except ValueError as exc:
             raise HTTPException(status_code=422, detail=str(exc)) from exc
