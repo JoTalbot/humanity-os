@@ -1,0 +1,114 @@
+import sqlite3
+from datetime import UTC, datetime
+
+import pytest
+
+from humanity_os.app import create_app
+from humanity_os.models import (
+    ClaimAssessment,
+    ClaimNode,
+    EvidenceAssessment,
+    EvidenceLink,
+    KnowledgeRecord,
+    KnowledgeSource,
+)
+from humanity_os.reasoning import ReasoningQuery
+from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID
+
+
+@pytest.mark.parametrize("visibility", ["shared", "public"])
+def test_reasoning_context_keeps_private_derived_assessments_private(tmp_path, visibility):
+    database = tmp_path / f"reasoning-private-derived-{visibility}.sqlite3"
+    app = create_app(str(database), allow_unauthenticated_local=True)
+    other_principal = "principal:second-author"
+    now = datetime.now(UTC).isoformat()
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO principals(id, kind, display_name, status, created_at)
+               VALUES (?, 'human', ?, 'active', ?)""",
+            (other_principal, other_principal, now),
+        )
+
+    record = KnowledgeRecord(
+        kind="claim",
+        title="Private source record",
+        content="The derived assessments remain private after publication.",
+        visibility="private",
+        sources=[KnowledgeSource(id="source:private", uri="https://example.org/private")],
+        evidence=[
+            EvidenceLink(
+                id="evidence:private",
+                source_id="source:private",
+                relation="supports",
+                excerpt="Private evidence excerpt.",
+            )
+        ],
+    )
+    app.state.knowledge_store.create(
+        record, workspace_id=OWNER_WORKSPACE_ID, actor_id=OWNER_PRINCIPAL_ID
+    )
+    claim = ClaimNode(
+        knowledge_id=record.id,
+        statement="A claim grounded in private material.",
+        evidence_ids=["evidence:private"],
+        actor="owner",
+    )
+    app.state.claim_graph_store.create_claim(
+        claim, workspace_id=OWNER_WORKSPACE_ID, actor_id=OWNER_PRINCIPAL_ID
+    )
+
+    claim_assessment = ClaimAssessment(
+        claim_id=claim.id,
+        classification="hypothesis",
+        rationale="Private review by the source author.",
+        actor="owner",
+    )
+    evidence_assessment = EvidenceAssessment(
+        knowledge_id=record.id,
+        source_id="source:private",
+        evidence_id="evidence:private",
+        stance="supports",
+        status="assessed",
+        method="manual",
+        notes="Private evidence review by the source author.",
+        actor="owner",
+    )
+    app.state.claim_assessment_store.create(
+        claim_assessment, workspace_id=OWNER_WORKSPACE_ID, actor_id=OWNER_PRINCIPAL_ID
+    )
+    app.state.evidence_assessment_store.create(
+        evidence_assessment, workspace_id=OWNER_WORKSPACE_ID, actor_id=OWNER_PRINCIPAL_ID
+    )
+
+    # Change only the parent visibility. The derived resource authorship rows
+    # remain personal_private, which is the security property under test.
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            "UPDATE knowledge SET visibility = ? WHERE id = ?", (visibility, record.id)
+        )
+
+    request = ReasoningQuery(
+        query="Explain the source-backed claim",
+        root_claim_id=claim.id,
+        max_depth=0,
+    )
+    author_result = app.state.reasoning_engine.run(
+        request,
+        actor="owner",
+        workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=OWNER_PRINCIPAL_ID,
+    )
+    other_result = app.state.reasoning_engine.run(
+        request,
+        actor="system",
+        workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=other_principal,
+    )
+
+    assert author_result.claim_assessments == [claim_assessment]
+    assert len(author_result.evidence) == 1
+    assert author_result.evidence[0].assessments == [evidence_assessment]
+
+    assert other_result.claim_assessments == []
+    assert len(other_result.evidence) == 1
+    assert other_result.evidence[0].assessments == []
