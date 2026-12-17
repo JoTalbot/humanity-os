@@ -28,3 +28,12 @@ Python for iteration; Rust for selected critical components; HTTP/OpenAPI; Postg
 
 ## Architecture invariants
 Local-first personal data; provider-neutral models; auditable security events; opt-in federation; no autonomous permission escalation or constitutional changes.
+
+
+## Current workspace-isolation contract — 2026-12-17
+
+- Workspace membership and resource visibility are separate checks. A workspace Owner/Admin does not inherit access to another human's `personal_private` resource merely by holding a workspace role.
+- Agent lifecycle events inherit the visibility boundary of their parent run. System-authored completion/recovery events are metadata for the initiating run, not independently shareable records.
+- Portable export must validate the initiating human principal against private authorship; portable import must rebuild local authorship for the destination owner rather than importing source-local identity IDs.
+- Every API route/method under `/v1/*` must be explicitly classified in the capability registry. Duplicate route/method registrations are a validation failure.
+- Collaborative `/v1/*` access remains disabled until the complete store, route, nested-resource, role/status, session, background-work, and import/export acceptance matrix passes on exact heads. The current implementation remains loopback-only and local-first.
