@@ -4,14 +4,12 @@ import hashlib
 import json
 import sqlite3
 
+import pytest
 from fastapi.testclient import TestClient
 
 from humanity_os.answer_context import AnswerContextBuilder, AnswerContextRequest
 from humanity_os.app import create_app
 from humanity_os.documents import DocumentStore
-
-
-import pytest
 
 
 @pytest.fixture(autouse=True)
