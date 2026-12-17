@@ -1053,3 +1053,35 @@ def test_session_listing_and_revocation_require_one_principal_scope(tmp_path, mo
         store.list_sessions(owner_current, principal_id=None)
     with pytest.raises(ValueError, match="explicit principal scope"):
         store.revoke_other_sessions(owner_current, principal_id=None)
+
+
+def test_csrf_validation_requires_unexpired_session_and_active_principal(tmp_path):
+    database = tmp_path / "csrf-session-lifecycle.sqlite3"
+    app = create_app(str(database))
+    principal_id = "principal:csrf-lifecycle"
+    _add_member(database, principal_id, "editor")
+    store = app.state.auth_store
+
+    suspended_token, suspended_csrf = store.create_session(principal_id)
+    assert store.validate_csrf(suspended_token, suspended_csrf)
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            "UPDATE principals SET status = 'suspended' WHERE id = ?",
+            (principal_id,),
+        )
+    assert not store.resolve_session_principal(suspended_token)
+    assert not store.validate_csrf(suspended_token, suspended_csrf)
+
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            "UPDATE principals SET status = 'active' WHERE id = ?",
+            (principal_id,),
+        )
+    expired_token, expired_csrf = store.create_session(principal_id)
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            "UPDATE auth_sessions SET expires_at = ? WHERE token_hash = ?",
+            ("2000-01-01T00:00:00+00:00", store._digest(expired_token)),
+        )
+    assert not store.resolve_session_principal(expired_token)
+    assert not store.validate_csrf(expired_token, expired_csrf)
