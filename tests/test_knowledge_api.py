@@ -5,8 +5,8 @@ import pytest
 from fastapi.testclient import TestClient as _TestClient
 
 from humanity_os.app import create_app as _create_app
-from humanity_os.store import KnowledgeStore
 from humanity_os.schema import OWNER_WORKSPACE_ID
+from humanity_os.store import KnowledgeStore
 
 
 # Existing API behavior tests explicitly opt into the isolated, loopback-only
@@ -332,7 +332,9 @@ def test_auth_audit_event_pagination_is_bounded(tmp_path):
         auth.record_audit_event("test_event", f"item-{index}")
     first = auth.list_audit_events(limit=2, workspace_id=OWNER_WORKSPACE_ID)
     assert len(first) == 2
-    second = auth.list_audit_events(limit=2, before_id=first[-1]["id"], workspace_id=OWNER_WORKSPACE_ID)
+    second = auth.list_audit_events(
+        limit=2, before_id=first[-1]["id"], workspace_id=OWNER_WORKSPACE_ID
+    )
     assert len(second) == 2
     assert first[0]["id"] > second[0]["id"]
     with pytest.raises(ValueError, match="between 1 and 100"):
