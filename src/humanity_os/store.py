@@ -947,6 +947,48 @@ class KnowledgeStore:
                                        AND parent.visibility = 'personal_private'
                                  )
                              )
+                             OR (
+                                 resource.actor_kind = 'system'
+                                 AND resource.resource_type = 'agent_events'
+                                 AND EXISTS (
+                                     SELECT 1
+                                     FROM agent_events AS event
+                                     JOIN agent_runs AS run
+                                       ON run.id = event.run_id
+                                      AND run.workspace_id = event.workspace_id
+                                     JOIN resource_authorship AS parent
+                                       ON parent.resource_type = 'agent_runs'
+                                      AND parent.resource_id = run.id
+                                      AND parent.workspace_id = run.workspace_id
+                                     WHERE event.id = resource.resource_id
+                                       AND event.workspace_id = resource.workspace_id
+                                       AND parent.actor_kind = 'human'
+                                       AND parent.actor_id = ?
+                                       AND parent.visibility = 'personal_private'
+                                 )
+                             )
+                             OR (
+                                 resource.actor_kind = 'system'
+                                 AND resource.resource_type = 'memory_events'
+                                 AND EXISTS (
+                                     SELECT 1
+                                     FROM memory_events AS event
+                                     JOIN resource_authorship AS parent
+                                       ON parent.workspace_id = event.workspace_id
+                                      AND parent.actor_kind = 'human'
+                                      AND parent.actor_id = ?
+                                      AND parent.visibility = 'personal_private'
+                                      AND (
+                                          (parent.resource_type = 'memory_items'
+                                           AND parent.resource_id = event.memory_id)
+                                          OR
+                                          (parent.resource_type = 'memory_proposals'
+                                           AND parent.resource_id = event.proposal_id)
+                                      )
+                                     WHERE event.id = resource.resource_id
+                                       AND event.workspace_id = resource.workspace_id
+                                 )
+                             )
                          )
                        LIMIT 1""",
                     (selected_workspace, selected_principal, selected_principal),
