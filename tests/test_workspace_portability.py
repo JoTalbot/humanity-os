@@ -755,7 +755,22 @@ def test_workspace_import_discards_global_authentication_audit_history(tmp_path)
         json.dumps(KnowledgeStore(source_db).export_workspace()), encoding="utf-8"
     )
     exported = json.loads(export_path.read_text(encoding="utf-8"))
-    assert exported["tables"]["auth_audit_events"]
+    # Current exports omit installation-local audit history entirely.
+    assert exported["tables"]["auth_audit_events"] == []
+
+    # Older/externally produced bundles may still contain this table. Import
+    # must discard it rather than transplant another installation's history.
+    exported["tables"]["auth_audit_events"] = [
+        {
+            "id": 1,
+            "occurred_at": "2026-12-17T00:00:00+00:00",
+            "event_type": "source_installation_event",
+            "subject": "must-not-be-imported",
+            "workspace_id": "workspace:local-owner",
+            "actor_principal_id": None,
+        }
+    ]
+    export_path.write_text(json.dumps(exported), encoding="utf-8")
 
     target_db = tmp_path / "target-global-audit.sqlite3"
     create_app(str(target_db), allow_unauthenticated_local=True)
