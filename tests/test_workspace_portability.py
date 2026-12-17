@@ -790,7 +790,8 @@ def test_knowledge_read_methods_default_to_owner_workspace_not_all_workspaces(tm
 
     from humanity_os.schema import OWNER_PRINCIPAL_ID
 
-    store = KnowledgeStore(tmp_path / "default-read-scope.sqlite3")
+    app = create_app(str(tmp_path / "default-read-scope.sqlite3"))
+    store = app.state.knowledge_store
     owner_record = KnowledgeRecord(
         kind="observation", title="Owner record", content="Visible in the default scope"
     )
