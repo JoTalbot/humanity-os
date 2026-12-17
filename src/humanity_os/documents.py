@@ -649,7 +649,7 @@ class DocumentStore:
         if workspace_id is not None:
             sql += " AND d.workspace_id = ?"
             params.append(workspace_id)
-        sql += " ORDER BY created_at DESC, id DESC LIMIT ?"
+        sql += " ORDER BY d.created_at DESC, d.id DESC LIMIT ?"
         params.append(limit)
         with self._connect() as connection:
             rows = connection.execute(sql, params).fetchall()
