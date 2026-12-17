@@ -174,3 +174,51 @@ def test_malformed_source_markers_are_explicitly_unverified(tmp_path):
     assert "malformed_citation" in result.reasons
     assert result.checks[0].status == "unverified"
     assert result.checks[0].reason == "invalid_format"
+
+
+def test_private_document_source_chunk_and_citation_verification_are_author_scoped(tmp_path):
+    database = tmp_path / "private-citation.sqlite3"
+    app = create_app(str(database))
+    author_id = "principal:private-citation-author"
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO principals(id, kind, display_name, status, created_at)
+               VALUES (?, 'human', 'Private citation author', 'active', 'now')""",
+            (author_id,),
+        )
+    documents = app.state.document_store
+    document = documents.create(
+        "private-citation.txt",
+        "This source is private to its author.",
+        actor_id=author_id,
+    )
+    chunk_id = document["chunks"][0]["id"]
+
+    author_source = documents.get_source_chunk(
+        document["id"], chunk_id, principal_id=author_id
+    )
+    assert author_source is not None
+    assert documents.verify_source(author_source, principal_id=author_id)
+
+    assert documents.get_source_chunk(
+        document["id"], chunk_id, principal_id="principal:local-owner"
+    ) is None
+    assert not documents.verify_source(
+        author_source, principal_id="principal:local-owner"
+    )
+
+    author_context = AnswerContextBuilder(documents).build(
+        AnswerContextRequest(query="private author source"),
+        principal_id=author_id,
+    )
+    source = author_context.sources[0]
+    request = CitationValidationRequest(
+        answer=f"Private claim [{source.citation_id}].",
+        manifest_sha256=author_context.manifest_sha256,
+        sources=author_context.sources,
+    )
+    owner_validation = CitationValidator(documents).validate(
+        request, principal_id="principal:local-owner"
+    )
+    assert owner_validation.status == "unverified"
+    assert owner_validation.checks[0].reason == "source_mismatch"
