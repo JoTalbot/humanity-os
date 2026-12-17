@@ -226,6 +226,13 @@ def test_answer_context_and_citation_validation_enforce_private_authorship(tmp_p
     assert owner_validation.status == "unverified"
     assert owner_validation.checks[0].reason == "source_mismatch"
 
+    owner_api_validation = client.post(
+        "/v1/answers/validate", json=request.model_dump(mode="json")
+    )
+    assert owner_api_validation.status_code == 200
+    assert owner_api_validation.json()["status"] == "unverified"
+    assert owner_api_validation.json()["checks"][0]["reason"] == "source_mismatch"
+
     author_validation = CitationValidator(app.state.document_store).validate(
         request, workspace_id=OWNER_WORKSPACE_ID, principal_id=private_author
     )
