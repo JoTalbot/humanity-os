@@ -14,8 +14,10 @@ class _OwnerScopedDocumentStore(DocumentStore):
     """Test adapter: make legacy direct-store assertions explicit about owner scope."""
 
     def _scope(self, kwargs):
-        kwargs.setdefault("workspace_id", "workspace:local-owner")
-        kwargs.setdefault("principal_id", "principal:local-owner")
+        if kwargs.get("workspace_id") is None:
+            kwargs["workspace_id"] = "workspace:local-owner"
+        if kwargs.get("principal_id") is None:
+            kwargs["principal_id"] = "principal:local-owner"
         return kwargs
 
     def get(self, *args, **kwargs):
