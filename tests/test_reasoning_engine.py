@@ -12,11 +12,14 @@ from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID
 from humanity_os.store import KnowledgeStore
 
 
-def _record(client, title, scope="test-scope", temporal_scope="2026"):
+def _record(
+    client, title, scope="test-scope", temporal_scope="2026", visibility="private"
+):
     created = client.post("/v1/knowledge", json={
         "kind": "claim",
         "title": title,
         "content": "A source-backed proposition.",
+        "visibility": visibility,
         "sources": [{
             "id": "source-1",
             "uri": "https://example.org/" + title.lower().replace(" ", "-"),
@@ -703,3 +706,68 @@ def test_reasoning_omits_incoming_directed_relations_without_their_source_claim(
         and edge["target_claim_id"] in included_claim_ids
         for edge in body["relations"]
     )
+
+
+
+def test_reasoning_runs_inherit_private_source_authorship_and_fail_closed(tmp_path):
+    application = create_app(str(tmp_path / "reasoning-private-authorship.sqlite3"))
+    client = TestClient(application)
+    record = _record(client, "Private reasoning source")
+    claim = _claim(client, record, "Private proposition")
+
+    response = client.post("/v1/reasoning/runs", json={
+        "query": "Reason over private source material",
+        "root_claim_id": claim["id"],
+        "max_depth": 1,
+    })
+    assert response.status_code == 201
+    run_id = response.json()["id"]
+    engine = application.state.reasoning_engine
+
+    with sqlite3.connect(application.state.database_path) as connection:
+        authorship = connection.execute(
+            """SELECT visibility, actor_kind, actor_id
+               FROM resource_authorship
+               WHERE resource_type = 'reasoning_runs' AND resource_id = ?""",
+            (run_id,),
+        ).fetchone()
+
+    assert authorship == ("personal_private", "human", OWNER_PRINCIPAL_ID)
+    assert engine.get(
+        run_id, workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID
+    ) is not None
+    assert engine.get(
+        run_id, workspace_id=OWNER_WORKSPACE_ID, principal_id="principal:second-human"
+    ) is None
+    assert engine.get(run_id, workspace_id=OWNER_WORKSPACE_ID) is None
+    assert engine.get(run_id, principal_id=OWNER_PRINCIPAL_ID) is None
+
+
+def test_workspace_visible_reasoning_run_remains_visible_to_workspace_principals(tmp_path):
+    application = create_app(str(tmp_path / "reasoning-shared-authorship.sqlite3"))
+    client = TestClient(application)
+    record = _record(
+        client, "Workspace-visible reasoning source", visibility="shared"
+    )
+    claim = _claim(client, record, "Workspace-visible proposition")
+
+    response = client.post("/v1/reasoning/runs", json={
+        "query": "Reason over workspace-visible source material",
+        "root_claim_id": claim["id"],
+        "max_depth": 1,
+    })
+    assert response.status_code == 201
+    run_id = response.json()["id"]
+    engine = application.state.reasoning_engine
+
+    with sqlite3.connect(application.state.database_path) as connection:
+        visibility = connection.execute(
+            """SELECT visibility FROM resource_authorship
+               WHERE resource_type = 'reasoning_runs' AND resource_id = ?""",
+            (run_id,),
+        ).fetchone()[0]
+
+    assert visibility == "workspace"
+    assert engine.get(
+        run_id, workspace_id=OWNER_WORKSPACE_ID, principal_id="principal:second-human"
+    ) is not None
