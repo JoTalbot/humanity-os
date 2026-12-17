@@ -1064,8 +1064,13 @@ class KnowledgeStore:
                             "Workspace export cannot verify resource authorship"
                         )
                 operational_columns = (
-                    {"worker_id", "lease_expires_at"} if table == "agent_runs" else set()
+                    {"worker_id", "lease_expires_at"} if table == "agent_runs"
+                    else {"principal_id"} if table == "auth_audit_events"
+                    else set()
                 )
+                # Principal IDs are local identity references. They are deliberately
+                # excluded from portable audit rows, while workspace_id is used only
+                # to scope the export and is likewise not serialized.
                 allowed_columns = set(columns) | operational_columns | {"workspace_id"}
                 if (
                     not set(columns).issubset(actual_columns)
