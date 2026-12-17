@@ -77,9 +77,8 @@ class EvidenceAssessmentStore:
             ).fetchone()
             if parent is None or parent["workspace_id"] != workspace_id:
                 raise ValueError("Assessed knowledge must belong to the selected workspace")
-            if parent["visibility"] == "personal_private" and (
-                actor_id is None or not parent["authored_by_actor"]
-            ):
+            private_parent = parent["visibility"] == "private"
+            if private_parent and (actor_id is None or not parent["authored_by_actor"]):
                 raise ValueError("Private knowledge is not authored by this principal")
             connection.execute(
                 """INSERT INTO evidence_assessments(
@@ -96,7 +95,7 @@ class EvidenceAssessmentStore:
                 workspace_id=workspace_id,
                 actor_kind="human" if actor_id is not None else "system",
                 actor_id=actor_id,
-                visibility="workspace", created_at=assessment.assessed_at.isoformat(),
+                visibility="personal_private" if private_parent else "workspace",\n                created_at=assessment.assessed_at.isoformat(),
             )
         return assessment
 
