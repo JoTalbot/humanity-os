@@ -855,3 +855,97 @@ def test_existing_session_can_switch_only_to_still_active_workspace_membership(t
     )
     assert still_active.status_code == 200
     assert still_active.json()["workspace_id"] == "workspace:alternate"
+
+
+@pytest.mark.parametrize(
+    ("role", "allowed"),
+    [
+        (
+            "owner",
+            {
+                "workspace:read", "workspace:manage", "members:manage",
+                "resources:read", "resources:create", "resources:update",
+                "resources:delete", "agents:invoke", "memory:approve",
+                "conflicts:resolve", "claims:assess", "evidence:review",
+            },
+        ),
+        (
+            "admin",
+            {
+                "workspace:read", "workspace:manage", "members:manage",
+                "resources:read", "resources:create", "resources:update",
+                "resources:delete", "agents:invoke", "memory:approve",
+                "conflicts:resolve", "claims:assess", "evidence:review",
+            },
+        ),
+        (
+            "editor",
+            {
+                "workspace:read", "resources:read", "resources:create",
+                "resources:update", "agents:invoke",
+            },
+        ),
+        ("reviewer", {"workspace:read", "resources:read"}),
+        ("viewer", {"workspace:read", "resources:read"}),
+    ],
+)
+def test_complete_role_capability_matrix_is_deny_by_default(
+    tmp_path, role, allowed
+):
+    database = tmp_path / f"role-matrix-{role}.sqlite3"
+    create_app(str(database))
+    principal_id = f"principal:matrix-{role}"
+    _add_member(database, principal_id, role)
+    authorizer = WorkspaceAuthorizer(database)
+    capabilities = {
+        "workspace:read", "workspace:manage", "members:manage",
+        "resources:read", "resources:create", "resources:update",
+        "resources:delete", "agents:invoke", "memory:approve",
+        "conflicts:resolve", "claims:assess", "evidence:review",
+    }
+
+    for capability in capabilities:
+        if capability in allowed:
+            assert authorizer.require_capability(
+                principal_id, OWNER_WORKSPACE_ID, capability
+            ).role == role
+        else:
+            with pytest.raises(WorkspaceAccessDenied):
+                authorizer.require_capability(
+                    principal_id, OWNER_WORKSPACE_ID, capability
+                )
+
+
+@pytest.mark.parametrize("membership_status", ["suspended", "revoked"])
+def test_non_active_membership_statuses_never_resolve_workspace(
+    tmp_path, membership_status
+):
+    database = tmp_path / f"membership-{membership_status}.sqlite3"
+    create_app(str(database))
+    principal_id = f"principal:membership-{membership_status}"
+    _add_member(database, principal_id, "editor")
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            "UPDATE workspace_memberships SET status = ? WHERE principal_id = ?",
+            (membership_status, principal_id),
+        )
+
+    with pytest.raises(WorkspaceAccessDenied, match="no active workspace membership"):
+        WorkspaceAuthorizer(database).resolve_workspace(principal_id)
+
+
+def test_suspended_principal_cannot_resolve_active_workspace_membership(tmp_path):
+    database = tmp_path / "suspended-principal.sqlite3"
+    create_app(str(database))
+    principal_id = "principal:suspended-with-active-membership"
+    _add_member(database, principal_id, "admin")
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            "UPDATE principals SET status = 'suspended' WHERE id = ?",
+            (principal_id,),
+        )
+
+    with pytest.raises(WorkspaceAccessDenied, match="missing or inactive"):
+        WorkspaceAuthorizer(database).resolve_workspace(
+            principal_id, OWNER_WORKSPACE_ID
+        )
