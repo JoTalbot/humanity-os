@@ -17,9 +17,16 @@ def create_app(*args, **kwargs):
 
 
 class TestClient(_TestClient):
-    def __init__(self, app, **kwargs):
+    def __init__(self, app, *, authenticated=True, **kwargs):
         kwargs.setdefault("client", ("127.0.0.1", 50000))
         super().__init__(app, **kwargs)
+        if authenticated and not app.state.authentication_enabled:
+            token, csrf = app.state.auth_store.create_session(OWNER_PRINCIPAL_ID)
+            self.cookies.set("humanity_session", token)
+            self.headers.update({
+                "X-CSRF-Token": csrf,
+                "X-Humanity-Workspace": OWNER_WORKSPACE_ID,
+            })
 
 
 def _owner_client(app):
@@ -121,7 +128,7 @@ def test_owner_session_requires_csrf_and_can_be_revoked(tmp_path):
     database = str(tmp_path / "owner.sqlite3")
     app = create_app(database)
     app.state.auth_store.set_owner_password("a long secure test password")
-    client = TestClient(app)
+    client = TestClient(app, authenticated=False)
 
     assert client.get("/v1/knowledge").status_code == 401
     login = client.post("/auth/login", json={"password": "a long secure test password"})
@@ -153,14 +160,14 @@ def test_owner_login_rejects_wrong_password_and_short_password_is_rejected(tmp_p
     with pytest.raises(ValueError, match="12 characters"):
         app.state.auth_store.set_owner_password("short")
     app.state.auth_store.set_owner_password("a long secure test password")
-    client = TestClient(app)
+    client = TestClient(app, authenticated=False)
     assert client.post("/auth/login", json={"password": "incorrect password"}).status_code == 401
 
 
 def test_password_rotation_revokes_existing_sessions(tmp_path):
     app = create_app(str(tmp_path / "owner.sqlite3"))
     app.state.auth_store.set_owner_password("first secure password")
-    client = TestClient(app)
+    client = TestClient(app, authenticated=False)
     login = client.post("/auth/login", json={"password": "first secure password"})
     assert login.status_code == 200
     app.state.auth_store.set_owner_password("second secure password")
@@ -864,3 +871,31 @@ def test_decision_and_conflict_api_require_explicit_authenticated_scope(tmp_path
     pending = owner.get("/v1/conflicts?status=pending_review").json()["items"]
     assert len(pending) == 1
     assert pending[0]["id"] == conflict.json()["id"]
+
+def test_knowledge_api_requires_explicit_authenticated_scope_for_reads_and_writes(tmp_path):
+    app = create_app(str(tmp_path / "knowledge-explicit-scope.sqlite3"))
+    owner = _owner_client(app)
+    payload = {"kind": "observation", "title": "Scoped record", "content": "Private owner data."}
+    created = owner.post("/v1/knowledge", json=payload)
+    assert created.status_code == 201, created.text
+    record_id = created.json()["id"]
+
+    anonymous = TestClient(app, authenticated=False, client=("127.0.0.1", 50711))
+    operations = [
+        ("POST", "/v1/knowledge", payload),
+        ("GET", "/v1/knowledge", None),
+        ("GET", f"/v1/knowledge/{record_id}", None),
+        ("PUT", f"/v1/knowledge/{record_id}", {**payload, "title": "Tampered"}),
+        ("GET", f"/v1/knowledge/{record_id}/revisions", None),
+        ("DELETE", f"/v1/knowledge/{record_id}", None),
+        ("GET", "/v1/knowledge/export", None),
+        ("GET", "/v1/workspace/export", None),
+    ]
+    for method, path, body in operations:
+        response = anonymous.request(method, path, json=body)
+        assert response.status_code == 404, (method, path, response.text)
+        assert response.json()["detail"] == "Request context not found"
+
+    assert owner.get(f"/v1/knowledge/{record_id}").status_code == 200
+    assert owner.get("/v1/knowledge").json()["items"][0]["id"] == record_id
+
