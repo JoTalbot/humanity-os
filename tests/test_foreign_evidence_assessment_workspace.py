@@ -28,7 +28,7 @@ def test_foreign_workspace_knowledge_parent_cannot_read_or_create_evidence_asses
     token, csrf = app.state.auth_store.create_session(OWNER_PRINCIPAL_ID)
     client = TestClient(app, client=("127.0.0.1", 50000))
     client.cookies.set("humanity_session", token)
-    headers = {"X-CSRF-Token": csrf}
+    headers = {"X-CSRF-Token": csrf, "X-Humanity-Workspace": OWNER_WORKSPACE_ID}
     record_response = client.post(
         "/v1/knowledge",
         headers=headers,

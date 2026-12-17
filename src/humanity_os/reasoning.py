@@ -301,12 +301,16 @@ class ReasoningEngine:
 
         evidence: list[EvidenceReference] = []
         assessment_cache: dict[str, list[EvidenceAssessment]] = {}
+        contains_personal_private_source = False
         for claim in selected.values():
             record = self.knowledge.get(
                 claim.knowledge_id, workspace_id=workspace_id, principal_id=principal_id
             )
             if record is None:
                 continue
+            contains_personal_private_source = (
+                contains_personal_private_source or record.visibility == "private"
+            )
             source_by_id = {source.id: source for source in record.sources}
             evidence_by_id = {item.id: item for item in record.evidence}
             if record.id not in assessment_cache:
@@ -500,7 +504,10 @@ class ReasoningEngine:
                 workspace_id=workspace_id,
                 actor_kind="human" if principal_id is not None else "system",
                 actor_id=principal_id,
-                visibility="workspace", created_at=result.created_at.isoformat(),
+                visibility=(
+                    "personal_private" if contains_personal_private_source else "workspace"
+                ),
+                created_at=result.created_at.isoformat(),
             )
         return result
 
@@ -738,15 +745,38 @@ class ReasoningEngine:
         )
 
     def get(
-        self, run_id: str, *, workspace_id: str | None = None
+        self, run_id: str, *, workspace_id: str | None = None,
+        principal_id: str | None = None,
     ) -> ReasoningRun | None:
-        sql = "SELECT payload FROM reasoning_runs WHERE id = ?"
-        params: list[object] = [run_id]
-        if workspace_id is not None:
-            sql += " AND workspace_id = ?"
-            params.append(workspace_id)
+        # A run is derived from its source material. Never return it without
+        # an explicit workspace and principal, or without its authorship row.
+        if workspace_id is None or principal_id is None:
+            return None
         with self._connect() as connection:
-            row = connection.execute(sql, params).fetchone()
+            has_authorship = connection.execute(
+                "SELECT 1 FROM sqlite_master WHERE type = 'table' "
+                "AND name = 'resource_authorship'"
+            ).fetchone()
+            if has_authorship is None:
+                return None
+            row = connection.execute(
+                """SELECT run.payload
+                   FROM reasoning_runs AS run
+                   JOIN resource_authorship AS authorship
+                     ON authorship.resource_type = 'reasoning_runs'
+                    AND authorship.resource_id = run.id
+                    AND authorship.workspace_id = run.workspace_id
+                   WHERE run.id = ? AND run.workspace_id = ?
+                     AND (
+                         authorship.visibility = 'workspace'
+                         OR (
+                             authorship.visibility = 'personal_private'
+                             AND authorship.actor_kind = 'human'
+                             AND authorship.actor_id = ?
+                         )
+                     )""",
+                (run_id, workspace_id, principal_id),
+            ).fetchone()
         return ReasoningRun.model_validate_json(row["payload"]) if row else None
 
     @staticmethod
