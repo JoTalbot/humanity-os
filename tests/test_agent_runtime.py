@@ -905,3 +905,47 @@ def test_agent_run_completion_rolls_back_when_event_authorship_is_missing(
     assert [event["event_type"] for event in store.list_events(run_id)] == [
         "tool_invocation_started"
     ]
+
+
+def test_agent_history_reads_fail_closed_without_authorship_registry(tmp_path):
+    app, _ = _client(tmp_path)
+    store = app.state.agent_runtime.store
+    run_id = store.start_run("researcher", "documents.search", "a" * 64)
+    assert store.list_runs()
+    assert store.list_events(run_id)
+
+    with sqlite3.connect(tmp_path / "workspace.sqlite3") as connection:
+        connection.execute("DROP TABLE resource_authorship")
+
+    assert store.list_runs() == []
+    assert store.list_events(run_id) == []
+
+
+def test_agent_history_reads_require_matching_run_and_event_authorship(tmp_path):
+    app, _ = _client(tmp_path)
+    store = app.state.agent_runtime.store
+    database = tmp_path / "workspace.sqlite3"
+    run_id = store.start_run("researcher", "documents.search", "a" * 64)
+
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """DELETE FROM resource_authorship
+               WHERE resource_type = 'agent_events'
+                 AND resource_id = (
+                     SELECT id FROM agent_events WHERE run_id = ? LIMIT 1
+                 )""",
+            (run_id,),
+        )
+
+    assert store.list_runs()[0]["id"] == run_id
+    assert store.list_events(run_id) == []
+
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """DELETE FROM resource_authorship
+               WHERE resource_type = 'agent_runs' AND resource_id = ?""",
+            (run_id,),
+        )
+
+    assert store.list_runs() == []
+    assert store.list_events(run_id) == []

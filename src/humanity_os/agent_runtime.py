@@ -216,6 +216,13 @@ class AgentRuntimeStore:
         return connection
 
     @staticmethod
+    def _authorship_registry_ready(connection: sqlite3.Connection) -> bool:
+        return connection.execute(
+            "SELECT 1 FROM sqlite_master WHERE type = 'table' "
+            "AND name = 'resource_authorship'"
+        ).fetchone() is not None
+
+    @staticmethod
     def _timestamp(value: datetime | None = None) -> datetime:
         result = value or datetime.now(UTC)
         if result.tzinfo is None or result.utcoffset() is None:
@@ -480,16 +487,23 @@ class AgentRuntimeStore:
             raise ValueError("Agent run reads require an explicit workspace scope")
         if not 1 <= limit <= 100:
             raise ValueError("Agent run limit must be between 1 and 100")
-        self.recover_expired_runs(now=now)
-        sql = "SELECT * FROM agent_runs"
-        params: list[object] = []
-        if workspace_id is not None:
-            sql += " WHERE workspace_id = ?"
-            params.append(workspace_id)
-        sql += " ORDER BY started_at DESC, id DESC LIMIT ?"
-        params.append(limit)
         with self._connect() as connection:
-            rows = connection.execute(sql, params).fetchall()
+            if not self._authorship_registry_ready(connection):
+                return []
+        self.recover_expired_runs(now=now)
+        with self._connect() as connection:
+            rows = connection.execute(
+                """SELECT runs.*
+                   FROM agent_runs AS runs
+                   JOIN resource_authorship AS authorship
+                     ON authorship.resource_type = 'agent_runs'
+                    AND authorship.resource_id = runs.id
+                    AND authorship.workspace_id = runs.workspace_id
+                   WHERE runs.workspace_id = ?
+                   ORDER BY runs.started_at DESC, runs.id DESC
+                   LIMIT ?""",
+                (workspace_id, limit),
+            ).fetchall()
         return [dict(row) for row in rows]
 
     def list_events(
@@ -500,20 +514,36 @@ class AgentRuntimeStore:
             raise ValueError("Agent event reads require an explicit workspace scope")
         if not 1 <= limit <= 100:
             raise ValueError("Agent event limit must be between 1 and 100")
-        clauses: list[str] = []
-        params: list[object] = []
-        if run_id is not None:
-            clauses.append("run_id = ?")
-            params.append(run_id)
-        if workspace_id is not None:
-            clauses.append("workspace_id = ?")
-            params.append(workspace_id)
-        sql = "SELECT * FROM agent_events"
-        if clauses:
-            sql += " WHERE " + " AND ".join(clauses)
-        sql += " ORDER BY occurred_at DESC, id DESC LIMIT ?" if run_id is None else " ORDER BY occurred_at, id LIMIT ?"
-        params.append(limit)
         with self._connect() as connection:
+            if not self._authorship_registry_ready(connection):
+                return []
+            clauses = [
+                "events.workspace_id = ?",
+                "event_authorship.workspace_id = events.workspace_id",
+                "run_authorship.workspace_id = runs.workspace_id",
+            ]
+            params: list[object] = [workspace_id]
+            if run_id is not None:
+                clauses.append("events.run_id = ?")
+                params.append(run_id)
+            sql = (
+                "SELECT events.* FROM agent_events AS events "
+                "JOIN agent_runs AS runs ON runs.id = events.run_id "
+                "AND runs.workspace_id = events.workspace_id "
+                "JOIN resource_authorship AS event_authorship "
+                "ON event_authorship.resource_type = 'agent_events' "
+                "AND event_authorship.resource_id = events.id "
+                "JOIN resource_authorship AS run_authorship "
+                "ON run_authorship.resource_type = 'agent_runs' "
+                "AND run_authorship.resource_id = runs.id "
+                "WHERE " + " AND ".join(clauses)
+            )
+            sql += (
+                " ORDER BY events.occurred_at DESC, events.id DESC LIMIT ?"
+                if run_id is None
+                else " ORDER BY events.occurred_at, events.id LIMIT ?"
+            )
+            params.append(limit)
             rows = connection.execute(sql, params).fetchall()
         return [dict(row) for row in rows]
 
