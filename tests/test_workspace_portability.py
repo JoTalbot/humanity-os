@@ -1002,3 +1002,37 @@ def test_knowledge_export_fails_closed_without_principal_or_authorship_registry(
         store.export_all(
             workspace_id="workspace:local-owner", principal_id="principal:owner"
         )
+
+
+def test_portable_import_rejects_resigned_invalid_document_before_backup_or_replacement(tmp_path):
+    source_db = tmp_path / "source-invalid-document.sqlite3"
+    source_app = create_app(str(source_db), allow_unauthenticated_local=True)
+    source_client = TestClient(source_app, client=("127.0.0.1", 50000))
+    assert source_client.post(
+        "/v1/documents",
+        json={"title": "Source document", "content": "Valid source text"},
+    ).status_code == 201
+    document = KnowledgeStore(source_db).export_workspace()
+    document["tables"]["documents"][0]["content"] = "Tampered but re-signed text"
+    unsigned = {key: value for key, value in document.items() if key != "integrity"}
+    canonical = json.dumps(
+        unsigned, ensure_ascii=False, sort_keys=True, separators=(",", ":")
+    ).encode("utf-8")
+    document["integrity"]["canonical_document_sha256"] = hashlib.sha256(canonical).hexdigest()
+    export_path = tmp_path / "resigned-invalid.json"
+    export_path.write_text(json.dumps(document), encoding="utf-8")
+
+    target_db = tmp_path / "target-preserved.sqlite3"
+    target_app = create_app(str(target_db), allow_unauthenticated_local=True)
+    target_client = TestClient(target_app, client=("127.0.0.1", 50000))
+    assert target_client.post(
+        "/v1/knowledge",
+        json={"kind": "observation", "title": "Preserve target", "content": "Keep this"},
+    ).status_code == 201
+    safety_backup = tmp_path / "must-not-exist.sqlite3"
+
+    with pytest.raises(ValueError, match="Document content hash"):
+        KnowledgeStore(target_db).import_workspace(export_path, safety_backup)
+
+    assert KnowledgeStore(target_db).list()[0].title == "Preserve target"
+    assert not safety_backup.exists()
