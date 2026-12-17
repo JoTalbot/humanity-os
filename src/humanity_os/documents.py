@@ -92,6 +92,41 @@ class DocumentStore:
         return connection
 
     @staticmethod
+    def _append_private_author_scope(
+        connection: sqlite3.Connection, clauses: list[str], params: list[object],
+        *, principal_id: str | None, alias: str = "d",
+    ) -> None:
+        """Restrict personal-private documents to their recorded human author."""
+        if principal_id is None:
+            return
+        exists = connection.execute(
+            "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'resource_authorship'"
+        ).fetchone()
+        if exists is None:
+            return
+        clauses.append(
+            f"""(
+                NOT EXISTS (
+                    SELECT 1 FROM resource_authorship AS private_scope
+                    WHERE private_scope.resource_type = 'documents'
+                      AND private_scope.resource_id = {alias}.id
+                      AND private_scope.workspace_id = {alias}.workspace_id
+                      AND private_scope.visibility = 'personal_private'
+                )
+                OR EXISTS (
+                    SELECT 1 FROM resource_authorship AS author_scope
+                    WHERE author_scope.resource_type = 'documents'
+                      AND author_scope.resource_id = {alias}.id
+                      AND author_scope.workspace_id = {alias}.workspace_id
+                      AND author_scope.visibility = 'personal_private'
+                      AND author_scope.actor_kind = 'human'
+                      AND author_scope.actor_id = ?
+                )
+            )"""
+        )
+        params.append(principal_id)
+
+    @staticmethod
     def _normalize(filename: str, content: str) -> tuple[str, str, str]:
         safe_name = Path(filename.replace("\\", "/")).name.strip()
         suffix = Path(safe_name).suffix.lower()
@@ -194,7 +229,7 @@ class DocumentStore:
                     )
         except sqlite3.IntegrityError as exc:
             raise ValueError("A document with identical content already exists") from exc
-        return self.get(document_id, workspace_id=workspace_id)
+        return self.get(document_id, workspace_id=workspace_id, principal_id=actor_id)
 
     def create_binary(
         self, filename: str, data: bytes, declared_media_type: str, *,
@@ -275,37 +310,41 @@ class DocumentStore:
                 )
         except sqlite3.IntegrityError as exc:
             raise ValueError("A document with identical content already exists") from exc
-        return self.get(document_id, workspace_id=workspace_id)
+        return self.get(document_id, workspace_id=workspace_id, principal_id=actor_id)
 
-    def get(self, document_id: str, *, workspace_id: str | None = None) -> dict | None:
+    def get(
+        self, document_id: str, *, workspace_id: str | None = None,
+        principal_id: str | None = None,
+    ) -> dict | None:
         with self._connect() as connection:
-            sql = """SELECT id, filename, media_type, content_hash, character_count,
-                            chunk_count, status, created_at FROM documents WHERE id = ?"""
+            clauses = ["d.id = ?"]
             params: list[object] = [document_id]
             if workspace_id is not None:
-                sql += " AND workspace_id = ?"
+                clauses.append("d.workspace_id = ?")
                 params.append(workspace_id)
-            row = connection.execute(sql, params).fetchone()
+            self._append_private_author_scope(connection, clauses, params, principal_id=principal_id)
+            row = connection.execute(
+                """SELECT d.id, d.filename, d.media_type, d.content_hash,
+                          d.character_count, d.chunk_count, d.status, d.created_at,
+                          d.workspace_id
+                   FROM documents AS d WHERE """ + " AND ".join(clauses), params
+            ).fetchone()
             if row is None:
                 return None
-            chunk_sql = """SELECT id, ordinal, start_offset, end_offset, content_hash, content
-                            FROM document_chunks WHERE document_id = ?"""
-            chunk_params: list[object] = [document_id]
-            if workspace_id is not None:
-                chunk_sql += " AND workspace_id = ?"
-                chunk_params.append(workspace_id)
-            chunks = connection.execute(chunk_sql + " ORDER BY ordinal", chunk_params).fetchall()
+            chunks = connection.execute(
+                """SELECT id, ordinal, start_offset, end_offset, content_hash, content
+                   FROM document_chunks WHERE document_id = ? AND workspace_id = ?
+                   ORDER BY ordinal""", (document_id, row["workspace_id"])
+            ).fetchall()
+            source = connection.execute(
+                """SELECT source_sha256, media_type AS source_media_type, parser,
+                          parser_version, page_count, source_locators_json
+                   FROM document_sources WHERE document_id = ? AND workspace_id = ?""",
+                (document_id, row["workspace_id"]),
+            ).fetchone()
         result = dict(row)
+        result.pop("workspace_id")
         result["chunks"] = [dict(item) for item in chunks]
-        with self._connect() as connection:
-            source_sql = """SELECT source_sha256, media_type AS source_media_type, parser,
-                                 parser_version, page_count, source_locators_json
-                          FROM document_sources WHERE document_id = ?"""
-            source_params: list[object] = [document_id]
-            if workspace_id is not None:
-                source_sql += " AND workspace_id = ?"
-                source_params.append(workspace_id)
-            source = connection.execute(source_sql, source_params).fetchone()
         if source is not None:
             result["source"] = dict(source)
             result["source"]["source_locators"] = json.loads(result["source"].pop("source_locators_json"))
@@ -313,18 +352,22 @@ class DocumentStore:
 
     def get_source_file(
         self, document_id: str, *, workspace_id: str | None = None,
+        principal_id: str | None = None,
     ) -> dict | None:
-        """Return verified original binary bytes for one PDF/DOCX document."""
-        sql = """SELECT d.filename, s.media_type, s.source_sha256, s.source_bytes_base64
-                 FROM documents d JOIN document_sources s
-                   ON s.document_id = d.id AND s.workspace_id = d.workspace_id
-                 WHERE d.id = ?"""
+        """Return verified original binary bytes for one authorized PDF/DOCX document."""
+        clauses = ["d.id = ?"]
         params: list[object] = [document_id]
         if workspace_id is not None:
-            sql += " AND d.workspace_id = ?"
+            clauses.append("d.workspace_id = ?")
             params.append(workspace_id)
         with self._connect() as connection:
-            row = connection.execute(sql, params).fetchone()
+            self._append_private_author_scope(connection, clauses, params, principal_id=principal_id)
+            row = connection.execute(
+                """SELECT d.filename, s.media_type, s.source_sha256, s.source_bytes_base64
+                   FROM documents d JOIN document_sources s
+                     ON s.document_id = d.id AND s.workspace_id = d.workspace_id
+                   WHERE """ + " AND ".join(clauses), params
+            ).fetchone()
         if row is None:
             return None
         try:
@@ -332,16 +375,13 @@ class DocumentStore:
         except (ValueError, base64.binascii.Error) as exc:
             raise RuntimeError("Stored document source has invalid binary encoding") from exc
         if (
-            not source_bytes
-            or len(source_bytes) > MAX_SOURCE_BYTES
+            not source_bytes or len(source_bytes) > MAX_SOURCE_BYTES
             or hashlib.sha256(source_bytes).hexdigest() != row["source_sha256"]
         ):
             raise RuntimeError("Stored document source failed its integrity check")
         return {
-            "filename": row["filename"],
-            "media_type": row["media_type"],
-            "content": source_bytes,
-            "sha256": row["source_sha256"],
+            "filename": row["filename"], "media_type": row["media_type"],
+            "content": source_bytes, "sha256": row["source_sha256"],
         }
 
     def delete(
@@ -350,18 +390,25 @@ class DocumentStore:
         actor: str = "owner",
         actor_id: str | None = OWNER_PRINCIPAL_ID,
         actor_kind: str = "human",
+        principal_id: str | None = None,
     ) -> bool:
         """Delete one document and detach only provenance in its own workspace."""
         if actor not in {"owner", "system"}:
             raise ValueError("Document deletion actor must be owner or system")
         with self._connect() as connection:
             connection.execute("BEGIN IMMEDIATE")
-            exists_sql = "SELECT workspace_id FROM documents WHERE id = ?"
+            exists_clauses = ["d.id = ?"]
             exists_params: list[object] = [document_id]
             if workspace_id is not None:
-                exists_sql += " AND workspace_id = ?"
+                exists_clauses.append("d.workspace_id = ?")
                 exists_params.append(workspace_id)
-            exists = connection.execute(exists_sql, exists_params).fetchone()
+            self._append_private_author_scope(
+                connection, exists_clauses, exists_params, principal_id=principal_id
+            )
+            exists = connection.execute(
+                "SELECT d.workspace_id FROM documents AS d WHERE "
+                + " AND ".join(exists_clauses), exists_params
+            ).fetchone()
             if exists is None:
                 return False
 
@@ -444,24 +491,18 @@ class DocumentStore:
             return result.rowcount > 0
 
     def prepare_context(
-        self,
-        query: str,
-        *,
-        passage_limit: int = 5,
-        max_context_chars: int = 8_000,
-        workspace_id: str | None = None,
+        self, query: str, *, passage_limit: int = 5, max_context_chars: int = 8_000,
+        workspace_id: str | None = None, principal_id: str | None = None,
     ) -> dict:
         """Build a bounded local context packet with exact source offsets."""
         if not 1 <= passage_limit <= 10:
             raise ValueError("Passage limit must be between 1 and 10")
         if not 512 <= max_context_chars <= 16_000:
             raise ValueError("Context character limit must be between 512 and 16,000")
-
-        candidates = self.search(query, limit=50, workspace_id=workspace_id)
+        candidates = self.search(query, limit=50, workspace_id=workspace_id, principal_id=principal_id)
         passages: list[dict] = []
         context_parts: list[str] = []
         context_length = 0
-
         for item in candidates:
             if len(passages) >= passage_limit:
                 break
@@ -470,97 +511,85 @@ class DocumentStore:
             available = max_context_chars - context_length - len(separator) - len(label)
             if available <= 0:
                 break
-
             excerpt = item["excerpt"]
             truncated = len(excerpt) > available
             if truncated:
                 excerpt = excerpt[:available]
             if not excerpt:
                 break
-
-            passage = {
-                **item,
-                "citation_id": f"S{len(passages) + 1}",
-                "excerpt": excerpt,
-                "end_offset": item["start_offset"] + len(excerpt),
-                "truncated": truncated,
-            }
-            passages.append(passage)
+            passages.append({
+                **item, "citation_id": f"S{len(passages) + 1}", "excerpt": excerpt,
+                "end_offset": item["start_offset"] + len(excerpt), "truncated": truncated,
+            })
             context_parts.append(label + excerpt)
             context_length += len(separator) + len(label) + len(excerpt)
             if truncated:
                 break
-
         return {
-            "query": query,
-            "context": "\n\n".join(context_parts),
-            "passages": passages,
-            "processing": {
-                "model_called": False,
-                "external_processing": False,
-                "retrieval": "local_lexical",
-            },
+            "query": query, "context": "\n\n".join(context_parts), "passages": passages,
+            "processing": {"model_called": False, "external_processing": False, "retrieval": "local_lexical"},
         }
 
     def get_source_chunk(
         self, document_id: str, chunk_id: str, *, workspace_id: str | None = None,
+        principal_id: str | None = None,
     ) -> dict | None:
-        """Fetch full current provenance for one exact stored source chunk."""
-        sql = """SELECT d.id AS document_id, d.filename, d.media_type,
-                        d.content_hash AS document_hash, c.id AS chunk_id, c.ordinal,
-                        c.start_offset, c.end_offset, c.content_hash AS chunk_hash,
-                        c.content AS excerpt
-                 FROM documents d JOIN document_chunks c
-                   ON c.document_id = d.id AND c.workspace_id = d.workspace_id
-                 WHERE d.id = ? AND c.id = ?"""
+        """Fetch full current provenance for one authorized source chunk."""
+        clauses = ["d.id = ?", "c.id = ?"]
         params: list[object] = [document_id, chunk_id]
         if workspace_id is not None:
-            sql += " AND d.workspace_id = ? AND c.workspace_id = ?"
+            clauses.append("d.workspace_id = ? AND c.workspace_id = ?")
             params.extend((workspace_id, workspace_id))
         with self._connect() as connection:
-            row = connection.execute(sql, params).fetchone()
+            self._append_private_author_scope(connection, clauses, params, principal_id=principal_id)
+            row = connection.execute(
+                """SELECT d.id AS document_id, d.filename, d.media_type,
+                          d.content_hash AS document_hash, c.id AS chunk_id, c.ordinal,
+                          c.start_offset, c.end_offset, c.content_hash AS chunk_hash,
+                          c.content AS excerpt
+                   FROM documents d JOIN document_chunks c
+                     ON c.document_id = d.id AND c.workspace_id = d.workspace_id
+                   WHERE """ + " AND ".join(clauses), params
+            ).fetchone()
         if row is None:
             return None
         source = dict(row)
         identity = ":".join(str(source[key]) for key in (
-            "document_id", "chunk_id", "document_hash", "chunk_hash",
-            "start_offset", "end_offset",
+            "document_id", "chunk_id", "document_hash", "chunk_hash", "start_offset", "end_offset",
         ))
         source["citation_id"] = "src-" + hashlib.sha256(identity.encode("utf-8")).hexdigest()[:24]
         return source
 
     def verify_source(
-        self, source: dict, *, workspace_id: str | None = None
+        self, source: dict, *, workspace_id: str | None = None,
+        principal_id: str | None = None,
     ) -> bool:
-        """Verify a context source against the current stored document and chunk."""
-        sql = """SELECT d.id AS document_id, d.filename, d.media_type,
+        """Verify a context source against current content and private authorship."""
+        clauses = ["d.id = ?", "c.id = ?"]
+        params: list[object] = [source.get("document_id"), source.get("chunk_id")]
+        if workspace_id is not None:
+            clauses.append("d.workspace_id = ? AND c.workspace_id = ?")
+            params.extend((workspace_id, workspace_id))
+        with self._connect() as connection:
+            self._append_private_author_scope(connection, clauses, params, principal_id=principal_id)
+            row = connection.execute(
+                """SELECT d.id AS document_id, d.filename, d.media_type,
                           d.content_hash AS document_hash, d.content AS document_content,
                           c.id AS chunk_id, c.ordinal, c.start_offset, c.end_offset,
                           c.content_hash AS chunk_hash, c.content AS excerpt
-                   FROM documents d
-                   JOIN document_chunks c
+                   FROM documents d JOIN document_chunks c
                      ON c.document_id = d.id AND c.workspace_id = d.workspace_id
-                   WHERE d.id = ? AND c.id = ?"""
-        params: list[object] = [source.get("document_id"), source.get("chunk_id")]
-        if workspace_id is not None:
-            sql += " AND d.workspace_id = ? AND c.workspace_id = ?"
-            params.extend((workspace_id, workspace_id))
-        with self._connect() as connection:
-            row = connection.execute(sql, params).fetchone()
+                   WHERE """ + " AND ".join(clauses), params
+            ).fetchone()
         if row is None:
             return False
         item = dict(row)
-        start = item["start_offset"]
-        end = item["end_offset"]
+        start, end = item["start_offset"], item["end_offset"]
         if (
-            source.get("filename") != item["filename"]
-            or source.get("media_type") != item["media_type"]
-            or source.get("document_hash") != item["document_hash"]
-            or source.get("chunk_hash") != item["chunk_hash"]
-            or source.get("start_offset") != start
-            or source.get("end_offset") != end
-            or source.get("ordinal") != item["ordinal"]
-            or source.get("excerpt") != item["excerpt"]
+            source.get("filename") != item["filename"] or source.get("media_type") != item["media_type"]
+            or source.get("document_hash") != item["document_hash"] or source.get("chunk_hash") != item["chunk_hash"]
+            or source.get("start_offset") != start or source.get("end_offset") != end
+            or source.get("ordinal") != item["ordinal"] or source.get("excerpt") != item["excerpt"]
             or hashlib.sha256(item["document_content"].encode("utf-8")).hexdigest() != item["document_hash"]
             or hashlib.sha256(item["excerpt"].encode("utf-8")).hexdigest() != item["chunk_hash"]
             or item["document_content"][start:end] != item["excerpt"]
@@ -571,32 +600,37 @@ class DocumentStore:
         ).hexdigest()
         expected_citation_id = "src-" + hashlib.sha256(
             ":".join(str(source[key]) for key in (
-                "document_id", "chunk_id", "document_hash", "chunk_hash",
-                "start_offset", "end_offset",
+                "document_id", "chunk_id", "document_hash", "chunk_hash", "start_offset", "end_offset",
             )).encode("utf-8")
         ).hexdigest()[:24]
-        return (
-            source.get("chunk_id") == item["chunk_id"]
-            and source.get("citation_id") == expected_citation_id
-            and expected_chunk_id == item["chunk_id"]
-        )
-    def list(self, limit: int = 50, *, workspace_id: str | None = None) -> list[dict]:
+        return source.get("chunk_id") == item["chunk_id"] and source.get("citation_id") == expected_citation_id and expected_chunk_id == item["chunk_id"]
+
+    def list(
+        self, limit: int = 50, *, workspace_id: str | None = None,
+        principal_id: str | None = None,
+    ) -> list[dict]:
         if not 1 <= limit <= 100:
             raise ValueError("Document limit must be between 1 and 100")
-        sql = """SELECT id, filename, media_type, content_hash, character_count,
-                        chunk_count, status, created_at FROM documents"""
+        clauses: list[str] = []
         params: list[object] = []
-        if workspace_id is not None:
-            sql += " WHERE workspace_id = ?"
-            params.append(workspace_id)
-        sql += " ORDER BY created_at DESC, id DESC LIMIT ?"
-        params.append(limit)
         with self._connect() as connection:
+            if workspace_id is not None:
+                clauses.append("d.workspace_id = ?")
+                params.append(workspace_id)
+            self._append_private_author_scope(connection, clauses, params, principal_id=principal_id)
+            sql = """SELECT d.id, d.filename, d.media_type, d.content_hash,
+                            d.character_count, d.chunk_count, d.status, d.created_at
+                     FROM documents AS d"""
+            if clauses:
+                sql += " WHERE " + " AND ".join(clauses)
+            sql += " ORDER BY d.created_at DESC, d.id DESC LIMIT ?"
+            params.append(limit)
             rows = connection.execute(sql, params).fetchall()
         return [dict(row) for row in rows]
 
     def search(
         self, query: str, limit: int = 20, *, workspace_id: str | None = None,
+        principal_id: str | None = None,
     ) -> list[dict]:
         if not 1 <= limit <= 50:
             raise ValueError("Search limit must be between 1 and 50")
@@ -604,22 +638,24 @@ class DocumentStore:
         if not terms:
             raise ValueError("Search query must contain at least one word")
         results = []
+        clauses: list[str] = []
+        params: list[object] = []
         with self._connect() as connection:
+            if workspace_id is not None:
+                clauses.append("d.workspace_id = ? AND c.workspace_id = ?")
+                params.extend((workspace_id, workspace_id))
+            self._append_private_author_scope(connection, clauses, params, principal_id=principal_id)
             sql = """SELECT d.id AS document_id, d.filename, d.media_type,
                              d.content_hash AS document_hash, d.created_at, c.id AS chunk_id,
                              c.ordinal, c.start_offset, c.end_offset, c.content_hash AS chunk_hash,
                              c.content AS excerpt
                       FROM document_chunks c JOIN documents d ON d.id = c.document_id"""
-            params: list[object] = []
-            if workspace_id is not None:
-                sql += " WHERE d.workspace_id = ? AND c.workspace_id = ?"
-                params.extend((workspace_id, workspace_id))
+            if clauses:
+                sql += " WHERE " + " AND ".join(clauses)
             sql += " ORDER BY d.created_at DESC, c.ordinal ASC"
-            rows = connection.execute(sql, params)
-            for row in rows:
+            for row in connection.execute(sql, params):
                 item = dict(row)
-                normalized_excerpt = item["excerpt"].casefold()
-                if all(term in normalized_excerpt for term in terms):
+                if all(term in item["excerpt"].casefold() for term in terms):
                     item.pop("created_at")
                     results.append(item)
                     if len(results) == limit:
