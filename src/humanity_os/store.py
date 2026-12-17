@@ -487,7 +487,6 @@ class KnowledgeStore:
         self, record_id: str, *, workspace_id: str | None = OWNER_WORKSPACE_ID,
         principal_id: str | None = None,
     ) -> KnowledgeRecord | None:
-
         if workspace_id is None:
             raise ValueError("get requires an explicit workspace scope")
         with self._connect() as connection:
@@ -515,7 +514,6 @@ class KnowledgeStore:
         *, workspace_id: str | None = OWNER_WORKSPACE_ID,
         principal_id: str | None = None,
     ) -> list[KnowledgeRecord]:
-
         if workspace_id is None:
             raise ValueError("list requires an explicit workspace scope")
         sql = "SELECT payload FROM knowledge"
@@ -646,7 +644,6 @@ class KnowledgeStore:
         workspace_id: str | None = OWNER_WORKSPACE_ID,
         principal_id: str | None = None,
     ) -> list[KnowledgeRevision]:
-
         if workspace_id is None:
             raise ValueError("list_revisions requires an explicit workspace scope")
         if not 1 <= limit <= 100:
@@ -785,7 +782,6 @@ class KnowledgeStore:
     def get_conflict(
         self, conflict_id: str, *, workspace_id: str | None = OWNER_WORKSPACE_ID
     ) -> KnowledgeConflict | None:
-
         if workspace_id is None:
             raise ValueError("get_conflict requires an explicit workspace scope")
         sql = "SELECT payload FROM knowledge_conflicts WHERE id = ?"
@@ -801,7 +797,6 @@ class KnowledgeStore:
         self, status: str | None = None, limit: int = 50, *,
         workspace_id: str | None = OWNER_WORKSPACE_ID,
     ) -> list[KnowledgeConflict]:
-
         if workspace_id is None:
             raise ValueError("list_conflicts requires an explicit workspace scope")
         if not 1 <= limit <= 100:
@@ -874,7 +869,6 @@ class KnowledgeStore:
     def get_decision(
         self, decision_id: str, *, workspace_id: str | None = OWNER_WORKSPACE_ID
     ) -> DecisionRecord | None:
-
         if workspace_id is None:
             raise ValueError("get_decision requires an explicit workspace scope")
         sql = "SELECT payload FROM decisions WHERE id = ?"
@@ -889,7 +883,6 @@ class KnowledgeStore:
     def list_decisions(
         self, limit: int = 50, *, workspace_id: str | None = OWNER_WORKSPACE_ID
     ) -> list[DecisionRecord]:
-
         if workspace_id is None:
             raise ValueError("list_decisions requires an explicit workspace scope")
         if not 1 <= limit <= 100:
