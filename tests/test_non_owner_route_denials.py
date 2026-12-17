@@ -70,7 +70,6 @@ def test_every_registered_non_owner_mutation_route_is_denied_without_side_effect
         )
 
 
-
 def test_every_registered_non_owner_read_route_is_denied_without_side_effects(
     tmp_path,
 ):
@@ -94,7 +93,7 @@ def test_every_registered_non_owner_read_route_is_denied_without_side_effects(
     assert len(reads) >= 20, "Read-route inventory unexpectedly shrank; review this test."
 
     for route_path in reads:
-        request_path = re.sub(r"\\{[^}]+\\}", "non-owner-probe", route_path)
+        request_path = re.sub(r"\{[^}]+\}", "non-owner-probe", route_path)
         before = _database_dump(database)
         response = client.get(request_path)
         assert response.status_code == 403, (
