@@ -954,7 +954,6 @@ def test_agent_history_reads_require_matching_run_and_event_authorship(tmp_path)
 def test_agent_history_hides_personal_private_runs_from_other_workspace_members(tmp_path):
     app, _ = _client(tmp_path)
     store = app.state.agent_runtime.store
-    database = tmp_path / "workspace.sqlite3"
     author_id = "principal:agent-history-author"
     run_id = store.start_run(
         "researcher", "documents.search", "d" * 64, principal_id=author_id
