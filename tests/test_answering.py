@@ -43,7 +43,15 @@ def _client(tmp_path, provider=None, authenticated=False):
         allow_unauthenticated_local=not authenticated,
         model_provider=provider,
     )
-    return TestClient(app, client=("127.0.0.1", 50000))
+    client = TestClient(app, client=("127.0.0.1", 50000))
+    if not authenticated:
+        from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID
+        token, csrf = app.state.auth_store.create_session(OWNER_PRINCIPAL_ID)
+        client.cookies.set("humanity_session", token)
+        client.headers.update({
+            "X-CSRF-Token": csrf, "X-Humanity-Workspace": OWNER_WORKSPACE_ID,
+        })
+    return client
 
 
 def _add_source(client):
