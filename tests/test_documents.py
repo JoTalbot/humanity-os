@@ -800,3 +800,73 @@ def test_binary_document_create_rejects_invalid_workspace_without_partial_rows(
         assert connection.execute("SELECT COUNT(*) FROM documents").fetchone()[0] == 0
         assert connection.execute("SELECT COUNT(*) FROM document_chunks").fetchone()[0] == 0
         assert connection.execute("SELECT COUNT(*) FROM document_sources").fetchone()[0] == 0
+
+
+@pytest.mark.parametrize("workspace_id", ["workspace:does-not-exist"])
+def test_text_document_create_rejects_unknown_workspace_in_initialized_registry(
+    tmp_path, workspace_id
+):
+    import sqlite3
+
+    from humanity_os.app import create_app
+    from humanity_os.documents import DocumentStore
+
+    database = tmp_path / "registered-invalid-text-workspace.sqlite3"
+    create_app(str(database), allow_unauthenticated_local=True)
+    store = DocumentStore(database)
+
+    with pytest.raises(ValueError, match="Unknown workspace_id"):
+        store.create(
+            "unknown-workspace.txt",
+            "This content must not be persisted.",
+            workspace_id=workspace_id,
+        )
+
+    with sqlite3.connect(database) as connection:
+        assert connection.execute("SELECT COUNT(*) FROM documents").fetchone()[0] == 0
+        assert connection.execute("SELECT COUNT(*) FROM document_chunks").fetchone()[0] == 0
+
+
+def test_binary_document_create_rejects_unknown_workspace_in_initialized_registry(
+    tmp_path, monkeypatch
+):
+    import sqlite3
+
+    from humanity_os import documents
+    from humanity_os.app import create_app
+    from humanity_os.document_parsers import PARSER_VERSION, ParsedDocument
+    from humanity_os.documents import DocumentStore
+
+    database = tmp_path / "registered-invalid-binary-workspace.sqlite3"
+    create_app(str(database), allow_unauthenticated_local=True)
+    store = DocumentStore(database)
+    parser_calls = []
+
+    def fake_parser(filename, data, *, ocr_enabled=False):
+        parser_calls.append(filename)
+        return ParsedDocument(
+            filename=filename,
+            media_type="application/pdf",
+            text="Parsed content must not be persisted.",
+            source_sha256=hashlib.sha256(data).hexdigest(),
+            parser="pypdf",
+            parser_version=PARSER_VERSION,
+            page_count=1,
+            source_locators=[],
+        )
+
+    monkeypatch.setattr(documents, "parse_document_isolated", fake_parser)
+
+    with pytest.raises(ValueError, match="Unknown workspace_id"):
+        store.create_binary(
+            "unknown-workspace.pdf",
+            b"%PDF-1.7 registry validation test",
+            "application/pdf",
+            workspace_id="workspace:does-not-exist",
+        )
+
+    assert parser_calls == []
+    with sqlite3.connect(database) as connection:
+        assert connection.execute("SELECT COUNT(*) FROM documents").fetchone()[0] == 0
+        assert connection.execute("SELECT COUNT(*) FROM document_chunks").fetchone()[0] == 0
+        assert connection.execute("SELECT COUNT(*) FROM document_sources").fetchone()[0] == 0
