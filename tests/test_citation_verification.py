@@ -172,14 +172,22 @@ def test_citation_validation_api_is_authenticated_and_provenance_only(tmp_path):
     assert strict.post("/v1/answers/validate", json={"answer": "x"}).status_code == 401
 
     database = tmp_path / "local.sqlite3"
-    client = TestClient(
-        create_app(str(database), allow_unauthenticated_local=True),
-        client=("127.0.0.1", 50000),
-    )
+    app = create_app(str(database), allow_unauthenticated_local=True)
+    client = TestClient(app, client=("127.0.0.1", 50000))
     client.post(
         "/v1/documents",
         json={"filename": "source.txt", "content": "Local source is traceable."},
     )
+    anonymous = TestClient(app, client=("127.0.0.1", 50001))
+    assert anonymous.post(
+        "/v1/answers/context", json={"query": "source traceable"}
+    ).status_code == 404
+    from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID
+    token, csrf = app.state.auth_store.create_session(OWNER_PRINCIPAL_ID)
+    client.cookies.set("humanity_session", token)
+    client.headers.update({
+        "X-CSRF-Token": csrf, "X-Humanity-Workspace": OWNER_WORKSPACE_ID,
+    })
     context = client.post(
         "/v1/answers/context", json={"query": "source traceable"}
     ).json()
@@ -242,6 +250,14 @@ def test_answer_context_and_citation_validation_enforce_private_authorship(tmp_p
         workspace_id=OWNER_WORKSPACE_ID,
         actor_id=private_author,
     )
+    assert client.post(
+        "/v1/answers/context", json={"query": "indigo private context material"}
+    ).status_code == 404
+    token, csrf = app.state.auth_store.create_session(OWNER_PRINCIPAL_ID)
+    client.cookies.set("humanity_session", token)
+    client.headers.update({
+        "X-CSRF-Token": csrf, "X-Humanity-Workspace": OWNER_WORKSPACE_ID,
+    })
     owner_context = client.post(
         "/v1/answers/context", json={"query": "indigo private context material"}
     )
