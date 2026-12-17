@@ -986,3 +986,83 @@ def test_workspace_export_filters_private_document_memory_and_agent_resource_tre
     assert not any(
         row["knowledge_id"] == private_record.id for row in exported["evidence_assessments"]
     )
+
+
+
+def test_workspace_export_never_includes_records_from_another_workspace(tmp_path):
+    database = tmp_path / "cross-workspace-export.sqlite3"
+    create_app(str(database), allow_unauthenticated_local=True)
+    foreign_principal = "principal:foreign-workspace-owner"
+    foreign_workspace = "workspace:foreign"
+    timestamp = "2026-12-17T00:00:00+00:00"
+
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO principals(id, kind, display_name, status, created_at)
+               VALUES (?, 'human', 'Foreign workspace owner', 'active', ?)""",
+            (foreign_principal, timestamp),
+        )
+        connection.execute(
+            """INSERT INTO workspaces(
+                   id, slug, name, kind, privacy_mode, created_by_principal_id, created_at
+               ) VALUES (?, 'foreign', 'Foreign workspace', 'shared', 'workspace', ?, ?)""",
+            (foreign_workspace, foreign_principal, timestamp),
+        )
+        connection.execute(
+            """INSERT INTO workspace_memberships(
+                   id, workspace_id, principal_id, role, status, created_at
+               ) VALUES (?, ?, ?, 'owner', 'active', ?)""",
+            (
+                "membership:foreign-workspace-owner",
+                foreign_workspace,
+                foreign_principal,
+                timestamp,
+            ),
+        )
+
+    store = KnowledgeStore(database)
+    owner_record = KnowledgeRecord(
+        kind="observation",
+        title="Owner workspace record",
+        content="Must stay in the owner workspace export",
+        visibility="shared",
+    )
+    foreign_record = KnowledgeRecord(
+        kind="observation",
+        title="Foreign workspace record",
+        content="Must never cross into the owner workspace export",
+        visibility="shared",
+    )
+    store.create(
+        owner_record,
+        workspace_id=OWNER_WORKSPACE_ID,
+        actor_id=OWNER_PRINCIPAL_ID,
+    )
+    store.create(
+        foreign_record,
+        workspace_id=foreign_workspace,
+        actor_id=foreign_principal,
+    )
+
+    owner_export = store.export_workspace(
+        OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID
+    )["tables"]
+    foreign_export = store.export_workspace(
+        foreign_workspace, principal_id=foreign_principal
+    )["tables"]
+
+    owner_export_ids = {row["id"] for row in owner_export["knowledge"]}
+    foreign_export_ids = {row["id"] for row in foreign_export["knowledge"]}
+    assert owner_record.id in owner_export_ids
+    assert foreign_record.id not in owner_export_ids
+    assert foreign_record.id in foreign_export_ids
+    assert owner_record.id not in foreign_export_ids
+
+    owner_revision_ids = {
+        row["record_id"] for row in owner_export["knowledge_revisions"]
+    }
+    foreign_revision_ids = {
+        row["record_id"] for row in foreign_export["knowledge_revisions"]
+    }
+    assert foreign_record.id not in owner_revision_ids
+    assert owner_record.id not in foreign_revision_ids
