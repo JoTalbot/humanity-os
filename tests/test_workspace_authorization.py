@@ -553,45 +553,45 @@ def test_document_reads_search_context_and_source_verification_are_workspace_sco
     local = store.create(
         "local.md",
         "Local orchid evidence belongs only to the local workspace.",
-        workspace_id=OWNER_WORKSPACE_ID,
+        workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID,
         actor_id=OWNER_PRINCIPAL_ID,
     )
     isolated = store.create(
         "isolated.md",
         "Isolated telescope evidence belongs only to another workspace.",
-        workspace_id="workspace:isolated",
+        workspace_id="workspace:isolated", principal_id=OWNER_PRINCIPAL_ID,
         actor_id=OWNER_PRINCIPAL_ID,
     )
 
-    assert [item["id"] for item in store.list(workspace_id=OWNER_WORKSPACE_ID)] == [
+    assert [item["id"] for item in store.list(workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID)] == [
         local["id"]
     ]
-    assert [item["id"] for item in store.list(workspace_id="workspace:isolated")] == [
+    assert [item["id"] for item in store.list(workspace_id="workspace:isolated", principal_id=OWNER_PRINCIPAL_ID)] == [
         isolated["id"]
     ]
-    assert store.get(isolated["id"], workspace_id=OWNER_WORKSPACE_ID) is None
-    assert store.get(local["id"], workspace_id="workspace:isolated") is None
+    assert store.get(isolated["id"], workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID) is None
+    assert store.get(local["id"], workspace_id="workspace:isolated", principal_id=OWNER_PRINCIPAL_ID) is None
     assert store.search(
-        "orchid evidence", workspace_id=OWNER_WORKSPACE_ID
+        "orchid evidence", workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID
     )[0]["document_id"] == local["id"]
     assert store.search(
-        "telescope evidence", workspace_id=OWNER_WORKSPACE_ID
+        "telescope evidence", workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID
     ) == []
     assert store.prepare_context(
-        "telescope evidence", workspace_id=OWNER_WORKSPACE_ID
+        "telescope evidence", workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID
     )["passages"] == []
 
     local_source = store.get_source_chunk(
-        local["id"], local["chunks"][0]["id"], workspace_id=OWNER_WORKSPACE_ID
+        local["id"], local["chunks"][0]["id"], workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID
     )
     assert local_source is not None
-    assert store.verify_source(local_source, workspace_id=OWNER_WORKSPACE_ID)
+    assert store.verify_source(local_source, workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID)
     assert store.get_source_chunk(
-        isolated["id"], isolated["chunks"][0]["id"], workspace_id=OWNER_WORKSPACE_ID
+        isolated["id"], isolated["chunks"][0]["id"], workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID
     ) is None
-    assert not store.verify_source(local_source, workspace_id="workspace:isolated")
-    assert store.delete(isolated["id"], workspace_id=OWNER_WORKSPACE_ID) is False
-    assert store.get(isolated["id"], workspace_id="workspace:isolated") is not None
+    assert not store.verify_source(local_source, workspace_id="workspace:isolated", principal_id=OWNER_PRINCIPAL_ID)
+    assert store.delete(isolated["id"], workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID) is False
+    assert store.get(isolated["id"], workspace_id="workspace:isolated", principal_id=OWNER_PRINCIPAL_ID) is not None
 
 
 def test_memory_proposals_items_and_events_are_workspace_scoped(tmp_path):
