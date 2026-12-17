@@ -482,9 +482,11 @@ class KnowledgeStore:
         return record
 
     def get(
-        self, record_id: str, *, workspace_id: str | None = None,
+        self, record_id: str, *, workspace_id: str | None = OWNER_WORKSPACE_ID,
         principal_id: str | None = None,
     ) -> KnowledgeRecord | None:
+        if workspace_id is None:
+            return None
         with self._connect() as connection:
             clauses = ["id = ?"]
             params: list[object] = [record_id]
@@ -507,9 +509,11 @@ class KnowledgeStore:
 
     def list(
         self, limit: int = 50, cursor: str | None = None, query: str | None = None,
-        *, workspace_id: str | None = None,
+        *, workspace_id: str | None = OWNER_WORKSPACE_ID,
         principal_id: str | None = None,
     ) -> list[KnowledgeRecord]:
+        if workspace_id is None:
+            return []
         sql = "SELECT payload FROM knowledge"
         clauses: list[str] = []
         params: list[object] = []

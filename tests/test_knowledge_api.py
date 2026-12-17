@@ -759,3 +759,33 @@ def test_knowledge_revision_history_is_readable_after_update(tmp_path):
     assert history.status_code == 200
     assert [entry["revision"] for entry in history.json()] == [2, 1]
     assert history.json()[1]["snapshot"]["content"] == "Original text"
+
+
+def test_knowledge_store_reads_fail_closed_without_workspace_scope(tmp_path, monkeypatch):
+    database = tmp_path / "knowledge-read-scope.sqlite3"
+    client = TestClient(create_app(str(database)))
+    created = client.post(
+        "/v1/knowledge",
+        json={
+            "kind": "observation",
+            "title": "Scoped knowledge",
+            "content": "This record belongs to the owner workspace.",
+            "sources": [],
+            "evidence": [],
+        },
+    )
+    assert created.status_code == 201, created.text
+    record_id = created.json()["id"]
+
+    store = KnowledgeStore(database)
+    assert store.get(record_id).id == record_id
+    assert [item.id for item in store.list()] == [record_id]
+    assert store.get(record_id, workspace_id="workspace:local-owner").id == record_id
+    assert [item.id for item in store.list(workspace_id="workspace:local-owner")] == [record_id]
+
+    def unexpected_database_access():
+        raise AssertionError("Unscoped Knowledge reads must not open SQLite")
+
+    monkeypatch.setattr(store, "_connect", unexpected_database_access)
+    assert store.get(record_id, workspace_id=None) is None
+    assert store.list(workspace_id=None) == []
