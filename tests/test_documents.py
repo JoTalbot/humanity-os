@@ -22,6 +22,10 @@ def use_in_process_parser_for_document_store_contract_tests(monkeypatch):
     """
     from humanity_os import document_parsers, documents
 
+    # Direct DocumentStore tests still need the coordinated identity/authorship
+    # migrations that the full application applies after initializing all stores.
+    create_app(str(tmp_path / "workspace.sqlite3"))
+
     monkeypatch.setattr(
         documents, "parse_document_isolated",
         lambda filename, data, *, ocr_enabled=False: document_parsers.parse_document(filename, data),
