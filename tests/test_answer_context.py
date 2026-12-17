@@ -178,3 +178,42 @@ def test_answer_context_api_is_authenticated_and_does_not_call_model_gateway(tmp
         "/v1/answers/context",
         json={"query": "source evidence", "unknown": True},
     ).status_code == 422
+
+
+def test_answer_context_hides_another_principals_personal_private_document(tmp_path):
+    from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID
+
+    database = tmp_path / "private-answer-context.sqlite3"
+    create_app(str(database))
+    store = DocumentStore(database)
+    private_author = "principal:answer-context-private-author"
+    document = store.create(
+        "private-evidence.txt",
+        "Needle evidence belongs only to its author.",
+        workspace_id=OWNER_WORKSPACE_ID,
+        actor_id=private_author,
+    )
+    builder = AnswerContextBuilder(store)
+    request = AnswerContextRequest(query="needle evidence")
+
+    # Workspace ownership must not grant implicit access to a member's
+    # personal-private source material in generated answer context.
+    owner_context = builder.build(
+        request,
+        workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=OWNER_PRINCIPAL_ID,
+    )
+    assert owner_context.sources == []
+    assert owner_context.manifest_sha256 == hashlib.sha256(b"[]").hexdigest()
+
+    author_context = builder.build(
+        request,
+        workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=private_author,
+    )
+    assert [source.document_id for source in author_context.sources] == [
+        document["id"]
+    ]
+    assert author_context.sources[0].excerpt == (
+        "Needle evidence belongs only to its author."
+    )
