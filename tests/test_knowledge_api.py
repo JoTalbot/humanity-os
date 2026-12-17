@@ -22,6 +22,17 @@ class TestClient(_TestClient):
         super().__init__(app, **kwargs)
 
 
+def _owner_client(app):
+    client = TestClient(app)
+    token, csrf = app.state.auth_store.create_session(OWNER_PRINCIPAL_ID)
+    client.cookies.set("humanity_session", token)
+    client.headers.update({
+        "X-CSRF-Token": csrf,
+        "X-Humanity-Workspace": OWNER_WORKSPACE_ID,
+    })
+    return client
+
+
 def test_create_read_update_list_and_delete_knowledge(tmp_path):
     client = TestClient(create_app(str(tmp_path / "test.sqlite3")))
     payload = {"kind": "observation", "title": "First note", "content": "A user-owned knowledge record."}
@@ -454,7 +465,7 @@ def test_knowledge_provenance_rejects_invalid_hash_and_duplicate_source_ids(tmp_
 
 
 def test_conflict_registry_requires_two_records_and_human_decision(tmp_path):
-    client = TestClient(create_app(str(tmp_path / "conflicts.sqlite3")))
+    client = _owner_client(create_app(str(tmp_path / "conflicts.sqlite3")))
     records = []
     for title in ("Claim A", "Claim B"):
         response = client.post(
@@ -513,7 +524,7 @@ def test_conflict_registry_requires_two_records_and_human_decision(tmp_path):
 
 
 def test_conflict_decision_requires_a_resolution_note(tmp_path):
-    client = TestClient(create_app(str(tmp_path / "conflicts.sqlite3")))
+    client = _owner_client(create_app(str(tmp_path / "conflicts.sqlite3")))
     first = client.post("/v1/knowledge", json={
         "kind": "claim", "title": "One", "content": "One"
     }).json()["id"]
@@ -533,7 +544,7 @@ def test_conflict_decision_requires_a_resolution_note(tmp_path):
 def test_conflicts_survive_backup_and_restore_verification(tmp_path):
     database = tmp_path / "active.sqlite3"
     backup = tmp_path / "snapshot.sqlite3"
-    client = TestClient(create_app(str(database)))
+    client = _owner_client(create_app(str(database)))
     first = client.post("/v1/knowledge", json={
         "kind": "claim", "title": "First", "content": "First claim"
     }).json()["id"]
@@ -550,7 +561,7 @@ def test_conflicts_survive_backup_and_restore_verification(tmp_path):
 
 
 def test_knowledge_record_with_conflict_cannot_be_deleted_silently(tmp_path):
-    client = TestClient(create_app(str(tmp_path / "conflicts.sqlite3")))
+    client = _owner_client(create_app(str(tmp_path / "conflicts.sqlite3")))
     first = client.post("/v1/knowledge", json={
         "kind": "claim", "title": "Protected A", "content": "Claim A"
     }).json()["id"]
@@ -713,7 +724,7 @@ def test_deleted_knowledge_keeps_its_revision_audit_trail(tmp_path):
 
 
 def test_decision_ledger_records_alternatives_rationale_and_actor(tmp_path):
-    client = TestClient(create_app(str(tmp_path / "decisions.sqlite3")))
+    client = _owner_client(create_app(str(tmp_path / "decisions.sqlite3")))
     payload = {
         "title": "Choose knowledge storage",
         "question": "Which storage model should the first node use?",
@@ -729,7 +740,7 @@ def test_decision_ledger_records_alternatives_rationale_and_actor(tmp_path):
     assert decision["selected_option"] == "SQLite"
     assert decision["alternatives"] == payload["alternatives"]
     assert decision["rationale"] == payload["rationale"]
-    assert decision["actor"] == "system"
+    assert decision["actor"] == "owner"
     assert decision["action"] == "made"
     fetched = client.get(f"/v1/decisions/{decision['id']}")
     assert fetched.status_code == 200
@@ -738,7 +749,7 @@ def test_decision_ledger_records_alternatives_rationale_and_actor(tmp_path):
 
 
 def test_decision_requires_selected_option_from_unique_alternatives(tmp_path):
-    client = TestClient(create_app(str(tmp_path / "decisions.sqlite3")))
+    client = _owner_client(create_app(str(tmp_path / "decisions.sqlite3")))
     payload = {
         "title": "Invalid decision",
         "question": "Which option?",
@@ -751,7 +762,7 @@ def test_decision_requires_selected_option_from_unique_alternatives(tmp_path):
 
 
 def test_decision_related_knowledge_must_exist(tmp_path):
-    client = TestClient(create_app(str(tmp_path / "decisions.sqlite3")))
+    client = _owner_client(create_app(str(tmp_path / "decisions.sqlite3")))
     response = client.post("/v1/decisions", json={
         "title": "Grounded decision",
         "question": "Which claim applies?",
@@ -767,7 +778,7 @@ def test_decision_related_knowledge_must_exist(tmp_path):
 def test_decision_ledger_is_append_only_and_included_in_backup(tmp_path):
     database = tmp_path / "decisions.sqlite3"
     backup = tmp_path / "decisions-backup.sqlite3"
-    client = TestClient(create_app(str(database)))
+    client = _owner_client(create_app(str(database)))
     created = client.post("/v1/decisions", json={
         "title": "Immutable decision",
         "question": "Should history be preserved?",
@@ -805,3 +816,51 @@ def test_knowledge_revision_history_is_readable_after_update(tmp_path):
     assert history.status_code == 200
     assert [entry["revision"] for entry in history.json()] == [2, 1]
     assert history.json()[1]["snapshot"]["content"] == "Original text"
+
+
+def test_decision_and_conflict_api_require_explicit_authenticated_scope(tmp_path):
+    app = create_app(str(tmp_path / "decision-conflict-api-scope.sqlite3"))
+    owner = _owner_client(app)
+    first = owner.post("/v1/knowledge", json={
+        "kind": "claim", "title": "Scoped claim A", "content": "Claim A",
+    }).json()
+    second = owner.post("/v1/knowledge", json={
+        "kind": "claim", "title": "Scoped claim B", "content": "Claim B",
+    }).json()
+    decision_payload = {
+        "title": "Scoped decision", "question": "Which claim is preferred?",
+        "context": "An authenticated owner made this decision.",
+        "alternatives": ["A", "B"], "selected_option": "A",
+        "rationale": "A is supported by the reviewed evidence.",
+    }
+    decision = owner.post("/v1/decisions", json=decision_payload)
+    assert decision.status_code == 201
+    conflict = owner.post("/v1/conflicts", json={
+        "record_a_id": first["id"], "record_b_id": second["id"],
+        "reason": "The claims require human review.",
+    })
+    assert conflict.status_code == 201
+
+    anonymous = _TestClient(app, client=("127.0.0.1", 50001))
+    requests = [
+        ("GET", "/v1/decisions", None),
+        ("GET", f"/v1/decisions/{decision.json()['id']}", None),
+        ("POST", "/v1/decisions", decision_payload),
+        ("GET", "/v1/conflicts", None),
+        ("POST", "/v1/conflicts", {
+            "record_a_id": first["id"], "record_b_id": second["id"],
+            "reason": "Anonymous conflict creation must be denied.",
+        }),
+        ("POST", f"/v1/conflicts/{conflict.json()['id']}/decision", {
+            "status": "resolved", "resolution_note": "Anonymous decision must be denied.",
+        }),
+    ]
+    for method, path, payload in requests:
+        response = anonymous.request(method, path, json=payload)
+        assert response.status_code == 404, (method, path, response.text)
+        assert response.json()["detail"] == "Request context not found"
+
+    assert len(owner.get("/v1/decisions").json()) == 1
+    pending = owner.get("/v1/conflicts?status=pending_review").json()["items"]
+    assert len(pending) == 1
+    assert pending[0]["id"] == conflict.json()["id"]
