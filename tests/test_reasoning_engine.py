@@ -700,3 +700,99 @@ def test_reasoning_omits_incoming_directed_relations_without_their_source_claim(
         and edge["target_claim_id"] in included_claim_ids
         for edge in body["relations"]
     )
+
+
+
+def test_reasoning_run_personal_private_authorship_is_not_visible_to_workspace_admin(tmp_path):
+    from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID
+
+    database = tmp_path / "reasoning-private-run.sqlite3"
+    application = create_app(str(database))
+    client = TestClient(application)
+    record = _record(client, "Private reasoning source")
+    claim = _claim(client, record, "A private proposition")
+
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            "UPDATE knowledge SET visibility = 'private' WHERE id = ?",
+            (record["id"],),
+        )
+        connection.execute(
+            """UPDATE resource_authorship
+               SET visibility = 'personal_private'
+               WHERE resource_type = 'knowledge' AND resource_id = ?""",
+            (record["id"],),
+        )
+
+    response = client.post("/v1/reasoning/runs", json={
+        "query": "Explain the private proposition",
+        "root_claim_id": claim["id"],
+    })
+    assert response.status_code == 201
+    run_id = response.json()["id"]
+
+    with sqlite3.connect(database) as connection:
+        authorship = connection.execute(
+            """SELECT visibility, actor_kind, actor_id
+               FROM resource_authorship
+               WHERE resource_type = 'reasoning_runs' AND resource_id = ?""",
+            (run_id,),
+        ).fetchone()
+        assert authorship == ("personal_private", "human", OWNER_PRINCIPAL_ID)
+        connection.execute(
+            """INSERT INTO principals(id, kind, display_name, status, created_at)
+               VALUES ('principal:reasoning-admin', 'human', 'Workspace admin', 'active', ?)""",
+            ("2026-12-17T00:00:00+00:00",),
+        )
+        connection.execute(
+            """INSERT INTO workspace_memberships(
+                   id, workspace_id, principal_id, role, status, created_at
+               ) VALUES (
+                   'membership:reasoning-admin', ?, 'principal:reasoning-admin',
+                   'admin', 'active', '2026-12-17T00:00:00+00:00'
+               )""",
+            (OWNER_WORKSPACE_ID,),
+        )
+
+    engine = application.state.reasoning_engine
+    assert engine.get(run_id, workspace_id=OWNER_WORKSPACE_ID,
+                      principal_id=OWNER_PRINCIPAL_ID) is not None
+    assert engine.get(run_id, workspace_id=OWNER_WORKSPACE_ID,
+                      principal_id="principal:reasoning-admin") is None
+
+    # Missing authorship metadata must not turn a private run into a readable run.
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            "DELETE FROM resource_authorship WHERE resource_type = 'reasoning_runs' AND resource_id = ?",
+            (run_id,),
+        )
+    assert engine.get(run_id, workspace_id=OWNER_WORKSPACE_ID,
+                      principal_id=OWNER_PRINCIPAL_ID) is None
+
+
+def test_reasoning_run_write_rolls_back_when_authorship_registration_fails(tmp_path, monkeypatch):
+    database = tmp_path / "reasoning-authorship-write-failure.sqlite3"
+    application = create_app(str(database))
+    client = TestClient(application)
+    record = _record(client, "Reasoning authorship write failure")
+    claim = _claim(client, record, "A proposition")
+    engine = application.state.reasoning_engine
+
+    with sqlite3.connect(database) as connection:
+        before = connection.execute("SELECT COUNT(*) FROM reasoning_runs").fetchone()[0]
+
+    monkeypatch.setattr(
+        "humanity_os.reasoning.record_resource_authorship",
+        lambda *args, **kwargs: False,
+    )
+    from humanity_os.reasoning import ReasoningQuery
+
+    with pytest.raises(RuntimeError, match="Reasoning run authorship registry is required"):
+        engine.run(
+            ReasoningQuery(query="Explain the proposition", root_claim_id=claim["id"]),
+            actor="owner",
+        )
+
+    with sqlite3.connect(database) as connection:
+        after = connection.execute("SELECT COUNT(*) FROM reasoning_runs").fetchone()[0]
+    assert after == before
