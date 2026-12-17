@@ -240,11 +240,12 @@ class AgentRuntimeStore:
                 workspace_id,
             ),
         )
-        record_resource_authorship(
+        if not record_resource_authorship(
             connection, resource_type="agent_events", resource_id=event_id,
             workspace_id=workspace_id, actor_kind=actor_kind, actor_id=actor_id,
             created_at=occurred_at,
-        )
+        ):
+            raise RuntimeError("Agent event authorship registry is required for writes")
 
     def start_run(
         self,
@@ -290,13 +291,14 @@ class AgentRuntimeStore:
                 actor_kind="human" if principal_id is not None else "system",
                 actor_id=principal_id,
             )
-            record_resource_authorship(
+            if not record_resource_authorship(
                 connection, resource_type="agent_runs", resource_id=run_id,
                 workspace_id=workspace_id,
                 actor_kind="human" if principal_id is not None else "system",
                 actor_id=principal_id,
                 created_at=started_at,
-            )
+            ):
+                raise RuntimeError("Agent run authorship registry is required for writes")
         return run_id
 
     def renew_run_lease(
