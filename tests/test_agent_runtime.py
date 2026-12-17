@@ -901,3 +901,13 @@ def test_start_run_recovers_expired_runs_only_in_selected_workspace(tmp_path):
 
     assert statuses[owner_run] == "failed"
     assert statuses[member_run] == "running"
+
+
+def test_agent_recovery_explicit_null_scope_is_a_noop(tmp_path, monkeypatch):
+    store = AgentRuntimeStore(tmp_path / "agent-recovery-null-scope.sqlite3")
+
+    def unexpected_database_access():
+        raise AssertionError("explicit null workspace scope must not access SQLite")
+
+    monkeypatch.setattr(store, "_connect", unexpected_database_access)
+    assert store.recover_expired_runs(workspace_id=None) == 0
