@@ -880,7 +880,6 @@ def test_memory_reads_default_to_owner_workspace_and_reject_explicit_null(
         store.list_events(workspace_id=None)
 
 
-
 def test_document_store_reads_default_to_owner_workspace_and_reject_null(
     tmp_path, monkeypatch
 ):
