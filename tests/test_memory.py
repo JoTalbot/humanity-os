@@ -449,7 +449,7 @@ def test_memory_pagination_rejects_invalid_cursor(tmp_path):
     assert client.get("/v1/memory/proposals", params={"cursor": "invalid"}).status_code == 400
     assert client.get("/v1/memories", params={"cursor": "invalid"}).status_code == 400
 
-def test_memory_nested_api_routes_reject_known_foreign_workspace_parent_ids(tmp_path):
+def test_memory_nested_api_routes_reject_foreign_parents_with_authenticated_workspace_scope(tmp_path):
     database = tmp_path / "memory-nested-api-foreign-parent.sqlite3"
     app = create_app(str(database))
     foreign_workspace = "workspace:memory-nested-api-foreign"
