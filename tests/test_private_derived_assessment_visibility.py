@@ -3,12 +3,12 @@ from humanity_os.claim_assessments import ClaimAssessmentStore
 from humanity_os.claim_graph import ClaimGraphStore
 from humanity_os.evidence import EvidenceAssessmentStore
 from humanity_os.models import ClaimAssessment, ClaimNode, EvidenceAssessment, KnowledgeRecord
-from humanity_os.schema import OWNER_WORKSPACE_ID
+from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID
 
 
 def test_private_source_assessments_are_visible_only_to_the_source_author(tmp_path):
     app = create_app(str(tmp_path / "private-derived-assessments.sqlite3"))
-    author_id = "principal:private-source-author"
+    author_id = OWNER_PRINCIPAL_ID
     other_id = "principal:other-reader"
     knowledge = KnowledgeRecord(
         kind="observation",
