@@ -1085,3 +1085,51 @@ def test_csrf_validation_requires_unexpired_session_and_active_principal(tmp_pat
         )
     assert not store.resolve_session_principal(expired_token)
     assert not store.validate_csrf(expired_token, expired_csrf)
+
+
+def test_revoked_membership_invalidates_workspace_access_for_existing_session(tmp_path):
+    database = tmp_path / "revoked-membership-session.sqlite3"
+    app = create_app(str(database))
+    principal_id = "principal:membership-revoked"
+    _add_member(database, principal_id, "editor")
+    store = app.state.auth_store
+    authorizer = WorkspaceAuthorizer(database)
+    token, _ = store.create_session(principal_id)
+
+    assert store.validate_session(token)
+    assert authorizer.resolve_workspace(principal_id, OWNER_WORKSPACE_ID).role == "editor"
+
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO workspaces(
+                   id, slug, name, kind, privacy_mode, created_by_principal_id, created_at
+               ) VALUES (
+                   'workspace:replacement', 'replacement', 'Replacement',
+                   'personal', 'private', ?, '2026-12-17T00:00:00+00:00'
+               )""",
+            (OWNER_PRINCIPAL_ID,),
+        )
+        connection.execute(
+            """INSERT INTO workspace_memberships(
+                   id, workspace_id, principal_id, role, status, created_at
+               ) VALUES (
+                   'membership:replacement', 'workspace:replacement', ?,
+                   'viewer', 'active', '2026-12-17T00:00:00+00:00'
+               )""",
+            (principal_id,),
+        )
+        connection.execute(
+            """UPDATE workspace_memberships SET status = 'revoked'
+               WHERE workspace_id = ? AND principal_id = ?""",
+            (OWNER_WORKSPACE_ID, principal_id),
+        )
+
+    # Authentication remains valid, but authorization is recalculated per workspace.
+    assert store.validate_session(token)
+    with pytest.raises(WorkspaceAccessDenied, match="No active membership"):
+        authorizer.resolve_workspace(principal_id, OWNER_WORKSPACE_ID)
+
+    replacement = authorizer.resolve_workspace(principal_id, "workspace:replacement")
+    assert replacement.workspace_id == "workspace:replacement"
+    assert replacement.role == "viewer"
+    assert authorizer.resolve_workspace(principal_id).workspace_id == "workspace:replacement"
