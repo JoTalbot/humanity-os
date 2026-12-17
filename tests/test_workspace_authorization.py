@@ -805,3 +805,66 @@ def test_knowledge_store_mutations_require_workspace_before_database_access(tmp_
         store.delete("knowledge-mutation-test", workspace_id=None)
     with pytest.raises(ValueError, match="explicit workspace scope"):
         store.decide_conflict("conflict-mutation-test", "resolved", "reviewed", workspace_id=None)
+
+
+
+def test_memory_reads_default_to_owner_workspace_and_reject_explicit_null(
+    tmp_path, monkeypatch
+):
+    database = tmp_path / "memory-read-scope.sqlite3"
+    app = create_app(str(database))
+    store = app.state.memory_store
+    _add_owner_workspace(database)
+
+    local = store.create_proposal(
+        title="Local memory",
+        content="Owner workspace only.",
+        rationale="Default read scope regression.",
+        workspace_id=OWNER_WORKSPACE_ID,
+        actor_id=OWNER_PRINCIPAL_ID,
+    )
+    isolated = store.create_proposal(
+        title="Isolated memory",
+        content="A different workspace.",
+        rationale="Cross-workspace read regression.",
+        workspace_id="workspace:isolated",
+        actor_id=OWNER_PRINCIPAL_ID,
+    )
+    local_memory = store.approve(
+        local["id"], workspace_id=OWNER_WORKSPACE_ID, actor_id=OWNER_PRINCIPAL_ID
+    )
+    isolated_memory = store.approve(
+        isolated["id"], workspace_id="workspace:isolated", actor_id=OWNER_PRINCIPAL_ID
+    )
+
+    assert store.get_proposal(local["id"])["id"] == local["id"]
+    assert store.get_proposal(isolated["id"]) is None
+    assert [item["id"] for item in store.list_proposals()] == [local["id"]]
+    assert store.get_memory(local_memory["id"])["id"] == local_memory["id"]
+    assert store.get_memory(isolated_memory["id"]) is None
+    assert [item["id"] for item in store.list_memories()] == [local_memory["id"]]
+    assert {event["workspace_id"] for event in store.list_events()} == {
+        OWNER_WORKSPACE_ID
+    }
+    assert {event["workspace_id"] for event in store.list_events(
+        proposal_id=isolated["id"], workspace_id="workspace:isolated"
+    )} == {"workspace:isolated"}
+
+    def unexpected_database_access():
+        raise AssertionError("Explicit-null memory reads must not open SQLite")
+
+    monkeypatch.setattr(store, "_connect", unexpected_database_access)
+    with pytest.raises(ValueError, match="explicit workspace scope"):
+        store.get_proposal(local["id"], workspace_id=None)
+    with pytest.raises(ValueError, match="explicit workspace scope"):
+        store.list_proposals_page(workspace_id=None)
+    with pytest.raises(ValueError, match="explicit workspace scope"):
+        store.list_proposals(workspace_id=None)
+    with pytest.raises(ValueError, match="explicit workspace scope"):
+        store.get_memory(local_memory["id"], workspace_id=None)
+    with pytest.raises(ValueError, match="explicit workspace scope"):
+        store.list_memories_page(workspace_id=None)
+    with pytest.raises(ValueError, match="explicit workspace scope"):
+        store.list_memories(workspace_id=None)
+    with pytest.raises(ValueError, match="explicit workspace scope"):
+        store.list_events(workspace_id=None)
