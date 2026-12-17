@@ -103,7 +103,7 @@ class ClaimGraphStore:
         self, claim_id: str, *, workspace_id: str | None = None,
         principal_id: str | None = None,
     ) -> ClaimNode | None:
-        if workspace_id is None:
+        if workspace_id is None or principal_id is None:
             return None
         clauses = ["c.id = ?", "EXISTS (SELECT 1 FROM knowledge parent WHERE parent.id = c.knowledge_id AND parent.workspace_id = c.workspace_id)"]
         params: list[object] = [claim_id]
@@ -114,6 +114,8 @@ class ClaimGraphStore:
             has_authorship = connection.execute(
                 "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'resource_authorship'"
             ).fetchone() is not None
+            if not has_authorship:
+                return None
             if has_authorship and principal_id is not None:
                 clauses.append("""EXISTS (
                     SELECT 1 FROM knowledge k
@@ -139,7 +141,7 @@ class ClaimGraphStore:
     ) -> list[ClaimNode]:
         if not 1 <= limit <= 100:
             raise ValueError("Claim limit must be between 1 and 100")
-        if workspace_id is None:
+        if workspace_id is None or principal_id is None:
             return []
         clauses: list[str] = [
             "EXISTS (SELECT 1 FROM knowledge parent WHERE parent.id = c.knowledge_id AND parent.workspace_id = c.workspace_id)"
@@ -156,6 +158,8 @@ class ClaimGraphStore:
             has_authorship = connection.execute(
                 "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'resource_authorship'"
             ).fetchone() is not None
+            if not has_authorship:
+                return []
             if has_authorship and principal_id is not None:
                 clauses.append("""EXISTS (
                     SELECT 1 FROM knowledge k
@@ -246,7 +250,7 @@ class ClaimGraphStore:
     ) -> list[ClaimRelation]:
         if not 1 <= limit <= 100:
             raise ValueError("Claim relation limit must be between 1 and 100")
-        if workspace_id is None:
+        if workspace_id is None or principal_id is None:
             return []
         clauses: list[str] = [
             "EXISTS (SELECT 1 FROM claims source_parent JOIN claims target_parent ON target_parent.id = r.target_claim_id WHERE source_parent.id = r.source_claim_id AND source_parent.workspace_id = r.workspace_id AND target_parent.workspace_id = r.workspace_id)"
@@ -263,6 +267,8 @@ class ClaimGraphStore:
             has_authorship = connection.execute(
                 "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'resource_authorship'"
             ).fetchone() is not None
+            if not has_authorship:
+                return []
             if has_authorship and principal_id is not None:
                 visibility = """EXISTS (
                     SELECT 1 FROM knowledge k
