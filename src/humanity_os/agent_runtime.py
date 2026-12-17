@@ -561,6 +561,7 @@ class AgentRuntimeStore:
                 )""",
                 """(
                     run_authorship.visibility != 'personal_private'
+                    OR run_authorship.actor_kind = 'system'
                     OR (
                         ? IS NOT NULL
                         AND run_authorship.actor_kind = 'human'
