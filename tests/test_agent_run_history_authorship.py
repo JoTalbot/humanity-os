@@ -161,3 +161,36 @@ def test_agent_runtime_startup_recovery_is_scoped_to_owner_workspace(tmp_path):
             "SELECT status FROM agent_runs WHERE id = 'foreign-expired-run'"
         ).fetchone()[0]
     assert foreign_status == "failed"
+
+
+def test_agent_run_recovery_requires_explicit_workspace_scope(tmp_path):
+    database = tmp_path / "agent-recovery-explicit-scope.sqlite3"
+    store = AgentRuntimeStore(database, worker_id="recovery-worker")
+    now = datetime.now(UTC)
+    run_id = store.start_run(
+        "researcher", "documents.search", "a" * 64,
+        now=now - timedelta(minutes=10),
+        workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=OWNER_PRINCIPAL_ID,
+    )
+
+    # Omitted scope and explicit None must be side-effect-free.
+    assert store.recover_expired_runs(now=now) == 0
+    assert store.recover_expired_runs(
+        now=now, workspace_id=None
+    ) == 0
+    with sqlite3.connect(database) as connection:
+        status = connection.execute(
+            "SELECT status FROM agent_runs WHERE id = ?", (run_id,)
+        ).fetchone()[0]
+    assert status == "running"
+
+    # The same expired run is recovered once its workspace is explicit.
+    assert store.recover_expired_runs(
+        now=now, workspace_id=OWNER_WORKSPACE_ID
+    ) == 1
+    with sqlite3.connect(database) as connection:
+        status = connection.execute(
+            "SELECT status FROM agent_runs WHERE id = ?", (run_id,)
+        ).fetchone()[0]
+    assert status == "failed"
