@@ -981,3 +981,28 @@ def test_auth_audit_events_are_workspace_scoped_and_reject_null(
         store.list_audit_events(workspace_id=None)
     with pytest.raises(ValueError, match="explicit workspace scope"):
         store.record_audit_event("invalid_scope", workspace_id=None)
+
+
+
+def test_legacy_auth_audit_rows_are_migrated_into_owner_workspace(tmp_path):
+    from humanity_os.auth import AuthStore
+
+    database = tmp_path / "legacy-audit.sqlite3"
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """CREATE TABLE auth_audit_events (
+                   id INTEGER PRIMARY KEY AUTOINCREMENT,
+                   occurred_at TEXT NOT NULL,
+                   event_type TEXT NOT NULL,
+                   subject TEXT
+               )"""
+        )
+        connection.execute(
+            """INSERT INTO auth_audit_events(occurred_at, event_type, subject)
+               VALUES ('2026-12-01T00:00:00+00:00', 'legacy_event', 'owner')"""
+        )
+
+    store = AuthStore(database)
+    events = store.list_audit_events()
+    assert [event["event_type"] for event in events] == ["legacy_event"]
+    assert events[0]["subject"] == "owner"
