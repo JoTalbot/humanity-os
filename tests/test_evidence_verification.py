@@ -4,7 +4,9 @@ import pytest
 from fastapi.testclient import TestClient as _TestClient
 
 from humanity_os.app import create_app as _create_app
-from humanity_os.models import KnowledgeSource
+from humanity_os.evidence import EvidenceAssessmentStore
+from humanity_os.models import EvidenceAssessment, KnowledgeSource
+from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID
 from humanity_os.store import KnowledgeStore
 
 
@@ -158,6 +160,70 @@ def test_evidence_assessments_are_append_only_and_survive_backup(tmp_path):
         "/v1/evidence-assessments",
         params={"knowledge_id": record["id"]},
     ).json()[0]["id"] == assessment["id"]
+
+
+def test_evidence_assessment_store_enforces_parent_workspace_and_principal(tmp_path):
+    database = tmp_path / "assessment-store-scope.sqlite3"
+    client = TestClient(create_app(str(database)))
+    record = client.post("/v1/knowledge", json=_knowledge_payload()).json()
+    response = client.post("/v1/evidence-assessments", json={
+        "knowledge_id": record["id"],
+        "source_id": "primary",
+        "evidence_id": "evidence-1",
+        "stance": "supports",
+        "status": "assessed",
+        "method": "manual",
+        "notes": "Owner-authored assessment.",
+    })
+    assert response.status_code == 201
+    assessment = EvidenceAssessment.model_validate(response.json())
+    store = EvidenceAssessmentStore(database)
+    foreign_workspace = "workspace:foreign-reviewer"
+
+    with pytest.raises(ValueError, match="must belong to the selected workspace"):
+        store.create(
+            assessment,
+            workspace_id=foreign_workspace,
+            actor_id="principal:foreign-reviewer",
+        )
+
+    assert store.list_for_knowledge(record["id"]) == []
+    assert store.list_for_knowledge(
+        record["id"], workspace_id=OWNER_WORKSPACE_ID
+    ) == []
+    assert store.latest_for_knowledge(
+        record["id"], workspace_id=OWNER_WORKSPACE_ID,
+        principal_id="principal:foreign-reviewer",
+    ) == []
+    assert len(store.list_for_knowledge(
+        record["id"], workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=OWNER_PRINCIPAL_ID,
+    )) == 1
+
+    # A corrupt/imported child row cannot claim a workspace different from
+    # its authoritative parent knowledge record.
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO evidence_assessments(
+                   id, knowledge_id, source_id, assessed_at, payload, workspace_id
+               ) VALUES (?, ?, ?, ?, ?, ?)""",
+            (
+                "assessment:corrupt-workspace",
+                record["id"],
+                assessment.source_id,
+                assessment.assessed_at.isoformat(),
+                assessment.model_dump_json(),
+                foreign_workspace,
+            ),
+        )
+    assert store.list_for_knowledge(
+        record["id"], workspace_id=foreign_workspace,
+        principal_id="principal:foreign-reviewer",
+    ) == []
+    assert len(store.list_for_knowledge(
+        record["id"], workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=OWNER_PRINCIPAL_ID,
+    )) == 1
 
 
 def test_restore_initializes_evidence_schema_from_legacy_backup(tmp_path):
