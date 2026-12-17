@@ -10,6 +10,7 @@ from fastapi.testclient import TestClient
 from humanity_os.app import create_app
 from humanity_os.documents import DocumentStore
 from humanity_os.memory import MemoryStore
+from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID
 from humanity_os.store import KnowledgeStore
 
 
@@ -23,14 +24,14 @@ def test_proposal_is_not_memory_until_explicit_approval(tmp_path):
     )
 
     assert proposal["status"] == "pending_review"
-    assert store.list_memories() == []
-    assert store.get_memory(proposal["id"]) is None
+    assert store.list_memories(workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID) == []
+    assert store.get_memory(proposal["id"], workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID) is None
 
     memory = store.approve(proposal["id"])
     assert memory["status"] == "active"
     assert memory["proposal_id"] == proposal["id"]
-    assert store.get_proposal(proposal["id"])["approved_memory_id"] == memory["id"]
-    assert [event["event_type"] for event in store.list_events(proposal_id=proposal["id"])] == [
+    assert store.get_proposal(proposal["id"], workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID)["approved_memory_id"] == memory["id"]
+    assert [event["event_type"] for event in store.list_events(proposal_id=proposal["id"], workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID)] == [
         "proposal_created",
         "proposal_approved",
     ]
@@ -99,7 +100,7 @@ def test_memory_archive_restore_is_explicit_and_audited(tmp_path):
     assert archived["status"] == "archived"
     restored = store.set_archived(item["id"], False)
     assert restored["status"] == "active"
-    events = store.list_events(memory_id=item["id"])
+    events = store.list_events(memory_id=item["id"], workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID)
     assert [event["event_type"] for event in events] == [
         "proposal_approved",
         "memory_archived",
@@ -246,7 +247,7 @@ def test_memory_events_are_append_only(tmp_path):
         content="The event must not be rewritten.",
         rationale="Audit test.",
     )
-    event = store.list_events(proposal_id=proposal["id"])[0]
+    event = store.list_events(proposal_id=proposal["id"], workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID)[0]
     with sqlite3.connect(database) as connection, pytest.raises(
         sqlite3.IntegrityError, match="append-only"
     ):
