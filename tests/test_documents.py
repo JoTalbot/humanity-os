@@ -819,7 +819,7 @@ def test_get_source_file_fails_closed_when_authorship_registry_is_missing(tmp_pa
     from humanity_os.schema import OWNER_WORKSPACE_ID
 
     database = tmp_path / "missing-source-authorship.sqlite3"
-    app = create_app(str(database))
+    create_app(str(database))
     source_bytes = b"private source payload"
     source_hash = hashlib.sha256(source_bytes).hexdigest()
     with sqlite3.connect(database) as connection:
@@ -828,7 +828,10 @@ def test_get_source_file_fails_closed_when_authorship_registry_is_missing(tmp_pa
                    id, filename, media_type, content_hash, character_count,
                    chunk_count, status, created_at, content, workspace_id
                ) VALUES (?, ?, ?, ?, 0, 0, 'ready', 'now', '', ?)""",
-            ("doc:missing-authorship", "private.pdf", "application/pdf", source_hash, OWNER_WORKSPACE_ID),
+            (
+                "doc:missing-authorship", "private.pdf", "application/pdf",
+                source_hash, OWNER_WORKSPACE_ID,
+            ),
         )
         connection.execute(
             """INSERT INTO document_sources(
