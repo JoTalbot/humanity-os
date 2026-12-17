@@ -1095,6 +1095,15 @@ def test_portable_import_rebuilds_private_document_and_memory_authorship(tmp_pat
         workspace_id=OWNER_WORKSPACE_ID,
         actor_id=OWNER_PRINCIPAL_ID,
     )
+    with sqlite3.connect(source_db) as connection:
+        memory_event_ids = {
+            row[0]
+            for row in connection.execute(
+                "SELECT id FROM memory_events WHERE proposal_id = ?",
+                (proposal["id"],),
+            ).fetchall()
+        }
+    assert memory_event_ids
 
     export_path = tmp_path / "private-workspace.json"
     export_path.write_text(
@@ -1118,13 +1127,15 @@ def test_portable_import_rebuilds_private_document_and_memory_authorship(tmp_pat
         ("document_chunks", document["chunks"][0]["id"]),
         ("memory_proposals", proposal["id"]),
         ("memory_items", memory["id"]),
+        *(("memory_events", event_id) for event_id in memory_event_ids),
     }
     with sqlite3.connect(target_db) as connection:
         rows = connection.execute(
             """SELECT resource_type, resource_id, actor_kind, actor_id, visibility
                FROM resource_authorship
                WHERE workspace_id = ? AND resource_type IN (
-                   'documents', 'document_chunks', 'memory_proposals', 'memory_items'
+                   'documents', 'document_chunks', 'memory_proposals',
+                   'memory_items', 'memory_events'
                )""",
             (OWNER_WORKSPACE_ID,),
         ).fetchall()
