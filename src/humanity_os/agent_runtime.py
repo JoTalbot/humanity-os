@@ -247,6 +247,7 @@ class AgentRuntimeStore:
         workspace_id: str = OWNER_WORKSPACE_ID,
         actor_kind: str = "system",
         actor_id: str | None = None,
+        visibility: str = "personal_private",
     ) -> None:
         event_id = str(uuid4())
         connection.execute(
@@ -265,7 +266,7 @@ class AgentRuntimeStore:
         if not record_resource_authorship(
             connection, resource_type="agent_events", resource_id=event_id,
             workspace_id=workspace_id, actor_kind=actor_kind, actor_id=actor_id,
-            created_at=occurred_at,
+            visibility=visibility, created_at=occurred_at,
         ):
             raise RuntimeError("Agent event authorship registry is required for writes")
 
@@ -314,12 +315,14 @@ class AgentRuntimeStore:
                 workspace_id=workspace_id,
                 actor_kind="human" if principal_id is not None else "system",
                 actor_id=principal_id,
+                visibility="personal_private" if principal_id is not None else "workspace",
             )
             if not record_resource_authorship(
                 connection, resource_type="agent_runs", resource_id=run_id,
                 workspace_id=workspace_id,
                 actor_kind="human" if principal_id is not None else "system",
                 actor_id=principal_id,
+                visibility="personal_private" if principal_id is not None else "workspace",
                 created_at=started_at,
             ):
                 raise RuntimeError("Agent run authorship registry is required for writes")
@@ -396,7 +399,8 @@ class AgentRuntimeStore:
             connection.execute("BEGIN IMMEDIATE")
             candidates = connection.execute(
                 """SELECT runs.id, runs.workspace_id,
-                          authorship.actor_kind, authorship.actor_id
+                          authorship.actor_kind, authorship.actor_id,
+                          authorship.visibility
                    FROM agent_runs AS runs
                    JOIN resource_authorship AS authorship
                      ON authorship.resource_type = 'agent_runs'
@@ -430,6 +434,7 @@ class AgentRuntimeStore:
                     workspace_id=row["workspace_id"],
                     actor_kind=row["actor_kind"],
                     actor_id=row["actor_id"],
+                    visibility=row["visibility"],
                 )
                 recovered += 1
         return recovered
@@ -477,7 +482,7 @@ class AgentRuntimeStore:
         finished_at = self._timestamp(now).isoformat()
         status = "failed" if error_code else "completed"
         authorship = connection.execute(
-            """SELECT actor_kind, actor_id, workspace_id
+            """SELECT actor_kind, actor_id, workspace_id, visibility
                FROM resource_authorship
                WHERE resource_type = 'agent_runs' AND resource_id = ?""",
             (run_id,),
@@ -528,6 +533,7 @@ class AgentRuntimeStore:
             workspace_id=workspace_id,
             actor_kind=authorship["actor_kind"],
             actor_id=authorship["actor_id"],
+            visibility=authorship["visibility"],
         )
 
     def list_runs(
@@ -554,7 +560,6 @@ class AgentRuntimeStore:
                    WHERE runs.workspace_id = ?
                      AND (
                          authorship.visibility != 'personal_private'
-                         OR authorship.actor_kind = 'system'
                          OR (
                              ? IS NOT NULL
                              AND authorship.actor_kind = 'human'
@@ -585,7 +590,6 @@ class AgentRuntimeStore:
                 "run_authorship.workspace_id = runs.workspace_id",
                 """(
                     event_authorship.visibility != 'personal_private'
-                    OR event_authorship.actor_kind = 'system'
                     OR (
                         ? IS NOT NULL
                         AND event_authorship.actor_kind = 'human'
@@ -594,7 +598,6 @@ class AgentRuntimeStore:
                 )""",
                 """(
                     run_authorship.visibility != 'personal_private'
-                    OR run_authorship.actor_kind = 'system'
                     OR (
                         ? IS NOT NULL
                         AND run_authorship.actor_kind = 'human'
