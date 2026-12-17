@@ -738,3 +738,28 @@ def test_start_run_rejects_explicit_null_workspace_before_side_effects(tmp_path,
             "a" * 64,
             workspace_id=None,
         )
+
+def test_list_runs_rejects_explicit_null_workspace_before_recovery_or_sqlite(tmp_path, monkeypatch):
+    store = AgentRuntimeStore(tmp_path / "workspace.sqlite3")
+
+    def unexpected_side_effect(*args, **kwargs):
+        raise AssertionError("workspace validation must happen before recovery or SQLite")
+
+    monkeypatch.setattr(store, "recover_expired_runs", unexpected_side_effect)
+    monkeypatch.setattr(store, "_connect", unexpected_side_effect)
+
+    with pytest.raises(ValueError, match="workspace"):
+        store.list_runs(workspace_id=None)
+
+
+def test_list_events_rejects_explicit_null_workspace_before_sqlite(tmp_path, monkeypatch):
+    store = AgentRuntimeStore(tmp_path / "workspace.sqlite3")
+
+    def unexpected_side_effect(*args, **kwargs):
+        raise AssertionError("workspace validation must happen before SQLite")
+
+    monkeypatch.setattr(store, "_connect", unexpected_side_effect)
+
+    with pytest.raises(ValueError, match="workspace"):
+        store.list_events(workspace_id=None)
+
