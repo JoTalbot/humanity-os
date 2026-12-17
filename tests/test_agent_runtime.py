@@ -257,7 +257,7 @@ def test_expired_run_recovery_is_exactly_once_across_processes(tmp_path):
 
     recovered_counts = [results.get(timeout=2), results.get(timeout=2)]
     assert sum(recovered_counts) == 1
-    assert owner.list_runs(now=recovery_at)[0]["status"] == "failed"
+    assert owner.list_runs(now=recovery_at, workspace_id=OWNER_WORKSPACE_ID)[0]["status"] == "failed"
     assert len(owner.list_events(run_id, workspace_id=OWNER_WORKSPACE_ID)) == 2
 
 
@@ -324,7 +324,7 @@ def test_expired_run_is_recovered_exactly_once_by_concurrent_workers(tmp_path):
 
     assert sum(results) == 1
     assert worker_a.list_runs(workspace_id=OWNER_WORKSPACE_ID)[0]["status"] == "failed"
-    assert len(worker_a.list_events(run_id)) == 2
+    assert len(worker_a.list_events(run_id, workspace_id=OWNER_WORKSPACE_ID)) == 2
 
 
 def test_legacy_running_rows_without_lease_columns_are_migrated_and_recovered(tmp_path):
@@ -492,13 +492,11 @@ def test_agent_history_reads_require_workspace_scope_and_have_no_unscoped_side_e
 
     scoped_runs = store.list_runs(
         now=expired_at, workspace_id=OWNER_WORKSPACE_ID,
-        principal_id=OWNER_PRINCIPAL_ID,
     )
     assert [run["id"] for run in scoped_runs] == [run_id]
     assert scoped_runs[0]["status"] == "failed"
     assert [event["event_type"] for event in store.list_events(
         run_id=run_id, workspace_id=OWNER_WORKSPACE_ID,
-        principal_id=OWNER_PRINCIPAL_ID,
     )] == ["tool_invocation_started", "tool_invocation_failed"]
 
 
@@ -646,16 +644,16 @@ def test_curator_proposal_and_run_completion_roll_back_together_on_lease_loss(tm
     assert runtime.memory.list_proposals() == []
     run = runtime.store.list_runs(workspace_id=OWNER_WORKSPACE_ID)[0]
     assert run["status"] == "running"
-    assert [event["event_type"] for event in runtime.store.list_events(run["id"])] == [
+    assert [event["event_type"] for event in runtime.store.list_events(run["id"], workspace_id=OWNER_WORKSPACE_ID)] == [
         "tool_invocation_started"
     ]
 
     recovered_at = datetime.now(UTC) + timedelta(seconds=120)
     assert runtime.store.recover_expired_runs(now=recovered_at, workspace_id=OWNER_WORKSPACE_ID) == 1
-    recovered = runtime.store.list_runs(now=recovered_at)[0]
+    recovered = runtime.store.list_runs(now=recovered_at, workspace_id=OWNER_WORKSPACE_ID)[0]
     assert recovered["status"] == "failed"
     assert recovered["error_code"] == "interrupted"
-    assert [event["event_type"] for event in runtime.store.list_events(run["id"])] == [
+    assert [event["event_type"] for event in runtime.store.list_events(run["id"], workspace_id=OWNER_WORKSPACE_ID)] == [
         "tool_invocation_started",
         "tool_invocation_failed",
     ]
@@ -682,7 +680,7 @@ def test_expired_worker_cannot_renew_lease_or_resurrect_run(tmp_path):
         owner.renew_run_lease(run_id, now=expired_at)
 
     assert observer.recover_expired_runs(now=expired_at, workspace_id=OWNER_WORKSPACE_ID) == 1
-    recovered = observer.list_runs(now=expired_at)[0]
+    recovered = observer.list_runs(now=expired_at, workspace_id=OWNER_WORKSPACE_ID)[0]
     assert recovered["status"] == "failed"
     assert recovered["error_code"] == "interrupted"
     with pytest.raises(AgentRunLeaseLost, match="lease"):
