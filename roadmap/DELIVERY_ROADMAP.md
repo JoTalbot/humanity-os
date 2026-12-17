@@ -122,6 +122,17 @@ Work in coherent milestone batches. Run targeted checks during development and t
 - [x] Preserve author-only reads for `personal_private` resources; missing scope/authorship context fails closed.
 - [x] Exact-head CI for PR #248 passed all steps, including pytest, dependency audit, package build/verification, clean-wheel smoke test, and automated WCAG 2.2 A/AA browser audit (run #2161): https://github.com/JoTalbot/humanity-os/actions/runs/50065986816.
 - [ ] Complete every remaining Issue #42 matrix cell, including route/method inventory, nested foreign-parent IDs, all role/status combinations, background/cache/search paths, and export/import variants.
-- [ ] Complete route-registry classification and verify every denial is side-effect-free.
+- [x] Complete explicit route/method capability registry for all 56 current `/v1/*` route/method pairs; unknown routes and unregistered methods are denied before endpoint execution.
+- [x] Add regression tests proving unknown route and method denials have no handler side effects.
+- [x] Exact-head CI for PR #250 passed all workflow stages on `68c9c4e3e65ada591a7f20e038734a5c209602bf`, including pytest, dependency audit, wheel/sdist build and verification, clean-wheel smoke test, and automated WCAG 2.2 A/AA browser audit (run #50068147253).
+- [ ] Complete every remaining Issue #42 matrix cell, including nested foreign-parent IDs, all applicable role/status combinations, background/cache/search paths, and export/import variants.
 - [ ] Do not relax non-owner `/v1/*` denial until all applicable acceptance cells pass on exact PR heads and Issue #42 exit criteria are met.
-- PR #248 remains Draft and unmerged. No production access policy, `main`, deployment, or collaborator access was changed.
+- PR #250 remains Draft and unmerged. No production access policy, `main`, deployment, or collaborator access was changed.
+
+#### 0.3f — Explicit API route capability registry — 2026-12-17
+
+- The registry contains 56 explicit `(HTTP method, route template) -> capability` entries for the current `/v1/*` surface.
+- Middleware resolves the registered route template and rejects unknown routes or methods without a capability mapping before invoking the endpoint; the previous generic HTTP-method fallback is removed.
+- The temporary non-owner `/v1/*` fail-closed boundary remains in place.
+- Exact-head CI run [#50068147253](https://github.com/JoTalbot/humanity-os/actions/runs/50068147253) passed all stages on commit `68c9c4e3e65ada591a7f20e038734a5c209602bf`.
+- This closes route classification only. It does not close the nested-parent, background/cache/search, export/import, or remaining acceptance-matrix work in Issue #42.
