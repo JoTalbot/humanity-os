@@ -326,7 +326,11 @@ class AgentRuntimeStore:
         return run_id
 
     def renew_run_lease(
-        self, run_id: str, *, now: datetime | None = None
+        self,
+        run_id: str,
+        *,
+        now: datetime | None = None,
+        workspace_id: str = OWNER_WORKSPACE_ID,
     ) -> None:
         renewed_at = self._timestamp(now)
         timestamp = renewed_at.isoformat()
@@ -337,8 +341,8 @@ class AgentRuntimeStore:
             cursor = connection.execute(
                 """UPDATE agent_runs SET lease_expires_at = ?
                    WHERE id = ? AND status = 'running' AND worker_id = ?
-                   AND lease_expires_at > ?""",
-                (lease_expires_at, run_id, self.worker_id, timestamp),
+                   AND lease_expires_at > ? AND workspace_id = ?""",
+                (lease_expires_at, run_id, self.worker_id, timestamp, workspace_id),
             )
             if cursor.rowcount != 1:
                 raise AgentRunLeaseLost(
@@ -346,7 +350,9 @@ class AgentRuntimeStore:
                 )
 
     @contextmanager
-    def owned_lease_transaction(self, run_id: str):
+    def owned_lease_transaction(
+        self, run_id: str, *, workspace_id: str = OWNER_WORKSPACE_ID
+    ):
         """Hold SQLite's write lock while committing a side effect for a live lease.
 
         The lease is renewed inside the same transaction before the caller's
@@ -363,8 +369,8 @@ class AgentRuntimeStore:
             cursor = connection.execute(
                 """UPDATE agent_runs SET lease_expires_at = ?
                    WHERE id = ? AND status = 'running' AND worker_id = ?
-                   AND lease_expires_at > ?""",
-                (lease_expires_at, run_id, self.worker_id, timestamp),
+                   AND lease_expires_at > ? AND workspace_id = ?""",
+                (lease_expires_at, run_id, self.worker_id, timestamp, workspace_id),
             )
             if cursor.rowcount != 1:
                 raise AgentRunLeaseLost(
@@ -644,7 +650,7 @@ class AgentRuntime:
         def renew_lease() -> None:
             while not heartbeat_stop.wait(self.store.heartbeat_interval_seconds):
                 try:
-                    self.store.renew_run_lease(run_id)
+                    self.store.renew_run_lease(run_id, workspace_id=workspace_id)
                 except (AgentRunLeaseLost, sqlite3.Error):
                     heartbeat_lost.set()
                     return
@@ -701,7 +707,9 @@ class AgentRuntime:
                     raise AgentRunLeaseLost(
                         "Agent run lease was lost before the memory proposal could be written"
                     )
-                with self.store.owned_lease_transaction(run_id) as connection:
+                with self.store.owned_lease_transaction(
+                    run_id, workspace_id=workspace_id
+                ) as connection:
                     proposal = self.memory.create_proposal(
                         **payload.model_dump(),
                         actor=agent_id,
