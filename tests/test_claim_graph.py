@@ -4,8 +4,9 @@ import pytest
 from fastapi.testclient import TestClient as _TestClient
 
 from humanity_os.app import create_app as _create_app
+from humanity_os.claim_assessments import ClaimAssessmentStore
 from humanity_os.claim_graph import ClaimGraphStore
-from humanity_os.models import ClaimNode, ClaimRelation
+from humanity_os.models import ClaimAssessment, ClaimNode, ClaimRelation
 from humanity_os.store import KnowledgeStore
 
 
@@ -291,4 +292,50 @@ def test_claim_graph_fails_closed_without_workspace_and_rejects_foreign_parent_i
     assert store.get_claim(first["id"], workspace_id=foreign_workspace) is None
     assert store.list_claims(workspace_id=foreign_workspace) == []
     assert store.list_relations(workspace_id=foreign_workspace) == []
+
+    # Claim assessments are nested children too: the store must check both
+    # explicit scope and the parent claim's authoritative workspace.
+    assessment_store = ClaimAssessmentStore(database)
+    assessment = ClaimAssessment(
+        claim_id=first["id"],
+        classification="fact",
+        rationale="Test assessment.",
+        actor="owner",
+    )
+    with pytest.raises(ValueError, match="must belong to the selected workspace"):
+        assessment_store.create(
+            assessment,
+            workspace_id=foreign_workspace,
+            actor_id="principal:local-owner",
+        )
+    assert assessment_store.list_for_claim(first["id"]) == []
+    assert assessment_store.list_for_claim(
+        first["id"], workspace_id=None
+    ) == []
+    assert assessment_store.latest_for_claims([first["id"]]) == []
+    assert assessment_store.list_for_claim(
+        first["id"], workspace_id=OWNER_WORKSPACE_ID
+    ) == []
+
+    # Simulate a malformed/imported assessment row whose workspace label
+    # disagrees with its parent. Scoped reads must still reject the mismatch.
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO claim_assessments(
+                   id, claim_id, assessed_at, payload, workspace_id
+               ) VALUES (?, ?, ?, ?, ?)""",
+            (
+                "assessment:corrupt-foreign-label",
+                first["id"],
+                assessment.assessed_at.isoformat(),
+                assessment.model_dump_json(),
+                foreign_workspace,
+            ),
+        )
+    assert assessment_store.list_for_claim(
+        first["id"], workspace_id=foreign_workspace
+    ) == []
+    assert assessment_store.latest_for_claims(
+        [first["id"]], workspace_id=foreign_workspace
+    ) == []
 
