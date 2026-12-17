@@ -7,7 +7,7 @@ from humanity_os.app import create_app as _create_app
 from humanity_os.claim_assessments import ClaimAssessmentStore
 from humanity_os.claim_graph import ClaimGraphStore
 from humanity_os.models import ClaimAssessment, ClaimNode, ClaimRelation
-from humanity_os.schema import OWNER_WORKSPACE_ID
+from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID
 from humanity_os.store import KnowledgeStore
 
 
@@ -55,6 +55,12 @@ class TestClient(_TestClient):
     def __init__(self, app, **kwargs):
         kwargs.setdefault("client", ("127.0.0.1", 50000))
         super().__init__(app, **kwargs)
+        token, csrf = app.state.auth_store.create_session(OWNER_PRINCIPAL_ID)
+        self.cookies.set("humanity_session", token)
+        self.headers.update({
+            "X-CSRF-Token": csrf,
+            "X-Humanity-Workspace": OWNER_WORKSPACE_ID,
+        })
 
 
 def test_claim_node_is_atomic_and_grounded_in_existing_knowledge_evidence(tmp_path):
