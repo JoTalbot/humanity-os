@@ -1,3 +1,4 @@
+import json
 import sqlite3
 from datetime import UTC, datetime
 
@@ -14,6 +15,7 @@ from humanity_os.models import (
 )
 from humanity_os.reasoning import ReasoningComparisonQuery, ReasoningQuery
 from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID
+from humanity_os.store import KnowledgeStore
 
 
 @pytest.mark.parametrize("visibility", ["shared", "public"])
@@ -202,9 +204,6 @@ def test_reasoning_context_keeps_private_derived_assessments_private(tmp_path, v
     # Import must re-establish the exported private run under the destination
     # owner's identity, rather than preserving a source-installation principal
     # or widening visibility to another destination principal.
-    import json
-    from humanity_os.store import KnowledgeStore
-
     export_path = tmp_path / "private-reasoning-export.json"
     export_path.write_text(json.dumps(author_export), encoding="utf-8")
     target_database = tmp_path / "private-reasoning-import.sqlite3"
