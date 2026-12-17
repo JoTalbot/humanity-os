@@ -9,6 +9,7 @@ from fastapi.testclient import TestClient
 from humanity_os.app import create_app
 from humanity_os.documents import CHUNK_SIZE, DocumentStore
 from humanity_os.store import KnowledgeStore
+from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID
 
 
 class _OwnerScopedDocumentStore(DocumentStore):
@@ -102,22 +103,22 @@ def test_document_input_is_allowlisted_bounded_and_deduplicated(tmp_path):
 def test_document_reads_fail_closed_without_workspace_or_principal(tmp_path):
     database = tmp_path / "document-scope.sqlite3"
     create_app(str(database))
-    store = _document_store(database)
+    store = DocumentStore(database)
     document = store.create(
         "private.txt", "A private source chunk.",
-        workspace_id="workspace:owner", actor_id="principal:owner",
+        workspace_id=OWNER_WORKSPACE_ID, actor_id=OWNER_PRINCIPAL_ID,
     )
     chunk_id = document["chunks"][0]["id"]
 
     assert store.get(document["id"]) is None
-    assert store.get(document["id"], workspace_id="workspace:owner") is None
-    assert store.get(document["id"], principal_id="principal:owner") is None
+    assert store.get(document["id"], workspace_id=OWNER_WORKSPACE_ID) is None
+    assert store.get(document["id"], principal_id=OWNER_PRINCIPAL_ID) is None
     assert store.get_source_file(
-        document["id"], workspace_id="workspace:owner",
-        principal_id="principal:owner",
+        document["id"], workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=OWNER_PRINCIPAL_ID,
     ) is None
     assert store.get_source_chunk(
-        document["id"], chunk_id, workspace_id="workspace:owner",
+        document["id"], chunk_id, workspace_id=OWNER_WORKSPACE_ID,
     ) is None
     assert store.verify_source({
         "document_id": document["id"], "chunk_id": chunk_id,
@@ -127,28 +128,28 @@ def test_document_reads_fail_closed_without_workspace_or_principal(tmp_path):
     assert store.prepare_context("private")["passages"] == []
 
     assert store.get(
-        document["id"], workspace_id="workspace:owner",
+        document["id"], workspace_id=OWNER_WORKSPACE_ID,
         principal_id="principal:outsider",
     ) is None
     assert store.get_source_chunk(
-        document["id"], chunk_id, workspace_id="workspace:owner",
+        document["id"], chunk_id, workspace_id=OWNER_WORKSPACE_ID,
         principal_id="principal:outsider",
     ) is None
     assert store.list(
-        workspace_id="workspace:owner", principal_id="principal:outsider"
+        workspace_id=OWNER_WORKSPACE_ID, principal_id="principal:outsider"
     ) == []
     assert store.search(
-        "private", workspace_id="workspace:owner",
+        "private", workspace_id=OWNER_WORKSPACE_ID,
         principal_id="principal:outsider",
     ) == []
 
     assert store.get(
-        document["id"], workspace_id="workspace:owner",
-        principal_id="principal:owner",
+        document["id"], workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=OWNER_PRINCIPAL_ID,
     ) is not None
     assert store.get_source_chunk(
-        document["id"], chunk_id, workspace_id="workspace:owner",
-        principal_id="principal:owner",
+        document["id"], chunk_id, workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=OWNER_PRINCIPAL_ID,
     ) is not None
 
 
