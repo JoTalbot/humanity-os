@@ -720,6 +720,7 @@ def test_agent_document_tools_always_pass_selected_workspace(tmp_path):
         "context": "workspace:isolated",
     }
 
+
 def test_agent_run_and_lifecycle_events_preserve_initiating_workspace_provenance(tmp_path):
     app, _ = _client(tmp_path)
     database = tmp_path / "workspace.sqlite3"
