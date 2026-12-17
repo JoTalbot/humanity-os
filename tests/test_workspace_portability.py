@@ -131,6 +131,19 @@ def test_import_preserves_private_visibility_and_source_detached_history(tmp_pat
         "/v1/knowledge",
         json={"kind": "observation", "title": "Private import", "content": "Keep private"},
     ).json()
+    from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID
+
+    shared = KnowledgeRecord(
+        kind="observation",
+        title="Shared import",
+        content="Keep visible to the workspace",
+        visibility="shared",
+    )
+    KnowledgeStore(source_db).create(
+        shared,
+        workspace_id=OWNER_WORKSPACE_ID,
+        actor_id=OWNER_PRINCIPAL_ID,
+    )
     document = source_client.post(
         "/v1/documents",
         json={"filename": "memory.md", "content": "Source-backed memory"},
@@ -164,10 +177,9 @@ def test_import_preserves_private_visibility_and_source_detached_history(tmp_pat
     )
 
     from humanity_os.memory import MemoryStore
-    from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID
 
     target_store = KnowledgeStore(target_db)
-    assert count == 1
+    assert count == 2
     assert target_store.get(
         private["id"],
         workspace_id=OWNER_WORKSPACE_ID,
@@ -178,6 +190,20 @@ def test_import_preserves_private_visibility_and_source_detached_history(tmp_pat
         workspace_id=OWNER_WORKSPACE_ID,
         principal_id="principal:not-the-author",
     ) is None
+    with sqlite3.connect(target_db) as connection:
+        shared_authorship = connection.execute(
+            """SELECT visibility, actor_id FROM resource_authorship
+               WHERE resource_type = 'knowledge' AND resource_id = ?""",
+            (shared.id,),
+        ).fetchone()
+        shared_revision_authorship = connection.execute(
+            """SELECT visibility FROM resource_authorship
+               WHERE resource_type = 'knowledge_revisions'
+                 AND resource_id = ?""",
+            (f"{shared.id}:1",),
+        ).fetchone()
+    assert shared_authorship == ("workspace", OWNER_PRINCIPAL_ID)
+    assert shared_revision_authorship == ("workspace",)
     imported_memory = MemoryStore(target_db).get_memory(
         approved["id"], workspace_id=OWNER_WORKSPACE_ID
     )
@@ -532,3 +558,178 @@ def test_authenticated_owner_journey_covers_workspace_and_portability(tmp_path):
 
     assert client.post("/auth/logout", headers=headers).status_code == 204
     assert client.get("/v1/knowledge").status_code == 401
+
+
+
+def test_workspace_export_excludes_other_members_personal_private_records(tmp_path):
+    database = tmp_path / "private-export.sqlite3"
+    app = create_app(str(database), allow_unauthenticated_local=True)
+    client = TestClient(app, client=("127.0.0.1", 50000))
+    owner_private = client.post(
+        "/v1/knowledge",
+        json={"kind": "observation", "title": "Owner private", "content": "Owner secret"},
+    ).json()
+
+    other_principal = "principal:workspace-member"
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO principals(id, kind, display_name, status, created_at)
+               VALUES (?, 'human', 'Workspace member', 'active', ?)""",
+            (other_principal, "2026-12-16T00:00:00+00:00"),
+        )
+        connection.execute(
+            """INSERT INTO workspace_memberships(
+                   id, workspace_id, principal_id, role, status, created_at
+               ) VALUES (?, ?, ?, 'editor', 'active', ?)""",
+            (
+                "membership:workspace-member",
+                "workspace:local-owner",
+                other_principal,
+                "2026-12-16T00:00:00+00:00",
+            ),
+        )
+
+    store = KnowledgeStore(database)
+    other_private = KnowledgeRecord(
+        kind="observation", title="Other private", content="Do not export this"
+    )
+    other_shared = KnowledgeRecord(
+        kind="observation", title="Other shared", content="Shared workspace material",
+        visibility="shared",
+    )
+    store.create(
+        other_private, workspace_id="workspace:local-owner", actor_id=other_principal
+    )
+    store.create(
+        other_shared, workspace_id="workspace:local-owner", actor_id=other_principal
+    )
+
+    response = client.get("/v1/workspace/export")
+    assert response.status_code == 200
+    tables = response.json()["tables"]
+    exported_ids = {row["id"] for row in tables["knowledge"]}
+    assert owner_private["id"] in exported_ids
+    assert other_shared.id in exported_ids
+    assert other_private.id not in exported_ids
+    exported_revision_ids = {
+        f"{row['record_id']}:{row['revision']}"
+        for row in tables["knowledge_revisions"]
+    }
+    assert f"{other_private.id}:1" not in exported_revision_ids
+
+
+def test_workspace_export_excludes_global_authentication_audit_events(tmp_path):
+    database = tmp_path / "global-auth-audit.sqlite3"
+    app = create_app(str(database), allow_unauthenticated_local=True)
+    client = TestClient(app, client=("127.0.0.1", 50000))
+
+    from humanity_os.auth import AuthStore
+
+    AuthStore(database).record_audit_event(
+        "workspace_export_probe", "global-authentication-subject"
+    )
+
+    response = client.get("/v1/workspace/export")
+    assert response.status_code == 200
+    assert response.json()["tables"]["auth_audit_events"] == []
+    assert (
+        "global authentication audit events that cannot be attributed to one workspace"
+        in response.json()["data_policy"]["excluded"]
+    )
+
+
+def test_workspace_import_discards_global_authentication_audit_history(tmp_path):
+    source_db = tmp_path / "source-global-audit.sqlite3"
+    create_app(str(source_db), allow_unauthenticated_local=True)
+
+    from humanity_os.auth import AuthStore
+
+    AuthStore(source_db).record_audit_event(
+        "source_installation_event", "must-not-be-imported"
+    )
+    export_path = tmp_path / "source-global-audit.json"
+    export_path.write_text(
+        json.dumps(KnowledgeStore(source_db).export_workspace()), encoding="utf-8"
+    )
+    exported = json.loads(export_path.read_text(encoding="utf-8"))
+    assert exported["tables"]["auth_audit_events"]
+
+    target_db = tmp_path / "target-global-audit.sqlite3"
+    create_app(str(target_db), allow_unauthenticated_local=True)
+    KnowledgeStore(target_db).import_workspace(
+        export_path, tmp_path / "target-global-audit-safety.sqlite3"
+    )
+
+    assert AuthStore(target_db).list_audit_events() == []
+
+
+def test_workspace_export_filters_private_document_memory_and_agent_resource_trees(tmp_path):
+    from humanity_os.agent_runtime import AgentRuntimeStore
+    from humanity_os.documents import DocumentStore
+    from humanity_os.memory import MemoryStore
+
+    database = tmp_path / "private-resource-trees.sqlite3"
+    create_app(str(database), allow_unauthenticated_local=True)
+    other_principal = "principal:private-resource-author"
+
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO principals(id, kind, display_name, status, created_at)
+               VALUES (?, 'human', 'Private resource author', 'active', ?)""",
+            (other_principal, "2026-12-16T00:00:00+00:00"),
+        )
+        connection.execute(
+            """INSERT INTO workspace_memberships(
+                   id, workspace_id, principal_id, role, status, created_at
+               ) VALUES (?, ?, ?, 'editor', 'active', ?)""",
+            (
+                "membership:private-resource-author",
+                "workspace:local-owner",
+                other_principal,
+                "2026-12-16T00:00:00+00:00",
+            ),
+        )
+
+    document = DocumentStore(database).create(
+        "private-source.txt",
+        "Private source text that must not cross the workspace export boundary.",
+        workspace_id="workspace:local-owner",
+        actor_id=other_principal,
+    )
+    proposal = MemoryStore(database).create_proposal(
+        title="Private memory proposal",
+        content="Private proposal content",
+        rationale="Private author-only rationale",
+        actor="workspace-member",
+        workspace_id="workspace:local-owner",
+        actor_id=other_principal,
+    )
+    # Approval by the workspace owner must not transfer private source data
+    # into an owner-authored exportable memory item.
+    private_memory = MemoryStore(database).approve(
+        proposal["id"],
+        workspace_id="workspace:local-owner",
+        actor_id="principal:local-owner",
+    )
+    run_id = AgentRuntimeStore(database).start_run(
+        "researcher",
+        "documents.search",
+        "private-input-digest",
+        workspace_id="workspace:local-owner",
+        principal_id=other_principal,
+    )
+
+    exported = KnowledgeStore(database).export_workspace(
+        "workspace:local-owner", principal_id="principal:owner"
+    )["tables"]
+
+    assert document["id"] not in {row["id"] for row in exported["documents"]}
+    assert document["id"] not in {row["document_id"] for row in exported["document_chunks"]}
+    assert proposal["id"] not in {row["id"] for row in exported["memory_proposals"]}
+    assert private_memory["id"] not in {row["id"] for row in exported["memory_items"]}
+    assert not any(
+        row["proposal_id"] == proposal["id"] or row["memory_id"] == private_memory["id"]
+        for row in exported["memory_events"]
+    )
+    assert run_id not in {row["id"] for row in exported["agent_runs"]}
+    assert not any(row["run_id"] == run_id for row in exported["agent_events"])
