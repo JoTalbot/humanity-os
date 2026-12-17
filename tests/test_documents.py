@@ -864,6 +864,7 @@ def test_original_document_source_route_enforces_private_authorship(tmp_path):
     import sqlite3
 
     from docx import Document
+
     from humanity_os.schema import OWNER_WORKSPACE_ID
 
     database = tmp_path / "private-original-source-route.sqlite3"
@@ -907,7 +908,7 @@ def test_original_document_source_route_enforces_private_authorship(tmp_path):
     assert document["id"] not in response.text
 
     author_app = create_app(str(database))
-    author_token, author_csrf = author_app.state.auth_store.create_session(private_author)
+    author_token, _author_csrf = author_app.state.auth_store.create_session(private_author)
     author_client = TestClient(author_app, client=("127.0.0.1", 50612))
     author_client.cookies.set("humanity_session", author_token)
     author_response = author_client.get(f"/v1/documents/{document['id']}/source")
