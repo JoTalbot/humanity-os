@@ -169,3 +169,47 @@ def test_answer_context_api_is_authenticated_and_does_not_call_model_gateway(tmp
         "/v1/answers/context",
         json={"query": "source evidence", "unknown": True},
     ).status_code == 422
+
+
+def test_answer_context_api_does_not_expose_another_authors_private_document(tmp_path):
+    import sqlite3
+
+    from humanity_os.schema import OWNER_WORKSPACE_ID
+
+    database = tmp_path / "private-answer-context.sqlite3"
+    app = create_app(str(database), allow_unauthenticated_local=True)
+    client = TestClient(app, client=("127.0.0.1", 50002))
+    private_author = "principal:private-answer-context-author"
+
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO principals(id, kind, display_name, status, created_at)
+               VALUES (?, 'human', 'Private Context Author', 'active',
+                       '2026-12-15T00:00:00+00:00')""",
+            (private_author,),
+        )
+        connection.execute(
+            """INSERT INTO workspace_memberships(
+                   id, workspace_id, principal_id, role, status, created_at
+               ) VALUES (?, ?, ?, 'editor', 'active', '2026-12-15T00:00:00+00:00')""",
+            ("membership:private-answer-context-author", OWNER_WORKSPACE_ID, private_author),
+        )
+
+    document = app.state.document_store.create(
+        "private-answer-context.txt",
+        "Quartz private answer context must remain visible only to its author.",
+        workspace_id=OWNER_WORKSPACE_ID,
+        actor_id=private_author,
+    )
+
+    response = client.post(
+        "/v1/answers/context",
+        json={"query": "quartz private answer context"},
+    )
+
+    assert response.status_code == 200
+    assert response.json()["status"] == "context_only"
+    assert response.json()["sources"] == []
+    assert response.json()["context_characters"] == 0
+    assert document["id"] not in response.text
+    assert "Quartz private answer context" not in response.text
