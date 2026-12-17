@@ -52,7 +52,7 @@ def test_full_workspace_export_covers_domain_history_and_excludes_secrets(tmp_pa
 
 
 def test_workspace_export_denies_another_principals_personal_private_resources(tmp_path):
-    from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID
+    from humanity_os.schema import OWNER_WORKSPACE_ID
 
     database = tmp_path / "private-export.sqlite3"
     app = create_app(str(database), allow_unauthenticated_local=True)
