@@ -787,3 +787,68 @@ def test_agent_run_and_lifecycle_events_preserve_initiating_workspace_provenance
     # Terminal events are system-authored, but remain linked to the initiating
     # run and its selected workspace rather than becoming owner-workspace data.
     assert event_rows[1][2:] == ("system", None)
+
+
+def test_expired_agent_run_recovery_preserves_workspace_and_authorship(tmp_path):
+    app, _ = _client(tmp_path)
+    database = tmp_path / "workspace.sqlite3"
+    store = app.state.agent_runtime.store
+    started_at = datetime.now(UTC) - timedelta(seconds=120)
+    recovery_at = datetime.now(UTC)
+    workspace_id = "workspace:recovery-isolated"
+    principal_id = "principal:recovery-requester"
+
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO principals(id, kind, display_name, status, created_at)
+               VALUES (?, 'human', 'Recovery requester', 'active', ?)""",
+            (principal_id, started_at.isoformat()),
+        )
+        connection.execute(
+            """INSERT INTO workspaces(
+                   id, slug, name, kind, privacy_mode, created_by_principal_id, created_at
+               ) VALUES (?, 'recovery-isolated', 'Recovery isolated', 'shared',
+                         'workspace', ?, ?)""",
+            (workspace_id, OWNER_PRINCIPAL_ID, started_at.isoformat()),
+        )
+        connection.execute(
+            """INSERT INTO workspace_memberships(
+                   id, workspace_id, principal_id, role, status, created_at
+               ) VALUES ('membership:recovery-requester', ?, ?, 'editor', 'active', ?)""",
+            (workspace_id, principal_id, started_at.isoformat()),
+        )
+
+    run_id = store.start_run(
+        "researcher",
+        "documents.search",
+        "d" * 64,
+        now=started_at,
+        workspace_id=workspace_id,
+        principal_id=principal_id,
+    )
+    assert store.recover_expired_runs(now=recovery_at) == 1
+
+    with sqlite3.connect(database) as connection:
+        run_author = connection.execute(
+            """SELECT workspace_id, actor_kind, actor_id
+               FROM resource_authorship
+               WHERE resource_type = 'agent_runs' AND resource_id = ?""",
+            (run_id,),
+        ).fetchone()
+        event_rows = connection.execute(
+            """SELECT e.event_type, e.workspace_id, a.actor_kind, a.actor_id
+               FROM agent_events AS e
+               JOIN resource_authorship AS a
+                 ON a.resource_type = 'agent_events' AND a.resource_id = e.id
+               WHERE e.run_id = ? ORDER BY e.occurred_at, e.id""",
+            (run_id,),
+        ).fetchall()
+
+    assert run_author == (workspace_id, "human", principal_id)
+    assert [row[0] for row in event_rows] == [
+        "tool_invocation_started",
+        "tool_invocation_failed",
+    ]
+    assert all(row[1] == workspace_id for row in event_rows)
+    assert event_rows[0][2:] == ("human", principal_id)
+    assert event_rows[1][2:] == ("system", None)
