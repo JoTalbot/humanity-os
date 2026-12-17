@@ -196,7 +196,9 @@ class DocumentStore:
                     )
         except sqlite3.IntegrityError as exc:
             raise ValueError("A document with identical content already exists") from exc
-        return self.get(document_id, workspace_id=workspace_id)
+        return self.get(
+            document_id, workspace_id=workspace_id, principal_id=actor_id
+        )
 
     def create_binary(
         self, filename: str, data: bytes, declared_media_type: str, *,
@@ -279,7 +281,9 @@ class DocumentStore:
                 )
         except sqlite3.IntegrityError as exc:
             raise ValueError("A document with identical content already exists") from exc
-        return self.get(document_id, workspace_id=workspace_id)
+        return self.get(
+            document_id, workspace_id=workspace_id, principal_id=actor_id
+        )
 
     def get(
         self,
