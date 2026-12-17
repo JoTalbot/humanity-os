@@ -826,7 +826,7 @@ def create_app(
         result = reasoning.get(
             run_id,
             workspace_id=request.state.workspace_id or OWNER_WORKSPACE_ID,
-            principal_id=request.state.principal_id or OWNER_PRINCIPAL_ID,
+            principal_id=request.state.principal_id,
         )
         if result is None:
             raise HTTPException(status_code=404, detail="Reasoning run not found")
