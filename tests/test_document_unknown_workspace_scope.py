@@ -63,3 +63,12 @@ def test_document_store_unknown_workspace_cannot_read_or_delete_owner_data(tmp_p
         document["id"], workspace_id=OWNER_WORKSPACE_ID,
         principal_id=OWNER_PRINCIPAL_ID,
     ) is not None
+    owner_documents = store.list(
+        workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID,
+    )
+    assert [item["id"] for item in owner_documents] == [document["id"]]
+    owner_results = store.search(
+        "private source content", workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=OWNER_PRINCIPAL_ID,
+    )
+    assert [item["document_id"] for item in owner_results] == [document["id"]]
