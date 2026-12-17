@@ -353,3 +353,30 @@ def test_claim_graph_hides_private_knowledge_from_reads_without_principal(tmp_pa
     assert store.get_claim(first["id"], principal_id=other_principal) is None
     assert store.list_claims(principal_id=other_principal) == []
     assert store.list_relations(principal_id=other_principal) == []
+
+
+def test_claim_graph_fails_closed_when_authorship_registry_is_missing(tmp_path):
+    database = tmp_path / "missing-authorship-registry.sqlite3"
+    client = TestClient(create_app(str(database)))
+    record = _claim_record(client, title="Registry-missing source")
+    first = _create_claim(client, record["id"], "Private proposition one.").json()
+    second = _create_claim(client, record["id"], "Private proposition two.").json()
+    relation = client.post("/v1/claim-relations", json={
+        "source_claim_id": first["id"],
+        "target_claim_id": second["id"],
+        "relation": "supports",
+        "rationale": "Private source relation.",
+    })
+    assert relation.status_code == 201
+
+    # Simulate an incomplete/legacy database where the authorship registry is
+    # unavailable. Claim reads must not silently skip private-source filtering.
+    with sqlite3.connect(database) as connection:
+        connection.execute("DROP TABLE resource_authorship")
+
+    from humanity_os.claim_graph import ClaimGraphStore
+
+    store = ClaimGraphStore(database)
+    assert store.get_claim(first["id"]) is None
+    assert store.list_claims() == []
+    assert store.list_relations() == []
