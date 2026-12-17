@@ -406,6 +406,7 @@ def test_claim_graph_writes_fail_closed_when_authorship_registry_is_missing(tmp_
         "source_claim_id": first["id"],
         "target_claim_id": second["id"],
         "relation": "supports",
+        "actor": "system",
         "created_at": first["created_at"],
         "rationale": "Must not persist without authorship metadata.",
     })
