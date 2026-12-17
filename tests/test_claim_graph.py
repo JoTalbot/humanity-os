@@ -473,3 +473,80 @@ def test_claim_graph_respects_authorship_visibility_even_if_legacy_visibility_di
     assert store.get_claim(claim["id"], principal_id=OWNER_PRINCIPAL_ID) is None
     assert store.list_claims(principal_id=OWNER_PRINCIPAL_ID) == []
     assert store.list_relations(principal_id=OWNER_PRINCIPAL_ID) == []
+
+
+
+def test_claim_graph_rejects_cross_workspace_sources_and_relation_endpoints(tmp_path):
+    from humanity_os.claim_graph import ClaimGraphStore
+    from humanity_os.models import ClaimNode, ClaimRelation
+    from humanity_os.schema import OWNER_PRINCIPAL_ID, record_resource_authorship
+
+    database = tmp_path / "claim-graph-cross-workspace.sqlite3"
+    client = TestClient(create_app(str(database)))
+    record = _claim_record(client)
+    first = _create_claim(client, record["id"], "First proposition.").json()
+    second = _create_claim(client, record["id"], "Second proposition.").json()
+    store = ClaimGraphStore(database)
+    other_workspace = "workspace:other"
+
+    foreign_source_claim = ClaimNode.model_validate(first).model_copy(
+        update={"id": "claim-cross-workspace-source"}
+    )
+    with pytest.raises(ValueError, match="source must belong to the selected workspace"):
+        store.create_claim(foreign_source_claim, workspace_id=other_workspace)
+
+    relation_response = client.post("/v1/claim-relations", json={
+        "source_claim_id": first["id"],
+        "target_claim_id": second["id"],
+        "relation": "supports",
+        "rationale": "A relation in the owner's workspace.",
+    })
+    assert relation_response.status_code == 201
+    relation = ClaimRelation.model_validate(relation_response.json()).model_copy(
+        update={"id": "relation-cross-workspace-write", "relation": "depends_on"}
+    )
+    with pytest.raises(ValueError, match="endpoints must belong to the selected workspace"):
+        store.create_relation(relation, workspace_id=other_workspace)
+
+    # Simulate a legacy/corrupt row inserted without the workspace relationship
+    # triggers. Reads must still refuse to return an edge whose endpoint claims
+    # belong to a different workspace than the edge itself.
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO workspaces(
+                   id, slug, name, kind, privacy_mode, created_by_principal_id, created_at
+               ) VALUES (?, 'other', 'Other workspace', 'shared', 'private', ?, ?)""",
+            (other_workspace, OWNER_PRINCIPAL_ID, first["created_at"]),
+        )
+        connection.execute(
+            "DROP TRIGGER validate_claim_relations_source_claim_id_insert_workspace"
+        )
+        connection.execute(
+            "DROP TRIGGER validate_claim_relations_target_claim_id_insert_workspace"
+        )
+        connection.execute(
+            """INSERT INTO claim_relations(
+                   id, source_claim_id, target_claim_id, relation, created_at, payload, workspace_id
+               ) VALUES (?, ?, ?, ?, ?, ?, ?)""",
+            (
+                relation.id,
+                relation.source_claim_id,
+                relation.target_claim_id,
+                relation.relation,
+                relation.created_at.isoformat(),
+                relation.model_dump_json(),
+                other_workspace,
+            ),
+        )
+        assert record_resource_authorship(
+            connection,
+            resource_type="claim_relations",
+            resource_id=relation.id,
+            workspace_id=other_workspace,
+            actor_kind="system",
+            actor_id=None,
+            visibility="workspace",
+            created_at=relation.created_at.isoformat(),
+        )
+
+    assert store.list_relations(workspace_id=other_workspace) == []
