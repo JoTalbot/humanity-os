@@ -1399,3 +1399,73 @@ def test_system_authored_private_agent_history_does_not_bypass_visibility(tmp_pa
     # System authorship is not an access-control bypass for private resources.
     assert store.list_runs(principal_id=OWNER_PRINCIPAL_ID) == []
     assert store.list_events(run_id, principal_id=OWNER_PRINCIPAL_ID) == []
+
+
+
+def test_agent_tool_result_is_discarded_when_membership_is_revoked_mid_run(tmp_path):
+    from humanity_os.workspaces import WorkspaceAccessDenied
+
+    app, _ = _client(tmp_path)
+    database = tmp_path / "workspace.sqlite3"
+    now = datetime.now(UTC).isoformat()
+    principal_id = "principal:agent-revocation-race"
+    workspace_id = "workspace:agent-revocation-race"
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO principals(id, kind, display_name, status, created_at)
+               VALUES (?, 'human', 'Agent race requester', 'active', ?)""",
+            (principal_id, now),
+        )
+        connection.execute(
+            """INSERT INTO workspaces(
+                   id, slug, name, kind, privacy_mode, created_by_principal_id, created_at
+               ) VALUES (?, 'agent-revocation-race', 'Agent revocation race',
+                         'shared', 'workspace', ?, ?)""",
+            (workspace_id, OWNER_PRINCIPAL_ID, now),
+        )
+        connection.execute(
+            """INSERT INTO workspace_memberships(
+                   id, workspace_id, principal_id, role, status, created_at
+               ) VALUES ('membership:agent-revocation-race', ?, ?,
+                         'editor', 'active', ?)""",
+            (workspace_id, principal_id, now),
+        )
+
+    runtime = app.state.agent_runtime
+    entered = threading.Event()
+    release = threading.Event()
+
+    def blocked_search(query, limit=10, **kwargs):
+        entered.set()
+        if not release.wait(timeout=3):
+            raise TimeoutError("test did not release the blocked agent tool")
+        return [{"id": "private-result", "title": "Must not be returned"}]
+
+    runtime.documents.search = blocked_search
+    with ThreadPoolExecutor(max_workers=1) as executor:
+        invocation = executor.submit(
+            runtime.invoke,
+            "researcher",
+            "documents.search",
+            {"query": "private"},
+            workspace_id=workspace_id,
+            principal_id=principal_id,
+        )
+        assert entered.wait(timeout=2)
+        with sqlite3.connect(database) as connection:
+            connection.execute(
+                """UPDATE workspace_memberships SET status = 'revoked'
+                   WHERE workspace_id = ? AND principal_id = ?""",
+                (workspace_id, principal_id),
+            )
+        release.set()
+        with pytest.raises(WorkspaceAccessDenied, match="active membership"):
+            invocation.result(timeout=3)
+
+    with sqlite3.connect(database) as connection:
+        run = connection.execute(
+            """SELECT status, error_code FROM agent_runs
+               WHERE workspace_id = ? ORDER BY started_at DESC LIMIT 1""",
+            (workspace_id,),
+        ).fetchone()
+    assert run == ("failed", "WorkspaceAccessDenied")
