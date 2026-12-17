@@ -709,3 +709,32 @@ def test_private_knowledge_hides_all_historical_revisions_even_after_deletion(tm
     assert len(store.list_revisions(
         record.id, workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID
     )) == 3
+
+
+
+def test_every_registered_workspace_api_method_has_an_explicit_capability():
+    from humanity_os.app import _workspace_capability_for_request
+
+    app = create_app(":memory:")
+    classified = set()
+    for route in app.routes:
+        path = getattr(route, "path", "")
+        if not path.startswith("/v1/") and path != "/auth/events":
+            continue
+        for method in getattr(route, "methods", set()):
+            capability = _workspace_capability_for_request(path, method)
+            assert capability in {
+                "workspace:manage",
+                "memory:approve",
+                "resources:read",
+                "resources:create",
+                "resources:update",
+                "resources:delete",
+                "conflicts:resolve",
+                "claims:assess",
+                "evidence:review",
+                "agents:invoke",
+            }, f"Unclassified workspace route: {method} {path}"
+            classified.add((method, path))
+
+    assert classified, "Route registry unexpectedly contains no workspace API methods"
