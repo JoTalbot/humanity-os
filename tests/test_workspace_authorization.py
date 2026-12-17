@@ -982,3 +982,22 @@ def test_unregistered_v1_route_method_fails_closed_without_side_effect(tmp_path)
     )
     assert response.status_code == 403
     assert effects == []
+
+
+
+def test_unregistered_method_on_known_v1_path_fails_closed_without_side_effect(tmp_path):
+    app = create_app(str(tmp_path / "unknown-method-registry.sqlite3"))
+    effects = []
+
+    def unregistered_patch():
+        effects.append("executed")
+        return {"ok": True}
+
+    app.add_api_route("/v1/knowledge", unregistered_patch, methods=["PATCH"])
+    client, csrf = _session_client(app, OWNER_PRINCIPAL_ID)
+    response = client.patch(
+        "/v1/knowledge",
+        headers={"X-CSRF-Token": csrf},
+    )
+    assert response.status_code == 403
+    assert effects == []
