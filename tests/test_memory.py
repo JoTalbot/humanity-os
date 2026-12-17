@@ -168,7 +168,9 @@ def test_memory_reads_fail_closed_and_filter_private_authorship(tmp_path):
 
 
 def test_memory_archive_restore_is_explicit_and_audited(tmp_path):
-    store = MemoryStore(tmp_path / "workspace.sqlite3")
+    database = tmp_path / "workspace.sqlite3"
+    create_app(str(database))
+    store = MemoryStore(database)
     proposal = store.create_proposal(
         title="Archive lifecycle",
         content="This memory can be archived and restored.",
@@ -277,7 +279,9 @@ def test_memory_export_import_round_trip_and_secret_exclusion(tmp_path):
         client=("127.0.0.1", 50000),
     )
     KnowledgeStore(target).import_workspace(export_path, tmp_path / "safety.sqlite3")
-    restored = MemoryStore(target).list_memories()
+    restored = MemoryStore(target).list_memories(
+        workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID
+    )
     assert len(restored) == 1
     assert restored[0]["content"] == "Export this selected memory."
     assert restored[0]["status"] == "archived"
