@@ -326,7 +326,7 @@ def test_import_preserves_private_visibility_and_source_detached_history(tmp_pat
         ) if event["event_type"] == "source_detached"
     ]
     assert len(detached) == 1
-    assert detached[0]["actor"] == "system"
+    assert detached[0]["actor"] == "owner"
 
 
 def test_portable_workspace_import_rejects_tampering_before_replacement(tmp_path):
