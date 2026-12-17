@@ -254,3 +254,46 @@ def test_claim_assessment_store_enforces_workspace_and_principal_scope(tmp_path)
         [claim["id"]], workspace_id=OWNER_WORKSPACE_ID,
         principal_id=OWNER_PRINCIPAL_ID,
     )) == 1
+
+
+def test_private_claim_assessments_remain_author_only_within_workspace(tmp_path):
+    database = tmp_path / "claim-assessment-private-authorship.sqlite3"
+    client = TestClient(create_app(str(database)))
+    claim = _claim(client)
+    response = client.post(
+        f"/v1/claims/{claim['id']}/assessments",
+        json={"classification": "fact", "rationale": "Owner-authored private review."},
+    )
+    assert response.status_code == 201
+    assessment = ClaimAssessment.model_validate(response.json())
+
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            "UPDATE knowledge SET visibility = 'private' "
+            "WHERE id = (SELECT knowledge_id FROM claims WHERE id = ?)",
+            (claim["id"],),
+        )
+
+    store = ClaimAssessmentStore(database)
+    foreign_assessment = assessment.model_copy(
+        update={"id": "assessment:foreign-private-attempt"}
+    )
+    with pytest.raises(ValueError, match="Private knowledge is not authored"):
+        store.create(
+            foreign_assessment,
+            workspace_id=OWNER_WORKSPACE_ID,
+            actor_id="principal:foreign-reviewer",
+        )
+
+    assert store.list_for_claim(
+        claim["id"], workspace_id=OWNER_WORKSPACE_ID,
+        principal_id="principal:foreign-reviewer",
+    ) == []
+    assert store.latest_for_claims(
+        [claim["id"]], workspace_id=OWNER_WORKSPACE_ID,
+        principal_id="principal:foreign-reviewer",
+    ) == []
+    assert len(store.list_for_claim(
+        claim["id"], workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=OWNER_PRINCIPAL_ID,
+    )) == 1
