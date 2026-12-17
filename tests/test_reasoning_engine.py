@@ -14,11 +14,12 @@ from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID
 from humanity_os.store import KnowledgeStore
 
 
-def _record(client, title, scope="test-scope", temporal_scope="2026"):
+def _record(client, title, scope="test-scope", temporal_scope="2026", visibility="private"):
     created = client.post("/v1/knowledge", json={
         "kind": "claim",
         "title": title,
         "content": "A source-backed proposition.",
+        "visibility": visibility,
         "sources": [{
             "id": "source-1",
             "uri": "https://example.org/" + title.lower().replace(" ", "-"),
@@ -65,8 +66,8 @@ class TestClient(_TestClient):
 
 def test_reasoning_run_traverses_typed_edges_and_returns_evidence_paths(tmp_path):
     client = TestClient(create_app(str(tmp_path / "reasoning.sqlite3")))
-    first_record = _record(client, "First")
-    second_record = _record(client, "Second")
+    first_record = _record(client, "First", visibility="shared")
+    second_record = _record(client, "Second", visibility="shared")
     first = _claim(client, first_record, "First proposition")
     second = _claim(client, second_record, "Second proposition")
     edge = client.post("/v1/claim-relations", json={
@@ -173,7 +174,7 @@ def test_reasoning_runs_are_append_only_and_backup_verified(tmp_path):
     database = tmp_path / "reasoning.sqlite3"
     backup = tmp_path / "reasoning-backup.sqlite3"
     client = TestClient(create_app(str(database)))
-    record = _record(client, "Immutable run")
+    record = _record(client, "Immutable run", visibility="shared")
     claim = _claim(client, record, "A proposition")
     run = client.post("/v1/reasoning/runs", json={
         "query": "Record an explanation",
