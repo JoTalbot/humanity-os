@@ -384,7 +384,7 @@ def test_import_preserves_private_visibility_and_source_detached_history(tmp_pat
 
     export_path = tmp_path / "source-detached.json"
     export_path.write_text(
-        json.dumps(KnowledgeStore(source_db).export_workspace(principal_id=source_author)), encoding="utf-8"
+        json.dumps(KnowledgeStore(source_db).export_workspace()), encoding="utf-8"
     )
     target_db = tmp_path / "target-detached.sqlite3"
     create_app(str(target_db), allow_unauthenticated_local=True)
@@ -865,7 +865,7 @@ def test_portable_import_resets_document_and_memory_authorship(tmp_path):
 
     export_path = tmp_path / "authorship-portable.json"
     export_path.write_text(
-        json.dumps(KnowledgeStore(source_db).export_workspace()), encoding="utf-8"
+        json.dumps(KnowledgeStore(source_db).export_workspace(principal_id=source_author)), encoding="utf-8"
     )
 
     target_db = tmp_path / "authorship-target.sqlite3"
