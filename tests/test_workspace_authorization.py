@@ -767,3 +767,31 @@ def test_every_v1_route_fails_closed_for_non_owner_without_side_effects(tmp_path
 
     assert exercised, "The route registry contained no /v1/ routes to validate"
     assert table_counts() == before
+
+@pytest.mark.parametrize("membership_status", ["suspended", "revoked"])
+def test_existing_session_loses_workspace_access_after_membership_status_change(
+    tmp_path, membership_status
+):
+    """An issued browser session must not outlive its active workspace membership."""
+    database = tmp_path / f"membership-{membership_status}-session.sqlite3"
+    app = create_app(str(database))
+    principal_id = f"principal:session-{membership_status}"
+    _add_member(database, principal_id, "editor")
+
+    token, _csrf = app.state.auth_store.create_session(principal_id)
+    client = TestClient(app, client=("127.0.0.1", 50000))
+    client.cookies.set("humanity_session", token)
+
+    # The authentication session itself remains valid; authorization is rechecked
+    # against current membership state on every request.
+    assert app.state.auth_store.validate_session(token) is True
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            "UPDATE workspace_memberships SET status = ? WHERE principal_id = ?",
+            (membership_status, principal_id),
+        )
+
+    assert app.state.auth_store.validate_session(token) is True
+    denied = client.get("/v1/knowledge")
+    assert denied.status_code == 403
+    assert denied.json()["detail"] == "Principal has no active workspace membership"
