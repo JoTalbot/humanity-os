@@ -11,6 +11,15 @@ from humanity_os.app import create_app
 from humanity_os.documents import DocumentStore
 
 
+import pytest
+
+
+@pytest.fixture(autouse=True)
+def initialize_canonical_authorship_schema(tmp_path):
+    # The application applies migration 5 only after all resource stores exist.
+    create_app(str(tmp_path / "workspace.sqlite3"))
+
+
 def test_context_is_source_grounded_and_has_deterministic_manifest(tmp_path):
     store = DocumentStore(tmp_path / "workspace.sqlite3")
     document = store.create("research.md", "A needle in a haystack supports provenance.")
