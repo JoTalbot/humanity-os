@@ -816,31 +816,12 @@ def test_knowledge_read_methods_default_to_owner_workspace_not_all_workspaces(tm
 
 
 def test_portable_import_resets_document_and_memory_authorship(tmp_path):
+    from humanity_os.documents import DocumentStore
+    from humanity_os.memory import MemoryStore
     from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID
 
     source_db = tmp_path / "authorship-source.sqlite3"
-    source_client = TestClient(
-        create_app(str(source_db), allow_unauthenticated_local=True),
-        client=("127.0.0.1", 50000),
-    )
-    document = source_client.post(
-        "/v1/documents",
-        json={"filename": "source.txt", "content": "A portable source for a saved memory."},
-    ).json()
-    proposal = source_client.post(
-        "/v1/memory/proposals",
-        json={
-            "title": "Portable sourced memory",
-            "content": "The imported memory remains attributed locally.",
-            "rationale": "Verify authorship identity regeneration.",
-            "source_document_id": document["id"],
-            "source_chunk_id": document["chunks"][0]["id"],
-        },
-    ).json()
-    memory = source_client.post(
-        f"/v1/memory/proposals/{proposal['id']}/approve"
-    ).json()
-
+    create_app(str(source_db), allow_unauthenticated_local=True)
     source_author = "principal:portable-source-author"
     with sqlite3.connect(source_db) as connection:
         connection.execute(
@@ -849,14 +830,30 @@ def test_portable_import_resets_document_and_memory_authorship(tmp_path):
                        '2026-12-17T00:00:00+00:00')""",
             (source_author,),
         )
-        connection.execute(
-            """UPDATE resource_authorship SET actor_id = ?
-               WHERE resource_type IN (
-                   'documents', 'document_chunks', 'memory_proposals',
-                   'memory_items', 'memory_events'
-               )""",
-            (source_author,),
-        )
+
+    documents = DocumentStore(source_db)
+    document = documents.create(
+        "source.txt",
+        "A portable source for a saved memory.",
+        workspace_id=OWNER_WORKSPACE_ID,
+        actor_id=source_author,
+    )
+    memories = MemoryStore(source_db)
+    proposal = memories.create_proposal(
+        title="Portable sourced memory",
+        content="The imported memory remains attributed locally.",
+        rationale="Verify authorship identity regeneration.",
+        source_document_id=document["id"],
+        source_chunk_id=document["chunks"][0]["id"],
+        workspace_id=OWNER_WORKSPACE_ID,
+        actor_id=source_author,
+        actor_kind="human",
+    )
+    memory = memories.approve(
+        proposal["id"],
+        workspace_id=OWNER_WORKSPACE_ID,
+        actor_id=source_author,
+    )
 
     with sqlite3.connect(source_db) as connection:
         memory_event_ids = [
