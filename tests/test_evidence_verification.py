@@ -210,7 +210,12 @@ def test_evidence_assessment_store_enforces_parent_workspace_and_principal(tmp_p
 
     # A corrupt/imported child row cannot claim a workspace different from
     # its authoritative parent knowledge record.
-    with sqlite3.connect(database) as connection:
+    with (
+        pytest.raises(
+            sqlite3.IntegrityError, match="cross-workspace relationship denied"
+        ),
+        sqlite3.connect(database) as connection,
+    ):
         connection.execute(
             """INSERT INTO evidence_assessments(
                    id, knowledge_id, source_id, assessed_at, payload, workspace_id
