@@ -665,7 +665,9 @@ def test_concurrent_dependency_insertions_cannot_create_a_cycle(tmp_path):
 
     assert results.count("created") == 1
     assert results.count("Claim dependency relations cannot contain cycles") == 1
-    edges = graph.list_relations(limit=100)
+    edges = graph.list_relations(
+        limit=100, workspace_id="workspace:local-owner"
+    )
     assert len([edge for edge in edges if edge.relation == "depends_on"]) == 1
 
 
