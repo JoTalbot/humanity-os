@@ -95,7 +95,7 @@ def test_default_app_has_no_provider_and_returns_unavailable(tmp_path):
     app = create_app(
         str(tmp_path / "workspace.sqlite3"), allow_unauthenticated_local=True
     )
-    client = TestClient(app, client=("127.0.0.1", 50000))
+    client = _authenticated_client(app)
 
     response = client.post(
         "/v1/models/generate", json={"prompt": "private content", "allow_provider_processing": True}
@@ -111,7 +111,7 @@ def test_injected_provider_returns_versioned_provider_neutral_response(tmp_path)
         allow_unauthenticated_local=True,
         model_provider=DeterministicProvider(),
     )
-    client = TestClient(app, client=("127.0.0.1", 50000))
+    client = _authenticated_client(app)
 
     response = client.post(
         "/v1/models/generate",
@@ -132,7 +132,7 @@ def test_generation_request_rejects_oversized_prompt_and_unbounded_settings(tmp_
         allow_unauthenticated_local=True,
         model_provider=DeterministicProvider(),
     )
-    client = TestClient(app, client=("127.0.0.1", 50000))
+    client = _authenticated_client(app)
 
     oversized = client.post(
         "/v1/models/generate", json={"prompt": "x" * 20_001, "allow_provider_processing": True}
@@ -152,7 +152,7 @@ def test_provider_failure_is_sanitized_and_prompt_is_not_logged(tmp_path, caplog
         allow_unauthenticated_local=True,
         model_provider=FailingProvider(),
     )
-    client = TestClient(app, client=("127.0.0.1", 50000))
+    client = _authenticated_client(app)
 
     response = client.post(
         "/v1/models/generate", json={"prompt": "private prompt marker", "allow_provider_processing": True}
