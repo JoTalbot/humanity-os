@@ -338,6 +338,7 @@ def test_claim_assessments_inherit_private_claim_authorship(tmp_path):
     assessment = ClaimAssessment(
         id="assessment-private-claim",
         claim_id=claim["id"],
+        actor="owner",
         assessed_at=datetime.now(UTC),
         classification="hypothesis",
         rationale="Must inherit the claim's private authorship.",
@@ -407,6 +408,7 @@ def test_claim_assessment_reads_hide_missing_claim_authorship(tmp_path):
     assessment = ClaimAssessment(
         id="assessment-missing-claim-author",
         claim_id=claim["id"],
+        actor="owner",
         assessed_at=datetime.now(UTC),
         classification="hypothesis",
         rationale="Must not be visible without claim authorship.",
@@ -437,6 +439,7 @@ def test_claim_assessments_inherit_personal_private_knowledge_authorship(tmp_pat
     assessment = ClaimAssessment(
         id="assessment-private-knowledge",
         claim_id=claim["id"],
+        actor="owner",
         assessed_at=datetime.now(UTC),
         classification="hypothesis",
         rationale="Must inherit private authorship even if legacy visibility says shared.",
