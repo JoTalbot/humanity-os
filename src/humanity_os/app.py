@@ -587,9 +587,13 @@ def create_app(
 
     @app.post("/auth/logout", status_code=204)
     def logout(request: Request, response: Response) -> Response:
-        session_token = request.cookies.get(SESSION_COOKIE)
+        session_token = request.state.auth_session_token
         if session_token:
-            auth.revoke_session(session_token)
+            auth.revoke_session(
+                session_token,
+                workspace_id=request.state.workspace_id,
+                principal_id=request.state.principal_id,
+            )
         response.delete_cookie(SESSION_COOKIE, path="/", httponly=True, samesite="strict")
         response.status_code = 204
         return response
