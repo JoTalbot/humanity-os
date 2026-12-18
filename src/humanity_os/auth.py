@@ -142,6 +142,7 @@ class AuthStore:
                 created_at=occurred_at,
             ):
                 raise RuntimeError("Audit event authorship registry is unavailable")
+
     def list_audit_events(
         self, limit: int = 50, before_id: int | None = None,
         *, workspace_id: str | None = OWNER_WORKSPACE_ID,
