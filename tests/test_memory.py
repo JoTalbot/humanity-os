@@ -412,3 +412,16 @@ def test_memory_resources_and_events_enforce_private_authorship(tmp_path):
     with pytest.raises(LookupError, match="not found"):
         store.approve(alice_proposal["id"], actor_id=bob)
     assert store.set_archived(alice_memory["id"], True, actor_id=bob) is None
+
+def test_memory_writes_fail_closed_without_authorship_registry(tmp_path):
+    database = tmp_path / "uninitialized-memory.sqlite3"
+    store = MemoryStore(database)
+    with pytest.raises(RuntimeError, match="authorship registry is required"):
+        store.create_proposal(
+            title="Unattributed",
+            content="This must not be persisted.",
+            rationale="Missing canonical authorship schema.",
+        )
+    with sqlite3.connect(database) as connection:
+        assert connection.execute("SELECT COUNT(*) FROM memory_proposals").fetchone()[0] == 0
+        assert connection.execute("SELECT COUNT(*) FROM memory_events").fetchone()[0] == 0
