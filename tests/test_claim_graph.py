@@ -781,6 +781,12 @@ def test_claim_graph_reads_enforce_derived_resource_authorship_and_fail_closed(t
         )
         connection.execute(
             """UPDATE resource_authorship
+               SET visibility = 'workspace'
+               WHERE resource_type = 'claims' AND resource_id = ?""",
+            (public_claim["id"],),
+        )
+        connection.execute(
+            """UPDATE resource_authorship
                SET visibility = 'personal_private', actor_kind = 'human', actor_id = ?
                WHERE resource_type = 'claim_relations' AND resource_id = ?""",
             (OWNER_PRINCIPAL_ID, relation_id),
