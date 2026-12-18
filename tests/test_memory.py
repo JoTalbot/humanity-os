@@ -520,3 +520,99 @@ def test_memory_events_route_does_not_resolve_foreign_workspace_memory_id(tmp_pa
         "proposal_approved"
     ]
     assert all(event["memory_id"] == memory_id for event in selected_scope.json()["items"])
+
+
+
+def test_memory_item_and_lifecycle_routes_are_scoped_to_selected_workspace(tmp_path):
+    database = tmp_path / "memory-item-route-workspaces.sqlite3"
+    app = create_app(str(database))
+    client = TestClient(app, client=("127.0.0.1", 50000))
+    session_token, csrf_token = app.state.auth_store.create_session(OWNER_PRINCIPAL_ID)
+    client.cookies.set("humanity_session", session_token)
+
+    workspace_id = "workspace:memory-item-route-isolated"
+    now = "2026-12-18T00:00:00+00:00"
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO workspaces(
+                   id, slug, name, kind, privacy_mode, created_by_principal_id,
+                   created_at
+               ) VALUES (?, ?, ?, 'shared', 'workspace', ?, ?)""",
+            (
+                workspace_id,
+                workspace_id.replace(":", "-"),
+                workspace_id,
+                OWNER_PRINCIPAL_ID,
+                now,
+            ),
+        )
+        connection.execute(
+            """INSERT INTO workspace_memberships(
+                   id, workspace_id, principal_id, role, status, created_at
+               ) VALUES (?, ?, ?, 'owner', 'active', ?)""",
+            (
+                f"membership:{workspace_id}",
+                workspace_id,
+                OWNER_PRINCIPAL_ID,
+                now,
+            ),
+        )
+
+    selected_headers = {
+        "X-Humanity-Workspace": workspace_id,
+        "X-CSRF-Token": csrf_token,
+    }
+    proposal = client.post(
+        "/v1/memory/proposals",
+        headers=selected_headers,
+        json={
+            "title": "Workspace-scoped memory item",
+            "content": "This memory must remain in its selected workspace.",
+            "rationale": "Exercise item and lifecycle routes over HTTP.",
+        },
+    )
+    assert proposal.status_code == 201, proposal.text
+    approved = client.post(
+        f"/v1/memory/proposals/{proposal.json()['id']}/approve",
+        headers=selected_headers,
+    )
+    assert approved.status_code == 201, approved.text
+    memory_id = approved.json()["id"]
+
+    owner_headers = {
+        "X-Humanity-Workspace": OWNER_WORKSPACE_ID,
+        "X-CSRF-Token": csrf_token,
+    }
+    foreign_get = client.get(f"/v1/memories/{memory_id}", headers=owner_headers)
+    assert foreign_get.status_code == 404
+
+    foreign_archive = client.post(
+        f"/v1/memories/{memory_id}/archive",
+        headers=owner_headers,
+    )
+    assert foreign_archive.status_code == 404
+    foreign_restore = client.post(
+        f"/v1/memories/{memory_id}/restore",
+        headers=owner_headers,
+    )
+    assert foreign_restore.status_code == 404
+
+    selected_get = client.get(
+        f"/v1/memories/{memory_id}",
+        headers=selected_headers,
+    )
+    assert selected_get.status_code == 200
+    assert selected_get.json()["status"] == "active"
+
+    archived = client.post(
+        f"/v1/memories/{memory_id}/archive",
+        headers=selected_headers,
+    )
+    assert archived.status_code == 200, archived.text
+    assert archived.json()["status"] == "archived"
+    restored = client.post(
+        f"/v1/memories/{memory_id}/restore",
+        headers=selected_headers,
+    )
+    assert restored.status_code == 200, restored.text
+    assert restored.json()["status"] == "active"
