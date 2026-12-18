@@ -4,7 +4,7 @@ import sqlite3
 from fastapi.testclient import TestClient
 
 from humanity_os.app import create_app
-from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID
+from humanity_os.schema import OWNER_WORKSPACE_ID
 
 
 def _non_owner_client(database):
@@ -21,11 +21,7 @@ def _non_owner_client(database):
             """INSERT INTO workspace_memberships(
                    id, workspace_id, principal_id, role, status, created_at
                ) VALUES (?, ?, ?, 'editor', 'active', '2026-12-18T00:00:00+00:00')""",
-            (
-                "membership:route-denial-matrix",
-                OWNER_WORKSPACE_ID,
-                principal_id,
-            ),
+            ("membership:route-denial-matrix", OWNER_WORKSPACE_ID, principal_id),
         )
     token, csrf = app.state.auth_store.create_session(principal_id)
     client = TestClient(app, client=("127.0.0.1", 50000))
@@ -45,9 +41,8 @@ def _persistent_rows(database):
             if table == "auth_sessions":
                 continue
             quoted = '"' + table.replace('"', '""') + '"'
-            snapshot[table] = connection.execute(
-                f"SELECT * FROM {quoted} ORDER BY rowid"
-            ).fetchall()
+            rows = connection.execute(f"SELECT * FROM {quoted}").fetchall()
+            snapshot[table] = sorted(rows, key=repr)
         return snapshot
 
 
@@ -70,7 +65,7 @@ def test_every_registered_non_owner_api_method_is_denied_without_persistent_side
     denied = []
 
     for method, template in sorted(route_methods):
-        path = re.sub(r"\\{[^{}]+\\}", "known-foreign-id", template)
+        path = re.sub(r"\{[^{}]+\}", "known-foreign-id", template)
         headers = {}
         if method not in {"GET", "HEAD", "OPTIONS"}:
             headers["X-CSRF-Token"] = csrf
