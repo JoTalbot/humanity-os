@@ -699,13 +699,13 @@ def test_document_reads_search_context_and_source_verification_are_workspace_sco
         local["id"], workspace_id="workspace:isolated", principal_id=OWNER_PRINCIPAL_ID
     ) is None
     assert store.search(
-        "orchid evidence", workspace_id=OWNER_WORKSPACE_ID
+        "orchid evidence", workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID
     )[0]["document_id"] == local["id"]
     assert store.search(
-        "telescope evidence", workspace_id=OWNER_WORKSPACE_ID
+        "telescope evidence", workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID
     ) == []
     assert store.prepare_context(
-        "telescope evidence", workspace_id=OWNER_WORKSPACE_ID
+        "telescope evidence", workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID
     )["passages"] == []
 
     local_source = store.get_source_chunk(
@@ -1101,9 +1101,9 @@ def test_document_store_reads_default_to_owner_workspace_and_reject_null(
     assert store.get(
         isolated["id"], workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID
     ) is None
-    assert store.search("orchid evidence")[0]["document_id"] == local["id"]
-    assert store.search("telescope evidence") == []
-    assert store.prepare_context("telescope evidence")["passages"] == []
+    assert store.search("orchid evidence", workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID)[0]["document_id"] == local["id"]
+    assert store.search("telescope evidence", workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID) == []
+    assert store.prepare_context("telescope evidence", workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID)["passages"] == []
     local_chunk = local["chunks"][0]
     with pytest.raises(TypeError):
         store.get_source_chunk(local["id"], local_chunk["id"])
