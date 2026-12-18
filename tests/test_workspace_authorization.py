@@ -280,6 +280,15 @@ def test_issued_session_revalidates_membership_on_workspace_switch_and_revocatio
     )
     assert revoked_workspace.status_code == 403
 
+    # Revoking one workspace membership must not strand the issued session
+    # or prevent it from selecting a different workspace where it remains active.
+    owner_after_revocation = client.get(
+        "/test/session-workspace",
+        headers={"X-Humanity-Workspace": OWNER_WORKSPACE_ID},
+    )
+    assert owner_after_revocation.status_code == 200
+    assert owner_after_revocation.json() == {"workspace_id": OWNER_WORKSPACE_ID}
+
     # A previously issued session must also lose access immediately when a
     # still-existing membership is suspended, not only when it is revoked.
     with sqlite3.connect(database) as connection:
@@ -303,6 +312,15 @@ def test_issued_session_revalidates_membership_on_workspace_switch_and_revocatio
         headers={"X-Humanity-Workspace": "workspace:session-second"},
     )
     assert suspended_membership.status_code == 403
+
+    owner_after_membership_suspension = client.get(
+        "/test/session-workspace",
+        headers={"X-Humanity-Workspace": OWNER_WORKSPACE_ID},
+    )
+    assert owner_after_membership_suspension.status_code == 200
+    assert owner_after_membership_suspension.json() == {
+        "workspace_id": OWNER_WORKSPACE_ID
+    }
 
     with sqlite3.connect(database) as connection:
         connection.execute(
