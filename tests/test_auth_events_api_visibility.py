@@ -1,5 +1,6 @@
 import sqlite3
 
+import pytest
 from fastapi.testclient import TestClient
 
 from humanity_os.app import create_app
@@ -49,3 +50,26 @@ def test_auth_events_api_filters_personal_private_events_by_authenticated_admin(
     }
     assert "owner_private_event" not in response.text
     assert OWNER_PRINCIPAL_ID != admin_id
+
+
+
+def test_audit_event_store_requires_explicit_workspace_and_principal(tmp_path):
+    app = create_app(str(tmp_path / "audit-explicit-scope.sqlite3"))
+    audit = app.state.auth_store
+
+    with pytest.raises(TypeError):
+        audit.list_audit_events(principal_id=OWNER_PRINCIPAL_ID)
+    with pytest.raises(TypeError):
+        audit.list_audit_events(workspace_id=OWNER_WORKSPACE_ID)
+    with pytest.raises(ValueError, match="explicit workspace"):
+        audit.list_audit_events(
+            workspace_id=None, principal_id=OWNER_PRINCIPAL_ID
+        )
+    with pytest.raises(ValueError, match="explicit principal"):
+        audit.list_audit_events(
+            workspace_id=OWNER_WORKSPACE_ID, principal_id=None
+        )
+    with pytest.raises(ValueError, match="explicit principal"):
+        audit.list_audit_events(
+            workspace_id=OWNER_WORKSPACE_ID, principal_id=""
+        )
