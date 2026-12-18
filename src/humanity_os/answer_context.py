@@ -88,8 +88,8 @@ class AnswerContextBuilder:
         self,
         request: AnswerContextRequest,
         *,
-        workspace_id: str | None = OWNER_WORKSPACE_ID,
-        principal_id: str | None = OWNER_PRINCIPAL_ID,
+        workspace_id: str,
+        principal_id: str | None,
     ) -> AnswerContextResponse:
         candidates = self.documents.search(
             request.query,
