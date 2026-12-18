@@ -241,6 +241,7 @@ def test_citation_verification_enforces_private_document_authorship(tmp_path):
     )
     context = AnswerContextBuilder(documents).build(
         AnswerContextRequest(query="приватный источник"),
+        workspace_id=OWNER_WORKSPACE_ID,
         principal_id=author_id,
     )
     source = context.sources[0]
