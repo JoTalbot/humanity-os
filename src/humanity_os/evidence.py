@@ -52,8 +52,10 @@ class EvidenceAssessmentStore:
         workspace_id: str,
         actor_id: str | None,
     ) -> EvidenceAssessment:
-        if workspace_id is None:
-            raise ValueError("Evidence assessment creation requires an explicit workspace scope")
+        if not workspace_id or not actor_id:
+            raise ValueError(
+                "Evidence assessment creation requires explicit workspace and actor identity"
+            )
         with self._connect() as connection:
             registry = connection.execute(
                 "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'resource_authorship'"
