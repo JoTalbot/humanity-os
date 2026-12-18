@@ -442,12 +442,14 @@ class KnowledgeStore:
 
     def create(
         self, record: KnowledgeRecord, *,
-        workspace_id: str | None = OWNER_WORKSPACE_ID,
-        actor_id: str = OWNER_PRINCIPAL_ID,
+        workspace_id: str,
+        actor_id: str,
         actor_kind: str = "human",
     ) -> KnowledgeRecord:
-        if workspace_id is None:
-            raise ValueError("Knowledge creation requires an explicit workspace scope")
+        if not workspace_id or not actor_id:
+            raise ValueError(
+                "Knowledge creation requires explicit workspace and principal scopes"
+            )
         with self._connect() as connection:
             connection.execute(
                 """INSERT INTO knowledge(
