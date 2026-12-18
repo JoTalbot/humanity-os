@@ -14,6 +14,34 @@ from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID
 from humanity_os.store import KnowledgeStore
 
 
+def test_memory_proposal_creation_requires_explicit_workspace_and_actor_before_storage(
+    tmp_path, monkeypatch
+):
+    store = MemoryStore(tmp_path / "explicit-memory-scope.sqlite3")
+
+    def unexpected_connect():
+        raise AssertionError("invalid identity must be rejected before SQLite access")
+
+    monkeypatch.setattr(store, "_connect", unexpected_connect)
+    proposal = {
+        "title": "Explicit scope",
+        "content": "A scoped memory proposal.",
+        "rationale": "Identity boundary regression.",
+    }
+    with pytest.raises(TypeError, match="workspace_id"):
+        store.create_proposal(**proposal, actor_id=OWNER_PRINCIPAL_ID)
+    with pytest.raises(TypeError, match="actor_id"):
+        store.create_proposal(**proposal, workspace_id=OWNER_WORKSPACE_ID)
+    with pytest.raises(ValueError, match="non-empty workspace scope"):
+        store.create_proposal(
+            **proposal, workspace_id="", actor_id=OWNER_PRINCIPAL_ID
+        )
+    with pytest.raises(ValueError, match="explicit actor identity"):
+        store.create_proposal(
+            **proposal, workspace_id=OWNER_WORKSPACE_ID, actor_id=""
+        )
+
+
 def test_proposal_is_not_memory_until_explicit_approval(tmp_path):
     database = tmp_path / "workspace.sqlite3"
     create_app(str(database))
@@ -22,6 +50,8 @@ def test_proposal_is_not_memory_until_explicit_approval(tmp_path):
         title="Preferred language",
         content="The workspace should preserve the owner's chosen language.",
         rationale="Explicitly captured preference.",
+        workspace_id=OWNER_WORKSPACE_ID,
+        actor_id=OWNER_PRINCIPAL_ID,
     )
 
     assert proposal["status"] == "pending_review"
@@ -48,6 +78,8 @@ def test_proposal_rejection_never_creates_memory(tmp_path):
         title="Maybe",
         content="A proposed memory.",
         rationale="Needs owner review.",
+        workspace_id=OWNER_WORKSPACE_ID,
+        actor_id=OWNER_PRINCIPAL_ID,
     )
     rejected = store.reject(proposal["id"])
     assert rejected["status"] == "rejected"
@@ -70,6 +102,8 @@ def test_memory_source_must_resolve_to_exact_document_chunk(tmp_path):
         rationale="Owner-selected source context.",
         source_document_id=document["id"],
         source_chunk_id=chunk["id"],
+        workspace_id=OWNER_WORKSPACE_ID,
+        actor_id=OWNER_PRINCIPAL_ID,
     )
     approved = memory.approve(proposal["id"])
     assert approved["source_document_id"] == document["id"]
@@ -82,6 +116,8 @@ def test_memory_source_must_resolve_to_exact_document_chunk(tmp_path):
             rationale="Invalid provenance.",
             source_document_id=document["id"],
             source_chunk_id="missing-chunk",
+            workspace_id=OWNER_WORKSPACE_ID,
+            actor_id=OWNER_PRINCIPAL_ID,
         )
     with pytest.raises(ValueError, match="supplied together"):
         memory.create_proposal(
@@ -89,6 +125,8 @@ def test_memory_source_must_resolve_to_exact_document_chunk(tmp_path):
             content="Unlinked.",
             rationale="Incomplete provenance.",
             source_document_id=document["id"],
+            workspace_id=OWNER_WORKSPACE_ID,
+            actor_id=OWNER_PRINCIPAL_ID,
         )
 
 
@@ -100,6 +138,8 @@ def test_memory_archive_restore_is_explicit_and_audited(tmp_path):
         title="Archive lifecycle",
         content="This memory can be archived and restored.",
         rationale="Lifecycle test.",
+        workspace_id=OWNER_WORKSPACE_ID,
+        actor_id=OWNER_PRINCIPAL_ID,
     )
     item = store.approve(proposal["id"])
     archived = store.set_archived(item["id"], True)
@@ -253,6 +293,8 @@ def test_memory_events_are_append_only(tmp_path):
         title="Immutable event",
         content="The event must not be rewritten.",
         rationale="Audit test.",
+        workspace_id=OWNER_WORKSPACE_ID,
+        actor_id=OWNER_PRINCIPAL_ID,
     )
     event = store.list_events(proposal_id=proposal["id"])[0]
     with sqlite3.connect(database) as connection, pytest.raises(
@@ -404,6 +446,7 @@ def test_memory_resources_and_events_enforce_private_authorship(tmp_path):
         rationale="Private to Alice.",
         actor="alice",
         actor_id=alice,
+        workspace_id=OWNER_WORKSPACE_ID,
     )
     bob_proposal = store.create_proposal(
         title="Bob private",
@@ -411,6 +454,7 @@ def test_memory_resources_and_events_enforce_private_authorship(tmp_path):
         rationale="Private to Bob.",
         actor="bob",
         actor_id=bob,
+        workspace_id=OWNER_WORKSPACE_ID,
     )
     alice_memory = store.approve(alice_proposal["id"], actor_id=alice)
     bob_memory = store.approve(bob_proposal["id"], actor_id=bob)
@@ -437,6 +481,8 @@ def test_memory_writes_fail_closed_without_authorship_registry(tmp_path):
             title="Unattributed",
             content="This must not be persisted.",
             rationale="Missing canonical authorship schema.",
+            workspace_id=OWNER_WORKSPACE_ID,
+            actor_id=OWNER_PRINCIPAL_ID,
         )
     with sqlite3.connect(database) as connection:
         assert connection.execute("SELECT COUNT(*) FROM memory_proposals").fetchone()[0] == 0
