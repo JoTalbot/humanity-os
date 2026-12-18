@@ -241,8 +241,8 @@ class ClaimGraphStore:
 
     def create_relation(
         self, relation: ClaimRelation, *,
-        workspace_id: str = OWNER_WORKSPACE_ID,
-        actor_id: str | None = OWNER_PRINCIPAL_ID,
+        workspace_id: str,
+        actor_id: str | None,
     ) -> ClaimRelation:
         if workspace_id is None:
             raise ValueError("Claim relation creation requires an explicit workspace scope")
