@@ -24,6 +24,7 @@ def test_private_source_assessments_are_visible_only_to_the_source_author(tmp_pa
         title="Private source",
         content="Personal source material",
         visibility="private",
+        sources=[{"id": "source:private", "uri": "https://example.org/private"}],
     )
     app.state.knowledge_store.create(
         knowledge, workspace_id=OWNER_WORKSPACE_ID, actor_id=author_id

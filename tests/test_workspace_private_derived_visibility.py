@@ -20,6 +20,7 @@ def test_private_source_assessments_and_reasoning_remain_author_only(tmp_path):
         kind="claim",
         title="Personal-private source",
         content="This source and derived review must remain author-only.",
+        sources=[{"id": "private-source", "uri": "https://example.org/private"}],
     )
     app.state.knowledge_store.create(
         record,
