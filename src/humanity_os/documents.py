@@ -151,8 +151,8 @@ class DocumentStore:
 
     def create(
         self, filename: str, content: str, *,
-        workspace_id: str = OWNER_WORKSPACE_ID,
-        actor_id: str = OWNER_PRINCIPAL_ID,
+        workspace_id: str,
+        actor_id: str,
     ) -> dict:
         if not workspace_id or not actor_id:
             raise ValueError("Document creation requires non-empty workspace scope and actor identity")
@@ -228,8 +228,8 @@ class DocumentStore:
     def create_binary(
         self, filename: str, data: bytes, declared_media_type: str, *,
         ocr_enabled: bool = False,
-        workspace_id: str = OWNER_WORKSPACE_ID,
-        actor_id: str = OWNER_PRINCIPAL_ID,
+        workspace_id: str,
+        actor_id: str,
     ) -> dict:
         """Atomically parse, persist, and retain a bounded original PDF/DOCX."""
         if not workspace_id or not actor_id:
