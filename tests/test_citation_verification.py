@@ -20,6 +20,24 @@ def initialize_canonical_authorship_schema(tmp_path):
     create_app(str(tmp_path / "workspace.sqlite3"))
 
 
+
+def _register_human_principal(database, principal_id, display_name):
+    created_at = "2026-12-18T00:00:00+00:00"
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO principals(id, kind, display_name, status, created_at)
+               VALUES (?, 'human', ?, 'active', ?)""",
+            (principal_id, display_name, created_at),
+        )
+        connection.commit()
+    # Verify the identity is visible to a fresh connection before resource creation.
+    with sqlite3.connect(database) as connection:
+        row = connection.execute(
+            "SELECT id FROM principals WHERE id = ?", (principal_id,)
+        ).fetchone()
+    assert row is not None and row[0] == principal_id
+
+
 def _manifest_digest(sources):
     canonical = json.dumps(
         [source.model_dump(mode="json") for source in sources],
@@ -187,12 +205,7 @@ def test_citation_verification_enforces_private_document_authorship(tmp_path):
     create_app(str(database))
     documents = DocumentStore(database)
     author_id = "principal:private-citation-author"
-    with sqlite3.connect(database) as connection:
-        connection.execute(
-            """INSERT INTO principals(id, kind, display_name, status, created_at)
-               VALUES (?, 'human', 'Private citation author', 'active', ?)""",
-            (author_id, "2026-12-18T00:00:00+00:00"),
-        )
+    _register_human_principal(database, author_id, "Private citation author")
     documents.create(
         "private.txt",
         f"Локальный приватный источник содержит проверяемый фрагмент {tmp_path.name}.",
@@ -231,12 +244,7 @@ def test_source_chunk_refetch_enforces_private_document_and_chunk_authorship(tmp
     create_app(str(database))
     documents = DocumentStore(database)
     author_id = "principal:source-refetch-author"
-    with sqlite3.connect(database) as connection:
-        connection.execute(
-            """INSERT INTO principals(id, kind, display_name, status, created_at)
-               VALUES (?, 'human', 'Source refetch author', 'active', ?)""",
-            (author_id, "2026-12-18T00:00:00+00:00"),
-        )
+    _register_human_principal(database, author_id, "Source refetch author")
     document = documents.create(
         "private-source.txt",
         f"Содержимое приватного источника для повторной проверки {tmp_path.name}.",
