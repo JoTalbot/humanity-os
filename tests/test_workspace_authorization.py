@@ -1444,8 +1444,12 @@ def test_claim_graph_rejects_cross_workspace_parent_ids_without_side_effects(tmp
         ).fetchone()[0] == 0
 
     assert graph.get_claim(
-        local_claim.id, workspace_id=OWNER_WORKSPACE_ID
+        local_claim.id,
+        workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=OWNER_PRINCIPAL_ID,
     ) == local_claim
     assert graph.get_claim(
-        foreign_claim.id, workspace_id="workspace:isolated"
+        foreign_claim.id,
+        workspace_id="workspace:isolated",
+        principal_id=OWNER_PRINCIPAL_ID,
     ) == foreign_claim
