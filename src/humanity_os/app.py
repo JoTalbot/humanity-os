@@ -98,7 +98,10 @@ def workspace_capability_for_route(path: str, method: str) -> str | None:
         return "workspace:manage"
     if not path.startswith("/v1/"):
         return None
-    if path.endswith(("/approve", "/reject")):
+    if path in {
+        "/v1/memory/proposals/{proposal_id}/approve",
+        "/v1/memory/proposals/{proposal_id}/reject",
+    }:
         return "memory:approve"
     if path in {"/v1/workspace/export", "/v1/knowledge/export"}:
         return "workspace:manage"
