@@ -174,6 +174,32 @@ def test_document_context_api_requires_auth_and_never_calls_a_model(tmp_path):
     assert response.json()["passages"][0]["chunk_id"]
 
 
+def test_document_delete_and_search_reject_anonymous_requests_without_side_effects(tmp_path):
+    database = tmp_path / "anonymous-document-access.sqlite3"
+    create_app(str(database))
+    store = DocumentStore(database)
+    document = store.create(
+        "protected.txt",
+        "This document must survive anonymous deletion attempts.",
+        workspace_id=OWNER_WORKSPACE_ID,
+        actor_id=OWNER_PRINCIPAL_ID,
+    )
+    strict = TestClient(
+        create_app(str(database)),
+        client=("127.0.0.1", 50000),
+    )
+
+    assert strict.delete(f"/v1/documents/{document['id']}").status_code == 401
+    assert strict.post(
+        "/v1/documents/search", json={"query": "survive anonymous deletion"}
+    ).status_code == 401
+    assert store.get(
+        document["id"],
+        workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=OWNER_PRINCIPAL_ID,
+    ) is not None
+
+
 def test_document_api_is_authenticated_by_default_and_supports_search(tmp_path):
     strict = TestClient(create_app(str(tmp_path / "strict.sqlite3")), client=("127.0.0.1", 50000))
     assert strict.post(
