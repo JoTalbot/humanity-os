@@ -355,9 +355,11 @@ def test_agent_lease_mutations_fail_closed_without_run_authorship(tmp_path):
         store.renew_run_lease(
             renew_run_id, now=started_at + timedelta(seconds=5)
         )
-    with pytest.raises(RuntimeError, match="authorship is required"):
-        with store.owned_lease_transaction(transaction_run_id):
-            pytest.fail("A run without authorship must not acquire a lease transaction")
+    with (
+        pytest.raises(RuntimeError, match="authorship is required"),
+        store.owned_lease_transaction(transaction_run_id),
+    ):
+        pytest.fail("A run without authorship must not acquire a lease transaction")
 
     with sqlite3.connect(database) as connection:
         rows = connection.execute(
