@@ -672,7 +672,7 @@ def test_evidence_assessment_creation_fails_closed_when_knowledge_authorship_is_
 
     store = EvidenceAssessmentStore(database)
     with pytest.raises(ValueError, match="parent is unavailable"):
-        store.create(assessment, actor_id=OWNER_PRINCIPAL_ID)
+        store.create(assessment, workspace_id=OWNER_WORKSPACE_ID, actor_id=OWNER_PRINCIPAL_ID)
 
     with sqlite3.connect(database) as connection:
         assert connection.execute(
