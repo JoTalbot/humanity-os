@@ -24,9 +24,28 @@ CHUNK_OVERLAP = 150
 ALLOWED_SUFFIXES = {".txt", ".md", ".markdown"}
 
 
-def _record_required_resource_authorship(connection: sqlite3.Connection, **kwargs) -> None:
+def _record_required_resource_authorship(
+    connection: sqlite3.Connection,
+    *,
+    resource_type: str,
+    resource_id: str,
+    workspace_id: str,
+    actor_kind: str,
+    actor_id: str | None,
+    visibility: str = "personal_private",
+    created_at: str | None = None,
+) -> None:
     """Abort the surrounding write transaction if provenance cannot be recorded."""
-    if not record_resource_authorship(connection, **kwargs):
+    if not record_resource_authorship(
+        connection,
+        resource_type=resource_type,
+        resource_id=resource_id,
+        workspace_id=workspace_id,
+        actor_kind=actor_kind,
+        actor_id=actor_id,
+        visibility=visibility,
+        created_at=created_at,
+    ):
         raise RuntimeError("Document resource authorship registry is required for writes")
 
 
