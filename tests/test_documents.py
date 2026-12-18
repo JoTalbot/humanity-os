@@ -999,7 +999,10 @@ def test_document_and_binary_source_routes_do_not_resolve_foreign_workspace_pare
     assert created.status_code == 201, created.text
     document_id = created.json()["id"]
 
-    owner_headers = {"X-Humanity-Workspace": OWNER_WORKSPACE_ID}
+    owner_headers = {
+        "X-Humanity-Workspace": OWNER_WORKSPACE_ID,
+        "X-CSRF-Token": csrf_token,
+    }
     foreign_document = client.get(
         f"/v1/documents/{document_id}", headers=owner_headers
     )
