@@ -1,4 +1,5 @@
 import base64
+import inspect
 import hashlib
 import sqlite3
 
@@ -336,6 +337,17 @@ def test_issued_session_revalidates_membership_on_workspace_switch_and_revocatio
         headers={"X-Humanity-Workspace": OWNER_WORKSPACE_ID},
     )
     assert suspended_principal.status_code in {401, 403}
+
+
+def test_registered_api_routes_do_not_fallback_to_owner_identity():
+    app = create_app(":memory:")
+    for route in app.routes:
+        path = getattr(route, "path", "")
+        if not (path.startswith("/v1/") or path.startswith("/auth/")):
+            continue
+        source = inspect.getsource(route.endpoint)
+        assert "request.state.workspace_id or OWNER_WORKSPACE_ID" not in source, path
+        assert "request.state.principal_id or OWNER_PRINCIPAL_ID" not in source, path
 
 
 def test_api_boundary_fails_closed_for_non_owner_until_store_scoping_is_complete(tmp_path):
