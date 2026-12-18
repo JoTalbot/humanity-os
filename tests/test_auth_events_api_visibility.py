@@ -28,9 +28,17 @@ def test_auth_events_api_filters_personal_private_events_by_authenticated_admin(
         )
 
     audit = app.state.auth_store
-    audit.record_audit_event("owner_private_event", workspace_id=OWNER_WORKSPACE_ID, actor_id=OWNER_PRINCIPAL_ID, actor_kind="human")
     audit.record_audit_event(
-        "admin_private_event", workspace_id=OWNER_WORKSPACE_ID, actor_id=admin_id, actor_kind="human"
+        "owner_private_event",
+        workspace_id=OWNER_WORKSPACE_ID,
+        actor_id=OWNER_PRINCIPAL_ID,
+        actor_kind="human",
+    )
+    audit.record_audit_event(
+        "admin_private_event",
+        workspace_id=OWNER_WORKSPACE_ID,
+        actor_id=admin_id,
+        actor_kind="human"
     )
     audit.record_audit_event(
         "system_event", workspace_id=OWNER_WORKSPACE_ID, actor_id=None, actor_kind="system"
