@@ -12,11 +12,7 @@ from uuid import uuid4
 
 from humanity_os.document_parsers import MAX_SOURCE_BYTES
 from humanity_os.isolated_document_parser import parse_document_isolated
-from humanity_os.schema import (
-    OWNER_PRINCIPAL_ID,
-    OWNER_WORKSPACE_ID,
-    record_resource_authorship,
-)
+from humanity_os.schema import record_resource_authorship
 
 MAX_DOCUMENT_CHARS = 1_000_000
 CHUNK_SIZE = 1_200
