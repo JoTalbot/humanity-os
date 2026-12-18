@@ -223,6 +223,75 @@ def _session_client(app, principal_id):
     return client, csrf
 
 
+def test_issued_session_revalidates_membership_on_workspace_switch_and_revocation(tmp_path):
+    database = tmp_path / "issued-session-membership-revalidation.sqlite3"
+    app = create_app(str(database))
+    principal_id = "principal:session-revalidation"
+    _add_member(database, principal_id, "editor")
+
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO workspaces(
+                   id, slug, name, kind, privacy_mode, created_by_principal_id, created_at
+               ) VALUES (
+                   'workspace:session-second', 'session-second', 'Session second',
+                   'personal', 'private', ?, '2026-12-18T00:00:00+00:00'
+               )""",
+            (principal_id,),
+        )
+        connection.execute(
+            """INSERT INTO workspace_memberships(
+                   id, workspace_id, principal_id, role, status, created_at
+               ) VALUES (
+                   'membership:session-second', 'workspace:session-second', ?,
+                   'editor', 'active', '2026-12-18T00:00:00+00:00'
+               )""",
+            (principal_id,),
+        )
+
+    async def workspace_context(request: Request):
+        return {"workspace_id": request.state.workspace_id}
+
+    app.add_api_route("/test/session-workspace", workspace_context, methods=["GET"])
+    client, _ = _session_client(app, principal_id)
+
+    owner_workspace = client.get(
+        "/test/session-workspace",
+        headers={"X-Humanity-Workspace": OWNER_WORKSPACE_ID},
+    )
+    assert owner_workspace.status_code == 200
+    assert owner_workspace.json() == {"workspace_id": OWNER_WORKSPACE_ID}
+
+    second_workspace = client.get(
+        "/test/session-workspace",
+        headers={"X-Humanity-Workspace": "workspace:session-second"},
+    )
+    assert second_workspace.status_code == 200
+    assert second_workspace.json() == {"workspace_id": "workspace:session-second"}
+
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """UPDATE workspace_memberships SET status = 'revoked'
+               WHERE id = 'membership:session-second'"""
+        )
+    revoked_workspace = client.get(
+        "/test/session-workspace",
+        headers={"X-Humanity-Workspace": "workspace:session-second"},
+    )
+    assert revoked_workspace.status_code == 403
+
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            "UPDATE principals SET status = 'suspended' WHERE id = ?",
+            (principal_id,),
+        )
+    suspended_principal = client.get(
+        "/test/session-workspace",
+        headers={"X-Humanity-Workspace": OWNER_WORKSPACE_ID},
+    )
+    assert suspended_principal.status_code == 403
+
+
 def test_api_boundary_fails_closed_for_non_owner_until_store_scoping_is_complete(tmp_path):
     database = tmp_path / "api-capabilities.sqlite3"
     app = create_app(str(database))
