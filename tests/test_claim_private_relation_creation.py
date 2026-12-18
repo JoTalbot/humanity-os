@@ -102,3 +102,73 @@ def test_relation_creation_requires_authorship_of_private_claim_endpoints(tmp_pa
             (relation.id,),
         ).fetchone()
     assert row == ("personal_private", "human", OWNER_PRINCIPAL_ID)
+
+
+def test_claim_relation_api_records_private_authorship_from_private_endpoint(tmp_path):
+    database = tmp_path / "private-claim-relation-api.sqlite3"
+    client = TestClient(
+        create_app(str(database), allow_unauthenticated_local=True),
+        client=("127.0.0.1", 50000),
+    )
+    knowledge = client.post("/v1/knowledge", json={
+        "kind": "claim",
+        "title": "Workspace-visible source",
+        "content": "Source for independently private derived claims.",
+        "sources": [{"id": "source-1", "uri": "https://example.org/source"}],
+        "evidence": [{
+            "id": "evidence-1",
+            "source_id": "source-1",
+            "relation": "supports",
+            "excerpt": "Supporting evidence.",
+        }],
+    })
+    assert knowledge.status_code == 201
+    knowledge_id = knowledge.json()["id"]
+
+    def create_claim(statement):
+        response = client.post("/v1/claims", json={
+            "knowledge_id": knowledge_id,
+            "statement": statement,
+            "subject": "Private subject",
+            "predicate": "has property",
+            "object": statement,
+            "scope": "test",
+            "polarity": "affirmed",
+            "modality": "asserted",
+            "temporal_scope": "2026",
+            "evidence_ids": ["evidence-1"],
+        })
+        assert response.status_code == 201
+        return response.json()
+
+    first = create_claim("Private proposition.")
+    second = create_claim("Workspace proposition.")
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """UPDATE resource_authorship
+               SET visibility = 'personal_private', actor_kind = 'human', actor_id = ?
+               WHERE resource_type = 'claims' AND resource_id = ?""",
+            (OWNER_PRINCIPAL_ID, first["id"]),
+        )
+
+    response = client.post("/v1/claim-relations", json={
+        "source_claim_id": first["id"],
+        "target_claim_id": second["id"],
+        "relation": "supports",
+        "rationale": "The API must preserve private endpoint visibility.",
+    })
+    assert response.status_code == 201
+    relation_id = response.json()["id"]
+
+    with sqlite3.connect(database) as connection:
+        row = connection.execute(
+            """SELECT visibility, actor_kind, actor_id FROM resource_authorship
+               WHERE resource_type = 'claim_relations' AND resource_id = ?""",
+            (relation_id,),
+        ).fetchone()
+    assert row == ("personal_private", "human", OWNER_PRINCIPAL_ID)
+
+    # The API read path must not return the private relation to a different principal.
+    assert ClaimGraphStore(database).list_relations(
+        claim_id=first["id"], principal_id="principal:unrelated-reader"
+    ) == []
