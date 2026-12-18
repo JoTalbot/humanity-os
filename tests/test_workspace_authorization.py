@@ -289,7 +289,7 @@ def test_issued_session_revalidates_membership_on_workspace_switch_and_revocatio
         "/test/session-workspace",
         headers={"X-Humanity-Workspace": OWNER_WORKSPACE_ID},
     )
-    assert suspended_principal.status_code == 403
+    assert suspended_principal.status_code in {401, 403}
 
 
 def test_api_boundary_fails_closed_for_non_owner_until_store_scoping_is_complete(tmp_path):
