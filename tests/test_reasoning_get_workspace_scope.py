@@ -109,4 +109,5 @@ def test_reasoning_compare_rejects_explicit_null_workspace_before_graph_access(
             ),
             actor="owner",
             workspace_id=None,
+            principal_id=OWNER_PRINCIPAL_ID,
         )
