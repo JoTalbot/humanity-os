@@ -228,3 +228,34 @@ def test_auth_audit_reads_fail_closed_without_authorship_registry(tmp_path):
         connection.execute("DROP TABLE resource_authorship")
 
     assert store.list_audit_events() == []
+
+
+def test_csrf_validation_requires_unexpired_session_and_active_principal(tmp_path):
+    database = tmp_path / "csrf-session-lifecycle.sqlite3"
+    app = create_app(str(database))
+    store = app.state.auth_store
+
+    active_token, active_csrf = store.create_session()
+    assert store.validate_csrf(active_token, active_csrf)
+
+    # CSRF validation is a store-level security boundary too; it must not
+    # trust a session merely because its token and CSRF hashes still match.
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            "UPDATE principals SET status = 'suspended' WHERE id = ?",
+            ("principal:local-owner",),
+        )
+    assert not store.validate_csrf(active_token, active_csrf)
+
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            "UPDATE principals SET status = 'active' WHERE id = ?",
+            ("principal:local-owner",),
+        )
+    expired_token, expired_csrf = store.create_session()
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            "UPDATE auth_sessions SET expires_at = ? WHERE token_hash = ?",
+            ("2000-01-01T00:00:00+00:00", store._digest(expired_token)),
+        )
+    assert not store.validate_csrf(expired_token, expired_csrf)
