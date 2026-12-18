@@ -104,7 +104,7 @@ def test_private_source_assessments_are_visible_only_to_the_source_author(tmp_pa
     graph.create_claim(
         shared_claim, workspace_id=OWNER_WORKSPACE_ID, actor_id=author_id
     )
-    with pytest.raises(ValueError, match="visible in the selected workspace"):
+    with pytest.raises(ValueError, match="visible to the principal"):
         graph.create_relation(
             ClaimRelation(
                 source_claim_id=claim.id,
