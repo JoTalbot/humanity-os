@@ -939,6 +939,7 @@ def test_memory_api_keeps_non_owner_members_fail_closed_until_acceptance(tmp_pat
             "SELECT COUNT(*) FROM memory_events"
         ).fetchone()[0] == 0
 
+
 def test_memory_store_operations_require_explicit_scope_and_actor(tmp_path):
     store = MemoryStore(tmp_path / "explicit-memory-scope.sqlite3")
 
