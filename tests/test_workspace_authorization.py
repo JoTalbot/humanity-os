@@ -1370,8 +1370,28 @@ def test_claim_graph_rejects_cross_workspace_parent_ids_without_side_effects(tmp
         statement="Must not attach a foreign parent.",
         actor="owner",
     )
-    with pytest.raises(sqlite3.IntegrityError, match="cross-workspace relationship denied"):
+    # The store's explicit scope check should reject this before issuing SQL.
+    with pytest.raises(ValueError, match="Claim source must belong"):
         graph.create_claim(rejected_claim, workspace_id=OWNER_WORKSPACE_ID)
+
+    # Exercise the database trigger independently as defense in depth. This
+    # simulates a future or legacy writer that bypasses the store-level guard.
+    with sqlite3.connect(database) as connection:
+        connection.execute("PRAGMA foreign_keys = ON")
+        with pytest.raises(
+            sqlite3.IntegrityError, match="cross-workspace relationship denied"
+        ):
+            connection.execute(
+                """INSERT INTO claims(id, knowledge_id, created_at, payload, workspace_id)
+                   VALUES (?, ?, ?, ?, ?)""",
+                (
+                    rejected_claim.id,
+                    rejected_claim.knowledge_id,
+                    rejected_claim.created_at.isoformat(),
+                    rejected_claim.model_dump_json(),
+                    OWNER_WORKSPACE_ID,
+                ),
+            )
 
     rejected_relation = ClaimRelation(
         source_claim_id=local_claim.id,
