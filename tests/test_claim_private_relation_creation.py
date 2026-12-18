@@ -6,7 +6,7 @@ from fastapi.testclient import TestClient
 from humanity_os.app import create_app
 from humanity_os.claim_graph import ClaimGraphStore
 from humanity_os.models import ClaimRelation
-from humanity_os.schema import OWNER_PRINCIPAL_ID
+from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID
 
 
 def test_relation_creation_requires_authorship_of_private_claim_endpoints(tmp_path):
@@ -81,7 +81,9 @@ def test_relation_creation_requires_authorship_of_private_claim_endpoints(tmp_pa
     })
 
     with pytest.raises(ValueError, match="endpoints must belong"):
-        store.create_relation(relation, actor_id=outsider)
+        store.create_relation(
+            relation, workspace_id=OWNER_WORKSPACE_ID, actor_id=outsider
+        )
 
     with sqlite3.connect(database) as connection:
         assert connection.execute(
@@ -94,7 +96,9 @@ def test_relation_creation_requires_authorship_of_private_claim_endpoints(tmp_pa
         ).fetchone()[0] == 0
 
     # The actual claim author may create the edge, and the edge inherits privacy.
-    store.create_relation(relation, actor_id=OWNER_PRINCIPAL_ID)
+    store.create_relation(
+        relation, workspace_id=OWNER_WORKSPACE_ID, actor_id=OWNER_PRINCIPAL_ID
+    )
     with sqlite3.connect(database) as connection:
         row = connection.execute(
             """SELECT visibility, actor_kind, actor_id FROM resource_authorship
@@ -170,7 +174,9 @@ def test_claim_relation_api_records_private_authorship_from_private_endpoint(tmp
 
     # The API read path must not return the private relation to a different principal.
     assert ClaimGraphStore(database).list_relations(
-        claim_id=first["id"], principal_id="principal:unrelated-reader"
+        claim_id=first["id"],
+        workspace_id=OWNER_WORKSPACE_ID,
+        principal_id="principal:unrelated-reader"
     ) == []
 
 

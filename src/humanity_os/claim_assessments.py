@@ -6,8 +6,6 @@ from pathlib import Path
 
 from humanity_os.models import ClaimAssessment
 from humanity_os.schema import (
-    OWNER_PRINCIPAL_ID,
-    OWNER_WORKSPACE_ID,
     record_resource_authorship,
 )
 
@@ -48,8 +46,8 @@ class ClaimAssessmentStore:
 
     def create(
         self, assessment: ClaimAssessment, *,
-        workspace_id: str | None = OWNER_WORKSPACE_ID,
-        actor_id: str | None = OWNER_PRINCIPAL_ID,
+        workspace_id: str,
+        actor_id: str | None,
     ) -> ClaimAssessment:
         if workspace_id is None:
             raise ValueError("Claim assessment creation requires an explicit workspace scope")
@@ -125,8 +123,8 @@ class ClaimAssessmentStore:
 
     def list_for_claim(
         self, claim_id: str, limit: int = 100, *,
-        workspace_id: str | None = OWNER_WORKSPACE_ID,
-        principal_id: str | None = OWNER_PRINCIPAL_ID,
+        workspace_id: str,
+        principal_id: str | None,
     ) -> list[ClaimAssessment]:
         if workspace_id is None:
             raise ValueError("Claim assessment reads require an explicit workspace scope")
@@ -193,8 +191,8 @@ class ClaimAssessmentStore:
         return [ClaimAssessment.model_validate_json(row["payload"]) for row in rows]
 
     def latest_for_claims(
-        self, claim_ids: list[str], *, workspace_id: str | None = OWNER_WORKSPACE_ID,
-        principal_id: str | None = OWNER_PRINCIPAL_ID,
+        self, claim_ids: list[str], *, workspace_id: str,
+        principal_id: str | None,
     ) -> list[ClaimAssessment]:
         if workspace_id is None:
             raise ValueError("Claim assessment reads require an explicit workspace scope")

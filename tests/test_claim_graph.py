@@ -4,6 +4,7 @@ import pytest
 from fastapi.testclient import TestClient as _TestClient
 
 from humanity_os.app import create_app as _create_app
+from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID
 from humanity_os.store import KnowledgeStore
 
 
@@ -252,12 +253,12 @@ def test_claim_graph_writes_require_explicit_workspace_before_database_access(tm
     )
 
     with pytest.raises(ValueError, match="explicit workspace scope"):
-        store.create_claim(claim, workspace_id=None)
+        store.create_claim(claim, workspace_id=None, actor_id=OWNER_PRINCIPAL_ID)
     with pytest.raises(ValueError, match="explicit workspace scope"):
-        store.create_relation(relation, workspace_id=None)
+        store.create_relation(relation, workspace_id=None, actor_id=OWNER_PRINCIPAL_ID)
 
 
-def test_claim_graph_reads_default_to_owner_workspace_and_reject_explicit_null(
+def test_claim_graph_reads_require_explicit_workspace_and_reject_explicit_null(
     tmp_path, monkeypatch
 ):
     from humanity_os.claim_graph import ClaimGraphStore
@@ -270,20 +271,20 @@ def test_claim_graph_reads_default_to_owner_workspace_and_reject_explicit_null(
     store = ClaimGraphStore(database)
 
     # Omitted scope is a safe owner-workspace read, not an unfiltered query.
-    assert store.get_claim(claim["id"]) == ClaimNode.model_validate(claim)
-    assert [item.id for item in store.list_claims()] == [claim["id"]]
-    assert store.list_relations() == []
+    assert store.get_claim(claim["id"], workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID) == ClaimNode.model_validate(claim)
+    assert [item.id for item in store.list_claims(workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID)] == [claim["id"]]
+    assert store.list_relations(workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID) == []
 
     def unexpected_database_access():
         raise AssertionError("Explicit-null claim graph reads must not open SQLite")
 
     monkeypatch.setattr(store, "_connect", unexpected_database_access)
     with pytest.raises(ValueError, match="explicit workspace scope"):
-        store.get_claim(claim["id"], workspace_id=None)
+        store.get_claim(claim["id"], workspace_id=None, principal_id=OWNER_PRINCIPAL_ID)
     with pytest.raises(ValueError, match="explicit workspace scope"):
-        store.list_claims(workspace_id=None)
+        store.list_claims(workspace_id=None, principal_id=OWNER_PRINCIPAL_ID)
     with pytest.raises(ValueError, match="explicit workspace scope"):
-        store.list_relations(workspace_id=None)
+        store.list_relations(workspace_id=None, principal_id=OWNER_PRINCIPAL_ID)
 
 
 def test_claim_graph_hides_private_knowledge_from_reads_without_principal(tmp_path):
@@ -318,22 +319,21 @@ def test_claim_graph_hides_private_knowledge_from_reads_without_principal(tmp_pa
     store = ClaimGraphStore(database)
     # A system/anonymous caller without an initiating principal must not bypass
     # the private-source predicate in any claim graph read path.
-    assert store.get_claim(first["id"], principal_id=None) is None
-    assert store.list_claims(principal_id=None) == []
-    assert store.list_relations(principal_id=None) == []
+    assert store.get_claim(first["id"], principal_id=None, workspace_id=OWNER_WORKSPACE_ID) is None
+    assert store.list_claims(principal_id=None, workspace_id=OWNER_WORKSPACE_ID) == []
+    assert store.list_relations(principal_id=None, workspace_id=OWNER_WORKSPACE_ID) == []
 
     # The recorded human author retains access to their own private source.
-    assert store.get_claim(first["id"], principal_id=OWNER_PRINCIPAL_ID) is not None
-    assert [item.id for item in store.list_claims(principal_id=OWNER_PRINCIPAL_ID)] == [
+    assert store.get_claim(first["id"], principal_id=OWNER_PRINCIPAL_ID, workspace_id=OWNER_WORKSPACE_ID) is not None
+    assert [item.id for item in store.list_claims(principal_id=OWNER_PRINCIPAL_ID, workspace_id=OWNER_WORKSPACE_ID)] == [
         second["id"], first["id"]
     ]
-    assert [item.id for item in store.list_relations(principal_id=OWNER_PRINCIPAL_ID)] == [
+    assert [item.id for item in store.list_relations(principal_id=OWNER_PRINCIPAL_ID, workspace_id=OWNER_WORKSPACE_ID)] == [
         relation.json()["id"]
     ]
 
     # A real, active Admin member of the same workspace must still not
     # inherit access to another human's personal-private source.
-    from humanity_os.schema import OWNER_WORKSPACE_ID
 
     other_principal = "principal:another-human"
     created_at = "2026-12-17T00:00:00+00:00"
@@ -350,9 +350,9 @@ def test_claim_graph_hides_private_knowledge_from_reads_without_principal(tmp_pa
             ("membership:another-human", OWNER_WORKSPACE_ID, other_principal, created_at),
         )
 
-    assert store.get_claim(first["id"], principal_id=other_principal) is None
-    assert store.list_claims(principal_id=other_principal) == []
-    assert store.list_relations(principal_id=other_principal) == []
+    assert store.get_claim(first["id"], principal_id=other_principal, workspace_id=OWNER_WORKSPACE_ID) is None
+    assert store.list_claims(principal_id=other_principal, workspace_id=OWNER_WORKSPACE_ID) == []
+    assert store.list_relations(principal_id=other_principal, workspace_id=OWNER_WORKSPACE_ID) == []
 
 
 def test_claim_graph_fails_closed_when_authorship_registry_is_missing(tmp_path):
@@ -377,9 +377,9 @@ def test_claim_graph_fails_closed_when_authorship_registry_is_missing(tmp_path):
     from humanity_os.claim_graph import ClaimGraphStore
 
     store = ClaimGraphStore(database)
-    assert store.get_claim(first["id"]) is None
-    assert store.list_claims() == []
-    assert store.list_relations() == []
+    assert store.get_claim(first["id"], workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID) is None
+    assert store.list_claims(workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID) == []
+    assert store.list_relations(workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID) == []
 
 
 
@@ -399,7 +399,7 @@ def test_claim_graph_writes_fail_closed_when_authorship_registry_is_missing(tmp_
     store = ClaimGraphStore(database)
     new_claim = ClaimNode.model_validate(first).model_copy(update={"id": "claim-without-authorship"})
     with pytest.raises(RuntimeError, match="Claim authorship registry is required"):
-        store.create_claim(new_claim)
+        store.create_claim(new_claim, workspace_id=OWNER_WORKSPACE_ID, actor_id=OWNER_PRINCIPAL_ID)
 
     new_relation = ClaimRelation.model_validate({
         "id": "relation-without-authorship",
@@ -411,7 +411,7 @@ def test_claim_graph_writes_fail_closed_when_authorship_registry_is_missing(tmp_
         "rationale": "Must not persist without authorship metadata.",
     })
     with pytest.raises(RuntimeError, match="Claim authorship registry is required"):
-        store.create_relation(new_relation)
+        store.create_relation(new_relation, workspace_id=OWNER_WORKSPACE_ID, actor_id=OWNER_PRINCIPAL_ID)
 
     with sqlite3.connect(database) as connection:
         assert connection.execute(
@@ -454,11 +454,11 @@ def test_claim_graph_respects_authorship_visibility_even_if_legacy_visibility_di
         )
 
     store = ClaimGraphStore(database)
-    assert store.get_claim(claim["id"], principal_id=None) is None
-    assert store.list_claims(principal_id=None) == []
-    assert store.list_relations(principal_id=None) == []
-    assert store.get_claim(claim["id"], principal_id=OWNER_PRINCIPAL_ID) is not None
-    assert [item.id for item in store.list_relations(principal_id=OWNER_PRINCIPAL_ID)] == [
+    assert store.get_claim(claim["id"], principal_id=None, workspace_id=OWNER_WORKSPACE_ID) is None
+    assert store.list_claims(principal_id=None, workspace_id=OWNER_WORKSPACE_ID) == []
+    assert store.list_relations(principal_id=None, workspace_id=OWNER_WORKSPACE_ID) == []
+    assert store.get_claim(claim["id"], principal_id=OWNER_PRINCIPAL_ID, workspace_id=OWNER_WORKSPACE_ID) is not None
+    assert [item.id for item in store.list_relations(principal_id=OWNER_PRINCIPAL_ID, workspace_id=OWNER_WORKSPACE_ID)] == [
         relation.json()["id"]
     ]
 
@@ -470,9 +470,9 @@ def test_claim_graph_respects_authorship_visibility_even_if_legacy_visibility_di
                WHERE resource_type = 'knowledge' AND resource_id = ?""",
             (record["id"],),
         )
-    assert store.get_claim(claim["id"], principal_id=OWNER_PRINCIPAL_ID) is None
-    assert store.list_claims(principal_id=OWNER_PRINCIPAL_ID) == []
-    assert store.list_relations(principal_id=OWNER_PRINCIPAL_ID) == []
+    assert store.get_claim(claim["id"], principal_id=OWNER_PRINCIPAL_ID, workspace_id=OWNER_WORKSPACE_ID) is None
+    assert store.list_claims(principal_id=OWNER_PRINCIPAL_ID, workspace_id=OWNER_WORKSPACE_ID) == []
+    assert store.list_relations(principal_id=OWNER_PRINCIPAL_ID, workspace_id=OWNER_WORKSPACE_ID) == []
 
 
 
@@ -493,7 +493,7 @@ def test_claim_graph_rejects_cross_workspace_sources_and_relation_endpoints(tmp_
         update={"id": "claim-cross-workspace-source"}
     )
     with pytest.raises(ValueError, match="source must belong to the selected workspace"):
-        store.create_claim(foreign_source_claim, workspace_id=other_workspace)
+        store.create_claim(foreign_source_claim, workspace_id=other_workspace, actor_id=OWNER_PRINCIPAL_ID)
 
     relation_response = client.post("/v1/claim-relations", json={
         "source_claim_id": first["id"],
@@ -506,7 +506,7 @@ def test_claim_graph_rejects_cross_workspace_sources_and_relation_endpoints(tmp_
         update={"id": "relation-cross-workspace-write", "relation": "depends_on"}
     )
     with pytest.raises(ValueError, match="endpoints must belong to the selected workspace"):
-        store.create_relation(relation, workspace_id=other_workspace)
+        store.create_relation(relation, workspace_id=other_workspace, actor_id=OWNER_PRINCIPAL_ID)
 
     # Simulate a legacy/corrupt row inserted without the workspace relationship
     # triggers. Reads must still refuse to return an edge whose endpoint claims
@@ -549,7 +549,7 @@ def test_claim_graph_rejects_cross_workspace_sources_and_relation_endpoints(tmp_
             created_at=relation.created_at.isoformat(),
         )
 
-    assert store.list_relations(workspace_id=other_workspace) == []
+    assert store.list_relations(workspace_id=other_workspace, principal_id=OWNER_PRINCIPAL_ID) == []
 
 
 def test_claim_creation_enforces_and_inherits_private_knowledge_authorship(tmp_path):
@@ -605,10 +605,10 @@ def test_claim_creation_enforces_and_inherits_private_knowledge_authorship(tmp_p
         created_at=created_at,
     )
     with pytest.raises(ValueError, match="visible to the principal"):
-        store.create_claim(outsider_claim, actor_id="principal:claim-outsider")
+        store.create_claim(outsider_claim, actor_id="principal:claim-outsider", workspace_id=OWNER_WORKSPACE_ID)
 
     author_claim = outsider_claim.model_copy(update={"id": "claim:private-author"})
-    store.create_claim(author_claim, actor_id=OWNER_PRINCIPAL_ID)
+    store.create_claim(author_claim, actor_id=OWNER_PRINCIPAL_ID, workspace_id=OWNER_WORKSPACE_ID)
     with sqlite3.connect(database) as connection:
         row = connection.execute(
             """SELECT visibility, actor_kind, actor_id
@@ -617,8 +617,8 @@ def test_claim_creation_enforces_and_inherits_private_knowledge_authorship(tmp_p
             (author_claim.id,),
         ).fetchone()
     assert row == ("personal_private", "human", OWNER_PRINCIPAL_ID)
-    assert store.get_claim(author_claim.id, principal_id=OWNER_PRINCIPAL_ID) is not None
-    assert store.get_claim(author_claim.id, principal_id="principal:claim-outsider") is None
+    assert store.get_claim(author_claim.id, principal_id=OWNER_PRINCIPAL_ID, workspace_id=OWNER_WORKSPACE_ID) is not None
+    assert store.get_claim(author_claim.id, principal_id="principal:claim-outsider", workspace_id=OWNER_WORKSPACE_ID) is None
 
 
 def test_claim_relation_inherits_personal_private_endpoint_authorship(tmp_path):
@@ -659,10 +659,10 @@ def test_claim_relation_inherits_personal_private_endpoint_authorship(tmp_path):
     assert authorship == ("personal_private", "human", OWNER_PRINCIPAL_ID)
 
     store = ClaimGraphStore(database)
-    assert store.list_relations(principal_id=None) == []
+    assert store.list_relations(principal_id=None, workspace_id=OWNER_WORKSPACE_ID) == []
     assert [item.id for item in store.list_relations(
         principal_id=OWNER_PRINCIPAL_ID
-    )] == [relation.json()["id"]]
+    , workspace_id=OWNER_WORKSPACE_ID)] == [relation.json()["id"]]
 
 
 
@@ -712,7 +712,7 @@ def test_private_claim_relation_creation_rejects_non_author_without_side_effects
     })
 
     with pytest.raises(ValueError, match="visible to the principal"):
-        store.create_relation(relation, actor_id="principal:relation-outsider")
+        store.create_relation(relation, actor_id="principal:relation-outsider", workspace_id=OWNER_WORKSPACE_ID)
 
     with sqlite3.connect(database) as connection:
         assert connection.execute(
@@ -725,7 +725,7 @@ def test_private_claim_relation_creation_rejects_non_author_without_side_effects
         ).fetchone()[0] == 0
 
     author_relation = relation.model_copy(update={"id": "relation:private-author"})
-    store.create_relation(author_relation, actor_id=OWNER_PRINCIPAL_ID)
+    store.create_relation(author_relation, actor_id=OWNER_PRINCIPAL_ID, workspace_id=OWNER_WORKSPACE_ID)
     with sqlite3.connect(database) as connection:
         authorship = connection.execute(
             """SELECT visibility, actor_kind, actor_id FROM resource_authorship
@@ -733,10 +733,10 @@ def test_private_claim_relation_creation_rejects_non_author_without_side_effects
             (author_relation.id,),
         ).fetchone()
     assert authorship == ("personal_private", "human", OWNER_PRINCIPAL_ID)
-    assert store.list_relations(principal_id=None) == []
+    assert store.list_relations(principal_id=None, workspace_id=OWNER_WORKSPACE_ID) == []
     assert [item.id for item in store.list_relations(
         principal_id=OWNER_PRINCIPAL_ID
-    )] == [author_relation.id]
+    , workspace_id=OWNER_WORKSPACE_ID)] == [author_relation.id]
 
 
 def test_claim_graph_reads_enforce_derived_resource_authorship_and_fail_closed(tmp_path):
@@ -804,17 +804,17 @@ def test_claim_graph_reads_enforce_derived_resource_authorship_and_fail_closed(t
 
     store = ClaimGraphStore(database)
     outsider = "principal:derived-claim-outsider"
-    assert store.get_claim(private_claim["id"], principal_id=outsider) is None
-    assert [item.id for item in store.list_claims(principal_id=outsider)] == [
+    assert store.get_claim(private_claim["id"], principal_id=outsider, workspace_id=OWNER_WORKSPACE_ID) is None
+    assert [item.id for item in store.list_claims(principal_id=outsider, workspace_id=OWNER_WORKSPACE_ID)] == [
         public_claim["id"]
     ]
-    assert store.list_relations(principal_id=outsider) == []
+    assert store.list_relations(principal_id=outsider, workspace_id=OWNER_WORKSPACE_ID) == []
 
-    assert store.get_claim(private_claim["id"], principal_id=OWNER_PRINCIPAL_ID) is not None
-    assert {item.id for item in store.list_claims(principal_id=OWNER_PRINCIPAL_ID)} == {
+    assert store.get_claim(private_claim["id"], principal_id=OWNER_PRINCIPAL_ID, workspace_id=OWNER_WORKSPACE_ID) is not None
+    assert {item.id for item in store.list_claims(principal_id=OWNER_PRINCIPAL_ID, workspace_id=OWNER_WORKSPACE_ID)} == {
         private_claim["id"], public_claim["id"]
     }
-    assert [item.id for item in store.list_relations(principal_id=OWNER_PRINCIPAL_ID)] == [
+    assert [item.id for item in store.list_relations(principal_id=OWNER_PRINCIPAL_ID, workspace_id=OWNER_WORKSPACE_ID)] == [
         relation_id
     ]
 
@@ -826,8 +826,34 @@ def test_claim_graph_reads_enforce_derived_resource_authorship_and_fail_closed(t
                WHERE resource_type = 'claims' AND resource_id = ?""",
             (private_claim["id"],),
         )
-    assert store.get_claim(private_claim["id"], principal_id=OWNER_PRINCIPAL_ID) is None
-    assert [item.id for item in store.list_claims(principal_id=OWNER_PRINCIPAL_ID)] == [
+    assert store.get_claim(private_claim["id"], principal_id=OWNER_PRINCIPAL_ID, workspace_id=OWNER_WORKSPACE_ID) is None
+    assert [item.id for item in store.list_claims(principal_id=OWNER_PRINCIPAL_ID, workspace_id=OWNER_WORKSPACE_ID)] == [
         public_claim["id"]
     ]
-    assert store.list_relations(principal_id=OWNER_PRINCIPAL_ID) == []
+    assert store.list_relations(principal_id=OWNER_PRINCIPAL_ID, workspace_id=OWNER_WORKSPACE_ID) == []
+
+def test_claim_graph_methods_reject_omitted_workspace_and_identity_before_sqlite(tmp_path, monkeypatch):
+    from humanity_os.claim_graph import ClaimGraphStore
+
+    store = ClaimGraphStore(tmp_path / "claim-graph-omitted-scope.sqlite3")
+
+    def unexpected_database_access():
+        raise AssertionError("Omitted scope must be rejected before opening SQLite")
+
+    monkeypatch.setattr(store, "_connect", unexpected_database_access)
+    calls = [
+        lambda: store.create_claim(None),
+        lambda: store.create_claim(None, workspace_id=OWNER_WORKSPACE_ID),
+        lambda: store.create_relation(None),
+        lambda: store.create_relation(None, workspace_id=OWNER_WORKSPACE_ID),
+        lambda: store.get_claim("claim:missing"),
+        lambda: store.get_claim("claim:missing", workspace_id=OWNER_WORKSPACE_ID),
+        lambda: store.list_claims(),
+        lambda: store.list_claims(workspace_id=OWNER_WORKSPACE_ID),
+        lambda: store.list_relations(),
+        lambda: store.list_relations(workspace_id=OWNER_WORKSPACE_ID),
+    ]
+    for call in calls:
+        with pytest.raises(TypeError):
+            call()
+

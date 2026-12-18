@@ -26,8 +26,8 @@ def test_derived_assessment_reads_fail_closed_without_authorship_registry(tmp_pa
     claims = ClaimAssessmentStore(database)
     evidence = EvidenceAssessmentStore(database)
 
-    assert claims.list_for_claim("claim:missing") == []
-    assert claims.latest_for_claims(["claim:missing"]) == []
+    assert claims.list_for_claim("claim:missing", workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID) == []
+    assert claims.latest_for_claims(["claim:missing"], workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID) == []
     assert evidence.list_for_knowledge(
         "knowledge:missing", workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID
     ) == []

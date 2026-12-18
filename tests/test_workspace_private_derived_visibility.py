@@ -35,6 +35,7 @@ def test_private_source_assessments_and_reasoning_remain_author_only(tmp_path):
     app.state.claim_graph_store.create_claim(
         claim,
         workspace_id=OWNER_WORKSPACE_ID,
+        actor_id=OWNER_PRINCIPAL_ID,
     )
 
     claim_assessment = ClaimAssessment(
