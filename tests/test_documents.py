@@ -1086,7 +1086,10 @@ def test_document_list_search_and_context_are_scoped_to_selected_workspace(tmp_p
     assert created.status_code == 201, created.text
     document_id = created.json()["id"]
 
-    owner_headers = {"X-Humanity-Workspace": OWNER_WORKSPACE_ID}
+    owner_headers = {
+        "X-Humanity-Workspace": OWNER_WORKSPACE_ID,
+        "X-CSRF-Token": csrf_token,
+    }
     owner_list = client.get("/v1/documents", headers=owner_headers)
     assert owner_list.status_code == 200
     assert document_id not in {item["id"] for item in owner_list.json()["items"]}
