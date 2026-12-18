@@ -313,7 +313,7 @@ def test_evidence_assessment_reads_enforce_current_knowledge_authorship(tmp_path
         record["id"], workspace_id="workspace:local-owner", principal_id=OWNER_PRINCIPAL_ID
     )) == 1
     assert len(store.latest_for_knowledge(
-        record["id"], principal_id=OWNER_PRINCIPAL_ID
+        record["id"], workspace_id="workspace:local-owner", principal_id=OWNER_PRINCIPAL_ID
     )) == 1
 
 
