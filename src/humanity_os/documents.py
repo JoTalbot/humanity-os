@@ -450,9 +450,9 @@ class DocumentStore:
 
     def delete(
         self, document_id: str, *, detach_memory_sources: bool = False,
-        workspace_id: str | None = OWNER_WORKSPACE_ID,
+        workspace_id: str,
         actor: str = "owner",
-        actor_id: str | None = OWNER_PRINCIPAL_ID,
+        actor_id: str | None,
         actor_kind: str = "human",
     ) -> bool:
         """Delete one document and detach only provenance in its own workspace."""
