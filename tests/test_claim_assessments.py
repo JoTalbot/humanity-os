@@ -376,11 +376,11 @@ def test_claim_assessments_inherit_private_claim_authorship(tmp_path):
         )
 
     store = ClaimAssessmentStore(database)
-    store.create(assessment, actor_id=OWNER_PRINCIPAL_ID)
+    store.create(assessment, workspace_id=OWNER_WORKSPACE_ID, actor_id=OWNER_PRINCIPAL_ID)
     outsider = "principal:claim-assessment-outsider"
 
-    assert store.list_for_claim(claim["id"], principal_id=outsider) == []
-    assert store.latest_for_claims([claim["id"]], principal_id=outsider) == []
+    assert store.list_for_claim(claim["id"], workspace_id=OWNER_WORKSPACE_ID, principal_id=outsider) == []
+    assert store.latest_for_claims([claim["id"]], workspace_id=OWNER_WORKSPACE_ID, principal_id=outsider) == []
     assert [item.id for item in store.list_for_claim(
         claim["id"], principal_id=OWNER_PRINCIPAL_ID
     )] == [assessment.id]
@@ -414,7 +414,7 @@ def test_claim_assessment_reads_hide_missing_claim_authorship(tmp_path):
         rationale="Must not be visible without claim authorship.",
     )
     store = ClaimAssessmentStore(database)
-    store.create(assessment)
+    store.create(assessment, workspace_id=OWNER_WORKSPACE_ID, actor_id=OWNER_PRINCIPAL_ID)
 
     with sqlite3.connect(database) as connection:
         connection.execute(
@@ -423,8 +423,8 @@ def test_claim_assessment_reads_hide_missing_claim_authorship(tmp_path):
             (claim["id"],),
         )
 
-    assert store.list_for_claim(claim["id"]) == []
-    assert store.latest_for_claims([claim["id"]]) == []
+    assert store.list_for_claim(claim["id"], workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID) == []
+    assert store.latest_for_claims([claim["id"]], workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID) == []
 
 
 def test_claim_assessments_inherit_personal_private_knowledge_authorship(tmp_path):
@@ -477,10 +477,10 @@ def test_claim_assessments_inherit_personal_private_knowledge_authorship(tmp_pat
         )
 
     store = ClaimAssessmentStore(database)
-    store.create(assessment, actor_id=OWNER_PRINCIPAL_ID)
+    store.create(assessment, workspace_id=OWNER_WORKSPACE_ID, actor_id=OWNER_PRINCIPAL_ID)
     outsider = "principal:knowledge-assessment-outsider"
-    assert store.list_for_claim(claim["id"], principal_id=outsider) == []
-    assert store.latest_for_claims([claim["id"]], principal_id=outsider) == []
+    assert store.list_for_claim(claim["id"], workspace_id=OWNER_WORKSPACE_ID, principal_id=outsider) == []
+    assert store.latest_for_claims([claim["id"]], workspace_id=OWNER_WORKSPACE_ID, principal_id=outsider) == []
     assert [item.id for item in store.list_for_claim(
         claim["id"], principal_id=OWNER_PRINCIPAL_ID
     )] == [assessment.id]
@@ -514,7 +514,7 @@ def test_claim_assessment_creation_fails_closed_when_claim_authorship_is_missing
 
     store = ClaimAssessmentStore(database)
     with pytest.raises(ValueError, match="parent is unavailable"):
-        store.create(assessment, actor_id=OWNER_PRINCIPAL_ID)
+        store.create(assessment, workspace_id=OWNER_WORKSPACE_ID, actor_id=OWNER_PRINCIPAL_ID)
 
     with sqlite3.connect(database) as connection:
         assert connection.execute(
