@@ -830,7 +830,6 @@ def test_get_source_file_fails_closed_when_authorship_registry_is_missing(tmp_pa
     import hashlib
     import sqlite3
 
-    from humanity_os.documents import DocumentStore
     from humanity_os.schema import OWNER_WORKSPACE_ID
 
     database = tmp_path / "missing-source-authorship.sqlite3"
