@@ -146,6 +146,11 @@ class EvidenceAssessmentStore:
         sql += " ORDER BY e.assessed_at DESC, e.id DESC LIMIT ?"
         params.append(limit)
         with self._connect() as connection:
+            registry = connection.execute(
+                "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'resource_authorship'"
+            ).fetchone()
+            if registry is None:
+                return []
             rows = connection.execute(sql, params).fetchall()
         return [EvidenceAssessment.model_validate_json(row["payload"]) for row in rows]
 
@@ -189,6 +194,11 @@ class EvidenceAssessmentStore:
                     )"""
         params: list[object] = [knowledge_id, workspace_id, principal_id, principal_id, principal_id, limit]
         with self._connect() as connection:
+            registry = connection.execute(
+                "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'resource_authorship'"
+            ).fetchone()
+            if registry is None:
+                return []
             rows = connection.execute(
                 f"""SELECT payload FROM (
                        SELECT e.payload, e.assessed_at,
