@@ -619,3 +619,47 @@ def test_claim_creation_enforces_and_inherits_private_knowledge_authorship(tmp_p
     assert row == ("personal_private", "human", OWNER_PRINCIPAL_ID)
     assert store.get_claim(author_claim.id, principal_id=OWNER_PRINCIPAL_ID) is not None
     assert store.get_claim(author_claim.id, principal_id="principal:claim-outsider") is None
+
+
+def test_claim_relation_inherits_personal_private_endpoint_authorship(tmp_path):
+    from humanity_os.claim_graph import ClaimGraphStore
+    from humanity_os.schema import OWNER_PRINCIPAL_ID
+
+    database = tmp_path / "private-relation-authorship.sqlite3"
+    client = TestClient(create_app(str(database)))
+    record = _claim_record(client, title="Private relation source")
+    first = _create_claim(client, record["id"], "First private proposition.").json()
+    second = _create_claim(client, record["id"], "Second private proposition.").json()
+
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """UPDATE knowledge SET visibility = 'shared' WHERE id = ?""",
+            (record["id"],),
+        )
+        connection.execute(
+            """UPDATE resource_authorship SET visibility = 'personal_private'
+               WHERE resource_type = 'knowledge' AND resource_id = ?""",
+            (record["id"],),
+        )
+
+    relation = client.post("/v1/claim-relations", json={
+        "source_claim_id": first["id"],
+        "target_claim_id": second["id"],
+        "relation": "supports",
+        "rationale": "A relation derived from a personal-private source.",
+    })
+    assert relation.status_code == 201
+
+    with sqlite3.connect(database) as connection:
+        authorship = connection.execute(
+            """SELECT visibility, actor_kind, actor_id FROM resource_authorship
+               WHERE resource_type = 'claim_relations' AND resource_id = ?""",
+            (relation.json()["id"],),
+        ).fetchone()
+    assert authorship == ("personal_private", "human", OWNER_PRINCIPAL_ID)
+
+    store = ClaimGraphStore(database)
+    assert store.list_relations(principal_id=None) == []
+    assert [item.id for item in store.list_relations(
+        principal_id=OWNER_PRINCIPAL_ID
+    )] == [relation.json()["id"]]

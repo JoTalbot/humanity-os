@@ -237,28 +237,43 @@ class ClaimGraphStore:
             if registry is None:
                 raise RuntimeError("Claim authorship registry is required for relation writes")
             endpoints = connection.execute(
-                """SELECT COUNT(DISTINCT c.id) FROM claims c
+                """SELECT c.id, k.visibility AS knowledge_visibility,
+                          author.visibility AS authorship_visibility,
+                          author.actor_kind, author.actor_id
+                   FROM claims c
                    JOIN knowledge k
                      ON k.id = c.knowledge_id AND k.workspace_id = c.workspace_id
                    JOIN resource_authorship author
                      ON author.resource_type = 'knowledge'
                     AND author.resource_id = k.id
                     AND author.workspace_id = k.workspace_id
-                   WHERE c.id IN (?, ?) AND c.workspace_id = ?
-                     AND (
-                         (k.visibility != 'private' AND author.visibility != 'personal_private')
-                         OR (
-                             ? IS NOT NULL
-                             AND author.actor_kind = 'human'
-                             AND author.actor_id = ?
-                         )
-                     )""",
-                (source_id, target_id, workspace_id, actor_id, actor_id),
-            ).fetchone()[0]
-            if endpoints != 2:
+                   WHERE c.id IN (?, ?) AND c.workspace_id = ?""",
+                (source_id, target_id, workspace_id),
+            ).fetchall()
+            if len(endpoints) != 2 or any(
+                (
+                    endpoint["knowledge_visibility"] == "private"
+                    or endpoint["authorship_visibility"] == "personal_private"
+                )
+                and not (
+                    actor_id is not None
+                    and endpoint["actor_kind"] == "human"
+                    and endpoint["actor_id"] == actor_id
+                )
+                for endpoint in endpoints
+            ):
                 raise ValueError(
                     "Claim relation endpoints must belong to the selected workspace and be visible to the principal"
                 )
+            relation_visibility = (
+                "personal_private"
+                if any(
+                    endpoint["knowledge_visibility"] == "private"
+                    or endpoint["authorship_visibility"] == "personal_private"
+                    for endpoint in endpoints
+                )
+                else "workspace"
+            )
             if relation.relation == "depends_on":
                 cycle = connection.execute(
                     """WITH RECURSIVE reachable(claim_id) AS (
@@ -296,7 +311,7 @@ class ClaimGraphStore:
                 workspace_id=workspace_id,
                 actor_kind="human" if actor_id is not None else "system",
                 actor_id=actor_id,
-                visibility="workspace", created_at=relation.created_at.isoformat(),
+                visibility=relation_visibility, created_at=relation.created_at.isoformat(),
             )
             if not recorded:
                 raise RuntimeError("Claim authorship registry is required for writes")
