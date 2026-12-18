@@ -1,10 +1,14 @@
 import pytest
 
+from humanity_os.app import create_app
 from humanity_os.store import KnowledgeStore
 
 
 def test_knowledge_export_requires_explicit_workspace_and_principal(tmp_path):
-    store = KnowledgeStore(tmp_path / "knowledge-export-scope.sqlite3")
+    database = tmp_path / "knowledge-export-scope.sqlite3"
+    # The export contract requires the authorship registry installed by migrations.
+    create_app(str(database), allow_unauthenticated_local=True)
+    store = KnowledgeStore(database)
 
     with pytest.raises(ValueError, match="explicit workspace and principal scopes"):
         store.export_all()
