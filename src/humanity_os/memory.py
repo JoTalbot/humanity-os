@@ -12,7 +12,6 @@ from uuid import uuid4
 
 from humanity_os.schema import (
     OWNER_PRINCIPAL_ID,
-    OWNER_WORKSPACE_ID,
     record_resource_authorship,
 )
 
