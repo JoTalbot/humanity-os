@@ -739,16 +739,18 @@ def test_memory_proposals_items_and_events_are_workspace_scoped(tmp_path):
     )
 
     assert [item["id"] for item in store.list_proposals(
-        workspace_id=OWNER_WORKSPACE_ID
+        workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID
     )] == [local["id"]]
     assert [item["id"] for item in store.list_proposals(
-        workspace_id="workspace:isolated"
+        workspace_id="workspace:isolated", principal_id=OWNER_PRINCIPAL_ID
     )] == [isolated["id"]]
     assert store.get_proposal(
-        isolated["id"], workspace_id=OWNER_WORKSPACE_ID
+        isolated["id"], workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID
     ) is None
     with pytest.raises(LookupError, match="not found"):
-        store.approve(isolated["id"], workspace_id=OWNER_WORKSPACE_ID)
+        store.approve(
+            isolated["id"], workspace_id=OWNER_WORKSPACE_ID, actor_id=OWNER_PRINCIPAL_ID
+        )
 
     local_memory = store.approve(
         local["id"], workspace_id=OWNER_WORKSPACE_ID, actor_id=OWNER_PRINCIPAL_ID
@@ -948,7 +950,7 @@ def test_knowledge_store_mutations_require_workspace_before_database_access(tmp_
         store.decide_conflict("conflict-mutation-test", "resolved", "reviewed", workspace_id=None)
 
 
-def test_memory_reads_default_to_owner_workspace_and_reject_explicit_null(
+def test_memory_reads_require_explicit_workspace_and_principal_scope(
     tmp_path, monkeypatch
 ):
     database = tmp_path / "memory-read-scope.sqlite3"
@@ -977,23 +979,46 @@ def test_memory_reads_default_to_owner_workspace_and_reject_explicit_null(
         isolated["id"], workspace_id="workspace:isolated", actor_id=OWNER_PRINCIPAL_ID
     )
 
-    assert store.get_proposal(local["id"])["id"] == local["id"]
-    assert store.get_proposal(isolated["id"]) is None
-    assert [item["id"] for item in store.list_proposals()] == [local["id"]]
+    assert store.get_proposal(
+        local["id"], workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID
+    )["id"] == local["id"]
+    assert store.get_proposal(
+        isolated["id"], workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID
+    ) is None
     assert [
-        item["id"] for item in store.list_proposals_page()["items"]
+        item["id"] for item in store.list_proposals(
+            workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID
+        )
     ] == [local["id"]]
-    assert store.get_memory(local_memory["id"])["id"] == local_memory["id"]
-    assert store.get_memory(isolated_memory["id"]) is None
-    assert [item["id"] for item in store.list_memories()] == [local_memory["id"]]
     assert [
-        item["id"] for item in store.list_memories_page()["items"]
+        item["id"] for item in store.list_proposals_page(
+            workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID
+        )["items"]
+    ] == [local["id"]]
+    assert store.get_memory(
+        local_memory["id"], workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID
+    )["id"] == local_memory["id"]
+    assert store.get_memory(
+        isolated_memory["id"], workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID
+    ) is None
+    assert [
+        item["id"] for item in store.list_memories(
+            workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID
+        )
     ] == [local_memory["id"]]
-    assert {event["workspace_id"] for event in store.list_events()} == {
+    assert [
+        item["id"] for item in store.list_memories_page(
+            workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID
+        )["items"]
+    ] == [local_memory["id"]]
+    assert {event["workspace_id"] for event in store.list_events(
+        workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID
+    )} == {
         OWNER_WORKSPACE_ID
     }
     isolated_events = store.list_events(
-        proposal_id=isolated["id"], workspace_id="workspace:isolated"
+        proposal_id=isolated["id"], workspace_id="workspace:isolated",
+        principal_id=OWNER_PRINCIPAL_ID
     )
     assert {event["workspace_id"] for event in isolated_events} == {
         "workspace:isolated"
