@@ -403,14 +403,14 @@ def test_memory_resources_and_events_enforce_private_authorship(tmp_path):
         content="Alice's private memory content.",
         rationale="Private to Alice.",
         actor="alice",
-        actor_id=alice,
+        actor_id=alice,,
     )
     bob_proposal = store.create_proposal(
         title="Bob private",
         content="Bob's private memory content.",
         rationale="Private to Bob.",
         actor="bob",
-        actor_id=bob,
+        actor_id=bob,,
     )
     alice_memory = store.approve(alice_proposal["id"], actor_id=alice)
     bob_memory = store.approve(bob_proposal["id"], actor_id=bob)
