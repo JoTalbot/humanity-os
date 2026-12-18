@@ -66,7 +66,7 @@ def test_text_document_is_chunked_with_exact_source_offsets(tmp_path):
     database = tmp_path / "workspace.sqlite3"
     store = DocumentStore(database)
     content = ("A paragraph about local knowledge.\n" * 100).strip()
-    document = store.create("notes.md", content)
+    document = store.create("notes.md", content, workspace_id=OWNER_WORKSPACE_ID, actor_id=OWNER_PRINCIPAL_ID)
 
     assert document["status"] == "ready"
     assert document["media_type"] == "text/markdown"
@@ -84,21 +84,21 @@ def test_text_document_is_chunked_with_exact_source_offsets(tmp_path):
 def test_document_input_is_allowlisted_bounded_and_deduplicated(tmp_path):
     store = DocumentStore(tmp_path / "workspace.sqlite3")
     with pytest.raises(ValueError, match="Only"):
-        store.create("payload.pdf", "not a supported parser")
+        store.create("payload.pdf", "not a supported parser", workspace_id=OWNER_WORKSPACE_ID, actor_id=OWNER_PRINCIPAL_ID)
     with pytest.raises(ValueError, match="NUL"):
-        store.create("bad.txt", "hello\x00world")
+        store.create("bad.txt", "hello\x00world", workspace_id=OWNER_WORKSPACE_ID, actor_id=OWNER_PRINCIPAL_ID)
     with pytest.raises(ValueError, match="non-empty"):
-        store.create("empty.txt", "  ")
-    store.create("one.txt", "same content")
+        store.create("empty.txt", "  ", workspace_id=OWNER_WORKSPACE_ID, actor_id=OWNER_PRINCIPAL_ID)
+    store.create("one.txt", "same content", workspace_id=OWNER_WORKSPACE_ID, actor_id=OWNER_PRINCIPAL_ID)
     with pytest.raises(ValueError, match="identical content"):
-        store.create("two.md", "same content")
+        store.create("two.md", "same content", workspace_id=OWNER_WORKSPACE_ID, actor_id=OWNER_PRINCIPAL_ID)
     with pytest.raises(ValueError, match="1,000,000"):
-        store.create("large.txt", "x" * 1_000_001)
+        store.create("large.txt", "x" * 1_000_001, workspace_id=OWNER_WORKSPACE_ID, actor_id=OWNER_PRINCIPAL_ID)
 
 
 def test_source_aware_search_returns_document_and_chunk_references(tmp_path):
     store = DocumentStore(tmp_path / "workspace.sqlite3")
-    document = store.create("research.txt", "Quantum systems preserve source provenance.")
+    document = store.create("research.txt", "Quantum systems preserve source provenance.", workspace_id=OWNER_WORKSPACE_ID, actor_id=OWNER_PRINCIPAL_ID)
     results = store.search("quantum provenance")
 
     assert len(results) == 1
@@ -110,7 +110,7 @@ def test_source_aware_search_returns_document_and_chunk_references(tmp_path):
 
 def test_source_aware_search_casefolds_ukrainian_text(tmp_path):
     store = DocumentStore(tmp_path / "workspace.sqlite3")
-    document = store.create("ukraine.txt", "КИЇВ зберігає джерела знань.")
+    document = store.create("ukraine.txt", "КИЇВ зберігає джерела знань.", workspace_id=OWNER_WORKSPACE_ID, actor_id=OWNER_PRINCIPAL_ID)
     results = store.search("київ джерела")
     assert len(results) == 1
     assert results[0]["document_id"] == document["id"]
@@ -119,7 +119,7 @@ def test_source_aware_search_casefolds_ukrainian_text(tmp_path):
 def test_context_packet_is_bounded_and_preserves_exact_citations(tmp_path):
     store = DocumentStore(tmp_path / "workspace.sqlite3")
     content = "Context evidence. " * 120
-    document = store.create("context.txt", content)
+    document = store.create("context.txt", content, workspace_id=OWNER_WORKSPACE_ID, actor_id=OWNER_PRINCIPAL_ID)
     packet = store.prepare_context("context evidence", passage_limit=1, max_context_chars=512)
 
     assert len(packet["context"]) <= 512
@@ -138,7 +138,7 @@ def test_context_packet_is_bounded_and_preserves_exact_citations(tmp_path):
 
 def test_context_packet_supports_unicode_and_empty_results(tmp_path):
     store = DocumentStore(tmp_path / "workspace.sqlite3")
-    store.create("ukrainian.md", "Кропивницький — локальне джерело знань.")
+    store.create("ukrainian.md", "Кропивницький — локальне джерело знань.", workspace_id=OWNER_WORKSPACE_ID, actor_id=OWNER_PRINCIPAL_ID)
     packet = store.prepare_context("кропивницький знань")
     assert len(packet["passages"]) == 1
     assert "Кропивницький" in packet["context"]
@@ -448,9 +448,9 @@ def test_binary_duplicate_failure_is_atomic(tmp_path):
     create_app(str(database))
     store = DocumentStore(database)
     media_type = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
-    store.create_binary("first.docx", binary, media_type)
+    store.create_binary("first.docx", binary, media_type, workspace_id=OWNER_WORKSPACE_ID, actor_id=OWNER_PRINCIPAL_ID)
     with pytest.raises(ValueError, match="identical content"):
-        store.create_binary("second.docx", binary, media_type)
+        store.create_binary("second.docx", binary, media_type, workspace_id=OWNER_WORKSPACE_ID, actor_id=OWNER_PRINCIPAL_ID)
     assert len(store.list()) == 1
     with store._connect() as connection:
         assert connection.execute("SELECT COUNT(*) FROM document_sources").fetchone()[0] == 1
@@ -505,7 +505,7 @@ def test_schema_1_4_binary_export_import_defaults_missing_locators(tmp_path):
     create_app(str(source_db))
     store = DocumentStore(source_db)
     media_type = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
-    created = store.create_binary("legacy.docx", binary, media_type)
+    created = store.create_binary("legacy.docx", binary, media_type, workspace_id=OWNER_WORKSPACE_ID, actor_id=OWNER_PRINCIPAL_ID)
     exported = KnowledgeStore(source_db).export_workspace()
     exported["schema_version"] = "1.4.0"
     for row in exported["tables"]["document_sources"]:
@@ -535,7 +535,7 @@ def test_binary_parser_runtime_failure_leaves_database_empty(tmp_path, monkeypat
     monkeypatch.setattr(documents, "parse_document_isolated", fail_closed)
     store = DocumentStore(tmp_path / "parser-failure.sqlite3")
     with pytest.raises(RuntimeError, match="sandbox unavailable"):
-        store.create_binary("source.pdf", b"%PDF-1.7", "application/pdf")
+        store.create_binary("source.pdf", b"%PDF-1.7", "application/pdf", workspace_id=OWNER_WORKSPACE_ID, actor_id=OWNER_PRINCIPAL_ID)
     with store._connect() as connection:
         assert connection.execute("SELECT COUNT(*) FROM documents").fetchone()[0] == 0
         assert connection.execute("SELECT COUNT(*) FROM document_chunks").fetchone()[0] == 0
@@ -574,7 +574,7 @@ def test_original_binary_source_is_verified_and_served_with_safe_disposition(tmp
     create_app(str(database))
     store = DocumentStore(database)
     pdf_bytes = b"%PDF-1.7\\nsource fixture"
-    pdf = store.create("source.txt", "PDF source fixture")
+    pdf = store.create("source.txt", "PDF source fixture", workspace_id=OWNER_WORKSPACE_ID, actor_id=OWNER_PRINCIPAL_ID)
     with store._connect() as connection:
         connection.execute("UPDATE documents SET filename = 'source.pdf' WHERE id = ?", (pdf["id"],))
         connection.execute(
@@ -588,7 +588,7 @@ def test_original_binary_source_is_verified_and_served_with_safe_disposition(tmp
                 base64.b64encode(pdf_bytes).decode("ascii"),
             ),
         )
-        from humanity_os.schema import OWNER_WORKSPACE_ID, record_resource_authorship
+        from humanity_os.schema import record_resource_authorship
 
         record_resource_authorship(
             connection,
@@ -609,6 +609,9 @@ def test_original_binary_source_is_verified_and_served_with_safe_disposition(tmp
         "source.docx",
         docx_bytes,
         "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    
+        workspace_id=OWNER_WORKSPACE_ID,
+        actor_id=OWNER_PRINCIPAL_ID,
     )
 
     client = TestClient(
@@ -654,6 +657,9 @@ def test_document_delete_removes_text_chunks_and_original_binary(tmp_path):
         "delete.docx",
         output.getvalue(),
         "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    
+        workspace_id=OWNER_WORKSPACE_ID,
+        actor_id=OWNER_PRINCIPAL_ID,
     )
     client = TestClient(
         create_app(str(database), allow_unauthenticated_local=True),
@@ -756,12 +762,15 @@ def test_document_search_and_context_enforce_personal_private_authorship(tmp_pat
         )
 
     owner_document = store.create(
-        "owner-private.txt", "owneronlytoken source material"
+        "owner-private.txt", "owneronlytoken source material",
+        workspace_id=OWNER_WORKSPACE_ID,
+        actor_id=OWNER_PRINCIPAL_ID,
     )
     author_document = store.create(
         "author-private.txt",
         "authoronlytoken source material",
         actor_id=author_id,
+        workspace_id=OWNER_WORKSPACE_ID
     )
 
     assert [
@@ -827,6 +836,7 @@ def test_document_read_apis_hide_personal_private_documents_and_sources(tmp_path
         output.getvalue(),
         "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
         actor_id=author_id,
+        workspace_id=OWNER_WORKSPACE_ID
     )
     client = TestClient(app, client=("127.0.0.1", 50000))
 
@@ -901,7 +911,7 @@ def test_document_search_fails_closed_when_authorship_registry_is_missing(tmp_pa
     database = tmp_path / "missing-search-authorship.sqlite3"
     app = create_app(str(database))
     store = app.state.document_store
-    store.create("private.txt", "searchable private source text")
+    store.create("private.txt", "searchable private source text", workspace_id=OWNER_WORKSPACE_ID, actor_id=OWNER_PRINCIPAL_ID)
 
     with sqlite3.connect(database) as connection:
         connection.execute("DROP TABLE resource_authorship")
@@ -940,9 +950,9 @@ def test_document_writes_fail_closed_when_authorship_registry_is_missing(tmp_pat
         connection.execute("DROP TABLE resource_authorship")
 
     with pytest.raises(RuntimeError, match="authorship registry is required"):
-        store.create("private.txt", "private text that must not persist")
+        store.create("private.txt", "private text that must not persist", workspace_id=OWNER_WORKSPACE_ID, actor_id=OWNER_PRINCIPAL_ID)
     with pytest.raises(RuntimeError, match="authorship registry is required"):
-        store.create_binary("private.pdf", binary, "application/pdf")
+        store.create_binary("private.pdf", binary, "application/pdf", workspace_id=OWNER_WORKSPACE_ID, actor_id=OWNER_PRINCIPAL_ID)
 
     with sqlite3.connect(database) as connection:
         assert connection.execute("SELECT COUNT(*) FROM documents").fetchone()[0] == 0
@@ -1004,6 +1014,7 @@ def test_original_binary_source_is_private_to_its_recorded_author(tmp_path, monk
         binary,
         "application/pdf",
         actor_id=author_id,
+        workspace_id=OWNER_WORKSPACE_ID
     )
 
     assert store.get_source_file(
@@ -1246,6 +1257,7 @@ def test_document_delete_respects_personal_private_authorship(tmp_path):
         "private-delete.txt",
         "Only its author may delete this personal-private document.",
         actor_id=author_id,
+        workspace_id=OWNER_WORKSPACE_ID
     )
     document_id = private_document["id"]
 
@@ -1263,10 +1275,32 @@ def test_document_delete_fails_closed_without_authorship_registry(tmp_path):
     database = tmp_path / "private-document-delete-no-registry.sqlite3"
     create_app(str(database))
     store = DocumentStore(database)
-    created = store.create("private.txt", "Document that must not be deleted blindly.")
+    created = store.create("private.txt", "Document that must not be deleted blindly.", workspace_id=OWNER_WORKSPACE_ID, actor_id=OWNER_PRINCIPAL_ID)
     with sqlite3.connect(database) as connection:
         connection.execute("DROP TABLE resource_authorship")
 
     assert store.delete(created["id"]) is False
     with sqlite3.connect(database) as connection:
         assert connection.execute("SELECT COUNT(*) FROM documents").fetchone()[0] == 1
+
+
+def test_document_creation_requires_explicit_workspace_and_actor_before_database_access(tmp_path, monkeypatch):
+    store = DocumentStore(tmp_path / "missing-document-identity.sqlite3")
+    monkeypatch.setattr(
+        store, "_connect",
+        lambda: pytest.fail("missing document identity must be rejected before SQLite"),
+    )
+    with pytest.raises(TypeError):
+        store.create("missing.txt", "must not persist", workspace_id=OWNER_WORKSPACE_ID)
+    with pytest.raises(TypeError):
+        store.create("missing.txt", "must not persist", actor_id=OWNER_PRINCIPAL_ID)
+    with pytest.raises(TypeError):
+        store.create_binary(
+            "missing.pdf", b"invalid", "application/pdf",
+            workspace_id=OWNER_WORKSPACE_ID,
+        )
+    with pytest.raises(TypeError):
+        store.create_binary(
+            "missing.pdf", b"invalid", "application/pdf",
+            actor_id=OWNER_PRINCIPAL_ID,
+        )
