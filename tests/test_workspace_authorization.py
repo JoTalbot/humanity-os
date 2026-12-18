@@ -1178,6 +1178,12 @@ def test_document_store_reads_default_to_owner_workspace_and_reject_null(
         store.search("orchid evidence", workspace_id=None, principal_id=OWNER_PRINCIPAL_ID)
     with pytest.raises(ValueError, match="explicit workspace scope"):
         store.delete(local["id"], workspace_id=None, actor_id=OWNER_PRINCIPAL_ID)
+    with pytest.raises(TypeError):
+        store.delete(local["id"])
+    with pytest.raises(TypeError):
+        store.delete(local["id"], workspace_id=OWNER_WORKSPACE_ID)
+    with pytest.raises(TypeError):
+        store.delete(local["id"], actor_id=OWNER_PRINCIPAL_ID)
 
 
 def test_auth_audit_events_are_workspace_scoped_and_reject_null(
