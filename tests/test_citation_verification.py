@@ -185,6 +185,7 @@ def test_malformed_source_markers_are_explicitly_unverified(tmp_path):
 
 def test_citation_verification_enforces_private_document_authorship(tmp_path):
     database = tmp_path / "private-citation.sqlite3"
+    create_app(str(database))
     documents = DocumentStore(database)
     author_id = "principal:private-citation-author"
     documents.create(
