@@ -9,7 +9,7 @@ from fastapi.testclient import TestClient
 
 from humanity_os.app import create_app
 from humanity_os.documents import CHUNK_SIZE, DocumentStore
-from humanity_os.schema import OWNER_PRINCIPAL_ID
+from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID
 from humanity_os.store import KnowledgeStore
 
 
@@ -857,11 +857,25 @@ def test_original_binary_source_is_private_to_its_recorded_author(tmp_path, monk
     create_app(str(database))
     binary = b"%PDF-1.7 private author fixture"
     author_id = "principal:private-binary-author"
+    admin_id = "principal:private-binary-admin"
     with sqlite3.connect(database) as connection:
-        connection.execute(
+        connection.executemany(
             """INSERT INTO principals(id, kind, display_name, status, created_at)
-               VALUES (?, 'human', 'Private binary author', 'active', 'now')""",
-            (author_id,),
+               VALUES (?, 'human', ?, 'active', 'now')""",
+            [
+                (author_id, "Private binary author"),
+                (admin_id, "Workspace administrator"),
+            ],
+        )
+        connection.execute(
+            """INSERT INTO workspace_memberships(
+                   id, workspace_id, principal_id, role, status, created_at
+               ) VALUES (?, ?, ?, 'admin', 'active', 'now')""",
+            (
+                "membership:private-binary-admin",
+                OWNER_WORKSPACE_ID,
+                admin_id,
+            ),
         )
     extracted_text = f"Private binary source {tmp_path.name}."
 
@@ -896,6 +910,10 @@ def test_original_binary_source_is_private_to_its_recorded_author(tmp_path, monk
     )["content"] == binary
     assert store.get_source_file(
         document["id"], principal_id=OWNER_PRINCIPAL_ID
+    ) is None
+    # Workspace administration is not an implicit grant to personal-private bytes.
+    assert store.get_source_file(
+        document["id"], principal_id=admin_id
     ) is None
     assert store.get_source_file(
         document["id"], principal_id=None
