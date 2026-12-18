@@ -52,12 +52,12 @@ def test_document_creation_rejects_empty_identity_before_storage(
         if binary:
             store.create_binary(
                 "source.pdf", b"not-parsed", "application/pdf",
-                workspace_id=workspace_id, actor_id=actor_id,,
+                workspace_id=workspace_id, actor_id=actor_id,
             )
         else:
             store.create(
                 "source.txt", "must not persist",
-                workspace_id=workspace_id, actor_id=actor_id,,
+                workspace_id=workspace_id, actor_id=actor_id,
             )
 
 
@@ -610,8 +610,8 @@ def test_original_binary_source_is_verified_and_served_with_safe_disposition(tmp
         docx_bytes,
         "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
     
-        workspace_id=OWNER_WORKSPACE_ID,,
-        actor_id=OWNER_PRINCIPAL_ID,,
+        workspace_id=OWNER_WORKSPACE_ID,
+        actor_id=OWNER_PRINCIPAL_ID,
     )
 
     client = TestClient(
@@ -658,8 +658,8 @@ def test_document_delete_removes_text_chunks_and_original_binary(tmp_path):
         output.getvalue(),
         "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
     
-        workspace_id=OWNER_WORKSPACE_ID,,
-        actor_id=OWNER_PRINCIPAL_ID,,
+        workspace_id=OWNER_WORKSPACE_ID,
+        actor_id=OWNER_PRINCIPAL_ID,
     )
     client = TestClient(
         create_app(str(database), allow_unauthenticated_local=True),
@@ -763,8 +763,8 @@ def test_document_search_and_context_enforce_personal_private_authorship(tmp_pat
 
     owner_document = store.create(
         "owner-private.txt", "owneronlytoken source material",
-        workspace_id=OWNER_WORKSPACE_ID,,
-        actor_id=OWNER_PRINCIPAL_ID,,
+        workspace_id=OWNER_WORKSPACE_ID,
+        actor_id=OWNER_PRINCIPAL_ID,
     )
     author_document = store.create(
         "author-private.txt",
@@ -1302,5 +1302,5 @@ def test_document_creation_requires_explicit_workspace_and_actor_before_database
     with pytest.raises(TypeError):
         store.create_binary(
             "missing.pdf", b"invalid", "application/pdf",
-            actor_id=OWNER_PRINCIPAL_ID,,
+            actor_id=OWNER_PRINCIPAL_ID,
         )
