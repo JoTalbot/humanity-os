@@ -189,7 +189,7 @@ def test_citation_verification_enforces_private_document_authorship(tmp_path):
     author_id = "principal:private-citation-author"
     documents.create(
         "private.txt",
-        "Локальный приватный источник содержит проверяемый фрагмент.",
+        f"Локальный приватный источник содержит проверяемый фрагмент {tmp_path.name}.",
         actor_id=author_id,
     )
     context = AnswerContextBuilder(documents).build(
