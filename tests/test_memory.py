@@ -792,3 +792,109 @@ def test_memory_proposal_rejects_source_document_from_another_workspace(tmp_path
     )
     assert selected_document.status_code == 200
     assert selected_document.json()["id"] == foreign_source["id"]
+
+
+
+def test_memory_api_hides_private_authorship_from_another_workspace_member(tmp_path):
+    database = tmp_path / "private-memory-api.sqlite3"
+    app = create_app(str(database))
+    alice = "principal:memory-api-alice"
+    bob = "principal:memory-api-bob"
+    workspace_id = "workspace:private-memory-api"
+    now = "2026-12-18T00:00:00+00:00"
+
+    with sqlite3.connect(database) as connection:
+        for principal_id, display_name in ((alice, "Alice"), (bob, "Bob")):
+            connection.execute(
+                """INSERT INTO principals(id, kind, display_name, status, created_at)
+                   VALUES (?, 'human', ?, 'active', ?)""",
+                (principal_id, display_name, now),
+            )
+        connection.execute(
+            """INSERT INTO workspaces(
+                   id, slug, name, kind, privacy_mode, created_by_principal_id,
+                   created_at
+               ) VALUES (?, ?, ?, 'shared', 'workspace', ?, ?)""",
+            (
+                workspace_id,
+                "private-memory-api",
+                "Private memory API test",
+                OWNER_PRINCIPAL_ID,
+                now,
+            ),
+        )
+        for principal_id, role in ((alice, "editor"), (bob, "viewer")):
+            connection.execute(
+                """INSERT INTO workspace_memberships(
+                       id, workspace_id, principal_id, role, status, created_at
+                   ) VALUES (?, ?, ?, ?, 'active', ?)""",
+                (
+                    f"membership:{workspace_id}:{principal_id}",
+                    workspace_id,
+                    principal_id,
+                    role,
+                    now,
+                ),
+            )
+
+    alice_client = TestClient(app, client=("127.0.0.1", 50000))
+    alice_session, alice_csrf = app.state.auth_store.create_session(alice)
+    alice_client.cookies.set("humanity_session", alice_session)
+    alice_headers = {
+        "X-Humanity-Workspace": workspace_id,
+        "X-CSRF-Token": alice_csrf,
+    }
+
+    bob_client = TestClient(app, client=("127.0.0.1", 50001))
+    bob_session, bob_csrf = app.state.auth_store.create_session(bob)
+    bob_client.cookies.set("humanity_session", bob_session)
+    bob_headers = {
+        "X-Humanity-Workspace": workspace_id,
+        "X-CSRF-Token": bob_csrf,
+    }
+
+    created = alice_client.post(
+        "/v1/memory/proposals",
+        headers=alice_headers,
+        json={
+            "title": "Alice private API memory",
+            "content": "This proposal must remain private to its author.",
+            "rationale": "Verify authorship filtering through authenticated routes.",
+        },
+    )
+    assert created.status_code == 201, created.text
+    proposal_id = created.json()["id"]
+
+    alice_get = alice_client.get(
+        f"/v1/memory/proposals/{proposal_id}",
+        headers=alice_headers,
+    )
+    assert alice_get.status_code == 200
+
+    bob_list = bob_client.get("/v1/memory/proposals", headers=bob_headers)
+    assert bob_list.status_code == 200
+    assert proposal_id not in {item["id"] for item in bob_list.json()["items"]}
+
+    bob_get = bob_client.get(
+        f"/v1/memory/proposals/{proposal_id}",
+        headers=bob_headers,
+    )
+    assert bob_get.status_code == 404
+
+    bob_events = bob_client.get(
+        "/v1/memory/events",
+        params={"proposal_id": proposal_id},
+        headers=bob_headers,
+    )
+    assert bob_events.status_code == 200
+    assert bob_events.json() == {"items": []}
+
+    alice_events = alice_client.get(
+        "/v1/memory/events",
+        params={"proposal_id": proposal_id},
+        headers=alice_headers,
+    )
+    assert alice_events.status_code == 200
+    assert [event["event_type"] for event in alice_events.json()["items"]] == [
+        "proposal_created"
+    ]
