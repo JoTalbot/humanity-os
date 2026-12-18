@@ -334,7 +334,6 @@ def test_claim_graph_hides_private_knowledge_from_reads_without_principal(tmp_pa
 
     # A real, active Admin member of the same workspace must still not
     # inherit access to another human's personal-private source.
-    from humanity_os.schema import OWNER_WORKSPACE_ID
 
     other_principal = "principal:another-human"
     created_at = "2026-12-17T00:00:00+00:00"
