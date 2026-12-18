@@ -595,8 +595,8 @@ def test_knowledge_store_scopes_reads_updates_deletes_and_private_visibility(tmp
     store.create(local_record, workspace_id=OWNER_WORKSPACE_ID, actor_id=OWNER_PRINCIPAL_ID)
     store.create(isolated_record, workspace_id="workspace:isolated", actor_id=OWNER_PRINCIPAL_ID)
 
-    assert [item.id for item in store.list(workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID)] == [local_record.id]
-    assert [item.id for item in store.list(workspace_id="workspace:isolated", principal_id=OWNER_PRINCIPAL_ID)] == [isolated_record.id]
+    assert [item.id for item in store.list(workspace_id=OWNER_WORKSPACE_ID)] == [local_record.id]
+    assert [item.id for item in store.list(workspace_id="workspace:isolated")] == [isolated_record.id]
     assert store.get(isolated_record.id, workspace_id=OWNER_WORKSPACE_ID) is None
     assert store.get(local_record.id, workspace_id="workspace:isolated") is None
 
