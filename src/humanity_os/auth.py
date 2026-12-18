@@ -442,9 +442,11 @@ class AuthStore:
         ]
 
     def revoke_other_sessions(
-        self, current_token: str, *, principal_id: str | None = OWNER_PRINCIPAL_ID
+        self, current_token: str, *, principal_id: str
     ) -> int:
-        """Revoke every active session for this principal except the current one."""
+        """Revoke other sessions belonging only to the explicitly named principal."""
+        if not principal_id:
+            raise ValueError("Session revocation requires an explicit principal identity")
         current_digest = self._digest(current_token)
         with self._connect() as connection:
             connection.execute("BEGIN IMMEDIATE")
