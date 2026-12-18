@@ -1276,14 +1276,14 @@ def test_document_delete_respects_personal_private_authorship(tmp_path):
     document_id = private_document["id"]
 
     # Owner/Admin membership is not an override for personal-private authorship.
-    assert store.delete(document_id, actor_id=OWNER_PRINCIPAL_ID) is False
-    assert store.delete(document_id, actor_id=admin_id) is False
+    assert store.delete(document_id, workspace_id=OWNER_WORKSPACE_ID, actor_id=OWNER_PRINCIPAL_ID) is False
+    assert store.delete(document_id, workspace_id=OWNER_WORKSPACE_ID, actor_id=admin_id) is False
     assert store.get(
         document_id, workspace_id=OWNER_WORKSPACE_ID, principal_id=author_id
     ) is not None
 
     # The recorded human author retains the ability to delete their own document.
-    assert store.delete(document_id, actor_id=author_id) is True
+    assert store.delete(document_id, workspace_id=OWNER_WORKSPACE_ID, actor_id=author_id) is True
     assert store.get(
         document_id, workspace_id=OWNER_WORKSPACE_ID, principal_id=author_id
     ) is None
@@ -1297,7 +1297,7 @@ def test_document_delete_fails_closed_without_authorship_registry(tmp_path):
     with sqlite3.connect(database) as connection:
         connection.execute("DROP TABLE resource_authorship")
 
-    assert store.delete(created["id"]) is False
+    assert store.delete(created["id"], workspace_id=OWNER_WORKSPACE_ID, actor_id=OWNER_PRINCIPAL_ID) is False
     with sqlite3.connect(database) as connection:
         assert connection.execute("SELECT COUNT(*) FROM documents").fetchone()[0] == 1
 
