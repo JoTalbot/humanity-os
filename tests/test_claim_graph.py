@@ -857,3 +857,25 @@ def test_claim_graph_methods_reject_omitted_workspace_and_identity_before_sqlite
         with pytest.raises(TypeError):
             call()
 
+
+
+@pytest.mark.parametrize("method_name", ["create_claim", "create_relation"])
+@pytest.mark.parametrize("actor_id", [None, ""])
+def test_claim_graph_writes_reject_missing_actor_before_database_access(
+    tmp_path, monkeypatch, method_name, actor_id
+):
+    from humanity_os.claim_graph import ClaimGraphStore
+
+    store = ClaimGraphStore(tmp_path / "claim-graph-missing-actor.sqlite3")
+
+    def unexpected_database_access():
+        raise AssertionError("Missing actor identity must be rejected before opening SQLite")
+
+    monkeypatch.setattr(store, "_connect", unexpected_database_access)
+    method = getattr(store, method_name)
+    with pytest.raises(ValueError, match="explicit actor identity"):
+        method(
+            object(),
+            workspace_id=OWNER_WORKSPACE_ID,
+            actor_id=actor_id,
+        )
