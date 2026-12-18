@@ -900,7 +900,10 @@ def test_knowledge_store_creates_require_explicit_workspace_before_database_acce
     )
     decision = DecisionRecord.model_construct(id="decision-test", created_at=now)
 
-    with pytest.raises(ValueError, match="explicit workspace scope"):        store.create(record, workspace_id=None)
+    with pytest.raises(ValueError, match="explicit workspace and principal scopes"):
+        store.create(
+            record, workspace_id=None, actor_id=OWNER_PRINCIPAL_ID
+        )
     with pytest.raises(ValueError, match="explicit workspace scope"):
         store.create_conflict(conflict, workspace_id=None)
     with pytest.raises(ValueError, match="explicit workspace scope"):
