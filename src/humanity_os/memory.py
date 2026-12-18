@@ -180,6 +180,7 @@ class MemoryStore:
         recorded = record_resource_authorship(
             connection, resource_type="memory_events", resource_id=event_id,
             workspace_id=workspace_id, actor_kind=actor_kind, actor_id=actor_id,
+            visibility="personal_private" if actor_kind == "human" else "workspace",
             created_at=occurred_at,
         )
         if not recorded:
@@ -277,6 +278,7 @@ class MemoryStore:
         recorded = record_resource_authorship(
             connection, resource_type="memory_proposals", resource_id=proposal_id,
             workspace_id=workspace_id, actor_kind=actor_kind, actor_id=actor_id,
+            visibility="personal_private" if actor_kind == "human" else "workspace",
             created_at=created_at,
         )
         if not recorded:
@@ -400,6 +402,7 @@ class MemoryStore:
                 workspace_id=workspace_id,
                 actor_kind="human" if actor_id is not None else "system",
                 actor_id=actor_id,
+                visibility="personal_private" if actor_id is not None else "workspace",
                 created_at=approved_at,
             )
             if not recorded:
