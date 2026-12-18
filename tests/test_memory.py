@@ -10,6 +10,7 @@ from fastapi.testclient import TestClient
 from humanity_os.app import create_app
 from humanity_os.documents import DocumentStore
 from humanity_os.memory import MemoryStore
+from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID
 from humanity_os.store import KnowledgeStore
 
 
@@ -440,3 +441,82 @@ def test_memory_writes_fail_closed_without_authorship_registry(tmp_path):
     with sqlite3.connect(database) as connection:
         assert connection.execute("SELECT COUNT(*) FROM memory_proposals").fetchone()[0] == 0
         assert connection.execute("SELECT COUNT(*) FROM memory_events").fetchone()[0] == 0
+
+
+
+def test_memory_events_route_does_not_resolve_foreign_workspace_memory_id(tmp_path):
+    database = tmp_path / "memory-events-route-workspaces.sqlite3"
+    app = create_app(str(database))
+    client = TestClient(app, client=("127.0.0.1", 50000))
+    session_token, csrf_token = app.state.auth_store.create_session(OWNER_PRINCIPAL_ID)
+    client.cookies.set("humanity_session", session_token)
+    workspace_id = "workspace:memory-events-route-isolated"
+    now = "2026-12-18T00:00:00+00:00"
+
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO workspaces(
+                   id, slug, name, kind, privacy_mode, created_by_principal_id,
+                   created_at
+               ) VALUES (?, ?, ?, 'shared', 'workspace', ?, ?)""",
+            (
+                workspace_id,
+                workspace_id.replace(":", "-"),
+                workspace_id,
+                OWNER_PRINCIPAL_ID,
+                now,
+            ),
+        )
+        connection.execute(
+            """INSERT INTO workspace_memberships(
+                   id, workspace_id, principal_id, role, status, created_at
+               ) VALUES (?, ?, ?, 'owner', 'active', ?)""",
+            (
+                f"membership:{workspace_id}",
+                workspace_id,
+                OWNER_PRINCIPAL_ID,
+                now,
+            ),
+        )
+
+    selected_headers = {
+        "X-Humanity-Workspace": workspace_id,
+        "X-CSRF-Token": csrf_token,
+    }
+    proposal_response = client.post(
+        "/v1/memory/proposals",
+        headers=selected_headers,
+        json={
+            "title": "Workspace-scoped memory",
+            "content": "This memory belongs only to the selected workspace.",
+            "rationale": "Exercise event history isolation through HTTP.",
+        },
+    )
+    assert proposal_response.status_code == 201
+    proposal_id = proposal_response.json()["id"]
+
+    approval_response = client.post(
+        f"/v1/memory/proposals/{proposal_id}/approve",
+        headers=selected_headers,
+    )
+    assert approval_response.status_code == 201
+    memory_id = approval_response.json()["id"]
+
+    owner_scope = client.get(
+        "/v1/memory/events",
+        params={"memory_id": memory_id},
+        headers={"X-Humanity-Workspace": OWNER_WORKSPACE_ID},
+    )
+    assert owner_scope.status_code == 200
+    assert owner_scope.json() == {"items": []}
+
+    selected_scope = client.get(
+        "/v1/memory/events",
+        params={"memory_id": memory_id},
+        headers=selected_headers,
+    )
+    assert selected_scope.status_code == 200
+    assert [event["event_type"] for event in selected_scope.json()["items"]] == [
+        "proposal_approved"
+    ]
+    assert all(event["memory_id"] == memory_id for event in selected_scope.json()["items"])
