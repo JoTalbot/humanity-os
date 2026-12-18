@@ -144,11 +144,11 @@ def test_context_packet_supports_unicode_and_empty_results(tmp_path):
     assert "Кропивницький" in packet["context"]
     assert packet["passages"][0]["end_offset"] > packet["passages"][0]["start_offset"]
 
-    empty = store.prepare_context("nonexistent phrase")
+    empty = store.prepare_context("nonexistent phrase", workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID)
     assert empty["passages"] == []
     assert empty["context"] == ""
     with pytest.raises(ValueError, match="Context character limit"):
-        store.prepare_context("knowledge", max_context_chars=128)
+        store.prepare_context("knowledge", max_context_chars=128, workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID)
 
 
 def test_document_context_api_requires_auth_and_never_calls_a_model(tmp_path):
@@ -780,26 +780,26 @@ def test_document_search_and_context_enforce_personal_private_authorship(tmp_pat
     )
 
     assert [
-        item["document_id"] for item in store.search("owneronlytoken")
+        item["document_id"] for item in store.search("owneronlytoken", workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID)
     ] == [owner_document["id"]]
     assert [
         item["document_id"]
-        for item in store.search("authoronlytoken", principal_id=author_id)
+        for item in store.search("authoronlytoken", workspace_id=OWNER_WORKSPACE_ID, principal_id=author_id)
     ] == [author_document["id"]]
-    assert store.search("owneronlytoken", principal_id=author_id) == []
-    assert store.search("authoronlytoken", principal_id=OWNER_PRINCIPAL_ID) == []
-    assert store.search("authoronlytoken", principal_id=None) == []
+    assert store.search("owneronlytoken", workspace_id=OWNER_WORKSPACE_ID, principal_id=author_id) == []
+    assert store.search("authoronlytoken", workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID) == []
+    assert store.search("authoronlytoken", workspace_id=OWNER_WORKSPACE_ID, principal_id=None) == []
     # Workspace Admin rights do not reveal another principal's personal-private source.
-    assert store.search("authoronlytoken", principal_id=admin_id) == []
+    assert store.search("authoronlytoken", workspace_id=OWNER_WORKSPACE_ID, principal_id=admin_id) == []
 
     assert store.prepare_context(
-        "authoronlytoken", principal_id=author_id
+        "authoronlytoken", workspace_id=OWNER_WORKSPACE_ID, principal_id=author_id
     )["passages"][0]["document_id"] == author_document["id"]
     assert store.prepare_context(
-        "authoronlytoken", principal_id=OWNER_PRINCIPAL_ID
+        "authoronlytoken", workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID
     )["passages"] == []
     assert store.prepare_context(
-        "authoronlytoken", principal_id=admin_id
+        "authoronlytoken", workspace_id=OWNER_WORKSPACE_ID, principal_id=admin_id
     )["passages"] == []
 
     with sqlite3.connect(database) as connection:
@@ -810,7 +810,7 @@ def test_document_search_and_context_enforce_personal_private_authorship(tmp_pat
         )
 
     # Missing chunk authorship is fail-closed even when document authorship matches.
-    assert store.search("authoronlytoken", principal_id=author_id) == []
+    assert store.search("authoronlytoken", workspace_id=OWNER_WORKSPACE_ID, principal_id=author_id) == []
 
 
 
@@ -930,9 +930,9 @@ def test_document_search_fails_closed_when_authorship_registry_is_missing(tmp_pa
     with sqlite3.connect(database) as connection:
         connection.execute("DROP TABLE resource_authorship")
 
-    assert store.search("private source") == []
+    assert store.search("private source", workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID) == []
     context = AnswerContextBuilder(store).build(
-        AnswerContextRequest(query="private source")
+        AnswerContextRequest(query="private source"), workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID
     )
     assert context.sources == []
 
