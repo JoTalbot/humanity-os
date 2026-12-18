@@ -216,7 +216,7 @@ def test_assessment_store_creation_requires_explicit_workspace_before_database_a
 
     with pytest.raises(ValueError, match="explicit workspace scope"):
         claim_store.create(claim_assessment, workspace_id=None, actor_id=OWNER_PRINCIPAL_ID)
-    with pytest.raises(ValueError, match="explicit workspace scope"):
+    with pytest.raises(ValueError, match="explicit workspace and actor identity"):
         evidence_store.create(evidence_assessment, workspace_id=None, actor_id=OWNER_PRINCIPAL_ID)
 
 
