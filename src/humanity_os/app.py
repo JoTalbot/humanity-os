@@ -550,6 +550,7 @@ def create_app(
             raise HTTPException(status_code=403, detail="Browser session required")
         return {"items": auth.list_sessions(
             current_token,
+            workspace_id=request.state.workspace_id,
             principal_id=request.state.principal_id,
         )}
 
@@ -560,6 +561,7 @@ def create_app(
             raise HTTPException(status_code=403, detail="Browser session required")
         return {"revoked": auth.revoke_other_sessions(
             current_token,
+            workspace_id=request.state.workspace_id,
             principal_id=request.state.principal_id,
         )}
 

@@ -430,9 +430,11 @@ class AuthStore:
         return secrets.compare_digest(row["csrf_hash"], self._digest(csrf))
 
     def list_sessions(
-        self, current_token: str, *, principal_id: str
+        self, current_token: str, *, workspace_id: str, principal_id: str
     ) -> list[dict]:
-        """List active sessions for the explicitly named principal only."""
+        """List sessions for the principal in an explicitly selected workspace."""
+        if not workspace_id:
+            raise ValueError("Session listing requires an explicit workspace scope")
         if not principal_id:
             raise ValueError("Session listing requires an explicit principal identity")
         now = datetime.now(UTC).isoformat()
@@ -456,9 +458,11 @@ class AuthStore:
         ]
 
     def revoke_other_sessions(
-        self, current_token: str, *, principal_id: str
+        self, current_token: str, *, workspace_id: str, principal_id: str
     ) -> int:
-        """Revoke other sessions belonging only to the explicitly named principal."""
+        """Revoke other sessions for the principal in an explicit workspace context."""
+        if not workspace_id:
+            raise ValueError("Session revocation requires an explicit workspace scope")
         if not principal_id:
             raise ValueError("Session revocation requires an explicit principal identity")
         current_digest = self._digest(current_token)
@@ -475,7 +479,7 @@ class AuthStore:
             self.record_audit_event(
                 "other_sessions_revoked",
                 f"count:{revoked}",
-                workspace_id=OWNER_WORKSPACE_ID,
+                workspace_id=workspace_id,
                 actor_id=principal_id,
                 actor_kind="human",
             )
