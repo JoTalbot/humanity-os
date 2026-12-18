@@ -706,7 +706,7 @@ def test_private_claim_relation_creation_rejects_non_author_without_side_effects
         "source_claim_id": first["id"],
         "target_claim_id": second["id"],
         "relation": "supports",
-        "actor": "human",
+        "actor": "owner",
         "created_at": first["created_at"],
         "rationale": "A non-author must not connect private claims.",
     })
