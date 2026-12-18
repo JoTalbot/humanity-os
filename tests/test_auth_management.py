@@ -107,8 +107,8 @@ def test_bearer_authentication_cannot_manage_browser_sessions(tmp_path):
 
 
 def test_new_auth_audit_events_record_principal_authorship(tmp_path):
-    database = tmp_path / "auth-audit-authorship.sqlite3"
-    app, client, _ = _signed_in(tmp_path)
+    database = tmp_path / "auth-management.sqlite3"
+    _, client, _ = _signed_in(tmp_path)
     assert client.get("/auth/sessions").status_code == 200
 
     with sqlite3.connect(database) as connection:
@@ -120,7 +120,9 @@ def test_new_auth_audit_events_record_principal_authorship(tmp_path):
                  ON authorship.resource_type = 'auth_audit_events'
                 AND authorship.resource_id = CAST(event.id AS TEXT)
                 AND authorship.workspace_id = event.workspace_id
-               WHERE event.event_type IN ('owner_password_changed', 'session_created')
+               WHERE event.event_type IN (
+                   'owner_password_changed', 'session_created'
+               )
                ORDER BY event.id"""
         ).fetchall()
 
