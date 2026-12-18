@@ -6,7 +6,7 @@ from fastapi.testclient import TestClient
 from humanity_os.app import create_app
 from humanity_os.claim_graph import ClaimGraphStore
 from humanity_os.models import ClaimRelation
-from humanity_os.schema import OWNER_PRINCIPAL_ID
+from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID
 
 
 def test_relation_creation_requires_authorship_of_private_claim_endpoints(tmp_path):
