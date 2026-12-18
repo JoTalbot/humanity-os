@@ -6,8 +6,6 @@ from pathlib import Path
 
 from humanity_os.models import EvidenceAssessment, KnowledgeRecord
 from humanity_os.schema import (
-    OWNER_PRINCIPAL_ID,
-    OWNER_WORKSPACE_ID,
     record_resource_authorship,
 )
 
@@ -51,8 +49,8 @@ class EvidenceAssessmentStore:
 
     def create(
         self, assessment: EvidenceAssessment, *,
-        workspace_id: str | None = OWNER_WORKSPACE_ID,
-        actor_id: str | None = OWNER_PRINCIPAL_ID,
+        workspace_id: str,
+        actor_id: str | None,
     ) -> EvidenceAssessment:
         if workspace_id is None:
             raise ValueError("Evidence assessment creation requires an explicit workspace scope")
@@ -122,8 +120,8 @@ class EvidenceAssessmentStore:
 
     def list_for_knowledge(
         self, knowledge_id: str, limit: int = 100, *,
-        workspace_id: str | None = OWNER_WORKSPACE_ID,
-        principal_id: str | None = OWNER_PRINCIPAL_ID,
+        workspace_id: str,
+        principal_id: str | None,
     ) -> list[EvidenceAssessment]:
         if workspace_id is None:
             raise ValueError("Evidence assessment reads require an explicit workspace scope")
@@ -184,8 +182,8 @@ class EvidenceAssessmentStore:
 
     def latest_for_knowledge(
         self, knowledge_id: str, limit: int = 500, *,
-        workspace_id: str | None = OWNER_WORKSPACE_ID,
-        principal_id: str | None = OWNER_PRINCIPAL_ID,
+        workspace_id: str,
+        principal_id: str | None,
     ) -> list[EvidenceAssessment]:
         """Return the latest visible assessment event per source/evidence pair."""
         if workspace_id is None:
