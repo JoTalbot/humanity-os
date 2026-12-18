@@ -5,11 +5,7 @@ import sqlite3
 from pathlib import Path
 
 from humanity_os.models import ClaimNode, ClaimRelation
-from humanity_os.schema import (
-    OWNER_PRINCIPAL_ID,
-    OWNER_WORKSPACE_ID,
-    record_resource_authorship,
-)
+from humanity_os.schema import record_resource_authorship
 
 
 class ClaimGraphStore:
