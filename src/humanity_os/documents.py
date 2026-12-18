@@ -632,8 +632,8 @@ class DocumentStore:
         document_id: str,
         chunk_id: str,
         *,
-        workspace_id: str | None = OWNER_WORKSPACE_ID,
-        principal_id: str | None = OWNER_PRINCIPAL_ID,
+        workspace_id: str,
+        principal_id: str | None,
     ) -> dict | None:
         """Fetch full current provenance only when both resource authorships allow it."""
         if workspace_id is None:
@@ -691,8 +691,8 @@ class DocumentStore:
         self,
         source: dict,
         *,
-        workspace_id: str | None = OWNER_WORKSPACE_ID,
-        principal_id: str | None = OWNER_PRINCIPAL_ID,
+        workspace_id: str,
+        principal_id: str | None,
     ) -> bool:
         """Verify a context source against the current stored document and chunk."""
         if workspace_id is None:
