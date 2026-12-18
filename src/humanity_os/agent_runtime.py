@@ -342,13 +342,16 @@ class AgentRuntimeStore:
             renewed_at + timedelta(seconds=self.lease_duration_seconds)
         ).isoformat()
         with self._connect() as connection:
+            run = connection.execute(
+                "SELECT 1 FROM agent_runs WHERE id = ? AND workspace_id = ?",
+                (run_id, workspace_id),
+            ).fetchone()
+            if run is None:
+                raise AgentRunLeaseLost("Agent run lease is unavailable in this workspace")
             authorship = connection.execute(
-                """SELECT 1 FROM agent_runs AS runs
-                   JOIN resource_authorship AS authorship
-                     ON authorship.resource_type = 'agent_runs'
-                    AND authorship.resource_id = runs.id
-                    AND authorship.workspace_id = runs.workspace_id
-                   WHERE runs.id = ? AND runs.workspace_id = ?""",
+                """SELECT 1 FROM resource_authorship
+                   WHERE resource_type = 'agent_runs'
+                     AND resource_id = ? AND workspace_id = ?""",
                 (run_id, workspace_id),
             ).fetchone()
             if authorship is None:
@@ -381,13 +384,16 @@ class AgentRuntimeStore:
         ).isoformat()
         with self._connect() as connection:
             connection.execute("BEGIN IMMEDIATE")
+            run = connection.execute(
+                "SELECT 1 FROM agent_runs WHERE id = ? AND workspace_id = ?",
+                (run_id, workspace_id),
+            ).fetchone()
+            if run is None:
+                raise AgentRunLeaseLost("Agent run lease is unavailable in this workspace")
             authorship = connection.execute(
-                """SELECT 1 FROM agent_runs AS runs
-                   JOIN resource_authorship AS authorship
-                     ON authorship.resource_type = 'agent_runs'
-                    AND authorship.resource_id = runs.id
-                    AND authorship.workspace_id = runs.workspace_id
-                   WHERE runs.id = ? AND runs.workspace_id = ?""",
+                """SELECT 1 FROM resource_authorship
+                   WHERE resource_type = 'agent_runs'
+                     AND resource_id = ? AND workspace_id = ?""",
                 (run_id, workspace_id),
             ).fetchone()
             if authorship is None:
