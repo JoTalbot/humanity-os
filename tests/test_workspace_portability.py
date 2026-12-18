@@ -813,3 +813,47 @@ def test_knowledge_read_methods_default_to_owner_workspace_not_all_workspaces(tm
     assert store.get(owner_record.id) is not None
     assert store.get(other_record.id) is None
     assert [record.id for record in store.list()] == [owner_record.id]
+
+def test_knowledge_export_fails_closed_without_authorship_registry(tmp_path):
+    database = tmp_path / "knowledge-export-no-authorship.sqlite3"
+    app = create_app(str(database), allow_unauthenticated_local=True)
+    client = TestClient(app, client=("127.0.0.1", 50000))
+    created = client.post(
+        "/v1/knowledge",
+        json={
+            "kind": "observation",
+            "title": "Private export guard",
+            "content": "Must not be exposed without authorship metadata.",
+            "visibility": "private",
+        },
+    )
+    assert created.status_code == 201
+
+    with sqlite3.connect(database) as connection:
+        connection.execute("DROP TABLE resource_authorship")
+
+    response = client.get("/v1/knowledge/export")
+    assert response.status_code == 403
+    assert "requires the resource authorship registry" in response.json()["detail"]
+
+def test_workspace_export_fails_closed_without_authorship_registry(tmp_path):
+    database = tmp_path / "workspace-export-no-authorship.sqlite3"
+    app = create_app(str(database), allow_unauthenticated_local=True)
+    client = TestClient(app, client=("127.0.0.1", 50000))
+    created = client.post(
+        "/v1/knowledge",
+        json={
+            "kind": "observation",
+            "title": "Private workspace export guard",
+            "content": "Must not be exported without authorship metadata.",
+            "visibility": "private",
+        },
+    )
+    assert created.status_code == 201
+
+    with sqlite3.connect(database) as connection:
+        connection.execute("DROP TABLE resource_authorship")
+
+    response = client.get("/v1/workspace/export")
+    assert response.status_code == 403
+    assert "requires the resource authorship registry" in response.json()["detail"]

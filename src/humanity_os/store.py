@@ -1030,6 +1030,10 @@ class KnowledgeStore:
                         "Workspace export contains personal-private resources "
                         "authored by another principal"
                     )
+            elif principal_id is not None:
+                raise PermissionError(
+                    "Workspace export requires the resource authorship registry"
+                )
             for table, columns in table_columns.items():
                 if table not in available:
                     exported[table] = []
@@ -1539,7 +1543,11 @@ class KnowledgeStore:
             has_authorship = connection.execute(
                 "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'resource_authorship'"
             ).fetchone() is not None
-            if principal_id is not None and has_authorship:
+            if principal_id is not None:
+                if not has_authorship:
+                    raise PermissionError(
+                        "Knowledge export requires the resource authorship registry"
+                    )
                 clauses.append("""(visibility != 'private' OR EXISTS (
                     SELECT 1 FROM resource_authorship a
                     WHERE a.resource_type = 'knowledge' AND a.resource_id = knowledge.id
