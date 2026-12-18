@@ -588,7 +588,7 @@ def test_original_binary_source_is_verified_and_served_with_safe_disposition(tmp
                 base64.b64encode(pdf_bytes).decode("ascii"),
             ),
         )
-        from humanity_os.schema import OWNER_WORKSPACE_ID, record_resource_authorship
+        from humanity_os.schema import record_resource_authorship
 
         record_resource_authorship(
             connection,
