@@ -217,3 +217,27 @@ def test_citation_verification_enforces_private_document_authorship(tmp_path):
     )
     assert denied.status == "unverified"
     assert denied.checks[0].reason == "source_mismatch"
+
+
+
+def test_source_chunk_refetch_enforces_private_document_and_chunk_authorship(tmp_path):
+    database = tmp_path / "private-source-refetch.sqlite3"
+    create_app(str(database))
+    documents = DocumentStore(database)
+    author_id = "principal:source-refetch-author"
+    document = documents.create(
+        "private-source.txt",
+        f"Содержимое приватного источника для повторной проверки {tmp_path.name}.",
+        actor_id=author_id,
+    )
+    chunk_id = document["chunks"][0]["id"]
+
+    assert documents.get_source_chunk(
+        document["id"], chunk_id, principal_id=author_id
+    ) is not None
+    assert documents.get_source_chunk(
+        document["id"], chunk_id, principal_id=OWNER_PRINCIPAL_ID
+    ) is None
+    assert documents.get_source_chunk(
+        document["id"], chunk_id, principal_id=None
+    ) is None
