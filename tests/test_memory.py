@@ -359,6 +359,21 @@ def test_memory_proposal_and_library_cursor_pagination(tmp_path):
     assert len(library_second.json()["items"]) == 1
     assert {item["id"] for item in library_first.json()["items"] + library_second.json()["items"]} == set(approved)
 
+    pending = client.post(
+        "/v1/memory/proposals",
+        json={
+            "title": "Still pending",
+            "content": "This proposal remains in the review queue.",
+            "rationale": "Pending count must not depend on the selected status tab.",
+        },
+    )
+    assert pending.status_code == 201
+    approved_tab = client.get(
+        "/v1/memory/proposals", params={"status": "approved", "limit": 10}
+    )
+    assert len(approved_tab.json()["items"]) == 3
+    assert approved_tab.json()["pending_count"] == 1
+
 
 def test_memory_pagination_rejects_invalid_cursor(tmp_path):
     client = TestClient(
