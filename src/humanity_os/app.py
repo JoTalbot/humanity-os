@@ -518,6 +518,7 @@ def create_app(
             limit=limit,
             before_id=before_id,
             workspace_id=request.state.workspace_id or OWNER_WORKSPACE_ID,
+            principal_id=request.state.principal_id,
         )}
 
     @app.get("/auth/sessions")
