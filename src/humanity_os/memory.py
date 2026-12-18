@@ -97,6 +97,62 @@ class MemoryStore:
         return connection
 
     @staticmethod
+    def _authorship_registry_ready(connection: sqlite3.Connection) -> bool:
+        return connection.execute(
+            "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'resource_authorship'"
+        ).fetchone() is not None
+
+    def _visible_rows(
+        self,
+        connection: sqlite3.Connection,
+        resource_type: str,
+        rows: list[sqlite3.Row],
+        principal_id: str | None,
+    ) -> list[sqlite3.Row]:
+        if not rows or not self._authorship_registry_ready(connection):
+            return []
+        ids = [row["id"] for row in rows]
+        placeholders = ",".join("?" for _ in ids)
+        authors = connection.execute(
+            f"""SELECT resource_id, workspace_id, actor_kind, actor_id, visibility
+                FROM resource_authorship
+                WHERE resource_type = ? AND resource_id IN ({placeholders})""",
+            [resource_type, *ids],
+        ).fetchall()
+        by_id = {
+            author["resource_id"]: author
+            for author in authors
+        }
+        visible: list[sqlite3.Row] = []
+        for row in rows:
+            author = by_id.get(row["id"])
+            if author is None or author["workspace_id"] != row["workspace_id"]:
+                continue
+            if author["visibility"] != "personal_private" or (
+                principal_id is not None
+                and author["actor_kind"] == "human"
+                and author["actor_id"] == principal_id
+            ):
+                visible.append(row)
+        return visible
+
+    def _resource_visible(
+        self,
+        connection: sqlite3.Connection,
+        resource_type: str,
+        resource_id: str,
+        workspace_id: str,
+        principal_id: str | None,
+    ) -> bool:
+        if resource_type not in {"memory_proposals", "memory_items"}:
+            return False
+        rows = connection.execute(
+            f"SELECT id, workspace_id FROM {resource_type} WHERE id = ? AND workspace_id = ?",
+            (resource_id, workspace_id),
+        ).fetchall()
+        return bool(self._visible_rows(connection, resource_type, rows, principal_id))
+
+    @staticmethod
     def _event(
         connection: sqlite3.Connection,
         *,
