@@ -947,6 +947,24 @@ class KnowledgeStore:
             # they can manage the workspace itself. Until per-resource export
             # filtering is implemented, reject the whole export fail-closed.
             if "resource_authorship" in available:
+                if principal_id is not None:
+                    missing_private_knowledge_author = connection.execute(
+                        """SELECT 1
+                           FROM knowledge AS record
+                           LEFT JOIN resource_authorship AS author
+                             ON author.resource_type = 'knowledge'
+                            AND author.resource_id = record.id
+                            AND author.workspace_id = record.workspace_id
+                           WHERE record.workspace_id = ?
+                             AND record.visibility = 'private'
+                             AND author.resource_id IS NULL
+                           LIMIT 1""",
+                        (selected_workspace,),
+                    ).fetchone()
+                    if missing_private_knowledge_author is not None:
+                        raise PermissionError(
+                            "Workspace export requires complete resource authorship metadata"
+                        )
                 foreign_private = connection.execute(
                     """SELECT 1
                        FROM resource_authorship AS resource
