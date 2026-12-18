@@ -145,7 +145,12 @@ def test_auth_audit_writes_fail_closed_when_authorship_recording_fails(
             "SELECT COUNT(*) FROM auth_audit_events"
         ).fetchone()[0]
 
-    monkeypatch.setattr("humanity_os.auth.record_resource_authorship", lambda *args, **kwargs: False)
+    def fail_authorship(*args, **kwargs):
+        return False
+
+    monkeypatch.setattr(
+        "humanity_os.auth.record_resource_authorship", fail_authorship
+    )
     with pytest.raises(RuntimeError, match="authorship registry is required"):
         store.record_audit_event("registry_missing_test")
 
