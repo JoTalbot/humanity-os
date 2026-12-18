@@ -328,7 +328,13 @@ def test_auth_audit_event_pagination_is_bounded(tmp_path):
     app = create_app(str(tmp_path / "owner.sqlite3"))
     auth = app.state.auth_store
     for index in range(5):
-        auth.record_audit_event("test_event", f"item-{index}", workspace_id=OWNER_WORKSPACE_ID, actor_id=OWNER_PRINCIPAL_ID, actor_kind="human")
+        auth.record_audit_event(
+            "test_event",
+            f"item-{index}",
+            workspace_id=OWNER_WORKSPACE_ID,
+            actor_id=OWNER_PRINCIPAL_ID,
+            actor_kind="human",
+        )
     first = auth.list_audit_events(limit=2, workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID)
     assert len(first) == 2
     second = auth.list_audit_events(limit=2, before_id=first[-1]["id"], workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID)
