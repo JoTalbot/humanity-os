@@ -50,7 +50,7 @@ class EvidenceAssessmentStore:
     def create(
         self, assessment: EvidenceAssessment, *,
         workspace_id: str,
-        actor_id: str | None,
+        actor_id: str,
     ) -> EvidenceAssessment:
         if not workspace_id or not actor_id:
             raise ValueError(
