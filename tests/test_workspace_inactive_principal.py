@@ -64,7 +64,13 @@ def test_existing_session_rechecks_membership_after_revocation_and_workspace_swi
                        id, slug, name, kind, privacy_mode,
                        created_by_principal_id, created_at
                    ) VALUES (?, ?, ?, 'shared', 'workspace', ?, ?)""",
-                (workspace_id, slug, slug, principal_id, now),
+                (workspace_id, slug, slug, OWNER_PRINCIPAL_ID, now),
+            )
+            connection.execute(
+                """INSERT INTO workspace_memberships(
+                       id, workspace_id, principal_id, role, status, created_at
+                   ) VALUES (?, ?, ?, 'owner', 'active', ?)""",
+                (f'owner:{slug}', workspace_id, OWNER_PRINCIPAL_ID, now),
             )
         connection.execute(
             """INSERT INTO workspace_memberships(
