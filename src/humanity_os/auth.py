@@ -125,6 +125,10 @@ class AuthStore:
         if actor_kind != "system" and not actor_id:
             raise ValueError("Human and service audit events require an actor ID")
         with self._connect() as connection:
+            registry = connection.execute(
+                "SELECT 1 FROM sqlite_master "
+                "WHERE type = 'table' AND name = 'resource_authorship'"
+            ).fetchone()
             occurred_at = datetime.now(UTC).isoformat()
             cursor = connection.execute(
                 "INSERT INTO auth_audit_events("
@@ -132,7 +136,11 @@ class AuthStore:
                 ") VALUES (?, ?, ?, ?)",
                 (occurred_at, event_type, subject, workspace_id),
             )
-            if not record_resource_authorship(
+            # AuthStore can bootstrap an installation before all domain tables
+            # exist and migration 5 can create the shared authorship registry.
+            # Leave these legacy rows for the migration backfill; once the
+            # registry exists, every new event must be attributed atomically.
+            if registry is not None and not record_resource_authorship(
                 connection,
                 resource_type="auth_audit_events",
                 resource_id=str(cursor.lastrowid),
@@ -149,6 +157,7 @@ class AuthStore:
     def list_audit_events(
         self, limit: int = 50, before_id: int | None = None,
         *, workspace_id: str | None = OWNER_WORKSPACE_ID,
+        principal_id: str | None = OWNER_PRINCIPAL_ID,
     ) -> list[dict]:
         if workspace_id is None:
             raise ValueError("Audit event reads require an explicit workspace scope")
@@ -160,19 +169,45 @@ class AuthStore:
                     "PRAGMA table_info(auth_audit_events)"
                 )
             }
-            clauses: list[str] = []
-            params: list[object] = []
-            if before_id is not None:
-                clauses.append("id < ?")
-                params.append(before_id)
             if "workspace_id" not in columns:
                 raise RuntimeError("Audit event workspace schema is unavailable")
-            clauses.append("workspace_id = ?")
-            params.append(workspace_id)
-            sql = "SELECT id, occurred_at, event_type, subject FROM auth_audit_events"
-            if clauses:
-                sql += " WHERE " + " AND ".join(clauses)
-            sql += " ORDER BY id DESC LIMIT ?"
+            registry = connection.execute(
+                "SELECT 1 FROM sqlite_master "
+                "WHERE type = 'table' AND name = 'resource_authorship'"
+            ).fetchone()
+            if registry is None:
+                return []
+
+            clauses = ["auth_audit_events.workspace_id = ?"]
+            params: list[object] = [workspace_id]
+            if before_id is not None:
+                clauses.append("auth_audit_events.id < ?")
+                params.append(before_id)
+            clauses.append(
+                """
+                EXISTS (
+                    SELECT 1 FROM resource_authorship AS authorship
+                    WHERE authorship.resource_type = 'auth_audit_events'
+                      AND authorship.resource_id = CAST(auth_audit_events.id AS TEXT)
+                      AND authorship.workspace_id = auth_audit_events.workspace_id
+                      AND (
+                          authorship.visibility = 'workspace'
+                          OR authorship.actor_kind = 'system'
+                          OR (
+                              authorship.actor_kind = 'human'
+                              AND authorship.actor_id = ?
+                          )
+                      )
+                )
+                """
+            )
+            params.append(principal_id)
+            sql = (
+                "SELECT auth_audit_events.id, auth_audit_events.occurred_at, "
+                "auth_audit_events.event_type, auth_audit_events.subject "
+                "FROM auth_audit_events WHERE " + " AND ".join(clauses)
+            )
+            sql += " ORDER BY auth_audit_events.id DESC LIMIT ?"
             params.append(limit)
             rows = connection.execute(sql, params).fetchall()
         return [dict(row) for row in rows]
