@@ -4,7 +4,7 @@ import pytest
 from fastapi.testclient import TestClient as _TestClient
 
 from humanity_os.app import create_app as _create_app
-from humanity_os.schema import OWNER_WORKSPACE_ID
+from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID
 from humanity_os.store import KnowledgeStore
 
 
@@ -245,7 +245,7 @@ def test_claim_assessment_route_does_not_resolve_foreign_workspace_parent_id(tmp
     database = tmp_path / "claim-assessment-route-workspaces.sqlite3"
     app = create_app(str(database))
     client = TestClient(app)
-    session_token, _ = app.state.auth_store.create_session("principal:local-owner")
+    session_token, _ = app.state.auth_store.create_session(OWNER_PRINCIPAL_ID)
     client.cookies.set("humanity_session", session_token)
     workspace_id = "workspace:claim-assessment-route-isolated"
     now = "2026-12-18T00:00:00+00:00"
@@ -260,7 +260,7 @@ def test_claim_assessment_route_does_not_resolve_foreign_workspace_parent_id(tmp
                 workspace_id,
                 workspace_id.replace(":", "-"),
                 workspace_id,
-                "principal:local-owner",
+                OWNER_PRINCIPAL_ID,
                 now,
             ),
         )
@@ -271,7 +271,7 @@ def test_claim_assessment_route_does_not_resolve_foreign_workspace_parent_id(tmp
             (
                 f"membership:{workspace_id}",
                 workspace_id,
-                "principal:local-owner",
+                OWNER_PRINCIPAL_ID,
                 now,
             ),
         )
