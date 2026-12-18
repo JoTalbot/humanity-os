@@ -236,6 +236,7 @@ def test_csrf_validation_requires_unexpired_session_and_active_principal(tmp_pat
     store = app.state.auth_store
 
     active_token, active_csrf = store.create_session()
+    other_token, other_csrf = store.create_session()
     assert store.validate_csrf(active_token, active_csrf)
 
     # CSRF validation is a store-level security boundary too; it must not
@@ -246,12 +247,21 @@ def test_csrf_validation_requires_unexpired_session_and_active_principal(tmp_pat
             ("principal:local-owner",),
         )
     assert not store.validate_csrf(active_token, active_csrf)
+    assert not store.validate_csrf(other_token, other_csrf)
+    with sqlite3.connect(database) as connection:
+        remaining = connection.execute(
+            "SELECT COUNT(*) FROM auth_sessions WHERE principal_id = ?",
+            ("principal:local-owner",),
+        ).fetchone()[0]
+    assert remaining == 0
 
     with sqlite3.connect(database) as connection:
         connection.execute(
             "UPDATE principals SET status = 'active' WHERE id = ?",
             ("principal:local-owner",),
         )
+    assert store.resolve_session_principal(active_token) is None
+    assert store.resolve_session_principal(other_token) is None
     expired_token, expired_csrf = store.create_session()
     with sqlite3.connect(database) as connection:
         connection.execute(
@@ -259,3 +269,9 @@ def test_csrf_validation_requires_unexpired_session_and_active_principal(tmp_pat
             ("2000-01-01T00:00:00+00:00", store._digest(expired_token)),
         )
     assert not store.validate_csrf(expired_token, expired_csrf)
+    with sqlite3.connect(database) as connection:
+        remaining = connection.execute(
+            "SELECT COUNT(*) FROM auth_sessions WHERE token_hash = ?",
+            (store._digest(expired_token),),
+        ).fetchone()[0]
+    assert remaining == 0
