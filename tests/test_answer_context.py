@@ -155,7 +155,6 @@ def test_answer_context_builder_respects_private_document_author(tmp_path):
         "private-context.txt",
         "privatecontextneedle belongs only to its author",
         actor_id=author_id,
-    
         workspace_id=OWNER_WORKSPACE_ID
     )
     builder = AnswerContextBuilder(store)
@@ -185,7 +184,6 @@ def test_document_retrieval_routes_propagate_authenticated_principal(tmp_path):
         "private-api-context.txt",
         "privateapicontextneedle belongs only to its author",
         actor_id=author_id,
-    
         workspace_id=OWNER_WORKSPACE_ID
     )
     client = TestClient(app, client=("127.0.0.1", 50000))
