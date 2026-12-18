@@ -108,9 +108,9 @@ class AuthStore:
         event_type: str,
         subject: str | None = None,
         *,
-        workspace_id: str | None = OWNER_WORKSPACE_ID,
-        actor_id: str | None = OWNER_PRINCIPAL_ID,
-        actor_kind: str = "human",
+        workspace_id: str | None,
+        actor_id: str | None,
+        actor_kind: str,
     ) -> None:
         if workspace_id is None:
             raise ValueError("Audit events require an explicit workspace scope")
@@ -246,7 +246,7 @@ class AuthStore:
                 (OWNER_PRINCIPAL_ID, password_hash, now, now),
             )
             connection.execute("DELETE FROM auth_sessions")
-        self.record_audit_event("owner_password_changed")
+        self.record_audit_event("owner_password_changed", workspace_id=OWNER_WORKSPACE_ID, actor_id=OWNER_PRINCIPAL_ID, actor_kind="human")
 
     def verify_owner_password(self, password: str) -> bool:
         with self._connect() as connection:
@@ -357,7 +357,7 @@ class AuthStore:
             connection.execute(
                 "DELETE FROM auth_sessions WHERE expires_at <= ?", (now.isoformat(),)
             )
-        self.record_audit_event("session_created", principal_id, actor_id=principal_id)
+        self.record_audit_event("session_created", principal_id, workspace_id=OWNER_WORKSPACE_ID, actor_id=principal_id, actor_kind="human")
         return token, csrf
 
     def resolve_session_principal(self, token: str) -> str | None:
@@ -464,7 +464,9 @@ class AuthStore:
             self.record_audit_event(
                 "other_sessions_revoked",
                 f"count:{revoked}",
+                workspace_id=OWNER_WORKSPACE_ID,
                 actor_id=principal_id,
+                actor_kind="human",
             )
         return revoked
 
@@ -520,4 +522,4 @@ class AuthStore:
                 "DELETE FROM auth_sessions WHERE token_hash = ?", (self._digest(token),)
             )
         if cursor.rowcount:
-            self.record_audit_event("session_revoked", "owner")
+            self.record_audit_event("session_revoked", "owner", workspace_id=OWNER_WORKSPACE_ID, actor_id=OWNER_PRINCIPAL_ID, actor_kind="human")
