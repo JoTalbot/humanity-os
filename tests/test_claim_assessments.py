@@ -514,7 +514,7 @@ def test_claim_assessment_creation_fails_closed_when_claim_authorship_is_missing
 
     store = ClaimAssessmentStore(database)
     with pytest.raises(ValueError, match="parent is unavailable"):
-        store.create(assessment, workspace_id=OWNER_WORKSPACE_ID, actor_id=OWNER_PRINCIPAL_ID)
+        store.create(assessment, actor_id=OWNER_PRINCIPAL_ID)
 
     with sqlite3.connect(database) as connection:
         assert connection.execute(
@@ -621,7 +621,9 @@ def test_evidence_assessment_creation_accepts_declared_source_and_evidence_pair(
         notes="The source and evidence are declared by this knowledge record.",
     )
 
-    created = EvidenceAssessmentStore(database).create(assessment, workspace_id=OWNER_WORKSPACE_ID, actor_id=OWNER_PRINCIPAL_ID)
+    created = EvidenceAssessmentStore(database).create(
+        assessment, workspace_id=OWNER_WORKSPACE_ID, actor_id=OWNER_PRINCIPAL_ID
+    )
     assert created.id == assessment.id
     with sqlite3.connect(database) as connection:
         assert connection.execute(
