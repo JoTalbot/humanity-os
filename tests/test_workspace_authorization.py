@@ -280,6 +280,30 @@ def test_issued_session_revalidates_membership_on_workspace_switch_and_revocatio
     )
     assert revoked_workspace.status_code == 403
 
+    # A previously issued session must also lose access immediately when a
+    # still-existing membership is suspended, not only when it is revoked.
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """UPDATE workspace_memberships SET status = 'active'
+               WHERE id = 'membership:session-second'"""
+        )
+    restored_workspace = client.get(
+        "/test/session-workspace",
+        headers={"X-Humanity-Workspace": "workspace:session-second"},
+    )
+    assert restored_workspace.status_code == 200
+
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """UPDATE workspace_memberships SET status = 'suspended'
+               WHERE id = 'membership:session-second'"""
+        )
+    suspended_membership = client.get(
+        "/test/session-workspace",
+        headers={"X-Humanity-Workspace": "workspace:session-second"},
+    )
+    assert suspended_membership.status_code == 403
+
     with sqlite3.connect(database) as connection:
         connection.execute(
             "UPDATE principals SET status = 'suspended' WHERE id = ?",
