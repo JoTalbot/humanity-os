@@ -1,6 +1,7 @@
 import sqlite3
 
 import pytest
+from fastapi import Request
 from fastapi.testclient import TestClient
 
 from humanity_os.app import create_app
@@ -86,7 +87,7 @@ def test_existing_session_rechecks_membership_after_revocation_and_workspace_swi
 
     token, _ = app.state.auth_store.create_session(principal_id)
 
-    async def workspace_context(request):
+    async def workspace_context(request: Request):
         return {"workspace_id": request.state.workspace_id}
 
     app.add_api_route("/test/workspace-context", workspace_context, methods=["GET"])
