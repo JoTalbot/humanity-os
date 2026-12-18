@@ -692,8 +692,12 @@ def test_document_reads_search_context_and_source_verification_are_workspace_sco
     assert [item["id"] for item in store.list(workspace_id="workspace:isolated")] == [
         isolated["id"]
     ]
-    assert store.get(isolated["id"], workspace_id=OWNER_WORKSPACE_ID) is None
-    assert store.get(local["id"], workspace_id="workspace:isolated") is None
+    assert store.get(
+        isolated["id"], workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID
+    ) is None
+    assert store.get(
+        local["id"], workspace_id="workspace:isolated", principal_id=OWNER_PRINCIPAL_ID
+    ) is None
     assert store.search(
         "orchid evidence", workspace_id=OWNER_WORKSPACE_ID
     )[0]["document_id"] == local["id"]
@@ -714,7 +718,9 @@ def test_document_reads_search_context_and_source_verification_are_workspace_sco
     ) is None
     assert not store.verify_source(local_source, workspace_id="workspace:isolated")
     assert store.delete(isolated["id"], workspace_id=OWNER_WORKSPACE_ID) is False
-    assert store.get(isolated["id"], workspace_id="workspace:isolated") is not None
+    assert store.get(
+        isolated["id"], workspace_id="workspace:isolated", principal_id=OWNER_PRINCIPAL_ID
+    ) is not None
 
 
 def test_memory_proposals_items_and_events_are_workspace_scoped(tmp_path):
@@ -1083,8 +1089,12 @@ def test_document_store_reads_default_to_owner_workspace_and_reject_null(
         )
 
     assert [item["id"] for item in store.list()] == [local["id"]]
-    assert store.get(local["id"])["id"] == local["id"]
-    assert store.get(isolated["id"]) is None
+    assert store.get(
+        local["id"], workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID
+    )["id"] == local["id"]
+    assert store.get(
+        isolated["id"], workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID
+    ) is None
     assert store.search("orchid evidence")[0]["document_id"] == local["id"]
     assert store.search("telescope evidence") == []
     assert store.prepare_context("telescope evidence")["passages"] == []
@@ -1100,7 +1110,9 @@ def test_document_store_reads_default_to_owner_workspace_and_reject_null(
 
     monkeypatch.setattr(store, "_connect", unexpected_database_access)
     with pytest.raises(ValueError, match="explicit workspace scope"):
-        store.get(local["id"], workspace_id=None)
+        store.get(
+            local["id"], workspace_id=None, principal_id=OWNER_PRINCIPAL_ID
+        )
     with pytest.raises(ValueError, match="explicit workspace scope"):
         store.get_source_file(local["id"], workspace_id=None)
     with pytest.raises(ValueError, match="explicit workspace scope"):
