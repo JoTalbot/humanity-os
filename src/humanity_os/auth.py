@@ -532,16 +532,24 @@ class AuthStore:
             actor_kind="human",
         )
 
-    def revoke_session(self, token: str) -> None:
+    def revoke_session(
+        self, token: str, *, workspace_id: str, principal_id: str
+    ) -> None:
+        """Revoke a session only when its explicitly named principal owns it."""
+        if not workspace_id:
+            raise ValueError("Session revocation requires an explicit workspace scope")
+        if not principal_id:
+            raise ValueError("Session revocation requires an explicit principal identity")
         with self._connect() as connection:
             cursor = connection.execute(
-                "DELETE FROM auth_sessions WHERE token_hash = ?", (self._digest(token),)
+                "DELETE FROM auth_sessions WHERE token_hash = ? AND principal_id = ?",
+                (self._digest(token), principal_id),
             )
         if cursor.rowcount:
             self.record_audit_event(
                 "session_revoked",
-                "owner",
-                workspace_id=OWNER_WORKSPACE_ID,
-                actor_id=OWNER_PRINCIPAL_ID,
+                principal_id,
+                workspace_id=workspace_id,
+                actor_id=principal_id,
                 actor_kind="human",
             )
