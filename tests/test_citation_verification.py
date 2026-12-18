@@ -52,8 +52,8 @@ def _context(database):
     documents = DocumentStore(database)
     document = documents.create(
         "ukrainian.txt", "КИЇВ зберігає перевірене джерело для HUMANITY OS.",
-        workspace_id=OWNER_WORKSPACE_ID,,
-        actor_id=OWNER_PRINCIPAL_ID,,
+        workspace_id=OWNER_WORKSPACE_ID,
+        actor_id=OWNER_PRINCIPAL_ID,
     )
     context = AnswerContextBuilder(documents).build(
         AnswerContextRequest(query="київ джерело")
