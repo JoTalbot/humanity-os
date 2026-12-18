@@ -211,7 +211,7 @@ class ClaimGraphStore:
                 "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'resource_authorship'"
             ).fetchone()
             if registry is None:
-                raise ValueError("Claim relation authorship registry is unavailable")
+                raise RuntimeError("Claim relation authorship registry is required for writes")
             endpoints = connection.execute(
                 """SELECT COUNT(DISTINCT c.id) FROM claims c
                    JOIN knowledge k
@@ -233,7 +233,7 @@ class ClaimGraphStore:
             ).fetchone()[0]
             if endpoints != 2:
                 raise ValueError(
-                    "Claim relation endpoints must be visible in the selected workspace"
+                    "Claim relation endpoints must belong to the selected workspace and be visible to the principal"
                 )
             if relation.relation == "depends_on":
                 cycle = connection.execute(
