@@ -78,12 +78,35 @@ class ClaimGraphStore:
         if workspace_id is None:
             raise ValueError("Claim creation requires an explicit workspace scope")
         with self._connect() as connection:
+            registry = connection.execute(
+                "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'resource_authorship'"
+            ).fetchone()
+            if registry is None:
+                raise RuntimeError("Claim authorship registry is required for writes")
             source = connection.execute(
-                "SELECT 1 FROM knowledge WHERE id = ? AND workspace_id = ?",
+                """SELECT k.visibility AS knowledge_visibility,
+                          author.visibility AS authorship_visibility,
+                          author.actor_kind, author.actor_id
+                   FROM knowledge k
+                   JOIN resource_authorship author
+                     ON author.resource_type = 'knowledge'
+                    AND author.resource_id = k.id
+                    AND author.workspace_id = k.workspace_id
+                   WHERE k.id = ? AND k.workspace_id = ?""",
                 (claim.knowledge_id, workspace_id),
             ).fetchone()
             if source is None:
                 raise ValueError("Claim source must belong to the selected workspace")
+            source_is_private = (
+                source["knowledge_visibility"] == "private"
+                or source["authorship_visibility"] == "personal_private"
+            )
+            if source_is_private and not (
+                actor_id is not None
+                and source["actor_kind"] == "human"
+                and source["actor_id"] == actor_id
+            ):
+                raise ValueError("Claim source must belong to the selected workspace and be visible to the principal")
             connection.execute(
                 """INSERT INTO claims(id, knowledge_id, created_at, payload, workspace_id)
                    VALUES (?, ?, ?, ?, ?)""",
@@ -95,7 +118,8 @@ class ClaimGraphStore:
                 workspace_id=workspace_id,
                 actor_kind="human" if actor_id is not None else "system",
                 actor_id=actor_id,
-                visibility="workspace", created_at=claim.created_at.isoformat(),
+                visibility="personal_private" if source_is_private else "workspace",
+                created_at=claim.created_at.isoformat(),
             )
             if not recorded:
                 raise RuntimeError("Claim authorship registry is required for writes")
