@@ -1400,7 +1400,10 @@ def test_claim_graph_rejects_cross_workspace_parent_ids_without_side_effects(tmp
         rationale="Must not connect claims across workspaces.",
         actor="owner",
     )
-    with pytest.raises(sqlite3.IntegrityError, match="cross-workspace relationship denied"):
+    with pytest.raises(
+        ValueError,
+        match="Claim relation endpoints must belong to the selected workspace",
+    ):
         graph.create_relation(rejected_relation, workspace_id=OWNER_WORKSPACE_ID)
 
     rejected_assessment = ClaimAssessment(
