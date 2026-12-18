@@ -60,8 +60,8 @@ class CitationValidator:
         self,
         request: CitationValidationRequest,
         *,
-        workspace_id: str | None = OWNER_WORKSPACE_ID,
-        principal_id: str | None = OWNER_PRINCIPAL_ID,
+        workspace_id: str,
+        principal_id: str | None,
     ) -> CitationValidationResponse:
         citation_ids = list(dict.fromkeys(self._citation_pattern.findall(request.answer)))
         source_markers = self._source_marker_pattern.findall(request.answer)
