@@ -94,16 +94,19 @@ SESSION_MAX_AGE = 12 * 60 * 60
 def workspace_capability_for_route(path: str, method: str) -> str | None:
     """Classify every workspace API method before authorization is evaluated."""
     method = method.upper()
-    if path == "/auth/events":
+    if path == "/auth/events" and method == "GET":
         return "workspace:manage"
     if not path.startswith("/v1/"):
         return None
-    if path in {
+    if method == "POST" and path in {
         "/v1/memory/proposals/{proposal_id}/approve",
         "/v1/memory/proposals/{proposal_id}/reject",
     }:
         return "memory:approve"
-    if path in {"/v1/workspace/export", "/v1/knowledge/export"}:
+    if method == "GET" and path in {
+        "/v1/workspace/export",
+        "/v1/knowledge/export",
+    }:
         return "workspace:manage"
     if method == "POST" and path in {
         "/v1/memories/{memory_id}/archive",
