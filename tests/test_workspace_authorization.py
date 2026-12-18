@@ -904,10 +904,22 @@ def test_knowledge_store_creates_require_explicit_workspace_before_database_acce
         store.create(
             record, workspace_id=None, actor_id=OWNER_PRINCIPAL_ID
         )
-    with pytest.raises(ValueError, match="explicit workspace scope"):
-        store.create_conflict(conflict, workspace_id=None)
-    with pytest.raises(ValueError, match="explicit workspace scope"):
-        store.create_decision(decision, workspace_id=None)
+    with pytest.raises(ValueError, match="explicit workspace and principal scopes"):
+        store.create_conflict(
+            conflict, workspace_id=None, actor_id=OWNER_PRINCIPAL_ID
+        )
+    with pytest.raises(ValueError, match="explicit workspace and principal scopes"):
+        store.create_decision(
+            decision, workspace_id=None, actor_id=OWNER_PRINCIPAL_ID
+        )
+    with pytest.raises(TypeError, match="actor_id"):
+        store.create_conflict(conflict, workspace_id=OWNER_WORKSPACE_ID)
+    with pytest.raises(TypeError, match="actor_id"):
+        store.create_decision(decision, workspace_id=OWNER_WORKSPACE_ID)
+    with pytest.raises(ValueError, match="explicit workspace and principal scopes"):
+        store.create_conflict(conflict, workspace_id="", actor_id=OWNER_PRINCIPAL_ID)
+    with pytest.raises(ValueError, match="explicit workspace and principal scopes"):
+        store.create_decision(decision, workspace_id=OWNER_WORKSPACE_ID, actor_id="")
 
 
 def test_knowledge_store_mutations_require_workspace_before_database_access(tmp_path, monkeypatch):
