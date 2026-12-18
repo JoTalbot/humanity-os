@@ -52,6 +52,11 @@ def test_existing_session_rechecks_membership_after_revocation_and_workspace_swi
     with sqlite3.connect(database) as connection:
         connection.execute(
             """INSERT INTO principals(id, kind, display_name, status, created_at)
+               VALUES (?, 'human', 'Owner principal', 'active', ?)""",
+            (OWNER_PRINCIPAL_ID, now),
+        )
+        connection.execute(
+            """INSERT INTO principals(id, kind, display_name, status, created_at)
                VALUES (?, 'human', 'Membership switch principal', 'active', ?)""",
             (principal_id, now),
         )
