@@ -1513,7 +1513,9 @@ def test_agent_tool_result_is_discarded_when_membership_is_revoked_mid_run(tmp_p
     ) == []
 
 def test_agent_event_route_does_not_resolve_foreign_workspace_run_id(tmp_path):
-    app, client = _client(tmp_path)
+    app, client = _client(tmp_path, authenticated=True)
+    session_token, _ = app.state.auth_store.create_session(OWNER_PRINCIPAL_ID)
+    client.cookies.set("humanity_session", session_token)
     store = app.state.agent_runtime.store
     workspace_id = "workspace:agent-event-route-isolated"
     _create_agent_workspace(store, workspace_id)
