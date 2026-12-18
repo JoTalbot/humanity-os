@@ -1306,11 +1306,14 @@ def test_agent_history_hides_personal_private_runs_from_other_workspace_members(
                 (admin_id, "Agent history admin", now),
             ],
         )
-        connection.execute(
+        connection.executemany(
             """INSERT INTO workspace_memberships(
                    id, workspace_id, principal_id, role, status, created_at
-               ) VALUES ('membership:agent-history-admin', ?, ?, 'admin', 'active', ?)""",
-            (workspace_id, admin_id, now),
+               ) VALUES (?, ?, ?, ?, 'active', ?)""",
+            [
+                ("membership:agent-history-author", workspace_id, author_id, "editor", now),
+                ("membership:agent-history-admin", workspace_id, admin_id, "admin", now),
+            ],
         )
     run_id = store.start_run(
         "researcher", "documents.search", "a" * 64,
