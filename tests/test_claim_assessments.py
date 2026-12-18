@@ -215,7 +215,7 @@ def test_assessment_store_creation_requires_explicit_workspace_before_database_a
     )
 
     with pytest.raises(ValueError, match="explicit workspace scope"):
-        claim_store.create(claim_assessment, workspace_id=None)
+        claim_store.create(claim_assessment, workspace_id=None, actor_id=OWNER_PRINCIPAL_ID)
     with pytest.raises(ValueError, match="explicit workspace scope"):
         evidence_store.create(evidence_assessment, workspace_id=None, actor_id=OWNER_PRINCIPAL_ID)
 
@@ -238,7 +238,7 @@ def test_claim_assessment_reads_reject_explicit_null_scope_before_database_acces
     method = getattr(store, method_name)
 
     with pytest.raises(ValueError, match="explicit workspace scope"):
-        method(*args, workspace_id=None)
+        method(*args, workspace_id=None, principal_id=None)
 
 
 def test_claim_assessment_route_does_not_resolve_foreign_workspace_parent_id(tmp_path):
