@@ -867,7 +867,6 @@ def test_document_search_fails_closed_when_authorship_registry_is_missing(tmp_pa
     import sqlite3
 
     from humanity_os.answer_context import AnswerContextBuilder, AnswerContextRequest
-    from humanity_os.documents import DocumentStore
 
     database = tmp_path / "missing-search-authorship.sqlite3"
     app = create_app(str(database))
