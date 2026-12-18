@@ -1135,7 +1135,9 @@ def test_document_store_reads_default_to_owner_workspace_and_reject_null(
     assert store.verify_source(
         source, workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID
     )
-    assert store.get_source_file(isolated["id"]) is None
+    assert store.get_source_file(
+        isolated["id"], workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID
+    ) is None
     assert store.delete(isolated["id"]) is False
 
     def unexpected_database_access():
