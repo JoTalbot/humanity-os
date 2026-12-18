@@ -154,8 +154,8 @@ class DocumentStore:
         workspace_id: str = OWNER_WORKSPACE_ID,
         actor_id: str = OWNER_PRINCIPAL_ID,
     ) -> dict:
-        if workspace_id is None:
-            raise ValueError("Document creation requires an explicit workspace scope")
+        if not workspace_id or not actor_id:
+            raise ValueError("Document creation requires non-empty workspace scope and actor identity")
         safe_name, normalized, media_type = self._normalize(filename, content)
         content_hash = hashlib.sha256(normalized.encode("utf-8")).hexdigest()
         document_id = str(uuid4())
@@ -232,8 +232,8 @@ class DocumentStore:
         actor_id: str = OWNER_PRINCIPAL_ID,
     ) -> dict:
         """Atomically parse, persist, and retain a bounded original PDF/DOCX."""
-        if workspace_id is None:
-            raise ValueError("Document creation requires an explicit workspace scope")
+        if not workspace_id or not actor_id:
+            raise ValueError("Document creation requires non-empty workspace scope and actor identity")
         if not isinstance(data, bytes) or not data or len(data) > MAX_SOURCE_BYTES:
             raise ValueError("Source file must contain 1 byte to 10 MiB")
         parsed = parse_document_isolated(filename, data, ocr_enabled=ocr_enabled)

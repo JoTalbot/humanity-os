@@ -47,10 +47,12 @@ class ClaimAssessmentStore:
     def create(
         self, assessment: ClaimAssessment, *,
         workspace_id: str,
-        actor_id: str | None,
+        actor_id: str,
     ) -> ClaimAssessment:
-        if workspace_id is None:
+        if not workspace_id:
             raise ValueError("Claim assessment creation requires an explicit workspace scope")
+        if not actor_id:
+            raise ValueError("Claim assessment creation requires an explicit actor identity")
         with self._connect() as connection:
             registry = connection.execute(
                 "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'resource_authorship'"
