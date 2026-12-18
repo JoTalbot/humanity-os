@@ -9,7 +9,7 @@ from fastapi.testclient import TestClient
 
 from humanity_os.app import create_app
 from humanity_os.documents import CHUNK_SIZE, DocumentStore
-from humanity_os.schema import OWNER_PRINCIPAL_ID
+from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID
 from humanity_os.store import KnowledgeStore
 
 
@@ -847,3 +847,74 @@ def test_get_source_file_fails_closed_when_authorship_registry_is_missing(tmp_pa
 
     store = DocumentStore(database)
     assert store.get_source_file("doc:missing-authorship") is None
+
+
+def test_original_binary_source_is_private_to_its_recorded_author(tmp_path, monkeypatch):
+    from humanity_os import documents
+    from humanity_os.document_parsers import PARSER_VERSION, ParsedDocument
+
+    database = tmp_path / "private-original.sqlite3"
+    create_app(str(database))
+    binary = b"%PDF-1.7 private author fixture"
+    author_id = "principal:private-binary-author"
+    admin_id = "principal:private-binary-admin"
+    with sqlite3.connect(database) as connection:
+        connection.executemany(
+            """INSERT INTO principals(id, kind, display_name, status, created_at)
+               VALUES (?, 'human', ?, 'active', 'now')""",
+            [
+                (author_id, "Private binary author"),
+                (admin_id, "Workspace administrator"),
+            ],
+        )
+        connection.execute(
+            """INSERT INTO workspace_memberships(
+                   id, workspace_id, principal_id, role, status, created_at
+               ) VALUES (?, ?, ?, 'admin', 'active', 'now')""",
+            (
+                "membership:private-binary-admin",
+                OWNER_WORKSPACE_ID,
+                admin_id,
+            ),
+        )
+    extracted_text = f"Private binary source {tmp_path.name}."
+
+    def fake_parser(filename, data, *, ocr_enabled=False):
+        return ParsedDocument(
+            filename=filename,
+            media_type="application/pdf",
+            text=extracted_text,
+            source_sha256=hashlib.sha256(data).hexdigest(),
+            parser="pypdf",
+            parser_version=PARSER_VERSION,
+            page_count=1,
+            source_locators=[{
+                "kind": "pdf_page",
+                "page": 1,
+                "start_offset": 0,
+                "end_offset": len(extracted_text),
+            }],
+        )
+
+    monkeypatch.setattr(documents, "parse_document_isolated", fake_parser)
+    store = DocumentStore(database)
+    document = store.create_binary(
+        "private.pdf",
+        binary,
+        "application/pdf",
+        actor_id=author_id,
+    )
+
+    assert store.get_source_file(
+        document["id"], principal_id=author_id
+    )["content"] == binary
+    assert store.get_source_file(
+        document["id"], principal_id=OWNER_PRINCIPAL_ID
+    ) is None
+    # Workspace administration is not an implicit grant to personal-private bytes.
+    assert store.get_source_file(
+        document["id"], principal_id=admin_id
+    ) is None
+    assert store.get_source_file(
+        document["id"], principal_id=None
+    ) is None
