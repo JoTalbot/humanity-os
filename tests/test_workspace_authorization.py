@@ -1032,19 +1032,19 @@ def test_memory_reads_require_explicit_workspace_and_principal_scope(
 
     monkeypatch.setattr(store, "_connect", unexpected_database_access)
     with pytest.raises(ValueError, match="non-empty workspace scope"):
-        store.get_proposal(local["id"], workspace_id=None)
+        store.get_proposal(local["id"], workspace_id=None, principal_id=OWNER_PRINCIPAL_ID)
     with pytest.raises(ValueError, match="non-empty workspace scope"):
-        store.list_proposals_page(workspace_id=None)
+        store.list_proposals_page(workspace_id=None, principal_id=OWNER_PRINCIPAL_ID)
     with pytest.raises(ValueError, match="non-empty workspace scope"):
-        store.list_proposals(workspace_id=None)
+        store.list_proposals(workspace_id=None, principal_id=OWNER_PRINCIPAL_ID)
     with pytest.raises(ValueError, match="non-empty workspace scope"):
-        store.get_memory(local_memory["id"], workspace_id=None)
+        store.get_memory(local_memory["id"], workspace_id=None, principal_id=OWNER_PRINCIPAL_ID)
     with pytest.raises(ValueError, match="non-empty workspace scope"):
-        store.list_memories_page(workspace_id=None)
+        store.list_memories_page(workspace_id=None, principal_id=OWNER_PRINCIPAL_ID)
     with pytest.raises(ValueError, match="non-empty workspace scope"):
-        store.list_memories(workspace_id=None)
+        store.list_memories(workspace_id=None, principal_id=OWNER_PRINCIPAL_ID)
     with pytest.raises(ValueError, match="non-empty workspace scope"):
-        store.list_events(workspace_id=None)
+        store.list_events(workspace_id=None, principal_id=OWNER_PRINCIPAL_ID)
 
 
 def test_document_store_reads_default_to_owner_workspace_and_reject_null(
