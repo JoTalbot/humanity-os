@@ -1511,3 +1511,44 @@ def test_agent_tool_result_is_discarded_when_membership_is_revoked_mid_run(tmp_p
     assert runtime.store.list_events(
         run_id=run_id, workspace_id=workspace_id
     ) == []
+
+def test_agent_event_route_does_not_resolve_foreign_workspace_run_id(tmp_path):
+    app, client = _client(tmp_path, authenticated=True)
+    session_token, _ = app.state.auth_store.create_session(OWNER_PRINCIPAL_ID)
+    client.cookies.set("humanity_session", session_token)
+    store = app.state.agent_runtime.store
+    workspace_id = "workspace:agent-event-route-isolated"
+    _create_agent_workspace(store, workspace_id)
+
+    run_id = store.start_run(
+        "researcher",
+        "documents.search",
+        "f" * 64,
+        workspace_id=workspace_id,
+        principal_id=OWNER_PRINCIPAL_ID,
+    )
+    expected_events = store.list_events(
+        run_id=run_id,
+        workspace_id=workspace_id,
+        principal_id=OWNER_PRINCIPAL_ID,
+    )
+    assert expected_events
+
+    # A known run ID must not let the owner-default workspace query retrieve
+    # events whose parent run belongs to a different workspace.
+    owner_scope = client.get(
+        "/v1/agents/events",
+        params={"run_id": run_id},
+        headers={"X-Humanity-Workspace": OWNER_WORKSPACE_ID},
+    )
+    assert owner_scope.status_code == 200
+    assert owner_scope.json() == {"items": []}
+
+    selected_scope = client.get(
+        "/v1/agents/events",
+        params={"run_id": run_id},
+        headers={"X-Humanity-Workspace": workspace_id},
+    )
+    assert selected_scope.status_code == 200
+    assert selected_scope.json()["items"] == expected_events
+
