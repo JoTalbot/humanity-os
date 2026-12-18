@@ -125,6 +125,10 @@ class AuthStore:
         if actor_kind != "system" and not actor_id:
             raise ValueError("Human and service audit events require an actor ID")
         with self._connect() as connection:
+            registry = connection.execute(
+                "SELECT 1 FROM sqlite_master "
+                "WHERE type = 'table' AND name = 'resource_authorship'"
+            ).fetchone()
             occurred_at = datetime.now(UTC).isoformat()
             cursor = connection.execute(
                 "INSERT INTO auth_audit_events("
@@ -132,7 +136,11 @@ class AuthStore:
                 ") VALUES (?, ?, ?, ?)",
                 (occurred_at, event_type, subject, workspace_id),
             )
-            if not record_resource_authorship(
+            # AuthStore can bootstrap an installation before all domain tables
+            # exist and migration 5 can create the shared authorship registry.
+            # Leave these legacy rows for the migration backfill; once the
+            # registry exists, every new event must be attributed atomically.
+            if registry is not None and not record_resource_authorship(
                 connection,
                 resource_type="auth_audit_events",
                 resource_id=str(cursor.lastrowid),
