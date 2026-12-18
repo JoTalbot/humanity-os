@@ -216,7 +216,7 @@ def test_auth_audit_reads_enforce_private_authorship_and_keep_system_events(tmp_
 
 
 def test_auth_audit_reads_fail_closed_without_authorship_registry(tmp_path):
-    database = tmp_path / "auth-audit-no-registry.sqlite3"
+    database = tmp_path / "auth-management.sqlite3"
     app, _, _ = _signed_in(tmp_path)
     store = app.state.auth_store
     store.record_audit_event("private_event")
