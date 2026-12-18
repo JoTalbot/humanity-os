@@ -793,6 +793,8 @@ def test_reasoning_run_write_rolls_back_when_authorship_registration_fails(tmp_p
         engine.run(
             ReasoningQuery(query="Explain the proposition", root_claim_id=claim["id"]),
             actor="owner",
+            workspace_id=OWNER_WORKSPACE_ID,
+            principal_id=OWNER_PRINCIPAL_ID,
         )
 
     with sqlite3.connect(database) as connection:
