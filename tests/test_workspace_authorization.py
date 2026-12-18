@@ -1105,6 +1105,28 @@ def test_document_store_reads_default_to_owner_workspace_and_reject_null(
     assert store.search("telescope evidence") == []
     assert store.prepare_context("telescope evidence")["passages"] == []
     local_chunk = local["chunks"][0]
+    with pytest.raises(TypeError):
+        store.get_source_chunk(local["id"], local_chunk["id"])
+    with pytest.raises(TypeError):
+        store.get_source_chunk(
+            local["id"], local_chunk["id"], workspace_id=OWNER_WORKSPACE_ID
+        )
+    with pytest.raises(TypeError):
+        store.get_source_chunk(
+            local["id"], local_chunk["id"], principal_id=OWNER_PRINCIPAL_ID
+        )
+    with pytest.raises(TypeError):
+        store.verify_source({"document_id": local["id"], "chunk_id": local_chunk["id"]})
+    with pytest.raises(TypeError):
+        store.verify_source(
+            {"document_id": local["id"], "chunk_id": local_chunk["id"]},
+            workspace_id=OWNER_WORKSPACE_ID,
+        )
+    with pytest.raises(TypeError):
+        store.verify_source(
+            {"document_id": local["id"], "chunk_id": local_chunk["id"]},
+            principal_id=OWNER_PRINCIPAL_ID,
+        )
     source = store.get_source_chunk(
         local["id"], local_chunk["id"],
         workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID
