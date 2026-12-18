@@ -257,7 +257,7 @@ def test_claim_graph_writes_require_explicit_workspace_before_database_access(tm
         store.create_relation(relation, workspace_id=None, actor_id=OWNER_PRINCIPAL_ID)
 
 
-def test_claim_graph_reads_default_to_owner_workspace_and_reject_explicit_null(
+def test_claim_graph_reads_require_explicit_workspace_and_reject_explicit_null(
     tmp_path, monkeypatch
 ):
     from humanity_os.claim_graph import ClaimGraphStore
@@ -831,3 +831,29 @@ def test_claim_graph_reads_enforce_derived_resource_authorship_and_fail_closed(t
         public_claim["id"]
     ]
     assert store.list_relations(principal_id=OWNER_PRINCIPAL_ID, workspace_id=OWNER_WORKSPACE_ID) == []
+
+def test_claim_graph_methods_reject_omitted_workspace_and_identity_before_sqlite(tmp_path, monkeypatch):
+    from humanity_os.claim_graph import ClaimGraphStore
+
+    store = ClaimGraphStore(tmp_path / "claim-graph-omitted-scope.sqlite3")
+
+    def unexpected_database_access():
+        raise AssertionError("Omitted scope must be rejected before opening SQLite")
+
+    monkeypatch.setattr(store, "_connect", unexpected_database_access)
+    calls = [
+        lambda: store.create_claim(None),
+        lambda: store.create_claim(None, workspace_id=OWNER_WORKSPACE_ID),
+        lambda: store.create_relation(None),
+        lambda: store.create_relation(None, workspace_id=OWNER_WORKSPACE_ID),
+        lambda: store.get_claim("claim:missing"),
+        lambda: store.get_claim("claim:missing", workspace_id=OWNER_WORKSPACE_ID),
+        lambda: store.list_claims(),
+        lambda: store.list_claims(workspace_id=OWNER_WORKSPACE_ID),
+        lambda: store.list_relations(),
+        lambda: store.list_relations(workspace_id=OWNER_WORKSPACE_ID),
+    ]
+    for call in calls:
+        with pytest.raises(TypeError):
+            call()
+
