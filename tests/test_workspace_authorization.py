@@ -339,8 +339,8 @@ def test_issued_session_revalidates_membership_on_workspace_switch_and_revocatio
     assert suspended_principal.status_code in {401, 403}
 
 
-def test_registered_api_routes_do_not_fallback_to_owner_identity():
-    app = create_app(":memory:")
+def test_registered_api_routes_do_not_fallback_to_owner_identity(tmp_path):
+    app = create_app(str(tmp_path / "route-source-inspection.sqlite3"))
     for route in app.routes:
         path = getattr(route, "path", "")
         if not path.startswith(("/v1/", "/auth/")):
