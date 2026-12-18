@@ -217,7 +217,7 @@ def test_assessment_store_creation_requires_explicit_workspace_before_database_a
     with pytest.raises(ValueError, match="explicit workspace scope"):
         claim_store.create(claim_assessment, workspace_id=None)
     with pytest.raises(ValueError, match="explicit workspace scope"):
-        evidence_store.create(evidence_assessment, workspace_id=None)
+        evidence_store.create(evidence_assessment, workspace_id=None, actor_id=OWNER_PRINCIPAL_ID)
 
 
 @pytest.mark.parametrize("method_name, args", [
@@ -514,7 +514,7 @@ def test_claim_assessment_creation_fails_closed_when_claim_authorship_is_missing
 
     store = ClaimAssessmentStore(database)
     with pytest.raises(ValueError, match="parent is unavailable"):
-        store.create(assessment, actor_id=OWNER_PRINCIPAL_ID)
+        store.create(assessment, workspace_id=OWNER_WORKSPACE_ID, actor_id=OWNER_PRINCIPAL_ID)
 
     with sqlite3.connect(database) as connection:
         assert connection.execute(
@@ -572,7 +572,7 @@ def test_evidence_assessment_creation_rejects_source_outside_knowledge_record(
     store = EvidenceAssessmentStore(database)
 
     with pytest.raises(ValueError, match="source is unavailable"):
-        store.create(assessment)
+        store.create(assessment, workspace_id=OWNER_WORKSPACE_ID, actor_id=OWNER_PRINCIPAL_ID)
 
     with sqlite3.connect(database) as connection:
         assert connection.execute(
@@ -621,7 +621,7 @@ def test_evidence_assessment_creation_accepts_declared_source_and_evidence_pair(
         notes="The source and evidence are declared by this knowledge record.",
     )
 
-    created = EvidenceAssessmentStore(database).create(assessment)
+    created = EvidenceAssessmentStore(database).create(assessment, workspace_id=OWNER_WORKSPACE_ID, actor_id=OWNER_PRINCIPAL_ID)
     assert created.id == assessment.id
     with sqlite3.connect(database) as connection:
         assert connection.execute(
