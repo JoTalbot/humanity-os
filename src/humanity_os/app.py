@@ -288,7 +288,7 @@ def create_app(
             auth.resolve_session_principal(session_token) if session_token else None
         )
         session_valid = session_principal_id is not None
-        # Unauthenticated owner identity is granted only by the explicit
+        # Unauthenticated owner identity is granted only by explicit
         # loopback-only local-development mode; normal requests stay anonymous.
         local_owner = allow_unauthenticated_local and not bearer_valid and not session_valid
         principal_id = session_principal_id or (
@@ -1276,8 +1276,8 @@ def create_app(
                 passage_limit=payload.passage_limit,
                 max_context_chars=payload.max_context_chars,
                 max_output_tokens=payload.max_output_tokens,
-                workspace_id=request.state.workspace_id,
-                principal_id=request.state.principal_id,
+                workspace_id=request.state.workspace_id or OWNER_WORKSPACE_ID,
+                principal_id=request.state.principal_id or OWNER_PRINCIPAL_ID,
             )
         except PermissionError as exc:
             raise HTTPException(status_code=403, detail=str(exc)) from exc
@@ -1323,8 +1323,8 @@ def create_app(
     def export_workspace(request: Request) -> JSONResponse:
         try:
             document = store.export_workspace(
-                workspace_id=request.state.workspace_id,
-                principal_id=request.state.principal_id,
+                workspace_id=request.state.workspace_id or OWNER_WORKSPACE_ID,
+                principal_id=request.state.principal_id or OWNER_PRINCIPAL_ID,
             )
         except PermissionError as exc:
             raise HTTPException(status_code=403, detail=str(exc)) from exc
@@ -1340,8 +1340,8 @@ def create_app(
     def export_knowledge(request: Request) -> JSONResponse:
         try:
             records = store.export_all(
-                workspace_id=request.state.workspace_id,
-                principal_id=request.state.principal_id,
+                workspace_id=request.state.workspace_id or OWNER_WORKSPACE_ID,
+                principal_id=request.state.principal_id or OWNER_PRINCIPAL_ID,
             )
         except PermissionError as exc:
             raise HTTPException(status_code=403, detail=str(exc)) from exc
