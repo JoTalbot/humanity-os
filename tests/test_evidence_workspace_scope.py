@@ -1,9 +1,8 @@
 import pytest
 
-from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID
-
 from humanity_os.claim_assessments import ClaimAssessmentStore
 from humanity_os.evidence import EvidenceAssessmentStore
+from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID
 
 
 @pytest.mark.parametrize("method_name", ["list_for_knowledge", "latest_for_knowledge"])
@@ -29,8 +28,12 @@ def test_derived_assessment_reads_fail_closed_without_authorship_registry(tmp_pa
 
     assert claims.list_for_claim("claim:missing") == []
     assert claims.latest_for_claims(["claim:missing"]) == []
-    assert evidence.list_for_knowledge("knowledge:missing", workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID) == []
-    assert evidence.latest_for_knowledge("knowledge:missing", workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID) == []
+    assert evidence.list_for_knowledge(
+        "knowledge:missing", workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID
+    ) == []
+    assert evidence.latest_for_knowledge(
+        "knowledge:missing", workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID
+    ) == []
 
 
 @pytest.mark.parametrize("method_name", ["list_for_knowledge", "latest_for_knowledge"])
