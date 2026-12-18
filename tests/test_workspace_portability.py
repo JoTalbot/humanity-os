@@ -52,7 +52,7 @@ def test_full_workspace_export_covers_domain_history_and_excludes_secrets(tmp_pa
 
 
 def test_workspace_export_denies_another_principals_personal_private_resources(tmp_path):
-    from humanity_os.schema import OWNER_WORKSPACE_ID
+    from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID
 
     database = tmp_path / "private-export.sqlite3"
     app = create_app(str(database), allow_unauthenticated_local=True)
@@ -410,12 +410,14 @@ def test_import_preserves_private_visibility_and_source_detached_history(tmp_pat
         principal_id="principal:not-the-author",
     ) is None
     imported_memory = MemoryStore(target_db).get_memory(
-        approved["id"], workspace_id=OWNER_WORKSPACE_ID
+        approved["id"], workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=OWNER_PRINCIPAL_ID,
     )
     assert imported_memory["source_document_id"] is None
     detached = [
         event for event in MemoryStore(target_db).list_events(
-            workspace_id=OWNER_WORKSPACE_ID
+            workspace_id=OWNER_WORKSPACE_ID,
+            principal_id=OWNER_PRINCIPAL_ID,
         ) if event["event_type"] == "source_detached"
     ]
     assert len(detached) == 1
