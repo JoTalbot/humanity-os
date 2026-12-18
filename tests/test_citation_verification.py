@@ -52,6 +52,9 @@ def _context(database):
     documents = DocumentStore(database)
     document = documents.create(
         "ukrainian.txt", "КИЇВ зберігає перевірене джерело для HUMANITY OS."
+    ,
+        workspace_id=OWNER_WORKSPACE_ID,
+        actor_id=OWNER_PRINCIPAL_ID
     )
     context = AnswerContextBuilder(documents).build(
         AnswerContextRequest(query="київ джерело")
@@ -219,6 +222,8 @@ def test_citation_verification_enforces_private_document_authorship(tmp_path):
         "private.txt",
         f"Локальный приватный источник содержит проверяемый фрагмент {tmp_path.name}.",
         actor_id=author_id,
+    
+        workspace_id=OWNER_WORKSPACE_ID
     )
     context = AnswerContextBuilder(documents).build(
         AnswerContextRequest(query="приватный источник"),
@@ -276,6 +281,8 @@ def test_source_chunk_refetch_enforces_private_document_and_chunk_authorship(tmp
         "private-source.txt",
         f"Содержимое приватного источника для повторной проверки {tmp_path.name}.",
         actor_id=author_id,
+    
+        workspace_id=OWNER_WORKSPACE_ID
     )
     chunk_id = document["chunks"][0]["id"]
 
