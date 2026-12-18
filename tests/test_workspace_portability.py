@@ -222,6 +222,7 @@ def test_workspace_export_denies_system_event_linked_to_unowned_private_proposal
     client = TestClient(app, client=("127.0.0.1", 50000))
 
     from humanity_os.memory import MemoryStore
+    from humanity_os.schema import OWNER_WORKSPACE_ID
 
     proposal = MemoryStore(database).create_proposal(
         title="Agent-originated private proposal",
@@ -230,6 +231,7 @@ def test_workspace_export_denies_system_event_linked_to_unowned_private_proposal
         actor="agent",
         actor_id=None,
         actor_kind="system",
+        workspace_id=OWNER_WORKSPACE_ID,
     )
     assert proposal["status"] == "pending_review"
 
