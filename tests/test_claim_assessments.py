@@ -245,7 +245,7 @@ def test_claim_assessment_route_does_not_resolve_foreign_workspace_parent_id(tmp
     database = tmp_path / "claim-assessment-route-workspaces.sqlite3"
     app = create_app(str(database))
     client = TestClient(app)
-    session_token, _ = app.state.auth_store.create_session(OWNER_PRINCIPAL_ID)
+    session_token, csrf_token = app.state.auth_store.create_session(OWNER_PRINCIPAL_ID)
     client.cookies.set("humanity_session", session_token)
     workspace_id = "workspace:claim-assessment-route-isolated"
     now = "2026-12-18T00:00:00+00:00"
@@ -276,7 +276,10 @@ def test_claim_assessment_route_does_not_resolve_foreign_workspace_parent_id(tmp
             ),
         )
 
-    selected_headers = {"X-Humanity-Workspace": workspace_id}
+    selected_headers = {
+        "X-Humanity-Workspace": workspace_id,
+        "X-CSRF-Token": csrf_token,
+    }
     record_response = client.post(
         "/v1/knowledge",
         headers=selected_headers,
