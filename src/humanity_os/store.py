@@ -1539,7 +1539,11 @@ class KnowledgeStore:
             has_authorship = connection.execute(
                 "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'resource_authorship'"
             ).fetchone() is not None
-            if principal_id is not None and has_authorship:
+            if principal_id is not None:
+                if not has_authorship:
+                    raise PermissionError(
+                        "Knowledge export requires the resource authorship registry"
+                    )
                 clauses.append("""(visibility != 'private' OR EXISTS (
                     SELECT 1 FROM resource_authorship a
                     WHERE a.resource_type = 'knowledge' AND a.resource_id = knowledge.id
