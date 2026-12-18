@@ -876,6 +876,7 @@ def test_memory_proposal_creation_requires_explicit_workspace_before_database_ac
             content="This must not be persisted.",
             rationale="Regression test for explicit-null workspace scope.",
             workspace_id=None,
+            actor_id=OWNER_PRINCIPAL_ID,
         )
 
 
