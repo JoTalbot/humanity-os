@@ -3,6 +3,7 @@ import sqlite3
 import pytest
 
 from humanity_os.backup_encryption import decrypt_backup_file, encrypt_backup_file
+from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID
 
 
 def test_encrypted_backup_round_trip_and_permissions(tmp_path):
@@ -97,10 +98,10 @@ def test_encrypted_restore_preserves_encrypted_pre_restore_backup(tmp_path):
     encrypted_safety = tmp_path / "pre-restore.hosb"
     safety_plaintext = tmp_path / "safety-decrypted.sqlite3"
     store = KnowledgeStore(database)
-    store.create(KnowledgeRecord(kind="concept", title="Before", content="Original state"))
+    store.create(KnowledgeRecord(kind="concept", title="Before", content="Original state"), workspace_id=OWNER_WORKSPACE_ID, actor_id=OWNER_PRINCIPAL_ID)
     store.backup(plaintext)
     encrypt_backup_file(plaintext, encrypted_source, "correct horse battery staple")
-    store.create(KnowledgeRecord(kind="concept", title="After", content="Changed state"))
+    store.create(KnowledgeRecord(kind="concept", title="After", content="Changed state"), workspace_id=OWNER_WORKSPACE_ID, actor_id=OWNER_PRINCIPAL_ID)
 
     restored_count = restore_encrypted_backup(
         database,
@@ -126,7 +127,7 @@ def test_encrypted_restore_rejects_invalid_snapshot_without_replacing_active_sta
     encrypted_safety = tmp_path / "pre-restore.hosb"
     safety_plaintext = tmp_path / "safety-decrypted.sqlite3"
     store = KnowledgeStore(database)
-    store.create(KnowledgeRecord(kind="concept", title="Keep", content="Must survive"))
+    store.create(KnowledgeRecord(kind="concept", title="Keep", content="Must survive"), workspace_id=OWNER_WORKSPACE_ID, actor_id=OWNER_PRINCIPAL_ID)
     invalid_snapshot.write_bytes(b"not a sqlite database")
     encrypt_backup_file(invalid_snapshot, encrypted_source, "correct horse battery staple")
 

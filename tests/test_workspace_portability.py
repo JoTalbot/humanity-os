@@ -627,10 +627,14 @@ def test_restore_rejects_safety_backup_on_active_database_or_sidecar(
 def test_backup_rejects_destination_on_active_database_or_sidecar(tmp_path, suffix):
     database = tmp_path / "active.sqlite3"
     store = KnowledgeStore(database)
+    from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID
+
     store.create(
         KnowledgeRecord(
             kind="concept", title="Protect active database", content="Do not overwrite"
-        )
+        ),
+        workspace_id=OWNER_WORKSPACE_ID,
+        actor_id=OWNER_PRINCIPAL_ID,
     )
 
     with pytest.raises(ValueError, match="active database and SQLite sidecars"):
@@ -788,7 +792,7 @@ def test_knowledge_read_methods_reject_explicit_null_workspace_before_database_a
 def test_knowledge_read_methods_default_to_owner_workspace_not_all_workspaces(tmp_path):
     import sqlite3
 
-    from humanity_os.schema import OWNER_PRINCIPAL_ID
+    from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID
 
     app = create_app(str(tmp_path / "default-read-scope.sqlite3"))
     store = app.state.knowledge_store
@@ -807,8 +811,8 @@ def test_knowledge_read_methods_default_to_owner_workspace_not_all_workspaces(tm
                          'workspace', ?, ?)""",
             (OWNER_PRINCIPAL_ID, now),
         )
-    store.create(owner_record)
-    store.create(other_record, workspace_id="workspace:other")
+    store.create(owner_record, workspace_id=OWNER_WORKSPACE_ID, actor_id=OWNER_PRINCIPAL_ID)
+    store.create(other_record, workspace_id="workspace:other", actor_id=OWNER_PRINCIPAL_ID)
 
     assert store.get(owner_record.id) is not None
     assert store.get(other_record.id) is None
