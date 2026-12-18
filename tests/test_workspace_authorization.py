@@ -1579,3 +1579,22 @@ def test_claim_graph_rejects_cross_workspace_parent_ids_without_side_effects(tmp
         workspace_id="workspace:isolated",
         principal_id=OWNER_PRINCIPAL_ID,
     ) == foreign_claim
+
+
+def test_privileged_route_capabilities_are_method_specific():
+    from humanity_os.app import workspace_capability_for_route
+
+    assert workspace_capability_for_route(
+        "/v1/memory/proposals/{proposal_id}/approve", "POST"
+    ) == "memory:approve"
+    assert workspace_capability_for_route(
+        "/v1/memory/proposals/{proposal_id}/approve", "GET"
+    ) == "resources:read"
+    assert workspace_capability_for_route(
+        "/v1/workspace/export", "GET"
+    ) == "workspace:manage"
+    assert workspace_capability_for_route(
+        "/v1/workspace/export", "POST"
+    ) == "resources:create"
+    assert workspace_capability_for_route("/auth/events", "GET") == "workspace:manage"
+    assert workspace_capability_for_route("/auth/events", "POST") is None
