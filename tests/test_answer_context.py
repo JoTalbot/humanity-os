@@ -23,7 +23,7 @@ def test_context_is_source_grounded_and_has_deterministic_manifest(tmp_path):
     store = DocumentStore(tmp_path / "workspace.sqlite3")
     document = store.create("research.md", "A needle in a haystack supports provenance.", workspace_id=OWNER_WORKSPACE_ID, actor_id=OWNER_PRINCIPAL_ID)
     builder = AnswerContextBuilder(store)
-    request = AnswerContextRequest(query="needle provenance")
+    request = AnswerContextRequest(query="needle provenance"), workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID
 
     first = builder.build(request)
     second = builder.build(request)
