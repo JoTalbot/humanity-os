@@ -1030,7 +1030,7 @@ class KnowledgeStore:
                         "Workspace export contains personal-private resources "
                         "authored by another principal"
                     )
-            else:
+            elif principal_id is not None:
                 raise PermissionError(
                     "Workspace export requires the resource authorship registry"
                 )
