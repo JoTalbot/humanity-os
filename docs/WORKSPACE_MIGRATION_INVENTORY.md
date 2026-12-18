@@ -161,3 +161,12 @@ The five governance decisions are approved and recorded in `COLLABORATIVE_WORKSP
 - PR #264 verifies complete `/v1/*` route/method capability registration and rejects duplicate registrations; exact-head CI #2195 passed. Corrective PR #265 validates the pre-existing malformed agent-event fixture case; exact-head CI #2192 passed.
 - The evidence above is focused and exact-head-specific. It does not establish that every resource/store operation, nested relationship, role/status combination, background workflow, or export/import variant is covered.
 - Required remaining work is tracked in Issue #42. Do not remove the non-owner `/v1/*` fail-closed gate based on partial green CI. Continue to require exact-head validation and side-effect-free denials; do not weaken tests to obtain a green run.
+
+
+## Authentication session isolation acceptance — 2026-12-18
+
+- PR #381 adds an authenticated-session regression proving that a workspace Admin can enumerate/revoke only sessions belonging to the initiating principal, preserves the owner's independent session, and attributes the audit event to the acting Admin principal. Exact-head CI run [#50289426661](https://github.com/JoTalbot/humanity-os/actions/runs/50289426661) passed.
+- PR #382 changes session resolution so that encountering a suspended/non-active principal permanently deletes all of that principal's issued sessions. Reactivating the principal cannot revive the old credentials. The regression covers multiple sessions, suspension, purge, and reactivation.
+- Exact head for PR #382: `817c3738bf87759afda3c20cdedf0113187c50f3`. Exact-head CI run [#50289949509](https://github.com/JoTalbot/humanity-os/actions/runs/50289949509) completed successfully: install, Ruff, JavaScript syntax, pytest, dependency vulnerability audit, wheel/sdist build, distribution verification, clean-wheel smoke test, and automated WCAG 2.2 A/AA browser audit all passed.
+- PRs #381 and #382 are stacked Draft pull requests and remain unmerged. This evidence validates the session-isolation slice only; it does not complete Issue #42 or authorize collaborative API access.
+- Keep the non-owner `/v1/*` deny gate and loopback-only boundary unchanged. No collaborator enablement, deployment, or change to `main` is authorized by these results.
