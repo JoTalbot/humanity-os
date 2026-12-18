@@ -13,6 +13,7 @@ from argon2.exceptions import InvalidHashError, VerifyMismatchError
 from humanity_os.schema import (
     OWNER_PRINCIPAL_ID,
     OWNER_WORKSPACE_ID,
+    record_resource_authorship,
     run_schema_migrations,
 )
 
@@ -108,6 +109,8 @@ class AuthStore:
         subject: str | None = None,
         *,
         workspace_id: str | None = OWNER_WORKSPACE_ID,
+        actor_id: str | None = OWNER_PRINCIPAL_ID,
+        actor_kind: str = "human",
     ) -> None:
         if workspace_id is None:
             raise ValueError("Audit events require an explicit workspace scope")
@@ -115,13 +118,33 @@ class AuthStore:
             raise ValueError("Audit event type must contain 1 to 64 characters")
         if subject is not None and len(subject) > 128:
             raise ValueError("Audit subject must not exceed 128 characters")
+        if actor_kind not in {"human", "service", "system"}:
+            raise ValueError("Unsupported audit event actor kind")
+        if actor_kind == "system" and actor_id is not None:
+            raise ValueError("System audit events cannot carry an actor ID")
+        if actor_kind != "system" and not actor_id:
+            raise ValueError("Human and service audit events require an actor ID")
         with self._connect() as connection:
-            connection.execute(
-                """INSERT INTO auth_audit_events(
-                       occurred_at, event_type, subject, workspace_id
-                   ) VALUES (?, ?, ?, ?)""",
-                (datetime.now(UTC).isoformat(), event_type, subject, workspace_id),
+            occurred_at = datetime.now(UTC).isoformat()
+            cursor = connection.execute(
+                "INSERT INTO auth_audit_events("
+                "occurred_at, event_type, subject, workspace_id"
+                ") VALUES (?, ?, ?, ?)",
+                (occurred_at, event_type, subject, workspace_id),
             )
+            if not record_resource_authorship(
+                connection,
+                resource_type="auth_audit_events",
+                resource_id=str(cursor.lastrowid),
+                workspace_id=workspace_id,
+                actor_kind=actor_kind,
+                actor_id=actor_id,
+                visibility="personal_private",
+                created_at=occurred_at,
+            ):
+                raise RuntimeError(
+                    "Audit event authorship registry is required for writes"
+                )
 
     def list_audit_events(
         self, limit: int = 50, before_id: int | None = None,
@@ -297,7 +320,7 @@ class AuthStore:
             connection.execute(
                 "DELETE FROM auth_sessions WHERE expires_at <= ?", (now.isoformat(),)
             )
-        self.record_audit_event("session_created", principal_id)
+        self.record_audit_event("session_created", principal_id, actor_id=principal_id)
         return token, csrf
 
     def resolve_session_principal(self, token: str) -> str | None:

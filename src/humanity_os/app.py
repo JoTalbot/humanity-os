@@ -478,7 +478,9 @@ def create_app(
         buckets = ("owner", ip_bucket)
         retry_after = auth.consume_login_attempts(buckets)
         if retry_after:
-            auth.record_audit_event("login_rate_limited", "owner")
+            auth.record_audit_event(
+                "login_rate_limited", "owner", actor_id=None, actor_kind="system"
+            )
             raise HTTPException(
                 status_code=429,
                 detail="Too many login attempts; try again later",
@@ -486,7 +488,9 @@ def create_app(
             )
 
         if not auth.verify_owner_password(payload.password):
-            auth.record_audit_event("login_failed", ip_bucket)
+            auth.record_audit_event(
+                "login_failed", ip_bucket, actor_id=None, actor_kind="system"
+            )
             raise HTTPException(status_code=401, detail="Invalid credentials")
 
         for bucket in buckets:
