@@ -255,7 +255,10 @@ class DocumentAnswerService:
         # chunk metadata so bounded/truncated context excerpts still verify.
         for passage in packet["passages"]:
             current = self.documents.get_source_chunk(
-                passage["document_id"], passage["chunk_id"], workspace_id=workspace_id
+                passage["document_id"],
+                passage["chunk_id"],
+                workspace_id=workspace_id,
+                principal_id=principal_id,
             )
             if current is None:
                 raise SourceChangedDuringGeneration(
