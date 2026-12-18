@@ -382,12 +382,12 @@ def test_claim_assessments_inherit_private_claim_authorship(tmp_path):
     assert store.list_for_claim(claim["id"], workspace_id=OWNER_WORKSPACE_ID, principal_id=outsider) == []
     assert store.latest_for_claims([claim["id"]], workspace_id=OWNER_WORKSPACE_ID, principal_id=outsider) == []
     assert [item.id for item in store.list_for_claim(
-        claim["id"], principal_id=OWNER_PRINCIPAL_ID
+        claim["id"], workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID
     )] == [assessment.id]
 
     rejected = assessment.model_copy(update={"id": "assessment-outsider-attempt"})
     with pytest.raises(ValueError, match="parent is unavailable"):
-        store.create(rejected, actor_id=outsider)
+        store.create(rejected, workspace_id=OWNER_WORKSPACE_ID, actor_id=outsider)
     with sqlite3.connect(database) as connection:
         count = connection.execute(
             "SELECT COUNT(*) FROM claim_assessments WHERE claim_id = ?",
@@ -686,3 +686,44 @@ def test_evidence_assessment_creation_fails_closed_when_knowledge_authorship_is_
                WHERE resource_type = 'evidence_assessments' AND resource_id = ?""",
             (assessment.id,),
         ).fetchone()[0] == 0
+
+
+@pytest.mark.parametrize("method_name, args", [
+    ("list_for_claim", ("claim:missing",)),
+    ("latest_for_claims", (["claim:missing"],)),
+])
+def test_claim_assessment_reads_require_explicit_workspace_and_principal(tmp_path, monkeypatch, method_name, args):
+    from humanity_os.claim_assessments import ClaimAssessmentStore
+
+    store = ClaimAssessmentStore(tmp_path / "claim-assessment-omitted-read-scope.sqlite3")
+
+    def unexpected_database_access():
+        raise AssertionError("Omitted scope must be rejected before opening SQLite")
+
+    monkeypatch.setattr(store, "_connect", unexpected_database_access)
+    method = getattr(store, method_name)
+    with pytest.raises(TypeError):
+        method(*args)
+    with pytest.raises(TypeError):
+        method(*args, workspace_id=OWNER_WORKSPACE_ID)
+
+
+def test_claim_assessment_create_requires_explicit_workspace_and_actor(tmp_path, monkeypatch):
+    from datetime import UTC, datetime
+
+    from humanity_os.claim_assessments import ClaimAssessmentStore
+    from humanity_os.models import ClaimAssessment
+
+    store = ClaimAssessmentStore(tmp_path / "claim-assessment-omitted-create-scope.sqlite3")
+    assessment = ClaimAssessment.model_construct(
+        id="assessment-omitted-scope", claim_id="claim:missing", assessed_at=datetime.now(UTC)
+    )
+
+    def unexpected_database_access():
+        raise AssertionError("Omitted scope must be rejected before opening SQLite")
+
+    monkeypatch.setattr(store, "_connect", unexpected_database_access)
+    with pytest.raises(TypeError):
+        store.create(assessment)
+    with pytest.raises(TypeError):
+        store.create(assessment, workspace_id=OWNER_WORKSPACE_ID)
