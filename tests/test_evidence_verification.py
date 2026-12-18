@@ -180,3 +180,84 @@ def test_restore_initializes_evidence_schema_from_legacy_backup(tmp_path):
             "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'evidence_assessments'"
         ).fetchone()
     assert table is not None
+
+
+def test_evidence_assessment_route_does_not_resolve_foreign_workspace_parent_id(tmp_path):
+    from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID
+
+    database = tmp_path / "evidence-assessment-route-workspaces.sqlite3"
+    app = _create_app(str(database))
+    client = TestClient(app)
+    session_token, csrf_token = app.state.auth_store.create_session(OWNER_PRINCIPAL_ID)
+    client.cookies.set("humanity_session", session_token)
+    workspace_id = "workspace:evidence-assessment-route-isolated"
+    now = "2026-12-18T00:00:00+00:00"
+
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO workspaces(
+                   id, slug, name, kind, privacy_mode, created_by_principal_id,
+                   created_at
+               ) VALUES (?, ?, ?, 'shared', 'workspace', ?, ?)""",
+            (
+                workspace_id,
+                workspace_id.replace(":", "-"),
+                workspace_id,
+                OWNER_PRINCIPAL_ID,
+                now,
+            ),
+        )
+        connection.execute(
+            """INSERT INTO workspace_memberships(
+                   id, workspace_id, principal_id, role, status, created_at
+               ) VALUES (?, ?, ?, 'owner', 'active', ?)""",
+            (
+                f"membership:{workspace_id}",
+                workspace_id,
+                OWNER_PRINCIPAL_ID,
+                now,
+            ),
+        )
+
+    selected_headers = {
+        "X-Humanity-Workspace": workspace_id,
+        "X-CSRF-Token": csrf_token,
+    }
+    record_response = client.post(
+        "/v1/knowledge",
+        headers=selected_headers,
+        json=_knowledge_payload(),
+    )
+    assert record_response.status_code == 201
+    knowledge_id = record_response.json()["id"]
+
+    assessment_response = client.post(
+        "/v1/evidence-assessments",
+        headers=selected_headers,
+        json={
+            "knowledge_id": knowledge_id,
+            "source_id": "primary",
+            "evidence_id": "evidence-1",
+            "stance": "supports",
+            "status": "review_required",
+            "method": "cross_check",
+            "notes": "Created in the selected workspace.",
+        },
+    )
+    assert assessment_response.status_code == 201
+    expected_assessment = assessment_response.json()
+
+    owner_scope = client.get(
+        "/v1/evidence-assessments",
+        params={"knowledge_id": knowledge_id},
+        headers={"X-Humanity-Workspace": OWNER_WORKSPACE_ID},
+    )
+    assert owner_scope.status_code == 404
+
+    selected_scope = client.get(
+        "/v1/evidence-assessments",
+        params={"knowledge_id": knowledge_id},
+        headers=selected_headers,
+    )
+    assert selected_scope.status_code == 200
+    assert [item["id"] for item in selected_scope.json()] == [expected_assessment["id"]]
