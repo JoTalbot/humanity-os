@@ -90,7 +90,7 @@ def test_existing_session_rechecks_membership_after_revocation_and_workspace_swi
         return {"workspace_id": request.state.workspace_id}
 
     app.add_api_route("/test/workspace-context", workspace_context, methods=["GET"])
-    client = TestClient(app)
+    client = TestClient(app, client=("127.0.0.1", 12345))
     client.cookies.set("humanity_session", token)
 
     initial = client.get(
