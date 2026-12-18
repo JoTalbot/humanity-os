@@ -144,6 +144,11 @@ class ClaimAssessmentStore:
         sql += " ORDER BY a.assessed_at DESC, a.id DESC LIMIT ?"
         params.append(limit)
         with self._connect() as connection:
+            registry = connection.execute(
+                "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'resource_authorship'"
+            ).fetchone()
+            if registry is None:
+                return []
             rows = connection.execute(sql, params).fetchall()
         return [ClaimAssessment.model_validate_json(row["payload"]) for row in rows]
 
@@ -158,6 +163,11 @@ class ClaimAssessmentStore:
         placeholders = ",".join("?" for _ in claim_ids)
         params: list[object] = [*claim_ids, workspace_id, principal_id, principal_id, principal_id]
         with self._connect() as connection:
+            registry = connection.execute(
+                "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'resource_authorship'"
+            ).fetchone()
+            if registry is None:
+                return []
             rows = connection.execute(
                 f"""SELECT payload FROM (
                         SELECT a.payload, a.claim_id,
