@@ -1165,9 +1165,9 @@ def create_app(
             deleted = documents.delete(
                 document_id,
                 detach_memory_sources=detach_memory_sources,
-                workspace_id=request.state.workspace_id or OWNER_WORKSPACE_ID,
+                workspace_id=request.state.workspace_id,
                 actor="owner" if request.state.auth_session_token else "system",
-                actor_id=request.state.principal_id or OWNER_PRINCIPAL_ID,
+                actor_id=request.state.principal_id,
                 actor_kind="human",
             )
         except ValueError as exc:
