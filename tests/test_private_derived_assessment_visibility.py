@@ -2,7 +2,13 @@ import pytest\nfrom humanity_os.app import create_app
 from humanity_os.claim_assessments import ClaimAssessmentStore
 from humanity_os.claim_graph import ClaimGraphStore
 from humanity_os.evidence import EvidenceAssessmentStore
-from humanity_os.models import ClaimAssessment, ClaimNode, ClaimRelation, EvidenceAssessment, KnowledgeRecord
+from humanity_os.models import (
+    ClaimAssessment,
+    ClaimNode,
+    ClaimRelation,
+    EvidenceAssessment,
+    KnowledgeRecord,
+)
 from humanity_os.reasoning import ReasoningQuery
 from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID
 
