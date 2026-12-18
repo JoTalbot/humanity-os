@@ -56,7 +56,7 @@ def _context(database):
         actor_id=OWNER_PRINCIPAL_ID,
     )
     context = AnswerContextBuilder(documents).build(
-        AnswerContextRequest(query="київ джерело")
+        AnswerContextRequest(query="київ джерело"), workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID
     )
     return documents, document, context
 
@@ -71,7 +71,7 @@ def test_valid_citation_is_verified_against_exact_local_source(tmp_path):
         sources=context.sources,
     )
 
-    result = CitationValidator(documents).validate(request)
+    result = CitationValidator(documents).validate(request, workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID)
     assert result.status == "verified"
     assert result.verification_scope == "provenance_only"
     assert result.semantic_support_verified is False
@@ -99,7 +99,8 @@ def test_unknown_citation_and_missing_citations_are_unverified(tmp_path):
             answer=f"Unsupported claim [{unknown}].",
             manifest_sha256=context.manifest_sha256,
             sources=context.sources,
-        )
+        ),
+        workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID,
     )
     assert result.status == "unverified"
     assert result.checks[0].reason == "not_in_manifest"
@@ -109,7 +110,8 @@ def test_unknown_citation_and_missing_citations_are_unverified(tmp_path):
             answer="An answer with no citations.",
             manifest_sha256=context.manifest_sha256,
             sources=context.sources,
-        )
+        ),
+        workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID,
     )
     assert empty.status == "unverified"
     assert "no_citations" in empty.reasons
@@ -124,7 +126,8 @@ def test_manifest_tampering_and_duplicate_ids_are_rejected(tmp_path):
             answer=f"Claim [{source.citation_id}].",
             manifest_sha256=context.manifest_sha256,
             sources=[changed],
-        )
+        ),
+        workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID,
     )
     assert tampered.status == "unverified"
     assert "manifest_digest_mismatch" in tampered.reasons
@@ -135,7 +138,8 @@ def test_manifest_tampering_and_duplicate_ids_are_rejected(tmp_path):
             answer=f"Claim [{source.citation_id}].",
             manifest_sha256=_manifest_digest(duplicated_sources),
             sources=duplicated_sources,
-        )
+        ),
+        workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID,
     )
     assert duplicate.status == "unverified"
     assert "duplicate_manifest_id" in duplicate.reasons
@@ -156,7 +160,8 @@ def test_stale_source_is_rejected_even_when_manifest_digest_is_valid(tmp_path):
             answer=f"Claim [{source.citation_id}].",
             manifest_sha256=context.manifest_sha256,
             sources=context.sources,
-        )
+        ),
+        workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID,
     )
     assert result.status == "unverified"
     assert result.checks[0].reason == "source_mismatch"
@@ -202,7 +207,8 @@ def test_malformed_source_markers_are_explicitly_unverified(tmp_path):
             answer="Claim with malformed reference [src-not-a-24-character-hex-id].",
             manifest_sha256=context.manifest_sha256,
             sources=context.sources,
-        )
+        ),
+        workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID,
     )
 
     assert result.status == "unverified"
@@ -235,6 +241,7 @@ def test_citation_verification_enforces_private_document_authorship(tmp_path):
     )
     context = AnswerContextBuilder(documents).build(
         AnswerContextRequest(query="приватный источник"),
+        workspace_id=OWNER_WORKSPACE_ID,
         principal_id=author_id,
     )
     source = context.sources[0]
@@ -245,25 +252,25 @@ def test_citation_verification_enforces_private_document_authorship(tmp_path):
     )
 
     assert documents.verify_source(
-        source.model_dump(mode="python"), principal_id=author_id
+        source.model_dump(mode="python"), workspace_id=OWNER_WORKSPACE_ID, principal_id=author_id
     )
     assert not documents.verify_source(
-        source.model_dump(mode="python"), principal_id=OWNER_PRINCIPAL_ID
+        source.model_dump(mode="python"), workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID
     )
     # Workspace administration does not override personal-private authorship.
     assert not documents.verify_source(
-        source.model_dump(mode="python"), principal_id=admin_id
+        source.model_dump(mode="python"), workspace_id=OWNER_WORKSPACE_ID, principal_id=admin_id
     )
     assert CitationValidator(documents).validate(
-        request, principal_id=author_id
+        request, workspace_id=OWNER_WORKSPACE_ID, principal_id=author_id
     ).checks[0].status == "verified"
     denied = CitationValidator(documents).validate(
-        request, principal_id=OWNER_PRINCIPAL_ID
+        request, workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID
     )
     assert denied.status == "unverified"
     assert denied.checks[0].reason == "source_mismatch"
     admin_denied = CitationValidator(documents).validate(
-        request, principal_id=admin_id
+        request, workspace_id=OWNER_WORKSPACE_ID, principal_id=admin_id
     )
     assert admin_denied.status == "unverified"
     assert admin_denied.checks[0].reason == "source_mismatch"
@@ -294,15 +301,15 @@ def test_source_chunk_refetch_enforces_private_document_and_chunk_authorship(tmp
     chunk_id = document["chunks"][0]["id"]
 
     assert documents.get_source_chunk(
-        document["id"], chunk_id, principal_id=author_id
+        document["id"], chunk_id, workspace_id=OWNER_WORKSPACE_ID, principal_id=author_id
     ) is not None
     assert documents.get_source_chunk(
-        document["id"], chunk_id, principal_id=OWNER_PRINCIPAL_ID
+        document["id"], chunk_id, workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID
     ) is None
     # An active workspace Admin is not the recorded author and gains no implicit access.
     assert documents.get_source_chunk(
-        document["id"], chunk_id, principal_id=admin_id
+        document["id"], chunk_id, workspace_id=OWNER_WORKSPACE_ID, principal_id=admin_id
     ) is None
     assert documents.get_source_chunk(
-        document["id"], chunk_id, principal_id=None
+        document["id"], chunk_id, workspace_id=OWNER_WORKSPACE_ID, principal_id=None
     ) is None

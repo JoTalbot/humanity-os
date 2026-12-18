@@ -10,7 +10,6 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from humanity_os.answer_context import AnswerContextSource
 from humanity_os.documents import DocumentStore
-from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID
 
 
 class CitationValidationRequest(BaseModel):
@@ -60,8 +59,8 @@ class CitationValidator:
         self,
         request: CitationValidationRequest,
         *,
-        workspace_id: str | None = OWNER_WORKSPACE_ID,
-        principal_id: str | None = OWNER_PRINCIPAL_ID,
+        workspace_id: str,
+        principal_id: str | None,
     ) -> CitationValidationResponse:
         citation_ids = list(dict.fromkeys(self._citation_pattern.findall(request.answer)))
         source_markers = self._source_marker_pattern.findall(request.answer)

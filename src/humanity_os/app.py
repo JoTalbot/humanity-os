@@ -288,8 +288,11 @@ def create_app(
             auth.resolve_session_principal(session_token) if session_token else None
         )
         session_valid = session_principal_id is not None
+        # Unauthenticated owner identity is granted only by explicit
+        # loopback-only local-development mode; normal requests stay anonymous.
+        local_owner = allow_unauthenticated_local and not bearer_valid and not session_valid
         principal_id = session_principal_id or (
-            OWNER_PRINCIPAL_ID if bearer_valid else None
+            OWNER_PRINCIPAL_ID if bearer_valid or local_owner else None
         )
         workspace_context = None
         if principal_id is not None:
@@ -297,7 +300,7 @@ def create_app(
                 workspace_context = workspace_authorizer.resolve_workspace(
                     principal_id,
                     OWNER_WORKSPACE_ID
-                    if bearer_valid and not session_valid
+                    if (bearer_valid or local_owner) and not session_valid
                     else request.headers.get("x-humanity-workspace"),
                 )
             except WorkspaceSelectionRequired as exc:
@@ -368,8 +371,8 @@ def create_app(
     ) -> CitationValidationResponse:
         return citation_validator.validate(
             payload,
-            workspace_id=request.state.workspace_id or OWNER_WORKSPACE_ID,
-            principal_id=request.state.principal_id or OWNER_PRINCIPAL_ID,
+            workspace_id=request.state.workspace_id,
+            principal_id=request.state.principal_id,
         )
 
     @app.post("/v1/answers/context", response_model=AnswerContextResponse)
@@ -379,8 +382,8 @@ def create_app(
         try:
             return answer_context.build(
                 payload,
-                workspace_id=request.state.workspace_id or OWNER_WORKSPACE_ID,
-                principal_id=request.state.principal_id or OWNER_PRINCIPAL_ID,
+                workspace_id=request.state.workspace_id,
+                principal_id=request.state.principal_id,
             )
         except ValueError as exc:
             raise HTTPException(status_code=422, detail=str(exc)) from exc
@@ -425,8 +428,8 @@ def create_app(
                 max_context_chars=payload.max_context_chars,
                 max_output_tokens=payload.max_output_tokens,
                 reasoning_context=reasoning_context,
-                workspace_id=request.state.workspace_id or OWNER_WORKSPACE_ID,
-                principal_id=request.state.principal_id or OWNER_PRINCIPAL_ID,
+                workspace_id=request.state.workspace_id,
+                principal_id=request.state.principal_id,
             )
         except PermissionError as exc:
             raise HTTPException(status_code=403, detail=str(exc)) from exc
@@ -1162,9 +1165,9 @@ def create_app(
             deleted = documents.delete(
                 document_id,
                 detach_memory_sources=detach_memory_sources,
-                workspace_id=request.state.workspace_id or OWNER_WORKSPACE_ID,
+                workspace_id=request.state.workspace_id,
                 actor="owner" if request.state.auth_session_token else "system",
-                actor_id=request.state.principal_id or OWNER_PRINCIPAL_ID,
+                actor_id=request.state.principal_id,
                 actor_kind="human",
             )
         except ValueError as exc:
@@ -1178,8 +1181,8 @@ def create_app(
         try:
             return {"items": documents.search(
                 payload.query, limit=payload.limit,
-                workspace_id=request.state.workspace_id or OWNER_WORKSPACE_ID,
-                principal_id=request.state.principal_id or OWNER_PRINCIPAL_ID,
+                workspace_id=request.state.workspace_id,
+                principal_id=request.state.principal_id,
             )}
         except ValueError as exc:
             raise HTTPException(status_code=422, detail=str(exc)) from exc
@@ -1191,8 +1194,8 @@ def create_app(
                 payload.query,
                 passage_limit=payload.passage_limit,
                 max_context_chars=payload.max_context_chars,
-                workspace_id=request.state.workspace_id or OWNER_WORKSPACE_ID,
-                principal_id=request.state.principal_id or OWNER_PRINCIPAL_ID,
+                workspace_id=request.state.workspace_id,
+                principal_id=request.state.principal_id,
             )
         except ValueError as exc:
             raise HTTPException(status_code=422, detail=str(exc)) from exc
