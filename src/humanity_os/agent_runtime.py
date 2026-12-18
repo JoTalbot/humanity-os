@@ -297,8 +297,7 @@ class AgentRuntimeStore:
                     workspace_id, worker_id, lease_expires_at
                 ) VALUES (?, ?, ?, 'running', ?, ?, ?, ?, ?)""",
                 (
-                    run_id,
-                    agent_id,
+                    run_id,                    agent_id,
                     tool_name,
                     started_at,
                     input_digest,
@@ -352,7 +351,7 @@ class AgentRuntimeStore:
                 (run_id, workspace_id),
             ).fetchone()
             if authorship is None:
-                raise RuntimeError("Agent run authorship is required for lease renewal")
+                raise AgentRunLeaseLost("Agent run lease has no matching authorship metadata")
             cursor = connection.execute(
                 """UPDATE agent_runs SET lease_expires_at = ?
                    WHERE id = ? AND status = 'running' AND worker_id = ?
@@ -391,7 +390,7 @@ class AgentRuntimeStore:
                 (run_id, workspace_id),
             ).fetchone()
             if authorship is None:
-                raise RuntimeError("Agent run authorship is required for lease transaction")
+                raise AgentRunLeaseLost("Agent run lease has no matching authorship metadata")
             cursor = connection.execute(
                 """UPDATE agent_runs SET lease_expires_at = ?
                    WHERE id = ? AND status = 'running' AND worker_id = ?
@@ -597,8 +596,7 @@ class AgentRuntimeStore:
             rows = connection.execute(
                 """SELECT runs.*
                    FROM agent_runs AS runs
-                   JOIN resource_authorship AS authorship
-                     ON authorship.resource_type = 'agent_runs'
+                   JOIN resource_authorship AS authorship                     ON authorship.resource_type = 'agent_runs'
                     AND authorship.resource_id = runs.id
                     AND authorship.workspace_id = runs.workspace_id
                    WHERE runs.workspace_id = ?
@@ -897,8 +895,7 @@ class AgentRuntime:
                     self._assert_workspace_access(
                         principal_id, workspace_id, connection=connection
                     )
-                    self.store.finish_run(
-                        run_id,
+                    self.store.finish_run(                        run_id,
                         result_digest=result_digest,
                         connection=connection,
                         workspace_id=workspace_id,
