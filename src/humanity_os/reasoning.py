@@ -20,7 +20,7 @@ from humanity_os.independence import (
     IndependenceQuery,
 )
 from humanity_os.models import ClaimAssessment, ClaimNode, ClaimRelation, EvidenceAssessment
-from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID, record_resource_authorship
+from humanity_os.schema import record_resource_authorship
 from humanity_os.store import KnowledgeStore
 
 
@@ -239,8 +239,8 @@ class ReasoningEngine:
 
     def run(
         self, request: ReasoningQuery, actor: str,
-        *, workspace_id: str = OWNER_WORKSPACE_ID,
-        principal_id: str | None = OWNER_PRINCIPAL_ID,
+        *, workspace_id: str,
+        principal_id: str | None,
     ) -> ReasoningRun:
         if workspace_id is None:
             raise ValueError("Reasoning runs require an explicit workspace scope")
@@ -540,8 +540,8 @@ class ReasoningEngine:
 
     def compare(
         self, request: ReasoningComparisonQuery, actor: str, *,
-        workspace_id: str = OWNER_WORKSPACE_ID,
-        principal_id: str | None = OWNER_PRINCIPAL_ID,
+        workspace_id: str,
+        principal_id: str | None,
     ) -> ReasoningComparison:
         if workspace_id is None:
             raise ValueError("Reasoning comparisons require an explicit workspace scope")
@@ -773,8 +773,8 @@ class ReasoningEngine:
         )
 
     def get(
-        self, run_id: str, *, workspace_id: str | None = OWNER_WORKSPACE_ID,
-        principal_id: str | None = OWNER_PRINCIPAL_ID,
+        self, run_id: str, *, workspace_id: str,
+        principal_id: str | None,
     ) -> ReasoningRun | None:
         if workspace_id is None:
             raise ValueError("Reasoning run reads require an explicit workspace scope")

@@ -8,6 +8,7 @@ from fastapi.testclient import TestClient as _TestClient
 
 from humanity_os.app import create_app as _create_app
 from humanity_os.models import ClaimNode, ClaimRelation
+from humanity_os.reasoning import ReasoningComparisonQuery, ReasoningQuery
 from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID
 from humanity_os.store import KnowledgeStore
 
@@ -792,8 +793,31 @@ def test_reasoning_run_write_rolls_back_when_authorship_registration_fails(tmp_p
         engine.run(
             ReasoningQuery(query="Explain the proposition", root_claim_id=claim["id"]),
             actor="owner",
+            workspace_id=OWNER_WORKSPACE_ID,
+            principal_id=OWNER_PRINCIPAL_ID,
         )
 
     with sqlite3.connect(database) as connection:
         after = connection.execute("SELECT COUNT(*) FROM reasoning_runs").fetchone()[0]
     assert after == before
+
+
+def test_reasoning_engine_requires_explicit_workspace_and_principal_scope(tmp_path):
+    app = create_app(str(tmp_path / "reasoning-explicit-scope.sqlite3"))
+    engine = app.state.reasoning_engine
+
+    with pytest.raises(TypeError, match="workspace_id"):
+        engine.run(
+            ReasoningQuery(query="No implicit owner", root_claim_id="missing"),
+            actor="owner",
+        )
+    with pytest.raises(TypeError, match="workspace_id"):
+        engine.compare(
+            ReasoningComparisonQuery(
+                query="No implicit owner",
+                root_claim_ids=["missing-a", "missing-b"],
+            ),
+            actor="owner",
+        )
+    with pytest.raises(TypeError, match="workspace_id"):
+        engine.get("missing-run")

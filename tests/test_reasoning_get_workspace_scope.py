@@ -19,10 +19,10 @@ def test_reasoning_run_get_rejects_explicit_null_workspace_before_database_acces
     monkeypatch.setattr(engine, "_connect", unexpected_database_access)
 
     with pytest.raises(ValueError, match="explicit workspace scope"):
-        engine.get("missing-run", workspace_id=None)
+        engine.get("missing-run", workspace_id=None, principal_id=OWNER_PRINCIPAL_ID)
 
 
-def test_reasoning_run_get_defaults_to_owner_workspace_and_excludes_other_workspaces(
+def test_reasoning_run_get_requires_explicit_owner_workspace_and_excludes_other_workspaces(
     tmp_path,
 ):
     database = str(tmp_path / "reasoning-owner-default.sqlite3")
@@ -58,8 +58,16 @@ def test_reasoning_run_get_defaults_to_owner_workspace_and_excludes_other_worksp
             ("run:other-workspace", other_workspace_id, OWNER_PRINCIPAL_ID),
         )
 
-    assert engine.get("run:other-workspace") is None
-    assert engine.get("missing-run", workspace_id=OWNER_WORKSPACE_ID) is None
+    assert engine.get(
+        "run:other-workspace",
+        workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=OWNER_PRINCIPAL_ID,
+    ) is None
+    assert engine.get(
+        "missing-run",
+        workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=OWNER_PRINCIPAL_ID,
+    ) is None
 
 
 def test_reasoning_run_rejects_explicit_null_workspace_before_graph_access(
@@ -78,6 +86,7 @@ def test_reasoning_run_rejects_explicit_null_workspace_before_graph_access(
             ReasoningQuery(query="unscoped", root_claim_id="missing"),
             actor="owner",
             workspace_id=None,
+            principal_id=OWNER_PRINCIPAL_ID,
         )
 
 
@@ -100,4 +109,5 @@ def test_reasoning_compare_rejects_explicit_null_workspace_before_graph_access(
             ),
             actor="owner",
             workspace_id=None,
+            principal_id=OWNER_PRINCIPAL_ID,
         )
