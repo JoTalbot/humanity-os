@@ -616,3 +616,97 @@ def test_memory_item_and_lifecycle_routes_are_scoped_to_selected_workspace(tmp_p
     )
     assert restored.status_code == 200, restored.text
     assert restored.json()["status"] == "active"
+
+
+
+def test_memory_proposal_routes_do_not_resolve_foreign_workspace_ids(tmp_path):
+    database = tmp_path / "memory-proposal-route-workspaces.sqlite3"
+    app = create_app(str(database))
+    client = TestClient(app, client=("127.0.0.1", 50000))
+    session_token, csrf_token = app.state.auth_store.create_session(OWNER_PRINCIPAL_ID)
+    client.cookies.set("humanity_session", session_token)
+
+    workspace_id = "workspace:memory-proposal-route-isolated"
+    now = "2026-12-18T00:00:00+00:00"
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO workspaces(
+                   id, slug, name, kind, privacy_mode, created_by_principal_id,
+                   created_at
+               ) VALUES (?, ?, ?, 'shared', 'workspace', ?, ?)""",
+            (
+                workspace_id,
+                workspace_id.replace(":", "-"),
+                workspace_id,
+                OWNER_PRINCIPAL_ID,
+                now,
+            ),
+        )
+        connection.execute(
+            """INSERT INTO workspace_memberships(
+                   id, workspace_id, principal_id, role, status, created_at
+               ) VALUES (?, ?, ?, 'owner', 'active', ?)""",
+            (
+                f"membership:{workspace_id}",
+                workspace_id,
+                OWNER_PRINCIPAL_ID,
+                now,
+            ),
+        )
+
+    selected_headers = {
+        "X-Humanity-Workspace": workspace_id,
+        "X-CSRF-Token": csrf_token,
+    }
+    proposal_ids = []
+    for title in ("Foreign proposal for get", "Foreign proposal for approve", "Foreign proposal for reject"):
+        response = client.post(
+            "/v1/memory/proposals",
+            headers=selected_headers,
+            json={
+                "title": title,
+                "content": "This proposal belongs only to the selected workspace.",
+                "rationale": "Exercise proposal routes with a known foreign identifier.",
+            },
+        )
+        assert response.status_code == 201, response.text
+        proposal_ids.append(response.json()["id"])
+
+    owner_headers = {
+        "X-Humanity-Workspace": OWNER_WORKSPACE_ID,
+        "X-CSRF-Token": csrf_token,
+    }
+    owner_list = client.get(
+        "/v1/memory/proposals",
+        params={"status": "pending_review"},
+        headers=owner_headers,
+    )
+    assert owner_list.status_code == 200
+    assert not ({item["id"] for item in owner_list.json()["items"]} & set(proposal_ids))
+
+    foreign_get = client.get(
+        f"/v1/memory/proposals/{proposal_ids[0]}",
+        headers=owner_headers,
+    )
+    assert foreign_get.status_code == 404
+
+    foreign_approve = client.post(
+        f"/v1/memory/proposals/{proposal_ids[1]}/approve",
+        headers=owner_headers,
+    )
+    assert foreign_approve.status_code == 404
+
+    foreign_reject = client.post(
+        f"/v1/memory/proposals/{proposal_ids[2]}/reject",
+        headers=owner_headers,
+    )
+    assert foreign_reject.status_code == 404
+
+    selected_list = client.get(
+        "/v1/memory/proposals",
+        params={"status": "pending_review"},
+        headers=selected_headers,
+    )
+    assert selected_list.status_code == 200
+    assert {item["id"] for item in selected_list.json()["items"]} == set(proposal_ids)
+    assert all(item["status"] == "pending_review" for item in selected_list.json()["items"])
