@@ -207,6 +207,14 @@ class ClaimGraphStore:
             if not has_authorship:
                 return []
             if has_authorship:
+                clauses.append("""(
+                    claim_author.visibility != 'personal_private'
+                    OR (
+                        ? IS NOT NULL AND claim_author.actor_kind = 'human'
+                        AND claim_author.actor_id = ?
+                    )
+                )""")
+                params.extend((principal_id, principal_id))
                 clauses.append("""EXISTS (
                     SELECT 1 FROM knowledge k
                     JOIN resource_authorship ka
