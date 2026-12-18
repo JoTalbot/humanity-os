@@ -337,18 +337,22 @@ class MemoryStore:
             raise ValueError("Memory reads require an explicit workspace scope")
         if not 1 <= limit <= 100:
             raise ValueError("Proposal limit must be between 1 and 100")
-        sql = "SELECT * FROM memory_proposals WHERE workspace_id = ?"
-        params: list[object] = [workspace_id]
-        if status is not None:
-            sql += " AND status = ?"
-            params.append(status)
-        sql += " ORDER BY created_at DESC, id DESC"
         with self._connect() as connection:
             if not self._authorship_registry_ready(connection):
                 return {"items": [], "next_cursor": None, "pending_count": 0}
-            rows = connection.execute(sql, params).fetchall()
-            visible = self._visible_rows(connection, "memory_proposals", rows, principal_id)
-        pending_count = sum(row["status"] == "pending_review" for row in visible)
+            rows = connection.execute(
+                "SELECT * FROM memory_proposals WHERE workspace_id = ? "
+                "ORDER BY created_at DESC, id DESC",
+                (workspace_id,),
+            ).fetchall()
+            all_visible = self._visible_rows(
+                connection, "memory_proposals", rows, principal_id
+            )
+        pending_count = sum(row["status"] == "pending_review" for row in all_visible)
+        visible = [
+            row for row in all_visible
+            if status is None or row["status"] == status
+        ]
         if cursor:
             created_at, record_id = self._decode_cursor(cursor)
             visible = [row for row in visible if (row["created_at"], row["id"]) < (created_at, record_id)]
