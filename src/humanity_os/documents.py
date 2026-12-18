@@ -569,8 +569,8 @@ class DocumentStore:
         *,
         passage_limit: int = 5,
         max_context_chars: int = 8_000,
-        workspace_id: str | None = OWNER_WORKSPACE_ID,
-        principal_id: str | None = OWNER_PRINCIPAL_ID,
+        workspace_id: str,
+        principal_id: str | None,
     ) -> dict:
         """Build a bounded local context packet with exact source offsets."""
         if workspace_id is None:
@@ -816,8 +816,8 @@ class DocumentStore:
         query: str,
         limit: int = 20,
         *,
-        workspace_id: str | None = OWNER_WORKSPACE_ID,
-        principal_id: str | None = OWNER_PRINCIPAL_ID,
+        workspace_id: str,
+        principal_id: str | None,
     ) -> list[dict]:
         if workspace_id is None:
             raise ValueError("Document search requires an explicit workspace scope")
