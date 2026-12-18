@@ -264,7 +264,9 @@ def test_workspace_migration_backfills_all_domain_tables_and_preserves_legacy_ro
         content="This record predates workspace ownership.",
         visibility="private",
     )
-    legacy_store.create(legacy_record)
+    legacy_store.create(
+        legacy_record, workspace_id=OWNER_WORKSPACE_ID, actor_id=OWNER_PRINCIPAL_ID
+    )
 
     app = create_app(str(database))
     assert app.state.auth_store is not None
