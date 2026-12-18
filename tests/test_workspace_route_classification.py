@@ -50,3 +50,31 @@ def test_only_memory_proposal_decisions_receive_memory_approval_capability():
     assert workspace_capability_for_route(
         "/v1/claims/{claim_id}/reject", "POST"
     ) == "resources:create"
+
+
+def test_sensitive_capabilities_require_exact_route_templates():
+    # Similar-looking future routes must not inherit a capability reserved
+    # for the currently registered resource operation.
+    unrelated = {
+        ("/v1/teams/{team_id}/archive", "POST"): "resources:create",
+        ("/v1/claims/{claim_id}/notes/assessments", "POST"): "resources:create",
+        ("/v1/conflicts/{conflict_id}/comments/decision", "POST"): "resources:create",
+        ("/v1/workspace/agents/{agent_id}/invoke", "POST"): "resources:create",
+    }
+
+    for (path, method), capability in unrelated.items():
+        assert workspace_capability_for_route(path, method) == capability
+
+    # The archive/restore privilege is tied to the registered mutation method.
+    assert workspace_capability_for_route(
+        "/v1/memories/{memory_id}/archive", "POST"
+    ) == "resources:update"
+    assert workspace_capability_for_route(
+        "/v1/memories/{memory_id}/archive", "GET"
+    ) == "resources:read"
+    assert workspace_capability_for_route(
+        "/v1/agents/{agent_id}/invoke", "POST"
+    ) == "agents:invoke"
+    assert workspace_capability_for_route(
+        "/v1/agents/{agent_id}/invoke", "GET"
+    ) == "resources:read"

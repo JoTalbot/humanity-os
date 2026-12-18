@@ -105,19 +105,18 @@ def workspace_capability_for_route(path: str, method: str) -> str | None:
         return "memory:approve"
     if path in {"/v1/workspace/export", "/v1/knowledge/export"}:
         return "workspace:manage"
-    if path.endswith(("/archive", "/restore")):
+    if method == "POST" and path in {
+        "/v1/memories/{memory_id}/archive",
+        "/v1/memories/{memory_id}/restore",
+    }:
         return "resources:update"
-    if path.startswith("/v1/conflicts/") and path.endswith("/decision"):
+    if method == "POST" and path == "/v1/conflicts/{conflict_id}/decision":
         return "conflicts:resolve"
-    if (
-        path.startswith("/v1/claims/")
-        and path.endswith("/assessments")
-        and method == "POST"
-    ):
+    if method == "POST" and path == "/v1/claims/{claim_id}/assessments":
         return "claims:assess"
     if path == "/v1/evidence-assessments" and method == "POST":
         return "evidence:review"
-    if path.startswith("/v1/agents/") and path.endswith("/invoke"):
+    if method == "POST" and path == "/v1/agents/{agent_id}/invoke":
         return "agents:invoke"
     if method == "POST" and path in {
         "/v1/answers/validate",
