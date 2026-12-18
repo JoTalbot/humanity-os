@@ -142,7 +142,9 @@ class AuthStore:
                 visibility="personal_private",
                 created_at=occurred_at,
             ):
-                raise RuntimeError("Audit event authorship registry is required for writes")
+                raise RuntimeError(
+                    "Audit event authorship registry is required for writes"
+                )
 
     def list_audit_events(
         self, limit: int = 50, before_id: int | None = None,
