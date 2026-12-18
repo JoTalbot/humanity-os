@@ -5,7 +5,7 @@ from fastapi.testclient import TestClient
 
 from humanity_os.app import create_app
 from humanity_os.auth import AuthStore
-from humanity_os.schema import OWNER_PRINCIPAL_ID
+from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID
 
 CURRENT_PASSWORD = "correct horse battery staple"
 NEW_PASSWORD = "another secure password"
@@ -49,7 +49,7 @@ def test_session_inventory_exposes_metadata_only_and_revokes_other_sessions(tmp_
     assert len(client.get("/auth/sessions").json()["items"]) == 1
     assert any(
         event["event_type"] == "other_sessions_revoked"
-        for event in app.state.auth_store.list_audit_events()
+        for event in app.state.auth_store.list_audit_events(workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID)
     )
 
 
@@ -75,7 +75,7 @@ def test_password_change_requires_csrf_and_current_password_then_revokes_all_ses
     assert client.get("/auth/sessions").status_code == 200
     assert any(
         event["event_type"] == "owner_password_changed"
-        for event in app.state.auth_store.list_audit_events()
+        for event in app.state.auth_store.list_audit_events(workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID)
     )
 
 
@@ -152,7 +152,12 @@ def test_auth_audit_writes_fail_closed_when_authorship_recording_fails(
         "humanity_os.auth.record_resource_authorship", fail_authorship
     )
     with pytest.raises(RuntimeError, match="authorship registry is required"):
-        store.record_audit_event("registry_missing_test")
+        store.record_audit_event(
+        "registry_missing_test",
+        workspace_id=OWNER_WORKSPACE_ID,
+        actor_id=OWNER_PRINCIPAL_ID,
+        actor_kind="human",
+    )
 
     with sqlite3.connect(database) as connection:
         after = connection.execute(
@@ -187,21 +192,26 @@ def test_auth_audit_reads_enforce_private_authorship_and_keep_system_events(tmp_
     database = tmp_path / "auth-audit-visibility.sqlite3"
     app = create_app(str(database))
     store = app.state.auth_store
-    store.record_audit_event("owner_private_event")
     store.record_audit_event(
-        "system_event", actor_id=None, actor_kind="system"
+        "owner_private_event",
+        workspace_id=OWNER_WORKSPACE_ID,
+        actor_id=OWNER_PRINCIPAL_ID,
+        actor_kind="human",
+    )
+    store.record_audit_event(
+        "system_event", workspace_id=OWNER_WORKSPACE_ID, actor_id=None, actor_kind="system"
     )
 
-    owner_events = store.list_audit_events(principal_id="principal:local-owner")
-    other_events = store.list_audit_events(principal_id="principal:other-human")
-    anonymous_events = store.list_audit_events(principal_id=None)
+    owner_events = store.list_audit_events(workspace_id=OWNER_WORKSPACE_ID, principal_id="principal:local-owner")
+    other_events = store.list_audit_events(workspace_id=OWNER_WORKSPACE_ID, principal_id="principal:other-human")
+    with pytest.raises(ValueError, match="explicit principal"):
+        store.list_audit_events(workspace_id=OWNER_WORKSPACE_ID, principal_id=None)
 
     assert {event["event_type"] for event in owner_events} == {
         "owner_private_event",
         "system_event",
     }
     assert {event["event_type"] for event in other_events} == {"system_event"}
-    assert {event["event_type"] for event in anonymous_events} == {"system_event"}
 
     with sqlite3.connect(database) as connection:
         connection.execute(
@@ -215,7 +225,7 @@ def test_auth_audit_reads_enforce_private_authorship_and_keep_system_events(tmp_
 
     assert "owner_private_event" not in {
         event["event_type"]
-        for event in store.list_audit_events(principal_id="principal:local-owner")
+        for event in store.list_audit_events(workspace_id=OWNER_WORKSPACE_ID, principal_id="principal:local-owner")
     }
 
 
@@ -223,12 +233,17 @@ def test_auth_audit_reads_fail_closed_without_authorship_registry(tmp_path):
     database = tmp_path / "auth-management.sqlite3"
     app, _, _ = _signed_in(tmp_path)
     store = app.state.auth_store
-    store.record_audit_event("private_event")
+    store.record_audit_event(
+        "private_event",
+        workspace_id=OWNER_WORKSPACE_ID,
+        actor_id=OWNER_PRINCIPAL_ID,
+        actor_kind="human",
+    )
 
     with sqlite3.connect(database) as connection:
         connection.execute("DROP TABLE resource_authorship")
 
-    assert store.list_audit_events() == []
+    assert store.list_audit_events(workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID) == []
 
 
 def test_csrf_validation_requires_unexpired_session_and_active_principal(tmp_path):
