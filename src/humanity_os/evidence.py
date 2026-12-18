@@ -182,8 +182,8 @@ class EvidenceAssessmentStore:
 
     def latest_for_knowledge(
         self, knowledge_id: str, limit: int = 500, *,
-        workspace_id: str | None = OWNER_WORKSPACE_ID,
-        principal_id: str | None = OWNER_PRINCIPAL_ID,
+        workspace_id: str,
+        principal_id: str | None,
     ) -> list[EvidenceAssessment]:
         """Return the latest visible assessment event per source/evidence pair."""
         if workspace_id is None:
