@@ -1,5 +1,7 @@
 import sqlite3
 
+import pytest
+
 from fastapi.testclient import TestClient
 
 from humanity_os.app import create_app
@@ -130,3 +132,46 @@ def test_new_auth_audit_events_record_principal_authorship(tmp_path):
     assert all(row[1] == "human" for row in rows)
     assert all(row[2] == "principal:local-owner" for row in rows)
     assert all(row[3] == "personal_private" for row in rows)
+
+
+def test_auth_audit_writes_fail_closed_when_authorship_recording_fails(
+    tmp_path, monkeypatch
+):
+    database = tmp_path / "auth-management.sqlite3"
+    app, _, _ = _signed_in(tmp_path)
+    store = app.state.auth_store
+    with sqlite3.connect(database) as connection:
+        before = connection.execute(
+            "SELECT COUNT(*) FROM auth_audit_events"
+        ).fetchone()[0]
+
+    monkeypatch.setattr("humanity_os.auth.record_resource_authorship", lambda *args, **kwargs: False)
+    with pytest.raises(RuntimeError, match="authorship registry is required"):
+        store.record_audit_event("registry_missing_test")
+
+    with sqlite3.connect(database) as connection:
+        after = connection.execute(
+            "SELECT COUNT(*) FROM auth_audit_events"
+        ).fetchone()[0]
+    assert after == before
+
+
+def test_failed_login_audit_event_is_attributed_to_system(tmp_path):
+    database = tmp_path / "auth-management.sqlite3"
+    _, client, _ = _signed_in(tmp_path)
+    denied = client.post("/auth/login", json={"password": "incorrect-password"})
+    assert denied.status_code == 401
+
+    with sqlite3.connect(database) as connection:
+        row = connection.execute(
+            """SELECT authorship.actor_kind, authorship.actor_id
+               FROM auth_audit_events AS event
+               JOIN resource_authorship AS authorship
+                 ON authorship.resource_type = 'auth_audit_events'
+                AND authorship.resource_id = CAST(event.id AS TEXT)
+                AND authorship.workspace_id = event.workspace_id
+               WHERE event.event_type = 'login_failed'
+               ORDER BY event.id DESC LIMIT 1"""
+        ).fetchone()
+
+    assert row == ("system", None)
