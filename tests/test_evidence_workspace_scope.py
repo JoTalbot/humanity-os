@@ -108,6 +108,6 @@ def test_evidence_creation_rejects_empty_workspace_or_actor_before_database_acce
     monkeypatch.setattr(store, "_connect", unexpected_connect)
     with pytest.raises(
         ValueError,
-        match="explicit workspace and actor identity",
+        match="explicit workspace scope and actor identity",
     ):
         store.create(assessment, workspace_id=workspace_id, actor_id=actor_id)
