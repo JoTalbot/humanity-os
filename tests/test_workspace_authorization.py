@@ -1,5 +1,6 @@
 import base64
 import hashlib
+import inspect
 import sqlite3
 
 import pytest
@@ -336,6 +337,17 @@ def test_issued_session_revalidates_membership_on_workspace_switch_and_revocatio
         headers={"X-Humanity-Workspace": OWNER_WORKSPACE_ID},
     )
     assert suspended_principal.status_code in {401, 403}
+
+
+def test_registered_api_routes_do_not_fallback_to_owner_identity(tmp_path):
+    app = create_app(str(tmp_path / "route-source-inspection.sqlite3"))
+    for route in app.routes:
+        path = getattr(route, "path", "")
+        if not path.startswith(("/v1/", "/auth/")):
+            continue
+        source = inspect.getsource(route.endpoint)
+        assert "request.state.workspace_id or OWNER_WORKSPACE_ID" not in source, path
+        assert "request.state.principal_id or OWNER_PRINCIPAL_ID" not in source, path
 
 
 def test_api_boundary_fails_closed_for_non_owner_until_store_scoping_is_complete(tmp_path):
@@ -1567,3 +1579,22 @@ def test_claim_graph_rejects_cross_workspace_parent_ids_without_side_effects(tmp
         workspace_id="workspace:isolated",
         principal_id=OWNER_PRINCIPAL_ID,
     ) == foreign_claim
+
+
+def test_privileged_route_capabilities_are_method_specific():
+    from humanity_os.app import workspace_capability_for_route
+
+    assert workspace_capability_for_route(
+        "/v1/memory/proposals/{proposal_id}/approve", "POST"
+    ) == "memory:approve"
+    assert workspace_capability_for_route(
+        "/v1/memory/proposals/{proposal_id}/approve", "GET"
+    ) == "resources:read"
+    assert workspace_capability_for_route(
+        "/v1/workspace/export", "GET"
+    ) == "workspace:manage"
+    assert workspace_capability_for_route(
+        "/v1/workspace/export", "POST"
+    ) == "resources:create"
+    assert workspace_capability_for_route("/auth/events", "GET") == "workspace:manage"
+    assert workspace_capability_for_route("/auth/events", "POST") is None
