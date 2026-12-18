@@ -187,6 +187,12 @@ def test_citation_verification_enforces_private_document_authorship(tmp_path):
     create_app(str(database))
     documents = DocumentStore(database)
     author_id = "principal:private-citation-author"
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO principals(id, kind, display_name, status, created_at)
+               VALUES (?, 'human', 'Private citation author', 'active', ?)""",
+            (author_id, "2026-12-18T00:00:00+00:00"),
+        )
     documents.create(
         "private.txt",
         f"Локальный приватный источник содержит проверяемый фрагмент {tmp_path.name}.",
@@ -225,6 +231,12 @@ def test_source_chunk_refetch_enforces_private_document_and_chunk_authorship(tmp
     create_app(str(database))
     documents = DocumentStore(database)
     author_id = "principal:source-refetch-author"
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO principals(id, kind, display_name, status, created_at)
+               VALUES (?, 'human', 'Source refetch author', 'active', ?)""",
+            (author_id, "2026-12-18T00:00:00+00:00"),
+        )
     document = documents.create(
         "private-source.txt",
         f"Содержимое приватного источника для повторной проверки {tmp_path.name}.",
