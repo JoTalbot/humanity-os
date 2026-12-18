@@ -211,7 +211,7 @@ class ClaimGraphStore:
                 "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'resource_authorship'"
             ).fetchone()
             if registry is None:
-                raise RuntimeError("Claim relation authorship registry is required for writes")
+                raise RuntimeError("Claim authorship registry is required for relation writes")
             endpoints = connection.execute(
                 """SELECT COUNT(DISTINCT c.id) FROM claims c
                    JOIN knowledge k
