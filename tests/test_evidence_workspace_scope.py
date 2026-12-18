@@ -47,6 +47,8 @@ def test_evidence_reads_reject_omitted_workspace_and_principal_scope_before_data
 
     with pytest.raises(TypeError):
         method("knowledge-1")
+    with pytest.raises(TypeError):
+        method("knowledge-1", workspace_id=OWNER_WORKSPACE_ID)
 
 
 def test_evidence_creation_requires_explicit_workspace_and_actor_identity(tmp_path, monkeypatch):
@@ -67,5 +69,7 @@ def test_evidence_creation_requires_explicit_workspace_and_actor_identity(tmp_pa
     monkeypatch.setattr(store, "_connect", unexpected_connect)
     with pytest.raises(TypeError):
         store.create(assessment)
+    with pytest.raises(TypeError):
+        store.create(assessment, actor_id=OWNER_PRINCIPAL_ID)
     with pytest.raises(TypeError):
         store.create(assessment, workspace_id=OWNER_WORKSPACE_ID)
