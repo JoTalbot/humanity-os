@@ -938,3 +938,27 @@ def test_memory_api_keeps_non_owner_members_fail_closed_until_acceptance(tmp_pat
         assert connection.execute(
             "SELECT COUNT(*) FROM memory_events"
         ).fetchone()[0] == 0
+
+def test_memory_store_operations_require_explicit_scope_and_actor(tmp_path):
+    store = MemoryStore(tmp_path / "explicit-memory-scope.sqlite3")
+
+    with pytest.raises(TypeError):
+        store.get_proposal("proposal")
+    with pytest.raises(TypeError):
+        store.list_proposals_page()
+    with pytest.raises(TypeError):
+        store.list_proposals()
+    with pytest.raises(TypeError):
+        store.approve("proposal", workspace_id=OWNER_WORKSPACE_ID)
+    with pytest.raises(TypeError):
+        store.reject("proposal", workspace_id=OWNER_WORKSPACE_ID)
+    with pytest.raises(TypeError):
+        store.get_memory("memory")
+    with pytest.raises(TypeError):
+        store.list_memories_page()
+    with pytest.raises(TypeError):
+        store.list_memories()
+    with pytest.raises(TypeError):
+        store.set_archived("memory", True, workspace_id=OWNER_WORKSPACE_ID)
+    with pytest.raises(TypeError):
+        store.list_events(workspace_id=OWNER_WORKSPACE_ID)
