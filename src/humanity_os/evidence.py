@@ -57,15 +57,36 @@ class EvidenceAssessmentStore:
         if workspace_id is None:
             raise ValueError("Evidence assessment creation requires an explicit workspace scope")
         with self._connect() as connection:
+            registry = connection.execute(
+                "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'resource_authorship'"
+            ).fetchone()
+            if registry is None:
+                raise ValueError("Evidence assessment authorship registry is unavailable")
             parent = connection.execute(
-                "SELECT visibility FROM knowledge WHERE id = ? AND workspace_id = ?",
+                """SELECT k.visibility AS knowledge_visibility,
+                          author.visibility AS authorship_visibility,
+                          author.actor_kind, author.actor_id
+                   FROM knowledge k
+                   JOIN resource_authorship author
+                     ON author.resource_type = 'knowledge'
+                    AND author.resource_id = k.id
+                    AND author.workspace_id = k.workspace_id
+                   WHERE k.id = ? AND k.workspace_id = ?""",
                 (assessment.knowledge_id, workspace_id),
             ).fetchone()
             if parent is None:
                 raise ValueError("Evidence assessment parent is unavailable in the selected workspace")
-            authorship_visibility = (
-                "personal_private" if parent["visibility"] == "private" else "workspace"
+            parent_is_private = (
+                parent["knowledge_visibility"] == "private"
+                or parent["authorship_visibility"] == "personal_private"
             )
+            if parent_is_private and not (
+                actor_id is not None
+                and parent["actor_kind"] == "human"
+                and parent["actor_id"] == actor_id
+            ):
+                raise ValueError("Evidence assessment parent is unavailable in the selected workspace")
+            authorship_visibility = "personal_private" if parent_is_private else "workspace"
             connection.execute(
                 """INSERT INTO evidence_assessments(
                        id, knowledge_id, source_id, assessed_at, payload, workspace_id
@@ -125,6 +146,11 @@ class EvidenceAssessmentStore:
         sql += " ORDER BY e.assessed_at DESC, e.id DESC LIMIT ?"
         params.append(limit)
         with self._connect() as connection:
+            registry = connection.execute(
+                "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'resource_authorship'"
+            ).fetchone()
+            if registry is None:
+                return []
             rows = connection.execute(sql, params).fetchall()
         return [EvidenceAssessment.model_validate_json(row["payload"]) for row in rows]
 
@@ -168,6 +194,11 @@ class EvidenceAssessmentStore:
                     )"""
         params: list[object] = [knowledge_id, workspace_id, principal_id, principal_id, principal_id, limit]
         with self._connect() as connection:
+            registry = connection.execute(
+                "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'resource_authorship'"
+            ).fetchone()
+            if registry is None:
+                return []
             rows = connection.execute(
                 f"""SELECT payload FROM (
                        SELECT e.payload, e.assessed_at,

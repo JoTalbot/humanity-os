@@ -1,8 +1,16 @@
+import pytest
+
 from humanity_os.app import create_app
 from humanity_os.claim_assessments import ClaimAssessmentStore
 from humanity_os.claim_graph import ClaimGraphStore
 from humanity_os.evidence import EvidenceAssessmentStore
-from humanity_os.models import ClaimAssessment, ClaimNode, EvidenceAssessment, KnowledgeRecord
+from humanity_os.models import (
+    ClaimAssessment,
+    ClaimNode,
+    ClaimRelation,
+    EvidenceAssessment,
+    KnowledgeRecord,
+)
 from humanity_os.reasoning import ReasoningQuery
 from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID
 
@@ -51,6 +59,63 @@ def test_private_source_assessments_are_visible_only_to_the_source_author(tmp_pa
     evidence_store.create(
         evidence_assessment, workspace_id=OWNER_WORKSPACE_ID, actor_id=author_id
     )
+
+    with pytest.raises(ValueError, match="parent is unavailable"):
+        claim_store.create(
+            ClaimAssessment(
+                claim_id=claim.id,
+                classification="hypothesis",
+                rationale="Attempt by another principal",
+                actor="owner",
+            ),
+            workspace_id=OWNER_WORKSPACE_ID,
+            actor_id=other_id,
+        )
+    with pytest.raises(ValueError, match="parent is unavailable"):
+        evidence_store.create(
+            EvidenceAssessment(
+                knowledge_id=knowledge.id,
+                source_id="source:private",
+                stance="supports",
+                status="assessed",
+                method="manual",
+                notes="Attempt by another principal",
+                actor="owner",
+            ),
+            workspace_id=OWNER_WORKSPACE_ID,
+            actor_id=other_id,
+        )
+
+    shared_knowledge = KnowledgeRecord(
+        kind="observation",
+        title="Shared source",
+        content="Workspace-visible source material",
+        visibility="shared",
+    )
+    app.state.knowledge_store.create(
+        shared_knowledge, workspace_id=OWNER_WORKSPACE_ID, actor_id=author_id
+    )
+    shared_claim = ClaimNode(
+        knowledge_id=shared_knowledge.id,
+        statement="A workspace-visible derived claim",
+        actor="owner",
+    )
+    graph = ClaimGraphStore(app.state.knowledge_store.database_path)
+    graph.create_claim(
+        shared_claim, workspace_id=OWNER_WORKSPACE_ID, actor_id=author_id
+    )
+    with pytest.raises(ValueError, match="visible to the principal"):
+        graph.create_relation(
+            ClaimRelation(
+                source_claim_id=claim.id,
+                target_claim_id=shared_claim.id,
+                relation="supports",
+                rationale="Attempt to link a private claim",
+                actor="owner",
+            ),
+            workspace_id=OWNER_WORKSPACE_ID,
+            actor_id=other_id,
+        )
 
     # The parent may later be shared, but the assessment's original private
     # authorship must remain personal-private.

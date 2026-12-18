@@ -54,17 +54,37 @@ class ClaimAssessmentStore:
         if workspace_id is None:
             raise ValueError("Claim assessment creation requires an explicit workspace scope")
         with self._connect() as connection:
+            registry = connection.execute(
+                "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'resource_authorship'"
+            ).fetchone()
+            if registry is None:
+                raise ValueError("Claim assessment authorship registry is unavailable")
             parent = connection.execute(
-                """SELECT k.visibility FROM claims c
+                """SELECT k.visibility AS knowledge_visibility,
+                          author.visibility AS authorship_visibility,
+                          author.actor_kind, author.actor_id
+                   FROM claims c
                    JOIN knowledge k ON k.id = c.knowledge_id AND k.workspace_id = c.workspace_id
+                   JOIN resource_authorship author
+                     ON author.resource_type = 'knowledge'
+                    AND author.resource_id = k.id
+                    AND author.workspace_id = k.workspace_id
                    WHERE c.id = ? AND c.workspace_id = ?""",
                 (assessment.claim_id, workspace_id),
             ).fetchone()
             if parent is None:
                 raise ValueError("Claim assessment parent is unavailable in the selected workspace")
-            authorship_visibility = (
-                "personal_private" if parent["visibility"] == "private" else "workspace"
+            parent_is_private = (
+                parent["knowledge_visibility"] == "private"
+                or parent["authorship_visibility"] == "personal_private"
             )
+            if parent_is_private and not (
+                actor_id is not None
+                and parent["actor_kind"] == "human"
+                and parent["actor_id"] == actor_id
+            ):
+                raise ValueError("Claim assessment parent is unavailable in the selected workspace")
+            authorship_visibility = "personal_private" if parent_is_private else "workspace"
             connection.execute(
                 """INSERT INTO claim_assessments(
                        id, claim_id, assessed_at, payload, workspace_id
@@ -124,6 +144,11 @@ class ClaimAssessmentStore:
         sql += " ORDER BY a.assessed_at DESC, a.id DESC LIMIT ?"
         params.append(limit)
         with self._connect() as connection:
+            registry = connection.execute(
+                "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'resource_authorship'"
+            ).fetchone()
+            if registry is None:
+                return []
             rows = connection.execute(sql, params).fetchall()
         return [ClaimAssessment.model_validate_json(row["payload"]) for row in rows]
 
@@ -138,6 +163,11 @@ class ClaimAssessmentStore:
         placeholders = ",".join("?" for _ in claim_ids)
         params: list[object] = [*claim_ids, workspace_id, principal_id, principal_id, principal_id]
         with self._connect() as connection:
+            registry = connection.execute(
+                "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'resource_authorship'"
+            ).fetchone()
+            if registry is None:
+                return []
             rows = connection.execute(
                 f"""SELECT payload FROM (
                         SELECT a.payload, a.claim_id,

@@ -15,6 +15,7 @@ from humanity_os.store import KnowledgeStore
 
 def test_proposal_is_not_memory_until_explicit_approval(tmp_path):
     database = tmp_path / "workspace.sqlite3"
+    create_app(str(database))
     store = MemoryStore(database)
     proposal = store.create_proposal(
         title="Preferred language",
@@ -39,7 +40,9 @@ def test_proposal_is_not_memory_until_explicit_approval(tmp_path):
 
 
 def test_proposal_rejection_never_creates_memory(tmp_path):
-    store = MemoryStore(tmp_path / "workspace.sqlite3")
+    database = tmp_path / "workspace.sqlite3"
+    create_app(str(database))
+    store = MemoryStore(database)
     proposal = store.create_proposal(
         title="Maybe",
         content="A proposed memory.",
@@ -54,6 +57,7 @@ def test_proposal_rejection_never_creates_memory(tmp_path):
 
 def test_memory_source_must_resolve_to_exact_document_chunk(tmp_path):
     database = tmp_path / "workspace.sqlite3"
+    create_app(str(database))
     documents = DocumentStore(database)
     document = documents.create("source.md", "A source paragraph.")
     chunk = document["chunks"][0]
@@ -88,7 +92,9 @@ def test_memory_source_must_resolve_to_exact_document_chunk(tmp_path):
 
 
 def test_memory_archive_restore_is_explicit_and_audited(tmp_path):
-    store = MemoryStore(tmp_path / "workspace.sqlite3")
+    database = tmp_path / "workspace.sqlite3"
+    create_app(str(database))
+    store = MemoryStore(database)
     proposal = store.create_proposal(
         title="Archive lifecycle",
         content="This memory can be archived and restored.",
@@ -240,6 +246,7 @@ def test_memory_import_rejects_domain_tampering_even_with_recomputed_digest(tmp_
 
 def test_memory_events_are_append_only(tmp_path):
     database = tmp_path / "workspace.sqlite3"
+    create_app(str(database))
     store = MemoryStore(database)
     proposal = store.create_proposal(
         title="Immutable event",
@@ -352,6 +359,21 @@ def test_memory_proposal_and_library_cursor_pagination(tmp_path):
     assert len(library_second.json()["items"]) == 1
     assert {item["id"] for item in library_first.json()["items"] + library_second.json()["items"]} == set(approved)
 
+    pending = client.post(
+        "/v1/memory/proposals",
+        json={
+            "title": "Still pending",
+            "content": "This proposal remains in the review queue.",
+            "rationale": "Pending count must not depend on the selected status tab.",
+        },
+    )
+    assert pending.status_code == 201
+    approved_tab = client.get(
+        "/v1/memory/proposals", params={"status": "approved", "limit": 10}
+    )
+    assert len(approved_tab.json()["items"]) == 3
+    assert approved_tab.json()["pending_count"] == 1
+
 
 def test_memory_pagination_rejects_invalid_cursor(tmp_path):
     client = TestClient(
@@ -360,3 +382,61 @@ def test_memory_pagination_rejects_invalid_cursor(tmp_path):
     )
     assert client.get("/v1/memory/proposals", params={"cursor": "invalid"}).status_code == 400
     assert client.get("/v1/memories", params={"cursor": "invalid"}).status_code == 400
+
+def test_memory_resources_and_events_enforce_private_authorship(tmp_path):
+    database = tmp_path / "private-memory.sqlite3"
+    create_app(str(database))
+    store = MemoryStore(database)
+    alice = "principal:memory-alice"
+    bob = "principal:memory-bob"
+    with store._connect() as connection:
+        for principal_id, display_name in ((alice, "Alice"), (bob, "Bob")):
+            connection.execute(
+                """INSERT INTO principals(id, kind, display_name, status, created_at)
+                   VALUES (?, 'human', ?, 'active', '2026-12-17T00:00:00+00:00')""",
+                (principal_id, display_name),
+            )
+
+    alice_proposal = store.create_proposal(
+        title="Alice private",
+        content="Alice's private memory content.",
+        rationale="Private to Alice.",
+        actor="alice",
+        actor_id=alice,
+    )
+    bob_proposal = store.create_proposal(
+        title="Bob private",
+        content="Bob's private memory content.",
+        rationale="Private to Bob.",
+        actor="bob",
+        actor_id=bob,
+    )
+    alice_memory = store.approve(alice_proposal["id"], actor_id=alice)
+    bob_memory = store.approve(bob_proposal["id"], actor_id=bob)
+
+    assert store.get_proposal(alice_proposal["id"], principal_id=alice) is not None
+    assert store.get_proposal(alice_proposal["id"], principal_id=bob) is None
+    assert store.get_memory(alice_memory["id"], principal_id=alice) is not None
+    assert store.get_memory(alice_memory["id"], principal_id=bob) is None
+    assert [item["id"] for item in store.list_proposals(principal_id=alice)] == [alice_proposal["id"]]
+    assert [item["id"] for item in store.list_memories(principal_id=bob)] == [bob_memory["id"]]
+    assert store.list_events(proposal_id=alice_proposal["id"], principal_id=bob) == []
+    assert store.list_events(memory_id=alice_memory["id"], principal_id=alice)
+    assert store.list_events(memory_id=alice_memory["id"], principal_id=bob) == []
+
+    with pytest.raises(LookupError, match="not found"):
+        store.approve(alice_proposal["id"], actor_id=bob)
+    assert store.set_archived(alice_memory["id"], True, actor_id=bob) is None
+
+def test_memory_writes_fail_closed_without_authorship_registry(tmp_path):
+    database = tmp_path / "uninitialized-memory.sqlite3"
+    store = MemoryStore(database)
+    with pytest.raises(RuntimeError, match="authorship registry is required"):
+        store.create_proposal(
+            title="Unattributed",
+            content="This must not be persisted.",
+            rationale="Missing canonical authorship schema.",
+        )
+    with sqlite3.connect(database) as connection:
+        assert connection.execute("SELECT COUNT(*) FROM memory_proposals").fetchone()[0] == 0
+        assert connection.execute("SELECT COUNT(*) FROM memory_events").fetchone()[0] == 0

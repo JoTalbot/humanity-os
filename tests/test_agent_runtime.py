@@ -719,14 +719,15 @@ def test_agent_document_tools_always_pass_selected_workspace(tmp_path):
         )
     observed = {}
 
-    def search(query, limit=10, *, workspace_id=None):
-        observed["search"] = workspace_id
+    def search(query, limit=10, *, workspace_id=None, principal_id=None):
+        observed["search"] = (workspace_id, principal_id)
         return []
 
     def prepare_context(
-        query, *, passage_limit=5, max_context_chars=4_000, workspace_id=None
+        query, *, passage_limit=5, max_context_chars=4_000,
+        workspace_id=None, principal_id=None
     ):
-        observed["context"] = workspace_id
+        observed["context"] = (workspace_id, principal_id)
         return {"passages": []}
 
     runtime.documents.search = search
@@ -748,8 +749,8 @@ def test_agent_document_tools_always_pass_selected_workspace(tmp_path):
     )
 
     assert observed == {
-        "search": "workspace:isolated",
-        "context": "workspace:isolated",
+        "search": ("workspace:isolated", "principal:member"),
+        "context": ("workspace:isolated", "principal:member"),
     }
 
 
@@ -816,9 +817,9 @@ def test_agent_run_and_lifecycle_events_preserve_initiating_workspace_provenance
     ]
     assert all(row[1] == "workspace:worker-isolated" for row in event_rows)
     assert event_rows[0][2:] == ("human", "principal:worker-requester")
-    # Terminal events are system-authored, but remain linked to the initiating
-    # run and its selected workspace rather than becoming owner-workspace data.
-    assert event_rows[1][2:] == ("system", None)
+    # Lifecycle events retain the initiating human author so private history
+    # remains visible to its author and hidden from other workspace members.
+    assert event_rows[1][2:] == ("human", "principal:worker-requester")
 
 
 def test_agent_run_and_event_reads_are_workspace_scoped_and_reject_null(
@@ -1014,13 +1015,13 @@ def test_expired_run_recovery_keeps_system_event_in_initiating_workspace(tmp_pat
     # Recovery must preserve the normal workspace-scoped read boundary too.
     assert store.list_runs() == []
     isolated_runs = store.list_runs(
-        workspace_id=workspace_id, now=recovered_at
+        workspace_id=workspace_id, now=recovered_at, principal_id=principal_id
     )
     assert [run["id"] for run in isolated_runs] == [run_id]
     assert isolated_runs[0]["status"] == "failed"
     assert store.list_events(run_id=run_id) == []
     isolated_events = store.list_events(
-        run_id=run_id, workspace_id=workspace_id
+        run_id=run_id, workspace_id=workspace_id, principal_id=principal_id
     )
     assert [event["event_type"] for event in isolated_events] == [
         "tool_invocation_started",
@@ -1051,8 +1052,8 @@ def test_expired_run_recovery_keeps_system_event_in_initiating_workspace(tmp_pat
     assert recovered_event == (
         workspace_id,
         workspace_id,
-        "system",
-        None,
+        "human",
+        principal_id,
         run_id,
         workspace_id,
         "failed",
@@ -1284,3 +1285,188 @@ def test_owned_lease_transaction_requires_matching_workspace(tmp_path):
             (run_id,),
         ).fetchone()
         assert tuple(row) == ("workspace:member", "running")
+
+
+
+def test_agent_history_hides_personal_private_runs_from_other_workspace_members(tmp_path):
+    app, _ = _client(tmp_path)
+    store = app.state.agent_runtime.store
+    author_id = "principal:agent-history-author"
+    with sqlite3.connect(tmp_path / "workspace.sqlite3") as connection:
+        connection.execute(
+            """INSERT INTO principals(id, kind, display_name, status, created_at)
+               VALUES (?, 'human', 'Agent history author', 'active', ?)""",
+            (author_id, datetime.now(UTC).isoformat()),
+        )
+    run_id = store.start_run(
+        "researcher", "documents.search", "a" * 64, principal_id=author_id
+    )
+
+    assert store.list_runs(principal_id=author_id)[0]["id"] == run_id
+    assert store.list_events(run_id, principal_id=author_id)
+    # Owner/Admin status does not override personal-private authorship.
+    assert store.list_runs(principal_id=OWNER_PRINCIPAL_ID) == []
+    assert store.list_events(run_id, principal_id=OWNER_PRINCIPAL_ID) == []
+    assert store.list_runs(principal_id=None) == []
+    assert store.list_events(run_id, principal_id=None) == []
+
+
+def test_agent_lifecycle_events_retain_private_run_author_on_completion(tmp_path):
+    app, _ = _client(tmp_path)
+    store = app.state.agent_runtime.store
+    author_id = "principal:agent-lifecycle-author"
+    database = tmp_path / "workspace.sqlite3"
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO principals(id, kind, display_name, status, created_at)
+               VALUES (?, 'human', 'Agent lifecycle author', 'active', ?)""",
+            (author_id, datetime.now(UTC).isoformat()),
+        )
+    started = datetime.now(UTC) - timedelta(seconds=5)
+    run_id = store.start_run(
+        "researcher", "documents.search", "b" * 64,
+        now=started, principal_id=author_id,
+    )
+    store.finish_run(
+        run_id, result_digest="c" * 64,
+        now=started + timedelta(seconds=1), workspace_id=OWNER_WORKSPACE_ID,
+    )
+
+    with sqlite3.connect(database) as connection:
+        rows = connection.execute(
+            """SELECT events.event_type, authorship.actor_kind, authorship.actor_id
+               FROM agent_events AS events
+               JOIN resource_authorship AS authorship
+                 ON authorship.resource_type = 'agent_events'
+                AND authorship.resource_id = events.id
+               WHERE events.run_id = ? ORDER BY events.occurred_at, events.id""",
+            (run_id,),
+        ).fetchall()
+
+    assert [row[0] for row in rows] == [
+        "tool_invocation_started", "tool_invocation_completed"
+    ]
+    assert all(row[1:] == ("human", author_id) for row in rows)
+    assert store.list_events(run_id, principal_id=author_id)
+    assert store.list_events(run_id, principal_id=OWNER_PRINCIPAL_ID) == []
+
+
+def test_recovered_agent_lifecycle_event_retains_private_run_author(tmp_path):
+    app, _ = _client(tmp_path)
+    store = app.state.agent_runtime.store
+    author_id = "principal:agent-recovery-author"
+    database = tmp_path / "workspace.sqlite3"
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO principals(id, kind, display_name, status, created_at)
+               VALUES (?, 'human', 'Agent recovery author', 'active', ?)""",
+            (author_id, datetime.now(UTC).isoformat()),
+        )
+    started = datetime.now(UTC) - timedelta(seconds=120)
+    run_id = store.start_run(
+        "researcher", "documents.search", "d" * 64,
+        now=started, principal_id=author_id,
+    )
+
+    assert store.recover_expired_runs(
+        now=datetime.now(UTC), workspace_id=OWNER_WORKSPACE_ID
+    ) == 1
+    events = store.list_events(run_id, principal_id=author_id)
+    assert [event["event_type"] for event in events] == [
+        "tool_invocation_started", "tool_invocation_failed"
+    ]
+    assert store.list_events(run_id, principal_id=OWNER_PRINCIPAL_ID) == []
+
+
+
+def test_system_authored_private_agent_history_does_not_bypass_visibility(tmp_path):
+    app, _ = _client(tmp_path)
+    store = app.state.agent_runtime.store
+    database = tmp_path / "workspace.sqlite3"
+    run_id = store.start_run(
+        "researcher", "documents.search", "e" * 64, principal_id=None
+    )
+
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """UPDATE resource_authorship SET visibility = 'personal_private'
+               WHERE (resource_type = 'agent_runs' AND resource_id = ?)
+                  OR (resource_type = 'agent_events' AND resource_id IN (
+                      SELECT id FROM agent_events WHERE run_id = ?
+                  ))""",
+            (run_id, run_id),
+        )
+
+    # System authorship is not an access-control bypass for private resources.
+    assert store.list_runs(principal_id=OWNER_PRINCIPAL_ID) == []
+    assert store.list_events(run_id, principal_id=OWNER_PRINCIPAL_ID) == []
+
+
+
+def test_agent_tool_result_is_discarded_when_membership_is_revoked_mid_run(tmp_path):
+    from humanity_os.workspaces import WorkspaceAccessDenied
+
+    app, _ = _client(tmp_path)
+    database = tmp_path / "workspace.sqlite3"
+    now = datetime.now(UTC).isoformat()
+    principal_id = "principal:agent-revocation-race"
+    workspace_id = "workspace:agent-revocation-race"
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO principals(id, kind, display_name, status, created_at)
+               VALUES (?, 'human', 'Agent race requester', 'active', ?)""",
+            (principal_id, now),
+        )
+        connection.execute(
+            """INSERT INTO workspaces(
+                   id, slug, name, kind, privacy_mode, created_by_principal_id, created_at
+               ) VALUES (?, 'agent-revocation-race', 'Agent revocation race',
+                         'shared', 'workspace', ?, ?)""",
+            (workspace_id, OWNER_PRINCIPAL_ID, now),
+        )
+        connection.execute(
+            """INSERT INTO workspace_memberships(
+                   id, workspace_id, principal_id, role, status, created_at
+               ) VALUES ('membership:agent-revocation-race', ?, ?,
+                         'editor', 'active', ?)""",
+            (workspace_id, principal_id, now),
+        )
+
+    runtime = app.state.agent_runtime
+    entered = threading.Event()
+    release = threading.Event()
+
+    def blocked_search(query, limit=10, **kwargs):
+        entered.set()
+        if not release.wait(timeout=3):
+            raise TimeoutError("test did not release the blocked agent tool")
+        return [{"id": "private-result", "title": "Must not be returned"}]
+
+    runtime.documents.search = blocked_search
+    with ThreadPoolExecutor(max_workers=1) as executor:
+        invocation = executor.submit(
+            runtime.invoke,
+            "researcher",
+            "documents.search",
+            {"query": "private"},
+            workspace_id=workspace_id,
+            principal_id=principal_id,
+        )
+        assert entered.wait(timeout=2)
+        with sqlite3.connect(database) as connection:
+            connection.execute(
+                """UPDATE workspace_memberships SET status = 'revoked'
+                   WHERE workspace_id = ? AND principal_id = ?""",
+                (workspace_id, principal_id),
+            )
+        release.set()
+        with pytest.raises(WorkspaceAccessDenied, match="active membership"):
+            invocation.result(timeout=3)
+
+    with sqlite3.connect(database) as connection:
+        run = connection.execute(
+            """SELECT status, error_code FROM agent_runs
+               WHERE workspace_id = ? ORDER BY started_at DESC LIMIT 1""",
+            (workspace_id,),
+        ).fetchone()
+    assert run == ("failed", "WorkspaceAccessDenied")

@@ -4,12 +4,19 @@ import hashlib
 import json
 import sqlite3
 
+import pytest
 from fastapi.testclient import TestClient
 
 from humanity_os.answer_context import AnswerContextBuilder, AnswerContextRequest
 from humanity_os.app import create_app
 from humanity_os.citation_verification import CitationValidationRequest, CitationValidator
 from humanity_os.documents import DocumentStore
+
+
+@pytest.fixture(autouse=True)
+def initialize_canonical_authorship_schema(tmp_path):
+    # The application applies coordinated authorship migrations after all stores exist.
+    create_app(str(tmp_path / "workspace.sqlite3"))
 
 
 def _manifest_digest(sources):

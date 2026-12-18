@@ -22,6 +22,7 @@ from humanity_os.schema import (
     record_resource_authorship,
 )
 from humanity_os.store import KnowledgeStore
+from humanity_os.workspaces import WorkspaceAccessDenied, WorkspaceAuthorizer
 
 
 class SearchToolInput(BaseModel):
@@ -247,6 +248,7 @@ class AgentRuntimeStore:
         workspace_id: str = OWNER_WORKSPACE_ID,
         actor_kind: str = "system",
         actor_id: str | None = None,
+        visibility: str = "personal_private",
     ) -> None:
         event_id = str(uuid4())
         connection.execute(
@@ -265,7 +267,7 @@ class AgentRuntimeStore:
         if not record_resource_authorship(
             connection, resource_type="agent_events", resource_id=event_id,
             workspace_id=workspace_id, actor_kind=actor_kind, actor_id=actor_id,
-            created_at=occurred_at,
+            visibility=visibility, created_at=occurred_at,
         ):
             raise RuntimeError("Agent event authorship registry is required for writes")
 
@@ -314,12 +316,14 @@ class AgentRuntimeStore:
                 workspace_id=workspace_id,
                 actor_kind="human" if principal_id is not None else "system",
                 actor_id=principal_id,
+                visibility="personal_private" if principal_id is not None else "workspace",
             )
             if not record_resource_authorship(
                 connection, resource_type="agent_runs", resource_id=run_id,
                 workspace_id=workspace_id,
                 actor_kind="human" if principal_id is not None else "system",
                 actor_id=principal_id,
+                visibility="personal_private" if principal_id is not None else "workspace",
                 created_at=started_at,
             ):
                 raise RuntimeError("Agent run authorship registry is required for writes")
@@ -395,11 +399,18 @@ class AgentRuntimeStore:
         with self._connect() as connection:
             connection.execute("BEGIN IMMEDIATE")
             candidates = connection.execute(
-                """SELECT id, workspace_id FROM agent_runs
-                   WHERE status = 'running'
-                   AND (lease_expires_at IS NULL OR lease_expires_at <= ?)"""
-                + scope_clause
-                + " ORDER BY started_at, id",
+                """SELECT runs.id, runs.workspace_id,
+                          authorship.actor_kind, authorship.actor_id,
+                          authorship.visibility
+                   FROM agent_runs AS runs
+                   JOIN resource_authorship AS authorship
+                     ON authorship.resource_type = 'agent_runs'
+                    AND authorship.resource_id = runs.id
+                    AND authorship.workspace_id = runs.workspace_id
+                   WHERE runs.status = 'running'
+                   AND (runs.lease_expires_at IS NULL OR runs.lease_expires_at <= ?)"""
+                + scope_clause.replace("workspace_id", "runs.workspace_id")
+                + " ORDER BY runs.started_at, runs.id",
                 (recovered_at, workspace_id) if workspace_id is not None else (recovered_at,),
             ).fetchall()
             for row in candidates:
@@ -422,6 +433,9 @@ class AgentRuntimeStore:
                     recovered_at,
                     {"status": "failed", "error_code": "interrupted"},
                     workspace_id=row["workspace_id"],
+                    actor_kind=row["actor_kind"],
+                    actor_id=row["actor_id"],
+                    visibility=row["visibility"],
                 )
                 recovered += 1
         return recovered
@@ -468,6 +482,16 @@ class AgentRuntimeStore:
     ) -> None:
         finished_at = self._timestamp(now).isoformat()
         status = "failed" if error_code else "completed"
+        authorship = connection.execute(
+            """SELECT actor_kind, actor_id, workspace_id, visibility
+               FROM resource_authorship
+               WHERE resource_type = 'agent_runs' AND resource_id = ?""",
+            (run_id,),
+        ).fetchone()
+        if authorship is None:
+            raise RuntimeError("Agent run authorship is required for lifecycle events")
+        if authorship["workspace_id"] != workspace_id:
+            raise AgentRunLeaseLost("Agent run lease belongs to another workspace")
         cursor = connection.execute(
             """UPDATE agent_runs SET status = ?, finished_at = ?,
                result_digest = ?, error_code = ?
@@ -508,11 +532,15 @@ class AgentRuntimeStore:
             finished_at,
             {"status": status, "error_code": error_code},
             workspace_id=workspace_id,
+            actor_kind=authorship["actor_kind"],
+            actor_id=authorship["actor_id"],
+            visibility=authorship["visibility"],
         )
 
     def list_runs(
         self, limit: int = 50, *, now: datetime | None = None,
         workspace_id: str | None = OWNER_WORKSPACE_ID,
+        principal_id: str | None = OWNER_PRINCIPAL_ID,
     ) -> list[dict]:
         if workspace_id is None:
             raise ValueError("Agent run reads require an explicit workspace scope")
@@ -531,15 +559,24 @@ class AgentRuntimeStore:
                     AND authorship.resource_id = runs.id
                     AND authorship.workspace_id = runs.workspace_id
                    WHERE runs.workspace_id = ?
+                     AND (
+                         authorship.visibility != 'personal_private'
+                         OR (
+                             ? IS NOT NULL
+                             AND authorship.actor_kind = 'human'
+                             AND authorship.actor_id = ?
+                         )
+                     )
                    ORDER BY runs.started_at DESC, runs.id DESC
                    LIMIT ?""",
-                (workspace_id, limit),
+                (workspace_id, principal_id, principal_id, limit),
             ).fetchall()
         return [dict(row) for row in rows]
 
     def list_events(
         self, run_id: str | None = None, limit: int = 100, *,
         workspace_id: str | None = OWNER_WORKSPACE_ID,
+        principal_id: str | None = OWNER_PRINCIPAL_ID,
     ) -> list[dict]:
         if workspace_id is None:
             raise ValueError("Agent event reads require an explicit workspace scope")
@@ -552,8 +589,26 @@ class AgentRuntimeStore:
                 "events.workspace_id = ?",
                 "event_authorship.workspace_id = events.workspace_id",
                 "run_authorship.workspace_id = runs.workspace_id",
+                """(
+                    event_authorship.visibility != 'personal_private'
+                    OR (
+                        ? IS NOT NULL
+                        AND event_authorship.actor_kind = 'human'
+                        AND event_authorship.actor_id = ?
+                    )
+                )""",
+                """(
+                    run_authorship.visibility != 'personal_private'
+                    OR (
+                        ? IS NOT NULL
+                        AND run_authorship.actor_kind = 'human'
+                        AND run_authorship.actor_id = ?
+                    )
+                )""",
             ]
-            params: list[object] = [workspace_id]
+            params: list[object] = [
+                workspace_id, principal_id, principal_id, principal_id, principal_id
+            ]
             if run_id is not None:
                 clauses.append("events.run_id = ?")
                 params.append(run_id)
@@ -593,6 +648,36 @@ class AgentRuntime:
         self.knowledge = knowledge
         self.documents = documents
         self.memory = memory
+        self.workspace_authorizer = WorkspaceAuthorizer(database_path)
+
+    def _assert_workspace_access(
+        self,
+        principal_id: str | None,
+        workspace_id: str,
+        *,
+        connection: sqlite3.Connection | None = None,
+    ) -> None:
+        """Revalidate the initiating principal's current workspace membership."""
+        if principal_id is None:
+            return  # Explicit system-originated maintenance invocation.
+        if connection is None:
+            self.workspace_authorizer.resolve_workspace(principal_id, workspace_id)
+            return
+        principal = connection.execute(
+            "SELECT 1 FROM principals WHERE id = ? AND status = 'active'",
+            (principal_id,),
+        ).fetchone()
+        membership = connection.execute(
+            """SELECT 1 FROM workspace_memberships AS m
+               JOIN workspaces AS w ON w.id = m.workspace_id
+               WHERE m.principal_id = ? AND m.workspace_id = ?
+                 AND m.status = 'active'""",
+            (principal_id, workspace_id),
+        ).fetchone()
+        if principal is None or membership is None:
+            raise WorkspaceAccessDenied(
+                "Principal has no active membership in the requested workspace"
+            )
 
     @staticmethod
     def list_agents() -> list[dict]:
@@ -625,6 +710,7 @@ class AgentRuntime:
             raise PermissionError("Tool is not granted to this agent profile")
         if not isinstance(arguments, dict):
             raise TypeError("Tool arguments must be an object")
+        self._assert_workspace_access(principal_id, workspace_id)
         input_bytes = json.dumps(
             arguments, ensure_ascii=False, sort_keys=True, separators=(",", ":")
         ).encode("utf-8")
@@ -690,7 +776,10 @@ class AgentRuntime:
             elif tool_name == "documents.search":
                 payload = SearchToolInput.model_validate(arguments)
                 result = self.documents.search(
-                    payload.query, limit=payload.limit, workspace_id=workspace_id
+                    payload.query,
+                    limit=payload.limit,
+                    workspace_id=workspace_id,
+                    principal_id=principal_id,
                 )
             elif tool_name == "documents.context":
                 payload = ContextToolInput.model_validate(arguments)
@@ -699,6 +788,7 @@ class AgentRuntime:
                     passage_limit=payload.passage_limit,
                     max_context_chars=payload.max_context_chars,
                     workspace_id=workspace_id,
+                    principal_id=principal_id,
                 )
             elif tool_name == "memory.propose":
                 payload = MemoryProposalToolInput.model_validate(arguments)
@@ -710,6 +800,9 @@ class AgentRuntime:
                 with self.store.owned_lease_transaction(
                     run_id, workspace_id=workspace_id
                 ) as connection:
+                    self._assert_workspace_access(
+                        principal_id, workspace_id, connection=connection
+                    )
                     proposal = self.memory.create_proposal(
                         **payload.model_dump(),
                         actor=agent_id,
@@ -755,9 +848,18 @@ class AgentRuntime:
                     "Agent run lease was lost before the tool result could be committed"
                 )
             if not run_finished:
-                self.store.finish_run(
-                    run_id, result_digest=result_digest, workspace_id=workspace_id
-                )
+                with self.store.owned_lease_transaction(
+                    run_id, workspace_id=workspace_id
+                ) as connection:
+                    self._assert_workspace_access(
+                        principal_id, workspace_id, connection=connection
+                    )
+                    self.store.finish_run(
+                        run_id,
+                        result_digest=result_digest,
+                        connection=connection,
+                        workspace_id=workspace_id,
+                    )
             return {
                 "run_id": run_id,
                 "agent_id": agent_id,
