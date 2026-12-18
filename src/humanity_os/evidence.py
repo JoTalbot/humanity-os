@@ -4,7 +4,7 @@ from __future__ import annotations
 import sqlite3
 from pathlib import Path
 
-from humanity_os.models import EvidenceAssessment
+from humanity_os.models import EvidenceAssessment, KnowledgeRecord
 from humanity_os.schema import (
     OWNER_PRINCIPAL_ID,
     OWNER_WORKSPACE_ID,
@@ -64,6 +64,7 @@ class EvidenceAssessmentStore:
                 raise ValueError("Evidence assessment authorship registry is unavailable")
             parent = connection.execute(
                 """SELECT k.visibility AS knowledge_visibility,
+                          k.payload AS knowledge_payload,
                           author.visibility AS authorship_visibility,
                           author.actor_kind, author.actor_id
                    FROM knowledge k
@@ -76,6 +77,16 @@ class EvidenceAssessmentStore:
             ).fetchone()
             if parent is None:
                 raise ValueError("Evidence assessment parent is unavailable in the selected workspace")
+            knowledge = KnowledgeRecord.model_validate_json(parent["knowledge_payload"])
+            declared_source_ids = {source.id for source in knowledge.sources}
+            if assessment.source_id not in declared_source_ids:
+                raise ValueError("Evidence assessment source is unavailable in the selected knowledge record")
+            if assessment.evidence_id is not None and not any(
+                evidence.id == assessment.evidence_id
+                and evidence.source_id == assessment.source_id
+                for evidence in knowledge.evidence
+            ):
+                raise ValueError("Evidence assessment evidence is unavailable for the selected source")
             parent_is_private = (
                 parent["knowledge_visibility"] == "private"
                 or parent["authorship_visibility"] == "personal_private"

@@ -526,3 +526,110 @@ def test_claim_assessment_creation_fails_closed_when_claim_authorship_is_missing
                WHERE resource_type = 'claim_assessments' AND resource_id = ?""",
             (assessment.id,),
         ).fetchone()[0] == 0
+
+
+@pytest.mark.parametrize("source_id", ["missing-source", "source-from-another-record"])
+def test_evidence_assessment_creation_rejects_source_outside_knowledge_record(
+    tmp_path, source_id
+):
+    from datetime import UTC, datetime
+
+    from humanity_os.evidence import EvidenceAssessmentStore
+    from humanity_os.models import EvidenceAssessment
+
+    database = tmp_path / "evidence-assessment-source-parent.sqlite3"
+    client = TestClient(create_app(str(database)))
+
+    def create_source_backed_knowledge(title, source_id, uri):
+        response = client.post("/v1/knowledge", json={
+            "kind": "claim",
+            "title": title,
+            "content": "A source-backed knowledge record.",
+            "sources": [{"id": source_id, "uri": uri}],
+        })
+        assert response.status_code == 201
+        return response.json()
+
+    parent = create_source_backed_knowledge(
+        "Assessment parent", "declared-source", "https://example.org/declared"
+    )
+    foreign = create_source_backed_knowledge(
+        "Different parent", "source-from-another-record", "https://example.org/foreign"
+    )
+    assert foreign["id"] != parent["id"]
+
+    assessment = EvidenceAssessment(
+        id="invalid-source-assessment",
+        knowledge_id=parent["id"],
+        source_id=source_id,
+        actor="owner",
+        assessed_at=datetime.now(UTC),
+        stance="supports",
+        status="assessed",
+        method="manual",
+        notes="Must reject a source not declared by the selected knowledge record.",
+    )
+    store = EvidenceAssessmentStore(database)
+
+    with pytest.raises(ValueError, match="source is unavailable"):
+        store.create(assessment)
+
+    with sqlite3.connect(database) as connection:
+        assert connection.execute(
+            "SELECT COUNT(*) FROM evidence_assessments WHERE id = ?",
+            (assessment.id,),
+        ).fetchone()[0] == 0
+        assert connection.execute(
+            """SELECT COUNT(*) FROM resource_authorship
+               WHERE resource_type = 'evidence_assessments' AND resource_id = ?""",
+            (assessment.id,),
+        ).fetchone()[0] == 0
+
+
+def test_evidence_assessment_creation_accepts_declared_source_and_evidence_pair(tmp_path):
+    from datetime import UTC, datetime
+
+    from humanity_os.evidence import EvidenceAssessmentStore
+    from humanity_os.models import EvidenceAssessment
+
+    database = tmp_path / "evidence-assessment-valid-source-parent.sqlite3"
+    client = TestClient(create_app(str(database)))
+    response = client.post("/v1/knowledge", json={
+        "kind": "claim",
+        "title": "Valid assessment parent",
+        "content": "A source-backed knowledge record.",
+        "sources": [{"id": "declared-source", "uri": "https://example.org/declared"}],
+        "evidence": [{
+            "id": "declared-evidence",
+            "source_id": "declared-source",
+            "relation": "supports",
+            "excerpt": "A supporting excerpt.",
+        }],
+    })
+    assert response.status_code == 201
+    record = response.json()
+    assessment = EvidenceAssessment(
+        id="valid-source-assessment",
+        knowledge_id=record["id"],
+        source_id="declared-source",
+        evidence_id="declared-evidence",
+        actor="owner",
+        assessed_at=datetime.now(UTC),
+        stance="supports",
+        status="assessed",
+        method="manual",
+        notes="The source and evidence are declared by this knowledge record.",
+    )
+
+    created = EvidenceAssessmentStore(database).create(assessment)
+    assert created.id == assessment.id
+    with sqlite3.connect(database) as connection:
+        assert connection.execute(
+            "SELECT COUNT(*) FROM evidence_assessments WHERE id = ?",
+            (assessment.id,),
+        ).fetchone()[0] == 1
+        assert connection.execute(
+            """SELECT COUNT(*) FROM resource_authorship
+               WHERE resource_type = 'evidence_assessments' AND resource_id = ?""",
+            (assessment.id,),
+        ).fetchone()[0] == 1
