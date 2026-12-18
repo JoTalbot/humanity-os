@@ -1416,7 +1416,7 @@ def test_claim_graph_rejects_cross_workspace_parent_ids_without_side_effects(tmp
         ValueError, match="Claim assessment parent is unavailable in the selected workspace"
     ):
         app.state.claim_assessment_store.create(
-            rejected_assessment, workspace_id=OWNER_WORKSPACE_ID
+            rejected_assessment, workspace_id=OWNER_WORKSPACE_ID, actor_id=OWNER_PRINCIPAL_ID
         )
 
     with sqlite3.connect(database) as connection:
