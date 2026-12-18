@@ -4,6 +4,7 @@ import pytest
 from fastapi.testclient import TestClient as _TestClient
 
 from humanity_os.app import create_app as _create_app
+from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID
 from humanity_os.store import KnowledgeStore
 
 
@@ -238,3 +239,88 @@ def test_claim_assessment_reads_reject_explicit_null_scope_before_database_acces
 
     with pytest.raises(ValueError, match="explicit workspace scope"):
         method(*args, workspace_id=None)
+
+
+def test_claim_assessment_route_does_not_resolve_foreign_workspace_parent_id(tmp_path):
+    database = tmp_path / "claim-assessment-route-workspaces.sqlite3"
+    app = create_app(str(database))
+    client = TestClient(app)
+    session_token, csrf_token = app.state.auth_store.create_session(OWNER_PRINCIPAL_ID)
+    client.cookies.set("humanity_session", session_token)
+    workspace_id = "workspace:claim-assessment-route-isolated"
+    now = "2026-12-18T00:00:00+00:00"
+
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO workspaces(
+                   id, slug, name, kind, privacy_mode, created_by_principal_id,
+                   created_at
+               ) VALUES (?, ?, ?, 'shared', 'workspace', ?, ?)""",
+            (
+                workspace_id,
+                workspace_id.replace(":", "-"),
+                workspace_id,
+                OWNER_PRINCIPAL_ID,
+                now,
+            ),
+        )
+        connection.execute(
+            """INSERT INTO workspace_memberships(
+                   id, workspace_id, principal_id, role, status, created_at
+               ) VALUES (?, ?, ?, 'owner', 'active', ?)""",
+            (
+                f"membership:{workspace_id}",
+                workspace_id,
+                OWNER_PRINCIPAL_ID,
+                now,
+            ),
+        )
+
+    selected_headers = {
+        "X-Humanity-Workspace": workspace_id,
+        "X-CSRF-Token": csrf_token,
+    }
+    record_response = client.post(
+        "/v1/knowledge",
+        headers=selected_headers,
+        json={
+            "kind": "claim",
+            "title": "Foreign workspace assessment parent",
+            "content": "A claim stored in the selected workspace.",
+        },
+    )
+    assert record_response.status_code == 201
+    claim_response = client.post(
+        "/v1/claims",
+        headers=selected_headers,
+        json={
+            "knowledge_id": record_response.json()["id"],
+            "statement": "A claim in the selected workspace",
+        },
+    )
+    assert claim_response.status_code == 201
+    claim_id = claim_response.json()["id"]
+
+    assessment_response = client.post(
+        f"/v1/claims/{claim_id}/assessments",
+        headers=selected_headers,
+        json={
+            "classification": "hypothesis",
+            "rationale": "Created in the selected workspace.",
+        },
+    )
+    assert assessment_response.status_code == 201
+    expected_assessment = assessment_response.json()
+
+    owner_scope = client.get(
+        f"/v1/claims/{claim_id}/assessments",
+        headers={"X-Humanity-Workspace": OWNER_WORKSPACE_ID},
+    )
+    assert owner_scope.status_code == 404
+
+    selected_scope = client.get(
+        f"/v1/claims/{claim_id}/assessments",
+        headers=selected_headers,
+    )
+    assert selected_scope.status_code == 200
+    assert [item["id"] for item in selected_scope.json()] == [expected_assessment["id"]]
