@@ -1192,7 +1192,8 @@ def test_workspace_role_and_status_acceptance_matrix(tmp_path):
                 """INSERT INTO principals(id, kind, display_name, status, created_at)
                    VALUES (?, 'human', ?, ?, '2026-12-17T00:00:00+00:00')""",
                 (principal_id, principal_id, principal_status),
-            )            connection.execute(
+            )
+            connection.execute(
                 """INSERT INTO workspace_memberships(
                        id, workspace_id, principal_id, role, status, created_at
                    ) VALUES (?, ?, ?, 'admin', ?, '2026-12-17T00:00:00+00:00')""",
