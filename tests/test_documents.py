@@ -883,6 +883,43 @@ def test_document_search_fails_closed_when_authorship_registry_is_missing(tmp_pa
     assert context.sources == []
 
 
+def test_document_writes_fail_closed_when_authorship_registry_is_missing(tmp_path, monkeypatch):
+    from humanity_os import documents
+    from humanity_os.document_parsers import PARSER_VERSION, ParsedDocument
+
+    database = tmp_path / "missing-write-authorship.sqlite3"
+    create_app(str(database))
+    store = DocumentStore(database)
+    binary = b"%PDF-1.7 private source fixture"
+    parsed_text = "Parsed private source fixture."
+
+    def fake_parser(filename, data, *, ocr_enabled=False):
+        return ParsedDocument(
+            filename=filename,
+            media_type="application/pdf",
+            text=parsed_text,
+            source_sha256=hashlib.sha256(data).hexdigest(),
+            parser="pypdf",
+            parser_version=PARSER_VERSION,
+            page_count=1,
+            source_locators=[],
+        )
+
+    monkeypatch.setattr(documents, "parse_document_isolated", fake_parser)
+    with sqlite3.connect(database) as connection:
+        connection.execute("DROP TABLE resource_authorship")
+
+    with pytest.raises(RuntimeError, match="authorship registry is required"):
+        store.create("private.txt", "private text that must not persist")
+    with pytest.raises(RuntimeError, match="authorship registry is required"):
+        store.create_binary("private.pdf", binary, "application/pdf")
+
+    with sqlite3.connect(database) as connection:
+        assert connection.execute("SELECT COUNT(*) FROM documents").fetchone()[0] == 0
+        assert connection.execute("SELECT COUNT(*) FROM document_chunks").fetchone()[0] == 0
+        assert connection.execute("SELECT COUNT(*) FROM document_sources").fetchone()[0] == 0
+
+
 def test_original_binary_source_is_private_to_its_recorded_author(tmp_path, monkeypatch):
     from humanity_os import documents
     from humanity_os.document_parsers import PARSER_VERSION, ParsedDocument
