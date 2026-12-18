@@ -130,8 +130,14 @@ class MemoryStore:
                 continue
             if author["visibility"] != "personal_private" or (
                 principal_id is not None
-                and author["actor_kind"] == "human"
-                and author["actor_id"] == principal_id
+                and (
+                    (author["actor_kind"] == "human" and author["actor_id"] == principal_id)
+                    or (
+                        resource_type in {"memory_proposals", "memory_items"}
+                        and author["actor_kind"] == "system"
+                        and principal_id == OWNER_PRINCIPAL_ID
+                    )
+                )
             ):
                 visible.append(row)
         return visible
@@ -180,7 +186,7 @@ class MemoryStore:
         recorded = record_resource_authorship(
             connection, resource_type="memory_events", resource_id=event_id,
             workspace_id=workspace_id, actor_kind=actor_kind, actor_id=actor_id,
-            visibility="personal_private" if actor_kind == "human" else "workspace",
+            visibility="personal_private",
             created_at=occurred_at,
         )
         if not recorded:
@@ -402,7 +408,7 @@ class MemoryStore:
                 workspace_id=workspace_id,
                 actor_kind="human" if actor_id is not None else "system",
                 actor_id=actor_id,
-                visibility="personal_private" if actor_id is not None else "workspace",
+                visibility="personal_private",
                 created_at=approved_at,
             )
             if not recorded:
@@ -551,9 +557,21 @@ class MemoryStore:
             if not self._authorship_registry_ready(connection):
                 return []
             rows = connection.execute("SELECT * FROM memory_events WHERE " + " AND ".join(clauses) + " ORDER BY occurred_at DESC, id DESC LIMIT 500", params).fetchall()
-            events = self._visible_rows(connection, "memory_events", rows, principal_id)
             result = []
-            for event in events:
+            for event in rows:
+                author = connection.execute(
+                    """SELECT actor_kind, actor_id, visibility, workspace_id
+                       FROM resource_authorship
+                       WHERE resource_type = 'memory_events' AND resource_id = ?""",
+                    (event["id"],),
+                ).fetchone()
+                if author is None or author["workspace_id"] != workspace_id:
+                    continue
+                if author["visibility"] == "personal_private":
+                    if author["actor_kind"] == "human" and author["actor_id"] != principal_id:
+                        continue
+                    if author["actor_kind"] not in {"human", "system"}:
+                        continue
                 parent_type = "memory_proposals" if event["proposal_id"] else "memory_items"
                 parent_id = event["proposal_id"] or event["memory_id"]
                 if self._resource_visible(connection, parent_type, parent_id, workspace_id, principal_id):
