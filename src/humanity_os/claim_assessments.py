@@ -191,8 +191,8 @@ class ClaimAssessmentStore:
         return [ClaimAssessment.model_validate_json(row["payload"]) for row in rows]
 
     def latest_for_claims(
-        self, claim_ids: list[str], *, workspace_id: str | None = OWNER_WORKSPACE_ID,
-        principal_id: str | None = OWNER_PRINCIPAL_ID,
+        self, claim_ids: list[str], *, workspace_id: str,
+        principal_id: str | None,
     ) -> list[ClaimAssessment]:
         if workspace_id is None:
             raise ValueError("Claim assessment reads require an explicit workspace scope")
