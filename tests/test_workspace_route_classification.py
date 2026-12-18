@@ -33,3 +33,20 @@ def test_sensitive_workspace_routes_keep_dedicated_capabilities():
 
     for (method, path), capability in expected.items():
         assert workspace_capability_for_route(path, method) == capability
+
+def test_only_memory_proposal_decisions_receive_memory_approval_capability():
+    assert workspace_capability_for_route(
+        "/v1/memory/proposals/{proposal_id}/approve", "POST"
+    ) == "memory:approve"
+    assert workspace_capability_for_route(
+        "/v1/memory/proposals/{proposal_id}/reject", "POST"
+    ) == "memory:approve"
+
+    # A future route with the same suffix must use its ordinary method policy,
+    # not inherit a privileged memory capability by accident.
+    assert workspace_capability_for_route(
+        "/v1/workspace/members/{member_id}/approve", "POST"
+    ) == "resources:create"
+    assert workspace_capability_for_route(
+        "/v1/claims/{claim_id}/reject", "POST"
+    ) == "resources:create"
