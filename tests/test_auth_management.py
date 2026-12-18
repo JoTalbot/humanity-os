@@ -5,6 +5,7 @@ from fastapi.testclient import TestClient
 
 from humanity_os.app import create_app
 from humanity_os.auth import AuthStore
+from humanity_os.schema import OWNER_PRINCIPAL_ID
 
 CURRENT_PASSWORD = "correct horse battery staple"
 NEW_PASSWORD = "another secure password"
@@ -22,7 +23,7 @@ def _signed_in(tmp_path):
 
 def test_session_inventory_exposes_metadata_only_and_revokes_other_sessions(tmp_path):
     app, client, csrf = _signed_in(tmp_path)
-    other_token, _ = app.state.auth_store.create_session()
+    other_token, _ = app.state.auth_store.create_session(OWNER_PRINCIPAL_ID)
 
     response = client.get("/auth/sessions")
     assert response.status_code == 200
@@ -235,8 +236,8 @@ def test_csrf_validation_requires_unexpired_session_and_active_principal(tmp_pat
     app = create_app(str(database))
     store = app.state.auth_store
 
-    active_token, active_csrf = store.create_session()
-    other_token, other_csrf = store.create_session()
+    active_token, active_csrf = store.create_session(OWNER_PRINCIPAL_ID)
+    other_token, other_csrf = store.create_session(OWNER_PRINCIPAL_ID)
     assert store.validate_csrf(active_token, active_csrf)
 
     # CSRF validation is a store-level security boundary too; it must not
@@ -262,7 +263,7 @@ def test_csrf_validation_requires_unexpired_session_and_active_principal(tmp_pat
         )
     assert store.resolve_session_principal(active_token) is None
     assert store.resolve_session_principal(other_token) is None
-    expired_token, expired_csrf = store.create_session()
+    expired_token, expired_csrf = store.create_session(OWNER_PRINCIPAL_ID)
     with sqlite3.connect(database) as connection:
         connection.execute(
             "UPDATE auth_sessions SET expires_at = ? WHERE token_hash = ?",
