@@ -179,3 +179,48 @@ def test_failed_login_audit_event_is_attributed_to_system(tmp_path):
         ).fetchone()
 
     assert row == ("system", None)
+
+
+
+def test_auth_audit_reads_enforce_private_authorship_and_keep_system_events(tmp_path):
+    database = tmp_path / "auth-audit-visibility.sqlite3"
+    store = AuthStore(database)
+    store.record_audit_event("owner_private_event")
+    store.record_audit_event(
+        "system_event", actor_id=None, actor_kind="system"
+    )
+
+    owner_events = store.list_audit_events(principal_id="principal:local-owner")
+    other_events = store.list_audit_events(principal_id="principal:other-human")
+
+    assert {event["event_type"] for event in owner_events} == {
+        "owner_private_event",
+        "system_event",
+    }
+    assert {event["event_type"] for event in other_events} == {"system_event"}
+
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """DELETE FROM resource_authorship
+               WHERE resource_type = 'auth_audit_events'
+                 AND resource_id = (
+                     SELECT CAST(id AS TEXT) FROM auth_audit_events
+                     WHERE event_type = 'owner_private_event'
+                 )"""
+        )
+
+    assert "owner_private_event" not in {
+        event["event_type"]
+        for event in store.list_audit_events(principal_id="principal:local-owner")
+    }
+
+
+def test_auth_audit_reads_fail_closed_without_authorship_registry(tmp_path):
+    database = tmp_path / "auth-audit-no-registry.sqlite3"
+    store = AuthStore(database)
+    store.record_audit_event("private_event")
+
+    with sqlite3.connect(database) as connection:
+        connection.execute("DROP TABLE resource_authorship")
+
+    assert store.list_audit_events() == []
