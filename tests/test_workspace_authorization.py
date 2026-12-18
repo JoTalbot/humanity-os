@@ -6,7 +6,7 @@ import pytest
 from fastapi import Request
 from fastapi.testclient import TestClient
 
-from humanity_os.app import create_app
+from humanity_os.app import create_app, workspace_capability_for_route
 from humanity_os.models import KnowledgeRecord
 from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID
 from humanity_os.workspaces import (
@@ -1137,3 +1137,42 @@ def test_workspace_role_and_status_acceptance_matrix(tmp_path):
             authorizer.require_capability(
                 principal_id, OWNER_WORKSPACE_ID, "workspace:read"
             )
+
+def test_every_registered_workspace_api_method_has_an_explicit_capability(tmp_path):
+    app = create_app(str(tmp_path / "route-capabilities.sqlite3"))
+    allowed = {
+        "workspace:manage",
+        "memory:approve",
+        "resources:update",
+        "conflicts:resolve",
+        "claims:assess",
+        "evidence:review",
+        "agents:invoke",
+        "resources:read",
+        "resources:create",
+        "resources:delete",
+    }
+    registered = {
+        (route.path, method)
+        for route in app.routes
+        if getattr(route, "path", "").startswith("/v1/")
+        for method in (getattr(route, "methods", None) or set())
+    }
+    assert registered
+    for path, method in sorted(registered):
+        capability = workspace_capability_for_route(path, method)
+        assert capability in allowed, f"Unclassified workspace route: {method} {path}"
+
+    assert workspace_capability_for_route(
+        "/v1/memory/proposals/{proposal_id}/approve", "POST"
+    ) == "memory:approve"
+    assert workspace_capability_for_route(
+        "/v1/claims/{claim_id}/assessments", "POST"
+    ) == "claims:assess"
+    assert workspace_capability_for_route(
+        "/v1/evidence-assessments", "POST"
+    ) == "evidence:review"
+    assert workspace_capability_for_route("/v1/knowledge/{record_id}", "DELETE") == (
+        "resources:delete"
+    )
+
