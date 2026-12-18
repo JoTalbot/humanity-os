@@ -25,14 +25,19 @@ def test_sensitive_workspace_routes_keep_dedicated_capabilities():
         ("POST", "/v1/evidence-assessments"): "evidence:review",
         ("POST", "/v1/conflicts/{conflict_id}/decision"): "conflicts:resolve",
         ("POST", "/v1/agents/{agent_id}/invoke"): "agents:invoke",
-        ("POST", "/v1/workspace/export"): "workspace:manage",
-        ("POST", "/v1/knowledge/export"): "workspace:manage",
+        ("GET", "/v1/workspace/export"): "workspace:manage",
+        ("GET", "/v1/knowledge/export"): "workspace:manage",
         ("POST", "/v1/memories/{memory_id}/archive"): "resources:update",
         ("POST", "/v1/memories/{memory_id}/restore"): "resources:update",
     }
 
     for (method, path), capability in expected.items():
         assert workspace_capability_for_route(path, method) == capability
+
+    # Export privileges are attached to the actual GET endpoints only.
+    assert workspace_capability_for_route("/v1/workspace/export", "POST") == "resources:create"
+    assert workspace_capability_for_route("/v1/knowledge/export", "POST") == "resources:create"
+
 
 def test_only_memory_proposal_decisions_receive_memory_approval_capability():
     assert workspace_capability_for_route(
