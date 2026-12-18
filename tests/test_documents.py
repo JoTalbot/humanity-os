@@ -32,6 +32,36 @@ def use_in_process_parser_for_document_store_contract_tests(monkeypatch, tmp_pat
 
 
 
+
+@pytest.mark.parametrize("workspace_id,actor_id", [
+    (None, OWNER_PRINCIPAL_ID),
+    ("", OWNER_PRINCIPAL_ID),
+    (OWNER_WORKSPACE_ID, None),
+    (OWNER_WORKSPACE_ID, ""),
+])
+@pytest.mark.parametrize("binary", [False, True])
+def test_document_creation_rejects_empty_identity_before_storage(
+    tmp_path, monkeypatch, workspace_id, actor_id, binary
+):
+    store = DocumentStore(tmp_path / "invalid-document-identity.sqlite3")
+    monkeypatch.setattr(
+        store, "_connect",
+        lambda: pytest.fail("invalid document identity must be rejected before SQLite"),
+    )
+    with pytest.raises(ValueError, match="non-empty workspace scope and actor identity"):
+        if binary:
+            store.create_binary(
+                "source.pdf", b"not-parsed", "application/pdf",
+                workspace_id=workspace_id, actor_id=actor_id,
+            )
+        else:
+            store.create(
+                "source.txt", "must not persist",
+                workspace_id=workspace_id, actor_id=actor_id,
+            )
+
+
+
 def test_text_document_is_chunked_with_exact_source_offsets(tmp_path):
     database = tmp_path / "workspace.sqlite3"
     store = DocumentStore(database)
