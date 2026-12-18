@@ -54,7 +54,7 @@ class EvidenceAssessmentStore:
     ) -> EvidenceAssessment:
         if not workspace_id or not actor_id:
             raise ValueError(
-                "Evidence assessment creation requires explicit workspace and actor identity"
+                "Evidence assessment creation requires explicit workspace scope and actor identity"
             )
         with self._connect() as connection:
             registry = connection.execute(
