@@ -652,6 +652,37 @@ def test_curator_proposal_and_run_completion_roll_back_together_on_lease_loss(tm
     ]
 
 
+def test_expired_run_recovery_fails_closed_when_run_authorship_is_missing(tmp_path):
+    database = tmp_path / "missing-run-authorship.sqlite3"
+    store = _agent_store(database, worker_id="worker-owner", lease_duration_seconds=30)
+    started_at = datetime.now(UTC)
+    run_id = store.start_run(
+        "researcher", "documents.search", "d" * 64, now=started_at
+    )
+
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """DELETE FROM resource_authorship
+               WHERE resource_type = 'agent_runs' AND resource_id = ?""",
+            (run_id,),
+        )
+
+    with pytest.raises(RuntimeError, match="missing matching authorship"):
+        store.recover_expired_runs(now=started_at + timedelta(seconds=31))
+
+    # A recovery worker must not mutate a run when it cannot preserve the
+    # initiating principal's provenance in the failure event.
+    with sqlite3.connect(database) as connection:
+        run = connection.execute(
+            "SELECT status, error_code FROM agent_runs WHERE id = ?", (run_id,)
+        ).fetchone()
+        events = connection.execute(
+            "SELECT event_type FROM agent_events WHERE run_id = ?", (run_id,)
+        ).fetchall()
+    assert run == ("running", None)
+    assert events == [("tool_invocation_started",)]
+
+
 def test_expired_worker_cannot_renew_lease_or_resurrect_run(tmp_path):
     database = tmp_path / "expired-lease.sqlite3"
     started_at = datetime.now(UTC)

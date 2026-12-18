@@ -398,6 +398,27 @@ class AgentRuntimeStore:
         scope_clause = " AND workspace_id = ?" if workspace_id is not None else ""
         with self._connect() as connection:
             connection.execute("BEGIN IMMEDIATE")
+            # Recovery must not silently strand expired runs whose provenance
+            # row is missing or mismatched. Without the original actor metadata,
+            # a lifecycle event cannot be attributed safely, so abort the whole
+            # recovery transaction before changing any run state.
+            missing_authorship = connection.execute(
+                """SELECT runs.id
+                   FROM agent_runs AS runs
+                   LEFT JOIN resource_authorship AS authorship
+                     ON authorship.resource_type = 'agent_runs'
+                    AND authorship.resource_id = runs.id
+                    AND authorship.workspace_id = runs.workspace_id
+                   WHERE runs.status = 'running'
+                     AND (runs.lease_expires_at IS NULL OR runs.lease_expires_at <= ?)"""
+                + scope_clause.replace("workspace_id", "runs.workspace_id")
+                + " AND authorship.resource_id IS NULL LIMIT 1",
+                (recovered_at, workspace_id) if workspace_id is not None else (recovered_at,),
+            ).fetchone()
+            if missing_authorship is not None:
+                raise RuntimeError(
+                    "Expired agent run is missing matching authorship metadata"
+                )
             candidates = connection.execute(
                 """SELECT runs.id, runs.workspace_id,
                           authorship.actor_kind, authorship.actor_id,
