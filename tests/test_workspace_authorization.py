@@ -723,7 +723,7 @@ def test_document_reads_search_context_and_source_verification_are_workspace_sco
     assert not store.verify_source(
         local_source, workspace_id="workspace:isolated", principal_id=OWNER_PRINCIPAL_ID
     )
-    assert store.delete(isolated["id"], workspace_id=OWNER_WORKSPACE_ID) is False
+    assert store.delete(isolated["id"], workspace_id=OWNER_WORKSPACE_ID, actor_id=OWNER_PRINCIPAL_ID) is False
     assert store.get(
         isolated["id"], workspace_id="workspace:isolated", principal_id=OWNER_PRINCIPAL_ID
     ) is not None
@@ -1150,7 +1150,7 @@ def test_document_store_reads_default_to_owner_workspace_and_reject_null(
     assert store.get_source_file(
         isolated["id"], workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID
     ) is None
-    assert store.delete(isolated["id"]) is False
+    assert store.delete(isolated["id"], workspace_id=OWNER_WORKSPACE_ID, actor_id=OWNER_PRINCIPAL_ID) is False
 
     def unexpected_database_access():
         raise AssertionError("Explicit-null document reads must not open SQLite")
@@ -1177,7 +1177,7 @@ def test_document_store_reads_default_to_owner_workspace_and_reject_null(
     with pytest.raises(ValueError, match="explicit workspace scope"):
         store.search("orchid evidence", workspace_id=None, principal_id=OWNER_PRINCIPAL_ID)
     with pytest.raises(ValueError, match="explicit workspace scope"):
-        store.delete(local["id"], workspace_id=None)
+        store.delete(local["id"], workspace_id=None, actor_id=OWNER_PRINCIPAL_ID)
 
 
 def test_auth_audit_events_are_workspace_scoped_and_reject_null(
