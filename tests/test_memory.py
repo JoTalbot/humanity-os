@@ -55,19 +55,19 @@ def test_proposal_is_not_memory_until_explicit_approval(tmp_path):
     )
 
     assert proposal["status"] == "pending_review"
-    assert store.list_memories() == []
-    assert store.get_memory(proposal["id"]) is None
+    assert store.list_memories(workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID) == []
+    assert store.get_memory(proposal["id"], workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID) is None
 
-    memory = store.approve(proposal["id"])
+    memory = store.approve(proposal["id"], workspace_id=OWNER_WORKSPACE_ID, actor_id=OWNER_PRINCIPAL_ID)
     assert memory["status"] == "active"
     assert memory["proposal_id"] == proposal["id"]
-    assert store.get_proposal(proposal["id"])["approved_memory_id"] == memory["id"]
-    assert [event["event_type"] for event in store.list_events(proposal_id=proposal["id"])] == [
+    assert store.get_proposal(proposal["id"], workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID)["approved_memory_id"] == memory["id"]
+    assert [event["event_type"] for event in store.list_events(proposal_id=proposal["id"], workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID)] == [
         "proposal_created",
         "proposal_approved",
     ]
     with pytest.raises(ValueError, match="Only pending"):
-        store.approve(proposal["id"])
+        store.approve(proposal["id"], workspace_id=OWNER_WORKSPACE_ID, actor_id=OWNER_PRINCIPAL_ID)
 
 
 def test_proposal_rejection_never_creates_memory(tmp_path):
@@ -81,11 +81,11 @@ def test_proposal_rejection_never_creates_memory(tmp_path):
         workspace_id=OWNER_WORKSPACE_ID,
         actor_id=OWNER_PRINCIPAL_ID,
     )
-    rejected = store.reject(proposal["id"])
+    rejected = store.reject(proposal["id"], workspace_id=OWNER_WORKSPACE_ID, actor_id=OWNER_PRINCIPAL_ID)
     assert rejected["status"] == "rejected"
-    assert store.list_memories() == []
+    assert store.list_memories(workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID) == []
     with pytest.raises(ValueError, match="Only pending"):
-        store.approve(proposal["id"])
+        store.approve(proposal["id"], workspace_id=OWNER_WORKSPACE_ID, actor_id=OWNER_PRINCIPAL_ID)
 
 
 def test_memory_source_must_resolve_to_exact_document_chunk(tmp_path):
@@ -105,7 +105,7 @@ def test_memory_source_must_resolve_to_exact_document_chunk(tmp_path):
         workspace_id=OWNER_WORKSPACE_ID,
         actor_id=OWNER_PRINCIPAL_ID,
     )
-    approved = memory.approve(proposal["id"])
+    approved = memory.approve(proposal["id"], workspace_id=OWNER_WORKSPACE_ID, actor_id=OWNER_PRINCIPAL_ID)
     assert approved["source_document_id"] == document["id"]
     assert approved["source_chunk_id"] == chunk["id"]
 
@@ -141,19 +141,19 @@ def test_memory_archive_restore_is_explicit_and_audited(tmp_path):
         workspace_id=OWNER_WORKSPACE_ID,
         actor_id=OWNER_PRINCIPAL_ID,
     )
-    item = store.approve(proposal["id"])
-    archived = store.set_archived(item["id"], True)
+    item = store.approve(proposal["id"], workspace_id=OWNER_WORKSPACE_ID, actor_id=OWNER_PRINCIPAL_ID)
+    archived = store.set_archived(item["id"], True, workspace_id=OWNER_WORKSPACE_ID, actor_id=OWNER_PRINCIPAL_ID)
     assert archived["status"] == "archived"
-    restored = store.set_archived(item["id"], False)
+    restored = store.set_archived(item["id"], False, workspace_id=OWNER_WORKSPACE_ID, actor_id=OWNER_PRINCIPAL_ID)
     assert restored["status"] == "active"
-    events = store.list_events(memory_id=item["id"])
+    events = store.list_events(memory_id=item["id"], workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID)
     assert [event["event_type"] for event in events] == [
         "proposal_approved",
         "memory_archived",
         "memory_restored",
     ]
     with pytest.raises(ValueError, match="already active"):
-        store.set_archived(item["id"], False)
+        store.set_archived(item["id"], False, workspace_id=OWNER_WORKSPACE_ID, actor_id=OWNER_PRINCIPAL_ID)
 
 
 def test_memory_api_requires_authentication_and_separate_approval(tmp_path):
@@ -244,13 +244,13 @@ def test_memory_export_import_round_trip_and_secret_exclusion(tmp_path):
         client=("127.0.0.1", 50000),
     )
     KnowledgeStore(target).import_workspace(export_path, tmp_path / "safety.sqlite3")
-    restored = MemoryStore(target).list_memories()
+    restored = MemoryStore(target).list_memories(workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID)
     assert len(restored) == 1
     assert restored[0]["content"] == "Export this selected memory."
     assert restored[0]["status"] == "archived"
     assert [
         event["event_type"]
-        for event in MemoryStore(target).list_events(memory_id=restored[0]["id"])
+        for event in MemoryStore(target).list_events(memory_id=restored[0]["id"], workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID)
     ] == ["proposal_approved", "memory_archived"]
 
 
@@ -296,7 +296,7 @@ def test_memory_events_are_append_only(tmp_path):
         workspace_id=OWNER_WORKSPACE_ID,
         actor_id=OWNER_PRINCIPAL_ID,
     )
-    event = store.list_events(proposal_id=proposal["id"])[0]
+    event = store.list_events(proposal_id=proposal["id"], workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID)[0]
     with sqlite3.connect(database) as connection, pytest.raises(
         sqlite3.IntegrityError, match="append-only"
     ):
@@ -352,7 +352,7 @@ def test_legacy_workspace_exports_remain_importable_after_memory_schema_upgrade(
         export_path, tmp_path / f"safety-{legacy_version}.sqlite3"
     )
     assert KnowledgeStore(target).list()[0].content == "Keep this record."
-    assert MemoryStore(target).list_memories() == []
+    assert MemoryStore(target).list_memories(workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID) == []
 
 
 
@@ -456,22 +456,22 @@ def test_memory_resources_and_events_enforce_private_authorship(tmp_path):
         actor_id=bob,
         workspace_id=OWNER_WORKSPACE_ID,
     )
-    alice_memory = store.approve(alice_proposal["id"], actor_id=alice)
-    bob_memory = store.approve(bob_proposal["id"], actor_id=bob)
+    alice_memory = store.approve(alice_proposal["id"], workspace_id=OWNER_WORKSPACE_ID, actor_id=alice)
+    bob_memory = store.approve(bob_proposal["id"], workspace_id=OWNER_WORKSPACE_ID, actor_id=bob)
 
-    assert store.get_proposal(alice_proposal["id"], principal_id=alice) is not None
-    assert store.get_proposal(alice_proposal["id"], principal_id=bob) is None
-    assert store.get_memory(alice_memory["id"], principal_id=alice) is not None
-    assert store.get_memory(alice_memory["id"], principal_id=bob) is None
-    assert [item["id"] for item in store.list_proposals(principal_id=alice)] == [alice_proposal["id"]]
-    assert [item["id"] for item in store.list_memories(principal_id=bob)] == [bob_memory["id"]]
-    assert store.list_events(proposal_id=alice_proposal["id"], principal_id=bob) == []
-    assert store.list_events(memory_id=alice_memory["id"], principal_id=alice)
-    assert store.list_events(memory_id=alice_memory["id"], principal_id=bob) == []
+    assert store.get_proposal(alice_proposal["id"], workspace_id=OWNER_WORKSPACE_ID, principal_id=alice) is not None
+    assert store.get_proposal(alice_proposal["id"], workspace_id=OWNER_WORKSPACE_ID, principal_id=bob) is None
+    assert store.get_memory(alice_memory["id"], workspace_id=OWNER_WORKSPACE_ID, principal_id=alice) is not None
+    assert store.get_memory(alice_memory["id"], workspace_id=OWNER_WORKSPACE_ID, principal_id=bob) is None
+    assert [item["id"] for item in store.list_proposals(workspace_id=OWNER_WORKSPACE_ID, principal_id=alice)] == [alice_proposal["id"]]
+    assert [item["id"] for item in store.list_memories(workspace_id=OWNER_WORKSPACE_ID, principal_id=bob)] == [bob_memory["id"]]
+    assert store.list_events(proposal_id=alice_proposal["id"], workspace_id=OWNER_WORKSPACE_ID, principal_id=bob) == []
+    assert store.list_events(memory_id=alice_memory["id"], workspace_id=OWNER_WORKSPACE_ID, principal_id=alice)
+    assert store.list_events(memory_id=alice_memory["id"], workspace_id=OWNER_WORKSPACE_ID, principal_id=bob) == []
 
     with pytest.raises(LookupError, match="not found"):
-        store.approve(alice_proposal["id"], actor_id=bob)
-    assert store.set_archived(alice_memory["id"], True, actor_id=bob) is None
+        store.approve(alice_proposal["id"], workspace_id=OWNER_WORKSPACE_ID, actor_id=bob)
+    assert store.set_archived(alice_memory["id"], True, workspace_id=OWNER_WORKSPACE_ID, actor_id=bob) is None
 
 def test_memory_writes_fail_closed_without_authorship_registry(tmp_path):
     database = tmp_path / "uninitialized-memory.sqlite3"
@@ -938,3 +938,28 @@ def test_memory_api_keeps_non_owner_members_fail_closed_until_acceptance(tmp_pat
         assert connection.execute(
             "SELECT COUNT(*) FROM memory_events"
         ).fetchone()[0] == 0
+
+
+def test_memory_store_operations_require_explicit_scope_and_actor(tmp_path):
+    store = MemoryStore(tmp_path / "explicit-memory-scope.sqlite3")
+
+    with pytest.raises(TypeError):
+        store.get_proposal("proposal")
+    with pytest.raises(TypeError):
+        store.list_proposals_page()
+    with pytest.raises(TypeError):
+        store.list_proposals()
+    with pytest.raises(TypeError):
+        store.approve("proposal", workspace_id=OWNER_WORKSPACE_ID)
+    with pytest.raises(TypeError):
+        store.reject("proposal", workspace_id=OWNER_WORKSPACE_ID)
+    with pytest.raises(TypeError):
+        store.get_memory("memory")
+    with pytest.raises(TypeError):
+        store.list_memories_page()
+    with pytest.raises(TypeError):
+        store.list_memories()
+    with pytest.raises(TypeError):
+        store.set_archived("memory", True, workspace_id=OWNER_WORKSPACE_ID)
+    with pytest.raises(TypeError):
+        store.list_events(workspace_id=OWNER_WORKSPACE_ID)

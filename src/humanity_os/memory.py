@@ -12,7 +12,6 @@ from uuid import uuid4
 
 from humanity_os.schema import (
     OWNER_PRINCIPAL_ID,
-    OWNER_WORKSPACE_ID,
     record_resource_authorship,
 )
 
@@ -168,7 +167,7 @@ class MemoryStore:
         proposal_id: str | None = None,
         memory_id: str | None = None,
         occurred_at: str,
-        workspace_id: str = OWNER_WORKSPACE_ID,
+        workspace_id: str,
         actor_kind: str = "system",
         actor_id: str | None = None,
     ) -> None:
@@ -305,9 +304,9 @@ class MemoryStore:
         ).fetchone()
         return dict(row)
 
-    def get_proposal(self, proposal_id: str, *, workspace_id: str | None = OWNER_WORKSPACE_ID, principal_id: str | None = OWNER_PRINCIPAL_ID) -> dict | None:
-        if workspace_id is None:
-            raise ValueError("Memory reads require an explicit workspace scope")
+    def get_proposal(self, proposal_id: str, *, workspace_id: str, principal_id: str | None) -> dict | None:
+        if not workspace_id:
+            raise ValueError("Memory reads require a non-empty workspace scope")
         with self._connect() as connection:
             if not self._authorship_registry_ready(connection):
                 return None
@@ -334,9 +333,9 @@ class MemoryStore:
         except (ValueError, UnicodeDecodeError, binascii.Error) as exc:
             raise ValueError("Invalid pagination cursor") from exc
 
-    def list_proposals_page(self, status: str | None = None, limit: int = 30, cursor: str | None = None, *, workspace_id: str | None = OWNER_WORKSPACE_ID, principal_id: str | None = OWNER_PRINCIPAL_ID) -> dict:
-        if workspace_id is None:
-            raise ValueError("Memory reads require an explicit workspace scope")
+    def list_proposals_page(self, status: str | None = None, limit: int = 30, cursor: str | None = None, *, workspace_id: str, principal_id: str | None) -> dict:
+        if not workspace_id:
+            raise ValueError("Memory reads require a non-empty workspace scope")
         if not 1 <= limit <= 100:
             raise ValueError("Proposal limit must be between 1 and 100")
         with self._connect() as connection:
@@ -364,16 +363,18 @@ class MemoryStore:
 
     def list_proposals(
         self, status: str | None = None, limit: int = 50, *,
-        workspace_id: str | None = OWNER_WORKSPACE_ID,
-        principal_id: str | None = OWNER_PRINCIPAL_ID,
+        workspace_id: str,
+        principal_id: str | None,
     ) -> list[dict]:
         return self.list_proposals_page(status=status, limit=limit, workspace_id=workspace_id, principal_id=principal_id)["items"]
 
     def approve(
         self, proposal_id: str, *,
-        workspace_id: str = OWNER_WORKSPACE_ID,
-        actor_id: str | None = OWNER_PRINCIPAL_ID,
+        workspace_id: str,
+        actor_id: str,
     ) -> dict:
+        if not workspace_id or not actor_id or not actor_id.strip():
+            raise ValueError("Memory approval requires explicit workspace and actor identity")
         if self.get_proposal(proposal_id, workspace_id=workspace_id, principal_id=actor_id) is None:
             raise LookupError("Memory proposal was not found")
         approved_at = datetime.now(UTC).isoformat()
@@ -435,9 +436,11 @@ class MemoryStore:
 
     def reject(
         self, proposal_id: str, *,
-        workspace_id: str = OWNER_WORKSPACE_ID,
-        actor_id: str | None = OWNER_PRINCIPAL_ID,
+        workspace_id: str,
+        actor_id: str,
     ) -> dict:
+        if not workspace_id or not actor_id or not actor_id.strip():
+            raise ValueError("Memory rejection requires explicit workspace and actor identity")
         if self.get_proposal(proposal_id, workspace_id=workspace_id, principal_id=actor_id) is None:
             raise LookupError("Memory proposal was not found")
         rejected_at = datetime.now(UTC).isoformat()
@@ -469,9 +472,9 @@ class MemoryStore:
             )
         return self.get_proposal(proposal_id, workspace_id=workspace_id, principal_id=actor_id)
 
-    def get_memory(self, memory_id: str, *, workspace_id: str | None = OWNER_WORKSPACE_ID, principal_id: str | None = OWNER_PRINCIPAL_ID) -> dict | None:
-        if workspace_id is None:
-            raise ValueError("Memory reads require an explicit workspace scope")
+    def get_memory(self, memory_id: str, *, workspace_id: str, principal_id: str | None) -> dict | None:
+        if not workspace_id:
+            raise ValueError("Memory reads require a non-empty workspace scope")
         with self._connect() as connection:
             if not self._authorship_registry_ready(connection):
                 return None
@@ -479,9 +482,9 @@ class MemoryStore:
             visible = self._visible_rows(connection, "memory_items", rows, principal_id)
         return dict(visible[0]) if visible else None
 
-    def list_memories_page(self, status: str | None = None, limit: int = 30, cursor: str | None = None, *, workspace_id: str | None = OWNER_WORKSPACE_ID, principal_id: str | None = OWNER_PRINCIPAL_ID) -> dict:
-        if workspace_id is None:
-            raise ValueError("Memory reads require an explicit workspace scope")
+    def list_memories_page(self, status: str | None = None, limit: int = 30, cursor: str | None = None, *, workspace_id: str, principal_id: str | None) -> dict:
+        if not workspace_id:
+            raise ValueError("Memory reads require a non-empty workspace scope")
         if not 1 <= limit <= 100:
             raise ValueError("Memory limit must be between 1 and 100")
         sql = "SELECT * FROM memory_items WHERE workspace_id = ?"
@@ -504,16 +507,18 @@ class MemoryStore:
 
     def list_memories(
         self, status: str | None = None, limit: int = 50, *,
-        workspace_id: str | None = OWNER_WORKSPACE_ID,
-        principal_id: str | None = OWNER_PRINCIPAL_ID,
+        workspace_id: str,
+        principal_id: str | None,
     ) -> list[dict]:
         return self.list_memories_page(status=status, limit=limit, workspace_id=workspace_id, principal_id=principal_id)["items"]
 
     def set_archived(
         self, memory_id: str, archived: bool, *,
-        workspace_id: str = OWNER_WORKSPACE_ID,
-        actor_id: str = OWNER_PRINCIPAL_ID,
+        workspace_id: str,
+        actor_id: str,
     ) -> dict | None:
+        if not workspace_id or not actor_id or not actor_id.strip():
+            raise ValueError("Memory archive lifecycle requires explicit workspace and actor identity")
         if self.get_memory(memory_id, workspace_id=workspace_id, principal_id=actor_id) is None:
             return None
         occurred_at = datetime.now(UTC).isoformat()
@@ -546,9 +551,9 @@ class MemoryStore:
             )
         return self.get_memory(memory_id, workspace_id=workspace_id, principal_id=actor_id)
 
-    def list_events(self, proposal_id: str | None = None, memory_id: str | None = None, *, workspace_id: str | None = OWNER_WORKSPACE_ID, principal_id: str | None = OWNER_PRINCIPAL_ID) -> list[dict]:
-        if workspace_id is None:
-            raise ValueError("Memory event reads require an explicit workspace scope")
+    def list_events(self, proposal_id: str | None = None, memory_id: str | None = None, *, workspace_id: str, principal_id: str | None) -> list[dict]:
+        if not workspace_id:
+            raise ValueError("Memory event reads require a non-empty workspace scope")
         if proposal_id is not None and memory_id is not None:
             raise ValueError("Filter by proposal or memory, not both")
         clauses = ["workspace_id = ?"]
