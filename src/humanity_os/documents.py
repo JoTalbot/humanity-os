@@ -780,8 +780,8 @@ class DocumentStore:
         self,
         limit: int = 50,
         *,
-        workspace_id: str | None = OWNER_WORKSPACE_ID,
-        principal_id: str | None = OWNER_PRINCIPAL_ID,
+        workspace_id: str,
+        principal_id: str | None,
     ) -> list[dict]:
         if workspace_id is None:
             raise ValueError("Document reads require an explicit workspace scope")
