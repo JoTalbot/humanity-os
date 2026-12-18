@@ -846,7 +846,7 @@ def test_document_read_apis_hide_personal_private_documents_and_sources(tmp_path
     )
     client = TestClient(app, client=("127.0.0.1", 50000))
 
-    assert app.state.document_store.list(principal_id=author_id)[0]["id"] == private_document["id"]
+    assert app.state.document_store.list(workspace_id=OWNER_WORKSPACE_ID, principal_id=author_id)[0]["id"] == private_document["id"]
     assert app.state.document_store.get(
         private_document["id"], workspace_id=OWNER_WORKSPACE_ID, principal_id=author_id
     ) is not None
@@ -854,7 +854,7 @@ def test_document_read_apis_hide_personal_private_documents_and_sources(tmp_path
         private_document["id"], workspace_id=OWNER_WORKSPACE_ID, principal_id=author_id
     ) is not None
 
-    assert app.state.document_store.list(principal_id=OWNER_PRINCIPAL_ID) == []
+    assert app.state.document_store.list(workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID) == []
     assert app.state.document_store.get(
         private_document["id"], workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID
     ) is None
