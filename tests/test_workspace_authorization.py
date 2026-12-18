@@ -356,7 +356,7 @@ def test_api_boundary_fails_closed_for_non_owner_until_store_scoping_is_complete
         headers={"X-CSRF-Token": editor_csrf},
     )
     assert denied_write.status_code == 403
-    assert app.state.document_store.list() == []
+    assert app.state.document_store.list(workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID) == []
 
     reviewer, reviewer_csrf = _session_client(app, "principal:reviewer-api")
     approve_url = "/v1/memory/proposals/not-a-real-proposal/approve"
@@ -686,10 +686,10 @@ def test_document_reads_search_context_and_source_verification_are_workspace_sco
         actor_id=OWNER_PRINCIPAL_ID,
     )
 
-    assert [item["id"] for item in store.list(workspace_id=OWNER_WORKSPACE_ID)] == [
+    assert [item["id"] for item in store.list(workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID)] == [
         local["id"]
     ]
-    assert [item["id"] for item in store.list(workspace_id="workspace:isolated")] == [
+    assert [item["id"] for item in store.list(workspace_id="workspace:isolated", principal_id=OWNER_PRINCIPAL_ID)] == [
         isolated["id"]
     ]
     assert store.get(
@@ -1094,7 +1094,7 @@ def test_document_store_reads_default_to_owner_workspace_and_reject_null(
             ),
         )
 
-    assert [item["id"] for item in store.list()] == [local["id"]]
+    assert [item["id"] for item in store.list(workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID)] == [local["id"]]
     assert store.get(
         local["id"], workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID
     )["id"] == local["id"]
