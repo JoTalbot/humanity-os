@@ -121,11 +121,13 @@ class MemoryStore:
                 occurred_at, json.dumps(details, ensure_ascii=False, sort_keys=True), workspace_id,
             ),
         )
-        record_resource_authorship(
+        recorded = record_resource_authorship(
             connection, resource_type="memory_events", resource_id=event_id,
             workspace_id=workspace_id, actor_kind=actor_kind, actor_id=actor_id,
             created_at=occurred_at,
         )
+        if not recorded:
+            raise RuntimeError("Memory event authorship registry is required for writes")
 
     def create_proposal(
         self,
@@ -216,11 +218,13 @@ class MemoryStore:
                 source_chunk_id, created_at, workspace_id,
             ),
         )
-        record_resource_authorship(
+        recorded = record_resource_authorship(
             connection, resource_type="memory_proposals", resource_id=proposal_id,
             workspace_id=workspace_id, actor_kind=actor_kind, actor_id=actor_id,
             created_at=created_at,
         )
+        if not recorded:
+            raise RuntimeError("Memory proposal authorship registry is required for writes")
         self._event(
             connection,
             event_type="proposal_created",
@@ -335,13 +339,15 @@ class MemoryStore:
                    reviewed_at = ?, approved_memory_id = ? WHERE id = ?""",
                 (approved_at, memory_id, proposal_id),
             )
-            record_resource_authorship(
+            recorded = record_resource_authorship(
                 connection, resource_type="memory_items", resource_id=memory_id,
                 workspace_id=workspace_id,
                 actor_kind="human" if actor_id is not None else "system",
                 actor_id=actor_id,
                 created_at=approved_at,
             )
+            if not recorded:
+                raise RuntimeError("Memory item authorship registry is required for writes")
             self._event(
                 connection,
                 event_type="proposal_approved",
