@@ -246,7 +246,12 @@ class AuthStore:
                 (OWNER_PRINCIPAL_ID, password_hash, now, now),
             )
             connection.execute("DELETE FROM auth_sessions")
-        self.record_audit_event("owner_password_changed", workspace_id=OWNER_WORKSPACE_ID, actor_id=OWNER_PRINCIPAL_ID, actor_kind="human")
+        self.record_audit_event(
+            "owner_password_changed",
+            workspace_id=OWNER_WORKSPACE_ID,
+            actor_id=OWNER_PRINCIPAL_ID,
+            actor_kind="human",
+        )
 
     def verify_owner_password(self, password: str) -> bool:
         with self._connect() as connection:
