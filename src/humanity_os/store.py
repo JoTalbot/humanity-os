@@ -1030,6 +1030,10 @@ class KnowledgeStore:
                         "Workspace export contains personal-private resources "
                         "authored by another principal"
                     )
+            else:
+                raise PermissionError(
+                    "Workspace export requires the resource authorship registry"
+                )
             for table, columns in table_columns.items():
                 if table not in available:
                     exported[table] = []
