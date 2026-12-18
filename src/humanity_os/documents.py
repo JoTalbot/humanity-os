@@ -24,6 +24,12 @@ CHUNK_OVERLAP = 150
 ALLOWED_SUFFIXES = {".txt", ".md", ".markdown"}
 
 
+def _record_required_resource_authorship(connection: sqlite3.Connection, **kwargs) -> None:
+    """Abort the surrounding write transaction if provenance cannot be recorded."""
+    if not record_resource_authorship(connection, **kwargs):
+        raise RuntimeError("Document resource authorship registry is required for writes")
+
+
 class DocumentStore:
     """Persist bounded local documents and deterministic, attributable chunks."""
 
@@ -180,7 +186,7 @@ class DocumentStore:
                         for item in chunks
                     ],
                 )
-                record_resource_authorship(
+                _record_required_resource_authorship(
                     connection, resource_type="documents", resource_id=document_id,
                     workspace_id=workspace_id,
                     actor_kind="human" if actor_id is not None else "system",
@@ -188,7 +194,7 @@ class DocumentStore:
                     created_at=created_at,
                 )
                 for item in chunks:
-                    record_resource_authorship(
+                    _record_required_resource_authorship(
                         connection, resource_type="document_chunks",
                         resource_id=item["id"], workspace_id=workspace_id,
                         actor_kind="human" if actor_id is not None else "system",
@@ -258,7 +264,7 @@ class DocumentStore:
                      base64.b64encode(data).decode("ascii"),
                      json.dumps(parsed.source_locators or [], ensure_ascii=False), workspace_id),
                 )
-                record_resource_authorship(
+                _record_required_resource_authorship(
                     connection, resource_type="documents", resource_id=document_id,
                     workspace_id=workspace_id,
                     actor_kind="human" if actor_id is not None else "system",
@@ -266,13 +272,13 @@ class DocumentStore:
                     created_at=created_at,
                 )
                 for chunk in chunks:
-                    record_resource_authorship(
+                    _record_required_resource_authorship(
                         connection, resource_type="document_chunks",
                         resource_id=chunk[0], workspace_id=workspace_id,
                         actor_kind="human" if actor_id is not None else "system",
                         actor_id=actor_id, created_at=created_at,
                     )
-                record_resource_authorship(
+                _record_required_resource_authorship(
                     connection, resource_type="document_sources",
                     resource_id=document_id, workspace_id=workspace_id,
                     actor_kind="human" if actor_id is not None else "system",
@@ -509,7 +515,7 @@ class DocumentStore:
                             exists["workspace_id"],
                         ),
                     )
-                    record_resource_authorship(
+                    _record_required_resource_authorship(
                         connection,
                         resource_type="memory_events",
                         resource_id=event_id,
