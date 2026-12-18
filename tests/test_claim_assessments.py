@@ -423,3 +423,61 @@ def test_claim_assessment_reads_hide_missing_claim_authorship(tmp_path):
 
     assert store.list_for_claim(claim["id"]) == []
     assert store.latest_for_claims([claim["id"]]) == []
+
+
+def test_claim_assessments_inherit_personal_private_knowledge_authorship(tmp_path):
+    from datetime import UTC, datetime
+
+    from humanity_os.claim_assessments import ClaimAssessmentStore
+    from humanity_os.models import ClaimAssessment
+
+    database = tmp_path / "private-knowledge-claim-assessments.sqlite3"
+    client = TestClient(create_app(str(database)))
+    claim = _claim(client)
+    assessment = ClaimAssessment(
+        id="assessment-private-knowledge",
+        claim_id=claim["id"],
+        assessed_at=datetime.now(UTC),
+        classification="hypothesis",
+        rationale="Must inherit private authorship even if legacy visibility says shared.",
+    )
+
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            "UPDATE knowledge SET visibility = 'shared' WHERE id = ?",
+            (claim["knowledge_id"],),
+        )
+        connection.execute(
+            """UPDATE resource_authorship
+               SET visibility = 'personal_private', actor_kind = 'human', actor_id = ?
+               WHERE resource_type = 'knowledge' AND resource_id = ?""",
+            (OWNER_PRINCIPAL_ID, claim["knowledge_id"]),
+        )
+        connection.execute(
+            """UPDATE resource_authorship SET visibility = 'workspace'
+               WHERE resource_type = 'claims' AND resource_id = ?""",
+            (claim["id"],),
+        )
+        connection.execute(
+            """INSERT INTO principals(id, kind, display_name, status, created_at)
+               VALUES ('principal:knowledge-assessment-outsider', 'human',
+                       'Knowledge assessment outsider', 'active', 'now')"""
+        )
+        connection.execute(
+            """INSERT INTO workspace_memberships(
+                   id, workspace_id, principal_id, role, status, created_at
+               ) VALUES (
+                   'membership:knowledge-assessment-outsider', ?,
+                   'principal:knowledge-assessment-outsider', 'admin', 'active', 'now'
+               )""",
+            (OWNER_WORKSPACE_ID,),
+        )
+
+    store = ClaimAssessmentStore(database)
+    store.create(assessment, actor_id=OWNER_PRINCIPAL_ID)
+    outsider = "principal:knowledge-assessment-outsider"
+    assert store.list_for_claim(claim["id"], principal_id=outsider) == []
+    assert store.latest_for_claims([claim["id"]], principal_id=outsider) == []
+    assert [item.id for item in store.list_for_claim(
+        claim["id"], principal_id=OWNER_PRINCIPAL_ID
+    )] == [assessment.id]
