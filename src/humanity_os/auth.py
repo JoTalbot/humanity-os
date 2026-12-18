@@ -122,9 +122,9 @@ class AuthStore:
         with self._connect() as connection:
             occurred_at = datetime.now(UTC).isoformat()
             cursor = connection.execute(
-                "INSERT INTO auth_audit_events(",
-                "occurred_at, event_type, subject, workspace_id",
-                " ) VALUES (?, ?, ?, ?)",
+                "INSERT INTO auth_audit_events("
+                "occurred_at, event_type, subject, workspace_id"
+                ") VALUES (?, ?, ?, ?)",
                 (occurred_at, event_type, subject, workspace_id),
             )
             registry = connection.execute(
