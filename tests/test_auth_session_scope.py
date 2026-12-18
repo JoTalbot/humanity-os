@@ -2,7 +2,7 @@
 import pytest
 
 from humanity_os.app import create_app
-from humanity_os.schema import OWNER_PRINCIPAL_ID
+from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID
 
 
 def test_revoke_other_sessions_requires_explicit_principal_before_mutation(tmp_path):
@@ -12,11 +12,21 @@ def test_revoke_other_sessions_requires_explicit_principal_before_mutation(tmp_p
     other_token, _ = store.create_session(principal_id=OWNER_PRINCIPAL_ID)
 
     with pytest.raises(TypeError):
-        store.revoke_other_sessions(current_token)
+        store.revoke_other_sessions(
+            current_token, workspace_id=OWNER_WORKSPACE_ID
+        )
+    with pytest.raises(ValueError, match="explicit workspace"):
+        store.revoke_other_sessions(
+            current_token, workspace_id=None, principal_id=OWNER_PRINCIPAL_ID
+        )
     with pytest.raises(ValueError, match="explicit principal"):
-        store.revoke_other_sessions(current_token, principal_id=None)
+        store.revoke_other_sessions(
+            current_token, workspace_id=OWNER_WORKSPACE_ID, principal_id=None
+        )
     with pytest.raises(ValueError, match="explicit principal"):
-        store.revoke_other_sessions(current_token, principal_id="")
+        store.revoke_other_sessions(
+            current_token, workspace_id=OWNER_WORKSPACE_ID, principal_id=""
+        )
 
     assert store.validate_session(current_token)
     assert store.validate_session(other_token)
@@ -29,7 +39,8 @@ def test_revoke_other_sessions_is_limited_to_explicit_principal(tmp_path):
     other_token, _ = store.create_session(principal_id=OWNER_PRINCIPAL_ID)
 
     revoked = store.revoke_other_sessions(
-        current_token, principal_id=OWNER_PRINCIPAL_ID
+        current_token, workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=OWNER_PRINCIPAL_ID
     )
 
     assert revoked == 1
@@ -44,10 +55,18 @@ def test_list_sessions_requires_explicit_non_empty_principal(tmp_path):
 
     with pytest.raises(TypeError):
         store.list_sessions(current_token)
+    with pytest.raises(ValueError, match="explicit workspace"):
+        store.list_sessions(
+            current_token, workspace_id=None, principal_id=OWNER_PRINCIPAL_ID
+        )
     with pytest.raises(ValueError, match="explicit principal"):
-        store.list_sessions(current_token, principal_id=None)
+        store.list_sessions(
+            current_token, workspace_id=OWNER_WORKSPACE_ID, principal_id=None
+        )
     with pytest.raises(ValueError, match="explicit principal"):
-        store.list_sessions(current_token, principal_id="")
+        store.list_sessions(
+            current_token, workspace_id=OWNER_WORKSPACE_ID, principal_id=""
+        )
 
 
 def test_list_sessions_returns_only_the_explicit_principals_sessions(tmp_path):
@@ -64,10 +83,12 @@ def test_list_sessions_returns_only_the_explicit_principals_sessions(tmp_path):
     other_token, _ = store.create_session(principal_id=other_principal)
 
     owner_sessions = store.list_sessions(
-        owner_token, principal_id=OWNER_PRINCIPAL_ID
+        owner_token, workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=OWNER_PRINCIPAL_ID
     )
     other_sessions = store.list_sessions(
-        other_token, principal_id=other_principal
+        other_token, workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=other_principal
     )
 
     assert len(owner_sessions) == 1
