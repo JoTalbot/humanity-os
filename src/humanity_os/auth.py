@@ -156,11 +156,12 @@ class AuthStore:
 
     def list_audit_events(
         self, limit: int = 50, before_id: int | None = None,
-        *, workspace_id: str | None = OWNER_WORKSPACE_ID,
-        principal_id: str | None = OWNER_PRINCIPAL_ID,
+        *, workspace_id: str | None, principal_id: str | None,
     ) -> list[dict]:
         if workspace_id is None:
             raise ValueError("Audit event reads require an explicit workspace scope")
+        if not principal_id:
+            raise ValueError("Audit event reads require an explicit principal identity")
         if not 1 <= limit <= 100:
             raise ValueError("Audit event limit must be between 1 and 100")
         with self._connect() as connection:
