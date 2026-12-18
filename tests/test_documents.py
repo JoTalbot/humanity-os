@@ -99,7 +99,7 @@ def test_document_input_is_allowlisted_bounded_and_deduplicated(tmp_path):
 def test_source_aware_search_returns_document_and_chunk_references(tmp_path):
     store = DocumentStore(tmp_path / "workspace.sqlite3")
     document = store.create("research.txt", "Quantum systems preserve source provenance.", workspace_id=OWNER_WORKSPACE_ID, actor_id=OWNER_PRINCIPAL_ID)
-    results = store.search("quantum provenance")
+    results = store.search("quantum provenance", workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID)
 
     assert len(results) == 1
     assert results[0]["document_id"] == document["id"]
@@ -111,7 +111,7 @@ def test_source_aware_search_returns_document_and_chunk_references(tmp_path):
 def test_source_aware_search_casefolds_ukrainian_text(tmp_path):
     store = DocumentStore(tmp_path / "workspace.sqlite3")
     document = store.create("ukraine.txt", "КИЇВ зберігає джерела знань.", workspace_id=OWNER_WORKSPACE_ID, actor_id=OWNER_PRINCIPAL_ID)
-    results = store.search("київ джерела")
+    results = store.search("київ джерела", workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID)
     assert len(results) == 1
     assert results[0]["document_id"] == document["id"]
 
@@ -120,7 +120,7 @@ def test_context_packet_is_bounded_and_preserves_exact_citations(tmp_path):
     store = DocumentStore(tmp_path / "workspace.sqlite3")
     content = "Context evidence. " * 120
     document = store.create("context.txt", content, workspace_id=OWNER_WORKSPACE_ID, actor_id=OWNER_PRINCIPAL_ID)
-    packet = store.prepare_context("context evidence", passage_limit=1, max_context_chars=512)
+    packet = store.prepare_context("context evidence", passage_limit=1, max_context_chars=512, workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID)
 
     assert len(packet["context"]) <= 512
     assert packet["processing"] == {
@@ -139,7 +139,7 @@ def test_context_packet_is_bounded_and_preserves_exact_citations(tmp_path):
 def test_context_packet_supports_unicode_and_empty_results(tmp_path):
     store = DocumentStore(tmp_path / "workspace.sqlite3")
     store.create("ukrainian.md", "Кропивницький — локальне джерело знань.", workspace_id=OWNER_WORKSPACE_ID, actor_id=OWNER_PRINCIPAL_ID)
-    packet = store.prepare_context("кропивницький знань")
+    packet = store.prepare_context("кропивницький знань", workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID)
     assert len(packet["passages"]) == 1
     assert "Кропивницький" in packet["context"]
     assert packet["passages"][0]["end_offset"] > packet["passages"][0]["start_offset"]
