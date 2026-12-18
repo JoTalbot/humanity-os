@@ -5,8 +5,8 @@ import pytest
 from fastapi.testclient import TestClient as _TestClient
 
 from humanity_os.app import create_app as _create_app
-from humanity_os.store import KnowledgeStore
 from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID
+from humanity_os.store import KnowledgeStore
 
 
 # Existing API behavior tests explicitly opt into the isolated, loopback-only
