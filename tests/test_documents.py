@@ -455,7 +455,7 @@ def test_binary_duplicate_failure_is_atomic(tmp_path):
     store.create_binary("first.docx", binary, media_type, workspace_id=OWNER_WORKSPACE_ID, actor_id=OWNER_PRINCIPAL_ID)
     with pytest.raises(ValueError, match="identical content"):
         store.create_binary("second.docx", binary, media_type, workspace_id=OWNER_WORKSPACE_ID, actor_id=OWNER_PRINCIPAL_ID)
-    assert len(store.list()) == 1
+    assert len(store.list(workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID)) == 1
     with store._connect() as connection:
         assert connection.execute("SELECT COUNT(*) FROM document_sources").fetchone()[0] == 1
         assert connection.execute("SELECT COUNT(*) FROM document_chunks").fetchone()[0] > 0
