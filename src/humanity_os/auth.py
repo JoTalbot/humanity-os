@@ -357,7 +357,13 @@ class AuthStore:
             connection.execute(
                 "DELETE FROM auth_sessions WHERE expires_at <= ?", (now.isoformat(),)
             )
-        self.record_audit_event("session_created", principal_id, workspace_id=OWNER_WORKSPACE_ID, actor_id=principal_id, actor_kind="human")
+        self.record_audit_event(
+            "session_created",
+            principal_id,
+            workspace_id=OWNER_WORKSPACE_ID,
+            actor_id=principal_id,
+            actor_kind="human",
+        )
         return token, csrf
 
     def resolve_session_principal(self, token: str) -> str | None:
@@ -514,7 +520,12 @@ class AuthStore:
                 (OWNER_PRINCIPAL_ID, new_hash, now, now),
             )
             connection.execute("DELETE FROM auth_sessions")
-        self.record_audit_event("owner_password_changed")
+        self.record_audit_event(
+            "owner_password_changed",
+            workspace_id=OWNER_WORKSPACE_ID,
+            actor_id=OWNER_PRINCIPAL_ID,
+            actor_kind="human",
+        )
 
     def revoke_session(self, token: str) -> None:
         with self._connect() as connection:
@@ -522,4 +533,10 @@ class AuthStore:
                 "DELETE FROM auth_sessions WHERE token_hash = ?", (self._digest(token),)
             )
         if cursor.rowcount:
-            self.record_audit_event("session_revoked", "owner", workspace_id=OWNER_WORKSPACE_ID, actor_id=OWNER_PRINCIPAL_ID, actor_kind="human")
+            self.record_audit_event(
+                "session_revoked",
+                "owner",
+                workspace_id=OWNER_WORKSPACE_ID,
+                actor_id=OWNER_PRINCIPAL_ID,
+                actor_kind="human",
+            )
