@@ -109,7 +109,8 @@ class AuthStore:
         subject: str | None = None,
         *,
         workspace_id: str | None = OWNER_WORKSPACE_ID,
-        actor_id: str = OWNER_PRINCIPAL_ID,
+        actor_id: str | None = OWNER_PRINCIPAL_ID,
+        actor_kind: str = "human",
     ) -> None:
         if workspace_id is None:
             raise ValueError("Audit events require an explicit workspace scope")
@@ -117,8 +118,12 @@ class AuthStore:
             raise ValueError("Audit event type must contain 1 to 64 characters")
         if subject is not None and len(subject) > 128:
             raise ValueError("Audit subject must not exceed 128 characters")
-        if not actor_id:
-            raise ValueError("Audit events require an explicit actor")
+        if actor_kind not in {"human", "service", "system"}:
+            raise ValueError("Unsupported audit event actor kind")
+        if actor_kind == "system" and actor_id is not None:
+            raise ValueError("System audit events cannot carry an actor ID")
+        if actor_kind != "system" and not actor_id:
+            raise ValueError("Human and service audit events require an actor ID")
         with self._connect() as connection:
             occurred_at = datetime.now(UTC).isoformat()
             cursor = connection.execute(
@@ -127,21 +132,17 @@ class AuthStore:
                 ") VALUES (?, ?, ?, ?)",
                 (occurred_at, event_type, subject, workspace_id),
             )
-            registry = connection.execute(
-                "SELECT 1 FROM sqlite_master WHERE type = 'table' "
-                "AND name = 'resource_authorship'"
-            ).fetchone()
-            if registry is not None and not record_resource_authorship(
+            if not record_resource_authorship(
                 connection,
                 resource_type="auth_audit_events",
                 resource_id=str(cursor.lastrowid),
                 workspace_id=workspace_id,
-                actor_kind="human",
+                actor_kind=actor_kind,
                 actor_id=actor_id,
                 visibility="personal_private",
                 created_at=occurred_at,
             ):
-                raise RuntimeError("Audit event authorship registry is unavailable")
+                raise RuntimeError("Audit event authorship registry is required for writes")
 
     def list_audit_events(
         self, limit: int = 50, before_id: int | None = None,
