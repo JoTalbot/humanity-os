@@ -1536,7 +1536,11 @@ def test_agent_event_route_does_not_resolve_foreign_workspace_run_id(tmp_path):
 
     # A known run ID must not let the owner-default workspace query retrieve
     # events whose parent run belongs to a different workspace.
-    owner_scope = client.get("/v1/agents/events", params={"run_id": run_id})
+    owner_scope = client.get(
+        "/v1/agents/events",
+        params={"run_id": run_id},
+        headers={"X-Humanity-Workspace": OWNER_WORKSPACE_ID},
+    )
     assert owner_scope.status_code == 200
     assert owner_scope.json() == {"items": []}
 
