@@ -857,6 +857,12 @@ def test_original_binary_source_is_private_to_its_recorded_author(tmp_path, monk
     create_app(str(database))
     binary = b"%PDF-1.7 private author fixture"
     author_id = "principal:private-binary-author"
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO principals(id, kind, display_name, status, created_at)
+               VALUES (?, 'human', 'Private binary author', 'active', 'now')""",
+            (author_id,),
+        )
     extracted_text = f"Private binary source {tmp_path.name}."
 
     def fake_parser(filename, data, *, ocr_enabled=False):
