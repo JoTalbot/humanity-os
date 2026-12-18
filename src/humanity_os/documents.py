@@ -314,8 +314,8 @@ class DocumentStore:
         self,
         document_id: str,
         *,
-        workspace_id: str | None = OWNER_WORKSPACE_ID,
-        principal_id: str | None = OWNER_PRINCIPAL_ID,
+        workspace_id: str,
+        principal_id: str | None,
     ) -> dict | None:
         if workspace_id is None:
             raise ValueError("Document reads require an explicit workspace scope")
