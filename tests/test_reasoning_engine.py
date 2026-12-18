@@ -594,7 +594,7 @@ def test_reasoning_traverses_old_root_edges_outside_global_latest_100(tmp_path):
         relation="supports",
         rationale="The older root edge must remain discoverable.",
         actor="owner",
-    ))
+    ), workspace_id=OWNER_WORKSPACE_ID, actor_id=OWNER_PRINCIPAL_ID)
 
     previous = None
     for index in range(101):
@@ -603,7 +603,7 @@ def test_reasoning_traverses_old_root_edges_outside_global_latest_100(tmp_path):
             statement=f"Newer unrelated claim {index}",
             actor="owner",
         )
-        graph.create_claim(claim)
+        graph.create_claim(claim, workspace_id=OWNER_WORKSPACE_ID, actor_id=OWNER_PRINCIPAL_ID)
         if previous is not None:
             graph.create_relation(ClaimRelation(
                 source_claim_id=previous.id,
@@ -611,7 +611,7 @@ def test_reasoning_traverses_old_root_edges_outside_global_latest_100(tmp_path):
                 relation="supports",
                 rationale="Populate newer unrelated graph edges.",
                 actor="owner",
-            ))
+            ), workspace_id=OWNER_WORKSPACE_ID, actor_id=OWNER_PRINCIPAL_ID)
         previous = claim
 
     result = client.post("/v1/reasoning/runs", json={
@@ -639,8 +639,8 @@ def test_concurrent_dependency_insertions_cannot_create_a_cycle(tmp_path):
     second = ClaimNode(
         knowledge_id=record["id"], statement="Second dependency node", actor="owner"
     )
-    graph.create_claim(first)
-    graph.create_claim(second)
+    graph.create_claim(first, workspace_id=OWNER_WORKSPACE_ID, actor_id=OWNER_PRINCIPAL_ID)
+    graph.create_claim(second, workspace_id=OWNER_WORKSPACE_ID, actor_id=OWNER_PRINCIPAL_ID)
     barrier = Barrier(2)
 
     def insert(source_id, target_id):
@@ -652,7 +652,7 @@ def test_concurrent_dependency_insertions_cannot_create_a_cycle(tmp_path):
                 relation="depends_on",
                 rationale="Concurrent cycle regression fixture.",
                 actor="owner",
-            ))
+            ), workspace_id=OWNER_WORKSPACE_ID, actor_id=OWNER_PRINCIPAL_ID)
             return "created"
         except ValueError as error:
             return str(error)
@@ -665,7 +665,7 @@ def test_concurrent_dependency_insertions_cannot_create_a_cycle(tmp_path):
 
     assert results.count("created") == 1
     assert results.count("Claim dependency relations cannot contain cycles") == 1
-    edges = graph.list_relations(limit=100)
+    edges = graph.list_relations(limit=100, workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID)
     assert len([edge for edge in edges if edge.relation == "depends_on"]) == 1
 
 
