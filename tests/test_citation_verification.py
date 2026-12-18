@@ -245,14 +245,14 @@ def test_citation_verification_enforces_private_document_authorship(tmp_path):
     )
 
     assert documents.verify_source(
-        source.model_dump(mode="python"), principal_id=author_id
+        source.model_dump(mode="python"), workspace_id=OWNER_WORKSPACE_ID, principal_id=author_id
     )
     assert not documents.verify_source(
-        source.model_dump(mode="python"), principal_id=OWNER_PRINCIPAL_ID
+        source.model_dump(mode="python"), workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID
     )
     # Workspace administration does not override personal-private authorship.
     assert not documents.verify_source(
-        source.model_dump(mode="python"), principal_id=admin_id
+        source.model_dump(mode="python"), workspace_id=OWNER_WORKSPACE_ID, principal_id=admin_id
     )
     assert CitationValidator(documents).validate(
         request, principal_id=author_id
@@ -294,15 +294,15 @@ def test_source_chunk_refetch_enforces_private_document_and_chunk_authorship(tmp
     chunk_id = document["chunks"][0]["id"]
 
     assert documents.get_source_chunk(
-        document["id"], chunk_id, principal_id=author_id
+        document["id"], chunk_id, workspace_id=OWNER_WORKSPACE_ID, principal_id=author_id
     ) is not None
     assert documents.get_source_chunk(
-        document["id"], chunk_id, principal_id=OWNER_PRINCIPAL_ID
+        document["id"], chunk_id, workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID
     ) is None
     # An active workspace Admin is not the recorded author and gains no implicit access.
     assert documents.get_source_chunk(
-        document["id"], chunk_id, principal_id=admin_id
+        document["id"], chunk_id, workspace_id=OWNER_WORKSPACE_ID, principal_id=admin_id
     ) is None
     assert documents.get_source_chunk(
-        document["id"], chunk_id, principal_id=None
+        document["id"], chunk_id, workspace_id=OWNER_WORKSPACE_ID, principal_id=None
     ) is None
