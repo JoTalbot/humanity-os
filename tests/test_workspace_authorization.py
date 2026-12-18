@@ -1,6 +1,6 @@
 import base64
-import inspect
 import hashlib
+import inspect
 import sqlite3
 
 import pytest
@@ -343,7 +343,7 @@ def test_registered_api_routes_do_not_fallback_to_owner_identity():
     app = create_app(":memory:")
     for route in app.routes:
         path = getattr(route, "path", "")
-        if not (path.startswith("/v1/") or path.startswith("/auth/")):
+        if not path.startswith(("/v1/", "/auth/")):
             continue
         source = inspect.getsource(route.endpoint)
         assert "request.state.workspace_id or OWNER_WORKSPACE_ID" not in source, path
