@@ -202,8 +202,8 @@ class MemoryStore:
         source_chunk_id: str | None = None,
         actor: str = "owner",
         connection: sqlite3.Connection | None = None,
-        workspace_id: str | None = OWNER_WORKSPACE_ID,
-        actor_id: str | None = OWNER_PRINCIPAL_ID,
+        workspace_id: str,
+        actor_id: str | None,
         actor_kind: str = "human",
     ) -> dict:
         """Create a pending proposal and attribute it to its actual initiator.
@@ -212,14 +212,16 @@ class MemoryStore:
         that caller's transaction. Agent Runtime uses this to fence writes
         inside the run's live-lease transaction.
         """
-        if workspace_id is None:
-            raise ValueError("Memory proposal creation requires an explicit workspace scope")
+        if not workspace_id:
+            raise ValueError("Memory proposal creation requires a non-empty workspace scope")
         if not actor.strip() or len(actor) > 128:
             raise ValueError("Memory proposal actor must contain 1-128 characters")
         # Agent-originated proposals are system/service work, not human owner actions.
         if actor != "owner" and (actor_id == OWNER_PRINCIPAL_ID or actor_id is None):
             actor_kind = "system"
             actor_id = None
+        if actor_kind == "human" and (not actor_id or not actor_id.strip()):
+            raise ValueError("Memory proposal creation requires an explicit actor identity")
         if not title.strip() or not content.strip() or not rationale.strip():
             raise ValueError("Memory proposal title, content, and rationale cannot be blank")
         if (source_document_id is None) != (source_chunk_id is None):
