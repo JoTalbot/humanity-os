@@ -60,7 +60,7 @@ def test_memory_source_must_resolve_to_exact_document_chunk(tmp_path):
     database = tmp_path / "workspace.sqlite3"
     create_app(str(database))
     documents = DocumentStore(database)
-    document = documents.create("source.md", "A source paragraph.")
+    document = documents.create("source.md", "A source paragraph.", workspace_id=OWNER_WORKSPACE_ID, actor_id=OWNER_PRINCIPAL_ID)
     chunk = document["chunks"][0]
     memory = MemoryStore(database)
 
