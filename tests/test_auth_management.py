@@ -152,7 +152,7 @@ def test_auth_audit_writes_fail_closed_when_authorship_recording_fails(
         "humanity_os.auth.record_resource_authorship", fail_authorship
     )
     with pytest.raises(RuntimeError, match="authorship registry is required"):
-        store.record_audit_event("registry_missing_test")
+        store.record_audit_event("registry_missing_test", workspace_id=OWNER_WORKSPACE_ID, actor_id=OWNER_PRINCIPAL_ID, actor_kind="human")
 
     with sqlite3.connect(database) as connection:
         after = connection.execute(
@@ -187,9 +187,9 @@ def test_auth_audit_reads_enforce_private_authorship_and_keep_system_events(tmp_
     database = tmp_path / "auth-audit-visibility.sqlite3"
     app = create_app(str(database))
     store = app.state.auth_store
-    store.record_audit_event("owner_private_event")
+    store.record_audit_event("owner_private_event", workspace_id=OWNER_WORKSPACE_ID, actor_id=OWNER_PRINCIPAL_ID, actor_kind="human")
     store.record_audit_event(
-        "system_event", actor_id=None, actor_kind="system"
+        "system_event", workspace_id=OWNER_WORKSPACE_ID, actor_id=None, actor_kind="system"
     )
 
     owner_events = store.list_audit_events(workspace_id=OWNER_WORKSPACE_ID, principal_id="principal:local-owner")
@@ -223,7 +223,7 @@ def test_auth_audit_reads_fail_closed_without_authorship_registry(tmp_path):
     database = tmp_path / "auth-management.sqlite3"
     app, _, _ = _signed_in(tmp_path)
     store = app.state.auth_store
-    store.record_audit_event("private_event")
+    store.record_audit_event("private_event", workspace_id=OWNER_WORKSPACE_ID, actor_id=OWNER_PRINCIPAL_ID, actor_kind="human")
 
     with sqlite3.connect(database) as connection:
         connection.execute("DROP TABLE resource_authorship")
