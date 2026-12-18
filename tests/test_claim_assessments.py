@@ -482,7 +482,7 @@ def test_claim_assessments_inherit_personal_private_knowledge_authorship(tmp_pat
     assert store.list_for_claim(claim["id"], workspace_id=OWNER_WORKSPACE_ID, principal_id=outsider) == []
     assert store.latest_for_claims([claim["id"]], workspace_id=OWNER_WORKSPACE_ID, principal_id=outsider) == []
     assert [item.id for item in store.list_for_claim(
-        claim["id"], principal_id=OWNER_PRINCIPAL_ID
+        claim["id"], workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID
     )] == [assessment.id]
 
 
