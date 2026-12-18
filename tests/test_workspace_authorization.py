@@ -761,27 +761,30 @@ def test_memory_proposals_items_and_events_are_workspace_scoped(tmp_path):
         actor_id=OWNER_PRINCIPAL_ID,
     )
     assert store.get_memory(
-        isolated_memory["id"], workspace_id=OWNER_WORKSPACE_ID
+        isolated_memory["id"], workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=OWNER_PRINCIPAL_ID
     ) is None
     assert [item["id"] for item in store.list_memories(
-        workspace_id=OWNER_WORKSPACE_ID
+        workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID
     )] == [local_memory["id"]]
     assert [item["id"] for item in store.list_memories(
-        workspace_id="workspace:isolated"
+        workspace_id="workspace:isolated", principal_id=OWNER_PRINCIPAL_ID
     )] == [isolated_memory["id"]]
     assert all(
         event["workspace_id"] == OWNER_WORKSPACE_ID
-        for event in store.list_events(workspace_id=OWNER_WORKSPACE_ID)
+        for event in store.list_events(workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID)
     )
     assert all(
         event["workspace_id"] == "workspace:isolated"
-        for event in store.list_events(workspace_id="workspace:isolated")
+        for event in store.list_events(workspace_id="workspace:isolated", principal_id=OWNER_PRINCIPAL_ID)
     )
     assert store.set_archived(
-        isolated_memory["id"], True, workspace_id=OWNER_WORKSPACE_ID
+        isolated_memory["id"], True, workspace_id=OWNER_WORKSPACE_ID,
+        actor_id=OWNER_PRINCIPAL_ID
     ) is None
     assert store.get_memory(
-        isolated_memory["id"], workspace_id="workspace:isolated"
+        isolated_memory["id"], workspace_id="workspace:isolated",
+        principal_id=OWNER_PRINCIPAL_ID
     )["status"] == "active"
 
 
@@ -1028,19 +1031,19 @@ def test_memory_reads_require_explicit_workspace_and_principal_scope(
         raise AssertionError("Explicit-null memory reads must not open SQLite")
 
     monkeypatch.setattr(store, "_connect", unexpected_database_access)
-    with pytest.raises(ValueError, match="explicit workspace scope"):
+    with pytest.raises(ValueError, match="non-empty workspace scope"):
         store.get_proposal(local["id"], workspace_id=None)
-    with pytest.raises(ValueError, match="explicit workspace scope"):
+    with pytest.raises(ValueError, match="non-empty workspace scope"):
         store.list_proposals_page(workspace_id=None)
-    with pytest.raises(ValueError, match="explicit workspace scope"):
+    with pytest.raises(ValueError, match="non-empty workspace scope"):
         store.list_proposals(workspace_id=None)
-    with pytest.raises(ValueError, match="explicit workspace scope"):
+    with pytest.raises(ValueError, match="non-empty workspace scope"):
         store.get_memory(local_memory["id"], workspace_id=None)
-    with pytest.raises(ValueError, match="explicit workspace scope"):
+    with pytest.raises(ValueError, match="non-empty workspace scope"):
         store.list_memories_page(workspace_id=None)
-    with pytest.raises(ValueError, match="explicit workspace scope"):
+    with pytest.raises(ValueError, match="non-empty workspace scope"):
         store.list_memories(workspace_id=None)
-    with pytest.raises(ValueError, match="explicit workspace scope"):
+    with pytest.raises(ValueError, match="non-empty workspace scope"):
         store.list_events(workspace_id=None)
 
 
