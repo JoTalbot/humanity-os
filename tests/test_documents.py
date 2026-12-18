@@ -842,21 +842,21 @@ def test_document_read_apis_hide_personal_private_documents_and_sources(tmp_path
 
     assert app.state.document_store.list(principal_id=author_id)[0]["id"] == private_document["id"]
     assert app.state.document_store.get(
-        private_document["id"], principal_id=author_id
+        private_document["id"], workspace_id=OWNER_WORKSPACE_ID, principal_id=author_id
     ) is not None
     assert app.state.document_store.get_source_file(
-        private_document["id"], principal_id=author_id
+        private_document["id"], workspace_id=OWNER_WORKSPACE_ID, principal_id=author_id
     ) is not None
 
     assert app.state.document_store.list(principal_id=OWNER_PRINCIPAL_ID) == []
     assert app.state.document_store.get(
-        private_document["id"], principal_id=OWNER_PRINCIPAL_ID
+        private_document["id"], workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID
     ) is None
     assert app.state.document_store.get_source_file(
-        private_document["id"], principal_id=OWNER_PRINCIPAL_ID
+        private_document["id"], workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID
     ) is None
     assert app.state.document_store.get(
-        private_document["id"], principal_id=None
+        private_document["id"], workspace_id=OWNER_WORKSPACE_ID, principal_id=None
     ) is None
 
     assert client.get("/v1/documents").json()["items"] == []
@@ -900,7 +900,15 @@ def test_get_source_file_fails_closed_when_authorship_registry_is_missing(tmp_pa
         connection.execute("DROP TABLE resource_authorship")
 
     store = DocumentStore(database)
-    assert store.get_source_file("doc:missing-authorship") is None
+    with pytest.raises(TypeError):
+        store.get_source_file("doc:missing-authorship")
+    with pytest.raises(TypeError):
+        store.get_source_file("doc:missing-authorship", workspace_id=OWNER_WORKSPACE_ID)
+    with pytest.raises(TypeError):
+        store.get_source_file("doc:missing-authorship", principal_id=None)
+    assert store.get_source_file(
+        "doc:missing-authorship", workspace_id=OWNER_WORKSPACE_ID, principal_id=None
+    ) is None
 
 
 def test_document_search_fails_closed_when_authorship_registry_is_missing(tmp_path):
@@ -1018,17 +1026,17 @@ def test_original_binary_source_is_private_to_its_recorded_author(tmp_path, monk
     )
 
     assert store.get_source_file(
-        document["id"], principal_id=author_id
+        document["id"], workspace_id=OWNER_WORKSPACE_ID, principal_id=author_id
     )["content"] == binary
     assert store.get_source_file(
-        document["id"], principal_id=OWNER_PRINCIPAL_ID
+        document["id"], workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID
     ) is None
     # Workspace administration is not an implicit grant to personal-private bytes.
     assert store.get_source_file(
-        document["id"], principal_id=admin_id
+        document["id"], workspace_id=OWNER_WORKSPACE_ID, principal_id=admin_id
     ) is None
     assert store.get_source_file(
-        document["id"], principal_id=None
+        document["id"], workspace_id=OWNER_WORKSPACE_ID, principal_id=None
     ) is None
 
 
