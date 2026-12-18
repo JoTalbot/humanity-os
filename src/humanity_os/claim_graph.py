@@ -5,11 +5,7 @@ import sqlite3
 from pathlib import Path
 
 from humanity_os.models import ClaimNode, ClaimRelation
-from humanity_os.schema import (
-    OWNER_PRINCIPAL_ID,
-    OWNER_WORKSPACE_ID,
-    record_resource_authorship,
-)
+from humanity_os.schema import record_resource_authorship
 
 
 class ClaimGraphStore:
@@ -72,8 +68,8 @@ class ClaimGraphStore:
 
     def create_claim(
         self, claim: ClaimNode, *,
-        workspace_id: str | None = OWNER_WORKSPACE_ID,
-        actor_id: str | None = OWNER_PRINCIPAL_ID,
+        workspace_id: str,
+        actor_id: str | None,
     ) -> ClaimNode:
         if workspace_id is None:
             raise ValueError("Claim creation requires an explicit workspace scope")
@@ -126,8 +122,8 @@ class ClaimGraphStore:
         return claim
 
     def get_claim(
-        self, claim_id: str, *, workspace_id: str | None = OWNER_WORKSPACE_ID,
-        principal_id: str | None = OWNER_PRINCIPAL_ID,
+        self, claim_id: str, *, workspace_id: str,
+        principal_id: str | None,
     ) -> ClaimNode | None:
         if workspace_id is None:
             raise ValueError("Claim reads require an explicit workspace scope")
@@ -180,8 +176,8 @@ class ClaimGraphStore:
 
     def list_claims(
         self, knowledge_id: str | None = None, limit: int = 100, *,
-        workspace_id: str | None = OWNER_WORKSPACE_ID,
-        principal_id: str | None = OWNER_PRINCIPAL_ID,
+        workspace_id: str,
+        principal_id: str | None,
     ) -> list[ClaimNode]:
         if workspace_id is None:
             raise ValueError("Claim reads require an explicit workspace scope")
@@ -361,8 +357,8 @@ class ClaimGraphStore:
 
     def list_relations(
         self, claim_id: str | None = None, limit: int = 100, *,
-        workspace_id: str | None = OWNER_WORKSPACE_ID,
-        principal_id: str | None = OWNER_PRINCIPAL_ID,
+        workspace_id: str,
+        principal_id: str | None,
     ) -> list[ClaimRelation]:
         if workspace_id is None:
             raise ValueError("Claim relation reads require an explicit workspace scope")
