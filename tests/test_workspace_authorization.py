@@ -1376,7 +1376,9 @@ def test_claim_graph_rejects_cross_workspace_parent_ids_without_side_effects(tmp
     )
     # The store's explicit scope check should reject this before issuing SQL.
     with pytest.raises(ValueError, match="Claim source must belong"):
-        graph.create_claim(rejected_claim, workspace_id=OWNER_WORKSPACE_ID)
+        graph.create_claim(
+            rejected_claim, workspace_id=OWNER_WORKSPACE_ID, actor_id=OWNER_PRINCIPAL_ID
+        )
 
     # Exercise the database trigger independently as defense in depth. This
     # simulates a future or legacy writer that bypasses the store-level guard.
@@ -1408,7 +1410,9 @@ def test_claim_graph_rejects_cross_workspace_parent_ids_without_side_effects(tmp
         ValueError,
         match="Claim relation endpoints must belong to the selected workspace",
     ):
-        graph.create_relation(rejected_relation, workspace_id=OWNER_WORKSPACE_ID)
+        graph.create_relation(
+            rejected_relation, workspace_id=OWNER_WORKSPACE_ID, actor_id=OWNER_PRINCIPAL_ID
+        )
 
     rejected_assessment = ClaimAssessment(
         claim_id=foreign_claim.id,
