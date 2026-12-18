@@ -76,3 +76,38 @@ def test_evidence_creation_requires_explicit_workspace_and_actor_identity(tmp_pa
         store.create(assessment, actor_id=OWNER_PRINCIPAL_ID)
     with pytest.raises(TypeError):
         store.create(assessment, workspace_id=OWNER_WORKSPACE_ID)
+
+
+
+@pytest.mark.parametrize(
+    ("workspace_id", "actor_id"),
+    [
+        (None, OWNER_PRINCIPAL_ID),
+        ("", OWNER_PRINCIPAL_ID),
+        (OWNER_WORKSPACE_ID, None),
+        (OWNER_WORKSPACE_ID, ""),
+    ],
+)
+def test_evidence_creation_rejects_empty_workspace_or_actor_before_database_access(
+    tmp_path, monkeypatch, workspace_id, actor_id
+):
+    from datetime import UTC, datetime
+
+    from humanity_os.models import EvidenceAssessment
+
+    store = EvidenceAssessmentStore(tmp_path / "empty-create-scope.sqlite3")
+    assessment = EvidenceAssessment(
+        id="assessment-empty-scope", knowledge_id="knowledge-1", source_id="source-1",
+        actor="system", assessed_at=datetime.now(UTC), stance="supports", status="assessed",
+        method="manual", notes="Empty scope must be rejected before database access.",
+    )
+
+    def unexpected_connect():
+        raise AssertionError("database connection must not be opened for an empty identity")
+
+    monkeypatch.setattr(store, "_connect", unexpected_connect)
+    with pytest.raises(
+        ValueError,
+        match="explicit workspace and actor identity",
+    ):
+        store.create(assessment, workspace_id=workspace_id, actor_id=actor_id)
