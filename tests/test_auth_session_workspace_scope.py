@@ -13,25 +13,17 @@ def test_session_listing_requires_workspace_and_principal(tmp_path):
     with pytest.raises(TypeError):
         store.list_sessions(token, principal_id=OWNER_PRINCIPAL_ID)
     with pytest.raises(ValueError, match="explicit workspace"):
-        store.list_sessions(
-            token, workspace_id=None, principal_id=OWNER_PRINCIPAL_ID
-        )
+        store.list_sessions(token, workspace_id=None, principal_id=OWNER_PRINCIPAL_ID)
     with pytest.raises(ValueError, match="explicit principal"):
         store.list_sessions(token, workspace_id=OWNER_WORKSPACE_ID, principal_id=None)
 
-    assert store.list_sessions(
+    sessions = store.list_sessions(
         token, workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID
-    ) == [
-        {
-            "created_at": pytest.approx if False else store.list_sessions(
-                token, workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID
-            )[0]["created_at"],
-            "expires_at": store.list_sessions(
-                token, workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID
-            )[0]["expires_at"],
-            "is_current": True,
-        }
-    ]
+    )
+    assert len(sessions) == 1
+    assert sessions[0]["is_current"] is True
+    assert sessions[0]["created_at"]
+    assert sessions[0]["expires_at"]
 
 
 def test_revoking_other_sessions_requires_workspace_and_audits_selected_workspace(tmp_path):
@@ -42,13 +34,9 @@ def test_revoking_other_sessions_requires_workspace_and_audits_selected_workspac
     with pytest.raises(TypeError):
         store.revoke_other_sessions(current, principal_id=OWNER_PRINCIPAL_ID)
     with pytest.raises(ValueError, match="explicit workspace"):
-        store.revoke_other_sessions(
-            current, workspace_id=None, principal_id=OWNER_PRINCIPAL_ID
-        )
+        store.revoke_other_sessions(current, workspace_id=None, principal_id=OWNER_PRINCIPAL_ID)
     with pytest.raises(ValueError, match="explicit principal"):
-        store.revoke_other_sessions(
-            current, workspace_id=OWNER_WORKSPACE_ID, principal_id=None
-        )
+        store.revoke_other_sessions(current, workspace_id=OWNER_WORKSPACE_ID, principal_id=None)
 
     assert store.revoke_other_sessions(
         current, workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID
