@@ -261,3 +261,86 @@ def test_evidence_assessment_route_does_not_resolve_foreign_workspace_parent_id(
     )
     assert selected_scope.status_code == 200
     assert [item["id"] for item in selected_scope.json()] == [expected_assessment["id"]]
+
+
+
+def test_evidence_assessment_reads_enforce_current_knowledge_authorship(tmp_path):
+    from humanity_os.evidence import EvidenceAssessmentStore
+    from humanity_os.schema import OWNER_PRINCIPAL_ID
+
+    database = tmp_path / "evidence-assessment-private-authorship.sqlite3"
+    client = TestClient(create_app(str(database)))
+    record = client.post("/v1/knowledge", json=_knowledge_payload()).json()
+    response = client.post("/v1/evidence-assessments", json={
+        "knowledge_id": record["id"],
+        "source_id": "primary",
+        "evidence_id": "evidence-1",
+        "stance": "supports",
+        "status": "review_required",
+        "method": "cross_check",
+        "notes": "Assessment created before the source became private.",
+    })
+    assert response.status_code == 201
+
+    outsider = "principal:evidence-assessment-outsider"
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            "UPDATE knowledge SET visibility = 'shared' WHERE id = ?",
+            (record["id"],),
+        )
+        connection.execute(
+            """UPDATE resource_authorship
+               SET visibility = 'personal_private', actor_kind = 'human', actor_id = ?
+               WHERE resource_type = 'knowledge' AND resource_id = ?""",
+            (OWNER_PRINCIPAL_ID, record["id"]),
+        )
+        connection.execute(
+            """INSERT INTO principals(id, kind, display_name, status, created_at)
+               VALUES (?, 'human', 'Evidence outsider', 'active', 'now')""",
+            (outsider,),
+        )
+        connection.execute(
+            """INSERT INTO workspace_memberships(
+                   id, workspace_id, principal_id, role, status, created_at
+               ) VALUES (?, ?, ?, 'admin', 'active', 'now')""",
+            ("membership:evidence-outsider", "workspace:local-owner", outsider),
+        )
+
+    store = EvidenceAssessmentStore(database)
+    assert store.list_for_knowledge(record["id"], principal_id=outsider) == []
+    assert store.latest_for_knowledge(record["id"], principal_id=outsider) == []
+    assert len(store.list_for_knowledge(
+        record["id"], principal_id=OWNER_PRINCIPAL_ID
+    )) == 1
+    assert len(store.latest_for_knowledge(
+        record["id"], principal_id=OWNER_PRINCIPAL_ID
+    )) == 1
+
+
+def test_evidence_assessment_reads_hide_missing_knowledge_authorship(tmp_path):
+    from humanity_os.evidence import EvidenceAssessmentStore
+
+    database = tmp_path / "evidence-assessment-missing-authorship.sqlite3"
+    client = TestClient(create_app(str(database)))
+    record = client.post("/v1/knowledge", json=_knowledge_payload()).json()
+    response = client.post("/v1/evidence-assessments", json={
+        "knowledge_id": record["id"],
+        "source_id": "primary",
+        "evidence_id": "evidence-1",
+        "stance": "supports",
+        "status": "review_required",
+        "method": "cross_check",
+        "notes": "Assessment must fail closed without parent authorship.",
+    })
+    assert response.status_code == 201
+
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """DELETE FROM resource_authorship
+               WHERE resource_type = 'knowledge' AND resource_id = ?""",
+            (record["id"],),
+        )
+
+    store = EvidenceAssessmentStore(database)
+    assert store.list_for_knowledge(record["id"]) == []
+    assert store.latest_for_knowledge(record["id"]) == []
