@@ -56,7 +56,7 @@ def _context(database):
         actor_id=OWNER_PRINCIPAL_ID,
     )
     context = AnswerContextBuilder(documents).build(
-        AnswerContextRequest(query="київ джерело")
+        AnswerContextRequest(query="київ джерело"), workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID
     )
     return documents, document, context
 
