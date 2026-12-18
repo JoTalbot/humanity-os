@@ -182,7 +182,6 @@ def test_malformed_source_markers_are_explicitly_unverified(tmp_path):
     assert result.checks[0].reason == "invalid_format"
 
 
-
 def test_citation_verification_enforces_private_document_authorship(tmp_path):
     database = tmp_path / "private-citation.sqlite3"
     create_app(str(database))
