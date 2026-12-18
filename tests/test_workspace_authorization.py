@@ -297,8 +297,7 @@ def test_issued_session_revalidates_membership_on_workspace_switch_and_revocatio
                WHERE id = 'membership:session-second'"""
         )
     restored_workspace = client.get(
-        "/test/session-workspace",
-        headers={"X-Humanity-Workspace": "workspace:session-second"},
+        "/test/session-workspace",        headers={"X-Humanity-Workspace": "workspace:session-second"},
     )
     assert restored_workspace.status_code == 200
 
@@ -597,8 +596,7 @@ def test_knowledge_store_scopes_reads_updates_deletes_and_private_visibility(tmp
     assert store.get(local_record.id, workspace_id="workspace:isolated") is None
 
     # Personal-private records are visible only to their recorded human author.
-    assert store.get(
-        local_record.id, workspace_id=OWNER_WORKSPACE_ID,
+    assert store.get(        local_record.id, workspace_id=OWNER_WORKSPACE_ID,
         principal_id="principal:other-member",
     ) is None
     assert store.get(
@@ -897,8 +895,7 @@ def test_knowledge_store_creates_require_explicit_workspace_before_database_acce
     )
     decision = DecisionRecord.model_construct(id="decision-test", created_at=now)
 
-    with pytest.raises(ValueError, match="explicit workspace scope"):
-        store.create(record, workspace_id=None)
+    with pytest.raises(ValueError, match="explicit workspace scope"):        store.create(record, workspace_id=None)
     with pytest.raises(ValueError, match="explicit workspace scope"):
         store.create_conflict(conflict, workspace_id=None)
     with pytest.raises(ValueError, match="explicit workspace scope"):
@@ -1120,8 +1117,6 @@ def test_auth_audit_events_are_workspace_scoped_and_reject_null(
 
 
 def test_legacy_auth_audit_rows_are_migrated_into_owner_workspace(tmp_path):
-    from humanity_os.auth import AuthStore
-
     database = tmp_path / "legacy-audit.sqlite3"
     with sqlite3.connect(database) as connection:
         connection.execute(
@@ -1137,7 +1132,7 @@ def test_legacy_auth_audit_rows_are_migrated_into_owner_workspace(tmp_path):
                VALUES ('2026-12-01T00:00:00+00:00', 'legacy_event', 'owner')"""
         )
 
-    store = AuthStore(database)
+    store = create_app(str(database)).state.auth_store
     events = store.list_audit_events()
     assert [event["event_type"] for event in events] == ["legacy_event"]
     assert events[0]["subject"] == "owner"
@@ -1197,8 +1192,7 @@ def test_workspace_role_and_status_acceptance_matrix(tmp_path):
                 """INSERT INTO principals(id, kind, display_name, status, created_at)
                    VALUES (?, 'human', ?, ?, '2026-12-17T00:00:00+00:00')""",
                 (principal_id, principal_id, principal_status),
-            )
-            connection.execute(
+            )            connection.execute(
                 """INSERT INTO workspace_memberships(
                        id, workspace_id, principal_id, role, status, created_at
                    ) VALUES (?, ?, ?, 'admin', ?, '2026-12-17T00:00:00+00:00')""",
@@ -1293,4 +1287,3 @@ def test_every_registered_workspace_api_method_has_an_explicit_capability(tmp_pa
     assert workspace_capability_for_route("/v1/knowledge/{record_id}", "DELETE") == (
         "resources:delete"
     )
-
