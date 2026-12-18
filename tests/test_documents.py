@@ -310,7 +310,9 @@ def test_workspace_export_and_import_round_trip_document_content(tmp_path):
     target_app = create_app(str(target), allow_unauthenticated_local=True)
     TestClient(target_app, client=("127.0.0.1", 50000))
     KnowledgeStore(target).import_workspace(export_path, tmp_path / "safety.sqlite3")
-    imported = DocumentStore(target).get(created["id"])
+    imported = DocumentStore(target).get(
+        created["id"], workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID
+    )
     assert imported["content_hash"] == created["content_hash"]
     assert imported["chunks"][0]["content"] == "A locally stored source document."
 
@@ -399,7 +401,9 @@ def test_binary_docx_upload_retains_original_and_round_trips_workspace(tmp_path)
         client=("127.0.0.1", 50000),
     )
     KnowledgeStore(target).import_workspace(export_path, tmp_path / "binary-safety.sqlite3")
-    imported = DocumentStore(target).get(document["id"])
+    imported = DocumentStore(target).get(
+        document["id"], workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID
+    )
     assert imported["source"]["source_sha256"] == document["source"]["source_sha256"]
     with sqlite3.connect(target) as connection:
         retained = connection.execute(
@@ -521,7 +525,9 @@ def test_schema_1_4_binary_export_import_defaults_missing_locators(tmp_path):
     target = tmp_path / "legacy-target.sqlite3"
     create_app(str(target))
     KnowledgeStore(target).import_workspace(export_path, tmp_path / "legacy-safety.sqlite3")
-    imported = DocumentStore(target).get(created["id"])
+    imported = DocumentStore(target).get(
+        created["id"], workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID
+    )
     assert imported["source"]["source_locators"] == []
     assert base64.b64decode(exported["tables"]["document_sources"][0]["source_bytes_base64"]) == binary
 
@@ -1272,11 +1278,15 @@ def test_document_delete_respects_personal_private_authorship(tmp_path):
     # Owner/Admin membership is not an override for personal-private authorship.
     assert store.delete(document_id, actor_id=OWNER_PRINCIPAL_ID) is False
     assert store.delete(document_id, actor_id=admin_id) is False
-    assert store.get(document_id, principal_id=author_id) is not None
+    assert store.get(
+        document_id, workspace_id=OWNER_WORKSPACE_ID, principal_id=author_id
+    ) is not None
 
     # The recorded human author retains the ability to delete their own document.
     assert store.delete(document_id, actor_id=author_id) is True
-    assert store.get(document_id, principal_id=author_id) is None
+    assert store.get(
+        document_id, workspace_id=OWNER_WORKSPACE_ID, principal_id=author_id
+    ) is None
 
 
 def test_document_delete_fails_closed_without_authorship_registry(tmp_path):
