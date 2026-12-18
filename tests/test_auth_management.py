@@ -192,12 +192,14 @@ def test_auth_audit_reads_enforce_private_authorship_and_keep_system_events(tmp_
 
     owner_events = store.list_audit_events(principal_id="principal:local-owner")
     other_events = store.list_audit_events(principal_id="principal:other-human")
+    anonymous_events = store.list_audit_events(principal_id=None)
 
     assert {event["event_type"] for event in owner_events} == {
         "owner_private_event",
         "system_event",
     }
     assert {event["event_type"] for event in other_events} == {"system_event"}
+    assert {event["event_type"] for event in anonymous_events} == {"system_event"}
 
     with sqlite3.connect(database) as connection:
         connection.execute(
