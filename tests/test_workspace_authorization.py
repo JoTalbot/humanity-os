@@ -709,14 +709,20 @@ def test_document_reads_search_context_and_source_verification_are_workspace_sco
     )["passages"] == []
 
     local_source = store.get_source_chunk(
-        local["id"], local["chunks"][0]["id"], workspace_id=OWNER_WORKSPACE_ID
+        local["id"], local["chunks"][0]["id"],
+        workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID
     )
     assert local_source is not None
-    assert store.verify_source(local_source, workspace_id=OWNER_WORKSPACE_ID)
+    assert store.verify_source(
+        local_source, workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID
+    )
     assert store.get_source_chunk(
-        isolated["id"], isolated["chunks"][0]["id"], workspace_id=OWNER_WORKSPACE_ID
+        isolated["id"], isolated["chunks"][0]["id"],
+        workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID
     ) is None
-    assert not store.verify_source(local_source, workspace_id="workspace:isolated")
+    assert not store.verify_source(
+        local_source, workspace_id="workspace:isolated", principal_id=OWNER_PRINCIPAL_ID
+    )
     assert store.delete(isolated["id"], workspace_id=OWNER_WORKSPACE_ID) is False
     assert store.get(
         isolated["id"], workspace_id="workspace:isolated", principal_id=OWNER_PRINCIPAL_ID
@@ -1099,10 +1105,39 @@ def test_document_store_reads_default_to_owner_workspace_and_reject_null(
     assert store.search("telescope evidence") == []
     assert store.prepare_context("telescope evidence")["passages"] == []
     local_chunk = local["chunks"][0]
-    source = store.get_source_chunk(local["id"], local_chunk["id"])
+    with pytest.raises(TypeError):
+        store.get_source_chunk(local["id"], local_chunk["id"])
+    with pytest.raises(TypeError):
+        store.get_source_chunk(
+            local["id"], local_chunk["id"], workspace_id=OWNER_WORKSPACE_ID
+        )
+    with pytest.raises(TypeError):
+        store.get_source_chunk(
+            local["id"], local_chunk["id"], principal_id=OWNER_PRINCIPAL_ID
+        )
+    with pytest.raises(TypeError):
+        store.verify_source({"document_id": local["id"], "chunk_id": local_chunk["id"]})
+    with pytest.raises(TypeError):
+        store.verify_source(
+            {"document_id": local["id"], "chunk_id": local_chunk["id"]},
+            workspace_id=OWNER_WORKSPACE_ID,
+        )
+    with pytest.raises(TypeError):
+        store.verify_source(
+            {"document_id": local["id"], "chunk_id": local_chunk["id"]},
+            principal_id=OWNER_PRINCIPAL_ID,
+        )
+    source = store.get_source_chunk(
+        local["id"], local_chunk["id"],
+        workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID
+    )
     assert source is not None
-    assert store.verify_source(source)
-    assert store.get_source_file(isolated["id"]) is None
+    assert store.verify_source(
+        source, workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID
+    )
+    assert store.get_source_file(
+        isolated["id"], workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID
+    ) is None
     assert store.delete(isolated["id"]) is False
 
     def unexpected_database_access():
@@ -1118,9 +1153,13 @@ def test_document_store_reads_default_to_owner_workspace_and_reject_null(
     with pytest.raises(ValueError, match="explicit workspace scope"):
         store.prepare_context("orchid evidence", workspace_id=None)
     with pytest.raises(ValueError, match="explicit workspace scope"):
-        store.get_source_chunk(local["id"], local_chunk["id"], workspace_id=None)
+        store.get_source_chunk(
+            local["id"], local_chunk["id"], workspace_id=None, principal_id=OWNER_PRINCIPAL_ID
+        )
     with pytest.raises(ValueError, match="explicit workspace scope"):
-        store.verify_source(source, workspace_id=None)
+        store.verify_source(
+            source, workspace_id=None, principal_id=OWNER_PRINCIPAL_ID
+        )
     with pytest.raises(ValueError, match="explicit workspace scope"):
         store.list(workspace_id=None)
     with pytest.raises(ValueError, match="explicit workspace scope"):
