@@ -428,7 +428,11 @@ class AuthStore:
             cursor = connection.execute(sql, params)
             revoked = cursor.rowcount
         if revoked:
-            self.record_audit_event("other_sessions_revoked", f"count:{revoked}")
+            self.record_audit_event(
+                "other_sessions_revoked",
+                f"count:{revoked}",
+                actor_id=principal_id or OWNER_PRINCIPAL_ID,
+            )
         return revoked
 
     def change_owner_password(self, current_password: str, new_password: str) -> None:
