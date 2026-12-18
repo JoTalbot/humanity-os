@@ -327,9 +327,10 @@ class AuthStore:
                 "DELETE FROM auth_login_limits WHERE bucket_key = ?", (bucket_key,)
             )
 
-    def create_session(
-        self, principal_id: str = OWNER_PRINCIPAL_ID
-    ) -> tuple[str, str]:
+    def create_session(self, principal_id: str) -> tuple[str, str]:
+        """Create a session for an explicitly named active principal."""
+        if not principal_id:
+            raise ValueError("Session creation requires an explicit principal identity")
         token = secrets.token_urlsafe(32)
         csrf = secrets.token_urlsafe(32)
         now = datetime.now(UTC)
