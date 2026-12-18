@@ -461,7 +461,7 @@ class AuthStore:
             self.record_audit_event(
                 "other_sessions_revoked",
                 f"count:{revoked}",
-                actor_id=principal_id or OWNER_PRINCIPAL_ID,
+                actor_id=principal_id,
             )
         return revoked
 
