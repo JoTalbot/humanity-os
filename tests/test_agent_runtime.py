@@ -1627,7 +1627,6 @@ def test_start_run_revalidates_principal_after_scoped_recovery(tmp_path, monkeyp
     assert created == 0
 
 
-
 def test_memory_proposal_idempotency_receipts_are_isolated_by_principal(tmp_path):
     app = create_app(
         str(tmp_path / "workspace.sqlite3"),
