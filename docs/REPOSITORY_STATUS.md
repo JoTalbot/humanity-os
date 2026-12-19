@@ -198,3 +198,14 @@ This section is the live status for the current branch; earlier sections are his
 - Both PRs are Draft and unmerged. They are stacked on the preceding workspace-isolation PR chain; green CI for these heads is not equivalent to merging that chain or closing Issue #42.
 - Issue #42 remains open. The remaining acceptance matrix still requires resource-by-resource operation coverage, nested-resource isolation, role/grant/status combinations, background job and agent context propagation, and complete import/export privacy checks.
 - Safety boundary unchanged: `main` untouched; non-owner `/v1/*` remains fail-closed; loopback-only remains enforced; no collaborators, deployment, public registration, or remote hosting enabled.
+
+
+## Current acceptance status — 2026-12-19 (Agent Runtime, export, and derived privacy tranche)
+
+- PR [#464](https://github.com/JoTalbot/humanity-os/pull/464), Draft branch `fix/csrf-headers-in-foreign-workspace-regressions-20261219`, exact code head `89120ea7b4e052526acac5a6cc099e3bca5f48e8`, passed exact-head CI [#2710](https://github.com/JoTalbot/humanity-os/actions/runs/50483844369).
+- CI #2710 passed install, Ruff, JavaScript syntax, **519 pytest tests with 1 warning**, dependency vulnerability audit, wheel and source-distribution build, distribution-content verification, clean-wheel installation/smoke test, and automated axe WCAG 2.2 A/AA scan.
+- The automated accessibility scan passed across login and the primary workspace tabs. It reported two axe `incomplete` checks for `aria-prohibited-attr` on Notes and Memory Review; these are not counted as violations. Manual WCAG 2.2 AA acceptance remains deferred.
+- The implementation tranche adds explicit Agent Runtime workspace scope, explicit portable-export scope, and private-source visibility propagation for KnowledgeStore conflicts and decisions, including fail-closed authorship checks and atomic conflict resolution.
+- PR #464 remains Draft/unmerged. This exact-head green CI validates the current focused tranche only; it does not complete Issue [#42](https://github.com/JoTalbot/humanity-os/issues/42).
+- Issue #42 remains open. The full operation-by-operation scope matrix, every nested foreign-parent/known-child route, complete role/grant/status combinations, background/cache/search/context propagation matrix, and all export/import variants still need explicit evidence and documentation.
+- Safety boundary unchanged: `main` untouched; non-owner `/v1/*` remains fail-closed; loopback-only remains enforced; no collaborators, deployment, public registration, remote hosting, federation, or autonomous external actions enabled. No merge or production-readiness claim is made.
