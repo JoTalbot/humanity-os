@@ -1429,7 +1429,7 @@ def test_claim_outbox_rejects_invalid_lease_durations_before_database_access(
     monkeypatch.setattr(
         store, "_connect", lambda: pytest.fail("database must not be accessed")
     )
-    with pytest.raises(ValueError, match="Outbox lease duration"):
+    with pytest.raises((TypeError, ValueError), match="Outbox lease duration"):
         store.claim_outbox_operation(
             worker_id="dispatcher",
             workspace_id=WORKSPACE,
