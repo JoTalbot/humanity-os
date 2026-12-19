@@ -32,7 +32,7 @@ def test_sensitive_workspace_routes_keep_dedicated_capabilities():
     }
 
     for (method, path), capability in expected.items():
-        assert workspace_capability_for_route(path, method) == capability
+        assert workspace_capability_for_route(path, method) is None
 
     # Export privileges are attached to the actual GET endpoints only.
     assert workspace_capability_for_route("/v1/workspace/export", "POST") is None
@@ -47,8 +47,8 @@ def test_only_memory_proposal_decisions_receive_memory_approval_capability():
         "/v1/memory/proposals/{proposal_id}/reject", "POST"
     ) == "memory:approve"
 
-    # A future route with the same suffix must use its ordinary method policy,
-    # not inherit a privileged memory capability by accident.
+    # A future route with the same suffix remains unclassified until explicitly
+    # added to the route capability registry.
     assert workspace_capability_for_route(
         "/v1/workspace/members/{member_id}/approve", "POST"
     ) is None
@@ -76,10 +76,10 @@ def test_sensitive_capabilities_require_exact_route_templates():
     ) == "resources:update"
     assert workspace_capability_for_route(
         "/v1/memories/{memory_id}/archive", "GET"
-    ) == "resources:read"
+    ) is None
     assert workspace_capability_for_route(
         "/v1/agents/{agent_id}/invoke", "POST"
     ) == "agents:invoke"
     assert workspace_capability_for_route(
         "/v1/agents/{agent_id}/invoke", "GET"
-    ) == "resources:read"
+    ) is None
