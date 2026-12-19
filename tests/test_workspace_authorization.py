@@ -1871,3 +1871,61 @@ def test_knowledge_private_access_fails_closed_without_principal(tmp_path):
             principal_id=OWNER_PRINCIPAL_ID,
         )
     ] == [1]
+
+
+def test_knowledge_pagination_cursor_is_bound_to_workspace_principal_and_query(tmp_path):
+    app = create_app(str(tmp_path / "knowledge-cursor-scope.sqlite3"))
+    store = app.state.knowledge_store
+    record = KnowledgeRecord(
+        kind="observation",
+        title="Cursor scope record",
+        content="Needle content for cursor scope validation.",
+        visibility="shared",
+    )
+    store.create(
+        record,
+        workspace_id=OWNER_WORKSPACE_ID,
+        actor_id=OWNER_PRINCIPAL_ID,
+    )
+    cursor = store.encode_cursor(
+        record,
+        workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=OWNER_PRINCIPAL_ID,
+        query="needle",
+    )
+
+    assert store.decode_cursor(
+        cursor,
+        workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=OWNER_PRINCIPAL_ID,
+        query="needle",
+    ) == (record.created_at.isoformat(), record.id)
+
+    mismatched_contexts = (
+        {
+            "workspace_id": "workspace:another-tenant",
+            "principal_id": OWNER_PRINCIPAL_ID,
+            "query": "needle",
+        },
+        {
+            "workspace_id": OWNER_WORKSPACE_ID,
+            "principal_id": "principal:another-human",
+            "query": "needle",
+        },
+        {
+            "workspace_id": OWNER_WORKSPACE_ID,
+            "principal_id": OWNER_PRINCIPAL_ID,
+            "query": "different query",
+        },
+    )
+    for context in mismatched_contexts:
+        with pytest.raises(ValueError, match="Invalid pagination cursor or scope"):
+            store.list(limit=1, cursor=cursor, **context)
+
+    with pytest.raises(ValueError, match="explicit workspace scope"):
+        store.encode_cursor(
+            record,
+            workspace_id=None,
+            principal_id=OWNER_PRINCIPAL_ID,
+            query="needle",
+        )
