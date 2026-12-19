@@ -203,6 +203,7 @@ class MemoryStore:
         connection: sqlite3.Connection | None = None,
         workspace_id: str,
         actor_id: str | None,
+        access_principal_id: str | None = None,
         actor_kind: str = "human",
     ) -> dict:
         """Create a pending proposal and attribute it to its actual initiator.
@@ -234,7 +235,8 @@ class MemoryStore:
                 source_document_id=source_document_id,
                 source_chunk_id=source_chunk_id,
                 actor=actor,
-                workspace_id=workspace_id, actor_id=actor_id, actor_kind=actor_kind,
+                workspace_id=workspace_id, actor_id=actor_id,
+                access_principal_id=access_principal_id, actor_kind=actor_kind,
             )
         with self._connect() as active_connection:
             return self._create_proposal(
@@ -260,15 +262,43 @@ class MemoryStore:
         actor: str,
         workspace_id: str,
         actor_id: str | None,
+        access_principal_id: str | None,
         actor_kind: str,
     ) -> dict:
         proposal_id = str(uuid4())
         created_at = datetime.now(UTC).isoformat()
         if source_document_id is not None:
             source = connection.execute(
-                """SELECT 1 FROM document_chunks
-                   WHERE id = ? AND document_id = ? AND workspace_id = ?""",
-                (source_chunk_id, source_document_id, workspace_id),
+                """SELECT 1
+                   FROM document_chunks AS chunks
+                   JOIN documents AS documents
+                     ON documents.id = chunks.document_id
+                    AND documents.workspace_id = chunks.workspace_id
+                   JOIN resource_authorship AS document_authorship
+                     ON document_authorship.resource_type = 'documents'
+                    AND document_authorship.resource_id = documents.id
+                    AND document_authorship.workspace_id = documents.workspace_id
+                   JOIN resource_authorship AS chunk_authorship
+                     ON chunk_authorship.resource_type = 'document_chunks'
+                    AND chunk_authorship.resource_id = chunks.id
+                    AND chunk_authorship.workspace_id = chunks.workspace_id
+                   WHERE chunks.id = ? AND chunks.document_id = ?
+                     AND chunks.workspace_id = ?
+                     AND (
+                         document_authorship.visibility != 'personal_private'
+                         OR (? IS NOT NULL AND document_authorship.actor_kind = 'human'
+                             AND document_authorship.actor_id = ?)
+                     )
+                     AND (
+                         chunk_authorship.visibility != 'personal_private'
+                         OR (? IS NOT NULL AND chunk_authorship.actor_kind = 'human'
+                             AND chunk_authorship.actor_id = ?)
+                     )""",
+                (
+                    source_chunk_id, source_document_id, workspace_id,
+                    access_principal_id, access_principal_id,
+                    access_principal_id, access_principal_id,
+                ),
             ).fetchone()
             if source is None:
                 raise LookupError("Source document chunk was not found")
