@@ -1203,3 +1203,41 @@ def test_agent_start_event_authorship_matches_explicit_run_initiator(tmp_path):
         human_run_id: ("human", OWNER_PRINCIPAL_ID),
         system_run_id: ("system", None),
     }
+
+
+def test_agent_terminal_event_authorship_is_explicitly_system_attributed(tmp_path):
+    database = tmp_path / "agent-terminal-event-authorship.sqlite3"
+    app = create_app(str(database), api_token="owner-test-token-" + ("x" * 40))
+    store = app.state.agent_runtime.store
+
+    run_id = store.start_run(
+        "researcher",
+        "documents.search",
+        "a" * 64,
+        workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=OWNER_PRINCIPAL_ID,
+    )
+    store.finish_run(
+        run_id,
+        result_digest="b" * 64,
+        workspace_id=OWNER_WORKSPACE_ID,
+    )
+
+    with sqlite3.connect(database) as connection:
+        event_authorship = {
+            event_type: (actor_kind, actor_id)
+            for event_type, actor_kind, actor_id in connection.execute(
+                """SELECT events.event_type, authorship.actor_kind, authorship.actor_id
+                   FROM agent_events AS events
+                   JOIN resource_authorship AS authorship
+                     ON authorship.resource_type = 'agent_events'
+                    AND authorship.resource_id = events.id
+                   WHERE events.run_id = ?""",
+                (run_id,),
+            )
+        }
+
+    assert event_authorship == {
+        "tool_invocation_started": ("human", OWNER_PRINCIPAL_ID),
+        "tool_invocation_completed": ("system", None),
+    }
