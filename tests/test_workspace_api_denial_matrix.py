@@ -78,3 +78,44 @@ def test_every_registered_non_owner_api_method_is_denied_without_persistent_side
 
     assert len(denied) == len(route_methods)
     assert _persistent_rows(database) == before
+
+
+def test_nonmember_cannot_select_foreign_workspace_without_side_effects(tmp_path):
+    database = tmp_path / "foreign-workspace-selection-denial.sqlite3"
+    app, client, csrf = _non_owner_client(database)
+    foreign_principal = "principal:foreign-workspace-owner"
+    foreign_workspace = "workspace:unjoined-foreign"
+
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO principals(id, kind, display_name, status, created_at)
+               VALUES (?, 'human', 'Foreign workspace owner', 'active',
+                       '2026-12-19T00:00:00+00:00')""",
+            (foreign_principal,),
+        )
+        connection.execute(
+            """INSERT INTO workspaces(
+                   id, slug, name, kind, privacy_mode, created_by_principal_id, created_at
+               ) VALUES (?, 'unjoined-foreign', 'Unjoined foreign', 'shared',
+                         'workspace', ?, '2026-12-19T00:00:00+00:00')""",
+            (foreign_workspace, foreign_principal),
+        )
+        connection.execute(
+            """INSERT INTO workspace_memberships(
+                   id, workspace_id, principal_id, role, status, created_at
+               ) VALUES (?, ?, ?, 'owner', 'active', '2026-12-19T00:00:00+00:00')""",
+            ("membership:foreign-workspace-owner", foreign_workspace, foreign_principal),
+        )
+
+    before = _persistent_rows(database)
+    selected_headers = {"X-Humanity-Workspace": foreign_workspace}
+    read_response = client.get("/v1/knowledge", headers=selected_headers)
+    write_response = client.post(
+        "/v1/documents",
+        json={"filename": "blocked.txt", "content": "must not be persisted"},
+        headers={**selected_headers, "X-CSRF-Token": csrf},
+    )
+
+    assert read_response.status_code == 403
+    assert write_response.status_code == 403
+    assert _persistent_rows(database) == before
