@@ -3558,3 +3558,57 @@ def test_cancellation_fences_multiple_pending_and_claimed_outbox_items(tmp_path)
         events.index(next(event for event in events
                           if event["event_type"] == "execution_cancelled"))
     )
+
+
+def test_concurrent_execution_cancellation_commits_one_terminal_audit(tmp_path):
+    database = tmp_path / "concurrent-double-cancel.sqlite3"
+    plan = _approved_plan(database)
+    store = AgentPlanExecutionStore(database, lease_duration_seconds=10)
+    now = datetime(2026, 12, 19, tzinfo=UTC)
+    execution = store.create_execution(
+        plan["id"], workspace_id=WORKSPACE,
+        principal_id=OWNER_PRINCIPAL_ID, now=now,
+    )
+    token = store.claim_step(
+        execution["id"], 0, worker_id="cancel-race-worker",
+        workspace_id=WORKSPACE, principal_id=OWNER_PRINCIPAL_ID, now=now,
+    )
+    barrier = Barrier(2)
+    action_time = now + timedelta(seconds=1)
+
+    def cancel():
+        barrier.wait()
+        try:
+            return store.cancel_execution(
+                execution["id"], workspace_id=WORKSPACE,
+                principal_id=OWNER_PRINCIPAL_ID, now=action_time,
+            )
+        except ValueError as exc:
+            return exc
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        futures = [pool.submit(cancel) for _ in range(2)]
+        results = [future.result(timeout=10) for future in futures]
+
+    successes = [result for result in results if isinstance(result, dict)]
+    rejected = [result for result in results if isinstance(result, ValueError)]
+    assert len(successes) == 1
+    assert len(rejected) == 1
+    assert "already terminal" in str(rejected[0])
+
+    final = store.get_execution(
+        execution["id"], workspace_id=WORKSPACE,
+        principal_id=OWNER_PRINCIPAL_ID,
+    )
+    assert final["status"] == "cancelled"
+    assert final["steps"][0]["status"] == "cancelled"
+    event_types = [event["event_type"] for event in final["events"]]
+    assert event_types == [
+        "execution_prepared", "step_leased", "execution_cancelled",
+    ]
+    with pytest.raises(AgentPlanExecutionLeaseLost):
+        store.complete_step(
+            execution["id"], 0, lease_token=token,
+            worker_id="cancel-race-worker", workspace_id=WORKSPACE,
+            principal_id=OWNER_PRINCIPAL_ID, now=action_time,
+        )
