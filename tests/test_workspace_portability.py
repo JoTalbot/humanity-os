@@ -9,6 +9,7 @@ from fastapi.testclient import TestClient
 from humanity_os.app import create_app
 from humanity_os.cli import main
 from humanity_os.models import KnowledgeRecord
+from humanity_os.schema import OWNER_WORKSPACE_ID
 from humanity_os.store import KnowledgeStore
 
 
@@ -346,7 +347,7 @@ def test_portable_workspace_import_round_trips_domain_history_and_resets_identit
     imported = KnowledgeStore(target_db)
     assert count == 1
     assert imported.get(created["id"]).content == "Updated"
-    assert [item.revision for item in imported.list_revisions(created["id"])] == [2, 1]
+    assert [item.revision for item in imported.list_revisions(created["id"], workspace_id=OWNER_WORKSPACE_ID)] == [2, 1]
     assert imported.list()[0].title == "Portable v2"
     assert KnowledgeStore.verify_backup(safety_backup) == 1
     from humanity_os.auth import AuthStore
@@ -790,6 +791,17 @@ def test_knowledge_read_methods_reject_explicit_null_workspace_before_database_a
     ]
     for operation in operations:
         with pytest.raises(ValueError, match="explicit workspace scope"):
+            operation()
+
+    omitted_scope_operations = [
+        lambda: store.list_revisions("missing"),
+        lambda: store.get_conflict("missing"),
+        lambda: store.list_conflicts(),
+        lambda: store.get_decision("missing"),
+        lambda: store.list_decisions(),
+    ]
+    for operation in omitted_scope_operations:
+        with pytest.raises(TypeError, match="workspace_id"):
             operation()
 
 
