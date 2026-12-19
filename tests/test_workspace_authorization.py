@@ -744,7 +744,7 @@ def test_reviewer_capability_uses_one_explicit_sqlite_snapshot(tmp_path, monkeyp
     assert grant_id
     # Membership and delegated grant checks share one explicit read transaction.
     assert len(connections) == 1
-    assert any(statement.strip().upper() == "BEGIN" for statement in statements)
+    assert any(statement.strip().upper() == "BEGIN IMMEDIATE" for statement in statements)
 
 
 def test_workspace_resolution_rejects_principal_deactivated_before_snapshot(tmp_path):
