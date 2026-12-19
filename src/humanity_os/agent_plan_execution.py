@@ -416,7 +416,7 @@ class AgentPlanExecutionStore:
             )
             self._event(
                 connection, execution_id, workspace_id, "step_completed",
-                principal_id, timestamp, '{"step_index": %d}' % step_index,
+                principal_id, timestamp, f'{{"step_index": {step_index}}}',
             )
         return self.get_execution(
             execution_id, workspace_id=workspace_id, principal_id=principal_id
