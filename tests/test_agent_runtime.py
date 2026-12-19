@@ -448,8 +448,13 @@ def test_imported_running_agent_run_is_recovered_without_a_live_owner_lease(tmp_
     )
 
     target = tmp_path / "target.sqlite3"
-    app = create_app(str(target), allow_unauthenticated_local=True)
-    client = TestClient(app, client=("127.0.0.1", 50000))
+    owner_token = "owner-test-token-" + ("x" * 40)
+    app = create_app(str(target), api_token=owner_token)
+    client = TestClient(
+        app,
+        client=("127.0.0.1", 50000),
+        headers={"Authorization": f"Bearer {owner_token}"},
+    )
     KnowledgeStore(target).import_workspace(export_path, tmp_path / "safety.sqlite3")
 
     response = client.get("/v1/agents/runs")
