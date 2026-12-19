@@ -116,6 +116,11 @@ def test_execution_enforces_sequential_leases_and_human_checkpoint(tmp_path):
         now=now + timedelta(seconds=4),
     )
     assert completed["status"] == "completed"
+    with pytest.raises(ValueError, match="already has an execution"):
+        executions.create_execution(
+            plan["id"], workspace_id=WORKSPACE,
+            principal_id=OWNER_PRINCIPAL_ID, now=now + timedelta(seconds=5),
+        )
     assert [event["event_type"] for event in completed["events"]] == [
         "execution_prepared", "step_leased", "step_completed",
         "step_confirmed", "step_leased", "step_completed",
