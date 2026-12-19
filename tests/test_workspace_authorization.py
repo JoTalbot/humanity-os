@@ -970,7 +970,12 @@ def test_knowledge_store_mutations_require_workspace_before_database_access(tmp_
         id="knowledge-mutation-test", created_at=now, visibility="workspace"
     )
     with pytest.raises(ValueError, match="explicit workspace scope"):
-        store.update(\n            record, workspace_id=None, actor_id=OWNER_PRINCIPAL_ID,\n            principal_id=OWNER_PRINCIPAL_ID,\n        )
+        store.update(
+            record,
+            workspace_id=None,
+            actor_id=OWNER_PRINCIPAL_ID,
+            principal_id=OWNER_PRINCIPAL_ID,
+        )
     with pytest.raises(ValueError, match="explicit workspace scope"):
         store.delete("knowledge-mutation-test", workspace_id=None)
     with pytest.raises(ValueError, match="explicit workspace scope"):
