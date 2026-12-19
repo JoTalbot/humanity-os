@@ -1,6 +1,7 @@
 import base64
 import hashlib
 import inspect
+import re
 import sqlite3
 
 import pytest
@@ -518,6 +519,7 @@ def test_new_knowledge_document_and_memory_resources_record_actual_authors(tmp_p
     knowledge.update(
         updated, actor="owner", workspace_id=OWNER_WORKSPACE_ID,
         actor_id=OWNER_PRINCIPAL_ID,
+        principal_id=OWNER_PRINCIPAL_ID,
     )
 
     document = documents.create(
@@ -607,13 +609,14 @@ def test_knowledge_store_scopes_reads_updates_deletes_and_private_visibility(tmp
     store.create(local_record, workspace_id=OWNER_WORKSPACE_ID, actor_id=OWNER_PRINCIPAL_ID)
     store.create(isolated_record, workspace_id="workspace:isolated", actor_id=OWNER_PRINCIPAL_ID)
 
-    assert [item.id for item in store.list(workspace_id=OWNER_WORKSPACE_ID)] == [local_record.id]
-    assert [item.id for item in store.list(workspace_id="workspace:isolated")] == [isolated_record.id]
-    assert store.get(isolated_record.id, workspace_id=OWNER_WORKSPACE_ID) is None
-    assert store.get(local_record.id, workspace_id="workspace:isolated") is None
+    assert [item.id for item in store.list(workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID)] == [local_record.id]
+    assert [item.id for item in store.list(workspace_id="workspace:isolated", principal_id=OWNER_PRINCIPAL_ID)] == [isolated_record.id]
+    assert store.get(isolated_record.id, workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID) is None
+    assert store.get(local_record.id, workspace_id="workspace:isolated", principal_id=OWNER_PRINCIPAL_ID) is None
 
     # Personal-private records are visible only to their recorded human author.
-    assert store.get(        local_record.id, workspace_id=OWNER_WORKSPACE_ID,
+    assert store.get(
+        local_record.id, workspace_id=OWNER_WORKSPACE_ID,
         principal_id="principal:other-member",
     ) is None
     assert store.get(
@@ -623,11 +626,11 @@ def test_knowledge_store_scopes_reads_updates_deletes_and_private_visibility(tmp
 
     changed = isolated_record.model_copy(update={"content": "Must not be changed"})
     assert store.update(
-        changed, workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID
+        changed, workspace_id=OWNER_WORKSPACE_ID, actor_id=OWNER_PRINCIPAL_ID, principal_id=OWNER_PRINCIPAL_ID
     ) is None
-    assert store.get(isolated_record.id, workspace_id="workspace:isolated").content == "Other workspace"
-    assert store.delete(local_record.id, workspace_id="workspace:isolated") is False
-    assert store.get(local_record.id, workspace_id=OWNER_WORKSPACE_ID) is not None
+    assert store.get(isolated_record.id, workspace_id="workspace:isolated", principal_id=OWNER_PRINCIPAL_ID).content == "Other workspace"
+    assert store.delete(local_record.id, workspace_id="workspace:isolated", principal_id=OWNER_PRINCIPAL_ID) is False
+    assert store.get(local_record.id, workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID) is not None
 
 
 def test_deleted_private_revision_history_keeps_author_scope(tmp_path):
@@ -970,7 +973,12 @@ def test_knowledge_store_mutations_require_workspace_before_database_access(tmp_
         id="knowledge-mutation-test", created_at=now, visibility="workspace"
     )
     with pytest.raises(ValueError, match="explicit workspace scope"):
-        store.update(record, workspace_id=None)
+        store.update(
+            record,
+            workspace_id=None,
+            actor_id=OWNER_PRINCIPAL_ID,
+            principal_id=OWNER_PRINCIPAL_ID,
+        )
     with pytest.raises(ValueError, match="explicit workspace scope"):
         store.delete("knowledge-mutation-test", workspace_id=None)
     with pytest.raises(ValueError, match="explicit workspace scope"):
@@ -1330,27 +1338,43 @@ def test_workspace_role_and_status_acceptance_matrix(tmp_path):
                    ) VALUES (?, ?, ?, ?, 'active', '2026-12-17T00:00:00+00:00')""",
                 (f"membership:matrix:{role}", OWNER_WORKSPACE_ID, principal_id, role),
             )
-        for principal_id, principal_status, membership_status in (
-            ("principal:matrix:suspended-principal", "suspended", "active"),
-            ("principal:matrix:suspended-membership", "active", "suspended"),
-            ("principal:matrix:revoked-membership", "active", "revoked"),
-        ):
-            connection.execute(
-                """INSERT INTO principals(id, kind, display_name, status, created_at)
-                   VALUES (?, 'human', ?, ?, '2026-12-17T00:00:00+00:00')""",
-                (principal_id, principal_id, principal_status),
-            )
-            connection.execute(
-                """INSERT INTO workspace_memberships(
-                       id, workspace_id, principal_id, role, status, created_at
-                   ) VALUES (?, ?, ?, 'admin', ?, '2026-12-17T00:00:00+00:00')""",
-                (
-                    f"membership:{principal_id}",
-                    OWNER_WORKSPACE_ID,
-                    principal_id,
-                    membership_status,
-                ),
-            )
+        invalid_status_principals = []
+        for role in roles:
+            for suffix, principal_status, membership_status in (
+                ("suspended-principal", "suspended", "active"),
+                ("suspended-membership", "active", "suspended"),
+                ("revoked-membership", "active", "revoked"),
+            ):
+                principal_id = f"principal:matrix:{role}:{suffix}"
+                invalid_status_principals.append(principal_id)
+                connection.execute(
+                    """INSERT INTO principals(id, kind, display_name, status, created_at)
+                       VALUES (?, 'human', ?, ?, '2026-12-17T00:00:00+00:00')""",
+                    (principal_id, principal_id, principal_status),
+                )
+                connection.execute(
+                    """INSERT INTO workspace_memberships(
+                           id, workspace_id, principal_id, role, status, created_at
+                       ) VALUES (?, ?, ?, ?, ?, '2026-12-17T00:00:00+00:00')""",
+                    (
+                        f"membership:{principal_id}",
+                        OWNER_WORKSPACE_ID,
+                        principal_id,
+                        role,
+                        membership_status,
+                    ),
+                )
+        for unsupported_status in ("inactive", "revoked"):
+            with pytest.raises(sqlite3.IntegrityError, match="CHECK constraint failed"):
+                connection.execute(
+                    """INSERT INTO principals(id, kind, display_name, status, created_at)
+                       VALUES (?, 'human', ?, ?, '2026-12-17T00:00:00+00:00')""",
+                    (
+                        f"principal:matrix:unsupported:{unsupported_status}",
+                        unsupported_status,
+                        unsupported_status,
+                    ),
+                )
 
     authorizer = WorkspaceAuthorizer(database)
     for role in roles:
@@ -1386,11 +1410,7 @@ def test_workspace_role_and_status_acceptance_matrix(tmp_path):
             reviewer_id, OWNER_WORKSPACE_ID, "memory:approve"
         )
 
-    for principal_id in (
-        "principal:matrix:suspended-principal",
-        "principal:matrix:suspended-membership",
-        "principal:matrix:revoked-membership",
-    ):
+    for principal_id in invalid_status_principals:
         with pytest.raises(WorkspaceAccessDenied):
             authorizer.resolve_workspace(principal_id, OWNER_WORKSPACE_ID)
         with pytest.raises(WorkspaceAccessDenied):
@@ -1435,6 +1455,53 @@ def test_every_registered_workspace_api_method_has_an_explicit_capability(tmp_pa
     assert workspace_capability_for_route("/v1/knowledge/{record_id}", "DELETE") == (
         "resources:delete"
     )
+
+
+def test_every_registered_workspace_route_fails_closed_for_non_owner_without_side_effects(
+    tmp_path,
+):
+    database = tmp_path / "all-route-denials.sqlite3"
+    app = create_app(str(database))
+    _add_member(database, "principal:route-matrix-viewer", "viewer")
+    client, csrf = _session_client(app, "principal:route-matrix-viewer")
+
+    routes = sorted(
+        {
+            (route.path, method)
+            for route in app.routes
+            if getattr(route, "path", "").startswith("/v1/")
+            for method in (getattr(route, "methods", None) or set())
+        }
+    )
+    assert routes
+
+    def business_state():
+        with sqlite3.connect(database) as connection:
+            tables = connection.execute(
+                """SELECT name FROM sqlite_master
+                   WHERE type = 'table' AND name NOT LIKE 'sqlite_%'
+                     AND lower(name) NOT LIKE '%session%'"""
+            ).fetchall()
+            return {
+                name: connection.execute(
+                    f'SELECT * FROM "{name}" ORDER BY rowid'
+                ).fetchall()
+                for (name,) in tables
+            }
+
+    before = business_state()
+    for route_path, method in routes:
+        concrete_path = re.sub(r"\{[^{}]+\}", "route-matrix-id", route_path)
+        response = client.request(
+            method,
+            concrete_path,
+            headers={"X-CSRF-Token": csrf},
+        )
+        assert response.status_code == 403, (
+            f"Non-owner must be denied before endpoint execution: {method} {route_path}; "
+            f"received {response.status_code}"
+        )
+    assert business_state() == before
 
 
 def test_reviewer_grant_matrix_requires_each_explicit_grant_and_honors_revocation(
@@ -1795,3 +1862,120 @@ def test_agent_run_routes_hide_foreign_workspace_runs_and_events(tmp_path):
             "SELECT COUNT(*) FROM agent_events WHERE run_id = ?",
             (run_id,),
         ).fetchone()[0] == 2
+
+
+def test_knowledge_private_access_fails_closed_without_principal(tmp_path):
+    database = tmp_path / "knowledge-private-null-principal.sqlite3"
+    app = create_app(str(database))
+    store = app.state.knowledge_store
+    record = KnowledgeRecord(
+        kind="observation",
+        title="Private author-only record",
+        content="A missing principal must not become an owner bypass.",
+    )
+    store.create(
+        record,
+        workspace_id=OWNER_WORKSPACE_ID,
+        actor_id=OWNER_PRINCIPAL_ID,
+    )
+
+    assert store.get(
+        record.id,
+        workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=None,
+    ) is None
+    assert store.list(
+        workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=None,
+    ) == []
+    assert store.list_revisions(
+        record.id,
+        workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=None,
+    ) == []
+    assert store.update(
+        record.model_copy(update={"content": "Must not be changed"}),
+        actor="owner",
+        workspace_id=OWNER_WORKSPACE_ID,
+        actor_id=OWNER_PRINCIPAL_ID,
+        principal_id=None,
+    ) is None
+    assert store.delete(
+        record.id,
+        workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=None,
+    ) is False
+
+    assert store.get(
+        record.id,
+        workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=OWNER_PRINCIPAL_ID,
+    ) is not None
+    assert [
+        item.revision
+        for item in store.list_revisions(
+            record.id,
+            workspace_id=OWNER_WORKSPACE_ID,
+            principal_id=OWNER_PRINCIPAL_ID,
+        )
+    ] == [1]
+
+
+def test_knowledge_pagination_cursor_is_bound_to_workspace_principal_and_query(tmp_path):
+    app = create_app(str(tmp_path / "knowledge-cursor-scope.sqlite3"))
+    store = app.state.knowledge_store
+    record = KnowledgeRecord(
+        kind="observation",
+        title="Cursor scope record",
+        content="Needle content for cursor scope validation.",
+        visibility="shared",
+    )
+    store.create(
+        record,
+        workspace_id=OWNER_WORKSPACE_ID,
+        actor_id=OWNER_PRINCIPAL_ID,
+    )
+    cursor = store.encode_cursor(
+        record,
+        workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=OWNER_PRINCIPAL_ID,
+        query="needle",
+    )
+
+    assert store.decode_cursor(
+        cursor,
+        workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=OWNER_PRINCIPAL_ID,
+        query="needle",
+    ) == (record.created_at.isoformat(), record.id)
+
+    mismatched_contexts = (
+        {
+            "workspace_id": "workspace:another-tenant",
+            "principal_id": OWNER_PRINCIPAL_ID,
+            "query": "needle",
+        },
+        {
+            "workspace_id": OWNER_WORKSPACE_ID,
+            "principal_id": "principal:another-human",
+            "query": "needle",
+        },
+        {
+            "workspace_id": OWNER_WORKSPACE_ID,
+            "principal_id": OWNER_PRINCIPAL_ID,
+            "query": "different query",
+        },
+    )
+    for context in mismatched_contexts:
+        with pytest.raises(ValueError, match="Invalid pagination cursor or scope"):
+            store.list(limit=1, cursor=cursor, **context)
+
+    with pytest.raises(ValueError, match="explicit workspace scope"):
+        store.encode_cursor(
+            record,
+            workspace_id=None,
+            principal_id=OWNER_PRINCIPAL_ID,
+            query="needle",
+        )
+
+

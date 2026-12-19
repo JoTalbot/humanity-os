@@ -9,7 +9,7 @@ The `.github/workflows/release.yml` workflow runs when a `v*` tag is pushed or i
 1. Verifies the tag matches `project.version` in `pyproject.toml`.
 2. Requires the GNU AGPL-3.0-or-later license metadata and the complete `LICENSE` text.
 3. Verifies the tagged commit is an ancestor of `origin/main` (or, for manual dispatch, that the selected commit is the current `main` HEAD).
-4. Runs Ruff, JavaScript syntax validation, the complete pytest suite, and `pip-audit`.
+4. Runs Ruff, JavaScript syntax validation, the complete pytest suite, and `python scripts/audit_dependencies.py` (all installed third-party distributions; the unpublished local project package alone is excluded).
 5. Builds wheel and source distributions and validates them with Twine.
 6. Runs the automated WCAG 2.2 A/AA browser audit.
 7. Generates SHA-256 checksums and publishes the GitHub Release with the distribution files attached.

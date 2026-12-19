@@ -353,23 +353,68 @@ class MemoryStore:
         return dict(visible[0]) if visible else None
 
     @staticmethod
-    def _encode_cursor(timestamp: str, record_id: str) -> str:
-        raw = f"{timestamp}|{record_id}".encode()
+    def _encode_cursor(
+        timestamp: str,
+        record_id: str,
+        *,
+        workspace_id: str,
+        principal_id: str | None,
+        status: str | None,
+    ) -> str:
+        if not workspace_id:
+            raise ValueError("Memory pagination cursor requires an explicit workspace scope")
+        scope_digest = hashlib.sha256(
+            json.dumps(
+                [workspace_id, principal_id, status],
+                separators=(",", ":"),
+                ensure_ascii=False,
+            ).encode("utf-8")
+        ).hexdigest()
+        payload = {
+            "version": 2,
+            "timestamp": timestamp,
+            "record_id": record_id,
+            "scope_digest": scope_digest,
+        }
+        raw = json.dumps(payload, separators=(",", ":"), sort_keys=True).encode("utf-8")
         return base64.urlsafe_b64encode(raw).decode("ascii").rstrip("=")
 
     @staticmethod
-    def _decode_cursor(cursor: str) -> tuple[str, str]:
+    def _decode_cursor(
+        cursor: str,
+        *,
+        workspace_id: str,
+        principal_id: str | None,
+        status: str | None,
+    ) -> tuple[str, str]:
         try:
             if not cursor or len(cursor) > 512:
                 raise ValueError
             padded = cursor + "=" * (-len(cursor) % 4)
             raw = base64.b64decode(padded, altchars=b"-_", validate=True).decode("utf-8")
-            timestamp, record_id = raw.split("|", 1)
-            if not timestamp or not record_id:
+            payload = json.loads(raw)
+            if not isinstance(payload, dict) or payload.get("version") != 2:
+                raise ValueError
+            expected_scope_digest = hashlib.sha256(
+                json.dumps(
+                    [workspace_id, principal_id, status],
+                    separators=(",", ":"),
+                    ensure_ascii=False,
+                ).encode("utf-8")
+            ).hexdigest()
+            if payload.get("scope_digest") != expected_scope_digest:
+                raise ValueError(
+                    "Memory pagination cursor does not match the selected workspace, principal, or status"
+                )
+            timestamp = payload.get("timestamp")
+            record_id = payload.get("record_id")
+            if not isinstance(timestamp, str) or not timestamp:
+                raise ValueError
+            if not isinstance(record_id, str) or not record_id:
                 raise ValueError
             return timestamp, record_id
-        except (ValueError, UnicodeDecodeError, binascii.Error) as exc:
-            raise ValueError("Invalid pagination cursor") from exc
+        except (ValueError, UnicodeDecodeError, binascii.Error, TypeError) as exc:
+            raise ValueError("Invalid memory pagination cursor or scope") from exc
 
     def list_proposals_page(self, status: str | None = None, limit: int = 30, cursor: str | None = None, *, workspace_id: str, principal_id: str | None) -> dict:
         if not workspace_id:
@@ -393,10 +438,21 @@ class MemoryStore:
             if status is None or row["status"] == status
         ]
         if cursor:
-            created_at, record_id = self._decode_cursor(cursor)
+            created_at, record_id = self._decode_cursor(
+                cursor,
+                workspace_id=workspace_id,
+                principal_id=principal_id,
+                status=status,
+            )
             visible = [row for row in visible if (row["created_at"], row["id"]) < (created_at, record_id)]
         page = visible[:limit]
-        next_cursor = self._encode_cursor(page[-1]["created_at"], page[-1]["id"]) if len(visible) > limit and page else None
+        next_cursor = self._encode_cursor(
+            page[-1]["created_at"],
+            page[-1]["id"],
+            workspace_id=workspace_id,
+            principal_id=principal_id,
+            status=status,
+        ) if len(visible) > limit and page else None
         return {"items": [dict(row) for row in page], "next_cursor": next_cursor, "pending_count": pending_count}
 
     def list_proposals(
@@ -537,10 +593,21 @@ class MemoryStore:
             rows = connection.execute(sql, params).fetchall()
             visible = self._visible_rows(connection, "memory_items", rows, principal_id)
         if cursor:
-            updated_at, record_id = self._decode_cursor(cursor)
+            updated_at, record_id = self._decode_cursor(
+                cursor,
+                workspace_id=workspace_id,
+                principal_id=principal_id,
+                status=status,
+            )
             visible = [row for row in visible if (row["updated_at"], row["id"]) < (updated_at, record_id)]
         page = visible[:limit]
-        next_cursor = self._encode_cursor(page[-1]["updated_at"], page[-1]["id"]) if len(visible) > limit and page else None
+        next_cursor = self._encode_cursor(
+            page[-1]["updated_at"],
+            page[-1]["id"],
+            workspace_id=workspace_id,
+            principal_id=principal_id,
+            status=status,
+        ) if len(visible) > limit and page else None
         return {"items": [dict(row) for row in page], "next_cursor": next_cursor}
 
     def list_memories(

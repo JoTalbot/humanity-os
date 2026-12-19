@@ -58,3 +58,17 @@ This is not total erasure. The safety backup is deliberately retained, and porta
 5. Preserve auditability without exporting live credentials.
 6. Require explicit owner action for destructive operations.
 7. Do not claim stronger privacy, security, or erasure properties than the implementation demonstrates.
+
+
+## 7. Workspace principals and personal-private fail-closed behavior
+
+A workspace ID and a principal ID are separate parts of request identity. A missing principal is never interpreted as the local owner, and Owner/Admin capabilities do not override personal-private authorship.
+
+- Personal-private Knowledge records, revisions, and derived resources are visible only to the recorded human author. Reads, lists, updates, deletes, history reads, and exports must apply the same author filter.
+- When `principal_id` is null, private Knowledge records are hidden from reads and are not updateable/deletable through the store. If the authorship registry is missing, potentially private Knowledge rows and orphaned private history are hidden rather than treated as shared.
+- Documents, chunks/source files, claims/relations, claim and evidence assessments, memory items/proposals/events, reasoning results, and agent runs/events preserve the corresponding parent authorship boundary.
+- Workspace/knowledge exports require explicit non-empty workspace and principal identity. The HTTP export routes use the authenticated request context; local CLI backup/restore remains a separate owner-controlled full-database operation. Encrypted full-database restore preserves the resource-authorship row and private visibility, and a workspace Admin still cannot read the restored author's private record.
+- Knowledge cursors are bound to the selected workspace, principal, and query. Memory proposal/library cursors are bound to the selected workspace, principal, and status. Cursor scope is a pagination-integrity guard; authorization and data visibility continue to be enforced by the underlying workspace/principal-filtered queries.
+- The only application memoization identified in this path is the per-invocation reasoning assessment cache. It is local to one reasoning call and is not shared between workspaces or requests.
+
+The current implementation and regression mapping are recorded in `docs/WORKSPACE_MIGRATION_INVENTORY.md`. Collaboration remains fail-closed until the exact-head PR checks and the separate release decision are complete.

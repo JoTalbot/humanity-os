@@ -42,12 +42,15 @@ Role names are starting policy vocabulary, not a hard-coded substitute for capab
 
 ## 5. Visibility and sharing rules
 
-- `private`: visible only to its author and workspace owners/admins where the workspace policy explicitly allows administrative access; default is not automatically visible to every member.
+- `private`: visible only to its recorded human author by default. Owners and administrators receive no implicit inspection access; an explicit, auditable policy grant is required.
 - `workspace`: visible to active members according to their role and resource-specific policy.
 - `public`: disabled in the initial 0.3 implementation. Public publication requires a separate explicit publication workflow, disclosure, and revocation/retention policy; it must not mean merely "shared".
 
 The current `shared` value must be migrated conservatively to `workspace` visibility only inside the newly created personal workspace; it must not make content visible outside that workspace. Existing `public` values, if any, must be preserved as data but treated as non-public until a future publication workflow is designed. No cross-workspace sharing is allowed in 0.3.
 
+Derived resources must not become a side channel around source privacy. A conflict, decision, assessment, reasoning result, answer context, citation, or agent artifact that references personal-private knowledge is visible only when the requesting principal is authorized to see every referenced private source. Owners and administrators do not inherit access from their role. Missing source or derived-resource authorship metadata fails closed. Derived writes validate source references in the selected workspace and record the derived resource's own authorship atomically.
+
+The current KnowledgeStore implementation applies this rule to conflict and decision creation, reads, lists, and conflict resolution. Their API handlers pass the authenticated principal; direct store reads without a principal cannot reveal records backed by another human's personal-private knowledge.
 ## 6. Authentication and sessions
 
 Authentication identifies a principal independently of any workspace. A session contains a principal identity and session metadata; it does not carry a permanently selected role. Workspace authorization is resolved from current membership on each request so revocation takes effect without waiting for session expiry.
@@ -121,3 +124,22 @@ No remote hosting, federation, public publishing, or autonomous external side ef
 ## 12. Implementation inventory
 
 The current codebase's authentication, SQLite tables, request routes, data relationships, and migration hazards are mapped in [WORKSPACE_MIGRATION_INVENTORY.md](WORKSPACE_MIGRATION_INVENTORY.md). That inventory is the implementation checklist companion to this architecture proposal. It confirms that all resource families, not only knowledge records, need tenant scoping before invitations or multi-user UI can be enabled.
+
+
+## 12. 0.3c enforcement boundary — 2026-12-19
+
+The workspace-isolation acceptance tranche is implemented behind a deliberately closed collaboration gate:
+
+- Every registered `/v1/*` route method is classified by capability. The route-level denial matrix proves that non-owner requests, unjoined-workspace selections, and unknown-workspace selections are rejected before persistent side effects.
+- Request handlers use the resolved `request.state.workspace_id` and `request.state.principal_id`; they do not fall back to the local owner identity when request context is absent.
+- Workspace membership grants access only to workspace-visible resources. Personal-private resources remain author-only, including when the caller is an Owner or Admin. A null principal is not an owner identity, and a missing authorship registry hides private Knowledge rows rather than exposing them.
+- Knowledge and Memory pagination cursors are bound to the current workspace/principal context (and their query/status filter). Replaying a cursor from another workspace or principal is rejected; the underlying queries remain independently workspace-filtered.
+- Document search, answer-context construction, citation verification, claims, assessments, reasoning, memory lifecycle events, agent runs/events, and authentication audit events retain the selected workspace and principal through their read/write paths.
+- Agent Runtime run creation, heartbeat/lease renewal, completion, and expiry recovery carry an explicit workspace. Run and event authorship retain the initiating principal; recovery is scoped to the workspace being processed.
+- There is no shared/distributed data cache or external job queue. Reasoning assessment memoization is local to one invocation. The agent heartbeat/lease/recovery lifecycle is the only background-like execution path in this tranche.
+- Workspace and knowledge exports require explicit workspace and principal scopes. Full database backups remain local-owner backup/restore operations and are not exposed as cross-workspace API exports. Portable imports are explicit local-owner operations.
+
+The non-owner API gate remains fail-closed. Invitations, public registration, remote hosting, federation, and general collaborator access are not enabled by this work. The automated axe scan remains in CI; manual WCAG review is deferred and no manual WCAG 2.2 AA acceptance is claimed.
+
+
+**Validation record:** CI [#2768](https://github.com/JoTalbot/humanity-os/actions/runs/50485888359) on SHA `87cd5f3c494a3fda213edf1b820c6fbdf0f442b7` passed 527 tests, Ruff, JavaScript syntax, dependency audit (65 third-party distributions, no known vulnerabilities), wheel/sdist verification, clean-wheel smoke, and automated axe. Axe incomplete checks on Notes and Memory Review remain documented; manual WCAG review is deferred. The latest PR #464 check suite validates this architecture note.
