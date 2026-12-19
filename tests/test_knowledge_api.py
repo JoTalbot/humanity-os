@@ -207,7 +207,7 @@ def test_sqlite_backup_is_consistent_and_verifiable(tmp_path):
     assert created == backup
     assert backup.stat().st_mode & 0o777 == 0o600
     assert KnowledgeStore.verify_backup(backup) == 2
-    assert len(KnowledgeStore(backup).list()) == 2
+    assert len(KnowledgeStore(backup).list(workspace_id=OWNER_WORKSPACE_ID)) == 2
 
 
 def test_backup_never_overwrites_existing_destination(tmp_path):
