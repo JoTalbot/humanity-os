@@ -408,7 +408,6 @@ class AgentRuntimeStore:
                    AND (lease_expires_at IS NULL OR lease_expires_at <= ?)
                    AND workspace_id = ?
                    ORDER BY started_at, id"""
-        parameters: list[object] = [recovered_at, workspace_id]
         with self._connect() as connection:
             connection.execute("BEGIN IMMEDIATE")
             # Evaluate expiry against the time at which this worker actually
