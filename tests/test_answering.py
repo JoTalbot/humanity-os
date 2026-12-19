@@ -343,3 +343,48 @@ def test_reasoning_context_budget_omits_graph_when_minimum_fallback_cannot_fit()
 
     assert _reasoning_context_budget(almost_full_prompt) == 0
     assert _reasoning_context_budget(exact_fit_prompt) == _MIN_REASONING_CONTEXT_CHARS
+
+class NeverCalledProvider:
+    provider_id = "local-test"
+    model_id = "never-called-v1"
+
+    def __init__(self):
+        self.calls = 0
+
+    async def generate(self, request):
+        self.calls += 1
+        return ProviderGeneration(output="This provider must not receive private source text.")
+
+
+def test_answer_route_does_not_send_another_authors_private_source_to_provider(tmp_path):
+    database = tmp_path / "private-answer.sqlite3"
+    token = "local-owner-api-token-" + ("x" * 32)
+    provider = NeverCalledProvider()
+    app = create_app(str(database), api_token=token, model_provider=provider)
+    author_id = "principal:private-answer-author"
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO principals(id, kind, display_name, status, created_at)
+               VALUES (?, 'human', 'Private answer author', 'active', 'now')""",
+            (author_id,),
+        )
+    app.state.document_store.create(
+        "private-answer.txt",
+        "privateanswerneedle belongs only to its author",
+        actor_id=author_id,
+    )
+    client = TestClient(app, client=("127.0.0.1", 50000))
+
+    response = client.post(
+        "/v1/answers",
+        json={
+            "query": "privateanswerneedle",
+            "allow_provider_processing": True,
+        },
+        headers={"Authorization": f"Bearer {token}"},
+    )
+
+    assert response.status_code == 404
+    assert response.json()["detail"] == "No matching source passages were found"
+    assert provider.calls == 0
+
