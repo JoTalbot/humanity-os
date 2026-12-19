@@ -375,3 +375,34 @@ def test_simultaneous_workers_cannot_claim_the_same_execution_step(tmp_path):
     assert [event["event_type"] for event in completed["events"]] == [
         "execution_prepared", "step_leased", "step_completed"
     ]
+
+
+
+def test_execution_materialization_rolls_back_when_audit_append_fails(tmp_path):
+    database = tmp_path / "execution.sqlite3"
+    plan = _approved_plan(database)
+    executions = AgentPlanExecutionStore(database)
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """CREATE TRIGGER reject_execution_prepared_event
+               BEFORE INSERT ON agent_plan_execution_events
+               WHEN NEW.event_type = 'execution_prepared'
+               BEGIN SELECT RAISE(ABORT, 'audit unavailable'); END"""
+        )
+
+    with pytest.raises(sqlite3.IntegrityError, match="audit unavailable"):
+        executions.create_execution(
+            plan["id"], workspace_id=WORKSPACE, principal_id=OWNER_PRINCIPAL_ID
+        )
+
+    with sqlite3.connect(database) as connection:
+        execution_count = connection.execute(
+            "SELECT COUNT(*) FROM agent_plan_executions"
+        ).fetchone()[0]
+        step_count = connection.execute(
+            "SELECT COUNT(*) FROM agent_plan_execution_steps"
+        ).fetchone()[0]
+        event_count = connection.execute(
+            "SELECT COUNT(*) FROM agent_plan_execution_events"
+        ).fetchone()[0]
+    assert (execution_count, step_count, event_count) == (0, 0, 0)
