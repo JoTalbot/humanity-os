@@ -753,9 +753,11 @@ def test_agent_run_lease_operations_require_matching_workspace(tmp_path):
         store.renew_run_lease(run_id, workspace_id="workspace:other")
     with pytest.raises(AgentRunLeaseLost):
         store.finish_run(run_id, workspace_id="workspace:other")
-    with pytest.raises(AgentRunLeaseLost):
-        with store.owned_lease_transaction(run_id, workspace_id="workspace:other"):
-            pytest.fail("mismatched workspace must not acquire lease")
+    with (
+        pytest.raises(AgentRunLeaseLost),
+        store.owned_lease_transaction(run_id, workspace_id="workspace:other"),
+    ):
+        pytest.fail("mismatched workspace must not acquire lease")
     store.finish_run(run_id, workspace_id="workspace:actual")
 
 
