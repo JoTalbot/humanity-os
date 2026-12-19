@@ -32,7 +32,7 @@ def test_sensitive_workspace_routes_keep_dedicated_capabilities():
     }
 
     for (method, path), capability in expected.items():
-        assert workspace_capability_for_route(path, method) is None
+        assert workspace_capability_for_route(path, method) == capability
 
     # Export privileges are attached to the actual GET endpoints only.
     assert workspace_capability_for_route("/v1/workspace/export", "POST") is None
