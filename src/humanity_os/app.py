@@ -560,7 +560,7 @@ def create_app(
         actor = "owner" if request.state.principal_id == OWNER_PRINCIPAL_ID else "system"
         decision = DecisionRecord(**payload.model_dump(), actor=actor)
         return store.create_decision(
-            decision, workspace_id=workspace_id, actor_id=principal_id
+            decision, workspace_id=workspace_id, actor_id=request.state.principal_id
         )
 
     @app.get("/v1/decisions", response_model=list[DecisionRecord])
@@ -655,7 +655,7 @@ def create_app(
             raise HTTPException(status_code=422, detail="Claim evidence IDs must exist on the linked knowledge record")
         claim = ClaimNode(
             **payload.model_dump(),
-            actor="owner" if request.state.auth_session_token else "system",
+            actor="owner" if request.state.principal_id == OWNER_PRINCIPAL_ID else "system",
         )
         return claim_graph.create_claim(
             claim, workspace_id=workspace_id, actor_id=request.state.principal_id
@@ -708,7 +708,7 @@ def create_app(
         assessment = ClaimAssessment(
             **payload.model_dump(),
             claim_id=claim_id,
-            actor="owner" if request.state.auth_session_token else "system",
+            actor="owner" if request.state.principal_id == OWNER_PRINCIPAL_ID else "system",
         )
         return claim_assessments.create(
             assessment, workspace_id=workspace_id, actor_id=request.state.principal_id
@@ -753,7 +753,7 @@ def create_app(
             raise HTTPException(status_code=404, detail="Target claim not found")
         relation = ClaimRelation(
             **payload.model_dump(),
-            actor="owner" if request.state.auth_session_token else "system",
+            actor="owner" if request.state.principal_id == OWNER_PRINCIPAL_ID else "system",
         )
         try:
             return claim_graph.create_relation(
@@ -878,7 +878,7 @@ def create_app(
                 )
         assessment = EvidenceAssessment(
             **payload.model_dump(),
-            actor="owner" if request.state.auth_session_token else "system",
+            actor="owner" if request.state.principal_id == OWNER_PRINCIPAL_ID else "system",
         )
         return evidence_assessments.create(
             assessment, workspace_id=workspace_id, actor_id=request.state.principal_id
@@ -1067,7 +1067,7 @@ def create_app(
             return documents.create_binary(
                 filename, b"".join(body), declared_type, ocr_enabled=ocr,
                 workspace_id=request.state.workspace_id or OWNER_WORKSPACE_ID,
-                actor_id=request.state.principal_id or OWNER_PRINCIPAL_ID,
+                actor_id=request.state.principal_id,
             )
         except RuntimeError as exc:
             raise HTTPException(status_code=503, detail=str(exc)) from exc
