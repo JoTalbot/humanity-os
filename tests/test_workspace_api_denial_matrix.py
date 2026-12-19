@@ -82,7 +82,7 @@ def test_every_registered_non_owner_api_method_is_denied_without_persistent_side
 
 def test_nonmember_cannot_select_foreign_workspace_without_side_effects(tmp_path):
     database = tmp_path / "foreign-workspace-selection-denial.sqlite3"
-    app, client, csrf = _non_owner_client(database)
+    _app, client, csrf = _non_owner_client(database)
     foreign_principal = "principal:foreign-workspace-owner"
     foreign_workspace = "workspace:unjoined-foreign"
 
