@@ -292,6 +292,7 @@ class AgentPlanExecutionStore:
         workspace_id: str, principal_id: str | None, now: datetime | None = None,
     ) -> dict:
         self._scope(workspace_id, principal_id)
+        self._require_worker_id(worker_id)
         timestamp = self._now(now).isoformat()
         with self._connect() as connection:
             connection.execute("BEGIN IMMEDIATE")
