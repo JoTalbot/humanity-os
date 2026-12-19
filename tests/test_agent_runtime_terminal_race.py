@@ -5,10 +5,10 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 
-from tests.process_helpers import join_or_terminate_processes
-
 from humanity_os.agent_runtime import AgentRunLeaseLost, AgentRuntimeStore
 from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID
+
+from tests.process_helpers import join_or_terminate_processes
 
 
 def _finish_at_expiry_boundary(database_path, worker_id, run_id, finished_at, barrier, sender):
