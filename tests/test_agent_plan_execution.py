@@ -159,7 +159,6 @@ def test_cancel_revokes_active_step_lease(tmp_path):
             workspace_id=WORKSPACE, principal_id=OWNER_PRINCIPAL_ID,
         )
 
-
 def test_expired_step_lease_fails_closed_without_automatic_retry(tmp_path):
     database = tmp_path / "execution.sqlite3"
     plan = _approved_plan(database)
@@ -317,8 +316,7 @@ def test_completion_racing_cancellation_has_one_serialized_terminal_outcome(tmp_
         execution["id"], workspace_id=WORKSPACE, principal_id=OWNER_PRINCIPAL_ID
     )
     event_types = [event["event_type"] for event in final["events"]]
-    assert final["steps"][0]["status"] == final["status"]
-    if final["status"] == "completed":
+    assert final["steps"][0]["status"] == final["status"]    if final["status"] == "completed":
         assert isinstance(completion_result, dict)
         assert isinstance(cancellation_result, ValueError)
         assert event_types == ["execution_prepared", "step_leased", "step_completed"]
@@ -477,8 +475,7 @@ def test_owned_step_effect_transaction_rolls_back_if_lease_expires_mid_transacti
     )
     with sqlite3.connect(database) as connection:
         count = connection.execute(
-            "SELECT COUNT(*) FROM local_step_effects WHERE execution_id = ?",
-            (execution["id"],),
+            "SELECT COUNT(*) FROM local_step_effects WHERE execution_id = ?",            (execution["id"],),
         ).fetchone()[0]
     assert count == 0
     assert result["events"][-1]["event_type"] == "step_leased"
@@ -637,8 +634,7 @@ def test_outbox_rejects_idempotency_key_reuse_with_changed_payload_or_scope(tmp_
     # Reusing the key from a different execution is a scope conflict. Give
     # that execution its own live lease so the assertion reaches idempotency.
     other_plan = _approved_plan(database)
-    other_execution = executions.create_execution(
-        other_plan["id"], workspace_id=WORKSPACE,
+    other_execution = executions.create_execution(        other_plan["id"], workspace_id=WORKSPACE,
         principal_id=OWNER_PRINCIPAL_ID, now=now,
     )
     other_token = executions.claim_step(
@@ -797,8 +793,7 @@ def test_outbox_claim_and_ack_are_worker_fenced_and_audited(tmp_path):
 
 def test_expired_outbox_claim_becomes_unknown_and_is_never_auto_retried(tmp_path):
     database = tmp_path / "execution.sqlite3"
-    plan = _approved_plan(database)
-    store = AgentPlanExecutionStore(database)
+    plan = _approved_plan(database)    store = AgentPlanExecutionStore(database)
     now = datetime(2026, 12, 19, tzinfo=UTC)
     execution = store.create_execution(
         plan["id"], workspace_id=WORKSPACE, principal_id=OWNER_PRINCIPAL_ID, now=now
@@ -957,8 +952,7 @@ def test_cancel_execution_fences_pending_and_in_flight_outbox_operations(tmp_pat
     assert store.get_outbox_operation(
         pending["id"], workspace_id=WORKSPACE, principal_id=OWNER_PRINCIPAL_ID
     )["status"] == "cancelled"
-    assert store.claim_outbox_operation(
-        worker_id="dispatcher", workspace_id=WORKSPACE,
+    assert store.claim_outbox_operation(        worker_id="dispatcher", workspace_id=WORKSPACE,
         principal_id=OWNER_PRINCIPAL_ID, now=now + timedelta(seconds=3),
     ) is None
 
@@ -1075,4 +1069,24 @@ def test_claim_step_rejects_noncanonical_worker_identity(tmp_path, worker_id):
         store.claim_step(
             "missing-execution", 0, worker_id=worker_id,
             workspace_id=WORKSPACE, principal_id=OWNER_PRINCIPAL_ID,
+        )
+
+@pytest.mark.parametrize("value", [False, 0, "", "2026-12-19T00:00:00Z", object()])
+def test_execution_timestamp_rejects_non_datetime_values(tmp_path, value):
+    store = AgentPlanExecutionStore(tmp_path / "execution.sqlite3")
+    with pytest.raises(TypeError, match="must be a datetime"):
+        store.recover_expired_steps(
+            workspace_id=WORKSPACE,
+            principal_id=OWNER_PRINCIPAL_ID,
+            now=value,
+        )
+
+
+def test_execution_timestamp_rejects_naive_datetime(tmp_path):
+    store = AgentPlanExecutionStore(tmp_path / "execution.sqlite3")
+    with pytest.raises(ValueError, match="timezone"):
+        store.recover_expired_steps(
+            workspace_id=WORKSPACE,
+            principal_id=OWNER_PRINCIPAL_ID,
+            now=datetime(2026, 12, 19),
         )
