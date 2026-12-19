@@ -78,7 +78,7 @@ Restore validates a regular-file source, rejects safety-backup paths that alias 
 
 ## Security and dependency maintenance
 
-The full CI workflow runs Ruff, pytest and `pip-audit` when invoked. Dependabot checks Python dependencies and GitHub Actions weekly. These project-owned checks are the planned security validation for this prototype. Independent security review, external audit, and penetration testing are not required or planned as release gates.
+The full CI workflow runs Ruff, pytest, and the third-party dependency audit (`python scripts/audit_dependencies.py`). The audit checks every installed third-party distribution and excludes only the local `humanity-os` package because it is not published to PyPI; it does not ignore vulnerable dependencies. Dependabot checks Python dependencies and GitHub Actions weekly. These project-owned checks are the planned security validation for this prototype. Independent security review, external audit, and penetration testing are not required or planned as release gates.
 
 ## Security boundary
 
@@ -128,7 +128,7 @@ The command creates and verifies a separate non-overwriting SQLite safety backup
 
 Full CI is intentionally not run after every feature-branch push. The complete workflow runs on pushes to `main` or on an explicit manual dispatch. During feature work, prefer a focused test selection only when a feature batch is complete or a critical invariant changes. Documentation-only changes do not require pytest.
 
-The full workflow still includes Ruff, pytest, `pip-audit`, wheel/sdist packaging checks and a clean-virtual-environment application smoke test. Run it at substantial integration milestones and against the exact HUMANITY ONE 0.1 RC candidate. See [DEVELOPMENT_CADENCE.md](DEVELOPMENT_CADENCE.md) for the policy and test-selection matrix.
+The full workflow still includes Ruff, pytest, the third-party dependency audit, wheel/sdist packaging checks and a clean-virtual-environment application smoke test. Run it at substantial integration milestones and against the exact HUMANITY ONE 0.1 RC candidate. See [DEVELOPMENT_CADENCE.md](DEVELOPMENT_CADENCE.md) for the policy and test-selection matrix.
 
 
 ## Password-encrypted SQLite backups
