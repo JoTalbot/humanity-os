@@ -332,7 +332,7 @@ def test_password_change_rolls_back_when_audit_insert_fails(tmp_path):
     assert auth.verify_owner_password(CURRENT_PASSWORD) is True
     assert auth.verify_owner_password(NEW_PASSWORD) is False
     assert auth.validate_session(token) is True
-    assert not any(
+    assert sum(
         event["event_type"] == "owner_password_changed"
         for event in auth.list_audit_events()
-    )
+    ) == 1  # The setup password write is retained; the failed rotation adds none.
