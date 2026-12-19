@@ -102,6 +102,29 @@ class AgentPlanExecutionStore:
                    BEGIN SELECT RAISE(ABORT, 'execution events are append-only'); END"""
             )
             connection.execute(
+                """CREATE TABLE IF NOT EXISTS agent_plan_execution_outbox (
+                    id TEXT PRIMARY KEY,
+                    execution_id TEXT NOT NULL,
+                    step_index INTEGER NOT NULL,
+                    workspace_id TEXT NOT NULL,
+                    idempotency_key TEXT NOT NULL,
+                    payload_json TEXT NOT NULL,
+                    payload_digest TEXT NOT NULL,
+                    status TEXT NOT NULL CHECK(status IN (
+                        'pending', 'delivered', 'failed', 'unknown'
+                    )),
+                    created_at TEXT NOT NULL,
+                    updated_at TEXT NOT NULL,
+                    UNIQUE(workspace_id, idempotency_key),
+                    FOREIGN KEY(execution_id, step_index)
+                        REFERENCES agent_plan_execution_steps(execution_id, step_index)
+                )"""
+            )
+            connection.execute(
+                "CREATE INDEX IF NOT EXISTS idx_agent_plan_outbox_pending "
+                "ON agent_plan_execution_outbox(status, created_at, id)"
+            )
+            connection.execute(
                 "CREATE INDEX IF NOT EXISTS idx_plan_execution_workspace "
                 "ON agent_plan_executions(workspace_id, created_at DESC, id DESC)"
             )
@@ -537,3 +560,106 @@ class AgentPlanExecutionStore:
                 )
                 recovered += 1
         return recovered
+
+
+    def enqueue_external_operation(
+        self, execution_id: str, step_index: int, *, idempotency_key: str,
+        payload, lease_token: str, worker_id: str, workspace_id: str,
+        principal_id: str | None, now: datetime | None = None,
+    ) -> dict:
+        """Persist an external-operation intent without delivering it.
+
+        The outbox row and audit event commit atomically under the current
+        worker lease. Reusing a key with the same scope and payload is safe;
+        changing the payload or scope for an existing key is rejected.
+        Delivery is deliberately a separate, not-yet-enabled concern.
+        """
+        self._scope(workspace_id, principal_id)
+        if not isinstance(idempotency_key, str) or not idempotency_key.strip():
+            raise ValueError("A non-empty idempotency key is required")
+        if len(idempotency_key) > 200 or idempotency_key != idempotency_key.strip():
+            raise ValueError("Idempotency key must be trimmed and at most 200 characters")
+        try:
+            payload_json = json.dumps(
+                payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False,
+                allow_nan=False,
+            )
+        except (TypeError, ValueError) as exc:
+            raise ValueError("Outbox payload must be finite JSON data") from exc
+        payload_digest = hashlib.sha256(payload_json.encode("utf-8")).hexdigest()
+        timestamp = self._now(now).isoformat()
+        with self._connect() as connection:
+            connection.execute("BEGIN IMMEDIATE")
+            lease = connection.execute(
+                """SELECT 1
+                   FROM agent_plan_execution_steps s
+                   JOIN agent_plan_executions e ON e.id = s.execution_id
+                   WHERE s.execution_id = ? AND s.step_index = ?
+                   AND s.status = 'leased' AND s.lease_token = ?
+                   AND s.lease_worker_id = ? AND s.lease_expires_at > ?
+                   AND e.workspace_id = ? AND e.status = 'running'""",
+                (execution_id, step_index, lease_token, worker_id,
+                 timestamp, workspace_id),
+            ).fetchone()
+            if lease is None:
+                raise AgentPlanExecutionLeaseLost(
+                    "Outbox enqueue requires a live lease owned by this worker"
+                )
+            existing = connection.execute(
+                """SELECT * FROM agent_plan_execution_outbox
+                   WHERE workspace_id = ? AND idempotency_key = ?""",
+                (workspace_id, idempotency_key),
+            ).fetchone()
+            if existing is not None:
+                if (
+                    existing["execution_id"] != execution_id
+                    or existing["step_index"] != step_index
+                    or existing["payload_digest"] != payload_digest
+                ):
+                    raise ValueError(
+                        "Idempotency key is already bound to a different operation"
+                    )
+                return {
+                    **dict(existing),
+                    "payload": json.loads(existing["payload_json"]),
+                    "duplicate": True,
+                }
+            operation_id = str(uuid4())
+            connection.execute(
+                """INSERT INTO agent_plan_execution_outbox(
+                    id, execution_id, step_index, workspace_id, idempotency_key,
+                    payload_json, payload_digest, status, created_at, updated_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, 'pending', ?, ?)""",
+                (operation_id, execution_id, step_index, workspace_id,
+                 idempotency_key, payload_json, payload_digest, timestamp, timestamp),
+            )
+            self._event(
+                connection, execution_id, workspace_id, "outbox_operation_enqueued",
+                principal_id, timestamp,
+                json.dumps({
+                    "operation_id": operation_id,
+                    "step_index": step_index,
+                    "idempotency_key": idempotency_key,
+                    "payload_digest": payload_digest,
+                }, sort_keys=True, separators=(",", ":")),
+            )
+            row = connection.execute(
+                "SELECT * FROM agent_plan_execution_outbox WHERE id = ?",
+                (operation_id,),
+            ).fetchone()
+        return {**dict(row), "payload": json.loads(row["payload_json"]), "duplicate": False}
+
+    def get_outbox_operation(
+        self, operation_id: str, *, workspace_id: str,
+        principal_id: str | None,
+    ) -> dict:
+        self._scope(workspace_id, principal_id)
+        with self._connect() as connection:
+            row = connection.execute(
+                """SELECT * FROM agent_plan_execution_outbox
+                   WHERE id = ? AND workspace_id = ?""",
+                (operation_id, workspace_id),
+            ).fetchone()
+        if row is None:
+            raise LookupError("Outbox operation was not found")
+        return {**dict(row), "payload": json.loads(row["payload_json"])}
