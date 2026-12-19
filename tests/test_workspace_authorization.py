@@ -1,6 +1,7 @@
 import base64
 import hashlib
 import inspect
+import re
 import sqlite3
 
 import pytest
@@ -1454,6 +1455,53 @@ def test_every_registered_workspace_api_method_has_an_explicit_capability(tmp_pa
     assert workspace_capability_for_route("/v1/knowledge/{record_id}", "DELETE") == (
         "resources:delete"
     )
+
+
+def test_every_registered_workspace_route_fails_closed_for_non_owner_without_side_effects(
+    tmp_path,
+):
+    database = tmp_path / "all-route-denials.sqlite3"
+    app = create_app(str(database))
+    _add_member(database, "principal:route-matrix-viewer", "viewer")
+    client, csrf = _session_client(app, "principal:route-matrix-viewer")
+
+    routes = sorted(
+        {
+            (route.path, method)
+            for route in app.routes
+            if getattr(route, "path", "").startswith("/v1/")
+            for method in (getattr(route, "methods", None) or set())
+        }
+    )
+    assert routes
+
+    def business_state():
+        with sqlite3.connect(database) as connection:
+            tables = connection.execute(
+                """SELECT name FROM sqlite_master
+                   WHERE type = 'table' AND name NOT LIKE 'sqlite_%'
+                     AND lower(name) NOT LIKE '%session%'"""
+            ).fetchall()
+            return {
+                name: connection.execute(
+                    f'SELECT * FROM "{name}" ORDER BY rowid'
+                ).fetchall()
+                for (name,) in tables
+            }
+
+    before = business_state()
+    for route_path, method in routes:
+        concrete_path = re.sub(r"\{[^{}]+\}", "route-matrix-id", route_path)
+        response = client.request(
+            method,
+            concrete_path,
+            headers={"X-CSRF-Token": csrf},
+        )
+        assert response.status_code == 403, (
+            f"Non-owner must be denied before endpoint execution: {method} {route_path}; "
+            f"received {response.status_code}"
+        )
+    assert business_state() == before
 
 
 def test_reviewer_grant_matrix_requires_each_explicit_grant_and_honors_revocation(
