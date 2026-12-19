@@ -74,7 +74,8 @@ def test_notes_ui_uses_server_cursor_pagination_without_client_side_record_accum
     assert 'api("/v1/knowledge/"+encodeURIComponent(id),{method:"PUT"' in script
     assert '/revisions?limit=100' in script
 
-def test_workspace_theme_override_is_css_only_and_does_not_store_preferences_or_secrets(tmp_path):
+
+def test_theme_override_does_not_use_browser_storage(tmp_path):
     client = TestClient(
         create_app(str(tmp_path / "workspace.sqlite3")),
         client=("127.0.0.1", 50000),
