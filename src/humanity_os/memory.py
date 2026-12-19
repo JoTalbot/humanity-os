@@ -363,13 +363,18 @@ class MemoryStore:
     ) -> str:
         if not workspace_id:
             raise ValueError("Memory pagination cursor requires an explicit workspace scope")
+        scope_digest = hashlib.sha256(
+            json.dumps(
+                [workspace_id, principal_id, status],
+                separators=(",", ":"),
+                ensure_ascii=False,
+            ).encode("utf-8")
+        ).hexdigest()
         payload = {
             "version": 2,
             "timestamp": timestamp,
             "record_id": record_id,
-            "workspace_id": workspace_id,
-            "principal_id": principal_id,
-            "status": status,
+            "scope_digest": scope_digest,
         }
         raw = json.dumps(payload, separators=(",", ":"), sort_keys=True).encode("utf-8")
         return base64.urlsafe_b64encode(raw).decode("ascii").rstrip("=")
@@ -390,11 +395,14 @@ class MemoryStore:
             payload = json.loads(raw)
             if not isinstance(payload, dict) or payload.get("version") != 2:
                 raise ValueError
-            if (
-                payload.get("workspace_id") != workspace_id
-                or payload.get("principal_id") != principal_id
-                or payload.get("status") != status
-            ):
+            expected_scope_digest = hashlib.sha256(
+                json.dumps(
+                    [workspace_id, principal_id, status],
+                    separators=(",", ":"),
+                    ensure_ascii=False,
+                ).encode("utf-8")
+            ).hexdigest()
+            if payload.get("scope_digest") != expected_scope_digest:
                 raise ValueError(
                     "Memory pagination cursor does not match the selected workspace, principal, or status"
                 )
