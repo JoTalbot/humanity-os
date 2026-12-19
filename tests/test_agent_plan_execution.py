@@ -247,8 +247,7 @@ def test_step_lease_renewal_is_worker_bound_and_extends_live_lease(tmp_path):
     )
     assert completed["steps"][0]["status"] == "completed"
 
-def test_execution_rejects_tampered_approved_plan_steps(tmp_path):
-    database = tmp_path / "execution.sqlite3"
+def test_execution_rejects_tampered_approved_plan_steps(tmp_path):    database = tmp_path / "execution.sqlite3"
     plan = _approved_plan(database)
     with sqlite3.connect(database) as connection:
         connection.execute(
@@ -339,6 +338,7 @@ def test_simultaneous_workers_cannot_claim_the_same_execution_step(tmp_path):
     execution = executions.create_execution(
         plan["id"], workspace_id=WORKSPACE, principal_id=OWNER_PRINCIPAL_ID, now=now
     )
+    # SQLite write reservations serialize claims without assigning one row twice.
     barrier = Barrier(2)
 
     def claim(worker_id):
@@ -497,8 +497,7 @@ def test_owned_step_effect_transaction_rejects_wrong_worker_and_expired_lease(tm
         execution["id"], 0, worker_id="worker-a", workspace_id=WORKSPACE,
         principal_id=OWNER_PRINCIPAL_ID, now=now,    )
     with pytest.raises(AgentPlanExecutionLeaseLost), executions.owned_step_effect_transaction(
-        execution["id"], 0, lease_token=token, worker_id="worker-b",
-        workspace_id=WORKSPACE, principal_id=OWNER_PRINCIPAL_ID, now=now,
+        execution["id"], 0, lease_token=token, worker_id="worker-b",        workspace_id=WORKSPACE, principal_id=OWNER_PRINCIPAL_ID, now=now,
     ):
         pytest.fail("A non-owner worker must not enter the effect transaction")
 
@@ -748,7 +747,6 @@ def test_outbox_row_rolls_back_when_audit_append_fails(tmp_path):
         count = connection.execute(            "SELECT COUNT(*) FROM agent_plan_execution_outbox"
         ).fetchone()[0]
     assert count == 0
-
 
 def test_outbox_claim_and_ack_are_worker_fenced_and_audited(tmp_path):
     database = tmp_path / "execution.sqlite3"
