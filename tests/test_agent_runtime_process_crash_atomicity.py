@@ -20,7 +20,7 @@ def _invoke_proposal_and_pause_inside_transaction(database_path, inserted):
 
     def insert_then_pause(*args, **kwargs):
         proposal = create_proposal(*args, **kwargs)
-        inserted.put(proposal["id"])
+        inserted.send(proposal["id"])
         while True:
             time.sleep(1)
 
@@ -44,14 +44,15 @@ def test_os_process_kill_rolls_back_agent_side_effect_transaction(tmp_path):
 
     database = tmp_path / "crashed-transaction.sqlite3"
     context = multiprocessing.get_context("fork")
-    inserted = context.Queue()
+    inserted, sender = context.Pipe(duplex=False)
     worker = context.Process(
         target=_invoke_proposal_and_pause_inside_transaction,
-        args=(str(database), inserted),
+        args=(str(database), sender),
     )
     worker.start()
+    sender.close()
     try:
-        proposal_id = inserted.get(timeout=15)
+        proposal_id = inserted.recv()
         worker.kill()
         worker.join(timeout=10)
         assert worker.exitcode is not None
@@ -89,4 +90,3 @@ def test_os_process_kill_rolls_back_agent_side_effect_transaction(tmp_path):
             worker.kill()
         worker.join(timeout=10)
         inserted.close()
-        inserted.join_thread()
