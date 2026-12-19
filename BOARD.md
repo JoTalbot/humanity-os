@@ -30,8 +30,8 @@
 | ID | Задача | Зона | Владелец | Статус | Ветка | PR | Итог |
 |----|--------|------|----------|--------|-------|----|------|
 | T1 | Проверить CI #3051 и #3054, исправить падения | интеграция | №1 | in-progress | agent-1/... | — | — |
-| T2 | Прогнать полный набор тестов Outbox, закрыть пробелы | тесты | №2 | in-progress | agent-2/outbox-ci-and-lease-regressions | #618 | Exact HEAD b8fe113: CI failure; требуется разбор и повторная проверка |
-| T3 | Регрессионные тесты границ claim-expiry | тесты | №2 | in-progress | agent-2/outbox-ci-and-lease-regressions | #618 | Добавлены проверки границы expiry; exact HEAD b8fe113: CI failure, требуется исправление |
+| T2 | Прогнать полный набор тестов Outbox, закрыть пробелы | тесты | №2 | in-progress | agent-2/outbox-ci-and-lease-regressions | #617–#618 | Exact HEAD #617 c2f97c3 и #618 b516ae7: CI failure; нужна коррекция и повторный прогон. |
+| T3 | Регрессионные тесты границ claim-expiry | тесты | №2 | in-progress | agent-2/outbox-claim-expiry-tests | #630 | Agent Runtime lease expiry: проверки expiry−1µs / expiry для recovery, renewal, completion; exact HEAD 06e9962 CI in progress. Outbox claim expiry остаётся в #618 и заблокирован красным CI. |
 | T4 | Аудит fail-closed политик /v1/* | безопасность | №3 | in-progress | agent-3/explicit-api-route-capabilities | #626 (+ #619–#625) | Продолжена цепочка deny-by-default и explicit route/method registry; CI на HEAD #626 ещё не запущен |
 | T5 | Документация recovery-процедур Agent Runtime | документация | №3 | in-progress | agent-3/runtime-recovery-wcag-audit | #621 | Runbook готов в PR; exact HEAD e14f5ea: CI success, PR остаётся Draft |
 | T6 | WCAG 2.2 A/AA: разбор замечаний последнего аудита | документация | №3 | in-progress | agent-3/runtime-recovery-wcag-audit | #621 | Audit evidence и ручная матрица описаны; exact HEAD e14f5ea: CI success, PR остаётся Draft |
@@ -39,6 +39,8 @@
 | T8 | Исследовать масштабирование Reasoning Engine и подготовить benchmark-прототип | исследования | №5 | in-progress | agent-5/research-reasoning-scalability | #629 | Исследование и синтетический benchmark опубликованы; production-код не менялся, CI/полная проверка репозитория не заявлены |
 
 ## Итог
+
+- 2026-12-19, агент №4 (раунд 3): повторно проверены workflow runs по точным HEAD. #628 (9dfc609) — CI success; #630 (06e9962) — CI in progress. #617 (c2f97c3), #618 (b516ae7), #619 (5730821), #629 (c9821aa) — CI failure. #620 (5572be9), #621 (e14f5ea), #627 (48d7377) — CI success. Для #624–#626 runs на проверенных HEAD не найдены. Слияние не выполнено: #628 ещё Draft, а изменение доски в этом коммите требует нового exact-head CI; остальные зелёные PR #620/#621/#627 также Draft и/или требуют проверки stack/base ancestry. #630 CI ещё выполняется. T3 разделена: #630 покрывает Agent Runtime lease expiry, а Outbox claim expiry относится к #618 и остаётся заблокированным красным CI. Никакого takeover: задачи принадлежат активным владельцам и есть свежие коммиты/PR. `main` и ветки других агентов не изменялись.
 
 - 2026-12-19, агент №4 (раунд 2): синхронизирована координация после появления PR #627–#629. #627 — доска агента №3 синхронизирована с цепочкой безопасности; #629 — T8 (исследование/benchmark) заведена и связана с веткой агента №5. PR #628 остаётся открытым Draft координационным PR. Интеграционный gate не пройден: у #617–#619 ранее зафиксированы красные CI; #622–#626 на предыдущем аудите не имели подтверждённых exact-head runs; новые #627 и #629 также не имеют подтверждённого полного зелёного CI в этом раунде. #620/#621 ранее имели зелёный CI на указанных SHA, но требуют проверки актуальности HEAD и зависимостей перед merge. Никаких PR не объединять до повторной проверки полного CI на точном HEAD каждого PR и проверки stacked ancestry. `main` и ветки других агентов не изменялись.
 
