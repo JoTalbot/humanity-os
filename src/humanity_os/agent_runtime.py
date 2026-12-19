@@ -209,7 +209,8 @@ class AgentRuntimeStore:
 
     @staticmethod
     def _require_workspace_id(workspace_id: str) -> str:
-        self._require_workspace_id(workspace_id)
+        if not isinstance(workspace_id, str) or not workspace_id:
+            raise ValueError("Agent run workspace scope is required")
         return workspace_id
 
     @staticmethod
@@ -331,13 +332,13 @@ class AgentRuntimeStore:
     def owned_lease_transaction(
         self, run_id: str, *, workspace_id: str
     ):
-        workspace_id = self._require_workspace_id(workspace_id)
         """Hold SQLite's write lock while committing a side effect for a live lease.
 
         The lease is renewed inside the same transaction before the caller's
         side effect. Recovery and competing workers cannot pass this write lock
         until the side effect commits or rolls back.
         """
+        workspace_id = self._require_workspace_id(workspace_id)
         renewed_at = self._timestamp()
         timestamp = renewed_at.isoformat()
         lease_expires_at = (
@@ -515,6 +516,7 @@ class AgentRuntimeStore:
         self, run_id: str | None = None, limit: int = 100, *,
         workspace_id: str | None,
     ) -> list[dict]:
+        workspace_id = self._require_workspace_id(workspace_id)
         if not 1 <= limit <= 100:
             raise ValueError("Agent event limit must be between 1 and 100")
         if workspace_id is None:
