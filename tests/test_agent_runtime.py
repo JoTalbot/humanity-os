@@ -824,6 +824,8 @@ def test_agent_runtime_store_requires_explicit_workspace_for_scoped_operations(t
         store.list_runs()
     with pytest.raises(TypeError, match="workspace_id"):
         store.list_events(run_id)
-    with pytest.raises(TypeError, match="workspace_id"):
-        with store.owned_lease_transaction(run_id):
-            pass
+    with (
+        pytest.raises(TypeError, match="workspace_id"),
+        store.owned_lease_transaction(run_id),
+    ):
+        pass
