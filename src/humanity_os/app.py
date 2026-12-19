@@ -332,7 +332,10 @@ def create_app(
             }:
                 capability = "resources:read"
             else:
-                capability = "resources:create"
+                # Never infer a grant for a newly-added or unclassified route.
+                # Unknown capabilities are rejected by WorkspaceAuthorizer, so
+                # route registration must be accompanied by an explicit policy.
+                capability = "unclassified:deny"
         else:
             capability = None
 
