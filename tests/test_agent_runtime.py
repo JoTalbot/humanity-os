@@ -176,6 +176,38 @@ def test_curator_proposal_retry_returns_original_receipt_without_duplicate(tmp_p
     assert all(run["status"] == "completed" for run in runs)
 
 
+def test_curator_proposal_concurrent_retry_returns_original_receipt(tmp_path):
+    app, _ = _client(tmp_path)
+    runtime = app.state.agent_runtime
+    payload = {
+        "title": "Concurrent exactly once proposal",
+        "content": "Two simultaneous retries must create one proposal.",
+        "rationale": "A client can retry while the first request is still running.",
+    }
+    barrier = threading.Barrier(2)
+
+    def invoke():
+        barrier.wait(timeout=10)
+        return runtime.invoke(
+            "curator",
+            "memory.propose",
+            payload,
+            workspace_id=OWNER_WORKSPACE_ID,
+            principal_id=OWNER_PRINCIPAL_ID,
+            authorization_check=lambda: None,
+            idempotency_key="concurrent-stable-key",
+        )
+
+    with ThreadPoolExecutor(max_workers=2) as executor:
+        first, second = list(executor.map(lambda _: invoke(), range(2)))
+
+    assert first == second
+    assert len(app.state.memory_store.list_proposals()) == 1
+    runs = runtime.store.list_runs(workspace_id=OWNER_WORKSPACE_ID)
+    assert len(runs) == 2
+    assert all(run["status"] == "completed" for run in runs)
+
+
 def test_curator_proposal_idempotency_key_rejects_changed_arguments(tmp_path):
     _, client = _client(tmp_path)
     first_payload = {
