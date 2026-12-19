@@ -82,6 +82,12 @@ def test_principal_lifecycle_api_requires_members_manage_and_csrf(tmp_path):
     denied = client.get("/auth/principals")
     assert denied.status_code == 403
 
+    missing_csrf = client.post(
+        "/auth/principals/lifecycle",
+        json={"principal_id": target_id, "status": "inactive"},
+    )
+    assert missing_csrf.status_code == 403
+
     denied_write = client.post(
         "/auth/principals/lifecycle",
         headers={"X-CSRF-Token": csrf},
