@@ -1,4 +1,4 @@
-""""Concurrency regression for duplicate Agent Runtime Outbox outcomes."""
+"""Concurrency regression for duplicate Agent Runtime Outbox outcomes."""
 
 import sqlite3
 from concurrent.futures import ThreadPoolExecutor
