@@ -1011,6 +1011,27 @@ def test_owner_can_reconcile_unknown_outbox_without_requeueing(tmp_path):
     assert audit["details"]["note"] == "Receiver logs confirm no acceptance"
 
 
+@pytest.mark.parametrize("outcome", [None, 0, [], {}])
+def test_outbox_outcome_rejects_non_string_values(tmp_path, outcome):
+    store = AgentPlanExecutionStore(tmp_path / "execution.sqlite3")
+    with pytest.raises(ValueError, match="outcome"):
+        store.record_outbox_outcome(
+            "missing", claim_token="token", worker_id="dispatcher",
+            outcome=outcome, workspace_id=WORKSPACE,
+            principal_id=OWNER_PRINCIPAL_ID,
+        )
+
+
+@pytest.mark.parametrize("resolution", [None, 0, [], {}])
+def test_outbox_resolution_rejects_non_string_values(tmp_path, resolution):
+    store = AgentPlanExecutionStore(tmp_path / "execution.sqlite3")
+    with pytest.raises(ValueError, match="resolution"):
+        store.resolve_outbox_unknown(
+            "missing", resolution=resolution, note="reviewed",
+            workspace_id=WORKSPACE, principal_id=OWNER_PRINCIPAL_ID,
+        )
+
+
 def test_unknown_outbox_reconciliation_is_owner_only_and_requires_review_note(tmp_path):
     database = tmp_path / "execution.sqlite3"
     store = AgentPlanExecutionStore(database)
