@@ -486,7 +486,7 @@ class KnowledgeStore:
         return record
 
     def get(
-        self, record_id: str, *, workspace_id: str | None = OWNER_WORKSPACE_ID,
+        self, record_id: str, *, workspace_id: str,
         principal_id: str | None = None,
     ) -> KnowledgeRecord | None:
         if workspace_id is None:
@@ -513,7 +513,7 @@ class KnowledgeStore:
 
     def list(
         self, limit: int = 50, cursor: str | None = None, query: str | None = None,
-        *, workspace_id: str | None = OWNER_WORKSPACE_ID,
+        *, workspace_id: str,
         principal_id: str | None = None,
     ) -> list[KnowledgeRecord]:
         if workspace_id is None:
