@@ -219,8 +219,8 @@ class AgentRuntimeStore:
         details: dict,
         *,
         workspace_id: str,
-        actor_kind: str = "system",
-        actor_id: str | None = None,
+        actor_kind: str,
+        actor_id: str | None,
     ) -> None:
         event_id = str(uuid4())
         connection.execute(
@@ -385,6 +385,8 @@ class AgentRuntimeStore:
                     recovered_at,
                     {"status": "failed", "error_code": "interrupted"},
                     workspace_id=row["workspace_id"],
+                    actor_kind="system",
+                    actor_id=None,
                 )
                 recovered += 1
         return recovered
@@ -475,6 +477,8 @@ class AgentRuntimeStore:
             finished_at,
             {"status": status, "error_code": error_code},
             workspace_id=workspace_id,
+            actor_kind="system",
+            actor_id=None,
         )
 
     def list_runs(
