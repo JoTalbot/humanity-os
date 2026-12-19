@@ -639,9 +639,25 @@ def test_outbox_rejects_idempotency_key_reuse_with_changed_payload_or_scope(tmp_
     executions.enqueue_external_operation(payload={"amount": 10}, **args)
     with pytest.raises(ValueError, match="different operation"):
         executions.enqueue_external_operation(payload={"amount": 11}, **args)
+    # Reusing the key from a different execution is a scope conflict. Give
+    # that execution its own live lease so the assertion reaches idempotency.
+    other_plan = _approved_plan(database, agent_id="researcher")
+    other_execution = executions.create_execution(
+        other_plan["id"], workspace_id=WORKSPACE,
+        principal_id=OWNER_PRINCIPAL_ID, now=now,
+    )
+    other_token = executions.claim_step(
+        other_execution["id"], 0, worker_id="worker-a",
+        workspace_id=WORKSPACE, principal_id=OWNER_PRINCIPAL_ID, now=now,
+    )
     with pytest.raises(ValueError, match="different operation"):
         executions.enqueue_external_operation(
-            **{**args, "step_index": 1}, payload={"amount": 10}
+            **{
+                **args,
+                "execution_id": other_execution["id"],
+                "lease_token": other_token,
+            },
+            payload={"amount": 10},
         )
 
 
