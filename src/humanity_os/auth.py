@@ -222,11 +222,28 @@ class AuthStore:
                    WHERE principal_id = ?""",
                 (status, now, principal_id),
             )
-        event = "principal_lifecycle_" + status
-        self.record_audit_event(
-            event, principal_id, workspace_id=workspace_id,
-            actor_id=actor_id, actor_kind="human",
-        )
+            # Lifecycle state and its actor-attributed audit record commit together.
+            cursor = connection.execute(
+                """INSERT INTO auth_audit_events(
+                       occurred_at, event_type, subject, workspace_id
+                   ) VALUES (?, ?, ?, ?)""",
+                (now, "principal_lifecycle_" + status, principal_id, workspace_id),
+            )
+            registry = connection.execute(
+                "SELECT 1 FROM sqlite_master WHERE type = 'table' "
+                "AND name = 'resource_authorship'"
+            ).fetchone()
+            if registry is None or not record_resource_authorship(
+                connection,
+                resource_type="auth_audit_events",
+                resource_id=str(cursor.lastrowid),
+                workspace_id=workspace_id,
+                actor_kind="human",
+                actor_id=actor_id,
+                visibility="personal_private",
+                created_at=now,
+            ):
+                raise RuntimeError("Lifecycle audit authorship registry is required")
         return {"principal_id": principal_id, "status": status, "previous_status": previous, "changed": True}
 
     def list_audit_events(
