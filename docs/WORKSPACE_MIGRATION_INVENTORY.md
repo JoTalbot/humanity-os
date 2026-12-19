@@ -223,11 +223,22 @@ Personal-private data is visible only to its recorded human author. Owner/admin 
 
 ### 9.5 Role and status matrix
 
-The regression matrix covers Owner, Admin, Editor, Reviewer, and Viewer baseline capabilities; each reviewer grant and revocation; and each role against suspended-principal, suspended-membership, and revoked-membership states. The schema supports human principal states `active` and `suspended`; membership states are `active`, `suspended`, and `revoked`. Unsupported `inactive`/`revoked` human-principal values are rejected by the database constraint rather than silently accepted. Already-issued sessions are revalidated after membership/principal suspension or revocation.
+The regression matrix covers Owner, Admin, Editor, Reviewer, and Viewer baseline capabilities; each reviewer grant and revocation; and each role against suspended/inactive-principal, suspended-membership, and revoked-membership states. Human principal lifecycle is represented by migration 006 in `principal_lifecycle`, with distinct `active`, `suspended`, and `inactive` states; membership states remain `active`, `suspended`, and `revoked`. The legacy `principals.status` constraint is preserved and is not the authoritative source for the new `inactive` state. Already-issued sessions are revalidated after membership/principal suspension or revocation, and leaving `active` revokes all sessions.
 
 ### 9.6 Validation evidence and remaining release gate
 
-- Exact-head CI run **#2772** on PR head `ce0bf597fdbb176df340387fb679f5239e7c97c0` passed **527 pytest tests**, Ruff, JavaScript syntax, dependency audit, wheel/sdist build, distribution-content verification, clean-wheel smoke test, and the automated axe WCAG 2.2 A/AA scan.
+- The earlier exact-head CI run #2772 on PR head `ce0bf597fdbb176df340387fb679f5239e7c97c0` is historical evidence. The current PR #464 head `c8667de786a18d528bd841a2e6fdc35cc61712f0` passed exact-head CI [#2773](https://github.com/JoTalbot/humanity-os/actions/runs/50486718614), and its role-matrix child PR #474 passed exact-head CI [#2774](https://github.com/JoTalbot/humanity-os/actions/runs/50486880184).
 - The run validates the `httpx2` TestClient backend and the installed-version dependency audit, which excludes only the unpublished local project distribution; no third-party vulnerability is ignored.
 - The axe scan reported no violations but retained two `incomplete` checks (`aria-prohibited-attr`) on Notes and Memory Review. Manual WCAG review remains deferred; no manual WCAG 2.2 AA certification is claimed.
 - Technical acceptance evidence is complete for this exact head. Issue #42 remains open for review and the separate branch/merge decision. Do not enable non-owner collaboration or merge this stack to `main` without explicit approval.
+
+
+### 9.7 Human principal lifecycle
+
+- Schema migration 006 adds the authoritative `principal_lifecycle` projection with distinct `active`, `suspended`, and `inactive` states while preserving the legacy `principals.status` constraint and existing domain records.
+- Existing principals are backfilled idempotently. Insert and legacy status-update triggers keep the projection synchronized; lifecycle transitions away from `active` delete all sessions for that principal.
+- Workspace authorization, session creation, session resolution, and CSRF validation consult the lifecycle projection. Reactivation does not recreate or restore revoked sessions.
+- Regression coverage includes standalone AuthStore migration ordering, inactive workspace denial, session revocation, and non-restoration after reactivation.
+- Final exact-head CI run [#2778](https://github.com/JoTalbot/humanity-os/actions/runs/50488713554) on `6f5df24c286a790b78a7a02bc6511b4edd423092` passed the full workflow: pytest, Ruff, JavaScript syntax, dependency audit, wheel/sdist build and verification, clean-wheel smoke test, and automated axe WCAG 2.2 A/AA browser audit.
+- The automated axe scan reported no violations; two `aria-prohibited-attr` checks remain `incomplete` on Notes and Memory Review. Manual WCAG 2.2 AA review remains deferred and no manual certification is claimed.
+- This completes the technical principal-lifecycle portion of Issue #42 on the current PR stack. Issue #42 remains open for owner review and the separate branch/merge decision; the non-owner `/v1/*` gate remains fail-closed.

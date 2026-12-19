@@ -221,3 +221,14 @@ This section is the live status for the current branch; earlier sections are his
 - The non-owner `/v1/*` gate remains fail-closed. No collaborator enablement, deployment, or merge is included in this batch.
 - No new changes to `main` were made in this batch. The earlier add/delete history incident and restored tree state remain documented above; branch history was not rewritten.
 - Issue #42 remains open for final exact-head check review and release/branch decision. The PR stack remains Draft; do not infer merge authorization from completion of the implementation matrix.
+
+
+## 2026-12-19 — principal lifecycle completion
+
+- Draft PR [#475](https://github.com/JoTalbot/humanity-os/pull/475) adds the additive schema migration 006 for authoritative human principal lifecycle states: `active`, `suspended`, and `inactive`.
+- Workspace authorization and session creation/resolution/CSRF validation now use the lifecycle projection. Transitions away from active revoke every existing session; reactivation does not restore those sessions.
+- Migration ordering regression verifies standalone AuthStore initialization can apply independent lifecycle/auth migrations even when a domain-store migration is deferred.
+- Final exact-head CI [#2778](https://github.com/JoTalbot/humanity-os/actions/runs/50488713554) passed on `6f5df24c286a790b78a7a02bc6511b4edd423092`: pytest, Ruff, JavaScript syntax, dependency audit, wheel/sdist build and verification, clean-wheel smoke test, and automated axe browser audit.
+- Documentation PR #476 passed exact-head CI #2779 on `963aa5786e59a1fe26831ff43f82f6632c5335ae`; CI trigger PR #478 passed exact-head CI #2780 on `42b27b229f9fb5b2642b51d397caafe7909fbaed`; test-fixture PR #477 passed exact-head CI #2777 on `e0dfbf6c916f2fb8fff5ddbf5d383bb20d42719d`.
+- Automated axe found no violations in the recorded scans; earlier scan #2776 retained two incomplete `aria-prohibited-attr` checks on Notes and Memory Review. Manual WCAG review remains deferred; no manual conformance certification is claimed.
+- PR #475 remains Draft/open and stacked on PR #464. Issue #42 remains open for owner review and branch/merge decision. No merge, deployment, collaborator enablement, or changes to `main` were made. Non-owner `/v1/*` remains fail-closed and loopback-only remains enforced.
