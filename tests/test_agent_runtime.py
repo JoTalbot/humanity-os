@@ -453,11 +453,20 @@ def test_legacy_running_rows_without_lease_columns_are_migrated_and_recovered(tm
 def test_agent_runtime_heartbeat_preserves_a_tool_call_longer_than_its_lease(tmp_path):
     app, _ = _client(tmp_path)
     runtime = app.state.agent_runtime
-    runtime.store.lease_duration_seconds = 0.3
-    runtime.store.heartbeat_interval_seconds = 0.05
+    runtime.store.lease_duration_seconds = 1.0
+    runtime.store.heartbeat_interval_seconds = 0.1
     entered = threading.Event()
     release = threading.Event()
+    heartbeat_renewed = threading.Event()
     original_search = runtime.documents.search
+    original_renew = runtime.store.renew_run_lease
+
+    def observed_renew(run_id, *, workspace_id):
+        original_renew(run_id, workspace_id=workspace_id)
+        heartbeat_renewed.set()
+
+    runtime.store.renew_run_lease = observed_renew
+
     def blocked_search(query, limit=10, **kwargs):
         entered.set()
         if not release.wait(timeout=10):
@@ -476,7 +485,8 @@ def test_agent_runtime_heartbeat_preserves_a_tool_call_longer_than_its_lease(tmp
             principal_id=OWNER_PRINCIPAL_ID,
         )
         assert entered.wait(timeout=10)
-        time.sleep(0.45)
+        assert heartbeat_renewed.wait(timeout=5)
+        time.sleep(1.1)
 
         observer = _agent_store(
             tmp_path / "workspace.sqlite3", worker_id="observer", lease_duration_seconds=30
