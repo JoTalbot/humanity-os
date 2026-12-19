@@ -968,3 +968,84 @@ def test_memory_store_operations_require_explicit_scope_and_actor(tmp_path):
         store.set_archived("memory", True, workspace_id=OWNER_WORKSPACE_ID)
     with pytest.raises(TypeError):
         store.list_events(workspace_id=OWNER_WORKSPACE_ID)
+
+
+def test_memory_cursors_are_bound_to_workspace_principal_and_status(tmp_path):
+    app = create_app(str(tmp_path / "memory-cursor-scope.sqlite3"))
+    memory = app.state.memory_store
+    for index in range(2):
+        proposal = memory.create_proposal(
+            title=f"Cursor proposal {index}",
+            content=f"Memory cursor fixture {index}.",
+            rationale="Verify pagination cursor scope binding.",
+            actor="owner",
+            workspace_id=OWNER_WORKSPACE_ID,
+            actor_id=OWNER_PRINCIPAL_ID,
+        )
+        memory.approve(
+            proposal["id"],
+            workspace_id=OWNER_WORKSPACE_ID,
+            actor_id=OWNER_PRINCIPAL_ID,
+        )
+
+    proposal_page = memory.list_proposals_page(
+        limit=1,
+        workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=OWNER_PRINCIPAL_ID,
+    )
+    assert len(proposal_page["items"]) == 1
+    proposal_cursor = proposal_page["next_cursor"]
+    assert proposal_cursor
+    assert len(
+        memory.list_proposals_page(
+            limit=1,
+            cursor=proposal_cursor,
+            workspace_id=OWNER_WORKSPACE_ID,
+            principal_id=OWNER_PRINCIPAL_ID,
+        )["items"]
+    ) == 1
+
+    memory_page = memory.list_memories_page(
+        limit=1,
+        workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=OWNER_PRINCIPAL_ID,
+    )
+    assert len(memory_page["items"]) == 1
+    memory_cursor = memory_page["next_cursor"]
+    assert memory_cursor
+    assert len(
+        memory.list_memories_page(
+            limit=1,
+            cursor=memory_cursor,
+            workspace_id=OWNER_WORKSPACE_ID,
+            principal_id=OWNER_PRINCIPAL_ID,
+        )["items"]
+    ) == 1
+
+    for workspace_id, principal_id, status in (
+        ("workspace:memory-cursor-foreign", OWNER_PRINCIPAL_ID, None),
+        (OWNER_WORKSPACE_ID, "principal:memory-cursor-foreign", None),
+        (OWNER_WORKSPACE_ID, OWNER_PRINCIPAL_ID, "pending_review"),
+    ):
+        with pytest.raises(ValueError, match="Invalid memory pagination cursor or scope"):
+            memory.list_proposals_page(
+                limit=1,
+                cursor=proposal_cursor,
+                workspace_id=workspace_id,
+                principal_id=principal_id,
+                status=status,
+            )
+
+    for workspace_id, principal_id, status in (
+        ("workspace:memory-cursor-foreign", OWNER_PRINCIPAL_ID, None),
+        (OWNER_WORKSPACE_ID, "principal:memory-cursor-foreign", None),
+        (OWNER_WORKSPACE_ID, OWNER_PRINCIPAL_ID, "archived"),
+    ):
+        with pytest.raises(ValueError, match="Invalid memory pagination cursor or scope"):
+            memory.list_memories_page(
+                limit=1,
+                cursor=memory_cursor,
+                workspace_id=workspace_id,
+                principal_id=principal_id,
+                status=status,
+            )
