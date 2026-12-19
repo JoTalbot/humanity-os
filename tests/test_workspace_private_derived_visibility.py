@@ -3,10 +3,10 @@ from humanity_os.claim_assessments import ClaimAssessmentStore
 from humanity_os.evidence import EvidenceAssessmentStore
 from humanity_os.models import (
     ClaimAssessment,
-    DecisionRecord,
-    KnowledgeConflict,
     ClaimNode,
+    DecisionRecord,
     EvidenceAssessment,
+    KnowledgeConflict,
     KnowledgeRecord,
 )
 from humanity_os.reasoning import ReasoningQuery
