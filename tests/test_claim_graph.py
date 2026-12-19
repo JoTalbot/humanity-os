@@ -937,8 +937,14 @@ def test_claim_relation_route_rejects_known_foreign_workspace_claim_id(tmp_path)
         },
     )
     assert selected_record.status_code == 201
-    selected_claim = _create_claim(
-        client, selected_record.json()["id"], "Claim in selected workspace."
+    selected_claim = client.post(
+        "/v1/claims",
+        headers=selected_headers,
+        json={
+            "knowledge_id": selected_record.json()["id"],
+            "statement": "Claim in selected workspace.",
+            "evidence_ids": ["evidence-1"],
+        },
     )
     assert selected_claim.status_code == 201
 
