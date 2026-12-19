@@ -180,7 +180,9 @@ def test_unknown_workspace_cannot_read_known_resources_across_store_families(tmp
         workspace_id=unknown_workspace, principal_id=OWNER_PRINCIPAL_ID
     ) == []
     assert app.state.auth_store.list_sessions(
-        workspace_id=unknown_workspace, principal_id=OWNER_PRINCIPAL_ID
+        "unknown-current-token",
+        workspace_id=unknown_workspace,
+        principal_id=OWNER_PRINCIPAL_ID,
     ) == []
 
     context = app.state.answer_context_builder.build(
