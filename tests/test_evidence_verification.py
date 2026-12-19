@@ -5,6 +5,7 @@ from fastapi.testclient import TestClient as _TestClient
 
 from humanity_os.app import create_app as _create_app
 from humanity_os.models import KnowledgeSource
+from humanity_os.schema import OWNER_WORKSPACE_ID
 from humanity_os.store import KnowledgeStore
 
 
@@ -183,7 +184,7 @@ def test_restore_initializes_evidence_schema_from_legacy_backup(tmp_path):
 
 
 def test_evidence_assessment_route_does_not_resolve_foreign_workspace_parent_id(tmp_path):
-    from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID
+    from humanity_os.schema import OWNER_PRINCIPAL_ID
 
     database = tmp_path / "evidence-assessment-route-workspaces.sqlite3"
     app = _create_app(str(database))
@@ -424,6 +425,10 @@ def test_evidence_assessment_routes_reject_known_foreign_workspace_knowledge_id(
     client = TestClient(app)
     session_token, csrf_token = app.state.auth_store.create_session(OWNER_PRINCIPAL_ID)
     client.cookies.set("humanity_session", session_token)
+    client.headers.update({
+        "X-Humanity-Workspace": OWNER_WORKSPACE_ID,
+        "X-CSRF-Token": csrf_token,
+    })
 
     owner_record_response = client.post(
         "/v1/knowledge",
