@@ -420,23 +420,59 @@ class KnowledgeStore:
             temporary.unlink(missing_ok=True)
 
     @staticmethod
-    def encode_cursor(record: KnowledgeRecord) -> str:
-        raw = f"{record.created_at.isoformat()}|{record.id}".encode()
+    def encode_cursor(
+        record: KnowledgeRecord,
+        *,
+        workspace_id: str,
+        principal_id: str | None,
+        query: str | None = None,
+    ) -> str:
+        if not workspace_id:
+            raise ValueError("Pagination cursor requires an explicit workspace scope")
+        payload = {
+            "version": 2,
+            "created_at": record.created_at.isoformat(),
+            "record_id": record.id,
+            "workspace_id": workspace_id,
+            "principal_id": principal_id,
+            "query": query,
+        }
+        raw = json.dumps(payload, separators=(",", ":"), sort_keys=True).encode("utf-8")
         return base64.urlsafe_b64encode(raw).decode().rstrip("=")
 
     @staticmethod
-    def decode_cursor(cursor: str) -> tuple[str, str]:
+    def decode_cursor(
+        cursor: str,
+        *,
+        workspace_id: str,
+        principal_id: str | None,
+        query: str | None = None,
+    ) -> tuple[str, str]:
         try:
             if not cursor or len(cursor) > 512:
                 raise ValueError
             padded = cursor + "=" * (-len(cursor) % 4)
-            raw = base64.b64decode(padded, altchars=b"-_", validate=True).decode()
-            created_at, record_id = raw.split("|", 1)
-            if not created_at or not record_id:
+            raw = base64.b64decode(padded, altchars=b"-_", validate=True).decode("utf-8")
+            payload = json.loads(raw)
+            if not isinstance(payload, dict) or payload.get("version") != 2:
+                raise ValueError
+            if (
+                payload.get("workspace_id") != workspace_id
+                or payload.get("principal_id") != principal_id
+                or payload.get("query") != query
+            ):
+                raise ValueError(
+                    "Pagination cursor does not match the selected workspace, principal, or query"
+                )
+            created_at = payload.get("created_at")
+            record_id = payload.get("record_id")
+            if not isinstance(created_at, str) or not created_at:
+                raise ValueError
+            if not isinstance(record_id, str) or not record_id:
                 raise ValueError
             return created_at, record_id
-        except (ValueError, UnicodeDecodeError, binascii.Error) as exc:
-            raise ValueError("Invalid pagination cursor") from exc
+        except (ValueError, UnicodeDecodeError, binascii.Error, TypeError) as exc:
+            raise ValueError("Invalid pagination cursor or scope") from exc
 
     def create(
         self, record: KnowledgeRecord, *,
@@ -547,7 +583,12 @@ class KnowledgeStore:
                 clauses.append("(payload LIKE ? ESCAPE '!')")
                 params.append(f"%{escaped}%")
             if cursor:
-                created_at, record_id = self.decode_cursor(cursor)
+                created_at, record_id = self.decode_cursor(
+                    cursor,
+                    workspace_id=workspace_id,
+                    principal_id=principal_id,
+                    query=query,
+                )
                 clauses.append("(created_at < ? OR (created_at = ? AND id < ?))")
                 params.extend((created_at, created_at, record_id))
             if clauses:
