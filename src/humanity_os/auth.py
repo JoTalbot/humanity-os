@@ -301,6 +301,7 @@ class AuthStore:
                 (OWNER_PRINCIPAL_ID, now.isoformat()),
             )
             self._insert_audit_event(connection, "session_created", OWNER_PRINCIPAL_ID)
+            self._insert_audit_event(connection, "login_succeeded", "owner")
         return token, csrf
 
     def create_session(self, principal_id: str) -> tuple[str, str]:
