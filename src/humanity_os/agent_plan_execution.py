@@ -152,9 +152,9 @@ class AgentPlanExecutionStore:
     @staticmethod
     def _require_step_index(step_index: int) -> int:
         if isinstance(step_index, bool) or not isinstance(step_index, int):
-            raise ValueError("Execution step index must be a non-negative integer")
+            raise TypeError("Execution step index must be an integer")
         if step_index < 0:
-            raise ValueError("Execution step index must be a non-negative integer")
+            raise ValueError("Execution step index must be non-negative")
         return step_index
 
     @staticmethod
