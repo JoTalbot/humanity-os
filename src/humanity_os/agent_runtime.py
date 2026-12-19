@@ -468,14 +468,13 @@ class AgentRuntimeStore:
         self, limit: int = 50, *, now: datetime | None = None,
         workspace_id: str | None = None,
     ) -> list[dict]:
+        if not isinstance(workspace_id, str) or not workspace_id.strip():
+            raise ValueError("Agent run listing requires an explicit workspace scope")
         if not 1 <= limit <= 100:
             raise ValueError("Agent run limit must be between 1 and 100")
         self.recover_expired_runs(now=now)
-        sql = "SELECT * FROM agent_runs"
-        params: list[object] = []
-        if workspace_id is not None:
-            sql += " WHERE workspace_id = ?"
-            params.append(workspace_id)
+        sql = "SELECT * FROM agent_runs WHERE workspace_id = ?"
+        params: list[object] = [workspace_id]
         sql += " ORDER BY started_at DESC, id DESC LIMIT ?"
         params.append(limit)
         with self._connect() as connection:
@@ -486,16 +485,15 @@ class AgentRuntimeStore:
         self, run_id: str | None = None, limit: int = 100, *,
         workspace_id: str | None = None,
     ) -> list[dict]:
+        if not isinstance(workspace_id, str) or not workspace_id.strip():
+            raise ValueError("Agent event listing requires an explicit workspace scope")
         if not 1 <= limit <= 100:
             raise ValueError("Agent event limit must be between 1 and 100")
-        clauses: list[str] = []
-        params: list[object] = []
+        clauses: list[str] = ["workspace_id = ?"]
+        params: list[object] = [workspace_id]
         if run_id is not None:
             clauses.append("run_id = ?")
             params.append(run_id)
-        if workspace_id is not None:
-            clauses.append("workspace_id = ?")
-            params.append(workspace_id)
         sql = "SELECT * FROM agent_events"
         if clauses:
             sql += " WHERE " + " AND ".join(clauses)
