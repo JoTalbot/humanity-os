@@ -1395,3 +1395,24 @@ def test_step_mutations_reject_invalid_indexes_before_database_access(
             store.complete_step(
                 **common, lease_token="lease-token", worker_id="worker"
             )
+
+
+@pytest.mark.parametrize("step_index", [None, True, False, -1, 1.5, "0", [], {}])
+def test_outbox_enqueue_rejects_invalid_step_indexes_before_database_access(
+    tmp_path, monkeypatch, step_index
+):
+    store = AgentPlanExecutionStore(tmp_path / "execution.sqlite3")
+    monkeypatch.setattr(
+        store, "_connect", lambda: pytest.fail("database must not be accessed")
+    )
+    with pytest.raises((TypeError, ValueError), match="step index"):
+        store.enqueue_external_operation(
+            "missing",
+            step_index,
+            idempotency_key="request-1",
+            payload={"action": "safe"},
+            lease_token="lease-token",
+            worker_id="worker",
+            workspace_id=WORKSPACE,
+            principal_id=OWNER_PRINCIPAL_ID,
+        )
