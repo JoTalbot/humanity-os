@@ -2284,6 +2284,8 @@ def test_unknown_outbox_reconciliation_isolated_between_workspaces(tmp_path):
         if event["event_type"] == "outbox_delivery_reconciled"
     ]
     assert len(first_reconciliations) == 1
-    assert first_reconciliations[0]["details"]["operation_id"] == operations[first_workspace]["id"]
+    assert first_reconciliations[0]["details"]["operation_id"] == (
+        operations[first_workspace]["id"]
+    )
     assert first_reconciliations[0]["details"]["status"] == "delivered"
     assert second_reconciliations == []
