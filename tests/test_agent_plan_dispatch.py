@@ -79,6 +79,14 @@ def test_prepare_dispatch_rejects_non_finite_payload():
         )
 
 
+def test_prepare_dispatch_rejects_non_datetime_validation_time():
+    with pytest.raises(TypeError, match="must be a datetime"):
+        prepare_outbox_dispatch(
+            _claimed_operation(), worker_id="dispatcher-a",
+            claim_token="claim-secret", now="2026-12-19T12:00:00+00:00",
+        )
+
+
 def test_prepare_dispatch_rejects_naive_validation_time():
     with pytest.raises(ValueError, match="timezone"):
         prepare_outbox_dispatch(
