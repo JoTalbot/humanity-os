@@ -1703,3 +1703,95 @@ def test_memory_routes_hide_foreign_workspace_items_and_lifecycle_events(tmp_pat
             "SELECT COUNT(*) FROM memory_events WHERE proposal_id = ? OR memory_id = ?",
             (proposal["id"], item["id"]),
         ).fetchone()[0] == 2
+
+
+
+def test_agent_run_routes_hide_foreign_workspace_runs_and_events(tmp_path):
+    database = tmp_path / "foreign-agent-run-parent.sqlite3"
+    app = create_app(str(database))
+    runtime_store = app.state.agent_runtime.store
+    run_id = runtime_store.start_run(
+        "researcher",
+        "documents.search",
+        "f" * 64,
+        workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=OWNER_PRINCIPAL_ID,
+    )
+    runtime_store.finish_run(
+        run_id,
+        result_digest="e" * 64,
+        workspace_id=OWNER_WORKSPACE_ID,
+    )
+
+    client, _ = _session_client(app, OWNER_PRINCIPAL_ID)
+    selected_workspace = "workspace:agent-isolation-second"
+    created_at = "2026-12-19T00:00:00+00:00"
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO workspaces(
+                   id, slug, name, kind, privacy_mode, created_by_principal_id,
+                   created_at
+               ) VALUES (?, ?, ?, 'shared', 'workspace', ?, ?)""",
+            (
+                selected_workspace,
+                "agent-isolation-second",
+                "Agent isolation second",
+                OWNER_PRINCIPAL_ID,
+                created_at,
+            ),
+        )
+        connection.execute(
+            """INSERT INTO workspace_memberships(
+                   id, workspace_id, principal_id, role, status, created_at
+               ) VALUES (?, ?, ?, 'owner', 'active', ?)""",
+            (
+                f"membership:{selected_workspace}",
+                selected_workspace,
+                OWNER_PRINCIPAL_ID,
+                created_at,
+            ),
+        )
+
+    owner_headers = {"X-Humanity-Workspace": OWNER_WORKSPACE_ID}
+    owner_runs = client.get("/v1/agents/runs", headers=owner_headers)
+    owner_events = client.get(
+        "/v1/agents/events",
+        params={"run_id": run_id},
+        headers=owner_headers,
+    )
+    assert owner_runs.status_code == 200
+    assert [item["id"] for item in owner_runs.json()["items"]] == [run_id]
+    assert owner_events.status_code == 200
+    assert [item["event_type"] for item in owner_events.json()["items"]] == [
+        "tool_invocation_started",
+        "tool_invocation_completed",
+    ]
+
+    foreign_headers = {"X-Humanity-Workspace": selected_workspace}
+    foreign_runs = client.get("/v1/agents/runs", headers=foreign_headers)
+    foreign_run_events = client.get(
+        "/v1/agents/events",
+        params={"run_id": run_id},
+        headers=foreign_headers,
+    )
+    foreign_workspace_events = client.get(
+        "/v1/agents/events",
+        headers=foreign_headers,
+    )
+    assert foreign_runs.status_code == 200
+    assert foreign_runs.json() == {"items": []}
+    assert foreign_run_events.status_code == 200
+    assert foreign_run_events.json() == {"items": []}
+    assert foreign_workspace_events.status_code == 200
+    assert foreign_workspace_events.json() == {"items": []}
+
+    with sqlite3.connect(database) as connection:
+        run = connection.execute(
+            "SELECT status, result_digest FROM agent_runs WHERE id = ?",
+            (run_id,),
+        ).fetchone()
+        assert run == ("completed", "e" * 64)
+        assert connection.execute(
+            "SELECT COUNT(*) FROM agent_events WHERE run_id = ?",
+            (run_id,),
+        ).fetchone()[0] == 2
