@@ -535,3 +535,67 @@ def test_password_rotation_waiting_for_login_revokes_just_created_session(
         login_worker.join(timeout=5)
         if rotation_worker.ident is not None:
             rotation_worker.join(timeout=5)
+
+def test_login_rate_limit_uses_timestamp_after_lock_wait(tmp_path, monkeypatch):
+    import sqlite3
+    import threading
+    from datetime import UTC, datetime, timedelta
+
+    import humanity_os.auth as auth_module
+
+    database = tmp_path / "rate-limit-lock.sqlite3"
+    auth = AuthStore(database)
+    before_wait = datetime(2026, 12, 19, 12, 0, tzinfo=UTC)
+    after_wait = before_wait + timedelta(minutes=16)
+
+    class TestDateTime(datetime):
+        current = before_wait
+
+        @classmethod
+        def now(cls, tz=None):
+            return cls.current
+
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            "INSERT INTO auth_login_limits VALUES (?, ?, ?, NULL)",
+            ("ip:test", before_wait.isoformat(), 5),
+        )
+
+    monkeypatch.setattr(auth_module, "datetime", TestDateTime)
+    waiting = threading.Event()
+    original_connect = auth._connect
+
+    def traced_connect():
+        connection = original_connect()
+        connection.set_trace_callback(
+            lambda statement: waiting.set()
+            if statement.strip().upper() == "BEGIN IMMEDIATE"
+            else None
+        )
+        return connection
+
+    monkeypatch.setattr(auth, "_connect", traced_connect)
+    blocker = sqlite3.connect(database, timeout=5)
+    result = []
+    try:
+        blocker.execute("BEGIN IMMEDIATE")
+        worker = threading.Thread(
+            target=lambda: result.append(auth.consume_login_attempts(("ip:test",)))
+        )
+        worker.start()
+        assert waiting.wait(5)
+        TestDateTime.current = after_wait
+        blocker.commit()
+        worker.join(timeout=5)
+        assert not worker.is_alive()
+        assert result == [0]
+        with sqlite3.connect(database) as connection:
+            row = connection.execute(
+                "SELECT window_started_at, attempts FROM auth_login_limits WHERE bucket_key = ?",
+                ("ip:test",),
+            ).fetchone()
+        assert row == (after_wait.isoformat(), 1)
+    finally:
+        if blocker.in_transaction:
+            blocker.rollback()
+        blocker.close()
