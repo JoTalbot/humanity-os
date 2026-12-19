@@ -39,7 +39,7 @@ def main() -> None:
             f"excluding only the local {PROJECT_DISTRIBUTION} project package."
         )
         subprocess.run(
-            ["pip-audit", "--requirement", str(requirement_file)],
+            ["pip-audit", "--no-deps", "--requirement", str(requirement_file)],
             check=True,
         )
 
