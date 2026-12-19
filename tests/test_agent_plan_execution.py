@@ -738,3 +738,106 @@ def test_outbox_row_rolls_back_when_audit_append_fails(tmp_path):
             "SELECT COUNT(*) FROM agent_plan_execution_outbox"
         ).fetchone()[0]
     assert count == 0
+
+
+def test_outbox_claim_and_ack_are_worker_fenced_and_audited(tmp_path):
+    database = tmp_path / "execution.sqlite3"
+    plan = _approved_plan(database)
+    store = AgentPlanExecutionStore(database)
+    now = datetime(2026, 12, 19, tzinfo=UTC)
+    execution = store.create_execution(
+        plan["id"], workspace_id=WORKSPACE, principal_id=OWNER_PRINCIPAL_ID, now=now
+    )
+    step_token = store.claim_step(
+        execution["id"], 0, worker_id="step-worker", workspace_id=WORKSPACE,
+        principal_id=OWNER_PRINCIPAL_ID, now=now,
+    )
+    operation = store.enqueue_external_operation(
+        execution["id"], 0, idempotency_key="dispatch-once",
+        payload={"kind": "notification"}, lease_token=step_token,
+        worker_id="step-worker", workspace_id=WORKSPACE,
+        principal_id=OWNER_PRINCIPAL_ID, now=now + timedelta(seconds=1),
+    )
+    claimed = store.claim_outbox_operation(
+        worker_id="dispatcher-a", workspace_id=WORKSPACE,
+        principal_id=OWNER_PRINCIPAL_ID, now=now + timedelta(seconds=2),
+    )
+    assert claimed["id"] == operation["id"]
+    assert claimed["status"] == "claimed"
+    assert claimed["attempt_count"] == 1
+    with pytest.raises(AgentPlanExecutionLeaseLost):
+        store.record_outbox_outcome(
+            operation["id"], claim_token=claimed["claim_token"],
+            worker_id="dispatcher-b", outcome="delivered",
+            workspace_id=WORKSPACE, principal_id=OWNER_PRINCIPAL_ID,
+            now=now + timedelta(seconds=3),
+        )
+    delivered = store.record_outbox_outcome(
+        operation["id"], claim_token=claimed["claim_token"],
+        worker_id="dispatcher-a", outcome="delivered",
+        workspace_id=WORKSPACE, principal_id=OWNER_PRINCIPAL_ID,
+        now=now + timedelta(seconds=3),
+    )
+    assert delivered["status"] == "delivered"
+    assert store.claim_outbox_operation(
+        worker_id="dispatcher-b", workspace_id=WORKSPACE,
+        principal_id=OWNER_PRINCIPAL_ID, now=now + timedelta(seconds=4),
+    ) is None
+
+
+def test_expired_outbox_claim_becomes_unknown_and_is_never_auto_retried(tmp_path):
+    database = tmp_path / "execution.sqlite3"
+    plan = _approved_plan(database)
+    store = AgentPlanExecutionStore(database)
+    now = datetime(2026, 12, 19, tzinfo=UTC)
+    execution = store.create_execution(
+        plan["id"], workspace_id=WORKSPACE, principal_id=OWNER_PRINCIPAL_ID, now=now
+    )
+    step_token = store.claim_step(
+        execution["id"], 0, worker_id="step-worker", workspace_id=WORKSPACE,
+        principal_id=OWNER_PRINCIPAL_ID, now=now,
+    )
+    operation = store.enqueue_external_operation(
+        execution["id"], 0, idempotency_key="ambiguous",
+        payload={"kind": "payment-like"}, lease_token=step_token,
+        worker_id="step-worker", workspace_id=WORKSPACE,
+        principal_id=OWNER_PRINCIPAL_ID, now=now + timedelta(seconds=1),
+    )
+    claimed = store.claim_outbox_operation(
+        worker_id="dispatcher-a", workspace_id=WORKSPACE,
+        principal_id=OWNER_PRINCIPAL_ID, lease_duration_seconds=2,
+        now=now + timedelta(seconds=2),
+    )
+    assert claimed["id"] == operation["id"]
+    assert store.claim_outbox_operation(
+        worker_id="dispatcher-b", workspace_id=WORKSPACE,
+        principal_id=OWNER_PRINCIPAL_ID, now=now + timedelta(seconds=5),
+    ) is None
+    current = store.get_outbox_operation(
+        operation["id"], workspace_id=WORKSPACE, principal_id=OWNER_PRINCIPAL_ID
+    )
+    assert current["status"] == "unknown"
+    assert current["attempt_count"] == 1
+    with pytest.raises(AgentPlanExecutionLeaseLost):
+        store.record_outbox_outcome(
+            operation["id"], claim_token=claimed["claim_token"],
+            worker_id="dispatcher-a", outcome="delivered",
+            workspace_id=WORKSPACE, principal_id=OWNER_PRINCIPAL_ID,
+            now=now + timedelta(seconds=6),
+        )
+
+
+def test_outbox_claim_requires_owner_and_rejects_invalid_outcomes(tmp_path):
+    database = tmp_path / "execution.sqlite3"
+    store = AgentPlanExecutionStore(database)
+    with pytest.raises(PermissionError):
+        store.claim_outbox_operation(
+            worker_id="dispatcher", workspace_id=WORKSPACE,
+            principal_id="principal:other",
+        )
+    with pytest.raises(ValueError, match="outcome"):
+        store.record_outbox_outcome(
+            "missing", claim_token="token", worker_id="dispatcher",
+            outcome="retry", workspace_id=WORKSPACE,
+            principal_id=OWNER_PRINCIPAL_ID,
+        )
