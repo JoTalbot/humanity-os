@@ -133,10 +133,11 @@ class WorkspaceAuthorizer:
         if capability not in ALL_CAPABILITIES:
             raise WorkspaceAccessDenied("Unknown workspace capability")
         with self._connect() as connection:
-            # Take the SQLite write reservation before reading authorization
-            # state. Concurrent membership/grant revocations must serialize
-            # either before this check or after it, including in WAL mode.
-            connection.execute("BEGIN IMMEDIATE")
+            # Keep principal, membership, and delegated-grant reads in one
+            # SQLite snapshot. This gives the authorization decision a
+            # consistent point in time without taking a database-wide write
+            # reservation for every API request.
+            connection.execute("BEGIN")
             context = self._resolve_workspace_in_transaction(
                 connection, principal_id, workspace_id
             )
