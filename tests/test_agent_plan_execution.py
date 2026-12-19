@@ -10,7 +10,6 @@ from humanity_os.agent_plan_execution import (
 from humanity_os.agent_plans import AgentPlanProposal, AgentPlanStore
 from humanity_os.schema import OWNER_PRINCIPAL_ID
 
-
 WORKSPACE = "workspace:local-owner"
 
 
