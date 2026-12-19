@@ -385,18 +385,24 @@ def test_import_preserves_private_visibility_and_source_detached_history(tmp_pat
         f"/v1/documents/{document['id']}?detach_memory_sources=true"
     ).status_code == 204
 
+    from humanity_os.memory import MemoryStore
+    from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID
+
     export_path = tmp_path / "source-detached.json"
     export_path.write_text(
-        json.dumps(KnowledgeStore(source_db).export_workspace(workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID)), encoding="utf-8"
+        json.dumps(
+            KnowledgeStore(source_db).export_workspace(
+                workspace_id=OWNER_WORKSPACE_ID,
+                principal_id=OWNER_PRINCIPAL_ID,
+            )
+        ),
+        encoding="utf-8",
     )
     target_db = tmp_path / "target-detached.sqlite3"
     create_app(str(target_db), allow_unauthenticated_local=True)
     count = KnowledgeStore(target_db).import_workspace(
         export_path, tmp_path / "source-detached-safety.sqlite3"
     )
-
-    from humanity_os.memory import MemoryStore
-    from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID
 
     target_store = KnowledgeStore(target_db)
     assert count == 1
