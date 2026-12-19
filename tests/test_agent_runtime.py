@@ -1759,3 +1759,47 @@ def test_memory_proposal_idempotency_receipts_are_isolated_by_workspace(tmp_path
     second_workspace_runs = runtime.store.list_runs(workspace_id=second_workspace_id)
     assert len(second_workspace_runs) == 2
     assert all(run["status"] == "completed" for run in second_workspace_runs)
+
+def test_curator_proposal_idempotency_receipt_survives_application_restart(tmp_path):
+    database = tmp_path / "workspace.sqlite3"
+    token = "test-owner-token-" + ("x" * 32)
+    arguments = {
+        "title": "Durable retry receipt",
+        "content": "A committed proposal must remain replayable after restart.",
+        "rationale": "The client may retry after the server process restarts.",
+    }
+    payload = {
+        "tool_name": "memory.propose",
+        "idempotency_key": "restart-durable-receipt",
+        "arguments": arguments,
+    }
+
+    first_app = create_app(
+        str(database), api_token=token, allow_unauthenticated_local=True
+    )
+    first_client = TestClient(
+        first_app, client=("127.0.0.1", 50000),
+        headers={"Authorization": f"Bearer {token}"},
+    )
+    first = first_client.post("/v1/agents/curator/invoke", json=payload)
+    assert first.status_code == 201
+    first_response = first.json()
+    assert len(first_app.state.memory_store.list_proposals()) == 1
+
+    restarted_app = create_app(
+        str(database), api_token=token, allow_unauthenticated_local=True
+    )
+    restarted_client = TestClient(
+        restarted_app, client=("127.0.0.1", 50001),
+        headers={"Authorization": f"Bearer {token}"},
+    )
+    retry = restarted_client.post("/v1/agents/curator/invoke", json=payload)
+
+    assert retry.status_code == 201
+    assert retry.json() == first_response
+    assert len(restarted_app.state.memory_store.list_proposals()) == 1
+    runs = restarted_app.state.agent_runtime.store.list_runs(
+        workspace_id=OWNER_WORKSPACE_ID
+    )
+    assert len(runs) == 2
+    assert all(run["status"] == "completed" for run in runs)
