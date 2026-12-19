@@ -29,6 +29,7 @@ def _start_run_with_inherited_store(store, results):
     run_id = store.start_run(
         "researcher", "documents.search", "c" * 64, now=datetime.now(UTC),
         workspace_id=OWNER_WORKSPACE_ID,
+            principal_id=OWNER_PRINCIPAL_ID,
         principal_id=OWNER_PRINCIPAL_ID,
     )
     results.put((store.worker_id, run_id))
