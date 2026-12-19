@@ -124,7 +124,6 @@ def test_execution_enforces_sequential_leases_and_human_checkpoint(tmp_path):
 
 def test_cancel_revokes_active_step_lease(tmp_path):
     database = tmp_path / "execution.sqlite3"
-    plan = _approved_plan(database, agent_id="researcher")
     # Use a read-only one-step plan to exercise cancellation of an active lease.
     plans = AgentPlanStore(database)
     read_only = plans.create_plan(
@@ -137,7 +136,6 @@ def test_cancel_revokes_active_step_lease(tmp_path):
     read_only = plans.approve_plan(
         read_only["id"], workspace_id=WORKSPACE, principal_id=OWNER_PRINCIPAL_ID
     )
-    del plan
     executions = AgentPlanExecutionStore(database)
     execution = executions.create_execution(
         read_only["id"], workspace_id=WORKSPACE, principal_id=OWNER_PRINCIPAL_ID
@@ -160,7 +158,7 @@ def test_cancel_revokes_active_step_lease(tmp_path):
 
 def test_expired_step_lease_fails_closed_without_automatic_retry(tmp_path):
     database = tmp_path / "execution.sqlite3"
-    plan = _approved_plan(database, agent_id="researcher")
+    plan = _approved_plan(database)
     executions = AgentPlanExecutionStore(database, lease_duration_seconds=2)
     now = datetime(2026, 12, 19, tzinfo=UTC)
     execution = executions.create_execution(
