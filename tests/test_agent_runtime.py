@@ -931,8 +931,8 @@ def test_start_run_rejects_blank_workspace_before_side_effects(
 
 def test_agent_history_api_isolates_runs_and_events_by_selected_workspace(tmp_path):
     database = tmp_path / "workspace.sqlite3"
-    token = "workspace-history-test-token-" + ("x" * 32)
-    app = create_app(str(database), api_token=token)
+    app = create_app(str(database))
+    session_token, _ = app.state.auth_store.create_session(OWNER_PRINCIPAL_ID)
     now = datetime.now(UTC).isoformat()
 
     with sqlite3.connect(database) as connection:
@@ -967,7 +967,7 @@ def test_agent_history_api_isolates_runs_and_events_by_selected_workspace(tmp_pa
     client = TestClient(
         app,
         client=("127.0.0.1", 50000),
-        headers={"Authorization": f"Bearer {token}"},
+        cookies={"humanity_session": session_token},
     )
 
     owner_headers = {"X-Humanity-Workspace": OWNER_WORKSPACE_ID}
