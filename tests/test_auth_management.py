@@ -1,7 +1,10 @@
+import pytest
+
 from fastapi.testclient import TestClient
 
 from humanity_os.app import create_app
 from humanity_os.auth import AuthStore
+from humanity_os.schema import OWNER_PRINCIPAL_ID
 
 CURRENT_PASSWORD = "correct horse battery staple"
 NEW_PASSWORD = "another secure password"
@@ -19,7 +22,7 @@ def _signed_in(tmp_path):
 
 def test_session_inventory_exposes_metadata_only_and_revokes_other_sessions(tmp_path):
     app, client, csrf = _signed_in(tmp_path)
-    other_token, _ = app.state.auth_store.create_session()
+    other_token, _ = app.state.auth_store.create_session(OWNER_PRINCIPAL_ID)
 
     response = client.get("/auth/sessions")
     assert response.status_code == 200
@@ -102,3 +105,50 @@ def test_bearer_authentication_cannot_manage_browser_sessions(tmp_path):
         json={"current_password": CURRENT_PASSWORD, "new_password": NEW_PASSWORD},
         headers=headers,
     ).status_code == 403
+
+
+
+def test_session_store_requires_explicit_principal_scope(tmp_path):
+    auth = AuthStore(tmp_path / "explicit-session-scope.sqlite3")
+    with pytest.raises(TypeError):
+        auth.create_session()
+    with pytest.raises(ValueError, match="non-empty string"):
+        auth.create_session(None)
+    with pytest.raises(TypeError):
+        auth.list_sessions("opaque-token")
+    with pytest.raises(ValueError, match="non-empty string"):
+        auth.list_sessions("opaque-token", principal_id=None)
+    with pytest.raises(TypeError):
+        auth.revoke_other_sessions("opaque-token")
+    with pytest.raises(ValueError, match="non-empty string"):
+        auth.revoke_other_sessions("opaque-token", principal_id=None)
+
+
+def test_session_listing_and_revocation_are_principal_scoped(tmp_path):
+    import sqlite3
+
+    database = tmp_path / "principal-session-scope.sqlite3"
+    auth = AuthStore(database)
+    owner_current, _ = auth.create_session(OWNER_PRINCIPAL_ID)
+    owner_other, _ = auth.create_session(OWNER_PRINCIPAL_ID)
+    second_principal = "principal:second-session-owner"
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO principals(id, kind, display_name, status, created_at)
+               VALUES (?, 'human', 'Second principal', 'active', '2026-12-19T00:00:00+00:00')""",
+            (second_principal,),
+        )
+    second_token, _ = auth.create_session(second_principal)
+
+    assert len(auth.list_sessions(owner_current, principal_id=OWNER_PRINCIPAL_ID)) == 2
+    assert len(auth.list_sessions(second_token, principal_id=second_principal)) == 1
+    assert auth.revoke_other_sessions(
+        owner_current, principal_id=OWNER_PRINCIPAL_ID
+    ) == 1
+    assert auth.validate_session(owner_other) is False
+    assert auth.validate_session(owner_current) is True
+    assert auth.validate_session(second_token) is True
+    auth.revoke_session(second_token, principal_id=OWNER_PRINCIPAL_ID)
+    assert auth.validate_session(second_token) is True
+    auth.revoke_session(second_token, principal_id=second_principal)
+    assert auth.validate_session(second_token) is False
