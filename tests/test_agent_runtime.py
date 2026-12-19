@@ -316,7 +316,7 @@ def test_expired_run_is_recovered_exactly_once_by_concurrent_workers(tmp_path):
         "researcher",
         "documents.search",
         "a" * 64,
-        now=now - timedelta(seconds=60),,
+        now=now - timedelta(seconds=60),
         workspace_id=OWNER_WORKSPACE_ID,
     )
 
@@ -447,7 +447,7 @@ def test_imported_running_agent_run_is_recovered_without_a_live_owner_lease(tmp_
         "researcher",
         "documents.search",
         "a" * 64,
-        now=datetime.now(UTC),,
+        now=datetime.now(UTC),
         workspace_id=OWNER_WORKSPACE_ID,
     )
     export_path = tmp_path / "running-agent.json"
@@ -647,7 +647,7 @@ def test_expired_worker_cannot_renew_lease_or_resurrect_run(tmp_path):
         "researcher",
         "documents.search",
         "a" * 64,
-        now=started_at,,
+        now=started_at,
         workspace_id=OWNER_WORKSPACE_ID,
     )
     expired_at = started_at + timedelta(seconds=31)
