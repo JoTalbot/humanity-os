@@ -645,7 +645,7 @@ def test_backup_rejects_destination_on_active_database_or_sidecar(tmp_path, suff
     with pytest.raises(ValueError, match="active database and SQLite sidecars"):
         store.backup(str(database) + suffix)
 
-    assert store.list()[0].title == "Protect active database"
+    assert store.list(workspace_id=OWNER_WORKSPACE_ID)[0].title == "Protect active database"
 
 
 def test_authenticated_owner_journey_covers_workspace_and_portability(tmp_path):
@@ -799,13 +799,15 @@ def test_knowledge_read_methods_reject_explicit_null_workspace_before_database_a
         lambda: store.list_conflicts(),
         lambda: store.get_decision("missing"),
         lambda: store.list_decisions(),
+        lambda: store.get("missing"),
+        lambda: store.list(),
     ]
     for operation in omitted_scope_operations:
         with pytest.raises(TypeError, match="workspace_id"):
             operation()
 
 
-def test_knowledge_read_methods_default_to_owner_workspace_not_all_workspaces(tmp_path):
+def test_knowledge_read_methods_require_explicit_workspace_scope(tmp_path):
     import sqlite3
 
     from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID
@@ -830,9 +832,9 @@ def test_knowledge_read_methods_default_to_owner_workspace_not_all_workspaces(tm
     store.create(owner_record, workspace_id=OWNER_WORKSPACE_ID, actor_id=OWNER_PRINCIPAL_ID)
     store.create(other_record, workspace_id="workspace:other", actor_id=OWNER_PRINCIPAL_ID)
 
-    assert store.get(owner_record.id) is not None
-    assert store.get(other_record.id) is None
-    assert [record.id for record in store.list()] == [owner_record.id]
+    assert store.get(owner_record.id, workspace_id=OWNER_WORKSPACE_ID) is not None
+    assert store.get(other_record.id, workspace_id=OWNER_WORKSPACE_ID) is None
+    assert [record.id for record in store.list(workspace_id=OWNER_WORKSPACE_ID)] == [owner_record.id]
 
 def test_knowledge_export_fails_closed_without_authorship_registry(tmp_path):
     database = tmp_path / "knowledge-export-no-authorship.sqlite3"
