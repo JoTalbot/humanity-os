@@ -5,6 +5,7 @@ coordination primitives for a future executor to integrate safely.
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import math
 import sqlite3
@@ -152,7 +153,7 @@ class AgentPlanExecutionStore:
         with self._connect() as connection:
             connection.execute("BEGIN IMMEDIATE")
             plan = connection.execute(
-                """SELECT status, steps_json FROM agent_plans
+                """SELECT status, steps_json, steps_digest FROM agent_plans
                    WHERE id = ? AND workspace_id = ?""",
                 (plan_id, workspace_id),
             ).fetchone()
@@ -168,6 +169,9 @@ class AgentPlanExecutionStore:
             ).fetchone()
             if active is not None:
                 raise ValueError("An active execution already exists for this plan")
+            digest = hashlib.sha256(plan["steps_json"].encode("utf-8")).hexdigest()
+            if digest != plan["steps_digest"]:
+                raise ValueError("Approved plan integrity check failed")
             steps = json.loads(plan["steps_json"])
             initial_status = (
                 "awaiting_confirmation"
