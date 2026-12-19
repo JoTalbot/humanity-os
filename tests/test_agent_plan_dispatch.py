@@ -91,13 +91,13 @@ def test_prepare_dispatch_rejects_naive_validation_time():
     ("field", "value"),
     [
         ("id", " "),
-        ("id", "\t\n"),
-        ("id", "\v\f"),
-        ("id", "\u00a0"),
+        ("id", "\\t\\n"),
+        ("id", "\\v\\f"),
+        ("id", "\\u00a0"),
         ("idempotency_key", " "),
-        ("idempotency_key", "\t\n"),
-        ("idempotency_key", "\v\f"),
-        ("idempotency_key", "\u00a0"),
+        ("idempotency_key", "\\t\\n"),
+        ("idempotency_key", "\\v\\f"),
+        ("idempotency_key", "\\u00a0"),
     ],
 )
 def test_prepare_dispatch_rejects_whitespace_only_operation_identity(field, value):
@@ -111,7 +111,7 @@ def test_prepare_dispatch_rejects_whitespace_only_operation_identity(field, valu
         )
 
 
-@pytest.mark.parametrize("claim_token", [" ", "\t\n", "\v\f", "\u00a0"])
+@pytest.mark.parametrize("claim_token", [" ", "\\t\\n", "\\v\\f", "\\u00a0"])
 def test_prepare_dispatch_rejects_whitespace_only_claim_token(claim_token):
     operation = _claimed_operation()
     operation["claim_token"] = claim_token
@@ -141,5 +141,25 @@ def test_prepare_dispatch_rejects_padded_identity_values(
     with pytest.raises(OutboxDispatchClaimInvalid, match=message):
         prepare_outbox_dispatch(
             operation, worker_id=worker, claim_token=token,
+            now=datetime(2026, 12, 19, 12, 0, tzinfo=UTC),
+        )
+
+
+@pytest.mark.parametrize(
+    "expiry",
+    [
+        "2026-12-19T12:00:00+00:00",
+        "2026-12-19T14:00:00+02:00",
+    ],
+)
+def test_prepare_dispatch_rejects_claim_expiring_at_validation_instant(expiry):
+    operation = _claimed_operation()
+    operation["claim_expires_at"] = expiry
+
+    with pytest.raises(OutboxDispatchClaimInvalid, match="expired"):
+        prepare_outbox_dispatch(
+            operation,
+            worker_id="dispatcher-a",
+            claim_token="claim-secret",
             now=datetime(2026, 12, 19, 12, 0, tzinfo=UTC),
         )
