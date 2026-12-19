@@ -359,7 +359,7 @@ class MemoryStore:
             self._event(
                 connection,
                 event_type="proposal_approved",
-                actor="owner",
+                actor="owner" if actor_id is not None else "system",
                 details={"status": "active"},
                 proposal_id=proposal_id,
                 memory_id=memory_id,
@@ -394,7 +394,7 @@ class MemoryStore:
             self._event(
                 connection,
                 event_type="proposal_rejected",
-                actor="owner",
+                actor="owner" if actor_id is not None else "system",
                 details={"status": "rejected"},
                 proposal_id=proposal_id,
                 occurred_at=rejected_at,
@@ -482,7 +482,7 @@ class MemoryStore:
             self._event(
                 connection,
                 event_type="memory_archived" if archived else "memory_restored",
-                actor="owner",
+                actor="owner" if actor_id is not None else "system",
                 details={"status": target},
                 memory_id=memory_id,
                 occurred_at=occurred_at,
