@@ -966,3 +966,73 @@ def test_claim_relation_route_rejects_known_foreign_workspace_claim_id(tmp_path)
         "/v1/claim-relations",
         headers={"X-Humanity-Workspace": OWNER_WORKSPACE_ID},
     ).json() == []
+
+
+
+def test_claim_assessment_routes_reject_known_foreign_workspace_claim_id(tmp_path):
+    database = tmp_path / "claim-assessment-foreign-parent.sqlite3"
+    app = _create_app(str(database))
+    client = TestClient(app)
+    session_token, csrf_token = app.state.auth_store.create_session(OWNER_PRINCIPAL_ID)
+    client.cookies.set("humanity_session", session_token)
+
+    owner_record = _claim_record(client, title="Owner workspace assessment source")
+    owner_claim_response = _create_claim(
+        client, owner_record["id"], "Claim known only in owner workspace."
+    )
+    assert owner_claim_response.status_code == 201
+    foreign_claim_id = owner_claim_response.json()["id"]
+
+    selected_workspace = "workspace:claim-assessment-selected"
+    created_at = "2026-12-19T00:00:00+00:00"
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO workspaces(
+                   id, slug, name, kind, privacy_mode, created_by_principal_id,
+                   created_at
+               ) VALUES (?, ?, ?, 'shared', 'workspace', ?, ?)""",
+            (
+                selected_workspace,
+                selected_workspace.replace(":", "-"),
+                selected_workspace,
+                OWNER_PRINCIPAL_ID,
+                created_at,
+            ),
+        )
+        connection.execute(
+            """INSERT INTO workspace_memberships(
+                   id, workspace_id, principal_id, role, status, created_at
+               ) VALUES (?, ?, ?, 'owner', 'active', ?)""",
+            (
+                f"membership:{selected_workspace}",
+                selected_workspace,
+                OWNER_PRINCIPAL_ID,
+                created_at,
+            ),
+        )
+
+    selected_headers = {
+        "X-Humanity-Workspace": selected_workspace,
+        "X-CSRF-Token": csrf_token,
+    }
+    payload = {
+        "classification": "supported",
+        "rationale": "A foreign-workspace claim must not receive this assessment.",
+    }
+
+    create_response = client.post(
+        f"/v1/claims/{foreign_claim_id}/assessments",
+        headers=selected_headers,
+        json=payload,
+    )
+    assert create_response.status_code == 404
+    list_response = client.get(
+        f"/v1/claims/{foreign_claim_id}/assessments",
+        headers=selected_headers,
+    )
+    assert list_response.status_code == 404
+
+    with sqlite3.connect(database) as connection:
+        assert connection.execute(
+            "SELECT COUNT(*) FROM claim_assessments"
+        ).fetchone()[0] == 0
