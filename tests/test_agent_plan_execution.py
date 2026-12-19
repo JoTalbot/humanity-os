@@ -2567,3 +2567,51 @@ def test_execution_and_outbox_reads_return_detached_snapshots(tmp_path):
     assert fresh_execution["steps"]
     assert "mutated" not in fresh_execution["events"][0]["details"]
     assert fresh_operation["payload"] == {"nested": {"labels": ["original"]}}
+
+
+
+def test_concurrent_workers_cannot_claim_the_same_execution_step(tmp_path):
+    database = tmp_path / "concurrent-step-claim.sqlite3"
+    store = AgentPlanExecutionStore(database)
+    plan = _approved_plan(database)
+    now = datetime(2026, 12, 19, tzinfo=UTC)
+    execution = store.create_execution(
+        plan["id"], workspace_id=WORKSPACE,
+        principal_id=OWNER_PRINCIPAL_ID, now=now,
+    )
+    barrier = Barrier(2)
+
+    def claim(worker_id):
+        barrier.wait()
+        try:
+            token = store.claim_step(
+                execution["id"], 0, worker_id=worker_id,
+                workspace_id=WORKSPACE, principal_id=OWNER_PRINCIPAL_ID,
+                now=now + timedelta(seconds=1),
+            )
+            return ("claimed", worker_id, token)
+        except ValueError as exc:
+            return ("rejected", worker_id, str(exc))
+
+    with ThreadPoolExecutor(max_workers=2) as executor:
+        results = list(executor.map(claim, ("worker-a", "worker-b")))
+
+    winners = [result for result in results if result[0] == "claimed"]
+    rejected = [result for result in results if result[0] == "rejected"]
+    assert len(winners) == 1
+    assert len(rejected) == 1
+    assert rejected[0][2] == "Step is not pending or is awaiting confirmation"
+
+    history = store.get_execution(
+        execution["id"], workspace_id=WORKSPACE,
+        principal_id=OWNER_PRINCIPAL_ID,
+    )
+    leased = [step for step in history["steps"] if step["step_index"] == 0]
+    assert len(leased) == 1
+    assert leased[0]["status"] == "leased"
+    assert leased[0]["lease_worker_id"] == winners[0][1]
+    claim_events = [
+        event for event in history["events"]
+        if event["event_type"] == "step_leased"
+    ]
+    assert len(claim_events) == 1
