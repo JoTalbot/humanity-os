@@ -1,7 +1,7 @@
 """Concurrency regression for duplicate Agent Runtime Outbox outcomes."""
 
+import concurrent.futures
 import sqlite3
-from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime, timedelta
 from threading import Barrier
 
@@ -79,7 +79,7 @@ def test_concurrent_duplicate_outbox_outcomes_commit_once(tmp_path):
         except AgentPlanExecutionLeaseLost as exc:
             return exc
 
-    with ThreadPoolExecutor(max_workers=2) as pool:
+    with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
         futures = [pool.submit(record_outcome) for _ in range(2)]
         results = [future.result(timeout=10) for future in futures]
 
