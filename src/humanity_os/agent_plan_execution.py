@@ -851,7 +851,7 @@ class AgentPlanExecutionStore:
         """Record an explicit adapter result; ambiguous outcomes are terminal."""
         self._scope(workspace_id, principal_id)
         self._require_worker_id(worker_id)
-        if outcome not in {"delivered", "failed", "unknown"}:
+        if not isinstance(outcome, str) or outcome not in {"delivered", "failed", "unknown"}:
             raise ValueError("Outbox outcome must be delivered, failed, or unknown")
         if error is not None and (not isinstance(error, str) or len(error) > 2000):
             raise ValueError("Outbox error must be text of at most 2000 characters")
@@ -903,7 +903,9 @@ class AgentPlanExecutionStore:
         event so the human decision has an accountable rationale.
         """
         self._scope(workspace_id, principal_id)
-        if resolution not in {"confirmed_delivered", "confirmed_not_delivered"}:
+        if not isinstance(resolution, str) or resolution not in {
+            "confirmed_delivered", "confirmed_not_delivered"
+        }:
             raise ValueError(
                 "Outbox resolution must be confirmed_delivered or confirmed_not_delivered"
             )
