@@ -19,3 +19,17 @@
 .site-footer{display:flex;justify-content:space-between;gap:1rem;flex-wrap:wrap;padding:1.25rem max(1rem,calc((100vw - 1180px)/2));border-top:1px solid var(--border);color:var(--muted);font-size:.8rem}.site-footer a{color:inherit;text-decoration:underline;text-underline-offset:3px}.site-footer a:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
 
 .notes-pagination{align-items:center;justify-content:space-between;flex-wrap:wrap}.notes-pagination .item-meta{margin:0}
+
+
+/* Explicit per-tab theme override; System remains the default. */
+.theme-control{margin:0;color:var(--muted);font-size:12px;font-weight:650}
+.theme-select{width:auto;min-width:92px;padding:7px 9px;border:1px solid var(--line);border-radius:9px;background:var(--surface-soft);color:var(--text);font-size:12px}
+body:has(#theme-mode option[value="light"]:checked){color-scheme:light;--bg:#f4f5f2;--surface:#fff;--surface-soft:#f8f9f6;--text:#18201c;--muted:#626b65;--line:#dfe5df;--accent:#285b48;--accent-hover:#1e4939;--accent-soft:#e8f0eb;--danger:#a33c35;--shadow:0 14px 40px rgba(22,42,31,.07)}
+body:has(#theme-mode option[value="light"]:checked) .button-primary{color:#fff}
+body:has(#theme-mode option[value="light"]:checked) .status-message{color:#18201c;background:#fff}
+body:has(#theme-mode option[value="light"]:checked) .local-pill span{background:#39865f}
+body:has(#theme-mode option[value="dark"]:checked){color-scheme:dark;--bg:#111714;--surface:#19221d;--surface-soft:#202b25;--text:#edf3ee;--muted:#a0ada4;--line:#344139;--accent:#91c4a7;--accent-hover:#a9d4ba;--accent-soft:#263d31;--danger:#e39a92;--shadow:0 14px 40px rgba(0,0,0,.18)}
+body:has(#theme-mode option[value="dark"]:checked) .button-primary{color:#102018}
+body:has(#theme-mode option[value="dark"]:checked) .status-message{color:#edf3ee;background:#19221d}
+body:has(#theme-mode option[value="dark"]:checked) .local-pill span{background:#7dc69a}
+@media(max-width:760px){.topbar-actions{gap:9px}.theme-control{font-size:11px}.theme-select{min-width:78px;padding:6px}}
