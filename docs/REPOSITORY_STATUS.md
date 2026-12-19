@@ -221,3 +221,13 @@ This section is the live status for the current branch; earlier sections are his
 - The non-owner `/v1/*` gate remains fail-closed. No collaborator enablement, deployment, or merge is included in this batch.
 - No new changes to `main` were made in this batch. The earlier add/delete history incident and restored tree state remain documented above; branch history was not rewritten.
 - Issue #42 remains open for final exact-head check review and release/branch decision. The PR stack remains Draft; do not infer merge authorization from completion of the implementation matrix.
+
+
+## 2026-12-19 — principal lifecycle completion
+
+- Draft PR [#475](https://github.com/JoTalbot/humanity-os/pull/475) adds the additive schema migration 006 for authoritative human principal lifecycle states: `active`, `suspended`, and `inactive`.
+- Workspace authorization and session creation/resolution/CSRF validation now use the lifecycle projection. Transitions away from active revoke every existing session; reactivation does not restore those sessions.
+- Migration ordering regression verifies standalone AuthStore initialization can apply independent lifecycle/auth migrations even when a domain-store migration is deferred.
+- Exact-head CI [#2776](https://github.com/JoTalbot/humanity-os/actions/runs/50487377115) passed on `2e17056ee686b808343a7611a897bf452f2f0449`: 529 pytest tests, Ruff, JavaScript syntax, dependency audit (no known vulnerabilities), wheel/sdist build and verification, clean-wheel smoke test, and automated axe WCAG 2.2 A/AA scan.
+- Automated axe found no violations and retained two incomplete `aria-prohibited-attr` checks on Notes and Memory Review. Manual WCAG review remains deferred; no manual conformance certification is claimed.
+- PR #475 remains Draft/open and stacked on PR #464. Issue #42 remains open for owner review and branch/merge decision. No merge, deployment, collaborator enablement, or changes to `main` were made. Non-owner `/v1/*` remains fail-closed and loopback-only remains enforced.
