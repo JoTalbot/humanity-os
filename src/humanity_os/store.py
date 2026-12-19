@@ -429,13 +429,18 @@ class KnowledgeStore:
     ) -> str:
         if not workspace_id:
             raise ValueError("Pagination cursor requires an explicit workspace scope")
+        scope_digest = hashlib.sha256(
+            json.dumps(
+                [workspace_id, principal_id, query or None],
+                separators=(",", ":"),
+                ensure_ascii=False,
+            ).encode("utf-8")
+        ).hexdigest()
         payload = {
             "version": 2,
             "created_at": record.created_at.isoformat(),
             "record_id": record.id,
-            "workspace_id": workspace_id,
-            "principal_id": principal_id,
-            "query": query,
+            "scope_digest": scope_digest,
         }
         raw = json.dumps(payload, separators=(",", ":"), sort_keys=True).encode("utf-8")
         return base64.urlsafe_b64encode(raw).decode().rstrip("=")
@@ -456,11 +461,14 @@ class KnowledgeStore:
             payload = json.loads(raw)
             if not isinstance(payload, dict) or payload.get("version") != 2:
                 raise ValueError
-            if (
-                payload.get("workspace_id") != workspace_id
-                or payload.get("principal_id") != principal_id
-                or payload.get("query") != query
-            ):
+            expected_scope_digest = hashlib.sha256(
+                json.dumps(
+                    [workspace_id, principal_id, query or None],
+                    separators=(",", ":"),
+                    ensure_ascii=False,
+                ).encode("utf-8")
+            ).hexdigest()
+            if payload.get("scope_digest") != expected_scope_digest:
                 raise ValueError(
                     "Pagination cursor does not match the selected workspace, principal, or query"
                 )
