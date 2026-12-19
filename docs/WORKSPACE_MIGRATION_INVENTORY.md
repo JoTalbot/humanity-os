@@ -151,3 +151,12 @@ The five governance decisions are approved and recorded in `COLLABORATIVE_WORKSP
 - Compatibility follow-up: initial CI run [#47634607152](https://github.com/JoTalbot/humanity-os/actions/runs/47634607152) exposed four legacy portable-import test failures because the new store defaults assumed the local workspace ID. The HTTP routes continue to pass workspace explicitly; legacy direct store calls now retain an unscoped compatibility default, and revision writes inherit the imported row's workspace. Corrective code commit: `eef36afcce9e1cb06ae2d94d0c02121aafa11e33`. Exact-head CI run [#47634869541](https://github.com/JoTalbot/humanity-os/actions/runs/47634869541) is in progress; its test result is not yet known.
 
 - Import compatibility refinement: portable imports intentionally do not serialize local authorship identities. Legacy direct store calls therefore omit the optional `principal_id` and preserve the historical read behavior; authenticated HTTP Knowledge routes always provide the resolved principal, activating personal-private author filtering. Workspace-scoped HTTP queries still pass `workspace_id` explicitly. Latest exact-head CI run [#47635019128](https://github.com/JoTalbot/humanity-os/actions/runs/47635019128) is running; no green status is claimed yet.
+
+
+## 0.3c authorization snapshot consistency — 2026-12-19
+
+- `WorkspaceAuthorizer.require_capability()` now resolves the active principal, selected active membership, role capabilities, and any delegated Reviewer grant inside one explicit SQLite read transaction.
+- The decision therefore uses one database snapshot: membership suspension/revocation or grant changes committed before the snapshot are observed consistently, while a request does not take a database-wide `BEGIN IMMEDIATE` write reservation merely to authorize access.
+- Unknown capabilities, missing/inactive principals, missing memberships, invalid workspace selection, and absent/revoked Reviewer grants remain fail-closed.
+- Regression coverage verifies that capability checks use one connection and one explicit transaction and deny suspended principals. Exact source PR #513 head `ddb4743f35616a45d96709aad082c4be7e528bb1` passed CI run #2853.
+- This consistency refinement does not expand the non-owner `/v1/*` access policy. The gate remains fail-closed pending the separate owner review of Issue #42.
