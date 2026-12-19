@@ -133,7 +133,7 @@ Work in coherent milestone batches. Run targeted checks during development and t
 
 - [x] Complete the resource-by-resource operation inventory and map the six scope axes (owner, authorized second workspace, unjoined second workspace, unknown workspace, omitted scope, explicit null scope) to store-level and all-route regression evidence.
 - [x] Complete nested foreign-parent/known-child coverage across documents/chunks, claims/relations/assessments, evidence, memory, and Agent Runtime runs/events.
-- [x] Complete the role/grant/status/session matrix for Owner, Admin, Editor, Reviewer, and Viewer; reviewer grants/revocation; suspended principals/memberships; revoked memberships; and already-issued session revalidation.
+- [ ] Confirm the complete role/grant/status/session matrix for Owner, Admin, Editor, Reviewer, and Viewer with passing exact-head CI; reviewer grants/revocation; suspended principals/memberships; revoked memberships; and already-issued session revalidation.
 - [x] Complete background/lease/recovery, answer-context, citation, search/index, request-local cache, audit-event, and agent/tool workspace/principal propagation evidence.
 - [x] Bind Knowledge and Memory pagination cursors to workspace/principal scope (and query/status filters); reject cross-scope replay.
 - [x] Verify portable workspace/knowledge export-import and full/encrypted backup-restore behavior for private authorship and foreign-workspace preservation.
