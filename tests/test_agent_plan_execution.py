@@ -2773,3 +2773,91 @@ def test_outbox_outcome_racing_expired_step_recovery_has_one_terminal_result(tmp
         assert isinstance(outcome_result, AgentPlanExecutionLeaseLost)
         assert terminal_events[0]["event_type"] == "outbox_delivery_unknown"
         assert terminal_events[0]["details"]["reason"] == "step_lease_expired"
+
+def test_concurrent_outbox_unknown_resolutions_commit_one_owner_decision(tmp_path):
+    database = tmp_path / "outbox-unknown-resolution-race.sqlite3"
+    plan = _approved_plan(database)
+    store = AgentPlanExecutionStore(database)
+    now = datetime(2026, 12, 19, tzinfo=UTC)
+    execution = store.create_execution(
+        plan["id"], workspace_id=WORKSPACE,
+        principal_id=OWNER_PRINCIPAL_ID, now=now,
+    )
+    step_token = store.claim_step(
+        execution["id"], 0, worker_id="step-worker",
+        workspace_id=WORKSPACE, principal_id=OWNER_PRINCIPAL_ID, now=now,
+    )
+    operation = store.enqueue_external_operation(
+        execution["id"], 0, idempotency_key="unknown-resolution-race",
+        payload={"kind": "ambiguous"}, lease_token=step_token,
+        worker_id="step-worker", workspace_id=WORKSPACE,
+        principal_id=OWNER_PRINCIPAL_ID, now=now + timedelta(seconds=1),
+    )
+    claim = store.claim_outbox_operation(
+        worker_id="dispatcher", workspace_id=WORKSPACE,
+        principal_id=OWNER_PRINCIPAL_ID, now=now + timedelta(seconds=2),
+    )
+    store.record_outbox_outcome(
+        operation["id"], claim_token=claim["claim_token"],
+        worker_id="dispatcher", outcome="unknown",
+        error="Receiver result was ambiguous",
+        workspace_id=WORKSPACE, principal_id=OWNER_PRINCIPAL_ID,
+        now=now + timedelta(seconds=3),
+    )
+
+    barrier = Barrier(2)
+
+    def resolve(resolution, note):
+        barrier.wait()
+        try:
+            return store.resolve_outbox_unknown(
+                operation["id"], resolution=resolution, note=note,
+                workspace_id=WORKSPACE, principal_id=OWNER_PRINCIPAL_ID,
+                now=now + timedelta(seconds=4),
+            )
+        except LookupError as exc:
+            return exc
+
+    decisions = (
+        ("confirmed_delivered", "Receiver audit confirms delivery"),
+        ("confirmed_not_delivered", "Receiver audit confirms rejection"),
+    )
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        futures = [pool.submit(resolve, resolution, note) for resolution, note in decisions]
+        results = [future.result(timeout=10) for future in futures]
+
+    winners = [result for result in results if isinstance(result, dict)]
+    rejected = [result for result in results if isinstance(result, LookupError)]
+    assert len(winners) == 1
+    assert len(rejected) == 1
+
+    final_operation = store.get_outbox_operation(
+        operation["id"], workspace_id=WORKSPACE,
+        principal_id=OWNER_PRINCIPAL_ID,
+    )
+    final_execution = store.get_execution(
+        execution["id"], workspace_id=WORKSPACE,
+        principal_id=OWNER_PRINCIPAL_ID,
+    )
+    reconciliations = [
+        event for event in final_execution["events"]
+        if event["event_type"] == "outbox_delivery_reconciled"
+    ]
+    assert len(reconciliations) == 1
+    winning_event = reconciliations[0]
+    assert winning_event["details"]["resolution"] in {
+        "confirmed_delivered", "confirmed_not_delivered"
+    }
+    assert winning_event["details"]["status"] == final_operation["status"]
+    assert winning_event["details"]["note"] in {note for _, note in decisions}
+    assert final_operation["status"] in {"delivered", "failed"}
+    assert final_operation["attempt_count"] == 1
+    assert final_operation["claim_token"] is None
+    assert final_operation["claim_worker_id"] is None
+    assert final_operation["claim_expires_at"] is None
+    if final_operation["status"] == "delivered":
+        assert winning_event["details"]["resolution"] == "confirmed_delivered"
+        assert final_operation["last_error"] is None
+    else:
+        assert winning_event["details"]["resolution"] == "confirmed_not_delivered"
+        assert final_operation["last_error"] == winning_event["details"]["note"]
