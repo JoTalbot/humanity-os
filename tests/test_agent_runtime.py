@@ -414,13 +414,12 @@ def test_lease_clock_is_sampled_after_sqlite_write_lock(tmp_path, monkeypatch):
 
     monkeypatch.setattr(store, "_timestamp", timestamp_after_lock)
 
-    # start_run samples once for preflight, then again under the recovery and
-    # creation write locks. The latter two must observe the lock as held.
+    # Recovery and creation each sample the clock only after their write lock.
     store.start_run(
         "researcher", "documents.search", "d" * 64,
         workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID,
     )
-    assert observed_lock_states[:3] == [False, True, True]
+    assert observed_lock_states[:2] == [True, True]
 
     store.renew_run_lease(run_id, workspace_id=OWNER_WORKSPACE_ID)
     with store.owned_lease_transaction(run_id, workspace_id=OWNER_WORKSPACE_ID):
