@@ -247,7 +247,8 @@ class MemoryStore:
                 source_document_id=source_document_id,
                 source_chunk_id=source_chunk_id,
                 actor=actor,
-                workspace_id=workspace_id, actor_id=actor_id, actor_kind=actor_kind,
+                workspace_id=workspace_id, actor_id=actor_id,
+                access_principal_id=access_principal_id, actor_kind=actor_kind,
             )
 
     def _create_proposal(
