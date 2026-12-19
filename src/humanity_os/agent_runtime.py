@@ -253,7 +253,7 @@ class AgentRuntimeStore:
         input_digest: str,
         *,
         now: datetime | None = None,
-        workspace_id: str | None = OWNER_WORKSPACE_ID,
+        workspace_id: str,
         principal_id: str | None = OWNER_PRINCIPAL_ID,
     ) -> str:
         if not isinstance(workspace_id, str) or not workspace_id.strip():
@@ -376,9 +376,9 @@ class AgentRuntimeStore:
                 cursor = connection.execute(
                     """UPDATE agent_runs SET status = 'failed', finished_at = ?,
                        error_code = 'interrupted'
-                       WHERE id = ? AND status = 'running'
+                       WHERE id = ? AND workspace_id = ? AND status = 'running'
                        AND (lease_expires_at IS NULL OR lease_expires_at <= ?)""",
-                    (recovered_at, row["id"], recovered_at),
+                    (recovered_at, row["id"], row["workspace_id"], recovered_at),
                 )
                 if cursor.rowcount != 1:
                     continue
@@ -573,18 +573,13 @@ class AgentRuntime:
         if len(input_bytes) > 20_000:
             raise ValueError("Agent tool arguments exceed the 20,000-byte limit")
         input_digest = hashlib.sha256(input_bytes).hexdigest()
-        if workspace_id == OWNER_WORKSPACE_ID and principal_id == OWNER_PRINCIPAL_ID:
-            # Preserve the narrow legacy library call shape for local callers and
-            # test doubles; the default arguments still scope to the owner workspace.
-            run_id = self.store.start_run(agent_id, tool_name, input_digest)
-        else:
-            run_id = self.store.start_run(
-                agent_id,
-                tool_name,
-                input_digest,
-                workspace_id=workspace_id,
-                principal_id=principal_id,
-            )
+        run_id = self.store.start_run(
+            agent_id,
+            tool_name,
+            input_digest,
+            workspace_id=workspace_id,
+            principal_id=principal_id,
+        )
 
         heartbeat_stop = threading.Event()
         heartbeat_lost = threading.Event()
