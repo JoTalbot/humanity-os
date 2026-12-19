@@ -150,6 +150,22 @@ class AgentPlanExecutionStore:
             raise PermissionError("Only the owner may control Agent Runtime executions")
 
     @staticmethod
+    def _require_execution_id(execution_id: str) -> str:
+        if not isinstance(execution_id, str) or not execution_id.strip():
+            raise ValueError("Execution ID is required")
+        if execution_id != execution_id.strip():
+            raise ValueError("Execution ID must be trimmed")
+        return execution_id
+
+    @staticmethod
+    def _require_plan_id(plan_id: str) -> str:
+        if not isinstance(plan_id, str) or not plan_id.strip():
+            raise ValueError("Plan ID is required")
+        if plan_id != plan_id.strip():
+            raise ValueError("Plan ID must be trimmed")
+        return plan_id
+
+    @staticmethod
     def _require_step_index(step_index: int) -> int:
         if isinstance(step_index, bool) or not isinstance(step_index, int):
             raise TypeError("Execution step index must be an integer")
@@ -214,6 +230,7 @@ class AgentPlanExecutionStore:
         now: datetime | None = None,
     ) -> dict:
         self._scope(workspace_id, principal_id)
+        self._require_plan_id(plan_id)
         timestamp = self._now(now).isoformat()
         execution_id = str(uuid4())
         with self._connect() as connection:
@@ -281,6 +298,7 @@ class AgentPlanExecutionStore:
         self, execution_id: str, *, workspace_id: str, principal_id: str | None,
     ) -> dict:
         self._scope(workspace_id, principal_id)
+        self._require_execution_id(execution_id)
         with self._connect() as connection:
             execution = connection.execute(
                 """SELECT * FROM agent_plan_executions
@@ -316,6 +334,7 @@ class AgentPlanExecutionStore:
         workspace_id: str, principal_id: str | None, now: datetime | None = None,
     ) -> dict:
         self._scope(workspace_id, principal_id)
+        self._require_execution_id(execution_id)
         self._require_step_index(step_index)
         timestamp = self._now(now).isoformat()
         with self._connect() as connection:
@@ -364,6 +383,7 @@ class AgentPlanExecutionStore:
         now: datetime | None = None,
     ) -> str:
         self._scope(workspace_id, principal_id)
+        self._require_execution_id(execution_id)
         self._require_step_index(step_index)
         self._require_worker_id(worker_id)
         claimed_at = self._now(now)
@@ -413,6 +433,7 @@ class AgentPlanExecutionStore:
         now: datetime | None = None,
     ) -> None:
         self._scope(workspace_id, principal_id)
+        self._require_execution_id(execution_id)
         self._require_step_index(step_index)
         self._require_worker_id(worker_id)
         self._require_token(lease_token, "Execution lease token")
@@ -454,6 +475,7 @@ class AgentPlanExecutionStore:
         idempotency protocol instead.
         """
         self._scope(workspace_id, principal_id)
+        self._require_execution_id(execution_id)
         self._require_step_index(step_index)
         self._require_worker_id(worker_id)
         self._require_token(lease_token, "Execution lease token")
@@ -492,6 +514,7 @@ class AgentPlanExecutionStore:
         now: datetime | None = None,
     ) -> dict:
         self._scope(workspace_id, principal_id)
+        self._require_execution_id(execution_id)
         self._require_step_index(step_index)
         self._require_worker_id(worker_id)
         self._require_token(lease_token, "Execution lease token")
@@ -545,6 +568,7 @@ class AgentPlanExecutionStore:
         principal_id: str | None, now: datetime | None = None,
     ) -> dict:
         self._scope(workspace_id, principal_id)
+        self._require_execution_id(execution_id)
         timestamp = self._now(now).isoformat()
         with self._connect() as connection:
             connection.execute("BEGIN IMMEDIATE")
@@ -712,6 +736,7 @@ class AgentPlanExecutionStore:
         Delivery is deliberately a separate, not-yet-enabled concern.
         """
         self._scope(workspace_id, principal_id)
+        self._require_execution_id(execution_id)
         self._require_step_index(step_index)
         self._require_worker_id(worker_id)
         self._require_token(lease_token, "Execution lease token")
