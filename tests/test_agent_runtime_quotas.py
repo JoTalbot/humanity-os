@@ -187,12 +187,21 @@ def test_agent_quota_configuration_reads_application_environment(tmp_path, monke
     assert app.state.agent_runtime.store.max_runs_per_workspace_per_utc_day == 75
 
 
+@pytest.mark.parametrize(
+    "env_name",
+    [
+        "HUMANITY_OS_AGENT_MAX_ACTIVE_RUNS_PER_WORKSPACE",
+        "HUMANITY_OS_AGENT_MAX_RUNS_PER_WORKSPACE_PER_UTC_DAY",
+    ],
+)
 @pytest.mark.parametrize("invalid", ["0", "-1", "not-an-integer"])
-def test_agent_quota_environment_rejects_invalid_values(tmp_path, monkeypatch, invalid):
-    monkeypatch.setenv("HUMANITY_OS_AGENT_MAX_ACTIVE_RUNS_PER_WORKSPACE", invalid)
+def test_agent_quota_environment_rejects_invalid_values(
+    tmp_path, monkeypatch, env_name, invalid
+):
+    monkeypatch.setenv(env_name, invalid)
 
-    with pytest.raises(ValueError, match="HUMANITY_OS_AGENT_MAX_ACTIVE_RUNS_PER_WORKSPACE"):
+    with pytest.raises(ValueError, match=env_name):
         create_app(
-            str(tmp_path / f"invalid-agent-quota-{invalid}.sqlite3"),
+            str(tmp_path / f"invalid-agent-quota-{env_name}-{invalid}.sqlite3"),
             allow_unauthenticated_local=True,
         )
