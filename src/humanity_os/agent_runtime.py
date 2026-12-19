@@ -491,7 +491,7 @@ class AgentRuntimeStore:
 
     def list_runs(
         self, limit: int = 50, *, now: datetime | None = None,
-        workspace_id: str | None = None,
+        workspace_id: str | None = OWNER_WORKSPACE_ID,
     ) -> list[dict]:
         if not 1 <= limit <= 100:
             raise ValueError("Agent run limit must be between 1 and 100")
@@ -511,7 +511,7 @@ class AgentRuntimeStore:
 
     def list_events(
         self, run_id: str | None = None, limit: int = 100, *,
-        workspace_id: str | None = None,
+        workspace_id: str | None = OWNER_WORKSPACE_ID,
     ) -> list[dict]:
         if not 1 <= limit <= 100:
             raise ValueError("Agent event limit must be between 1 and 100")
