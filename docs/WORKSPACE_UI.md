@@ -6,7 +6,10 @@ The FastAPI application serves a responsive single-page interface at `/` and sta
 
 ## Included workflows
 
-- Owner password login and logout using the existing HTTP-only session cookie.
+- Owner password login and invited-account handle login/logout using principal-bound HTTP-only session cookies.
+- One-time invitation acceptance and account creation in the local browser UI.
+- Owner-only People & Access controls for invitations, membership roles/status, and explicit Reviewer capability grants.
+- Active-membership workspace listing and explicit workspace selection when the account belongs to multiple workspaces.
 - Knowledge note creation, listing, lexical search, editing, and deletion from the Notes workspace.
 - Immutable revision history browsing for each knowledge record; edits preserve prior snapshots and expose revision number, actor, timestamp, and change reason.
 - Bounded TXT/Markdown document ingestion and source-chunk search.
@@ -33,7 +36,7 @@ The interface must conform to WCAG 2.2 AA. Current implementation includes seman
 
 ## Limitations
 
-This is an initial interface, not a complete product UI. The indexed source viewer is chunk/locator based; original PDF viewing uses the browser's built-in viewer and DOCX is downloaded, with no custom page thumbnails or annotation. Account recovery, MFA, multi-user roles, offline service worker, advanced rich-text editor and a formal WCAG conformance audit are not implemented. Knowledge pagination is available in the Notes workspace. Browser security still depends on the local machine and operator. Do not expose the API or UI to a LAN or public internet.
+This is an initial interface, not a complete product UI. The indexed source viewer is chunk/locator based; original PDF viewing uses the browser's built-in viewer and DOCX is downloaded, with no custom page thumbnails or annotation. Account recovery, MFA, ownership transfer, offline service worker, advanced rich-text editor and a formal WCAG conformance audit are not implemented. Non-owner accounts can enroll and authenticate, but collaborative `/v1/*` data access remains fail-closed until the complete workspace and personal-private data-isolation matrix is validated. Keep the application loopback-only. Knowledge pagination is available in the Notes workspace. Browser security still depends on the local machine and operator. Do not expose the API or UI to a LAN or public internet.
 
 
 ## Knowledge list pagination

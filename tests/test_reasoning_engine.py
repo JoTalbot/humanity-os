@@ -7,7 +7,8 @@ import pytest
 from fastapi.testclient import TestClient as _TestClient
 
 from humanity_os.app import create_app as _create_app
-from humanity_os.models import ClaimNode, ClaimRelation
+from humanity_os.models import ClaimNode, ClaimRelation, KnowledgeRecord
+from humanity_os.reasoning import ReasoningQuery
 from humanity_os.store import KnowledgeStore
 
 
@@ -700,3 +701,77 @@ def test_reasoning_omits_incoming_directed_relations_without_their_source_claim(
         and edge["target_claim_id"] in included_claim_ids
         for edge in body["relations"]
     )
+
+
+
+def test_reasoning_run_reads_default_and_explicit_none_are_owner_workspace_scoped(tmp_path):
+    database = tmp_path / "reasoning-workspace-scope.sqlite3"
+    application = create_app(str(database))
+    client = TestClient(application)
+    owner_record = _record(client, "Owner reasoning record")
+    owner_claim = _claim(client, owner_record, "Owner reasoning claim")
+
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO workspaces(
+                   id, slug, name, kind, privacy_mode, created_by_principal_id, created_at
+               ) VALUES (
+                   'workspace:reasoning-second', 'reasoning-second', 'Reasoning second',
+                   'shared', 'workspace', 'principal:local-owner',
+                   '2026-12-07T00:00:00+00:00'
+               )"""
+        )
+        connection.execute(
+            """INSERT INTO workspace_memberships(
+                   id, workspace_id, principal_id, role, status, created_at
+               ) VALUES (
+                   'membership:reasoning-second', 'workspace:reasoning-second',
+                   'principal:local-owner', 'owner', 'active',
+                   '2026-12-07T00:00:00+00:00'
+               )"""
+        )
+
+    second_record = KnowledgeRecord(
+        kind="claim",
+        title="Second workspace reasoning record",
+        content="This record belongs only to the second workspace.",
+    )
+    application.state.knowledge_store.create(
+        second_record, workspace_id="workspace:reasoning-second"
+    )
+    second_claim = application.state.claim_graph_store.create_claim(
+        ClaimNode(
+            knowledge_id=second_record.id,
+            statement="Second workspace reasoning claim",
+            actor="owner",
+        ),
+        workspace_id="workspace:reasoning-second",
+    )
+    second_run = application.state.reasoning_engine.run(
+        ReasoningQuery(
+            query="Explain the second workspace claim",
+            root_claim_id=second_claim.id,
+        ),
+        actor="owner",
+        workspace_id="workspace:reasoning-second",
+    )
+
+    assert application.state.reasoning_engine.get(second_run.id) is None
+    assert application.state.reasoning_engine.get(
+        second_run.id, workspace_id=None
+    ) is None
+    assert application.state.reasoning_engine.get(
+        second_run.id, workspace_id="workspace:reasoning-second"
+    ).id == second_run.id
+
+    owner_run = application.state.reasoning_engine.run(
+        ReasoningQuery(
+            query="Explain the owner claim",
+            root_claim_id=owner_claim["id"],
+        ),
+        actor="owner",
+    )
+    assert application.state.reasoning_engine.get(owner_run.id).id == owner_run.id
+    assert application.state.reasoning_engine.get(
+        owner_run.id, workspace_id=None
+    ).id == owner_run.id

@@ -172,3 +172,66 @@ def test_malformed_source_markers_are_explicitly_unverified(tmp_path):
     assert "malformed_citation" in result.reasons
     assert result.checks[0].status == "unverified"
     assert result.checks[0].reason == "invalid_format"
+
+
+
+def test_citation_manifest_cannot_be_replayed_across_workspaces_or_unknown_scope(tmp_path):
+    from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID
+
+    database = tmp_path / "citation-workspace-replay.sqlite3"
+    app = create_app(str(database))
+    documents = app.state.document_store
+    second_workspace = "workspace:citation-replay-second"
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO workspaces(
+                   id, slug, name, kind, privacy_mode, created_by_principal_id, created_at
+               ) VALUES (?, 'citation-replay-second', 'Citation Replay Second',
+                         'shared', 'workspace', ?, '2026-12-15T00:00:00+00:00')""",
+            (second_workspace, OWNER_PRINCIPAL_ID),
+        )
+        connection.execute(
+            """INSERT INTO workspace_memberships(
+                   id, workspace_id, principal_id, role, status, created_at
+               ) VALUES (?, ?, ?, 'owner', 'active', '2026-12-15T00:00:00+00:00')""",
+            ("membership:citation-replay-second", second_workspace, OWNER_PRINCIPAL_ID),
+        )
+
+    document = documents.create(
+        "workspace-source.txt",
+        "Indigo citation evidence belongs to its originating workspace.",
+        workspace_id=second_workspace,
+        actor_id=OWNER_PRINCIPAL_ID,
+    )
+    context = AnswerContextBuilder(documents).build(
+        AnswerContextRequest(query="indigo citation evidence"),
+        workspace_id=second_workspace,
+        principal_id=OWNER_PRINCIPAL_ID,
+    )
+    source = context.sources[0]
+    request = CitationValidationRequest(
+        answer=f"Workspace evidence [{source.citation_id}].",
+        manifest_sha256=context.manifest_sha256,
+        sources=context.sources,
+    )
+    validator = CitationValidator(documents)
+
+    valid = validator.validate(
+        request, workspace_id=second_workspace, principal_id=OWNER_PRINCIPAL_ID
+    )
+    owner_replay = validator.validate(
+        request, workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID
+    )
+    explicit_none_replay = validator.validate(
+        request, workspace_id=None, principal_id=OWNER_PRINCIPAL_ID
+    )
+    unknown_workspace_replay = validator.validate(
+        request, workspace_id="workspace:does-not-exist",
+        principal_id=OWNER_PRINCIPAL_ID,
+    )
+
+    assert source.document_id == document["id"]
+    assert valid.status == "verified"
+    for rejected in (owner_replay, explicit_none_replay, unknown_workspace_replay):
+        assert rejected.status == "unverified"
+        assert rejected.checks[0].reason == "source_mismatch"
