@@ -1860,3 +1860,35 @@ def test_agent_store_operations_reject_explicit_null_workspace_before_database_a
         store.list_runs(workspace_id=None , principal_id=OWNER_PRINCIPAL_ID)
     with pytest.raises(ValueError, match="workspace scope"):
         store.list_events(workspace_id=None , principal_id=OWNER_PRINCIPAL_ID)
+
+
+def test_agent_invocation_requires_explicit_workspace_and_principal(tmp_path, monkeypatch):
+    app, _ = _client(tmp_path)
+    runtime = app.state.agent_runtime
+
+    def unexpected_authorization(*args, **kwargs):
+        raise AssertionError("invalid agent identity must be rejected before authorization")
+
+    monkeypatch.setattr(runtime, "_assert_workspace_access", unexpected_authorization)
+    with pytest.raises(TypeError):
+        runtime.invoke(
+            "researcher",
+            "documents.search",
+            {"query": "workspace"},
+            principal_id=OWNER_PRINCIPAL_ID,
+        )
+    with pytest.raises(TypeError):
+        runtime.invoke(
+            "researcher",
+            "documents.search",
+            {"query": "workspace"},
+            workspace_id=OWNER_WORKSPACE_ID,
+        )
+    with pytest.raises(ValueError, match="explicit workspace scope"):
+        runtime.invoke(
+            "researcher",
+            "documents.search",
+            {"query": "workspace"},
+            workspace_id=None,
+            principal_id=OWNER_PRINCIPAL_ID,
+        )
