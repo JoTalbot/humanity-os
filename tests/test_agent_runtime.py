@@ -1118,7 +1118,7 @@ def test_agent_recovery_rejects_blank_or_non_string_workspace_before_sqlite(
 
 @pytest.mark.parametrize(
     "invalid_worker_id",
-    ["", "   ", "\\t", " worker-a", "worker-a ", 123, True],
+    ["", "   ", "\t", " worker-a", "worker-a ", 123, True],
 )
 def test_agent_runtime_rejects_noncanonical_worker_identity_before_sqlite(
     tmp_path, invalid_worker_id
