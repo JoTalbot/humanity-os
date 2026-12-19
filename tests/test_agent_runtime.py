@@ -153,6 +153,22 @@ def test_curator_can_create_pending_memory_but_never_approve_it(tmp_path):
     }
 
 
+def test_agent_runtime_requires_explicit_authorization_callback(tmp_path):
+    app, _ = _client(tmp_path)
+    runtime = app.state.agent_runtime
+
+    with pytest.raises(TypeError, match="authorization_check"):
+        runtime.invoke(
+            "researcher",
+            "documents.search",
+            {"query": "private"},
+            workspace_id=OWNER_WORKSPACE_ID,
+            principal_id=OWNER_PRINCIPAL_ID,
+        )
+
+    assert runtime.store.list_runs(workspace_id=OWNER_WORKSPACE_ID) == []
+
+
 def test_curator_rechecks_workspace_access_inside_proposal_transaction(tmp_path):
     app, _ = _client(tmp_path)
     runtime = app.state.agent_runtime
@@ -752,6 +768,7 @@ def test_curator_does_not_create_proposal_after_lease_expiry(tmp_path):
             },
             workspace_id=OWNER_WORKSPACE_ID,
             principal_id=OWNER_PRINCIPAL_ID,
+            authorization_check=lambda: None,
         )
 
     assert runtime.memory.list_proposals() == []
@@ -812,6 +829,7 @@ def test_curator_proposal_and_run_completion_roll_back_together_on_lease_loss(tm
             },
             workspace_id=OWNER_WORKSPACE_ID,
             principal_id=OWNER_PRINCIPAL_ID,
+            authorization_check=lambda: None,
         )
 
     assert runtime.memory.list_proposals() == []
@@ -920,6 +938,7 @@ def test_agent_document_tools_always_pass_selected_workspace(tmp_path):
         {"query": "workspace"},
         workspace_id="workspace:isolated",
         principal_id="principal:member",
+            authorization_check=lambda: None,
     )
     runtime.invoke(
         "researcher",
@@ -927,6 +946,7 @@ def test_agent_document_tools_always_pass_selected_workspace(tmp_path):
         {"query": "workspace"},
         workspace_id="workspace:isolated",
         principal_id="principal:member",
+            authorization_check=lambda: None,
     )
 
     assert observed == {
