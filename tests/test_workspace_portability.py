@@ -860,6 +860,41 @@ def test_knowledge_export_fails_closed_without_authorship_registry(tmp_path):
     with sqlite3.connect(database) as connection:
         connection.execute("DROP TABLE resource_authorship")
 
+    store = app.state.knowledge_store
+    record_id = created.json()["id"]
+    assert store.get(
+        record_id,
+        workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=OWNER_PRINCIPAL_ID,
+    ) is None
+    assert store.list(
+        workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=OWNER_PRINCIPAL_ID,
+    ) == []
+    assert store.list_revisions(
+        record_id,
+        workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=OWNER_PRINCIPAL_ID,
+    ) == []
+    assert store.update(
+        KnowledgeRecord(
+            id=record_id,
+            kind="observation",
+            title="Attempted private update",
+            content="Must not be exposed.",
+            visibility="private",
+        ),
+        actor="owner",
+        workspace_id=OWNER_WORKSPACE_ID,
+        actor_id=OWNER_PRINCIPAL_ID,
+        principal_id=OWNER_PRINCIPAL_ID,
+    ) is None
+    assert store.delete(
+        record_id,
+        workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=OWNER_PRINCIPAL_ID,
+    ) is False
+
     response = client.get("/v1/knowledge/export")
     assert response.status_code == 403
     assert "requires the resource authorship registry" in response.json()["detail"]
