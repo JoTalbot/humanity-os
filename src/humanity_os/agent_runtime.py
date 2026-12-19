@@ -645,7 +645,7 @@ class AgentRuntime:
         if tool_name == "memory.propose":
             if not isinstance(idempotency_key, str) or not idempotency_key.strip():
                 raise ValueError("memory.propose requires an idempotency key")
-            if len(idempotency_key) > 128 or any(ord(char) < 32 for char in idempotency_key):
+            if len(idempotency_key) > 128 or not idempotency_key.isprintable():
                 raise ValueError("Agent idempotency key must contain 1-128 printable characters")
         input_digest = hashlib.sha256(input_bytes).hexdigest()
         run_id = self.store.start_run(
