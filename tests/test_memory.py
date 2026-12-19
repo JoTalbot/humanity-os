@@ -360,3 +360,76 @@ def test_memory_pagination_rejects_invalid_cursor(tmp_path):
     )
     assert client.get("/v1/memory/proposals", params={"cursor": "invalid"}).status_code == 400
     assert client.get("/v1/memories", params={"cursor": "invalid"}).status_code == 400
+
+
+def test_unauthenticated_local_api_writes_are_attributed_to_system(tmp_path):
+    database = tmp_path / "local.sqlite3"
+    client = TestClient(
+        create_app(str(database), allow_unauthenticated_local=True),
+        client=("127.0.0.1", 50000),
+    )
+
+    knowledge = client.post(
+        "/v1/knowledge",
+        json={
+            "kind": "concept",
+            "title": "Local system record",
+            "content": "Created without a human session.",
+        },
+    )
+    assert knowledge.status_code == 201
+    document = client.post(
+        "/v1/documents",
+        json={"filename": "local.txt", "content": "A locally ingested document."},
+    )
+    assert document.status_code == 201
+    proposal = client.post(
+        "/v1/memory/proposals",
+        json={
+            "title": "Local proposal",
+            "content": "System-originated proposal.",
+            "rationale": "Anonymous local test.",
+        },
+    )
+    assert proposal.status_code == 201
+    approved = client.post(f"/v1/memory/proposals/{proposal.json()['id']}/approve")
+    assert approved.status_code == 201
+    archived = client.post(f"/v1/memories/{approved.json()['id']}/archive")
+    assert archived.status_code == 200
+
+    expected = {
+        ("knowledge", knowledge.json()["id"]),
+        ("documents", document.json()["id"]),
+        ("memory_proposals", proposal.json()["id"]),
+        ("memory_items", approved.json()["id"]),
+    }
+    with sqlite3.connect(database) as connection:
+        rows = connection.execute(
+            """SELECT resource_type, resource_id, actor_kind, actor_id
+               FROM resource_authorship
+               WHERE (resource_type, resource_id) IN (
+                   ('knowledge', ?), ('documents', ?),
+                   ('memory_proposals', ?), ('memory_items', ?)
+               )""",
+            (
+                knowledge.json()["id"],
+                document.json()["id"],
+                proposal.json()["id"],
+                approved.json()["id"],
+            ),
+        ).fetchall()
+    actual = {(resource_type, resource_id) for resource_type, resource_id, _, _ in rows}
+    assert actual == expected
+    assert all(
+        actor_kind == "system" and actor_id is None
+        for _, _, actor_kind, actor_id in rows
+    )
+    events = client.get(
+        "/v1/memory/events", params={"proposal_id": proposal.json()["id"]}
+    ).json()["items"]
+    assert [(event["event_type"], event["actor"]) for event in events] == [
+        ("proposal_created", "system"),
+        ("proposal_approved", "system"),
+        ("memory_archived", "system"),
+    ]
+
