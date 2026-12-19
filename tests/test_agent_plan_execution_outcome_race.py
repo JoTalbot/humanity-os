@@ -1,7 +1,7 @@
 """Concurrency regression for duplicate Agent Runtime Outbox outcomes."""
 
-from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime, timedelta
+from concurrent.futures import ThreadPoolExecutor
 from threading import Barrier
 
 from humanity_os.agent_plan_execution import (
