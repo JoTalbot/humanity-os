@@ -1178,7 +1178,7 @@ def create_app(
                 payload.tool_name,
                 payload.arguments,
                 workspace_id=request.state.workspace_id or OWNER_WORKSPACE_ID,
-                principal_id=request.state.principal_id or OWNER_PRINCIPAL_ID,
+                principal_id=request.state.principal_id,
             )
         except AgentRunLeaseLost as exc:
             raise HTTPException(
