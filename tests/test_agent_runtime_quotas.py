@@ -7,6 +7,7 @@ from datetime import UTC, datetime, timedelta
 import pytest
 
 from humanity_os.agent_runtime import AgentQuotaExceeded, AgentRuntimeStore
+from humanity_os.app import create_app
 from humanity_os.schema import OWNER_WORKSPACE_ID
 
 
@@ -157,3 +158,41 @@ def test_agent_daily_quota_serializes_competing_workers(tmp_path):
     runs = store.list_runs(workspace_id=OWNER_WORKSPACE_ID, now=started)
     assert len(runs) == 1
     assert runs[0]["status"] == "running"
+
+
+
+def test_agent_quota_configuration_flows_through_application_arguments(tmp_path, monkeypatch):
+    monkeypatch.setenv("HUMANITY_OS_AGENT_MAX_ACTIVE_RUNS_PER_WORKSPACE", "9")
+    monkeypatch.setenv("HUMANITY_OS_AGENT_MAX_RUNS_PER_WORKSPACE_PER_UTC_DAY", "900")
+    app = create_app(
+        str(tmp_path / "explicit-agent-quotas.sqlite3"),
+        allow_unauthenticated_local=True,
+        agent_max_active_runs_per_workspace=2,
+        agent_max_runs_per_workspace_per_utc_day=20,
+    )
+
+    assert app.state.agent_runtime.store.max_active_runs_per_workspace == 2
+    assert app.state.agent_runtime.store.max_runs_per_workspace_per_utc_day == 20
+
+
+def test_agent_quota_configuration_reads_application_environment(tmp_path, monkeypatch):
+    monkeypatch.setenv("HUMANITY_OS_AGENT_MAX_ACTIVE_RUNS_PER_WORKSPACE", "3")
+    monkeypatch.setenv("HUMANITY_OS_AGENT_MAX_RUNS_PER_WORKSPACE_PER_UTC_DAY", "75")
+    app = create_app(
+        str(tmp_path / "environment-agent-quotas.sqlite3"),
+        allow_unauthenticated_local=True,
+    )
+
+    assert app.state.agent_runtime.store.max_active_runs_per_workspace == 3
+    assert app.state.agent_runtime.store.max_runs_per_workspace_per_utc_day == 75
+
+
+@pytest.mark.parametrize("invalid", ["0", "-1", "not-an-integer"])
+def test_agent_quota_environment_rejects_invalid_values(tmp_path, monkeypatch, invalid):
+    monkeypatch.setenv("HUMANITY_OS_AGENT_MAX_ACTIVE_RUNS_PER_WORKSPACE", invalid)
+
+    with pytest.raises(ValueError, match="HUMANITY_OS_AGENT_MAX_ACTIVE_RUNS_PER_WORKSPACE"):
+        create_app(
+            str(tmp_path / f"invalid-agent-quota-{invalid}.sqlite3"),
+            allow_unauthenticated_local=True,
+        )
