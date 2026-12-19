@@ -138,6 +138,29 @@ async function loadMemory(){
  });
  renderList($("#memory-events"),events,"No memory events yet.",event=>itemCard(event.event_type.replaceAll("_"," "),event.details,event.actor+" · "+event.occurred_at));
 }
+
+async function loadPeople(){
+ const result=await api("/auth/principals");
+ renderList($("#people-list"),result.items||[],"No active workspace members.",person=>{
+  const card=itemCard(person.display_name,person.kind+" · "+person.role+" · membership "+person.membership_status,
+   "Lifecycle: "+person.lifecycle_status+" · updated "+person.updated_at+" · "+person.id);
+  if(person.role!=="owner"&&person.id!==undefined){
+   const actions=element("div","item-actions");
+   const choices=element("select","");choices.setAttribute("aria-label","Lifecycle status for "+person.display_name);
+   for(const [value,label] of [["active","Active"],["suspended","Suspended"],["inactive","Inactive"]]){
+    const option=element("option","",label);option.value=value;option.selected=value===person.lifecycle_status;choices.append(option);
+   }
+   choices.disabled=person.id===undefined;
+   const save=actionButton("Apply status",async()=>{
+    if(choices.value===person.lifecycle_status)return;
+    if(!window.confirm("Change "+person.display_name+"'s lifecycle to "+choices.value+"? Existing sessions will be revoked when access is suspended or deactivated."))return;
+    try{const changed=await api("/auth/principals/lifecycle",{method:"POST",body:JSON.stringify({principal_id:person.id,status:choices.value})});notify(changed.changed?"Member lifecycle updated.":"No change required.");await loadPeople();await loadSecurity();}catch(error){notify(error.message,true);}
+   },true);
+   actions.append(choices,save);card.append(actions);
+  }
+  return card;
+ });
+}
 async function loadSecurity(){
  const [sessionsResult,eventsResult]=await Promise.all([api("/auth/sessions"),api("/auth/events?limit=30")]);
  const sessions=sessionsResult.items||[];
@@ -207,6 +230,7 @@ $("#proposal-next").addEventListener("click",()=>{if(proposalNextCursor){proposa
 $("#memory-prev").addEventListener("click",()=>{if(memoryCursorStack.length>1){memoryCursorStack.pop();loadMemory().catch(error=>notify(error.message,true));}});
 $("#memory-next").addEventListener("click",()=>{if(memoryNextCursor){memoryCursorStack.push(memoryNextCursor);loadMemory().catch(error=>notify(error.message,true));}});
 $("#refresh-security").addEventListener("click",()=>loadSecurity().catch(error=>notify(error.message,true)));
+$("#refresh-people").addEventListener("click",()=>loadPeople().catch(error=>notify(error.message,true)));
 $("#revoke-other-sessions").addEventListener("click",async()=>{
  if(!window.confirm("Sign out every other active browser session? This browser will remain signed in."))return;
  try{const result=await api("/auth/sessions/others",{method:"DELETE"});notify("Revoked "+result.revoked+" other session(s).");await loadSecurity();}catch(error){notify(error.message,true);}
@@ -220,6 +244,6 @@ $("#password-change-form").addEventListener("submit",async event=>{
   csrfToken=null;$("#password-change-form").reset();setSignedIn(false);notify("Password changed. All sessions were revoked. Sign in with the new password.");
  }catch(error){notify(error.message,true);}
 });
-document.querySelectorAll("[data-tab],[data-open-tab]").forEach(button=>button.addEventListener("click",()=>{const tab=button.dataset.tab||button.dataset.openTab;document.querySelectorAll(".tab").forEach(item=>{const active=item.dataset.tab===tab;item.classList.toggle("active",active);if(active)item.setAttribute("aria-current","page");else item.removeAttribute("aria-current");});document.querySelectorAll(".tab-panel").forEach(panel=>panel.classList.toggle("hidden",panel.id!=="tab-"+tab));if(tab==="memory")loadMemory().catch(error=>notify(error.message,true));if(tab==="agents"){loadAgents().catch(error=>notify(error.message,true));}if(tab==="documents")loadDocuments().catch(error=>notify(error.message,true));if(tab==="notes")loadNotes().catch(error=>notify(error.message,true));if(tab==="security")loadSecurity().catch(error=>notify(error.message,true));}));
+document.querySelectorAll("[data-tab],[data-open-tab]").forEach(button=>button.addEventListener("click",()=>{const tab=button.dataset.tab||button.dataset.openTab;document.querySelectorAll(".tab").forEach(item=>{const active=item.dataset.tab===tab;item.classList.toggle("active",active);if(active)item.setAttribute("aria-current","page");else item.removeAttribute("aria-current");});document.querySelectorAll(".tab-panel").forEach(panel=>panel.classList.toggle("hidden",panel.id!=="tab-"+tab));if(tab==="memory")loadMemory().catch(error=>notify(error.message,true));if(tab==="agents"){loadAgents().catch(error=>notify(error.message,true));}if(tab==="documents")loadDocuments().catch(error=>notify(error.message,true));if(tab==="notes")loadNotes().catch(error=>notify(error.message,true));if(tab==="security")loadSecurity().catch(error=>notify(error.message,true));if(tab==="people")loadPeople().catch(error=>notify(error.message,true));}));
 setSignedIn(false);
 })();

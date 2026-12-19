@@ -93,6 +93,8 @@ SESSION_MAX_AGE = 12 * 60 * 60
 
 _WORKSPACE_ROUTE_CAPABILITIES = {
     ("GET", "/auth/events"): "workspace:manage",
+    ("GET", "/auth/principals"): "members:manage",
+    ("POST", "/auth/principals/lifecycle"): "members:manage",
     ("POST", "/v1/answers/validate"): "resources:read",
     ("POST", "/v1/answers/context"): "resources:read",
     ("POST", "/v1/answers"): "resources:read",
@@ -164,6 +166,12 @@ def workspace_capability_for_route(path: str, method: str) -> str | None:
 
 class LoginRequest(BaseModel):
     password: str = Field(min_length=1, max_length=1024)
+
+
+class PrincipalLifecycleRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    principal_id: str = Field(min_length=1, max_length=128)
+    status: str = Field(pattern="^(active|suspended|inactive)$")
 
 
 class PasswordChangeRequest(BaseModel):
@@ -548,6 +556,32 @@ def create_app(
             path="/",
         )
         return {"authenticated": "true", "csrf_token": csrf_token}
+
+
+    @app.get("/auth/principals")
+    def list_auth_principals(request: Request) -> dict[str, list[dict]]:
+        if not request.state.workspace_id:
+            raise HTTPException(status_code=403, detail="Workspace context required")
+        return {"items": auth.list_workspace_principals(request.state.workspace_id)}
+
+    @app.post("/auth/principals/lifecycle")
+    def update_auth_principal_lifecycle(
+        payload: PrincipalLifecycleRequest, request: Request
+    ) -> dict:
+        if not request.state.workspace_id or not request.state.principal_id:
+            raise HTTPException(status_code=403, detail="Workspace context required")
+        try:
+            return auth.set_principal_lifecycle(
+                payload.principal_id, payload.status,
+                workspace_id=request.state.workspace_id,
+                actor_id=request.state.principal_id,
+            )
+        except LookupError as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
+        except PermissionError as exc:
+            raise HTTPException(status_code=403, detail=str(exc)) from exc
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
 
     @app.get("/auth/events")
     def auth_events(
