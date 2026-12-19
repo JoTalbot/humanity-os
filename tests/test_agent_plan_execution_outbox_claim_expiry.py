@@ -1,7 +1,8 @@
 """Boundary regressions for Agent Runtime Outbox claim expiry."""
 
-import pytest
 from datetime import UTC, datetime, timedelta
+
+import pytest
 
 from humanity_os.agent_plan_execution import (
     AgentPlanExecutionLeaseLost,
