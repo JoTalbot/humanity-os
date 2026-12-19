@@ -17,7 +17,6 @@ from pydantic import BaseModel, ConfigDict, Field
 from humanity_os.documents import DocumentStore
 from humanity_os.memory import MemoryStore
 from humanity_os.schema import (
-    OWNER_PRINCIPAL_ID,
     OWNER_WORKSPACE_ID,
     record_resource_authorship,
 )
