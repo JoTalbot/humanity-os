@@ -11,7 +11,11 @@ from datetime import UTC, datetime, timedelta
 import pytest
 from fastapi.testclient import TestClient
 
-from humanity_os.agent_runtime import AgentQuotaExceeded, AgentRunLeaseLost, AgentRuntimeStore
+from humanity_os.agent_runtime import (
+    AgentQuotaExceeded,
+    AgentRunLeaseLost,
+    AgentRuntimeStore,
+)
 from humanity_os.app import create_app
 from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID
 from humanity_os.store import KnowledgeStore
@@ -1871,3 +1875,30 @@ def test_agent_invocation_quota_returns_http_429_without_creating_extra_run(tmp_
     runs = app.state.agent_runtime.store.list_runs(workspace_id=OWNER_WORKSPACE_ID)
     assert len(runs) == 1
     assert runs[0]["status"] == "completed"
+
+
+def test_agent_workspace_concurrency_quota_serializes_competing_workers(tmp_path):
+    store = AgentRuntimeStore(
+        tmp_path / "concurrent-quota.sqlite3",
+        max_active_runs_per_workspace=1,
+    )
+    barrier = threading.Barrier(2)
+
+    def start(index):
+        barrier.wait(timeout=10)
+        try:
+            return store.start_run(
+                "researcher", "documents.search", str(index) * 64,
+                workspace_id=OWNER_WORKSPACE_ID, principal_id=None,
+            )
+        except AgentQuotaExceeded:
+            return "limited"
+
+    with ThreadPoolExecutor(max_workers=2) as executor:
+        outcomes = list(executor.map(start, (1, 2)))
+
+    assert sum(outcome != "limited" for outcome in outcomes) == 1
+    assert outcomes.count("limited") == 1
+    runs = store.list_runs(workspace_id=OWNER_WORKSPACE_ID)
+    assert len(runs) == 1
+    assert runs[0]["status"] == "running"
