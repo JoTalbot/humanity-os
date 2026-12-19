@@ -841,3 +841,71 @@ def test_outbox_claim_requires_owner_and_rejects_invalid_outcomes(tmp_path):
             outcome="retry", workspace_id=WORKSPACE,
             principal_id=OWNER_PRINCIPAL_ID,
         )
+
+
+def test_owner_can_reconcile_unknown_outbox_without_requeueing(tmp_path):
+    database = tmp_path / "execution.sqlite3"
+    store = AgentPlanExecutionStore(database)
+    now = datetime(2026, 12, 19, tzinfo=UTC)
+    plan = _approved_plan(database)
+    execution = store.create_execution(
+        plan["id"], workspace_id=WORKSPACE, principal_id=OWNER_PRINCIPAL_ID, now=now
+    )
+    step_token = store.claim_step(
+        execution["id"], 0, worker_id="step-worker", workspace_id=WORKSPACE,
+        principal_id=OWNER_PRINCIPAL_ID, now=now,
+    )
+    operation = store.enqueue_external_operation(
+        execution["id"], 0, idempotency_key="reconcile-key",
+        payload={"kind": "notification"}, lease_token=step_token,
+        worker_id="step-worker", workspace_id=WORKSPACE,
+        principal_id=OWNER_PRINCIPAL_ID, now=now + timedelta(seconds=1),
+    )
+    claim = store.claim_outbox_operation(
+        worker_id="dispatcher", workspace_id=WORKSPACE,
+        principal_id=OWNER_PRINCIPAL_ID, lease_duration_seconds=1,
+        now=now + timedelta(seconds=2),
+    )
+    assert claim["id"] == operation["id"]
+    assert store.claim_outbox_operation(
+        worker_id="sweeper", workspace_id=WORKSPACE,
+        principal_id=OWNER_PRINCIPAL_ID, now=now + timedelta(seconds=4),
+    ) is None
+    reconciled = store.resolve_outbox_unknown(
+        operation["id"], resolution="confirmed_not_delivered",
+        note="Receiver logs confirm no acceptance",
+        workspace_id=WORKSPACE, principal_id=OWNER_PRINCIPAL_ID,
+        now=now + timedelta(seconds=5),
+    )
+    assert reconciled["status"] == "failed"
+    assert reconciled["attempt_count"] == 1
+    assert store.claim_outbox_operation(
+        worker_id="dispatcher-2", workspace_id=WORKSPACE,
+        principal_id=OWNER_PRINCIPAL_ID, now=now + timedelta(seconds=6),
+    ) is None
+    audit = store.get_execution(
+        execution["id"], workspace_id=WORKSPACE, principal_id=OWNER_PRINCIPAL_ID
+    )["events"][-1]
+    assert audit["event_type"] == "outbox_delivery_reconciled"
+    assert audit["details"]["resolution"] == "confirmed_not_delivered"
+    assert audit["details"]["note"] == "Receiver logs confirm no acceptance"
+
+
+def test_unknown_outbox_reconciliation_is_owner_only_and_requires_review_note(tmp_path):
+    database = tmp_path / "execution.sqlite3"
+    store = AgentPlanExecutionStore(database)
+    with pytest.raises(PermissionError):
+        store.resolve_outbox_unknown(
+            "missing", resolution="confirmed_delivered", note="checked",
+            workspace_id=WORKSPACE, principal_id="principal:other",
+        )
+    with pytest.raises(ValueError, match="requires a note"):
+        store.resolve_outbox_unknown(
+            "missing", resolution="confirmed_delivered", note=" ",
+            workspace_id=WORKSPACE, principal_id=OWNER_PRINCIPAL_ID,
+        )
+    with pytest.raises(ValueError, match="resolution"):
+        store.resolve_outbox_unknown(
+            "missing", resolution="retry", note="checked",
+            workspace_id=WORKSPACE, principal_id=OWNER_PRINCIPAL_ID,
+        )
