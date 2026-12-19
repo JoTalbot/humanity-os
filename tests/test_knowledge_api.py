@@ -770,8 +770,37 @@ def test_knowledge_revision_history_is_readable_after_update(tmp_path):
 
 
 def test_knowledge_cursor_is_bound_to_workspace_principal_and_query(tmp_path):
-    app = create_app(str(tmp_path / "knowledge-cursor-scope.sqlite3"))
+    database = tmp_path / "knowledge-cursor-scope.sqlite3"
+    app = create_app(str(database))
     store = app.state.knowledge_store
+    second_workspace = "workspace:knowledge-cursor-second"
+    other_principal = "principal:knowledge-cursor-other"
+    created_at = "2026-12-19T00:00:00+00:00"
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO workspaces(
+                   id, slug, name, kind, privacy_mode, created_by_principal_id, created_at
+               ) VALUES (?, 'knowledge-cursor-second', 'Knowledge cursor second',
+                         'shared', 'workspace', ?, ?)""",
+            (second_workspace, OWNER_PRINCIPAL_ID, created_at),
+        )
+        connection.execute(
+            """INSERT INTO workspace_memberships(
+                   id, workspace_id, principal_id, role, status, created_at
+               ) VALUES (?, ?, ?, 'owner', 'active', ?)""",
+            ("membership:knowledge-cursor-second", second_workspace, OWNER_PRINCIPAL_ID, created_at),
+        )
+        connection.execute(
+            """INSERT INTO principals(id, kind, display_name, status, created_at)
+               VALUES (?, 'human', 'Knowledge cursor other', 'active', ?)""",
+            (other_principal, created_at),
+        )
+        connection.execute(
+            """INSERT INTO workspace_memberships(
+                   id, workspace_id, principal_id, role, status, created_at
+               ) VALUES (?, ?, ?, 'editor', 'active', ?)""",
+            ("membership:knowledge-cursor-other", OWNER_WORKSPACE_ID, other_principal, created_at),
+        )
     for title in ("Cursor first", "Cursor second"):
         store.create(
             KnowledgeRecord(
@@ -808,8 +837,8 @@ def test_knowledge_cursor_is_bound_to_workspace_principal_and_query(tmp_path):
     assert second_page[0].id != page[0].id
 
     for workspace_id, principal_id, query in (
-        ("workspace:cursor-foreign", OWNER_PRINCIPAL_ID, "cursor"),
-        (OWNER_WORKSPACE_ID, "principal:cursor-foreign", "cursor"),
+        (second_workspace, OWNER_PRINCIPAL_ID, "cursor"),
+        (OWNER_WORKSPACE_ID, other_principal, "cursor"),
         (OWNER_WORKSPACE_ID, OWNER_PRINCIPAL_ID, "different-query"),
     ):
         with pytest.raises(ValueError, match="Invalid pagination cursor or scope"):
