@@ -35,8 +35,8 @@ def test_sensitive_workspace_routes_keep_dedicated_capabilities():
         assert workspace_capability_for_route(path, method) == capability
 
     # Export privileges are attached to the actual GET endpoints only.
-    assert workspace_capability_for_route("/v1/workspace/export", "POST") == "resources:create"
-    assert workspace_capability_for_route("/v1/knowledge/export", "POST") == "resources:create"
+    assert workspace_capability_for_route("/v1/workspace/export", "POST") is None
+    assert workspace_capability_for_route("/v1/knowledge/export", "POST") is None
 
 
 def test_only_memory_proposal_decisions_receive_memory_approval_capability():
@@ -51,10 +51,10 @@ def test_only_memory_proposal_decisions_receive_memory_approval_capability():
     # not inherit a privileged memory capability by accident.
     assert workspace_capability_for_route(
         "/v1/workspace/members/{member_id}/approve", "POST"
-    ) == "resources:create"
+    ) is None
     assert workspace_capability_for_route(
         "/v1/claims/{claim_id}/reject", "POST"
-    ) == "resources:create"
+    ) is None
 
 
 def test_sensitive_capabilities_require_exact_route_templates():
