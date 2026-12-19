@@ -1820,9 +1820,11 @@ def test_agent_store_operations_reject_explicit_null_workspace_before_database_a
         )
     with pytest.raises(ValueError, match="workspace scope"):
         store.renew_run_lease("missing", workspace_id=None)
-    with pytest.raises(ValueError, match="workspace scope"):
-        with store.owned_lease_transaction("missing", workspace_id=None):
-            pass
+    with (
+        pytest.raises(ValueError, match="workspace scope"),
+        store.owned_lease_transaction("missing", workspace_id=None),
+    ):
+        pass
     with pytest.raises(ValueError, match="workspace scope"):
         store.recover_expired_runs(workspace_id=None)
     with pytest.raises(ValueError, match="workspace scope"):
