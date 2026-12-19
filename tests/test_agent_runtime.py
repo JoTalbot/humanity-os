@@ -484,15 +484,15 @@ def test_agent_run_lease_mutations_require_and_enforce_workspace_scope(tmp_path)
         store.renew_run_lease(run_id)
     with pytest.raises(TypeError):
         store.finish_run(run_id, result_digest="d" * 64)
-    with pytest.raises(TypeError):
-        with store.owned_lease_transaction(run_id):
-            pass
+    with pytest.raises(TypeError), store.owned_lease_transaction(run_id):
+        pass
 
     with pytest.raises(AgentRunLeaseLost):
         store.renew_run_lease(run_id, workspace_id=OWNER_WORKSPACE_ID)
-    with pytest.raises(AgentRunLeaseLost):
-        with store.owned_lease_transaction(run_id, workspace_id=OWNER_WORKSPACE_ID):
-            pass
+    with pytest.raises(AgentRunLeaseLost), store.owned_lease_transaction(
+        run_id, workspace_id=OWNER_WORKSPACE_ID
+    ):
+        pass
     with pytest.raises(ValueError, match="missing or already finished"):
         store.finish_run(
             run_id, result_digest="d" * 64, workspace_id=OWNER_WORKSPACE_ID
