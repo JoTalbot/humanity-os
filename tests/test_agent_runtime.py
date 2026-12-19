@@ -907,6 +907,16 @@ def test_agent_run_and_event_api_reads_are_isolated_by_workspace(tmp_path):
         workspace_id=OWNER_WORKSPACE_ID,
         principal_id=OWNER_PRINCIPAL_ID,
     )
+    now = datetime.now(UTC).isoformat()
+    with sqlite3.connect(tmp_path / "workspace.sqlite3") as connection:
+        connection.execute(
+            """INSERT INTO workspaces(
+                   id, slug, name, kind, privacy_mode, created_by_principal_id, created_at
+               ) VALUES ('workspace:foreign', 'foreign', 'Foreign workspace', 'shared',
+                         'workspace', ?, ?)""",
+            (OWNER_PRINCIPAL_ID, now),
+        )
+
     foreign_run_id = store.start_run(
         "researcher",
         "documents.search",
