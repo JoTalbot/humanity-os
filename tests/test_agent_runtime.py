@@ -479,7 +479,11 @@ def test_imported_running_agent_run_is_recovered_without_a_live_owner_lease(tmp_
 
 def test_agent_events_are_bounded_and_run_completion_is_single_use(tmp_path):
     store = AgentRuntimeStore(tmp_path / "agent-audit.sqlite3")
-    run_id = store.start_run("researcher", "knowledge.search", "a" * 64, workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID,)
+    run_id = store.start_run(
+        "researcher", "knowledge.search", "a" * 64,
+        workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=OWNER_PRINCIPAL_ID,
+    )
     store.finish_run(run_id, result_digest="b" * 64, workspace_id=OWNER_WORKSPACE_ID)
 
     with pytest.raises(ValueError, match="already finished"):
