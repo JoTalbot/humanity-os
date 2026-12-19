@@ -159,6 +159,23 @@ class AgentRuntimeStore:
                     workspace_id TEXT NOT NULL DEFAULT 'workspace:local-owner'
                 )"""
             )
+            connection.execute(
+                """CREATE TABLE IF NOT EXISTS agent_tool_idempotency (
+                    workspace_id TEXT NOT NULL,
+                    principal_scope TEXT NOT NULL,
+                    agent_id TEXT NOT NULL,
+                    tool_name TEXT NOT NULL,
+                    idempotency_key TEXT NOT NULL,
+                    request_digest TEXT NOT NULL,
+                    run_id TEXT NOT NULL,
+                    response_json TEXT NOT NULL,
+                    result_digest TEXT NOT NULL,
+                    created_at TEXT NOT NULL,
+                    PRIMARY KEY (
+                        workspace_id, principal_scope, agent_id, tool_name, idempotency_key
+                    )
+                )"""
+            )
             event_columns = {
                 row["name"] for row in connection.execute("PRAGMA table_info(agent_events)")
             }
@@ -611,6 +628,7 @@ class AgentRuntime:
         workspace_id: str,
         principal_id: str | None,
         authorization_check: Callable[[], None],
+        idempotency_key: str | None = None,
     ) -> dict:
         profile = AGENT_PROFILES.get(agent_id)
         if profile is None:
@@ -624,6 +642,11 @@ class AgentRuntime:
         ).encode("utf-8")
         if len(input_bytes) > 20_000:
             raise ValueError("Agent tool arguments exceed the 20,000-byte limit")
+        if tool_name == "memory.propose":
+            if not isinstance(idempotency_key, str) or not idempotency_key.strip():
+                raise ValueError("memory.propose requires an idempotency key")
+            if len(idempotency_key) > 128 or not idempotency_key.isprintable():
+                raise ValueError("Agent idempotency key must contain 1-128 printable characters")
         input_digest = hashlib.sha256(input_bytes).hexdigest()
         run_id = self.store.start_run(
             agent_id,
@@ -702,9 +725,31 @@ class AgentRuntime:
                 with self.store.owned_lease_transaction(
                     run_id, workspace_id=workspace_id
                 ) as connection:
-                    # The write lock serializes this authorization check with
-                    # membership/grant revocation before the proposal is stored.
+                    # The write lock serializes authorization and concurrent retries.
                     authorization_check()
+                    principal_scope = (
+                        f"principal:{principal_id}" if principal_id is not None else "system"
+                    )
+                    existing = connection.execute(
+                        """SELECT request_digest, response_json, result_digest
+                           FROM agent_tool_idempotency
+                           WHERE workspace_id = ? AND principal_scope = ?
+                           AND agent_id = ? AND tool_name = ? AND idempotency_key = ?""",
+                        (workspace_id, principal_scope, agent_id, tool_name, idempotency_key),
+                    ).fetchone()
+                    if existing is not None:
+                        if existing["request_digest"] != input_digest:
+                            raise ValueError(
+                                "Idempotency key was already used with different arguments"
+                            )
+                        response = json.loads(existing["response_json"])
+                        self.store.finish_run(
+                            run_id, result_digest=existing["result_digest"],
+                            connection=connection, workspace_id=workspace_id,
+                        )
+                        run_finished = True
+                        return response
+
                     proposal = self.memory.create_proposal(
                         **payload.model_dump(),
                         actor=agent_id,
@@ -720,20 +765,32 @@ class AgentRuntime:
                         "requires_owner_approval": True,
                     }
                     result_bytes = json.dumps(
-                        result,
-                        ensure_ascii=False,
-                        sort_keys=True,
-                        separators=(",", ":"),
-                        default=str,
+                        result, ensure_ascii=False, sort_keys=True,
+                        separators=(",", ":"), default=str,
                     ).encode("utf-8")
                     if len(result_bytes) > 20_000:
                         raise ValueError("Agent tool result exceeds the 20,000-byte limit")
                     result_digest = hashlib.sha256(result_bytes).hexdigest()
+                    response = {
+                        "run_id": run_id, "agent_id": agent_id,
+                        "tool_name": tool_name, "result": result,
+                    }
+                    connection.execute(
+                        """INSERT INTO agent_tool_idempotency(
+                               workspace_id, principal_scope, agent_id, tool_name,
+                               idempotency_key, request_digest, run_id, response_json,
+                               result_digest, created_at
+                           ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                        (
+                            workspace_id, principal_scope, agent_id, tool_name,
+                            idempotency_key, input_digest, run_id,
+                            json.dumps(response, ensure_ascii=False, sort_keys=True),
+                            result_digest, self.store._timestamp().isoformat(),
+                        ),
+                    )
                     self.store.finish_run(
-                        run_id,
-                        result_digest=result_digest,
-                        connection=connection,
-                        workspace_id=workspace_id,
+                        run_id, result_digest=result_digest,
+                        connection=connection, workspace_id=workspace_id,
                     )
                 run_finished = True
             else:
