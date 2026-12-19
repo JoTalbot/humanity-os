@@ -192,8 +192,8 @@ class AgentRuntimeStore:
                 "CREATE INDEX IF NOT EXISTS idx_agent_events_run "
                 "ON agent_events(run_id, occurred_at, id)"
             )
-        # Old rows have no owner or expiry and are therefore orphaned.
-        self.recover_expired_runs()
+        # Recovery requires an explicit workspace and therefore belongs to
+        # scoped operations (start_run/list_runs), never global construction.
 
     def _connect(self) -> sqlite3.Connection:
         current_process_id = os.getpid()
