@@ -466,11 +466,10 @@ def test_owned_step_effect_transaction_rolls_back_if_lease_expires_mid_transacti
         )
     monkeypatch.setattr(executions, "_now", lambda value=None: value or now + timedelta(seconds=2))
 
-    with pytest.raises(AgentPlanExecutionLeaseLost, match="expired"):
-        with executions.owned_step_effect_transaction(
-            execution["id"], 0, lease_token=token, worker_id="worker-a",
-            workspace_id=WORKSPACE, principal_id=OWNER_PRINCIPAL_ID, now=now,
-        ) as connection:
+    with pytest.raises(AgentPlanExecutionLeaseLost, match="expired"), executions.owned_step_effect_transaction(
+        execution["id"], 0, lease_token=token, worker_id="worker-a",
+        workspace_id=WORKSPACE, principal_id=OWNER_PRINCIPAL_ID, now=now,
+    ) as connection:
             connection.execute(
                 "INSERT INTO local_step_effects VALUES (?, ?)",
                 (execution["id"], "must-rollback"),
@@ -501,17 +500,15 @@ def test_owned_step_effect_transaction_rejects_wrong_worker_and_expired_lease(tm
         principal_id=OWNER_PRINCIPAL_ID, now=now,
     )
 
-    with pytest.raises(AgentPlanExecutionLeaseLost):
-        with executions.owned_step_effect_transaction(
-            execution["id"], 0, lease_token=token, worker_id="worker-b",
-            workspace_id=WORKSPACE, principal_id=OWNER_PRINCIPAL_ID, now=now,
-        ):
-            pytest.fail("A non-owner worker must not enter the effect transaction")
+    with pytest.raises(AgentPlanExecutionLeaseLost), executions.owned_step_effect_transaction(
+        execution["id"], 0, lease_token=token, worker_id="worker-b",
+        workspace_id=WORKSPACE, principal_id=OWNER_PRINCIPAL_ID, now=now,
+    ):
+        pytest.fail("A non-owner worker must not enter the effect transaction")
 
-    with pytest.raises(AgentPlanExecutionLeaseLost):
-        with executions.owned_step_effect_transaction(
-            execution["id"], 0, lease_token=token, worker_id="worker-a",
-            workspace_id=WORKSPACE, principal_id=OWNER_PRINCIPAL_ID,
-            now=now + timedelta(seconds=2),
-        ):
-            pytest.fail("An expired lease must not enter the effect transaction")
+    with pytest.raises(AgentPlanExecutionLeaseLost), executions.owned_step_effect_transaction(
+        execution["id"], 0, lease_token=token, worker_id="worker-a",
+        workspace_id=WORKSPACE, principal_id=OWNER_PRINCIPAL_ID,
+        now=now + timedelta(seconds=2),
+    ):
+        pytest.fail("An expired lease must not enter the effect transaction")
