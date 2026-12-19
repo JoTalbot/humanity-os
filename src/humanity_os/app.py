@@ -906,7 +906,7 @@ def create_app(
             return memory.create_proposal(
                 **payload.model_dump(),
                 workspace_id=request.state.workspace_id or OWNER_WORKSPACE_ID,
-                actor=request.state.principal_id and "owner" or "system",
+                actor="owner" if request.state.principal_id == OWNER_PRINCIPAL_ID else "system",
                 actor_id=request.state.principal_id,
                 actor_kind="human" if request.state.principal_id is not None else "system",
             )
