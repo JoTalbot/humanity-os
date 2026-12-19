@@ -754,18 +754,13 @@ class AgentRuntime:
         if len(input_bytes) > 20_000:
             raise ValueError("Agent tool arguments exceed the 20,000-byte limit")
         input_digest = hashlib.sha256(input_bytes).hexdigest()
-        if workspace_id == OWNER_WORKSPACE_ID and principal_id == OWNER_PRINCIPAL_ID:
-            # Preserve the narrow legacy library call shape for local callers and
-            # test doubles; the default arguments still scope to the owner workspace.
-            run_id = self.store.start_run(agent_id, tool_name, input_digest)
-        else:
-            run_id = self.store.start_run(
-                agent_id,
-                tool_name,
-                input_digest,
-                workspace_id=workspace_id,
-                principal_id=principal_id,
-            )
+        run_id = self.store.start_run(
+            agent_id,
+            tool_name,
+            input_digest,
+            workspace_id=workspace_id,
+            principal_id=principal_id,
+        )
 
         heartbeat_stop = threading.Event()
         heartbeat_lost = threading.Event()
