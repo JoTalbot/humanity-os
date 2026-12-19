@@ -631,11 +631,11 @@ def test_outbox_rejects_idempotency_key_reuse_with_changed_payload_or_scope(tmp_
         execution["id"], 0, worker_id="worker-a", workspace_id=WORKSPACE,
         principal_id=OWNER_PRINCIPAL_ID, now=now,
     )
-    args = dict(
-        execution_id=execution["id"], step_index=0, idempotency_key="stable-key",
-        lease_token=token, worker_id="worker-a", workspace_id=WORKSPACE,
-        principal_id=OWNER_PRINCIPAL_ID, now=now + timedelta(seconds=1),
-    )
+    args = {
+        "execution_id": execution["id"], "step_index": 0, "idempotency_key": "stable-key",
+        "lease_token": token, "worker_id": "worker-a", "workspace_id": WORKSPACE,
+        "principal_id": OWNER_PRINCIPAL_ID, "now": now + timedelta(seconds=1),
+    }
     executions.enqueue_external_operation(payload={"amount": 10}, **args)
     with pytest.raises(ValueError, match="different operation"):
         executions.enqueue_external_operation(payload={"amount": 11}, **args)
@@ -657,11 +657,11 @@ def test_outbox_enqueue_requires_live_worker_lease_and_owner(tmp_path):
         execution["id"], 0, worker_id="worker-a", workspace_id=WORKSPACE,
         principal_id=OWNER_PRINCIPAL_ID, now=now,
     )
-    args = dict(
-        execution_id=execution["id"], step_index=0, idempotency_key="lease-key",
-        payload={"action": "notify"}, lease_token=token, worker_id="worker-b",
-        workspace_id=WORKSPACE, principal_id=OWNER_PRINCIPAL_ID, now=now,
-    )
+    args = {
+        "execution_id": execution["id"], "step_index": 0, "idempotency_key": "lease-key",
+        "payload": {"action": "notify"}, "lease_token": token, "worker_id": "worker-b",
+        "workspace_id": WORKSPACE, "principal_id": OWNER_PRINCIPAL_ID, "now": now,
+    }
     with pytest.raises(AgentPlanExecutionLeaseLost):
         executions.enqueue_external_operation(**args)
     with pytest.raises(PermissionError):
@@ -692,11 +692,11 @@ def test_outbox_payload_must_be_finite_json_and_key_is_bounded(tmp_path):
         execution["id"], 0, worker_id="worker-a", workspace_id=WORKSPACE,
         principal_id=OWNER_PRINCIPAL_ID, now=now,
     )
-    args = dict(
-        execution_id=execution["id"], step_index=0, lease_token=token,
-        worker_id="worker-a", workspace_id=WORKSPACE,
-        principal_id=OWNER_PRINCIPAL_ID, now=now,
-    )
+    args = {
+        "execution_id": execution["id"], "step_index": 0, "lease_token": token,
+        "worker_id": "worker-a", "workspace_id": WORKSPACE,
+        "principal_id": OWNER_PRINCIPAL_ID, "now": now,
+    }
     with pytest.raises(ValueError, match="finite JSON"):
         executions.enqueue_external_operation(
             idempotency_key="nan", payload={"value": float("nan")}, **args
