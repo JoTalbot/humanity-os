@@ -229,7 +229,7 @@ def test_memory_export_import_round_trip_and_secret_exclusion(tmp_path):
     ).json()
     approved = client.post(f"/v1/memory/proposals/{proposal['id']}/approve").json()
     client.post(f"/v1/memories/{approved['id']}/archive")
-    exported = KnowledgeStore(source).export_workspace()
+    exported = KnowledgeStore(source).export_workspace(workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID)
     assert exported["schema_version"] == "1.5.0"
     assert len(exported["tables"]["memory_proposals"]) == 1
     assert len(exported["tables"]["memory_items"]) == 1
@@ -265,7 +265,7 @@ def test_memory_import_rejects_domain_tampering_even_with_recomputed_digest(tmp_
         json={"title": "Tamper", "content": "Original memory content.", "rationale": "Test."},
     ).json()
     client.post(f"/v1/memory/proposals/{proposal['id']}/approve")
-    exported = KnowledgeStore(source).export_workspace()
+    exported = KnowledgeStore(source).export_workspace(workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID)
     exported["tables"]["memory_items"][0]["content_hash"] = hashlib.sha256(
         b"forged content"
     ).hexdigest()
@@ -323,7 +323,7 @@ def test_legacy_workspace_exports_remain_importable_after_memory_schema_upgrade(
         "/v1/knowledge",
         json={"kind": "concept", "title": "Legacy data", "content": "Keep this record."},
     )
-    exported = KnowledgeStore(source).export_workspace()
+    exported = KnowledgeStore(source).export_workspace(workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID)
     tables = dict(exported["tables"])
     if legacy_version in {"1.0.0", "1.1.0"}:
         tables.pop("memory_proposals")
