@@ -28,7 +28,7 @@ class AgentPlanExecutionStore:
         self, database_path: str | Path, *, lease_duration_seconds: float = 60
     ) -> None:
         if isinstance(lease_duration_seconds, bool):
-            raise ValueError("Execution lease duration must be finite and positive")
+            raise TypeError("Execution lease duration must be finite and positive")
         try:
             duration = float(lease_duration_seconds)
         except (TypeError, ValueError, OverflowError) as exc:
@@ -206,7 +206,7 @@ class AgentPlanExecutionStore:
                 )
             self._event(
                 connection, execution_id, workspace_id, "execution_prepared",
-                principal_id, timestamp, '{"step_count": %d}' % len(steps),
+                principal_id, timestamp, f'{{"step_count": {len(steps)}}}',
             )
         return self.get_execution(
             execution_id, workspace_id=workspace_id, principal_id=principal_id
@@ -286,7 +286,7 @@ class AgentPlanExecutionStore:
             )
             self._event(
                 connection, execution_id, workspace_id, "step_confirmed",
-                principal_id, timestamp, '{"step_index": %d}' % step_index,
+                principal_id, timestamp, f'{{"step_index": {step_index}}}',
             )
         return self.get_execution(
             execution_id, workspace_id=workspace_id, principal_id=principal_id
@@ -489,7 +489,7 @@ class AgentPlanExecutionStore:
                 )
                 self._event(
                     connection, row["execution_id"], workspace_id, "step_lease_expired",
-                    principal_id, timestamp, '{"step_index": %d}' % row["step_index"],
+                    principal_id, timestamp, f'{{"step_index": {row["step_index"]}}}',
                 )
                 recovered += 1
         return recovered
