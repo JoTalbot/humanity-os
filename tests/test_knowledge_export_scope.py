@@ -62,6 +62,10 @@ def test_workspace_export_requires_explicit_workspace_and_principal_before_datab
     monkeypatch.setattr(store, "_connect", unexpected_database_access)
     with pytest.raises(TypeError):
         store.export_workspace()
+    with pytest.raises(TypeError):
+        store.export_workspace(principal_id="principal:local-owner")
+    with pytest.raises(TypeError):
+        store.export_workspace(workspace_id="workspace:local-owner")
     with pytest.raises(ValueError, match="explicit workspace and principal scopes"):
         store.export_workspace(
             workspace_id=None,
@@ -95,3 +99,8 @@ def test_knowledge_exports_of_unknown_workspace_are_empty(tmp_path):
     )
     assert exported["format"] == "humanity-os-workspace"
     assert all(rows == [] for rows in exported["tables"].values())
+    with pytest.raises(ValueError, match="explicit workspace and principal scopes"):
+        store.export_workspace(
+            workspace_id="workspace:local-owner",
+            principal_id="",
+        )
