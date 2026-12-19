@@ -239,7 +239,7 @@ This section supersedes the earlier partial-coverage notes in §8. It records th
 
 | Resource family | Operations covered | Test evidence |
 |---|---|---|
-| KnowledgeStore | Create, get, list/search, update, delete, revisions/history, conflicts, decisions, pagination, workspace/knowledge export, backup/restore | `test_knowledge_api.py`, `test_knowledge_create_scope.py`, `test_knowledge_export_scope.py`, `test_workspace_authorization.py`, `test_workspace_portability.py`, `test_workspace_export_private_authorship.py` |
+| KnowledgeStore | Create, get, list/search, update, delete, revisions/history, conflicts, decisions, pagination, workspace/knowledge export, backup/restore | `test_knowledge_api.py`, `test_knowledge_create_scope.py`, `test_knowledge_export_scope.py`, `test_workspace_authorization.py`, `test_workspace_portability.py`, `test_workspace_export_private_authorship.py`, `test_encrypted_backups.py` (including private-authorship preservation through encrypted restore) |
 | DocumentStore | Text/binary creation, get/list, source-file and chunk reads, search, context preparation, source verification, deletion, parent/child isolation | `test_documents.py`, `test_document_parent_child_isolation.py`, `test_document_parser_isolation.py` |
 | MemoryStore | Proposal create/get/list/approve/reject, memory-item get/list/archive/restore, append-only lifecycle events, paginated proposal/library reads | `test_memory.py` |
 | ClaimGraphStore | Claim create/get/list, relation create/get/list, foreign parent and known child IDs | `test_claim_graph.py`, `test_claim_private_relation_creation.py`, `test_claim_assessment_parent_child_isolation.py` |
