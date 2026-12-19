@@ -326,6 +326,36 @@ class AgentPlanExecutionStore:
             )
         return token
 
+    def renew_step_lease(
+        self, execution_id: str, step_index: int, *, lease_token: str,
+        worker_id: str, workspace_id: str, principal_id: str | None,
+        now: datetime | None = None,
+    ) -> None:
+        self._scope(workspace_id, principal_id)
+        renewed_at = self._now(now)
+        timestamp = renewed_at.isoformat()
+        expires = (
+            renewed_at + timedelta(seconds=self.lease_duration_seconds)
+        ).isoformat()
+        with self._connect() as connection:
+            cursor = connection.execute(
+                """UPDATE agent_plan_execution_steps
+                   SET lease_expires_at = ?
+                   WHERE execution_id = ? AND step_index = ? AND status = 'leased'
+                   AND lease_token = ? AND lease_worker_id = ?
+                   AND lease_expires_at > ?
+                   AND EXISTS (
+                       SELECT 1 FROM agent_plan_executions e
+                       WHERE e.id = ? AND e.workspace_id = ? AND e.status = 'running'
+                   )""",
+                (expires, execution_id, step_index, lease_token, worker_id,
+                 timestamp, execution_id, workspace_id),
+            )
+            if cursor.rowcount != 1:
+                raise AgentPlanExecutionLeaseLost(
+                    "Step lease is expired, revoked, or owned by another worker"
+                )
+
     def complete_step(
         self, execution_id: str, step_index: int, *, lease_token: str,
         worker_id: str, workspace_id: str, principal_id: str | None,
