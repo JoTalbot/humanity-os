@@ -466,7 +466,7 @@ class MemoryStore:
         target = "archived" if archived else "active"
         with self._connect() as connection:
             row = connection.execute(
-                """SELECT status FROM memory_items
+                """SELECT status, proposal_id FROM memory_items
                    WHERE id = ? AND workspace_id = ?""",
                 (memory_id, workspace_id),
             ).fetchone()
@@ -484,6 +484,7 @@ class MemoryStore:
                 event_type="memory_archived" if archived else "memory_restored",
                 actor="owner" if actor_id is not None else "system",
                 details={"status": target},
+                proposal_id=row["proposal_id"],
                 memory_id=memory_id,
                 occurred_at=occurred_at,
                 workspace_id=workspace_id,
