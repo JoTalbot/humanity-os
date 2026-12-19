@@ -8,10 +8,10 @@ from datetime import UTC, datetime
 from pathlib import Path
 from uuid import uuid4
 
-from pydantic import BaseModel, ConfigDict, Field, ValidationError
+from pydantic import BaseModel, ConfigDict, Field
 
 from humanity_os.agent_runtime import AGENT_PROFILES, TOOL_CATALOG
-from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID
+from humanity_os.schema import OWNER_PRINCIPAL_ID
 
 
 class AgentPlanStep(BaseModel):
