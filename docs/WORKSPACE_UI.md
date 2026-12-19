@@ -55,3 +55,8 @@ The proposal queue can be filtered by pending, approved, or rejected status. Onl
 ## Memory workflow pagination
 
 Memory proposals and the approved memory library use server-side keyset pagination with 30 records per page. Each status filter has an independent cursor stack; changing a filter resets only that list to its first page. The API returns an opaque next cursor and does not expose offset-based browsing or load the complete memory store into the browser.
+
+
+## Color theme
+
+The top-bar theme selector offers System, Light, and Dark modes. System follows the operating system preference; Light and Dark override it immediately for the current page. The selection is intentionally not persisted, and the control does not access browser storage or interact with authentication/CSRF state.
