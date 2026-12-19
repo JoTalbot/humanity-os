@@ -85,3 +85,49 @@ def test_prepare_dispatch_rejects_naive_validation_time():
             _claimed_operation(), worker_id="dispatcher-a",
             claim_token="claim-secret", now=datetime(2026, 12, 19, 12, 0),
         )
+
+
+@pytest.mark.parametrize(
+    ("field", "value", "message"),
+    [
+        ("id", None, "Operation identity is missing"),
+        ("id", "", "Operation identity is missing"),
+        ("idempotency_key", None, "Idempotency key is missing"),
+        ("idempotency_key", "", "Idempotency key is missing"),
+    ],
+)
+def test_prepare_dispatch_rejects_missing_operation_identity(field, value, message):
+    operation = _claimed_operation()
+    operation[field] = value
+
+    with pytest.raises(OutboxDispatchClaimInvalid, match=message):
+        prepare_outbox_dispatch(
+            operation, worker_id="dispatcher-a", claim_token="claim-secret",
+            now=datetime(2026, 12, 19, 12, 0, tzinfo=UTC),
+        )
+
+
+@pytest.mark.parametrize(
+    ("worker", "token", "message"),
+    [
+        (" ", "claim-secret", "worker identity"),
+        ("dispatcher-a", "", "claim token"),
+    ],
+)
+def test_prepare_dispatch_rejects_blank_worker_or_token(worker, token, message):
+    with pytest.raises(OutboxDispatchClaimInvalid, match=message):
+        prepare_outbox_dispatch(
+            _claimed_operation(), worker_id=worker, claim_token=token,
+            now=datetime(2026, 12, 19, 12, 0, tzinfo=UTC),
+        )
+
+
+def test_prepare_dispatch_rejects_naive_claim_expiry():
+    operation = _claimed_operation()
+    operation["claim_expires_at"] = "2026-12-19T12:01:00"
+
+    with pytest.raises(OutboxDispatchClaimInvalid, match="must include a timezone"):
+        prepare_outbox_dispatch(
+            operation, worker_id="dispatcher-a", claim_token="claim-secret",
+            now=datetime(2026, 12, 19, 12, 0, tzinfo=UTC),
+        )
