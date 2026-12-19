@@ -410,7 +410,6 @@ def test_agent_runtime_cancellation_rolls_back_proposal_and_recovers_run(tmp_pat
             },
             workspace_id=OWNER_WORKSPACE_ID,
             principal_id=OWNER_PRINCIPAL_ID,
-            authorization_check=lambda: None,
         )
 
     assert len(proposal_ids) == 1
