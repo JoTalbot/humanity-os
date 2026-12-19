@@ -58,3 +58,10 @@ Citation validation checks that cited source excerpts match the current local ma
 ## Constrained agent runtime
 
 Agent tools are statically allowlisted and one tool is invoked per explicit authenticated request. Tool inputs and outputs are bounded; run history stores digests and metadata rather than raw content. Memory proposals remain pending until a separate owner approval request. Each run is owned by a process-specific worker ID and a bounded UTC lease; configured lease durations reject non-finite, non-positive and boolean values. Conditional lease renewal, expiry recovery and terminal transitions are serialized with SQLite write transactions; stale workers cannot finish a recovered run. Same-host multi-process coordination is supported only when workers share one local SQLite database on a filesystem with reliable locking. Multi-host, network-filesystem and mixed-version rolling-upgrade deployments are unsupported. Leases use the shared host's UTC wall clock without skew compensation, so clock steps can cause early expiry or delayed recovery. This is not an OS sandbox. No shell, arbitrary code, filesystem write, network fetch, credential access, or provider activation tool is exposed.
+
+
+## Follow-up route-dispatch guard
+
+The /v1/* authorization middleware now requires a full Starlette router path-and-method match before applying capability classification. A URL that is not registered for the requested method is rejected with HTTP 403 before endpoint dispatch, so generic GET/HEAD/OPTIONS, PUT/PATCH, and DELETE capability branches cannot authorize a completely unknown URL. Regression coverage exercises unknown GET, PUT, PATCH, DELETE, and OPTIONS requests.
+
+This guard is not a substitute for an explicit route-policy registry. A newly registered route that has a full router match but omits a dedicated capability mapping can still reach a generic method fallback. New route registration must therefore continue to receive explicit policy review and regression tests; unknown or unclassified operations must remain denied. Non-owner /v1/* denial remains mandatory until storage author/workspace isolation is complete.

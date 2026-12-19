@@ -12,6 +12,7 @@ from urllib.parse import quote
 from fastapi import FastAPI, HTTPException, Query, Request, Response
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
+from starlette.routing import Match
 from pydantic import BaseModel, ConfigDict, Field
 
 from humanity_os import __version__
@@ -294,6 +295,20 @@ def create_app(
                     )
                 },
             )
+
+        if request.url.path.startswith("/v1/") and workspace_context is not None:
+            # Middleware runs before endpoint dispatch. Do not let a generic
+            # method capability turn a completely unknown URL into an
+            # authorized API operation; require a full router path+method match.
+            matched_route = any(
+                match == Match.FULL
+                for route in app.router.routes
+                for match, _ in (route.matches(request.scope),)
+            )
+            if not matched_route:
+                return JSONResponse(
+                    status_code=403, content={"detail": "Unknown API route"}
+                )
 
         if request.url.path == "/auth/events" and workspace_context is not None:
             capability = "workspace:manage"
