@@ -3657,7 +3657,7 @@ def test_concurrent_outbox_unknown_reconciliation_commits_one_audit_decision(tmp
                 workspace_id=WORKSPACE, principal_id=OWNER_PRINCIPAL_ID,
                 now=action_time,
             )
-        except ValueError as exc:
+        except (LookupError, ValueError) as exc:
             return exc
 
     with ThreadPoolExecutor(max_workers=2) as pool:
