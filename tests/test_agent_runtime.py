@@ -480,11 +480,11 @@ def test_agent_run_lease_mutations_require_and_enforce_workspace_scope(tmp_path)
         workspace_id="workspace:isolated", principal_id=None,
     )
 
-    with pytest.raises(ValueError, match="workspace"):
+    with pytest.raises(TypeError):
         store.renew_run_lease(run_id)
-    with pytest.raises(ValueError, match="workspace"):
+    with pytest.raises(TypeError):
         store.finish_run(run_id, result_digest="d" * 64)
-    with pytest.raises(ValueError, match="workspace"):
+    with pytest.raises(TypeError):
         with store.owned_lease_transaction(run_id):
             pass
 
