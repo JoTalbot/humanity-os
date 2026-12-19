@@ -231,3 +231,14 @@ The regression matrix covers Owner, Admin, Editor, Reviewer, and Viewer baseline
 - The run validates the `httpx2` TestClient backend and the installed-version dependency audit, which excludes only the unpublished local project distribution; no third-party vulnerability is ignored.
 - The axe scan reported no violations but retained two `incomplete` checks (`aria-prohibited-attr`) on Notes and Memory Review. Manual WCAG review remains deferred; no manual WCAG 2.2 AA certification is claimed.
 - Technical acceptance evidence is complete for this exact head. Issue #42 remains open for review and the separate branch/merge decision. Do not enable non-owner collaboration or merge this stack to `main` without explicit approval.
+
+
+### 9.7 Human principal lifecycle
+
+- Schema migration 006 adds the authoritative `principal_lifecycle` projection with distinct `active`, `suspended`, and `inactive` states while preserving the legacy `principals.status` constraint and existing domain records.
+- Existing principals are backfilled idempotently. Insert and legacy status-update triggers keep the projection synchronized; lifecycle transitions away from `active` delete all sessions for that principal.
+- Workspace authorization, session creation, session resolution, and CSRF validation consult the lifecycle projection. Reactivation does not recreate or restore revoked sessions.
+- Regression coverage includes standalone AuthStore migration ordering, inactive workspace denial, session revocation, and non-restoration after reactivation.
+- Exact-head CI run [#2776](https://github.com/JoTalbot/humanity-os/actions/runs/50487377115) on `2e17056ee686b808343a7611a897bf452f2f0449` passed **529 pytest tests**, Ruff, JavaScript syntax, dependency audit (no known vulnerabilities), wheel/sdist build and verification, clean-wheel smoke test, and automated axe WCAG 2.2 A/AA scan.
+- The automated axe scan reported no violations; two `aria-prohibited-attr` checks remain `incomplete` on Notes and Memory Review. Manual WCAG 2.2 AA review remains deferred and no manual certification is claimed.
+- This completes the technical principal-lifecycle portion of Issue #42 on the current PR stack. Issue #42 remains open for owner review and the separate branch/merge decision; the non-owner `/v1/*` gate remains fail-closed.
