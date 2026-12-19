@@ -231,7 +231,10 @@ def create_app(
             and scheme.lower() == "bearer"
             and hmac.compare_digest(supplied, token)
         )
-        session_token = request.cookies.get(SESSION_COOKIE)
+        # Bearer credentials are a separate owner-authentication mechanism. Do not
+        # combine them with a browser cookie, which could otherwise select another
+        # principal while the bearer token bypasses the session CSRF requirement.
+        session_token = None if bearer_valid else request.cookies.get(SESSION_COOKIE)
         session_csrf_valid = False
         session_result = (
             auth.resolve_session_request(
