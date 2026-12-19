@@ -241,7 +241,7 @@ def test_restore_validates_backup_and_preserves_pre_restore_snapshot(tmp_path):
     ).status_code == 201
     assert len(store.list(workspace_id=OWNER_WORKSPACE_ID)) == 3
     assert store.restore(backup, safety) == 2
-    assert {record.title for record in store.list()} == {"original-a", "original-b"}
+    assert {record.title for record in store.list(workspace_id=OWNER_WORKSPACE_ID)} == {"original-a", "original-b"}
     assert KnowledgeStore.verify_backup(safety) == 3
 
 
@@ -549,7 +549,7 @@ def test_restore_migrates_legacy_snapshot_without_conflict_table(tmp_path):
     restored = KnowledgeStore(active_database).restore(legacy_backup, safety_backup)
     assert restored == 1
     restored_store = KnowledgeStore(active_database)
-    assert [record.title for record in restored_store.list()] == ["Legacy"]
+    assert [record.title for record in restored_store.list(workspace_id=OWNER_WORKSPACE_ID)] == ["Legacy"]
     assert restored_store.list_conflicts(workspace_id=OWNER_WORKSPACE_ID) == []
 
 
