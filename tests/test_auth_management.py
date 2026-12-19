@@ -336,3 +336,61 @@ def test_password_change_rolls_back_when_audit_insert_fails(tmp_path):
         event["event_type"] == "owner_password_changed"
         for event in auth.list_audit_events()
     ) == 1  # The setup password write is retained; the failed rotation adds none.
+
+
+def test_session_inventory_revalidates_current_session_after_lock_wait(tmp_path, monkeypatch):
+    import sqlite3
+    import threading
+
+    database = tmp_path / "session-inventory-lock.sqlite3"
+    auth = AuthStore(database)
+    token, _ = auth.create_session(OWNER_PRINCIPAL_ID)
+    selected_current = threading.Event()
+    worker_started = threading.Event()
+    original_connect = auth._connect
+
+    def traced_connect():
+        connection = original_connect()
+        connection.set_trace_callback(
+            lambda statement: selected_current.set()
+            if statement.lstrip().upper().startswith("SELECT 1 FROM AUTH_SESSIONS")
+            else None
+        )
+        return connection
+
+    monkeypatch.setattr(auth, "_connect", traced_connect)
+    blocker = sqlite3.connect(database, timeout=5)
+    outcome = []
+
+    try:
+        blocker.execute("BEGIN IMMEDIATE")
+
+        def list_sessions():
+            worker_started.set()
+            try:
+                auth.list_sessions(token, principal_id=OWNER_PRINCIPAL_ID)
+            except PermissionError as exc:  # captured for assertion in the test thread
+                outcome.append(exc)
+
+        worker = threading.Thread(target=list_sessions)
+        worker.start()
+        assert worker_started.wait(5)
+        # A read-before-lock implementation reaches its SELECT while the writer
+        # holds the lock, then waits at expiry cleanup with stale authorization.
+        assert not selected_current.wait(0.2)
+
+        blocker.execute(
+            "DELETE FROM auth_sessions WHERE token_hash = ?",
+            (auth._digest(token),),
+        )
+        blocker.commit()
+        worker.join(timeout=5)
+
+        assert not worker.is_alive()
+        assert len(outcome) == 1
+        assert isinstance(outcome[0], PermissionError)
+        assert "does not belong" in str(outcome[0])
+    finally:
+        if blocker.in_transaction:
+            blocker.rollback()
+        blocker.close()
