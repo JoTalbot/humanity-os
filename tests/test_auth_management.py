@@ -369,7 +369,7 @@ def test_session_inventory_revalidates_current_session_after_lock_wait(tmp_path,
             worker_started.set()
             try:
                 auth.list_sessions(token, principal_id=OWNER_PRINCIPAL_ID)
-            except Exception as exc:  # captured for assertion in the test thread
+            except PermissionError as exc:  # captured for assertion in the test thread
                 outcome.append(exc)
 
         worker = threading.Thread(target=list_sessions)
