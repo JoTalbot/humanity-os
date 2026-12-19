@@ -3,10 +3,11 @@ from __future__ import annotations
 import sqlite3
 
 import pytest
+from fastapi.testclient import TestClient
 
 from humanity_os.app import create_app
 from humanity_os.documents import DocumentStore
-from humanity_os.schema import OWNER_PRINCIPAL_ID
+from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID
 from humanity_os.store import KnowledgeStore
 
 
@@ -107,3 +108,40 @@ def test_workspace_export_denies_owner_export_of_another_authors_private_documen
             workspace_id=workspace_id,
             principal_id=OWNER_PRINCIPAL_ID,
         )
+
+@pytest.mark.parametrize(
+    ("resource_type", "resource_id_selector"),
+    [
+        ("documents", "document"),
+        ("document_chunks", "chunk"),
+    ],
+)
+def test_workspace_export_fails_closed_when_document_authorship_row_is_missing(
+    tmp_path, resource_type, resource_id_selector
+):
+    database = tmp_path / f"workspace-export-missing-{resource_type}.sqlite3"
+    app = create_app(str(database), allow_unauthenticated_local=True)
+    client = TestClient(app, client=("127.0.0.1", 50000))
+    document = DocumentStore(database).create(
+        "private-source.txt",
+        "Private source material must not be exported without authorship metadata.",
+        workspace_id=OWNER_WORKSPACE_ID,
+        actor_id=OWNER_PRINCIPAL_ID,
+    )
+    resource_id = (
+        document["id"]
+        if resource_id_selector == "document"
+        else document["chunks"][0]["id"]
+    )
+
+    with sqlite3.connect(database) as connection:
+        deleted = connection.execute(
+            """DELETE FROM resource_authorship
+               WHERE resource_type = ? AND resource_id = ?""",
+            (resource_type, resource_id),
+        )
+        assert deleted.rowcount == 1
+
+    response = client.get("/v1/workspace/export")
+    assert response.status_code == 403
+    assert "complete resource authorship metadata" in response.json()["detail"]
