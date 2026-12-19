@@ -23,7 +23,6 @@ from humanity_os.models import (
     KnowledgeRevision,
 )
 from humanity_os.schema import (
-    OWNER_PRINCIPAL_ID,
     backfill_resource_authorship,
     record_resource_authorship,
     run_schema_migrations,
