@@ -360,6 +360,32 @@ class AuthStore:
                 return None
         return row["principal_id"]
 
+    def resolve_session_request(
+        self, token: str, csrf: str | None = None
+    ) -> tuple[str, bool] | None:
+        """Resolve an active, unexpired session and its CSRF proof in one read.
+
+        A missing/invalid CSRF token does not erase an otherwise valid session
+        result; callers can preserve the distinction between 401 and 403.
+        """
+        now = datetime.now(UTC).isoformat()
+        with self._connect() as connection:
+            row = connection.execute(
+                """SELECT s.principal_id, s.csrf_hash
+                   FROM auth_sessions AS s
+                   JOIN principals AS p ON p.id = s.principal_id
+                   WHERE s.token_hash = ?
+                     AND s.expires_at > ?
+                     AND p.status = 'active'""",
+                (self._digest(token), now),
+            ).fetchone()
+        if row is None:
+            return None
+        csrf_valid = csrf is not None and secrets.compare_digest(
+            row["csrf_hash"], self._digest(csrf)
+        )
+        return row["principal_id"], csrf_valid
+
     def validate_session(self, token: str) -> bool:
         return self.resolve_session_principal(token) is not None
 

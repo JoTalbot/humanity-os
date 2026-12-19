@@ -232,10 +232,21 @@ def create_app(
             and hmac.compare_digest(supplied, token)
         )
         session_token = request.cookies.get(SESSION_COOKIE)
-        session_principal_id = (
-            auth.resolve_session_principal(session_token) if session_token else None
+        session_csrf_valid = False
+        session_result = (
+            auth.resolve_session_request(
+                session_token,
+                request.headers.get("x-csrf-token")
+                if request.method not in {"GET", "HEAD", "OPTIONS"}
+                else None,
+            )
+            if session_token
+            else None
         )
+        session_principal_id = session_result[0] if session_result is not None else None
         session_valid = session_principal_id is not None
+        if session_result is not None:
+            session_csrf_valid = session_result[1]
         principal_id = session_principal_id or (
             OWNER_PRINCIPAL_ID if bearer_valid else None
         )
@@ -261,12 +272,15 @@ def create_app(
                 headers={"WWW-Authenticate": "Bearer"},
             )
 
-        if session_valid and not bearer_valid and request.method not in {"GET", "HEAD", "OPTIONS"}:
-            csrf = request.headers.get("x-csrf-token", "")
-            if not csrf or not auth.validate_csrf(session_token, csrf):
-                return JSONResponse(
-                    status_code=403, content={"detail": "Valid X-CSRF-Token header required"}
-                )
+        if (
+            session_valid
+            and not bearer_valid
+            and request.method not in {"GET", "HEAD", "OPTIONS"}
+            and not session_csrf_valid
+        ):
+            return JSONResponse(
+                status_code=403, content={"detail": "Valid X-CSRF-Token header required"}
+            )
         request.state.auth_session_token = session_token if session_valid else None
         request.state.principal_id = principal_id
         request.state.workspace_id = (
