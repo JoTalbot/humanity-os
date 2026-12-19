@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """Audit installed third-party distributions without querying PyPI for this local project."""
 
 from __future__ import annotations
