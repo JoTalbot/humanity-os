@@ -353,22 +353,18 @@ class AgentRuntimeStore:
             yield connection
 
     def recover_expired_runs(
-        self, *, now: datetime | None = None, workspace_id: str | None = None
+        self, *, workspace_id: str, now: datetime | None = None
     ) -> int:
-        if workspace_id is not None and (
-            not isinstance(workspace_id, str) or not workspace_id.strip()
-        ):
-            raise ValueError("Agent run recovery workspace scope must be valid")
+        if not isinstance(workspace_id, str) or not workspace_id.strip():
+            raise ValueError("Agent run recovery requires an explicit workspace scope")
         recovered_at = self._timestamp(now).isoformat()
         recovered = 0
         query = """SELECT id, workspace_id FROM agent_runs
                    WHERE status = 'running'
-                   AND (lease_expires_at IS NULL OR lease_expires_at <= ?)"""
-        parameters: list[object] = [recovered_at]
-        if workspace_id is not None:
-            query += " AND workspace_id = ?"
-            parameters.append(workspace_id)
-        query += " ORDER BY started_at, id"
+                   AND (lease_expires_at IS NULL OR lease_expires_at <= ?)
+                   AND workspace_id = ?
+                   ORDER BY started_at, id"""
+        parameters: list[object] = [recovered_at, workspace_id]
         with self._connect() as connection:
             connection.execute("BEGIN IMMEDIATE")
             candidates = connection.execute(query, parameters).fetchall()
