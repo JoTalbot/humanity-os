@@ -387,7 +387,7 @@ def create_app(
                         scope=payload.reasoning_scope,
                         temporal_scope=payload.reasoning_temporal_scope,
                     ),
-                    actor="owner" if request.state.auth_session_token else "system",
+                    actor="owner" if request.state.principal_id == OWNER_PRINCIPAL_ID else "system",
                     workspace_id=request.state.workspace_id or OWNER_WORKSPACE_ID,
                     principal_id=request.state.principal_id,
                 )
@@ -557,7 +557,7 @@ def create_app(
                     status_code=404,
                     detail=f"Related knowledge record not found: {record_id}",
                 )
-        actor = "owner" if request.state.auth_session_token else "system"
+        actor = "owner" if request.state.principal_id == OWNER_PRINCIPAL_ID else "system"
         decision = DecisionRecord(**payload.model_dump(), actor=actor)
         return store.create_decision(
             decision, workspace_id=workspace_id, actor_id=principal_id
@@ -598,7 +598,7 @@ def create_app(
         )
         try:
             return store.create_conflict(
-                conflict, workspace_id=workspace_id, actor_id=principal_id
+                conflict, workspace_id=workspace_id, actor_id=request.state.principal_id
             )
         except sqlite3.IntegrityError as exc:
             raise HTTPException(
@@ -658,7 +658,7 @@ def create_app(
             actor="owner" if request.state.auth_session_token else "system",
         )
         return claim_graph.create_claim(
-            claim, workspace_id=workspace_id, actor_id=principal_id
+            claim, workspace_id=workspace_id, actor_id=request.state.principal_id
         )
 
     @app.get("/v1/claims", response_model=list[ClaimNode])
@@ -711,7 +711,7 @@ def create_app(
             actor="owner" if request.state.auth_session_token else "system",
         )
         return claim_assessments.create(
-            assessment, workspace_id=workspace_id, actor_id=principal_id
+            assessment, workspace_id=workspace_id, actor_id=request.state.principal_id
         )
 
     @app.get(
@@ -757,7 +757,7 @@ def create_app(
         )
         try:
             return claim_graph.create_relation(
-                relation, workspace_id=workspace_id, actor_id=principal_id
+                relation, workspace_id=workspace_id, actor_id=request.state.principal_id
             )
         except sqlite3.IntegrityError as exc:
             raise HTTPException(
@@ -881,7 +881,7 @@ def create_app(
             actor="owner" if request.state.auth_session_token else "system",
         )
         return evidence_assessments.create(
-            assessment, workspace_id=workspace_id, actor_id=principal_id
+            assessment, workspace_id=workspace_id, actor_id=request.state.principal_id
         )
 
     @app.get("/v1/evidence-assessments", response_model=list[EvidenceAssessment])
@@ -906,8 +906,9 @@ def create_app(
             return memory.create_proposal(
                 **payload.model_dump(),
                 workspace_id=request.state.workspace_id or OWNER_WORKSPACE_ID,
-                actor_id=request.state.principal_id or OWNER_PRINCIPAL_ID,
-                actor_kind="human",
+                actor=request.state.principal_id and "owner" or "system",
+                actor_id=request.state.principal_id,
+                actor_kind="human" if request.state.principal_id is not None else "system",
             )
         except LookupError as exc:
             raise HTTPException(status_code=404, detail=str(exc)) from exc
@@ -948,7 +949,7 @@ def create_app(
             return memory.approve(
                 proposal_id,
                 workspace_id=request.state.workspace_id or OWNER_WORKSPACE_ID,
-                actor_id=request.state.principal_id or OWNER_PRINCIPAL_ID,
+                actor_id=request.state.principal_id,
             )
         except LookupError as exc:
             raise HTTPException(status_code=404, detail=str(exc)) from exc
@@ -961,7 +962,7 @@ def create_app(
             return memory.reject(
                 proposal_id,
                 workspace_id=request.state.workspace_id or OWNER_WORKSPACE_ID,
-                actor_id=request.state.principal_id or OWNER_PRINCIPAL_ID,
+                actor_id=request.state.principal_id,
             )
         except LookupError as exc:
             raise HTTPException(status_code=404, detail=str(exc)) from exc
@@ -1000,7 +1001,7 @@ def create_app(
             item = memory.set_archived(
                 memory_id, True,
                 workspace_id=request.state.workspace_id or OWNER_WORKSPACE_ID,
-                actor_id=request.state.principal_id or OWNER_PRINCIPAL_ID,
+                actor_id=request.state.principal_id,
             )
         except ValueError as exc:
             raise HTTPException(status_code=409, detail=str(exc)) from exc
@@ -1014,7 +1015,7 @@ def create_app(
             item = memory.set_archived(
                 memory_id, False,
                 workspace_id=request.state.workspace_id or OWNER_WORKSPACE_ID,
-                actor_id=request.state.principal_id or OWNER_PRINCIPAL_ID,
+                actor_id=request.state.principal_id,
             )
         except ValueError as exc:
             raise HTTPException(status_code=409, detail=str(exc)) from exc
@@ -1043,7 +1044,7 @@ def create_app(
             return documents.create(
                 payload.filename, payload.content,
                 workspace_id=request.state.workspace_id or OWNER_WORKSPACE_ID,
-                actor_id=request.state.principal_id or OWNER_PRINCIPAL_ID,
+                actor_id=request.state.principal_id,
             )
         except ValueError as exc:
             raise HTTPException(status_code=422, detail=str(exc)) from exc
@@ -1123,8 +1124,8 @@ def create_app(
                 document_id,
                 detach_memory_sources=detach_memory_sources,
                 workspace_id=request.state.workspace_id or OWNER_WORKSPACE_ID,
-                actor="owner" if request.state.auth_session_token else "system",
-                actor_id=request.state.principal_id if request.state.principal_id else None,
+                actor="owner" if request.state.principal_id == OWNER_PRINCIPAL_ID else "system",
+                actor_id=request.state.principal_id,
                 actor_kind="human" if request.state.principal_id else "system",
             )
         except ValueError as exc:
@@ -1249,8 +1250,8 @@ def create_app(
         return store.create(
             KnowledgeRecord(**payload.model_dump()),
             workspace_id=request.state.workspace_id or OWNER_WORKSPACE_ID,
-            actor_id=request.state.principal_id or OWNER_PRINCIPAL_ID,
-            actor_kind="human",
+            actor_id=request.state.principal_id,
+            actor_kind="human" if request.state.principal_id is not None else "system",
         )
 
     @app.get("/v1/knowledge", response_model=KnowledgeList)
@@ -1323,9 +1324,9 @@ def create_app(
             update={**payload.model_dump(), "updated_at": datetime.now(UTC)}
         )
         result = store.update(
-            updated, actor="owner" if auth.has_owner() else "system",
+            updated, actor="owner" if request.state.principal_id == OWNER_PRINCIPAL_ID else "system",
             workspace_id=request.state.workspace_id or OWNER_WORKSPACE_ID,
-            actor_id=request.state.principal_id or OWNER_PRINCIPAL_ID,
+            actor_id=request.state.principal_id,
             principal_id=request.state.principal_id or OWNER_PRINCIPAL_ID,
         )
         if result is None:
