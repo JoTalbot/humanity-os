@@ -141,12 +141,23 @@ def test_conflicts_and_decisions_inherit_private_knowledge_visibility(tmp_path):
     database = tmp_path / "private-conflicts-decisions.sqlite3"
     app = create_app(str(database))
     store = app.state.knowledge_store
-    other_principal = "principal:another-member"
+    source_author = "principal:private-source-author"
+    admin_principal = "principal:workspace-admin"
     with sqlite3.connect(database) as connection:
+        for principal_id, display_name in (
+            (source_author, "Private source author"),
+            (admin_principal, "Workspace admin"),
+        ):
+            connection.execute(
+                """INSERT INTO principals(id, kind, display_name, status, created_at)
+                   VALUES (?, 'human', ?, 'active', '2026-12-19T00:00:00+00:00')""",
+                (principal_id, display_name),
+            )
         connection.execute(
-            """INSERT INTO principals(id, kind, display_name, status, created_at)
-               VALUES (?, 'human', 'Another member', 'active', '2026-12-19T00:00:00+00:00')""",
-            (other_principal,),
+            """INSERT INTO workspace_memberships(
+                   id, workspace_id, principal_id, role, status, created_at
+               ) VALUES (?, ?, ?, 'admin', 'active', '2026-12-19T00:00:00+00:00')""",
+            ("membership:private-derived-admin", OWNER_WORKSPACE_ID, admin_principal),
         )
 
     private_a = KnowledgeRecord(
@@ -162,12 +173,12 @@ def test_conflicts_and_decisions_inherit_private_knowledge_visibility(tmp_path):
     store.create(
         private_a,
         workspace_id=OWNER_WORKSPACE_ID,
-        actor_id=OWNER_PRINCIPAL_ID,
+        actor_id=source_author,
     )
     store.create(
         private_b,
         workspace_id=OWNER_WORKSPACE_ID,
-        actor_id=OWNER_PRINCIPAL_ID,
+        actor_id=source_author,
     )
 
     conflict = KnowledgeConflict(
@@ -178,7 +189,7 @@ def test_conflicts_and_decisions_inherit_private_knowledge_visibility(tmp_path):
     store.create_conflict(
         conflict,
         workspace_id=OWNER_WORKSPACE_ID,
-        actor_id=OWNER_PRINCIPAL_ID,
+        actor_id=source_author,
     )
     decision = DecisionRecord(
         title="Private-source decision",
@@ -193,53 +204,54 @@ def test_conflicts_and_decisions_inherit_private_knowledge_visibility(tmp_path):
     store.create_decision(
         decision,
         workspace_id=OWNER_WORKSPACE_ID,
-        actor_id=OWNER_PRINCIPAL_ID,
+        actor_id=source_author,
     )
 
     assert store.get_conflict(
         conflict.id,
         workspace_id=OWNER_WORKSPACE_ID,
-        principal_id=OWNER_PRINCIPAL_ID,
+        principal_id=source_author,
     ) == conflict
     assert store.list_conflicts(
         workspace_id=OWNER_WORKSPACE_ID,
-        principal_id=OWNER_PRINCIPAL_ID,
+        principal_id=source_author,
     ) == [conflict]
     assert store.get_decision(
         decision.id,
         workspace_id=OWNER_WORKSPACE_ID,
-        principal_id=OWNER_PRINCIPAL_ID,
+        principal_id=source_author,
     ) == decision
     assert store.list_decisions(
         workspace_id=OWNER_WORKSPACE_ID,
-        principal_id=OWNER_PRINCIPAL_ID,
+        principal_id=source_author,
     ) == [decision]
 
-    assert store.get_conflict(
-        conflict.id,
-        workspace_id=OWNER_WORKSPACE_ID,
-        principal_id=other_principal,
-    ) is None
-    assert store.list_conflicts(
-        workspace_id=OWNER_WORKSPACE_ID,
-        principal_id=other_principal,
-    ) == []
-    assert store.get_decision(
-        decision.id,
-        workspace_id=OWNER_WORKSPACE_ID,
-        principal_id=other_principal,
-    ) is None
-    assert store.list_decisions(
-        workspace_id=OWNER_WORKSPACE_ID,
-        principal_id=other_principal,
-    ) == []
-    assert store.decide_conflict(
-        conflict.id,
-        "resolved",
-        "A non-author must not decide this private conflict.",
-        workspace_id=OWNER_WORKSPACE_ID,
-        principal_id=other_principal,
-    ) is None
+    for non_author in (OWNER_PRINCIPAL_ID, admin_principal):
+        assert store.get_conflict(
+            conflict.id,
+            workspace_id=OWNER_WORKSPACE_ID,
+            principal_id=non_author,
+        ) is None
+        assert store.list_conflicts(
+            workspace_id=OWNER_WORKSPACE_ID,
+            principal_id=non_author,
+        ) == []
+        assert store.get_decision(
+            decision.id,
+            workspace_id=OWNER_WORKSPACE_ID,
+            principal_id=non_author,
+        ) is None
+        assert store.list_decisions(
+            workspace_id=OWNER_WORKSPACE_ID,
+            principal_id=non_author,
+        ) == []
+        assert store.decide_conflict(
+            conflict.id,
+            "resolved",
+            "A non-author must not decide this private conflict.",
+            workspace_id=OWNER_WORKSPACE_ID,
+            principal_id=non_author,
+        ) is None
 
     with pytest.raises(ValueError, match="unavailable to the acting principal"):
         store.create_conflict(
@@ -249,13 +261,13 @@ def test_conflicts_and_decisions_inherit_private_knowledge_visibility(tmp_path):
                 reason="A non-author cannot derive a conflict from private sources.",
             ),
             workspace_id=OWNER_WORKSPACE_ID,
-            actor_id=other_principal,
+            actor_id=OWNER_PRINCIPAL_ID,
         )
     with pytest.raises(ValueError, match="unavailable to the acting principal"):
         store.create_decision(
             decision.model_copy(update={"id": "decision:foreign-author"}),
             workspace_id=OWNER_WORKSPACE_ID,
-            actor_id=other_principal,
+            actor_id=admin_principal,
         )
 
     with sqlite3.connect(database) as connection:
@@ -270,5 +282,5 @@ def test_conflicts_and_decisions_inherit_private_knowledge_visibility(tmp_path):
     assert store.get_conflict(
         conflict.id,
         workspace_id=OWNER_WORKSPACE_ID,
-        principal_id=OWNER_PRINCIPAL_ID,
+        principal_id=source_author,
     ).status == "pending_review"
