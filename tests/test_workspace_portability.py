@@ -346,9 +346,9 @@ def test_portable_workspace_import_round_trips_domain_history_and_resets_identit
 
     imported = KnowledgeStore(target_db)
     assert count == 1
-    assert imported.get(created["id"]).content == "Updated"
+    assert imported.get(created["id"], workspace_id=OWNER_WORKSPACE_ID).content == "Updated"
     assert [item.revision for item in imported.list_revisions(created["id"], workspace_id=OWNER_WORKSPACE_ID)] == [2, 1]
-    assert imported.list()[0].title == "Portable v2"
+    assert imported.list(workspace_id=OWNER_WORKSPACE_ID)[0].title == "Portable v2"
     assert KnowledgeStore.verify_backup(safety_backup) == 1
     from humanity_os.auth import AuthStore
 
@@ -448,7 +448,7 @@ def test_portable_workspace_import_rejects_tampering_before_replacement(tmp_path
 
     with pytest.raises(ValueError, match="integrity"):
         KnowledgeStore(target_db).import_workspace(export_path, tmp_path / "safety.sqlite3")
-    assert KnowledgeStore(target_db).list()[0].title == "Keep me"
+    assert KnowledgeStore(target_db).list(workspace_id=OWNER_WORKSPACE_ID)[0].title == "Keep me"
     assert not (tmp_path / "safety.sqlite3").exists()
 
 
@@ -476,7 +476,7 @@ def test_workspace_deletion_rejects_safety_backup_on_sqlite_sidecar(tmp_path, mo
         main()
 
     assert database.exists()
-    assert KnowledgeStore(database).list()[0].title == "Keep"
+    assert KnowledgeStore(database).list(workspace_id=OWNER_WORKSPACE_ID)[0].title == "Keep"
     assert not Path(str(database) + "-journal").exists()
 
 
@@ -505,7 +505,7 @@ def test_portable_import_rejects_safety_backup_on_sqlite_sidecar(tmp_path):
         KnowledgeStore(target_db).import_workspace(
             export_path, str(target_db) + "-wal"
         )
-    assert KnowledgeStore(target_db).list()[0].title == "Target"
+    assert KnowledgeStore(target_db).list(workspace_id=OWNER_WORKSPACE_ID)[0].title == "Target"
 
 
 def test_workspace_export_fails_closed_on_unversioned_table_schema_change(tmp_path):
@@ -576,7 +576,7 @@ def test_cli_restore_creates_verified_pre_restore_backup_and_replaces_database(
     main()
 
     restored = KnowledgeStore(database)
-    assert [record.title for record in restored.list()] == ["Known good"]
+    assert [record.title for record in restored.list(workspace_id=OWNER_WORKSPACE_ID)] == ["Known good"]
     assert KnowledgeStore.verify_backup(safety_backup) == 2
     output = capsys.readouterr().out
     assert "Restore completed: 1 knowledge records" in output
@@ -621,7 +621,7 @@ def test_restore_rejects_safety_backup_on_active_database_or_sidecar(
     with pytest.raises(ValueError, match="active database and SQLite sidecars"):
         KnowledgeStore(database).restore(source, str(database) + suffix)
 
-    assert KnowledgeStore(database).list()[0].title == "Preserve"
+    assert KnowledgeStore(database).list(workspace_id=OWNER_WORKSPACE_ID)[0].title == "Preserve"
     if suffix:
         assert not Path(str(database) + suffix).exists()
     else:
