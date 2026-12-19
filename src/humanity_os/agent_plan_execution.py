@@ -745,7 +745,8 @@ class AgentPlanExecutionStore:
                     "idempotency_key": idempotency_key,
                     "payload_digest": payload_digest,
                 }, sort_keys=True, separators=(",", ":")),
-            )            row = connection.execute(
+            )
+            row = connection.execute(
                 "SELECT * FROM agent_plan_execution_outbox WHERE id = ?",
                 (operation_id,),
             ).fetchone()
