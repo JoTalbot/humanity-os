@@ -705,3 +705,36 @@ def test_outbox_payload_must_be_finite_json_and_key_is_bounded(tmp_path):
         executions.enqueue_external_operation(
             idempotency_key="x" * 201, payload={}, **args
         )
+
+
+def test_outbox_row_rolls_back_when_audit_append_fails(tmp_path):
+    database = tmp_path / "execution.sqlite3"
+    plan = _approved_plan(database)
+    executions = AgentPlanExecutionStore(database)
+    now = datetime(2026, 12, 19, tzinfo=UTC)
+    execution = executions.create_execution(
+        plan["id"], workspace_id=WORKSPACE, principal_id=OWNER_PRINCIPAL_ID, now=now
+    )
+    token = executions.claim_step(
+        execution["id"], 0, worker_id="worker-a", workspace_id=WORKSPACE,
+        principal_id=OWNER_PRINCIPAL_ID, now=now,
+    )
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """CREATE TRIGGER reject_outbox_audit
+               BEFORE INSERT ON agent_plan_execution_events
+               WHEN NEW.event_type = 'outbox_operation_enqueued'
+               BEGIN SELECT RAISE(ABORT, 'audit unavailable'); END"""
+        )
+    with pytest.raises(sqlite3.IntegrityError, match="audit unavailable"):
+        executions.enqueue_external_operation(
+            execution["id"], 0, idempotency_key="atomic-key",
+            payload={"action": "notify"}, lease_token=token,
+            worker_id="worker-a", workspace_id=WORKSPACE,
+            principal_id=OWNER_PRINCIPAL_ID, now=now + timedelta(seconds=1),
+        )
+    with sqlite3.connect(database) as connection:
+        count = connection.execute(
+            "SELECT COUNT(*) FROM agent_plan_execution_outbox"
+        ).fetchone()[0]
+    assert count == 0
