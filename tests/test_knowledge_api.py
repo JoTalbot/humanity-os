@@ -605,7 +605,7 @@ def test_revision_history_survives_backup_and_restore(tmp_path):
     assert store.verify_backup(backup) == 1
     store.restore(backup, safety)
     restored = KnowledgeStore(database)
-    history = restored.list_revisions(created["id"], workspace_id=OWNER_WORKSPACE_ID)
+    history = restored.list_revisions(created["id"], workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID)
     assert [item.revision for item in history] == [2, 1]
 
 
@@ -620,7 +620,7 @@ def test_revision_history_is_not_mutated_by_later_updates(tmp_path):
             "kind": "concept", "title": f"v{version}", "content": f"content-{version}"
         })
         assert response.json()["revision"] == version
-    history = KnowledgeStore(database).list_revisions(record["id"], workspace_id=OWNER_WORKSPACE_ID)
+    history = KnowledgeStore(database).list_revisions(record["id"], workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID)
     assert [item.snapshot.title for item in history] == ["v3", "v2", "v1"]
     assert [item.revision for item in history] == [3, 2, 1]
 
@@ -656,7 +656,7 @@ def test_legacy_record_gets_baseline_revision_during_schema_migration(tmp_path):
         connection.execute("DROP TRIGGER knowledge_revisions_no_delete")
         connection.execute("DROP TABLE knowledge_revisions")
     migrated = KnowledgeStore(database)
-    history = migrated.list_revisions(record["id"], workspace_id=OWNER_WORKSPACE_ID)
+    history = migrated.list_revisions(record["id"], workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID)
     assert len(history) == 1
     assert history[0].revision == 1
     assert history[0].change_reason == "history initialized during migration"
