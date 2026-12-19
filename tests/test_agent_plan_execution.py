@@ -330,3 +330,48 @@ def test_completion_racing_cancellation_has_one_serialized_terminal_outcome(tmp_
         assert isinstance(completion_result, AgentPlanExecutionLeaseLost)
         assert isinstance(cancellation_result, dict)
         assert event_types == ["execution_prepared", "step_leased", "execution_cancelled"]
+
+
+
+def test_simultaneous_workers_cannot_claim_the_same_execution_step(tmp_path):
+    database = tmp_path / "execution.sqlite3"
+    plan = _approved_plan(database)
+    executions = AgentPlanExecutionStore(database)
+    now = datetime(2026, 12, 19, tzinfo=UTC)
+    execution = executions.create_execution(
+        plan["id"], workspace_id=WORKSPACE, principal_id=OWNER_PRINCIPAL_ID, now=now
+    )
+    barrier = Barrier(2)
+
+    def claim(worker_id):
+        barrier.wait()
+        try:
+            token = executions.claim_step(
+                execution["id"], 0, worker_id=worker_id, workspace_id=WORKSPACE,
+                principal_id=OWNER_PRINCIPAL_ID, now=now,
+            )
+            return worker_id, token
+        except ValueError as exc:
+            return worker_id, exc
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        results = [
+            pool.submit(claim, "worker-a"),
+            pool.submit(claim, "worker-b"),
+        ]
+        outcomes = [result.result(timeout=10) for result in results]
+
+    winners = [(worker, result) for worker, result in outcomes if isinstance(result, str)]
+    losers = [(worker, result) for worker, result in outcomes if isinstance(result, ValueError)]
+    assert len(winners) == 1
+    assert len(losers) == 1
+    worker_id, token = winners[0]
+    completed = executions.complete_step(
+        execution["id"], 0, lease_token=token, worker_id=worker_id,
+        workspace_id=WORKSPACE, principal_id=OWNER_PRINCIPAL_ID,
+        now=now + timedelta(seconds=1),
+    )
+    assert completed["status"] == "awaiting_confirmation"
+    assert [event["event_type"] for event in completed["events"]] == [
+        "execution_prepared", "step_leased", "step_completed"
+    ]
