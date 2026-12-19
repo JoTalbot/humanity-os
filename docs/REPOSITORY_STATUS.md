@@ -196,3 +196,11 @@ This section is the live status for the current branch; earlier sections are his
 - Exact-head CI run [#2927](https://github.com/JoTalbot/humanity-os/actions/runs/50518885210) passed on `08536095cd335882aa37cea965cb38fa7bb2186e`. Its single `quality` job completed all 13 quality steps successfully: environment setup, bubblewrap, install, Ruff, JavaScript syntax, pytest, dependency audit, wheel/sdist build, distribution verification, clean-wheel smoke test, and automated axe browser audit. This is automated accessibility evidence, not manual WCAG certification. Earlier run #2926 passed on the prior PR #544 HEAD.
 - The process-kill regression covers abrupt worker termination on the Linux CI host; it is not a multi-host or network-filesystem recovery test.
 - All three PRs remain Draft candidates. No PR was merged, `main` was not changed, collaborators remain disabled, and non-owner `/v1/*` remains fail-closed. Issue #42 remains open for owner review and branch-consolidation decision.
+
+
+## 2026-12-19 — PR #544 exact-head validation update
+
+- PR #544 documentation synchronization commit `231ebe91f14b7500935a3e33e8a97c327382485a` is the current exact HEAD; its base remains PR #543 HEAD `757729067b3524e6969e85d5b7949cca569fd99e`.
+- Exact-head CI run [#2928](https://github.com/JoTalbot/humanity-os/actions/runs/50519066862) completed successfully on `231ebe91f14b7500935a3e33e8a97c327382485a`. All 13 quality steps passed, including pytest, dependency audit, wheel/sdist build and verification, clean-wheel smoke test, and automated axe browser audit.
+- Automated axe results are engineering evidence only; they are not manual WCAG 2.2 AA certification. The process-kill regression covers abrupt worker termination on the Linux CI host, not multi-host or network-filesystem recovery.
+- PR #544 remains Draft. PRs #542–#544 remain unmerged; `main` is unchanged, collaborators remain disabled, and non-owner `/v1/*` remains fail-closed. Issue #42 remains open for the separate owner review and branch-consolidation decision.
