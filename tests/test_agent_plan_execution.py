@@ -909,3 +909,89 @@ def test_unknown_outbox_reconciliation_is_owner_only_and_requires_review_note(tm
             "missing", resolution="retry", note="checked",
             workspace_id=WORKSPACE, principal_id=OWNER_PRINCIPAL_ID,
         )
+\n\ndef test_cancel_execution_fences_pending_and_in_flight_outbox_operations(tmp_path):
+    database = tmp_path / "execution.sqlite3"
+    plans = AgentPlanStore(database)
+    proposal = AgentPlanProposal.model_validate({
+        "agent_id": "researcher", "title": "Queue external work",
+        "steps": [{"tool_name": "knowledge.search", "arguments": {"query": "x"}}],
+    })
+    plan = plans.create_plan(
+        proposal, workspace_id=WORKSPACE, principal_id=OWNER_PRINCIPAL_ID
+    )
+    plan = plans.approve_plan(
+        plan["id"], workspace_id=WORKSPACE, principal_id=OWNER_PRINCIPAL_ID
+    )
+    store = AgentPlanExecutionStore(database)
+    now = datetime(2026, 12, 19, tzinfo=UTC)
+
+    pending_execution = store.create_execution(
+        plan["id"], workspace_id=WORKSPACE, principal_id=OWNER_PRINCIPAL_ID, now=now
+    )
+    pending_step_token = store.claim_step(
+        pending_execution["id"], 0, worker_id="step-worker",
+        workspace_id=WORKSPACE, principal_id=OWNER_PRINCIPAL_ID, now=now,
+    )
+    pending = store.enqueue_external_operation(
+        pending_execution["id"], 0, idempotency_key="cancel-pending",
+        payload={"kind": "notification"}, lease_token=pending_step_token,
+        worker_id="step-worker", workspace_id=WORKSPACE,
+        principal_id=OWNER_PRINCIPAL_ID, now=now + timedelta(seconds=1),
+    )
+    store.cancel_execution(
+        pending_execution["id"], workspace_id=WORKSPACE,
+        principal_id=OWNER_PRINCIPAL_ID, now=now + timedelta(seconds=2),
+    )
+    assert store.get_outbox_operation(
+        pending["id"], workspace_id=WORKSPACE, principal_id=OWNER_PRINCIPAL_ID
+    )["status"] == "cancelled"
+    assert store.claim_outbox_operation(
+        worker_id="dispatcher", workspace_id=WORKSPACE,
+        principal_id=OWNER_PRINCIPAL_ID, now=now + timedelta(seconds=3),
+    ) is None
+
+    # A claim may already be in flight when cancellation wins the DB lock.
+    second_plan = plans.create_plan(
+        AgentPlanProposal.model_validate({
+            "agent_id": "researcher", "title": "Queue in-flight work",
+            "steps": [{"tool_name": "knowledge.search", "arguments": {"query": "y"}}],
+        }),
+        workspace_id=WORKSPACE, principal_id=OWNER_PRINCIPAL_ID,
+    )
+    second_plan = plans.approve_plan(
+        second_plan["id"], workspace_id=WORKSPACE, principal_id=OWNER_PRINCIPAL_ID
+    )
+    inflight_execution = store.create_execution(
+        second_plan["id"], workspace_id=WORKSPACE,
+        principal_id=OWNER_PRINCIPAL_ID, now=now,
+    )
+    inflight_step_token = store.claim_step(
+        inflight_execution["id"], 0, worker_id="step-worker",
+        workspace_id=WORKSPACE, principal_id=OWNER_PRINCIPAL_ID, now=now,
+    )
+    inflight = store.enqueue_external_operation(
+        inflight_execution["id"], 0, idempotency_key="cancel-inflight",
+        payload={"kind": "notification"}, lease_token=inflight_step_token,
+        worker_id="step-worker", workspace_id=WORKSPACE,
+        principal_id=OWNER_PRINCIPAL_ID, now=now + timedelta(seconds=1),
+    )
+    claim = store.claim_outbox_operation(
+        worker_id="dispatcher", workspace_id=WORKSPACE,
+        principal_id=OWNER_PRINCIPAL_ID, now=now + timedelta(seconds=2),
+    )
+    assert claim["id"] == inflight["id"]
+    store.cancel_execution(
+        inflight_execution["id"], workspace_id=WORKSPACE,
+        principal_id=OWNER_PRINCIPAL_ID, now=now + timedelta(seconds=3),
+    )
+    unknown = store.get_outbox_operation(
+        inflight["id"], workspace_id=WORKSPACE, principal_id=OWNER_PRINCIPAL_ID
+    )
+    assert unknown["status"] == "unknown"
+    with pytest.raises(AgentPlanExecutionLeaseLost):
+        store.record_outbox_outcome(
+            inflight["id"], claim_token=claim["claim_token"],
+            worker_id="dispatcher", outcome="delivered",
+            workspace_id=WORKSPACE, principal_id=OWNER_PRINCIPAL_ID,
+            now=now + timedelta(seconds=4),
+        )
