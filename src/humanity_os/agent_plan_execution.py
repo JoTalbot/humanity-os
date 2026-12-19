@@ -788,3 +788,56 @@ class AgentPlanExecutionStore:
                 (operation_id,),
             ).fetchone()
         return {**dict(updated), "payload": json.loads(updated["payload_json"])}
+
+
+    def resolve_outbox_unknown(
+        self, operation_id: str, *, resolution: str, note: str,
+        workspace_id: str, principal_id: str | None,
+        now: datetime | None = None,
+    ) -> dict:
+        """Let the owner close an ambiguous delivery after out-of-band review.
+
+        This is a terminal reconciliation only: it never requeues or retries
+        the external operation. The required note is preserved in the audit
+        event so the human decision has an accountable rationale.
+        """
+        self._scope(workspace_id, principal_id)
+        if resolution not in {"confirmed_delivered", "confirmed_not_delivered"}:
+            raise ValueError(
+                "Outbox resolution must be confirmed_delivered or confirmed_not_delivered"
+            )
+        if not isinstance(note, str) or not note.strip() or len(note) > 2000:
+            raise ValueError("Outbox resolution requires a note of 1 to 2000 characters")
+        timestamp = self._now(now).isoformat()
+        status = "delivered" if resolution == "confirmed_delivered" else "failed"
+        with self._connect() as connection:
+            connection.execute("BEGIN IMMEDIATE")
+            row = connection.execute(
+                """SELECT * FROM agent_plan_execution_outbox
+                   WHERE id = ? AND workspace_id = ? AND status = 'unknown'""",
+                (operation_id, workspace_id),
+            ).fetchone()
+            if row is None:
+                raise LookupError("Unknown outbox operation was not found")
+            connection.execute(
+                """UPDATE agent_plan_execution_outbox
+                   SET status = ?, updated_at = ?, last_error = ?
+                   WHERE id = ? AND workspace_id = ? AND status = 'unknown'""",
+                (status, timestamp, None if status == "delivered" else note,
+                 operation_id, workspace_id),
+            )
+            self._event(
+                connection, row["execution_id"], workspace_id,
+                "outbox_delivery_reconciled", principal_id, timestamp,
+                json.dumps({
+                    "operation_id": operation_id,
+                    "resolution": resolution,
+                    "status": status,
+                    "note": note.strip(),
+                }, sort_keys=True, separators=(",", ":")),
+            )
+            updated = connection.execute(
+                "SELECT * FROM agent_plan_execution_outbox WHERE id = ?",
+                (operation_id,),
+            ).fetchone()
+        return {**dict(updated), "payload": json.loads(updated["payload_json"])}
