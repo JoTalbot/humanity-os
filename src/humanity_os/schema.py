@@ -629,7 +629,10 @@ def run_schema_migrations(connection: sqlite3.Connection) -> int:
             applied_now = migration(connection)
             if applied_now is False:
                 connection.rollback()
-                break
+                # Some migrations are intentionally deferred until domain stores
+                # have created their tables. Later migrations may be independent
+                # of that deferred work (for example principal lifecycle/auth).
+                continue
             connection.execute(
                 "INSERT INTO schema_migrations(version, name, applied_at) VALUES (?, ?, ?)",
                 (version, name, datetime.now(UTC).isoformat()),
