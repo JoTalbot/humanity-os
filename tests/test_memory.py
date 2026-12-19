@@ -971,8 +971,37 @@ def test_memory_store_operations_require_explicit_scope_and_actor(tmp_path):
 
 
 def test_memory_cursors_are_bound_to_workspace_principal_and_status(tmp_path):
-    app = create_app(str(tmp_path / "memory-cursor-scope.sqlite3"))
+    database = tmp_path / "memory-cursor-scope.sqlite3"
+    app = create_app(str(database))
     memory = app.state.memory_store
+    second_workspace = "workspace:memory-cursor-second"
+    other_principal = "principal:memory-cursor-other"
+    created_at = "2026-12-19T00:00:00+00:00"
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO workspaces(
+                   id, slug, name, kind, privacy_mode, created_by_principal_id, created_at
+               ) VALUES (?, 'memory-cursor-second', 'Memory cursor second',
+                         'shared', 'workspace', ?, ?)""",
+            (second_workspace, OWNER_PRINCIPAL_ID, created_at),
+        )
+        connection.execute(
+            """INSERT INTO workspace_memberships(
+                   id, workspace_id, principal_id, role, status, created_at
+               ) VALUES (?, ?, ?, 'owner', 'active', ?)""",
+            ("membership:memory-cursor-second", second_workspace, OWNER_PRINCIPAL_ID, created_at),
+        )
+        connection.execute(
+            """INSERT INTO principals(id, kind, display_name, status, created_at)
+               VALUES (?, 'human', 'Memory cursor other', 'active', ?)""",
+            (other_principal, created_at),
+        )
+        connection.execute(
+            """INSERT INTO workspace_memberships(
+                   id, workspace_id, principal_id, role, status, created_at
+               ) VALUES (?, ?, ?, 'editor', 'active', ?)""",
+            ("membership:memory-cursor-other", OWNER_WORKSPACE_ID, other_principal, created_at),
+        )
     for index in range(2):
         proposal = memory.create_proposal(
             title=f"Cursor proposal {index}",
@@ -1023,8 +1052,8 @@ def test_memory_cursors_are_bound_to_workspace_principal_and_status(tmp_path):
     ) == 1
 
     for workspace_id, principal_id, status in (
-        ("workspace:memory-cursor-foreign", OWNER_PRINCIPAL_ID, None),
-        (OWNER_WORKSPACE_ID, "principal:memory-cursor-foreign", None),
+        (second_workspace, OWNER_PRINCIPAL_ID, None),
+        (OWNER_WORKSPACE_ID, other_principal, None),
         (OWNER_WORKSPACE_ID, OWNER_PRINCIPAL_ID, "pending_review"),
     ):
         with pytest.raises(ValueError, match="Invalid memory pagination cursor or scope"):
