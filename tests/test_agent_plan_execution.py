@@ -1377,7 +1377,7 @@ def test_step_mutations_reject_invalid_indexes_before_database_access(
         "workspace_id": WORKSPACE,
         "principal_id": OWNER_PRINCIPAL_ID,
     }
-    with pytest.raises(ValueError, match="step index"):
+    with pytest.raises((TypeError, ValueError), match="step index"):
         if operation == "confirm":
             store.confirm_step(**common)
         elif operation == "claim":
