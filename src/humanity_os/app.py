@@ -559,7 +559,7 @@ def create_app(
 
 
     @app.get("/auth/principals")
-    def list_auth_principals(request: Request) -> dict[str, list[dict]]:
+    def list_auth_principals(request: Request) -> dict[str, object]:
         if not request.state.workspace_id or not request.state.principal_id:
             raise HTTPException(status_code=403, detail="Workspace context required")
         can_manage = True
