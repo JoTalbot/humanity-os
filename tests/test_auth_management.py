@@ -226,7 +226,9 @@ def test_session_listing_expiry_cleanup_is_principal_scoped(tmp_path):
             (expired_at, auth._digest(owner_expired), auth._digest(second_expired)),
         )
 
-    assert auth.list_sessions(owner_current, principal_id=OWNER_PRINCIPAL_ID) == []
+    listed = auth.list_sessions(owner_current, principal_id=OWNER_PRINCIPAL_ID)
+    assert len(listed) == 1
+    assert listed[0]["is_current"] is True
     with sqlite3.connect(database) as connection:
         remaining = {
             row[0] for row in connection.execute(
