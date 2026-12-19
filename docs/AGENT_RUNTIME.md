@@ -20,7 +20,7 @@ The tool catalog classifies each capability by risk and side effects. Unknown ag
 | \`documents.context\` | Prepare source-cited context | Read-only, local-only |
 | \`memory.propose\` | Create a memory proposal | Writes only \`pending_review\`; owner approval remains separate |
 
-No shell, arbitrary Python, filesystem browsing/writes, network fetch, credential access, provider activation, external integration, memory approval, or permission escalation tool exists.
+No shell, arbitrary Python, filesystem browsing/writes, network fetch, credential access, provider activation, external integration, memory approval, or permission escalation tool exists. The invocation route rechecks the active workspace membership and `agents:invoke` capability immediately before tool execution. The `memory.propose` write path repeats that check while holding the same SQLite write transaction used for the proposal, so a concurrent membership or capability revocation cannot slip between the final authorization check and proposal persistence.
 
 ## Input/output and audit
 
