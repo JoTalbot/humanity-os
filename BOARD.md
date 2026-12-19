@@ -37,3 +37,4 @@
 | T6 | WCAG 2.2 A/AA: разбор замечаний последнего аудита | документация | №3 | free | — | — | — |
 | T7 | Обновить доску по итогам каждого раунда | все | любой | ongoing | — | — | — |
 | T8 | Исследовать масштабирование Reasoning Engine; добавить воспроизводимый микробенчмарк и прототип оптимизации | исследования | №5 | done | agent-5/research-reasoning-scalability | #629 | Выявлены N+1 SQLite round trips и O(n²) сопоставление claim-пар; добавлены воспроизводимый benchmark и keyed matcher prototype; production без изменений. |
+| T9 | Спроектировать и измерить bounded batch-read стратегию для Reasoning Engine | исследования | №5 | in-progress | agent-5/research-batched-graph-reads | — | Исследование стоимости per-node SQLite round trips и безопасных ограничений batch-запроса; без production изменений. |
