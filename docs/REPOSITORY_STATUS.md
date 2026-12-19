@@ -178,7 +178,7 @@ This section is the live status for the current branch; earlier sections are his
 
 ## Current acceptance status — 2026-12-17
 
-- The default branch remains `main`; the current main head observed for this batch is `d9d05abe65cbac56e6ed110fd31c138fe1e372c1`. No changes were made to `main`.
+- Historical snapshot as of 2026-12-17: the default branch was `main` at `d9d05abe65cbac56e6ed110fd31c138fe1e372c1`; no changes had been made to `main` at that time. This statement is superseded by the repository-history correction in the 2026-12-19 status section below.
 - Workspace-isolation work is being developed as draft, stacked pull requests. The latest provenance regression is PR [#269](https://github.com/JoTalbot/humanity-os/pull/269), exact head `5552ba39b839c9b2f753bcb3826f927cf3107e86`; exact-head CI run [#2209](https://github.com/JoTalbot/humanity-os/actions/runs/50094782892) succeeded. It validates the agent run's initiating principal/workspace and the workspace/actor provenance of start and terminal events.
 - Related exact-head evidence: PR #268 / CI #2207 succeeded; PR #267 / CI #2204 succeeded; PR #266 / CI #2194 succeeded; PR #264 / CI #2195 succeeded; corrective PR #265 / CI #2192 succeeded. PR #262 / CI #2189 and PR #261 / CI #2188 also succeeded. These are focused validations, not completion of the full acceptance matrix.
 - PR #263's original CI #2190 failed on a malformed-row fixture blocked by a database trigger. The corrective fixture is isolated in PR #265; the original failed run is not counted as passing evidence.
