@@ -1,7 +1,7 @@
 """Concurrency regression for conflicting Agent Runtime Outbox outcomes."""
 
-import concurrent.futures
 import sqlite3
+from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime, timedelta
 from threading import Barrier
 
@@ -80,7 +80,7 @@ def test_concurrent_conflicting_outbox_outcomes_commit_once(tmp_path):
         except AgentPlanExecutionLeaseLost as exc:
             return exc
 
-    with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
+    with ThreadPoolExecutor(max_workers=2) as pool:
         futures = [
             pool.submit(record_outcome, "delivered"),
             pool.submit(record_outcome, "failed"),
