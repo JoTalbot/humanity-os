@@ -850,6 +850,7 @@ class AgentRuntime:
                         connection=connection,
                         workspace_id=workspace_id,
                         actor_id=None,
+                        access_principal_id=principal_id,
                         actor_kind="system",
                     )
                     result = {

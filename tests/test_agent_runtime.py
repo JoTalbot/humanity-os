@@ -589,6 +589,44 @@ def test_curator_memory_proposal_event_identifies_agent_actor(tmp_path):
     assert events[0]["actor"] == "curator"
 
 
+
+def test_curator_cannot_create_proposal_from_another_principals_private_document(tmp_path):
+    app, _ = _client(tmp_path)
+    database = tmp_path / "workspace.sqlite3"
+    author_id = "principal:private-proposal-source-author"
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO principals(id, kind, display_name, status, created_at)
+               VALUES (?, 'human', 'Private source author', 'active', ?)""",
+            (author_id, datetime.now(UTC).isoformat()),
+        )
+    document = app.state.document_store.create(
+        "private-source.txt",
+        "Only the author may use this as a source.",
+        workspace_id=OWNER_WORKSPACE_ID,
+        actor_id=author_id,
+    )
+
+    with pytest.raises(LookupError, match="Source document chunk was not found"):
+        app.state.agent_runtime.invoke(
+            "curator",
+            "memory.propose",
+            {
+                "title": "Unauthorized derived proposal",
+                "content": "This must not be persisted.",
+                "rationale": "The referenced source is private to another principal.",
+                "source_document_id": document["id"],
+                "source_chunk_id": document["chunks"][0]["id"],
+            },
+        )
+
+    assert app.state.memory_store.list_proposals(
+        workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=OWNER_PRINCIPAL_ID,
+    ) == []
+
+
+
 def test_curator_does_not_create_proposal_after_lease_expiry(tmp_path):
     app, _ = _client(tmp_path)
     runtime = app.state.agent_runtime

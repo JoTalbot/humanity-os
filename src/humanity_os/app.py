@@ -962,6 +962,7 @@ def create_app(
                 **payload.model_dump(),
                 workspace_id=request.state.workspace_id,
                 actor_id=request.state.principal_id,
+                access_principal_id=request.state.principal_id,
                 actor_kind="human",
             )
         except LookupError as exc:
