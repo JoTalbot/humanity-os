@@ -1011,6 +1011,37 @@ def test_owner_can_reconcile_unknown_outbox_without_requeueing(tmp_path):
     assert audit["details"]["note"] == "Receiver logs confirm no acceptance"
 
 
+@pytest.mark.parametrize("token", [None, 0, [], {}, "", " token "])
+def test_outbox_enqueue_rejects_invalid_step_lease_tokens_before_database_access(
+    tmp_path, monkeypatch, token
+):
+    store = AgentPlanExecutionStore(tmp_path / "execution.sqlite3")
+    monkeypatch.setattr(
+        store, "_connect", lambda: pytest.fail("database must not be accessed")
+    )
+    with pytest.raises(ValueError, match="Execution lease token"):
+        store.enqueue_external_operation(
+            "missing", 0, idempotency_key="operation", payload={},
+            lease_token=token, worker_id="worker", workspace_id=WORKSPACE,
+            principal_id=OWNER_PRINCIPAL_ID,
+        )
+
+
+@pytest.mark.parametrize("token", [None, 0, [], {}, "", " token "])
+def test_outbox_outcome_rejects_invalid_claim_tokens_before_database_access(
+    tmp_path, monkeypatch, token
+):
+    store = AgentPlanExecutionStore(tmp_path / "execution.sqlite3")
+    monkeypatch.setattr(
+        store, "_connect", lambda: pytest.fail("database must not be accessed")
+    )
+    with pytest.raises(ValueError, match="Outbox claim token"):
+        store.record_outbox_outcome(
+            "missing", claim_token=token, worker_id="worker", outcome="unknown",
+            workspace_id=WORKSPACE, principal_id=OWNER_PRINCIPAL_ID,
+        )
+
+
 @pytest.mark.parametrize("outcome", [None, 0, [], {}])
 def test_outbox_outcome_rejects_non_string_values(tmp_path, outcome):
     store = AgentPlanExecutionStore(tmp_path / "execution.sqlite3")
