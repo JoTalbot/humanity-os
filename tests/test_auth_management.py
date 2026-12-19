@@ -482,7 +482,7 @@ def test_password_rotation_waiting_for_login_revokes_just_created_session(
                 assert release_login.wait(5)
             elif (
                 threading.current_thread().name == "rotation-worker"
-                and normalized.startswith("INSERT INTO OWNER_IDENTITY")
+                and normalized == "BEGIN IMMEDIATE"
             ):
                 rotation_waiting.set()
 
@@ -599,3 +599,78 @@ def test_login_rate_limit_uses_timestamp_after_lock_wait(tmp_path, monkeypatch):
         if blocker.in_transaction:
             blocker.rollback()
         blocker.close()
+
+
+
+def test_set_owner_password_timestamps_update_after_lock_wait(tmp_path, monkeypatch):
+    import sqlite3
+    import threading
+    from datetime import UTC, datetime, timedelta
+
+    import humanity_os.auth as auth_module
+
+    database = tmp_path / "owner-password-lock.sqlite3"
+    auth = AuthStore(database)
+    before_wait = datetime(2026, 12, 19, 12, 0, tzinfo=UTC)
+    after_wait = before_wait + timedelta(minutes=3)
+
+    class TestDateTime(datetime):
+        current = before_wait
+
+        @classmethod
+        def now(cls, tz=None):
+            return cls.current
+
+    monkeypatch.setattr(auth_module, "datetime", TestDateTime)
+    waiting = threading.Event()
+    original_connect = auth._connect
+
+    def traced_connect():
+        connection = original_connect()
+
+        def trace(statement):
+            normalized = statement.strip().upper()
+            if normalized == "BEGIN IMMEDIATE" or normalized.startswith(
+                "INSERT INTO OWNER_IDENTITY"
+            ):
+                waiting.set()
+
+        connection.set_trace_callback(trace)
+        return connection
+
+    monkeypatch.setattr(auth, "_connect", traced_connect)
+    blocker = sqlite3.connect(database, timeout=5)
+    errors = []
+
+    def set_password():
+        try:
+            auth.set_owner_password(NEW_PASSWORD)
+        except (AssertionError, RuntimeError, sqlite3.Error, ValueError) as exc:
+            errors.append(exc)
+
+    worker = threading.Thread(target=set_password)
+    try:
+        blocker.execute("BEGIN IMMEDIATE")
+        worker.start()
+        assert waiting.wait(5)
+        TestDateTime.current = after_wait
+        blocker.commit()
+        worker.join(timeout=5)
+        assert not worker.is_alive()
+        assert errors == []
+        with sqlite3.connect(database) as connection:
+            owner_updated = connection.execute(
+                "SELECT updated_at FROM owner_identity WHERE id = 1"
+            ).fetchone()[0]
+            credential_updated = connection.execute(
+                """SELECT updated_at FROM principal_credentials
+                   WHERE principal_id = ? AND credential_type = 'password'""",
+                (OWNER_PRINCIPAL_ID,),
+            ).fetchone()[0]
+        assert owner_updated == after_wait.isoformat()
+        assert credential_updated == after_wait.isoformat()
+    finally:
+        if blocker.in_transaction:
+            blocker.rollback()
+        blocker.close()
+        worker.join(timeout=5)
