@@ -346,6 +346,7 @@ def test_session_inventory_revalidates_current_session_after_lock_wait(tmp_path,
     auth = AuthStore(database)
     token, _ = auth.create_session(OWNER_PRINCIPAL_ID)
     selected_current = threading.Event()
+    worker_started = threading.Event()
     original_connect = auth._connect
 
     def traced_connect():
@@ -365,6 +366,7 @@ def test_session_inventory_revalidates_current_session_after_lock_wait(tmp_path,
         blocker.execute("BEGIN IMMEDIATE")
 
         def list_sessions():
+            worker_started.set()
             try:
                 auth.list_sessions(token, principal_id=OWNER_PRINCIPAL_ID)
             except Exception as exc:  # captured for assertion in the test thread
@@ -372,6 +374,7 @@ def test_session_inventory_revalidates_current_session_after_lock_wait(tmp_path,
 
         worker = threading.Thread(target=list_sessions)
         worker.start()
+        assert worker_started.wait(5)
         # A read-before-lock implementation reaches its SELECT while the writer
         # holds the lock, then waits at expiry cleanup with stale authorization.
         assert not selected_current.wait(0.2)
