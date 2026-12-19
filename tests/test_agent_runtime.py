@@ -462,30 +462,34 @@ def test_agent_runtime_recovers_after_os_process_is_killed(tmp_path):
         args=(str(database), results),
     )
     worker.start()
-    run_id = results.get(timeout=10)
+    try:
+        run_id = results.get(timeout=10)
+        worker.kill()
+        worker.join(timeout=10)
+        assert worker.exitcode is not None
+        assert worker.exitcode < 0
 
-    worker.kill()
-    worker.join(timeout=10)
-    assert worker.exitcode is not None
-    assert worker.exitcode < 0
+        # Let the lease expire, then use a fresh store to perform the same
+        # scoped recovery that happens after an application restart.
+        time.sleep(0.4)
+        observer = AgentRuntimeStore(database, lease_duration_seconds=0.25)
+        recovered = observer.list_runs(workspace_id=OWNER_WORKSPACE_ID)
+        run = next(item for item in recovered if item["id"] == run_id)
 
-    # Let the lease expire, then use a fresh process-local store to perform
-    # the same scoped recovery that happens after an application restart.
-    time.sleep(0.4)
-    observer = AgentRuntimeStore(database, lease_duration_seconds=0.25)
-    recovered = observer.list_runs(workspace_id=OWNER_WORKSPACE_ID)
-    run = next(item for item in recovered if item["id"] == run_id)
-
-    assert run["status"] == "failed"
-    assert run["error_code"] == "interrupted"
-    assert [
-        event["event_type"]
-        for event in observer.list_events(
-            run_id=run_id, workspace_id=OWNER_WORKSPACE_ID
-        )
-    ] == ["tool_invocation_started", "tool_invocation_failed"]
-    results.close()
-    results.join_thread()
+        assert run["status"] == "failed"
+        assert run["error_code"] == "interrupted"
+        assert [
+            event["event_type"]
+            for event in observer.list_events(
+                run_id=run_id, workspace_id=OWNER_WORKSPACE_ID
+            )
+        ] == ["tool_invocation_started", "tool_invocation_failed"]
+    finally:
+        if worker.is_alive():
+            worker.kill()
+        worker.join(timeout=10)
+        results.close()
+        results.join_thread()
 
 
 def test_agent_runtime_heartbeat_preserves_a_tool_call_longer_than_its_lease(tmp_path):
