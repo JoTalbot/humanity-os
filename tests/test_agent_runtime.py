@@ -587,6 +587,22 @@ def test_agent_history_routes_fail_closed_without_workspace_context(tmp_path, pa
 
 
 
+def test_agent_invoke_route_fails_closed_without_workspace_context(tmp_path):
+    app = create_app(
+        str(tmp_path / "agent-invoke-route-scope.sqlite3"),
+        allow_unauthenticated_local=True,
+    )
+    client = TestClient(app, client=("127.0.0.1", 50000))
+
+    response = client.post(
+        "/v1/agents/researcher/invoke",
+        json={"tool_name": "documents.search", "arguments": {"query": "local"}},
+    )
+
+    assert response.status_code == 403
+    assert response.json()["detail"] == "Workspace context required"
+
+
 def test_agent_events_are_bounded_and_run_completion_is_single_use(tmp_path):
     store = AgentRuntimeStore(tmp_path / "agent-audit.sqlite3")
     run_id = store.start_run(
