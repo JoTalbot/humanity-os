@@ -452,3 +452,86 @@ def test_login_cannot_issue_session_with_password_rotated_after_verification_wai
         if blocker.in_transaction:
             blocker.rollback()
         blocker.close()
+
+
+
+def test_password_rotation_waiting_for_login_revokes_just_created_session(
+    tmp_path, monkeypatch
+):
+    import sqlite3
+    import threading
+
+    database = tmp_path / "login-rotation-serialization.sqlite3"
+    auth = AuthStore(database)
+    auth.set_owner_password(CURRENT_PASSWORD)
+    login_holds_lock = threading.Event()
+    rotation_waiting = threading.Event()
+    release_login = threading.Event()
+    original_connect = auth._connect
+
+    def traced_connect():
+        connection = original_connect()
+
+        def trace(statement):
+            normalized = statement.lstrip().upper()
+            if (
+                threading.current_thread().name == "login-worker"
+                and normalized.startswith("INSERT INTO AUTH_SESSIONS")
+            ):
+                login_holds_lock.set()
+                assert release_login.wait(5)
+            elif (
+                threading.current_thread().name == "rotation-worker"
+                and normalized.startswith("INSERT INTO OWNER_IDENTITY")
+            ):
+                rotation_waiting.set()
+
+        connection.set_trace_callback(trace)
+        return connection
+
+    monkeypatch.setattr(auth, "_connect", traced_connect)
+    login_outcome = []
+    rotation_errors = []
+
+    def login():
+        login_outcome.append(
+            auth.authenticate_owner_and_create_session(CURRENT_PASSWORD)
+        )
+
+    def rotate_password():
+        try:
+            auth.set_owner_password(NEW_PASSWORD)
+        except Exception as exc:  # surface worker failures in the main test thread
+            rotation_errors.append(exc)
+
+    login_worker = threading.Thread(target=login, name="login-worker")
+    rotation_worker = threading.Thread(target=rotate_password, name="rotation-worker")
+    login_worker.start()
+
+    try:
+        assert login_holds_lock.wait(5)
+        rotation_worker.start()
+        assert rotation_waiting.wait(5)
+        # Login owns the SQLite write transaction; rotation must serialize behind it.
+        release_login.set()
+        login_worker.join(timeout=5)
+        rotation_worker.join(timeout=5)
+
+        assert not login_worker.is_alive()
+        assert not rotation_worker.is_alive()
+        assert rotation_errors == []
+        assert len(login_outcome) == 1
+        assert login_outcome[0] is not None
+        session_token, _ = login_outcome[0]
+        assert auth.resolve_session_principal(session_token) is None
+        assert auth.verify_owner_password(NEW_PASSWORD)
+        assert not auth.verify_owner_password(CURRENT_PASSWORD)
+        with sqlite3.connect(database) as connection:
+            assert connection.execute(
+                "SELECT COUNT(*) FROM auth_sessions"
+            ).fetchone()[0] == 0
+    finally:
+        release_login.set()
+        login_worker.join(timeout=5)
+        if rotation_worker.ident is not None:
+            rotation_worker.join(timeout=5)
