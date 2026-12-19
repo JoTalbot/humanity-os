@@ -907,17 +907,17 @@ class KnowledgeStore:
 
     def export_workspace(
         self,
-        workspace_id: str | None = None,
-        principal_id: str | None = None,
+        *,
+        workspace_id: str,
+        principal_id: str,
     ) -> dict:
-        """Return a versioned portable export of one workspace.
-
-        Omitting ``workspace_id`` preserves the legacy owner-only export guard;
-        authenticated callers pass their resolved workspace explicitly.
-        """
-        selected_workspace = workspace_id or OWNER_WORKSPACE_ID
-        selected_principal = principal_id or OWNER_PRINCIPAL_ID
-        legacy_owner_only = workspace_id is None
+        """Return a versioned portable export for an explicitly selected principal/workspace."""
+        if not workspace_id or not principal_id:
+            raise ValueError(
+                "Workspace export requires explicit workspace and principal scopes"
+            )
+        selected_workspace = workspace_id
+        selected_principal = principal_id
         table_columns = {
             "knowledge": ("id", "visibility", "created_at", "payload"),
             "knowledge_revisions": ("record_id", "revision", "actor", "change_reason", "created_at", "payload"),
@@ -1097,19 +1097,6 @@ class KnowledgeStore:
                     raise ValueError(
                         f"Unsupported {table} schema; update the workspace export version"
                     )
-                if "workspace_id" in actual_columns and legacy_owner_only:
-                    workspace_ids = {
-                        row["workspace_id"]
-                        for row in connection.execute(
-                            f'SELECT DISTINCT workspace_id FROM "{table}"'
-                        ).fetchall()
-                    }
-                    if workspace_ids - {OWNER_WORKSPACE_ID}:
-                        raise ValueError(
-                            "This export endpoint currently supports only the local "
-                            "owner workspace; select a workspace-specific export after "
-                            "collaborative authorization is enabled"
-                        )
                 primary_key_info = connection.execute(
                     f'PRAGMA table_info("{table}")'
                 ).fetchall()
