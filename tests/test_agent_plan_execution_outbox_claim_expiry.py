@@ -1,5 +1,6 @@
 """Boundary regressions for Agent Runtime Outbox claim expiry."""
 
+import sqlite3
 from datetime import UTC, datetime, timedelta
 
 import pytest
@@ -126,3 +127,5 @@ def test_outbox_claim_outcome_is_valid_only_before_exact_expiry(tmp_path, at_exp
             "operation_id": operation["id"],
             "reason": "claim_expired",
         }
+    with sqlite3.connect(database) as connection:
+        assert connection.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
