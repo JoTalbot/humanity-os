@@ -290,7 +290,8 @@ class AgentRuntimeStore:
                     workspace_id, worker_id, lease_expires_at
                 ) VALUES (?, ?, ?, 'running', ?, ?, ?, ?, ?)""",
                 (
-                    run_id,                    agent_id,
+                    run_id,
+                    agent_id,
                     tool_name,
                     started_at,
                     input_digest,
@@ -549,8 +550,8 @@ class AgentRuntimeStore:
         if cursor.rowcount != 1:
             row = connection.execute(
                 "SELECT status, worker_id, lease_expires_at, error_code "
-                "FROM agent_runs WHERE id = ?",
-                (run_id,),
+                "FROM agent_runs WHERE id = ? AND workspace_id = ?",
+                (run_id, workspace_id),
             ).fetchone()
             if row is None:
                 raise ValueError("Agent run is missing or already finished")
