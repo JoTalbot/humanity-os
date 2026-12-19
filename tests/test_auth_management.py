@@ -143,6 +143,8 @@ def test_bearer_authentication_ignores_browser_session_cookie(tmp_path):
     assert logout.status_code == 204
     # The raw cookie must not be used by a bearer-authenticated logout request.
     assert auth.validate_session(foreign_session) is True
+    # Bearer logout must not even clear the browser cookie on the client.
+    assert client.cookies.get("humanity_session") == foreign_session
 
 
 def test_session_store_requires_explicit_principal_scope(tmp_path):
