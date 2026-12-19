@@ -888,6 +888,7 @@ def test_claim_relation_route_rejects_known_foreign_workspace_claim_id(tmp_path)
     client = TestClient(app)
     session_token, csrf_token = app.state.auth_store.create_session(OWNER_PRINCIPAL_ID)
     client.cookies.set("humanity_session", session_token)
+    client.headers.update({"X-CSRF-Token": csrf_token})
     owner_record = _claim_record(client, title="Owner workspace claim source")
     owner_claim_response = _create_claim(
         client, owner_record["id"], "Claim known only in owner workspace."
@@ -975,6 +976,7 @@ def test_claim_assessment_routes_reject_known_foreign_workspace_claim_id(tmp_pat
     client = TestClient(app)
     session_token, csrf_token = app.state.auth_store.create_session(OWNER_PRINCIPAL_ID)
     client.cookies.set("humanity_session", session_token)
+    client.headers.update({"X-CSRF-Token": csrf_token})
 
     owner_record = _claim_record(client, title="Owner workspace assessment source")
     owner_claim_response = _create_claim(
