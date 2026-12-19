@@ -77,3 +77,21 @@ def test_workspace_export_requires_explicit_workspace_and_principal_before_datab
             workspace_id="",
             principal_id="principal:local-owner",
         )
+
+
+
+def test_knowledge_exports_of_unknown_workspace_are_empty(tmp_path):
+    database = tmp_path / "knowledge-export-unknown-workspace.sqlite3"
+    create_app(str(database), allow_unauthenticated_local=True)
+    store = KnowledgeStore(database)
+
+    assert store.export_all(
+        workspace_id="workspace:does-not-exist",
+        principal_id="principal:local-owner",
+    ) == []
+    exported = store.export_workspace(
+        workspace_id="workspace:does-not-exist",
+        principal_id="principal:local-owner",
+    )
+    assert exported["format"] == "humanity-os-workspace"
+    assert all(rows == [] for rows in exported["tables"].values())
