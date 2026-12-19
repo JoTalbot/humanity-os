@@ -2487,3 +2487,35 @@ def test_outbox_and_execution_history_reads_are_workspace_scoped(tmp_path):
             executions[second_workspace]["id"], workspace_id=first_workspace,
             principal_id=OWNER_PRINCIPAL_ID,
         )
+
+
+def test_execution_history_ignores_events_outside_workspace_scope(tmp_path):
+    database = tmp_path / "execution-event-workspace-filter.sqlite3"
+    workspace_id = "workspace:owner"
+    store = AgentPlanExecutionStore(database)
+    plan = _approved_plan(database, workspace_id=workspace_id)
+    execution = store.create_execution(
+        plan["id"], workspace_id=workspace_id,
+        principal_id=OWNER_PRINCIPAL_ID,
+    )
+
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO agent_plan_execution_events(
+                id, execution_id, workspace_id, event_type, actor_id,
+                occurred_at, details
+            ) VALUES (?, ?, ?, ?, ?, ?, ?)""",
+            (
+                "event:foreign-workspace", execution["id"],
+                "workspace:foreign", "private_foreign_event",
+                OWNER_PRINCIPAL_ID, datetime(2026, 12, 19, tzinfo=UTC).isoformat(),
+                '{"secret":"must not be exposed"}',
+            ),
+        )
+
+    history = store.get_execution(
+        execution["id"], workspace_id=workspace_id,
+        principal_id=OWNER_PRINCIPAL_ID,
+    )
+    assert all(event["event_type"] != "private_foreign_event" for event in history["events"])
+    assert all("must not be exposed" not in str(event["details"]) for event in history["events"])
