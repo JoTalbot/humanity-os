@@ -1197,9 +1197,12 @@ def create_app(
         request: Request,
         limit: Annotated[int, Query(ge=1, le=100)] = 50,
     ) -> dict[str, list[dict]]:
+        workspace_id = request.state.workspace_id
+        if not isinstance(workspace_id, str) or not workspace_id.strip():
+            raise HTTPException(status_code=403, detail="Workspace context required")
         return {"items": agents.store.list_runs(
             limit=limit,
-            workspace_id=request.state.workspace_id or OWNER_WORKSPACE_ID,
+            workspace_id=workspace_id,
         )}
 
     @app.get("/v1/agents/events")
@@ -1208,10 +1211,13 @@ def create_app(
         run_id: Annotated[str | None, Query(max_length=128)] = None,
         limit: Annotated[int, Query(ge=1, le=100)] = 100,
     ) -> dict[str, list[dict]]:
+        workspace_id = request.state.workspace_id
+        if not isinstance(workspace_id, str) or not workspace_id.strip():
+            raise HTTPException(status_code=403, detail="Workspace context required")
         return {"items": agents.store.list_events(
             run_id=run_id,
             limit=limit,
-            workspace_id=request.state.workspace_id or OWNER_WORKSPACE_ID,
+            workspace_id=workspace_id,
         )}
 
     @app.get("/v1/models/capabilities")
