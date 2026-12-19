@@ -347,7 +347,7 @@ def test_portable_workspace_import_round_trips_domain_history_and_resets_identit
     imported = KnowledgeStore(target_db)
     assert count == 1
     assert imported.get(created["id"], workspace_id=OWNER_WORKSPACE_ID).content == "Updated"
-    assert [item.revision for item in imported.list_revisions(created["id"], workspace_id=OWNER_WORKSPACE_ID)] == [2, 1]
+    assert [item.revision for item in imported.list_revisions(created["id"], workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID)] == [2, 1]
     assert imported.list(workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID)[0].title == "Portable v2"
     assert KnowledgeStore.verify_backup(safety_backup) == 1
     from humanity_os.auth import AuthStore
