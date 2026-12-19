@@ -222,7 +222,7 @@ class AgentRuntimeStore:
         occurred_at: str,
         details: dict,
         *,
-        workspace_id: str = OWNER_WORKSPACE_ID,
+        workspace_id: str,
         actor_kind: str = "system",
         actor_id: str | None = None,
     ) -> None:
