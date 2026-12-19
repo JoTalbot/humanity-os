@@ -501,7 +501,7 @@ def test_password_rotation_waiting_for_login_revokes_just_created_session(
     def rotate_password():
         try:
             auth.set_owner_password(NEW_PASSWORD)
-        except Exception as exc:  # surface worker failures in the main test thread
+        except (AssertionError, RuntimeError, sqlite3.Error) as exc:
             rotation_errors.append(exc)
 
     login_worker = threading.Thread(target=login, name="login-worker")
