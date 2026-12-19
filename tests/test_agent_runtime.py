@@ -925,8 +925,11 @@ def test_agent_run_and_event_api_reads_are_isolated_by_workspace(tmp_path):
         principal_id=OWNER_PRINCIPAL_ID,
     )
 
-    owner_runs = client.get("/v1/agents/runs").json()["items"]
+    owner_runs_response = client.get("/v1/agents/runs")
+    assert owner_runs_response.status_code == 200
+    owner_runs = owner_runs_response.json()["items"]
     assert [run["id"] for run in owner_runs] == [owner_run_id]
+    assert foreign_run_id not in {run["id"] for run in owner_runs}
 
     foreign_events = store.list_events(
         foreign_run_id, workspace_id="workspace:foreign"
