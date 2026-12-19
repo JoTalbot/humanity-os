@@ -70,7 +70,9 @@ def prepare_outbox_dispatch(
         expires_at = datetime.fromisoformat(expires_raw)
     except ValueError as exc:
         raise OutboxDispatchClaimInvalid("Claim expiry is invalid") from exc
-    current = now or datetime.now(UTC)
+    if now is not None and not isinstance(now, datetime):
+        raise TypeError("Dispatch validation time must be a datetime")
+    current = now if now is not None else datetime.now(UTC)
     if current.tzinfo is None or current.utcoffset() is None:
         raise ValueError("Dispatch validation timestamps must include a timezone")
     if expires_at.tzinfo is None or expires_at.utcoffset() is None:
