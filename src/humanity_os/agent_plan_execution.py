@@ -5,6 +5,7 @@ coordination primitives for a future executor to integrate safely.
 """
 from __future__ import annotations
 
+import json
 import math
 import sqlite3
 from datetime import UTC, datetime, timedelta
@@ -61,6 +62,7 @@ class AgentPlanExecutionStore:
                         'completed', 'failed', 'cancelled'
                     )),
                     lease_token TEXT,
+                    lease_worker_id TEXT,
                     lease_expires_at TEXT,
                     PRIMARY KEY(execution_id, step_index)
                 )"""
@@ -156,14 +158,11 @@ class AgentPlanExecutionStore:
             ).fetchone()
             if active is not None:
                 raise ValueError("An active execution already exists for this plan")
-            import json
-
             steps = json.loads(plan["steps_json"])
-            initial_status = "ready"
-            for step in steps:
-                if step["requires_separate_approval"]:
-                    initial_status = "awaiting_confirmation"
-                    break
+            initial_status = (
+                "awaiting_confirmation"
+                if steps[0]["requires_separate_approval"] else "ready"
+            )
             connection.execute(
                 """INSERT INTO agent_plan_executions(
                     id, plan_id, workspace_id, status, created_at, updated_at
@@ -213,8 +212,6 @@ class AgentPlanExecutionStore:
                    WHERE execution_id = ? ORDER BY occurred_at, id""",
                 (execution_id,),
             ).fetchall()
-        import json
-
         return {
             **dict(execution),
             "steps": [dict(step) for step in steps],
@@ -302,9 +299,9 @@ class AgentPlanExecutionStore:
                 raise ValueError("Steps must be claimed and completed in order")
             cursor = connection.execute(
                 """UPDATE agent_plan_execution_steps
-                   SET status = 'leased', lease_token = ?, lease_expires_at = ?
+                   SET status = 'leased', lease_token = ?, lease_worker_id = ?, lease_expires_at = ?
                    WHERE execution_id = ? AND step_index = ? AND status = 'pending'""",
-                (token, expires, execution_id, step_index),
+                (token, worker_id, expires, execution_id, step_index),
             )
             if cursor.rowcount != 1:
                 raise ValueError("Step is not pending or is awaiting confirmation")
@@ -321,7 +318,7 @@ class AgentPlanExecutionStore:
 
     def complete_step(
         self, execution_id: str, step_index: int, *, lease_token: str,
-        workspace_id: str, principal_id: str | None,
+        worker_id: str, workspace_id: str, principal_id: str | None,
         now: datetime | None = None,
     ) -> dict:
         self._scope(workspace_id, principal_id)
@@ -330,15 +327,15 @@ class AgentPlanExecutionStore:
             connection.execute("BEGIN IMMEDIATE")
             cursor = connection.execute(
                 """UPDATE agent_plan_execution_steps
-                   SET status = 'completed', lease_token = NULL, lease_expires_at = NULL
+                   SET status = 'completed', lease_token = NULL, lease_worker_id = NULL, lease_expires_at = NULL
                    WHERE execution_id = ? AND step_index = ? AND status = 'leased'
-                   AND lease_token = ? AND lease_expires_at > ?
+                   AND lease_token = ? AND lease_worker_id = ? AND lease_expires_at > ?
                    AND EXISTS (
                        SELECT 1 FROM agent_plan_executions e
                        WHERE e.id = ? AND e.workspace_id = ?
                        AND e.status IN ('running', 'ready')
                    )""",
-                (execution_id, step_index, lease_token, timestamp,
+                (execution_id, step_index, lease_token, worker_id, timestamp,
                  execution_id, workspace_id),
             )
             if cursor.rowcount != 1:
@@ -389,7 +386,7 @@ class AgentPlanExecutionStore:
                 raise ValueError("Execution is already terminal")
             connection.execute(
                 """UPDATE agent_plan_execution_steps
-                   SET status = 'cancelled', lease_token = NULL, lease_expires_at = NULL
+                   SET status = 'cancelled', lease_token = NULL, lease_worker_id = NULL, lease_expires_at = NULL
                    WHERE execution_id = ? AND status != 'completed'""",
                 (execution_id,),
             )
@@ -426,7 +423,7 @@ class AgentPlanExecutionStore:
             for row in rows:
                 connection.execute(
                     """UPDATE agent_plan_execution_steps
-                       SET status = 'failed', lease_token = NULL, lease_expires_at = NULL
+                       SET status = 'failed', lease_token = NULL, lease_worker_id = NULL, lease_expires_at = NULL
                        WHERE execution_id = ? AND step_index = ? AND status = 'leased'""",
                     (row["execution_id"], row["step_index"]),
                 )
