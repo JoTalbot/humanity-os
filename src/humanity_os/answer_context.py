@@ -90,6 +90,8 @@ class AnswerContextBuilder:
         workspace_id: str,
         principal_id: str | None,
     ) -> AnswerContextResponse:
+        if not workspace_id:
+            raise ValueError("Answer context requires an explicit workspace scope")
         candidates = self.documents.search(
             request.query,
             limit=50,
