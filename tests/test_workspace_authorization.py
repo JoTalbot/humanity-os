@@ -1605,12 +1605,12 @@ def test_privileged_route_capabilities_are_method_specific():
     ) == "memory:approve"
     assert workspace_capability_for_route(
         "/v1/memory/proposals/{proposal_id}/approve", "GET"
-    ) == "resources:read"
+    ) is None
     assert workspace_capability_for_route(
         "/v1/workspace/export", "GET"
     ) == "workspace:manage"
     assert workspace_capability_for_route(
         "/v1/workspace/export", "POST"
-    ) == "resources:create"
+    ) is None
     assert workspace_capability_for_route("/auth/events", "GET") == "workspace:manage"
     assert workspace_capability_for_route("/auth/events", "POST") is None
