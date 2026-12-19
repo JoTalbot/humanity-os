@@ -208,8 +208,8 @@ class AgentRuntimeStore:
 
     @staticmethod
     def _require_workspace_id(workspace_id: str) -> str:
-        if not isinstance(workspace_id, str) or not workspace_id:
-            raise ValueError("Agent run workspace scope is required")
+        if not isinstance(workspace_id, str) or not workspace_id.strip():
+            raise ValueError("Agent run workspace scope must be a non-empty identifier")
         return workspace_id
 
     @staticmethod
