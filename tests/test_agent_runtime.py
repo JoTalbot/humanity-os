@@ -1441,6 +1441,63 @@ def test_owned_lease_transaction_requires_matching_workspace(tmp_path):
         assert tuple(row) == ("workspace:member", "running")
 
 
+def test_agent_run_completion_requires_matching_workspace_without_side_effects(tmp_path):
+    store = _agent_store(
+        tmp_path / "workspace.sqlite3",
+        worker_id="shared-worker",
+        lease_duration_seconds=30,
+    )
+    _create_agent_workspace(store, "workspace:member")
+    run_id = store.start_run(
+        "researcher",
+        "documents.search",
+        "c" * 64,
+        workspace_id="workspace:member",
+        principal_id=None,
+    )
+
+    def snapshot():
+        with store._connect() as connection:
+            return {
+                "run": tuple(
+                    connection.execute(
+                        "SELECT status, finished_at, result_digest, error_code "
+                        "FROM agent_runs WHERE id = ?",
+                        (run_id,),
+                    ).fetchone()
+                ),
+                "events": connection.execute(
+                    "SELECT event_type, workspace_id FROM agent_events "
+                    "WHERE run_id = ? ORDER BY occurred_at, id",
+                    (run_id,),
+                ).fetchall(),
+            }
+
+    before = snapshot()
+    with pytest.raises(AgentRunLeaseLost, match="another workspace"):
+        store.finish_run(
+            run_id,
+            result_digest="d" * 64,
+            workspace_id=OWNER_WORKSPACE_ID,
+        )
+    after = snapshot()
+    assert after["run"] == before["run"]
+    assert [tuple(row) for row in after["events"]] == [
+        tuple(row) for row in before["events"]
+    ]
+
+    store.finish_run(
+        run_id,
+        result_digest="e" * 64,
+        workspace_id="workspace:member",
+    )
+    completed = store.list_runs(
+        workspace_id="workspace:member",
+        principal_id=None,
+    )[0]
+    assert completed["status"] == "completed"
+
+
 
 def test_agent_history_hides_personal_private_runs_from_other_workspace_members(tmp_path):
     app, _ = _client(tmp_path)
