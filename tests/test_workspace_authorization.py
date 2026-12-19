@@ -1614,3 +1614,92 @@ def test_privileged_route_capabilities_are_method_specific():
     ) is None
     assert workspace_capability_for_route("/auth/events", "GET") == "workspace:manage"
     assert workspace_capability_for_route("/auth/events", "POST") is None
+
+
+def test_memory_routes_hide_foreign_workspace_items_and_lifecycle_events(tmp_path):
+    database = tmp_path / "foreign-memory-parent.sqlite3"
+    app = create_app(str(database))
+    memory = app.state.memory_store
+    proposal = memory.create_proposal(
+        title="Workspace-isolated memory",
+        content="This memory belongs only to the owner workspace.",
+        rationale="Regression fixture for foreign-workspace lifecycle access.",
+        actor="owner",
+        workspace_id=OWNER_WORKSPACE_ID,
+        actor_id=OWNER_PRINCIPAL_ID,
+    )
+    item = memory.approve(
+        proposal["id"],
+        workspace_id=OWNER_WORKSPACE_ID,
+        actor_id=OWNER_PRINCIPAL_ID,
+    )
+    client, csrf = _session_client(app, OWNER_PRINCIPAL_ID)
+
+    selected_workspace = "workspace:memory-isolation-second"
+    created_at = "2026-12-19T00:00:00+00:00"
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO workspaces(
+                   id, slug, name, kind, privacy_mode, created_by_principal_id,
+                   created_at
+               ) VALUES (?, ?, ?, 'shared', 'workspace', ?, ?)""",
+            (
+                selected_workspace,
+                "memory-isolation-second",
+                "Memory isolation second",
+                OWNER_PRINCIPAL_ID,
+                created_at,
+            ),
+        )
+        connection.execute(
+            """INSERT INTO workspace_memberships(
+                   id, workspace_id, principal_id, role, status, created_at
+               ) VALUES (?, ?, ?, 'owner', 'active', ?)""",
+            (
+                f"membership:{selected_workspace}",
+                selected_workspace,
+                OWNER_PRINCIPAL_ID,
+                created_at,
+            ),
+        )
+
+    headers = {
+        "X-Humanity-Workspace": selected_workspace,
+        "X-CSRF-Token": csrf,
+    }
+    assert client.get(
+        f"/v1/memories/{item['id']}", headers=headers
+    ).status_code == 404
+
+    assert client.post(
+        f"/v1/memories/{item['id']}/archive", headers=headers
+    ).status_code == 404
+    assert client.post(
+        f"/v1/memories/{item['id']}/restore", headers=headers
+    ).status_code == 404
+
+    foreign_proposal_events = client.get(
+        "/v1/memory/events",
+        params={"proposal_id": proposal["id"]},
+        headers=headers,
+    )
+    foreign_memory_events = client.get(
+        "/v1/memory/events",
+        params={"memory_id": item["id"]},
+        headers=headers,
+    )
+    assert foreign_proposal_events.status_code == 200
+    assert foreign_proposal_events.json() == {"items": []}
+    assert foreign_memory_events.status_code == 200
+    assert foreign_memory_events.json() == {"items": []}
+
+    with sqlite3.connect(database) as connection:
+        status = connection.execute(
+            "SELECT status FROM memory_items WHERE id = ?",
+            (item["id"],),
+        ).fetchone()
+        assert status == ("active",)
+        assert connection.execute(
+            "SELECT COUNT(*) FROM memory_events WHERE proposal_id = ? OR memory_id = ?",
+            (proposal["id"], item["id"]),
+        ).fetchone()[0] == 2
