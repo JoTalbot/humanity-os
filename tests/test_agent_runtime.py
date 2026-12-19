@@ -950,6 +950,7 @@ def test_curator_does_not_create_proposal_after_lease_expiry(tmp_path):
             },
             workspace_id=OWNER_WORKSPACE_ID,
             principal_id=OWNER_PRINCIPAL_ID,
+            idempotency_key="expired-proposal",
             authorization_check=lambda: None,
         )
 
