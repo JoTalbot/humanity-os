@@ -1,7 +1,7 @@
 import sqlite3
 from concurrent.futures import ThreadPoolExecutor
-from threading import Barrier
 from datetime import UTC, datetime, timedelta
+from threading import Barrier
 
 import pytest
 
