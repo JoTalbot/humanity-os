@@ -141,10 +141,14 @@ async function loadMemory(){
 
 async function loadPeople(){
  const result=await api("/auth/principals");
- renderList($("#people-list"),result.items||[],"No active workspace members.",person=>{
+ const canManage=result.can_manage===true;
+ const peopleList=$("#people-list");
+ if(!canManage)peopleList.dataset.access="read-only";
+ else delete peopleList.dataset.access;
+ renderList(peopleList,result.items||[],"No active workspace members.",person=>{
   const card=itemCard(person.display_name,person.kind+" · "+person.role+" · membership "+person.membership_status,
    "Lifecycle: "+person.lifecycle_status+" · updated "+person.updated_at+" · "+person.id);
-  if(person.role!=="owner"&&person.id!==undefined){
+  if(canManage&&person.role!=="owner"&&person.id!==undefined){
    const actions=element("div","item-actions");
    const choices=element("select","");choices.setAttribute("aria-label","Lifecycle status for "+person.display_name);
    for(const [value,label] of [["active","Active"],["suspended","Suspended"],["inactive","Inactive"]]){
@@ -160,6 +164,9 @@ async function loadPeople(){
   }
   return card;
  });
+ if(!canManage){
+  peopleList.prepend(element("p","item-meta","Read-only view. A workspace admin is required to manage member access."));
+ }
 }
 async function loadSecurity(){
  const [sessionsResult,eventsResult]=await Promise.all([api("/auth/sessions"),api("/auth/events?limit=30")]);
