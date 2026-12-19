@@ -396,9 +396,12 @@ def test_session_inventory_revalidates_current_session_after_lock_wait(tmp_path,
         blocker.close()
 
 
+
 def test_login_cannot_issue_session_with_password_rotated_after_verification_wait(tmp_path, monkeypatch):
     import sqlite3
     import threading
+
+    from argon2 import PasswordHasher
 
     database = tmp_path / "login-password-rotation-race.sqlite3"
     auth = AuthStore(database)
@@ -423,36 +426,26 @@ def test_login_cannot_issue_session_with_password_rotated_after_verification_wai
         blocker.execute("BEGIN IMMEDIATE")
 
         def login_with_old_password():
-            try:
-                outcome.append(auth.authenticate_owner_and_create_session(CURRENT_PASSWORD))
-            except Exception as exc:  # surfaced in the test thread
-                outcome.append(exc)
+            outcome.append(auth.authenticate_owner_and_create_session(CURRENT_PASSWORD))
 
         worker = threading.Thread(target=login_with_old_password)
         worker.start()
         assert worker_started.wait(5)
-        blocker.execute(
-            "UPDATE principal_credentials SET credential_hash = ?, updated_at = ? "
-            "WHERE principal_id = ? AND credential_type = 'password'",
-            (auth._digest("not-a-real-argon-hash"), "2026-12-19T00:00:00+00:00", OWNER_PRINCIPAL_ID),
-        )
-        # Use the same credential-rotation semantics as the production method:
-        # replace the hash and revoke all sessions before releasing the lock.
-        from argon2 import PasswordHasher
         new_hash = PasswordHasher().hash(NEW_PASSWORD)
         blocker.execute(
             "UPDATE principal_credentials SET credential_hash = ?, updated_at = ? "
             "WHERE principal_id = ? AND credential_type = 'password'",
             (new_hash, "2026-12-19T00:00:01+00:00", OWNER_PRINCIPAL_ID),
         )
-        blocker.execute("UPDATE owner_identity SET password_hash = ? WHERE id = 1", (new_hash,))
+        blocker.execute(
+            "UPDATE owner_identity SET password_hash = ? WHERE id = 1", (new_hash,)
+        )
         blocker.execute("DELETE FROM auth_sessions")
         blocker.commit()
         worker.join(timeout=5)
 
         assert not worker.is_alive()
-        assert len(outcome) == 1
-        assert outcome[0] is None
+        assert outcome == [None]
         with sqlite3.connect(database) as connection:
             assert connection.execute("SELECT COUNT(*) FROM auth_sessions").fetchone()[0] == 0
     finally:
