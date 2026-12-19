@@ -1753,3 +1753,52 @@ def test_execution_worker_identity_rejects_non_string_values_before_database_acc
             )
         else:
             store.claim_outbox_operation(**common)
+
+
+@pytest.mark.parametrize(
+    "idempotency_key",
+    [
+        None, True, 0, 1.5, b"request-1", [], {}, "", "   ",
+        " request-1", "request-1 ", "x" * 201,
+    ],
+)
+def test_outbox_enqueue_rejects_invalid_idempotency_keys_before_database_access(
+    tmp_path, monkeypatch, idempotency_key
+):
+    store = AgentPlanExecutionStore(tmp_path / "execution.sqlite3")
+    monkeypatch.setattr(
+        store, "_connect", lambda: pytest.fail("database must not be accessed")
+    )
+    with pytest.raises(ValueError, match="idempotency key|Idempotency key"):
+        store.enqueue_external_operation(
+            "execution-1", 0, idempotency_key=idempotency_key,
+            payload={"kind": "test"}, lease_token="lease-token",
+            worker_id="worker", workspace_id=WORKSPACE,
+            principal_id=OWNER_PRINCIPAL_ID,
+        )
+
+
+@pytest.mark.parametrize(
+    "payload",
+    [
+        float("nan"),
+        float("inf"),
+        float("-inf"),
+        {"nested": [float("nan")]},
+        {"unsupported": object()},
+        {"unsupported": {1, 2}},
+    ],
+)
+def test_outbox_enqueue_rejects_non_finite_or_non_json_payloads_before_database_access(
+    tmp_path, monkeypatch, payload
+):
+    store = AgentPlanExecutionStore(tmp_path / "execution.sqlite3")
+    monkeypatch.setattr(
+        store, "_connect", lambda: pytest.fail("database must not be accessed")
+    )
+    with pytest.raises(ValueError, match="finite JSON data"):
+        store.enqueue_external_operation(
+            "execution-1", 0, idempotency_key="request-1",
+            payload=payload, lease_token="lease-token", worker_id="worker",
+            workspace_id=WORKSPACE, principal_id=OWNER_PRINCIPAL_ID,
+        )
