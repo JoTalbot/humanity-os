@@ -27,7 +27,8 @@ def _recover_run_in_process(database_path, worker_id, recovery_at, barrier, resu
 
 def _start_run_with_inherited_store(store, results):
     run_id = store.start_run(
-        "researcher", "documents.search", "c" * 64, now=datetime.now(UTC)
+        "researcher", "documents.search", "c" * 64, workspace_id=OWNER_WORKSPACE_ID,
+ now=datetime.now(UTC)
     )
     results.put((store.worker_id, run_id))
 
@@ -179,7 +180,8 @@ def test_agent_events_are_append_only_and_live_runs_survive_second_worker_startu
     started_at = datetime.now(UTC)
     owner = AgentRuntimeStore(database, worker_id="worker-a", lease_duration_seconds=30)
     run_id = owner.start_run(
-        "researcher", "documents.search", "a" * 64, now=started_at
+        "researcher", "documents.search", "a" * 64, workspace_id=OWNER_WORKSPACE_ID,
+ now=started_at
     )
     with sqlite3.connect(database) as connection, pytest.raises(
         sqlite3.IntegrityError, match="append-only"
@@ -217,7 +219,8 @@ def test_worker_identity_is_regenerated_after_process_fork(tmp_path, monkeypatch
 
     monkeypatch.setattr("humanity_os.agent_runtime.os.getpid", lambda: parent_pid + 1)
     run_id = store.start_run(
-        "researcher", "documents.search", "a" * 64, now=datetime.now(UTC)
+        "researcher", "documents.search", "a" * 64, workspace_id=OWNER_WORKSPACE_ID,
+ now=datetime.now(UTC)
     )
 
     run = store.list_runs(workspace_id=OWNER_WORKSPACE_ID)[0]
@@ -236,7 +239,8 @@ def test_expired_run_recovery_is_exactly_once_across_processes(tmp_path):
     )
     started_at = datetime.now(UTC) + timedelta(seconds=60)
     run_id = owner.start_run(
-        "researcher", "documents.search", "a" * 64, now=started_at
+        "researcher", "documents.search", "a" * 64, workspace_id=OWNER_WORKSPACE_ID,
+ now=started_at
     )
     recovery_at = started_at + timedelta(seconds=31)
     barrier = context.Barrier(2)
@@ -292,7 +296,8 @@ def test_agent_run_lease_can_be_renewed_before_expiry(tmp_path):
         tmp_path / "workspace.sqlite3", worker_id="worker-a", lease_duration_seconds=30
     )
     run_id = store.start_run(
-        "researcher", "documents.search", "a" * 64, now=started_at
+        "researcher", "documents.search", "a" * 64, workspace_id=OWNER_WORKSPACE_ID,
+ now=started_at
     )
 
     store.renew_run_lease(run_id, workspace_id=OWNER_WORKSPACE_ID, now=started_at + timedelta(seconds=20))
@@ -311,6 +316,8 @@ def test_expired_run_is_recovered_exactly_once_by_concurrent_workers(tmp_path):
         "researcher",
         "documents.search",
         "a" * 64,
+        workspace_id=OWNER_WORKSPACE_ID,
+
         now=now - timedelta(seconds=60),
     )
 
@@ -440,6 +447,8 @@ def test_imported_running_agent_run_is_recovered_without_a_live_owner_lease(tmp_
         "researcher",
         "documents.search",
         "a" * 64,
+        workspace_id=OWNER_WORKSPACE_ID,
+
         now=datetime.now(UTC),
     )
     export_path = tmp_path / "running-agent.json"
@@ -577,7 +586,10 @@ def test_agent_history_routes_fail_closed_without_workspace_context(tmp_path, pa
 
 def test_agent_events_are_bounded_and_run_completion_is_single_use(tmp_path):
     store = AgentRuntimeStore(tmp_path / "agent-audit.sqlite3")
-    run_id = store.start_run("researcher", "knowledge.search", "a" * 64)
+    run_id = store.start_run(
+        "researcher", "knowledge.search", "a" * 64,
+        workspace_id=OWNER_WORKSPACE_ID,
+    )
     store.finish_run(run_id, result_digest="b" * 64, workspace_id=OWNER_WORKSPACE_ID)
 
     with pytest.raises(ValueError, match="already finished"):
@@ -636,11 +648,15 @@ def test_curator_does_not_create_proposal_after_lease_expiry(tmp_path):
     runtime.store.heartbeat_interval_seconds = 60
     original_start_run = runtime.store.start_run
 
-    def start_expired_run(agent_id, tool_name, input_digest, *, now=None):
+    def start_expired_run(
+        agent_id, tool_name, input_digest, *, workspace_id, principal_id=None, now=None
+    ):
         return original_start_run(
             agent_id,
             tool_name,
             input_digest,
+            workspace_id=workspace_id,
+            principal_id=principal_id,
             now=datetime.now(UTC) - timedelta(seconds=2),
         )
 
@@ -746,6 +762,8 @@ def test_expired_worker_cannot_renew_lease_or_resurrect_run(tmp_path):
         "researcher",
         "documents.search",
         "a" * 64,
+        workspace_id=OWNER_WORKSPACE_ID,
+
         now=started_at,
     )
     expired_at = started_at + timedelta(seconds=31)
@@ -832,6 +850,14 @@ def test_agent_document_tools_always_pass_selected_workspace(tmp_path):
         "search": "workspace:isolated",
         "context": "workspace:isolated",
     }
+
+
+
+def test_start_run_requires_explicit_workspace_scope(tmp_path):
+    store = AgentRuntimeStore(tmp_path / "workspace.sqlite3")
+    with pytest.raises(TypeError):
+        store.start_run("researcher", "documents.search", "a" * 64)
+
 
 
 def test_start_run_rejects_explicit_null_workspace_before_side_effects(tmp_path, monkeypatch):
