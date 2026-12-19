@@ -2,6 +2,8 @@ from humanity_os.app import create_app
 from humanity_os.claim_assessments import ClaimAssessmentStore
 from humanity_os.evidence import EvidenceAssessmentStore
 from humanity_os.models import (
+    DecisionRecord,
+    KnowledgeConflict,
     ClaimAssessment,
     ClaimNode,
     EvidenceAssessment,
@@ -129,3 +131,144 @@ def test_private_source_assessments_and_reasoning_remain_author_only(tmp_path):
         workspace_id=OWNER_WORKSPACE_ID,
         principal_id=OWNER_PRINCIPAL_ID,
     ) == run
+
+
+def test_conflicts_and_decisions_inherit_private_knowledge_visibility(tmp_path):
+    import sqlite3
+
+    import pytest
+
+    database = tmp_path / "private-conflicts-decisions.sqlite3"
+    app = create_app(str(database))
+    store = app.state.knowledge_store
+    other_principal = "principal:another-member"
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO principals(id, kind, display_name, status, created_at)
+               VALUES (?, 'human', 'Another member', 'active', '2026-12-19T00:00:00+00:00')""",
+            (other_principal,),
+        )
+
+    private_a = KnowledgeRecord(
+        kind="observation",
+        title="Private source A",
+        content="Only its author may see derived records.",
+    )
+    private_b = KnowledgeRecord(
+        kind="observation",
+        title="Private source B",
+        content="A second private source.",
+    )
+    store.create(
+        private_a,
+        workspace_id=OWNER_WORKSPACE_ID,
+        actor_id=OWNER_PRINCIPAL_ID,
+    )
+    store.create(
+        private_b,
+        workspace_id=OWNER_WORKSPACE_ID,
+        actor_id=OWNER_PRINCIPAL_ID,
+    )
+
+    conflict = KnowledgeConflict(
+        record_a_id=min(private_a.id, private_b.id),
+        record_b_id=max(private_a.id, private_b.id),
+        reason="These private records appear to conflict.",
+    )
+    store.create_conflict(
+        conflict,
+        workspace_id=OWNER_WORKSPACE_ID,
+        actor_id=OWNER_PRINCIPAL_ID,
+    )
+    decision = DecisionRecord(
+        title="Private-source decision",
+        question="Which private interpretation should be retained?",
+        context="This decision is derived from personal-private knowledge.",
+        alternatives=["A", "B"],
+        selected_option="A",
+        rationale="The source author selected A.",
+        related_knowledge_ids=[private_a.id],
+        actor="owner",
+    )
+    store.create_decision(
+        decision,
+        workspace_id=OWNER_WORKSPACE_ID,
+        actor_id=OWNER_PRINCIPAL_ID,
+    )
+
+    assert store.get_conflict(
+        conflict.id,
+        workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=OWNER_PRINCIPAL_ID,
+    ) == conflict
+    assert store.list_conflicts(
+        workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=OWNER_PRINCIPAL_ID,
+    ) == [conflict]
+    assert store.get_decision(
+        decision.id,
+        workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=OWNER_PRINCIPAL_ID,
+    ) == decision
+    assert store.list_decisions(
+        workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=OWNER_PRINCIPAL_ID,
+    ) == [decision]
+
+    assert store.get_conflict(
+        conflict.id,
+        workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=other_principal,
+    ) is None
+    assert store.list_conflicts(
+        workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=other_principal,
+    ) == []
+    assert store.get_decision(
+        decision.id,
+        workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=other_principal,
+    ) is None
+    assert store.list_decisions(
+        workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=other_principal,
+    ) == []
+    assert store.decide_conflict(
+        conflict.id,
+        "resolved",
+        "A non-author must not decide this private conflict.",
+        workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=other_principal,
+    ) is None
+
+    with pytest.raises(ValueError, match="unavailable to the acting principal"):
+        store.create_conflict(
+            KnowledgeConflict(
+                record_a_id=min(private_a.id, private_b.id),
+                record_b_id=max(private_a.id, private_b.id),
+                reason="A non-author cannot derive a conflict from private sources.",
+            ),
+            workspace_id=OWNER_WORKSPACE_ID,
+            actor_id=other_principal,
+        )
+    with pytest.raises(ValueError, match="unavailable to the acting principal"):
+        store.create_decision(
+            decision.model_copy(update={"id": "decision:foreign-author"}),
+            workspace_id=OWNER_WORKSPACE_ID,
+            actor_id=other_principal,
+        )
+
+    with sqlite3.connect(database) as connection:
+        assert connection.execute(
+            "SELECT COUNT(*) FROM knowledge_conflicts WHERE workspace_id = ?",
+            (OWNER_WORKSPACE_ID,),
+        ).fetchone()[0] == 1
+        assert connection.execute(
+            "SELECT COUNT(*) FROM decisions WHERE workspace_id = ?",
+            (OWNER_WORKSPACE_ID,),
+        ).fetchone()[0] == 1
+    assert store.get_conflict(
+        conflict.id,
+        workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=OWNER_PRINCIPAL_ID,
+    ).status == "pending_review"
