@@ -325,14 +325,14 @@ class AgentRuntimeStore:
 
     @contextmanager
     def owned_lease_transaction(self, run_id: str, *, workspace_id: str):
-        if not isinstance(workspace_id, str) or not workspace_id.strip():
-            raise ValueError("Agent run lease workspace scope is required")
         """Hold SQLite's write lock while committing a side effect for a live lease.
 
         The lease is renewed inside the same transaction before the caller's
         side effect. Recovery and competing workers cannot pass this write lock
         until the side effect commits or rolls back.
         """
+        if not isinstance(workspace_id, str) or not workspace_id.strip():
+            raise ValueError("Agent run lease workspace scope is required")
         renewed_at = self._timestamp()
         timestamp = renewed_at.isoformat()
         lease_expires_at = (
@@ -342,9 +342,9 @@ class AgentRuntimeStore:
             connection.execute("BEGIN IMMEDIATE")
             cursor = connection.execute(
                 """UPDATE agent_runs SET lease_expires_at = ?
-                   WHERE id = ? AND status = 'running' AND worker_id = ?
-                   AND lease_expires_at > ?""",
-                (lease_expires_at, run_id, self.worker_id, timestamp),
+                   WHERE id = ? AND workspace_id = ? AND status = 'running'
+                   AND worker_id = ? AND lease_expires_at > ?""",
+                (lease_expires_at, run_id, workspace_id, self.worker_id, timestamp),
             )
             if cursor.rowcount != 1:
                 raise AgentRunLeaseLost(
