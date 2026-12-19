@@ -461,7 +461,8 @@ def test_agent_runtime_heartbeat_preserves_a_tool_call_longer_than_its_lease(tmp
     with ThreadPoolExecutor(max_workers=1) as executor:
         invocation = executor.submit(
             runtime.invoke, "researcher", "documents.search", {"query": "local"},
-            workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID
+            workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID,
+            authorization_check=lambda: None,
         )
         assert entered.wait(timeout=2)
         time.sleep(0.45)
