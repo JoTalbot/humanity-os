@@ -135,6 +135,13 @@ def test_bearer_authentication_ignores_browser_session_cookie(tmp_path):
     # Bearer authentication must not inherit the browser session's identity or
     # browser-session privileges, even when the cookie is independently valid.
     assert response.status_code == 403
+
+    logout = client.post(
+        "/auth/logout",
+        headers={"Authorization": "Bearer " + bearer_token},
+    )
+    assert logout.status_code == 204
+    # The raw cookie must not be used by a bearer-authenticated logout request.
     assert auth.validate_session(foreign_session) is True
 
 
