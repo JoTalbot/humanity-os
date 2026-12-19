@@ -292,8 +292,7 @@ class AgentRuntimeStore:
         # Preflight before recovery so an invalid actor cannot mutate unrelated runs.
         with self._connect() as connection:
             self._validate_principal_scope(connection, principal_id)
-        recovery_time = self._timestamp(now)
-        self.recover_expired_runs(now=recovery_time, workspace_id=workspace_id)
+        self.recover_expired_runs(now=now, workspace_id=workspace_id)
         run_id = str(uuid4())
         with self._connect() as connection:
             # Acquire the write lock before sampling lease time. A lock wait must
