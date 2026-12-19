@@ -111,10 +111,15 @@ class AgentPlanExecutionStore:
                     payload_json TEXT NOT NULL,
                     payload_digest TEXT NOT NULL,
                     status TEXT NOT NULL CHECK(status IN (
-                        'pending', 'delivered', 'failed', 'unknown'
+                        'pending', 'claimed', 'delivered', 'failed', 'unknown'
                     )),
                     created_at TEXT NOT NULL,
                     updated_at TEXT NOT NULL,
+                    attempt_count INTEGER NOT NULL DEFAULT 0,
+                    claim_token TEXT,
+                    claim_worker_id TEXT,
+                    claim_expires_at TEXT,
+                    last_error TEXT,
                     UNIQUE(workspace_id, idempotency_key),
                     FOREIGN KEY(execution_id, step_index)
                         REFERENCES agent_plan_execution_steps(execution_id, step_index)
@@ -663,3 +668,123 @@ class AgentPlanExecutionStore:
         if row is None:
             raise LookupError("Outbox operation was not found")
         return {**dict(row), "payload": json.loads(row["payload_json"])}
+
+
+    def claim_outbox_operation(
+        self, *, worker_id: str, workspace_id: str, principal_id: str | None,
+        lease_duration_seconds: float = 30, now: datetime | None = None,
+    ) -> dict | None:
+        """Claim one pending intent; never reclaim an expired ambiguous attempt."""
+        self._scope(workspace_id, principal_id)
+        if not isinstance(worker_id, str) or not worker_id.strip():
+            raise ValueError("Outbox worker identity is required")
+        if (
+            isinstance(lease_duration_seconds, bool)
+            or not isinstance(lease_duration_seconds, (int, float))
+            or not math.isfinite(lease_duration_seconds)
+            or not 0 < lease_duration_seconds <= 3600
+        ):
+            raise ValueError("Outbox lease duration must be finite and in (0, 3600]")
+        current = self._now(now)
+        timestamp = current.isoformat()
+        expires = (current + timedelta(seconds=lease_duration_seconds)).isoformat()
+        with self._connect() as connection:
+            connection.execute("BEGIN IMMEDIATE")
+            expired = connection.execute(
+                """SELECT id, execution_id FROM agent_plan_execution_outbox
+                   WHERE workspace_id = ? AND status = 'claimed'
+                   AND claim_expires_at <= ?""",
+                (workspace_id, timestamp),
+            ).fetchall()
+            for item in expired:
+                connection.execute(
+                    """UPDATE agent_plan_execution_outbox
+                       SET status = 'unknown', claim_token = NULL,
+                           claim_worker_id = NULL, claim_expires_at = NULL,
+                           updated_at = ?, last_error = ?
+                       WHERE id = ? AND status = 'claimed'""",
+                    (timestamp, "Claim expired; external outcome is ambiguous", item["id"]),
+                )
+                self._event(
+                    connection, item["execution_id"], workspace_id,
+                    "outbox_delivery_unknown", principal_id, timestamp,
+                    json.dumps({"operation_id": item["id"], "reason": "claim_expired"}),
+                )
+            row = connection.execute(
+                """SELECT * FROM agent_plan_execution_outbox
+                   WHERE workspace_id = ? AND status = 'pending'
+                   ORDER BY created_at, id LIMIT 1""",
+                (workspace_id,),
+            ).fetchone()
+            if row is None:
+                return None
+            token = str(uuid4())
+            connection.execute(
+                """UPDATE agent_plan_execution_outbox
+                   SET status = 'claimed', attempt_count = attempt_count + 1,
+                       claim_token = ?, claim_worker_id = ?, claim_expires_at = ?,
+                       updated_at = ?
+                   WHERE id = ? AND status = 'pending'""",
+                (token, worker_id, expires, timestamp, row["id"]),
+            )
+            self._event(
+                connection, row["execution_id"], workspace_id,
+                "outbox_delivery_claimed", principal_id, timestamp,
+                json.dumps({
+                    "operation_id": row["id"], "worker_id": worker_id,
+                    "attempt": row["attempt_count"] + 1,
+                }, sort_keys=True, separators=(",", ":")),
+            )
+            claimed = connection.execute(
+                "SELECT * FROM agent_plan_execution_outbox WHERE id = ?",
+                (row["id"],),
+            ).fetchone()
+        return {
+            **dict(claimed), "payload": json.loads(claimed["payload_json"])
+        }
+
+    def record_outbox_outcome(
+        self, operation_id: str, *, claim_token: str, worker_id: str,
+        outcome: str, workspace_id: str, principal_id: str | None,
+        error: str | None = None, now: datetime | None = None,
+    ) -> dict:
+        """Record an explicit adapter result; ambiguous outcomes are terminal."""
+        self._scope(workspace_id, principal_id)
+        if outcome not in {"delivered", "failed", "unknown"}:
+            raise ValueError("Outbox outcome must be delivered, failed, or unknown")
+        if error is not None and (not isinstance(error, str) or len(error) > 2000):
+            raise ValueError("Outbox error must be text of at most 2000 characters")
+        timestamp = self._now(now).isoformat()
+        with self._connect() as connection:
+            connection.execute("BEGIN IMMEDIATE")
+            row = connection.execute(
+                """SELECT * FROM agent_plan_execution_outbox
+                   WHERE id = ? AND workspace_id = ? AND status = 'claimed'
+                   AND claim_token = ? AND claim_worker_id = ?
+                   AND claim_expires_at > ?""",
+                (operation_id, workspace_id, claim_token, worker_id, timestamp),
+            ).fetchone()
+            if row is None:
+                raise AgentPlanExecutionLeaseLost(
+                    "Outbox claim is missing, expired, or owned by another worker"
+                )
+            connection.execute(
+                """UPDATE agent_plan_execution_outbox
+                   SET status = ?, claim_token = NULL, claim_worker_id = NULL,
+                       claim_expires_at = NULL, updated_at = ?, last_error = ?
+                   WHERE id = ? AND status = 'claimed'""",
+                (outcome, timestamp, error, operation_id),
+            )
+            self._event(
+                connection, row["execution_id"], workspace_id,
+                f"outbox_delivery_{outcome}", principal_id, timestamp,
+                json.dumps({
+                    "operation_id": operation_id, "worker_id": worker_id,
+                    "attempt": row["attempt_count"], "error": error,
+                }, sort_keys=True, separators=(",", ":")),
+            )
+            updated = connection.execute(
+                "SELECT * FROM agent_plan_execution_outbox WHERE id = ?",
+                (operation_id,),
+            ).fetchone()
+        return {**dict(updated), "payload": json.loads(updated["payload_json"])}
