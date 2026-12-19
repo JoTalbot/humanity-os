@@ -406,3 +406,112 @@ def test_execution_materialization_rolls_back_when_audit_append_fails(tmp_path):
             "SELECT COUNT(*) FROM agent_plan_execution_events"
         ).fetchone()[0]
     assert (execution_count, step_count, event_count) == (0, 0, 0)
+
+
+def test_owned_step_effect_transaction_commits_effect_and_audit_together(tmp_path):
+    database = tmp_path / "execution.sqlite3"
+    plan = _approved_plan(database)
+    executions = AgentPlanExecutionStore(database)
+    now = datetime.now(UTC)
+    execution = executions.create_execution(
+        plan["id"], workspace_id=WORKSPACE, principal_id=OWNER_PRINCIPAL_ID, now=now
+    )
+    token = executions.claim_step(
+        execution["id"], 0, worker_id="worker-a", workspace_id=WORKSPACE,
+        principal_id=OWNER_PRINCIPAL_ID, now=now,
+    )
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            "CREATE TABLE local_step_effects (execution_id TEXT NOT NULL, value TEXT NOT NULL)"
+        )
+
+    with executions.owned_step_effect_transaction(
+        execution["id"], 0, lease_token=token, worker_id="worker-a",
+        workspace_id=WORKSPACE, principal_id=OWNER_PRINCIPAL_ID,
+    ) as connection:
+        connection.execute(
+            "INSERT INTO local_step_effects VALUES (?, ?)",
+            (execution["id"], "committed"),
+        )
+
+    result = executions.get_execution(
+        execution["id"], workspace_id=WORKSPACE, principal_id=OWNER_PRINCIPAL_ID
+    )
+    with sqlite3.connect(database) as connection:
+        effect = connection.execute(
+            "SELECT value FROM local_step_effects WHERE execution_id = ?",
+            (execution["id"],),
+        ).fetchone()
+    assert effect == ("committed",)
+    assert result["events"][-1]["event_type"] == "step_effect_committed"
+
+
+def test_owned_step_effect_transaction_rolls_back_if_lease_expires_mid_transaction(
+    tmp_path, monkeypatch,
+):
+    database = tmp_path / "execution.sqlite3"
+    plan = _approved_plan(database)
+    executions = AgentPlanExecutionStore(database, lease_duration_seconds=1)
+    now = datetime.now(UTC)
+    execution = executions.create_execution(
+        plan["id"], workspace_id=WORKSPACE, principal_id=OWNER_PRINCIPAL_ID, now=now
+    )
+    token = executions.claim_step(
+        execution["id"], 0, worker_id="worker-a", workspace_id=WORKSPACE,
+        principal_id=OWNER_PRINCIPAL_ID, now=now,
+    )
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            "CREATE TABLE local_step_effects (execution_id TEXT NOT NULL, value TEXT NOT NULL)"
+        )
+    monkeypatch.setattr(executions, "_now", lambda value=None: value or now + timedelta(seconds=2))
+
+    with pytest.raises(AgentPlanExecutionLeaseLost, match="expired"):
+        with executions.owned_step_effect_transaction(
+            execution["id"], 0, lease_token=token, worker_id="worker-a",
+            workspace_id=WORKSPACE, principal_id=OWNER_PRINCIPAL_ID, now=now,
+        ) as connection:
+            connection.execute(
+                "INSERT INTO local_step_effects VALUES (?, ?)",
+                (execution["id"], "must-rollback"),
+            )
+
+    result = executions.get_execution(
+        execution["id"], workspace_id=WORKSPACE, principal_id=OWNER_PRINCIPAL_ID
+    )
+    with sqlite3.connect(database) as connection:
+        count = connection.execute(
+            "SELECT COUNT(*) FROM local_step_effects WHERE execution_id = ?",
+            (execution["id"],),
+        ).fetchone()[0]
+    assert count == 0
+    assert result["events"][-1]["event_type"] == "step_leased"
+
+
+def test_owned_step_effect_transaction_rejects_wrong_worker_and_expired_lease(tmp_path):
+    database = tmp_path / "execution.sqlite3"
+    plan = _approved_plan(database)
+    executions = AgentPlanExecutionStore(database, lease_duration_seconds=1)
+    now = datetime.now(UTC)
+    execution = executions.create_execution(
+        plan["id"], workspace_id=WORKSPACE, principal_id=OWNER_PRINCIPAL_ID, now=now
+    )
+    token = executions.claim_step(
+        execution["id"], 0, worker_id="worker-a", workspace_id=WORKSPACE,
+        principal_id=OWNER_PRINCIPAL_ID, now=now,
+    )
+
+    with pytest.raises(AgentPlanExecutionLeaseLost):
+        with executions.owned_step_effect_transaction(
+            execution["id"], 0, lease_token=token, worker_id="worker-b",
+            workspace_id=WORKSPACE, principal_id=OWNER_PRINCIPAL_ID, now=now,
+        ):
+            pytest.fail("A non-owner worker must not enter the effect transaction")
+
+    with pytest.raises(AgentPlanExecutionLeaseLost):
+        with executions.owned_step_effect_transaction(
+            execution["id"], 0, lease_token=token, worker_id="worker-a",
+            workspace_id=WORKSPACE, principal_id=OWNER_PRINCIPAL_ID,
+            now=now + timedelta(seconds=2),
+        ):
+            pytest.fail("An expired lease must not enter the effect transaction")
