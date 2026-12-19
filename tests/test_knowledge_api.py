@@ -6,6 +6,7 @@ from fastapi.testclient import TestClient as _TestClient
 
 from humanity_os.app import create_app as _create_app
 from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID
+from humanity_os.models import KnowledgeRecord
 from humanity_os.store import KnowledgeStore
 
 
@@ -766,3 +767,56 @@ def test_knowledge_revision_history_is_readable_after_update(tmp_path):
     assert history.status_code == 200
     assert [entry["revision"] for entry in history.json()] == [2, 1]
     assert history.json()[1]["snapshot"]["content"] == "Original text"
+
+
+def test_knowledge_cursor_is_bound_to_workspace_principal_and_query(tmp_path):
+    app = create_app(str(tmp_path / "knowledge-cursor-scope.sqlite3"))
+    store = app.state.knowledge_store
+    for title in ("Cursor first", "Cursor second"):
+        store.create(
+            KnowledgeRecord(
+                kind="observation",
+                title=title,
+                content="cursor scope fixture",
+                visibility="shared",
+            ),
+            workspace_id=OWNER_WORKSPACE_ID,
+            actor_id=OWNER_PRINCIPAL_ID,
+        )
+
+    page = store.list(
+        limit=1,
+        workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=OWNER_PRINCIPAL_ID,
+        query="cursor",
+    )
+    assert len(page) == 1
+    cursor = store.encode_cursor(
+        page[0],
+        workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=OWNER_PRINCIPAL_ID,
+        query="cursor",
+    )
+    second_page = store.list(
+        limit=1,
+        cursor=cursor,
+        workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=OWNER_PRINCIPAL_ID,
+        query="cursor",
+    )
+    assert len(second_page) == 1
+    assert second_page[0].id != page[0].id
+
+    for workspace_id, principal_id, query in (
+        ("workspace:cursor-foreign", OWNER_PRINCIPAL_ID, "cursor"),
+        (OWNER_WORKSPACE_ID, "principal:cursor-foreign", "cursor"),
+        (OWNER_WORKSPACE_ID, OWNER_PRINCIPAL_ID, "different-query"),
+    ):
+        with pytest.raises(ValueError, match="Invalid pagination cursor or scope"):
+            store.list(
+                limit=1,
+                cursor=cursor,
+                workspace_id=workspace_id,
+                principal_id=principal_id,
+                query=query,
+            )
