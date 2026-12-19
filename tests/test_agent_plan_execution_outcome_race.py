@@ -1,7 +1,8 @@
 """Concurrency regression for duplicate Agent Runtime Outbox outcomes."""
 
-from datetime import UTC, datetime, timedelta
+import sqlite3
 from concurrent.futures import ThreadPoolExecutor
+from datetime import UTC, datetime, timedelta
 from threading import Barrier
 
 from humanity_os.agent_plan_execution import (
@@ -111,3 +112,5 @@ def test_concurrent_duplicate_outbox_outcomes_commit_once(tmp_path):
         worker_id="dispatcher-after-outcome", workspace_id=WORKSPACE,
         principal_id=OWNER_PRINCIPAL_ID, now=action_time + timedelta(seconds=1),
     ) is None
+    with sqlite3.connect(database) as connection:
+        assert connection.execute("PRAGMA integrity_check").fetchone() == ("ok",)
