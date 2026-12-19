@@ -1124,3 +1124,41 @@ def test_start_run_requires_explicit_principal_and_rejects_blank_principal_befor
                 workspace_id=OWNER_WORKSPACE_ID,
                 principal_id=invalid_principal,
             )
+
+
+def test_agent_run_authorship_preserves_explicit_human_and_system_actors(tmp_path):
+    database = tmp_path / "agent-principal-authorship.sqlite3"
+    app = create_app(str(database), api_token="owner-test-token-" + ("x" * 40))
+    store = app.state.agent_runtime.store
+
+    human_run_id = store.start_run(
+        "researcher",
+        "documents.search",
+        "a" * 64,
+        workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=OWNER_PRINCIPAL_ID,
+    )
+    system_run_id = store.start_run(
+        "researcher",
+        "documents.search",
+        "b" * 64,
+        workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=None,
+    )
+
+    with sqlite3.connect(database) as connection:
+        authorship = {
+            resource_id: (actor_kind, actor_id)
+            for resource_id, actor_kind, actor_id in connection.execute(
+                """SELECT resource_id, actor_kind, actor_id
+                   FROM resource_authorship
+                   WHERE resource_type = 'agent_runs'
+                     AND resource_id IN (?, ?)""",
+                (human_run_id, system_run_id),
+            )
+        }
+
+    assert authorship == {
+        human_run_id: ("human", OWNER_PRINCIPAL_ID),
+        system_run_id: ("system", None),
+    }
