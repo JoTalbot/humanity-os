@@ -169,6 +169,7 @@ def test_session_listing_and_revocation_are_principal_scoped(tmp_path):
     )
     assert revoked_event["subject"] == second_principal
 
+
 def test_session_creation_expiry_cleanup_is_principal_scoped(tmp_path):
     import sqlite3
     from datetime import UTC, datetime, timedelta
