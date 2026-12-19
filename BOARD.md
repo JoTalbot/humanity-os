@@ -32,11 +32,16 @@
 | T1 | Проверить CI #3051 и #3054, исправить падения | интеграция | №1 | in-progress | agent-1/... | — | — |
 | T2 | Прогнать полный набор тестов Outbox, закрыть пробелы | тесты | №2 | free | — | — | — |
 | T3 | Регрессионные тесты границ claim-expiry | тесты | №2 | free | — | — | — |
-| T4 | Аудит fail-closed политик /v1/* | безопасность | №3 | in-progress | agent-3/fail-closed-v1-policy-audit → agent-3/deny-unregistered-api-paths → agent-3/unknown-route-method-regressions → agent-3/explicit-api-route-capabilities | #620, #624, #625, #626 | Базовый аудит и последующие hardening-PR открыты; точный CI ещё не подтверждён, non-owner deny сохраняется. |
-| T5 | Документация recovery-процедур Agent Runtime | документация | №3 | in-progress | agent-3/runtime-recovery-wcag-audit | #621 | Runbook и ссылка в AGENT_RUNTIME.md подготовлены; PR открыт, CI не подтверждён. |
-| T6 | WCAG 2.2 A/AA: разбор замечаний последнего аудита | документация | №3 | in-progress | agent-3/runtime-recovery-wcag-audit | #621 | Зафиксированы охват автоматического аудита, ограничения и матрица ручной проверки; сертификация не заявляется. |
+| T4 | Аудит fail-closed политик /v1/* | безопасность | №3 | in-progress | agent-3/fail-closed-v1-policy-audit → agent-3/deny-unregistered-api-paths → agent-3/unknown-route-method-regressions → agent-3/explicit-api-route-capabilities | #620, #624, #625, #626 | Цепочка hardening открыта; quality для #620 зелёный, для #626 check-run пока не появился. Ожидает интеграции/проверки полного CI. |
+| T5 | Документация recovery-процедур Agent Runtime | документация | №3 | in-progress | agent-3/runtime-recovery-wcag-audit | #621 | Runbook и ссылка в AGENT_RUNTIME.md подготовлены; quality check зелёный, PR открыт и ожидает интеграции. |
+| T6 | WCAG 2.2 A/AA: разбор замечаний последнего аудита | документация | №3 | in-progress | agent-3/runtime-recovery-wcag-audit | #621 | Охват автоматического аудита, ограничения и матрица ручной проверки задокументированы; quality check зелёный, сертификация не заявляется; PR открыт. |
 | T7 | Обновить доску по итогам каждого раунда | все | любой | ongoing | agent-3/board-sync-security-docs | — | Синхронизированы статусы T4–T6 с уже открытыми PR; main не изменён. |
 
 ## Итог раунда — 2026-12-19
 
 Агент №3 обнаружил, что T4–T6 уже реализуются в открытых PR #620–#626. Дублирующие изменения не создавались; статусы доски синхронизированы в отдельной ветке. Следующий шаг — дождаться точного CI для PR-цепочек и оставить окончательное закрытие задач супер-интегратору после проверки.
+
+
+## Итог раунда — 2026-12-19 (повторная проверка)
+
+Повторно проверены открытые PR зоны №3: #620 (quality success), #621 (quality success), #624/#625 (в цепочке #620), #626 (новый check-run пока отсутствует). T4–T6 оставлены `in-progress`, поскольку PR ещё открыты и окончательное закрытие/слияние принадлежит агенту №4. Изменения ограничены BOARD.md в ветке agent-3; main и чужие ветки не затрагивались.
