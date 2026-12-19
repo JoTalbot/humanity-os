@@ -1164,7 +1164,6 @@ def test_agent_run_authorship_preserves_explicit_human_and_system_actors(tmp_pat
     }
 
 
-
 def test_agent_start_event_authorship_matches_explicit_run_initiator(tmp_path):
     database = tmp_path / "agent-event-principal-authorship.sqlite3"
     app = create_app(str(database), api_token="owner-test-token-" + ("x" * 40))
