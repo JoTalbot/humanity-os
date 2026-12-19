@@ -256,7 +256,7 @@ class AgentRuntimeStore:
         workspace_id: str | None = OWNER_WORKSPACE_ID,
         principal_id: str | None = OWNER_PRINCIPAL_ID,
     ) -> str:
-        if workspace_id is None:
+        if not isinstance(workspace_id, str) or not workspace_id.strip():
             raise ValueError("Agent run workspace scope is required")
         started = self._timestamp(now)
         self.recover_expired_runs(now=started)
