@@ -86,16 +86,22 @@ class AuthStore:
     def _digest(value: str) -> str:
         return hashlib.sha256(value.encode("utf-8")).hexdigest()
 
-    def record_audit_event(self, event_type: str, subject: str | None = None) -> None:
+    @staticmethod
+    def _insert_audit_event(
+        connection: sqlite3.Connection, event_type: str, subject: str | None = None
+    ) -> None:
         if not event_type or len(event_type) > 64:
             raise ValueError("Audit event type must contain 1 to 64 characters")
         if subject is not None and len(subject) > 128:
             raise ValueError("Audit subject must not exceed 128 characters")
+        connection.execute(
+            "INSERT INTO auth_audit_events(occurred_at, event_type, subject) VALUES (?, ?, ?)",
+            (datetime.now(UTC).isoformat(), event_type, subject),
+        )
+
+    def record_audit_event(self, event_type: str, subject: str | None = None) -> None:
         with self._connect() as connection:
-            connection.execute(
-                "INSERT INTO auth_audit_events(occurred_at, event_type, subject) VALUES (?, ?, ?)",
-                (datetime.now(UTC).isoformat(), event_type, subject),
-            )
+            self._insert_audit_event(connection, event_type, subject)
 
     def list_audit_events(
         self, limit: int = 50, before_id: int | None = None,
@@ -158,7 +164,7 @@ class AuthStore:
                 (OWNER_PRINCIPAL_ID, password_hash, now, now),
             )
             connection.execute("DELETE FROM auth_sessions")
-        self.record_audit_event("owner_password_changed")
+            self._insert_audit_event(connection, "owner_password_changed")
 
     def verify_owner_password(self, password: str) -> bool:
         with self._connect() as connection:
@@ -270,7 +276,7 @@ class AuthStore:
                    WHERE principal_id = ? AND expires_at <= ?""",
                 (principal_id, now.isoformat()),
             )
-        self.record_audit_event("session_created", principal_id)
+            self._insert_audit_event(connection, "session_created", principal_id)
         return token, csrf
 
     def resolve_session_principal(self, token: str) -> str | None:
@@ -358,8 +364,8 @@ class AuthStore:
                 (current_digest, principal_id),
             )
             revoked = cursor.rowcount
-        if revoked:
-            self.record_audit_event("other_sessions_revoked", principal_id)
+            if revoked:
+                self._insert_audit_event(connection, "other_sessions_revoked", principal_id)
         return revoked
 
     def change_owner_password(self, current_password: str, new_password: str) -> None:
@@ -406,7 +412,7 @@ class AuthStore:
                 (OWNER_PRINCIPAL_ID, new_hash, now, now),
             )
             connection.execute("DELETE FROM auth_sessions")
-        self.record_audit_event("owner_password_changed")
+            self._insert_audit_event(connection, "owner_password_changed")
 
     def revoke_session(self, token: str) -> None:
         """Revoke the exact opaque token and attribute the audit event to its stored principal."""
@@ -419,7 +425,8 @@ class AuthStore:
             cursor = connection.execute(
                 "DELETE FROM auth_sessions WHERE token_hash = ?", (digest,)
             )
-        if cursor.rowcount:
-            self.record_audit_event(
-                "session_revoked", row["principal_id"] if row is not None else None
-            )
+            if cursor.rowcount:
+                self._insert_audit_event(
+                    connection, "session_revoked",
+                    row["principal_id"] if row is not None else None,
+                )

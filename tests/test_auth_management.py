@@ -239,3 +239,100 @@ def test_session_listing_expiry_cleanup_is_principal_scoped(tmp_path):
     assert auth._digest(owner_expired) not in remaining
     assert auth._digest(second_expired) in remaining
 
+
+
+
+def test_session_creation_rolls_back_when_audit_insert_fails(tmp_path):
+    import sqlite3
+
+    database = tmp_path / "session-create-audit-atomic.sqlite3"
+    auth = AuthStore(database)
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """CREATE TRIGGER reject_session_created_audit
+               BEFORE INSERT ON auth_audit_events
+               WHEN NEW.event_type = 'session_created'
+               BEGIN SELECT RAISE(ABORT, 'audit unavailable'); END"""
+        )
+
+    with pytest.raises(sqlite3.IntegrityError, match="audit unavailable"):
+        auth.create_session(OWNER_PRINCIPAL_ID)
+
+    with sqlite3.connect(database) as connection:
+        assert connection.execute("SELECT COUNT(*) FROM auth_sessions").fetchone()[0] == 0
+        assert connection.execute(
+            "SELECT COUNT(*) FROM auth_audit_events WHERE event_type = 'session_created'"
+        ).fetchone()[0] == 0
+
+
+def test_session_revocation_rolls_back_when_audit_insert_fails(tmp_path):
+    import sqlite3
+
+    database = tmp_path / "session-revoke-audit-atomic.sqlite3"
+    auth = AuthStore(database)
+    token, _ = auth.create_session(OWNER_PRINCIPAL_ID)
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """CREATE TRIGGER reject_session_revoked_audit
+               BEFORE INSERT ON auth_audit_events
+               WHEN NEW.event_type = 'session_revoked'
+               BEGIN SELECT RAISE(ABORT, 'audit unavailable'); END"""
+        )
+
+    with pytest.raises(sqlite3.IntegrityError, match="audit unavailable"):
+        auth.revoke_session(token)
+
+    assert auth.validate_session(token) is True
+    events = auth.list_audit_events()
+    assert not any(event["event_type"] == "session_revoked" for event in events)
+
+
+def test_bulk_session_revocation_rolls_back_when_audit_insert_fails(tmp_path):
+    import sqlite3
+
+    database = tmp_path / "session-bulk-revoke-audit-atomic.sqlite3"
+    auth = AuthStore(database)
+    current, _ = auth.create_session(OWNER_PRINCIPAL_ID)
+    other, _ = auth.create_session(OWNER_PRINCIPAL_ID)
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """CREATE TRIGGER reject_bulk_revoke_audit
+               BEFORE INSERT ON auth_audit_events
+               WHEN NEW.event_type = 'other_sessions_revoked'
+               BEGIN SELECT RAISE(ABORT, 'audit unavailable'); END"""
+        )
+
+    with pytest.raises(sqlite3.IntegrityError, match="audit unavailable"):
+        auth.revoke_other_sessions(current, principal_id=OWNER_PRINCIPAL_ID)
+
+    assert auth.validate_session(current) is True
+    assert auth.validate_session(other) is True
+    events = auth.list_audit_events()
+    assert not any(event["event_type"] == "other_sessions_revoked" for event in events)
+
+
+def test_password_change_rolls_back_when_audit_insert_fails(tmp_path):
+    import sqlite3
+
+    database = tmp_path / "password-change-audit-atomic.sqlite3"
+    auth = AuthStore(database)
+    auth.set_owner_password(CURRENT_PASSWORD)
+    token, _ = auth.create_session(OWNER_PRINCIPAL_ID)
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """CREATE TRIGGER reject_owner_password_audit
+               BEFORE INSERT ON auth_audit_events
+               WHEN NEW.event_type = 'owner_password_changed'
+               BEGIN SELECT RAISE(ABORT, 'audit unavailable'); END"""
+        )
+
+    with pytest.raises(sqlite3.IntegrityError, match="audit unavailable"):
+        auth.change_owner_password(CURRENT_PASSWORD, NEW_PASSWORD)
+
+    assert auth.verify_owner_password(CURRENT_PASSWORD) is True
+    assert auth.verify_owner_password(NEW_PASSWORD) is False
+    assert auth.validate_session(token) is True
+    assert sum(
+        event["event_type"] == "owner_password_changed"
+        for event in auth.list_audit_events()
+    ) == 1  # The setup password write is retained; the failed rotation adds none.
