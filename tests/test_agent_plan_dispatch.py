@@ -111,7 +111,7 @@ def test_prepare_dispatch_rejects_whitespace_only_operation_identity(field, valu
         )
 
 
-@pytest.mark.parametrize("claim_token", [" ", "\\t\\n", "\\v\\f", "\\u00a0"])
+@pytest.mark.parametrize("claim_token", [" ", "\t\n", "\v\f", "\u00a0"])
 def test_prepare_dispatch_rejects_whitespace_only_claim_token(claim_token):
     operation = _claimed_operation()
     operation["claim_token"] = claim_token
