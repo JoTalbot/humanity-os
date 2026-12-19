@@ -701,6 +701,7 @@ def test_curator_does_not_create_proposal_after_lease_expiry(tmp_path):
                 "rationale": "Side-effect fencing regression.",
             },
             workspace_id=OWNER_WORKSPACE_ID,
+            principal_id=OWNER_PRINCIPAL_ID,
         )
 
     assert runtime.memory.list_proposals() == []
@@ -760,6 +761,7 @@ def test_curator_proposal_and_run_completion_roll_back_together_on_lease_loss(tm
                 "rationale": "Verify one-transaction side-effect fencing.",
             },
             workspace_id=OWNER_WORKSPACE_ID,
+            principal_id=OWNER_PRINCIPAL_ID,
         )
 
     assert runtime.memory.list_proposals() == []
