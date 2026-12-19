@@ -2609,7 +2609,13 @@ def test_concurrent_workers_cannot_claim_the_same_execution_step(tmp_path):
     leased = [step for step in history["steps"] if step["step_index"] == 0]
     assert len(leased) == 1
     assert leased[0]["status"] == "leased"
-    assert leased[0]["lease_worker_id"] == winners[0][1]
+    with sqlite3.connect(database) as connection:
+        persisted_worker = connection.execute(
+            """SELECT lease_worker_id FROM agent_plan_execution_steps
+               WHERE execution_id = ? AND step_index = 0""",
+            (execution["id"],),
+        ).fetchone()[0]
+    assert persisted_worker == winners[0][1]
     claim_events = [
         event for event in history["events"]
         if event["event_type"] == "step_leased"
