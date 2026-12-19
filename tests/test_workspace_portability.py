@@ -346,7 +346,7 @@ def test_portable_workspace_import_round_trips_domain_history_and_resets_identit
 
     imported = KnowledgeStore(target_db)
     assert count == 1
-    assert imported.get(created["id"], workspace_id=OWNER_WORKSPACE_ID).content == "Updated"
+    assert imported.get(created["id"], workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID).content == "Updated"
     assert [item.revision for item in imported.list_revisions(created["id"], workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID)] == [2, 1]
     assert imported.list(workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID)[0].title == "Portable v2"
     assert KnowledgeStore.verify_backup(safety_backup) == 1
@@ -838,8 +838,8 @@ def test_knowledge_read_methods_require_explicit_workspace_scope(tmp_path):
     store.create(owner_record, workspace_id=OWNER_WORKSPACE_ID, actor_id=OWNER_PRINCIPAL_ID)
     store.create(other_record, workspace_id="workspace:other", actor_id=OWNER_PRINCIPAL_ID)
 
-    assert store.get(owner_record.id, workspace_id=OWNER_WORKSPACE_ID) is not None
-    assert store.get(other_record.id, workspace_id=OWNER_WORKSPACE_ID) is None
+    assert store.get(owner_record.id, workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID) is not None
+    assert store.get(other_record.id, workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID) is None
     assert [record.id for record in store.list(workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID)] == [owner_record.id]
 
 def test_knowledge_export_fails_closed_without_authorship_registry(tmp_path):
