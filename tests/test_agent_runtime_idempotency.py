@@ -31,8 +31,13 @@ def test_idempotent_memory_proposal_retry_rechecks_current_authorization(tmp_pat
     assert first["result"]["status"] == "pending_review"
     assert len(app.state.memory_store.list_proposals()) == 1
 
-    def deny_revoked_access():
-        raise PermissionError("Agent invocation capability was revoked")
+    authorization_checks = 0
+
+    def revoke_after_preflight():
+        nonlocal authorization_checks
+        authorization_checks += 1
+        if authorization_checks == 2:
+            raise PermissionError("Agent invocation capability was revoked")
 
     with pytest.raises(PermissionError, match="capability was revoked"):
         runtime.invoke(
@@ -41,9 +46,11 @@ def test_idempotent_memory_proposal_retry_rechecks_current_authorization(tmp_pat
             arguments,
             workspace_id=OWNER_WORKSPACE_ID,
             principal_id=OWNER_PRINCIPAL_ID,
-            authorization_check=deny_revoked_access,
+            authorization_check=revoke_after_preflight,
             idempotency_key="authorization-replay-key",
         )
+
+    assert authorization_checks == 2
 
     assert len(app.state.memory_store.list_proposals()) == 1
     runs = runtime.store.list_runs(workspace_id=OWNER_WORKSPACE_ID)
