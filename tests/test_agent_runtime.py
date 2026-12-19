@@ -800,3 +800,30 @@ def test_agent_runtime_invoke_requires_explicit_workspace_before_starting_run(tm
         runtime.invoke("researcher", "documents.search", {"query": "local"})
 
     assert runtime.store.list_runs(workspace_id=OWNER_WORKSPACE_ID) == []
+
+
+
+def test_agent_runtime_store_requires_explicit_workspace_for_scoped_operations(tmp_path):
+    store = AgentRuntimeStore(tmp_path / "explicit-scope.sqlite3")
+    run_id = store.start_run(
+        "researcher",
+        "documents.search",
+        "a" * 64,
+        workspace_id=OWNER_WORKSPACE_ID,
+    )
+
+    with pytest.raises(TypeError, match="workspace_id"):
+        store.start_run("researcher", "documents.search", "b" * 64)
+    with pytest.raises(TypeError, match="workspace_id"):
+        store.renew_run_lease(run_id)
+    with pytest.raises(TypeError, match="workspace_id"):
+        store.finish_run(run_id)
+    with pytest.raises(TypeError, match="workspace_id"):
+        store.recover_expired_runs()
+    with pytest.raises(TypeError, match="workspace_id"):
+        store.list_runs()
+    with pytest.raises(TypeError, match="workspace_id"):
+        store.list_events(run_id)
+    with pytest.raises(TypeError, match="workspace_id"):
+        with store.owned_lease_transaction(run_id):
+            pass
