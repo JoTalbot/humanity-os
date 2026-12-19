@@ -225,3 +225,12 @@ This section is the live status for the current branch; earlier sections are his
 - Approval does not execute steps. Plan execution, autonomous scheduling, resume/retry, and side-effect orchestration remain intentionally absent in this increment. Existing explicit one-tool invocation is unchanged.
 - Exact-head CI is required before this candidate is considered validated. It remains Draft and is stacked on PR #549; no merge, release, or deployment is performed.
 - `main` remains unchanged, collaborators remain disabled, non-owner `/v1/*` remains fail-closed, and Issue #42 remains open for owner review.
+
+
+## 2026-12-19 — Agent Runtime plan execution control foundation (PR #551 candidate)
+
+- PR #550 exact-head CI run #2939 passed all 13 quality steps on `4bd00575d325f77b7a22719e85e0bec2dadb3420`, including pytest, dependency audit, wheel/sdist build and verification, clean-wheel smoke test, and WCAG 2.2 A/AA browser audit.
+- The next stacked candidate adds internal SQLite control state for approved plans: ordered per-step records, worker-bound lease tokens, lease expiry recovery that fails closed without automatic retry, explicit owner confirmation checkpoints, cancellation that revokes unfinished step leases, and append-only audit events.
+- This is not an executor: no tools are invoked, no background worker or scheduler is started, and no HTTP execution endpoints are exposed. A future executor must cooperatively enforce cancellation and lease ownership around side effects and receive separate API/security/crash-recovery coverage.
+- Exact-head CI is required. The candidate remains Draft and is stacked on PR #550; no merge, release, or deployment is performed.
+- `main` remains unchanged, collaborators remain disabled, non-owner `/v1/*` remains fail-closed, and Issue #42 remains open for owner review.

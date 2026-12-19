@@ -1,0 +1,495 @@
+"""Lease-fenced control state for approved Agent Runtime plans.
+
+This module deliberately does not invoke tools. It provides durable step
+coordination primitives for a future executor to integrate safely.
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+import math
+import sqlite3
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
+from uuid import uuid4
+
+from humanity_os.agent_runtime import AGENT_PROFILES, TOOL_CATALOG
+from humanity_os.schema import OWNER_PRINCIPAL_ID
+
+
+class AgentPlanExecutionLeaseLost(RuntimeError):
+    """Raised when a step lease is missing, expired, or no longer owned."""
+
+
+class AgentPlanExecutionStore:
+    """Persist sequential step control, human checkpoints, and cancellation."""
+
+    def __init__(
+        self, database_path: str | Path, *, lease_duration_seconds: float = 60
+    ) -> None:
+        if isinstance(lease_duration_seconds, bool):
+            raise TypeError("Execution lease duration must be finite and positive")
+        try:
+            duration = float(lease_duration_seconds)
+        except (TypeError, ValueError, OverflowError) as exc:
+            raise ValueError("Execution lease duration must be finite and positive") from exc
+        if not math.isfinite(duration) or not 0 < duration <= 3600:
+            raise ValueError("Execution lease duration must be finite and in (0, 3600]")
+        self.database_path = str(database_path)
+        self.lease_duration_seconds = duration
+        with self._connect() as connection:
+            connection.execute(
+                """CREATE TABLE IF NOT EXISTS agent_plan_executions (
+                    id TEXT PRIMARY KEY,
+                    plan_id TEXT NOT NULL REFERENCES agent_plans(id),
+                    workspace_id TEXT NOT NULL,
+                    status TEXT NOT NULL CHECK(status IN (
+                        'ready', 'running', 'awaiting_confirmation',
+                        'completed', 'failed', 'cancelled'
+                    )),
+                    created_at TEXT NOT NULL,
+                    updated_at TEXT NOT NULL
+                )"""
+            )
+            connection.execute(
+                """CREATE TABLE IF NOT EXISTS agent_plan_execution_steps (
+                    execution_id TEXT NOT NULL REFERENCES agent_plan_executions(id),
+                    step_index INTEGER NOT NULL,
+                    tool_name TEXT NOT NULL,
+                    requires_confirmation INTEGER NOT NULL CHECK(
+                        requires_confirmation IN (0, 1)
+                    ),
+                    status TEXT NOT NULL CHECK(status IN (
+                        'pending', 'awaiting_confirmation', 'leased',
+                        'completed', 'failed', 'cancelled'
+                    )),
+                    lease_token TEXT,
+                    lease_worker_id TEXT,
+                    lease_expires_at TEXT,
+                    PRIMARY KEY(execution_id, step_index)
+                )"""
+            )
+            step_columns = {
+                row["name"]
+                for row in connection.execute(
+                    "PRAGMA table_info(agent_plan_execution_steps)"
+                )
+            }
+            if "lease_worker_id" not in step_columns:
+                connection.execute(
+                    "ALTER TABLE agent_plan_execution_steps ADD COLUMN lease_worker_id TEXT"
+                )
+            connection.execute(
+                """CREATE TABLE IF NOT EXISTS agent_plan_execution_events (
+                    id TEXT PRIMARY KEY,
+                    execution_id TEXT NOT NULL REFERENCES agent_plan_executions(id),
+                    workspace_id TEXT NOT NULL,
+                    event_type TEXT NOT NULL,
+                    actor_id TEXT NOT NULL,
+                    occurred_at TEXT NOT NULL,
+                    details TEXT NOT NULL
+                )"""
+            )
+            connection.execute(
+                """CREATE TRIGGER IF NOT EXISTS agent_plan_execution_events_no_update
+                   BEFORE UPDATE ON agent_plan_execution_events
+                   BEGIN SELECT RAISE(ABORT, 'execution events are append-only'); END"""
+            )
+            connection.execute(
+                """CREATE TRIGGER IF NOT EXISTS agent_plan_execution_events_no_delete
+                   BEFORE DELETE ON agent_plan_execution_events
+                   BEGIN SELECT RAISE(ABORT, 'execution events are append-only'); END"""
+            )
+            connection.execute(
+                "CREATE INDEX IF NOT EXISTS idx_plan_execution_workspace "
+                "ON agent_plan_executions(workspace_id, created_at DESC, id DESC)"
+            )
+
+    def _connect(self) -> sqlite3.Connection:
+        connection = sqlite3.connect(self.database_path, timeout=10)
+        connection.row_factory = sqlite3.Row
+        connection.execute("PRAGMA foreign_keys = ON")
+        return connection
+
+    @staticmethod
+    def _scope(workspace_id: str, principal_id: str | None) -> None:
+        if not isinstance(workspace_id, str) or not workspace_id:
+            raise ValueError("Execution workspace scope is required")
+        if principal_id != OWNER_PRINCIPAL_ID:
+            raise PermissionError("Only the owner may control Agent Runtime executions")
+
+    @staticmethod
+    def _now(value: datetime | None = None) -> datetime:
+        result = value or datetime.now(UTC)
+        if result.tzinfo is None or result.utcoffset() is None:
+            raise ValueError("Execution timestamps must include a timezone")
+        return result.astimezone(UTC)
+
+    @staticmethod
+    def _event(
+        connection: sqlite3.Connection,
+        execution_id: str,
+        workspace_id: str,
+        event_type: str,
+        actor_id: str,
+        occurred_at: str,
+        details: str = "{}",
+    ) -> None:
+        connection.execute(
+            """INSERT INTO agent_plan_execution_events(
+                id, execution_id, workspace_id, event_type, actor_id,
+                occurred_at, details
+            ) VALUES (?, ?, ?, ?, ?, ?, ?)""",
+            (str(uuid4()), execution_id, workspace_id, event_type,
+             actor_id, occurred_at, details),
+        )
+
+    def create_execution(
+        self, plan_id: str, *, workspace_id: str, principal_id: str | None,
+        now: datetime | None = None,
+    ) -> dict:
+        self._scope(workspace_id, principal_id)
+        timestamp = self._now(now).isoformat()
+        execution_id = str(uuid4())
+        with self._connect() as connection:
+            connection.execute("BEGIN IMMEDIATE")
+            plan = connection.execute(
+                """SELECT status, agent_id, steps_json, steps_digest FROM agent_plans
+                   WHERE id = ? AND workspace_id = ?""",
+                (plan_id, workspace_id),
+            ).fetchone()
+            if plan is None:
+                raise LookupError("Approved Agent Runtime plan was not found")
+            if plan["status"] != "approved":
+                raise ValueError("Only an approved plan can be prepared for execution")
+            existing = connection.execute(
+                """SELECT id FROM agent_plan_executions
+                   WHERE plan_id = ? AND workspace_id = ?""",
+                (plan_id, workspace_id),
+            ).fetchone()
+            if existing is not None:
+                raise ValueError("This approved plan already has an execution record")
+            digest = hashlib.sha256(plan["steps_json"].encode("utf-8")).hexdigest()
+            if digest != plan["steps_digest"]:
+                raise ValueError("Approved plan integrity check failed")
+            steps = json.loads(plan["steps_json"])
+            profile = AGENT_PROFILES.get(plan["agent_id"])
+            if profile is None:
+                raise ValueError("Approved plan agent profile is no longer available")
+            for step in steps:
+                tool_name = step.get("tool_name")
+                if tool_name not in profile["tools"] or tool_name not in TOOL_CATALOG:
+                    raise ValueError("Approved plan tool is no longer permitted")
+                if bool(step.get("requires_separate_approval")) != bool(
+                    TOOL_CATALOG[tool_name]["requires_separate_approval"]
+                ):
+                    raise ValueError("Approved plan approval policy has changed")
+            initial_status = (
+                "awaiting_confirmation"
+                if steps[0]["requires_separate_approval"] else "ready"
+            )
+            connection.execute(
+                """INSERT INTO agent_plan_executions(
+                    id, plan_id, workspace_id, status, created_at, updated_at
+                ) VALUES (?, ?, ?, ?, ?, ?)""",
+                (execution_id, plan_id, workspace_id, initial_status, timestamp, timestamp),
+            )
+            for index, step in enumerate(steps):
+                needs_confirmation = bool(step["requires_separate_approval"])
+                connection.execute(
+                    """INSERT INTO agent_plan_execution_steps(
+                        execution_id, step_index, tool_name, requires_confirmation,
+                        status
+                    ) VALUES (?, ?, ?, ?, ?)""",
+                    (execution_id, index, step["tool_name"], int(needs_confirmation),
+                     "awaiting_confirmation" if needs_confirmation else "pending"),
+                )
+            self._event(
+                connection, execution_id, workspace_id, "execution_prepared",
+                principal_id, timestamp, f'{{"step_count": {len(steps)}}}',
+            )
+        return self.get_execution(
+            execution_id, workspace_id=workspace_id, principal_id=principal_id
+        )
+
+    def get_execution(
+        self, execution_id: str, *, workspace_id: str, principal_id: str | None,
+    ) -> dict:
+        self._scope(workspace_id, principal_id)
+        with self._connect() as connection:
+            execution = connection.execute(
+                """SELECT * FROM agent_plan_executions
+                   WHERE id = ? AND workspace_id = ?""",
+                (execution_id, workspace_id),
+            ).fetchone()
+            if execution is None:
+                raise LookupError("Agent Runtime execution was not found")
+            steps = connection.execute(
+                """SELECT step_index, tool_name, requires_confirmation, status,
+                          lease_expires_at
+                   FROM agent_plan_execution_steps
+                   WHERE execution_id = ? ORDER BY step_index""",
+                (execution_id,),
+            ).fetchall()
+            events = connection.execute(
+                """SELECT event_type, actor_id, occurred_at, details
+                   FROM agent_plan_execution_events
+                   WHERE execution_id = ? ORDER BY rowid""",
+                (execution_id,),
+            ).fetchall()
+        return {
+            **dict(execution),
+            "steps": [dict(step) for step in steps],
+            "events": [
+                {**dict(event), "details": json.loads(event["details"])}
+                for event in events
+            ],
+        }
+
+    def confirm_step(
+        self, execution_id: str, step_index: int, *,
+        workspace_id: str, principal_id: str | None, now: datetime | None = None,
+    ) -> dict:
+        self._scope(workspace_id, principal_id)
+        timestamp = self._now(now).isoformat()
+        with self._connect() as connection:
+            connection.execute("BEGIN IMMEDIATE")
+            execution = connection.execute(
+                """SELECT status FROM agent_plan_executions
+                   WHERE id = ? AND workspace_id = ?""",
+                (execution_id, workspace_id),
+            ).fetchone()
+            if execution is None:
+                raise LookupError("Agent Runtime execution was not found")
+            if execution["status"] in ("completed", "failed", "cancelled"):
+                raise ValueError("Execution is already terminal")
+            previous = connection.execute(
+                """SELECT status FROM agent_plan_execution_steps
+                   WHERE execution_id = ? AND step_index < ? ORDER BY step_index""",
+                (execution_id, step_index),
+            ).fetchall()
+            if any(row["status"] != "completed" for row in previous):
+                raise ValueError("Earlier steps must complete before this checkpoint")
+            cursor = connection.execute(
+                """UPDATE agent_plan_execution_steps SET status = 'pending'
+                   WHERE execution_id = ? AND step_index = ?
+                   AND status = 'awaiting_confirmation'""",
+                (execution_id, step_index),
+            )
+            if cursor.rowcount != 1:
+                raise ValueError("Step is not waiting for human confirmation")
+            next_status = "ready"
+            connection.execute(
+                """UPDATE agent_plan_executions SET status = ?, updated_at = ?
+                   WHERE id = ?""",
+                (next_status, timestamp, execution_id),
+            )
+            self._event(
+                connection, execution_id, workspace_id, "step_confirmed",
+                principal_id, timestamp, f'{{"step_index": {step_index}}}',
+            )
+        return self.get_execution(
+            execution_id, workspace_id=workspace_id, principal_id=principal_id
+        )
+
+    def claim_step(
+        self, execution_id: str, step_index: int, *, worker_id: str,
+        workspace_id: str, principal_id: str | None,
+        now: datetime | None = None,
+    ) -> str:
+        self._scope(workspace_id, principal_id)
+        if not isinstance(worker_id, str) or not worker_id.strip():
+            raise ValueError("Execution worker ID is required")
+        claimed_at = self._now(now)
+        timestamp = claimed_at.isoformat()
+        expires = (claimed_at + timedelta(seconds=self.lease_duration_seconds)).isoformat()
+        token = str(uuid4())
+        with self._connect() as connection:
+            connection.execute("BEGIN IMMEDIATE")
+            execution = connection.execute(
+                """SELECT status FROM agent_plan_executions
+                   WHERE id = ? AND workspace_id = ?""",
+                (execution_id, workspace_id),
+            ).fetchone()
+            if execution is None:
+                raise LookupError("Agent Runtime execution was not found")
+            if execution["status"] in ("completed", "failed", "cancelled", "awaiting_confirmation"):
+                raise ValueError("Execution is not ready to lease a step")
+            earlier = connection.execute(
+                """SELECT status FROM agent_plan_execution_steps
+                   WHERE execution_id = ? AND step_index < ?""",
+                (execution_id, step_index),
+            ).fetchall()
+            if any(row["status"] != "completed" for row in earlier):
+                raise ValueError("Steps must be claimed and completed in order")
+            cursor = connection.execute(
+                """UPDATE agent_plan_execution_steps
+                   SET status = 'leased', lease_token = ?, lease_worker_id = ?, lease_expires_at = ?
+                   WHERE execution_id = ? AND step_index = ? AND status = 'pending'""",
+                (token, worker_id, expires, execution_id, step_index),
+            )
+            if cursor.rowcount != 1:
+                raise ValueError("Step is not pending or is awaiting confirmation")
+            connection.execute(
+                """UPDATE agent_plan_executions SET status = 'running', updated_at = ?
+                   WHERE id = ?""",
+                (timestamp, execution_id),
+            )
+            self._event(
+                connection, execution_id, workspace_id, "step_leased",
+                principal_id, timestamp, f'{{"step_index": {step_index}}}',
+            )
+        return token
+
+    def renew_step_lease(
+        self, execution_id: str, step_index: int, *, lease_token: str,
+        worker_id: str, workspace_id: str, principal_id: str | None,
+        now: datetime | None = None,
+    ) -> None:
+        self._scope(workspace_id, principal_id)
+        renewed_at = self._now(now)
+        timestamp = renewed_at.isoformat()
+        expires = (
+            renewed_at + timedelta(seconds=self.lease_duration_seconds)
+        ).isoformat()
+        with self._connect() as connection:
+            cursor = connection.execute(
+                """UPDATE agent_plan_execution_steps
+                   SET lease_expires_at = ?
+                   WHERE execution_id = ? AND step_index = ? AND status = 'leased'
+                   AND lease_token = ? AND lease_worker_id = ?
+                   AND lease_expires_at > ?
+                   AND EXISTS (
+                       SELECT 1 FROM agent_plan_executions e
+                       WHERE e.id = ? AND e.workspace_id = ? AND e.status = 'running'
+                   )""",
+                (expires, execution_id, step_index, lease_token, worker_id,
+                 timestamp, execution_id, workspace_id),
+            )
+            if cursor.rowcount != 1:
+                raise AgentPlanExecutionLeaseLost(
+                    "Step lease is expired, revoked, or owned by another worker"
+                )
+
+    def complete_step(
+        self, execution_id: str, step_index: int, *, lease_token: str,
+        worker_id: str, workspace_id: str, principal_id: str | None,
+        now: datetime | None = None,
+    ) -> dict:
+        self._scope(workspace_id, principal_id)
+        timestamp = self._now(now).isoformat()
+        with self._connect() as connection:
+            connection.execute("BEGIN IMMEDIATE")
+            cursor = connection.execute(
+                """UPDATE agent_plan_execution_steps
+                   SET status = 'completed', lease_token = NULL, lease_worker_id = NULL, lease_expires_at = NULL
+                   WHERE execution_id = ? AND step_index = ? AND status = 'leased'
+                   AND lease_token = ? AND lease_worker_id = ? AND lease_expires_at > ?
+                   AND EXISTS (
+                       SELECT 1 FROM agent_plan_executions e
+                       WHERE e.id = ? AND e.workspace_id = ?
+                       AND e.status IN ('running', 'ready')
+                   )""",
+                (execution_id, step_index, lease_token, worker_id, timestamp,
+                 execution_id, workspace_id),
+            )
+            if cursor.rowcount != 1:
+                raise AgentPlanExecutionLeaseLost(
+                    "Step lease is expired, revoked, or owned by another worker"
+                )
+            remaining = connection.execute(
+                """SELECT status FROM agent_plan_execution_steps
+                   WHERE execution_id = ? AND status != 'completed'
+                   ORDER BY step_index""",
+                (execution_id,),
+            ).fetchall()
+            if not remaining:
+                status = "completed"
+            elif remaining[0]["status"] == "awaiting_confirmation":
+                status = "awaiting_confirmation"
+            else:
+                status = "ready"
+            connection.execute(
+                """UPDATE agent_plan_executions SET status = ?, updated_at = ?
+                   WHERE id = ? AND workspace_id = ?""",
+                (status, timestamp, execution_id, workspace_id),
+            )
+            self._event(
+                connection, execution_id, workspace_id, "step_completed",
+                principal_id, timestamp, f'{{"step_index": {step_index}}}',
+            )
+        return self.get_execution(
+            execution_id, workspace_id=workspace_id, principal_id=principal_id
+        )
+
+    def cancel_execution(
+        self, execution_id: str, *, workspace_id: str,
+        principal_id: str | None, now: datetime | None = None,
+    ) -> dict:
+        self._scope(workspace_id, principal_id)
+        timestamp = self._now(now).isoformat()
+        with self._connect() as connection:
+            connection.execute("BEGIN IMMEDIATE")
+            row = connection.execute(
+                """SELECT status FROM agent_plan_executions
+                   WHERE id = ? AND workspace_id = ?""",
+                (execution_id, workspace_id),
+            ).fetchone()
+            if row is None:
+                raise LookupError("Agent Runtime execution was not found")
+            if row["status"] in ("completed", "failed", "cancelled"):
+                raise ValueError("Execution is already terminal")
+            connection.execute(
+                """UPDATE agent_plan_execution_steps
+                   SET status = 'cancelled', lease_token = NULL, lease_worker_id = NULL, lease_expires_at = NULL
+                   WHERE execution_id = ? AND status != 'completed'""",
+                (execution_id,),
+            )
+            connection.execute(
+                """UPDATE agent_plan_executions SET status = 'cancelled', updated_at = ?
+                   WHERE id = ? AND workspace_id = ?""",
+                (timestamp, execution_id, workspace_id),
+            )
+            self._event(
+                connection, execution_id, workspace_id, "execution_cancelled",
+                principal_id, timestamp,
+            )
+        return self.get_execution(
+            execution_id, workspace_id=workspace_id, principal_id=principal_id
+        )
+
+    def recover_expired_steps(
+        self, *, workspace_id: str, principal_id: str | None,
+        now: datetime | None = None,
+    ) -> int:
+        self._scope(workspace_id, principal_id)
+        timestamp = self._now(now).isoformat()
+        recovered = 0
+        with self._connect() as connection:
+            connection.execute("BEGIN IMMEDIATE")
+            rows = connection.execute(
+                """SELECT s.execution_id, s.step_index
+                   FROM agent_plan_execution_steps s
+                   JOIN agent_plan_executions e ON e.id = s.execution_id
+                   WHERE e.workspace_id = ? AND e.status = 'running'
+                   AND s.status = 'leased' AND s.lease_expires_at <= ?""",
+                (workspace_id, timestamp),
+            ).fetchall()
+            for row in rows:
+                connection.execute(
+                    """UPDATE agent_plan_execution_steps
+                       SET status = 'failed', lease_token = NULL, lease_worker_id = NULL, lease_expires_at = NULL
+                       WHERE execution_id = ? AND step_index = ? AND status = 'leased'""",
+                    (row["execution_id"], row["step_index"]),
+                )
+                connection.execute(
+                    """UPDATE agent_plan_executions SET status = 'failed', updated_at = ?
+                       WHERE id = ? AND workspace_id = ? AND status = 'running'""",
+                    (timestamp, row["execution_id"], workspace_id),
+                )
+                self._event(
+                    connection, row["execution_id"], workspace_id, "step_lease_expired",
+                    principal_id, timestamp, f'{{"step_index": {row["step_index"]}}}',
+                )
+                recovered += 1
+        return recovered
