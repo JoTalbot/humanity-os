@@ -208,6 +208,11 @@ class AgentRuntimeStore:
         return connection
 
     @staticmethod
+    def _require_workspace_id(workspace_id: str) -> str:
+        self._require_workspace_id(workspace_id)
+        return workspace_id
+
+    @staticmethod
     def _timestamp(value: datetime | None = None) -> datetime:
         result = value or datetime.now(UTC)
         if result.tzinfo is None or result.utcoffset() is None:
@@ -256,8 +261,7 @@ class AgentRuntimeStore:
         workspace_id: str,
         principal_id: str | None = OWNER_PRINCIPAL_ID,
     ) -> str:
-        if workspace_id is None:
-            raise ValueError("Agent run workspace scope is required")
+        workspace_id = self._require_workspace_id(workspace_id)
         started = self._timestamp(now)
         self.recover_expired_runs(now=started, workspace_id=workspace_id)
         started_at = started.isoformat()
@@ -305,6 +309,7 @@ class AgentRuntimeStore:
         self, run_id: str, *, now: datetime | None = None,
         workspace_id: str,
     ) -> None:
+        workspace_id = self._require_workspace_id(workspace_id)
         renewed_at = self._timestamp(now)
         timestamp = renewed_at.isoformat()
         lease_expires_at = (
@@ -326,6 +331,7 @@ class AgentRuntimeStore:
     def owned_lease_transaction(
         self, run_id: str, *, workspace_id: str
     ):
+        workspace_id = self._require_workspace_id(workspace_id)
         """Hold SQLite's write lock while committing a side effect for a live lease.
 
         The lease is renewed inside the same transaction before the caller's
@@ -408,6 +414,7 @@ class AgentRuntimeStore:
         connection: sqlite3.Connection | None = None,
         workspace_id: str,
     ) -> None:
+        workspace_id = self._require_workspace_id(workspace_id)
         if connection is not None:
             self._finish_run(
                 connection,
@@ -438,6 +445,7 @@ class AgentRuntimeStore:
         now: datetime | None = None,
         workspace_id: str,
     ) -> None:
+        workspace_id = self._require_workspace_id(workspace_id)
         finished_at = self._timestamp(now).isoformat()
         status = "failed" if error_code else "completed"
         cursor = connection.execute(
@@ -486,6 +494,7 @@ class AgentRuntimeStore:
         self, limit: int = 50, *, now: datetime | None = None,
         workspace_id: str | None,
     ) -> list[dict]:
+        workspace_id = self._require_workspace_id(workspace_id)
         if not 1 <= limit <= 100:
             raise ValueError("Agent run limit must be between 1 and 100")
         if workspace_id is None:
