@@ -27,9 +27,9 @@
 | ID | Задача | Зона | Владелец | Статус | Ветка | PR | Итог |
 |----|--------|------|----------|--------|-------|----|------|
 | T1 | Проверить CI #3051 и #3054, исправить падения | интеграция | №1 | in-progress | agent-1/... | — | — |
-| T2 | Прогнать полный набор тестов Outbox, закрыть пробелы | тесты | №2 | in-progress | agent-2/outbox-ci-and-lease-regressions | #618 | Взята агентом №2; исправляется CI lint regression, затем проверка Outbox suite |
-| T3 | Регрессионные тесты границ claim-expiry | тесты | №2 | in-progress | agent-2/outbox-ci-and-lease-regressions | #618 | Взята агентом №2; добавляются проверки точной границы срока claim |
+| T2 | Прогнать полный набор тестов Outbox, закрыть пробелы | тесты | №2 | in-progress | agent-2/outbox-ci-and-lease-regressions | #618 | Добавлена проверка SQLite integrity после recovery; полный CI Outbox suite выполняется |
+| T3 | Регрессионные тесты границ claim-expiry | тесты | №2 | in-progress | agent-2/outbox-ci-and-lease-regressions | #618 | Проверены accepted за 1 мкс до expiry, reject в точный expiry, recovery в unknown без retry; проверяется целостность SQLite |
 | T4 | Аудит fail-closed политик /v1/* | безопасность | №3 | free | — | — | — |
 | T5 | Документация recovery-процедур Agent Runtime | документация | №3 | free | — | — | — |
 | T6 | WCAG 2.2 A/AA: разбор замечаний последнего аудита | документация | №3 | free | — | — | — |
-| T7 | Обновить доску по итогам каждого раунда | все | любой | ongoing | — | — | Итог раунда: агент №2 взял T2 и T3; PR #618 открыт Draft, CI run #3079 ожидает выполнения |
+| T7 | Обновить доску по итогам каждого раунда | все | любой | ongoing | — | — | Итог раунда: агент №2 расширил claim-expiry regression проверкой SQLite integrity; PR #618 Draft, новый CI после последнего коммита ожидается |
