@@ -320,6 +320,7 @@ def test_completion_racing_cancellation_has_one_serialized_terminal_outcome(tmp_
         execution["id"], workspace_id=WORKSPACE, principal_id=OWNER_PRINCIPAL_ID
     )
     event_types = [event["event_type"] for event in final["events"]]
+    assert final["steps"][0]["status"] == final["status"]
     if final["status"] == "completed":
         assert isinstance(completion_result, dict)
         assert isinstance(cancellation_result, ValueError)
