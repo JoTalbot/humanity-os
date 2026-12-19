@@ -17,7 +17,6 @@ from pydantic import BaseModel, ConfigDict, Field
 from humanity_os.documents import DocumentStore
 from humanity_os.memory import MemoryStore
 from humanity_os.schema import (
-    OWNER_PRINCIPAL_ID,
     OWNER_WORKSPACE_ID,
     record_resource_authorship,
 )
@@ -229,8 +228,8 @@ class AgentRuntimeStore:
         details: dict,
         *,
         workspace_id: str,
-        actor_kind: str = "system",
-        actor_id: str | None = None,
+        actor_kind: str,
+        actor_id: str | None,
     ) -> None:
         event_id = str(uuid4())
         connection.execute(
@@ -260,9 +259,13 @@ class AgentRuntimeStore:
         *,
         now: datetime | None = None,
         workspace_id: str,
-        principal_id: str | None = OWNER_PRINCIPAL_ID,
+        principal_id: str | None,
     ) -> str:
         workspace_id = self._require_workspace_id(workspace_id)
+        if principal_id is not None and (
+            not isinstance(principal_id, str) or not principal_id.strip()
+        ):
+            raise ValueError("Agent run principal scope must be a non-empty identifier")
         started = self._timestamp(now)
         self.recover_expired_runs(now=started, workspace_id=workspace_id)
         started_at = started.isoformat()
@@ -401,6 +404,8 @@ class AgentRuntimeStore:
                     recovered_at,
                     {"status": "failed", "error_code": "interrupted"},
                     workspace_id=row["workspace_id"],
+                    actor_kind="system",
+                    actor_id=None,
                 )
                 recovered += 1
         return recovered
@@ -489,6 +494,8 @@ class AgentRuntimeStore:
             finished_at,
             {"status": status, "error_code": error_code},
             workspace_id=workspace_id,
+            actor_kind="system",
+            actor_id=None,
         )
 
     def list_runs(
@@ -576,7 +583,7 @@ class AgentRuntime:
     def invoke(
         self, agent_id: str, tool_name: str, arguments: dict, *,
         workspace_id: str,
-        principal_id: str | None = OWNER_PRINCIPAL_ID,
+        principal_id: str | None,
     ) -> dict:
         profile = AGENT_PROFILES.get(agent_id)
         if profile is None:
