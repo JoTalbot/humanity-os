@@ -938,6 +938,13 @@ def test_claim_relation_route_rejects_known_foreign_workspace_claim_id(tmp_path)
             "kind": "claim",
             "title": "Selected workspace claim source",
             "content": "A claim source in a different workspace.",
+            "sources": [{"id": "source-1", "uri": "https://example.org/primary"}],
+            "evidence": [{
+                "id": "evidence-1",
+                "source_id": "source-1",
+                "relation": "supports",
+                "excerpt": "Evidence excerpt.",
+            }],
         },
     )
     assert selected_record.status_code == 201
