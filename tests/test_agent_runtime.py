@@ -198,7 +198,7 @@ def test_agent_events_are_append_only_and_live_runs_survive_second_worker_startu
     assert observer.list_runs(workspace_id=OWNER_WORKSPACE_ID, now=started_at + timedelta(seconds=31))[0]["status"] == "failed"
     assert observer.recover_expired_runs(now=started_at + timedelta(seconds=32)) == 0
     with pytest.raises(RuntimeError, match="lease"):
-        owner.finish_run(run_id, result_digest="b" * 64, now=started_at + timedelta(seconds=32))
+        owner.finish_run(run_id, result_digest="b" * 64, now=started_at + timedelta(seconds=32), workspace_id=OWNER_WORKSPACE_ID)
 
     recovered = observer.list_runs(workspace_id=OWNER_WORKSPACE_ID)[0]
     assert recovered["status"] == "failed"
@@ -283,7 +283,7 @@ def test_forked_process_does_not_reuse_parent_worker_identity(tmp_path):
     assert parent.list_runs(workspace_id=OWNER_WORKSPACE_ID)[0]["id"] == run_id
     assert parent.list_runs(workspace_id=OWNER_WORKSPACE_ID)[0]["worker_id"] == child_worker_id
     with pytest.raises(RuntimeError, match="lease"):
-        parent.finish_run(run_id, result_digest="d" * 64)
+        parent.finish_run(run_id, result_digest="d" * 64, workspace_id=OWNER_WORKSPACE_ID)
 
 
 def test_agent_run_lease_can_be_renewed_before_expiry(tmp_path):
@@ -295,7 +295,7 @@ def test_agent_run_lease_can_be_renewed_before_expiry(tmp_path):
         "researcher", "documents.search", "a" * 64, now=started_at
     )
 
-    store.renew_run_lease(run_id, now=started_at + timedelta(seconds=20))
+    store.renew_run_lease(run_id, workspace_id=OWNER_WORKSPACE_ID, now=started_at + timedelta(seconds=20))
 
     run = store.list_runs(workspace_id=OWNER_WORKSPACE_ID)[0]
     assert run["lease_expires_at"] == (started_at + timedelta(seconds=50)).isoformat()
@@ -468,6 +468,41 @@ def test_imported_running_agent_run_is_recovered_without_a_live_owner_lease(tmp_
 
 
 
+
+def test_agent_run_lease_mutations_require_and_enforce_workspace_scope(tmp_path):
+    store = AgentRuntimeStore(tmp_path / "workspace-scoped-agent-leases.sqlite3",
+                              worker_id="shared-worker", lease_duration_seconds=60)
+    run_id = store.start_run(
+        "researcher", "documents.search", "c" * 64,
+        workspace_id="workspace:isolated", principal_id=None,
+    )
+
+    with pytest.raises(ValueError, match="workspace"):
+        store.renew_run_lease(run_id)
+    with pytest.raises(ValueError, match="workspace"):
+        store.finish_run(run_id, result_digest="d" * 64)
+    with pytest.raises(ValueError, match="workspace"):
+        with store.owned_lease_transaction(run_id):
+            pass
+
+    with pytest.raises(AgentRunLeaseLost):
+        store.renew_run_lease(run_id, workspace_id=OWNER_WORKSPACE_ID)
+    with pytest.raises(AgentRunLeaseLost):
+        with store.owned_lease_transaction(run_id, workspace_id=OWNER_WORKSPACE_ID):
+            pass
+    with pytest.raises(ValueError, match="missing or already finished"):
+        store.finish_run(run_id, result_digest="d" * 64,
+                         workspace_id=OWNER_WORKSPACE_ID)
+
+    isolated = store.list_runs(workspace_id="workspace:isolated")
+    assert len(isolated) == 1
+    assert isolated[0]["status"] == "running"
+    store.finish_run(run_id, result_digest="e" * 64,
+                     workspace_id="workspace:isolated")
+    assert store.list_runs(workspace_id="workspace:isolated")[0]["status"] == "completed"
+
+
+
 def test_agent_history_reads_require_and_enforce_workspace_scope(tmp_path):
     database = tmp_path / "workspace-scoped-agent-history.sqlite3"
     store = AgentRuntimeStore(database, worker_id="worker-a", lease_duration_seconds=30)
@@ -536,10 +571,10 @@ def test_agent_history_routes_fail_closed_without_workspace_context(tmp_path, pa
 def test_agent_events_are_bounded_and_run_completion_is_single_use(tmp_path):
     store = AgentRuntimeStore(tmp_path / "agent-audit.sqlite3")
     run_id = store.start_run("researcher", "knowledge.search", "a" * 64)
-    store.finish_run(run_id, result_digest="b" * 64)
+    store.finish_run(run_id, result_digest="b" * 64, workspace_id=OWNER_WORKSPACE_ID)
 
     with pytest.raises(ValueError, match="already finished"):
-        store.finish_run(run_id, result_digest="c" * 64)
+        store.finish_run(run_id, result_digest="c" * 64, workspace_id=OWNER_WORKSPACE_ID)
 
     assert len(store.list_events(run_id=run_id, workspace_id=OWNER_WORKSPACE_ID, limit=1)) == 1
     assert len(store.list_events(run_id=run_id, workspace_id=OWNER_WORKSPACE_ID, limit=2)) == 2
@@ -709,14 +744,14 @@ def test_expired_worker_cannot_renew_lease_or_resurrect_run(tmp_path):
     expired_at = started_at + timedelta(seconds=31)
 
     with pytest.raises(AgentRunLeaseLost, match="lease"):
-        owner.renew_run_lease(run_id, now=expired_at)
+        owner.renew_run_lease(run_id, workspace_id=OWNER_WORKSPACE_ID, now=expired_at)
 
     assert observer.recover_expired_runs(now=expired_at) == 1
     recovered = observer.list_runs(workspace_id=OWNER_WORKSPACE_ID, now=expired_at)[0]
     assert recovered["status"] == "failed"
     assert recovered["error_code"] == "interrupted"
     with pytest.raises(AgentRunLeaseLost, match="lease"):
-        owner.renew_run_lease(run_id, now=expired_at + timedelta(seconds=1))
+        owner.renew_run_lease(run_id, workspace_id=OWNER_WORKSPACE_ID, now=expired_at + timedelta(seconds=1))
     assert len(observer.list_events(run_id=run_id, workspace_id=OWNER_WORKSPACE_ID)) == 2
 
 
