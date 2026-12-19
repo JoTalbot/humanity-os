@@ -704,6 +704,7 @@ class AgentPlanExecutionStore:
         Delivery is deliberately a separate, not-yet-enabled concern.
         """
         self._scope(workspace_id, principal_id)
+        self._require_step_index(step_index)
         self._require_worker_id(worker_id)
         self._require_token(lease_token, "Execution lease token")
         if not isinstance(idempotency_key, str) or not idempotency_key.strip():
