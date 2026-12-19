@@ -489,7 +489,7 @@ def test_agent_run_events_are_included_in_portable_export(tmp_path):
         json={"tool_name": "knowledge.search", "arguments": {"query": "portable"}},
     )
     assert invocation.status_code == 201
-    exported = KnowledgeStore(database).export_workspace()
+    exported = KnowledgeStore(database).export_workspace(workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID)
     assert exported["schema_version"] == "1.5.0"
     assert len(exported["tables"]["agent_runs"]) == 1
     assert len(exported["tables"]["agent_events"]) == 2
@@ -523,7 +523,7 @@ def test_imported_running_agent_run_is_recovered_without_a_live_owner_lease(tmp_
     )
     export_path = tmp_path / "running-agent.json"
     export_path.write_text(
-        json.dumps(KnowledgeStore(source).export_workspace()), encoding="utf-8"
+        json.dumps(KnowledgeStore(source).export_workspace(workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID)), encoding="utf-8"
     )
 
     target = tmp_path / "target.sqlite3"
