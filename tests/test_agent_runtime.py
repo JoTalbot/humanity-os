@@ -1678,7 +1678,6 @@ def test_memory_proposal_idempotency_receipts_are_isolated_by_principal(tmp_path
     assert [run["status"] for run in runs] == ["completed", "completed", "completed"]
 
 
-
 def test_memory_proposal_idempotency_receipts_are_isolated_by_workspace(tmp_path):
     database = tmp_path / "workspace-idempotency.sqlite3"
     app = create_app(
