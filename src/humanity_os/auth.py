@@ -240,9 +240,9 @@ class AuthStore:
                 "DELETE FROM auth_login_limits WHERE bucket_key = ?", (bucket_key,)
             )
 
-    def create_session(
-        self, principal_id: str = OWNER_PRINCIPAL_ID
-    ) -> tuple[str, str]:
+    def create_session(self, principal_id: str) -> tuple[str, str]:
+        if not isinstance(principal_id, str) or not principal_id.strip():
+            raise ValueError("Session principal ID must be a non-empty string")
         token = secrets.token_urlsafe(32)
         csrf = secrets.token_urlsafe(32)
         now = datetime.now(UTC)
@@ -301,21 +301,18 @@ class AuthStore:
             ).fetchone()
         return row is not None and secrets.compare_digest(row["csrf_hash"], self._digest(csrf))
 
-    def list_sessions(
-        self, current_token: str, *, principal_id: str | None = OWNER_PRINCIPAL_ID
-    ) -> list[dict]:
+    def list_sessions(self, current_token: str, *, principal_id: str) -> list[dict]:
         """List one principal's active sessions without exposing token digests."""
+        if not isinstance(principal_id, str) or not principal_id.strip():
+            raise ValueError("Session principal ID must be a non-empty string")
         now = datetime.now(UTC).isoformat()
         current_digest = self._digest(current_token)
         with self._connect() as connection:
             connection.execute("DELETE FROM auth_sessions WHERE expires_at <= ?", (now,))
             sql = """SELECT token_hash, created_at, expires_at
-                     FROM auth_sessions"""
-            params: list[object] = []
-            if principal_id is not None:
-                sql += " WHERE principal_id = ?"
-                params.append(principal_id)
-            sql += " ORDER BY created_at DESC"
+                     FROM auth_sessions WHERE principal_id = ?
+                     ORDER BY created_at DESC"""
+            params: list[object] = [principal_id]
             rows = connection.execute(sql, params).fetchall()
         return [
             {
@@ -326,18 +323,17 @@ class AuthStore:
             for row in rows
         ]
 
-    def revoke_other_sessions(
-        self, current_token: str, *, principal_id: str | None = OWNER_PRINCIPAL_ID
-    ) -> int:
+    def revoke_other_sessions(self, current_token: str, *, principal_id: str) -> int:
         """Revoke every active session for this principal except the current one."""
+        if not isinstance(principal_id, str) or not principal_id.strip():
+            raise ValueError("Session principal ID must be a non-empty string")
         current_digest = self._digest(current_token)
         with self._connect() as connection:
             connection.execute("BEGIN IMMEDIATE")
-            sql = "DELETE FROM auth_sessions WHERE token_hash != ?"
-            params: list[object] = [current_digest]
-            if principal_id is not None:
-                sql += " AND principal_id = ?"
-                params.append(principal_id)
+            sql = (
+                "DELETE FROM auth_sessions WHERE token_hash != ? AND principal_id = ?"
+            )
+            params: list[object] = [current_digest, principal_id]
             cursor = connection.execute(sql, params)
             revoked = cursor.rowcount
         if revoked:
@@ -390,10 +386,15 @@ class AuthStore:
             connection.execute("DELETE FROM auth_sessions")
         self.record_audit_event("owner_password_changed")
 
-    def revoke_session(self, token: str) -> None:
+    def revoke_session(self, token: str, *, principal_id: str) -> None:
+        """Revoke a session only when it belongs to the explicitly resolved principal."""
+        if not isinstance(principal_id, str) or not principal_id.strip():
+            raise ValueError("Session principal ID must be a non-empty string")
         with self._connect() as connection:
             cursor = connection.execute(
-                "DELETE FROM auth_sessions WHERE token_hash = ?", (self._digest(token),)
+                """DELETE FROM auth_sessions
+                   WHERE token_hash = ? AND principal_id = ?""",
+                (self._digest(token), principal_id),
             )
         if cursor.rowcount:
-            self.record_audit_event("session_revoked", "owner")
+            self.record_audit_event("session_revoked", principal_id)
