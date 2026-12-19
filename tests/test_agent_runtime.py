@@ -470,8 +470,11 @@ def test_imported_running_agent_run_is_recovered_without_a_live_owner_lease(tmp_
 
 
 def test_agent_run_lease_mutations_require_and_enforce_workspace_scope(tmp_path):
-    store = AgentRuntimeStore(tmp_path / "workspace-scoped-agent-leases.sqlite3",
-                              worker_id="shared-worker", lease_duration_seconds=60)
+    store = AgentRuntimeStore(
+        tmp_path / "workspace-scoped-agent-leases.sqlite3",
+        worker_id="shared-worker",
+        lease_duration_seconds=60,
+    )
     run_id = store.start_run(
         "researcher", "documents.search", "c" * 64,
         workspace_id="workspace:isolated", principal_id=None,
@@ -491,14 +494,16 @@ def test_agent_run_lease_mutations_require_and_enforce_workspace_scope(tmp_path)
         with store.owned_lease_transaction(run_id, workspace_id=OWNER_WORKSPACE_ID):
             pass
     with pytest.raises(ValueError, match="missing or already finished"):
-        store.finish_run(run_id, result_digest="d" * 64,
-                         workspace_id=OWNER_WORKSPACE_ID)
+        store.finish_run(
+            run_id, result_digest="d" * 64, workspace_id=OWNER_WORKSPACE_ID
+        )
 
     isolated = store.list_runs(workspace_id="workspace:isolated")
     assert len(isolated) == 1
     assert isolated[0]["status"] == "running"
-    store.finish_run(run_id, result_digest="e" * 64,
-                     workspace_id="workspace:isolated")
+    store.finish_run(
+        run_id, result_digest="e" * 64, workspace_id="workspace:isolated"
+    )
     assert store.list_runs(workspace_id="workspace:isolated")[0]["status"] == "completed"
 
 
@@ -557,8 +562,10 @@ def test_agent_history_reads_reject_missing_or_blank_workspace_scope(tmp_path):
 
 @pytest.mark.parametrize("path", ["/v1/agents/runs", "/v1/agents/events"])
 def test_agent_history_routes_fail_closed_without_workspace_context(tmp_path, path):
-    app = create_app(str(tmp_path / "agent-history-route-scope.sqlite3"),
-                     allow_unauthenticated_local=True)
+    app = create_app(
+        str(tmp_path / "agent-history-route-scope.sqlite3"),
+        allow_unauthenticated_local=True,
+    )
     client = TestClient(app, client=("127.0.0.1", 50000))
 
     response = client.get(path)
