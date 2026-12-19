@@ -600,7 +600,7 @@ def test_restore_rejects_corrupt_backup_without_touching_active_database(tmp_pat
     with pytest.raises(sqlite3.DatabaseError):
         KnowledgeStore(database).restore(corrupt_backup, safety_backup)
 
-    assert [record.title for record in KnowledgeStore(database).list()] == ["Keep active"]
+    assert [record.title for record in KnowledgeStore(database).list(workspace_id=OWNER_WORKSPACE_ID)] == ["Keep active"]
     assert not safety_backup.exists()
 
 
