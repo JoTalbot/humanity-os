@@ -63,39 +63,48 @@ class WorkspaceAuthorizer:
         connection.execute("PRAGMA foreign_keys = ON")
         return connection
 
-    def resolve_workspace(
-        self, principal_id: str, requested_workspace_id: str | None = None
+    def _resolve_workspace_in_transaction(
+        self,
+        connection: sqlite3.Connection,
+        principal_id: str,
+        requested_workspace_id: str | None = None,
     ) -> WorkspaceContext:
+        """Resolve principal and membership using the caller's active DB snapshot."""
         if not principal_id:
             raise WorkspaceAccessDenied("An authenticated principal is required")
-        with self._connect() as connection:
-            principal = connection.execute(
-                "SELECT 1 FROM principals WHERE id = ? AND status = 'active'",
-                (principal_id,),
-            ).fetchone()
-            if principal is None:
-                raise WorkspaceAccessDenied("Principal is missing or inactive")
-            rows = connection.execute(
-                """SELECT w.id, w.name, w.kind, w.privacy_mode, m.role
-                   FROM workspace_memberships AS m
-                   JOIN workspaces AS w ON w.id = m.workspace_id
-                   WHERE m.principal_id = ? AND m.status = 'active'
-                   ORDER BY w.created_at, w.id""",
-                (principal_id,),
-            ).fetchall()
+        principal = connection.execute(
+            "SELECT 1 FROM principals WHERE id = ? AND status = 'active'",
+            (principal_id,),
+        ).fetchone()
+        if principal is None:
+            raise WorkspaceAccessDenied("Principal is missing or inactive")
+        rows = connection.execute(
+            """SELECT w.id, w.name, w.kind, w.privacy_mode, m.role
+               FROM workspace_memberships AS m
+               JOIN workspaces AS w ON w.id = m.workspace_id
+               WHERE m.principal_id = ? AND m.status = 'active'
+               ORDER BY w.created_at, w.id""",
+            (principal_id,),
+        ).fetchall()
 
         if requested_workspace_id is not None:
             selected = next(
                 (row for row in rows if row["id"] == requested_workspace_id), None
             )
             if selected is None:
-                raise WorkspaceAccessDenied("No active membership in the requested workspace")
+                raise WorkspaceAccessDenied(
+                    "No active membership in the requested workspace"
+                )
         elif len(rows) == 1:
             selected = rows[0]
         elif not rows:
-            raise WorkspaceAccessDenied("Principal has no active workspace membership")
+            raise WorkspaceAccessDenied(
+                "Principal has no active workspace membership"
+            )
         else:
-            raise WorkspaceSelectionRequired("Select a workspace using X-Humanity-Workspace")
+            raise WorkspaceSelectionRequired(
+                "Select a workspace using X-Humanity-Workspace"
+            )
 
         return WorkspaceContext(
             workspace_id=selected["id"],
@@ -105,6 +114,16 @@ class WorkspaceAuthorizer:
             role=selected["role"],
         )
 
+    def resolve_workspace(
+        self, principal_id: str, requested_workspace_id: str | None = None
+    ) -> WorkspaceContext:
+        with self._connect() as connection:
+            # Pin principal and membership reads to one SQLite snapshot.
+            connection.execute("BEGIN")
+            return self._resolve_workspace_in_transaction(
+                connection, principal_id, requested_workspace_id
+            )
+
     def require_capability(
         self,
         principal_id: str,
@@ -113,22 +132,28 @@ class WorkspaceAuthorizer:
     ) -> WorkspaceContext:
         if capability not in ALL_CAPABILITIES:
             raise WorkspaceAccessDenied("Unknown workspace capability")
-        context = self.resolve_workspace(principal_id, workspace_id)
-        if capability in ROLE_CAPABILITIES[context.role]:
-            return context
-        if context.role == "reviewer" and capability in REVIEW_CAPABILITIES:
-            with self._connect() as connection:
+        with self._connect() as connection:
+            # Membership, role and delegated grant must be evaluated against
+            # one database snapshot so a concurrent revocation cannot leave
+            # a stale reviewer membership paired with a separately-read grant.
+            connection.execute("BEGIN")
+            context = self._resolve_workspace_in_transaction(
+                connection, principal_id, workspace_id
+            )
+            if capability in ROLE_CAPABILITIES[context.role]:
+                return context
+            if context.role == "reviewer" and capability in REVIEW_CAPABILITIES:
                 grant = connection.execute(
                     """SELECT 1 FROM workspace_capability_grants
                        WHERE workspace_id = ? AND principal_id = ?
                          AND capability = ? AND revoked_at IS NULL""",
                     (workspace_id, principal_id, capability),
                 ).fetchone()
-            if grant is not None:
-                return context
-        raise WorkspaceAccessDenied(
-            f"Role '{context.role}' does not have capability '{capability}'"
-        )
+                if grant is not None:
+                    return context
+            raise WorkspaceAccessDenied(
+                f"Role '{context.role}' does not have capability '{capability}'"
+            )
 
     def grant_reviewer_capability(
         self,
