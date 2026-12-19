@@ -716,7 +716,7 @@ def test_session_request_resolves_expiry_principal_and_csrf_together(tmp_path, m
     second_token, second_csrf = auth.create_session(second_principal)
     with sqlite3.connect(database) as connection:
         connection.execute(
-            "UPDATE principals SET status = 'disabled' WHERE id = ?", (second_principal,)
+            "UPDATE principals SET status = 'suspended' WHERE id = ?", (second_principal,)
         )
     assert auth.resolve_session_request(second_token, second_csrf) is None
 
