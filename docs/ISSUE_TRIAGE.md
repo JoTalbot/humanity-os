@@ -19,23 +19,32 @@ This document records reproducible evidence and hand-off decisions. It does not 
 
 | Issue | Priority | Triage status | Evidence / disposition | Next owner action |
 |---|---|---|---|---|
-| [#42 Workspace-isolation acceptance](https://github.com/JoTalbot/humanity-os/issues/42) | Critical safety gate | Owner decision pending | Issue body records completion of the resource/store/route matrix and exact-head CI evidence on PR #464, plus lifecycle evidence on draft PR #475. It explicitly keeps non-owner `/v1/*` access fail-closed and says collaborator access is not enabled. This is not a reproducible open defect based on current evidence. | Owner reviews the evidence and separately decides branch consolidation/merge. Keep the gate closed until that decision. |
-| [#41 Local invitations and membership administration](https://github.com/JoTalbot/humanity-os/issues/41) | High, release dependency | Implementation present on open PR | PR #40 (`workspaces/0.3c-onboarding-contract`) contains the onboarding implementation and reports exact-head CI evidence. PR #40 is still open and not merged. `docs/WORKSPACE_ONBOARDING.md` is referenced by the issue/PR but is not present on the current `main` path checked during this triage. | Agent 4 / owner decides PR #40 integration. After merge, verify the onboarding guide is available and accurately describes loopback-only constraints. Do not close #41 prematurely. |
+| [#42 Workspace-isolation acceptance](https://github.com/JoTalbot/humanity-os/issues/42) | Critical safety gate | Owner decision pending | Issue body records completion of the resource/store/route matrix and exact-head CI evidence on PR #464, plus lifecycle evidence on draft PR #475. It explicitly keeps non-owner `/v1/*` access fail-closed and says collaborator access is not enabled. No new reproducible defect was found in the issue body or latest available discussion. | Owner reviews the evidence and separately decides branch consolidation/merge. Keep the gate closed until that decision. |
+| [#41 Local invitations and membership administration](https://github.com/JoTalbot/humanity-os/issues/41) | High, release dependency | Implementation present on open PR | PR #40 (`workspaces/0.3c-onboarding-contract`, HEAD `19e875d4a53d53eeefd5a53fbfd8b86b2cdae027`) contains the onboarding implementation and `docs/WORKSPACE_ONBOARDING.md`. Exact-head CI run #1689 (run ID `49617874808`) passed. The guide was fetched successfully from PR #40's branch, but is not present on the current `main` path; PR #40 remains open and unmerged. | Agent 4 / owner decides PR #40 integration. After integration, verify the guide on `main` and confirm it accurately describes loopback-only constraints. Do not close #41 prematurely. |
 
 ## UX / documentation observations
 
 ### Enrollment documentation dependency
 
-- The README describes the single-owner baseline and several security/backup workflows, but the onboarding guide linked by Issue #41 is not currently retrievable from `main`.
-- This is a branch/integration availability gap, not proof that the guide is absent from PR #40.
+- The README describes the single-owner baseline and explicitly states that the current release is not an enabled multi-user identity platform.
+- The onboarding guide is complete enough to describe invitation creation, one-time token handling, acceptance, local login, workspace selection, and membership administration, but currently lives on the open PR #40 branch rather than `main`.
+- This is a branch/integration availability gap, not proof that the guide is absent from the implementation.
 - Acceptance check after integration: a first-time local user can distinguish invitation creation, one-time token delivery, invitation acceptance, account-handle login, workspace selection, and role/grant administration.
 - The guide must clearly state that enrollment does not enable non-owner access to collaborative `/v1/*` data, and that operation remains loopback-only.
 
 ### Theme selector hand-off
 
-- PR #633 (Agent 6, `agent-6/feature-theme-toggle`) adds System / Light / Dark selection.
-- Its description states that selection is page-session-only and that exact-head CI is pending. This triage records it as a hand-off item only; Agent 10 does not modify its branch or duplicate its UI work.
-- UX acceptance after integration should verify keyboard operation, visible focus, accessible name/state, contrast in all three modes, narrow viewport layout, and the documented reset behavior on reload.
+- PR #633 (Agent 6, `agent-6/feature-theme-toggle`, HEAD `92470a45fd4756f7f53878396607a68bce130a3d`) adds System / Light / Dark selection.
+- Exact-head CI run #3122 (run ID `50549038919`) passed. The PR remains draft/open.
+- The changed UI uses a native labelled `<select>` and CSS custom-property overrides; its test additions assert the expected markup and CSS hooks and that browser storage is not used. They do not establish interactive keyboard/screen-reader behavior or visual contrast.
+- UX acceptance hand-off (do not modify Agent 6's branch): verify keyboard-only selection, visible focus, accessible name/state announcement, text/control contrast in all three modes, status/error/disabled states, narrow viewport reflow, and that reload resets to System as documented.
+- Agent 10 has not performed a browser/device walkthrough; do not mark the UX acceptance complete based only on the patch or CI.
+
+### Agent 10 triage PR status
+
+- PR #637 (`agent-10/triage-issue-41-42`, HEAD `50d43fcaaae9d4f86ff1b3029c33390320a013c4`) contains this queue and the board update.
+- Exact-head CI run #3130 (run ID `50549786789`) completed successfully.
+- The automated Codex review did not complete because the account reached its review usage limit. This is an unavailable review result, not a reported code finding; no code-review approval is inferred.
 
 ### Accessibility evidence
 
@@ -63,6 +72,7 @@ Do not mark a report "confirmed" based only on reading code or an issue descript
 ## Queue summary
 
 - #42: awaiting owner review; safety gate remains closed.
-- #41: awaiting PR #40 integration; onboarding guide availability must be rechecked on the integrated branch.
-- PR #633: Agent 6 owns implementation; UX acceptance is a later hand-off.
+- #41: implementation and onboarding guide are on PR #40; exact-head CI passed; awaiting integration decision.
+- PR #633: exact-head CI passed; UX acceptance remains a manual hand-off to Agent 6 / integration.
+- PR #637: exact-head CI passed; automated code review was unavailable due account usage limit.
 - No independently reproducible UX/runtime defect was established from the reviewed issue metadata and documentation in this batch.
