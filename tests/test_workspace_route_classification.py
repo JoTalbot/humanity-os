@@ -61,10 +61,10 @@ def test_sensitive_capabilities_require_exact_route_templates():
     # Similar-looking future routes must not inherit a capability reserved
     # for the currently registered resource operation.
     unrelated = {
-        ("/v1/teams/{team_id}/archive", "POST"): "resources:create",
-        ("/v1/claims/{claim_id}/notes/assessments", "POST"): "resources:create",
-        ("/v1/conflicts/{conflict_id}/comments/decision", "POST"): "resources:create",
-        ("/v1/workspace/agents/{agent_id}/invoke", "POST"): "resources:create",
+        ("/v1/teams/{team_id}/archive", "POST"): None,
+        ("/v1/claims/{claim_id}/notes/assessments", "POST"): None,
+        ("/v1/conflicts/{conflict_id}/comments/decision", "POST"): None,
+        ("/v1/workspace/agents/{agent_id}/invoke", "POST"): None,
     }
 
     for (path, method), capability in unrelated.items():
