@@ -247,8 +247,7 @@ class AgentPlanExecutionStore:
                 )
             self._event(
                 connection, execution_id, workspace_id, "execution_prepared",
-                principal_id, timestamp, f'{{"step_count": {len(steps)}}}',
-            )
+                principal_id, timestamp, f'{{"step_count": {len(steps)}}}',            )
         return self.get_execution(
             execution_id, workspace_id=workspace_id, principal_id=principal_id
         )
@@ -292,7 +291,6 @@ class AgentPlanExecutionStore:
         workspace_id: str, principal_id: str | None, now: datetime | None = None,
     ) -> dict:
         self._scope(workspace_id, principal_id)
-        self._require_worker_id(worker_id)
         timestamp = self._now(now).isoformat()
         with self._connect() as connection:
             connection.execute("BEGIN IMMEDIATE")
@@ -462,6 +460,7 @@ class AgentPlanExecutionStore:
         now: datetime | None = None,
     ) -> dict:
         self._scope(workspace_id, principal_id)
+        self._require_worker_id(worker_id)
         timestamp = self._now(now).isoformat()
         with self._connect() as connection:
             connection.execute("BEGIN IMMEDIATE")
@@ -497,8 +496,7 @@ class AgentPlanExecutionStore:
             connection.execute(
                 """UPDATE agent_plan_executions SET status = ?, updated_at = ?
                    WHERE id = ? AND workspace_id = ?""",
-                (status, timestamp, execution_id, workspace_id),
-            )
+                (status, timestamp, execution_id, workspace_id),            )
             self._event(
                 connection, execution_id, workspace_id, "step_completed",
                 principal_id, timestamp, f'{{"step_index": {step_index}}}',
@@ -747,8 +745,7 @@ class AgentPlanExecutionStore:
                     "idempotency_key": idempotency_key,
                     "payload_digest": payload_digest,
                 }, sort_keys=True, separators=(",", ":")),
-            )
-            row = connection.execute(
+            )            row = connection.execute(
                 "SELECT * FROM agent_plan_execution_outbox WHERE id = ?",
                 (operation_id,),
             ).fetchone()
