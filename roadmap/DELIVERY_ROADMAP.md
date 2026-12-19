@@ -127,3 +127,17 @@ Work in coherent milestone batches. Run targeted checks during development and t
 - [ ] Complete resource-by-resource operation matrix, nested foreign-parent/known-child checks, role/grant/status and session lifecycle matrix, background/cache/search/context propagation matrix, and all export/import variants.
 - [ ] Reconcile stacked draft branches and review exact-head CI evidence before considering any merge or release decision.
 - [ ] Keep non-owner `/v1/*` access denied until Issue #42 exit criteria are met. No collaborator enablement, remote hosting, federation, or deployment is authorized by this roadmap update.
+
+
+#### 0.3c workspace isolation acceptance — follow-up 2026-12-19
+
+- [x] Agent Runtime lifecycle operations require explicit workspace scope; recovery and completion error lookups are workspace-scoped.
+- [x] Portable workspace export requires explicit workspace and principal scope; CLI supplies its owner scope.
+- [x] Conflict and decision resources inherit visibility from referenced personal-private knowledge. Creation checks source access, reads/lists filter private derivatives, conflict resolution rechecks access atomically, and missing derived authorship fails closed.
+- [x] Regression tests for foreign-workspace run completion, private conflict/decision derivatives, and rollback when authorship cannot be recorded.
+- [x] Exact-head CI #2710 passed on `89120ea7b4e052526acac5a6cc099e3bca5f48e8`: 519 pytest tests (1 warning), Ruff, JavaScript syntax, dependency audit, wheel/sdist build and verification, clean-wheel smoke test, and automated axe WCAG 2.2 A/AA scan.
+- [ ] Complete the resource-by-resource operation matrix across owner/authorized second/unauthorized second/unknown/omitted/null workspace scopes.
+- [ ] Complete all nested foreign-parent/known-child cases and every role/grant/status/session combination.
+- [ ] Complete background job, answer context, citation, search/index, cache, audit-event, and agent/tool principal/workspace propagation evidence.
+- [ ] Verify every export/import variant for private authorship and foreign-workspace preservation.
+- [ ] Reconcile all stacked Draft branches and obtain exact-head CI evidence after documentation updates. Keep non-owner `/v1/*` access denied until Issue #42 exit criteria are met.
