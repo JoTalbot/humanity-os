@@ -642,7 +642,7 @@ def test_backup_rejects_destination_on_active_database_or_sidecar(tmp_path, suff
 
     store.create(
         KnowledgeRecord(
-            kind="concept", title="Protect active database", content="Do not overwrite", visibility="workspace"
+            kind="concept", title="Protect active database", content="Do not overwrite", visibility="shared"
         ),
         workspace_id=OWNER_WORKSPACE_ID,
         actor_id=OWNER_PRINCIPAL_ID,
