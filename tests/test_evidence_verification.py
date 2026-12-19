@@ -415,3 +415,79 @@ def test_evidence_assessment_creation_enforces_private_parent_authorship(tmp_pat
             (owner_assessment.id,),
         ).fetchone()
     assert authorship == ("human", OWNER_PRINCIPAL_ID, "personal_private")
+
+def test_evidence_assessment_routes_reject_known_foreign_workspace_knowledge_id(tmp_path):
+    from humanity_os.schema import OWNER_PRINCIPAL_ID
+
+    database = tmp_path / "evidence-assessment-foreign-parent.sqlite3"
+    app = _create_app(str(database))
+    client = TestClient(app)
+    session_token, csrf_token = app.state.auth_store.create_session(OWNER_PRINCIPAL_ID)
+    client.cookies.set("humanity_session", session_token)
+
+    owner_record_response = client.post(
+        "/v1/knowledge",
+        json=_knowledge_payload(),
+    )
+    assert owner_record_response.status_code == 201
+    foreign_knowledge_id = owner_record_response.json()["id"]
+
+    selected_workspace = "workspace:evidence-assessment-selected"
+    created_at = "2026-12-19T00:00:00+00:00"
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO workspaces(
+                   id, slug, name, kind, privacy_mode, created_by_principal_id,
+                   created_at
+               ) VALUES (?, ?, ?, 'shared', 'workspace', ?, ?)""",
+            (
+                selected_workspace,
+                selected_workspace.replace(":", "-"),
+                selected_workspace,
+                OWNER_PRINCIPAL_ID,
+                created_at,
+            ),
+        )
+        connection.execute(
+            """INSERT INTO workspace_memberships(
+                   id, workspace_id, principal_id, role, status, created_at
+               ) VALUES (?, ?, ?, 'owner', 'active', ?)""",
+            (
+                f"membership:{selected_workspace}",
+                selected_workspace,
+                OWNER_PRINCIPAL_ID,
+                created_at,
+            ),
+        )
+
+    selected_headers = {
+        "X-Humanity-Workspace": selected_workspace,
+        "X-CSRF-Token": csrf_token,
+    }
+    payload = {
+        "knowledge_id": foreign_knowledge_id,
+        "source_id": "primary",
+        "evidence_id": "evidence-1",
+        "stance": "supports",
+        "status": "review_required",
+        "method": "cross_check",
+        "notes": "A foreign-workspace knowledge record must not receive this assessment.",
+    }
+
+    create_response = client.post(
+        "/v1/evidence-assessments",
+        headers=selected_headers,
+        json=payload,
+    )
+    assert create_response.status_code == 404
+    list_response = client.get(
+        "/v1/evidence-assessments",
+        params={"knowledge_id": foreign_knowledge_id},
+        headers=selected_headers,
+    )
+    assert list_response.status_code == 404
+
+    with sqlite3.connect(database) as connection:
+        assert connection.execute(
+            "SELECT COUNT(*) FROM evidence_assessments"
+        ).fetchone()[0] == 0
