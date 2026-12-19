@@ -29,7 +29,7 @@
 | T1 | Проверить CI #3051 и #3054, исправить падения | интеграция | №1 | in-progress | agent-1/... | — | — |
 | T2 | Прогнать полный набор тестов Outbox, закрыть пробелы | тесты | №2 | free | — | — | — |
 | T3 | Регрессионные тесты границ claim-expiry | тесты | №2 | free | — | — | — |
-| T4 | Аудит fail-closed политик /v1/* | безопасность | №3 | free | — | — | — |
+| T4 | Аудит fail-closed политик /v1/* | безопасность | №3 | done | agent-3/fail-closed-v1-policy-audit | #620 | Зафиксированы инварианты, ограничения path-based capability map и требования до включения collaborators; CI не запускался (docs-only) |
 | T5 | Документация recovery-процедур Agent Runtime | документация | №3 | done | agent-3/runtime-recovery-wcag-audit | #621 | Добавлены restart/recovery runbook, безопасный разбор interrupted runs, clock-step и topology ограничения |
 | T6 | WCAG 2.2 A/AA: разбор замечаний последнего аудита | документация | №3 | done | agent-3/runtime-recovery-wcag-audit | #621 | Зафиксированы охват axe/structural проверок, пробелы evidence и ручная матрица; conformance не заявляется |
 | T7 | Обновить доску по итогам каждого раунда | все | любой | ongoing | — | — | — |
