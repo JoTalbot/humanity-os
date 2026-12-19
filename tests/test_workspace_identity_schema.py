@@ -51,7 +51,7 @@ def test_identity_workspace_migration_bootstraps_local_owner_and_is_idempotent(t
         (2, "principal_scoped_credentials"),
     ]
 
-    token, _ = auth.create_session()
+    token, _ = auth.create_session(OWNER_PRINCIPAL_ID)
     AuthStore(database)
     assert auth.validate_session(token) is True
 
