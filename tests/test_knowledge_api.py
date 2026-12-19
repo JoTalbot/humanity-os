@@ -507,7 +507,7 @@ def test_conflicts_survive_backup_and_restore_verification(tmp_path):
     assert created.status_code == 201
     KnowledgeStore(database).backup(backup)
     assert KnowledgeStore.verify_backup(backup) == 2
-    assert len(KnowledgeStore(backup).list_conflicts(workspace_id=OWNER_WORKSPACE_ID)) == 1
+    assert len(KnowledgeStore(backup).list_conflicts(workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID)) == 1
 
 
 def test_knowledge_record_with_conflict_cannot_be_deleted_silently(tmp_path):
