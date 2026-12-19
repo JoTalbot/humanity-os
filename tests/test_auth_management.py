@@ -309,3 +309,30 @@ def test_bulk_session_revocation_rolls_back_when_audit_insert_fails(tmp_path):
     assert auth.validate_session(other) is True
     events = auth.list_audit_events()
     assert not any(event["event_type"] == "other_sessions_revoked" for event in events)
+
+
+def test_password_change_rolls_back_when_audit_insert_fails(tmp_path):
+    import sqlite3
+
+    database = tmp_path / "password-change-audit-atomic.sqlite3"
+    auth = AuthStore(database)
+    auth.set_owner_password(CURRENT_PASSWORD)
+    token, _ = auth.create_session(OWNER_PRINCIPAL_ID)
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """CREATE TRIGGER reject_owner_password_audit
+               BEFORE INSERT ON auth_audit_events
+               WHEN NEW.event_type = 'owner_password_changed'
+               BEGIN SELECT RAISE(ABORT, 'audit unavailable'); END"""
+        )
+
+    with pytest.raises(sqlite3.IntegrityError, match="audit unavailable"):
+        auth.change_owner_password(CURRENT_PASSWORD, NEW_PASSWORD)
+
+    assert auth.verify_owner_password(CURRENT_PASSWORD) is True
+    assert auth.verify_owner_password(NEW_PASSWORD) is False
+    assert auth.validate_session(token) is True
+    assert not any(
+        event["event_type"] == "owner_password_changed"
+        for event in auth.list_audit_events()
+    )
