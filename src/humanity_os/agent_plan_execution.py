@@ -150,6 +150,14 @@ class AgentPlanExecutionStore:
             raise PermissionError("Only the owner may control Agent Runtime executions")
 
     @staticmethod
+    def _require_token(token: str, label: str) -> str:
+        if not isinstance(token, str) or not token.strip():
+            raise ValueError(f"{label} is required")
+        if token != token.strip():
+            raise ValueError(f"{label} must be trimmed")
+        return token
+
+    @staticmethod
     def _require_worker_id(worker_id: str) -> str:
         if not isinstance(worker_id, str) or not worker_id.strip():
             raise ValueError("Execution worker ID is required")
@@ -681,6 +689,7 @@ class AgentPlanExecutionStore:
         """
         self._scope(workspace_id, principal_id)
         self._require_worker_id(worker_id)
+        self._require_token(lease_token, "Execution lease token")
         if not isinstance(idempotency_key, str) or not idempotency_key.strip():
             raise ValueError("A non-empty idempotency key is required")
         if len(idempotency_key) > 200 or idempotency_key != idempotency_key.strip():
@@ -851,6 +860,7 @@ class AgentPlanExecutionStore:
         """Record an explicit adapter result; ambiguous outcomes are terminal."""
         self._scope(workspace_id, principal_id)
         self._require_worker_id(worker_id)
+        self._require_token(claim_token, "Outbox claim token")
         if not isinstance(outcome, str) or outcome not in {"delivered", "failed", "unknown"}:
             raise ValueError("Outbox outcome must be delivered, failed, or unknown")
         if error is not None and (not isinstance(error, str) or len(error) > 2000):
