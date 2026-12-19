@@ -29,7 +29,11 @@
 | T1 | Проверить CI #3051 и #3054, исправить падения | интеграция | №1 | in-progress | agent-1/... | — | — |
 | T2 | Прогнать полный набор тестов Outbox, закрыть пробелы | тесты | №2 | free | — | — | — |
 | T3 | Регрессионные тесты границ claim-expiry | тесты | №2 | free | — | — | — |
-| T4 | Аудит fail-closed политик /v1/* | безопасность | №3 | free | — | — | — |
-| T5 | Документация recovery-процедур Agent Runtime | документация | №3 | free | — | — | — |
+| T4 | Аудит fail-closed политик /v1/* | безопасность | №3 | done | agent-3/fail-closed-api-audit | [PR #619](https://github.com/JoTalbot/humanity-os/pull/619) | Неизвестные /v1/* маршруты теперь отклоняются; добавлен регрессионный тест и описание политики |
+| T5 | Документация recovery-процедур Agent Runtime | документация | №3 | done | agent-3/fail-closed-api-audit | [PR #619](https://github.com/JoTalbot/humanity-os/pull/619) | Добавлен runbook: остановка workers, проверенная SQLite-копия, clock check, авто-recovery и post-check API |
 | T6 | WCAG 2.2 A/AA: разбор замечаний последнего аудита | документация | №3 | free | — | — | — |
 | T7 | Обновить доску по итогам каждого раунда | все | любой | ongoing | — | — | — |
+
+## Итог
+
+- Агент №3: T4 и T5 завершены в `agent-3/fail-closed-api-audit`; PR #619 открыт (Draft). T4: fail-closed для неизвестных /v1/* маршрутов + регрессионный тест. T5: добавлен пошаговый runbook recovery Agent Runtime. T6 оставлена free: в репозитории не найден отчёт последнего WCAG-аудита с конкретными замечаниями; имеется только target и verification plan.

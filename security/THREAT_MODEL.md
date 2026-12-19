@@ -24,6 +24,10 @@ Personal data, credentials, keys, private knowledge, agent permissions, federati
 - Hallucinations: evidence references, uncertainty labels and independent verification.
 - Denial of service: quotas, rate limits and graceful degradation.
 
+## HTTP API authorization policy
+
+Every authenticated `/v1/*` request is classified by both route family and HTTP method before the handler runs. The middleware assigns an explicit workspace capability for known operations (including memory approval/rejection, exports, conflict decisions, assessments, agent invocation, and read/update/delete/create methods). A newly registered or otherwise unclassified route receives the deliberately invalid capability `unclassified:deny`; the workspace authorizer rejects unknown capabilities, so a route cannot inherit the comparatively broad `resources:create` grant merely because it uses POST. Add an explicit route-policy mapping and a regression test whenever a new API operation is introduced. Until all resource stores enforce workspace and personal-private author scope, non-owner principals remain denied access to `/v1/*` regardless of membership role.
+
 ## Invariants
 Private by default; no self-escalation; external side effects authorised and audited; secrets excluded from prompts/logs by default; federation opt-in and revocable; security failure stops the affected operation.
 
