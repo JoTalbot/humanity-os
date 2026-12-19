@@ -1184,23 +1184,20 @@ def test_execution_worker_mutations_reject_noncanonical_identity_before_database
         "workspace_id": WORKSPACE,
         "principal_id": OWNER_PRINCIPAL_ID,
     }
-    if operation == "complete":
-        call = lambda: store.complete_step(
-            **common, lease_token="lease-token"
-        )
-    elif operation == "enqueue":
-        call = lambda: store.enqueue_external_operation(
-            **common, idempotency_key="operation-1", payload={"kind": "test"},
-            lease_token="lease-token",
-        )
-    else:
-        call = lambda: store.record_outbox_outcome(
-            "operation-1", worker_id=worker_id, claim_token="claim-token",
-            outcome="delivered", workspace_id=WORKSPACE,
-            principal_id=OWNER_PRINCIPAL_ID,
-        )
     with pytest.raises(ValueError, match="worker ID"):
-        call()
+        if operation == "complete":
+            store.complete_step(**common, lease_token="lease-token")
+        elif operation == "enqueue":
+            store.enqueue_external_operation(
+                **common, idempotency_key="operation-1", payload={"kind": "test"},
+                lease_token="lease-token",
+            )
+        else:
+            store.record_outbox_outcome(
+                "operation-1", worker_id=worker_id, claim_token="claim-token",
+                outcome="delivered", workspace_id=WORKSPACE,
+                principal_id=OWNER_PRINCIPAL_ID,
+            )
 
 
 @pytest.mark.parametrize("worker_id", [" dispatcher-a", "dispatcher-a "])
