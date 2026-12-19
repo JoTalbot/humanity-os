@@ -722,7 +722,7 @@ def test_agent_document_tools_always_pass_selected_workspace(tmp_path):
 
 
 
-def test_agent_runtime_workspace_scope_guards_and_recovery(tmp_path, monkeypatch):
+def test_agent_runtime_workspace_scope_guards_and_recovery(tmp_path):
     store = AgentRuntimeStore(tmp_path / "workspace.sqlite3", lease_duration_seconds=1)
     started = datetime(2026, 1, 1, tzinfo=UTC)
     owner = store.start_run("researcher", "documents.search", "a" * 64,
@@ -761,10 +761,16 @@ def test_agent_run_lease_operations_require_matching_workspace(tmp_path):
     store.finish_run(run_id, workspace_id="workspace:actual")
 
 
-def test_agent_run_listing_rejects_null_workspace_before_database_access(tmp_path, monkeypatch):
+def test_agent_run_and_event_listing_reject_null_workspace_before_database_access(
+    tmp_path, monkeypatch
+):
     store = AgentRuntimeStore(tmp_path / "listing-scope.sqlite3")
+
     def unexpected(*args, **kwargs):
         raise AssertionError("null workspace must be rejected before database access")
+
     monkeypatch.setattr(store, "_connect", unexpected)
+    with pytest.raises(ValueError, match="workspace"):
+        store.list_runs(workspace_id=None)
     with pytest.raises(ValueError, match="workspace"):
         store.list_events(workspace_id=None)
