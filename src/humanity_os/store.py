@@ -876,13 +876,18 @@ class KnowledgeStore:
                     workspace_id,
                 ),
             )
-            record_resource_authorship(
-                connection, resource_type="knowledge_conflicts", resource_id=conflict.id,
+            recorded = record_resource_authorship(
+                connection,
+                resource_type="knowledge_conflicts",
+                resource_id=conflict.id,
                 workspace_id=workspace_id,
-                actor_kind="human" if actor_id is not None else "system",
+                actor_kind="human",
                 actor_id=actor_id,
-                visibility="workspace", created_at=conflict.created_at.isoformat(),
+                visibility="workspace",
+                created_at=conflict.created_at.isoformat(),
             )
+            if not recorded:
+                raise RuntimeError("Conflict authorship registry is required for writes")
         return conflict
 
     def get_conflict(
@@ -970,30 +975,48 @@ class KnowledgeStore:
     ) -> KnowledgeConflict | None:
         if workspace_id is None:
             raise ValueError("Conflict decisions require an explicit workspace scope")
-        existing = self.get_conflict(
-            conflict_id,
-            workspace_id=workspace_id,
-            principal_id=principal_id,
-        )
-        if existing is None or existing.status != "pending_review":
-            return None
-        updated = existing.model_copy(
-            update={
-                "status": status,
-                "resolution_note": resolution_note,
-                "updated_at": datetime.now(UTC),
-            }
-        )
-        sql = """UPDATE knowledge_conflicts
-                 SET status = ?, payload = ?
-                 WHERE id = ? AND status = 'pending_review'"""
-        params: list[object] = [updated.status, updated.model_dump_json(), conflict_id]
-        if workspace_id is not None:
-            sql += " AND workspace_id = ?"
-            params.append(workspace_id)
         with self._connect() as connection:
-            result = connection.execute(sql, params)
-        return updated if result.rowcount else None
+            connection.execute("BEGIN IMMEDIATE")
+            row = connection.execute(
+                "SELECT payload FROM knowledge_conflicts WHERE id = ? AND workspace_id = ?",
+                (conflict_id, workspace_id),
+            ).fetchone()
+            if row is None:
+                return None
+            existing = KnowledgeConflict.model_validate_json(row["payload"])
+            if existing.status != "pending_review":
+                return None
+            if not self._has_resource_authorship(
+                connection,
+                resource_type="knowledge_conflicts",
+                resource_id=existing.id,
+                workspace_id=workspace_id,
+            ) or not self._knowledge_references_visible(
+                connection,
+                [existing.record_a_id, existing.record_b_id],
+                workspace_id=workspace_id,
+                principal_id=principal_id,
+            ):
+                return None
+            updated = existing.model_copy(
+                update={
+                    "status": status,
+                    "resolution_note": resolution_note,
+                    "updated_at": datetime.now(UTC),
+                }
+            )
+            result = connection.execute(
+                """UPDATE knowledge_conflicts
+                   SET status = ?, payload = ?
+                   WHERE id = ? AND workspace_id = ? AND status = 'pending_review'""",
+                (
+                    updated.status,
+                    updated.model_dump_json(),
+                    conflict_id,
+                    workspace_id,
+                ),
+            )
+            return updated if result.rowcount else None
 
     def create_decision(
         self, decision: DecisionRecord, *,
@@ -1016,13 +1039,18 @@ class KnowledgeStore:
                 "INSERT INTO decisions(id, created_at, payload, workspace_id) VALUES (?, ?, ?, ?)",
                 (decision.id, decision.created_at.isoformat(), decision.model_dump_json(), workspace_id),
             )
-            record_resource_authorship(
-                connection, resource_type="decisions", resource_id=decision.id,
+            recorded = record_resource_authorship(
+                connection,
+                resource_type="decisions",
+                resource_id=decision.id,
                 workspace_id=workspace_id,
-                actor_kind="human" if actor_id is not None else "system",
+                actor_kind="human",
                 actor_id=actor_id,
-                visibility="workspace", created_at=decision.created_at.isoformat(),
+                visibility="workspace",
+                created_at=decision.created_at.isoformat(),
             )
+            if not recorded:
+                raise RuntimeError("Decision authorship registry is required for writes")
         return decision
 
     def get_decision(
