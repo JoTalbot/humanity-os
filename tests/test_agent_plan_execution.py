@@ -576,3 +576,132 @@ def test_cancellation_serializes_after_in_flight_local_effect_transaction(tmp_pa
     assert [event["event_type"] for event in cancelled["events"]][-2:] == [
         "step_effect_committed", "execution_cancelled"
     ]
+
+
+def test_outbox_enqueue_is_durable_and_idempotent_for_same_payload(tmp_path):
+    database = tmp_path / "execution.sqlite3"
+    plan = _approved_plan(database)
+    executions = AgentPlanExecutionStore(database)
+    now = datetime(2026, 12, 19, tzinfo=UTC)
+    execution = executions.create_execution(
+        plan["id"], workspace_id=WORKSPACE, principal_id=OWNER_PRINCIPAL_ID, now=now
+    )
+    token = executions.claim_step(
+        execution["id"], 0, worker_id="worker-a", workspace_id=WORKSPACE,
+        principal_id=OWNER_PRINCIPAL_ID, now=now,
+    )
+    first = executions.enqueue_external_operation(
+        execution["id"], 0, idempotency_key="operation-1",
+        payload={"z": 2, "a": ["value"]}, lease_token=token,
+        worker_id="worker-a", workspace_id=WORKSPACE,
+        principal_id=OWNER_PRINCIPAL_ID, now=now + timedelta(seconds=1),
+    )
+    second = executions.enqueue_external_operation(
+        execution["id"], 0, idempotency_key="operation-1",
+        payload={"a": ["value"], "z": 2}, lease_token=token,
+        worker_id="worker-a", workspace_id=WORKSPACE,
+        principal_id=OWNER_PRINCIPAL_ID, now=now + timedelta(seconds=1),
+    )
+    assert first["id"] == second["id"]
+    assert first["status"] == "pending"
+    assert first["duplicate"] is False
+    assert second["duplicate"] is True
+    reopened = AgentPlanExecutionStore(database).get_outbox_operation(
+        first["id"], workspace_id=WORKSPACE, principal_id=OWNER_PRINCIPAL_ID
+    )
+    assert reopened["payload"] == {"a": ["value"], "z": 2}
+    assert reopened["status"] == "pending"
+    execution_after = executions.get_execution(
+        execution["id"], workspace_id=WORKSPACE, principal_id=OWNER_PRINCIPAL_ID
+    )
+    assert [
+        event["event_type"] for event in execution_after["events"]
+    ].count("outbox_operation_enqueued") == 1
+
+
+def test_outbox_rejects_idempotency_key_reuse_with_changed_payload_or_scope(tmp_path):
+    database = tmp_path / "execution.sqlite3"
+    plan = _approved_plan(database)
+    executions = AgentPlanExecutionStore(database)
+    now = datetime(2026, 12, 19, tzinfo=UTC)
+    execution = executions.create_execution(
+        plan["id"], workspace_id=WORKSPACE, principal_id=OWNER_PRINCIPAL_ID, now=now
+    )
+    token = executions.claim_step(
+        execution["id"], 0, worker_id="worker-a", workspace_id=WORKSPACE,
+        principal_id=OWNER_PRINCIPAL_ID, now=now,
+    )
+    args = dict(
+        execution_id=execution["id"], step_index=0, idempotency_key="stable-key",
+        lease_token=token, worker_id="worker-a", workspace_id=WORKSPACE,
+        principal_id=OWNER_PRINCIPAL_ID, now=now + timedelta(seconds=1),
+    )
+    executions.enqueue_external_operation(payload={"amount": 10}, **args)
+    with pytest.raises(ValueError, match="different operation"):
+        executions.enqueue_external_operation(payload={"amount": 11}, **args)
+    with pytest.raises(ValueError, match="different operation"):
+        executions.enqueue_external_operation(
+            **{**args, "step_index": 1}, payload={"amount": 10}
+        )
+
+
+def test_outbox_enqueue_requires_live_worker_lease_and_owner(tmp_path):
+    database = tmp_path / "execution.sqlite3"
+    plan = _approved_plan(database)
+    executions = AgentPlanExecutionStore(database, lease_duration_seconds=1)
+    now = datetime(2026, 12, 19, tzinfo=UTC)
+    execution = executions.create_execution(
+        plan["id"], workspace_id=WORKSPACE, principal_id=OWNER_PRINCIPAL_ID, now=now
+    )
+    token = executions.claim_step(
+        execution["id"], 0, worker_id="worker-a", workspace_id=WORKSPACE,
+        principal_id=OWNER_PRINCIPAL_ID, now=now,
+    )
+    args = dict(
+        execution_id=execution["id"], step_index=0, idempotency_key="lease-key",
+        payload={"action": "notify"}, lease_token=token, worker_id="worker-b",
+        workspace_id=WORKSPACE, principal_id=OWNER_PRINCIPAL_ID, now=now,
+    )
+    with pytest.raises(AgentPlanExecutionLeaseLost):
+        executions.enqueue_external_operation(**args)
+    with pytest.raises(PermissionError):
+        executions.enqueue_external_operation(
+            **{**args, "worker_id": "worker-a", "principal_id": "principal:other"}
+        )
+    with pytest.raises(AgentPlanExecutionLeaseLost):
+        executions.enqueue_external_operation(
+            **{**args, "worker_id": "worker-a", "now": now + timedelta(seconds=2)}
+        )
+    result = executions.get_execution(
+        execution["id"], workspace_id=WORKSPACE, principal_id=OWNER_PRINCIPAL_ID
+    )
+    assert [event["event_type"] for event in result["events"]] == [
+        "execution_prepared", "step_leased"
+    ]
+
+
+def test_outbox_payload_must_be_finite_json_and_key_is_bounded(tmp_path):
+    database = tmp_path / "execution.sqlite3"
+    plan = _approved_plan(database)
+    executions = AgentPlanExecutionStore(database)
+    now = datetime(2026, 12, 19, tzinfo=UTC)
+    execution = executions.create_execution(
+        plan["id"], workspace_id=WORKSPACE, principal_id=OWNER_PRINCIPAL_ID, now=now
+    )
+    token = executions.claim_step(
+        execution["id"], 0, worker_id="worker-a", workspace_id=WORKSPACE,
+        principal_id=OWNER_PRINCIPAL_ID, now=now,
+    )
+    args = dict(
+        execution_id=execution["id"], step_index=0, lease_token=token,
+        worker_id="worker-a", workspace_id=WORKSPACE,
+        principal_id=OWNER_PRINCIPAL_ID, now=now,
+    )
+    with pytest.raises(ValueError, match="finite JSON"):
+        executions.enqueue_external_operation(
+            idempotency_key="nan", payload={"value": float("nan")}, **args
+        )
+    with pytest.raises(ValueError, match="200 characters"):
+        executions.enqueue_external_operation(
+            idempotency_key="x" * 201, payload={}, **args
+        )
