@@ -150,6 +150,8 @@ class AgentInvokeRequest(BaseModel):
 
 def _agent_quota_setting(value: int | None, env_name: str, default: int) -> int:
     if value is not None:
+        if isinstance(value, bool) or not isinstance(value, int) or value < 1:
+            raise ValueError(f"{env_name} must be a positive integer")
         return value
     raw_value = os.environ.get(env_name)
     if raw_value is None:
