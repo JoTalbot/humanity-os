@@ -3470,3 +3470,91 @@ def test_outbox_unknown_reconciliation_racing_execution_cancellation_is_audited(
         worker_id="dispatcher-after-reconcile", workspace_id=WORKSPACE,
         principal_id=OWNER_PRINCIPAL_ID, now=action_time + timedelta(seconds=1),
     ) is None
+
+
+
+def test_cancellation_fences_multiple_pending_and_claimed_outbox_items(tmp_path):
+    database = tmp_path / "cancel-multiple-outbox-items.sqlite3"
+    plan = _approved_plan(database)
+    store = AgentPlanExecutionStore(database, lease_duration_seconds=10)
+    now = datetime(2026, 12, 19, tzinfo=UTC)
+    execution = store.create_execution(
+        plan["id"], workspace_id=WORKSPACE,
+        principal_id=OWNER_PRINCIPAL_ID, now=now,
+    )
+    step_token = store.claim_step(
+        execution["id"], 0, worker_id="step-worker",
+        workspace_id=WORKSPACE, principal_id=OWNER_PRINCIPAL_ID, now=now,
+    )
+    operations = []
+    for index in range(4):
+        operations.append(store.enqueue_external_operation(
+            execution["id"], 0,
+            idempotency_key=f"cancel-multiple-{index}",
+            payload={"sequence": index},
+            lease_token=step_token, worker_id="step-worker",
+            workspace_id=WORKSPACE, principal_id=OWNER_PRINCIPAL_ID,
+            now=now + timedelta(seconds=1),
+        ))
+
+    claims = [
+        store.claim_outbox_operation(
+            worker_id=f"dispatcher-{index}", workspace_id=WORKSPACE,
+            principal_id=OWNER_PRINCIPAL_ID, now=now + timedelta(seconds=2),
+        )
+        for index in range(2)
+    ]
+    claimed_ids = {claim["id"] for claim in claims}
+    assert len(claimed_ids) == 2
+    pending_ids = {operation["id"] for operation in operations} - claimed_ids
+    assert len(pending_ids) == 2
+
+    cancelled = store.cancel_execution(
+        execution["id"], workspace_id=WORKSPACE,
+        principal_id=OWNER_PRINCIPAL_ID, now=now + timedelta(seconds=3),
+    )
+    final = store.get_execution(
+        execution["id"], workspace_id=WORKSPACE,
+        principal_id=OWNER_PRINCIPAL_ID,
+    )
+    assert cancelled["status"] == final["status"] == "cancelled"
+    assert final["steps"][0]["status"] == "cancelled"
+
+    states = {
+        operation_id: store.get_outbox_operation(
+            operation_id, workspace_id=WORKSPACE,
+            principal_id=OWNER_PRINCIPAL_ID,
+        )
+        for operation_id in claimed_ids | pending_ids
+    }
+    assert {states[item]["status"] for item in pending_ids} == {"cancelled"}
+    assert {states[item]["status"] for item in claimed_ids} == {"unknown"}
+    assert all(
+        states[item]["claim_token"] is None
+        and states[item]["claim_worker_id"] is None
+        and states[item]["claim_expires_at"] is None
+        for item in states
+    )
+    assert store.claim_outbox_operation(
+        worker_id="dispatcher-after-cancel", workspace_id=WORKSPACE,
+        principal_id=OWNER_PRINCIPAL_ID, now=now + timedelta(seconds=4),
+    ) is None
+
+    events = final["events"]
+    cancelled_events = [
+        event for event in events
+        if event["event_type"] == "outbox_delivery_cancelled"
+    ]
+    unknown_events = [
+        event for event in events
+        if event["event_type"] == "outbox_delivery_unknown"
+    ]
+    assert {event["details"]["operation_id"] for event in cancelled_events} == pending_ids
+    assert {event["details"]["operation_id"] for event in unknown_events} == claimed_ids
+    assert all(event["details"]["reason"] == "execution_cancelled"
+               for event in cancelled_events + unknown_events)
+    assert [event["event_type"] for event in events].count("execution_cancelled") == 1
+    assert max(events.index(event) for event in cancelled_events + unknown_events) < (
+        events.index(next(event for event in events
+                          if event["event_type"] == "execution_cancelled"))
+    )
