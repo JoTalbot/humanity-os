@@ -321,7 +321,12 @@ def test_legacy_workspace_exports_remain_importable_after_memory_schema_upgrade(
     )
     client.post(
         "/v1/knowledge",
-        json={\n            "kind": "concept",\n            "title": "Legacy data",\n            "content": "Keep this record.",\n            "visibility": "workspace",\n        },
+        json={
+            "kind": "concept",
+            "title": "Legacy data",
+            "content": "Keep this record.",
+            "visibility": "workspace",
+        },
     )
     exported = KnowledgeStore(source).export_workspace(workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID)
     tables = dict(exported["tables"])
