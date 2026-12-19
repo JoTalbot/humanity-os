@@ -1,9 +1,7 @@
 """Boundary regressions for Agent Runtime Outbox claim expiry."""
 
-import sqlite3
 from datetime import UTC, datetime, timedelta
-
-import pytest
+import sqlite3
 
 import pytest
 
