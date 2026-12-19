@@ -91,6 +91,10 @@ class AgentRunLeaseLost(RuntimeError):
     """Raised when a worker no longer owns a live agent run lease."""
 
 
+class AgentQuotaExceeded(RuntimeError):
+    """Raised when a workspace reaches a durable Agent Runtime quota."""
+
+
 class AgentRuntimeStore:
     """Persist minimal run metadata and append-only invocation events."""
 
@@ -100,6 +104,8 @@ class AgentRuntimeStore:
         *,
         worker_id: str | None = None,
         lease_duration_seconds: float = 60,
+        max_active_runs_per_workspace: int = 4,
+        max_runs_per_workspace_per_utc_day: int = 100,
     ) -> None:
         if isinstance(lease_duration_seconds, bool):
             raise ValueError("Agent run lease duration must be a finite positive number")  # noqa: TRY004
@@ -114,7 +120,15 @@ class AgentRuntimeStore:
         self.database_path = str(database_path)
         self._process_id = os.getpid()
         self.worker_id = worker_id or str(uuid4())
+        for name, value in (
+            ("max_active_runs_per_workspace", max_active_runs_per_workspace),
+            ("max_runs_per_workspace_per_utc_day", max_runs_per_workspace_per_utc_day),
+        ):
+            if isinstance(value, bool) or not isinstance(value, int) or value < 1:
+                raise ValueError(f"{name} must be a positive integer")
         self.lease_duration_seconds = lease_duration
+        self.max_active_runs_per_workspace = max_active_runs_per_workspace
+        self.max_runs_per_workspace_per_utc_day = max_runs_per_workspace_per_utc_day
         self.heartbeat_interval_seconds = max(0.01, self.lease_duration_seconds / 3)
         with self._connect() as connection:
             # Serialize first-start and legacy-schema migration across workers.
@@ -320,8 +334,30 @@ class AgentRuntimeStore:
             lease_expires_at = (
                 started + timedelta(seconds=self.lease_duration_seconds)
             ).isoformat()
-            # Serialize lifecycle revalidation and run creation against revocation.
+            # Serialize lifecycle revalidation, quota checks, and run creation
+            # against concurrent workers. A rejected invocation creates no run.
             self._validate_principal_scope(connection, principal_id)
+            active_count = connection.execute(
+                """SELECT COUNT(*) FROM agent_runs
+                   WHERE workspace_id = ? AND status = 'running'
+                   AND lease_expires_at > ?""",
+                (workspace_id, started_at),
+            ).fetchone()[0]
+            if active_count >= self.max_active_runs_per_workspace:
+                raise AgentQuotaExceeded(
+                    "Workspace has reached its concurrent agent invocation limit"
+                )
+            day_start = started.replace(hour=0, minute=0, second=0, microsecond=0)
+            next_day = day_start + timedelta(days=1)
+            daily_count = connection.execute(
+                """SELECT COUNT(*) FROM agent_runs
+                   WHERE workspace_id = ? AND started_at >= ? AND started_at < ?""",
+                (workspace_id, day_start.isoformat(), next_day.isoformat()),
+            ).fetchone()[0]
+            if daily_count >= self.max_runs_per_workspace_per_utc_day:
+                raise AgentQuotaExceeded(
+                    "Workspace has reached its daily agent invocation limit"
+                )
             connection.execute(
                 """INSERT INTO agent_runs(
                     id, agent_id, tool_name, status, started_at, input_digest,
@@ -838,6 +874,7 @@ class AgentRuntime:
 __all__ = [
     "AGENT_PROFILES",
     "TOOL_CATALOG",
+    "AgentQuotaExceeded",
     "AgentRunLeaseLost",
     "AgentRuntime",
     "AgentRuntimeStore",
