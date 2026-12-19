@@ -972,6 +972,29 @@ class KnowledgeStore:
                     "SELECT name FROM sqlite_master WHERE type = 'table'"
                 ).fetchall()
             }
+            # Validate the portable schema before authorization checks so an
+            # unsupported schema is reported deterministically without reading
+            # or returning any workspace data.
+            for table, columns in table_columns.items():
+                if table not in available:
+                    continue
+                actual_columns = {
+                    row["name"]
+                    for row in connection.execute(
+                        f'PRAGMA table_info("{table}")'
+                    ).fetchall()
+                }
+                operational_columns = (
+                    {"worker_id", "lease_expires_at"} if table == "agent_runs" else set()
+                )
+                allowed_columns = set(columns) | operational_columns | {"workspace_id"}
+                if (
+                    not set(columns).issubset(actual_columns)
+                    or not actual_columns.issubset(allowed_columns)
+                ):
+                    raise ValueError(
+                        f"Unsupported {table} schema; update the workspace export version"
+                    )
             # A workspace export is an aggregate read. Do not let an Owner/Admin
             # export another human's personal-private material merely because
             # they can manage the workspace itself. Until per-resource export
