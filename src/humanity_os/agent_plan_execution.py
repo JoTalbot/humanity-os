@@ -13,6 +13,7 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from uuid import uuid4
 
+from humanity_os.agent_runtime import AGENT_PROFILES, TOOL_CATALOG
 from humanity_os.schema import OWNER_PRINCIPAL_ID
 
 
@@ -153,7 +154,7 @@ class AgentPlanExecutionStore:
         with self._connect() as connection:
             connection.execute("BEGIN IMMEDIATE")
             plan = connection.execute(
-                """SELECT status, steps_json, steps_digest FROM agent_plans
+                """SELECT status, agent_id, steps_json, steps_digest FROM agent_plans
                    WHERE id = ? AND workspace_id = ?""",
                 (plan_id, workspace_id),
             ).fetchone()
@@ -161,18 +162,28 @@ class AgentPlanExecutionStore:
                 raise LookupError("Approved Agent Runtime plan was not found")
             if plan["status"] != "approved":
                 raise ValueError("Only an approved plan can be prepared for execution")
-            active = connection.execute(
+            existing = connection.execute(
                 """SELECT id FROM agent_plan_executions
-                   WHERE plan_id = ? AND workspace_id = ?
-                   AND status IN ('ready', 'running', 'awaiting_confirmation')""",
+                   WHERE plan_id = ? AND workspace_id = ?""",
                 (plan_id, workspace_id),
             ).fetchone()
-            if active is not None:
-                raise ValueError("An active execution already exists for this plan")
+            if existing is not None:
+                raise ValueError("This approved plan already has an execution record")
             digest = hashlib.sha256(plan["steps_json"].encode("utf-8")).hexdigest()
             if digest != plan["steps_digest"]:
                 raise ValueError("Approved plan integrity check failed")
             steps = json.loads(plan["steps_json"])
+            profile = AGENT_PROFILES.get(plan["agent_id"])
+            if profile is None:
+                raise ValueError("Approved plan agent profile is no longer available")
+            for step in steps:
+                tool_name = step.get("tool_name")
+                if tool_name not in profile["tools"] or tool_name not in TOOL_CATALOG:
+                    raise ValueError("Approved plan tool is no longer permitted")
+                if bool(step.get("requires_separate_approval")) != bool(
+                    TOOL_CATALOG[tool_name]["requires_separate_approval"]
+                ):
+                    raise ValueError("Approved plan approval policy has changed")
             initial_status = (
                 "awaiting_confirmation"
                 if steps[0]["requires_separate_approval"] else "ready"
