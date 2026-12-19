@@ -754,7 +754,7 @@ def test_workspace_resolution_rejects_principal_deactivated_before_snapshot(tmp_
 
     with sqlite3.connect(database) as connection:
         connection.execute(
-            "UPDATE principals SET status = 'inactive' WHERE id = ?",
+            "UPDATE principals SET status = 'suspended' WHERE id = ?",
             (OWNER_PRINCIPAL_ID,),
         )
 
