@@ -27,9 +27,9 @@ def _recover_run_in_process(database_path, worker_id, recovery_at, barrier, resu
 
 def _start_run_with_inherited_store(store, results):
     run_id = store.start_run(
-        "researcher", "documents.search", "c" * 64, now=datetime.now(UTC)
-    , workspace_id=OWNER_WORKSPACE_ID
-     , principal_id=OWNER_PRINCIPAL_ID
+        "researcher", "documents.search", "c" * 64, now=datetime.now(UTC),
+        workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=OWNER_PRINCIPAL_ID,
     )
     results.put((store.worker_id, run_id))
 
@@ -213,9 +213,9 @@ def test_agent_events_are_append_only_and_live_runs_survive_second_worker_startu
     started_at = datetime.now(UTC)
     owner = _agent_store(database, worker_id="worker-a", lease_duration_seconds=30)
     run_id = owner.start_run(
-        "researcher", "documents.search", "a" * 64, now=started_at
-    , workspace_id=OWNER_WORKSPACE_ID
-     , principal_id=OWNER_PRINCIPAL_ID
+        "researcher", "documents.search", "a" * 64, now=started_at,
+        workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=OWNER_PRINCIPAL_ID,
     )
     with sqlite3.connect(database) as connection, pytest.raises(
         sqlite3.IntegrityError, match="append-only"
@@ -253,9 +253,9 @@ def test_worker_identity_is_regenerated_after_process_fork(tmp_path, monkeypatch
 
     monkeypatch.setattr("humanity_os.agent_runtime.os.getpid", lambda: parent_pid + 1)
     run_id = store.start_run(
-        "researcher", "documents.search", "a" * 64, now=datetime.now(UTC)
-    , workspace_id=OWNER_WORKSPACE_ID
-     , principal_id=OWNER_PRINCIPAL_ID
+        "researcher", "documents.search", "a" * 64, now=datetime.now(UTC),
+        workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=OWNER_PRINCIPAL_ID,
     )
 
     run = store.list_runs(workspace_id=OWNER_WORKSPACE_ID , principal_id=OWNER_PRINCIPAL_ID)[0]
@@ -274,9 +274,9 @@ def test_expired_run_recovery_is_exactly_once_across_processes(tmp_path):
     )
     started_at = datetime.now(UTC) + timedelta(seconds=60)
     run_id = owner.start_run(
-        "researcher", "documents.search", "a" * 64, now=started_at
-    , workspace_id=OWNER_WORKSPACE_ID
-     , principal_id=OWNER_PRINCIPAL_ID
+        "researcher", "documents.search", "a" * 64, now=started_at,
+        workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=OWNER_PRINCIPAL_ID,
     )
     recovery_at = started_at + timedelta(seconds=31)
     barrier = context.Barrier(2)
@@ -332,9 +332,9 @@ def test_agent_run_lease_can_be_renewed_before_expiry(tmp_path):
         tmp_path / "workspace.sqlite3", worker_id="worker-a", lease_duration_seconds=30
     )
     run_id = store.start_run(
-        "researcher", "documents.search", "a" * 64, now=started_at
-    , workspace_id=OWNER_WORKSPACE_ID
-     , principal_id=OWNER_PRINCIPAL_ID
+        "researcher", "documents.search", "a" * 64, now=started_at,
+        workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=OWNER_PRINCIPAL_ID,
     )
 
     store.renew_run_lease(run_id, now=started_at + timedelta(seconds=20), workspace_id=OWNER_WORKSPACE_ID)
@@ -349,14 +349,14 @@ def test_agent_lease_mutations_fail_closed_without_run_authorship(tmp_path):
     store = _agent_store(database, worker_id="worker-a", lease_duration_seconds=30)
     started_at = datetime.now(UTC)
     renew_run_id = store.start_run(
-        "researcher", "documents.search", "a" * 64, now=started_at
-    , workspace_id=OWNER_WORKSPACE_ID
-     , principal_id=OWNER_PRINCIPAL_ID
+        "researcher", "documents.search", "a" * 64, now=started_at,
+        workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=OWNER_PRINCIPAL_ID,
     )
     transaction_run_id = store.start_run(
-        "researcher", "documents.search", "b" * 64, now=started_at
-    , workspace_id=OWNER_WORKSPACE_ID
-     , principal_id=OWNER_PRINCIPAL_ID
+        "researcher", "documents.search", "b" * 64, now=started_at,
+        workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=OWNER_PRINCIPAL_ID,
     )
 
     with sqlite3.connect(database) as connection:
@@ -367,8 +367,8 @@ def test_agent_lease_mutations_fail_closed_without_run_authorship(tmp_path):
 
     with pytest.raises(AgentRunLeaseLost, match="authorship metadata"):
         store.renew_run_lease(
-            renew_run_id, now=started_at + timedelta(seconds=5)
-        , workspace_id=OWNER_WORKSPACE_ID
+            renew_run_id, now=started_at + timedelta(seconds=5),
+            workspace_id=OWNER_WORKSPACE_ID,
         )
     with (
         pytest.raises(AgentRunLeaseLost, match="authorship metadata"),
@@ -396,8 +396,8 @@ def test_expired_run_is_recovered_exactly_once_by_concurrent_workers(tmp_path):
         "documents.search",
         "a" * 64,
         now=now - timedelta(seconds=60),
-     workspace_id=OWNER_WORKSPACE_ID
-     , principal_id=OWNER_PRINCIPAL_ID
+     workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=OWNER_PRINCIPAL_ID,
     )
 
     with ThreadPoolExecutor(max_workers=2) as executor:
@@ -527,8 +527,8 @@ def test_imported_running_agent_run_is_recovered_without_a_live_owner_lease(tmp_
         "documents.search",
         "a" * 64,
         now=datetime.now(UTC),
-     workspace_id=OWNER_WORKSPACE_ID
-     , principal_id=OWNER_PRINCIPAL_ID
+     workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=OWNER_PRINCIPAL_ID,
     )
     export_path = tmp_path / "running-agent.json"
     export_path.write_text(
@@ -637,8 +637,8 @@ def test_curator_cannot_create_proposal_from_another_principals_private_document
                 "source_document_id": document["id"],
                 "source_chunk_id": document["chunks"][0]["id"],
             },
-         workspace_id=OWNER_WORKSPACE_ID
-         , principal_id=OWNER_PRINCIPAL_ID
+         workspace_id=OWNER_WORKSPACE_ID,
+            principal_id=OWNER_PRINCIPAL_ID,
         )
 
     assert app.state.memory_store.list_proposals(
@@ -678,8 +678,8 @@ def test_curator_does_not_create_proposal_after_lease_expiry(tmp_path):
                 "content": "Lease already expired.",
                 "rationale": "Side-effect fencing regression.",
             },
-         workspace_id=OWNER_WORKSPACE_ID
-         , principal_id=OWNER_PRINCIPAL_ID
+         workspace_id=OWNER_WORKSPACE_ID,
+            principal_id=OWNER_PRINCIPAL_ID,
         )
 
     assert runtime.memory.list_proposals(
@@ -740,8 +740,8 @@ def test_curator_proposal_and_run_completion_roll_back_together_on_lease_loss(tm
                 "content": "This must roll back with the run.",
                 "rationale": "Verify one-transaction side-effect fencing.",
             },
-         workspace_id=OWNER_WORKSPACE_ID
-         , principal_id=OWNER_PRINCIPAL_ID
+         workspace_id=OWNER_WORKSPACE_ID,
+            principal_id=OWNER_PRINCIPAL_ID,
         )
 
     assert runtime.memory.list_proposals(
@@ -769,9 +769,9 @@ def test_expired_run_recovery_fails_closed_when_run_authorship_is_missing(tmp_pa
     store = _agent_store(database, worker_id="worker-owner", lease_duration_seconds=30)
     started_at = datetime.now(UTC)
     run_id = store.start_run(
-        "researcher", "documents.search", "d" * 64, now=started_at
-    , workspace_id=OWNER_WORKSPACE_ID
-     , principal_id=OWNER_PRINCIPAL_ID
+        "researcher", "documents.search", "d" * 64, now=started_at,
+        workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=OWNER_PRINCIPAL_ID,
     )
 
     with sqlite3.connect(database) as connection:
@@ -811,8 +811,8 @@ def test_expired_worker_cannot_renew_lease_or_resurrect_run(tmp_path):
         "documents.search",
         "a" * 64,
         now=started_at,
-     workspace_id=OWNER_WORKSPACE_ID
-     , principal_id=OWNER_PRINCIPAL_ID
+     workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=OWNER_PRINCIPAL_ID,
     )
     expired_at = started_at + timedelta(seconds=31)
 
@@ -986,9 +986,9 @@ def test_agent_run_and_event_reads_are_workspace_scoped_and_reject_null(
         )
 
     owner_run = store.start_run(
-        "researcher", "documents.search", "a" * 64
-    , workspace_id=OWNER_WORKSPACE_ID
-     , principal_id=OWNER_PRINCIPAL_ID
+        "researcher", "documents.search", "a" * 64,
+        workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=OWNER_PRINCIPAL_ID,
     )
     isolated_run = store.start_run(
         "researcher",
@@ -1000,14 +1000,14 @@ def test_agent_run_and_event_reads_are_workspace_scoped_and_reject_null(
 
     assert [run["id"] for run in store.list_runs(workspace_id=OWNER_WORKSPACE_ID , principal_id=OWNER_PRINCIPAL_ID)] == [owner_run]
     assert [run["id"] for run in store.list_runs(
-        workspace_id="workspace:agent-isolated"
-     , principal_id=OWNER_PRINCIPAL_ID
+        workspace_id="workspace:agent-isolated",
+        principal_id=OWNER_PRINCIPAL_ID,
     )] == [isolated_run]
     assert {event["run_id"] for event in store.list_events(workspace_id=OWNER_WORKSPACE_ID , principal_id=OWNER_PRINCIPAL_ID)} == {owner_run}
     assert store.list_events(run_id=isolated_run, workspace_id=OWNER_WORKSPACE_ID , principal_id=OWNER_PRINCIPAL_ID) == []
     assert {event["run_id"] for event in store.list_events(
-        workspace_id="workspace:agent-isolated"
-     , principal_id=OWNER_PRINCIPAL_ID
+        workspace_id="workspace:agent-isolated",
+        principal_id=OWNER_PRINCIPAL_ID,
     )} == {isolated_run}
 
     def unexpected_database_access():
@@ -1227,8 +1227,8 @@ def test_list_runs_recovers_expired_runs_only_in_selected_workspace(tmp_path):
     )
 
     store.list_runs(
-        now=started + timedelta(seconds=2), workspace_id=OWNER_WORKSPACE_ID
-     , principal_id=OWNER_PRINCIPAL_ID
+        now=started + timedelta(seconds=2), workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=OWNER_PRINCIPAL_ID,
     )
 
     with store._connect() as connection:
@@ -1306,8 +1306,8 @@ def test_direct_recovery_is_limited_to_explicit_owner_workspace(tmp_path):
 
     # Omitting the scope must preserve the safe owner-workspace default.
     assert store.recover_expired_runs(
-        now=started + timedelta(seconds=2)
-    , workspace_id=OWNER_WORKSPACE_ID
+        now=started + timedelta(seconds=2),
+        workspace_id=OWNER_WORKSPACE_ID,
     ) == 1
 
     with store._connect() as connection:
@@ -1572,8 +1572,8 @@ def test_system_authored_private_agent_history_does_not_bypass_visibility(tmp_pa
     store = app.state.agent_runtime.store
     database = tmp_path / "workspace.sqlite3"
     run_id = store.start_run(
-        "researcher", "documents.search", "e" * 64, principal_id=None
-    , workspace_id=OWNER_WORKSPACE_ID
+        "researcher", "documents.search", "e" * 64, principal_id=None,
+        workspace_id=OWNER_WORKSPACE_ID,
     )
 
     with sqlite3.connect(database) as connection:
@@ -1666,8 +1666,8 @@ def test_agent_tool_result_is_discarded_when_membership_is_revoked_mid_run(tmp_p
     # workspace owner merely because the initiating member was revoked.
     assert runtime.store.list_runs(workspace_id=workspace_id , principal_id=OWNER_PRINCIPAL_ID) == []
     assert runtime.store.list_events(
-        run_id=run_id, workspace_id=workspace_id
-     , principal_id=OWNER_PRINCIPAL_ID
+        run_id=run_id, workspace_id=workspace_id,
+        principal_id=OWNER_PRINCIPAL_ID,
     ) == []
 
 def test_agent_event_route_does_not_resolve_foreign_workspace_run_id(tmp_path):
@@ -1842,8 +1842,8 @@ def test_agent_store_operations_reject_explicit_null_workspace_before_database_a
     monkeypatch.setattr(store, "_connect", unexpected_database_access)
     with pytest.raises(ValueError, match="workspace scope"):
         store.start_run(
-            "researcher", "documents.search", "a" * 64, workspace_id=None
-         , principal_id=OWNER_PRINCIPAL_ID
+            "researcher", "documents.search", "a" * 64, workspace_id=None,
+            principal_id=OWNER_PRINCIPAL_ID,
         )
     with pytest.raises(ValueError, match="workspace scope"):
         store.renew_run_lease("missing", workspace_id=None)
