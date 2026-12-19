@@ -239,7 +239,7 @@ def test_restore_validates_backup_and_preserves_pre_restore_snapshot(tmp_path):
         "/v1/knowledge",
         json={"kind": "concept", "title": "newer-local", "content": "preserve me"},
     ).status_code == 201
-    assert len(store.list()) == 3
+    assert len(store.list(workspace_id=OWNER_WORKSPACE_ID)) == 3
     assert store.restore(backup, safety) == 2
     assert {record.title for record in store.list()} == {"original-a", "original-b"}
     assert KnowledgeStore.verify_backup(safety) == 3
@@ -253,7 +253,7 @@ def test_restore_rejects_invalid_backup_without_touching_active_database(tmp_pat
     invalid_backup.write_text("not a sqlite database", encoding="utf-8")
     with pytest.raises(sqlite3.DatabaseError):
         store.restore(invalid_backup, safety)
-    assert [record.title for record in store.list()] == ["keep"]
+    assert [record.title for record in store.list(workspace_id=OWNER_WORKSPACE_ID)] == ["keep"]
     assert not safety.exists()
 
 
