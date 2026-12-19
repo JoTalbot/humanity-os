@@ -569,7 +569,7 @@ def create_app(
         session_token = request.state.auth_session_token
         if session_token:
             auth.revoke_session(session_token)
-        response.delete_cookie(SESSION_COOKIE, path="/", httponly=True, samesite="strict")
+            response.delete_cookie(SESSION_COOKIE, path="/", httponly=True, samesite="strict")
         response.status_code = 204
         return response
 
