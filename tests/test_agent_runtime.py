@@ -938,7 +938,7 @@ def test_agent_document_tools_always_pass_selected_workspace(tmp_path):
         {"query": "workspace"},
         workspace_id="workspace:isolated",
         principal_id="principal:member",
-            authorization_check=lambda: None,
+        authorization_check=lambda: None,
     )
     runtime.invoke(
         "researcher",
