@@ -29,3 +29,24 @@ def test_unclassified_v1_post_route_is_denied_before_handler(tmp_path):
     assert response.status_code == 403
     assert response.json()["detail"] == "Unknown workspace capability"
     assert invoked == []
+
+
+
+def test_unregistered_v1_paths_are_denied_before_method_capability_grant(tmp_path):
+    database = tmp_path / "unknown-paths.sqlite3"
+    AuthStore(database).set_owner_password("correct horse battery staple")
+    app = create_app(str(database))
+    client = TestClient(app, client=("127.0.0.1", 50000))
+    login = client.post("/auth/login", json={"password": "correct horse battery staple"})
+    assert login.status_code == 200
+    headers = {"X-CSRF-Token": login.json()["csrf_token"]}
+
+    for method in ("GET", "PUT", "PATCH", "DELETE", "OPTIONS"):
+        response = client.request(
+            method,
+            "/v1/not-a-registered-route",
+            headers=headers,
+            json={} if method in {"PUT", "PATCH"} else None,
+        )
+        assert response.status_code == 403, method
+        assert response.json()["detail"] == "Unknown API route", method
