@@ -1337,27 +1337,43 @@ def test_workspace_role_and_status_acceptance_matrix(tmp_path):
                    ) VALUES (?, ?, ?, ?, 'active', '2026-12-17T00:00:00+00:00')""",
                 (f"membership:matrix:{role}", OWNER_WORKSPACE_ID, principal_id, role),
             )
-        for principal_id, principal_status, membership_status in (
-            ("principal:matrix:suspended-principal", "suspended", "active"),
-            ("principal:matrix:suspended-membership", "active", "suspended"),
-            ("principal:matrix:revoked-membership", "active", "revoked"),
-        ):
-            connection.execute(
-                """INSERT INTO principals(id, kind, display_name, status, created_at)
-                   VALUES (?, 'human', ?, ?, '2026-12-17T00:00:00+00:00')""",
-                (principal_id, principal_id, principal_status),
-            )
-            connection.execute(
-                """INSERT INTO workspace_memberships(
-                       id, workspace_id, principal_id, role, status, created_at
-                   ) VALUES (?, ?, ?, 'admin', ?, '2026-12-17T00:00:00+00:00')""",
-                (
-                    f"membership:{principal_id}",
-                    OWNER_WORKSPACE_ID,
-                    principal_id,
-                    membership_status,
-                ),
-            )
+        invalid_status_principals = []
+        for role in roles:
+            for suffix, principal_status, membership_status in (
+                ("suspended-principal", "suspended", "active"),
+                ("suspended-membership", "active", "suspended"),
+                ("revoked-membership", "active", "revoked"),
+            ):
+                principal_id = f"principal:matrix:{role}:{suffix}"
+                invalid_status_principals.append(principal_id)
+                connection.execute(
+                    """INSERT INTO principals(id, kind, display_name, status, created_at)
+                       VALUES (?, 'human', ?, ?, '2026-12-17T00:00:00+00:00')""",
+                    (principal_id, principal_id, principal_status),
+                )
+                connection.execute(
+                    """INSERT INTO workspace_memberships(
+                           id, workspace_id, principal_id, role, status, created_at
+                       ) VALUES (?, ?, ?, ?, ?, '2026-12-17T00:00:00+00:00')""",
+                    (
+                        f"membership:{principal_id}",
+                        OWNER_WORKSPACE_ID,
+                        principal_id,
+                        role,
+                        membership_status,
+                    ),
+                )
+        for unsupported_status in ("inactive", "revoked"):
+            with pytest.raises(sqlite3.IntegrityError, match="CHECK constraint failed"):
+                connection.execute(
+                    """INSERT INTO principals(id, kind, display_name, status, created_at)
+                       VALUES (?, 'human', ?, ?, '2026-12-17T00:00:00+00:00')""",
+                    (
+                        f"principal:matrix:unsupported:{unsupported_status}",
+                        unsupported_status,
+                        unsupported_status,
+                    ),
+                )
 
     authorizer = WorkspaceAuthorizer(database)
     for role in roles:
@@ -1393,11 +1409,7 @@ def test_workspace_role_and_status_acceptance_matrix(tmp_path):
             reviewer_id, OWNER_WORKSPACE_ID, "memory:approve"
         )
 
-    for principal_id in (
-        "principal:matrix:suspended-principal",
-        "principal:matrix:suspended-membership",
-        "principal:matrix:revoked-membership",
-    ):
+    for principal_id in invalid_status_principals:
         with pytest.raises(WorkspaceAccessDenied):
             authorizer.resolve_workspace(principal_id, OWNER_WORKSPACE_ID)
         with pytest.raises(WorkspaceAccessDenied):
