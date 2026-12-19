@@ -1,4 +1,6 @@
 import sqlite3
+from concurrent.futures import ThreadPoolExecutor
+from threading import Barrier
 from datetime import UTC, datetime, timedelta
 
 import pytest
@@ -259,3 +261,71 @@ def test_execution_rejects_tampered_approved_plan_steps(tmp_path):
         executions.create_execution(
             plan["id"], workspace_id=WORKSPACE, principal_id=OWNER_PRINCIPAL_ID
         )
+
+
+
+def test_completion_racing_cancellation_has_one_serialized_terminal_outcome(tmp_path):
+    database = tmp_path / "execution.sqlite3"
+    plans = AgentPlanStore(database)
+    proposal = plans.create_plan(
+        AgentPlanProposal.model_validate({
+            "agent_id": "researcher",
+            "title": "Read-only race fixture",
+            "steps": [{"tool_name": "knowledge.search", "arguments": {"query": "x"}}],
+        }),
+        workspace_id=WORKSPACE,
+        principal_id=OWNER_PRINCIPAL_ID,
+    )
+    plan = plans.approve_plan(
+        proposal["id"], workspace_id=WORKSPACE, principal_id=OWNER_PRINCIPAL_ID
+    )
+    executions = AgentPlanExecutionStore(database)
+    now = datetime(2026, 12, 19, tzinfo=UTC)
+    execution = executions.create_execution(
+        plan["id"], workspace_id=WORKSPACE, principal_id=OWNER_PRINCIPAL_ID, now=now
+    )
+    token = executions.claim_step(
+        execution["id"], 0, worker_id="worker-a", workspace_id=WORKSPACE,
+        principal_id=OWNER_PRINCIPAL_ID, now=now,
+    )
+    barrier = Barrier(2)
+
+    def race(action):
+        barrier.wait()
+        try:
+            return action()
+        except (AgentPlanExecutionLeaseLost, ValueError) as exc:
+            return exc
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        completion = pool.submit(
+            race,
+            lambda: executions.complete_step(
+                execution["id"], 0, lease_token=token, worker_id="worker-a",
+                workspace_id=WORKSPACE, principal_id=OWNER_PRINCIPAL_ID,
+                now=now + timedelta(seconds=1),
+            ),
+        )
+        cancellation = pool.submit(
+            race,
+            lambda: executions.cancel_execution(
+                execution["id"], workspace_id=WORKSPACE,
+                principal_id=OWNER_PRINCIPAL_ID, now=now + timedelta(seconds=1),
+            ),
+        )
+        completion_result = completion.result(timeout=10)
+        cancellation_result = cancellation.result(timeout=10)
+
+    final = executions.get_execution(
+        execution["id"], workspace_id=WORKSPACE, principal_id=OWNER_PRINCIPAL_ID
+    )
+    event_types = [event["event_type"] for event in final["events"]]
+    if final["status"] == "completed":
+        assert isinstance(completion_result, dict)
+        assert isinstance(cancellation_result, ValueError)
+        assert event_types == ["execution_prepared", "step_leased", "step_completed"]
+    else:
+        assert final["status"] == "cancelled"
+        assert isinstance(completion_result, AgentPlanExecutionLeaseLost)
+        assert isinstance(cancellation_result, dict)
+        assert event_types == ["execution_prepared", "step_leased", "execution_cancelled"]
