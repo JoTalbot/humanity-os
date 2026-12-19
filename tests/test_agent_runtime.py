@@ -1855,7 +1855,7 @@ def test_agent_quota_configuration_rejects_unbounded_values(tmp_path):
     for invalid in (0, -1, True, 1.5, "4"):
         with pytest.raises(ValueError, match="positive integer"):
             AgentRuntimeStore(
-                tmp_path / f"invalid-{str(invalid)}.sqlite3",
+                tmp_path / f"invalid-{invalid!s}.sqlite3",
                 max_active_runs_per_workspace=invalid,
             )
 
