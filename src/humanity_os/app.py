@@ -563,7 +563,10 @@ def create_app(
 
     @app.post("/auth/logout", status_code=204)
     def logout(request: Request, response: Response) -> Response:
-        session_token = request.cookies.get(SESSION_COOKIE)
+        # Use only the session selected by authentication middleware. Reading the
+        # raw cookie here would let bearer-authenticated requests revoke a session
+        # cookie that the middleware intentionally ignored.
+        session_token = request.state.auth_session_token
         if session_token:
             auth.revoke_session(session_token)
         response.delete_cookie(SESSION_COOKIE, path="/", httponly=True, samesite="strict")
