@@ -1842,7 +1842,7 @@ def test_agent_store_operations_reject_explicit_null_workspace_before_database_a
     monkeypatch.setattr(store, "_connect", unexpected_database_access)
     with pytest.raises(ValueError, match="workspace scope"):
         store.start_run(
-            "researcher", "documents.search", "a" * 64, workspace_id=None,
+            "researcher", "documents.search", "a" * 64,\n            workspace_id=None, principal_id=OWNER_PRINCIPAL_ID,
             principal_id=OWNER_PRINCIPAL_ID,
         )
     with pytest.raises(ValueError, match="workspace scope"):
