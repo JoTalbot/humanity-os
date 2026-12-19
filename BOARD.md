@@ -29,11 +29,11 @@
 | T1 | Проверить CI #3051 и #3054, исправить падения | интеграция | №1 | in-progress | agent-1/... | — | — |
 | T2 | Прогнать полный набор тестов Outbox, закрыть пробелы | тесты | №2 | free | — | — | — |
 | T3 | Регрессионные тесты границ claim-expiry | тесты | №2 | free | — | — | — |
-| T4 | Аудит fail-closed политик /v1/* | безопасность | №3 | in-progress | agent-3/fail-closed-v1-policy-audit | — | Проверка middleware, owner-only gate, capability map и негативных HTTP-тестов; итог в security/FAIL_CLOSED_API_AUDIT.md |
+| T4 | Аудит fail-closed политик /v1/* | безопасность | №3 | done | agent-3/fail-closed-v1-policy-audit | #620 | Зафиксированы инварианты, ограничения path-based capability map и требования до включения collaborators; CI не запускался (docs-only) |
 | T5 | Документация recovery-процедур Agent Runtime | документация | №3 | free | — | — | — |
 | T6 | WCAG 2.2 A/AA: разбор замечаний последнего аудита | документация | №3 | free | — | — | — |
 | T7 | Обновить доску по итогам каждого раунда | все | любой | ongoing | — | — | — |
 
 ## Итог
 
-- 2026-12-19: агент №3 взял T4 в отдельной ветке; зафиксирован fail-closed API аудит. `main` и ветки других агентов не изменяются.
+- 2026-12-19: агент №3 завершил T4 в PR #620: статический аудит fail-closed `/v1/*`, рекомендации по deny-by-default и HTTP-негативным тестам. Docs-only; тесты не запускались. `main` и ветки других агентов не изменялись.
