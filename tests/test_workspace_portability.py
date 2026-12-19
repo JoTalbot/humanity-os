@@ -9,7 +9,7 @@ from fastapi.testclient import TestClient
 from humanity_os.app import create_app
 from humanity_os.cli import main
 from humanity_os.models import KnowledgeRecord
-from humanity_os.schema import OWNER_WORKSPACE_ID
+from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID
 from humanity_os.store import KnowledgeStore
 
 
@@ -329,7 +329,7 @@ def test_portable_workspace_import_round_trips_domain_history_and_resets_identit
     )
     export_path = tmp_path / "workspace.json"
     export_path.write_text(
-        json.dumps(KnowledgeStore(source_db).export_workspace(), ensure_ascii=False),
+        json.dumps(KnowledgeStore(source_db).export_workspace(workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID), ensure_ascii=False),
         encoding="utf-8",
     )
 
@@ -387,7 +387,7 @@ def test_import_preserves_private_visibility_and_source_detached_history(tmp_pat
 
     export_path = tmp_path / "source-detached.json"
     export_path.write_text(
-        json.dumps(KnowledgeStore(source_db).export_workspace()), encoding="utf-8"
+        json.dumps(KnowledgeStore(source_db).export_workspace(workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID)), encoding="utf-8"
     )
     target_db = tmp_path / "target-detached.sqlite3"
     create_app(str(target_db), allow_unauthenticated_local=True)
@@ -433,7 +433,7 @@ def test_portable_workspace_import_rejects_tampering_before_replacement(tmp_path
         "/v1/knowledge",
         json={"kind": "concept", "title": "Original", "content": "Untampered"},
     )
-    document = KnowledgeStore(source_db).export_workspace()
+    document = KnowledgeStore(source_db).export_workspace(workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID)
     document["tables"]["knowledge"][0]["payload"] = "{}"
     export_path = tmp_path / "tampered.json"
     export_path.write_text(json.dumps(document), encoding="utf-8")
@@ -490,7 +490,7 @@ def test_portable_import_rejects_safety_backup_on_sqlite_sidecar(tmp_path):
     )
     export_path = tmp_path / "workspace.json"
     export_path.write_text(
-        json.dumps(KnowledgeStore(source_db).export_workspace()), encoding="utf-8"
+        json.dumps(KnowledgeStore(source_db).export_workspace(workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID)), encoding="utf-8"
     )
 
     target_db = tmp_path / "target.sqlite3"
@@ -515,7 +515,7 @@ def test_workspace_export_fails_closed_on_unversioned_table_schema_change(tmp_pa
         connection.execute("ALTER TABLE knowledge ADD COLUMN future_secret TEXT")
 
     with pytest.raises(ValueError, match="Unsupported knowledge schema"):
-        KnowledgeStore(database).export_workspace()
+        KnowledgeStore(database).export_workspace(workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID)
 
 
 
