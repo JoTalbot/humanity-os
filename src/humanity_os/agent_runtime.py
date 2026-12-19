@@ -515,6 +515,8 @@ class AgentRuntimeStore:
     ) -> list[dict]:
         if not 1 <= limit <= 100:
             raise ValueError("Agent event limit must be between 1 and 100")
+        if workspace_id is None:
+            raise ValueError("Agent event listing workspace scope is required")
         clauses: list[str] = []
         params: list[object] = []
         if run_id is not None:
