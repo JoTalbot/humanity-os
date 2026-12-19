@@ -474,12 +474,24 @@ def test_agent_history_reads_require_and_enforce_workspace_scope(tmp_path):
         "researcher", "documents.search", "b" * 64,
         workspace_id="workspace:isolated", principal_id=None,
     )
+    expired_at = (datetime.now(UTC) - timedelta(minutes=1)).isoformat()
+    with store._connect() as connection:
+        connection.execute(
+            "UPDATE agent_runs SET lease_expires_at = ? WHERE id = ?",
+            (expired_at, isolated_run),
+        )
 
     owner_runs = store.list_runs(workspace_id=OWNER_WORKSPACE_ID)
-    isolated_runs = store.list_runs(workspace_id="workspace:isolated")
     assert [item["id"] for item in owner_runs] == [owner_run]
-    assert [item["id"] for item in isolated_runs] == [isolated_run]
+    with store._connect() as connection:
+        isolated_status = connection.execute(
+            "SELECT status FROM agent_runs WHERE id = ?", (isolated_run,)
+        ).fetchone()["status"]
+    assert isolated_status == "running"
 
+    isolated_runs = store.list_runs(workspace_id="workspace:isolated")
+    assert [item["id"] for item in isolated_runs] == [isolated_run]
+    assert isolated_runs[0]["status"] == "failed"
     assert store.list_events(run_id=isolated_run, workspace_id=OWNER_WORKSPACE_ID) == []
     assert [
         item["id"] for item in store.list_events(
