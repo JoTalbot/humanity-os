@@ -607,10 +607,10 @@ def test_knowledge_store_scopes_reads_updates_deletes_and_private_visibility(tmp
     store.create(local_record, workspace_id=OWNER_WORKSPACE_ID, actor_id=OWNER_PRINCIPAL_ID)
     store.create(isolated_record, workspace_id="workspace:isolated", actor_id=OWNER_PRINCIPAL_ID)
 
-    assert [item.id for item in store.list(workspace_id=OWNER_WORKSPACE_ID)] == [local_record.id]
-    assert [item.id for item in store.list(workspace_id="workspace:isolated")] == [isolated_record.id]
-    assert store.get(isolated_record.id, workspace_id=OWNER_WORKSPACE_ID) is None
-    assert store.get(local_record.id, workspace_id="workspace:isolated") is None
+    assert [item.id for item in store.list(workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID)] == [local_record.id]
+    assert [item.id for item in store.list(workspace_id="workspace:isolated", principal_id=OWNER_PRINCIPAL_ID)] == [isolated_record.id]
+    assert store.get(isolated_record.id, workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID) is None
+    assert store.get(local_record.id, workspace_id="workspace:isolated", principal_id=OWNER_PRINCIPAL_ID) is None
 
     # Personal-private records are visible only to their recorded human author.
     assert store.get(        local_record.id, workspace_id=OWNER_WORKSPACE_ID,
@@ -623,11 +623,11 @@ def test_knowledge_store_scopes_reads_updates_deletes_and_private_visibility(tmp
 
     changed = isolated_record.model_copy(update={"content": "Must not be changed"})
     assert store.update(
-        changed, workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID
+        changed, workspace_id=OWNER_WORKSPACE_ID, actor_id=OWNER_PRINCIPAL_ID, principal_id=OWNER_PRINCIPAL_ID
     ) is None
     assert store.get(isolated_record.id, workspace_id="workspace:isolated").content == "Other workspace"
-    assert store.delete(local_record.id, workspace_id="workspace:isolated") is False
-    assert store.get(local_record.id, workspace_id=OWNER_WORKSPACE_ID) is not None
+    assert store.delete(local_record.id, workspace_id="workspace:isolated", principal_id=OWNER_PRINCIPAL_ID) is False
+    assert store.get(local_record.id, workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID) is not None
 
 
 def test_deleted_private_revision_history_keeps_author_scope(tmp_path):
@@ -970,7 +970,7 @@ def test_knowledge_store_mutations_require_workspace_before_database_access(tmp_
         id="knowledge-mutation-test", created_at=now, visibility="workspace"
     )
     with pytest.raises(ValueError, match="explicit workspace scope"):
-        store.update(record, workspace_id=None)
+        store.update(\n            record, workspace_id=None, actor_id=OWNER_PRINCIPAL_ID,\n            principal_id=OWNER_PRINCIPAL_ID,\n        )
     with pytest.raises(ValueError, match="explicit workspace scope"):
         store.delete("knowledge-mutation-test", workspace_id=None)
     with pytest.raises(ValueError, match="explicit workspace scope"):
@@ -1795,3 +1795,60 @@ def test_agent_run_routes_hide_foreign_workspace_runs_and_events(tmp_path):
             "SELECT COUNT(*) FROM agent_events WHERE run_id = ?",
             (run_id,),
         ).fetchone()[0] == 2
+
+
+def test_knowledge_private_access_fails_closed_without_principal(tmp_path):
+    database = tmp_path / "knowledge-private-null-principal.sqlite3"
+    app = create_app(str(database))
+    store = app.state.knowledge_store
+    record = KnowledgeRecord(
+        kind="observation",
+        title="Private author-only record",
+        content="A missing principal must not become an owner bypass.",
+    )
+    store.create(
+        record,
+        workspace_id=OWNER_WORKSPACE_ID,
+        actor_id=OWNER_PRINCIPAL_ID,
+    )
+
+    assert store.get(
+        record.id,
+        workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=None,
+    ) is None
+    assert store.list(
+        workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=None,
+    ) == []
+    assert store.list_revisions(
+        record.id,
+        workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=None,
+    ) == []
+    assert store.update(
+        record.model_copy(update={"content": "Must not be changed"}),
+        actor="owner",
+        workspace_id=OWNER_WORKSPACE_ID,
+        actor_id=OWNER_PRINCIPAL_ID,
+        principal_id=None,
+    ) is None
+    assert store.delete(
+        record.id,
+        workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=None,
+    ) is False
+
+    assert store.get(
+        record.id,
+        workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=OWNER_PRINCIPAL_ID,
+    ) is not None
+    assert [
+        item.revision
+        for item in store.list_revisions(
+            record.id,
+            workspace_id=OWNER_WORKSPACE_ID,
+            principal_id=OWNER_PRINCIPAL_ID,
+        )
+    ] == [1]
