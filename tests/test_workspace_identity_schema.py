@@ -51,7 +51,7 @@ def test_identity_workspace_migration_bootstraps_local_owner_and_is_idempotent(t
         (2, "principal_scoped_credentials"),
     ]
 
-    token, _ = auth.create_session()
+    token, _ = auth.create_session(OWNER_PRINCIPAL_ID)
     AuthStore(database)
     assert auth.validate_session(token) is True
 
@@ -123,7 +123,7 @@ def test_migration_preserves_owner_credential_and_revokes_unbound_legacy_session
 def test_browser_session_is_bound_to_an_active_principal(tmp_path):
     database = tmp_path / "sessions.sqlite3"
     auth = AuthStore(database)
-    token, _ = auth.create_session()
+    token, _ = auth.create_session(OWNER_PRINCIPAL_ID)
 
     assert auth.resolve_session_principal(token) == OWNER_PRINCIPAL_ID
     assert auth.validate_session(token) is True
@@ -199,7 +199,7 @@ def test_owner_password_rotation_updates_principal_credential_atomically(tmp_pat
     database = tmp_path / "credential-rotation.sqlite3"
     auth = AuthStore(database)
     auth.set_owner_password("original sufficiently long password")
-    token, _ = auth.create_session()
+    token, _ = auth.create_session(OWNER_PRINCIPAL_ID)
 
     with sqlite3.connect(database) as connection:
         before = connection.execute(

@@ -86,16 +86,22 @@ class AuthStore:
     def _digest(value: str) -> str:
         return hashlib.sha256(value.encode("utf-8")).hexdigest()
 
-    def record_audit_event(self, event_type: str, subject: str | None = None) -> None:
+    @staticmethod
+    def _insert_audit_event(
+        connection: sqlite3.Connection, event_type: str, subject: str | None = None
+    ) -> None:
         if not event_type or len(event_type) > 64:
             raise ValueError("Audit event type must contain 1 to 64 characters")
         if subject is not None and len(subject) > 128:
             raise ValueError("Audit subject must not exceed 128 characters")
+        connection.execute(
+            "INSERT INTO auth_audit_events(occurred_at, event_type, subject) VALUES (?, ?, ?)",
+            (datetime.now(UTC).isoformat(), event_type, subject),
+        )
+
+    def record_audit_event(self, event_type: str, subject: str | None = None) -> None:
         with self._connect() as connection:
-            connection.execute(
-                "INSERT INTO auth_audit_events(occurred_at, event_type, subject) VALUES (?, ?, ?)",
-                (datetime.now(UTC).isoformat(), event_type, subject),
-            )
+            self._insert_audit_event(connection, event_type, subject)
 
     def list_audit_events(
         self, limit: int = 50, before_id: int | None = None,
@@ -135,6 +141,8 @@ class AuthStore:
             raise ValueError("Owner password must contain at least 12 characters")
         password_hash = _password_hasher.hash(password)
         with self._connect() as connection:
+            connection.execute("BEGIN IMMEDIATE")
+            # Timestamp the credential update only after obtaining the write lock.
             now = datetime.now(UTC).isoformat()
             connection.execute(
                 """INSERT INTO owner_identity(id, password_hash, updated_at)
@@ -158,7 +166,7 @@ class AuthStore:
                 (OWNER_PRINCIPAL_ID, password_hash, now, now),
             )
             connection.execute("DELETE FROM auth_sessions")
-        self.record_audit_event("owner_password_changed")
+            self._insert_audit_event(connection, "owner_password_changed")
 
     def verify_owner_password(self, password: str) -> bool:
         with self._connect() as connection:
@@ -188,10 +196,11 @@ class AuthStore:
 
         The transaction prevents concurrent requests from racing past the threshold.
         """
-        now = datetime.now(UTC)
-        now_text = now.isoformat()
         with self._connect() as connection:
             connection.execute("BEGIN IMMEDIATE")
+            # Evaluate the rate-limit window after acquiring the write lock.
+            now = datetime.now(UTC)
+            now_text = now.isoformat()
             rows = {
                 key: connection.execute(
                     """SELECT window_started_at, attempts, blocked_until
@@ -240,13 +249,72 @@ class AuthStore:
                 "DELETE FROM auth_login_limits WHERE bucket_key = ?", (bucket_key,)
             )
 
-    def create_session(
-        self, principal_id: str = OWNER_PRINCIPAL_ID
-    ) -> tuple[str, str]:
+    def authenticate_owner_and_create_session(
+        self, password: str
+    ) -> tuple[str, str] | None:
+        """Verify the owner credential and issue its session in one write transaction.
+
+        Serializing this operation with password rotation prevents a login that
+        verified an old password from issuing a fresh session after rotation.
+        """
         token = secrets.token_urlsafe(32)
         csrf = secrets.token_urlsafe(32)
-        now = datetime.now(UTC)
         with self._connect() as connection:
+            connection.execute("BEGIN IMMEDIATE")
+            row = connection.execute(
+                """SELECT credential_hash AS password_hash, revoked_at
+                   FROM principal_credentials
+                   WHERE principal_id = ? AND credential_type = 'password'""",
+                (OWNER_PRINCIPAL_ID,),
+            ).fetchone()
+            if row is None:
+                row = connection.execute(
+                    "SELECT password_hash FROM owner_identity WHERE id = 1"
+                ).fetchone()
+            elif row["revoked_at"] is not None:
+                return None
+            if row is None:
+                return None
+            try:
+                valid = _password_hasher.verify(row["password_hash"], password)
+            except (VerifyMismatchError, InvalidHashError):
+                valid = False
+            if not valid:
+                return None
+
+            now = datetime.now(UTC)
+            principal = connection.execute(
+                "SELECT 1 FROM principals WHERE id = ? AND status = 'active'",
+                (OWNER_PRINCIPAL_ID,),
+            ).fetchone()
+            if principal is None:
+                return None
+            connection.execute(
+                """INSERT INTO auth_sessions(
+                       token_hash, csrf_hash, created_at, expires_at, principal_id
+                   ) VALUES (?, ?, ?, ?, ?)""",
+                (
+                    self._digest(token), self._digest(csrf), now.isoformat(),
+                    (now + SESSION_TTL).isoformat(), OWNER_PRINCIPAL_ID,
+                ),
+            )
+            connection.execute(
+                """DELETE FROM auth_sessions
+                   WHERE principal_id = ? AND expires_at <= ?""",
+                (OWNER_PRINCIPAL_ID, now.isoformat()),
+            )
+            self._insert_audit_event(connection, "session_created", OWNER_PRINCIPAL_ID)
+            self._insert_audit_event(connection, "login_succeeded", "owner")
+        return token, csrf
+
+    def create_session(self, principal_id: str) -> tuple[str, str]:
+        if not isinstance(principal_id, str) or not principal_id.strip():
+            raise ValueError("Session principal ID must be a non-empty string")
+        token = secrets.token_urlsafe(32)
+        csrf = secrets.token_urlsafe(32)
+        with self._connect() as connection:
+            connection.execute("BEGIN IMMEDIATE")
+            now = datetime.now(UTC)
             principal = connection.execute(
                 "SELECT 1 FROM principals WHERE id = ? AND status = 'active'",
                 (principal_id,),
@@ -266,9 +334,11 @@ class AuthStore:
                 ),
             )
             connection.execute(
-                "DELETE FROM auth_sessions WHERE expires_at <= ?", (now.isoformat(),)
+                """DELETE FROM auth_sessions
+                   WHERE principal_id = ? AND expires_at <= ?""",
+                (principal_id, now.isoformat()),
             )
-        self.record_audit_event("session_created", principal_id)
+            self._insert_audit_event(connection, "session_created", principal_id)
         return token, csrf
 
     def resolve_session_principal(self, token: str) -> str | None:
@@ -290,6 +360,32 @@ class AuthStore:
                 return None
         return row["principal_id"]
 
+    def resolve_session_request(
+        self, token: str, csrf: str | None = None
+    ) -> tuple[str, bool] | None:
+        """Resolve an active, unexpired session and its CSRF proof in one read.
+
+        A missing/invalid CSRF token does not erase an otherwise valid session
+        result; callers can preserve the distinction between 401 and 403.
+        """
+        now = datetime.now(UTC).isoformat()
+        with self._connect() as connection:
+            row = connection.execute(
+                """SELECT s.principal_id, s.csrf_hash
+                   FROM auth_sessions AS s
+                   JOIN principals AS p ON p.id = s.principal_id
+                   WHERE s.token_hash = ?
+                     AND s.expires_at > ?
+                     AND p.status = 'active'""",
+                (self._digest(token), now),
+            ).fetchone()
+        if row is None:
+            return None
+        csrf_valid = csrf is not None and secrets.compare_digest(
+            row["csrf_hash"], self._digest(csrf)
+        )
+        return row["principal_id"], csrf_valid
+
     def validate_session(self, token: str) -> bool:
         return self.resolve_session_principal(token) is not None
 
@@ -301,22 +397,33 @@ class AuthStore:
             ).fetchone()
         return row is not None and secrets.compare_digest(row["csrf_hash"], self._digest(csrf))
 
-    def list_sessions(
-        self, current_token: str, *, principal_id: str | None = OWNER_PRINCIPAL_ID
-    ) -> list[dict]:
+    def list_sessions(self, current_token: str, *, principal_id: str) -> list[dict]:
         """List one principal's active sessions without exposing token digests."""
-        now = datetime.now(UTC).isoformat()
+        if not isinstance(principal_id, str) or not principal_id.strip():
+            raise ValueError("Session principal ID must be a non-empty string")
         current_digest = self._digest(current_token)
         with self._connect() as connection:
-            connection.execute("DELETE FROM auth_sessions WHERE expires_at <= ?", (now,))
-            sql = """SELECT token_hash, created_at, expires_at
-                     FROM auth_sessions"""
-            params: list[object] = []
-            if principal_id is not None:
-                sql += " WHERE principal_id = ?"
-                params.append(principal_id)
-            sql += " ORDER BY created_at DESC"
-            rows = connection.execute(sql, params).fetchall()
+            # Serialize current-session validation with revocation and expiry cleanup.
+            connection.execute("BEGIN IMMEDIATE")
+            now = datetime.now(UTC).isoformat()
+            current = connection.execute(
+                """SELECT 1 FROM auth_sessions
+                   WHERE token_hash = ? AND principal_id = ? AND expires_at > ?""",
+                (current_digest, principal_id, now),
+            ).fetchone()
+            if current is None:
+                raise PermissionError("Current session does not belong to principal")
+            connection.execute(
+                """DELETE FROM auth_sessions
+                   WHERE principal_id = ? AND expires_at <= ?""",
+                (principal_id, now),
+            )
+            rows = connection.execute(
+                """SELECT token_hash, created_at, expires_at
+                   FROM auth_sessions WHERE principal_id = ?
+                   ORDER BY created_at DESC""",
+                (principal_id,),
+            ).fetchall()
         return [
             {
                 "created_at": row["created_at"],
@@ -326,22 +433,29 @@ class AuthStore:
             for row in rows
         ]
 
-    def revoke_other_sessions(
-        self, current_token: str, *, principal_id: str | None = OWNER_PRINCIPAL_ID
-    ) -> int:
+    def revoke_other_sessions(self, current_token: str, *, principal_id: str) -> int:
         """Revoke every active session for this principal except the current one."""
+        if not isinstance(principal_id, str) or not principal_id.strip():
+            raise ValueError("Session principal ID must be a non-empty string")
         current_digest = self._digest(current_token)
         with self._connect() as connection:
             connection.execute("BEGIN IMMEDIATE")
-            sql = "DELETE FROM auth_sessions WHERE token_hash != ?"
-            params: list[object] = [current_digest]
-            if principal_id is not None:
-                sql += " AND principal_id = ?"
-                params.append(principal_id)
-            cursor = connection.execute(sql, params)
+            now = datetime.now(UTC).isoformat()
+            current = connection.execute(
+                """SELECT 1 FROM auth_sessions
+                   WHERE token_hash = ? AND principal_id = ? AND expires_at > ?""",
+                (current_digest, principal_id, now),
+            ).fetchone()
+            if current is None:
+                raise PermissionError("Current session does not belong to principal")
+            cursor = connection.execute(
+                """DELETE FROM auth_sessions
+                   WHERE token_hash != ? AND principal_id = ?""",
+                (current_digest, principal_id),
+            )
             revoked = cursor.rowcount
-        if revoked:
-            self.record_audit_event("other_sessions_revoked", f"count:{revoked}")
+            if revoked:
+                self._insert_audit_event(connection, "other_sessions_revoked", principal_id)
         return revoked
 
     def change_owner_password(self, current_password: str, new_password: str) -> None:
@@ -388,12 +502,21 @@ class AuthStore:
                 (OWNER_PRINCIPAL_ID, new_hash, now, now),
             )
             connection.execute("DELETE FROM auth_sessions")
-        self.record_audit_event("owner_password_changed")
+            self._insert_audit_event(connection, "owner_password_changed")
 
     def revoke_session(self, token: str) -> None:
+        """Revoke the exact opaque token and attribute the audit event to its stored principal."""
+        digest = self._digest(token)
         with self._connect() as connection:
+            connection.execute("BEGIN IMMEDIATE")
+            row = connection.execute(
+                "SELECT principal_id FROM auth_sessions WHERE token_hash = ?", (digest,)
+            ).fetchone()
             cursor = connection.execute(
-                "DELETE FROM auth_sessions WHERE token_hash = ?", (self._digest(token),)
+                "DELETE FROM auth_sessions WHERE token_hash = ?", (digest,)
             )
-        if cursor.rowcount:
-            self.record_audit_event("session_revoked", "owner")
+            if cursor.rowcount:
+                self._insert_audit_event(
+                    connection, "session_revoked",
+                    row["principal_id"] if row is not None else None,
+                )
