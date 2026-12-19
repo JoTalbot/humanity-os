@@ -149,7 +149,9 @@ class AgentPlanExecutionStore:
 
     @staticmethod
     def _now(value: datetime | None = None) -> datetime:
-        result = value or datetime.now(UTC)
+        if value is not None and not isinstance(value, datetime):
+            raise TypeError("Execution timestamp must be a datetime")
+        result = datetime.now(UTC) if value is None else value
         if result.tzinfo is None or result.utcoffset() is None:
             raise ValueError("Execution timestamps must include a timezone")
         return result.astimezone(UTC)
@@ -157,8 +159,7 @@ class AgentPlanExecutionStore:
     @staticmethod
     def _event(
         connection: sqlite3.Connection,
-        execution_id: str,
-        workspace_id: str,
+        execution_id: str,        workspace_id: str,
         event_type: str,
         actor_id: str,
         occurred_at: str,
@@ -317,8 +318,7 @@ class AgentPlanExecutionStore:
                 connection, execution_id, workspace_id, "step_confirmed",
                 principal_id, timestamp, f'{{"step_index": {step_index}}}',
             )
-        return self.get_execution(
-            execution_id, workspace_id=workspace_id, principal_id=principal_id
+        return self.get_execution(            execution_id, workspace_id=workspace_id, principal_id=principal_id
         )
 
     def claim_step(
@@ -477,8 +477,7 @@ class AgentPlanExecutionStore:
                    ORDER BY step_index""",
                 (execution_id,),
             ).fetchall()
-            if not remaining:
-                status = "completed"
+            if not remaining:                status = "completed"
             elif remaining[0]["status"] == "awaiting_confirmation":
                 status = "awaiting_confirmation"
             else:
@@ -637,8 +636,7 @@ class AgentPlanExecutionStore:
                 """SELECT 1
                    FROM agent_plan_execution_steps s
                    JOIN agent_plan_executions e ON e.id = s.execution_id
-                   WHERE s.execution_id = ? AND s.step_index = ?
-                   AND s.status = 'leased' AND s.lease_token = ?
+                   WHERE s.execution_id = ? AND s.step_index = ?                   AND s.status = 'leased' AND s.lease_token = ?
                    AND s.lease_worker_id = ? AND s.lease_expires_at > ?
                    AND e.workspace_id = ? AND e.status = 'running'""",
                 (execution_id, step_index, lease_token, worker_id,
@@ -797,8 +795,7 @@ class AgentPlanExecutionStore:
         timestamp = self._now(now).isoformat()
         with self._connect() as connection:
             connection.execute("BEGIN IMMEDIATE")
-            row = connection.execute(
-                """SELECT * FROM agent_plan_execution_outbox
+            row = connection.execute(                """SELECT * FROM agent_plan_execution_outbox
                    WHERE id = ? AND workspace_id = ? AND status = 'claimed'
                    AND claim_token = ? AND claim_worker_id = ?
                    AND claim_expires_at > ?""",
