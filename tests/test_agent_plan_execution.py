@@ -210,3 +210,35 @@ def test_execution_audit_events_are_append_only_and_workspace_scoped(tmp_path):
                 "DELETE FROM agent_plan_execution_events WHERE execution_id = ?",
                 (execution["id"],),
             )
+
+
+
+def test_step_lease_renewal_is_worker_bound_and_extends_live_lease(tmp_path):
+    database = tmp_path / "execution.sqlite3"
+    plan = _approved_plan(database)
+    executions = AgentPlanExecutionStore(database, lease_duration_seconds=2)
+    now = datetime(2026, 12, 19, tzinfo=UTC)
+    execution = executions.create_execution(
+        plan["id"], workspace_id=WORKSPACE, principal_id=OWNER_PRINCIPAL_ID, now=now
+    )
+    token = executions.claim_step(
+        execution["id"], 0, worker_id="worker-a", workspace_id=WORKSPACE,
+        principal_id=OWNER_PRINCIPAL_ID, now=now,
+    )
+    with pytest.raises(AgentPlanExecutionLeaseLost):
+        executions.renew_step_lease(
+            execution["id"], 0, lease_token=token, worker_id="worker-b",
+            workspace_id=WORKSPACE, principal_id=OWNER_PRINCIPAL_ID,
+            now=now + timedelta(seconds=1),
+        )
+    executions.renew_step_lease(
+        execution["id"], 0, lease_token=token, worker_id="worker-a",
+        workspace_id=WORKSPACE, principal_id=OWNER_PRINCIPAL_ID,
+        now=now + timedelta(seconds=1),
+    )
+    completed = executions.complete_step(
+        execution["id"], 0, lease_token=token, worker_id="worker-a",
+        workspace_id=WORKSPACE, principal_id=OWNER_PRINCIPAL_ID,
+        now=now + timedelta(seconds=2, milliseconds=500),
+    )
+    assert completed["steps"][0]["status"] == "completed"
