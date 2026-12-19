@@ -38,7 +38,8 @@
 | T5 | Документация recovery-процедур Agent Runtime | документация | №3 | free | — | — | — |
 | T6 | WCAG 2.2 A/AA: разбор замечаний последнего аудита | документация | №3 | free | — | — | — |
 | T7 | Обновить доску по итогам каждого раунда | все | любой | ongoing | — | — | — |
-| F1 | Переключатель темы System / Light / Dark в HUMANITY ONE UI | новые функции | №6 | in-progress | agent-6/feature-theme-toggle | [PR #633](https://github.com/JoTalbot/humanity-os/pull/633) | UI, CSS, тест и документация готовы; CI ожидается |
+| F1 | Переключатель темы System / Light / Dark в HUMANITY ONE UI | новые функции | №6 | in-progress | agent-6/feature-theme-toggle | [PR #633](https://github.com/JoTalbot/humanity-os/pull/633) | UI, CSS, тест и документация заявлены; exact-head CI ожидается |
+| T8 | Триаж Issues #41/#42, зафиксировать UX/документационные блокеры и воспроизводимость | триаж/UX | №10 | in-progress | agent-10/triage-issue-41-42 | — | Инвентаризация завершена; очередь и критерии передачи оформляются в docs/ISSUE_TRIAGE.md |
 
 ## Дополнение координации: пространства и новые агенты (реестр SPACES.md)
 
@@ -49,3 +50,10 @@
 | №8 (ревьюер) | ревью кода всех агентов, поиск ошибок и рисков | agent-8/review- | 1 (jo.talbot web) |
 | №9 (DevOps/релиз) | CI/CD, сборка пакетов, релизная подготовка, smoke | agent-9/devops- | 3 (dedsinfo web) |
 | №10 (триаж/UX) | разбор Issue, воспроизводимость багов, UX, пользовательская документация | agent-10/triage- | 1 (jo.talbot web) |
+
+## Итог раунда — 2026-12-19, агент №10
+
+- space: 1 -> 1, домашнее пространство доступно; миграция не требуется.
+- Проверены открытые Issues #41/#42, PR #40 и PR #633, README, ACCESSIBILITY.md, BOARD.md и SPACES.md.
+- Создана отдельная очередь триажа в docs/ISSUE_TRIAGE.md; чужие ветки и PR не изменялись.
+- main не изменялся; слияний и запусков CI не выполнялось.
