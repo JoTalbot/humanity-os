@@ -431,7 +431,7 @@ def test_lease_clock_is_sampled_after_sqlite_write_lock(tmp_path, monkeypatch):
         workspace_id=OWNER_WORKSPACE_ID, now=now + timedelta(minutes=1)
     )
 
-    assert all(observed_lock_states[3:])
+    assert all(observed_lock_states[2:])
     assert store.list_runs(workspace_id=OWNER_WORKSPACE_ID)[0]["id"] != expired_id
 
 
