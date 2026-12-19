@@ -129,15 +129,16 @@ Work in coherent milestone batches. Run targeted checks during development and t
 - [ ] Keep non-owner `/v1/*` access denied until Issue #42 exit criteria are met. No collaborator enablement, remote hosting, federation, or deployment is authorized by this roadmap update.
 
 
-#### 0.3c workspace isolation acceptance — follow-up 2026-12-19
+#### 0.3c workspace isolation acceptance — completion candidate 2026-12-19
 
-- [x] Agent Runtime lifecycle operations require explicit workspace scope; recovery and completion error lookups are workspace-scoped.
-- [x] Portable workspace export requires explicit workspace and principal scope; CLI supplies its owner scope.
-- [x] Conflict and decision resources inherit visibility from referenced personal-private knowledge. Creation checks source access, reads/lists filter private derivatives, conflict resolution rechecks access atomically, and missing derived authorship fails closed.
-- [x] Regression tests for foreign-workspace run completion, private conflict/decision derivatives, and rollback when authorship cannot be recorded.
-- [x] Exact-head CI #2710 passed on `89120ea7b4e052526acac5a6cc099e3bca5f48e8`: 519 pytest tests (1 warning), Ruff, JavaScript syntax, dependency audit, wheel/sdist build and verification, clean-wheel smoke test, and automated axe WCAG 2.2 A/AA scan.
-- [ ] Complete the resource-by-resource operation matrix across owner/authorized second/unauthorized second/unknown/omitted/null workspace scopes.
-- [ ] Complete all nested foreign-parent/known-child cases and every role/grant/status/session combination.
-- [ ] Complete background job, answer context, citation, search/index, cache, audit-event, and agent/tool principal/workspace propagation evidence.
-- [ ] Verify every export/import variant for private authorship and foreign-workspace preservation.
-- [ ] Reconcile all stacked Draft branches and obtain exact-head CI evidence after documentation updates. Keep non-owner `/v1/*` access denied until Issue #42 exit criteria are met.
+- [x] Complete the resource-by-resource operation inventory and map the six scope axes (owner, authorized second workspace, unjoined second workspace, unknown workspace, omitted scope, explicit null scope) to store-level and all-route regression evidence.
+- [x] Complete nested foreign-parent/known-child coverage across documents/chunks, claims/relations/assessments, evidence, memory, and Agent Runtime runs/events.
+- [x] Complete the role/grant/status/session matrix for Owner, Admin, Editor, Reviewer, and Viewer; reviewer grants/revocation; suspended principals/memberships; revoked memberships; and already-issued session revalidation.
+- [x] Complete background/lease/recovery, answer-context, citation, search/index, request-local cache, audit-event, and agent/tool workspace/principal propagation evidence.
+- [x] Bind Knowledge and Memory pagination cursors to workspace/principal scope (and query/status filters); reject cross-scope replay.
+- [x] Verify portable workspace/knowledge export-import and full/encrypted backup-restore behavior for private authorship and foreign-workspace preservation.
+- [x] Keep the non-owner `/v1/*` API gate fail-closed; no collaborator enablement, public registration, remote hosting, federation, or deployment.
+- [x] Update the migration inventory, collaborative-workspace architecture, privacy model, repository status, local-development/release instructions, and delivery roadmap with the implementation and validation evidence.
+- [ ] Reconcile stacked Draft branches and make any merge/release decision only with explicit approval. No PR in this stack is merged by this batch.
+
+The current exact-head CI attached to [PR #464](https://github.com/JoTalbot/humanity-os/pull/464) is authoritative for release readiness. CI #2712 passed 519 tests and the full packaging/smoke/axe pipeline on its source/test revision, but surfaced two non-failing warnings; the PR follow-up replaces the deprecated TestClient backend with `httpx2` and audits every installed third-party distribution while excluding only the unpublished local project package. The exact-head checks validate those follow-up changes and this documentation revision. The axe scan has incomplete checks on Notes and Memory Review; manual WCAG review remains deferred and no manual WCAG 2.2 AA certification is claimed.
