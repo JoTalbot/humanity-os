@@ -5,10 +5,10 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 
-from tests.process_helpers import join_or_terminate_processes
-
 from humanity_os.agent_runtime import AgentRunLeaseLost, AgentRuntimeStore
 from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID
+
+from tests.process_helpers import join_or_terminate_processes
 
 
 def _renew_at_expiry_boundary(database_path, run_id, renewed_at, barrier, sender):
