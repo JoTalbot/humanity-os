@@ -709,3 +709,56 @@ def test_private_knowledge_hides_all_historical_revisions_even_after_deletion(tm
     assert len(store.list_revisions(
         record.id, workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID
     )) == 3
+
+
+
+def test_reviewer_capability_uses_one_explicit_sqlite_snapshot(tmp_path, monkeypatch):
+    database = tmp_path / "reviewer-capability-snapshot.sqlite3"
+    create_app(str(database))
+    _add_member(database, "principal:snapshot-reviewer", "reviewer")
+    authorizer = WorkspaceAuthorizer(database)
+    grant_id = authorizer.grant_reviewer_capability(
+        OWNER_WORKSPACE_ID,
+        "principal:snapshot-reviewer",
+        "memory:approve",
+        OWNER_PRINCIPAL_ID,
+    )
+
+    original_connect = authorizer._connect
+    connections = []
+    statements = []
+
+    def tracked_connect():
+        connection = original_connect()
+        connection.set_trace_callback(statements.append)
+        connections.append(connection)
+        return connection
+
+    monkeypatch.setattr(authorizer, "_connect", tracked_connect)
+
+    context = authorizer.require_capability(
+        "principal:snapshot-reviewer", OWNER_WORKSPACE_ID, "memory:approve"
+    )
+
+    assert context.role == "reviewer"
+    assert grant_id
+    # Membership and delegated grant checks share one explicit read transaction.
+    assert len(connections) == 1
+    assert any(statement.strip().upper() == "BEGIN" for statement in statements)
+
+
+def test_workspace_resolution_rejects_principal_deactivated_before_snapshot(tmp_path):
+    database = tmp_path / "inactive-principal-snapshot.sqlite3"
+    create_app(str(database))
+    authorizer = WorkspaceAuthorizer(database)
+
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            "UPDATE principals SET status = 'inactive' WHERE id = ?",
+            (OWNER_PRINCIPAL_ID,),
+        )
+
+    with pytest.raises(WorkspaceAccessDenied, match="missing or inactive"):
+        authorizer.require_capability(
+            OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID, "workspace:read"
+        )
