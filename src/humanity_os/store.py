@@ -643,7 +643,7 @@ class KnowledgeStore:
 
     def list_revisions(
         self, record_id: str, limit: int = 100, *,
-        workspace_id: str | None = OWNER_WORKSPACE_ID,
+        workspace_id: str | None,
         principal_id: str | None = None,
     ) -> list[KnowledgeRevision]:
         if workspace_id is None:
@@ -784,7 +784,7 @@ class KnowledgeStore:
         return conflict
 
     def get_conflict(
-        self, conflict_id: str, *, workspace_id: str | None = OWNER_WORKSPACE_ID
+        self, conflict_id: str, *, workspace_id: str | None
     ) -> KnowledgeConflict | None:
         if workspace_id is None:
             raise ValueError("get_conflict requires an explicit workspace scope")
@@ -799,7 +799,7 @@ class KnowledgeStore:
 
     def list_conflicts(
         self, status: str | None = None, limit: int = 50, *,
-        workspace_id: str | None = OWNER_WORKSPACE_ID,
+        workspace_id: str | None,
     ) -> list[KnowledgeConflict]:
         if workspace_id is None:
             raise ValueError("list_conflicts requires an explicit workspace scope")
@@ -873,7 +873,7 @@ class KnowledgeStore:
         return decision
 
     def get_decision(
-        self, decision_id: str, *, workspace_id: str | None = OWNER_WORKSPACE_ID
+        self, decision_id: str, *, workspace_id: str | None
     ) -> DecisionRecord | None:
         if workspace_id is None:
             raise ValueError("get_decision requires an explicit workspace scope")
@@ -887,7 +887,7 @@ class KnowledgeStore:
         return DecisionRecord.model_validate_json(row["payload"]) if row else None
 
     def list_decisions(
-        self, limit: int = 50, *, workspace_id: str | None = OWNER_WORKSPACE_ID
+        self, limit: int = 50, *, workspace_id: str | None
     ) -> list[DecisionRecord]:
         if workspace_id is None:
             raise ValueError("list_decisions requires an explicit workspace scope")
