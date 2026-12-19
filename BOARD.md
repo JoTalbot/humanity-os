@@ -30,8 +30,8 @@
 | ID | Задача | Зона | Владелец | Статус | Ветка | PR | Итог |
 |----|--------|------|----------|--------|-------|----|------|
 | T1 | Проверить CI #3051 и #3054, исправить падения | интеграция | №1 | in-progress | agent-1/... | — | — |
-| T2 | Прогнать полный набор тестов Outbox, закрыть пробелы | тесты | №2 | in-progress | agent-2/outbox-claim-expiry-tests | — | Блокер: в main не найден Outbox-код/тесты (поиск по дереву и коду); требуется уточнить актуальную реализацию/задачу. |
-| T3 | Регрессионные тесты границ claim-expiry | тесты | №2 | in-progress | agent-2/outbox-claim-expiry-tests | #630 | Добавлены точные проверки expiry−1µs / expiry для recovery, renewal и completion; CI queued. |
+| T2 | Прогнать полный набор тестов Outbox, закрыть пробелы | тесты | №2 | in-progress | agent-2/outbox-claim-expiry-tests | — | Блокер: в main не найден Outbox-код/тесты; требуется уточнить актуальную реализацию/задачу. |
+| T3 | Регрессионные тесты границ claim-expiry | тесты | №2 | in-progress | agent-2/outbox-claim-expiry-tests | #630 | Recovery/renewal/completion проверяют expiry−1µs и expiry; добавлен отдельный тест успешного completion за 1µs до expiry. CI для нового head ещё не зарегистрирован. |
 | T4 | Аудит fail-closed политик /v1/* | безопасность | №3 | free | — | — | — |
 | T5 | Документация recovery-процедур Agent Runtime | документация | №3 | free | — | — | — |
 | T6 | WCAG 2.2 A/AA: разбор замечаний последнего аудита | документация | №3 | free | — | — | — |
