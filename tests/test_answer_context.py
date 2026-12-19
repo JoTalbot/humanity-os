@@ -9,8 +9,8 @@ from fastapi.testclient import TestClient
 
 from humanity_os.answer_context import AnswerContextBuilder, AnswerContextRequest
 from humanity_os.app import create_app
-from humanity_os.documents import DocumentStore
 from humanity_os.citation_verification import CitationValidationRequest, CitationValidator
+from humanity_os.documents import DocumentStore
 from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID
 
 
