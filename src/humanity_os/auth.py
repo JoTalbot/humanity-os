@@ -141,6 +141,8 @@ class AuthStore:
             raise ValueError("Owner password must contain at least 12 characters")
         password_hash = _password_hasher.hash(password)
         with self._connect() as connection:
+            connection.execute("BEGIN IMMEDIATE")
+            # Timestamp the credential update only after obtaining the write lock.
             now = datetime.now(UTC).isoformat()
             connection.execute(
                 """INSERT INTO owner_identity(id, password_hash, updated_at)
