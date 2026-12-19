@@ -369,8 +369,7 @@ class AgentRuntimeStore:
     ) -> int:
         if workspace_id is None:
             return 0
-        if not isinstance(workspace_id, str) or not workspace_id:
-            raise ValueError("Agent run workspace scope is required")
+        workspace_id = self._require_workspace_id(workspace_id)
         recovered_at = self._timestamp(now).isoformat()
         recovered = 0
         scope_clause = " AND workspace_id = ?" if workspace_id is not None else ""
