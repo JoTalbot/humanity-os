@@ -7,7 +7,7 @@ from fastapi.testclient import TestClient
 
 from humanity_os.app import create_app
 from humanity_os.documents import DocumentStore
-from humanity_os.schema import OWNER_PRINCIPAL_ID
+from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID
 from humanity_os.store import KnowledgeStore
 
 
@@ -125,6 +125,8 @@ def test_workspace_export_fails_closed_when_document_authorship_row_is_missing(
     document = DocumentStore(database).create(
         "private-source.txt",
         "Private source material must not be exported without authorship metadata.",
+        workspace_id=OWNER_WORKSPACE_ID,
+        actor_id=OWNER_PRINCIPAL_ID,
     )
     resource_id = (
         document["id"]
