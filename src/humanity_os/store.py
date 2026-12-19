@@ -824,6 +824,25 @@ class KnowledgeStore:
                 return False
         return True
 
+    @staticmethod
+    def _has_resource_authorship(
+        connection: sqlite3.Connection,
+        *,
+        resource_type: str,
+        resource_id: str,
+        workspace_id: str,
+    ) -> bool:
+        registry_ready = connection.execute(
+            "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'resource_authorship'"
+        ).fetchone() is not None
+        if not registry_ready:
+            return False
+        return connection.execute(
+            """SELECT 1 FROM resource_authorship
+               WHERE resource_type = ? AND resource_id = ? AND workspace_id = ?""",
+            (resource_type, resource_id, workspace_id),
+        ).fetchone() is not None
+
     def create_conflict(
         self, conflict: KnowledgeConflict, *,
         workspace_id: str,
@@ -883,6 +902,13 @@ class KnowledgeStore:
             if row is None:
                 return None
             conflict = KnowledgeConflict.model_validate_json(row["payload"])
+            if not self._has_resource_authorship(
+                connection,
+                resource_type="knowledge_conflicts",
+                resource_id=conflict.id,
+                workspace_id=workspace_id,
+            ):
+                return None
             if not self._knowledge_references_visible(
                 connection,
                 [conflict.record_a_id, conflict.record_b_id],
@@ -917,6 +943,13 @@ class KnowledgeStore:
             visible = []
             for row in rows:
                 conflict = KnowledgeConflict.model_validate_json(row["payload"])
+                if not self._has_resource_authorship(
+                    connection,
+                    resource_type="knowledge_conflicts",
+                    resource_id=conflict.id,
+                    workspace_id=workspace_id,
+                ):
+                    continue
                 if self._knowledge_references_visible(
                     connection,
                     [conflict.record_a_id, conflict.record_b_id],
@@ -1009,6 +1042,13 @@ class KnowledgeStore:
             if row is None:
                 return None
             decision = DecisionRecord.model_validate_json(row["payload"])
+            if not self._has_resource_authorship(
+                connection,
+                resource_type="decisions",
+                resource_id=decision.id,
+                workspace_id=workspace_id,
+            ):
+                return None
             if not self._knowledge_references_visible(
                 connection,
                 decision.related_knowledge_ids,
@@ -1038,6 +1078,13 @@ class KnowledgeStore:
             visible = []
             for row in rows:
                 decision = DecisionRecord.model_validate_json(row["payload"])
+                if not self._has_resource_authorship(
+                    connection,
+                    resource_type="decisions",
+                    resource_id=decision.id,
+                    workspace_id=workspace_id,
+                ):
+                    continue
                 if self._knowledge_references_visible(
                     connection,
                     decision.related_knowledge_ids,
