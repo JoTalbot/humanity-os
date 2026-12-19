@@ -412,7 +412,7 @@ class AuthStore:
                 (OWNER_PRINCIPAL_ID, new_hash, now, now),
             )
             connection.execute("DELETE FROM auth_sessions")
-        self.record_audit_event("owner_password_changed")
+            self._insert_audit_event(connection, "owner_password_changed")
 
     def revoke_session(self, token: str) -> None:
         """Revoke the exact opaque token and attribute the audit event to its stored principal."""
