@@ -42,12 +42,15 @@ Role names are starting policy vocabulary, not a hard-coded substitute for capab
 
 ## 5. Visibility and sharing rules
 
-- `private`: visible only to its author and workspace owners/admins where the workspace policy explicitly allows administrative access; default is not automatically visible to every member.
+- `private`: visible only to its recorded human author by default. Owners and administrators receive no implicit inspection access; an explicit, auditable policy grant is required.
 - `workspace`: visible to active members according to their role and resource-specific policy.
 - `public`: disabled in the initial 0.3 implementation. Public publication requires a separate explicit publication workflow, disclosure, and revocation/retention policy; it must not mean merely "shared".
 
 The current `shared` value must be migrated conservatively to `workspace` visibility only inside the newly created personal workspace; it must not make content visible outside that workspace. Existing `public` values, if any, must be preserved as data but treated as non-public until a future publication workflow is designed. No cross-workspace sharing is allowed in 0.3.
 
+Derived resources must not become a side channel around source privacy. A conflict, decision, assessment, reasoning result, answer context, citation, or agent artifact that references personal-private knowledge is visible only when the requesting principal is authorized to see every referenced private source. Owners and administrators do not inherit access from their role. Missing source or derived-resource authorship metadata fails closed. Derived writes validate source references in the selected workspace and record the derived resource's own authorship atomically.
+
+The current KnowledgeStore implementation applies this rule to conflict and decision creation, reads, lists, and conflict resolution. Their API handlers pass the authenticated principal; direct store reads without a principal cannot reveal records backed by another human's personal-private knowledge.
 ## 6. Authentication and sessions
 
 Authentication identifies a principal independently of any workspace. A session contains a principal identity and session metadata; it does not carry a permanently selected role. Workspace authorization is resolved from current membership on each request so revocation takes effect without waiting for session expiry.
