@@ -412,4 +412,10 @@ def test_unauthenticated_local_api_writes_are_attributed_to_system(tmp_path):
     actual = {(resource_type, resource_id) for resource_type, resource_id, _, _ in rows}
     assert actual == expected
     assert all(actor_kind == "system" and actor_id is None for _, _, actor_kind, actor_id in rows)
+    events = client.get("/v1/memory/events", params={"proposal_id": proposal.json()["id"]}).json()["items"]
+    assert [(event["event_type"], event["actor"]) for event in events] == [
+        ("proposal_created", "system"),
+        ("proposal_approved", "system"),
+        ("memory_archived", "system"),
+    ]
 
