@@ -462,6 +462,46 @@ def test_imported_running_agent_run_is_recovered_without_a_live_owner_lease(tmp_
     ] == ["tool_invocation_started", "tool_invocation_failed"]
 
 
+
+def test_agent_history_reads_require_and_enforce_workspace_scope(tmp_path):
+    database = tmp_path / "workspace-scoped-agent-history.sqlite3"
+    store = AgentRuntimeStore(database, worker_id="worker-a", lease_duration_seconds=30)
+    owner_run = store.start_run(
+        "researcher", "documents.search", "a" * 64,
+        workspace_id=OWNER_WORKSPACE_ID,
+    )
+    isolated_run = store.start_run(
+        "researcher", "documents.search", "b" * 64,
+        workspace_id="workspace:isolated", principal_id=None,
+    )
+
+    owner_runs = store.list_runs(workspace_id=OWNER_WORKSPACE_ID)
+    isolated_runs = store.list_runs(workspace_id="workspace:isolated")
+    assert [item["id"] for item in owner_runs] == [owner_run]
+    assert [item["id"] for item in isolated_runs] == [isolated_run]
+
+    assert store.list_events(run_id=isolated_run, workspace_id=OWNER_WORKSPACE_ID) == []
+    assert [
+        item["id"] for item in store.list_events(
+            run_id=isolated_run, workspace_id="workspace:isolated"
+        )
+    ]
+
+
+def test_agent_history_reads_reject_missing_or_blank_workspace_scope(tmp_path):
+    store = AgentRuntimeStore(tmp_path / "workspace-scoped-agent-history.sqlite3")
+    with pytest.raises(TypeError):
+        store.list_runs()
+    with pytest.raises(TypeError):
+        store.list_events()
+    for invalid_scope in (None, "", "   "):
+        with pytest.raises(ValueError, match="workspace"):
+            store.list_runs(workspace_id=invalid_scope)
+        with pytest.raises(ValueError, match="workspace"):
+            store.list_events(workspace_id=invalid_scope)
+
+
+
 def test_agent_events_are_bounded_and_run_completion_is_single_use(tmp_path):
     store = AgentRuntimeStore(tmp_path / "agent-audit.sqlite3")
     run_id = store.start_run("researcher", "knowledge.search", "a" * 64)
