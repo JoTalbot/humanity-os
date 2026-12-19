@@ -28,3 +28,8 @@ This target applies to all first-party screens, states, dialogs, forms, navigati
 5. Record each finding, severity, reproduction steps, owner, and fix commit; rerun targeted checks after fixes.
 
 Automated checks alone do not prove WCAG conformance. A formal assistive-technology audit remains a release validation task; the target itself is adopted and must not be described as a completed conformance certification until evidence exists.
+
+
+## Audit evidence and open verification work
+
+See [the WCAG 2.2 AA audit record](WCAG_22_AA_AUDIT.md) for the current automated-check scope, known evidence gaps, and the manual verification matrix. Automated axe and structural checks are regression signals only; they do not certify conformance.
