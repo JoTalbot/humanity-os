@@ -247,7 +247,6 @@ def test_step_lease_renewal_is_worker_bound_and_extends_live_lease(tmp_path):
     )
     assert completed["steps"][0]["status"] == "completed"
 
-
 def test_execution_rejects_tampered_approved_plan_steps(tmp_path):
     database = tmp_path / "execution.sqlite3"
     plan = _approved_plan(database)
@@ -497,7 +496,6 @@ def test_owned_step_effect_transaction_rejects_wrong_worker_and_expired_lease(tm
     token = executions.claim_step(
         execution["id"], 0, worker_id="worker-a", workspace_id=WORKSPACE,
         principal_id=OWNER_PRINCIPAL_ID, now=now,    )
-
     with pytest.raises(AgentPlanExecutionLeaseLost), executions.owned_step_effect_transaction(
         execution["id"], 0, lease_token=token, worker_id="worker-b",
         workspace_id=WORKSPACE, principal_id=OWNER_PRINCIPAL_ID, now=now,
@@ -747,8 +745,7 @@ def test_outbox_row_rolls_back_when_audit_append_fails(tmp_path):
             worker_id="worker-a", workspace_id=WORKSPACE,
             principal_id=OWNER_PRINCIPAL_ID, now=now + timedelta(seconds=1),        )
     with sqlite3.connect(database) as connection:
-        count = connection.execute(
-            "SELECT COUNT(*) FROM agent_plan_execution_outbox"
+        count = connection.execute(            "SELECT COUNT(*) FROM agent_plan_execution_outbox"
         ).fetchone()[0]
     assert count == 0
 
@@ -1010,3 +1007,49 @@ def test_cancel_execution_fences_pending_and_in_flight_outbox_operations(tmp_pat
             workspace_id=WORKSPACE, principal_id=OWNER_PRINCIPAL_ID,
             now=now + timedelta(seconds=4),
         )
+
+
+def test_concurrent_outbox_claims_reserve_distinct_pending_operations(tmp_path):
+    database = tmp_path / "execution.sqlite3"
+    plan = _approved_plan(database)
+    store = AgentPlanExecutionStore(database)
+    now = datetime(2026, 12, 19, tzinfo=UTC)
+    execution = store.create_execution(
+        plan["id"], workspace_id=WORKSPACE, principal_id=OWNER_PRINCIPAL_ID, now=now
+    )
+    step_token = store.claim_step(
+        execution["id"], 0, worker_id="step-worker", workspace_id=WORKSPACE,
+        principal_id=OWNER_PRINCIPAL_ID, now=now,
+    )
+    operations = [
+        store.enqueue_external_operation(
+            execution["id"], 0, idempotency_key=f"concurrent-{index}",
+            payload={"sequence": index}, lease_token=step_token,
+            worker_id="step-worker", workspace_id=WORKSPACE,
+            principal_id=OWNER_PRINCIPAL_ID, now=now + timedelta(seconds=1),
+        )
+        for index in range(2)
+    ]
+    barrier = Barrier(2)
+
+    def claim(worker_id):
+        barrier.wait()
+        return store.claim_outbox_operation(
+            worker_id=worker_id, workspace_id=WORKSPACE,
+            principal_id=OWNER_PRINCIPAL_ID, now=now + timedelta(seconds=2),
+        )
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        futures = [pool.submit(claim, "dispatcher-a"), pool.submit(claim, "dispatcher-b")]
+        claimed = [future.result(timeout=10) for future in futures]
+
+    assert {item["id"] for item in claimed} == {item["id"] for item in operations}
+    assert {item["claim_worker_id"] for item in claimed} == {
+        "dispatcher-a", "dispatcher-b"
+    }
+    assert all(item["status"] == "claimed" for item in claimed)
+    assert len({item["claim_token"] for item in claimed}) == 2
+    assert store.claim_outbox_operation(
+        worker_id="dispatcher-c", workspace_id=WORKSPACE,
+        principal_id=OWNER_PRINCIPAL_ID, now=now + timedelta(seconds=3),
+    ) is None
