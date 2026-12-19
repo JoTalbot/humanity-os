@@ -807,7 +807,7 @@ class AgentPlanExecutionStore:
         if isinstance(lease_duration_seconds, bool) or not isinstance(
             lease_duration_seconds, (int, float)
         ):
-            raise ValueError("Outbox lease duration must be finite and in (0, 3600]")
+            raise TypeError("Outbox lease duration must be finite and in (0, 3600]")
         try:
             duration = float(lease_duration_seconds)
         except (OverflowError, ValueError) as exc:
