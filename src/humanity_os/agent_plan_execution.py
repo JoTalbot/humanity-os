@@ -67,6 +67,16 @@ class AgentPlanExecutionStore:
                     PRIMARY KEY(execution_id, step_index)
                 )"""
             )
+            step_columns = {
+                row["name"]
+                for row in connection.execute(
+                    "PRAGMA table_info(agent_plan_execution_steps)"
+                )
+            }
+            if "lease_worker_id" not in step_columns:
+                connection.execute(
+                    "ALTER TABLE agent_plan_execution_steps ADD COLUMN lease_worker_id TEXT"
+                )
             connection.execute(
                 """CREATE TABLE IF NOT EXISTS agent_plan_execution_events (
                     id TEXT PRIMARY KEY,
