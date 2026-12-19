@@ -29,7 +29,6 @@ def _start_run_with_inherited_store(store, results):
     run_id = store.start_run(
         "researcher", "documents.search", "c" * 64, now=datetime.now(UTC),
         workspace_id=OWNER_WORKSPACE_ID,
-            principal_id=OWNER_PRINCIPAL_ID,
         principal_id=OWNER_PRINCIPAL_ID,
     )
     results.put((store.worker_id, run_id))
@@ -86,6 +85,13 @@ def test_researcher_invokes_bounded_local_search_and_records_minimal_audit(tmp_p
     assert run["status"] == "completed"
     assert run["input_digest"]
     assert run["result_digest"]
+    with sqlite3.connect(tmp_path / "workspace.sqlite3") as connection:
+        authorship = connection.execute(
+            """SELECT actor_kind, actor_id FROM resource_authorship
+               WHERE resource_type = 'agent_runs' AND resource_id = ?""",
+            (run_id,),
+        ).fetchone()
+    assert authorship == ("system", None)
     events = app.state.agent_runtime.store.list_events(run_id, workspace_id=OWNER_WORKSPACE_ID)
     assert [event["event_type"] for event in events] == [
         "tool_invocation_started",
