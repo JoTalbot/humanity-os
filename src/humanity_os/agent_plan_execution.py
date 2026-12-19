@@ -337,7 +337,7 @@ class AgentPlanExecutionStore:
             )
             self._event(
                 connection, execution_id, workspace_id, "step_leased",
-                principal_id, timestamp, '{"step_index": %d}' % step_index,
+                principal_id, timestamp, f'{{"step_index": {step_index}}}',
             )
         return token
 
