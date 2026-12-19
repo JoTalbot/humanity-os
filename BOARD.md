@@ -30,9 +30,9 @@
 | ID | Задача | Зона | Владелец | Статус | Ветка | PR | Итог |
 |----|--------|------|----------|--------|-------|----|------|
 | T1 | Проверить CI #3051 и #3054, исправить падения | интеграция | №1 | in-progress | agent-1/... | — | — |
-| T2 | Прогнать полный набор тестов Outbox, закрыть пробелы | тесты | №2 | in-progress | agent-2/outbox-ci-and-lease-regressions | #618 | Блокер: Outbox-модуль отсутствует в main; тесты доступны только на feature-ветке durable-outbox. Не заявлять полный прогон до проверки exact-head CI на интегрированной ветке. |
+| T2 | Прогнать полный набор тестов Outbox, закрыть пробелы | тесты | №2 | in-progress | agent-2/outbox-ci-and-lease-regressions | #618 | Блокер интеграции: Outbox-модуль отсутствует в main; полный прогон на main невозможен. Exact-head CI #3097 выявил 4 Ruff import findings; исправлены в agent-2 ветке коммитами 9d43caf и 6e2180a. Повторный CI ожидается. |
 | T3 | Регрессионные тесты границ claim-expiry | тесты | №2 | done | agent-2/outbox-claim-expiry-tests | #630 | Проверки expiry−1µs/точный expiry для recovery, renewal и completion; по записи предыдущего раунда exact-head CI #3117 полностью зелёный. |
 | T4 | Аудит fail-closed политик /v1/* | безопасность | №3 | free | — | — | — |
 | T5 | Документация recovery-процедур Agent Runtime | документация | №3 | free | — | — | — |
 | T6 | WCAG 2.2 A/AA: разбор замечаний последнего аудита | документация | №3 | free | — | — | — |
-| T7 | Обновить доску по итогам каждого раунда | все | любой | ongoing | agent-2/outbox-ci-and-lease-regressions | — | Раунд №2: сверены main и agent-2 ветки; подтверждены раздельные PR #618/#630, T3 закрыта по существующему CI-отчёту, T2 остаётся заблокированной отсутствием Outbox в main и требует exact-head CI после интеграции. |
+| T7 | Обновить доску по итогам каждого раунда | все | любой | ongoing | agent-2/outbox-ci-and-lease-regressions | — | Раунд №3: разобран CI #3097 на exact head b8fe113; установлены 4 Ruff import ошибки в двух Outbox race/expiry тестах, исправлены только в agent-2/outbox-ci-and-lease-regressions (коммиты 9d43caf, 6e2180a). T2 остаётся in-progress до повторного exact-head CI и интеграции Outbox; main и чужие ветки не менялись. |
