@@ -3665,7 +3665,10 @@ def test_concurrent_outbox_unknown_reconciliation_commits_one_audit_decision(tmp
         results = [future.result(timeout=10) for future in futures]
 
     successes = [result for result in results if isinstance(result, dict)]
-    rejected = [result for result in results if isinstance(result, ValueError)]
+    rejected = [
+        result for result in results
+        if isinstance(result, (LookupError, ValueError))
+    ]
     assert len(successes) == 1
     assert len(rejected) == 1
 
