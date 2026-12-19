@@ -926,3 +926,74 @@ def test_start_run_rejects_blank_workspace_before_side_effects(
             "b" * 64,
             workspace_id=workspace_id,
         )
+
+
+
+def test_agent_history_api_isolates_runs_and_events_by_selected_workspace(tmp_path):
+    database = tmp_path / "workspace.sqlite3"
+    app = create_app(str(database))
+    session_token, _ = app.state.auth_store.create_session(OWNER_PRINCIPAL_ID)
+    now = datetime.now(UTC).isoformat()
+
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO workspaces(
+                   id, slug, name, kind, privacy_mode, created_by_principal_id, created_at
+               ) VALUES (
+                   'workspace:second', 'second', 'Second', 'personal',
+                   'private', ?, ?
+               )""",
+            (OWNER_PRINCIPAL_ID, now),
+        )
+        connection.execute(
+            """INSERT INTO workspace_memberships(
+                   id, workspace_id, principal_id, role, status, created_at
+               ) VALUES (
+                   'membership:owner:second', 'workspace:second', ?,
+                   'owner', 'active', ?
+               )""",
+            (OWNER_PRINCIPAL_ID, now),
+        )
+
+    store = app.state.agent_runtime.store
+    owner_run_id = store.start_run(
+        "researcher", "documents.search", "a" * 64,
+        workspace_id=OWNER_WORKSPACE_ID,
+    )
+    second_run_id = store.start_run(
+        "researcher", "documents.search", "b" * 64,
+        workspace_id="workspace:second",
+    )
+    client = TestClient(
+        app,
+        client=("127.0.0.1", 50000),
+        cookies={"humanity_session": session_token},
+    )
+
+    owner_headers = {"X-Humanity-Workspace": OWNER_WORKSPACE_ID}
+    second_headers = {"X-Humanity-Workspace": "workspace:second"}
+
+    owner_runs = client.get("/v1/agents/runs", headers=owner_headers)
+    assert owner_runs.status_code == 200
+    assert [item["id"] for item in owner_runs.json()["items"]] == [owner_run_id]
+
+    foreign_events = client.get(
+        "/v1/agents/events",
+        params={"run_id": second_run_id},
+        headers=owner_headers,
+    )
+    assert foreign_events.status_code == 200
+    assert foreign_events.json()["items"] == []
+
+    second_runs = client.get("/v1/agents/runs", headers=second_headers)
+    assert second_runs.status_code == 200
+    assert [item["id"] for item in second_runs.json()["items"]] == [second_run_id]
+
+    second_events = client.get(
+        "/v1/agents/events",
+        params={"run_id": second_run_id},
+        headers=second_headers,
+    )
+    assert second_events.status_code == 200
+    assert len(second_events.json()["items"]) == 1
+    assert second_events.json()["items"][0]["run_id"] == second_run_id
