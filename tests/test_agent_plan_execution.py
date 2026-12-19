@@ -189,7 +189,7 @@ def test_expired_step_lease_fails_closed_without_automatic_retry(tmp_path):
 
 def test_execution_audit_events_are_append_only_and_workspace_scoped(tmp_path):
     database = tmp_path / "execution.sqlite3"
-    plan = _approved_plan(database, agent_id="researcher")
+    plan = _approved_plan(database)
     executions = AgentPlanExecutionStore(database)
     execution = executions.create_execution(
         plan["id"], workspace_id=WORKSPACE, principal_id=OWNER_PRINCIPAL_ID
