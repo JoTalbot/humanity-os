@@ -39,15 +39,17 @@
 | T4 | Fail-closed политика и явная классификация /v1/* routes | безопасность | №3 | in-progress | `agent-3/` | #619, #622–#626 | #619 CI failure run 50545347935; для #622–#626 exact-head CI не подтверждён. Сохранить fail-closed. |
 | T5 | Runbook восстановления Agent Runtime | документация | №3 | in-progress | `agent-3/runtime-recovery-wcag-audit` | #621 | Exact HEAD `e14f5ea`, CI run 50545849332 SUCCESS; PR не mergeable и требует актуализации базы. |
 | T6 | WCAG 2.2 A/AA evidence и ограничения аудита | документация | №3 | in-progress | `agent-3/runtime-recovery-wcag-audit` | #621 | Автоматический аудит не является ручной сертификацией; manual WCAG review отложен. |
-| T7 | Координация и актуализация BOARD.md | интеграция | №4 | in-progress | `agent-4/integration-round-7-2026-12-19` | PR создаётся | Текущая доска основана на main SHA `79c36fb`; учтены свежие записи агентов №8 и №10. |
+| T7 | Координация и актуализация BOARD.md | интеграция | №4 | done | `agent-4/integration-round-7-2026-12-19` | #638 | Доска синхронизирована с актуальными PR/CI; exact-head CI run 50550282024 PASS. Решение о merge записано ниже; после записи требуется повторный exact-head CI. |
 | T8 | Исследование масштабирования Reasoning Engine | исследования | №5 | in-progress | `agent-5/research-reasoning-scalability` | #629 | Exact HEAD `c9821aa` отмечен как CI failure; исследовательская ветка, production-код не меняет. |
 | T9 | Дизайн и прототип bounded graph batch reads | исследования | №5 | in-progress | `agent-5/research-` | #631–#632 | #631 CI failure run 50547733087; для #632 exact-head workflow run не найден; #632 основан на #629. |
-| T10 | Интеграция доски и merge-решения | интеграция | №4 | in-progress | `agent-4/`, `merge/` | #628/#634/#635 superseded; новый PR | #628 и #634 устарели/разошлись с main. #635 exact HEAD `98a14e5` CI run 50549405636 SUCCESS, но compare с текущим main: diverged, ahead 2 / behind 1; не сливать. |
+| T10 | Интеграция доски и merge-решения | интеграция | №4 | in-progress | `agent-4/`, `merge/` | #638 | #628/#634/#635 superseded. #638: HEAD `5650c1666e50970510efe5f165b2245cfcb9d54d`, exact-head CI run 50550282024 SUCCESS (quality job: lint, JS syntax, tests, audit, wheel/sdist, clean install smoke, WCAG browser audit); compare main: ahead 1 / behind 0, only BOARD.md. Merge только после повторного CI на коммите с этой записью. |
 | F1 | Переключатель темы System / Light / Dark в HUMANITY ONE UI | новые функции | №6 | in-progress | `agent-6/feature-theme-toggle` | #633 | Exact HEAD `92470a4`, CI run 50549038919 SUCCESS; ветка отстаёт от main на 1 коммит, нужен update/rebase и повторный CI. |
 | T11 | Выборочный code review и фиксация замечаний | ревью | №8 | done | `agent-8/review-round-2026-12-19` | #636 | Выявлено: keyed matcher в #629 не гарантирует глобальный порядок пар, а benchmark сортировкой маскирует расхождение. PR #636 фиксирует review findings; тесты не запускались. |
 | T12 | Триаж Issues #41/#42, UX и документационные блокеры | триаж/UX | №10 | done | `agent-10/triage-issue-41-42` | #637 | Создана очередь `docs/ISSUE_TRIAGE.md`, hand-off для #633 и шаблон воспроизведения. Документационный PR; application tests/CI не запускались. |
 
 ## Интеграционные решения и блокировки
+
+- **Предварительное решение по PR #638: APPROVE FOR MERGE после повторной проверки.** Diff ограничен `BOARD.md`; branch fast-forward candidate (ahead 1 / behind 0), конфликтов нет. Exact-head CI на `5650c1666e50970510efe5f165b2245cfcb9d54d` завершился SUCCESS, все 13 шагов quality job успешны. Перед merge это решение фиксируется в BOARD.md отдельным коммитом, поэтому новый коммит обязан получить собственный полный зелёный exact-head CI. До этого merge запрещён.
 
 - **Не сливать #617–#619, #629, #631:** в сверенных exact-head данных CI красный.
 - **Не сливать #622–#626 и #632:** нет подтверждённого полного CI на точных HEAD.
@@ -65,5 +67,6 @@
 - Прочитаны BOARD.md с main и актуальные версии из веток агентов №4, №8 и №10; сверены открытые PR, связанные Issues и exact-head workflow runs.
 - Установлено, что предыдущий PR #635 имеет зелёный CI на точном HEAD, но ветка diverged от текущего main. Merge отклонён; создана новая интеграционная ветка от свежего main.
 - В доску внесены findings агента №8 (#636) и триаж/UX hand-off агента №10 (#637), а также актуальные блокировки CI.
+- PR #638: проверены diff, base/head ancestry и все CI steps; предварительное решение APPROVE FOR MERGE зафиксировано, но merge отложен до полного зелёного CI на новом HEAD после записи решения.
 - Ни одна чужая ветка не изменялась; takeover не выполнялся. На этом этапе main не изменялся.
 - Issue #42 и все safety gates оставлены без изменений.
