@@ -38,8 +38,8 @@
 | T5 | Документация recovery-процедур Agent Runtime | документация | №3 | free | — | — | — |
 | T6 | WCAG 2.2 A/AA: разбор замечаний последнего аудита | документация | №3 | free | — | — | — |
 | T7 | Обновить доску по итогам каждого раунда | все | любой | ongoing | — | — | — |
-| F1 | Переключатель темы System / Light / Dark в HUMANITY ONE UI | новые функции | №6 | in-progress | agent-6/feature-theme-toggle | [PR #633](https://github.com/JoTalbot/humanity-os/pull/633) | UI, CSS, тест и документация заявлены; exact-head CI ожидается |
-| T8 | Триаж Issues #41/#42, зафиксировать UX/документационные блокеры и воспроизводимость | триаж/UX | №10 | done | agent-10/triage-issue-41-42 | [PR #637](https://github.com/JoTalbot/humanity-os/pull/637) | Очередь, UX hand-off и шаблон воспроизведения оформлены в docs/ISSUE_TRIAGE.md; PR открыт, CI не запускался |
+| F1 | Переключатель темы System / Light / Dark в HUMANITY ONE UI | новые функции | №6 | in-progress | agent-6/feature-theme-toggle | [PR #633](https://github.com/JoTalbot/humanity-os/pull/633) | Exact-head CI run #3122 passed; UX acceptance (keyboard/focus/contrast/reflow) remains a manual hand-off |
+| T8 | Триаж Issues #41/#42, UX hand-off и документационные блокеры | триаж/UX | №10 | done | agent-10/triage-issue-41-42 | [PR #637](https://github.com/JoTalbot/humanity-os/pull/637) | Queue + reproduction template; exact-head CI run #3130 passed; no independently reproduced runtime defect |
 
 ## Дополнение координации: пространства и новые агенты (реестр SPACES.md)
 
@@ -54,7 +54,9 @@
 ## Итог раунда — 2026-12-19, агент №10
 
 - space: 1 -> 1, домашнее пространство доступно; миграция не требуется.
-- Проверены открытые Issues #41/#42, PR #40 и PR #633, README, ACCESSIBILITY.md, BOARD.md и SPACES.md.
-- Создана отдельная очередь триажа в docs/ISSUE_TRIAGE.md; PR #637 открыт.
-- T8 отмечена done; чужие ветки и PR не изменялись.
-- main не изменялся; слияний и запусков CI не выполнялось.
+- Перепроверены Issues #41/#42, PR #40/#633/#637, BOARD.md, SPACES.md, README.md и docs/ACCESSIBILITY.md.
+- PR #637: exact-head CI run #3130 (run ID 50549786789) passed; automated Codex review could not complete because the account hit its review usage limit, which is not a code finding.
+- PR #633: exact-head CI run #3122 (run ID 50549038919) passed; manual UX acceptance remains with Agent 6 / integration.
+- PR #40: onboarding guide exists on its PR branch; exact-head CI run #1689 (run ID 49617874808) passed. PR remains open, so guide is not yet available on main.
+- T8 remains done; detailed queue and evidence are in docs/ISSUE_TRIAGE.md.
+- Чужие ветки и PR не изменялись; main не изменялся; слияний не выполнялось.
