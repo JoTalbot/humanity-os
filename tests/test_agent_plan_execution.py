@@ -909,7 +909,9 @@ def test_unknown_outbox_reconciliation_is_owner_only_and_requires_review_note(tm
             "missing", resolution="retry", note="checked",
             workspace_id=WORKSPACE, principal_id=OWNER_PRINCIPAL_ID,
         )
-\n\ndef test_cancel_execution_fences_pending_and_in_flight_outbox_operations(tmp_path):
+
+
+def test_cancel_execution_fences_pending_and_in_flight_outbox_operations(tmp_path):
     database = tmp_path / "execution.sqlite3"
     plans = AgentPlanStore(database)
     proposal = AgentPlanProposal.model_validate({
