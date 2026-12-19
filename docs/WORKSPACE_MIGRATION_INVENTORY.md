@@ -227,7 +227,7 @@ The regression matrix covers Owner, Admin, Editor, Reviewer, and Viewer baseline
 
 ### 9.6 Validation evidence and remaining release gate
 
-- Exact-head CI run **#2768** on PR head `87cd5f3c494a3fda213edf1b820c6fbdf0f442b7` passed **527 pytest tests**, Ruff, JavaScript syntax, dependency audit, wheel/sdist build, distribution-content verification, clean-wheel smoke test, and the automated axe WCAG 2.2 A/AA scan.
+- Exact-head CI run **#2772** on PR head `ce0bf597fdbb176df340387fb679f5239e7c97c0` passed **527 pytest tests**, Ruff, JavaScript syntax, dependency audit, wheel/sdist build, distribution-content verification, clean-wheel smoke test, and the automated axe WCAG 2.2 A/AA scan.
 - The run validates the `httpx2` TestClient backend and the installed-version dependency audit, which excludes only the unpublished local project distribution; no third-party vulnerability is ignored.
 - The axe scan reported no violations but retained two `incomplete` checks (`aria-prohibited-attr`) on Notes and Memory Review. Manual WCAG review remains deferred; no manual WCAG 2.2 AA certification is claimed.
 - Technical acceptance evidence is complete for this exact head. Issue #42 remains open for review and the separate branch/merge decision. Do not enable non-owner collaboration or merge this stack to `main` without explicit approval.
