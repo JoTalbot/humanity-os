@@ -205,3 +205,27 @@ def test_agent_quota_environment_rejects_invalid_values(
             str(tmp_path / f"invalid-agent-quota-{env_name}-{invalid}.sqlite3"),
             allow_unauthenticated_local=True,
         )
+
+
+
+@pytest.mark.parametrize(
+    "argument",
+    [
+        "agent_max_active_runs_per_workspace",
+        "agent_max_runs_per_workspace_per_utc_day",
+    ],
+)
+@pytest.mark.parametrize("invalid", [0, -1, True, 1.5, "10"])
+def test_agent_quota_application_arguments_reject_invalid_values_before_database_init(
+    tmp_path, argument, invalid
+):
+    database_path = tmp_path / f"invalid-explicit-quota-{argument}.sqlite3"
+
+    with pytest.raises(ValueError, match="positive integer"):
+        create_app(
+            str(database_path),
+            allow_unauthenticated_local=True,
+            **{argument: invalid},
+        )
+
+    assert not database_path.exists()
