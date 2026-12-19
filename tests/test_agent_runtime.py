@@ -1079,7 +1079,7 @@ def test_start_run_rejects_explicit_null_workspace_before_side_effects(tmp_path,
 
 
 
-@pytest.mark.parametrize("invalid_workspace", ["", "   ", "\\t", 123])
+@pytest.mark.parametrize("invalid_workspace", ["", "   ", "\t", 123])
 def test_agent_runtime_rejects_blank_or_non_string_workspace_before_side_effects(
     tmp_path, monkeypatch, invalid_workspace
 ):
@@ -1101,7 +1101,7 @@ def test_agent_runtime_rejects_blank_or_non_string_workspace_before_side_effects
         )
 
 
-@pytest.mark.parametrize("invalid_workspace", ["", "   ", "\\t", 123])
+@pytest.mark.parametrize("invalid_workspace", ["", "   ", "\t", 123])
 def test_agent_recovery_rejects_blank_or_non_string_workspace_before_sqlite(
     tmp_path, monkeypatch, invalid_workspace
 ):
