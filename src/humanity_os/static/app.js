@@ -164,6 +164,9 @@ async function loadPeople(){
   }
   return card;
  });
+ if(!canManage){
+  peopleList.prepend(element("p","item-meta","Read-only view. A workspace admin is required to manage member access."));
+ }
 }
 async function loadSecurity(){
  const [sessionsResult,eventsResult]=await Promise.all([api("/auth/sessions"),api("/auth/events?limit=30")]);
