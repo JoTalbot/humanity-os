@@ -218,3 +218,58 @@ The inventory above is a surface map, not a claim that every operation has passe
 | Explicit `workspace_id=None` | Pre-database rejection regressions exist across selected stores and runtime paths. | Not yet exhaustive for every operation |
 
 Knowledge pagination cursors now bind to workspace, principal, and query in the cursor payload; `test_knowledge_pagination_cursor_is_bound_to_workspace_principal_and_query` rejects reuse under another workspace, principal, or query. Memory proposal/item cursors and every latest-per-resource, search, history, and export/import operation still need their own evidence mapped to the six scope axes where applicable. Keep Issue #42 open until that mapping is complete and every applicable cell passes on an exact PR head.
+
+
+## 9. 0.3c security and workspace-isolation acceptance matrix — 2026-12-19
+
+This section supersedes the earlier partial-coverage notes in §8. It records the expanded regression matrix in the open Draft stack; it does not imply that the PR has been merged or that collaborative access has been enabled.
+
+### 9.1 Scope axes
+
+| Axis | Regression evidence |
+|---|---|
+| Owner workspace | Per-store owner-workspace reads, writes, histories, search, and exports are exercised by the resource-family tests below. |
+| Authorized second workspace | Knowledge, documents, memory, claims, assessments, reasoning, evidence, and agent-runtime tests create a second workspace and verify that the selected workspace controls the result. |
+| Unjoined second workspace | `test_every_api_method_denies_unjoined_workspace_selection_without_side_effects` exercises every registered `/v1/*` method and compares persistent database state before and after. |
+| Unknown workspace | `test_unknown_workspace_cannot_read_known_resources_across_store_families` covers known resource IDs; `test_every_api_method_denies_unknown_workspace_selection_without_side_effects` exercises every registered `/v1/*` method and verifies no persistent side effects. |
+| Omitted scope | Store/service contract tests call methods without a workspace argument and require a failure rather than an owner-workspace fallback. |
+| Explicit `workspace_id=None` | Store/service contract tests require rejection before database access; the API middleware independently rejects an unresolved workspace selection. |
+
+### 9.2 Store and service operation coverage
+
+| Resource family | Operations covered | Test evidence |
+|---|---|---|
+| KnowledgeStore | Create, get, list/search, update, delete, revisions/history, conflicts, decisions, pagination, workspace/knowledge export, backup/restore | `test_knowledge_api.py`, `test_knowledge_create_scope.py`, `test_knowledge_export_scope.py`, `test_workspace_authorization.py`, `test_workspace_portability.py`, `test_workspace_export_private_authorship.py` |
+| DocumentStore | Text/binary creation, get/list, source-file and chunk reads, search, context preparation, source verification, deletion, parent/child isolation | `test_documents.py`, `test_document_parent_child_isolation.py`, `test_document_parser_isolation.py` |
+| MemoryStore | Proposal create/get/list/approve/reject, memory-item get/list/archive/restore, append-only lifecycle events, paginated proposal/library reads | `test_memory.py` |
+| ClaimGraphStore | Claim create/get/list, relation create/get/list, foreign parent and known child IDs | `test_claim_graph.py`, `test_claim_private_relation_creation.py`, `test_claim_assessment_parent_child_isolation.py` |
+| ClaimAssessmentStore | Assessment create/get/list/latest-per-claim and private-parent inheritance | `test_claim_assessments.py` |
+| EvidenceAssessmentStore | Assessment create/get/list/latest-per-knowledge and private-parent inheritance | `test_evidence_verification.py`, `test_evidence_workspace_scope.py` |
+| ReasoningEngine and EvidenceIndependenceEngine | Run/compare/analyze, source visibility, private-derived result visibility | `test_reasoning_engine.py`, `test_reasoning_get_workspace_scope.py`, `test_independence.py`, `test_independence_comparison.py` |
+| AnswerContextBuilder and CitationValidator | Context build, source verification, citation validation, explicit workspace scope | `test_answer_context.py`, `test_citation_verification.py`, `test_citation_validation_api_private_authorship.py` |
+| AgentRuntimeStore and AgentRuntime | Run creation, lease renewal/ownership, expiry recovery, completion, run/event lists, tool context propagation | `test_agent_runtime.py`, `test_agent_runtime_private_history_visibility.py` |
+| AuthStore and WorkspaceAuthorizer | Session creation/list/revocation, audit append/list, workspace selection, role capabilities and reviewer grants | `test_auth_session_*.py`, `test_auth_events_api_visibility.py`, `test_workspace_authorization.py`, `test_workspace_inactive_principal.py`, `test_workspace_membership_session_revocation.py`, `test_workspace_route_classification.py`, `test_workspace_api_denial_matrix.py` |
+
+### 9.3 Derived and stateful paths
+
+- Knowledge pagination cursors are versioned and bound to a digest of the selected workspace, principal, and query. Memory proposal/library cursors are bound to the selected workspace, principal, and status. Cross-workspace, cross-principal, and cross-filter replay is rejected by dedicated tests.
+- Latest-per-resource assessment reads retain workspace and principal scope; search/index paths use the selected workspace, and answer context/citation verification pass the same request context into document reads.
+- Revision history, memory lifecycle events, agent lifecycle events, and authentication audit events are separately scoped and tested.
+- The application has no shared or distributed data cache. The reasoning assessment memoization dictionary is local to a single reasoning invocation and is not retained on the engine instance or reused across requests.
+- There is no external job queue. The background-like agent heartbeat, lease, and expired-run recovery paths carry an explicit workspace; run authorship retains the initiating principal.
+- Workspace/knowledge exports require explicit workspace and principal scope. Full database and encrypted backups are local-owner backup/restore operations, not workspace API exports. Portable import is an explicit local-owner operation; authorship metadata is rebuilt from the importing owner's local identity rather than exposed as a portable identity registry.
+
+### 9.4 Personal-private authorship
+
+Personal-private data is visible only to its recorded human author. Owner/admin role does not bypass authorship. A missing or null principal is not interpreted as the local owner: private Knowledge records and their revisions are hidden from such reads and mutations. Knowledge reads also fail closed for private rows when the authorship registry is absent. Derived claims, assessments, reasoning results, memory items, documents, and agent history inherit the corresponding private-parent boundary.
+
+### 9.5 Role and status matrix
+
+The regression matrix covers Owner, Admin, Editor, Reviewer, and Viewer baseline capabilities; each reviewer grant and revocation; and each role against suspended-principal, suspended-membership, and revoked-membership states. The schema supports human principal states `active` and `suspended`; membership states are `active`, `suspended`, and `revoked`. Unsupported `inactive`/`revoked` human-principal values are rejected by the database constraint rather than silently accepted. Already-issued sessions are revalidated after membership/principal suspension or revocation.
+
+### 9.6 Validation evidence and remaining release gate
+
+- Full CI run **#2712** passed **519 tests** and completed wheel/sdist build, distribution-content verification, clean-wheel smoke test, and the automated axe scan. It exposed two non-failing warnings: Starlette's deprecated httpx TestClient backend and pip-audit's inability to find the unpublished local `humanity-os` package on PyPI.
+- The follow-up in the current Draft PR replaces the TestClient dependency with `httpx2` and audits every installed third-party distribution at its installed version while excluding only the local project distribution. No third-party vulnerability is ignored.
+- The axe scan reported no violations but retained incomplete checks on Notes and Memory Review. Manual WCAG review remains deferred; the automated scan is still part of CI.
+- The exact-head CI attached to the final PR #464 revision is the release gate. Do not enable non-owner collaboration or merge this stack to `main` until that exact-head run is green and the PR/issue evidence is reviewed.
