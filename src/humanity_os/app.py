@@ -1176,11 +1176,6 @@ def create_app(
         workspace_id = request.state.workspace_id
         if not isinstance(workspace_id, str) or not workspace_id.strip():
             raise HTTPException(status_code=403, detail="Workspace context required")
-        if payload.tool_name == "memory.propose" and payload.idempotency_key is None:
-            raise HTTPException(
-                status_code=422,
-                detail="memory.propose requires an idempotency_key",
-            )
         try:
             return agents.invoke(
                 agent_id,
