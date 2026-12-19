@@ -787,7 +787,7 @@ def create_app(
 
     @app.post("/v1/reasoning/runs", response_model=ReasoningRun, status_code=201)
     def create_reasoning_run(payload: ReasoningQuery, request: Request) -> ReasoningRun:
-        actor = "owner" if request.state.auth_session_token else "system"
+        actor = "owner" if request.state.principal_id == OWNER_PRINCIPAL_ID else "system"
         try:
             return reasoning.run(
                 payload,
@@ -808,7 +808,7 @@ def create_app(
     def compare_reasoning_paths(
         payload: ReasoningComparisonQuery, request: Request
     ) -> ReasoningComparison:
-        actor = "owner" if request.state.auth_session_token else "system"
+        actor = "owner" if request.state.principal_id == OWNER_PRINCIPAL_ID else "system"
         try:
             return reasoning.compare(
                 payload,
