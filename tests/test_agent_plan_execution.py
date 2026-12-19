@@ -248,7 +248,6 @@ def test_step_lease_renewal_is_worker_bound_and_extends_live_lease(tmp_path):
     assert completed["steps"][0]["status"] == "completed"
 
 
-
 def test_execution_rejects_tampered_approved_plan_steps(tmp_path):
     database = tmp_path / "execution.sqlite3"
     plan = _approved_plan(database)
@@ -497,8 +496,7 @@ def test_owned_step_effect_transaction_rejects_wrong_worker_and_expired_lease(tm
     )
     token = executions.claim_step(
         execution["id"], 0, worker_id="worker-a", workspace_id=WORKSPACE,
-        principal_id=OWNER_PRINCIPAL_ID, now=now,
-    )
+        principal_id=OWNER_PRINCIPAL_ID, now=now,    )
 
     with pytest.raises(AgentPlanExecutionLeaseLost), executions.owned_step_effect_transaction(
         execution["id"], 0, lease_token=token, worker_id="worker-b",
@@ -641,7 +639,7 @@ def test_outbox_rejects_idempotency_key_reuse_with_changed_payload_or_scope(tmp_
         executions.enqueue_external_operation(payload={"amount": 11}, **args)
     # Reusing the key from a different execution is a scope conflict. Give
     # that execution its own live lease so the assertion reaches idempotency.
-    other_plan = _approved_plan(database, agent_id="researcher")
+    other_plan = _approved_plan(database)
     other_execution = executions.create_execution(
         other_plan["id"], workspace_id=WORKSPACE,
         principal_id=OWNER_PRINCIPAL_ID, now=now,
@@ -747,8 +745,7 @@ def test_outbox_row_rolls_back_when_audit_append_fails(tmp_path):
             execution["id"], 0, idempotency_key="atomic-key",
             payload={"action": "notify"}, lease_token=token,
             worker_id="worker-a", workspace_id=WORKSPACE,
-            principal_id=OWNER_PRINCIPAL_ID, now=now + timedelta(seconds=1),
-        )
+            principal_id=OWNER_PRINCIPAL_ID, now=now + timedelta(seconds=1),        )
     with sqlite3.connect(database) as connection:
         count = connection.execute(
             "SELECT COUNT(*) FROM agent_plan_execution_outbox"
