@@ -176,3 +176,12 @@ This section is the live status for the current branch; earlier sections are his
 - Portable schema 1.5.0 round-trips source-detached memory history, preserves imported private knowledge visibility for the destination owner, excludes authentication secrets, and scopes selected-workspace export. Database relationship triggers and store filters prevent cross-workspace resource access in the validated paths.
 - Acceptance evidence on this branch: `.venv/bin/pytest -rs` — **301 passed, 2 skipped, 1 warning** (the two documented parser-environment skips); Ruff, Python compileall, JavaScript syntax, `git diff --check`, `pip-audit`, wheel/sdist build and metadata checks, distribution-content checks, and clean-wheel CLI/UI smoke checks passed. A manual round-trip check also covered `source_detached`, imported-private visibility, and cross-principal denial.
 - The product is still local and owner-enabled, not a multi-user collaborative release. Invitations, account enrollment, workspace/member UI, remote access, password recovery, MFA, and production readiness remain out of scope/disabled.
+
+
+## 2026-12-19 — auth/session integration and authorization snapshot
+
+- Draft PR #540 combines the explicit-null Agent Runtime workspace guard with the auth/session hardening chain. Exact HEAD `dceaef463944d1fd725c06f833887b427828955f` passed CI run #2920: Ruff, JavaScript syntax, pytest, dependency audit, wheel/sdist build and verification, clean-wheel smoke test, and automated axe browser audit.
+- The auth/session changes preserve atomic credential/session mutations and audit writes, serialize login/password rotation and rate-limit timing under SQLite write transactions, resolve browser session identity and CSRF proof together, and keep bearer identity separate from browser-cookie identity.
+- Draft child PR #541 ports the snapshot-consistent workspace capability decision from PR #513 onto the validated #540 base. It checks active principal, membership, role capability, and delegated Reviewer grant within one read snapshot without a write reservation for every authorization check.
+- Source PR #513 exact HEAD `ddb4743f35616a45d96709aad082c4be7e528bb1` passed CI #2853. PR #541's combined exact-head CI is still required; no combined pass is claimed here.
+- These Draft candidates do not alter `main`, merge PRs, enable collaborators, or change the fail-closed non-owner `/v1/*` boundary. Issue #42 remains open for the separate owner review and consolidation decision.
