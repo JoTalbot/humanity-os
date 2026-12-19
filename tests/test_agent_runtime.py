@@ -1818,7 +1818,12 @@ def test_agent_store_operations_reject_omitted_workspace_before_database_access(
 
     monkeypatch.setattr(store, "_connect", unexpected_database_access)
     omitted_scope_calls = [
-        lambda: store.start_run("researcher", "documents.search", "a" * 64 , principal_id=OWNER_PRINCIPAL_ID),
+        lambda: store.start_run(
+            "researcher",
+            "documents.search",
+            "a" * 64,
+            principal_id=OWNER_PRINCIPAL_ID,
+        ),
         lambda: store.renew_run_lease("missing"),
         lambda: store.owned_lease_transaction("missing"),
         lambda: store.recover_expired_runs(),
@@ -1850,19 +1855,23 @@ def test_agent_store_operations_reject_explicit_null_workspace_before_database_a
         )
     with pytest.raises(ValueError, match="workspace scope"):
         store.renew_run_lease("missing", workspace_id=None)
-    with (
-        pytest.raises(ValueError, match="workspace scope"),
-        store.owned_lease_transaction("missing", workspace_id=None),
-    ):
-        pass
+    with pytest.raises(ValueError, match="workspace scope"):
+        with store.owned_lease_transaction("missing", workspace_id=None):
+            pass
     with pytest.raises(ValueError, match="workspace scope"):
         store.recover_expired_runs(workspace_id=None)
     with pytest.raises(ValueError, match="workspace scope"):
         store.finish_run("missing", workspace_id=None)
     with pytest.raises(ValueError, match="workspace scope"):
-        store.list_runs(workspace_id=None , principal_id=OWNER_PRINCIPAL_ID)
+        store.list_runs(
+            workspace_id=None,
+            principal_id=OWNER_PRINCIPAL_ID,
+        )
     with pytest.raises(ValueError, match="workspace scope"):
-        store.list_events(workspace_id=None , principal_id=OWNER_PRINCIPAL_ID)
+        store.list_events(
+            workspace_id=None,
+            principal_id=OWNER_PRINCIPAL_ID,
+        )
 
 
 def test_agent_invocation_requires_explicit_workspace_and_principal(tmp_path, monkeypatch):
