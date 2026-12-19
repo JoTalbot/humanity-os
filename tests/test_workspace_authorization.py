@@ -518,6 +518,7 @@ def test_new_knowledge_document_and_memory_resources_record_actual_authors(tmp_p
     knowledge.update(
         updated, actor="owner", workspace_id=OWNER_WORKSPACE_ID,
         actor_id=OWNER_PRINCIPAL_ID,
+        principal_id=OWNER_PRINCIPAL_ID,
     )
 
     document = documents.create(
@@ -613,7 +614,8 @@ def test_knowledge_store_scopes_reads_updates_deletes_and_private_visibility(tmp
     assert store.get(local_record.id, workspace_id="workspace:isolated", principal_id=OWNER_PRINCIPAL_ID) is None
 
     # Personal-private records are visible only to their recorded human author.
-    assert store.get(        local_record.id, workspace_id=OWNER_WORKSPACE_ID,
+    assert store.get(
+        local_record.id, workspace_id=OWNER_WORKSPACE_ID,
         principal_id="principal:other-member",
     ) is None
     assert store.get(
@@ -625,7 +627,7 @@ def test_knowledge_store_scopes_reads_updates_deletes_and_private_visibility(tmp
     assert store.update(
         changed, workspace_id=OWNER_WORKSPACE_ID, actor_id=OWNER_PRINCIPAL_ID, principal_id=OWNER_PRINCIPAL_ID
     ) is None
-    assert store.get(isolated_record.id, workspace_id="workspace:isolated").content == "Other workspace"
+    assert store.get(isolated_record.id, workspace_id="workspace:isolated", principal_id=OWNER_PRINCIPAL_ID).content == "Other workspace"
     assert store.delete(local_record.id, workspace_id="workspace:isolated", principal_id=OWNER_PRINCIPAL_ID) is False
     assert store.get(local_record.id, workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID) is not None
 
