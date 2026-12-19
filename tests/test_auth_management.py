@@ -482,7 +482,7 @@ def test_password_rotation_waiting_for_login_revokes_just_created_session(
                 assert release_login.wait(5)
             elif (
                 threading.current_thread().name == "rotation-worker"
-                and normalized.startswith("INSERT INTO OWNER_IDENTITY")
+                and normalized == "BEGIN IMMEDIATE"
             ):
                 rotation_waiting.set()
 
