@@ -719,3 +719,78 @@ def test_agent_document_tools_always_pass_selected_workspace(tmp_path):
         "search": "workspace:isolated",
         "context": "workspace:isolated",
     }
+
+
+
+def test_lease_expiry_boundary_is_inclusive_for_recovery(tmp_path):
+    started_at = datetime(2026, 12, 19, 12, 0, tzinfo=UTC)
+    store = AgentRuntimeStore(
+        tmp_path / "expiry-boundary.sqlite3",
+        worker_id="worker-owner",
+        lease_duration_seconds=30,
+    )
+    run_id = store.start_run(
+        "researcher", "documents.search", "a" * 64, now=started_at
+    )
+    expires_at = started_at + timedelta(seconds=30)
+
+    assert store.recover_expired_runs(now=expires_at - timedelta(microseconds=1)) == 0
+    assert store.list_runs(now=expires_at - timedelta(microseconds=1))[0]["status"] == "running"
+
+    assert store.recover_expired_runs(now=expires_at) == 1
+    recovered = store.list_runs(now=expires_at)[0]
+    assert recovered["id"] == run_id
+    assert recovered["status"] == "failed"
+    assert recovered["finished_at"] == expires_at.isoformat()
+    assert recovered["error_code"] == "interrupted"
+    assert [event["event_type"] for event in store.list_events(run_id)] == [
+        "tool_invocation_started",
+        "tool_invocation_failed",
+    ]
+
+
+def test_lease_renewal_requires_strictly_unexpired_lease(tmp_path):
+    started_at = datetime(2026, 12, 19, 12, 0, tzinfo=UTC)
+    store = AgentRuntimeStore(
+        tmp_path / "renew-boundary.sqlite3",
+        worker_id="worker-owner",
+        lease_duration_seconds=30,
+    )
+    run_id = store.start_run(
+        "researcher", "documents.search", "a" * 64, now=started_at
+    )
+    expires_at = started_at + timedelta(seconds=30)
+
+    store.renew_run_lease(run_id, now=expires_at - timedelta(microseconds=1))
+    renewed = store.list_runs()[0]
+    assert renewed["lease_expires_at"] == (
+        expires_at - timedelta(microseconds=1) + timedelta(seconds=30)
+    ).isoformat()
+
+    with pytest.raises(AgentRunLeaseLost, match="expired"):
+        store.renew_run_lease(run_id, now=expires_at)
+
+
+def test_run_completion_rejects_lease_at_exact_expiry(tmp_path):
+    started_at = datetime(2026, 12, 19, 12, 0, tzinfo=UTC)
+    store = AgentRuntimeStore(
+        tmp_path / "finish-boundary.sqlite3",
+        worker_id="worker-owner",
+        lease_duration_seconds=30,
+    )
+    run_id = store.start_run(
+        "researcher", "documents.search", "a" * 64, now=started_at
+    )
+    expires_at = started_at + timedelta(seconds=30)
+
+    with pytest.raises(AgentRunLeaseLost, match="lease"):
+        store.finish_run(run_id, result_digest="b" * 64, now=expires_at)
+
+    run = store.list_runs(now=expires_at)[0]
+    assert run["status"] == "failed"
+    assert run["finished_at"] == expires_at.isoformat()
+    assert run["error_code"] == "interrupted"
+    assert [event["event_type"] for event in store.list_events(run_id)] == [
+        "tool_invocation_started",
+        "tool_invocation_failed",
+    ]
