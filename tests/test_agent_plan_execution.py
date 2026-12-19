@@ -2861,3 +2861,67 @@ def test_concurrent_outbox_unknown_resolutions_commit_one_owner_decision(tmp_pat
     else:
         assert winning_event["details"]["resolution"] == "confirmed_not_delivered"
         assert final_operation["last_error"] == winning_event["details"]["note"]
+
+
+def test_concurrent_expiry_recovery_records_one_unknown_outbox_transition(tmp_path):
+    database = tmp_path / "concurrent-outbox-expiry-recovery.sqlite3"
+    plan = _approved_plan(database)
+    store = AgentPlanExecutionStore(database, lease_duration_seconds=2)
+    now = datetime(2026, 12, 19, tzinfo=UTC)
+    execution = store.create_execution(
+        plan["id"], workspace_id=WORKSPACE,
+        principal_id=OWNER_PRINCIPAL_ID, now=now,
+    )
+    step_token = store.claim_step(
+        execution["id"], 0, worker_id="step-worker",
+        workspace_id=WORKSPACE, principal_id=OWNER_PRINCIPAL_ID, now=now,
+    )
+    operation = store.enqueue_external_operation(
+        execution["id"], 0, idempotency_key="concurrent-expiry-recovery",
+        payload={"kind": "ambiguous"}, lease_token=step_token,
+        worker_id="step-worker", workspace_id=WORKSPACE,
+        principal_id=OWNER_PRINCIPAL_ID, now=now + timedelta(seconds=1),
+    )
+    claim = store.claim_outbox_operation(
+        worker_id="dispatcher", workspace_id=WORKSPACE,
+        principal_id=OWNER_PRINCIPAL_ID, lease_duration_seconds=30,
+        now=now + timedelta(seconds=1, milliseconds=500),
+    )
+    assert claim["id"] == operation["id"]
+
+    expired = now + timedelta(seconds=3)
+    barrier = Barrier(2)
+
+    def recover():
+        barrier.wait()
+        return store.recover_expired_steps(
+            workspace_id=WORKSPACE, principal_id=OWNER_PRINCIPAL_ID,
+            now=expired,
+        )
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        futures = [pool.submit(recover), pool.submit(recover)]
+        results = [future.result(timeout=10) for future in futures]
+
+    assert sorted(results) == [0, 1]
+    final_operation = store.get_outbox_operation(
+        operation["id"], workspace_id=WORKSPACE,
+        principal_id=OWNER_PRINCIPAL_ID,
+    )
+    final_execution = store.get_execution(
+        execution["id"], workspace_id=WORKSPACE,
+        principal_id=OWNER_PRINCIPAL_ID,
+    )
+    assert final_operation["status"] == "unknown"
+    assert final_operation["claim_token"] is None
+    assert final_operation["claim_worker_id"] is None
+    assert final_operation["claim_expires_at"] is None
+    assert final_execution["status"] == "failed"
+    assert final_execution["steps"][0]["status"] == "failed"
+    recovery_events = [
+        event for event in final_execution["events"]
+        if event["event_type"] == "outbox_delivery_unknown"
+    ]
+    assert len(recovery_events) == 1
+    assert recovery_events[0]["details"]["reason"] == "step_lease_expired"
+    assert recovery_events[0]["details"]["operation_id"] == operation["id"]
