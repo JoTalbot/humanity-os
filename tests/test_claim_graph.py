@@ -879,3 +879,90 @@ def test_claim_graph_writes_reject_missing_actor_before_database_access(
             workspace_id=OWNER_WORKSPACE_ID,
             actor_id=actor_id,
         )
+
+
+
+def test_claim_relation_route_rejects_known_foreign_workspace_claim_id(tmp_path):
+    database = tmp_path / "claim-relation-foreign-parent.sqlite3"
+    app = _create_app(str(database))
+    client = TestClient(app)
+    session_token, csrf_token = app.state.auth_store.create_session(OWNER_PRINCIPAL_ID)
+    client.cookies.set("humanity_session", session_token)
+    owner_record = _claim_record(client, title="Owner workspace claim source")
+    owner_claim_response = _create_claim(
+        client, owner_record["id"], "Claim known only in owner workspace."
+    )
+    assert owner_claim_response.status_code == 201
+    foreign_claim_id = owner_claim_response.json()["id"]
+
+    selected_workspace = "workspace:claim-relation-selected"
+    created_at = "2026-12-19T00:00:00+00:00"
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO workspaces(
+                   id, slug, name, kind, privacy_mode, created_by_principal_id,
+                   created_at
+               ) VALUES (?, ?, ?, 'shared', 'workspace', ?, ?)""",
+            (
+                selected_workspace,
+                selected_workspace.replace(":", "-"),
+                selected_workspace,
+                OWNER_PRINCIPAL_ID,
+                created_at,
+            ),
+        )
+        connection.execute(
+            """INSERT INTO workspace_memberships(
+                   id, workspace_id, principal_id, role, status, created_at
+               ) VALUES (?, ?, ?, 'owner', 'active', ?)""",
+            (
+                f"membership:{selected_workspace}",
+                selected_workspace,
+                OWNER_PRINCIPAL_ID,
+                created_at,
+            ),
+        )
+
+    selected_headers = {
+        "X-Humanity-Workspace": selected_workspace,
+        "X-CSRF-Token": csrf_token,
+    }
+    selected_record = client.post(
+        "/v1/knowledge",
+        headers=selected_headers,
+        json={
+            "kind": "claim",
+            "title": "Selected workspace claim source",
+            "content": "A claim source in a different workspace.",
+        },
+    )
+    assert selected_record.status_code == 201
+    selected_claim = client.post(
+        "/v1/claims",
+        headers=selected_headers,
+        json={
+            "knowledge_id": selected_record.json()["id"],
+            "statement": "Claim in selected workspace.",
+            "evidence_ids": ["evidence-1"],
+        },
+    )
+    assert selected_claim.status_code == 201
+
+    response = client.post(
+        "/v1/claim-relations",
+        headers=selected_headers,
+        json={
+            "source_claim_id": selected_claim.json()["id"],
+            "target_claim_id": foreign_claim_id,
+            "relation": "supports",
+            "rationale": "Must not connect a known claim from another workspace.",
+        },
+    )
+    assert response.status_code == 422
+    assert client.get(
+        "/v1/claim-relations", headers=selected_headers
+    ).json() == []
+    assert client.get(
+        "/v1/claim-relations",
+        headers={"X-Humanity-Workspace": OWNER_WORKSPACE_ID},
+    ).json() == []
