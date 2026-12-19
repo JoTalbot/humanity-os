@@ -48,3 +48,26 @@ This is not yet an autonomous AI agent platform. It does not generate plans, cal
 ## Operational hardening note
 
 Event listing is bounded to 100 records per request, and run completion is accepted only once while the run is in the `running` state. Worker IDs and lease expiry are operational metadata and are excluded from portable workspace schema 1.5.0. Runs and events are filtered by the resolved workspace on HTTP reads; additional human principals remain behind the application's fail-closed non-owner gate. Multi-worker support is limited to same-host processes sharing one local SQLite database on a filesystem with reliable locking. Multi-host deployments, network filesystems, and mixed-version rolling upgrades are unsupported. Stop all application processes before upgrading to the lease-aware version. Independent security review is not a project release gate. The worker token rotates if a preloaded app is forked after store construction. Leases use the shared host's UTC wall clock without skew compensation: forward clock steps may expire leases early and backward steps may delay recovery. Keep time synchronization healthy; after a detected clock step, stop all workers and inspect active runs before restarting.
+
+## Operator recovery procedure
+
+Use this procedure after an unexpected process exit, a stuck invocation, a detected host-clock step, or a runtime upgrade. Recovery is automatic and lease-fenced; operators should not edit run, event, worker, or lease rows directly.
+
+1. **Stop every runtime process** using the database. Confirm no old worker or second application instance is still running. Do not perform recovery with mixed application versions.
+2. **Check the supported storage boundary.** Recovery is supported only for same-host processes sharing one local SQLite database on a filesystem with reliable SQLite locking. Do not restart against a network filesystem or attempt multi-host recovery.
+3. **Preserve a pre-recovery snapshot.** With the application processes stopped, create and verify a SQLite backup using the configured database path:
+   ```sh
+   HUMANITY_OS_DB=/path/to/knowledge.sqlite3 humanity-os --backup-to /secure/backups/pre-agent-recovery.sqlite3
+   HUMANITY_OS_DB=/path/to/knowledge.sqlite3 humanity-os --verify-backup /secure/backups/pre-agent-recovery.sqlite3
+   ```
+   Keep the backup access-controlled; it contains workspace data. Use a unique destination that does not overwrite an earlier recovery snapshot.
+4. **Check the host clock** against the host's approved time source before restarting. Leases use UTC wall-clock timestamps without skew compensation. If the clock stepped or its history is uncertain, keep all workers stopped and record the uncertainty; do not extend or rewrite lease expiries by hand.
+5. **Restart one application instance** on the supported loopback interface. Runtime initialization performs lease-schema migration and transactionally recovers expired or legacy running rows before accepting new invocations:
+   ```sh
+   HUMANITY_OS_DB=/path/to/knowledge.sqlite3 humanity-os --host 127.0.0.1
+   ```
+6. **Verify the recovery result** using an authenticated owner session. Read `GET /v1/agents/runs`, then inspect `GET /v1/agents/events?run_id=<run-id>` for each affected run. Confirm an expired invocation has one interrupted terminal transition and that no stale worker appended later events. A run that still has a live lease is not eligible for expiry recovery; do not force it to a terminal state.
+7. **Resume normal operation only after verification.** Start additional same-host workers only if required, using the same application version and local database. Record the backup location, affected run IDs, observed terminal states, clock observations, and any recovery errors in the operational incident record.
+
+If initialization fails, SQLite reports persistent locking/corruption errors, or the run/event history does not show the expected single terminal transition, stop all workers again and preserve the database plus backup for investigation. Do not delete lease metadata, manually mark runs complete, or restore a backup over the active database as a first-line fix. A restore is a separate data-recovery operation requiring the documented CLI safety-backup and confirmation controls.
+
