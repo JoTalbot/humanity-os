@@ -140,3 +140,6 @@ The workspace-isolation acceptance tranche is implemented behind a deliberately 
 - Workspace and knowledge exports require explicit workspace and principal scopes. Full database backups remain local-owner backup/restore operations and are not exposed as cross-workspace API exports. Portable imports are explicit local-owner operations.
 
 The non-owner API gate remains fail-closed. Invitations, public registration, remote hosting, federation, and general collaborator access are not enabled by this work. The automated axe scan remains in CI; manual WCAG review is deferred and no manual WCAG 2.2 AA acceptance is claimed.
+
+
+**Validation record:** CI [#2768](https://github.com/JoTalbot/humanity-os/actions/runs/50485888359) on SHA `87cd5f3c494a3fda213edf1b820c6fbdf0f442b7` passed 527 tests, Ruff, JavaScript syntax, dependency audit (65 third-party distributions, no known vulnerabilities), wheel/sdist verification, clean-wheel smoke, and automated axe. Axe incomplete checks on Notes and Memory Review remain documented; manual WCAG review is deferred. The latest PR #464 check suite validates this architecture note.
