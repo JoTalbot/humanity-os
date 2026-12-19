@@ -1666,3 +1666,98 @@ def test_agent_event_route_does_not_resolve_foreign_workspace_run_id(tmp_path):
     assert selected_scope.status_code == 200
     assert selected_scope.json()["items"] == expected_events
 
+
+
+
+def test_agent_document_tools_keep_context_and_citations_within_private_authorship(tmp_path):
+    app, _ = _client(tmp_path)
+    runtime = app.state.agent_runtime
+    database = tmp_path / "workspace.sqlite3"
+    workspace_id = "workspace:agent-context-authorship"
+    principal_id = "principal:agent-context-requester"
+    other_author_id = "principal:agent-context-other-author"
+    now = datetime.now(UTC).isoformat()
+
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO principals(id, kind, display_name, status, created_at)
+               VALUES (?, 'human', 'Agent context requester', 'active', ?)""",
+            (principal_id, now),
+        )
+        connection.execute(
+            """INSERT INTO principals(id, kind, display_name, status, created_at)
+               VALUES (?, 'human', 'Other source author', 'active', ?)""",
+            (other_author_id, now),
+        )
+        connection.execute(
+            """INSERT INTO workspaces(
+                   id, slug, name, kind, privacy_mode, created_by_principal_id,
+                   created_at
+               ) VALUES (?, 'agent-context-authorship', 'Agent context authorship',
+                         'shared', 'workspace', ?, ?)""",
+            (workspace_id, OWNER_PRINCIPAL_ID, now),
+        )
+        connection.executemany(
+            """INSERT INTO workspace_memberships(
+                   id, workspace_id, principal_id, role, status, created_at
+               ) VALUES (?, ?, ?, 'editor', 'active', ?)""",
+            [
+                ("membership:agent-context-requester", workspace_id, principal_id, now),
+                ("membership:agent-context-other-author", workspace_id, other_author_id, now),
+            ],
+        )
+
+    own_document = runtime.documents.create(
+        "own-source.txt",
+        "ORBITAL CEDAR reference belongs to the requesting agent member.",
+        workspace_id=workspace_id,
+        actor_id=principal_id,
+    )
+    private_document = runtime.documents.create(
+        "private-source.txt",
+        "ORBITAL CEDAR confidential source belongs to another workspace member.",
+        workspace_id=workspace_id,
+        actor_id=other_author_id,
+    )
+
+    search = runtime.invoke(
+        "researcher",
+        "documents.search",
+        {"query": "ORBITAL CEDAR"},
+        workspace_id=workspace_id,
+        principal_id=principal_id,
+    )
+    context = runtime.invoke(
+        "researcher",
+        "documents.context",
+        {"query": "ORBITAL CEDAR", "passage_limit": 5, "max_context_chars": 2_000},
+        workspace_id=workspace_id,
+        principal_id=principal_id,
+    )
+
+    search_results = search["result"]
+    assert [item["document_id"] for item in search_results] == [own_document["id"]]
+    assert all(item["document_id"] != private_document["id"] for item in search_results)
+
+    passages = context["result"]["passages"]
+    assert [item["document_id"] for item in passages] == [own_document["id"]]
+    assert all(item["document_id"] != private_document["id"] for item in passages)
+    assert all(
+        item["chunk_id"] in {chunk["id"] for chunk in own_document["chunks"]}
+        for item in passages
+    )
+    assert context["result"]["processing"] == {
+        "model_called": False,
+        "external_processing": False,
+        "retrieval": "local_lexical",
+    }
+
+    with sqlite3.connect(database) as connection:
+        authors = connection.execute(
+            """SELECT resource_id, actor_id FROM resource_authorship
+               WHERE resource_type = 'agent_runs'
+                 AND resource_id IN (?, ?)""",
+            (search["run_id"], context["run_id"]),
+        ).fetchall()
+    assert len(authors) == 2
+    assert {row[1] for row in authors} == {principal_id}
