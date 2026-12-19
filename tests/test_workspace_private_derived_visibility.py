@@ -284,3 +284,55 @@ def test_conflicts_and_decisions_inherit_private_knowledge_visibility(tmp_path):
         workspace_id=OWNER_WORKSPACE_ID,
         principal_id=source_author,
     ).status == "pending_review"
+
+
+def test_conflict_and_decision_writes_roll_back_without_authorship_registry(
+    tmp_path, monkeypatch
+):
+    import sqlite3
+
+    import pytest
+
+    app = create_app(str(tmp_path / "derived-authorship-required.sqlite3"))
+    store = app.state.knowledge_store
+    first = KnowledgeRecord(
+        kind="observation", title="First", content="First source."
+    )
+    second = KnowledgeRecord(
+        kind="observation", title="Second", content="Second source."
+    )
+    store.create(first, workspace_id=OWNER_WORKSPACE_ID, actor_id=OWNER_PRINCIPAL_ID)
+    store.create(second, workspace_id=OWNER_WORKSPACE_ID, actor_id=OWNER_PRINCIPAL_ID)
+    monkeypatch.setattr(
+        "humanity_os.store.record_resource_authorship",
+        lambda *args, **kwargs: False,
+    )
+
+    with pytest.raises(RuntimeError, match="Conflict authorship registry"):
+        store.create_conflict(
+            KnowledgeConflict(
+                record_a_id=min(first.id, second.id),
+                record_b_id=max(first.id, second.id),
+                reason="This write must roll back without authorship.",
+            ),
+            workspace_id=OWNER_WORKSPACE_ID,
+            actor_id=OWNER_PRINCIPAL_ID,
+        )
+    with pytest.raises(RuntimeError, match="Decision authorship registry"):
+        store.create_decision(
+            DecisionRecord(
+                title="No un-attributed decision",
+                question="Should this be persisted?",
+                context="The authorship registry is unavailable.",
+                alternatives=["Persist", "Reject"],
+                selected_option="Reject",
+                rationale="Derived resources must have authorship.",
+                actor="owner",
+            ),
+            workspace_id=OWNER_WORKSPACE_ID,
+            actor_id=OWNER_PRINCIPAL_ID,
+        )
+
+    with sqlite3.connect(store.database_path) as connection:
+        assert connection.execute("SELECT COUNT(*) FROM knowledge_conflicts").fetchone()[0] == 0
+        assert connection.execute("SELECT COUNT(*) FROM decisions").fetchone()[0] == 0
