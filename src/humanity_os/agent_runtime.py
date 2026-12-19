@@ -614,7 +614,7 @@ class AgentRuntimeStore:
     def list_events(
         self, run_id: str | None = None, limit: int = 100, *,
         workspace_id: str,
-        principal_id: str | None = OWNER_PRINCIPAL_ID,
+        principal_id: str | None,
     ) -> list[dict]:
         if not workspace_id:
             raise ValueError("Agent event reads require an explicit workspace scope")
@@ -748,6 +748,8 @@ class AgentRuntime:
             raise PermissionError("Tool is not granted to this agent profile")
         if not isinstance(arguments, dict):
             raise TypeError("Tool arguments must be an object")
+        if not workspace_id:
+            raise ValueError("Agent invocation requires an explicit workspace scope")
         self._assert_workspace_access(principal_id, workspace_id)
         input_bytes = json.dumps(
             arguments, ensure_ascii=False, sort_keys=True, separators=(",", ":")
