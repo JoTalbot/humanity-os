@@ -1016,7 +1016,7 @@ def test_claim_assessment_routes_reject_known_foreign_workspace_claim_id(tmp_pat
         "X-CSRF-Token": csrf_token,
     }
     payload = {
-        "classification": "supported",
+        "classification": "hypothesis",
         "rationale": "A foreign-workspace claim must not receive this assessment.",
     }
 
