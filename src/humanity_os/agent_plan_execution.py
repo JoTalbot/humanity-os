@@ -317,7 +317,7 @@ class AgentPlanExecutionStore:
             events = connection.execute(
                 """SELECT event_type, actor_id, occurred_at, details
                    FROM agent_plan_execution_events
-                   WHERE execution_id = ? ORDER BY rowid""",
+                   WHERE execution_id = ? AND workspace_id = ? ORDER BY rowid""",
                 (execution_id,),
             ).fetchall()
         return {
