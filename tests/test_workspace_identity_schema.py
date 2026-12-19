@@ -395,16 +395,27 @@ def test_domain_relationships_cannot_cross_workspace_boundaries(tmp_path):
 
 
 
-def test_legacy_export_refuses_to_mix_other_workspaces(tmp_path):
+def test_workspace_export_requires_explicit_scope_and_excludes_foreign_rows(tmp_path):
     database = tmp_path / "workspace-export-scope.sqlite3"
     app = create_app(str(database))
-    record = KnowledgeRecord(
+    owner_record = KnowledgeRecord(
         kind="claim",
-        title="Isolated workspace record",
-        content="This record must not leak into the legacy owner export.",
+        title="Owner workspace record",
+        content="This record belongs in the selected owner export.",
         visibility="private",
     )
-    now = record.created_at.isoformat()
+    app.state.knowledge_store.create(
+        owner_record,
+        workspace_id=OWNER_WORKSPACE_ID,
+        actor_id=OWNER_PRINCIPAL_ID,
+    )
+    foreign_record = KnowledgeRecord(
+        kind="claim",
+        title="Isolated workspace record",
+        content="This record must not leak into the owner export.",
+        visibility="private",
+    )
+    now = foreign_record.created_at.isoformat()
 
     with sqlite3.connect(database) as connection:
         connection.execute(
@@ -419,8 +430,24 @@ def test_legacy_export_refuses_to_mix_other_workspaces(tmp_path):
         connection.execute(
             """INSERT INTO knowledge(id, visibility, created_at, payload, workspace_id)
                VALUES (?, ?, ?, ?, 'workspace:isolated')""",
-            (record.id, record.visibility, now, record.model_dump_json()),
+            (
+                foreign_record.id,
+                foreign_record.visibility,
+                now,
+                foreign_record.model_dump_json(),
+            ),
         )
 
-    with pytest.raises(ValueError, match="only the local owner workspace"):
+    exported = app.state.knowledge_store.export_workspace(
+        workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=OWNER_PRINCIPAL_ID,
+    )
+    exported_ids = {row["id"] for row in exported["tables"]["knowledge"]}
+    assert exported_ids == {owner_record.id}
+    with pytest.raises(TypeError):
         app.state.knowledge_store.export_workspace()
+    with pytest.raises(ValueError, match="explicit workspace and principal scopes"):
+        app.state.knowledge_store.export_workspace(
+            workspace_id=None,
+            principal_id=OWNER_PRINCIPAL_ID,
+        )
