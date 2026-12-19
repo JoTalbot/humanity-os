@@ -645,7 +645,7 @@ def test_set_owner_password_timestamps_update_after_lock_wait(tmp_path, monkeypa
     def set_password():
         try:
             auth.set_owner_password(NEW_PASSWORD)
-        except Exception as exc:  # surfaced in the test thread
+        except (AssertionError, RuntimeError, sqlite3.Error, ValueError) as exc:
             errors.append(exc)
 
     worker = threading.Thread(target=set_password)
