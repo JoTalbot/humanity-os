@@ -4,7 +4,9 @@ import sqlite3
 
 import pytest
 
-from humanity_os import app as app_module, schema as schema_module, workspaces as workspace_module
+from humanity_os import app as app_module
+from humanity_os import schema as schema_module
+from humanity_os import workspaces as workspace_module
 
 
 BASELINE_CAPABILITIES = {
