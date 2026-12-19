@@ -180,3 +180,37 @@ def test_every_api_method_denies_unjoined_workspace_selection_without_side_effec
 
     assert len(denied) == len(route_methods)
     assert _persistent_rows(database) == before
+
+
+def test_every_api_method_denies_unknown_workspace_selection_without_side_effects(
+    tmp_path,
+):
+    database = tmp_path / "all-routes-unknown-workspace-denial.sqlite3"
+    app, client, csrf = _non_owner_client(database)
+    unknown_workspace = "workspace:does-not-exist"
+
+    route_methods = set()
+    for route in app.routes:
+        template = getattr(route, "path", "")
+        if not template.startswith("/v1/"):
+            continue
+        for method in getattr(route, "methods", None) or ():
+            route_methods.add((method, template))
+
+    assert route_methods, "Expected registered workspace API routes"
+    before = _persistent_rows(database)
+    denied = []
+    for method, template in sorted(route_methods):
+        path = re.sub(r"\{[^{}]+\}", "known-foreign-id", template)
+        headers = {"X-Humanity-Workspace": unknown_workspace}
+        if method not in {"GET", "HEAD", "OPTIONS"}:
+            headers["X-CSRF-Token"] = csrf
+        response = client.request(method, path, headers=headers, json={})
+        assert response.status_code == 403, (
+            f"Unknown workspace reached {method} {template}: "
+            f"{response.status_code} {response.text}"
+        )
+        denied.append((method, template))
+
+    assert len(denied) == len(route_methods)
+    assert _persistent_rows(database) == before
