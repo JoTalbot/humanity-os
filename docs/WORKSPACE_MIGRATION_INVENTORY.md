@@ -181,3 +181,40 @@ The five governance decisions are approved and recorded in `COLLABORATIVE_WORKSP
 - Exact code head `89120ea7b4e052526acac5a6cc099e3bca5f48e8` passed exact-head CI run [#2710](https://github.com/JoTalbot/humanity-os/actions/runs/50483844369): Ruff, JavaScript syntax, **519 pytest tests (1 warning)**, dependency audit, wheel/sdist build, distribution verification, clean-wheel smoke test, and automated axe WCAG 2.2 A/AA scan all passed.
 - The axe run reported two `incomplete` checks (`aria-prohibited-attr`) on Notes and Memory Review; these were not reported as violations and the automated scan passed. Manual WCAG 2.2 AA review remains deferred as approved.
 - PR #464 is Draft and unmerged. This focused green run does not establish completion of every Issue #42 acceptance cell. The resource-by-resource operation matrix, nested foreign-parent/known-child matrix, all role/grant/status combinations, background/cache/search/context propagation matrix, and complete export/import matrix still require reconciliation and evidence. Keep the non-owner `/v1/*` deny gate and loopback-only boundary in place.
+
+
+### 9.1 Public workspace-scoped operation inventory
+
+This is the current callable operation surface found in the scoped persistence and request-context modules. The inventory distinguishes database-level backup/restore and static catalog operations from tenant data operations.
+
+| Store/service | Workspace-scoped operations | Principal-sensitive behavior |
+|---|---|---|
+| `KnowledgeStore` | `create`, `get`, `list`, `update`, `list_revisions`, `delete`, `create_conflict`, `get_conflict`, `list_conflicts`, `decide_conflict`, `create_decision`, `get_decision`, `list_decisions`, `export_workspace`, `export_all` | Private knowledge, revisions, conflict/decision source references, and export authorization. `backup`, `restore`, `verify_backup`, and `checkpoint_database` operate on the whole local database and are not workspace query methods. |
+| `DocumentStore` | `create`, `create_binary`, `get`, `get_source_file`, `delete`, `prepare_context`, `get_source_chunk`, `verify_source`, `list`, `search` | Document, chunk, source-file, and derived context visibility follows document/chunk authorship. |
+| `MemoryStore` | `create_proposal`, `get_proposal`, `list_proposals_page`, `list_proposals`, `approve`, `reject`, `get_memory`, `list_memories_page`, `list_memories`, `set_archived`, `list_events` | Proposal/item authorship, private source-document access, and lifecycle-event filtering. |
+| `ClaimGraphStore` | `create_claim`, `get_claim`, `list_claims`, `create_relation`, `list_relations` | Claim and relation visibility follows referenced knowledge authorship and workspace parentage. |
+| `ClaimAssessmentStore` | `create`, `list_for_claim`, `latest_for_claims` | Assessment reads inherit claim and source visibility. |
+| `EvidenceAssessmentStore` | `create`, `list_for_knowledge`, `latest_for_knowledge` | Assessment reads inherit referenced knowledge visibility. |
+| `ReasoningEngine` | `run`, `compare`, `get` | Input claims, assessments, source references, and stored reasoning results are scoped by workspace and principal. |
+| `EvidenceIndependenceEngine` | `analyze` | Source-lineage and independence analysis is scoped by workspace and principal. |
+| `CitationValidator` | `validate` | Citation resolution and source checks use the initiating workspace and principal. |
+| `AnswerContextBuilder` | `build` | Context, omitted-source reporting, and citations use the initiating workspace and principal. |
+| `AgentRuntimeStore` | `start_run`, `renew_run_lease`, `owned_lease_transaction`, `recover_expired_runs`, `finish_run`, `list_runs`, `list_events` | Every run lifecycle operation and event query requires workspace context; history is also principal-filtered. |
+| `AgentRuntime` | `invoke` | Tool authorization, input reads, tool results, and run/event provenance retain the initiating workspace and principal. `list_agents` and `list_tools` are static catalog reads, not tenant data operations. |
+| `AuthStore` | `record_audit_event`, `list_audit_events`, `list_sessions`, `revoke_other_sessions`, `revoke_session` | Audit events and session operations are principal/workspace scoped. Login credential verification and session-token resolution are global identity operations, not workspace data queries. |
+| `WorkspaceAuthorizer` | `resolve_workspace`, `require_capability`, `grant_reviewer_capability`, `revoke_capability` | Membership, workspace, principal, role, grant, and revocation state are checked on each request; revoke resolves workspace from the stored grant. |
+
+### 9.2 Operation-matrix coverage status
+
+The inventory above is a surface map, not a claim that every operation has passed every required matrix cell. Existing regression coverage is distributed across `test_workspace_authorization.py`, `test_workspace_portability.py`, `test_workspace_route_classification.py`, `test_workspace_api_denial_matrix.py`, `test_document_parent_child_isolation.py`, `test_memory.py`, `test_workspace_private_derived_visibility.py`, `test_reasoning_get_workspace_scope.py`, `test_agent_runtime.py`, `test_agent_runtime_private_history_visibility.py`, and the auth/session tests.
+
+| Required axis | Current evidence | Completion |
+|---|---|---|
+| Owner workspace | Covered across scoped store, API, memory, document, reasoning, agent, and session tests. | Partial by operation |
+| Authorized second workspace | Positive membership and selected-workspace cases exist for selected stores and workspace switching. | Partial by operation |
+| Unauthorized second workspace | Non-owner API gate and side-effect-free denial matrix cover the current disabled-collaboration boundary. | Partial by route/resource |
+| Unknown workspace | Explicit empty/hidden export and selected read-path cases exist. | Not yet exhaustive for every operation |
+| Omitted workspace scope | Required-argument and no-fallback regressions exist across selected stores and runtime paths. | Not yet exhaustive for every operation |
+| Explicit `workspace_id=None` | Pre-database rejection regressions exist across selected stores and runtime paths. | Not yet exhaustive for every operation |
+
+Cursor/pagination, latest-per-resource, search, history, and export/import operations are listed above; each still needs its own evidence mapped to the six scope axes where that operation applies. Keep Issue #42 open until that mapping is complete and every applicable cell passes on an exact PR head.
