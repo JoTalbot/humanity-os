@@ -61,7 +61,7 @@ New plans begin in `awaiting_approval`. Only the owner principal may create, ins
 
 ## Lease-fenced execution control foundation (non-executing)
 
-The next stacked increment adds an internal `AgentPlanExecutionStore` for approved plans. It materializes the ordered step-control records, enforces sequential claims, binds each lease to both a worker identity and an unguessable lease token, and accepts completion only while that exact lease is live. Expired leases fail the execution closed; they are not automatically retried. Lease transitions and terminal decisions are serialized with SQLite `BEGIN IMMEDIATE`.
+The next stacked increment adds an internal `AgentPlanExecutionStore` for approved plans. It materializes the ordered step-control records, enforces sequential claims, binds each lease to both a worker identity and an unguessable lease token, supports renewal only by that same worker while the lease is live, and accepts completion only while that exact lease is live. Expired leases fail the execution closed; they are not automatically retried. Lease transitions and terminal decisions are serialized with SQLite `BEGIN IMMEDIATE`.
 
 A step marked `requires_separate_approval` starts in `awaiting_confirmation`. The owner must explicitly confirm that checkpoint before the step can be claimed. Earlier steps must be completed before a later step can be confirmed or leased. Owner cancellation marks all unfinished steps cancelled and revokes their stored lease tokens. Execution events are append-only and all reads and mutations require the owner principal and matching workspace.
 
