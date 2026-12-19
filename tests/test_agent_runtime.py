@@ -524,12 +524,16 @@ def test_curator_does_not_create_proposal_after_lease_expiry(tmp_path):
     runtime.store.heartbeat_interval_seconds = 60
     original_start_run = runtime.store.start_run
 
-    def start_expired_run(agent_id, tool_name, input_digest, *, now=None):
+    def start_expired_run(
+        agent_id, tool_name, input_digest, *, now=None, workspace_id, principal_id
+    ):
         return original_start_run(
             agent_id,
             tool_name,
             input_digest,
             now=datetime.now(UTC) - timedelta(seconds=2),
+            workspace_id=workspace_id,
+            principal_id=principal_id,
         )
 
     runtime.store.start_run = start_expired_run
