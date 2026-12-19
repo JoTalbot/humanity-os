@@ -259,7 +259,7 @@ class AgentRuntimeStore:
         if not isinstance(workspace_id, str) or not workspace_id.strip():
             raise ValueError("Agent run workspace scope is required")
         started = self._timestamp(now)
-        self.recover_expired_runs(now=started)
+        self.recover_expired_runs(now=started, workspace_id=workspace_id)
         started_at = started.isoformat()
         lease_expires_at = (
             started + timedelta(seconds=self.lease_duration_seconds)
@@ -474,7 +474,7 @@ class AgentRuntimeStore:
 
     def list_runs(
         self, limit: int = 50, *, now: datetime | None = None,
-        workspace_id: str | None = None,
+        workspace_id: str,
     ) -> list[dict]:
         if not isinstance(workspace_id, str) or not workspace_id.strip():
             raise ValueError("Agent run listing requires an explicit workspace scope")
@@ -491,7 +491,7 @@ class AgentRuntimeStore:
 
     def list_events(
         self, run_id: str | None = None, limit: int = 100, *,
-        workspace_id: str | None = None,
+        workspace_id: str,
     ) -> list[dict]:
         if not isinstance(workspace_id, str) or not workspace_id.strip():
             raise ValueError("Agent event listing requires an explicit workspace scope")
