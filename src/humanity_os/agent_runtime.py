@@ -90,13 +90,6 @@ TOOL_CATALOG = {
 }
 
 
-class _DefaultWorkspaceScope:
-    """Distinguish omitted recovery scope from an explicit null scope."""
-
-
-_DEFAULT_WORKSPACE_SCOPE = _DefaultWorkspaceScope()
-
-
 class AgentRunLeaseLost(RuntimeError):
     """Raised when a worker no longer owns a live agent run lease."""
 
@@ -200,7 +193,7 @@ class AgentRuntimeStore:
                 "ON agent_events(run_id, occurred_at, id)"
             )
         # Old rows have no owner or expiry and are therefore orphaned.
-        self.recover_expired_runs()
+        self.recover_expired_runs(workspace_id=OWNER_WORKSPACE_ID)
 
     def _connect(self) -> sqlite3.Connection:
         current_process_id = os.getpid()
@@ -229,7 +222,7 @@ class AgentRuntimeStore:
         occurred_at: str,
         details: dict,
         *,
-        workspace_id: str = OWNER_WORKSPACE_ID,
+        workspace_id: str,
         actor_kind: str = "system",
         actor_id: str | None = None,
     ) -> None:
@@ -260,7 +253,7 @@ class AgentRuntimeStore:
         input_digest: str,
         *,
         now: datetime | None = None,
-        workspace_id: str = OWNER_WORKSPACE_ID,
+        workspace_id: str,
         principal_id: str | None = OWNER_PRINCIPAL_ID,
     ) -> str:
         if workspace_id is None:
@@ -310,7 +303,7 @@ class AgentRuntimeStore:
 
     def renew_run_lease(
         self, run_id: str, *, now: datetime | None = None,
-        workspace_id: str = OWNER_WORKSPACE_ID,
+        workspace_id: str,
     ) -> None:
         renewed_at = self._timestamp(now)
         timestamp = renewed_at.isoformat()
@@ -331,7 +324,7 @@ class AgentRuntimeStore:
 
     @contextmanager
     def owned_lease_transaction(
-        self, run_id: str, *, workspace_id: str = OWNER_WORKSPACE_ID
+        self, run_id: str, *, workspace_id: str
     ):
         """Hold SQLite's write lock while committing a side effect for a live lease.
 
@@ -362,12 +355,12 @@ class AgentRuntimeStore:
         self,
         *,
         now: datetime | None = None,
-        workspace_id: str | None | _DefaultWorkspaceScope = _DEFAULT_WORKSPACE_SCOPE,
+        workspace_id: str | None,
     ) -> int:
         if workspace_id is None:
             return 0
-        if isinstance(workspace_id, _DefaultWorkspaceScope):
-            workspace_id = OWNER_WORKSPACE_ID
+        if not isinstance(workspace_id, str) or not workspace_id:
+            raise ValueError("Agent run workspace scope is required")
         recovered_at = self._timestamp(now).isoformat()
         recovered = 0
         scope_clause = " AND workspace_id = ?" if workspace_id is not None else ""
@@ -413,7 +406,7 @@ class AgentRuntimeStore:
         error_code: str | None = None,
         now: datetime | None = None,
         connection: sqlite3.Connection | None = None,
-        workspace_id: str = OWNER_WORKSPACE_ID,
+        workspace_id: str,
     ) -> None:
         if connection is not None:
             self._finish_run(
@@ -443,7 +436,7 @@ class AgentRuntimeStore:
         result_digest: str | None = None,
         error_code: str | None = None,
         now: datetime | None = None,
-        workspace_id: str = OWNER_WORKSPACE_ID,
+        workspace_id: str,
     ) -> None:
         finished_at = self._timestamp(now).isoformat()
         status = "failed" if error_code else "completed"
@@ -491,7 +484,7 @@ class AgentRuntimeStore:
 
     def list_runs(
         self, limit: int = 50, *, now: datetime | None = None,
-        workspace_id: str | None = OWNER_WORKSPACE_ID,
+        workspace_id: str | None,
     ) -> list[dict]:
         if not 1 <= limit <= 100:
             raise ValueError("Agent run limit must be between 1 and 100")
@@ -511,7 +504,7 @@ class AgentRuntimeStore:
 
     def list_events(
         self, run_id: str | None = None, limit: int = 100, *,
-        workspace_id: str | None = OWNER_WORKSPACE_ID,
+        workspace_id: str | None,
     ) -> list[dict]:
         if not 1 <= limit <= 100:
             raise ValueError("Agent event limit must be between 1 and 100")
@@ -587,18 +580,13 @@ class AgentRuntime:
         if len(input_bytes) > 20_000:
             raise ValueError("Agent tool arguments exceed the 20,000-byte limit")
         input_digest = hashlib.sha256(input_bytes).hexdigest()
-        if workspace_id == OWNER_WORKSPACE_ID and principal_id == OWNER_PRINCIPAL_ID:
-            # Preserve the narrow legacy library call shape for local callers and
-            # test doubles; the default arguments still scope to the owner workspace.
-            run_id = self.store.start_run(agent_id, tool_name, input_digest)
-        else:
-            run_id = self.store.start_run(
-                agent_id,
-                tool_name,
-                input_digest,
-                workspace_id=workspace_id,
-                principal_id=principal_id,
-            )
+        run_id = self.store.start_run(
+            agent_id,
+            tool_name,
+            input_digest,
+            workspace_id=workspace_id,
+            principal_id=principal_id,
+        )
 
         heartbeat_stop = threading.Event()
         heartbeat_lost = threading.Event()
