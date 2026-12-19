@@ -1833,3 +1833,44 @@ def test_outbox_reconciliation_rejects_invalid_notes_before_database_access(
             "operation-1", resolution="confirmed_delivered", note=note,
             workspace_id=WORKSPACE, principal_id=OWNER_PRINCIPAL_ID,
         )
+
+
+
+@pytest.mark.parametrize(
+    "outcome",
+    [None, True, 1, [], {}, "DELIVERED", "pending", " delivered "],
+)
+def test_outbox_outcome_rejects_invalid_statuses_before_database_access(
+    tmp_path, monkeypatch, outcome
+):
+    store = AgentPlanExecutionStore(tmp_path / "execution.sqlite3")
+    monkeypatch.setattr(
+        store, "_connect", lambda: pytest.fail("database must not be accessed")
+    )
+    with pytest.raises(ValueError, match="Outbox outcome"):
+        store.record_outbox_outcome(
+            "operation-1", claim_token="claim-token", worker_id="worker",
+            outcome=outcome, workspace_id=WORKSPACE,
+            principal_id=OWNER_PRINCIPAL_ID,
+        )
+
+
+@pytest.mark.parametrize(
+    "resolution",
+    [
+        None, True, 1, [], {}, "CONFIRMED_DELIVERED",
+        "pending", " confirmed_delivered ",
+    ],
+)
+def test_outbox_reconciliation_rejects_invalid_resolutions_before_database_access(
+    tmp_path, monkeypatch, resolution
+):
+    store = AgentPlanExecutionStore(tmp_path / "execution.sqlite3")
+    monkeypatch.setattr(
+        store, "_connect", lambda: pytest.fail("database must not be accessed")
+    )
+    with pytest.raises(ValueError, match="Outbox resolution"):
+        store.resolve_outbox_unknown(
+            "operation-1", resolution=resolution, note="reviewed",
+            workspace_id=WORKSPACE, principal_id=OWNER_PRINCIPAL_ID,
+        )
