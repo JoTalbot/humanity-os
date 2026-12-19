@@ -248,7 +248,7 @@ def create_app(
         run_schema_migrations(migration_connection)
     # Agent Runtime may only recover interrupted runs after the canonical
     # authorship registry and its legacy backfill have been installed.
-    agents.store.recover_expired_runs()
+    agents.store.recover_expired_runs(workspace_id=OWNER_WORKSPACE_ID)
     workspace_authorizer = WorkspaceAuthorizer(store.database_path)
     independence = EvidenceIndependenceEngine(store)
     model_gateway = ModelGateway(model_provider)
