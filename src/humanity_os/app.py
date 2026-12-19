@@ -465,14 +465,14 @@ def create_app(
                 headers={"Retry-After": str(retry_after)},
             )
 
-        if not auth.verify_owner_password(payload.password):
+        session = auth.authenticate_owner_and_create_session(payload.password)
+        if session is None:
             auth.record_audit_event("login_failed", ip_bucket)
             raise HTTPException(status_code=401, detail="Invalid credentials")
 
         for bucket in buckets:
             auth.clear_login_failures(bucket)
-        auth.record_audit_event("login_succeeded", "owner")
-        session_token, csrf_token = auth.create_session(OWNER_PRINCIPAL_ID)
+        session_token, csrf_token = session
         response.set_cookie(
             SESSION_COOKIE,
             session_token,
