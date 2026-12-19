@@ -519,6 +519,20 @@ def test_agent_history_reads_reject_missing_or_blank_workspace_scope(tmp_path):
 
 
 
+
+@pytest.mark.parametrize("path", ["/v1/agents/runs", "/v1/agents/events"])
+def test_agent_history_routes_fail_closed_without_workspace_context(tmp_path, path):
+    app = create_app(str(tmp_path / "agent-history-route-scope.sqlite3"),
+                     allow_unauthenticated_local=True)
+    client = TestClient(app, client=("127.0.0.1", 50000))
+
+    response = client.get(path)
+
+    assert response.status_code == 403
+    assert response.json()["detail"] == "Workspace context required"
+
+
+
 def test_agent_events_are_bounded_and_run_completion_is_single_use(tmp_path):
     store = AgentRuntimeStore(tmp_path / "agent-audit.sqlite3")
     run_id = store.start_run("researcher", "knowledge.search", "a" * 64)
