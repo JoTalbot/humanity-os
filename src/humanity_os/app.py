@@ -472,7 +472,6 @@ def create_app(
 
         for bucket in buckets:
             auth.clear_login_failures(bucket)
-        auth.record_audit_event("login_succeeded", "owner")
         session_token, csrf_token = session
         response.set_cookie(
             SESSION_COOKIE,
