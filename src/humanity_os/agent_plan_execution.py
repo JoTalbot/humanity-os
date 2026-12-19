@@ -599,6 +599,56 @@ class AgentPlanExecutionStore:
                        WHERE id = ? AND workspace_id = ? AND status = 'running'""",
                     (timestamp, row["execution_id"], workspace_id),
                 )
+                pending_operations = connection.execute(
+                    """SELECT id FROM agent_plan_execution_outbox
+                       WHERE execution_id = ? AND workspace_id = ? AND status = 'pending'""",
+                    (row["execution_id"], workspace_id),
+                ).fetchall()
+                for operation in pending_operations:
+                    connection.execute(
+                        """UPDATE agent_plan_execution_outbox
+                           SET status = 'cancelled', updated_at = ?, last_error = ?
+                           WHERE id = ? AND status = 'pending'""",
+                        (
+                            timestamp,
+                            "Execution failed after its step lease expired",
+                            operation["id"],
+                        ),
+                    )
+                    self._event(
+                        connection, row["execution_id"], workspace_id,
+                        "outbox_delivery_cancelled", principal_id, timestamp,
+                        json.dumps({
+                            "operation_id": operation["id"],
+                            "reason": "step_lease_expired",
+                        }, sort_keys=True, separators=(",", ":")),
+                    )
+                claimed_operations = connection.execute(
+                    """SELECT id FROM agent_plan_execution_outbox
+                       WHERE execution_id = ? AND workspace_id = ? AND status = 'claimed'""",
+                    (row["execution_id"], workspace_id),
+                ).fetchall()
+                for operation in claimed_operations:
+                    connection.execute(
+                        """UPDATE agent_plan_execution_outbox
+                           SET status = 'unknown', claim_token = NULL,
+                               claim_worker_id = NULL, claim_expires_at = NULL,
+                               updated_at = ?, last_error = ?
+                           WHERE id = ? AND status = 'claimed'""",
+                        (
+                            timestamp,
+                            "Execution step lease expired while delivery may be in flight",
+                            operation["id"],
+                        ),
+                    )
+                    self._event(
+                        connection, row["execution_id"], workspace_id,
+                        "outbox_delivery_unknown", principal_id, timestamp,
+                        json.dumps({
+                            "operation_id": operation["id"],
+                            "reason": "step_lease_expired",
+                        }, sort_keys=True, separators=(",", ":")),
+                    )
                 self._event(
                     connection, row["execution_id"], workspace_id, "step_lease_expired",
                     principal_id, timestamp, f'{{"step_index": {row["step_index"]}}}',
