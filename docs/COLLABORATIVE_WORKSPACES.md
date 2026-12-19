@@ -124,3 +124,19 @@ No remote hosting, federation, public publishing, or autonomous external side ef
 ## 12. Implementation inventory
 
 The current codebase's authentication, SQLite tables, request routes, data relationships, and migration hazards are mapped in [WORKSPACE_MIGRATION_INVENTORY.md](WORKSPACE_MIGRATION_INVENTORY.md). That inventory is the implementation checklist companion to this architecture proposal. It confirms that all resource families, not only knowledge records, need tenant scoping before invitations or multi-user UI can be enabled.
+
+
+## 12. 0.3c enforcement boundary — 2026-12-19
+
+The workspace-isolation acceptance tranche is implemented behind a deliberately closed collaboration gate:
+
+- Every registered `/v1/*` route method is classified by capability. The route-level denial matrix proves that non-owner requests, unjoined-workspace selections, and unknown-workspace selections are rejected before persistent side effects.
+- Request handlers use the resolved `request.state.workspace_id` and `request.state.principal_id`; they do not fall back to the local owner identity when request context is absent.
+- Workspace membership grants access only to workspace-visible resources. Personal-private resources remain author-only, including when the caller is an Owner or Admin. A null principal is not an owner identity, and a missing authorship registry hides private Knowledge rows rather than exposing them.
+- Knowledge and Memory pagination cursors are bound to the current workspace/principal context (and their query/status filter). Replaying a cursor from another workspace or principal is rejected; the underlying queries remain independently workspace-filtered.
+- Document search, answer-context construction, citation verification, claims, assessments, reasoning, memory lifecycle events, agent runs/events, and authentication audit events retain the selected workspace and principal through their read/write paths.
+- Agent Runtime run creation, heartbeat/lease renewal, completion, and expiry recovery carry an explicit workspace. Run and event authorship retain the initiating principal; recovery is scoped to the workspace being processed.
+- There is no shared/distributed data cache or external job queue. Reasoning assessment memoization is local to one invocation. The agent heartbeat/lease/recovery lifecycle is the only background-like execution path in this tranche.
+- Workspace and knowledge exports require explicit workspace and principal scopes. Full database backups remain local-owner backup/restore operations and are not exposed as cross-workspace API exports. Portable imports are explicit local-owner operations.
+
+The non-owner API gate remains fail-closed. Invitations, public registration, remote hosting, federation, and general collaborator access are not enabled by this work. The automated axe scan remains in CI; manual WCAG review is deferred and no manual WCAG 2.2 AA acceptance is claimed.
