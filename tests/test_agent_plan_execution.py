@@ -15,7 +15,7 @@ from humanity_os.schema import OWNER_PRINCIPAL_ID
 WORKSPACE = "workspace:local-owner"
 
 
-def _approved_plan(database, *, agent_id="curator"):
+def _approved_plan(database, *, agent_id="curator", workspace_id=WORKSPACE):
     plans = AgentPlanStore(database)
     proposal = AgentPlanProposal.model_validate({
         "agent_id": agent_id,
@@ -29,10 +29,10 @@ def _approved_plan(database, *, agent_id="curator"):
         ],
     })
     plan = plans.create_plan(
-        proposal, workspace_id=WORKSPACE, principal_id=OWNER_PRINCIPAL_ID
+        proposal, workspace_id=workspace_id, principal_id=OWNER_PRINCIPAL_ID
     )
     return plans.approve_plan(
-        plan["id"], workspace_id=WORKSPACE, principal_id=OWNER_PRINCIPAL_ID
+        plan["id"], workspace_id=workspace_id, principal_id=OWNER_PRINCIPAL_ID
     )
 
 
@@ -1918,4 +1918,65 @@ def test_execution_store_rejects_invalid_lease_durations_before_database_access(
         AgentPlanExecutionStore(
             tmp_path / "execution.sqlite3",
             lease_duration_seconds=duration,
+        )
+
+
+
+def test_outbox_idempotency_keys_are_isolated_between_workspaces(tmp_path):
+    database = tmp_path / "workspace-idempotency.sqlite3"
+    first_workspace = "workspace:first"
+    second_workspace = "workspace:second"
+    first_plan = _approved_plan(database, workspace_id=first_workspace)
+    second_plan = _approved_plan(database, workspace_id=second_workspace)
+    store = AgentPlanExecutionStore(database)
+    now = datetime(2026, 12, 19, tzinfo=UTC)
+
+    first_execution = store.create_execution(
+        first_plan["id"], workspace_id=first_workspace,
+        principal_id=OWNER_PRINCIPAL_ID, now=now,
+    )
+    second_execution = store.create_execution(
+        second_plan["id"], workspace_id=second_workspace,
+        principal_id=OWNER_PRINCIPAL_ID, now=now,
+    )
+    first_token = store.claim_step(
+        first_execution["id"], 0, worker_id="worker-first",
+        workspace_id=first_workspace, principal_id=OWNER_PRINCIPAL_ID, now=now,
+    )
+    second_token = store.claim_step(
+        second_execution["id"], 0, worker_id="worker-second",
+        workspace_id=second_workspace, principal_id=OWNER_PRINCIPAL_ID, now=now,
+    )
+
+    first_operation = store.enqueue_external_operation(
+        first_execution["id"], 0, idempotency_key="same-client-key",
+        payload={"workspace": "first"}, lease_token=first_token,
+        worker_id="worker-first", workspace_id=first_workspace,
+        principal_id=OWNER_PRINCIPAL_ID, now=now + timedelta(seconds=1),
+    )
+    second_operation = store.enqueue_external_operation(
+        second_execution["id"], 0, idempotency_key="same-client-key",
+        payload={"workspace": "second"}, lease_token=second_token,
+        worker_id="worker-second", workspace_id=second_workspace,
+        principal_id=OWNER_PRINCIPAL_ID, now=now + timedelta(seconds=1),
+    )
+
+    assert first_operation["id"] != second_operation["id"]
+    assert store.get_outbox_operation(
+        first_operation["id"], workspace_id=first_workspace,
+        principal_id=OWNER_PRINCIPAL_ID,
+    )["payload"] == {"workspace": "first"}
+    assert store.get_outbox_operation(
+        second_operation["id"], workspace_id=second_workspace,
+        principal_id=OWNER_PRINCIPAL_ID,
+    )["payload"] == {"workspace": "second"}
+    with pytest.raises(LookupError, match="not found"):
+        store.get_outbox_operation(
+            first_operation["id"], workspace_id=second_workspace,
+            principal_id=OWNER_PRINCIPAL_ID,
+        )
+    with pytest.raises(LookupError, match="not found"):
+        store.get_outbox_operation(
+            second_operation["id"], workspace_id=first_workspace,
+            principal_id=OWNER_PRINCIPAL_ID,
         )
