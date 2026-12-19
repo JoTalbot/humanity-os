@@ -247,7 +247,8 @@ class AgentPlanExecutionStore:
                 )
             self._event(
                 connection, execution_id, workspace_id, "execution_prepared",
-                principal_id, timestamp, f'{{"step_count": {len(steps)}}}',            )
+                principal_id, timestamp, f'{{"step_count": {len(steps)}}}',
+            )
         return self.get_execution(
             execution_id, workspace_id=workspace_id, principal_id=principal_id
         )
@@ -496,7 +497,8 @@ class AgentPlanExecutionStore:
             connection.execute(
                 """UPDATE agent_plan_executions SET status = ?, updated_at = ?
                    WHERE id = ? AND workspace_id = ?""",
-                (status, timestamp, execution_id, workspace_id),            )
+                (status, timestamp, execution_id, workspace_id),
+            )
             self._event(
                 connection, execution_id, workspace_id, "step_completed",
                 principal_id, timestamp, f'{{"step_index": {step_index}}}',
