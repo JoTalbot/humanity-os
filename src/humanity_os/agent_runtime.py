@@ -890,7 +890,8 @@ class AgentRuntime:
                     self._assert_workspace_access(
                         principal_id, workspace_id, connection=connection
                     )
-                    self.store.finish_run(                        run_id,
+                    self.store.finish_run(
+                        run_id,
                         result_digest=result_digest,
                         connection=connection,
                         workspace_id=workspace_id,
