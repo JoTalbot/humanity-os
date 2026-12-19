@@ -46,3 +46,5 @@ The owner explicitly deferred real-world OCR evaluation and clean-machine restor
 - Automated axe reported no violations and two incomplete `aria-prohibited-attr` checks on Notes and Memory Review. Manual WCAG verification remains explicitly deferred; this is not a manual WCAG 2.2 AA certification.
 - Technical implementation evidence for the current 0.3c acceptance stack is complete, but this is not release authorization. PRs remain Draft/open, Issue #42 remains open for owner review and the separate branch/merge decision, and the non-owner `/v1/*` gate remains fail-closed.
 - No PR merge, deployment, collaborator enablement, public registration, remote hosting, federation, or autonomous external actions are included.
+
+- CI trigger coverage now includes stacked pull requests targeting `feat/**` and `docs/**` branches, in addition to `main`, `workspaces/**`, `test/**`, and `fix/**`. The workflow update is carried by PR #475; this documentation head is expected to receive its own exact-head run rather than relying on the parent code PR's result.
