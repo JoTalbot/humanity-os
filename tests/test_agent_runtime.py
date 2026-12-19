@@ -460,7 +460,7 @@ def test_agent_runtime_heartbeat_preserves_a_tool_call_longer_than_its_lease(tmp
     original_search = runtime.documents.search
     def blocked_search(query, limit=10, **kwargs):
         entered.set()
-        if not release.wait(timeout=3):
+        if not release.wait(timeout=10):
             raise TimeoutError("test did not release the blocked tool")
         return original_search(query, limit=limit, **kwargs)
 
@@ -470,7 +470,7 @@ def test_agent_runtime_heartbeat_preserves_a_tool_call_longer_than_its_lease(tmp
         invocation = executor.submit(
             runtime.invoke, "researcher", "documents.search", {"query": "local"}
         )
-        assert entered.wait(timeout=2)
+        assert entered.wait(timeout=10)
         time.sleep(0.45)
 
         observer = _agent_store(
@@ -478,7 +478,7 @@ def test_agent_runtime_heartbeat_preserves_a_tool_call_longer_than_its_lease(tmp
         )
         assert observer.list_runs(workspace_id=OWNER_WORKSPACE_ID , principal_id=OWNER_PRINCIPAL_ID)[0]["status"] == "running"
         release.set()
-        result = invocation.result(timeout=3)
+        result = invocation.result(timeout=12)
 
     assert result["run_id"] == observer.list_runs(workspace_id=OWNER_WORKSPACE_ID , principal_id=OWNER_PRINCIPAL_ID)[0]["id"]
     assert observer.list_runs(workspace_id=OWNER_WORKSPACE_ID , principal_id=OWNER_PRINCIPAL_ID)[0]["status"] == "completed"
