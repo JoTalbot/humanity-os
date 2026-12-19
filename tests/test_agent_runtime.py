@@ -1304,7 +1304,7 @@ def test_direct_recovery_is_limited_to_explicit_owner_workspace(tmp_path):
         now=started, workspace_id="workspace:member", principal_id=None,
     )
 
-    # Omitting the scope must preserve the safe owner-workspace default.
+    # Recovery touches only the explicitly selected owner workspace.
     assert store.recover_expired_runs(
         now=started + timedelta(seconds=2),
         workspace_id=OWNER_WORKSPACE_ID,
