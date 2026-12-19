@@ -1210,13 +1210,12 @@ def test_owned_step_effect_transaction_rejects_noncanonical_worker_identity_befo
         raise AssertionError("worker identity validation must precede SQLite")
 
     monkeypatch.setattr(store, "_connect", unexpected_database_access)
-    with pytest.raises(ValueError, match="worker ID"):
-        with store.owned_step_effect_transaction(
-            "missing-execution", 0, lease_token="lease-token",
-            worker_id=worker_id, workspace_id=WORKSPACE,
-            principal_id=OWNER_PRINCIPAL_ID,
-        ):
-            pass
+    with pytest.raises(ValueError, match="worker ID"), store.owned_step_effect_transaction(
+        "missing-execution", 0, lease_token="lease-token",
+        worker_id=worker_id, workspace_id=WORKSPACE,
+        principal_id=OWNER_PRINCIPAL_ID,
+    ):
+        pass
 
 
 @pytest.mark.parametrize("worker_id", [" dispatcher-a", "dispatcher-a "])
