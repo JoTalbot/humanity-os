@@ -30,9 +30,13 @@
 | ID | Задача | Зона | Владелец | Статус | Ветка | PR | Итог |
 |----|--------|------|----------|--------|-------|----|------|
 | T1 | Проверить CI #3051 и #3054, исправить падения | интеграция | №1 | in-progress | agent-1/... | — | — |
-| T2 | Прогнать полный набор тестов Outbox, закрыть пробелы | тесты | №2 | free | — | — | — |
-| T3 | Регрессионные тесты границ claim-expiry | тесты | №2 | free | — | — | — |
-| T4 | Аудит fail-closed политик /v1/* | безопасность | №3 | free | — | — | — |
-| T5 | Документация recovery-процедур Agent Runtime | документация | №3 | free | — | — | — |
-| T6 | WCAG 2.2 A/AA: разбор замечаний последнего аудита | документация | №3 | free | — | — | — |
+| T2 | Прогнать полный набор тестов Outbox, закрыть пробелы | тесты | №2 | in-progress | agent-2/outbox-ci-and-lease-regressions | #618 | Exact HEAD b8fe113: CI failure; требуется разбор и повторная проверка |
+| T3 | Регрессионные тесты границ claim-expiry | тесты | №2 | in-progress | agent-2/outbox-ci-and-lease-regressions | #618 | Добавлены проверки границы expiry; exact HEAD b8fe113: CI failure, требуется исправление |
+| T4 | Аудит fail-closed политик /v1/* | безопасность | №3 | in-progress | agent-3/explicit-api-route-capabilities | #626 (+ #619–#625) | Продолжена цепочка deny-by-default и explicit route/method registry; CI на HEAD #626 ещё не запущен |
+| T5 | Документация recovery-процедур Agent Runtime | документация | №3 | in-progress | agent-3/runtime-recovery-wcag-audit | #621 | Runbook готов в PR; exact HEAD e14f5ea: CI success, PR остаётся Draft |
+| T6 | WCAG 2.2 A/AA: разбор замечаний последнего аудита | документация | №3 | in-progress | agent-3/runtime-recovery-wcag-audit | #621 | Audit evidence и ручная матрица описаны; exact HEAD e14f5ea: CI success, PR остаётся Draft |
 | T7 | Обновить доску по итогам каждого раунда | все | любой | ongoing | — | — | — |
+
+## Итог
+
+- 2026-12-19, агент №4: проведена проверка exact-head CI для открытых PR #617–#626. Успех: #620 (5572be9), #621 (e14f5ea). Ошибка: #617 (c2f97c3), #618 (b8fe113), #619 (5730821). Для #622–#626 workflow run на проверенных HEAD пока отсутствует. Ни один PR не объединён: #620/#621 остаются Draft, а #622–#626 не имеют подтверждённого CI; цепочки #617–#619 имеют неуспешные проверки. Следующий шаг — исправить красные CI, дождаться CI на актуальных HEAD, затем разрешать пересечения BOARD.md и интегрировать PR по зависимостям. `main` не менялся.
