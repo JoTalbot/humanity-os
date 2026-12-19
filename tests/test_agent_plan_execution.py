@@ -242,3 +242,18 @@ def test_step_lease_renewal_is_worker_bound_and_extends_live_lease(tmp_path):
         now=now + timedelta(seconds=2, milliseconds=500),
     )
     assert completed["steps"][0]["status"] == "completed"
+
+
+
+def test_execution_rejects_tampered_approved_plan_steps(tmp_path):
+    database = tmp_path / "execution.sqlite3"
+    plan = _approved_plan(database)
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            "UPDATE agent_plans SET steps_json = '[]' WHERE id = ?", (plan["id"],)
+        )
+    executions = AgentPlanExecutionStore(database)
+    with pytest.raises(ValueError, match="integrity"):
+        executions.create_execution(
+            plan["id"], workspace_id=WORKSPACE, principal_id=OWNER_PRINCIPAL_ID
+        )
