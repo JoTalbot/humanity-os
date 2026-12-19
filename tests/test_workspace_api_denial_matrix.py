@@ -167,7 +167,7 @@ def test_every_api_method_denies_unjoined_workspace_selection_without_side_effec
     before = _persistent_rows(database)
     denied = []
     for method, template in sorted(route_methods):
-        path = re.sub(r"\\{[^{}]+\\}", "known-foreign-id", template)
+        path = re.sub(r"\{[^{}]+\}", "known-foreign-id", template)
         headers = {"X-Humanity-Workspace": foreign_workspace}
         if method not in {"GET", "HEAD", "OPTIONS"}:
             headers["X-CSRF-Token"] = csrf
