@@ -1,6 +1,8 @@
+import pytest
 from fastapi.testclient import TestClient as _TestClient
 
 from humanity_os.app import create_app as _create_app
+from humanity_os.independence import IndependenceQuery
 
 
 def _record(client, title, sources):
@@ -133,3 +135,20 @@ def test_independence_analysis_rejects_duplicate_and_missing_records(tmp_path):
         "knowledge_ids": ["missing-record"],
     })
     assert missing.status_code == 404
+
+
+
+def test_independence_analysis_requires_explicit_workspace_scope(tmp_path, monkeypatch):
+    app = create_app(str(tmp_path / "independence-explicit-scope.sqlite3"))
+    engine = app.state.evidence_independence_engine
+    request = IndependenceQuery(knowledge_ids=["missing-record"])
+
+    with pytest.raises(TypeError, match="workspace_id"):
+        engine.analyze(request)
+
+    def unexpected_knowledge_read(*args, **kwargs):
+        raise AssertionError("knowledge reads must not occur for an unscoped analysis")
+
+    monkeypatch.setattr(engine.knowledge, "get", unexpected_knowledge_read)
+    with pytest.raises(ValueError, match="explicit workspace scope"):
+        engine.analyze(request, workspace_id=None, principal_id=None)
