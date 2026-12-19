@@ -472,7 +472,7 @@ def create_app(
         for bucket in buckets:
             auth.clear_login_failures(bucket)
         auth.record_audit_event("login_succeeded", "owner")
-        session_token, csrf_token = auth.create_session()
+        session_token, csrf_token = auth.create_session(OWNER_PRINCIPAL_ID)
         response.set_cookie(
             SESSION_COOKIE,
             session_token,
@@ -501,9 +501,12 @@ def create_app(
         current_token = request.state.auth_session_token
         if not current_token:
             raise HTTPException(status_code=403, detail="Browser session required")
+        principal_id = request.state.principal_id
+        if not principal_id:
+            raise HTTPException(status_code=403, detail="Authenticated principal required")
         return {"items": auth.list_sessions(
             current_token,
-            principal_id=request.state.principal_id or OWNER_PRINCIPAL_ID,
+            principal_id=principal_id,
         )}
 
     @app.delete("/auth/sessions/others")
@@ -511,9 +514,12 @@ def create_app(
         current_token = request.state.auth_session_token
         if not current_token:
             raise HTTPException(status_code=403, detail="Browser session required")
+        principal_id = request.state.principal_id
+        if not principal_id:
+            raise HTTPException(status_code=403, detail="Authenticated principal required")
         return {"revoked": auth.revoke_other_sessions(
             current_token,
-            principal_id=request.state.principal_id or OWNER_PRINCIPAL_ID,
+            principal_id=principal_id,
         )}
 
     @app.post("/auth/password")
@@ -541,8 +547,9 @@ def create_app(
     @app.post("/auth/logout", status_code=204)
     def logout(request: Request, response: Response) -> Response:
         session_token = request.cookies.get(SESSION_COOKIE)
-        if session_token:
-            auth.revoke_session(session_token)
+        principal_id = request.state.principal_id
+        if session_token and principal_id:
+            auth.revoke_session(session_token, principal_id=principal_id)
         response.delete_cookie(SESSION_COOKIE, path="/", httponly=True, samesite="strict")
         response.status_code = 204
         return response
