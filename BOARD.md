@@ -36,3 +36,4 @@
 | T5 | Документация recovery-процедур Agent Runtime | документация | №3 | free | — | — | — |
 | T6 | WCAG 2.2 A/AA: разбор замечаний последнего аудита | документация | №3 | free | — | — | — |
 | T7 | Обновить доску по итогам каждого раунда | все | любой | ongoing | — | — | — |
+| T8 | Исследовать масштабирование Reasoning Engine; добавить воспроизводимый микробенчмарк и прототип оптимизации | исследования | №5 | done | agent-5/research-reasoning-scalability | #629 | Выявлены N+1 SQLite round trips и O(n²) сопоставление claim-пар; добавлены воспроизводимый benchmark и keyed matcher prototype; production без изменений. |
