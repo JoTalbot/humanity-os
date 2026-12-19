@@ -634,8 +634,15 @@ class AgentRuntime:
         knowledge: KnowledgeStore,
         documents: DocumentStore,
         memory: MemoryStore,
+        *,
+        max_active_runs_per_workspace: int = 4,
+        max_runs_per_workspace_per_utc_day: int = 100,
     ) -> None:
-        self.store = AgentRuntimeStore(database_path)
+        self.store = AgentRuntimeStore(
+            database_path,
+            max_active_runs_per_workspace=max_active_runs_per_workspace,
+            max_runs_per_workspace_per_utc_day=max_runs_per_workspace_per_utc_day,
+        )
         self.knowledge = knowledge
         self.documents = documents
         self.memory = memory
