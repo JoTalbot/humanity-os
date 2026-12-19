@@ -966,7 +966,7 @@ def test_claim_relation_route_rejects_known_foreign_workspace_claim_id(tmp_path)
             "rationale": "Must not connect a known claim from another workspace.",
         },
     )
-    assert response.status_code == 422
+    assert response.status_code == 404
     assert client.get(
         "/v1/claim-relations", headers=selected_headers
     ).json() == []
