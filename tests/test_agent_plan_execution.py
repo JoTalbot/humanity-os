@@ -1054,3 +1054,25 @@ def test_concurrent_outbox_claims_reserve_distinct_pending_operations(tmp_path):
         principal_id=OWNER_PRINCIPAL_ID, now=now + timedelta(seconds=3),
     ) is None
 
+
+
+@pytest.mark.parametrize("worker_id", [" dispatcher-a", "dispatcher-a "])
+def test_claim_outbox_operation_rejects_noncanonical_worker_identity(
+    tmp_path, worker_id
+):
+    store = AgentPlanExecutionStore(tmp_path / "execution.sqlite3")
+    with pytest.raises(ValueError, match="must be trimmed"):
+        store.claim_outbox_operation(
+            worker_id=worker_id, workspace_id=WORKSPACE,
+            principal_id=OWNER_PRINCIPAL_ID,
+        )
+
+
+@pytest.mark.parametrize("worker_id", [" worker-a", "worker-a "])
+def test_claim_step_rejects_noncanonical_worker_identity(tmp_path, worker_id):
+    store = AgentPlanExecutionStore(tmp_path / "execution.sqlite3")
+    with pytest.raises(ValueError, match="must be trimmed"):
+        store.claim_step(
+            "missing-execution", 0, worker_id=worker_id,
+            workspace_id=WORKSPACE, principal_id=OWNER_PRINCIPAL_ID,
+        )
