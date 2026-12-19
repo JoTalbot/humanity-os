@@ -172,54 +172,6 @@ The five governance decisions are approved and recorded in `COLLABORATIVE_WORKSP
 - Keep the non-owner `/v1/*` deny gate and loopback-only boundary unchanged. No collaborator enablement, deployment, or change to `main` is authorized by these results.
 
 
-## 9. 0.3c workspace-isolation follow-up — 2026-12-19
-
-- PR [#464](https://github.com/JoTalbot/humanity-os/pull/464) adds explicit workspace scope to Agent Runtime lifecycle operations and scopes startup recovery and completion-failure lookups to the selected workspace. The CLI now passes the owner workspace and principal explicitly to portable export; the store export API rejects missing or empty scope.
-- The portable export validates supported table schemas before the authorship/export authorization path. Unknown workspace exports return no workspace rows.
-- Conflict and decision resources now inherit the effective visibility of every referenced knowledge record. Store creation rejects inaccessible or foreign private references; get/list operations filter inaccessible derivatives; conflict resolution rechecks source visibility in the same immediate transaction as the state change. Reads fail closed if the derived resource's authorship row is missing, and writes roll back if authorship cannot be recorded.
-- Regression tests include `test_agent_run_completion_requires_matching_workspace_without_side_effects`, `test_conflicts_and_decisions_inherit_private_knowledge_visibility`, and `test_conflict_and_decision_writes_roll_back_without_authorship_registry`, alongside the existing memory lifecycle, nested-resource, export/import, session, and route-boundary tests.
-- Exact code head `89120ea7b4e052526acac5a6cc099e3bca5f48e8` passed exact-head CI run [#2710](https://github.com/JoTalbot/humanity-os/actions/runs/50483844369): Ruff, JavaScript syntax, **519 pytest tests (1 warning)**, dependency audit, wheel/sdist build, distribution verification, clean-wheel smoke test, and automated axe WCAG 2.2 A/AA scan all passed.
-- The axe run reported two `incomplete` checks (`aria-prohibited-attr`) on Notes and Memory Review; these were not reported as violations and the automated scan passed. Manual WCAG 2.2 AA review remains deferred as approved.
-- PR #464 is Draft and unmerged. This focused green run does not establish completion of every Issue #42 acceptance cell. The resource-by-resource operation matrix, nested foreign-parent/known-child matrix, all role/grant/status combinations, background/cache/search/context propagation matrix, and complete export/import matrix still require reconciliation and evidence. Keep the non-owner `/v1/*` deny gate and loopback-only boundary in place.
-
-
-### 9.1 Public workspace-scoped operation inventory
-
-This is the current callable operation surface found in the scoped persistence and request-context modules. The inventory distinguishes database-level backup/restore and static catalog operations from tenant data operations.
-
-| Store/service | Workspace-scoped operations | Principal-sensitive behavior |
-|---|---|---|
-| `KnowledgeStore` | `create`, `get`, `list`, `update`, `list_revisions`, `delete`, `create_conflict`, `get_conflict`, `list_conflicts`, `decide_conflict`, `create_decision`, `get_decision`, `list_decisions`, `encode_cursor`, `decode_cursor`, `export_workspace`, `export_all` | Private knowledge, revisions, conflict/decision source references, and export authorization. `backup`, `restore`, `verify_backup`, and `checkpoint_database` operate on the whole local database and are not workspace query methods. |
-| `DocumentStore` | `create`, `create_binary`, `get`, `get_source_file`, `delete`, `prepare_context`, `get_source_chunk`, `verify_source`, `list`, `search` | Document, chunk, source-file, and derived context visibility follows document/chunk authorship. |
-| `MemoryStore` | `create_proposal`, `get_proposal`, `list_proposals_page`, `list_proposals`, `approve`, `reject`, `get_memory`, `list_memories_page`, `list_memories`, `set_archived`, `list_events` | Proposal/item authorship, private source-document access, and lifecycle-event filtering. |
-| `ClaimGraphStore` | `create_claim`, `get_claim`, `list_claims`, `create_relation`, `list_relations` | Claim and relation visibility follows referenced knowledge authorship and workspace parentage. |
-| `ClaimAssessmentStore` | `create`, `list_for_claim`, `latest_for_claims` | Assessment reads inherit claim and source visibility. |
-| `EvidenceAssessmentStore` | `create`, `list_for_knowledge`, `latest_for_knowledge` | Assessment reads inherit referenced knowledge visibility. |
-| `ReasoningEngine` | `run`, `compare`, `get` | Input claims, assessments, source references, and stored reasoning results are scoped by workspace and principal. |
-| `EvidenceIndependenceEngine` | `analyze` | Source-lineage and independence analysis is scoped by workspace and principal. |
-| `CitationValidator` | `validate` | Citation resolution and source checks use the initiating workspace and principal. |
-| `AnswerContextBuilder` | `build` | Context, omitted-source reporting, and citations use the initiating workspace and principal. |
-| `AgentRuntimeStore` | `start_run`, `renew_run_lease`, `owned_lease_transaction`, `recover_expired_runs`, `finish_run`, `list_runs`, `list_events` | Every run lifecycle operation and event query requires workspace context; history is also principal-filtered. |
-| `AgentRuntime` | `invoke` | Tool authorization, input reads, tool results, and run/event provenance retain the initiating workspace and principal. `list_agents` and `list_tools` are static catalog reads, not tenant data operations. |
-| `AuthStore` | `record_audit_event`, `list_audit_events`, `list_sessions`, `revoke_other_sessions`, `revoke_session` | Audit events are workspace/principal scoped. Sessions are principal-owned global identity objects; session enumeration/revocation is principal-scoped and routes additionally require the selected workspace capability. Login credential verification and session-token resolution are global identity operations. |
-| `WorkspaceAuthorizer` | `resolve_workspace`, `require_capability`, `grant_reviewer_capability`, `revoke_capability` | Membership, workspace, principal, role, grant, and revocation state are checked on each request; revoke resolves workspace from the stored grant. |
-
-### 9.2 Operation-matrix coverage status
-
-The inventory above is a surface map, not a claim that every operation has passed every required matrix cell. Existing regression coverage is distributed across `test_workspace_authorization.py`, `test_workspace_portability.py`, `test_workspace_route_classification.py`, `test_workspace_api_denial_matrix.py`, `test_document_parent_child_isolation.py`, `test_memory.py`, `test_workspace_private_derived_visibility.py`, `test_workspace_unknown_scope_matrix.py`, `test_reasoning_get_workspace_scope.py`, `test_agent_runtime.py`, `test_agent_runtime_private_history_visibility.py`, and the auth/session tests.
-
-| Required axis | Current evidence | Completion |
-|---|---|---|
-| Owner workspace | Covered across scoped store, API, memory, document, reasoning, agent, and session tests. | Partial by operation |
-| Authorized second workspace | Positive membership and selected-workspace cases exist for selected stores and workspace switching. | Partial by operation |
-| Unauthorized second workspace | Non-owner API gate and side-effect-free denial matrix cover the current disabled-collaboration boundary. | Partial by route/resource |
-| Unknown workspace | `test_workspace_unknown_scope_matrix.py` checks read-side isolation across knowledge, documents, memory, claims/assessments, reasoning, agent runs/events, audit events, answer context, citations, and independence analysis; export has separate empty/hidden coverage. | Broad read-side coverage; write paths and every operation are not yet exhaustive |
-| Omitted workspace scope | Required-argument and no-fallback regressions exist across selected stores and runtime paths. | Not yet exhaustive for every operation |
-| Explicit `workspace_id=None` | Pre-database rejection regressions exist across selected stores and runtime paths. | Not yet exhaustive for every operation |
-
-Knowledge pagination cursors now bind to workspace, principal, and query in the cursor payload; `test_knowledge_pagination_cursor_is_bound_to_workspace_principal_and_query` rejects reuse under another workspace, principal, or query. Memory proposal/item cursors and every latest-per-resource, search, history, and export/import operation still need their own evidence mapped to the six scope axes where applicable. Keep Issue #42 open until that mapping is complete and every applicable cell passes on an exact PR head.
-
-
 ## 9. 0.3c security and workspace-isolation acceptance matrix — 2026-12-19
 
 This section supersedes the earlier partial-coverage notes in §8. It records the expanded regression matrix in the open Draft stack; it does not imply that the PR has been merged or that collaborative access has been enabled.
@@ -267,7 +219,7 @@ Append-only resources deliberately do not expose arbitrary update/delete operati
 
 ### 9.4 Personal-private authorship
 
-Personal-private data is visible only to its recorded human author. Owner/admin role does not bypass authorship. A missing or null principal is not interpreted as the local owner: private Knowledge records and their revisions are hidden from such reads and mutations. Knowledge reads also fail closed for private rows when the authorship registry is absent. Derived claims, assessments, reasoning results, memory items, documents, and agent history inherit the corresponding private-parent boundary.
+Personal-private data is visible only to its recorded human author. Owner/admin role does not bypass authorship. A missing or null principal is not interpreted as the local owner: private Knowledge records and their revisions are hidden from such reads and mutations. Knowledge reads also fail closed for private rows when the authorship registry is absent. Derived conflicts and decisions, claims, assessments, reasoning results, memory items, documents, and agent history inherit the corresponding private-parent boundary.
 
 ### 9.5 Role and status matrix
 
@@ -275,7 +227,7 @@ The regression matrix covers Owner, Admin, Editor, Reviewer, and Viewer baseline
 
 ### 9.6 Validation evidence and remaining release gate
 
-- Full CI run **#2712** passed **519 tests** and completed wheel/sdist build, distribution-content verification, clean-wheel smoke test, and the automated axe scan. It exposed two non-failing warnings: Starlette's deprecated httpx TestClient backend and pip-audit's inability to find the unpublished local `humanity-os` package on PyPI.
-- The follow-up in the current Draft PR replaces the TestClient dependency with `httpx2` and audits every installed third-party distribution at its installed version while excluding only the local project distribution. No third-party vulnerability is ignored.
-- The axe scan reported no violations but retained incomplete checks on Notes and Memory Review. Manual WCAG review remains deferred; the automated scan is still part of CI.
-- The exact-head CI attached to the final PR #464 revision is the release gate. Do not enable non-owner collaboration or merge this stack to `main` until that exact-head run is green and the PR/issue evidence is reviewed.
+- Exact-head CI run **#2768** on PR head `87cd5f3c494a3fda213edf1b820c6fbdf0f442b7` passed **527 pytest tests**, Ruff, JavaScript syntax, dependency audit, wheel/sdist build, distribution-content verification, clean-wheel smoke test, and the automated axe WCAG 2.2 A/AA scan.
+- The run validates the `httpx2` TestClient backend and the installed-version dependency audit, which excludes only the unpublished local project distribution; no third-party vulnerability is ignored.
+- The axe scan reported no violations but retained two `incomplete` checks (`aria-prohibited-attr`) on Notes and Memory Review. Manual WCAG review remains deferred; no manual WCAG 2.2 AA certification is claimed.
+- Technical acceptance evidence is complete for this exact head. Issue #42 remains open for review and the separate branch/merge decision. Do not enable non-owner collaboration or merge this stack to `main` without explicit approval.
