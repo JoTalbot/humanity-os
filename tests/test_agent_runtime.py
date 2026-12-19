@@ -35,11 +35,16 @@ def _start_run_with_inherited_store(store, results):
 
 
 def _client(tmp_path, authenticated=False):
+    token = None if authenticated else "test-owner-token-" + ("x" * 32)
     app = create_app(
         str(tmp_path / "workspace.sqlite3"),
+        api_token=token,
         allow_unauthenticated_local=not authenticated,
     )
-    return app, TestClient(app, client=("127.0.0.1", 50000))
+    headers = {"Authorization": f"Bearer {token}"} if token else {}
+    return app, TestClient(
+        app, client=("127.0.0.1", 50000), headers=headers
+    )
 
 
 def test_profiles_expose_only_declared_local_capabilities(tmp_path):
@@ -411,8 +416,13 @@ def test_agent_runtime_heartbeat_preserves_a_tool_call_longer_than_its_lease(tmp
 
 def test_agent_run_events_are_included_in_portable_export(tmp_path):
     database = tmp_path / "workspace.sqlite3"
-    app = create_app(str(database), allow_unauthenticated_local=True)
-    client = TestClient(app, client=("127.0.0.1", 50000))
+    token = "test-owner-token-" + ("x" * 32)
+    app = create_app(str(database), api_token=token)
+    client = TestClient(
+        app,
+        client=("127.0.0.1", 50000),
+        headers={"Authorization": f"Bearer {token}"},
+    )
     client.post(
         "/v1/knowledge",
         json={"kind": "observation", "title": "Portable", "content": "Agent history is portable."},
