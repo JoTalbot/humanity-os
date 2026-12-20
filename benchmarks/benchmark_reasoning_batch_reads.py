@@ -38,9 +38,9 @@ def build_database(path: Path, nodes: int, degree: int) -> None:
         db.executemany("INSERT INTO relations VALUES (?, ?, ?, ?, ?)", rows)
 
 
-def per_node(path: Path, nodes: int, cap: int) -> tuple[int, int]:
-    """Reference shape: one new SQLite connection and query per expanded node."""
-    total = 0
+def per_node(path: Path, nodes: int, cap: int) -> tuple[set[int], int]:
+    """Reference: one connection/query per node; return the union of relation IDs."""
+    relation_ids: set[int] = set()
     queries = 0
     for node in range(nodes):
         with sqlite3.connect(path) as db:
@@ -50,15 +50,14 @@ def per_node(path: Path, nodes: int, cap: int) -> tuple[int, int]:
                    ORDER BY created_at DESC, id DESC LIMIT ?""",
                 ("w", node, node, cap),
             ).fetchall()
-        total += len(rows)
+        relation_ids.update(row[0] for row in rows)
         queries += 1
-    return total, queries
+    return relation_ids, queries
 
 
-def batched(path: Path, nodes: int, cap: int) -> tuple[int, int]:
-    """Prototype: one connection and window-ranked query, preserving per-node cap."""
+def batched(path: Path, nodes: int, cap: int) -> tuple[set[int], int]:
+    """One connection/query; rank incident edges independently for each frontier node."""
     ids = list(range(nodes))
-    placeholders = ",".join("?" for _ in ids)
     sql = f"""
         WITH requested(node_id) AS (VALUES {','.join('(?)' for _ in ids)}),
         incident AS (
@@ -78,11 +77,11 @@ def batched(path: Path, nodes: int, cap: int) -> tuple[int, int]:
     """
     with sqlite3.connect(path) as db:
         rows = db.execute(sql, (*ids, "w", cap)).fetchall()
-    return len(rows), 1
+    return {row[0] for row in rows}, 1
 
 
-def measure(fn: Callable[[Path, int, int], tuple[int, int]], path: Path,
-            nodes: int, cap: int, repeats: int) -> tuple[float, int, int]:
+def measure(fn: Callable[[Path, int, int], tuple[set[int], int]], path: Path,
+            nodes: int, cap: int, repeats: int) -> tuple[float, set[int], int]:
     samples = []
     output = None
     for _ in range(repeats):
@@ -99,21 +98,29 @@ def run(nodes: int, degree: int, cap: int, repeats: int) -> dict:
         build_database(path, nodes, degree)
         reference = measure(per_node, path, nodes, cap, repeats)
         prototype = measure(batched, path, nodes, cap, repeats)
+    equivalent = reference[1] == prototype[1]
+    if not equivalent:
+        missing = sorted(reference[1] - prototype[1])[:10]
+        extra = sorted(prototype[1] - reference[1])[:10]
+        raise AssertionError(
+            f"batch result differs from per-node reference; missing={missing}, extra={extra}"
+        )
     return {
         "benchmark": "reasoning_bounded_graph_read_shape",
         "kind": "synthetic_sqlite_microbenchmark",
         "parameters": {"nodes": nodes, "degree": degree, "per_node_cap": cap,
                        "repeats": repeats},
         "per_node": {"median_ms": round(reference[0], 3),
-                     "rows_scanned_returned": reference[1], "queries": reference[2]},
+                     "unique_relation_ids": len(reference[1]), "queries": reference[2]},
         "batched": {"median_ms": round(prototype[0], 3),
-                    "unique_relation_ids": prototype[1], "queries": prototype[2]},
+                    "unique_relation_ids": len(prototype[1]), "queries": prototype[2]},
+        "equivalence": {"same_unique_relation_ids": equivalent},
         "notes": [
+            "Both implementations now report the same metric: distinct relation IDs in the union of per-node top-cap results.",
+            "The equivalence assertion runs before timings are reported.",
             "Synthetic schema isolates connection/query shape; it is not the production schema.",
-            "The batched prototype returns the union of per-node top-cap relation IDs.",
             "No workspace/principal authorization predicates are modeled in this timing harness.",
-            "Production adoption requires endpoint visibility parity, directed-edge parity, "
-            "stable ordering, and truncation-equivalence tests.",
+            "Production adoption still requires endpoint visibility parity, directed-edge parity, stable ordering, and truncation-equivalence tests.",
         ],
     }
 
