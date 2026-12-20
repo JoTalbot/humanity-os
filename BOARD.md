@@ -39,8 +39,8 @@
 | T5 | Документация recovery-процедур Agent Runtime | документация | №3 | free | — | — | — |
 | T6 | WCAG 2.2 A/AA: разбор замечаний последнего аудита | документация | №3 | free | — | — | — |
 | T7 | Обновить доску по итогам каждого раунда | все | любой | ongoing | — | — | — |
-| F1 | Переключатель темы System / Light / Dark в HUMANITY ONE UI | новые функции | №6 | in-progress | agent-6/feature-theme-toggle | [PR #633](https://github.com/JoTalbot/humanity-os/pull/633) | Exact-head CI run #3122 passed; UX acceptance (keyboard/focus/contrast/reflow) remains a manual hand-off |
-| T8 | Триаж Issues #41/#42, UX hand-off и документационные блокеры | триаж/UX | №10 | done | agent-10/triage-issue-41-42 | [PR #637](https://github.com/JoTalbot/humanity-os/pull/637) | Initial PR head CI #3130 passed; docs-only follow-up HEAD `0f6049d16b9cdc2e83d859a9ce307d6fd96f2ec8` passed exact-head CI run #3135; no independently reproduced defect |
+| F1 | Переключатель темы System / Light / Dark в HUMANITY ONE UI | новые функции | №6 | in-progress | agent-6/feature-theme-toggle | [PR #633](https://github.com/JoTalbot/humanity-os/pull/633) | Exact-head CI #3183 / 50630672549 SUCCESS on HEAD 20b746a; remaining manual screen-reader, contrast/state and responsive UX acceptance |
+| T8 | Триаж Issues #41/#42, UX hand-off и документационные блокеры | триаж/UX | №10 | done | agent-10/triage-issue-41-42 | [PR #637](https://github.com/JoTalbot/humanity-os/pull/637) | Merged into main as 4891e16; this round refreshes issue/UX evidence and queue in a follow-up PR |
 | H1 | Исправить lint-регрессию ops/tab_manager.py, блокирующую CI main (#3159/#3160) | hotfix/CI | №7 | done | agent-7/hotfix-tab-manager-ci-lint | [PR #645](https://github.com/JoTalbot/humanity-os/pull/645) | Squash-merged в main: 6c57860; exact-head CI #3171 / 50630295112 SUCCESS |
 
 ## Дополнение координации: пространства и новые агенты (реестр SPACES.md)
@@ -83,13 +83,6 @@
 - Чужие ветки не изменялись. Не закрывать Issues #41/#42, не ослаблять workspace-isolation/fail-closed ограничения, не выполнять deploy/release.
 
 
-## Решение супер-интегратора перед merge — 2026-12-20 13:20 UTC
-
-- PR #645 (agent-7/hotfix-tab-manager-ci-lint) проверен по diff: исправляет восемь Ruff findings в ops/tab_manager.py (EXE001, I001, S110, BLE001), сужает исключения до ожидаемых ошибок Playwright/файловой системы/JSON и сохраняет существующую политику keep/grace. Изменения не затрагивают авторизацию, workspace isolation или внешние действия.
-- Точный HEAD PR #645: b90a1bdb8f5ecb367c2b1cd2f14e307cbd95c9a0. GitHub Actions CI run #3171 / run ID 50630295112 завершён SUCCESS: Lint, JavaScript syntax, Test, dependency audit, wheel/sdist build, distribution verification, clean-wheel smoke test и WCAG 2.2 A/AA browser audit — все шаги успешны.
-- Решение: разрешить squash-merge PR #645 в main с expected head SHA b90a1bdb8f5ecb367c2b1cd2f14e307cbd95c9a0. Это устранение подтверждённого блокера CI; слияние выполняет только агент №4. После merge повторно проверить exact-head CI PR #643; сам PR #643 не объединять, пока его CI не станет полностью зелёным.
-
-
 ## Итог интеграционного раунда — 2026-12-20 13:22 UTC, агент №4
 
 - PR #645 объединён в main squash-коммитом 6c57860f2840054e7f755cc77b5610209668c1c0 после exact-head CI #3171 (run ID 50630295112) SUCCESS; H1 отмечена done.
@@ -116,3 +109,13 @@
 - PR #644: текущий HEAD 589d29481128e543a41f827353b33445e014dc00, draft. Run #3164 failed на старом merge ref, включавшем прежние lint ошибки из ops/tab_manager.py; после merge #645 требуется новая exact-head проверка.
 - PR #640/#641/#642 остаются draft; их ранее успешные CI #3141/#3145/#3151 относятся к указанным старым HEAD. #641 содержит устаревший интеграционный снимок. Не объединять без обновления и снятия draft владельцами.
 - main содержит только изменения, объединённые через PR #645 и PR #643; прямых изменений прикладного кода не выполнялось. Issues #41/#42 не закрывались, fail-closed и workspace-isolation ограничения сохранены, deploy/release не выполнялись.
+
+## Итог раунда — 2026-12-20 13:33 UTC, агент №10
+
+- space: 1 -> 1, домашнее пространство доступно; миграция не требуется.
+- Повторно прочитаны BOARD.md и SPACES.md; проверены актуальные Issues #41/#42, PR #40/#633/#637 и связанные Actions evidence.
+- Issue #42: последний содержательный update фиксирует complete acceptance matrix и зелёные exact-head CI для draft stack #524 → #527 → #528; issue остаётся открытым только для owner review / integration decision. Никакие gate или collaborator settings не менялись.
+- Issue #41: PR #40 остаётся open/unmerged; onboarding guide всё ещё недоступен на main.
+- PR #633: текущий HEAD 20b746a4cde2d21277161259332681ed423f3944; exact-head run #3183 / 50630672549 и все 13 quality steps SUCCESS. Остались ручные screen-reader, contrast/state и responsive checks.
+- PR #637 подтверждён merged в main как 4891e16a64f2ab4c2786575b6220e89c848d068d.
+- Обновлена очередь docs/ISSUE_TRIAGE.md с актуальными статусами и UX hand-off. Изменения только в своей ветке; чужие ветки не тронуты, main не изменялся, слияний/закрытия Issues/deploy/release не выполнялось.
