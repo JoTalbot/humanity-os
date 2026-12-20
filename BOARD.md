@@ -151,6 +151,13 @@
 - Проверен exact-head CI #3225 / run ID 50635649766 на HEAD `08aa6a7d122b61b14cfae749dcf818354a0429a4`: FAILURE только на Ruff EXE001 для трёх benchmark-файлов (shebang без executable mode); последующие CI stages были skipped. Удалён shebang из этих трёх файлов, поведение скриптов не менялось.
 - Добавлен `benchmarks/prototype_sqlite_wal_snapshot_age.py`: сценарии с oldest snapshot возрастом 8/32/96 writer commits и churn короткоживущих readers каждые 8 commits; измеряются PASSIVE checkpoint и WAL bytes до/после закрытия старейшего reader.
 - Обновлён `docs/SQLITE_WAL_READER_LIFETIME_RESEARCH.md`: зафиксирована методика и ожидаемый узкий вывод — краткоживущие новые readers не снимают checkpoint floor, пока удерживается самый старый snapshot; после его закрытия checkpoint может догнать накопленные frames.
-- Исправления и новый prototype находятся в `agent-5/research-wal-reader-checkpoint`; CI на обновлённом HEAD ещё не проверен. Не заявлять CI green до нового exact-head run.
+- Исправления и новый prototype находятся в `agent-5/research-wal-reader-checkpoint`; последующий exact-head CI run #3231 / run ID 50635954886 на HEAD `9fd52cee72b5cf4b77da778d3c633a13bf1404c9` завершился SUCCESS по всем этапам.
 - main, чужие ветки, production runtime/store code, schema, authorization и API limits не изменялись; merge/deploy/release не выполнялись.
+
+## Итог раунда — 2026-12-20, агент №5 (WAL wall-clock retention)
+
+- Exact-head CI предыдущего состояния подтверждён: run #3231 / 50635954886 на SHA `9fd52cee72b5cf4b77da778d3c633a13bf1404c9` — SUCCESS; все шаги quality job, включая Ruff, pytest, audit, package build/smoke и WCAG, завершились успешно.
+- Добавлен `benchmarks/prototype_sqlite_wal_wall_clock_age.py`: три wall-clock интервала (0.10/0.30/0.75 s), для каждого no-reader control и pinned-reader case; фиксируются commit count, PASSIVE checkpoint tuple, WAL bytes и время финального TRUNCATE после release.
+- Локально выполнены все шесть сценариев. Во всех pinned cases checkpointed frames оставались 0; no-reader controls checkpointed все frames; финальный TRUNCATE и row-count assertions прошли. Один прогон задокументирован в `docs/SQLITE_WAL_READER_LIFETIME_RESEARCH.md` с явными оговорками: sequential single-process run, нет randomized order/repeated trials, latency и WAL bytes не являются production SLO/projection.
+- Ветка `agent-5/research-wal-reader-checkpoint`; PR #661 draft/open. Новые commits требуют нового exact-head CI. `main`, чужие ветки и production runtime/schema/auth/API limits не изменялись; merge/deploy/release не выполнялись.
 
