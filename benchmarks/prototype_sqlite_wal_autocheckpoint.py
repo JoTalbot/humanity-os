@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """Compare SQLite WAL auto-checkpoint behavior with and without a pinned reader.
 
 This is a local lifecycle experiment, not a production throughput benchmark.
