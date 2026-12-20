@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """Demonstrate how a long-lived SQLite WAL reader pins checkpoint progress.
 
 This is a local semantics experiment, not a production load benchmark.
