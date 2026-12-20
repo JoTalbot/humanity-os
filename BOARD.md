@@ -141,6 +141,7 @@
 
 - Повторно сопоставлены diff PR #659 и #626. #659 добавляет deny-before-dispatch для неподдерживаемых HTTP-методов, route-specific `Allow` и регрессию; он **не** заменяет generic capability fallback точным реестром route-template/method.
 - PR #626 реализует отдельный точный `API_ROUTE_CAPABILITIES` registry, проверку полноты покрытия всех зарегистрированных /v1 route/method и regression для нового route без записи политики. Его HEAD `e1e2af7cd7e616fb5b5a5318c298c3ac0dab1464` не имеет зарегистрированного exact-head CI.
+- PR #626 построен на отдельной старой stacked-цепочке и не содержит method-gate/route-specific `Allow` изменений из #659. Перед интеграцией требуется согласовать обе линии (rebase/cherry-pick/единый diff), чтобы сохранить одновременно exact capability registry и 405/Allow до dispatch; независимо объединять их нельзя.
 - Стек #626: PR #619 (base main) exact-head CI #3087 FAILURE; #624 stacked на #619, #625 stacked на #624, #626 stacked на #625. Нельзя объявлять registry hardening готовым к интеграции без зелёной проверки всей актуальной цепочки.
 - Исправлен статус T4: `in-progress`, остаток явно привязан к #626 и prerequisite chain. T5/T6 остаются `done` по #659 exact-head CI #3215.
 - PR #660 HEAD до этого раунда прошёл exact-head CI #3222 / run ID `50635309359` SUCCESS; после board correction требуется новый exact-head CI.
