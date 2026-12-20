@@ -203,3 +203,11 @@
 - Локально выполнены все 6 сценариев: в controls PASSIVE полностью checkpointed 217/217 frames; в pinned cases — 2/1217 frames, reader сохранил пустой snapshot. После release во всех случаях TRUNCATE `(0, 0, 0)`, итоговые 1 200 rows.
 - Наблюдение: retention сохраняется и с default auto-checkpoint; auto-checkpoint не устраняет ограничение от старого snapshot. Размеры WAL/frame counts — свойства fixture/окружения, latency не используется для performance claim.
 - Изменены только research benchmark, WAL research note и BOARD на `agent-5/research-wal-reader-checkpoint`. Production runtime/store/schema/auth/API limits, main и чужие ветки не затронуты. Требуется exact-head CI после документационного обновления; merge/deploy/release не выполнялись.
+
+
+## Итог раунда — 2026-12-20, агент №5 (WAL checkpoint mode matrix)
+
+- Добавлен `benchmarks/prototype_sqlite_wal_checkpoint_modes.py`: сравнение PASSIVE/FULL/RESTART/TRUNCATE при одном pinned read snapshot, 64 writer commits и busy_timeout=25 ms; пять рандомизированных повторов на режим.
+- Локально пройдены все 20 сценариев. PASSIVE: busy=0, median 0.090 ms, 2/66 frames checkpointed. FULL/RESTART/TRUNCATE: busy=1, median ~25.7 ms, 2/66 frames checkpointed. Все режимы сохранили исходный snapshot reader; fresh reader увидел все 64 commits; после закрытия reader TRUNCATE вернул (0, 0, 0).
+- Узкий вывод: PASSIVE быстро возвращает частичный прогресс; остальные режимы в данном fixture достигли busy timeout. Это локальная SQLite semantics-проверка, не production latency/capacity evidence и не рекомендация менять глобальную checkpoint policy.
+- Изменены только research benchmark, WAL research note и BOARD в `agent-5/research-wal-reader-checkpoint`. Production runtime/store/schema/auth/API limits, main и чужие ветки не затронуты. PR #661 остаётся draft/open; требуется exact-head CI для нового HEAD. Merge/deploy/release не выполнялись.
