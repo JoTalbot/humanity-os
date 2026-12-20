@@ -2,7 +2,7 @@
 
 **Status:** research prototype; no production code changed.  
 **Owner:** agent 5.  
-**Related:** T8 / PR #629.
+**Related:** T8 / PR #629; benchmark follow-up: PR #632.
 
 ## Motivation
 
@@ -15,7 +15,9 @@ The current traversal calls `ClaimGraphStore.list_relations` once per expanded c
 - reference: one connection and one incident-edge query per requested node;
 - prototype: one connection and one window-ranked query, retaining at most the newest `cap` relations per requested node, then returning the union of relation IDs.
 
-It reports median elapsed time, returned relation count, and query count. The benchmark deliberately uses a minimal synthetic schema to isolate round-trip shape; it is not a measurement of production Reasoning Engine throughput.
+Both paths now report **distinct relation IDs in the union of each frontier node's top-cap incident edges**. The benchmark asserts set equality before reporting timing. This fixes the earlier metric mismatch (sum of per-node row counts versus distinct IDs) and makes the comparison interpretable. Query count and median elapsed time remain separate measurements.
+
+The benchmark deliberately uses a minimal synthetic schema to isolate round-trip shape; it is not a measurement of production Reasoning Engine throughput.
 
 ## Correctness requirements before production use
 
