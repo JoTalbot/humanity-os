@@ -1,4 +1,4 @@
-# SPACES — 4 рабочих пространства для агентов JoTalbot/humanity-os
+# SPACES — 6 рабочих пространств для агентов JoTalbot/humanity-os
 
 Пространство — это среда (профиль браузера + аккаунт + доступы), в которой может работать ЛЮБОЕ количество агентов. Роль не привязана к пространству: агент любой роли может работать в любом пространстве.
 
@@ -8,6 +8,8 @@
 | 2 | jo.talbot (Google) | Arena.ai agent mode | Чаты Arena.ai, авторизованные Google-аккаунтом jo.talbot | GitHub-токен (uploads/github_token.txt), SSH на сервер |
 | 3 | dedsinfo (Google) | ChatGPT web | Браузер chrome-proxy-secondary (CDP 9224), проекты chats | ChatGPT-аккаунт dedsinfo, GitHub-модуль |
 | 4 | dedsinfo (Google) | Arena.ai agent mode | Чаты Arena.ai, авторизованные Google-аккаунтом dedsinfo | GitHub-токен (uploads/github_token.txt), SSH на сервер |
+| 5 | jo.talbot (Google) | Arena.ai agent mode (второе пространство профиля) | Чаты Arena.ai, авторизованные Google-аккаунтом jo.talbot; параллельно пространству 2 | GitHub-токен (uploads/github_token.txt), SSH на сервер |
+| 6 | dedsinfo (Google) | Arena.ai agent mode (второе пространство профиля) | Чаты Arena.ai, авторизованные Google-аккаунтом dedsinfo; параллельно пространству 4 | GitHub-токен (uploads/github_token.txt), SSH на сервер |
 
 ## Правила выбора пространства (смешанная схема)
 
@@ -32,8 +34,9 @@
 | №6 | 1 (jo.talbot web) | новые фичи |
 | №7 | 3 (dedsinfo web) | hotfix, стабилизация CI |
 
-## Arena-пространства (2 и 4)
+## Arena-пространства (2, 4, 5 и 6)
 
+Пространства 2 и 5 относятся к профилю jo.talbot; пространства 4 и 6 — к dedsinfo. Вторые пространства позволяют параллельную работу в том же профиле и не заменяют первые.
 Запускаются открытием чата Arena.ai под соответствующим Google-аккаунтом.
-Карта входа для агента: `ARENA_SPACE_2_jo_talbot.md` / `ARENA_SPACE_4_dedsinfo.md` в рабочей папке.
+Карта входа для агента: `ARENA_SPACE_2_jo_talbot.md` / `ARENA_SPACE_4_dedsinfo.md` в рабочей папке; для пространств 5 и 6 используется тот же профильный вход соответствующего аккаунта.
 GitHub-доступ — по персональному токену (файл `uploads/github_token.txt`, формат git-credentials).
