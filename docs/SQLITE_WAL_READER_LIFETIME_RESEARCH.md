@@ -210,3 +210,34 @@ Method:
 Executed locally with Python sqlite3; all six cases passed. In every control, PASSIVE checkpoint completed all reported frames: `(0, 217, 217)`. In every pinned case, the reader retained its zero-row snapshot and PASSIVE checkpoint left most frames outstanding: `(0, 1217, 2)`. WAL size before explicit PASSIVE was 4,120,032 bytes in controls and 5,014,072 bytes in pinned cases in this run. Every post-release TRUNCATE succeeded and all final row counts were 1,200.
 
 Interpretation: the retention effect persists with SQLite's default auto-checkpoint threshold; automatic checkpoint attempts do not make a pinned old snapshot disappear. The exact frame counts/WAL bytes depend on page layout and runtime. Three local pairs are a small semantics/lifecycle check, not production storage-growth, writer-latency, or capacity evidence. Commit medians/p95 overlap and are not used to claim a performance effect. This fixture does not recommend changing the application's WAL settings.
+
+
+## Checkpoint-mode behavior while a reader pins an old snapshot
+
+Added `benchmarks/prototype_sqlite_wal_checkpoint_modes.py` to compare all four SQLite checkpoint modes while a read-only transaction retains a pre-write snapshot.
+
+Run:
+
+```bash
+python benchmarks/prototype_sqlite_wal_checkpoint_modes.py
+```
+
+Method:
+- five randomized trials per mode, each on a fresh temporary WAL database;
+- one reader establishes a snapshot before the writer performs 64 individual commits;
+- auto-checkpoint is disabled to isolate the explicit checkpoint call;
+- `busy_timeout` is 25 ms; record the checkpoint status tuple and elapsed time;
+- verify that the pinned reader still sees zero rows, a fresh reader sees all 64 commits, and TRUNCATE succeeds after the reader closes.
+
+Local execution with Python sqlite3 passed all 20 cases. Median observations:
+
+| Mode | busy values | Median elapsed | Median log frames | Median checkpointed frames |
+|---|---:|---:|---:|---:|
+| PASSIVE | 0 | 0.090 ms | 66 | 2 |
+| FULL | 1 | 25.761 ms | 66 | 2 |
+| RESTART | 1 | 25.694 ms | 66 | 2 |
+| TRUNCATE | 1 | 25.778 ms | 66 | 2 |
+
+All four modes preserved the old reader snapshot; fresh readers saw all 64 committed rows. After releasing the reader, every final TRUNCATE returned `(0, 0, 0)`.
+
+The narrow operational observation is that PASSIVE returned promptly with partial checkpoint progress, while FULL/RESTART/TRUNCATE reached the configured busy timeout and reported `busy=1` in this fixture. These elapsed times are local call durations, not production latency estimates. Exact status tuples and timings depend on SQLite version, page layout, filesystem, and scheduling. The test does not establish a safe production checkpoint policy or recommend changing global settings. A production read-session design should not invoke a potentially waiting checkpoint synchronously inside a request's critical read phase; checkpoint ownership and policy remain an operational decision requiring representative workload evidence.
