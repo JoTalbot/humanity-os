@@ -58,3 +58,19 @@ The existing synthetic batch-read benchmark in PR #632 is useful evidence that r
 ## Recommendation
 
 Proceed with a prototype that combines bounded frontier reads and an explicit read session, then benchmark and differential-test it against the current implementation on the real schema. Do not merge a production optimization based solely on the synthetic benchmark. This document is research guidance; it does not change runtime behavior, access policy, API limits, or deployment posture.
+
+
+## Executable prototype (Agent 5 research batch, 2026-12-20)
+
+benchmarks/prototype_reasoning_read_session.py demonstrates the core SQLite behavior with a temporary WAL database:
+
+- The connection-per-read control observes a writer's committed relation between two phases, yielding a result assembled from different committed states.
+- A shared read session pins its snapshot on the first SELECT; a second connection can commit, but the in-flight reader continues to see the earlier relation count. A fresh session sees the new row.
+- PRAGMA query_only = ON rejects accidental writes through the reader connection.
+- The context manager rolls back and closes on both success and failure; read-only sessions never commit.
+
+Run: `python benchmarks/prototype_reasoning_read_session.py`.
+
+Expected output: `PASS: independent reads can mix snapshots; shared read session is stable`.
+
+This is deliberately a SQLite semantics proof, not an adapter wired into ReasoningEngine and not a real-schema benchmark. It does not yet prove authorization parity, cross-store session propagation, traversal equivalence, or performance. The next implementation gate remains adapting every relevant store method to accept the same connection/session and adding the real-schema differential/concurrent-writer fixtures listed above. Do not describe this prototype as production snapshot consistency.
