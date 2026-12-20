@@ -239,3 +239,10 @@
 - Exact-head CI run #3277 / run ID `50659106737` for HEAD `c3a831b097c85a56fd019f4073d5a9907254951d` passed install and failed at Ruff `EXE001` only: `benchmarks/prototype_sqlite_wal_autocheckpoint.py` retained a shebang although GitHub Contents API does not set executable mode.
 - Removed the non-executable shebang. All other WAL benchmark files were inspected; no other shebangs remain. This is invocation/lint hygiene only; benchmark logic and results are unchanged. Run the script with `python benchmarks/prototype_sqlite_wal_autocheckpoint.py`.
 - Exact-head CI is required for the new branch HEAD. PR #661 remains draft/open; no merge, deploy, or release. No production runtime/store/schema/auth/API limits, main, or other agent branches changed.
+
+
+### WAL checkpoint-mode exact-head CI completed
+
+- После исправления Ruff `EXE001` в benchmark-файле точный PR #661 HEAD `351a169f8428d72f207a4dc35f22a707d8eccc73` прошёл GitHub Actions CI run #3278 / run ID `50659313152`: Lint, JavaScript syntax, pytest, dependency audit, wheel/sdist build, distribution verification, clean-wheel smoke test и WCAG 2.2 A/AA browser audit — все SUCCESS.
+- Это подтверждает CI для ветки на данном HEAD; benchmark-скрипты WAL остаются локальными исследовательскими fixture, а не production performance/capacity evidence.
+- PR #661 остаётся draft/open. Merge, deploy, release, production runtime/store/schema/auth/API-limit changes не выполнялись.
