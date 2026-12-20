@@ -41,7 +41,7 @@ def writer_worker(
             latencies.append((time.perf_counter() - started) * 1000)
         result_queue.put({"worker_id": worker_id, "latencies_ms": latencies, "error": None})
         release_event.wait(timeout=45)
-    except Exception as exc:
+    except sqlite3.Error as exc:
         result_queue.put({"worker_id": worker_id, "latencies_ms": latencies, "error": repr(exc)})
         release_event.wait(timeout=45)
     finally:
