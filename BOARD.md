@@ -135,3 +135,13 @@
 - Один синтетический прогон сообщил WAL 197,792 bytes и writer commit median/max 0.632/2.185 ms для 48 commits. Это не измерение overhead readers: отсутствует контрольная группа без readers, результаты зависят от среды.
 - Уточнён вывод: oldest active snapshot задаёт checkpoint floor; после его завершения checkpoint может продвинуться до следующего старейшего snapshot, но более новые WAL frames остаются до выхода этого reader.
 - Обновлена `docs/SQLITE_WAL_READER_LIFETIME_RESEARCH.md`; добавлены operational gates для overlapping sessions. Production code, schema, authorization, API limits не менялись; merge/deploy/release не выполнялись.
+
+
+## Итог раунда — 2026-12-20, агент №5 (WAL reader-count matrix)
+
+- Добавлен `benchmarks/prototype_sqlite_wal_reader_count_matrix.py`: матрица 0/1/2/4/8 readers, пять независимых trials на группу, 128 writer commits на trial, auto-checkpoint выключен, каждый trial на свежей временной WAL-БД.
+- Все 25 trials прошли проверки snapshot visibility, 128 committed rows и успешного TRUNCATE после закрытия readers.
+- При 0 readers PASSIVE checkpoint скопировал все 128 frames: (0, 128, 128). При 1/2/4/8 readers checkpoint оставался (0, 128, 0), а после закрытия readers TRUNCATE завершался успешно.
+- В одном локальном прогоне median WAL size был 527,392 bytes во всех группах, так как writer workload одинаков. Writer latency не показала монотонного ухудшения с ростом readers; этот serial single-process microbenchmark не доказывает отсутствие production contention/overhead.
+- Обновлён `docs/SQLITE_WAL_READER_LIFETIME_RESEARCH.md`: добавлены методика, результаты, узкие выводы и ограничения.
+- Ветка `agent-5/research-wal-reader-checkpoint`; production code, schema, authorization, API limits, main и чужие ветки не изменялись. Merge/deploy/release не выполнялись.
