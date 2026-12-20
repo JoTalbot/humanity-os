@@ -12,8 +12,8 @@ from urllib.parse import quote
 from fastapi import FastAPI, HTTPException, Query, Request, Response
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
-from starlette.routing import Match
 from pydantic import BaseModel, ConfigDict, Field
+from starlette.routing import Match
 
 from humanity_os import __version__
 from humanity_os.agent_runtime import AgentRunLeaseLost, AgentRuntime
