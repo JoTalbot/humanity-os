@@ -83,7 +83,6 @@ def run_case(pinned: bool, trial: int) -> dict[str, object]:
 
 def main() -> None:
     rng = random.Random(SEED)
-    results = []
     for trial in range(1, TRIALS + 1):
         order = [False, True]
         rng.shuffle(order)
@@ -92,7 +91,6 @@ def main() -> None:
         pinned = pair[True]
         assert control["passive"][2] == control["passive"][1], control
         assert pinned["passive"][2] < pinned["passive"][1], pinned
-        results.extend((control, pinned))
         print(
             f"pair={trial} control: WAL={control['wal_bytes_before_release']} "
             f"PASSIVE={control['passive']} median={control['commit_median_ms']:.3f}ms "
