@@ -1,6 +1,6 @@
 # SQLite WAL reader lifetime: checkpoint-retention research
 
-**Status:** executable semantics prototype; no production code changed.  
+**Status:** executable semantics prototypes; no production code changed.  
 **Owner:** Agent 5.  
 **Branch:** `agent-5/research-wal-reader-checkpoint`.
 
@@ -52,6 +52,42 @@ Observed local run:
 - the fixture reported a 197,792-byte WAL and writer commit median/max of 0.632/2.185 ms for 48 individual commits.
 
 This supports a more precise operational conclusion: the oldest active snapshot sets the checkpoint floor; when it exits, checkpoint can advance to the next-oldest reader's boundary, but later writes can still remain uncheckpointed until that reader exits. The latency numbers are incidental single-run measurements without a no-reader control group and must not be interpreted as reader overhead, capacity, or production performance.
+
+## Reader-count matrix
+
+Added a controlled matrix for 0, 1, 2, 4, and 8 simultaneous readers:
+
+```bash
+python benchmarks/prototype_sqlite_wal_reader_count_matrix.py
+```
+
+Method:
+
+- five independent trials per reader count, each on a fresh temporary WAL database;
+- 128 individual writer transactions/commits per trial;
+- auto-checkpoint disabled to isolate explicit checkpoint behavior;
+- all readers establish their snapshot before the writer workload starts;
+- sample PASSIVE checkpoint tuple and WAL file size before readers close;
+- close readers, run TRUNCATE, and verify a fresh read sees all 128 committed rows.
+
+One local run produced these medians across five trials:
+
+| Readers | Writer commit median (ms; median of trial medians) | Writer commit p95 (ms; median across trials) | WAL bytes before reader close | PASSIVE checkpoint median `(busy, log, checkpointed)` |
+|---:|---:|---:|---:|---:|
+| 0 | 0.6129 | 1.2457 | 527,392 | (0, 128, 128) |
+| 1 | 0.6598 | 1.0628 | 527,392 | (0, 128, 0) |
+| 2 | 0.5502 | 1.0138 | 527,392 | (0, 128, 0) |
+| 4 | 0.5140 | 0.8028 | 527,392 | (0, 128, 0) |
+| 8 | 0.5002 | 0.8057 | 527,392 | (0, 128, 0) |
+
+All 25 trials passed snapshot visibility, final row-count, and post-reader TRUNCATE assertions. With no reader, PASSIVE checkpoint copied all 128 frames. With one or more readers, it copied zero frames while preserving the established old snapshot; after reader close, TRUNCATE completed.
+
+Interpretation is deliberately narrow:
+
+- **Reader presence, not reader count, dominated this fixture's checkpoint result.** Every reader shared the same pre-write snapshot, so adding more readers did not increase WAL bytes beyond the fixed writer workload.
+- **No writer-latency penalty is established.** The measured latency distributions overlap and do not increase monotonically with reader count. This serial, single-process microbenchmark has no production contention and is too small to support capacity or throughput claims.
+- **WAL byte size is workload-determined here.** It was the same across all groups because each trial generated the same 128 writes; the important difference is how many frames could be checkpointed before readers closed.
+- A production-like test still needs staggered reader start/end times, real schema/query mix, sustained writers, process-level concurrency, longer duration, and an explicit no-reader control.
 
 ## Implications for the Reasoning Engine read-session design
 
