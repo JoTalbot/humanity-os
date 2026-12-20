@@ -109,3 +109,19 @@ A second pass over the current implementations sharpens the integration boundary
 6. Only then benchmark real-schema query count and latency. Authorization parity and exact output equivalence are hard gates; performance is secondary.
 
 This is an implementation map, not a code change. No store signatures, runtime behavior, access policy, schema, or API limits changed in this research batch.
+
+
+
+## Parallel prototype overlap review (Agent 5, 2026-12-20)
+
+An independently open Agent 5 PR #658 (`agent-5/research-read-session-prototype`) covers the same SQLite WAL snapshot-consistency topic. Its scope is separate and its branch diverges from this branch; this branch does not modify or depend on it.
+
+The two experiments are complementary, not interchangeable:
+
+- PR #658's `benchmark_reasoning_snapshot_consistency.py` demonstrates a before/after state transition: its independent-connection path reads both table counts, commits a writer, then reads both counts again. This clearly demonstrates snapshot changes across operations.
+- This branch's `prototype_reasoning_read_session.py` now models the more specific cross-store hazard: read the claims count, commit one graph update that inserts both a claim and a relation, then read the relations count through another connection. The observed pair is `(1 claim, 1 relation)`, although the only committed states were `(1, 0)` and `(2, 1)`. It then proves that a shared read session sees a coherent pre-write pair and that a fresh session sees the coherent post-write pair.
+- This branch also explicitly verifies `PRAGMA query_only = ON` blocks writes through the reader connection.
+
+The refined experiment was executed locally with Python's sqlite3 module and passed all assertions (mixed cross-store pair, stable shared snapshot, fresh snapshot visibility, and query-only write rejection). This remains a temporary two-table semantics test, not a real-schema integration test or production fix.
+
+**Coordination recommendation:** keep PR #651 and PR #658 separate until their owners/reviewer agree whether to consolidate. If consolidated, retain both complementary assertions or combine them into one test with explicit labels; do not silently discard either test's distinct guarantee. No commits were made to PR #658's branch.
