@@ -111,3 +111,26 @@ Before shipping a shared read-session implementation, add tests against the actu
 - preserve workspace/principal visibility and all existing traversal/evidence semantics.
 
 Do not weaken authorization, raise request/graph limits, or claim production snapshot consistency based on these experiments. The prototypes complement the cross-store snapshot work in PR #651 and the independent transition experiment in PR #658; they do not modify either branch.
+
+## Oldest-snapshot age under short-reader churn
+
+Added a third lifecycle dimension: how long the oldest active snapshot remains open while newer, short-lived readers repeatedly come and go.
+
+Run:
+
+```bash
+python benchmarks/prototype_sqlite_wal_snapshot_age.py
+```
+
+Method:
+
+- three fresh WAL databases with the oldest reader held for 8, 32, or 96 writer commits;
+- while it remains open, short read-only transactions are opened every eight commits, verify their own stable snapshot across a concurrent writer commit, then close;
+- sample PASSIVE checkpoint tuple and WAL bytes while the oldest reader is still active;
+- close the oldest reader, sample PASSIVE checkpoint again, then perform 32 further writes with periodic checkpoints and a final TRUNCATE;
+- assert the oldest reader continues to see its initial empty snapshot, no frames are checkpointed while it pins that snapshot, the checkpoint catches up after release, and all final rows remain visible.
+
+The experiment distinguishes **reader count from oldest-snapshot age**: transient newer readers do not release the checkpoint floor imposed by the original reader. The expected checkpointed-frame count remains zero while that oldest snapshot is active, then catches up to the accumulated write frames after it closes. Exact WAL byte sizes and frame tuples are runtime-dependent; the fixture measures age in writer commits, not wall-clock time or production storage growth.
+
+This remains a semantics/lifecycle experiment. It does not establish a safe maximum read-session duration. Production acceptance still requires real-schema concurrency tests with wall-clock session-age histograms, sustained writes, process-level contention, WAL bytes, checkpoint lag, and time-to-recovery after the oldest reader exits.
+
