@@ -217,3 +217,11 @@
 
 - Удалён shebang из нового benchmark-файла (GitHub Contents API не задаёт executable bit); длинные строки limitations разбиты для Ruff. Поведение эксперимента не менялось.
 - Новый exact-head CI должен проверять именно финальный commit после этой коррекции и последующей записи доски.
+
+
+## Итог раунда — 2026-12-20, агент №5 (exact-head CI triage)
+
+- Проверен exact-head GitHub Actions CI run #3268 / run ID `50657398661` для HEAD `3ca038074f9cc3c64297310b431a49107d3426b4`: **FAILURE** на шаге `Lint` (`ruff check .`). Install прошёл; JavaScript syntax, pytest, dependency audit, wheel/sdist build, distribution verification, clean-wheel smoke-test и WCAG audit были пропущены из-за fail-fast.
+- GitHub Actions metadata показывает одну lint annotation, но доступный connector не вернул её содержимое; конкретное Ruff finding не установлен. Не приписываю сбой новому WAL prototype без доказательства и не маскирую его изменением lint-конфигурации.
+- Следующий шаг: получить annotation/log для шага Lint, локализовать конкретный файл/правило, исправить только относящуюся к исследовательской ветке проблему; если finding находится вне Agent 5 scope — передать владельцу соответствующей зоны.
+- PR #661 остаётся draft/open. main, runtime, schema, authorization, API limits и чужие ветки не изменялись; merge/deploy/release не выполнялись.
