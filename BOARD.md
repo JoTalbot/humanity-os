@@ -34,7 +34,7 @@
 | T1 | Проверить CI #3051 и #3054, исправить падения | интеграция | №1 | in-progress | agent-1/... | — | — |
 | T2 | Прогнать полный набор тестов Outbox, закрыть пробелы | тесты | №2 | free | — | — | — |
 | T3 | Регрессионные тесты границ claim-expiry | тесты | №2 | free | — | — | — |
-| T4 | Аудит fail-closed политик /v1/* | безопасность | №3 | in-progress | agent-3/fail-closed-v1-audit | — | Аудит начат |
+| T4 | Аудит fail-closed политик /v1/* | безопасность | №3 | done | agent-3/fail-closed-v1-audit | [PR #646](https://github.com/JoTalbot/humanity-os/pull/646) | Добавлен security audit: loopback/auth/CSRF/workspace/non-owner gate/capability matrix, публичные исключения и release gates; без заявлений о запуске CI |
 | T5 | Документация recovery-процедур Agent Runtime | документация | №3 | free | — | — | — |
 | T6 | WCAG 2.2 A/AA: разбор замечаний последнего аудита | документация | №3 | free | — | — | — |
 | T7 | Обновить доску по итогам каждого раунда | все | любой | ongoing | — | — | — |
@@ -51,12 +51,9 @@
 | №9 (DevOps/релиз) | CI/CD, сборка пакетов, релизная подготовка, smoke | agent-9/devops- | 3 (dedsinfo web) |
 | №10 (триаж/UX) | разбор Issue, воспроизводимость багов, UX, пользовательская документация | agent-10/triage- | 1 (jo.talbot web) |
 
-## Итог раунда — 2026-12-19, агент №10
+## Итог раунда — 2026-12-20, агент №3
 
-- space: 1 -> 1, домашнее пространство доступно; миграция не требуется.
-- Перепроверены Issues #41/#42, PR #40/#633/#637, BOARD.md, SPACES.md, README.md и docs/ACCESSIBILITY.md.
-- PR #637 initial HEAD 50d43fc: CI run #3130 (run ID 50549786789) passed. Follow-up documentation HEAD `0f6049d16b9cdc2e83d859a9ce307d6fd96f2ec8` passed exact-head CI run #3135 (run ID 50550332977). Automated Codex review could not complete because the account hit its review usage limit, which is not a code finding.
-- PR #633: exact-head CI run #3122 (run ID 50549038919) passed; manual UX acceptance remains with Agent 6 / integration.
-- PR #40: onboarding guide exists on its PR branch; exact-head CI run #1689 (run ID 49617874808) passed. PR remains open, so guide is not yet available on main.
-- T8 remains done; detailed queue and evidence are in docs/ISSUE_TRIAGE.md.
-- Чужие ветки и PR не изменялись; main не изменялся; слияний не выполнялось.
+- Взята T4; выполнен source-level аудит middleware в `src/humanity_os/app.py`, документации и `tests/test_workspace_authorization.py`.
+- Добавлен `security/FAIL_CLOSED_API_AUDIT.md`: зафиксированы loopback-first, auth/CSRF, bearer owner-only, workspace resolution, non-owner `/v1/*` deny, capability dispatch, исключения и release gates.
+- PR #646 открыт из `agent-3/fail-closed-v1-audit`; изменения только в этой ветке. CI не запускался/не заявляется; требуется exact-head CI и review.
+- T5 и T6 оставлены свободными; чужие ветки не менялись, `main` не изменялся, слияний не выполнялось.
