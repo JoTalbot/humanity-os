@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """Measure WAL checkpoint retention with staggered overlapping readers.
 
 This is a deterministic SQLite lifecycle experiment, not a production load test.
