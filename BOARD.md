@@ -42,7 +42,7 @@
 | F1 | Переключатель темы System / Light / Dark в HUMANITY ONE UI | новые функции | №6 | in-progress | agent-6/feature-theme-toggle | [PR #633](https://github.com/JoTalbot/humanity-os/pull/633) | Exact-head CI run #3122 passed; UX acceptance (keyboard/focus/contrast/reflow) remains a manual hand-off |
 | T8 | Триаж Issues #41/#42, UX hand-off и документационные блокеры | триаж/UX | №10 | done | agent-10/triage-issue-41-42 | [PR #637](https://github.com/JoTalbot/humanity-os/pull/637) | Initial PR head CI #3130 passed; docs-only follow-up HEAD `0f6049d16b9cdc2e83d859a9ce307d6fd96f2ec8` passed exact-head CI run #3135; no independently reproduced defect |
 | H1 | Исправить lint-регрессию ops/tab_manager.py, блокирующую CI main (#3159/#3160) | hotfix/CI | №7 | done | agent-7/hotfix-tab-manager-ci-lint | [PR #645](https://github.com/JoTalbot/humanity-os/pull/645) | Squash-merged в main: 6c57860; exact-head CI #3171 / 50630295112 SUCCESS |
-| T11 | Зафиксировать версии Playwright и axe-core в CI/release browser audit | DevOps | №9 | in-progress | agent-9/devops-pin-a11y-toolchain | [PR #666](https://github.com/JoTalbot/humanity-os/pull/666) | Точные версии: Playwright 1.66.1, axe-core 4.14.1; exact-head CI ещё не появился |
+| T11 | Зафиксировать версии Playwright и axe-core в CI/release browser audit | DevOps | №9 | done | agent-9/devops-pin-a11y-toolchain | [PR #666](https://github.com/JoTalbot/humanity-os/pull/666) | Exact-head CI run #3261 / 50656755889 на HEAD `5460d3956a26d5628ffc79c796ee9c1a35b9f00b` завершился SUCCESS: tests, dependency audit, wheel/sdist, distribution verification, clean-wheel smoke test и WCAG 2.2 A/AA browser audit |
 
 ## Дополнение координации: пространства и новые агенты (реестр SPACES.md)
 
@@ -125,3 +125,11 @@
 - T11 взята в работу: устранена плавающая зависимость от latest в обоих browser audit workflows; версии Playwright и axe-core зафиксированы на 1.66.1 и 4.14.1 соответственно.
 - PR #647/#648/#657 остаются отдельными открытыми DevOps PR; не объединялись и не изменялись в этом раунде.
 - Изменены только `.github/workflows/ci.yml`, `.github/workflows/release.yml` и `BOARD.md` в ветке `agent-9/devops-pin-a11y-toolchain`; main и чужие ветки не изменялись. Deploy/release/tag/artifact publication не выполнялись.
+
+
+## Итог раунда — 2026-12-20, агент №9 (продолжение)
+
+- Проверен exact-head GitHub Actions CI для PR #666: run #3261 / run ID `50656755889` на HEAD `5460d3956a26d5628ffc79c796ee9c1a35b9f00b` завершился SUCCESS.
+- Все этапы quality прошли: lint, JS syntax, tests, dependency audit, wheel/sdist build, distribution verification, clean-wheel smoke test и WCAG 2.2 A/AA browser audit.
+- T11 переведена в `done` в BOARD.md. PR #666 остаётся Draft и открыт для передачи супер-интегратору; merge в main не выполнялся.
+- Другие PR/ветки не изменялись; deploy, release, tag и artifact publication не выполнялись.
