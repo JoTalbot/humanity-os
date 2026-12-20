@@ -45,3 +45,28 @@ A production batch API must preserve all of the following:
 ## Interpretation and non-goals
 
 The timing harness can show whether reducing connection/query count is promising on a synthetic workload; it cannot justify changing authorization, traversal limits, or API defaults. No production optimization, authorization change, inference behavior, or limit increase is proposed.
+
+
+## Synthetic benchmark results — 2026-12-20
+
+The existing harness was executed locally with Python 3.13.5 and SQLite 3.46.1 on Linux x86_64. Each case used a fresh temporary database, nine repetitions per implementation, and the median elapsed time. The harness checked equality of the distinct relation-ID unions before accepting each timing.
+
+| Frontier nodes | Relations/node | Per-node cap | Per-node median | Batched median | Queries (per-node → batch) | Unique relation IDs | Speedup |
+|---:|---:|---:|---:|---:|---:|---:|---:|
+| 10 | 20 | 100 | 1.632 ms | 0.958 ms | 10 → 1 | 200 | 1.70× |
+| 50 | 20 | 100 | 21.791 ms | 5.775 ms | 50 → 1 | 1,000 | 3.77× |
+| 50 | 20 | 10 | 22.322 ms | 5.068 ms | 50 → 1 | 400 | 4.40× |
+| 50 | 100 | 100 | 83.213 ms | 24.732 ms | 50 → 1 | 3,150 | 3.36× |
+| 50 | 250 | 100 | 221.940 ms | 59.431 ms | 50 → 1 | 4,043 | 3.73× |
+
+### Interpretation
+
+- In this synthetic fixture the batch shape reduced SQL executions from one per frontier node to one query for these frontier sizes, and the median was lower in all five cases.
+- Dense cases still cost materially more: the window function must rank incident rows for every requested node. Reducing dispatch count does not eliminate edge-processing cost.
+- The per-node cap is applied before relation-ID union/deduplication. The reported unique-ID count can therefore be lower than frontier nodes × cap when edges are shared.
+- These are single-process microbenchmark observations from one runtime environment, not confidence intervals, API latency, production throughput, or a guaranteed speedup. Filesystem cache, SQLite build, schema/indexes, and graph shape affect results.
+- The fixture does not model production claim joins, authorship/visibility predicates, workspace isolation, or concurrent writes. It cannot establish authorization parity or snapshot consistency.
+
+### Next acceptance gate
+
+Before any production switch, implement a private batch method against the real claim_relations / claims / knowledge / resource_authorship schema and add differential tests against list_relations. Cover both endpoints' visibility, workspace mismatch, directed versus symmetric relation traversal, shared-edge deduplication, timestamp ties, cap-1/cap/cap+1, chunk boundaries, and one read transaction across all chunks. Keep the existing per-node implementation as the reference until those tests pass. No production behavior or limits are changed by this research batch.
