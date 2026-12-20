@@ -369,18 +369,38 @@ def create_app(
             )
 
         if request.url.path.startswith("/v1/") and workspace_context is not None:
-            # Middleware runs before endpoint dispatch. Do not let a generic
-            # method capability turn a completely unknown URL into an
-            # authorized API operation; require a full router path+method match.
-            matched_route = next(
-                (
-                    route
-                    for route in app.router.routes
-                    if route.matches(request.scope)[0] == Match.FULL
-                ),
-                None,
-            )
+            # Resolve the path before capability lookup. A known path with an
+            # unsupported method is a 405 (never endpoint dispatch); an
+            # unknown path remains denied as an unregistered API operation.
+            matched_route = None
+            partial_routes = []
+            for route in app.router.routes:
+                match, _ = route.matches(request.scope)
+                if match == Match.FULL:
+                    matched_route = route
+                    break
+                if match == Match.PARTIAL:
+                    partial_routes.append(route)
+
             if matched_route is None:
+                if partial_routes:
+                    allowed_methods = sorted(
+                        {
+                            method
+                            for route in partial_routes
+                            for method in (route.methods or ())
+                        }
+                    )
+                    headers = (
+                        {"Allow": ", ".join(allowed_methods)}
+                        if allowed_methods
+                        else None
+                    )
+                    return JSONResponse(
+                        status_code=405,
+                        content={"detail": "HTTP method is not allowed for the versioned API"},
+                        headers=headers,
+                    )
                 return JSONResponse(
                     status_code=403, content={"detail": "Unknown API route"}
                 )
