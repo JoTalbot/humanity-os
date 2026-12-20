@@ -194,3 +194,19 @@ Exact-head CI run #3235 failed at Ruff BLE001 because the multi-process prototyp
 ### Multi-process harness failure handling
 
 The randomized paired prototype now collects worker results with a monotonic deadline and short polling intervals. It detects workers that exit before publishing, rejects duplicate worker results, and reports partial-result counts. Cleanup releases workers, waits for a bounded grace period, then terminates/kills stragglers; queue feeder threads are closed on handled collection failures and normal completion. This is harness reliability work only; workload, commit count, checkpoint sampling, and reported measurements are unchanged. The next exact-head CI run validates lint and repository tests; the prototype itself remains a manually executable benchmark rather than part of pytest.
+
+
+## Default auto-checkpoint threshold experiment
+
+Added `benchmarks/prototype_sqlite_wal_autocheckpoint.py` to test the lifecycle result under SQLite's default `wal_autocheckpoint=1000` page threshold rather than disabling auto-checkpointing.
+
+Method:
+- three randomized paired trials, control/pinned order shuffled with fixed seed `20261220`;
+- 1,200 single-row commits per case, fresh temporary WAL database each time;
+- a read-only transaction establishes an empty snapshot before writes in the pinned case;
+- writer connection remains open while recording WAL bytes and `PRAGMA wal_checkpoint(PASSIVE)`;
+- release the reader, require `TRUNCATE` to return `(0, 0, 0)`, and verify all 1,200 rows.
+
+Executed locally with Python sqlite3; all six cases passed. In every control, PASSIVE checkpoint completed all reported frames: `(0, 217, 217)`. In every pinned case, the reader retained its zero-row snapshot and PASSIVE checkpoint left most frames outstanding: `(0, 1217, 2)`. WAL size before explicit PASSIVE was 4,120,032 bytes in controls and 5,014,072 bytes in pinned cases in this run. Every post-release TRUNCATE succeeded and all final row counts were 1,200.
+
+Interpretation: the retention effect persists with SQLite's default auto-checkpoint threshold; automatic checkpoint attempts do not make a pinned old snapshot disappear. The exact frame counts/WAL bytes depend on page layout and runtime. Three local pairs are a small semantics/lifecycle check, not production storage-growth, writer-latency, or capacity evidence. Commit medians/p95 overlap and are not used to claim a performance effect. This fixture does not recommend changing the application's WAL settings.
