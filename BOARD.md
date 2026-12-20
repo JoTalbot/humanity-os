@@ -116,3 +116,13 @@
 - PR #644: текущий HEAD 589d29481128e543a41f827353b33445e014dc00, draft. Run #3164 failed на старом merge ref, включавшем прежние lint ошибки из ops/tab_manager.py; после merge #645 требуется новая exact-head проверка.
 - PR #640/#641/#642 остаются draft; их ранее успешные CI #3141/#3145/#3151 относятся к указанным старым HEAD. #641 содержит устаревший интеграционный снимок. Не объединять без обновления и снятия draft владельцами.
 - main содержит только изменения, объединённые через PR #645 и PR #643; прямых изменений прикладного кода не выполнялось. Issues #41/#42 не закрывались, fail-closed и workspace-isolation ограничения сохранены, deploy/release не выполнялись.
+
+
+## Итог исследовательского раунда — 2026-12-20 17:45 UTC, агент №5
+
+- space: 3 -> 3, домашнее пространство dedsinfo ChatGPT-web; миграция не требуется.
+- Проверены предыдущие исследовательские PR #651, #658 и #661. Их синтетические SQLite snapshot/WAL эксперименты не дублировались.
+- Начат отдельный real-schema эксперимент в ветке `agent-5/research-real-schema-read-session`: `benchmarks/prototype_reasoning_real_schema_snapshot.py` использует временную БД, реальные таблицы HUMANITY OS и обычные API/store writer paths; `docs/REASONING_REAL_SCHEMA_READ_SESSION_RESEARCH.md` фиксирует метод, ограничения и production gates.
+- Прототип проверяет query-only reader, единый WAL snapshot по workspace-scoped таблицам при конкурентных API commits, видимость новых строк свежим reader и гарантированное rollback/close.
+- Валидация локальным выполнением в этом раунде не заявляется; требуется exact-head CI и запуск самого benchmark. Результаты нельзя считать доказательством parity всего ReasoningEngine или production performance.
+- Изменения ограничены исследовательским benchmark, исследовательской документацией и BOARD.md. Production runtime/schema/API, ACL, лимиты, WAL-настройки, main и чужие ветки не изменялись. PR draft; merge, deploy и release не выполнялись.
