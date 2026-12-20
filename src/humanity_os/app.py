@@ -13,6 +13,7 @@ from fastapi import FastAPI, HTTPException, Query, Request, Response
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, Field
+from starlette.routing import Match
 
 from humanity_os import __version__
 from humanity_os.agent_runtime import AgentRunLeaseLost, AgentRuntime
@@ -335,6 +336,25 @@ def create_app(
                 capability = "resources:create"
         else:
             capability = None
+
+        if request.url.path.startswith("/v1/") and request.method.upper() not in {
+            "GET", "HEAD", "OPTIONS", "POST", "PUT", "PATCH", "DELETE"
+        }:
+            allowed_methods = sorted(
+                {
+                    method
+                    for route in app.router.routes
+                    if route.matches(request.scope)[0] is Match.PARTIAL
+                    for method in (route.methods or ())
+                }
+            )
+            if not allowed_methods:
+                return JSONResponse(status_code=404, content={"detail": "Not found"})
+            return JSONResponse(
+                status_code=405,
+                content={"detail": "HTTP method is not allowed for the versioned API"},
+                headers={"Allow": ", ".join(allowed_methods)},
+            )
 
         if capability is not None and principal_id is not None and workspace_context is not None:
             try:

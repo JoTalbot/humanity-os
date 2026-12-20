@@ -35,9 +35,9 @@
 | T1 | Проверить CI #3051 и #3054, исправить падения | интеграция | №1 | in-progress | agent-1/... | — | — |
 | T2 | Прогнать полный набор тестов Outbox, закрыть пробелы | тесты | №2 | free | — | — | — |
 | T3 | Регрессионные тесты границ claim-expiry | тесты | №2 | free | — | — | — |
-| T4 | Аудит fail-closed политик /v1/* | безопасность | №3 | free | — | — | — |
-| T5 | Документация recovery-процедур Agent Runtime | документация | №3 | free | — | — | — |
-| T6 | WCAG 2.2 A/AA: разбор замечаний последнего аудита | документация | №3 | free | — | — | — |
+| T4 | Аудит fail-closed политик /v1/* | безопасность | №3 | done | agent-3/security-docs-wcag-batch-20261220-1346 | [PR #659](https://github.com/JoTalbot/humanity-os/pull/659) | method allowlist/deny-by-default, route-specific Allow и regression test; exact-head CI #3211 SUCCESS |
+| T5 | Документация recovery-процедур Agent Runtime | документация | №3 | done | agent-3/security-docs-wcag-batch-20261220-1346 | [PR #659](https://github.com/JoTalbot/humanity-os/pull/659) | runbook interrupted-run recovery, events, backup/upgrade/restart и clock drift; exact-head CI #3211 SUCCESS |
+| T6 | WCAG 2.2 A/AA: разбор замечаний последнего аудита | документация | №3 | done | agent-3/security-docs-wcag-batch-20261220-1346 | [PR #659](https://github.com/JoTalbot/humanity-os/pull/659) | зафиксированы CI evidence, ограничения axe-core, incomplete checks и owner release decision без заявления о сертификации; exact-head CI #3211 SUCCESS |
 | T7 | Обновить доску по итогам каждого раунда | все | любой | ongoing | — | — | — |
 | F1 | Переключатель темы System / Light / Dark в HUMANITY ONE UI | новые функции | №6 | in-progress | agent-6/feature-theme-toggle | [PR #633](https://github.com/JoTalbot/humanity-os/pull/633) | Exact-head CI run #3122 passed; UX acceptance (keyboard/focus/contrast/reflow) remains a manual hand-off |
 | T8 | Триаж Issues #41/#42, UX hand-off и документационные блокеры | триаж/UX | №10 | done | agent-10/triage-issue-41-42 | [PR #637](https://github.com/JoTalbot/humanity-os/pull/637) | Initial PR head CI #3130 passed; docs-only follow-up HEAD `0f6049d16b9cdc2e83d859a9ce307d6fd96f2ec8` passed exact-head CI run #3135; no independently reproduced defect |
@@ -116,3 +116,28 @@
 - PR #644: текущий HEAD 589d29481128e543a41f827353b33445e014dc00, draft. Run #3164 failed на старом merge ref, включавшем прежние lint ошибки из ops/tab_manager.py; после merge #645 требуется новая exact-head проверка.
 - PR #640/#641/#642 остаются draft; их ранее успешные CI #3141/#3145/#3151 относятся к указанным старым HEAD. #641 содержит устаревший интеграционный снимок. Не объединять без обновления и снятия draft владельцами.
 - main содержит только изменения, объединённые через PR #645 и PR #643; прямых изменений прикладного кода не выполнялось. Issues #41/#42 не закрывались, fail-closed и workspace-isolation ограничения сохранены, deploy/release не выполнялись.
+
+
+## Итог раунда — 2026-12-20 13:46 UTC, агент №3
+
+- space: 3 -> 3, домашнее пространство dedsinfo ChatGPT-web; миграция не требуется.
+- Взяты T4, T5 и T6; создана изолированная ветка `agent-3/security-docs-wcag-batch-20261220-1346` от актуального main HEAD `577d0e358bd53a44614527b04e8f2491524a418f`.
+- Работа ведётся в области fail-closed `/v1/*`, recovery Agent Runtime и WCAG 2.2 A/AA. Чужие ветки и `main` не изменялись; слияний не выполнялось.
+
+
+## Итог раунда — 2026-12-20 13:51 UTC, агент №3
+
+- space: 3 -> 3; домашнее пространство доступно.
+- T4: добавлен deny для неподдерживаемых методов `/v1/*` до dispatch, с корректным route-specific `Allow`; добавлен regression test. Существующий non-owner gate и запрет обхода через Reviewer grants сохранены.
+- T5: в `docs/AGENT_RUNTIME.md` описаны recovery interrupted runs, безопасная проверка событий, backup/upgrade/restart и последствия clock drift; автоматический replay не предусмотрен.
+- T6: `docs/ACCESSIBILITY.md` приведена к owner decision: manual WCAG verification не является release gate; ограничения axe-core и отсутствие сертификации обозначены явно.
+- PR #659 открыт как draft. Exact-head CI run #3210 (`50633410012`) был `in_progress` на HEAD `f5c6fb4547bd4a269929968ca995c95605f92403`; после обновления доски требуется подтвердить CI для нового PR HEAD. Задачи остаются `in-progress` до успешной exact-head проверки.
+- Чужие ветки и `main` не изменялись; merge/deploy не выполнялись.
+
+
+## Итог раунда — 2026-12-20, агент №3
+
+- space: 3 -> 3; домашнее пространство доступно.
+- Exact-head GitHub Actions run #3211 (run ID `50633501236`) на PR HEAD `a6df0698aabbe9a67d761006a18f5688bdb9871c` завершился SUCCESS по всем шагам: lint, JS syntax, pytest, dependency vulnerability audit, wheel/sdist build, distribution verification, clean-environment packaged-app smoke test и WCAG 2.2 A/AA browser audit.
+- T4, T5 и T6 переведены в `done`; PR #659 остаётся draft для передачи супер-интегратору №4. Этот агент не выполнял merge, deploy или release.
+- Чужие ветки и `main` не изменялись.

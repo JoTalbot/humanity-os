@@ -48,3 +48,32 @@ This is not yet an autonomous AI agent platform. It does not generate plans, cal
 ## Operational hardening note
 
 Event listing is bounded to 100 records per request, and run completion is accepted only once while the run is in the `running` state. Worker IDs and lease expiry are operational metadata and are excluded from portable workspace schema 1.5.0. Runs and events are filtered by the resolved workspace on HTTP reads; additional human principals remain behind the application's fail-closed non-owner gate. Multi-worker support is limited to same-host processes sharing one local SQLite database on a filesystem with reliable locking. Multi-host deployments, network filesystems, and mixed-version rolling upgrades are unsupported. Stop all application processes before upgrading to the lease-aware version. Independent security review is not a project release gate. The worker token rotates if a preloaded app is forked after store construction. Leases use the shared host's UTC wall clock without skew compensation: forward clock steps may expire leases early and backward steps may delay recovery. Keep time synchronization healthy; after a detected clock step, stop all workers and inspect active runs before restarting.
+
+
+## Recovery and operator runbook
+
+Agent Runtime recovery is lease-based. A run is active only while its status is `running`, its worker ID matches the current process, and its UTC lease expiry is later than the operation time. The default lease is 60 seconds; the active invocation renews it every 20 seconds. Do not manually edit lease columns, change worker IDs, or mark a run completed by updating SQLite directly.
+
+### Inspect an interrupted invocation
+
+1. Use the authenticated owner session against the loopback API. Request `GET /v1/agents/runs`; the bounded history read first recovers expired or legacy lease-less runs.
+2. Identify rows with `status=failed` and `error_code=interrupted`. This means the lease was absent or expired; it does not prove whether the external caller received a response.
+3. Request `GET /v1/agents/events?run_id=<run-id>` and review the append-only start/failure events. Event history is bounded to 100 rows.
+4. Reconcile the intended action before retrying. In particular, check the pending memory-proposal queue before repeating `memory.propose`; do not infer that a timeout means no side effect occurred.
+5. Retry only as a new explicit owner invocation after confirming the intended state. Durable memory still requires a separate owner approval.
+
+The runtime commits `memory.propose`, its proposal audit event, run completion, and terminal event in one `BEGIN IMMEDIATE` transaction after verifying the live lease. A stale worker cannot commit that proposal after lease loss. Other future write-capable tools must preserve the same fencing/transaction contract or add an explicit idempotency and compensation design before they are enabled.
+
+### Upgrade, restart, and clock anomalies
+
+- Before upgrading to a lease-aware version, stop **all** HUMANITY OS application processes. Mixed old/new processes sharing the same database are unsupported.
+- Create and verify a non-overwriting SQLite backup using the commands in [Local development — SQLite backup](LOCAL_DEVELOPMENT.md#sqlite-backup). Keep the backup encrypted and access-restricted.
+- Upgrade while no worker is running, then start one application process first. Lease/schema initialization is serialized with SQLite `BEGIN IMMEDIATE`; legacy running rows without lease metadata are recovered as interrupted.
+- Inspect run history and events after startup before restarting any queued operator work. Recovery is automatic during runtime initialization and history listing; do not delete or rewrite audit rows.
+- If SQLite locking errors or an unexpected worker-loss pattern occurs, stop every process, preserve the database and logs, verify a backup, and investigate before restarting. Do not switch to a network filesystem or multi-host deployment as a workaround.
+- Leases use the host's UTC wall clock without skew compensation. A forward clock step can expire a live lease early; a backward step can delay recovery. If a clock step is detected, stop all workers, preserve a verified backup, restore reliable time synchronization, and inspect run/event history after a controlled single-process restart.
+- If database restore is necessary, use the offline CLI restore procedure in [Local development — SQLite backup](LOCAL_DEVELOPMENT.md#sqlite-backup); stop the service first and retain the pre-restore safety backup. Never restore by copying over a live SQLite database.
+
+### Scope and non-guarantees
+
+Recovery is supported only for same-host processes sharing one local SQLite database on a filesystem with reliable SQLite locking. It is not distributed consensus and provides no multi-host, network-filesystem, or clock-skew guarantee. A recovered run is marked failed/interrupted; the runtime does not automatically replay it.
