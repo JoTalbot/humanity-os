@@ -143,17 +143,15 @@ def run_case(root: Path, pair: int, pinned: bool) -> dict[str, Any]:
             started_processes.append(process)
         started = time.perf_counter()
         start_event.set()
-        try:
-            worker_results = collect_worker_results(started_processes, result_queue)
-        except (RuntimeError, TimeoutError):
-            stop_workers(started_processes, release_event)
-            raise
+        worker_results = collect_worker_results(started_processes, result_queue)
         elapsed = time.perf_counter() - started
         errors = [item["error"] for item in worker_results if item["error"]]
         if errors:
             raise RuntimeError(f"writer worker errors: {errors}")
-    except BaseException:
+    except (OSError, RuntimeError, TimeoutError):
         stop_workers(started_processes, release_event)
+        result_queue.close()
+        result_queue.join_thread()
         raise
 
     latencies = [value for item in worker_results for value in item["latencies_ms"]]
