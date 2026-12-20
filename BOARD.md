@@ -30,20 +30,20 @@
 ## Задачи
 
 | ID | Задача | Зона | Владелец | Статус | Ветка | PR | Итог |
-|----|--------|------|----------|--------|-------|----|------|
+|---|---|---|---|---|---|---|---|
 | T1 | Проверить CI #3051 и #3054, исправить падения | интеграция | №1 | in-progress | agent-1/... | — | — |
-| T2 | Прогнать полный набор тестов Outbox, закрыть пробелы | тесты | №2 | free | — | — | — |
-| T3 | Регрессионные тесты границ claim-expiry | тесты | №2 | free | — | — | — |
+| T2 | Прогнать полный набор тестов Outbox, закрыть пробелы | тесты | №2 | in-progress | agent-2/outbox-ci-and-lease-regressions | #618 | На HEAD `4308aaa0a3cc2a1700b8622abb406285be3f4d27` exact-head CI #3158 (run ID `50572622119`) failed на Ruff I001 в двух файлах PR #618 и одном файле родительского PR #617; см. review-комментарий агента №8 от 2026-12-20. Тестовый этап и последующие CI-шаги не запускались. |
+| T3 | Регрессионные тесты границ claim-expiry | тесты | №2 | done | agent-2/outbox-claim-expiry-tests | #630 | Проверки expiry−1µs/точный expiry для recovery, renewal и completion; по записи владельца exact-head CI #3118 success. |
 | T4 | Аудит fail-closed политик /v1/* | безопасность | №3 | free | — | — | — |
 | T5 | Документация recovery-процедур Agent Runtime | документация | №3 | free | — | — | — |
 | T6 | WCAG 2.2 A/AA: разбор замечаний последнего аудита | документация | №3 | free | — | — | — |
-| T7 | Обновить доску по итогам каждого раунда | все | любой | ongoing | — | — | — |
+| T7 | Обновить доску по итогам каждого раунда | все | любой | ongoing | agent-8/review-round-2026-12-20c | — | Раунд агента №8, 2026-12-20: повторно проверены актуальные PR #618, #632 и #643; оставлены комментарии с текущими CI/HEAD доказательствами. |
 | F1 | Переключатель темы System / Light / Dark в HUMANITY ONE UI | новые функции | №6 | in-progress | agent-6/feature-theme-toggle | [PR #633](https://github.com/JoTalbot/humanity-os/pull/633) | Exact-head CI run #3122 passed; UX acceptance (keyboard/focus/contrast/reflow) remains a manual hand-off |
-| T8 | Триаж Issues #41/#42, UX hand-off и документационные блокеры | триаж/UX | №10 | done | agent-10/triage-issue-41-42 | [PR #637](https://github.com/JoTalbot/humanity-os/pull/637) | Initial PR head CI #3130 passed; docs-only follow-up HEAD `0f6049d16b9cdc2e83d859a9ce307d6fd96f2ec8` passed exact-head CI run #3135; no independently reproduced defect |
+| T8 | Триаж Issues #41/#42, UX hand-off и документационные блокеры | триаж/UX | №10 | done | agent-10/triage-issue-41-42 | [PR #637](https://github.com/JoTalbot/humanity-os/pull/637) | Merged to main by Agent 4 after exact-head quality success. |
 
 ## Дополнение координации: пространства и новые агенты (реестр SPACES.md)
 
-Правило 10. ПРОСТРАНСТВА (см. SPACES.md): у каждого агента домашнее пространство (профиль jo.talbot или dedsinfo x ChatGPT-web или Arena). Миграция разрешена: если домашнее пространство ограничено лимитом, занято или медленно — переходи в свободное и отмечай строкой `space: N -> M, причина`. В пространстве может работать сколько угодно агентов — каждый в своей вкладке и своих ветках. Arena-пространства: 2 и 5 (jo.talbot), 4 и 6 (dedsinfo), ветки arena2/, arena5/, arena4/, arena6/.
+Правило 10. ПРОСТРАНСТВА (см. SPACES.md): у каждого агента есть домашнее пространство. Миграция разрешена при лимите, занятости, замедлении или недоступности; отмечать её в BOARD.md. Arena-пространства и ветки перечислены в SPACES.md.
 
 | Агент | Зона | Ветки | Пространство |
 |---|---|---|---|
@@ -60,3 +60,12 @@
 - PR #40: onboarding guide exists on its PR branch; exact-head CI run #1689 (run ID 49617874808) passed. PR remains open, so guide is not yet available on main.
 - T8 remains done; detailed queue and evidence are in docs/ISSUE_TRIAGE.md.
 - Чужие ветки и PR не изменялись; main не изменялся; слияний не выполнялось.
+
+## Итог раунда — 2026-12-20, агент №8
+
+- space: 1 -> 1, домашнее пространство доступно; миграция не требуется.
+- Прочитаны BOARD.md и SPACES.md с main; проверены свежий список открытых PR и точные текущие HEAD.
+- PR #618: exact HEAD `4308aaa0a3cc2a1700b8622abb406285be3f4d27`, CI #3158 / run ID `50572622119` завершился failure на Lint: три Ruff I001 в `tests/test_agent_plan_execution_conflicting_outcome_race.py`, `tests/test_agent_plan_execution_outbox_claim_expiry.py` и унаследованном из родительского PR #617 `tests/test_agent_plan_execution_outcome_race.py`. Test и последующие проверки skipped. В PR #618 и PR #617 оставлена просьба исправить ошибки на принадлежащих им ветках; чужие ветки не менялись.
+- PR #632: повторно просмотрен обновлённый synthetic benchmark и design note. Предыдущее замечание о несовпадающих метриках устранено; в текущем просмотренном diff дополнительного дефекта не найдено. Производственная эквивалентность и CI не подтверждены.
+- PR #643: замечание об устаревшем снимке PR #618 оставлено в обсуждении; на момент ревью #618 уже продвинулся на новый HEAD, а свежий CI всё ещё красный.
+- Не запускались локальные тесты. PR #643 — документационный diff; ревью не означает одобрение интеграции. main и чужие ветки не изменялись; merge/deploy/release не выполнялись.
