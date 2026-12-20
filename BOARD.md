@@ -36,7 +36,7 @@
 | T3 | Регрессионные тесты границ claim-expiry | тесты | №2 | free | — | — | — |
 | T4 | Аудит fail-closed политик /v1/* | безопасность | №3 | done | agent-3/fail-closed-v1-audit | [PR #646](https://github.com/JoTalbot/humanity-os/pull/646) | Добавлен security audit: loopback/auth/CSRF/workspace/non-owner gate/capability matrix, публичные исключения и release gates; без заявлений о запуске CI |
 | T5 | Документация recovery-процедур Agent Runtime | документация | №3 | done | agent-3/fail-closed-v1-audit | [PR #646](https://github.com/JoTalbot/humanity-os/pull/646) | Добавлен recovery runbook: диагностика, lease recovery, безопасный retry, backup/restore и upgrade discipline |
-| T6 | WCAG 2.2 A/AA: разбор замечаний последнего аудита | документация | №3 | in-progress | agent-3/fail-closed-v1-audit | — | Сверка axe-core evidence и release decision; уточнение статуса conformance |
+| T6 | WCAG 2.2 A/AA: разбор замечаний последнего аудита | документация | №3 | done | agent-3/fail-closed-v1-audit | [PR #646](https://github.com/JoTalbot/humanity-os/pull/646) | Сверены release/readiness records; docs/ACCESSIBILITY.md уточняет axe-core scope (no violations/incomplete checks), базовую focus-проверку и отсутствие formal conformance claim; manual audit не release gate по решению владельца |
 | T7 | Обновить доску по итогам каждого раунда | все | любой | ongoing | — | — | — |
 | F1 | Переключатель темы System / Light / Dark в HUMANITY ONE UI | новые функции | №6 | in-progress | agent-6/feature-theme-toggle | [PR #633](https://github.com/JoTalbot/humanity-os/pull/633) | Exact-head CI run #3122 passed; UX acceptance (keyboard/focus/contrast/reflow) remains a manual hand-off |
 | T8 | Триаж Issues #41/#42, UX hand-off и документационные блокеры | триаж/UX | №10 | done | agent-10/triage-issue-41-42 | [PR #637](https://github.com/JoTalbot/humanity-os/pull/637) | Initial PR head CI #3130 passed; docs-only follow-up HEAD `0f6049d16b9cdc2e83d859a9ce307d6fd96f2ec8` passed exact-head CI run #3135; no independently reproduced defect |
@@ -63,3 +63,6 @@
 
 - T5 завершена в PR #646: добавлен `docs/AGENT_RUNTIME_RECOVERY.md` с пошаговым восстановлением прерванных запусков, проверкой lease/event history, правилами retry и безопасными backup/restore/upgrade процедурами.
 - Runbook не предполагает ручного изменения SQLite и подчёркивает ограничения same-host SQLite, wall-clock lease и запрет автоматического replay.
+
+
+- T6 завершена в PR #646: обновлён `docs/ACCESSIBILITY.md`; устранена неоднозначность между verification plan и текущим owner decision. Зафиксировано: последний записанный axe-core scan без нарушений/неполных проверок на перечисленных основных экранах, но это не полная сертификация WCAG; manual WCAG audit отменён владельцем как release gate.
