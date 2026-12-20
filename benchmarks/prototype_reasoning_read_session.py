@@ -42,31 +42,45 @@ def create_fixture(path: Path) -> None:
         )
 
 
-def verify_mixed_snapshots(path: Path) -> None:
-    # The existing connection-per-read pattern can combine two valid states.
-    with sqlite3.connect(path) as first_read:
-        claim_count = first_read.execute("SELECT count(*) FROM claims").fetchone()[0]
-    with sqlite3.connect(path) as writer:
+def commit_graph_update(path: Path) -> None:
+    # Model one append-only graph update that changes both logical read sets.
+    with sqlite3.connect(path, timeout=10) as writer:
+        writer.execute("INSERT INTO claims VALUES ('new-claim')")
         writer.execute("INSERT INTO relations VALUES ('edge-1', 'root')")
         writer.commit()
-    with sqlite3.connect(path) as second_read:
-        relation_count = second_read.execute("SELECT count(*) FROM relations").fetchone()[0]
-    assert (claim_count, relation_count) == (1, 1)
 
-    # A shared read transaction keeps the later phase on the earlier snapshot.
+
+def verify_mixed_snapshots(path: Path) -> None:
+    # Model separate store methods: claims and relations open different connections.
+    with sqlite3.connect(path) as claim_read:
+        claim_count = claim_read.execute("SELECT count(*) FROM claims").fetchone()[0]
+    commit_graph_update(path)
+    with sqlite3.connect(path) as relation_read:
+        relation_count = relation_read.execute(
+            "SELECT count(*) FROM relations"
+        ).fetchone()[0]
+    assert (claim_count, relation_count) == (1, 1)
+    # Neither committed state ever contained this combination:
+    # before writer=(1 claim, 0 relations); after writer=(2 claims, 1 relation).
+
+    # A shared read transaction sees the pre-write state in every phase.
     with read_session(path) as reader:
-        session_claim_count = reader.execute("SELECT count(*) FROM claims").fetchone()[0]
-        with sqlite3.connect(path) as writer:
-            writer.execute("INSERT INTO relations VALUES ('edge-2', 'root')")
-            writer.commit()
+        session_claim_count = reader.execute(
+            "SELECT count(*) FROM claims"
+        ).fetchone()[0]
+        commit_graph_update(path)
         session_relation_count = reader.execute(
             "SELECT count(*) FROM relations"
         ).fetchone()[0]
-        assert (session_claim_count, session_relation_count) == (1, 1)
+        assert (session_claim_count, session_relation_count) == (2, 1)
 
-    # A new session sees the committed writer change.
+    # A new session sees the next complete state.
     with read_session(path) as fresh:
-        assert fresh.execute("SELECT count(*) FROM relations").fetchone()[0] == 2
+        fresh_state = (
+            fresh.execute("SELECT count(*) FROM claims").fetchone()[0],
+            fresh.execute("SELECT count(*) FROM relations").fetchone()[0],
+        )
+    assert fresh_state == (3, 2)
 
     # query_only is an API-level guard against accidental writes on the reader.
     try:
@@ -78,7 +92,7 @@ def verify_mixed_snapshots(path: Path) -> None:
         raise AssertionError("read_session unexpectedly allowed a write")
 
     with sqlite3.connect(path) as connection:
-        assert connection.execute("SELECT count(*) FROM claims").fetchone()[0] == 1
+        assert connection.execute("SELECT count(*) FROM claims").fetchone()[0] == 3
 
 
 def main() -> None:
@@ -86,7 +100,7 @@ def main() -> None:
         path = Path(directory) / "snapshot.sqlite3"
         create_fixture(path)
         verify_mixed_snapshots(path)
-    print("PASS: independent reads can mix snapshots; shared read session is stable")
+    print("PASS: independent store reads can mix committed states; shared read session is stable")
 
 
 if __name__ == "__main__":
