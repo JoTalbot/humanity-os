@@ -709,3 +709,26 @@ def test_private_knowledge_hides_all_historical_revisions_even_after_deletion(tm
     assert len(store.list_revisions(
         record.id, workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID
     )) == 3
+
+
+
+def test_v1_middleware_rejects_unsupported_methods_before_route_dispatch(tmp_path):
+    database = tmp_path / "unsupported-method.sqlite3"
+    app = create_app(str(database))
+    called = []
+
+    async def handler():
+        called.append(True)
+        return {"ok": True}
+
+    app.add_api_route("/v1/test-method", handler, methods=["GET"])
+    client, _ = _session_client(app, OWNER_PRINCIPAL_ID)
+
+    response = client.request("TRACE", "/v1/test-method")
+
+    assert response.status_code == 405
+    assert response.headers["allow"] == "GET, HEAD, OPTIONS, POST, PUT, PATCH, DELETE"
+    assert response.json() == {
+        "detail": "HTTP method is not allowed for the versioned API"
+    }
+    assert called == []
