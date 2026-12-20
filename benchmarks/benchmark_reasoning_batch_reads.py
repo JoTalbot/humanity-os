@@ -56,28 +56,41 @@ def per_node(path: Path, nodes: int, cap: int) -> tuple[set[int], int]:
 
 
 def batched(path: Path, nodes: int, cap: int) -> tuple[set[int], int]:
-    """One connection/query; rank incident edges independently for each frontier node."""
-    ids = list(range(nodes))
-    sql = f"""
-        WITH requested(node_id) AS (VALUES {','.join('(?)' for _ in ids)}),
-        incident AS (
-            SELECT requested.node_id, r.id, r.created_at
-            FROM requested JOIN relations r
-              ON r.source = requested.node_id OR r.target = requested.node_id
-            WHERE r.workspace = ?
-        ),
-        ranked AS (
-            SELECT id, node_id,
-                   ROW_NUMBER() OVER (
-                       PARTITION BY node_id ORDER BY created_at DESC, id DESC
-                   ) AS position
-            FROM incident
-        )
-        SELECT DISTINCT id FROM ranked WHERE position <= ?
-    """
+    """Chunked batch read; each node is ranked independently within its chunk."""
+    relation_ids: set[int] = set()
+    queries = 0
     with sqlite3.connect(path) as db:
-        rows = db.execute(sql, (*ids, "w", cap)).fetchall()
-    return {row[0] for row in rows}, 1
+        # Two additional bind parameters are used for workspace and per-node cap.
+        # Respect the active SQLite build's limit rather than assuming 999/32766.
+        variable_limit = db.getlimit(sqlite3.SQLITE_LIMIT_VARIABLE_NUMBER)
+        chunk_size = variable_limit - 2
+        if chunk_size < 1:
+            raise RuntimeError(
+                f"SQLite variable limit ({variable_limit}) is too small for batch query"
+            )
+        for start in range(0, nodes, chunk_size):
+            ids = list(range(start, min(start + chunk_size, nodes)))
+            sql = f"""
+                WITH requested(node_id) AS (VALUES {','.join('(?)' for _ in ids)}),
+                incident AS (
+                    SELECT requested.node_id, r.id, r.created_at
+                    FROM requested JOIN relations r
+                      ON r.source = requested.node_id OR r.target = requested.node_id
+                    WHERE r.workspace = ?
+                ),
+                ranked AS (
+                    SELECT id, node_id,
+                           ROW_NUMBER() OVER (
+                               PARTITION BY node_id ORDER BY created_at DESC, id DESC
+                           ) AS position
+                    FROM incident
+                )
+                SELECT DISTINCT id FROM ranked WHERE position <= ?
+            """
+            rows = db.execute(sql, (*ids, "w", cap)).fetchall()
+            relation_ids.update(row[0] for row in rows)
+            queries += 1
+    return relation_ids, queries
 
 
 def measure(fn: Callable[[Path, int, int], tuple[set[int], int]], path: Path,
@@ -116,8 +129,10 @@ def run(nodes: int, degree: int, cap: int, repeats: int) -> dict:
                     "unique_relation_ids": len(prototype[1]), "queries": prototype[2]},
         "equivalence": {"same_unique_relation_ids": equivalent},
         "notes": [
-            "Both implementations now report the same metric: distinct relation IDs in the union of per-node top-cap results.",
+            "Both implementations report distinct relation IDs in the union of per-node top-cap results.",
             "The equivalence assertion runs before timings are reported.",
+            "Batch frontier IDs are chunked to respect the active SQLite bind-variable limit.",
+            "Each chunk ranks incident edges independently per frontier node; chunk boundaries do not change per-node top-cap semantics.",
             "Synthetic schema isolates connection/query shape; it is not the production schema.",
             "No workspace/principal authorization predicates are modeled in this timing harness.",
             "Production adoption still requires endpoint visibility parity, directed-edge parity, stable ordering, and truncation-equivalence tests.",
