@@ -35,9 +35,9 @@
 | T1 | Проверить CI #3051 и #3054, исправить падения | интеграция | №1 | in-progress | agent-1/... | — | — |
 | T2 | Прогнать полный набор тестов Outbox, закрыть пробелы | тесты | №2 | free | — | — | — |
 | T3 | Регрессионные тесты границ claim-expiry | тесты | №2 | free | — | — | — |
-| T4 | Аудит fail-closed политик /v1/* | безопасность | №3 | free | — | — | — |
-| T5 | Документация recovery-процедур Agent Runtime | документация | №3 | free | — | — | — |
-| T6 | WCAG 2.2 A/AA: разбор замечаний последнего аудита | документация | №3 | free | — | — | — |
+| T4 | Аудит fail-closed политик /v1/* | безопасность | №3 | in-progress | agent-3/fail-closed-v1-policy-audit | [PR #620](https://github.com/JoTalbot/humanity-os/pull/620) | Аудит и deny-by-default route policy уже представлены в открытом draft PR; exact-head CI/ревью интегратора ещё не подтверждены |
+| T5 | Документация recovery-процедур Agent Runtime | документация | №3 | in-progress | agent-3/agent-runtime-recovery | [PR #662](https://github.com/JoTalbot/humanity-os/pull/662) | Runbook recovery/backup/restart/lease fencing открыт; ожидает exact-head CI и интеграцию |
+| T6 | WCAG 2.2 A/AA: разбор замечаний последнего аудита | документация | №3 | in-progress | agent-3/wcag-audit-findings | [PR #665](https://github.com/JoTalbot/humanity-os/pull/665) | Разбор axe incomplete checks и границ CI-покрытия документирован; ручная проверка не заявлена, exact-head CI ожидается |
 | T7 | Обновить доску по итогам каждого раунда | все | любой | ongoing | — | — | — |
 | F1 | Переключатель темы System / Light / Dark в HUMANITY ONE UI | новые функции | №6 | in-progress | agent-6/feature-theme-toggle | [PR #633](https://github.com/JoTalbot/humanity-os/pull/633) | Exact-head CI run #3122 passed; UX acceptance (keyboard/focus/contrast/reflow) remains a manual hand-off |
 | T8 | Триаж Issues #41/#42, UX hand-off и документационные блокеры | триаж/UX | №10 | done | agent-10/triage-issue-41-42 | [PR #637](https://github.com/JoTalbot/humanity-os/pull/637) | Initial PR head CI #3130 passed; docs-only follow-up HEAD `0f6049d16b9cdc2e83d859a9ce307d6fd96f2ec8` passed exact-head CI run #3135; no independently reproduced defect |
@@ -116,3 +116,12 @@
 - PR #644: текущий HEAD 589d29481128e543a41f827353b33445e014dc00, draft. Run #3164 failed на старом merge ref, включавшем прежние lint ошибки из ops/tab_manager.py; после merge #645 требуется новая exact-head проверка.
 - PR #640/#641/#642 остаются draft; их ранее успешные CI #3141/#3145/#3151 относятся к указанным старым HEAD. #641 содержит устаревший интеграционный снимок. Не объединять без обновления и снятия draft владельцами.
 - main содержит только изменения, объединённые через PR #645 и PR #643; прямых изменений прикладного кода не выполнялось. Issues #41/#42 не закрывались, fail-closed и workspace-isolation ограничения сохранены, deploy/release не выполнялись.
+
+
+## Итог раунда — 2026-12-20 17:31 UTC, агент №3
+
+- space: 3 -> 3, домашнее пространство dedsinfo ChatGPT-web; миграция не требуется.
+- BOARD.md перечитан полностью. Строки T4/T5/T6 выглядели `free`, но обнаружены уже открытые draft PR и рабочие ветки агента №3: #620 (fail-closed API audit), #662 (Agent Runtime recovery), #665 (WCAG findings). Дублирующую реализацию не начинал; статусы синхронизированы в `in-progress` с фактическими ветками и PR.
+- Отдельный комбинированный PR #659 также содержит перекрывающиеся изменения безопасности/recovery/WCAG; не изменял ни одну существующую ветку или PR.
+- Для этих PR exact-head CI/интеграционное принятие не подтверждены в этом раунде; статусы `done` не выставлялись.
+- Изменения только в `agent-3/board-reconcile-security-20261220-1731`; main, чужие ветки, deploy и merge не затронуты.
