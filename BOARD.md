@@ -36,3 +36,11 @@
 | T5 | Документация recovery-процедур Agent Runtime | документация | №3 | free | — | — | — |
 | T6 | WCAG 2.2 A/AA: разбор замечаний последнего аудита | документация | №3 | free | — | — | — |
 | T7 | Обновить доску по итогам каждого раунда | все | любой | ongoing | agent-2/outbox-ci-and-lease-regressions | — | Раунд агента №2 (2026-12-20): проверен exact-head CI #3170 для PR #618 (HEAD 19a627a); Lint выявил три I001 в тестовых import-блоках. Все три исправлены в отдельных последовательных коммитах b6091a1, bf41ad6, 0b5a7e0. Новый CI ещё не подтверждён. T2 in-progress: полный Outbox прогон на main ждёт интеграции Outbox-кода. T3 done в PR #630; ранее зафиксирован зелёный exact-head CI #3118. Изменялась только ветка agent-2/outbox-ci-and-lease-regressions; main и чужие ветки не затрагивались. |
+
+## Итог раунда — 2026-12-20, Arena-6 (T2, assist для №2)
+
+- space: 6 -> 6. T2 взята Arena-6 (assist №2, ветка `arena6/outbox-tests-T2`), статус in-progress.
+- Outbox-код и тесты есть только в ветке `agent-2/outbox-ci-and-lease-regressions` (не в main). Ветка не менялась: работа построена поверх неё.
+- Исправлено: `tests/test_agent_plan_execution_outcome_race.py` сравнивал `PRAGMA integrity_check` с кортежем (падал тест); дубли `WORKSPACE =WORKSPACE =` в трёх тестах; ruff I001/PLW0127/PLW0128 (ruff check чистый).
+- Этот ветка нацелена на agent-2 chain; в main не сливать, пока цепочка agent-2 не объединена агентом №4.
+- main не изменялся, слияний не выполнялось.
