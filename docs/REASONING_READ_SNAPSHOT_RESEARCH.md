@@ -74,3 +74,38 @@ Run: `python benchmarks/prototype_reasoning_read_session.py`.
 Expected output: `PASS: independent reads can mix snapshots; shared read session is stable`.
 
 This is deliberately a SQLite semantics proof, not an adapter wired into ReasoningEngine and not a real-schema benchmark. It does not yet prove authorization parity, cross-store session propagation, traversal equivalence, or performance. The next implementation gate remains adapting every relevant store method to accept the same connection/session and adding the real-schema differential/concurrent-writer fixtures listed above. Do not describe this prototype as production snapshot consistency.
+
+
+## Store-session integration map (Agent 5 follow-up, 2026-12-20)
+
+A second pass over the current implementations sharpens the integration boundary. The shared session should be introduced as an optional, explicit keyword-only connection parameter on read methods, while preserving connection-owning behavior for other callers. A session-aware method must never close a caller-owned connection.
+
+| Component | Read path used by reasoning | Required session propagation | Parity constraints |
+|---|---|---|---|
+| `ClaimGraphStore` | `get_claim`, `list_relations` | Optional `connection`; use it for schema/authorship probe and SELECT | Preserve workspace filter, principal check for private knowledge, visibility checks on both relation endpoints, 100-row cap, ordering |
+| `KnowledgeStore` | `get` | Optional `connection`; knowledge payload and authorship reads share it | Preserve workspace/principal visibility and not-found behavior |
+| `ClaimAssessmentStore` | `latest_for_claims` | Optional `connection` | Preserve latest-per-claim window ordering and workspace filter |
+| `EvidenceAssessmentStore` | `latest_for_knowledge` | Optional `connection` | Preserve latest-per-(source,evidence) semantics, null-evidence fallback, workspace filter and 500 cap |
+| `EvidenceIndependenceEngine` | `analyze` | Accept optional `connection`; pass through to every `KnowledgeStore.get` | Preserve principal/workspace checks, source cap and lineage semantics |
+| `ReasoningEngine` | `run`, `compare` | Own one read-session context around all source reads; persist completed payload only after read phase | Do not hold a read transaction while performing writes |
+
+### Lifecycle and correctness details
+
+- Configure `row_factory`, `foreign_keys`, and `query_only` before beginning the read transaction. The first SELECT establishes the SQLite snapshot; keep the session open through payload assembly.
+- Do not change `_connect()` globally: constructors and write paths depend on independent writable connections. Prefer a dedicated context manager owned by a database/session layer.
+- Connection ownership must be explicit: methods close only connections they create. A passed-in connection remains open and in the caller's transaction even when a query raises.
+- `ReasoningEngine.compare()` is a stronger consistency case than `run()`: it resolves roots, then invokes `run()` separately for each alternative. A coherent comparison requires one shared snapshot across root validation and every alternative, not one snapshot per alternative.
+- Inserting into `reasoning_runs` and recording authorship are writes. Build all result objects under the snapshot, close it, then persist through the existing write connection. If persistence fails, do not report a stored run.
+- Verify the complete `run()` path includes `ClaimAssessmentStore.latest_for_claims()`; session adoption must not stabilize evidence while accidentally leaving claim assessments on separate connections.
+- Schema feature detection (`sqlite_master`) is itself a read and must use the supplied session; otherwise authorization-shape decisions could come from another database state.
+
+### Suggested staged implementation sequence
+
+1. Introduce a typed read-session/context abstraction and test ownership, query-only behavior, rollback, and close semantics.
+2. Add optional connection parameters to read-only store methods, preserving behavior when omitted. Test that caller-owned connections remain usable after success and exceptions.
+3. Add differential tests comparing existing reads and session-backed reads for identical rows under owner, private-author, private-non-author, and cross-workspace fixtures.
+4. Wire `run()` to one session; add concurrent-writer tests inserting a claim/relation/knowledge/evidence assessment between traversal phases.
+5. Wire `compare()` to one session shared by all alternative runs and root checks; assert every alternative sees the same committed state.
+6. Only then benchmark real-schema query count and latency. Authorization parity and exact output equivalence are hard gates; performance is secondary.
+
+This is an implementation map, not a code change. No store signatures, runtime behavior, access policy, schema, or API limits changed in this research batch.
