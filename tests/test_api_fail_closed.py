@@ -86,3 +86,29 @@ def test_newly_registered_get_route_is_denied_without_registry_entry(tmp_path):
     assert invoked == []
     # A registered route with an explicit registry entry retains its grant.
     assert client.get("/v1/agents").status_code == 200
+
+
+def test_known_v1_path_rejects_unsupported_method_before_handler(tmp_path):
+    database = tmp_path / "unsupported-route-method.sqlite3"
+    AuthStore(database).set_owner_password("correct horse battery staple")
+    app = create_app(str(database))
+    invoked = []
+
+    def read_only_route(request: Request) -> dict[str, bool]:
+        invoked.append(True)
+        return {"read": True}
+
+    app.add_api_route("/v1/future-read-only", read_only_route, methods=["GET"])
+    client = TestClient(app, client=("127.0.0.1", 50000))
+    login = client.post("/auth/login", json={"password": "correct horse battery staple"})
+    assert login.status_code == 200
+    headers = {"X-CSRF-Token": login.json()["csrf_token"]}
+
+    for method in ("POST", "TRACE"):
+        response = client.request(method, "/v1/future-read-only", headers=headers)
+        assert response.status_code == 405
+        assert response.headers["allow"] == "GET"
+        assert response.json() == {
+            "detail": "HTTP method is not allowed for the versioned API"
+        }
+    assert invoked == []
