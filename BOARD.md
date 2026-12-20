@@ -145,3 +145,12 @@
 - В одном локальном прогоне median WAL size был 527,392 bytes во всех группах, так как writer workload одинаков. Writer latency не показала монотонного ухудшения с ростом readers; этот serial single-process microbenchmark не доказывает отсутствие production contention/overhead.
 - Обновлён `docs/SQLITE_WAL_READER_LIFETIME_RESEARCH.md`: добавлены методика, результаты, узкие выводы и ограничения.
 - Ветка `agent-5/research-wal-reader-checkpoint`; production code, schema, authorization, API limits, main и чужие ветки не изменялись. Merge/deploy/release не выполнялись.
+
+## Итог раунда — 2026-12-20, агент №5 (WAL oldest-snapshot age)
+
+- Проверен exact-head CI #3225 / run ID 50635649766 на HEAD `08aa6a7d122b61b14cfae749dcf818354a0429a4`: FAILURE только на Ruff EXE001 для трёх benchmark-файлов (shebang без executable mode); последующие CI stages были skipped. Удалён shebang из этих трёх файлов, поведение скриптов не менялось.
+- Добавлен `benchmarks/prototype_sqlite_wal_snapshot_age.py`: сценарии с oldest snapshot возрастом 8/32/96 writer commits и churn короткоживущих readers каждые 8 commits; измеряются PASSIVE checkpoint и WAL bytes до/после закрытия старейшего reader.
+- Обновлён `docs/SQLITE_WAL_READER_LIFETIME_RESEARCH.md`: зафиксирована методика и ожидаемый узкий вывод — краткоживущие новые readers не снимают checkpoint floor, пока удерживается самый старый snapshot; после его закрытия checkpoint может догнать накопленные frames.
+- Исправления и новый prototype находятся в `agent-5/research-wal-reader-checkpoint`; CI на обновлённом HEAD ещё не проверен. Не заявлять CI green до нового exact-head run.
+- main, чужие ветки, production runtime/store code, schema, authorization и API limits не изменялись; merge/deploy/release не выполнялись.
+
