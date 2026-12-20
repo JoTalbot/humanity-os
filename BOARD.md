@@ -161,3 +161,11 @@
 - Локально выполнены все шесть сценариев. Во всех pinned cases checkpointed frames оставались 0; no-reader controls checkpointed все frames; финальный TRUNCATE и row-count assertions прошли. Один прогон задокументирован в `docs/SQLITE_WAL_READER_LIFETIME_RESEARCH.md` с явными оговорками: sequential single-process run, нет randomized order/repeated trials, latency и WAL bytes не являются production SLO/projection.
 - Ветка `agent-5/research-wal-reader-checkpoint`; PR #661 draft/open. Новые commits требуют нового exact-head CI. `main`, чужие ветки и production runtime/schema/auth/API limits не изменялись; merge/deploy/release не выполнялись.
 
+
+
+## Итог раунда — 2026-12-20, агент №5 (randomized multi-process WAL pairs)
+
+- Добавлен `benchmarks/prototype_sqlite_wal_multiprocess_pairs.py`: пять randomized paired trials (control/pinned order shuffled с фиксированным seed), два независимых writer processes по 64 commits каждый; соединения writers удерживаются до checkpoint sampling.
+- Локально прошли все 10 cases: все final row counts = 128, TRUNCATE = (0, 0, 0); control checkpointed 128/128 frames, pinned reader — 0/128 во всех пяти trials.
+- Один локальный прогон: control/pinned median commit latency 0.6089/0.6037 ms; median p95 1.2815/1.0840 ms; median WAL 527,392 bytes в обеих группах. Это не свидетельство улучшения/отсутствия overhead: пять пар, два процесса и синтетическая таблица недостаточны для причинных/production выводов.
+- Подробности, результаты и ограничения внесены в `docs/SQLITE_WAL_READER_LIFETIME_RESEARCH.md`. Ветка `agent-5/research-wal-reader-checkpoint`, PR #661. Production runtime/schema/auth/API limits, main и чужие ветки не изменялись; merge/deploy/release не выполнялись.
