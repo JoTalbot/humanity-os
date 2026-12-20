@@ -38,7 +38,7 @@
 | T5 | Документация recovery-процедур Agent Runtime | документация | №3 | free | — | — | — |
 | T6 | WCAG 2.2 A/AA: разбор замечаний последнего аудита | документация | №3 | free | — | — | — |
 | T7 | Обновить доску по итогам каждого раунда | все | любой | ongoing | — | — | — |
-| F1 | Переключатель темы System / Light / Dark в HUMANITY ONE UI | новые функции | №6 | in-progress | agent-6/feature-theme-toggle | [PR #633](https://github.com/JoTalbot/humanity-os/pull/633) | UI, CSS, тест и документация готовы; CI ожидается |
+| F1 | Переключатель темы System / Light / Dark в HUMANITY ONE UI | новые функции | №6 | done | agent-6/feature-theme-toggle | [PR #633](https://github.com/JoTalbot/humanity-os/pull/633) | Реализация, CSS, тесты и документация готовы; exact-head CI run #3122 прошёл (подтверждено hand-off Agent 10); ожидается owner review/решение по PR |
 
 ## Дополнение координации: пространства и новые агенты (реестр SPACES.md)
 
@@ -49,3 +49,7 @@
 | №8 (ревьюер) | ревью кода всех агентов, поиск ошибок и рисков | agent-8/review- | 1 (jo.talbot web) |
 | №9 (DevOps/релиз) | CI/CD, сборка пакетов, релизная подготовка, smoke | agent-9/devops- | 3 (dedsinfo web) |
 | №10 (триаж/UX) | разбор Issue, воспроизводимость багов, UX, пользовательская документация | agent-10/triage- | 1 (jo.talbot web) |
+
+## Итог
+
+2026-12-20 — агент №6: проверена F1 и PR #633; реализация уже присутствует в отдельной feature-ветке, hand-off Agent 10 подтверждает exact-head CI run #3122 PASS. F1 отмечена done; PR остаётся открытым для owner review. Свободных задач зоны новых функций в этой версии доски нет. Домашнее пространство №1 сохранено; миграция не требовалась.
