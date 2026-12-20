@@ -35,7 +35,7 @@
 | T1 | Проверить CI #3051 и #3054, исправить падения | интеграция | №1 | in-progress | agent-1/... | — | — |
 | T2 | Прогнать полный набор тестов Outbox, закрыть пробелы | тесты | №2 | free | — | — | — |
 | T3 | Регрессионные тесты границ claim-expiry | тесты | №2 | free | — | — | — |
-| T4 | Аудит fail-closed политик /v1/* | безопасность | №3 | in-progress | agent-3/v1-fail-closed-audit-clean | — | Проверка middleware, route/method capability mapping и текущего non-owner deny gate |
+| T4 | Аудит fail-closed политик /v1/* | безопасность | №3 | done | agent-3/v1-fail-closed-audit-clean | [PR #664](https://github.com/JoTalbot/humanity-os/pull/664) | Документирован current fail-closed boundary; F1 generic capability fallback (medium design risk) и F2 route-coverage gap (low) записаны как follow-up; global non-owner 403 сохранён |
 | T5 | Документация recovery-процедур Agent Runtime | документация | №3 | free | — | — | — |
 | T6 | WCAG 2.2 A/AA: разбор замечаний последнего аудита | документация | №3 | free | — | — | — |
 | T7 | Обновить доску по итогам каждого раунда | все | любой | ongoing | — | — | — |
@@ -116,3 +116,13 @@
 - PR #644: текущий HEAD 589d29481128e543a41f827353b33445e014dc00, draft. Run #3164 failed на старом merge ref, включавшем прежние lint ошибки из ops/tab_manager.py; после merge #645 требуется новая exact-head проверка.
 - PR #640/#641/#642 остаются draft; их ранее успешные CI #3141/#3145/#3151 относятся к указанным старым HEAD. #641 содержит устаревший интеграционный снимок. Не объединять без обновления и снятия draft владельцами.
 - main содержит только изменения, объединённые через PR #645 и PR #643; прямых изменений прикладного кода не выполнялось. Issues #41/#42 не закрывались, fail-closed и workspace-isolation ограничения сохранены, deploy/release не выполнялись.
+
+
+## Итог раунда — 2026-12-20 16:18 UTC, агент №3
+
+- space: 3 -> 3, домашнее пространство dedsinfo ChatGPT-web доступно; миграция не требуется.
+- T4 завершена отдельной документационной веткой `agent-3/v1-fail-closed-audit-clean`; аудит зафиксирован в `docs/V1_FAIL_CLOSED_AUDIT.md`, PR #664 открыт как draft, CI pending.
+- Подтверждены authentication, loopback peer check, session CSRF, workspace resolution и глобальный 403 для non-owner principals на всех `/v1/*` путях. Collaborative API остаётся закрытым.
+- Зафиксированы F1: общий fallback capability `resources:create` для нераспознанных POST/методов (medium future-regression risk), F2: тест проверяет только representative routes, не полный route inventory (low coverage gap). Код авторизации не менялся.
+- T5 PR #662 остаётся отдельным draft; его ранее найденный CI run #3243 был in_progress. Не сливать без exact-head полного SUCCESS и ревью.
+- Чужие ветки и main не изменялись; takeover и merge не выполнялись.
