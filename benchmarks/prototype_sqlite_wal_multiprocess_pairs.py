@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import json
 import multiprocessing as mp
+import queue
 import random
 import sqlite3
 import statistics
@@ -54,6 +55,51 @@ def percentile(values: list[float], fraction: float) -> float:
     return ordered[index]
 
 
+def collect_worker_results(
+    processes: list[mp.Process], result_queue: Any, timeout_seconds: float = 45
+) -> list[dict[str, Any]]:
+    """Collect one result per worker while detecting early exits and timeouts."""
+    deadline = time.monotonic() + timeout_seconds
+    results: list[dict[str, Any]] = []
+    worker_ids: set[int] = set()
+    while len(results) < len(processes):
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            raise TimeoutError(
+                f"timed out waiting for writer results: {len(results)}/{len(processes)}"
+            )
+        try:
+            result = result_queue.get(timeout=min(0.25, remaining))
+        except queue.Empty:
+            exited = [process for process in processes if process.exitcode is not None]
+            if exited and len(results) < len(processes):
+                statuses = [(process.pid, process.exitcode) for process in exited]
+                raise RuntimeError(
+                    f"writer exited before publishing a result; received "
+                    f"{len(results)}/{len(processes)} results; exits={statuses}"
+                )
+            continue
+        worker_id = result.get("worker_id")
+        if worker_id in worker_ids:
+            raise RuntimeError(f"duplicate result from writer {worker_id}")
+        worker_ids.add(worker_id)
+        results.append(result)
+    return results
+
+
+def stop_workers(processes: list[mp.Process], release_event: Any) -> None:
+    """Release workers, then terminate any process that ignores the grace period."""
+    release_event.set()
+    for process in processes:
+        process.join(timeout=5)
+        if process.is_alive():
+            process.terminate()
+            process.join(timeout=5)
+        if process.is_alive():
+            process.kill()
+            process.join(timeout=5)
+
+
 def run_case(root: Path, pair: int, pinned: bool) -> dict[str, Any]:
     label = "pinned" if pinned else "control"
     database = root / f"pair-{pair}-{label}.db"
@@ -90,16 +136,25 @@ def run_case(root: Path, pair: int, pinned: bool) -> dict[str, Any]:
         )
         for worker_id in range(WRITER_PROCESSES)
     ]
-    for process in processes:
-        process.start()
-    started = time.perf_counter()
-    start_event.set()
-    worker_results = [result_queue.get(timeout=45) for _ in processes]
-    elapsed = time.perf_counter() - started
-    errors = [item["error"] for item in worker_results if item["error"]]
-    if errors:
-        release_event.set()
-        raise RuntimeError(f"writer worker errors: {errors}")
+    started_processes: list[mp.Process] = []
+    try:
+        for process in processes:
+            process.start()
+            started_processes.append(process)
+        started = time.perf_counter()
+        start_event.set()
+        try:
+            worker_results = collect_worker_results(started_processes, result_queue)
+        except (RuntimeError, TimeoutError):
+            stop_workers(started_processes, release_event)
+            raise
+        elapsed = time.perf_counter() - started
+        errors = [item["error"] for item in worker_results if item["error"]]
+        if errors:
+            raise RuntimeError(f"writer worker errors: {errors}")
+    except BaseException:
+        stop_workers(started_processes, release_event)
+        raise
 
     latencies = [value for item in worker_results for value in item["latencies_ms"]]
     expected_rows = WRITER_PROCESSES * COMMITS_PER_WRITER
@@ -112,15 +167,12 @@ def run_case(root: Path, pair: int, pinned: bool) -> dict[str, Any]:
         assert reader.execute("SELECT COUNT(*) FROM events").fetchone()[0] == 0
 
     # Keep writer connections alive until checkpoint/WAL observations are captured.
-    release_event.set()
-    for process in processes:
-        process.join(timeout=45)
-        if process.is_alive():
-            process.terminate()
-            process.join()
-            raise RuntimeError(f"writer process {process.pid} timed out while releasing")
-        if process.exitcode != 0:
+    stop_workers(started_processes, release_event)
+    for process in started_processes:
+        if process.is_alive() or process.exitcode != 0:
             raise RuntimeError(f"writer process {process.pid} exited {process.exitcode}")
+    result_queue.close()
+    result_queue.join_thread()
 
     if reader is not None:
         reader.rollback()
