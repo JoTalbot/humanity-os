@@ -13,9 +13,11 @@ The current traversal calls `ClaimGraphStore.list_relations` once per expanded c
 `benchmarks/benchmark_reasoning_batch_reads.py` compares two synthetic SQLite query shapes:
 
 - reference: one connection and one incident-edge query per requested node;
-- prototype: one connection and one window-ranked query, retaining at most the newest `cap` relations per requested node, then returning the union of relation IDs.
+- prototype: one connection with window-ranked batch queries, retaining at most the newest `cap` relations per requested node, then returning the union of relation IDs.
 
-Both paths now report **distinct relation IDs in the union of each frontier node's top-cap incident edges**. The benchmark asserts set equality before reporting timing. This fixes the earlier metric mismatch (sum of per-node row counts versus distinct IDs) and makes the comparison interpretable. Query count and median elapsed time remain separate measurements.
+Both paths report **distinct relation IDs in the union of each frontier node's top-cap incident edges**. The benchmark asserts set equality before reporting timing. Query count and median elapsed time remain separate measurements.
+
+The batch prototype reads SQLite's active `SQLITE_LIMIT_VARIABLE_NUMBER` and reserves two bind parameters for workspace and cap. It splits larger frontiers into chunks accordingly. Each chunk ranks edges independently per node; because a node belongs to exactly one chunk, chunk boundaries do not alter per-node top-cap semantics. The reported batch query count is the number of chunks, not a hard-coded one.
 
 The benchmark deliberately uses a minimal synthetic schema to isolate round-trip shape; it is not a measurement of production Reasoning Engine throughput.
 
@@ -29,8 +31,8 @@ A production batch API must preserve all of the following:
 4. **Per-node cap:** rank incident edges independently for every frontier node before union/deduplication. A global LIMIT is not equivalent.
 5. **Stable ordering:** preserve `created_at DESC, id DESC` within each node and deterministic traversal order.
 6. **Truncation disclosure:** retain the existing limitation whenever any node has a full 100-edge neighborhood; a batch result must not imply completeness.
-7. **Bounded parameters:** chunk frontier IDs to stay below SQLite's host-parameter limit, and define deterministic chunk merge semantics.
-8. **Snapshot consistency:** execute the bounded batch read in one read transaction so a concurrent graph mutation cannot produce a mixed-frontier view.
+7. **Bounded parameters:** chunk frontier IDs using the active SQLite host-parameter limit, reserve parameters used by fixed predicates, and merge chunk results deterministically.
+8. **Snapshot consistency:** execute all chunks in one read transaction so a concurrent graph mutation cannot produce a mixed-frontier view.
 
 ## Suggested implementation sequence
 
