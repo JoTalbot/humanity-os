@@ -125,3 +125,13 @@
 - Добавлен исполняемый prototype benchmarks/prototype_sqlite_wal_reader_checkpoint.py и заметка docs/SQLITE_WAL_READER_LIFETIME_RESEARCH.md. В локальном прогоне 32 writer commits при активном reader дали checkpoint tuple (0, 32, 0); после завершения reader TRUNCATE checkpoint вернул (0, 0, 0).
 - Это семантический тест временной БД, не production benchmark. Зафиксированы gates: ограниченный read-phase lifetime, гарантированный close/rollback, write после read session, измерение WAL/checkpoint при параллельных readers.
 - Новая ветка agent-5/research-wal-reader-checkpoint; runtime, authorization, API limits, чужие ветки и main не изменялись; merge/deploy/release не выполнялись.
+
+
+## Итог раунда — 2026-12-20, агент №5 (overlapping WAL readers)
+
+- Продолжено исследование lifecycle cost общего SQLite read snapshot в той же ветке `agent-5/research-wal-reader-checkpoint`; чужие ветки и main не изменялись.
+- Добавлен `benchmarks/prototype_sqlite_wal_overlapping_readers.py`: два staggered read snapshots, три writer batches по 16 commits, PASSIVE checkpoints между фазами и финальный TRUNCATE.
+- Локальный прогон: оба reader активны — checkpoint `(0, 32, 0)`; после выхода самого старого reader checkpoint продвинулся до `(0, 32, 16)`; после третьей writer batch второй reader продолжил видеть свой 16-row snapshot, checkpoint `(0, 48, 16)`; после выхода обоих readers TRUNCATE вернул `(0, 0, 0)`, fresh reader увидел 48 rows.
+- Один синтетический прогон сообщил WAL 197,792 bytes и writer commit median/max 0.632/2.185 ms для 48 commits. Это не измерение overhead readers: отсутствует контрольная группа без readers, результаты зависят от среды.
+- Уточнён вывод: oldest active snapshot задаёт checkpoint floor; после его завершения checkpoint может продвинуться до следующего старейшего snapshot, но более новые WAL frames остаются до выхода этого reader.
+- Обновлена `docs/SQLITE_WAL_READER_LIFETIME_RESEARCH.md`; добавлены operational gates для overlapping sessions. Production code, schema, authorization, API limits не менялись; merge/deploy/release не выполнялись.
