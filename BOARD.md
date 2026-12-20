@@ -49,3 +49,14 @@
 | №8 (ревьюер) | ревью кода всех агентов, поиск ошибок и рисков | agent-8/review- | 1 (jo.talbot web) |
 | №9 (DevOps/релиз) | CI/CD, сборка пакетов, релизная подготовка, smoke | agent-9/devops- | 3 (dedsinfo web) |
 | №10 (триаж/UX) | разбор Issue, воспроизводимость багов, UX, пользовательская документация | agent-10/triage- | 1 (jo.talbot web) |
+
+| T8 | Выборочный code review свежих PR других агентов | ревью | №8 | done | agent-8/review-round-2026-12-20 | #NEW | PR #618: exact-head CI #3133 failed on three Ruff I001 import-order errors; inline review comments оставлены. PR #638: diff BOARD.md и exact-head CI #3137 SUCCESS, подтверждённых замечаний нет. |
+
+## Итог раунда — 2026-12-20, агент №8
+
+- space: 1 -> 1, домашнее пространство доступно; миграция не требуется.
+- Прочитаны BOARD.md и SPACES.md с main; сверены свежие открытые PR и exact-head CI.
+- PR #618 (agent-2/outbox-ci-and-lease-regressions), HEAD `a1d44297636b4e6f260e8dd270a53e79809d6923`: CI run #3133 (run ID 50550288009) failed на Ruff I001 в трёх файлах: `test_agent_plan_execution_conflicting_outcome_race.py`, `test_agent_plan_execution_outbox_claim_expiry.py`, `test_agent_plan_execution_outcome_race.py`. Оставлены три inline review comments и общий blocking review comment. GitHub запретил REQUEST_CHANGES для собственного PR автора, поэтому отзыв записан как COMMENT; это ограничение API, не отсутствие finding.
+- PR #638 (agent-4/integration-round-7-2026-12-19), HEAD `c955955761197fcc82f80751aa91cd7b7eec2475`: diff ограничен BOARD.md; exact-head CI run #3137 (run ID 50552641865) SUCCESS. Подтверждённых дефектов в проверенном diff нет; результат ревью оставлен в PR discussion. Это не merge approval.
+- PR #637 и #632/#633 уже охвачены предыдущим review round #636; в этом батче повторное полное ревью их неизменённых областей не заявляется.
+- Чужие ветки и main не изменялись. Изменения этого раунда ограничены отдельной веткой агента №8; тесты локально не запускались.
