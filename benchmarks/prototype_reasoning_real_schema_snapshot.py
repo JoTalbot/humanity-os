@@ -10,7 +10,8 @@ import sqlite3
 import tempfile
 from contextlib import AbstractContextManager
 from pathlib import Path
-from typing import Any
+from types import TracebackType
+from typing import Any, Self
 
 from fastapi.testclient import TestClient
 
@@ -35,7 +36,7 @@ class ReadSnapshot(AbstractContextManager["ReadSnapshot"]):
         self.database = database
         self.connection: sqlite3.Connection | None = None
 
-    def __enter__(self) -> ReadSnapshot:
+    def __enter__(self) -> Self:
         connection = sqlite3.connect(
             f"file:{self.database}?mode=ro", uri=True, timeout=10
         )
@@ -58,7 +59,12 @@ class ReadSnapshot(AbstractContextManager["ReadSnapshot"]):
             )
         return result
 
-    def __exit__(self, exc_type: Any, exc_value: Any, traceback: Any) -> bool:
+    def __exit__(
+        self,
+        exc_type: type[BaseException] | None,
+        exc_value: BaseException | None,
+        traceback: TracebackType | None,
+    ) -> bool:
         if self.connection is not None:
             try:
                 self.connection.rollback()
