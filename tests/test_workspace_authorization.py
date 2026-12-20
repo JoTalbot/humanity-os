@@ -722,9 +722,11 @@ def test_v1_middleware_rejects_unsupported_methods_before_route_dispatch(tmp_pat
         return {"ok": True}
 
     app.add_api_route("/v1/test-method", handler, methods=["GET"])
-    client, _ = _session_client(app, OWNER_PRINCIPAL_ID)
+    client, csrf = _session_client(app, OWNER_PRINCIPAL_ID)
 
-    response = client.request("TRACE", "/v1/test-method")
+    response = client.request(
+        "TRACE", "/v1/test-method", headers={"X-CSRF-Token": csrf}
+    )
 
     assert response.status_code == 405
     assert response.headers["allow"] == "GET, HEAD, OPTIONS, POST, PUT, PATCH, DELETE"
