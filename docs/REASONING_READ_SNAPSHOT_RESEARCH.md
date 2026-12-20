@@ -1,0 +1,60 @@
+# Reasoning Engine: read-snapshot consistency research
+
+Status: research finding and implementation gate; no runtime behavior changed.
+
+Date: 2026-12-20
+
+## Executive finding
+
+The current bounded graph traversal is not a single SQLite read snapshot. `ReasoningEngine.run()` calls `ClaimGraphStore.get_claim()` and `ClaimGraphStore.list_relations()` repeatedly; each store method opens and closes its own SQLite connection. The same run later reads knowledge records, evidence assessments, and source-lineage data through other store methods. SQLite therefore gives each call its own read transaction/snapshot rather than guaranteeing that the complete reasoning result describes one database state.
+
+The append-only domain tables reduce update/delete anomalies, but they do not provide cross-call snapshot consistency: new claims, relations, knowledge records, or assessments can be committed between reads. A run can consequently combine a frontier from one committed state with relation/evidence data from a later state. This is a correctness/reproducibility concern distinct from query count and raw latency.
+
+## Source observations
+
+Inspected `src/humanity_os/reasoning.py` and `src/humanity_os/claim_graph.py` on `main`.
+
+- `ReasoningEngine.run()` resolves the root, then iterates the BFS queue. Each visited node calls `list_relations(..., limit=100, workspace_id=..., principal_id=...)`; candidate nodes not already selected call `get_claim(...)`.
+- Both graph-store methods create their own connection using `sqlite3.connect(..., timeout=10)` and use a connection context manager for the individual query.
+- `list_relations` applies workspace filtering and, when authorship metadata exists and a principal is supplied, checks visibility of both relation endpoints through their associated knowledge records. Any batched replacement must retain both endpoint predicates.
+- Later phases read knowledge, latest evidence assessments, and evidence-independence lineage through separate stores. A graph-only transaction would therefore stabilize only part of the output.
+- Claims and relations have append-only update/delete triggers. New inserts remain possible and can become visible between independent read transactions.
+
+## Why a single snapshot matters
+
+A graph traversal has dependent reads: the next frontier is selected from the relation set just read, and each selected claim then drives knowledge/evidence reads. If a writer commits between those steps, the final run may not correspond to any one committed database state. This can complicate replay, incident analysis, comparison of alternative hypotheses, and differential testing.
+
+The risk is not that a reader observes a partially committed SQLite transaction; SQLite transactions remain atomic. The risk is that the application intentionally performs a sequence of individually valid reads using different snapshots.
+
+## Proposed architecture gate
+
+Before adopting graph batch reads in production, introduce an explicit read-session boundary:
+
+1. Open one SQLite connection for the reasoning operation and begin a read transaction before resolving the root.
+2. Route all relevant reads through that connection: root/candidate claims, bounded incident relations, knowledge records, latest evidence assessments, and source-lineage/independence inputs.
+3. Keep the existing workspace and principal parameters mandatory at the repository boundary. Preserve the private-knowledge authorship predicate for every claim and both endpoints of every relation.
+4. Keep the per-node 100-relation cap, traversal depth/node caps, directed-vs-symmetric relation rules, deterministic `created_at DESC, id DESC` ordering, and explicit truncation disclosures.
+5. End the read transaction only after the complete immutable `ReasoningRun` payload has been assembled. Persisting the run can happen after the read snapshot closes, provided the payload is already complete and its provenance records the operation's captured time/snapshot metadata.
+6. Do not weaken authorization or raise limits to obtain benchmark gains. If a required store cannot participate in the shared read session, label the result as mixed-snapshot until the gap is closed; do not imply snapshot consistency.
+
+A connection-per-operation abstraction is preferable to exposing raw connections throughout business logic. The session should be created by the database/repository layer, passed explicitly, and remain read-only by convention and API shape.
+
+## Differential and concurrency test plan
+
+Use the real schema and store methods, not only a synthetic relations table.
+
+- **Snapshot stability:** begin a reasoning read session, read the root, commit a new relation/claim from a second connection, then verify the first session does not see the new rows while a fresh session does.
+- **Whole-run coherence:** insert a new claim, relation, knowledge/evidence link, and assessment between traversal phases; compare the old-session result with a fresh-session result and assert each is internally consistent.
+- **Authorization parity:** compare reference and batched result sets for owner-visible, private non-author, private author, and separate-workspace fixtures. Include relation edges where only one endpoint is visible; such edges must not be returned.
+- **Traversal parity:** test outgoing directed edges, incoming directed edges, symmetric `contradicts`/`duplicates` edges, duplicate paths, cycles in non-dependency relations, and depth/node boundary behavior.
+- **Bound parity:** construct a node with more than 100 incident relations and assert stable ordering, identical selected relation IDs, and an explicit truncation limitation.
+- **Query plan and performance:** record query count and median latency separately; assert result-set equivalence before accepting timings. Include low- and high-degree distributions and multiple frontier sizes.
+- **Failure behavior:** ensure transaction errors roll back/close the read session and do not persist a partial reasoning run.
+
+## Benchmark interpretation
+
+The existing synthetic batch-read benchmark in PR #632 is useful evidence that reducing per-node round trips can help the tested query shape. It does not model the full production schema, visibility joins, multiple related stores, or concurrent writers. Its timings must not be interpreted as production API throughput or as evidence of a coherent snapshot. Keep its query-shape results, but treat the read-session design and real-schema differential/concurrency tests above as production adoption gates.
+
+## Recommendation
+
+Proceed with a prototype that combines bounded frontier reads and an explicit read session, then benchmark and differential-test it against the current implementation on the real schema. Do not merge a production optimization based solely on the synthetic benchmark. This document is research guidance; it does not change runtime behavior, access policy, API limits, or deployment posture.
