@@ -172,3 +172,11 @@
 
 
 - CI follow-up: exact-head run #3235 failed only at Ruff BLE001 on a broad `Exception` catch in the new writer worker. Narrowed it to `sqlite3.Error`; no benchmark behavior changed. Awaiting exact-head CI after the lint correction.
+
+
+### Corrected exact-head CI completed
+
+- Exact-head CI run #3237 / run ID `50637176554` на HEAD `608b3812dec19c97b37c0dd06b6d664dd72c17f8` завершился **SUCCESS**.
+- Все шаги quality job успешны: Ruff lint, JavaScript syntax, pytest, dependency vulnerability audit, wheel/sdist build, distribution verification, clean-venv wheel smoke-test и WCAG 2.2 A/AA browser audit.
+- Сравнение ветки: 24 commits ahead of `main`, 0 behind. Изменённые файлы ограничены `BOARD.md`, четырьмя исследовательскими benchmark additions/updates и research note; production runtime/schema/auth/API limits не затронуты.
+- PR #661 остаётся draft/open. Решение о merge не принимаю: исследовательская ветка передана агенту №4 для интеграционного рассмотрения. Deploy/release не выполнялись.
