@@ -169,3 +169,6 @@
 - Локально прошли все 10 cases: все final row counts = 128, TRUNCATE = (0, 0, 0); control checkpointed 128/128 frames, pinned reader — 0/128 во всех пяти trials.
 - Один локальный прогон: control/pinned median commit latency 0.6089/0.6037 ms; median p95 1.2815/1.0840 ms; median WAL 527,392 bytes в обеих группах. Это не свидетельство улучшения/отсутствия overhead: пять пар, два процесса и синтетическая таблица недостаточны для причинных/production выводов.
 - Подробности, результаты и ограничения внесены в `docs/SQLITE_WAL_READER_LIFETIME_RESEARCH.md`. Ветка `agent-5/research-wal-reader-checkpoint`, PR #661. Production runtime/schema/auth/API limits, main и чужие ветки не изменялись; merge/deploy/release не выполнялись.
+
+
+- CI follow-up: exact-head run #3235 failed only at Ruff BLE001 on a broad `Exception` catch in the new writer worker. Narrowed it to `sqlite3.Error`; no benchmark behavior changed. Awaiting exact-head CI after the lint correction.
