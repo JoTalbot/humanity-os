@@ -12,7 +12,7 @@ from playwright.sync_api import sync_playwright
 
 SNAP = pathlib.Path('/tmp/tab_manager_snap.json')
 KEEP_DOMAINS = ('arena.ai', 'accounts.google.com', 'myaccount.google.com')
-GRACE_SEC = 0 if '--now' in sys.argv else 300
+GRACE_SEC = 0 if '--now' in sys.argv else 90
 now = time.time()
 
 
@@ -53,13 +53,13 @@ for port in (9226, 9224):
                         pg.close(); closed.append('blank'); continue
                     if not u or u == 'about:blank':
                         pg.close(); closed.append('blank'); continue
+                    if key in seen:
+                        pg.close(); closed.append(u[:55]); continue
+                    seen.add(key)
                     if any(d in u for d in KEEP_DOMAINS):
                         cur[key] = prev.get(key, now); kept += 1; continue
                     if any(u.startswith(k) for k in keep if k):
                         cur[key] = prev.get(key, now); kept += 1; continue
-                    if key in seen:
-                        pg.close(); closed.append(u[:55]); continue
-                    seen.add(key)
                     first = prev.get(key)
                     if first is not None and now - float(first) > GRACE_SEC:
                         pg.close(); closed.append(u[:55]); continue
