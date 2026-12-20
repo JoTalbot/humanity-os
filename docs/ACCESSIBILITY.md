@@ -1,5 +1,9 @@
 # Accessibility target — WCAG 2.2 AA
 
+## Latest audit review
+
+See [WCAG audit findings and evidence limits](WCAG_AUDIT_FINDINGS.md) for the review of the historical axe incomplete checks, current CI evidence, automation scope, and owner-approved verification boundary.
+
 ## Adopted target
 
 The project owner has approved **WCAG 2.2 Level AA** as the conformance target for HUMANITY ONE's user-facing web interface.
