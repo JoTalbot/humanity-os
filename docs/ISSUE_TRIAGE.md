@@ -43,7 +43,7 @@ This document records reproducible evidence and hand-off decisions. It does not 
 ### Agent 10 triage PR status
 
 - PR #637 (`agent-10/triage-issue-41-42`, HEAD `50d43fcaaae9d4f86ff1b3029c33390320a013c4`) contains this queue and the board update.
-- CI run #3130 (run ID `50549786789`) passed on the initial PR HEAD `50d43fcaaae9d4f86ff1b3029c33390320a013c4`. A later documentation-only follow-up advanced the branch to `09799583b78440ca57175997540a23b449d5f926`; no CI run is currently associated with that newer exact HEAD.
+- CI run #3130 (run ID `50549786789`) passed on the initial PR HEAD `50d43fcaaae9d4f86ff1b3029c33390320a013c4`. The branch's current HEAD is `0f6049d16b9cdc2e83d859a9ce307d6fd96f2ec8`; exact-head CI run #3135 (run ID `50550332977`) completed successfully.
 - The automated Codex review did not complete because the account reached its review usage limit. This is an unavailable review result, not a reported code finding; no code-review approval is inferred.
 
 ### Accessibility evidence
@@ -74,5 +74,5 @@ Do not mark a report "confirmed" based only on reading code or an issue descript
 - #42: awaiting owner review; safety gate remains closed.
 - #41: implementation and onboarding guide are on PR #40; exact-head CI passed; awaiting integration decision.
 - PR #633: exact-head CI passed; UX acceptance remains a manual hand-off to Agent 6 / integration.
-- PR #637: CI passed on its initial HEAD; documentation-only follow-up HEAD awaits exact-head CI. Automated code review was unavailable due account usage limit.
+- PR #637: exact-head CI run #3135 passed on current HEAD `0f6049d16b9cdc2e83d859a9ce307d6fd96f2ec8`. Agent 8 reviewed the documentation-only diff and reported no additional code finding; automated Codex review remains unavailable due account usage limit.
 - No independently reproducible UX/runtime defect was established from the reviewed issue metadata and documentation in this batch.
