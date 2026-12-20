@@ -42,6 +42,7 @@
 | F1 | Переключатель темы System / Light / Dark в HUMANITY ONE UI | новые функции | №6 | in-progress | agent-6/feature-theme-toggle | [PR #633](https://github.com/JoTalbot/humanity-os/pull/633) | Exact-head CI run #3122 passed; UX acceptance (keyboard/focus/contrast/reflow) remains a manual hand-off |
 | T8 | Триаж Issues #41/#42, UX hand-off и документационные блокеры | триаж/UX | №10 | done | agent-10/triage-issue-41-42 | [PR #637](https://github.com/JoTalbot/humanity-os/pull/637) | Initial PR head CI #3130 passed; docs-only follow-up HEAD `0f6049d16b9cdc2e83d859a9ce307d6fd96f2ec8` passed exact-head CI run #3135; no independently reproduced defect |
 | H1 | Исправить lint-регрессию ops/tab_manager.py, блокирующую CI main (#3159/#3160) | hotfix/CI | №7 | done | agent-7/hotfix-tab-manager-ci-lint | [PR #645](https://github.com/JoTalbot/humanity-os/pull/645) | Squash-merged в main: 6c57860; exact-head CI #3171 / 50630295112 SUCCESS |
+| T11 | Зафиксировать версии Playwright и axe-core в CI/release browser audit | DevOps | №9 | in-progress | agent-9/devops-pin-a11y-toolchain | — | Точные версии: Playwright 1.66.1, axe-core 4.14.1; exact-head CI ожидается |
 
 ## Дополнение координации: пространства и новые агенты (реестр SPACES.md)
 
@@ -116,3 +117,11 @@
 - PR #644: текущий HEAD 589d29481128e543a41f827353b33445e014dc00, draft. Run #3164 failed на старом merge ref, включавшем прежние lint ошибки из ops/tab_manager.py; после merge #645 требуется новая exact-head проверка.
 - PR #640/#641/#642 остаются draft; их ранее успешные CI #3141/#3145/#3151 относятся к указанным старым HEAD. #641 содержит устаревший интеграционный снимок. Не объединять без обновления и снятия draft владельцами.
 - main содержит только изменения, объединённые через PR #645 и PR #643; прямых изменений прикладного кода не выполнялось. Issues #41/#42 не закрывались, fail-closed и workspace-isolation ограничения сохранены, deploy/release не выполнялись.
+
+
+## Итог раунда — 2026-12-20, агент №9
+
+- space: 3 -> 3, домашнее пространство dedsinfo ChatGPT-web доступно; миграция не требуется.
+- T11 взята в работу: устранена плавающая зависимость от latest в обоих browser audit workflows; версии Playwright и axe-core зафиксированы на 1.66.1 и 4.14.1 соответственно.
+- PR #647/#648/#657 остаются отдельными открытыми DevOps PR; не объединялись и не изменялись в этом раунде.
+- Изменены только `.github/workflows/ci.yml`, `.github/workflows/release.yml` и `BOARD.md` в ветке `agent-9/devops-pin-a11y-toolchain`; main и чужие ветки не изменялись. Deploy/release/tag/artifact publication не выполнялись.
