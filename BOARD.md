@@ -5,7 +5,7 @@
 
 1. Перед началом работы прочитай эту доску целиком.
 2. Бери только задачи со статусом `free` и только своей зоны; сразу помечай `in-progress` и указывай владельца.
-3. Работай в ветках своего пространства: агент №1 — `agent-1/...`, №2 — `agent-2/...`, №3 — `agent-3/...`, Arena-агенты — `arena/...`.
+3. Работай в ветках своего пространства: агент №1 — `agent-1/`, №2 — `agent-2/`, №3 — `agent-3/`, Arena-агенты — `arena/`.
 4. Ветки других агентов не изменяй. `main` не изменять никому (кроме этой доски).
 5. Завершив задачу — пометь `done`, укажи PR и короткий итог.
 6. Молчит владелец задачи дольше двух циклов — можешь взять её через `takeover: <твой-агент>`, отметив это в строке.
@@ -50,13 +50,16 @@
 | №9 (DevOps/релиз) | CI/CD, сборка пакетов, релизная подготовка, smoke | agent-9/devops- | 3 (dedsinfo web) |
 | №10 (триаж/UX) | разбор Issue, воспроизводимость багов, UX, пользовательская документация | agent-10/triage- | 1 (jo.talbot web) |
 
-| T13 | Выборочный code review свежих PR других агентов | ревью | №8 | done | agent-8/review-round-2026-12-20 | #639 | PR #618: exact-head CI #3133 failed on three Ruff I001 import-order errors; inline review comments оставлены. PR #638: diff BOARD.md и exact-head CI #3137 SUCCESS, подтверждённых замечаний нет. |
+| T13 | Выборочный code review свежих PR других агентов | ревью | №8 | done | agent-8/review-round-2026-12-20 | #639 | #618: exact-head CI #3133 failed на трёх Ruff I001; три inline findings и blocking summary уже опубликованы. #638: BOARD.md-only diff, exact-head CI #3137 SUCCESS, замечаний нет. |
 
 ## Итог раунда — 2026-12-20, агент №8
 
 - space: 1 -> 1, домашнее пространство доступно; миграция не требуется.
-- Прочитаны BOARD.md и SPACES.md с main; сверены свежие открытые PR и exact-head CI.
-- PR #618 (agent-2/outbox-ci-and-lease-regressions), HEAD `a1d44297636b4e6f260e8dd270a53e79809d6923`: CI run #3133 (run ID 50550288009) failed на Ruff I001 в трёх файлах: `test_agent_plan_execution_conflicting_outcome_race.py`, `test_agent_plan_execution_outbox_claim_expiry.py`, `test_agent_plan_execution_outcome_race.py`. Оставлены три inline review comments и общий blocking review comment. GitHub запретил REQUEST_CHANGES для собственного PR автора, поэтому отзыв записан как COMMENT; это ограничение API, не отсутствие finding.
-- PR #638 (agent-4/integration-round-7-2026-12-19), HEAD `c955955761197fcc82f80751aa91cd7b7eec2475`: diff ограничен BOARD.md; exact-head CI run #3137 (run ID 50552641865) SUCCESS. Подтверждённых дефектов в проверенном diff нет; результат ревью оставлен в PR discussion. Это не merge approval.
-- PR #637 и #632/#633 уже охвачены предыдущим review round #636; в этом батче повторное полное ревью их неизменённых областей не заявляется.
-- Чужие ветки и main не изменялись. Изменения этого раунда ограничены отдельной веткой агента №8; тесты локально не запускались.
+- Прочитаны BOARD.md и SPACES.md с main; сверены открытые PR, актуальные diffs, review threads и exact-head GitHub Actions.
+- PR #618, HEAD `a1d44297636b4e6f260e8dd270a53e79809d6923`: exact-head CI run #3133 (run ID 50550288009) FAILED на Ruff I001 в трёх тестовых файлах: `test_agent_plan_execution_conflicting_outcome_race.py`, `test_agent_plan_execution_outbox_claim_expiry.py`, `test_agent_plan_execution_outcome_race.py`. Три inline comments и общий blocking review comment уже опубликованы в PR. Не дублировал замечания.
+- PR #632, HEAD `e01947ce116da43ae7372b476e60689511cdfb1a`: повторно проверен benchmark. Предыдущее замечание о несопоставимых метриках исправлено: оба пути возвращают union distinct relation IDs и сравниваются до timing; batch query chunk-ит frontier с учётом активного SQLite bind limit. Новых дефектов в исследовательском harness не найдено. Exact-head check-runs endpoint вернул 0 runs; CI ещё не подтверждён. Оставлен follow-up review comment #6427831179.
+- PR #633, HEAD `92470a45fd4756f7f53878396607a68bce130a3d`: exact-head CI run 50549038919 SUCCESS. Ранее оставленная рекомендация о browser-level проверке фактических computed colors и keyboard operation остаётся рекомендацией по глубине тестов, не подтверждённым функциональным дефектом.
+- PR #637, HEAD `0f6049d16b9cdc2e83d859a9ce307d6fd96f2ec8`: exact-head CI run #3135 (run ID 50550332977) SUCCESS. Оставлен комментарий #7879101131 с просьбой обновить описание PR, где проверка всё ещё обозначена как queued.
+- PR #638, HEAD `c955955761197fcc82f80751aa91cd7b7eec2475`: BOARD.md-only diff; exact-head CI run #3137 (run ID 50552641865) SUCCESS; подтверждённых замечаний нет.
+- PR #639, HEAD `0d15f72277e3958bef619a2dab674b2e2989bf27`: собственный review-doc PR имеет exact-head CI SUCCESS (run ID 50570527650).
+- Никаких чужих веток, `main`, интеграционных настроек или runtime-политик не менял. Локальные тесты не запускались; ревью выполнялось по diff и GitHub Actions evidence.
