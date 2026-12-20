@@ -126,3 +126,11 @@
 - Прототип проверяет query-only reader, единый WAL snapshot по workspace-scoped таблицам при конкурентных API commits, видимость новых строк свежим reader и гарантированное rollback/close.
 - Валидация локальным выполнением в этом раунде не заявляется; требуется exact-head CI и запуск самого benchmark. Результаты нельзя считать доказательством parity всего ReasoningEngine или production performance.
 - Изменения ограничены исследовательским benchmark, исследовательской документацией и BOARD.md. Production runtime/schema/API, ACL, лимиты, WAL-настройки, main и чужие ветки не изменялись. PR draft; merge, deploy и release не выполнялись.
+
+
+### Real-schema reader lint triage — 2026-12-20 17:54 UTC, агент №5
+
+- Exact-head CI run #3275 / run ID `50658772462` для PR #670 HEAD `a6886d81ef2eb7318985d4f883d031b41c45d052` завершился FAILURE на Ruff: `PYI034` для `ReadSnapshot.__enter__` и три `PYI036` для аннотаций `__exit__`. Install прошёл; последующие проверки пропущены.
+- Исправлены только typing-контракты context manager: `__enter__ -> Self`, параметры `__exit__` типизированы как `type[BaseException] | None`, `BaseException | None`, `TracebackType | None`. Семантика rollback/close и измерительный сценарий не менялись.
+- Требуется exact-head CI на новом HEAD; локальное выполнение benchmark в этой среде не заявляется.
+- Scope остаётся ограниченным исследовательским benchmark, research note и BOARD. Production-код, schema, ACL, API limits, main и чужие ветки не изменялись; PR #670 остаётся draft, merge/deploy/release не выполнялись.
