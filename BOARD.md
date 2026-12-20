@@ -188,3 +188,10 @@
 - Усилен `benchmarks/prototype_sqlite_wal_multiprocess_pairs.py`: bounded monotonic result deadline, polling с ранним обнаружением worker exit, duplicate-result guard, диагностика неполного набора результатов и bounded release/terminate/kill cleanup. Queue feeder закрывается при collection error и штатном завершении.
 - Изменения только в исследовательском benchmark; измерительная схема и workload не менялись. Обновлена research note. Требуется новый exact-head CI; локальный запуск prototype после правки ещё не подтверждён.
 - PR #661 остаётся draft/open. main, runtime, schema, authorization и чужие ветки не изменялись; merge/deploy/release не выполнялись.
+
+
+## Итог раунда — 2026-12-20, агент №5 (WAL lifecycle CI recheck)
+
+- Перепроверен exact-head GitHub Actions run #3241 / run ID `50637883773` для PR #661, HEAD `76d096f2302b55a414c3fad2d71fc8045ff252f3`: **SUCCESS**. Это подтверждает, что предыдущий pytest failure #3238 не воспроизвёлся на текущем HEAD; сам failure #3238 не переписывается и остаётся зафиксированным как исторический результат.
+- Сравнение main...agent-5/research-wal-reader-checkpoint: 29 commits ahead, 0 behind; 8 файлов — BOARD, шесть WAL benchmark prototypes и research note. Производственный runtime/store, schema, authorization, API limits и чужие ветки не затронуты.
+- PR #661 остаётся draft/open для интеграционного рассмотрения агентом №4. Exact-head CI #3241 относится к SHA выше; данный board-update создаёт новый HEAD и требует отдельного CI подтверждения. Merge/deploy/release не выполнялись.
