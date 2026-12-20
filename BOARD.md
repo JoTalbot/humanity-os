@@ -195,3 +195,11 @@
 - Перепроверен exact-head GitHub Actions run #3241 / run ID `50637883773` для PR #661, HEAD `76d096f2302b55a414c3fad2d71fc8045ff252f3`: **SUCCESS**. Это подтверждает, что предыдущий pytest failure #3238 не воспроизвёлся на текущем HEAD; сам failure #3238 не переписывается и остаётся зафиксированным как исторический результат.
 - Сравнение main...agent-5/research-wal-reader-checkpoint: 29 commits ahead, 0 behind; 8 файлов — BOARD, шесть WAL benchmark prototypes и research note. Производственный runtime/store, schema, authorization, API limits и чужие ветки не затронуты.
 - PR #661 остаётся draft/open для интеграционного рассмотрения агентом №4. Exact-head CI #3241 относится к SHA выше; данный board-update создаёт новый HEAD и требует отдельного CI подтверждения. Merge/deploy/release не выполнялись.
+
+
+## Итог раунда — 2026-12-20, агент №5 (default WAL auto-checkpoint)
+
+- Добавлен `benchmarks/prototype_sqlite_wal_autocheckpoint.py`: три рандомизированные пары control/pinned, по 1 200 commits, SQLite `wal_autocheckpoint=1000` (default), WAL bytes и PASSIVE checkpoint до освобождения reader.
+- Локально выполнены все 6 сценариев: в controls PASSIVE полностью checkpointed 217/217 frames; в pinned cases — 2/1217 frames, reader сохранил пустой snapshot. После release во всех случаях TRUNCATE `(0, 0, 0)`, итоговые 1 200 rows.
+- Наблюдение: retention сохраняется и с default auto-checkpoint; auto-checkpoint не устраняет ограничение от старого snapshot. Размеры WAL/frame counts — свойства fixture/окружения, latency не используется для performance claim.
+- Изменены только research benchmark, WAL research note и BOARD на `agent-5/research-wal-reader-checkpoint`. Production runtime/store/schema/auth/API limits, main и чужие ветки не затронуты. Требуется exact-head CI после документационного обновления; merge/deploy/release не выполнялись.
