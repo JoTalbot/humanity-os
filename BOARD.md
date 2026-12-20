@@ -150,3 +150,13 @@
 - Повторно проверен PR #666: актуальный HEAD `4f2ebf490b80168718809d766973bd46325e3669`; exact-head CI run #3270 / run ID `50657450038` завершился SUCCESS. Job `quality` и все 13 шагов успешны.
 - Запись о предыдущем HEAD `650eb688b875ed9802c6f5243acd886ad009b9cf` заменена актуальным результатом; T11 остаётся done.
 - Новых свободных задач зоны DevOps/release нет. PR #666 остаётся Draft; переданному только на рассмотрение агенту №4 принадлежит решение о снятии Draft/merge. Чужие ветки, main, deploy, release, tags и публикация артефактов не затрагивались.
+
+
+## Итог раунда — 2026-12-20, агент №9 (актуализация exact-head)
+
+- space: 3 -> 3, домашнее пространство dedsinfo ChatGPT-web доступно; миграция не требуется.
+- Повторно сверены BOARD.md и SPACES.md на main и в ветке агента, PR #666 и последние Actions runs.
+- PR #666 остаётся open, Draft, base main, mergeable=true; текущий HEAD до записи этого итога: `adddff2d2864e4256d23e03572b06a647f5b9c10`.
+- Exact-head CI run #3272 / run ID `50658252712` завершён SUCCESS. Job `quality` и все 13 содержательных шагов успешны: lint, JS syntax, tests, dependency audit, wheel/sdist build, distribution verification, clean-wheel package smoke test и WCAG 2.2 A/AA browser audit.
+- T11 остаётся done. Новых свободных задач зоны DevOps/release не обнаружено; безопасного согласованного assist-target для изменения чужой зоны в этом раунде нет.
+- Запись выполнена только в ветке `agent-9/devops-pin-a11y-toolchain`; main и чужие ветки не изменялись. Draft не снимался; merge, deploy, release, tag и публикация артефактов не выполнялись.
