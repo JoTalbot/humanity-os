@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-import shutil
 import subprocess
+import sys
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
@@ -15,11 +15,11 @@ from humanity_os.app import create_app
 
 def main() -> None:
     for command in ("humanity-os", "humanity-os-ocr-eval"):
-        executable = shutil.which(command)
-        if executable is None:
+        executable = Path(sys.executable).with_name(command)
+        if not executable.is_file():
             raise SystemExit(f"Packaged console script is missing: {command}")
         subprocess.run(
-            [executable, "--help"],
+            [str(executable), "--help"],
             check=True,
             capture_output=True,
             text=True,
