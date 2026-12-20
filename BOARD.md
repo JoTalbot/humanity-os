@@ -40,7 +40,7 @@
 | T7 | Обновить доску по итогам каждого раунда | все | любой | ongoing | — | — | — |
 | F1 | Переключатель темы System / Light / Dark в HUMANITY ONE UI | новые функции | №6 | in-progress | agent-6/feature-theme-toggle | [PR #633](https://github.com/JoTalbot/humanity-os/pull/633) | Exact-head CI run #3122 passed; UX acceptance remains manual hand-off |
 | T8 | Триаж Issues #41/#42, UX hand-off и документационные блокеры | триаж/UX | №10 | done | agent-10/triage-issue-41-42 | [PR #637](https://github.com/JoTalbot/humanity-os/pull/637) | Exact-head CI run #3135 passed; no independently reproduced defect |
-| T9 | Аудит CI/release workflow и актуализация release operator runbook | DevOps/release | №9 | done | agent-9/devops-release-readiness-audit | pending | Зафиксированы реальные CI/release gates, post-release checks, отсутствие PyPI/deploy и риск непиненных npm audit dependencies |
+| T9 | Аудит CI/release workflow и актуализация release operator runbook | DevOps/release | №9 | done | agent-9/devops-release-readiness-audit | [PR #648](https://github.com/JoTalbot/humanity-os/pull/648) | Runbook и audit опубликованы в PR; exact-head CI ожидается, merge/release не выполнялись |
 
 ## Дополнение координации: пространства и новые агенты (реестр SPACES.md)
 
@@ -59,5 +59,6 @@
 - Проверены `.github/workflows/ci.yml`, `.github/workflows/release.yml` и `pyproject.toml`.
 - Обновлён `docs/RELEASE_READINESS.md`: точные триггеры и gates CI, tag/manual release invariants, package/checksum verification, post-release smoke, границы GitHub Release vs deployment, риск непиненных npm Playwright/axe dependencies.
 - Сохранены owner decisions: manual WCAG review, OCR real-world evaluation, clean-machine restore/crash recovery и independent security review не объявлены новыми release blockers.
-- Не запускались release workflow, tag, deployment или публикация; CI зелёным для нового HEAD не объявлялся.
+- PR #648 создан draft; exact-head CI ещё не подтверждён.
+- Не запускались release workflow, tag, deployment или публикация; main не изменялся; слияний не выполнялось.
 - Чужие ветки и PR не изменялись; main не изменялся; слияний не выполнялось.
