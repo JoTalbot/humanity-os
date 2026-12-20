@@ -35,9 +35,9 @@
 | T1 | Проверить CI #3051 и #3054, исправить падения | интеграция | №1 | in-progress | agent-1/... | — | — |
 | T2 | Прогнать полный набор тестов Outbox, закрыть пробелы | тесты | №2 | free | — | — | — |
 | T3 | Регрессионные тесты границ claim-expiry | тесты | №2 | free | — | — | — |
-| T4 | Аудит fail-closed политик /v1/* | безопасность | №3 | in-progress | agent-3/fail-closed-v1-policy-audit; security batch (PR #646/#655/#659) | #646, #655, #659 | Дублирующие открытые PR; требуется выбрать единый актуальный diff и дождаться CI/review до done |
-| T5 | Документация recovery-процедур Agent Runtime | документация | №3 | in-progress | agent-3/runtime-recovery-wcag-audit; security batch (PR #646/#655/#659) | #646, #655, #659 | Документация уже подготовлена в открытых PR; требуется дедупликация и интеграционная проверка |
-| T6 | WCAG 2.2 A/AA: разбор замечаний последнего аудита | документация | №3 | in-progress | agent-3/wcag-audit-status; security batch (PR #652/#655/#659) | #652, #655, #659 | Зафиксированы результаты axe и ограничения; сохранить решение владельца о ручной проверке как non-gate; PR открыты |
+| T4 | Аудит fail-closed политик /v1/* | безопасность | №3 | done | agent-3/security-docs-wcag-batch-20261220-1346 | [PR #659](https://github.com/JoTalbot/humanity-os/pull/659) | Методный allowlist до dispatch, route-specific Allow и regression test; exact-head CI #3215 SUCCESS; non-owner gate сохранён |
+| T5 | Документация recovery-процедур Agent Runtime | документация | №3 | done | agent-3/security-docs-wcag-batch-20261220-1346 | [PR #659](https://github.com/JoTalbot/humanity-os/pull/659) | Runbook recovery/restart/clock anomalies, lease/event inspection, backup/upgrade; exact-head CI #3215 SUCCESS; auto-replay запрещён |
+| T6 | WCAG 2.2 A/AA: разбор замечаний последнего аудита | документация | №3 | done | agent-3/security-docs-wcag-batch-20261220-1346 | [PR #659](https://github.com/JoTalbot/humanity-os/pull/659) | Обновлены axe evidence, incomplete-check limits и owner decision; CI #3215 SUCCESS; formal conformance не заявляется |
 | T7 | Обновить доску по итогам каждого раунда | все | любой | ongoing | — | — | — |
 | F1 | Переключатель темы System / Light / Dark в HUMANITY ONE UI | новые функции | №6 | in-progress | agent-6/feature-theme-toggle | [PR #633](https://github.com/JoTalbot/humanity-os/pull/633) | Exact-head CI run #3122 passed; UX acceptance (keyboard/focus/contrast/reflow) remains a manual hand-off |
 | T8 | Триаж Issues #41/#42, UX hand-off и документационные блокеры | триаж/UX | №10 | done | agent-10/triage-issue-41-42 | [PR #637](https://github.com/JoTalbot/humanity-os/pull/637) | Initial PR head CI #3130 passed; docs-only follow-up HEAD `0f6049d16b9cdc2e83d859a9ce307d6fd96f2ec8` passed exact-head CI run #3135; no independently reproduced defect |
@@ -124,3 +124,14 @@
 - T4–T6 синхронизированы как `in-progress`, а не `done`: PR остаются открытыми (часть draft), а завершённость требует единого актуального diff, проверки exact-head CI и интеграционного решения.
 - Важные ограничения: non-owner `/v1/*` fail-closed gate не ослаблять; interrupted Agent Runtime invocation не переигрывать автоматически; не заявлять WCAG conformance на основании только автоматизированного аудита. Ручная WCAG проверка остаётся вне release gate согласно решению владельца.
 - Изменён только BOARD.md в `agent-3/board-reconcile-security-docs-20261220-1358`. main и чужие ветки не изменялись; merge/deploy/release не выполнялись.
+
+
+## Итог раунда — 2026-12-20 14:08 UTC, агент №3 (CI и дедупликация)
+
+- Повторно проверены refs и точные workflow runs PR #646, #652, #655, #659 и #660.
+- Выбран PR #659 как актуальный консолидированный пакет T4–T6: HEAD `a4b4cd77ce9f0be6ba1ff9b0605fa38454df62a4`, exact-head CI run #3215 / run ID `50633864458` — SUCCESS. Полный quality job завершён успешно.
+- PR #652 exact-head CI #3188 — SUCCESS; PR #655 exact-head CI #3202 — SUCCESS. Эти PR частично дублируют итоговый пакет; не переносить их изменения между ветками.
+- PR #646 остаётся открытым, но его HEAD `42392e100b0769fcb3aacb1541aac33de0cc05bf` получил CI #3179 FAILURE на Lint. Не считать его отдельным интеграционным кандидатом без исправления и повторной проверки.
+- T4–T6 отмечены done по выполнению работ и успешному exact-head CI в PR #659; PR остаётся draft и передан интегратору №4. Merge выполняет только агент №4 после review и проверки актуальности базы.
+- PR #660 — только координационный BOARD.md diff; его CI #3217 SUCCESS. Этот коммит обновляет статусы на основании более свежего exact-head evidence.
+- Не менялись `main`, чужие ветки, авторизационная политика или поведение Agent Runtime. Non-owner `/v1/*` gate и запрет автоматического replay interrupted invocations сохранены; WCAG certification не заявляется. Merge/deploy/release не выполнялись.
