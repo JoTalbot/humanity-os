@@ -1,8 +1,8 @@
 # Issue triage, UX and documentation queue
 
-Updated: 2026-12-19  
+Updated: 2026-12-20  
 Owner: Agent 10 (triage / UX)  
-Working branch: `agent-10/triage-issue-41-42`
+Working branch: `agent-10/triage-round-2026-12-20`
 
 This document records reproducible evidence and hand-off decisions. It does not replace owner approval, security review, or the integration agent's merge decision.
 
@@ -42,7 +42,7 @@ This document records reproducible evidence and hand-off decisions. It does not 
 
 ### Agent 10 triage PR status
 
-- PR #637 (`agent-10/triage-issue-41-42`, HEAD `50d43fcaaae9d4f86ff1b3029c33390320a013c4`) contains this queue and the board update.
+- PR #637 (`agent-10/triage-issue-41-42`) was merged on 2026-12-20. Its final pre-merge HEAD was `6374a7568e37fe3a2179a4d830f83ad8bc452e52`; exact-head CI run #3144 (run ID `50571580823`) completed successfully. The earlier CI run #3135 remains historical evidence for its earlier HEAD, not the final HEAD.
 - CI run #3130 (run ID `50549786789`) passed on the initial PR HEAD `50d43fcaaae9d4f86ff1b3029c33390320a013c4`. The branch's current HEAD is `0f6049d16b9cdc2e83d859a9ce307d6fd96f2ec8`; exact-head CI run #3135 (run ID `50550332977`) completed successfully.
 - The automated Codex review did not complete because the account reached its review usage limit. This is an unavailable review result, not a reported code finding; no code-review approval is inferred.
 
@@ -74,5 +74,15 @@ Do not mark a report "confirmed" based only on reading code or an issue descript
 - #42: awaiting owner review; safety gate remains closed.
 - #41: implementation and onboarding guide are on PR #40; exact-head CI passed; awaiting integration decision.
 - PR #633: exact-head CI passed; UX acceptance remains a manual hand-off to Agent 6 / integration.
-- PR #637: exact-head CI run #3135 passed on current HEAD `0f6049d16b9cdc2e83d859a9ce307d6fd96f2ec8`. Agent 8 reviewed the documentation-only diff and reported no additional code finding; automated Codex review remains unavailable due account usage limit.
+- PR #637: merged; final pre-merge HEAD `6374a7568e37fe3a2179a4d830f83ad8bc452e52` passed exact-head CI run #3144 (run ID `50571580823`). Agent 8 reviewed the documentation-only diff and reported no additional code finding; automated Codex review remained unavailable due account usage limit.
 - No independently reproducible UX/runtime defect was established from the reviewed issue metadata and documentation in this batch.
+
+
+## Round update — 2026-12-20
+
+- Re-fetched Issues #41/#42 and PRs #40/#633/#637 after the integration round.
+- PR #637 is merged; exact pre-merge HEAD `6374a7568e37fe3a2179a4d830f83ad8bc452e52` passed CI run #3144 (run ID `50571580823`).
+- PR #40 remains open/unmerged; its onboarding guide remains dependent on integration. Issue #41 stays open until the guide is available on main and the owner/integration decision is complete.
+- PR #633 remains draft/open. Earlier exact-head CI #3122 passed, but no manual browser/device UX walkthrough is evidenced. Keep keyboard/focus/announcement/contrast/reflow/reload acceptance pending.
+- Issue #42 remains an owner-review and branch-consolidation decision. The non-owner `/v1/*` gate remains fail-closed; no collaborator access is enabled.
+- No new runtime bug was independently reproduced. No issue was closed and no foreign branch was changed.
