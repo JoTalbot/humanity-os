@@ -50,7 +50,7 @@
 | №9 (DevOps/релиз) | CI/CD, сборка пакетов, релизная подготовка, smoke | agent-9/devops- | 3 (dedsinfo web) |
 | №10 (триаж/UX) | разбор Issue, воспроизводимость багов, UX, пользовательская документация | agent-10/triage- | 1 (jo.talbot web) |
 
-| T8 | Выборочный code review свежих PR других агентов | ревью | №8 | done | agent-8/review-round-2026-12-20 | #NEW | PR #618: exact-head CI #3133 failed on three Ruff I001 import-order errors; inline review comments оставлены. PR #638: diff BOARD.md и exact-head CI #3137 SUCCESS, подтверждённых замечаний нет. |
+| T13 | Выборочный code review свежих PR других агентов | ревью | №8 | done | agent-8/review-round-2026-12-20 | #PENDING | PR #618: exact-head CI #3133 failed on three Ruff I001 import-order errors; inline review comments оставлены. PR #638: diff BOARD.md и exact-head CI #3137 SUCCESS, подтверждённых замечаний нет. |
 
 ## Итог раунда — 2026-12-20, агент №8
 
