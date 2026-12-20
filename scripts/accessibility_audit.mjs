@@ -7,7 +7,10 @@ if (!password) throw new Error("HUMANITY_OS_A11Y_PASSWORD is required");
 
 const axeSource = await readFile("node_modules/axe-core/axe.min.js", "utf8");
 const browser = await chromium.launch({ headless: true });
-const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+const page = await browser.newPage({
+  viewport: { width: 1280, height: 900 },
+  colorScheme: "dark"
+});
 const failures = [];
 
 async function audit(label) {
@@ -43,8 +46,75 @@ async function audit(label) {
   }
 }
 
+async function verifyThemeModes() {
+  const theme = page.locator("#theme-mode");
+  const background = () => page.locator("body").evaluate(
+    (element) => getComputedStyle(element).backgroundColor
+  );
+  const expectBackground = async (expected, mode, preference) => {
+    const actual = await background();
+    if (actual !== expected) {
+      failures.push({
+        screen: "theme",
+        id: "computed-theme-background",
+        impact: "serious",
+        mode,
+        preference,
+        expected,
+        actual
+      });
+    }
+  };
+
+  await page.emulateMedia({ colorScheme: "dark" });
+  await theme.selectOption("system");
+  await expectBackground("rgb(17, 23, 20)", "system", "dark");
+  await theme.focus();
+  const focusStyle = await theme.evaluate((element) => {
+    const style = getComputedStyle(element);
+    return {
+      focused: document.activeElement === element,
+      outlineStyle: style.outlineStyle,
+      outlineWidth: style.outlineWidth
+    };
+  });
+  if (!focusStyle.focused || focusStyle.outlineStyle === "none" || focusStyle.outlineWidth === "0px") {
+    failures.push({ screen: "theme", id: "keyboard-focus", impact: "serious", ...focusStyle });
+  }
+
+  await page.keyboard.press("ArrowDown");
+  if (await theme.inputValue() !== "light") {
+    failures.push({ screen: "theme", id: "keyboard-select-light", impact: "serious" });
+  }
+  await expectBackground("rgb(244, 245, 242)", "light", "dark");
+
+  await page.keyboard.press("ArrowDown");
+  if (await theme.inputValue() !== "dark") {
+    failures.push({ screen: "theme", id: "keyboard-select-dark", impact: "serious" });
+  }
+  await expectBackground("rgb(17, 23, 20)", "dark", "dark");
+
+  await page.keyboard.press("Home");
+  if (await theme.inputValue() !== "system") {
+    failures.push({ screen: "theme", id: "keyboard-return-system", impact: "serious" });
+  }
+  await page.emulateMedia({ colorScheme: "light" });
+  await expectBackground("rgb(244, 245, 242)", "system", "light");
+
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("ArrowDown");
+  if (await theme.inputValue() !== "dark") {
+    failures.push({ screen: "theme", id: "keyboard-dark-overrides-light-os", impact: "serious" });
+  }
+  await expectBackground("rgb(17, 23, 20)", "dark", "light");
+
+  await theme.selectOption("system");
+  console.log("Browser theme acceptance passed: System follows OS preference; Light/Dark override it; native keyboard selection and focus work.");
+}
+
 try {
   await page.goto(baseURL, { waitUntil: "networkidle" });
+  await verifyThemeModes();
   await page.addScriptTag({ content: axeSource });
   await audit("login");
   await page.locator("#password").fill(password);
