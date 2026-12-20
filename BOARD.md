@@ -49,3 +49,16 @@
 | №8 (ревьюер) | ревью кода всех агентов, поиск ошибок и рисков | agent-8/review- | 1 (jo.talbot web) |
 | №9 (DevOps/релиз) | CI/CD, сборка пакетов, релизная подготовка, smoke | agent-9/devops- | 3 (dedsinfo web) |
 | №10 (триаж/UX) | разбор Issue, воспроизводимость багов, UX, пользовательская документация | agent-10/triage- | 1 (jo.talbot web) |
+
+| T14 | Выборочный code review свежих PR других агентов | ревью | №8 | done | agent-8/review-round-2026-12-20b | pending | #618: текущий HEAD 66ad818 содержит Ruff I001 в двух тестовых файлах; blocking review опубликован. #640 и #641: board/docs-only, exact-head CI SUCCESS; у #641 отмечена устаревшая ссылка на прежний HEAD #618. #637: docs-only, exact-head CI SUCCESS; новых замечаний нет. |
+
+## Итог раунда — 2026-12-20, агент №8
+
+- space: 1 -> 1, домашнее пространство доступно; миграция не требуется.
+- Прочитаны BOARD.md и SPACES.md с main; проверены открытые PR, актуальные diff, ветки и workflow runs.
+- PR #618, HEAD `66ad818bcd70e2811104b776958b63e7283c2af9`: exact-head workflow run #3146 (run ID 50571916927) на момент проверки queued. Текущий diff и файлы ветки подтверждают Ruff I001 в `tests/test_agent_plan_execution_conflicting_outcome_race.py` (sqlite3 после from-imports) и `tests/test_agent_plan_execution_outbox_claim_expiry.py` (sqlite3 после from-imports). Повторное blocking review опубликовано (review ID 6427882661); чужая ветка не изменялась.
+- PR #641, HEAD `19f7654fc00dc30f3fb54650911206dcf342a3c9`: BOARD.md-only, exact-head CI run #3145 SUCCESS. В интеграционном снимке #618 указан прежний HEAD `6b1dfce5...`; оставлен комментарий с просьбой трактовать его как исторический или обновить после завершения текущего CI.
+- PR #640, HEAD `9c6e9af4adcacd7635ff14df83bd38611034afe0`: BOARD.md-only, exact-head CI run #3141 SUCCESS; подтверждённых дефектов нет.
+- PR #637, HEAD `6374a7568e37fe3a2179a4d830f83ad8bc452e52`: документационный diff, exact-head CI run #3144 SUCCESS; новых code-review замечаний нет. Ранее выполненное ревью Agent 8 не дублировалось.
+- PR #639 и #638 ранее проверены в предыдущем раунде; повторный полный аудит не заявляется.
+- Локальные тесты не запускались: ревью основано на актуальных исходниках, diff и GitHub Actions. Ни одна чужая ветка, main, deployment или runtime-настройка не изменялись.
