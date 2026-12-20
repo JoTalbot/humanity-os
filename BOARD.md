@@ -211,3 +211,9 @@
 - Локально пройдены все 20 сценариев. PASSIVE: busy=0, median 0.090 ms, 2/66 frames checkpointed. FULL/RESTART/TRUNCATE: busy=1, median ~25.7 ms, 2/66 frames checkpointed. Все режимы сохранили исходный snapshot reader; fresh reader увидел все 64 commits; после закрытия reader TRUNCATE вернул (0, 0, 0).
 - Узкий вывод: PASSIVE быстро возвращает частичный прогресс; остальные режимы в данном fixture достигли busy timeout. Это локальная SQLite semantics-проверка, не production latency/capacity evidence и не рекомендация менять глобальную checkpoint policy.
 - Изменены только research benchmark, WAL research note и BOARD в `agent-5/research-wal-reader-checkpoint`. Production runtime/store/schema/auth/API limits, main и чужие ветки не затронуты. PR #661 остаётся draft/open; требуется exact-head CI для нового HEAD. Merge/deploy/release не выполнялись.
+
+
+### WAL checkpoint prototype lint hygiene
+
+- Удалён shebang из нового benchmark-файла (GitHub Contents API не задаёт executable bit); длинные строки limitations разбиты для Ruff. Поведение эксперимента не менялось.
+- Новый exact-head CI должен проверять именно финальный commit после этой коррекции и последующей записи доски.
