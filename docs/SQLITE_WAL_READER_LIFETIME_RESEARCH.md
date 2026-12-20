@@ -34,6 +34,25 @@ PASS: long-lived reader pins WAL checkpoint progress; closing it permits truncat
 
 Exact frame counts and byte sizes are environment-dependent. This is a deterministic SQLite semantics demonstration on a temporary one-table database, not a throughput, storage-growth, or production workload benchmark.
 
+## Overlapping-reader experiment
+
+A second executable fixture models two staggered snapshots and three writer batches (16 commits each):
+
+```bash
+python benchmarks/prototype_sqlite_wal_overlapping_readers.py
+```
+
+Observed local run:
+
+- reader A started at 0 rows; after 16 commits reader B started and saw 16 rows;
+- after the next 16 commits, both readers were active and PASSIVE checkpoint returned `(0, 32, 0)`;
+- after reader A (the oldest snapshot) exited, checkpoint advanced to `(0, 32, 16)` while reader B remained active;
+- after 16 more commits, reader B still saw its original 16-row snapshot and checkpoint returned `(0, 48, 16)`;
+- after reader B exited, TRUNCATE checkpoint returned `(0, 0, 0)`, and a fresh connection saw all 48 rows;
+- the fixture reported a 197,792-byte WAL and writer commit median/max of 0.632/2.185 ms for 48 individual commits.
+
+This supports a more precise operational conclusion: the oldest active snapshot sets the checkpoint floor; when it exits, checkpoint can advance to the next-oldest reader's boundary, but later writes can still remain uncheckpointed until that reader exits. The latency numbers are incidental single-run measurements without a no-reader control group and must not be interpreted as reader overhead, capacity, or production performance.
+
 ## Implications for the Reasoning Engine read-session design
 
 1. **Bound the session lifetime.** Start the read transaction immediately before the first required read and end it immediately after the immutable result/provenance payload is assembled. Do not include model/provider latency, user interaction, network calls, or result persistence inside the transaction.
@@ -41,7 +60,7 @@ Exact frame counts and byte sizes are environment-dependent. This is a determini
 3. **Keep writes separate.** Persist the completed reasoning run only after the read session closes, using the existing write path.
 4. **Measure retention, not just query latency.** In real-schema concurrency tests, record session duration, WAL file bytes, checkpoint log/checkpointed frame counts, writer commit latency, and time to checkpoint completion after readers close.
 5. **Exercise overlapping readers.** Test multiple simultaneous reasoning sessions with staggered start/end times and sustained writers. The oldest active snapshot may constrain checkpoint progress even if newer readers finish.
-6. **Do not tune global WAL settings from this fixture.** Checkpoint policy, busy timeout, synchronous mode, and auto-checkpoint thresholds require production-like measurements and must not be changed as a side effect of this research.
+6. **Do not tune global WAL settings from these fixtures.** Checkpoint policy, busy timeout, synchronous mode, and auto-checkpoint thresholds require production-like measurements and must not be changed as a side effect of this research.
 
 ## Production acceptance gates
 
@@ -55,4 +74,4 @@ Before shipping a shared read-session implementation, add tests against the actu
 - assert no read transaction remains open when writes to reasoning-run/audit tables begin;
 - preserve workspace/principal visibility and all existing traversal/evidence semantics.
 
-Do not weaken authorization, raise request/graph limits, or claim production snapshot consistency based on this experiment. The prototype complements the cross-store snapshot work in PR #651 and the independent transition experiment in PR #658; it does not modify either branch.
+Do not weaken authorization, raise request/graph limits, or claim production snapshot consistency based on these experiments. The prototypes complement the cross-store snapshot work in PR #651 and the independent transition experiment in PR #658; they do not modify either branch.
