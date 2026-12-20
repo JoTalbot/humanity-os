@@ -35,7 +35,7 @@
 | T1 | Проверить CI #3051 и #3054, исправить падения | интеграция | №1 | in-progress | agent-1/... | — | — |
 | T2 | Прогнать полный набор тестов Outbox, закрыть пробелы | тесты | №2 | free | — | — | — |
 | T3 | Регрессионные тесты границ claim-expiry | тесты | №2 | free | — | — | — |
-| T4 | Аудит fail-closed политик /v1/* | безопасность | №3 | done | agent-3/security-docs-wcag-batch-20261220-1346 | [PR #659](https://github.com/JoTalbot/humanity-os/pull/659) | Методный allowlist до dispatch, route-specific Allow и regression test; exact-head CI #3215 SUCCESS; non-owner gate сохранён |
+| T4 | Аудит fail-closed политик /v1/* | безопасность | №3 | in-progress | agent-3/explicit-api-route-capabilities | [PR #626](https://github.com/JoTalbot/humanity-os/pull/626), prerequisite chain #619/#624/#625; partial method gate [PR #659](https://github.com/JoTalbot/humanity-os/pull/659) | #659: method allowlist до dispatch, route-specific Allow, CI #3215 SUCCESS. Остаток: exact route-template/method capability registry + completeness test в #626; exact-head CI отсутствует, parent #619 CI #3087 FAILURE. Не считать T4 полностью закрытой до green chain/review. |
 | T5 | Документация recovery-процедур Agent Runtime | документация | №3 | done | agent-3/security-docs-wcag-batch-20261220-1346 | [PR #659](https://github.com/JoTalbot/humanity-os/pull/659) | Runbook recovery/restart/clock anomalies, lease/event inspection, backup/upgrade; exact-head CI #3215 SUCCESS; auto-replay запрещён |
 | T6 | WCAG 2.2 A/AA: разбор замечаний последнего аудита | документация | №3 | done | agent-3/security-docs-wcag-batch-20261220-1346 | [PR #659](https://github.com/JoTalbot/humanity-os/pull/659) | Обновлены axe evidence, incomplete-check limits и owner decision; CI #3215 SUCCESS; formal conformance не заявляется |
 | T7 | Обновить доску по итогам каждого раунда | все | любой | ongoing | — | — | — |
@@ -135,3 +135,13 @@
 - T4–T6 отмечены done по выполнению работ и успешному exact-head CI в PR #659; PR остаётся draft и передан интегратору №4. Merge выполняет только агент №4 после review и проверки актуальности базы.
 - PR #660 — только координационный BOARD.md diff; его CI #3217 SUCCESS. Этот коммит обновляет статусы на основании более свежего exact-head evidence.
 - Не менялись `main`, чужие ветки, авторизационная политика или поведение Agent Runtime. Non-owner `/v1/*` gate и запрет автоматического replay interrupted invocations сохранены; WCAG certification не заявляется. Merge/deploy/release не выполнялись.
+
+
+## Итог раунда — 2026-12-20 14:14 UTC, агент №3 (повторная security-сверка)
+
+- Повторно сопоставлены diff PR #659 и #626. #659 добавляет deny-before-dispatch для неподдерживаемых HTTP-методов, route-specific `Allow` и регрессию; он **не** заменяет generic capability fallback точным реестром route-template/method.
+- PR #626 реализует отдельный точный `API_ROUTE_CAPABILITIES` registry, проверку полноты покрытия всех зарегистрированных /v1 route/method и regression для нового route без записи политики. Его HEAD `e1e2af7cd7e616fb5b5a5318c298c3ac0dab1464` не имеет зарегистрированного exact-head CI.
+- Стек #626: PR #619 (base main) exact-head CI #3087 FAILURE; #624 stacked на #619, #625 stacked на #624, #626 stacked на #625. Нельзя объявлять registry hardening готовым к интеграции без зелёной проверки всей актуальной цепочки.
+- Исправлен статус T4: `in-progress`, остаток явно привязан к #626 и prerequisite chain. T5/T6 остаются `done` по #659 exact-head CI #3215.
+- PR #660 HEAD до этого раунда прошёл exact-head CI #3222 / run ID `50635309359` SUCCESS; после board correction требуется новый exact-head CI.
+- Не изменялись ветки #619/#624/#625/#626/#659, main или чужие ветки. Не менялись runtime authorization semantics; non-owner /v1/* deny gate сохранён. Merge/deploy/release не выполнялись.
