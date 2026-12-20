@@ -1,7 +1,7 @@
 """Boundary regressions for Agent Runtime Outbox claim expiry."""
 
-from datetime import UTC, datetime, timedelta
 import sqlite3
+from datetime import UTC, datetime, timedelta
 
 import pytest
 
@@ -13,7 +13,7 @@ from humanity_os.agent_plans import AgentPlanProposal, AgentPlanStore
 from humanity_os.schema import OWNER_PRINCIPAL_ID
 
 
-WORKSPACE = "workspace:local-owner"
+WORKSPACE =WORKSPACE = "workspace:local-owner"
 
 
 def _approved_plan(database):
