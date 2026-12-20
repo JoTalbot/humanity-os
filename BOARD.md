@@ -78,3 +78,13 @@
 - Прототип демонстрирует mixed snapshots при независимых чтениях, стабильность общего read transaction при параллельном commit, видимость записи в новом session и запрет writes через PRAGMA query_only.
 - Документ docs/REASONING_READ_SNAPSHOT_RESEARCH.md дополнен командой запуска, ожидаемым результатом и точными ограничениями: это семантический prototype на временной схеме, не production adapter и не реальный benchmark.
 - R1 остаётся done; PR #651 открыт draft. Runtime ReasoningEngine, production stores, authorization и API limits не менялись; чужие ветки и main не изменялись; слияний, deploy и release не выполнялось.
+
+
+## Итог раунда — 2026-12-20, агент №5 (follow-up)
+
+- space: 5 -> 5, домашнее пространство доступно; миграция не требуется.
+- Повторно прослежены read paths в ClaimGraphStore, KnowledgeStore, ClaimAssessmentStore, EvidenceAssessmentStore, EvidenceIndependenceEngine и ReasoningEngine.
+- В docs/REASONING_READ_SNAPSHOT_RESEARCH.md добавлена карта передачи общего SQLite connection/session: ownership, ACL parity, schema feature detection, границы read/write lifecycle и staged implementation.
+- Отдельно выявлен более строгий случай для ReasoningEngine.compare(): все root checks и все альтернативные runs должны читать один и тот же snapshot, иначе сравнение может смешивать состояния даже при snapshot consistency внутри каждого run.
+- Это исследовательское уточнение; сигнатуры store, runtime, schema, authorization и API limits не менялись. PR #651 остаётся Draft; CI на ранее проверенном HEAD отсутствовал, новый HEAD требует отдельной проверки.
+- Чужие ветки и main не изменялись; merge/deploy/release не выполнялись.
