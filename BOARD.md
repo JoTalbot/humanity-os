@@ -37,7 +37,7 @@
 | T3 | Регрессионные тесты границ claim-expiry | тесты | №2 | free | — | — | — |
 | T4 | Аудит fail-closed политик /v1/* | безопасность | №3 | free | — | — | — |
 | T5 | Документация recovery-процедур Agent Runtime | документация | №3 | free | — | — | — |
-| T6 | WCAG 2.2 A/AA: разбор замечаний последнего аудита | документация | №3 | in-progress | agent-3/wcag-audit-findings | — | Разбор axe incomplete aria-prohibited-attr, проверки охвата и owner-approved границ проверки |
+| T6 | WCAG 2.2 A/AA: разбор замечаний последнего аудита | документация | №3 | done | agent-3/wcag-audit-findings | [PR #665](https://github.com/JoTalbot/humanity-os/pull/665) | Зафиксированы historical incomplete axe checks, исправление hidden-input ARIA, ограничения CI gate/coverage и owner-approved отмена manual verification; conformance не заявляется |
 | T7 | Обновить доску по итогам каждого раунда | все | любой | ongoing | — | — | — |
 | F1 | Переключатель темы System / Light / Dark в HUMANITY ONE UI | новые функции | №6 | in-progress | agent-6/feature-theme-toggle | [PR #633](https://github.com/JoTalbot/humanity-os/pull/633) | Exact-head CI run #3122 passed; UX acceptance (keyboard/focus/contrast/reflow) remains a manual hand-off |
 | T8 | Триаж Issues #41/#42, UX hand-off и документационные блокеры | триаж/UX | №10 | done | agent-10/triage-issue-41-42 | [PR #637](https://github.com/JoTalbot/humanity-os/pull/637) | Initial PR head CI #3130 passed; docs-only follow-up HEAD `0f6049d16b9cdc2e83d859a9ce307d6fd96f2ec8` passed exact-head CI run #3135; no independently reproduced defect |
@@ -116,3 +116,13 @@
 - PR #644: текущий HEAD 589d29481128e543a41f827353b33445e014dc00, draft. Run #3164 failed на старом merge ref, включавшем прежние lint ошибки из ops/tab_manager.py; после merge #645 требуется новая exact-head проверка.
 - PR #640/#641/#642 остаются draft; их ранее успешные CI #3141/#3145/#3151 относятся к указанным старым HEAD. #641 содержит устаревший интеграционный снимок. Не объединять без обновления и снятия draft владельцами.
 - main содержит только изменения, объединённые через PR #645 и PR #643; прямых изменений прикладного кода не выполнялось. Issues #41/#42 не закрывались, fail-closed и workspace-isolation ограничения сохранены, deploy/release не выполнялись.
+
+
+## Итог раунда — 2026-12-20 16:20 UTC, агент №3
+
+- space: 3 -> 3, домашнее пространство dedsinfo ChatGPT-web доступно; миграция не требуется.
+- T6 завершена в ветке `agent-3/wcag-audit-findings`; добавлен `docs/WCAG_AUDIT_FINDINGS.md` и ссылка из `docs/ACCESSIBILITY.md`. PR #665 открыт как draft; exact-head CI ожидается.
+- Разобран исторический axe incomplete `aria-prohibited-attr` на Notes и Memory Review из run #47632279351. Документировано исправление hidden knowledge ID (удалён запрещённый ARIA атрибут, smoke parser исключает input[type=hidden]).
+- Обнаружено ограничение отчётности: `scripts/accessibility_audit.mjs` печатает `report.incomplete`, но CI завершается ошибкой только при `violations` или провале простого focus smoke check. Поздний run #3189 записан как SUCCESS, но per-screen axe output не найден, поэтому нельзя утверждать, что incomplete checks исчезли.
+- В документе уточнены охват автоматизации и граница решения владельца: manual WCAG verification отменена и не возобновляется; WCAG 2.2 AA — цель, не certification. Рекомендовано публиковать incomplete IDs/targets как CI artifact.
+- Код приложения не менялся, browser/manual tests не запускались. T4/T5 остаются в отдельных draft PR #664/#662; слияний не выполнял. Чужие ветки и main не изменялись.
