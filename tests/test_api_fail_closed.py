@@ -31,7 +31,6 @@ def test_unclassified_v1_post_route_is_denied_before_handler(tmp_path):
     assert invoked == []
 
 
-
 def test_unregistered_v1_paths_are_denied_before_method_capability_grant(tmp_path):
     database = tmp_path / "unknown-paths.sqlite3"
     AuthStore(database).set_owner_password("correct horse battery staple")
@@ -50,7 +49,6 @@ def test_unregistered_v1_paths_are_denied_before_method_capability_grant(tmp_pat
         )
         assert response.status_code == 403, method
         assert response.json()["detail"] == "Unknown API route", method
-
 
 
 def test_registered_api_routes_have_explicit_method_capabilities(tmp_path):
