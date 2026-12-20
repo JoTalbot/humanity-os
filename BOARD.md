@@ -134,3 +134,14 @@
 - Исправлены только typing-контракты context manager: `__enter__ -> Self`, параметры `__exit__` типизированы как `type[BaseException] | None`, `BaseException | None`, `TracebackType | None`. Семантика rollback/close и измерительный сценарий не менялись.
 - Требуется exact-head CI на новом HEAD; локальное выполнение benchmark в этой среде не заявляется.
 - Scope остаётся ограниченным исследовательским benchmark, research note и BOARD. Production-код, schema, ACL, API limits, main и чужие ветки не изменялись; PR #670 остаётся draft, merge/deploy/release не выполнялись.
+
+
+### Real-schema reader exact-head CI result — 2026-12-20 18:00 UTC, агент №5
+
+- PR #670 HEAD `26b4183038005c0ca55e57453dd70be73fc94967`: exact-head GitHub Actions run #3284 / run ID `50659685292` завершился SUCCESS.
+- Полный job `quality`: Ruff, JS syntax и pytest прошли; `308 passed, 1 warning`. Wheel и sdist собраны и проверены на наличие приложения, CLI и UI assets; clean-venv install, CLI/workspace/UI smoke tests прошли.
+- WCAG 2.2 A/AA browser scan завершился PASS для login и всех основных workspace tabs; axe сообщил два `aria-prohibited-attr` как incomplete (notes, memory-review), не как violations.
+- Ограничение dependency audit: шаг завершился успешно, но `pip-audit` сообщил, что локальный пакет `humanity-os 0.1.0` отсутствует на PyPI и потому сам пакет не был аудирован; внешние зависимости проверялись штатным шагом.
+- Результат подтверждает CI quality gate для exact HEAD, но standalone benchmark напрямую не запускался; это не доказательство производительности или production readiness. PR #670 остаётся draft.
+- PR #661: ранее exact-head run #3278 прошёл на HEAD до последующего BOARD-only commit `3b811c1c4c1aab906f78e78ffd111c08d196f3a4`; новый HEAD ещё требует своей CI-проверки.
+- Изменения остаются в ветках `agent-5/research-*`; main и чужие ветки не изменялись. Merge, deploy и release не выполнялись.
