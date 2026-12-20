@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """Compare SQLite WAL checkpoint modes while an old read snapshot is active.
 
 Run: python benchmarks/prototype_sqlite_wal_checkpoint_modes.py
@@ -121,9 +120,12 @@ def run(trials: int, writes: int, busy_timeout_ms: int, seed: int) -> dict[str, 
         },
         "summary": summary,
         "limitations": [
-            "Each mode runs against a fresh temporary database with one pinned reader and one writer.",
-            "Frame counts and timings depend on SQLite version, page layout, filesystem, and host scheduling.",
-            "This does not model the production schema, request concurrency, or production WAL configuration.",
+            "Each mode runs against a fresh temporary database with one pinned reader "
+            "and one writer.",
+            "Frame counts and timings depend on SQLite version, page layout, "
+            "filesystem, and host scheduling.",
+            "This does not model the production schema, request concurrency, "
+            "or production WAL configuration.",
             "No checkpoint mode or global SQLite setting is recommended by this experiment.",
         ],
     }
