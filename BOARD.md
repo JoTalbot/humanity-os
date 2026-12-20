@@ -41,7 +41,7 @@
 | T7 | Обновить доску по итогам каждого раунда | все | любой | ongoing | — | — | — |
 | F1 | Переключатель темы System / Light / Dark в HUMANITY ONE UI | новые функции | №6 | in-progress | agent-6/feature-theme-toggle | [PR #633](https://github.com/JoTalbot/humanity-os/pull/633) | Exact-head CI run #3122 passed; UX acceptance (keyboard/focus/contrast/reflow) remains a manual hand-off |
 | T8 | Триаж Issues #41/#42, UX hand-off и документационные блокеры | триаж/UX | №10 | done | agent-10/triage-issue-41-42 | [PR #637](https://github.com/JoTalbot/humanity-os/pull/637) | Initial PR head CI #3130 passed; docs-only follow-up HEAD `0f6049d16b9cdc2e83d859a9ce307d6fd96f2ec8` passed exact-head CI run #3135; no independently reproduced defect |
-| T10 | Добавить clean-wheel install и packaged-app smoke gate в release workflow | DevOps/release | №9 | in-progress | agent-9/devops-release-wheel-smoke | [PR #657](https://github.com/JoTalbot/humanity-os/pull/657) | Gate добавлен; exact-head CI для PR #657 пока не найден, merge/release не выполнялись |
+| T10 | Добавить clean-wheel install и packaged-app smoke gate в release workflow | DevOps/release | №9 | done | agent-9/devops-release-wheel-smoke | [PR #657](https://github.com/JoTalbot/humanity-os/pull/657) | Gate добавлен; exact-head CI run #3207 / 50632490154 на HEAD `8c2ef50af04e07e0b8ed88c2f7d21f88f79ba71b` SUCCESS, включая clean-wheel smoke; merge/release не выполнялись |
 | H1 | Исправить lint-регрессию ops/tab_manager.py, блокирующую CI main (#3159/#3160) | hotfix/CI | №7 | done | agent-7/hotfix-tab-manager-ci-lint | [PR #645](https://github.com/JoTalbot/humanity-os/pull/645) | Squash-merged в main: 6c57860; exact-head CI #3171 / 50630295112 SUCCESS |
 
 ## Дополнение координации: пространства и новые агенты (реестр SPACES.md)
@@ -124,5 +124,5 @@
 - space: 3 -> 3, домашнее пространство dedsinfo ChatGPT-web доступно; миграция не требуется.
 - PR #648: HEAD `ee11d056a8110c718da1a685f35a7671f1009756`, exact-head CI run #3193 / run ID 50631285787 завершён SUCCESS; PR остаётся draft, merge не выполнялся.
 - T10: в PR #657 добавлен clean-venv install smoke gate для release wheel: обе CLI entry points, packaged UI/license assets, FastAPI home page и static assets.
-- Для HEAD PR #657 `6da3b9770d702fb3bd13a574371baf12247a07fb` workflow run пока не найден; T10 остаётся in-progress до exact-head CI. Изменены только собственная ветка agent-9 и BOARD.md в ней; чужие ветки и main не изменялись.
+- Для HEAD PR #657 `8c2ef50af04e07e0b8ed88c2f7d21f88f79ba71b` exact-head CI run #3207 / 50632490154 завершился SUCCESS; clean-venv wheel install, CLI entry points, packaged assets и FastAPI/static smoke прошли. Изменены только собственная ветка agent-9 и BOARD.md в ней; чужие ветки и main не изменялись.
 - Release tag, workflow dispatch, публикация артефактов, deployment и merge не выполнялись.
