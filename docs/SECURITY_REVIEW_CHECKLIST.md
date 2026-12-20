@@ -130,3 +130,14 @@ For each applicable item record **Pass**, **Fail**, **Not assessed**, or **Not a
 - [ ] Production topology and operational limits are explicitly approved.
 
 Until the remaining release gates are satisfied, keep the candidate in Draft and do not tag, publish, deploy, expose it to a LAN/public network, or enable external providers. A green feature-branch CI run alone is not release authorization. No independent review or penetration test is part of this process; the project owner decides release authorization from the recorded internal evidence and accepted limitations.
+
+
+## Agent 3 route-policy audit note — 2026-12-20
+
+Scope reviewed: the ASGI authentication middleware and its `/v1/*` workspace-capability classification in `src/humanity_os/app.py`.
+
+- Confirmed protective controls: non-loopback peers are rejected inside the ASGI application; protected requests require a bearer token or valid session; cookie-authenticated mutations require CSRF validation; and non-owner principals are rejected for `/v1/*` until every resource store enforces workspace and personal-private author scope.
+- Residual hardening item: the capability classifier assigns the generic `resources:create` capability when a `/v1/*` path/method does not match one of its more specific branches. FastAPI still performs route dispatch afterwards, so this observation alone does **not** demonstrate an unauthorized handler or a confirmed exploit. However, the authorization policy is not an explicit route-and-method allowlist; new endpoints or method changes could inherit a broader capability unintentionally.
+- Required follow-up before enabling non-owner `/v1/*` access: derive authorization from a reviewed route/method policy, make unregistered path/method combinations fail closed before handler execution, and add regression tests for unknown paths, unsupported methods, and newly registered routes. Preserve the current global non-owner deny gate until those checks and all store-level scope enforcement are complete.
+
+Disposition: hardening finding; no confirmed bypass established by this source review. This is not an independent penetration test or a complete security attestation.
