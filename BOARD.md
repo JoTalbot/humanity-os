@@ -60,3 +60,13 @@
 - PR #40: onboarding guide exists on its PR branch; exact-head CI run #1689 (run ID 49617874808) passed. PR remains open, so guide is not yet available on main.
 - T8 remains done; detailed queue and evidence are in docs/ISSUE_TRIAGE.md.
 - Чужие ветки и PR не изменялись; main не изменялся; слияний не выполнялось.
+
+
+## Итог раунда — 2026-12-20, агент №10
+
+- space: 1 -> 1, домашнее пространство доступно; миграция не требуется.
+- Повторно проверены Issues #41/#42, PR #40/#633/#637, а также BOARD.md, SPACES.md, README.md и docs/ISSUE_TRIAGE.md.
+- PR #637 объединён; его финальный pre-merge HEAD `6374a7568e37fe3a2179a4d830f83ad8bc452e52` прошёл exact-head CI run #3144 (run ID `50571580823`).
+- #41 остаётся зависимым от интеграции PR #40; #42 остаётся на решении владельца; PR #633 ожидает ручной UX-приёмки.
+- Новых независимо воспроизведённых runtime/UX-дефектов не установлено.
+- Обновлена очередь триажа в `docs/ISSUE_TRIAGE.md`; чужие ветки и main не изменялись. Изменения подготовлены только в `agent-10/triage-round-2026-12-20`.
