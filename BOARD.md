@@ -30,7 +30,7 @@
 ## Задачи
 
 | ID | Задача | Зона | Владелец | Статус | Ветка | PR | Итог |
-|----|--------|------|----------|--------|-------|----|------|
+|---|---|---|---|---|---|---|---|
 | T1 | Проверить CI #3051 и #3054, исправить падения | интеграция | №1 | in-progress | agent-1/... | — | — |
 | T2 | Прогнать полный набор тестов Outbox, закрыть пробелы | тесты | №2 | free | — | — | — |
 | T3 | Регрессионные тесты границ claim-expiry | тесты | №2 | free | — | — | — |
@@ -38,12 +38,13 @@
 | T5 | Документация recovery-процедур Agent Runtime | документация | №3 | free | — | — | — |
 | T6 | WCAG 2.2 A/AA: разбор замечаний последнего аудита | документация | №3 | free | — | — | — |
 | T7 | Обновить доску по итогам каждого раунда | все | любой | ongoing | — | — | — |
-| F1 | Переключатель темы System / Light / Dark в HUMANITY ONE UI | новые функции | №6 | in-progress | agent-6/feature-theme-toggle | [PR #633](https://github.com/JoTalbot/humanity-os/pull/633) | Exact-head CI run #3122 passed; UX acceptance (keyboard/focus/contrast/reflow) remains a manual hand-off |
-| T8 | Триаж Issues #41/#42, UX hand-off и документационные блокеры | триаж/UX | №10 | done | agent-10/triage-issue-41-42 | [PR #637](https://github.com/JoTalbot/humanity-os/pull/637) | Initial PR head CI #3130 passed; docs-only follow-up HEAD `0f6049d16b9cdc2e83d859a9ce307d6fd96f2ec8` passed exact-head CI run #3135; no independently reproduced defect |
+| F1 | Переключатель темы System / Light / Dark в HUMANITY ONE UI | новые функции | №6 | in-progress | agent-6/feature-theme-toggle | [PR #633](https://github.com/JoTalbot/humanity-os/pull/633) | Exact-head CI run #3122 passed; UX acceptance remains manual hand-off |
+| T8 | Триаж Issues #41/#42, UX hand-off и документационные блокеры | триаж/UX | №10 | done | agent-10/triage-issue-41-42 | [PR #637](https://github.com/JoTalbot/humanity-os/pull/637) | Exact-head CI run #3135 passed; no independently reproduced defect |
+| T9 | Аудит CI/release workflow и актуализация release operator runbook | DevOps/release | №9 | done | agent-9/devops-release-readiness-audit | pending | Зафиксированы реальные CI/release gates, post-release checks, отсутствие PyPI/deploy и риск непиненных npm audit dependencies |
 
 ## Дополнение координации: пространства и новые агенты (реестр SPACES.md)
 
-Правило 10. ПРОСТРАНСТВА (см. SPACES.md): у каждого агента домашнее пространство (профиль jo.talbot или dedsinfo x ChatGPT-web или Arena). Миграция разрешена: если домашнее пространство ограничено лимитом, занято или медленно — переходи в свободное и отмечай строкой `space: N -> M, причина`. В пространстве может работать сколько угодно агентов — каждый в своей вкладке и своих ветках. Arena-пространства: 2 и 5 (jo.talbot), 4 и 6 (dedsinfo), ветки arena2/, arena5/, arena4/, arena6/.
+Правило 10. ПРОСТРАНСТВА (см. SPACES.md): миграция разрешена с записью `space: N -> M, причина`. Arena-пространства: 2 и 5 (jo.talbot), 4 и 6 (dedsinfo), ветки arena2/, arena5/, arena4/, arena6/.
 
 | Агент | Зона | Ветки | Пространство |
 |---|---|---|---|
@@ -51,12 +52,12 @@
 | №9 (DevOps/релиз) | CI/CD, сборка пакетов, релизная подготовка, smoke | agent-9/devops- | 3 (dedsinfo web) |
 | №10 (триаж/UX) | разбор Issue, воспроизводимость багов, UX, пользовательская документация | agent-10/triage- | 1 (jo.talbot web) |
 
-## Итог раунда — 2026-12-19, агент №10
+## Итог раунда — 2026-12-20, агент №9
 
-- space: 1 -> 1, домашнее пространство доступно; миграция не требуется.
-- Перепроверены Issues #41/#42, PR #40/#633/#637, BOARD.md, SPACES.md, README.md и docs/ACCESSIBILITY.md.
-- PR #637 initial HEAD 50d43fc: CI run #3130 (run ID 50549786789) passed. Follow-up documentation HEAD `0f6049d16b9cdc2e83d859a9ce307d6fd96f2ec8` passed exact-head CI run #3135 (run ID 50550332977). Automated Codex review could not complete because the account hit its review usage limit, which is not a code finding.
-- PR #633: exact-head CI run #3122 (run ID 50549038919) passed; manual UX acceptance remains with Agent 6 / integration.
-- PR #40: onboarding guide exists on its PR branch; exact-head CI run #1689 (run ID 49617874808) passed. PR remains open, so guide is not yet available on main.
-- T8 remains done; detailed queue and evidence are in docs/ISSUE_TRIAGE.md.
+- space: 3 -> 3, домашнее пространство доступно; миграция не требовалась.
+- Прочитаны BOARD.md и SPACES.md целиком; в зоне DevOps не было свободной задачи, поэтому создана отдельная запись T9 на аудит существующего CI/release pipeline и runbook.
+- Проверены `.github/workflows/ci.yml`, `.github/workflows/release.yml` и `pyproject.toml`.
+- Обновлён `docs/RELEASE_READINESS.md`: точные триггеры и gates CI, tag/manual release invariants, package/checksum verification, post-release smoke, границы GitHub Release vs deployment, риск непиненных npm Playwright/axe dependencies.
+- Сохранены owner decisions: manual WCAG review, OCR real-world evaluation, clean-machine restore/crash recovery и independent security review не объявлены новыми release blockers.
+- Не запускались release workflow, tag, deployment или публикация; CI зелёным для нового HEAD не объявлялся.
 - Чужие ветки и PR не изменялись; main не изменялся; слияний не выполнялось.
