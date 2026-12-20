@@ -159,3 +159,28 @@ All six cases passed row-count validation and final TRUNCATE. The pinned reader 
 
 For production-relevant conclusions, repeat with randomized paired order, many trials, real schema/query mix, process-level writer contention, and sustained workloads. Record distributions (not one-run medians) for oldest-reader age, WAL bytes, checkpoint lag, writer latency, and checkpoint completion after release.
 
+
+
+## Randomized paired multi-process writer experiment
+
+Added an executable fixture:
+
+```bash
+python benchmarks/prototype_sqlite_wal_multiprocess_pairs.py
+```
+
+Method:
+- five paired trials, each comparing a no-reader control with a pinned-old-snapshot case;
+- control/pinned execution order is shuffled within each pair using a fixed seed (20261220);
+- two independent writer processes each perform 64 individual commits against the same fresh WAL database;
+- writer connections remain open until checkpoint and WAL observations are captured, preventing connection teardown from obscuring the pre-release WAL state;
+- record aggregate writer wall time, per-commit median/p95/max, PASSIVE checkpoint tuple, WAL bytes, and TRUNCATE duration after releasing the reader;
+- assert stable empty snapshot while pinned, all 128 committed rows after release, expected checkpoint progress, and successful final TRUNCATE.
+
+One local run (five pairs):
+| Case | Median commit latency | Median p95 commit latency | Median writer wall time | Median WAL bytes | PASSIVE checkpoint |
+|---|---:|---:|---:|---:|---|
+| No-reader control | 0.6089 ms | 1.2815 ms | 1.232766 s | 527,392 | (0, 128, 128) in all trials |
+| Pinned reader | 0.6037 ms | 1.0840 ms | 1.002881 s | 527,392 | (0, 128, 0) in all trials |
+
+All ten cases passed the row-count and final TRUNCATE assertions. The pinned snapshot prevented PASSIVE checkpoint progress in every trial; the no-reader controls checkpointed all 128 frames. WAL size was identical because each case generated the same fixed write workload. The overlapping latency/wall-time results do not establish that readers improve or do not affect writer performance: five pairs, two local processes, host scheduling, and a tiny synthetic table are insufficient for causal or capacity claims. The benchmark is a reproducible next step beyond the serial fixtures, not a production workload model. Next acceptance step: increase repetitions and process count, randomize more broadly, use representative schema/query mix, and publish paired per-trial distributions/confidence intervals.
