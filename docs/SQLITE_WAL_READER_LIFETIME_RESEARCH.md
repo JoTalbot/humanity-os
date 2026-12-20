@@ -189,3 +189,8 @@ All ten cases passed the row-count and final TRUNCATE assertions. The pinned sna
 ### CI lint follow-up
 
 Exact-head CI run #3235 failed at Ruff BLE001 because the multi-process prototype caught broad `Exception` in its writer worker. Narrowed the handler to `sqlite3.Error`, which matches the database operations handled by that worker; no benchmark scenario or measurement semantics changed. A new exact-head CI run is required to validate the correction.
+
+
+### Multi-process harness failure handling
+
+The randomized paired prototype now collects worker results with a monotonic deadline and short polling intervals. It detects workers that exit before publishing, rejects duplicate worker results, and reports partial-result counts. Cleanup releases workers, waits for a bounded grace period, then terminates/kills stragglers; queue feeder threads are closed on handled collection failures and normal completion. This is harness reliability work only; workload, commit count, checkpoint sampling, and reported measurements are unchanged. The next exact-head CI run validates lint and repository tests; the prototype itself remains a manually executable benchmark rather than part of pytest.
