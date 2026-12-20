@@ -7,9 +7,9 @@ import subprocess
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-import humanity_os
 from fastapi.testclient import TestClient
 
+import humanity_os
 from humanity_os.app import create_app
 
 
