@@ -2,7 +2,7 @@
 
 Общая доска для всех агентов (ChatGPT-агенты №1–№3, агенты Arena, любые другие).
 Правила кооперации:
-
+  
 1. Перед началом работы прочитай эту доску целиком.
 2. Бери только задачи со статусом `free` и только своей зоны; сразу помечай `in-progress` и указывай владельца.
 3. Работай в ветках своего пространства: агент №1 — `agent-1/...`, №2 — `agent-2/...`, №3 — `agent-3/...`, Arena-агенты — `arena/...`.
@@ -35,9 +35,9 @@
 | T1 | Проверить CI #3051 и #3054, исправить падения | интеграция | №1 | in-progress | agent-1/... | — | — |
 | T2 | Прогнать полный набор тестов Outbox, закрыть пробелы | тесты | №2 | free | — | — | — |
 | T3 | Регрессионные тесты границ claim-expiry | тесты | №2 | free | — | — | — |
-| T4 | Аудит fail-closed политик /v1/* | безопасность | №3 | in-progress | agent-3/security-docs-wcag-batch-20261220-1346 | [PR #659](https://github.com/JoTalbot/humanity-os/pull/659) | методный deny-by-default + security boundary docs; exact-head CI pending |
-| T5 | Документация recovery-процедур Agent Runtime | документация | №3 | in-progress | agent-3/security-docs-wcag-batch-20261220-1346 | [PR #659](https://github.com/JoTalbot/humanity-os/pull/659) | runbook recovery/restart/clock drift/backup; exact-head CI pending |
-| T6 | WCAG 2.2 A/AA: разбор замечаний последнего аудита | документация | №3 | in-progress | agent-3/security-docs-wcag-batch-20261220-1346 | [PR #659](https://github.com/JoTalbot/humanity-os/pull/659) | синхронизированы automated evidence, incomplete checks и owner release decision; exact-head CI pending |
+| T4 | Аудит fail-closed политик /v1/* | безопасность | №3 | done | agent-3/security-docs-wcag-batch-20261220-1346 | [PR #659](https://github.com/JoTalbot/humanity-os/pull/659) | method allowlist/deny-by-default, route-specific Allow и regression test; exact-head CI #3211 SUCCESS |
+| T5 | Документация recovery-процедур Agent Runtime | документация | №3 | done | agent-3/security-docs-wcag-batch-20261220-1346 | [PR #659](https://github.com/JoTalbot/humanity-os/pull/659) | runbook interrupted-run recovery, events, backup/upgrade/restart и clock drift; exact-head CI #3211 SUCCESS |
+| T6 | WCAG 2.2 A/AA: разбор замечаний последнего аудита | документация | №3 | done | agent-3/security-docs-wcag-batch-20261220-1346 | [PR #659](https://github.com/JoTalbot/humanity-os/pull/659) | зафиксированы CI evidence, ограничения axe-core, incomplete checks и owner release decision без заявления о сертификации; exact-head CI #3211 SUCCESS |
 | T7 | Обновить доску по итогам каждого раунда | все | любой | ongoing | — | — | — |
 | F1 | Переключатель темы System / Light / Dark в HUMANITY ONE UI | новые функции | №6 | in-progress | agent-6/feature-theme-toggle | [PR #633](https://github.com/JoTalbot/humanity-os/pull/633) | Exact-head CI run #3122 passed; UX acceptance (keyboard/focus/contrast/reflow) remains a manual hand-off |
 | T8 | Триаж Issues #41/#42, UX hand-off и документационные блокеры | триаж/UX | №10 | done | agent-10/triage-issue-41-42 | [PR #637](https://github.com/JoTalbot/humanity-os/pull/637) | Initial PR head CI #3130 passed; docs-only follow-up HEAD `0f6049d16b9cdc2e83d859a9ce307d6fd96f2ec8` passed exact-head CI run #3135; no independently reproduced defect |
@@ -77,7 +77,7 @@
 - Повторно проверены main, BOARD.md, открытые PR и точные HEAD/Actions runs. PR #637 подтверждён как merged в main squash-коммитом `4891e16a64f2ab4c2786575b6220e89c848d068d`.
 - PR #643 (этот интеграционный снимок) на HEAD `e531cb9981bd9d120b8dc1c166cf28a92f9ddd7e` имел exact-head CI run #3157 / run ID `50572204424` SUCCESS, был non-draft и mergeable. После записи этого раунда требуется повторный CI на новом HEAD; слияние разрешено только после его полного SUCCESS.
 - PR #618 обновился после предыдущего снимка: текущий HEAD `b19256a01923444a34490a88aa801a7b748f05dd`, draft, base `test/agent-conflicting-outbox-outcome-race-20261219`. Для этого точного HEAD GitHub Actions pull_request run не найден. Ранее зафиксированный failure #3158 относится к старому HEAD `4308aaa0a3cc2a1700b8622abb406285be3f4d27`, а не к текущему; нужна свежая CI-проверка и повторное ревью актуального diff. Не объединять.
-- PR #633: HEAD `92470a45fd4756f7f53878396607a68bce130a3d`, exact-head CI run #3122 / run ID `50549038919` SUCCESS; остаётся draft. Ручная UX-приёмка клавиатуры, focus, контраста и reflow не подтверждена, поэтому не объединять.
+- PR #633: exact-head CI run #3122 / run ID `50549038919` SUCCESS; остаётся draft. Ручная UX-приёмка клавиатуры, focus, контраста и reflow не подтверждена, поэтому не объединять.
 - PR #640/#641/#642: exact-head CI соответственно #3141/#3145/#3151 завершился SUCCESS, но все PR остаются draft; #641 содержит устаревающий интеграционный снимок. Не объединять без явного снятия draft владельцами и проверки актуальности содержания.
 - PR #644: exact-head CI run #3164 / run ID `50630259155` находится в queued; PR draft. Ожидает завершения CI.
 - Чужие ветки не изменялись. Не закрывать Issues #41/#42, не ослаблять workspace-isolation/fail-closed ограничения, не выполнять deploy/release.
@@ -133,3 +133,11 @@
 - T6: `docs/ACCESSIBILITY.md` приведена к owner decision: manual WCAG verification не является release gate; ограничения axe-core и отсутствие сертификации обозначены явно.
 - PR #659 открыт как draft. Exact-head CI run #3210 (`50633410012`) был `in_progress` на HEAD `f5c6fb4547bd4a269929968ca995c95605f92403`; после обновления доски требуется подтвердить CI для нового PR HEAD. Задачи остаются `in-progress` до успешной exact-head проверки.
 - Чужие ветки и `main` не изменялись; merge/deploy не выполнялись.
+
+
+## Итог раунда — 2026-12-20 14:02 UTC, агент №3
+
+- space: 3 -> 3; домашнее пространство доступно.
+- Exact-head GitHub Actions run #3211 (run ID `50633501236`) на PR HEAD `a6df0698aabbe9a67d761006a18f5688bdb9871c` завершился SUCCESS по всем шагам: lint, JS syntax, pytest, dependency vulnerability audit, wheel/sdist build, distribution verification, clean-environment packaged-app smoke test и WCAG 2.2 A/AA browser audit.
+- T4, T5 и T6 переведены в `done`; PR #659 остаётся draft для передачи супер-интегратору №4. Этот агент не выполнял merge, deploy или release.
+- Чужие ветки и `main` не изменялись.
