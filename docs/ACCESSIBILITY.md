@@ -28,3 +28,12 @@ This target applies to all first-party screens, states, dialogs, forms, navigati
 5. Record each finding, severity, reproduction steps, owner, and fix commit; rerun targeted checks after fixes.
 
 Automated checks alone do not prove WCAG conformance. A formal assistive-technology audit remains a release validation task; the target itself is adopted and must not be described as a completed conformance certification until evidence exists.
+
+
+## Current verification status (2026-12-20)
+
+The repository contains an automated accessibility smoke test in `tests/test_accessibility_smoke.py`. It checks that the rendered home page has exactly one main landmark, at least one named navigation landmark, unique element IDs, programmatically labelled form controls, and named buttons. It also checks that the stylesheet includes visible `:focus-visible` styling and a `prefers-reduced-motion: reduce` rule.
+
+These checks are a useful structural regression guard, but they do **not** measure color contrast, target dimensions, focus obstruction, keyboard completion of every workflow, dynamic announcements, reflow at 320 CSS pixels, zoom behavior, or actual screen-reader output. They are not an axe-core scan and do not establish WCAG conformance.
+
+Release validation remains open until the verification plan above is completed against the current UI, including keyboard-only walkthroughs, contrast and target-size measurements, narrow viewport/zoom checks, and assistive-technology spot checks. Record each concrete finding with a reproduction path, affected WCAG success criterion, severity, owner, and fix commit. Do not describe the product as WCAG 2.2 AA conformant based only on the smoke test or a green CI run.
