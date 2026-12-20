@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """Compare SQLite WAL retention and writer latency at controlled reader counts.
 
 Each reader establishes its snapshot before a fixed writer workload begins.
