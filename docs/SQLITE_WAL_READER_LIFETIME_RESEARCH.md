@@ -134,3 +134,28 @@ The experiment distinguishes **reader count from oldest-snapshot age**: transien
 
 This remains a semantics/lifecycle experiment. It does not establish a safe maximum read-session duration. Production acceptance still requires real-schema concurrency tests with wall-clock session-age histograms, sustained writes, process-level contention, WAL bytes, checkpoint lag, and time-to-recovery after the oldest reader exits.
 
+## Wall-clock oldest-reader age with no-reader controls
+
+Added a fourth fixture:
+
+```bash
+python benchmarks/prototype_sqlite_wal_wall_clock_age.py
+```
+
+For each requested hold interval (0.10, 0.30, and 0.75 seconds), the script creates separate fresh WAL databases for a no-reader control and a pinned-reader case. The writer commits continuously during the measured interval with auto-checkpoint disabled. It records elapsed interval, commit count, PASSIVE checkpoint tuple, WAL bytes, and elapsed time for the final TRUNCATE after releasing the reader.
+
+One local run:
+
+| Requested interval | Case | Commits | PASSIVE `(busy, log, checkpointed)` | WAL bytes before release | TRUNCATE seconds |
+|---:|---|---:|---:|---:|---:|
+| 0.10 s | control | 164 | (0, 164, 164) | 675,712 | 0.000117 |
+| 0.10 s | pinned | 191 | (0, 191, 0) | 786,952 | 0.001592 |
+| 0.30 s | control | 411 | (0, 414, 414) | 1,705,712 | 0.000183 |
+| 0.30 s | pinned | 439 | (0, 442, 0) | 1,821,072 | 0.004751 |
+| 0.75 s | control | 976 | (0, 983, 983) | 4,049,992 | 0.000345 |
+| 0.75 s | pinned | 1,069 | (0, 1,076, 0) | 4,433,152 | 0.002031 |
+
+All six cases passed row-count validation and final TRUNCATE. The pinned reader retained its snapshot and PASSIVE checkpoint copied zero frames; controls without a reader checkpointed all reported frames. The run demonstrates the expected retention mechanism across wall-clock intervals, but the commit counts, WAL bytes, and sub-millisecond recovery timings are environment-sensitive. The pinned/control commit-count difference is not evidence of a performance benefit or penalty: these are sequential single-process runs without randomized ordering or repeated statistical trials. The reported TRUNCATE duration is a local call measurement, not a production recovery SLO.
+
+For production-relevant conclusions, repeat with randomized paired order, many trials, real schema/query mix, process-level writer contention, and sustained workloads. Record distributions (not one-run medians) for oldest-reader age, WAL bytes, checkpoint lag, writer latency, and checkpoint completion after release.
+
