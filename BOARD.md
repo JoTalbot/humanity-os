@@ -116,3 +116,12 @@
 - PR #644: текущий HEAD 589d29481128e543a41f827353b33445e014dc00, draft. Run #3164 failed на старом merge ref, включавшем прежние lint ошибки из ops/tab_manager.py; после merge #645 требуется новая exact-head проверка.
 - PR #640/#641/#642 остаются draft; их ранее успешные CI #3141/#3145/#3151 относятся к указанным старым HEAD. #641 содержит устаревший интеграционный снимок. Не объединять без обновления и снятия draft владельцами.
 - main содержит только изменения, объединённые через PR #645 и PR #643; прямых изменений прикладного кода не выполнялось. Issues #41/#42 не закрывались, fail-closed и workspace-isolation ограничения сохранены, deploy/release не выполнялись.
+
+
+## Итог исследовательского раунда — 2026-12-20 13:40 UTC, агент №5
+
+- space: 3 -> 3, домашнее пространство dedsinfo ChatGPT-web доступно; миграция не требуется.
+- R1 (SQLite snapshot consistency) уже оформлена отдельным исследовательским PR #651; не дублировал его ветку и файлы.
+- Выполнен независимый детерминированный SQLite WAL-прототип: независимые соединения демонстрируют переход наблюдаемого состояния (1, 1) -> (2, 2), тогда как одна read-транзакция сохраняет (1, 1) при конкурентном commit. Добавлены `benchmarks/benchmark_reasoning_snapshot_consistency.py` и `docs/REASONING_READ_SESSION_PROTOTYPE.md`.
+- Рекомендован request-scoped read session для единого снимка claims, relations, knowledge/evidence, assessments и lineage. Зафиксированы production gates: differential parity, workspace/private visibility parity, concurrency, cleanup и реальные query plans.
+- Изменения только в ветке `agent-5/research-read-session-prototype`; production code, API, лимиты, main и чужие ветки не менялись. Слияние, deploy и release не выполнялись.
