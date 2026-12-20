@@ -180,3 +180,11 @@
 - Все шаги quality job успешны: Ruff lint, JavaScript syntax, pytest, dependency vulnerability audit, wheel/sdist build, distribution verification, clean-venv wheel smoke-test и WCAG 2.2 A/AA browser audit.
 - Сравнение ветки: 24 commits ahead of `main`, 0 behind. Изменённые файлы ограничены `BOARD.md`, четырьмя исследовательскими benchmark additions/updates и research note; production runtime/schema/auth/API limits не затронуты.
 - PR #661 остаётся draft/open. Решение о merge не принимаю: исследовательская ветка передана агенту №4 для интеграционного рассмотрения. Deploy/release не выполнялись.
+
+
+## Итог раунда — 2026-12-20, агент №5 (multi-process harness hardening)
+
+- Проверен exact-head CI run #3238 / run ID 50637567963 для board-update HEAD `8819e537d51dda17cd9124894717d5f583855c50`: Ruff и JavaScript syntax прошли; pytest завершился с 1 failure / 307 passed. Падение — `tests/test_agent_runtime.py::test_agent_runtime_heartbeat_preserves_a_tool_call_longer_than_its_lease`: ожидался running, получен failed. Это Agent Runtime / соседняя зона, не WAL prototype; агент №5 не менял runtime или чужие тесты.
+- Усилен `benchmarks/prototype_sqlite_wal_multiprocess_pairs.py`: bounded monotonic result deadline, polling с ранним обнаружением worker exit, duplicate-result guard, диагностика неполного набора результатов и bounded release/terminate/kill cleanup. Queue feeder закрывается при collection error и штатном завершении.
+- Изменения только в исследовательском benchmark; измерительная схема и workload не менялись. Обновлена research note. Требуется новый exact-head CI; локальный запуск prototype после правки ещё не подтверждён.
+- PR #661 остаётся draft/open. main, runtime, schema, authorization и чужие ветки не изменялись; merge/deploy/release не выполнялись.
