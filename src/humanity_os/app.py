@@ -336,6 +336,15 @@ def create_app(
         else:
             capability = None
 
+        if request.url.path.startswith("/v1/") and request.method.upper() not in {
+            "GET", "HEAD", "OPTIONS", "POST", "PUT", "PATCH", "DELETE"
+        }:
+            return JSONResponse(
+                status_code=405,
+                content={"detail": "HTTP method is not allowed for the versioned API"},
+                headers={"Allow": "GET, HEAD, OPTIONS, POST, PUT, PATCH, DELETE"},
+            )
+
         if capability is not None and principal_id is not None and workspace_context is not None:
             try:
                 workspace_authorizer.require_capability(
