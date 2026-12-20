@@ -225,3 +225,10 @@
 - GitHub Actions metadata показывает одну lint annotation, но доступный connector не вернул её содержимое; конкретное Ruff finding не установлен. Не приписываю сбой новому WAL prototype без доказательства и не маскирую его изменением lint-конфигурации.
 - Следующий шаг: получить annotation/log для шага Lint, локализовать конкретный файл/правило, исправить только относящуюся к исследовательской ветке проблему; если finding находится вне Agent 5 scope — передать владельцу соответствующей зоны.
 - PR #661 остаётся draft/open. main, runtime, schema, authorization, API limits и чужие ветки не изменялись; merge/deploy/release не выполнялись.
+
+
+### WAL checkpoint prototype ISC004 correction
+
+- Exact-head CI run #3271 / run ID `50658127175` for HEAD `5cc165c406931e75820c65bc28ad45f4a3601d3d` failed at Ruff `ISC004` in `benchmarks/prototype_sqlite_wal_checkpoint_modes.py`: three adjacent string-literal pairs in the `limitations` list were implicitly concatenated without parentheses.
+- Wrapped each intentional adjacent string pair in parentheses. This is lint-only hygiene; benchmark parameters, SQLite operations, assertions, and output semantics are unchanged.
+- New exact-head CI is required for the correction. PR #661 remains draft/open; no merge, deploy, or release. Production runtime/store/schema/auth/API limits, main, and other agents' branches remain untouched.
