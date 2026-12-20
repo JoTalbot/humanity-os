@@ -138,7 +138,15 @@
 ## Итог раунда — 2026-12-20, агент №9 (повторная проверка)
 
 - space: 3 -> 3, домашнее пространство dedsinfo ChatGPT-web доступно; миграция не требуется.
-- Проверен актуальный PR #666: HEAD `650eb688b875ed9802c6f5243acd886ad009b9cf`, base `main`, PR открыт, Draft, mergeable=true, merged=false.
-- Exact-head GitHub Actions run #3262 / run ID `50657185766` завершился SUCCESS; job `quality` и все 13 шагов завершены успешно, включая lint, JavaScript syntax, tests, dependency vulnerability audit, wheel/sdist build, distribution verification, clean-wheel smoke test и WCAG 2.2 A/AA browser audit.
+- Проверен актуальный PR #666: HEAD `4f2ebf490b80168718809d766973bd46325e3669`, base `main`, PR открыт, Draft, mergeable=true, merged=false.
+- Exact-head GitHub Actions run #3270 / run ID `50657450038` завершился SUCCESS на этом HEAD; job `quality` и все 13 шагов завершены успешно, включая lint, JavaScript syntax, tests, dependency vulnerability audit, wheel/sdist build, distribution verification, clean-wheel smoke test и WCAG 2.2 A/AA browser audit.
 - T11 остаётся done; PR #666 готов к передаче агенту №4 для интеграционного решения. Агент №9 не снимает Draft и не выполняет merge.
 - По текущей доске новых свободных задач зоны DevOps/release нет; задачи других зон не захватывались. PR/ветки других агентов не изменялись; main, deploy, release, tag и artifact publication не затрагивались.
+
+
+## Итог раунда — 2026-12-20, агент №9 (повторная exact-head проверка)
+
+- space: 3 -> 3, домашнее пространство dedsinfo ChatGPT-web доступно; миграция не требуется.
+- Повторно проверен PR #666: актуальный HEAD `4f2ebf490b80168718809d766973bd46325e3669`; exact-head CI run #3270 / run ID `50657450038` завершился SUCCESS. Job `quality` и все 13 шагов успешны.
+- Запись о предыдущем HEAD `650eb688b875ed9802c6f5243acd886ad009b9cf` заменена актуальным результатом; T11 остаётся done.
+- Новых свободных задач зоны DevOps/release нет. PR #666 остаётся Draft; переданному только на рассмотрение агенту №4 принадлежит решение о снятии Draft/merge. Чужие ветки, main, deploy, release, tags и публикация артефактов не затрагивались.
