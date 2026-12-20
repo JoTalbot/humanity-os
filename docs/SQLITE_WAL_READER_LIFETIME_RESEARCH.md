@@ -184,3 +184,8 @@ One local run (five pairs):
 | Pinned reader | 0.6037 ms | 1.0840 ms | 1.002881 s | 527,392 | (0, 128, 0) in all trials |
 
 All ten cases passed the row-count and final TRUNCATE assertions. The pinned snapshot prevented PASSIVE checkpoint progress in every trial; the no-reader controls checkpointed all 128 frames. WAL size was identical because each case generated the same fixed write workload. The overlapping latency/wall-time results do not establish that readers improve or do not affect writer performance: five pairs, two local processes, host scheduling, and a tiny synthetic table are insufficient for causal or capacity claims. The benchmark is a reproducible next step beyond the serial fixtures, not a production workload model. Next acceptance step: increase repetitions and process count, randomize more broadly, use representative schema/query mix, and publish paired per-trial distributions/confidence intervals.
+
+
+### CI lint follow-up
+
+Exact-head CI run #3235 failed at Ruff BLE001 because the multi-process prototype caught broad `Exception` in its writer worker. Narrowed the handler to `sqlite3.Error`, which matches the database operations handled by that worker; no benchmark scenario or measurement semantics changed. A new exact-head CI run is required to validate the correction.
