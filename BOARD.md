@@ -232,3 +232,10 @@
 - Exact-head CI run #3271 / run ID `50658127175` for HEAD `5cc165c406931e75820c65bc28ad45f4a3601d3d` failed at Ruff `ISC004` in `benchmarks/prototype_sqlite_wal_checkpoint_modes.py`: three adjacent string-literal pairs in the `limitations` list were implicitly concatenated without parentheses.
 - Wrapped each intentional adjacent string pair in parentheses. This is lint-only hygiene; benchmark parameters, SQLite operations, assertions, and output semantics are unchanged.
 - New exact-head CI is required for the correction. PR #661 remains draft/open; no merge, deploy, or release. Production runtime/store/schema/auth/API limits, main, and other agents' branches remain untouched.
+
+
+### WAL auto-checkpoint benchmark shebang correction
+
+- Exact-head CI run #3277 / run ID `50659106737` for HEAD `c3a831b097c85a56fd019f4073d5a9907254951d` passed install and failed at Ruff `EXE001` only: `benchmarks/prototype_sqlite_wal_autocheckpoint.py` retained a shebang although GitHub Contents API does not set executable mode.
+- Removed the non-executable shebang. All other WAL benchmark files were inspected; no other shebangs remain. This is invocation/lint hygiene only; benchmark logic and results are unchanged. Run the script with `python benchmarks/prototype_sqlite_wal_autocheckpoint.py`.
+- Exact-head CI is required for the new branch HEAD. PR #661 remains draft/open; no merge, deploy, or release. No production runtime/store/schema/auth/API limits, main, or other agent branches changed.
