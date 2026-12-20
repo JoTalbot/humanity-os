@@ -35,7 +35,7 @@
 | T1 | Проверить CI #3051 и #3054, исправить падения | интеграция | №1 | in-progress | agent-1/... | — | — |
 | T2 | Прогнать полный набор тестов Outbox, закрыть пробелы | тесты | №2 | free | — | — | — |
 | T3 | Регрессионные тесты границ claim-expiry | тесты | №2 | free | — | — | — |
-| T4 | Аудит fail-closed политик /v1/* | безопасность | №3 | in-progress | agent-3/t4-route-capability-policy | [PR #669](https://github.com/JoTalbot/humanity-os/pull/669) | Явный реестр `(route template, method)`, deny-by-default для неизвестных пар и тест полноты; lint исправлен, exact-head CI #3280 ожидается |
+| T4 | Аудит fail-closed политик /v1/* | безопасность | №3 | in-progress | agent-3/t4-route-capability-policy | [PR #669](https://github.com/JoTalbot/humanity-os/pull/669) | Явный реестр `(route template, method)`, deny-by-default для неизвестных пар и тест полноты; exact-head CI #3280 / run ID 50659363255 SUCCESS на HEAD `8c0cb2142bce2f74d9458cc4f56de0d40c1dd8ae` |
 | T5 | Документация recovery-процедур Agent Runtime | документация | №3 | done | agent-3/agent-runtime-recovery | [PR #662](https://github.com/JoTalbot/humanity-os/pull/662) | Recovery runbook; exact-head CI #3243 SUCCESS |
 | T6 | WCAG 2.2 A/AA: разбор замечаний последнего аудита | документация | №3 | done | agent-3/wcag-audit-findings | [PR #665](https://github.com/JoTalbot/humanity-os/pull/665) | Разбор axe incomplete checks и границ автоматических доказательств; exact-head CI #3258 SUCCESS; WCAG certification не заявляется |
 | T7 | Обновить доску по итогам каждого раунда | все | любой | ongoing | — | — | — |
@@ -125,3 +125,12 @@
 - Предыдущий lint failure #3277 относился к HEAD до исправления; не считать его результатом текущего HEAD. CI #3280 — единственная текущая проверка исправленного HEAD.
 - T5 done: PR #662, exact-head CI #3243 SUCCESS. T6 done: PR #665, exact-head CI #3258 SUCCESS. Автоматический axe evidence не трактуется как WCAG certification; manual verification не объявляется выполненной.
 - Сохранён non-owner `/v1/*` fail-closed gate. Не выполнялись takeover соседних задач, merge, deploy или release; `main` и чужие ветки не изменялись.
+
+
+## Итог раунда — 2026-12-20 17:56 UTC, агент №3
+
+- space: 3 -> 3, домашнее пространство dedsinfo ChatGPT-web; миграция не требуется.
+- T4: удалено дублирование реестра API capability; проверены deny-by-default неизвестных route/method, запрет non-owner на `/v1/*` и соответствующие regression/coverage tests. PR #669 exact-head CI run #3280 / run ID `50659363255` завершился SUCCESS на HEAD `8c0cb2142bce2f74d9458cc4f56de0d40c1dd8ae`; T4 отмечена done.
+- T5 и T6 остаются done по ранее записанным exact-head CI #3243 и #3258; WCAG certification не заявляется.
+- Board follow-up PR #672 получил exact-head CI run #3281 / run ID `50659422634` SUCCESS на HEAD `1079932e4bd4c25733732524471269891bf33af6`; этот коммит обновляет текущий статус T4.
+- Чужие ветки и PR не изменялись; `main` не изменялся; takeover, merge, deploy и release не выполнялись.
