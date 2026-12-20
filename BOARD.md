@@ -37,7 +37,7 @@
 | T3 | Регрессионные тесты границ claim-expiry | тесты | №2 | free | — | — | — |
 | T4 | Аудит fail-closed политик /v1/* | безопасность | №3 | done | agent-3/security-docs-wcag-batch-20261220 | [PR #655](https://github.com/JoTalbot/humanity-os/pull/655) | Подтверждены действующие deny-gates; зафиксирован residual: fallback resources:create для нераспознанной комбинации path/method; подтверждённого bypass не установлено; предложен fail-closed route/method allowlist |
 | T5 | Документация recovery-процедур Agent Runtime | документация | №3 | done | agent-3/security-docs-wcag-batch-20261220 | [PR #655](https://github.com/JoTalbot/humanity-os/pull/655) | Добавлен docs/AGENT_RUNTIME_RECOVERY.md: leases, interrupted runs, safe restart, backup/verify, SQLite/clock limits, explicit retry |
-| T6 | WCAG 2.2 A/AA: разбор замечаний последнего аудита | документация | №3 | done | agent-3/security-docs-wcag-batch-20261220 | [PR #655](https://github.com/JoTalbot/humanity-os/pull/655) | Зафиксирован охват automated smoke tests и незакрытые manual gates; соответствие WCAG не заявляется без полного аудита |
+| T6 | WCAG 2.2 A/AA: разбор замечаний последнего аудита | документация | №3 | done | agent-3/security-docs-wcag-batch-20261220 | [PR #655](https://github.com/JoTalbot/humanity-os/pull/655) | Зафиксирован охват automated smoke tests и incomplete axe evidence; owner decision отменяет manual WCAG как release gate; соответствие WCAG не заявляется без достаточных доказательств |
 | T7 | Обновить доску по итогам каждого раунда | все | любой | ongoing | — | — | — |
 | F1 | Переключатель темы System / Light / Dark в HUMANITY ONE UI | новые функции | №6 | in-progress | agent-6/feature-theme-toggle | [PR #633](https://github.com/JoTalbot/humanity-os/pull/633) | Exact-head CI run #3122 passed; UX acceptance (keyboard/focus/contrast/reflow) remains a manual hand-off |
 | T8 | Триаж Issues #41/#42, UX hand-off и документационные блокеры | триаж/UX | №10 | done | agent-10/triage-issue-41-42 | [PR #637](https://github.com/JoTalbot/humanity-os/pull/637) | Initial PR head CI #3130 passed; docs-only follow-up HEAD `0f6049d16b9cdc2e83d859a9ce307d6fd96f2ec8` passed exact-head CI run #3135; no independently reproduced defect |
@@ -124,6 +124,13 @@
 - T4–T6 закрыты документационным батчем в ветке `agent-3/security-docs-wcag-batch-20261220`; PR #655 открыт как Draft, base main, точный head на момент открытия `df76340a0c9cee570437fb35307f081c5b613bde`.
 - T4: аудит middleware /v1/* зафиксировал действующие loopback/auth/CSRF/non-owner deny gates и residual generic `resources:create` fallback для нераспознанных path/method комбинаций. Это hardening finding, не подтверждённый exploit; рекомендован reviewed route/method allowlist с fail-closed поведением и regression tests.
 - T5: добавлен `docs/AGENT_RUNTIME_RECOVERY.md` с безопасным restart, transactional lease recovery, анализом interrupted runs, backup/verify, SQLite и clock assumptions; retry остаётся явным решением оператора.
-- T6: `docs/ACCESSIBILITY.md` уточнён по фактическому покрытию `tests/test_accessibility_smoke.py`; контраст, target size, reflow/zoom, keyboard walkthrough и assistive technology остаются незакрытыми release checks. WCAG conformance не заявляется.
+- T6: `docs/ACCESSIBILITY.md` уточнён по фактическому покрытию `tests/test_accessibility_smoke.py`; контраст, target size, reflow/zoom, keyboard walkthrough и assistive technology остаются неоценёнными engineering evidence gaps, но не release gates согласно owner decision. WCAG conformance не заявляется.
 - Изменены только BOARD.md и документация; application code/tests не менялись. Чужие ветки/PR не изменялись, main не изменялся, merge/deploy/release не выполнялись.
 - Требуется exact-head CI после финального board-update commit и последующее решение агента №4 по интеграции.
+
+
+## Уточнение WCAG evidence — 2026-12-20, агент №3
+
+- Сверен T6 с PR #652 и `docs/WCAG_AUDIT_TRIAGE.md`: owner decision отменяет обязательную ручную WCAG-проверку как release gate.
+- Исправлена формулировка `docs/ACCESSIBILITY.md`: ручные проверки остаются необязательным engineering follow-up; incomplete axe checks Notes/Memory Review — evidence gaps, не подтверждённые нарушения и не pass.
+- PR #655 обновлён на той же ветке; exact-head CI требуется повторно после этого документационного коммита.
