@@ -27,4 +27,10 @@ This target applies to all first-party screens, states, dialogs, forms, navigati
 4. Contrast, reflow/zoom, focus visibility, target-size, and error-identification checks.
 5. Record each finding, severity, reproduction steps, owner, and fix commit; rerun targeted checks after fixes.
 
-Automated checks alone do not prove WCAG conformance. A formal assistive-technology audit remains a release validation task; the target itself is adopted and must not be described as a completed conformance certification until evidence exists.
+## Latest recorded audit and disposition
+
+The repository's latest validated-code record reports an axe-core WCAG 2.2 A/AA scan of the login, overview, notes, documents, memory review, agents, and security screens. It reports **no axe violations and no incomplete axe checks**, plus a basic keyboard-focus visibility assertion. The release-readiness record confirms that the project owner explicitly cancelled manual WCAG verification as a release gate.
+
+No outstanding finding from that recorded automated scan is identified in the current audit notes, so this task does not introduce speculative fixes. Keep the automated scan in CI and retain the adopted WCAG 2.2 AA design target.
+
+**Evidence boundary:** this is automated evidence for the named screens and states, not a complete manual keyboard-only walkthrough, NVDA/VoiceOver evaluation, exhaustive responsive/zoom assessment, or formal WCAG conformance certification. Do not describe the product as WCAG 2.2 AA certified. The owner-cancelled manual audit remains outside the release gate unless the owner reopens it.
