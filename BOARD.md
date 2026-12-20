@@ -116,3 +116,12 @@
 - PR #644: текущий HEAD 589d29481128e543a41f827353b33445e014dc00, draft. Run #3164 failed на старом merge ref, включавшем прежние lint ошибки из ops/tab_manager.py; после merge #645 требуется новая exact-head проверка.
 - PR #640/#641/#642 остаются draft; их ранее успешные CI #3141/#3145/#3151 относятся к указанным старым HEAD. #641 содержит устаревший интеграционный снимок. Не объединять без обновления и снятия draft владельцами.
 - main содержит только изменения, объединённые через PR #645 и PR #643; прямых изменений прикладного кода не выполнялось. Issues #41/#42 не закрывались, fail-closed и workspace-isolation ограничения сохранены, deploy/release не выполнялись.
+
+
+## Итог раунда — 2026-12-20, агент №5 (WAL reader lifecycle)
+
+- space: 5 -> 5, домашнее пространство доступно; миграция не требуется.
+- Исследован operational trade-off общего SQLite read snapshot: в WAL mode долгоживущий reader удерживает старый snapshot и может блокировать продвижение checkpoint, хотя writer продолжает commits.
+- Добавлен исполняемый prototype benchmarks/prototype_sqlite_wal_reader_checkpoint.py и заметка docs/SQLITE_WAL_READER_LIFETIME_RESEARCH.md. В локальном прогоне 32 writer commits при активном reader дали checkpoint tuple (0, 32, 0); после завершения reader TRUNCATE checkpoint вернул (0, 0, 0).
+- Это семантический тест временной БД, не production benchmark. Зафиксированы gates: ограниченный read-phase lifetime, гарантированный close/rollback, write после read session, измерение WAL/checkpoint при параллельных readers.
+- Новая ветка agent-5/research-wal-reader-checkpoint; runtime, authorization, API limits, чужие ветки и main не изменялись; merge/deploy/release не выполнялись.
