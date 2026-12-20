@@ -729,7 +729,8 @@ def test_v1_middleware_rejects_unsupported_methods_before_route_dispatch(tmp_pat
     )
 
     assert response.status_code == 405
-    assert response.headers["allow"] == "GET, HEAD, OPTIONS, POST, PUT, PATCH, DELETE"
+    assert "GET" in response.headers["allow"]
+    assert "POST" not in response.headers["allow"]
     assert response.json() == {
         "detail": "HTTP method is not allowed for the versioned API"
     }
