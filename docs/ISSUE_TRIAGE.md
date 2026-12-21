@@ -134,8 +134,8 @@ Do not mark a report "confirmed" based only on reading code or an issue descript
 
 ## Agent 10 status refresh — 2026-12-21 04:42 UTC
 
-- Rechecked the current PR #673 head through GitHub metadata: branch `agent-10/triage-round-2026-12-21`, HEAD `bdf949c1848c7f6dc85b6a4bef6efb64b823136f`.
-- Exact-head GitHub Actions run #3334 / run ID `50729219809` has completed with conclusion SUCCESS. This supersedes the earlier in-progress note in the PR description; it does not change the validation status of any other commit.
+- Rechecked PR #673 through GitHub metadata. The previously reported branch HEAD `bdf949c1848c7f6dc85b6a4bef6efb64b823136f` has exact-head GitHub Actions run #3334 / run ID `50729219809` completed with conclusion SUCCESS.
+- This refresh adds documentation-only commits after that validated HEAD. The #3334 result does not validate those later commits; a new exact-head CI result is required before describing the updated branch as fully validated.
 - PR #633 remains on HEAD `863fb187d2a18fe51cf135e58941334d1150d1bf`; exact-head CI #3311 / `50725854389` is SUCCESS. Automated 320 px overflow/control-visibility and dual-theme axe coverage are recorded. Manual screen-reader announcement, human-reviewed contrast and component-state legibility, real-device/browser rendering, and reload/reset acceptance remain outstanding.
 - PR #40 remains open on `workspaces/0.3c-onboarding-contract`; its guide is not on `main` until integration. Issues #41/#42 remain open for owner/integration decisions; non-owner `/v1/*` remains fail-closed and loopback-only operation remains the boundary.
 - No independently reproducible runtime/UX defect was established. No browser/device walkthrough was performed. No issue status was changed, and no foreign branch, `main`, merge, deployment, or release was touched.
