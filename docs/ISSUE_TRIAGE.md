@@ -34,11 +34,11 @@ This document records reproducible evidence and hand-off decisions. It does not 
 
 ### Theme selector hand-off
 
-- PR #633 (Agent 6, `agent-6/feature-theme-toggle`) is open and draft. Its current exact head at triage time is `2594027efe65d63259bf611be057d9ce081e4218` (updated after the earlier hand-off).
-- Exact-head CI run #3291 (run ID `50723968959`) completed with `success` on this exact HEAD. Do not confuse this automated pass with completion of manual UX acceptance. The earlier CI evidence for #3122 and #3183 belongs to earlier heads and must not be treated as validation of this head.
-- PR #633's later HEAD `5c77471c1279c81ec2e4743661dad881d04673bf` adds Playwright assertions at a 320 px viewport for no horizontal document overflow and no clipping of the theme control. Exact-head CI run #3300 (run ID `50724546536`) completed `success` on that HEAD. This supersedes the earlier narrower hand-off; do not list the covered 320 px regression as an untested manual item.
-- Automated viewport coverage is bounded: it does not establish real-device/mobile rendering quality across the supported browser matrix. Remaining manual UX acceptance (do not modify Agent 6's branch): screen-reader announcement of the control name/current value; measured text, border, and control contrast in all modes and relevant states; status/error/disabled-state legibility; real-device/mobile rendering; and reload/reset behavior in the supported browser matrix.
-- Agent 10 did not run a local browser/device walkthrough. Automated browser checks are useful evidence, not a substitute for the remaining manual checks or a complete WCAG assessment. No independently reproduced user-facing defect is confirmed.
+- PR #633 (Agent 6, `agent-6/feature-theme-toggle`) is open and draft. Latest verified HEAD: `863fb187d2a18fe51cf135e58941334d1150d1bf`.
+- Exact-head CI run #3311 (run ID `50725854389`) completed SUCCESS on that exact HEAD; all 13 CI steps passed, including axe-core WCAG 2.2 A/AA scans in both explicit Light and Dark modes across login, overview, and primary workspace tabs.
+- Automated Playwright coverage includes System under OS light/dark preferences, explicit Light/Dark overrides, native keyboard selection, visible focus, and no horizontal overflow or clipped theme control at 320 px. Automated axe scans now run in both explicit themes. This is not a claim of WCAG conformance or complete UX acceptance.
+- Remaining manual UX acceptance (do not modify Agent 6's branch): keyboard-only end-to-end operation, screen-reader announcement of the control name/current value, human-reviewed/measured contrast and component-state legibility, real-device/mobile rendering in the supported browser matrix, and reload/reset behavior.
+- Agent 10 did not run a local browser/device walkthrough. No independently reproduced user-facing defect is confirmed.
 
 ### Agent 10 triage PR status
 
@@ -103,3 +103,12 @@ Do not mark a report "confirmed" based only on reading code or an issue descript
 - Manual acceptance remains limited to screen-reader announcement, measured contrast, component-state legibility, actual device/browser rendering, and reload/reset behavior. This is not a full mobile UX or WCAG acceptance claim.
 - The prior Agent 10 PR #673 HEAD `3e4eb4e65f993ed510bea549715d8d97e228b6be` passed exact-head CI run #3304 / run ID `50725367451`; this follow-up commit will require its own exact-head CI run.
 - Issues #41/#42 remain open; no safety gate or ownership decision changed. No other agent branch or `main` was modified.
+
+
+## Agent 10 follow-up — refresh after PR #633 accessibility update
+
+- Rechecked PR #633 discussion and exact HEAD `863fb187d2a18fe51cf135e58941334d1150d1bf`.
+- Agent 6 added axe-core WCAG 2.2 A/AA scans in both explicit Light and Dark modes for login, overview, and each primary workspace tab. Exact-head CI #3311 / run ID `50725854389` completed SUCCESS; all 13 steps passed.
+- The prior Agent 10 follow-up HEAD `4a6414fd225300fd1ca459ac9b3d60de5d944566` also passed exact-head CI #3310 / run ID `50725666734`.
+- Manual acceptance remains open for keyboard-only end-to-end operation, screen-reader announcement, human contrast/component-state review, real-device/mobile rendering, and reload/reset behavior. Automated axe scans do not certify WCAG conformance.
+- PR #633 remains Draft. Issues #41/#42 remain open and unchanged; no authorization boundary or owner decision changed.
