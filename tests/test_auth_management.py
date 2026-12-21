@@ -102,3 +102,30 @@ def test_bearer_authentication_cannot_manage_browser_sessions(tmp_path):
         json={"current_password": CURRENT_PASSWORD, "new_password": NEW_PASSWORD},
         headers=headers,
     ).status_code == 403
+
+
+
+def test_valid_bearer_header_does_not_bypass_session_csrf(tmp_path):
+    database = tmp_path / "mixed-auth.sqlite3"
+    AuthStore(database).set_owner_password(CURRENT_PASSWORD)
+    token = "c" * 40
+    app = create_app(str(database), api_token=token)
+    client = TestClient(app, client=("127.0.0.1", 50000))
+    login = client.post("/auth/login", json={"password": CURRENT_PASSWORD})
+    assert login.status_code == 200
+
+    headers = {"Authorization": "Bearer " + token}
+    denied = client.post(
+        "/v1/knowledge",
+        json={"kind": "concept", "title": "blocked", "content": "no csrf"},
+        headers=headers,
+    )
+    assert denied.status_code == 403
+    assert app.state.knowledge_store.list() == []
+
+    allowed = client.post(
+        "/v1/knowledge",
+        json={"kind": "concept", "title": "allowed", "content": "valid csrf"},
+        headers={**headers, "X-CSRF-Token": login.json()["csrf_token"]},
+    )
+    assert allowed.status_code == 201
