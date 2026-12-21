@@ -53,7 +53,9 @@ def test_workspace_ui_contains_no_remote_assets_or_persistent_token_storage(tmp_
     assert "sessionStorage" not in script
     assert "credentials:" in script and "\"same-origin\"" in script
     assert "X-CSRF-Token" in script
+    assert 'api("#/v1/memory/proposals"' not in script
     assert 'api("/v1/memory/proposals"' in script
+    assert '$( "#proposal-status-filter" ).addEventListener("change"' not in script
     assert '$("#proposal-status-filter").addEventListener("change"' in script
     assert '$("#memory-status-filter").addEventListener("change"' in script
     assert 'allow_provider_processing:true' in script
@@ -86,5 +88,7 @@ def test_theme_override_does_not_use_browser_storage(tmp_path):
     assert 'option[value="dark"]:checked' in css
     assert "color-scheme:light" in css
     assert "color-scheme:dark" in css
+    assert '@media(max-width:420px)' in css
+    assert '.connection-state{display:none}' in css
     assert "localStorage" not in script
     assert "sessionStorage" not in script
