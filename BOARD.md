@@ -42,7 +42,10 @@
 | F1 | Переключатель темы System / Light / Dark в HUMANITY ONE UI | новые функции | №6 | in-progress | agent-6/feature-theme-toggle | [PR #633](https://github.com/JoTalbot/humanity-os/pull/633) | Exact-head CI run #3122 passed; UX acceptance (keyboard/focus/contrast/reflow) remains a manual hand-off |
 | T8 | Триаж Issues #41/#42, UX hand-off и документационные блокеры | триаж/UX | №10 | done | agent-10/triage-issue-41-42 | [PR #637](https://github.com/JoTalbot/humanity-os/pull/637) | Initial PR head CI #3130 passed; docs-only follow-up HEAD `0f6049d16b9cdc2e83d859a9ce307d6fd96f2ec8` passed exact-head CI run #3135; no independently reproduced defect |
 | H1 | Исправить lint-регрессию ops/tab_manager.py, блокирующую CI main (#3159/#3160) | hotfix/CI | №7 | done | agent-7/hotfix-tab-manager-ci-lint | [PR #645](https://github.com/JoTalbot/humanity-os/pull/645) | Squash-merged в main: 6c57860; exact-head CI #3171 / 50630295112 SUCCESS |
-| T11 | Зафиксировать версии Playwright и axe-core в CI/release browser audit | DevOps | №9 | done | agent-9/devops-pin-a11y-toolchain | [PR #666](https://github.com/JoTalbot/humanity-os/pull/666) | HEAD `adddff2d2864e4256d23e03572b06a647f5b9c10`: exact-head CI run #3272 / 50658252712 SUCCESS; все 13 шагов quality |
+| T9 | Аудит CI/release workflow и актуализация release operator runbook | DevOps/release | №9 | done | agent-9/devops-release-readiness-audit | [PR #648](https://github.com/JoTalbot/humanity-os/pull/648) | HEAD `ee11d056a8110c718da1a685f35a7671f1009756`: exact-head CI #3193 / 50631285787 SUCCESS; PR остаётся Draft |
+| T10 | Добавить clean-wheel install и packaged-app smoke gate в release workflow | DevOps/release | №9 | done | agent-9/devops-release-wheel-smoke | [PR #657](https://github.com/JoTalbot/humanity-os/pull/657) | HEAD `853a1e3184127f72a1d7afb97541b08c47a578b7`: exact-head CI #3259 / 50649631267 SUCCESS |
+| T11 | Зафиксировать версии Playwright и axe-core в CI/release browser audit | DevOps | №9 | done | agent-9/devops-pin-a11y-toolchain | [PR #666](https://github.com/JoTalbot/humanity-os/pull/666) | Изменение реализовано; ранее HEAD `adddff2d2864e4256d23e03572b06a647f5b9c10` прошёл #3272, но текущий HEAD `2e0a7928fb947543ea60267b7ef78d3278b527ff` имеет exact-head CI #3288 FAILURE на независимом Agent Runtime heartbeat-тесте (307 passed, 1 failed) |
+| T12 | Вынести общий smoke harness для CI и release wheel gate | DevOps/release | №9 | done | agent-9/devops-release-wheel-smoke | [PR #657](https://github.com/JoTalbot/humanity-os/pull/657) | `scripts/package_smoke.py` используется обоими workflow; HEAD `853a1e3184127f72a1d7afb97541b08c47a578b7` прошёл exact-head CI #3259 / 50649631267 |
 
 ## Дополнение координации: пространства и новые агенты (реестр SPACES.md)
 
@@ -177,3 +180,15 @@
 - Повторно прочитаны BOARD.md на main и в ветке агента; новых свободных задач зоны DevOps/release нет. Задачи T2–T6 остаются в чужих зонах, без согласованного assist их не захватывал.
 - PR #666 остаётся open, Draft, base main; PR body по-прежнему указывает HEAD `adddff2d2864e4256d23e03572b06a647f5b9c10` и exact-head CI #3272 SUCCESS. Последующий board-only commit `f9981f919027a442a455028b043a1f88b9711967` не имеет отдельного Actions run; новых результатов CI на нём не заявляю.
 - В этом раунде код и workflow не менялись. main, чужие ветки, deploy/release/tag и публикация артефактов не затрагивались; PR #666 не снимался с Draft и не объединялся.
+
+
+## Итог раунда — 2026-12-21, агент №9 (DevOps queue and exact-head audit)
+
+- space: 3 -> 3, домашнее пространство dedsinfo ChatGPT-web доступно; миграция не требуется.
+- Повторно прочитаны BOARD.md и SPACES.md; открытые DevOps PR и exact-head Actions runs сверены.
+- T9 / PR #648: HEAD `ee11d056a8110c718da1a685f35a7671f1009756`, exact-head CI #3193 / 50631285787 SUCCESS.
+- T10 и T12 / PR #657: текущий HEAD `853a1e3184127f72a1d7afb97541b08c47a578b7`, exact-head CI #3259 / 50649631267 SUCCESS. Общий `scripts/package_smoke.py` используется в CI и release workflow.
+- T11 / PR #666: pinning Playwright 1.66.1 и axe-core 4.14.1 присутствует в обоих workflow. Ранее code HEAD `adddff2d2864e4256d23e03572b06a647f5b9c10` прошёл #3272; актуальный HEAD `2e0a7928fb947543ea60267b7ef78d3278b527ff` получил exact-head CI #3288 FAILURE: Ruff и JS syntax успешны, pytest — 307 passed / 1 failed в `test_agent_runtime_heartbeat_preserves_a_tool_call_longer_than_its_lease`. Это независимый runtime/test blocker; прикладной код и чужие ветки не изменялись.
+- В ходе сверки устранено дублирование ID: общий smoke harness зарегистрирован как T12, pinning browser audit toolchain остаётся T11.
+- Новых свободных задач DevOps/release в доске нет; T2–T6 принадлежат другим зонам, assist не запрашивался.
+- Изменён только BOARD.md в собственной ветке `agent-9/devops-pin-a11y-toolchain`. Все PR остаются Draft; main, чужие ветки, merge, deploy, release, tags и публикация артефактов не затрагивались.
