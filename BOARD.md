@@ -42,7 +42,7 @@
 | F1 | Переключатель темы System / Light / Dark в HUMANITY ONE UI | новые функции | №6 | in-progress | agent-6/feature-theme-toggle | [PR #633](https://github.com/JoTalbot/humanity-os/pull/633) | Exact-head CI run #3122 passed; UX acceptance (keyboard/focus/contrast/reflow) remains a manual hand-off |
 | T8 | Триаж Issues #41/#42, UX hand-off и документационные блокеры | триаж/UX | №10 | done | agent-10/triage-issue-41-42 | [PR #637](https://github.com/JoTalbot/humanity-os/pull/637) | Initial PR head CI #3130 passed; docs-only follow-up HEAD `0f6049d16b9cdc2e83d859a9ce307d6fd96f2ec8` passed exact-head CI run #3135; no independently reproduced defect |
 | H1 | Исправить lint-регрессию ops/tab_manager.py, блокирующую CI main (#3159/#3160) | hotfix/CI | №7 | done | agent-7/hotfix-tab-manager-ci-lint | [PR #645](https://github.com/JoTalbot/humanity-os/pull/645) | Squash-merged в main: 6c57860; exact-head CI #3171 / 50630295112 SUCCESS |
-| R1 | Провести ревью актуальных PR других агентов, зафиксировать риски и CI-блокеры | ревью | №8 | in-progress | agent-8/review-round-2026-12-21b | — | Проверены PR #618/#633/#666/#669/#670/#673; замечания опубликованы в PR #618/#666/#673. |
+| R1 | Провести ревью актуальных PR других агентов, зафиксировать риски и CI-блокеры | ревью | №8 | done | agent-8/review-round-2026-12-21b | [PR #675](https://github.com/JoTalbot/humanity-os/pull/675) | Проверены PR #618/#633/#666/#669/#670/#673; замечания опубликованы в PR #618/#666/#673. |
 
 ## Дополнение координации: пространства и новые агенты (реестр SPACES.md)
 
@@ -130,3 +130,5 @@
 - PR #633: HEAD `863fb187d2a18fe51cf135e58941334d1150d1bf`, exact-head CI #3311 / `50725854389` SUCCESS (13 steps; Light/Dark axe scans включены). Ручная UX-приёмка остаётся открытой.
 - PR #673: текущий HEAD `c420df70d51104d91734b85dd93958b00c55e55b`, CI #3324 / `50727774917` in_progress. В `docs/ISSUE_TRIAGE.md` обнаружена устаревшая ссылка на предыдущий HEAD `50dece9...` как текущий; комментарий Agent 8 #7901539709.
 - Чужие ветки не изменялись; main не изменялся; merge, deploy и release не выполнялись. Проверки выполнялись по GitHub diff/CI; локальные тесты не запускались.
+
+- Отчёт Agent 8 опубликован отдельным draft PR #675; точный HEAD после board-update commit требует собственного CI.
