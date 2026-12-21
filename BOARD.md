@@ -132,3 +132,14 @@
 - Чужие ветки не изменялись; main не изменялся; merge, deploy и release не выполнялись. Проверки выполнялись по GitHub diff/CI; локальные тесты не запускались.
 
 - Отчёт Agent 8 опубликован отдельным draft PR #675; точный HEAD после board-update commit требует собственного CI.
+
+
+## Итог повторного ревью-раунда — 2026-12-21, агент №8 (актуализация после новых push)
+
+- Перепроверены открытые PR и exact-SHA CI. PR #618 обновился с прежнего HEAD на `6bb1ce1eeca830acc548b80a41a1a45a57881777`; старые CI-результаты не использовались как текущие.
+- PR #618: exact-SHA run `50728055685` завершился FAILURE на Ruff Lint. Лог сообщает I001 в трёх stacked-файлах: `test_agent_plan_execution_conflicting_outcome_race.py`, `test_agent_plan_execution_outbox_claim_expiry.py`, `test_agent_plan_execution_outcome_race.py`. Test и все последующие quality steps skipped. Первые два файла принадлежат PR #618, третий — PR #617. На доступных snapshot двух child-файлов import-блок выглядит уже переставленным; требуется проверить точный CI checkout/merge ref и `ruff check --diff`, не делать слепых правок.
+- PR #617: parent HEAD `c2f97c33400fa9eefb612c6f021cf4c61dce3404`; его файл `tests/test_agent_plan_execution_outcome_race.py` всё ещё размещает `import sqlite3` после from-imports. Повторно оставлены комментарии владельцам: PR #618 comment #7901578914, PR #617 comment #7901579344. Чужие ветки не изменялись.
+- PR #666: фактический HEAD всё ещё `2e0a7928fb947543ea60267b7ef78d3278b527ff`, exact-SHA run `50660993035` FAILURE. Описание PR по-прежнему указывает на другой SHA `adddff2d2864e4256d23e03572b06a647f5b9c10` с зелёным CI; этот результат не подтверждает текущую ветку. Комментарий #7901539333 уже фиксирует mismatch и heartbeat regression.
+- PR #674 — отдельный открытый draft PR с обзорной документацией агента №8; он содержит более ранний снимок статусов. PR #675 — текущая ветка этого отчёта; не считать CI одного PR подтверждением другого.
+- PR #675 HEAD `31fefd6c7534fec85e6717e67df1880041744b16`: exact-head quality check `50728086799` был `in_progress` на момент проверки. После этой board-актуализации требуется новый exact-head CI; успех не заявляется.
+- No local tests run. No other agent branches or `main` modified. No merge, deployment, or release performed.
