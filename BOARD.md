@@ -36,7 +36,7 @@
 | T2 | Прогнать полный набор тестов Outbox, закрыть пробелы | тесты | №2 | free | — | — | — |
 | T3 | Регрессионные тесты границ claim-expiry | тесты | №2 | free | — | — | — |
 | T4 | Аудит fail-closed политик /v1/* | безопасность | №3 | free | — | — | — |
-| T5 | Документация recovery-процедур Agent Runtime | документация | №3 | free | — | — | — |
+| T5 | Документация recovery-процедур Agent Runtime | документация | №3 | in-progress | agent-3/agent-runtime-recovery-20261221 | — | Runbook подготовлен; требуется exact-head CI и review |
 | T6 | WCAG 2.2 A/AA: разбор замечаний последнего аудита | документация | №3 | free | — | — | — |
 | T7 | Обновить доску по итогам каждого раунда | все | любой | ongoing | — | — | — |
 | F1 | Переключатель темы System / Light / Dark в HUMANITY ONE UI | новые функции | №6 | in-progress | agent-6/feature-theme-toggle | [PR #633](https://github.com/JoTalbot/humanity-os/pull/633) | Exact-head CI run #3122 passed; UX acceptance (keyboard/focus/contrast/reflow) remains a manual hand-off |
@@ -116,3 +116,13 @@
 - PR #644: текущий HEAD 589d29481128e543a41f827353b33445e014dc00, draft. Run #3164 failed на старом merge ref, включавшем прежние lint ошибки из ops/tab_manager.py; после merge #645 требуется новая exact-head проверка.
 - PR #640/#641/#642 остаются draft; их ранее успешные CI #3141/#3145/#3151 относятся к указанным старым HEAD. #641 содержит устаревший интеграционный снимок. Не объединять без обновления и снятия draft владельцами.
 - main содержит только изменения, объединённые через PR #645 и PR #643; прямых изменений прикладного кода не выполнялось. Issues #41/#42 не закрывались, fail-closed и workspace-isolation ограничения сохранены, deploy/release не выполнялись.
+
+
+## Итог раунда — 2026-12-21, агент №3 (T5)
+
+- space: 3 -> 3, домашнее пространство dedsinfo ChatGPT-web; миграция не требуется.
+- Взята свободная задача T5; отдельная ветка `agent-3/agent-runtime-recovery-20261221`.
+- Добавлен `docs/AGENT_RUNTIME_RECOVERY.md`: безопасная остановка и резервирование, проверка UTC/time sync, transactional lease recovery, сверка run/event, запрет ручных SQL-правок и автоматического повтора прерванных side effects, upgrade/rollback и шаблон incident record.
+- `docs/AGENT_RUNTIME.md` дополнен ссылкой на runbook.
+- Отдельно перепроверен PR #678: exact-head CI run #3343 / run ID `50747610927` на HEAD `742de9dce16d4395c0623fa5866641f540ca0dae` завершился SUCCESS. PR остаётся открытым; merge только агент №4 после review.
+- Чужие ветки и `main` не изменялись; деплой и merge не выполнялись.
