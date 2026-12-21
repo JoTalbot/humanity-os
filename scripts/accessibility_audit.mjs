@@ -14,35 +14,40 @@ const page = await browser.newPage({
 const failures = [];
 
 async function audit(label) {
-  await page.locator("#status-message").evaluate((element) => {
-    element.style.transition = "none";
-    element.style.opacity = "1";
-  });
-  const result = await page.evaluate(async () => {
-    const report = await axe.run(document, {
-      runOnly: {
-        type: "tag",
-        values: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]
-      }
+  const theme = page.locator("#theme-mode");
+  for (const mode of ["light", "dark"]) {
+    await theme.selectOption(mode);
+    await page.locator("#status-message").evaluate((element) => {
+      element.style.transition = "none";
+      element.style.opacity = "1";
     });
-    return {
-      violations: report.violations.map((violation) => ({
-        id: violation.id,
-        impact: violation.impact,
-        description: violation.description,
-        nodes: violation.nodes.map((node) => ({
-          target: node.target,
-          summary: node.failureSummary
-        }))
-      })),
-      passes: report.passes.length,
-      incomplete: report.incomplete.map((item) => item.id)
-    };
-  });
-  console.log(JSON.stringify({ screen: label, passes: result.passes, incomplete: result.incomplete }));
-  for (const violation of result.violations) {
-    failures.push({ screen: label, ...violation });
-    console.error(JSON.stringify({ screen: label, ...violation }));
+    const result = await page.evaluate(async () => {
+      const report = await axe.run(document, {
+        runOnly: {
+          type: "tag",
+          values: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]
+        }
+      });
+      return {
+        violations: report.violations.map((violation) => ({
+          id: violation.id,
+          impact: violation.impact,
+          description: violation.description,
+          nodes: violation.nodes.map((node) => ({
+            target: node.target,
+            summary: node.failureSummary
+          }))
+        })),
+        passes: report.passes.length,
+        incomplete: report.incomplete.map((item) => item.id)
+      };
+    });
+    const screen = `${label}-${mode}`;
+    console.log(JSON.stringify({ screen, passes: result.passes, incomplete: result.incomplete }));
+    for (const violation of result.violations) {
+      failures.push({ screen, ...violation });
+      console.error(JSON.stringify({ screen, ...violation }));
+    }
   }
 }
 
