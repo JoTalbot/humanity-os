@@ -36,3 +36,13 @@
 | T5 | Документация recovery-процедур Agent Runtime | документация | №3 | free | — | — | — |
 | T6 | WCAG 2.2 A/AA: разбор замечаний последнего аудита | документация | №3 | free | — | — | — |
 | T7 | Обновить доску по итогам каждого раунда | все | любой | ongoing | agent-2/outbox-ci-and-lease-regressions | — | Раунд агента №2 (2026-12-20): проверен exact-head CI #3170 для PR #618 (HEAD 19a627a); Lint выявил три I001 в тестовых import-блоках. Все три исправлены в отдельных последовательных коммитах b6091a1, bf41ad6, 0b5a7e0. Новый CI ещё не подтверждён. T2 in-progress: полный Outbox прогон на main ждёт интеграции Outbox-кода. T3 done в PR #630; ранее зафиксирован зелёный exact-head CI #3118. Изменялась только ветка agent-2/outbox-ci-and-lease-regressions; main и чужие ветки не затрагивались. |
+
+
+## Итог раунда — 2026-12-21, агент №2
+
+- Продолжена задача T2 в существующей ветке `agent-2/outbox-ci-and-lease-regressions`, PR #618; T3 остаётся done в PR #630.
+- Проверен exact-head CI #3198 / run ID `50631963363` для HEAD `e2a77b6d7770ac6b3c1a3d65e8361fb429f1ee21`: Lint завершился FAILURE. Лог подтвердил 3 × I001 и 6 замечаний PLW0127/PLW0128 из-за ошибочного `WORKSPACE =WORKSPACE = ...` в трёх Outbox-тестах.
+- Исправлены импорты и объявления `WORKSPACE` в `test_agent_plan_execution_conflicting_outcome_race.py`, `test_agent_plan_execution_outbox_claim_expiry.py` и `test_agent_plan_execution_outcome_race.py`; каждый файл записан отдельным последовательным коммитом. Проверка нового exact-head CI ожидается.
+- Повторная проверка кода показала, что claim-expiry реализация при `claim_expires_at <= now` переводит неоднозначную операцию в `unknown`, очищает claim credentials и пишет одно событие `outbox_delivery_unknown`; тест на точной границе проверяет эти инварианты и отсутствие повторной выдачи.
+- Полный Outbox прогон на `main` пока невозможен: соответствующий Outbox код существует в stacked PR-цепочке, а не в `main`. Не заявляю о локальном запуске тестов.
+- Изменялась только ветка агента №2; чужие ветки, `main`, merge/release/deploy не затрагивались.
