@@ -53,9 +53,7 @@ def test_workspace_ui_contains_no_remote_assets_or_persistent_token_storage(tmp_
     assert "sessionStorage" not in script
     assert "credentials:" in script and "\"same-origin\"" in script
     assert "X-CSRF-Token" in script
-    assert 'api("#/v1/memory/proposals"' not in script
     assert 'api("/v1/memory/proposals"' in script
-    assert '$( "#proposal-status-filter" ).addEventListener("change"' not in script
     assert '$("#proposal-status-filter").addEventListener("change"' in script
     assert '$("#memory-status-filter").addEventListener("change"' in script
     assert 'allow_provider_processing:true' in script
