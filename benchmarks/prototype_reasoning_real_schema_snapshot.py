@@ -121,6 +121,56 @@ def create_claim(client: TestClient, knowledge_id: str, statement: str) -> dict[
     return response.json()
 
 
+def create_relation(
+    client: TestClient, source_claim_id: str, target_claim_id: str
+) -> dict[str, Any]:
+    response = client.post(
+        "/v1/claim-relations",
+        json={
+            "source_claim_id": source_claim_id,
+            "target_claim_id": target_claim_id,
+            "relation": "supports",
+            "rationale": "Snapshot fixture relation.",
+        },
+    )
+    if response.status_code != 201:
+        raise RuntimeError(f"Claim relation creation failed: {response.text}")
+    return response.json()
+
+
+def create_claim_assessment(client: TestClient, claim_id: str) -> dict[str, Any]:
+    response = client.post(
+        f"/v1/claims/{claim_id}/assessments",
+        json={
+            "classification": "hypothesis",
+            "rationale": "Snapshot fixture assessment.",
+        },
+    )
+    if response.status_code != 201:
+        raise RuntimeError(f"Claim assessment creation failed: {response.text}")
+    return response.json()
+
+
+def create_evidence_assessment(
+    client: TestClient, knowledge_id: str
+) -> dict[str, Any]:
+    response = client.post(
+        "/v1/evidence-assessments",
+        json={
+            "knowledge_id": knowledge_id,
+            "source_id": "source-1",
+            "evidence_id": "evidence-1",
+            "stance": "supports",
+            "status": "review_required",
+            "method": "cross_check",
+            "notes": "Snapshot fixture evidence assessment.",
+        },
+    )
+    if response.status_code != 201:
+        raise RuntimeError(f"Evidence assessment creation failed: {response.text}")
+    return response.json()
+
+
 def main() -> None:
     with tempfile.TemporaryDirectory(prefix="humanity-os-read-session-") as folder:
         database = Path(folder) / "reasoning.sqlite3"
@@ -130,13 +180,33 @@ def main() -> None:
         app = create_app(str(database), allow_unauthenticated_local=True)
         with TestClient(app, client=("127.0.0.1", 50000)) as client:
             initial_record = create_knowledge(client, "Initial snapshot")
-            create_claim(client, initial_record["id"], "Initial claim")
+            initial_claim = create_claim(
+                client, initial_record["id"], "Initial claim"
+            )
+            initial_peer = create_claim(
+                client, initial_record["id"], "Initial peer claim"
+            )
+            create_relation(client, initial_claim["id"], initial_peer["id"])
+            create_claim_assessment(client, initial_claim["id"])
+            create_evidence_assessment(client, initial_record["id"])
 
             with ReadSnapshot(database) as snapshot:
                 before = snapshot.counts()
-                if before["knowledge"] != 1 or before["claims"] != 1:
-                    raise AssertionError(f"Unexpected initial fixture: {before}")
+                expected_initial = {
+                    "knowledge": 1,
+                    "claims": 2,
+                    "claim_relations": 1,
+                    "claim_assessments": 1,
+                    "evidence_assessments": 1,
+                }
+                for table, expected in expected_initial.items():
+                    if before[table] != expected:
+                        raise AssertionError(
+                            f"Expected {expected} initial {table} rows, got {before}"
+                        )
 
+                if snapshot.connection is None:
+                    raise AssertionError("Read snapshot did not open")
                 try:
                     snapshot.connection.execute(
                         "INSERT INTO claims(id, knowledge_id, created_at, payload, workspace_id) "
@@ -149,15 +219,26 @@ def main() -> None:
                     raise AssertionError("query_only did not reject a write")
 
                 concurrent_record = create_knowledge(client, "Concurrent writer")
-                create_claim(
-                    client, concurrent_record["id"], "Concurrent committed claim"
+                concurrent_claim = create_claim(
+                    client, concurrent_record["id"], "Concurrent claim"
                 )
+                concurrent_peer = create_claim(
+                    client, concurrent_record["id"], "Concurrent peer claim"
+                )
+                create_relation(
+                    client, concurrent_claim["id"], concurrent_peer["id"]
+                )
+                create_claim_assessment(client, concurrent_claim["id"])
+                create_evidence_assessment(client, concurrent_record["id"])
 
                 during = snapshot.counts()
                 if during != before:
                     raise AssertionError(
                         f"Read transaction drifted across writer commit: {before} -> {during}"
                     )
+
+            if snapshot.connection is not None:
+                raise AssertionError("Read snapshot connection was not closed")
 
             with sqlite3.connect(database) as fresh:
                 fresh.row_factory = sqlite3.Row
@@ -171,14 +252,21 @@ def main() -> None:
                     for table in TABLES
                 }
 
-            if after["knowledge"] != before["knowledge"] + 1:
-                raise AssertionError(f"Fresh reader missed knowledge commit: {after}")
-            if after["claims"] != before["claims"] + 1:
-                raise AssertionError(f"Fresh reader missed claim commit: {after}")
-            if after["knowledge_revisions"] <= before["knowledge_revisions"]:
-                raise AssertionError(f"Knowledge revision write was not observed: {after}")
-            if after["resource_authorship"] <= before["resource_authorship"]:
-                raise AssertionError(f"Authorship writes were not observed: {after}")
+            expected_increments = {
+                "knowledge": 1,
+                "knowledge_revisions": 1,
+                "claims": 2,
+                "claim_relations": 1,
+                "claim_assessments": 1,
+                "evidence_assessments": 1,
+                "resource_authorship": 1,
+            }
+            for table, increment in expected_increments.items():
+                if after[table] != before[table] + increment:
+                    raise AssertionError(
+                        f"Unexpected fresh-reader delta for {table}: "
+                        f"{before[table]} -> {after[table]}, expected +{increment}"
+                    )
 
             print("PASS: real application tables retain one WAL snapshot across API writes")
             print(f"snapshot before/during writer: {before}")
