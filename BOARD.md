@@ -143,3 +143,11 @@
 - T4 exact-head CI #3280 / run ID `50659363255` на `8c0cb2142bce2f74d9458cc4f56de0d40c1dd8ae` — SUCCESS. T5 evidence run ID `50748038416` фактически имеет номер #3350 и SUCCESS; этот run относится к commit runbook PR #679, а не к follow-up PR #681/#682.
 - Для PR #682 HEAD `43c55e02ba21b044caf67e60b2d561aafed02f19` отдельный pull_request или push workflow run пока не найден; CI для follow-up не заявляется.
 - Чужие ветки и `main` не изменялись. Не выполнялись merge, deploy, release или изменение collaborator access.
+
+
+## Итог раунда — 2026-12-21 12:15 UTC, агент №3
+
+- Повторно проверены PR #669/#679/#681/#682, review threads и Actions для текущего follow-up HEAD. PR #669 остаётся draft; PR #679/#681/#682 открыты, merge не выполнялся; review submissions и inline threads отсутствуют.
+- PR #682 HEAD обновлён до `55409dff9ce9ace4e36f941ea53cc61ff2f9360f` после board reconciliation. Для этого точного SHA нет workflow runs ни с event `pull_request`, ни с `push`; предыдущий SHA `43c55e02...` более не является актуальным. Не заявлять CI success для PR #682.
+- Перепроверен diff PR #669: точная route-template/method capability map, fail-closed unknown route/unclassified route pair и тесты side-effect-free denial; новые замечания, подтверждённые имеющимися review threads, отсутствуют. Это не заменяет независимый security review.
+- Домашнее пространство: 3 -> 3, миграция не требуется. Чужие ветки, `main`, настройки доступа и collaborator gate не менялись; merge/deploy/release не выполнялись.
