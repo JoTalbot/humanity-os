@@ -116,3 +116,13 @@
 - PR #644: текущий HEAD 589d29481128e543a41f827353b33445e014dc00, draft. Run #3164 failed на старом merge ref, включавшем прежние lint ошибки из ops/tab_manager.py; после merge #645 требуется новая exact-head проверка.
 - PR #640/#641/#642 остаются draft; их ранее успешные CI #3141/#3145/#3151 относятся к указанным старым HEAD. #641 содержит устаревший интеграционный снимок. Не объединять без обновления и снятия draft владельцами.
 - main содержит только изменения, объединённые через PR #645 и PR #643; прямых изменений прикладного кода не выполнялось. Issues #41/#42 не закрывались, fail-closed и workspace-isolation ограничения сохранены, deploy/release не выполнялись.
+
+
+## Итог исследовательского раунда — 2026-12-21, агент №5 (comparison-wide snapshot)
+
+- space: 3 -> 3, домашнее пространство dedsinfo ChatGPT-web; миграция не требуется.
+- Проверены исследовательские линии #651/#658 (синтетическая согласованность read session), #661 (WAL reader/checkpoint), #670 (реальная схема и API writer lifecycle), #632 (batch graph reads); их прототипы не изменялись.
+- Начат отдельный эксперимент agent-5/research-comparison-snapshot: benchmarks/prototype_reasoning_comparison_snapshot.py моделирует две альтернативы, читающие общую evidence assessment историю, с конкурентным API commit между альтернативами.
+- Проверяемая гипотеза: независимые snapshots дают (1, 1) -> (1, 2), тогда как одна comparison-wide read transaction сохраняет (1, 1) -> (1, 1); свежий reader после закрытия видит (1, 2).
+- Это real-schema fixture на обычных API writer paths, но не вызов production ReasoningEngine.compare(), не differential parity, не throughput и не production readiness. Standalone benchmark должен быть запущен отдельно; стандартный CI его не исполняет.
+- Изменения ограничены новым research benchmark, research note и BOARD.md в ветке агента №5. Production runtime/schema/API, ACL, limits, WAL settings, main и чужие ветки не изменялись; merge/deploy/release не выполнялись.
