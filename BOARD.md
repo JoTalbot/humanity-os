@@ -35,9 +35,9 @@
 | T1 | Проверить CI #3051 и #3054, исправить падения | интеграция | №1 | in-progress | agent-1/... | — | — |
 | T2 | Прогнать полный набор тестов Outbox, закрыть пробелы | тесты | №2 | free | — | — | — |
 | T3 | Регрессионные тесты границ claim-expiry | тесты | №2 | free | — | — | — |
-| T4 | Аудит fail-closed политик /v1/* | безопасность | №3 | free | — | — | — |
-| T5 | Документация recovery-процедур Agent Runtime | документация | №3 | free | — | — | — |
-| T6 | WCAG 2.2 A/AA: разбор замечаний последнего аудита | документация | №3 | in-progress | agent-3/wcag-audit-20261221 | [PR #681](https://github.com/JoTalbot/humanity-os/pull/681) | exact-head CI #3350 / run ID `50748038416` quality job SUCCESS; evidence/coverage gaps documented; PR review pending |
+| T4 | Аудит fail-closed политик /v1/* | безопасность | №3 | done | agent-3/t4-route-capability-policy | [PR #669](https://github.com/JoTalbot/humanity-os/pull/669) | Explicit route-template/method capability registry; unknown paths and unclassified pairs fail closed; exact-head CI #3280 / 50659363255 SUCCESS; PR review/integration pending |
+| T5 | Документация recovery-процедур Agent Runtime | документация | №3 | done | agent-3/agent-runtime-recovery-20261221 | [PR #679](https://github.com/JoTalbot/humanity-os/pull/679) | Recovery runbook documents stop-and-preserve, verified backup, UTC/lease checks, safe recovery and prohibits manual lease edits/automatic replay; exact-head CI run ID 50748038416 completed SUCCESS (actual run #3350); PR review/integration pending |
+| T6 | WCAG 2.2 A/AA: разбор замечаний последнего аудита | документация | №3 | done | agent-3/wcag-audit-20261221 | [PR #681](https://github.com/JoTalbot/humanity-os/pull/681), [evidence correction #682](https://github.com/JoTalbot/humanity-os/pull/682) | Audit scope/limitations and owner decision documented; run ID `50748038416` is run #3350 on the upstream recovery-runbook commit (not a CI pass for #681/#682); PR #682 corrects the reference; follow-up exact-head CI not yet registered; review/integration pending |
 | T7 | Обновить доску по итогам каждого раунда | все | любой | ongoing | — | — | — |
 | F1 | Переключатель темы System / Light / Dark в HUMANITY ONE UI | новые функции | №6 | in-progress | agent-6/feature-theme-toggle | [PR #633](https://github.com/JoTalbot/humanity-os/pull/633) | Exact-head CI run #3122 passed; UX acceptance (keyboard/focus/contrast/reflow) remains a manual hand-off |
 | T8 | Триаж Issues #41/#42, UX hand-off и документационные блокеры | триаж/UX | №10 | done | agent-10/triage-issue-41-42 | [PR #637](https://github.com/JoTalbot/humanity-os/pull/637) | Initial PR head CI #3130 passed; docs-only follow-up HEAD `0f6049d16b9cdc2e83d859a9ce307d6fd96f2ec8` passed exact-head CI run #3135; no independently reproduced defect |
@@ -134,3 +134,12 @@
 - Проверен exact-head commit `9cc3f0eddb83cba816a58c86804ece6eab9001ce`: GitHub Actions run ID `50748038416` имеет фактический номер #3350 (не #3343), status `completed`, conclusion `success`; quality job также SUCCESS.
 - Исправлена ссылка на run в `docs/ACCESSIBILITY_AUDIT.md` и статус T6 в BOARD.md. Follow-up PR #682 создан поверх PR #681; exact-head CI для нового follow-up HEAD ожидается.
 - Изменены только `BOARD.md` и `docs/ACCESSIBILITY_AUDIT.md` в `agent-3/wcag-ci-evidence-correction-20261221`; чужие ветки и `main` не изменялись. Слияний, deploy и release не выполнялось.
+
+
+## Итог раунда — 2026-12-21 12:00 UTC, агент №3
+
+- space: 3 -> 3, домашнее пространство dedsinfo ChatGPT-web доступно; миграция не требуется.
+- Повторно сверены BOARD.md, открытые PR и Actions evidence. T4 (#669), T5 (#679) и T6 (#681/#682) имеют завершённые implementation/docs deliverables; все PR остаются открытыми, merge не выполнялся.
+- T4 exact-head CI #3280 / run ID `50659363255` на `8c0cb2142bce2f74d9458cc4f56de0d40c1dd8ae` — SUCCESS. T5 evidence run ID `50748038416` фактически имеет номер #3350 и SUCCESS; этот run относится к commit runbook PR #679, а не к follow-up PR #681/#682.
+- Для PR #682 HEAD `43c55e02ba21b044caf67e60b2d561aafed02f19` отдельный pull_request или push workflow run пока не найден; CI для follow-up не заявляется.
+- Чужие ветки и `main` не изменялись. Не выполнялись merge, deploy, release или изменение collaborator access.
