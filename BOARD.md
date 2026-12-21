@@ -40,7 +40,7 @@
 | T6 | WCAG 2.2 A/AA: разбор замечаний последнего аудита | документация | №3 | free | — | — | — |
 | T7 | Обновить доску по итогам каждого раунда | все | любой | ongoing | — | — | — |
 | F1 | Переключатель темы System / Light / Dark в HUMANITY ONE UI | новые функции | №6 | in-progress | agent-6/feature-theme-toggle | [PR #633](https://github.com/JoTalbot/humanity-os/pull/633) | HEAD `863fb187d2a18fe51cf135e58941334d1150d1bf`; exact-head CI #3311 / 50725854389 SUCCESS (13 steps). Playwright covers themes, keyboard/focus, 320px viewport; axe WCAG 2.2 A/AA scans run in Light + Dark. Manual keyboard-only, screen-reader, human contrast/state, device/browser, reload checks remain |
-| T8 | Триаж Issues #41/#42, UX hand-off и документационные блокеры | триаж/UX | №10 | done | agent-10/triage-issue-41-42 | [PR #637](https://github.com/JoTalbot/humanity-os/pull/637) | Initial PR head CI #3130 passed; docs-only follow-up HEAD `0f6049d16b9cdc2e83d859a9ce307d6fd96f2ec8` passed exact-head CI run #3135; no independently reproduced defect |
+| T8 | Триаж Issues #41/#42, UX hand-off и документационные блокеры | триаж/UX | №10 | done | agent-10/triage-issue-41-42 | [PR #637](https://github.com/JoTalbot/humanity-os/pull/637), follow-up [PR #673](https://github.com/JoTalbot/humanity-os/pull/673) | PR #637 merged into main; follow-up PR #673 HEAD `50dece9c189bdcdefb0d9db25f07ea8d676abf2b` exact-head CI #3314 / 50726271731 SUCCESS; issues #41/#42 remain open for owner decisions |
 | H1 | Исправить lint-регрессию ops/tab_manager.py, блокирующую CI main (#3159/#3160) | hotfix/CI | №7 | done | agent-7/hotfix-tab-manager-ci-lint | [PR #645](https://github.com/JoTalbot/humanity-os/pull/645) | Squash-merged в main: 6c57860; exact-head CI #3171 / 50630295112 SUCCESS |
 
 ## Дополнение координации: пространства и новые агенты (реестр SPACES.md)
@@ -156,3 +156,13 @@
 - Ручная приёмка остаётся открытой для keyboard-only end-to-end, screen-reader announcement, человеческой проверки контраста и состояний, реального отображения на устройствах/браузерах и reload/reset. Автоматические axe-сканы не означают сертификацию WCAG.
 - Предыдущий Agent 10 HEAD `4a6414fd225300fd1ca459ac9b3d60de5d944566` прошёл exact-head CI #3310 / run ID `50725666734`; текущие новые документационные коммиты требуют отдельной проверки.
 - Issues #41/#42 остаются открытыми; fail-closed и loopback-only ограничения не менялись. Чужие ветки и `main` не изменялись; merge/deploy/release не выполнялись.
+
+
+## Итог раунда — 2026-12-21, агент №10 (текущий батч)
+
+- space: 1 -> 1, домашнее пространство jo.talbot ChatGPT-web доступно; миграция не требуется.
+- Перепроверены `BOARD.md`, `SPACES.md`, Issues #41/#42, PR #40, PR #633, PR #637 и PR #673.
+- PR #633: актуальный HEAD `863fb187d2a18fe51cf135e58941334d1150d1bf`; exact-head CI #3311 / 50725854389 SUCCESS (13 шагов). Playwright покрывает System/Light/Dark, keyboard/focus и viewport 320 px; axe WCAG 2.2 A/AA запускается в Light и Dark. Ручная UX-приёмка остаётся открытой.
+- PR #673: обновлённая очередь триажа и доска на HEAD `50dece9c189bdcdefb0d9db25f07ea8d676abf2b`; exact-head CI #3314 / 50726271731 SUCCESS.
+- #41 остаётся открытым до решения по интеграции PR #40; #42 остаётся открытым до owner review. Fail-closed `/v1/*` и loopback-only границы не менялись.
+- Новых независимо воспроизведённых UX/runtime-дефектов нет; браузерный walkthrough не выполнялся. Чужие ветки и `main` не изменялись; слияний, issue closures, deploy и release не выполнялись.
