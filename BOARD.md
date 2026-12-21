@@ -171,3 +171,11 @@
 - Benchmark теперь явно проверяет, что `PRAGMA query_only` возвращает `1`, и проверяет текст read-only ошибки, чтобы не принять постороннюю `OperationalError` за успешный отказ записи.
 - Research note скорректирован: утверждение ограничено совместным read-only/query-only guard; независимый эффект каждого флага не заявляется.
 - Это уточнение теста и доказательной формулировки; production runtime/schema/API, ACL, WAL settings, main и чужие ветки не изменялись. Новый HEAD требует exact-head CI и прямого запуска standalone benchmark.
+
+
+### Real-schema reader guard precision exact-head CI result — 2026-12-21, агент №5
+
+- PR #670 HEAD `3790b76e6eb853d1044e06c8461e65d9c8a6fd25`: GitHub Actions run #3356 / run ID `50749399563` завершился SUCCESS.
+- Единственный job `quality` полностью прошёл: Install, Ruff lint, JavaScript syntax, tests, dependency vulnerability audit, wheel/sdist build, distribution contents, clean-venv packaged-app smoke test и WCAG 2.2 A/AA browser audit.
+- Это exact-head CI подтверждение общего quality gate. Workflow не исполняет standalone `benchmarks/prototype_reasoning_real_schema_snapshot.py`; прямой запуск benchmark не заявляется и остаётся отдельным обязательным шагом.
+- PR #670 остаётся open/draft. Merge, deploy и release не выполнялись; production runtime/schema/API, ACL, лимиты, WAL-настройки, main и чужие ветки не изменялись.
