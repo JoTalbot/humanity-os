@@ -128,3 +128,9 @@
 - PR #670, HEAD `d1bf796e8aaa678b6afc1b76a46c1c91a8245edb`: просмотрен real-schema SQLite snapshot prototype и ограничения его исследовательского scope. Exact-head CI #3286 / 50659979247 — SUCCESS; standalone benchmark в этом ревью не запускался, production readiness не заявляется.
 - Чужие ветки не изменялись. main не изменялся. Слияний, deploy и release не выполнялось.
 
+
+### Повторная проверка PR #618 и #633 — 2026-12-21
+
+- PR #618 продвинулся на новый HEAD `d2b0eac08e8f91b50187bdfbd1510876794d80ba` после первоначального review. Повторный просмотр выявил, что в `test_agent_plan_execution_conflicting_outcome_race.py` по-прежнему сравнивается строка `fetchone()[0]` с tuple `("ok",)`; в двух тестовых файлах `import sqlite3` по-прежнему стоит после `from datetime`, что сохраняет Ruff I001. Оставлен второй blocking review comment #6434627896. Exact-head CI #3294 / 50724144054 был in progress на момент этой записи.
+- PR #633: exact-head CI #3291 / 50723968959 на HEAD `2594027efe65d63259bf611be057d9ce081e4218` завершился SUCCESS. Это подтверждает CI на этом HEAD; ручная UX-приёмка не подменяется автоматическим тестом.
+- Изменения по-прежнему ограничены веткой `agent-8/review-round-2026-12-21`; чужие ветки и main не менялись.
