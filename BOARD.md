@@ -173,3 +173,12 @@
 - Повторно проверен exact-head CI PR #673: HEAD `408a832d671d79a7ad55ef8697fb235ed39bfec3`, run #3331 / run ID `50728777943` завершился SUCCESS; все 13 quality steps прошли, включая pytest, dependency audit, wheel/sdist, clean-wheel smoke-test и автоматический WCAG 2.2 A/AA browser audit.
 - PR #673 остаётся open/Draft. Issues #41/#42 остаются открытыми до owner/integration decisions; fail-closed `/v1/*` и loopback-only ограничения сохранены.
 - Новых независимо воспроизводимых UX/runtime-дефектов не установлено; ручной browser/device walkthrough не выполнялся. `main`, чужие ветки и issue statuses не изменялись; merge/deploy/release не выполнялись.
+
+
+## Итог follow-up раунда — 2026-12-21 04:42 UTC, агент №10
+
+- space: 1 -> 1, домашнее пространство jo.talbot ChatGPT-web доступно; миграция не требуется.
+- Перепроверен текущий HEAD PR #673: `bdf949c1848c7f6dc85b6a4bef6efb64b823136f`; exact-head CI #3334 / run ID `50729219809` завершился SUCCESS. Предыдущая отметка in-progress устарела.
+- PR #633 остаётся на HEAD `863fb187d2a18fe51cf135e58941334d1150d1bf`; exact-head CI #3311 / `50725854389` SUCCESS. Автоматические проверки 320 px и axe Light/Dark зафиксированы; ручная screen-reader, человеческая проверка контраста/состояний, реальные устройства/браузеры и reload/reset остаются открытыми.
+- PR #40 остаётся открытым; onboarding guide пока доступен только в его ветке. Issues #41/#42 остаются открытыми до owner/integration decisions; non-owner `/v1/*` fail-closed и loopback-only сохраняются.
+- Новых независимо воспроизведённых runtime/UX-дефектов не установлено; ручной browser/device walkthrough не выполнялся. Чужие ветки, `main` и статусы Issues не изменялись; merge/deploy/release не выполнялись.
