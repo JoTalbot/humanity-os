@@ -40,7 +40,9 @@ class ReadSnapshot(AbstractContextManager["ReadSnapshot"]):
         self.connection = connection
         return self
 
-    def read_alternative(self, root_claim_id: str, knowledge_id: str) -> tuple[int, int]:
+    def read_alternative(
+        self, root_claim_id: str, knowledge_id: str
+    ) -> tuple[int, int]:
         if self.connection is None:
             raise RuntimeError("Comparison snapshot is not open")
         root_count = int(
@@ -139,13 +141,19 @@ def create_evidence_assessment(client: TestClient, knowledge_id: str) -> None:
         raise RuntimeError(f"Evidence assessment creation failed: {response.text}")
 
 
-def independent_reads(database: Path, root_id: str, knowledge_id: str) -> tuple[int, int]:
+def independent_reads(
+    database: Path, root_id: str, knowledge_id: str
+) -> tuple[int, int]:
     with ReadSnapshot(database) as snapshot:
         return snapshot.read_alternative(root_id, knowledge_id)
 
 
-def run_case(shared_snapshot: bool) -> tuple[tuple[int, int], tuple[int, int], tuple[int, int]]:
-    with tempfile.TemporaryDirectory(prefix="humanity-os-comparison-snapshot-") as folder:
+def run_case(
+    shared_snapshot: bool,
+) -> tuple[tuple[int, int], tuple[int, int], tuple[int, int]]:
+    with tempfile.TemporaryDirectory(
+        prefix="humanity-os-comparison-snapshot-"
+    ) as folder:
         database = Path(folder) / "comparison.sqlite3"
         with sqlite3.connect(database) as setup:
             setup.execute("PRAGMA journal_mode = WAL")
@@ -161,7 +169,9 @@ def run_case(shared_snapshot: bool) -> tuple[tuple[int, int], tuple[int, int], t
                 with ReadSnapshot(database) as snapshot:
                     first = snapshot.read_alternative(first_root["id"], knowledge["id"])
                     create_evidence_assessment(client, knowledge["id"])
-                    second = snapshot.read_alternative(second_root["id"], knowledge["id"])
+                    second = snapshot.read_alternative(
+                        second_root["id"], knowledge["id"]
+                    )
             else:
                 first = independent_reads(database, first_root["id"], knowledge["id"])
                 create_evidence_assessment(client, knowledge["id"])
