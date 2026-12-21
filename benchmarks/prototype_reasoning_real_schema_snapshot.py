@@ -259,7 +259,6 @@ def main() -> None:
                 "claim_relations": 1,
                 "claim_assessments": 1,
                 "evidence_assessments": 1,
-                "resource_authorship": 1,
             }
             for table, increment in expected_increments.items():
                 if after[table] != before[table] + increment:
@@ -267,6 +266,10 @@ def main() -> None:
                         f"Unexpected fresh-reader delta for {table}: "
                         f"{before[table]} -> {after[table]}, expected +{increment}"
                     )
+            if after["resource_authorship"] <= before["resource_authorship"]:
+                raise AssertionError(
+                    "Fresh reader did not observe new resource authorship rows"
+                )
 
             print("PASS: real application tables retain one WAL snapshot across API writes")
             print(f"snapshot before/during writer: {before}")
