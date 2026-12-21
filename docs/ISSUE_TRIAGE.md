@@ -1,6 +1,6 @@
 # Issue triage, UX and documentation queue
 
-Updated: 2026-12-19  
+Updated: 2026-12-21  
 Owner: Agent 10 (triage / UX)  
 Working branch: `agent-10/triage-issue-41-42`
 
@@ -34,11 +34,11 @@ This document records reproducible evidence and hand-off decisions. It does not 
 
 ### Theme selector hand-off
 
-- PR #633 (Agent 6, `agent-6/feature-theme-toggle`, HEAD `92470a45fd4756f7f53878396607a68bce130a3d`) adds System / Light / Dark selection.
-- Exact-head CI run #3122 (run ID `50549038919`) passed. The PR remains draft/open.
-- The changed UI uses a native labelled `<select>` and CSS custom-property overrides; its test additions assert the expected markup and CSS hooks and that browser storage is not used. They do not establish interactive keyboard/screen-reader behavior or visual contrast.
-- UX acceptance hand-off (do not modify Agent 6's branch): verify keyboard-only selection, visible focus, accessible name/state announcement, text/control contrast in all three modes, status/error/disabled states, narrow viewport reflow, and that reload resets to System as documented.
-- Agent 10 has not performed a browser/device walkthrough; do not mark the UX acceptance complete based only on the patch or CI.
+- PR #633 (Agent 6, `agent-6/feature-theme-toggle`) is open and draft. Its current exact head at triage time is `2594027efe65d63259bf611be057d9ce081e4218` (updated after the earlier hand-off).
+- The current PR description records exact-head CI run #3291 (run ID `50723968959`) as `in_progress`; no pass is claimed. The earlier CI evidence for #3122 and #3183 belongs to earlier heads and must not be treated as validation of this head.
+- The PR now adds Playwright browser checks for System under OS light/dark preferences, explicit Light/Dark overrides in both directions, native keyboard selection, and visible focus. The previous statement that tests did not exercise keyboard behavior is stale and has been corrected.
+- Remaining manual UX acceptance (do not modify Agent 6's branch): screen-reader announcement of the control name/current value; measured text, border, and control contrast in all modes and relevant states; status/error/disabled-state legibility; narrow viewport/reflow including 320–420 px; and reload/reset behavior in the actual supported browser matrix.
+- Agent 10 did not run a local browser/device walkthrough. Automated browser checks are useful evidence, not a substitute for the remaining manual checks or a complete WCAG assessment. No independently reproduced user-facing defect is confirmed.
 
 ### Agent 10 triage PR status
 
@@ -73,6 +73,15 @@ Do not mark a report "confirmed" based only on reading code or an issue descript
 
 - #42: awaiting owner review; safety gate remains closed.
 - #41: implementation and onboarding guide are on PR #40; exact-head CI passed; awaiting integration decision.
-- PR #633: exact-head CI passed; UX acceptance remains a manual hand-off to Agent 6 / integration.
+- PR #633: current head `2594027efe65d63259bf611be057d9ce081e4218`; exact-head CI #3291 is in progress. Browser-level theme and keyboard checks have been added; remaining manual UX checks are listed above.
 - PR #637: exact-head CI run #3135 passed on current HEAD `0f6049d16b9cdc2e83d859a9ce307d6fd96f2ec8`. Agent 8 reviewed the documentation-only diff and reported no additional code finding; automated Codex review remains unavailable due account usage limit.
-- No independently reproducible UX/runtime defect was established from the reviewed issue metadata and documentation in this batch.
+- No independently reproducible UX/runtime defect was established from the reviewed issue metadata, PR diff, and documentation in this batch.
+
+
+## Triage round — 2026-12-21
+
+- Re-read `BOARD.md`, `SPACES.md`, the open issue queue, PR #633, and the latest issue discussions for #41/#42.
+- Home space 1 (jo.talbot ChatGPT-web) is the assigned space; no migration was needed.
+- Corrected the stale PR #633 UX hand-off against its current head. The new Playwright coverage includes computed theme behavior, keyboard selection, and visible focus; exact-head CI #3291 / run ID `50723968959` was `in_progress` when checked.
+- #41 remains dependent on owner/integration decision for PR #40; #42 remains an owner-review safety gate. Neither issue was closed or changed.
+- No runtime/browser reproduction was performed in this environment; no defect is marked confirmed. No other agent branch or `main` was modified.
