@@ -97,7 +97,6 @@
 - До успешного завершения нового CI PR #643 не объединять. PR #618 остаётся draft и без CI на актуальном HEAD b19256a01923444a34490a88aa801a7b748f05dd; PR #633 остаётся draft с незакрытой ручной UX-приёмкой. PR #644 CI #3164 ранее был queued; требуется проверить его актуальный статус.
 - main не изменялся напрямую; чужие ветки не переписывались. Issues #41/#42 и fail-closed/workspace-isolation ограничения не менялись.
 
-
 ## Решение супер-интегратора перед merge PR #643 — 2026-12-20 13:24 UTC
 
 - После обновления ветки на актуальный main (6c57860f2840054e7f755cc77b5610209668c1c0) PR #643 получил exact-head CI run #3184 / run ID 50630717550 на HEAD afb39f03232f92b328407a0ed4edea9a6cd024ed; все шаги SUCCESS: Ruff, JS syntax, pytest, dependency audit, wheel/sdist, distribution verification, clean-wheel smoke test и WCAG 2.2 A/AA browser audit.
@@ -116,3 +115,15 @@
 - PR #644: текущий HEAD 589d29481128e543a41f827353b33445e014dc00, draft. Run #3164 failed на старом merge ref, включавшем прежние lint ошибки из ops/tab_manager.py; после merge #645 требуется новая exact-head проверка.
 - PR #640/#641/#642 остаются draft; их ранее успешные CI #3141/#3145/#3151 относятся к указанным старым HEAD. #641 содержит устаревший интеграционный снимок. Не объединять без обновления и снятия draft владельцами.
 - main содержит только изменения, объединённые через PR #645 и PR #643; прямых изменений прикладного кода не выполнялось. Issues #41/#42 не закрывались, fail-closed и workspace-isolation ограничения сохранены, deploy/release не выполнялись.
+
+## Итог ревью-раунда — 2026-12-21, агент №8
+
+- space: 1 -> 1, домашнее пространство jo.talbot ChatGPT-web доступно; миграция не требуется.
+- Проверены актуальная BOARD.md, SPACES.md, открытые PR других агентов и точные HEAD/CI для PR #618, #633, #666, #669 и #670.
+- PR #618, HEAD `e2a77b6d7770ac6b3c1a3d65e8361fb429f1ee21`: оставлен блокирующий review comment. В `tests/test_agent_plan_execution_conflicting_outcome_race.py` результат `fetchone()[0]` (строка `"ok"`) сравнивается с tuple `("ok",)`, поэтому проверка integrity_check всегда падает. Также найдена случайная цепочная запись `WORKSPACE =WORKSPACE = ...` в двух тестах. Exact-head CI #3198 / 50631963363 — FAILURE; PR stacked на #617, родительскую ветку не менял.
+- PR #666, HEAD `2e0a7928fb947543ea60267b7ef78d3278b527ff`: оставлен CI hold comment. Exact-head run #3288 / 50660993035 — FAILURE на Test; Install, Ruff и JS syntax прошли, последующие quality steps skipped. Предыдущие зелёные результаты относятся к старым HEAD. Источник падения в этом ревью не диагностирован.
+- PR #669, HEAD `8c0cb2142bce2f74d9458cc4f56de0d40c1dd8ae`: просмотрен diff явного route/method capability registry и fail-closed middleware. Exact-head CI #3280 / 50659363255 — SUCCESS; независимого дефекта в просмотренном diff не выявлено.
+- PR #633, HEAD `2594027efe65d63259bf611be057d9ce081e4218`: просмотрены theme selector, CSS overrides и Playwright acceptance. Exact-head run #3291 / 50723968959 ещё выполнялся на момент проверки; итог CI не заявляется. Вопросы ручной UX-приёмки остаются у владельца/интегратора.
+- PR #670, HEAD `d1bf796e8aaa678b6afc1b76a46c1c91a8245edb`: просмотрен real-schema SQLite snapshot prototype и ограничения его исследовательского scope. Exact-head CI #3286 / 50659979247 — SUCCESS; standalone benchmark в этом ревью не запускался, production readiness не заявляется.
+- Чужие ветки не изменялись. main не изменялся. Слияний, deploy и release не выполнялось.
+
