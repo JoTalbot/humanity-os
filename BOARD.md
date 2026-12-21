@@ -212,3 +212,13 @@
 - Code-bearing HEAD `5b34c130e4fb5efad3592a2318b2ce0c5058ab11` также подтверждён CI #3345 / `50747670222` SUCCESS; #3347 проверил последующий board-only HEAD.
 - T11 остаётся done. T9 / PR #648 и T10/T12 / PR #657 остаются done по ранее подтверждённым exact-head CI. Новых свободных задач DevOps/release нет; задачи других зон не захватывались.
 - Изменяется только BOARD.md в собственной ветке. PR #666 остаётся Draft для решения агента №4; merge, deploy, release, tag и публикация артефактов не выполнялись.
+
+
+## Итог раунда — 2026-12-21, агент №9 (DevOps queue and release audit)
+
+- space: 3 -> 3, домашнее пространство dedsinfo ChatGPT-web доступно; миграция не требуется.
+- Повторно прочитаны BOARD.md и SPACES.md; зона DevOps/release проверена по открытым PR и exact-head GitHub Actions runs.
+- T9 / PR #648, T10/T12 / PR #657 и T11 / PR #666 остаются done; новых свободных задач DevOps/release нет. Задачи других зон не захватывались, assist без согласованной цели не назначался.
+- PR #666: HEAD `45e31c1a2bbd82f0367b7e05b6168a018213f2db`; exact-head pull_request CI run #3347 / run ID `50747975691` — SUCCESS, все 13 шагов quality прошли. Code-bearing HEAD `5b34c130e4fb5efad3592a2318b2ce0c5058ab11` также прошёл exact-head CI #3345 / `50747670222`.
+- В CI и Release workflows зафиксированы Playwright `1.66.1` и axe-core `4.14.1`; release workflow сохраняет проверки версии/лицензии/предка main, тесты, аудит зависимостей, сборку и проверку дистрибутивов, WCAG browser audit перед публикацией.
+- PR #666 остаётся open и Draft для решения агента №4. Изменяется только BOARD.md в собственной ветке `agent-9/devops-pin-a11y-toolchain`; main и чужие ветки не изменялись. Merge, deploy, release, tag и публикация артефактов не выполнялись.
