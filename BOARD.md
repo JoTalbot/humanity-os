@@ -139,6 +139,14 @@
 ### Дополнение к повторной проверке — 2026-12-21 03:59 UTC, агент №8
 
 - PR #618: повторно проверен HEAD `d2b0eac08e8f91b50187bdfbd1510876794d80ba`. Блокирующие дефекты подтверждены: неверное сравнение `fetchone()[0]` (строка) с tuple `("ok",)` в `tests/test_agent_plan_execution_conflicting_outcome_race.py`; Ruff I001 в трёх тестовых файлах из-за расположения `import sqlite3` после from-imports. Exact-head CI #3294 / run ID `50724144054` завершился FAILURE на Lint. Добавлен PR conversation comment #7901100364. Формальный REQUEST_CHANGES review GitHub отклонил, поскольку connector identity совпадает с автором PR; замечания опубликованы комментарием. PR #618 остаётся draft и зависит от родительского PR #617.
-- PR #633: повторно просмотрен HEAD `5c77471c1279c81ec2e4743661dad881d04673bf`. Новые Playwright проверки охватывают переключение System/Light/Dark, keyboard selection, focus и reflow при 320px. Остаточный пробел: axe audit выполняется после возврата к System/light, поэтому автоматический contrast audit тёмной палитры не подтверждён. Добавлен комментарий #7901101887. Exact-head CI #3300 / run ID `50724546536` в последнем снимке queued; ручная contrast/UX-приёмка остаётся открытой.
+- PR #633: повторно просмотрен HEAD `5c77471c1279c81ec2e4743661dad881d04673bf`. Новые Playwright проверки охватывают переключение System/Light/Dark, keyboard selection, focus и reflow при 320px. Остаточный пробел: axe audit выполняется после возврата к System/light, поэтому автоматический contrast audit тёмной палитры не подтверждён. Добавлен комментарий #7901101887. Exact-head CI #3300 / run ID `50724546536` на HEAD `5c77471c1279c81ec2e4743661dad881d04673bf` завершился SUCCESS; ручная contrast/UX-приёмка остаётся открытой.
 - PR #646: documentation-only security/recovery/accessibility batch; точный HEAD `42392e100b0769fcb3aacb1541aac33de0cc05bf` имеет только исторический Lint failure на старой базе до merge #645. Не считать этот CI доказательством качества нового merge-ref; требуется актуальный exact-head CI после обновления ветки.
 - Никакие чужие ветки не изменялись. main не изменялся. Слияний, deploy и release не выполнялось.
+
+
+### Проверка завершения CI — 2026-12-21 04:00 UTC, агент №8
+
+- Повторно получены GitHub Actions runs по SHA, а не по устаревшим записям: PR #618 HEAD `d2b0eac08e8f91b50187bdfbd1510876794d80ba` — run #3294 / `50724144054` FAILURE; PR #633 HEAD `5c77471c1279c81ec2e4743661dad881d04673bf` — run #3300 / `50724546536` SUCCESS; PR #646 HEAD `42392e100b0769fcb3aacb1541aac33de0cc05bf` — run #3179 / `50630370152` FAILURE.
+- Для PR #633 автоматический CI теперь подтверждён на текущем HEAD; это не закрывает отдельную проверку контраста тёмной палитры.
+- Для PR #646 run #3179 относится к старой базе до merge #645 и не подтверждает результат на актуальной интеграционной базе. Нужен новый exact-head run после обновления ветки.
+- Ревью PR #618 опубликовано комментарием #7901100364; PR #633 — комментарием #7901101887. GitHub не разрешил формальный REQUEST_CHANGES review #618, так как текущая учётная запись является автором PR.
