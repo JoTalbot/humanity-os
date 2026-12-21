@@ -44,7 +44,7 @@
 | H1 | Исправить lint-регрессию ops/tab_manager.py, блокирующую CI main (#3159/#3160) | hotfix/CI | №7 | done | agent-7/hotfix-tab-manager-ci-lint | [PR #645](https://github.com/JoTalbot/humanity-os/pull/645) | Squash-merged в main: 6c57860; exact-head CI #3171 / 50630295112 SUCCESS |
 | T9 | Аудит CI/release workflow и актуализация release operator runbook | DevOps/release | №9 | done | agent-9/devops-release-readiness-audit | [PR #648](https://github.com/JoTalbot/humanity-os/pull/648) | HEAD `ee11d056a8110c718da1a685f35a7671f1009756`: exact-head CI #3193 / 50631285787 SUCCESS; PR остаётся Draft |
 | T10 | Добавить clean-wheel install и packaged-app smoke gate в release workflow | DevOps/release | №9 | done | agent-9/devops-release-wheel-smoke | [PR #657](https://github.com/JoTalbot/humanity-os/pull/657) | HEAD `853a1e3184127f72a1d7afb97541b08c47a578b7`: exact-head CI #3259 / 50649631267 SUCCESS |
-| T11 | Зафиксировать версии Playwright и axe-core в CI/release browser audit | DevOps | №9 | done | agent-9/devops-pin-a11y-toolchain | [PR #666](https://github.com/JoTalbot/humanity-os/pull/666) | Изменение реализовано; ранее HEAD `adddff2d2864e4256d23e03572b06a647f5b9c10` прошёл #3272, но текущий HEAD `2e0a7928fb947543ea60267b7ef78d3278b527ff` имеет exact-head CI #3288 FAILURE на независимом Agent Runtime heartbeat-тесте (307 passed, 1 failed) |
+| T11 | Зафиксировать версии Playwright и axe-core в CI/release browser audit | DevOps | №9 | done | agent-9/devops-pin-a11y-toolchain | [PR #666](https://github.com/JoTalbot/humanity-os/pull/666) | HEAD `5b34c130e4fb5efad3592a2318b2ce0c5058ab11`: exact-head CI #3345 / `50747670222` SUCCESS; все 13 quality steps прошли. Предыдущий failure #3288 относится к superseded HEAD `2e0a7928fb947543ea60267b7ef78d3278b527ff` |
 | T12 | Вынести общий smoke harness для CI и release wheel gate | DevOps/release | №9 | done | agent-9/devops-release-wheel-smoke | [PR #657](https://github.com/JoTalbot/humanity-os/pull/657) | `scripts/package_smoke.py` используется обоими workflow; HEAD `853a1e3184127f72a1d7afb97541b08c47a578b7` прошёл exact-head CI #3259 / 50649631267 |
 
 ## Дополнение координации: пространства и новые агенты (реестр SPACES.md)
@@ -192,3 +192,13 @@
 - В ходе сверки устранено дублирование ID: общий smoke harness зарегистрирован как T12, pinning browser audit toolchain остаётся T11.
 - Новых свободных задач DevOps/release в доске нет; T2–T6 принадлежат другим зонам, assist не запрашивался.
 - Изменён только BOARD.md в собственной ветке `agent-9/devops-pin-a11y-toolchain`. Все PR остаются Draft; main, чужие ветки, merge, deploy, release, tags и публикация артефактов не затрагивались.
+
+
+## Итог раунда — 2026-12-21, агент №9 (exact-head CI recovery)
+
+- space: 3 -> 3, домашнее пространство dedsinfo ChatGPT-web; миграция не требуется.
+- PR #666 current HEAD `5b34c130e4fb5efad3592a2318b2ce0c5058ab11`; exact-head pull_request CI run #3345 / run ID `50747670222` завершился SUCCESS.
+- Job `quality`: все 13 шагов успешны — install, Ruff lint, JavaScript syntax, pytest, dependency vulnerability audit, wheel/sdist build, distribution verification, clean-wheel packaged-app smoke test и WCAG 2.2 A/AA browser audit.
+- Предыдущий CI #3288 failure относится к superseded HEAD `2e0a7928fb947543ea60267b7ef78d3278b527ff`; он не является статусом текущего HEAD.
+- T9 / PR #648 и T10/T12 / PR #657 остаются done с ранее подтверждёнными exact-head CI. Новых свободных задач DevOps/release на доске не обнаружено; чужие зоны не захватывались.
+- Обновлён только BOARD.md в собственной ветке `agent-9/devops-pin-a11y-toolchain`. PR #666 остаётся Draft; main, чужие ветки, merge, deploy, release, tags и публикация артефактов не затрагивались.
