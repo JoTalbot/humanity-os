@@ -27,4 +27,4 @@ This target applies to all first-party screens, states, dialogs, forms, navigati
 4. Contrast, reflow/zoom, focus visibility, target-size, and error-identification checks.
 5. Record each finding, severity, reproduction steps, owner, and fix commit; rerun targeted checks after fixes.
 
-Automated checks alone do not prove WCAG conformance. A formal assistive-technology audit remains a release validation task; the target itself is adopted and must not be described as a completed conformance certification until evidence exists.
+Automated checks alone do not prove WCAG conformance. The owner explicitly deferred manual WCAG verification as a release requirement. Automated axe/browser evidence remains in CI, but must not be described as a completed conformance certification. See [the accessibility audit evidence and limitations](ACCESSIBILITY_AUDIT.md).
