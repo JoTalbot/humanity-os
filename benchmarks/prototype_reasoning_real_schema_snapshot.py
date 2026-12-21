@@ -42,6 +42,10 @@ class ReadSnapshot(AbstractContextManager["ReadSnapshot"]):
         )
         connection.row_factory = sqlite3.Row
         connection.execute("PRAGMA query_only = ON")
+        query_only = int(connection.execute("PRAGMA query_only").fetchone()[0])
+        if query_only != 1:
+            connection.close()
+            raise AssertionError(f"Expected PRAGMA query_only=1, got {query_only}")
         connection.execute("BEGIN")
         self.connection = connection
         return self
@@ -213,10 +217,14 @@ def main() -> None:
                         "VALUES ('forbidden', 'missing', 'now', '{}', ?)",
                         (WORKSPACE_ID,),
                     )
-                except sqlite3.OperationalError:
-                    pass
+                except sqlite3.OperationalError as exc:
+                    message = str(exc).lower()
+                    if "readonly" not in message and "read-only" not in message:
+                        raise AssertionError(
+                            f"Write failed for an unexpected reason: {exc}"
+                        ) from exc
                 else:
-                    raise AssertionError("query_only did not reject a write")
+                    raise AssertionError("Read-only/query_only guards did not reject a write")
 
                 concurrent_record = create_knowledge(client, "Concurrent writer")
                 concurrent_claim = create_claim(
@@ -274,7 +282,7 @@ def main() -> None:
             print("PASS: real application tables retain one WAL snapshot across API writes")
             print(f"snapshot before/during writer: {before}")
             print(f"fresh snapshot after reader close: {after}")
-            print("query_only: write rejected; reader rollback/close: completed")
+            print("read-only mode + query_only=1: write rejected; reader rollback/close: completed")
 
 
 if __name__ == "__main__":
