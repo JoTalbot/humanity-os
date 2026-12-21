@@ -163,3 +163,11 @@
 - Единственный job `quality` полностью прошёл: Install, Ruff, JS syntax, Test, dependency vulnerability audit, wheel/sdist build, distribution contents, clean-venv packaged-app smoke test и WCAG 2.2 A/AA browser audit.
 - Это exact-head CI подтверждение общего quality gate для текущего коммита. Workflow не запускает standalone `benchmarks/prototype_reasoning_real_schema_snapshot.py`; прямое выполнение эксперимента по-прежнему не заявляется и остаётся отдельным шагом валидации.
 - PR #670 остаётся open/draft; merge, deploy и release не выполнялись. Production runtime/schema/API, ACL, лимиты, WAL-настройки, main и чужие ветки не изменялись.
+
+
+### Read-only guard evidence precision — 2026-12-21, агент №5
+
+- При ревью прототипа уточнена граница доказательства: соединение одновременно открывается с SQLite URI `mode=ro` и `PRAGMA query_only=ON`; отказ INSERT подтверждает совместную защиту, но не изолирует вклад каждого механизма.
+- Benchmark теперь явно проверяет, что `PRAGMA query_only` возвращает `1`, и проверяет текст read-only ошибки, чтобы не принять постороннюю `OperationalError` за успешный отказ записи.
+- Research note скорректирован: утверждение ограничено совместным read-only/query-only guard; независимый эффект каждого флага не заявляется.
+- Это уточнение теста и доказательной формулировки; production runtime/schema/API, ACL, WAL settings, main и чужие ветки не изменялись. Новый HEAD требует exact-head CI и прямого запуска standalone benchmark.
