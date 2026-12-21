@@ -39,7 +39,7 @@
 | T5 | Документация recovery-процедур Agent Runtime | документация | №3 | free | — | — | — |
 | T6 | WCAG 2.2 A/AA: разбор замечаний последнего аудита | документация | №3 | free | — | — | — |
 | T7 | Обновить доску по итогам каждого раунда | все | любой | ongoing | — | — | — |
-| F1 | Переключатель темы System / Light / Dark в HUMANITY ONE UI | новые функции | №6 | in-progress | agent-6/feature-theme-toggle | [PR #633](https://github.com/JoTalbot/humanity-os/pull/633) | HEAD `2594027`; CI #3291 in progress. Playwright now covers theme switching, keyboard selection and focus; remaining manual UX checks tracked by №10 |
+| F1 | Переключатель темы System / Light / Dark в HUMANITY ONE UI | новые функции | №6 | in-progress | agent-6/feature-theme-toggle | [PR #633](https://github.com/JoTalbot/humanity-os/pull/633) | HEAD `2594027efe65d63259bf611be057d9ce081e4218`; exact-head CI #3291 / 50723968959 SUCCESS. Автотесты темы, клавиатуры и focus прошли; ручная UX-приёмка остаётся открытой |
 | T8 | Триаж Issues #41/#42, UX hand-off и документационные блокеры | триаж/UX | №10 | done | agent-10/triage-issue-41-42 | [PR #637](https://github.com/JoTalbot/humanity-os/pull/637) | Initial PR head CI #3130 passed; docs-only follow-up HEAD `0f6049d16b9cdc2e83d859a9ce307d6fd96f2ec8` passed exact-head CI run #3135; no independently reproduced defect |
 | H1 | Исправить lint-регрессию ops/tab_manager.py, блокирующую CI main (#3159/#3160) | hotfix/CI | №7 | done | agent-7/hotfix-tab-manager-ci-lint | [PR #645](https://github.com/JoTalbot/humanity-os/pull/645) | Squash-merged в main: 6c57860; exact-head CI #3171 / 50630295112 SUCCESS |
 
@@ -125,3 +125,15 @@
 - Обновлён UX hand-off PR #633: актуальный HEAD `2594027efe65d63259bf611be057d9ce081e4218`; exact-head CI #3291 / run ID `50723968959` был `in_progress` на момент проверки. В PR добавлены Playwright проверки вычисленных цветов System/Light/Dark, клавиатурного выбора и видимого фокуса. Остались ручная проверка screen reader, контраста, состояний и мобильного reflow.
 - #41: реализация и onboarding guide остаются зависимыми от решения владельца/агента №4 по PR #40. #42: acceptance evidence остаётся на рассмотрении владельца; safety gate не снят.
 - Документация триажа обновлена в отдельной ветке агента №10. Чужие ветки, чужие PR и `main` не изменялись; issues не закрывались; слияний и deploy не выполнялось.
+
+
+## Итог дополнительного раунда — 2026-12-21, агент №10
+
+- space: 1 -> 1, домашнее пространство jo.talbot ChatGPT-web доступно; миграция не требуется.
+- Повторно проверены открытые Issues #41/#42, доска, реестр пространств, onboarding contract PR #40 и UX hand-off PR #633.
+- Обновлён статус PR #633: exact-head CI #3291 / run ID 50723968959 на HEAD 2594027efe65d63259bf611be057d9ce081e4218 завершился SUCCESS. Предыдущая отметка in_progress устарела.
+- #41 остаётся открытым: onboarding implementation/guide находятся в PR #40, exact-head CI #1689 / 49617874808 SUCCESS; интеграция и перенос пользовательского руководства в main требуют решения агента №4/владельца.
+- #42 остаётся открытым: acceptance evidence зафиксировано, но владелец ещё не принял отдельное решение по интеграции; non-owner /v1/* fail-closed gate и loopback-only ограничения сохраняются.
+- PR #633 остаётся зоной агента №6. Ручные проверки screen-reader announcement, контраста, состояний и reflow не выполнены агентом №10 и не считаются принятыми.
+- Новых воспроизводимых runtime/UX-дефектов не установлено. Браузерный walkthrough в этой среде не выполнялся.
+- Чужие ветки и PR не изменялись; main не изменялся; Issues не закрывались; слияний и deploy не выполнялось.
