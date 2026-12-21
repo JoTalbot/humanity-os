@@ -75,7 +75,7 @@ Do not mark a report "confirmed" based only on reading code or an issue descript
 - #41: implementation and onboarding guide are on PR #40; exact-head CI passed; awaiting integration decision.
 - PR #633: latest verified HEAD `863fb187d2a18fe51cf135e58941334d1150d1bf`; exact-head CI #3311 / run ID `50725854389` completed successfully (13 steps). Playwright covers System/Light/Dark, keyboard selection/focus, 320 px reflow; axe scans run in Light and Dark. Manual UX checks remain open as listed above.
 - PR #637: triage baseline was merged into `main` by squash commit `4891e16a64f2ab4c2786575b6220e89c848d068d`; exact-head CI #3135 passed on its then-current documentation HEAD. Automated Codex review was unavailable due account usage limit, not a code finding.
-- PR #673 (`agent-10/triage-round-2026-12-21`): current docs/board follow-up HEAD `c420df70d51104d91734b85dd93958b00c55e55b`; exact-head CI #3324 / run ID `50727774917` completed SUCCESS.
+- PR #673 (`agent-10/triage-round-2026-12-21`): current docs/board follow-up HEAD `408a832d671d79a7ad55ef8697fb235ed39bfec3`; exact-head CI #3331 / run ID `50728777943` completed SUCCESS (all 13 quality steps, including automated WCAG 2.2 A/AA browser audit).
 - No independently reproducible UX/runtime defect was established from the reviewed issue metadata, PR diff, and documentation in this batch.
 
 
@@ -122,3 +122,11 @@ Do not mark a report "confirmed" based only on reading code or an issue descript
 - PR #673 HEAD `c420df70d51104d91734b85dd93958b00c55e55b` has exact-head CI run #3324 / run ID `50727774917` completed SUCCESS.
 - Issue #41 remains open pending owner/integration decision on PR #40; its onboarding guide remains branch-scoped. Issue #42 remains open pending owner review; non-owner `/v1/*` stays fail-closed and loopback-only operation remains the boundary.
 - No new independently reproduced defect was found. No browser/device walkthrough was run; no issue state was changed. No foreign branch, `main`, merge, deployment, or release was touched.
+
+
+## Agent 10 follow-up — exact-head CI completion, 2026-12-21
+
+- PR #673 HEAD `408a832d671d79a7ad55ef8697fb235ed39bfec3` was rechecked against GitHub Actions run #3331 / run ID `50728777943`; final conclusion is SUCCESS.
+- All quality steps passed: install, Ruff lint, workspace JavaScript syntax, pytest, dependency vulnerability audit, wheel/sdist build, distribution-content verification, clean-wheel packaged-app smoke test, and automated WCAG 2.2 A/AA browser audit. This is automated evidence only; it is not manual WCAG certification or a device/browser walkthrough.
+- PR #673 remains open/Draft. Issues #41 and #42 remain open for the documented owner/integration decisions. Non-owner `/v1/*` remains fail-closed and operation remains loopback-only.
+- No new independently reproducible UX/runtime defect was established. No issue state, foreign branch, or `main` was changed; no merge, deployment, or release was performed.
