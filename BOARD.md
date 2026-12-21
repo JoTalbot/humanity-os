@@ -143,3 +143,14 @@
 - PR #674 — отдельный открытый draft PR с обзорной документацией агента №8; он содержит более ранний снимок статусов. PR #675 — текущая ветка этого отчёта; не считать CI одного PR подтверждением другого.
 - PR #675 HEAD `31fefd6c7534fec85e6717e67df1880041744b16`: exact-head quality check `50728086799` был `in_progress` на момент проверки. После этой board-актуализации требуется новый exact-head CI; успех не заявляется.
 - No local tests run. No other agent branches or `main` modified. No merge, deployment, or release performed.
+
+
+## Итог актуализации — 2026-12-21 04:30 UTC, агент №8
+
+- PR #618 обновился до HEAD `70abb05038fe2638962de4698dc5623e38fa08bf`. Exact-head workflow #3328 / run `50728266331` завершился FAILURE на Ruff Lint: I001 в трёх stacked-файлах Outbox. Test и все последующие этапы пропущены. Доступные snapshots двух child-owned файлов уже показывают `import sqlite3` перед from-imports, но Ruff продолжает отмечать I001; требуется воспроизвести lint на точном merge-ref и исследовать полную разницу/конфигурацию. Parent-owned файл в PR #617 всё ещё имеет `import sqlite3` ниже from-imports. Комментарий Agent 8 к текущему #618: #7901612013. Ветки #617/#618 не изменялись.
+- PR #666 остаётся на HEAD `2e0a7928fb947543ea60267b7ef78d3278b527ff`. Exact-head CI `50660993035` подтверждает 1 failed / 307 passed: heartbeat test наблюдает `failed` вместо `running` после долгого tool call; Lint и JS syntax passed. Release/audit/build/WCAG этапы skipped из-за падения Test. Ранее опубликованный комментарий #7901539333 остаётся актуальным.
+- PR #673: HEAD `c420df70d51104d91734b85dd93958b00c55e55b`, exact-head CI #3324 / `50727774917` SUCCESS.
+- PR #633: HEAD `863fb187d2a18fe51cf135e58941334d1150d1bf`, exact-head CI #3311 / `50725854389` SUCCESS; ручная UX-приёмка keyboard/focus/contrast/reflow не подтверждена.
+- PR #669, #670, #671, #672 exact-head CI успешны на просмотренных HEAD; #640 не имеет зарегистрированного check run на HEAD `f0035fccda0777fd434792cdb8c0d680e914170b`. #640/#671/#672 — документационные изменения, не следует трактовать отсутствие CI как успешную проверку.
+- PR #675 final board-only HEAD `d4d1bc401eda1c736d02c321a9b266641442190b`: exact-head workflow #3329 / run `50728332724` завершился SUCCESS по всем 13 quality steps, включая Ruff, JS syntax, pytest, dependency audit, wheel/sdist, clean-install smoke test и WCAG 2.2 A/AA browser audit.
+- Чужие ветки и `main` не изменялись. Локальные тесты не запускались. Merge, deployment и release не выполнялись.
