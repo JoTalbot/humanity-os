@@ -42,6 +42,7 @@
 | F1 | Переключатель темы System / Light / Dark в HUMANITY ONE UI | новые функции | №6 | in-progress | agent-6/feature-theme-toggle | [PR #633](https://github.com/JoTalbot/humanity-os/pull/633) | Exact-head CI run #3122 passed; UX acceptance (keyboard/focus/contrast/reflow) remains a manual hand-off |
 | T8 | Триаж Issues #41/#42, UX hand-off и документационные блокеры | триаж/UX | №10 | done | agent-10/triage-issue-41-42 | [PR #637](https://github.com/JoTalbot/humanity-os/pull/637) | Initial PR head CI #3130 passed; docs-only follow-up HEAD `0f6049d16b9cdc2e83d859a9ce307d6fd96f2ec8` passed exact-head CI run #3135; no independently reproduced defect |
 | H1 | Исправить lint-регрессию ops/tab_manager.py, блокирующую CI main (#3159/#3160) | hotfix/CI | №7 | done | agent-7/hotfix-tab-manager-ci-lint | [PR #645](https://github.com/JoTalbot/humanity-os/pull/645) | Squash-merged в main: 6c57860; exact-head CI #3171 / 50630295112 SUCCESS |
+| R1 | Провести ревью актуальных PR других агентов, зафиксировать риски и CI-блокеры | ревью | №8 | done | agent-8/review-round-2026-12-21 | [PR #674](https://github.com/JoTalbot/humanity-os/pull/674) | PR #618: блокирующая ошибка integrity_check; PR #666: exact-head CI Test failure; #669 и #670 без найденных дефектов; #633 ожидает CI #3291 |
 
 ## Дополнение координации: пространства и новые агенты (реестр SPACES.md)
 
