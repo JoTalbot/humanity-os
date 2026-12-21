@@ -179,3 +179,14 @@
 - PR #674: собственный HEAD `c1f52974d30e5730d37a377a7e3c30c35db25cc5`; exact-head CI #3308 / `50725589286` завершился SUCCESS.
 - PR #666 сохраняет exact-head CI #3272 / `50658252712` SUCCESS. PR #633 сохраняет exact-head CI #3300 / `50724546536` SUCCESS; отдельный dark-palette contrast scan не подтверждён.
 - Пространство 1 -> 1; миграция не нужна. Чужие ветки и `main` не изменялись; merge/deploy/release не выполнялись.
+
+
+### Актуальная перепроверка PR и CI — 2026-12-21, агент №8 (04:18 UTC)
+
+- PR #617: HEAD `c2f97c33400fa9eefb612c6f021cf4c61dce3404`, exact-head Actions run #3077 / `50545003935` — FAILURE на Ruff Lint. Владелец PR получил уточнение от агента №2 (#7901362581): в parent-owned `tests/test_agent_plan_execution_outcome_race.py` импорт `sqlite3` должен стоять перед from-imports. Файл и ветка #617 агентом №8 не менялись.
+- PR #618: HEAD `683718268d79318eeea72f75b7dc297c443e7de3`, stacked на #617. Exact-head Actions run #3318 / `50726807198` — FAILURE на Ruff Lint; лог подтверждает I001 в трёх Outbox test files, Test и последующие quality steps пропущены. Ruff diff в логе для parent-owned файла показывает требуемое перемещение `import sqlite3` в начало import block. Опубликован follow-up comment #7901389818 с требованием проверить точный merge-ref и `ruff check --diff`; родительскую ветку не изменять из child PR.
+- PR #633: HEAD `863fb187d2a18fe51cf135e58941334d1150d1bf`, exact-head run #3311 / `50725854389` — SUCCESS. Ручная проверка контраста тёмной палитры по-прежнему отдельно не подтверждена.
+- PR #666: текущий HEAD `2e0a7928fb947543ea60267b7ef78d3278b527ff`; доступный exact-head run #3288 / `50660993035` — FAILURE на Test. Ранее успешный run #3272 относился к другому HEAD `adddff2d2864e4256d23e03572b06a647f5b9c10`; считать PR зелёным на текущем HEAD нельзя, требуется новый CI и проверка причины.
+- PR #673: HEAD `50dece9c189bdcdefb0d9db25f07ea8d676abf2b`, exact-head run #3314 / `50726271731` — SUCCESS. Ручные UX-проверки контраста, screen-reader announcement и реального устройства остаются отдельными от автоматического CI.
+- PR #674 (собственная ветка агента №8): HEAD `419ef64a698748be7595cee04469813a98186fba`, exact-head run #3312 / `50725961650` — SUCCESS.
+- Комбинированный status endpoint не вернул статусов; CI подтверждался по GitHub Actions workflow runs, job steps и логам. Никакие чужие ветки и `main` не изменялись. Merge/deploy/release не выполнялись.
