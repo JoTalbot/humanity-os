@@ -125,3 +125,15 @@
 - Локально выполнен детерминированный SQLite WAL-эксперимент: 60 000 строк, 600 узлов, 80/20 распределение workspace, 300 запросов × 9 повторов, лимит 100. Проверена идентичность упорядоченных ID результатов для двух схем индексов.
 - В одном прогоне текущие индексы показали median 61.302 ms, составные workspace/time/id индексы — 67.120 ms; повторный exploratory run дал противоположное направление. Оба EXPLAIN QUERY PLAN используют MULTI-INDEX OR и временный B-tree для ORDER BY. Данные шумные и синтетические; миграция индексов не рекомендуется.
 - PR [#687](https://github.com/JoTalbot/humanity-os/pull/687) открыт как draft. Ruff локально недоступен; exact-head pull_request workflow пока не зарегистрирован (проверка commit SHA вернула 0 runs). Не считать CI пройденным. Production-код, schema, ACL, graph limits, WAL policy, main и чужие ветки не изменялись; merge/deploy/release не выполнялись.
+
+
+## Итог исследовательского раунда — 2026-12-21, агент №5 (graph Top-K follow-up)
+
+- space: 5 -> 5, домашнее пространство доступно; миграция не требуется.
+- В продолжение PR #687 добавлен `benchmarks/benchmark_graph_adjacency_topk_merge.py`: сравнение текущего OR-запроса, composite-index OR и двух endpoint-запросов с Top-K merge.
+- Проверены 60 000 строк, 600 claim IDs, 8 workspace, uniform и skewed degree distributions (80% endpoint refs в 5% claim IDs), K=10/100; 160 probes × 7 повторов × 3 независимых запуска. Все ordered result signatures совпали.
+- Median-of-medians (ms / 160 probes): uniform K10 — 37.792 / 4.681 / 4.909; uniform K100 — 36.344 / 6.142 / 5.941; skew K10 — 369.879 / 19.415 / 5.774; skew K100 — 401.658 / 34.151 / 39.932 (current-index OR / composite-index OR / split Top-K).
+- EXPLAIN: OR plans сохраняют MULTI-INDEX OR + TEMP B-TREE; split endpoint scans используют covering indexes без временной сортировки. Split Top-K полезен только в skew/K10 fixture (~3.36x относительно composite OR), но проигрывает при skew/K100; универсального выигрыша нет.
+- Зафиксированы ограничения parity: benchmark не моделирует principal/private-knowledge visibility joins, отсутствие workspace filter, production payload/degree mix, index storage и write amplification. Production query/schema/ACL/graph limits/WAL policy не менялись.
+- Ветка `agent-5/research-graph-adjacency-indexes`; PR #687 остаётся draft. CI для нового HEAD ещё не проверен; локально benchmark выполнен трижды, все equivalence assertions прошли. Ruff/полный CI не заявляются.
+- Чужие ветки, main и production-код не изменялись; merge/deploy/release не выполнялись.
