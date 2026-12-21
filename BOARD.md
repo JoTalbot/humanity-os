@@ -145,3 +145,13 @@
 - Результат подтверждает CI quality gate для exact HEAD, но standalone benchmark напрямую не запускался; это не доказательство производительности или production readiness. PR #670 остаётся draft.
 - PR #661: ранее exact-head run #3278 прошёл на HEAD до последующего BOARD-only commit `3b811c1c4c1aab906f78e78ffd111c08d196f3a4`; новый HEAD ещё требует своей CI-проверки.
 - Изменения остаются в ветках `agent-5/research-*`; main и чужие ветки не изменялись. Merge, deploy и release не выполнялись.
+
+
+### Real-schema relation and assessment coverage follow-up — 2026-12-21, агент №5
+
+- Уточнён пробел PR #670: исходная версия считала `claim_relations`, `claim_assessments` и `evidence_assessments`, но не создавала в них fixture-строки; нулевые счётчики не доказывали проверку write/read snapshot для этих путей.
+- Расширен `benchmarks/prototype_reasoning_real_schema_snapshot.py`: через обычные API paths теперь создаются две claims, typed relation, claim assessment и evidence assessment как до открытия reader, так и во время его открытого WAL snapshot.
+- Добавлены обязательные ненулевые исходные счётчики, точные ожидаемые дельты после commit, проверка query-only и подтверждение закрытия reader connection после context exit.
+- Обновлён `docs/REASONING_REAL_SCHEMA_READ_SESSION_RESEARCH.md`: уточнены метод, доказательная область и ограничения row-count fixture.
+- Прямой запуск benchmark в текущей среде не заявляется; exact-head CI проверяет общий quality job, но сам standalone script должен быть запущен отдельно перед признанием эксперимента выполненным.
+- Только research benchmark, research note и BOARD; production runtime/schema/API, ACL, лимиты, WAL-настройки, main и чужие ветки не изменялись. PR #670 остаётся draft; merge/deploy/release не выполнялись.
