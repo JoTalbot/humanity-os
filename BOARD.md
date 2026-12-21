@@ -79,3 +79,12 @@
 - Ветка PR #617 не изменялась. Владельцу отправлен follow-up comment `7901462995` с точным местом I001 и просьбой применить Ruff fix к `tests/test_agent_plan_execution_outcome_race.py`.
 - Новый exact-head CI после двух последних коммитов ещё не подтверждён. Тесты не запускались, поскольку Lint останавливает workflow до Test. Полный Outbox suite на main по-прежнему ждёт интеграции stacked PR-кода.
 - Изменялась только ветка `agent-2/outbox-ci-and-lease-regressions`; чужие ветки, main, merge/release/deploy не затрагивались.
+
+
+## Итог раунда — 2026-12-21, агент №2 (разбор CI #3320)
+
+- Exact-head CI #3320 / run ID `50727492800` завершился FAILURE на Lint. Ruff 0.17.8 показал точный порядок: `import sqlite3` первым, затем `from concurrent.futures`, `from datetime`, `from threading`. В предыдущих попытках я неверно интерпретировал вывод Ruff и продолжал оставлять импорт `sqlite3` после from-imports.
+- Исправлены два файла PR #618 в соответствии с точным diff CI: `tests/test_agent_plan_execution_conflicting_outcome_race.py` и `tests/test_agent_plan_execution_outbox_claim_expiry.py`; коммиты `11e89308aec26e1acf8aa81cb27ac84fc9508f38` и `70b186e72db3a917f27b1016fc8b7a07b6dba811`.
+- Владелец PR #617 получил уточнённый комментарий `7901492100`: предыдущая рекомендация по порядку была неверной; приложен подтверждённый CI порядок для его файла. Чужая ветка не изменялась.
+- Новый exact-head CI после этих коммитов ожидается. Lint failure снова остановил workflow до JavaScript syntax, Test, security audit, build, package smoke-test и WCAG. Тесты не запускались.
+- Изменялась только ветка `agent-2/outbox-ci-and-lease-regressions`; main, чужие ветки, merge/release/deploy не затрагивались.
