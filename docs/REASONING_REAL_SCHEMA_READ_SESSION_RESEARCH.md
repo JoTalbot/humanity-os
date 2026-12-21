@@ -22,7 +22,7 @@ The script:
 2. Uses normal local API paths to create source-backed knowledge, revisions, authorship, two claims, a typed claim relation, a claim assessment, and an evidence assessment.
 3. Opens a separate read-only SQLite connection (`mode=ro`), enables `PRAGMA query_only = ON`, begins one read transaction, and establishes its snapshot by counting rows in seven real workspace-scoped tables: `knowledge`, `knowledge_revisions`, `claims`, `claim_relations`, `claim_assessments`, `evidence_assessments`, and `resource_authorship`.
 4. Requires non-zero initial rows in the claim, relation, and assessment tables. This prevents an empty-table count from being mistaken for exercising those persistence paths.
-5. Attempts a write through the reader and requires SQLite to reject it.
+5. Reads back `PRAGMA query_only` and requires the value to be `1`; then attempts a write and requires a read-only rejection. Because the connection also uses `mode=ro`, this validates the combined read-only/query-only guard, not the independent effect of either setting.
 6. While the reader remains open, creates a second source-backed knowledge record and repeats the claim, relation, and assessment writes through the application's normal API paths (separate writer connections).
 7. Repeats the table counts through the original reader and requires exact equality with its pre-write counts.
 8. Verifies the reader connection is closed after context exit, then opens a fresh connection and checks the expected row-count delta for every table.
@@ -36,7 +36,7 @@ A successful run demonstrates, on the real application tables and normal API wri
 - one explicit WAL read transaction retains a consistent workspace-scoped snapshot while normal API writes commit;
 - the fixture actually populates and rechecks claim relations, claim assessments, and evidence assessments rather than merely counting empty tables;
 - a fresh connection sees the expected committed rows after the reader closes;
-- `query_only` prevents accidental writes through the read connection;
+- the reader reports `PRAGMA query_only = 1`, and the combined `mode=ro` plus `query_only` guard rejects a write (the fixture does not isolate which guard caused the rejection);
 - the prototype's reader lifecycle rolls back and closes its connection on exit.
 
 This is a deterministic lifecycle/consistency test, not a throughput benchmark and not a production Reasoning Engine integration.
