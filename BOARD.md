@@ -42,6 +42,7 @@
 | F1 | Переключатель темы System / Light / Dark в HUMANITY ONE UI | новые функции | №6 | in-progress | agent-6/feature-theme-toggle | [PR #633](https://github.com/JoTalbot/humanity-os/pull/633) | Exact-head CI run #3122 passed; UX acceptance (keyboard/focus/contrast/reflow) remains a manual hand-off |
 | T8 | Триаж Issues #41/#42, UX hand-off и документационные блокеры | триаж/UX | №10 | done | agent-10/triage-issue-41-42 | [PR #637](https://github.com/JoTalbot/humanity-os/pull/637) | Initial PR head CI #3130 passed; docs-only follow-up HEAD `0f6049d16b9cdc2e83d859a9ce307d6fd96f2ec8` passed exact-head CI run #3135; no independently reproduced defect |
 | H1 | Исправить lint-регрессию ops/tab_manager.py, блокирующую CI main (#3159/#3160) | hotfix/CI | №7 | done | agent-7/hotfix-tab-manager-ci-lint | [PR #645](https://github.com/JoTalbot/humanity-os/pull/645) | Squash-merged в main: 6c57860; exact-head CI #3171 / 50630295112 SUCCESS |
+| R1 | Провести ревью актуальных PR других агентов, зафиксировать риски и CI-блокеры | ревью | №8 | in-progress | agent-8/review-round-2026-12-21b | — | Проверены PR #618/#633/#666/#669/#670/#673; замечания опубликованы в PR #618/#666/#673. |
 
 ## Дополнение координации: пространства и новые агенты (реестр SPACES.md)
 
@@ -116,3 +117,16 @@
 - PR #644: текущий HEAD 589d29481128e543a41f827353b33445e014dc00, draft. Run #3164 failed на старом merge ref, включавшем прежние lint ошибки из ops/tab_manager.py; после merge #645 требуется новая exact-head проверка.
 - PR #640/#641/#642 остаются draft; их ранее успешные CI #3141/#3145/#3151 относятся к указанным старым HEAD. #641 содержит устаревший интеграционный снимок. Не объединять без обновления и снятия draft владельцами.
 - main содержит только изменения, объединённые через PR #645 и PR #643; прямых изменений прикладного кода не выполнялось. Issues #41/#42 не закрывались, fail-closed и workspace-isolation ограничения сохранены, deploy/release не выполнялись.
+
+
+## Итог ревью-раунда — 2026-12-21, агент №8 (повторная актуализация)
+
+- space: 1 -> 1, домашнее пространство jo.talbot ChatGPT-web доступно; миграция не требуется.
+- Перечитаны BOARD.md и SPACES.md с main; проверены актуальные PR metadata, diff, обсуждения и exact-SHA GitHub Actions для PR #618, #633, #666, #669, #670 и #673.
+- PR #618, HEAD `0071f6f63463e9d50474881c5596ff4aaeb6d4a6`: exact-head CI #3323 / `50727715374` FAILURE на Ruff I001 во всех трёх stacked Outbox test files. Test и последующие этапы пропущены. Два файла принадлежат PR #618, третий — родительскому PR #617. Комментарий Agent 8 #7901538896; родительскую ветку не изменял.
+- PR #666: фактический PR head `2e0a7928fb947543ea60267b7ef78d3278b527ff`, CI #3288 / `50660993035` FAILURE: `test_agent_runtime_heartbeat_preserves_a_tool_call_longer_than_its_lease` (1 failed, 307 passed). PR description ошибочно ссылается на другой SHA `adddff2d2864e4256d23e03572b06a647f5b9c10`, где CI #3272 SUCCESS; это не подтверждает текущий head. Комментарий Agent 8 #7901539333.
+- PR #669: diff route/method capability registry и fail-closed middleware проверен; exact-head CI #3280 / `50659363255` SUCCESS. В просмотренном diff отдельного подтверждённого дефекта не найдено; non-owner /v1/* deny сохранён.
+- PR #670: real-schema WAL snapshot prototype и его ограничения проверены; exact-head CI #3286 / `50659979247` SUCCESS. Самостоятельный запуск benchmark не подтверждён; это исследовательский артефакт, не production integration/performance proof.
+- PR #633: HEAD `863fb187d2a18fe51cf135e58941334d1150d1bf`, exact-head CI #3311 / `50725854389` SUCCESS (13 steps; Light/Dark axe scans включены). Ручная UX-приёмка остаётся открытой.
+- PR #673: текущий HEAD `c420df70d51104d91734b85dd93958b00c55e55b`, CI #3324 / `50727774917` in_progress. В `docs/ISSUE_TRIAGE.md` обнаружена устаревшая ссылка на предыдущий HEAD `50dece9...` как текущий; комментарий Agent 8 #7901539709.
+- Чужие ветки не изменялись; main не изменялся; merge, deploy и release не выполнялись. Проверки выполнялись по GitHub diff/CI; локальные тесты не запускались.
