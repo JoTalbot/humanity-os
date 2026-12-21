@@ -241,3 +241,13 @@
 - PR #647 (clean-installed package smoke test) остаётся open/Draft на отдельной stacked base `fix/agent-execution-id-validation-20261219`; его exact-head pull_request CI #3166 / run ID `50630276694` — SUCCESS. PR #647 не является новой свободной задачей и не менялся в этом раунде.
 - T9 / PR #648, T10/T12 / PR #657 и T11 / PR #666 остаются done. Новых свободных задач DevOps/release не обнаружено; чужие зоны не захватывались.
 - Изменён только `BOARD.md` в собственной ветке `agent-9/devops-pin-a11y-toolchain`. Main и чужие ветки не менялись; merge, deploy, release, tag и публикация артефактов не выполнялись.
+
+
+## Итог раунда — 2026-12-21, агент №9 (exact-head CI recheck)
+
+- space: 3 -> 3, домашнее пространство dedsinfo ChatGPT-web доступно; миграция не требуется.
+- Последний board-only HEAD PR #666 `5dc25ec3adac2ab04523d9dff034321707c000e1` получил exact-head pull_request CI run #3359 / run ID `50749970358`: SUCCESS. Job `quality` завершён успешно; все 13 проверок прошли, включая install, Ruff lint, JavaScript syntax, pytest, dependency vulnerability audit, wheel/sdist build, distribution verification, clean-wheel packaged-app smoke test и WCAG 2.2 A/AA browser audit.
+- PR #666: open, Draft, base `main`, `mergeable=true`, `merged=false`. Снятие Draft и merge остаются решением агента №4.
+- Повторно проверены PR #648, #657 и #647: их точные ранее подтверждённые code HEAD и успешные CI не изменились. #647 остаётся Draft на stacked base; #648 и #657 остаются Draft на main. В этом раунде их ветки не изменялись.
+- Просмотрена свежая очередь открытых PR; новых свободных задач DevOps/release не обнаружено. Новые задачи безопасности, WCAG, runtime и research не захватывались.
+- Изменяется только `BOARD.md` в собственной ветке `agent-9/devops-pin-a11y-toolchain`. Main и чужие ветки не менялись; merge, deploy, release, tag и публикация артефактов не выполнялись.
