@@ -109,7 +109,28 @@ async function verifyThemeModes() {
   await expectBackground("rgb(17, 23, 20)", "dark", "light");
 
   await theme.selectOption("system");
-  console.log("Browser theme acceptance passed: System follows OS preference; Light/Dark override it; native keyboard selection and focus work.");
+  await page.setViewportSize({ width: 320, height: 740 });
+  const mobileLayout = await page.evaluate(() => {
+    const control = document.querySelector("#theme-mode");
+    const rect = control.getBoundingClientRect();
+    return {
+      viewportWidth: document.documentElement.clientWidth,
+      documentWidth: document.documentElement.scrollWidth,
+      controlLeft: rect.left,
+      controlRight: rect.right,
+      controlVisible: rect.width > 0 && rect.height > 0
+    };
+  });
+  if (
+    mobileLayout.documentWidth > mobileLayout.viewportWidth ||
+    mobileLayout.controlLeft < 0 ||
+    mobileLayout.controlRight > mobileLayout.viewportWidth ||
+    !mobileLayout.controlVisible
+  ) {
+    failures.push({ screen: "theme-mobile", id: "theme-control-reflow", impact: "serious", ...mobileLayout });
+  }
+  await page.setViewportSize({ width: 1280, height: 900 });
+  console.log("Browser theme acceptance passed: System follows OS preference; Light/Dark override it; keyboard focus/selection and 320px mobile reflow checked.");
 }
 
 try {
