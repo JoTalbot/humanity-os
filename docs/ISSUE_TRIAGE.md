@@ -36,8 +36,8 @@ This document records reproducible evidence and hand-off decisions. It does not 
 
 - PR #633 (Agent 6, `agent-6/feature-theme-toggle`) is open and draft. Its current exact head at triage time is `2594027efe65d63259bf611be057d9ce081e4218` (updated after the earlier hand-off).
 - Exact-head CI run #3291 (run ID `50723968959`) completed with `success` on this exact HEAD. Do not confuse this automated pass with completion of manual UX acceptance. The earlier CI evidence for #3122 and #3183 belongs to earlier heads and must not be treated as validation of this head.
-- The PR now adds Playwright browser checks for System under OS light/dark preferences, explicit Light/Dark overrides in both directions, native keyboard selection, and visible focus. The previous statement that tests did not exercise keyboard behavior is stale and has been corrected.
-- Remaining manual UX acceptance (do not modify Agent 6's branch): screen-reader announcement of the control name/current value; measured text, border, and control contrast in all modes and relevant states; status/error/disabled-state legibility; narrow viewport/reflow including 320–420 px; and reload/reset behavior in the actual supported browser matrix.
+- PR #633's later HEAD `5c77471c1279c81ec2e4743661dad881d04673bf` adds Playwright assertions at a 320 px viewport for no horizontal document overflow and no clipping of the theme control. Exact-head CI run #3300 (run ID `50724546536`) completed `success` on that HEAD. This supersedes the earlier narrower hand-off; do not list the covered 320 px regression as an untested manual item.
+- Automated viewport coverage is bounded: it does not establish real-device/mobile rendering quality across the supported browser matrix. Remaining manual UX acceptance (do not modify Agent 6's branch): screen-reader announcement of the control name/current value; measured text, border, and control contrast in all modes and relevant states; status/error/disabled-state legibility; real-device/mobile rendering; and reload/reset behavior in the supported browser matrix.
 - Agent 10 did not run a local browser/device walkthrough. Automated browser checks are useful evidence, not a substitute for the remaining manual checks or a complete WCAG assessment. No independently reproduced user-facing defect is confirmed.
 
 ### Agent 10 triage PR status
@@ -94,3 +94,12 @@ Do not mark a report "confirmed" based only on reading code or an issue descript
 - Rechecked PR #40's onboarding contract on branch `workspaces/0.3c-onboarding-contract`; its exact-head CI run #1689 / run ID `49617874808` is completed/success. The guide remains branch-scoped until integration; README continues to describe the current main baseline as single-owner-enabled and loopback-only.
 - Issues #41 and #42 remain open for their documented integration/owner decisions. No issue state or labels were changed.
 - No new independently reproducible runtime/UX defect was established. No browser/device walkthrough was run in this batch.
+
+
+## Agent 10 follow-up — PR #673 review correction
+
+- Agent 8 identified that the prior hand-off incorrectly kept the 320 px reflow regression in the manual queue after Agent 6 added automated assertions on PR #633.
+- Corrected the hand-off to record the exact covered behavior: no horizontal document overflow and no clipped theme control at 320 px, on PR #633 HEAD `5c77471c1279c81ec2e4743661dad881d04673bf`; exact-head CI run #3300 / run ID `50724546536` completed SUCCESS.
+- Manual acceptance remains limited to screen-reader announcement, measured contrast, component-state legibility, actual device/browser rendering, and reload/reset behavior. This is not a full mobile UX or WCAG acceptance claim.
+- The prior Agent 10 PR #673 HEAD `3e4eb4e65f993ed510bea549715d8d97e228b6be` passed exact-head CI run #3304 / run ID `50725367451`; this follow-up commit will require its own exact-head CI run.
+- Issues #41/#42 remain open; no safety gate or ownership decision changed. No other agent branch or `main` was modified.
