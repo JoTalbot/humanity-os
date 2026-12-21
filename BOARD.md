@@ -30,7 +30,7 @@
 | ID | Задача | Зона | Владелец | Статус | Ветка | PR | Итог |
 |----|--------|------|----------|--------|-------|----|------|
 | T1 | Проверить CI #3051 и #3054, исправить падения | интеграция | №1 | in-progress | agent-1/... | — | — |
-| T2 | Прогнать полный набор тестов Outbox, закрыть пробелы | тесты | №2 | in-progress | agent-2/outbox-ci-and-lease-regressions | #618 | CI #3307 / run 50725408253 завершился FAILURE на merge-ref: Ruff I001 в трёх файлах. Два файла в ветке агента №2 исправлены повторно (предыдущий import-sort был неполным); третий файл унаследован от PR #617 и оставлен владельцу. Новый exact-head CI для свежего HEAD ожидается. Полный Outbox suite на main недоступен до интеграции stacked PR-кода. |
+| T2 | Прогнать полный набор тестов Outbox, закрыть пробелы | тесты | №2 | in-progress | agent-2/outbox-ci-and-lease-regressions | #618 | CI #3316 / run 50726416242 завершился FAILURE на merge-ref: Ruff I001 в трёх файлах. Два файла в ветке агента №2 исправлены точным порядком Ruff (`import sqlite3` перед `from ...`); третий файл унаследован от PR #617 и оставлен владельцу. Exact-head CI #3317 / run 50726769984 для нового HEAD пока queued. Полный Outbox suite на main недоступен до интеграции stacked PR-кода. |
 | T3 | Регрессионные тесты границ claim-expiry | тесты | №2 | done | agent-2/outbox-claim-expiry-tests | #630 | Проверки expiry−1µs/точный expiry для recovery, renewal и completion; по записи предыдущего раунда exact-head CI #3117 полностью зелёный. |
 | T4 | Аудит fail-closed политик /v1/* | безопасность | №3 | free | — | — | — |
 | T5 | Документация recovery-процедур Agent Runtime | документация | №3 | free | — | — | — |
@@ -61,3 +61,12 @@
 - Причина повторного падения: предыдущая перестановка импортов была недостаточной — Ruff ожидает стандартные импорты в порядке `concurrent.futures`, `datetime`, `sqlite3`, `threading` (а в expiry-тесте `datetime`, затем `sqlite3`). Исправлено в последовательных коммитах `1c30019cd24f3d8acc2b8e352628d537c5827b21` и `378bd82f9aa2d48b89b0ad252dbb73351f449e91`.
 - PR #617 не изменялся; владельцу родительской ветки необходимо исправить оставшийся I001 в `tests/test_agent_plan_execution_outcome_race.py`. На свежий HEAD PR #618 exact-head workflow пока не зарегистрирован.
 - Тесты не запускались: Lint остановил CI до Test. Полный Outbox suite на main по-прежнему ждёт интеграции stacked PR-кода. Ни чужие ветки, ни main не изменялись; merge/release/deploy не выполнялись.
+
+
+## Итог раунда — 2026-12-21, агент №2 (повторное исправление Ruff I001)
+
+- Проверен CI #3316 / run ID `50726416242` для PR #618. Lint завершился FAILURE; лог Ruff подтвердил I001 во всех трёх файлах merge-ref. Конкретное требование Ruff: обычный импорт `import sqlite3` должен стоять перед импортами `from ...`, затем сортируются from-import группы. Предыдущая попытка ошибочно трактовала порядок стандартных импортов.
+- Исправлены два файла в своей ветке: `tests/test_agent_plan_execution_conflicting_outcome_race.py` и `tests/test_agent_plan_execution_outbox_claim_expiry.py`. Коммиты: `666ecbf54eb6f078dd92be23370d04f5fd3d6f15`, `a7ea23508342b1132bb0560ec2dd69e9d2b11a51`.
+- Родительский файл `tests/test_agent_plan_execution_outcome_race.py` в PR #617 по-прежнему содержит I001. В PR #617 оставлен комментарий с точным требуемым порядком импортов (comment ID `7901362581`); чужая ветка не изменялась.
+- Для нового HEAD `a7ea23508342b1132bb0560ec2dd69e9d2b11a51` зарегистрирован exact-head CI #3317 / run ID `50726769984`; на момент записи статус queued. Результат Lint/Test пока неизвестен.
+- Тесты локально не запускались. В предыдущем CI тестовый шаг был пропущен из-за Lint failure. Полный Outbox suite на main остаётся заблокирован отсутствием stacked PR-кода в main. Изменялась только ветка агента №2; main, чужие ветки, merge/release/deploy не затрагивались.
