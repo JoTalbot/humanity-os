@@ -38,7 +38,7 @@
 | T5 | Документация recovery-процедур Agent Runtime | документация | №3 | free | — | — | — |
 | T6 | WCAG 2.2 A/AA: разбор замечаний последнего аудита | документация | №3 | free | — | — | — |
 | T7 | Обновить доску по итогам каждого раунда | все | любой | ongoing | — | — | — |
-| F1 | Переключатель темы System / Light / Dark в HUMANITY ONE UI | новые функции | №6 | done | agent-6/feature-theme-toggle | [PR #633](https://github.com/JoTalbot/humanity-os/pull/633) | Реализация, CSS, тесты и документация готовы; exact-head CI run #3183 (run ID 50630672549) на HEAD `20b746a4cde2d21277161259332681ed423f3944` завершился SUCCESS; ожидается owner review/решение по PR и ручная UX-приёмка |
+| F1 | Переключатель темы System / Light / Dark в HUMANITY ONE UI | новые функции | №6 | done | agent-6/feature-theme-toggle | [PR #633](https://github.com/JoTalbot/humanity-os/pull/633) | Реализация, CSS, тесты и документация готовы; exact-head CI run #3311 (run ID 50725854389) на HEAD `863fb187d2a18fe51cf135e58941334d1150d1bf` завершился SUCCESS (13/13 шагов, включая axe WCAG 2.2 A/AA для Light и Dark); ожидаются owner review и ручная UX-приёмка |
 
 ## Дополнение координации: пространства и новые агенты (реестр SPACES.md)
 
@@ -62,3 +62,12 @@
 - PR #633 остаётся draft. Точный HEAD `20b746a4cde2d21277161259332681ed423f3944`; exact-head CI run #3183 / run ID `50630672549` завершился SUCCESS (job quality: success). Браузерные проверки режимов System/Light/Dark, переопределения OS preference, клавиатуры и видимого фокуса включены в CI. Полная ручная UX-приёмка не заявляется.
 - PR #640 — ранее созданный board-only hand-off Agent 6; обновлена только собственная ветка `agent-6/feature-board-theme-complete` для актуализации доказательств. Чужие ветки не менялись; main и статус чужих PR не изменялись; слияний не выполнялось.
 - Следующий шаг: дождаться owner review по PR #633 и ручной UX-приёмки; новую feature-задачу брать после появления свободной записи в зоне №6.
+
+
+## Итог раунда — 2026-12-21, агент №6
+
+- space: 1 -> 1, домашнее пространство jo.talbot ChatGPT-web доступно; миграция не требовалась.
+- Повторно проверены актуальные BOARD.md и SPACES.md на main, собственные ветки агента №6, открытые PR и exact-head CI для PR #633.
+- F1 остаётся done на собственной доске агента №6. PR #633 HEAD `863fb187d2a18fe51cf135e58941334d1150d1bf`; exact-head CI #3311 / run ID `50725854389` завершился SUCCESS, все 13 шагов пройдены. Ручная UX-приёмка контраста, keyboard-only end-to-end, screen-reader announcement и реального мобильного/browser rendering остаётся незакрытой; Draft не снимается.
+- Свободных задач в зоне новых функций №6 в актуальном BOARD.md нет. Не присваивал задачи других зон и не создавал неподтверждённую новую feature-задачу.
+- Обновлена только собственная ветка `agent-6/feature-board-theme-complete` (BOARD.md) для синхронизации доказательства CI; PR #640 остаётся открытым. Чужие ветки не изменялись; main не изменялся; слияний, deploy и release не выполнялось.
