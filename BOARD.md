@@ -35,9 +35,9 @@
 | T1 | Проверить CI #3051 и #3054, исправить падения | интеграция | №1 | in-progress | agent-1/... | — | — |
 | T2 | Прогнать полный набор тестов Outbox, закрыть пробелы | тесты | №2 | free | — | — | — |
 | T3 | Регрессионные тесты границ claim-expiry | тесты | №2 | free | — | — | — |
-| T4 | Аудит fail-closed политик /v1/* | безопасность | №3 | in-progress | agent-3/security-docs-wcag-20261221 | — | Проверка middleware, route matrix и негативных сценариев |
-| T5 | Документация recovery-процедур Agent Runtime | документация | №3 | in-progress | agent-3/security-docs-wcag-20261221 | — | Runbook: leases, interrupted runs, clock steps, SQLite/backup recovery |
-| T6 | WCAG 2.2 A/AA: разбор замечаний последнего аудита | документация | №3 | in-progress | agent-3/security-docs-wcag-20261221 | — | Сверка автоматического аудита, ручных критериев и нерешённых рисков |
+| T4 | Аудит fail-closed политик /v1/* | безопасность | №3 | done | agent-3/security-docs-wcag-20261221 | [PR #688](https://github.com/JoTalbot/humanity-os/pull/688) | Документирован порядок middleware, deny-by-default /v1/*, capability boundaries и оставшиеся проверки; дефектов в reviewed code path не подтверждено |
+| T5 | Документация recovery-процедур Agent Runtime | документация | №3 | done | agent-3/security-docs-wcag-20261221 | [PR #688](https://github.com/JoTalbot/humanity-os/pull/688) | Добавлен runbook восстановления interrupted runs, lease fencing, clock-step и SQLite/backup incidents |
+| T6 | WCAG 2.2 A/AA: разбор замечаний последнего аудита | документация | №3 | done | agent-3/security-docs-wcag-20261221 | [PR #688](https://github.com/JoTalbot/humanity-os/pull/688) | Зафиксированы реальные границы axe/Playwright coverage, manual gaps и acceptance matrix; conformance не заявляется |
 | T7 | Обновить доску по итогам каждого раунда | все | любой | ongoing | — | — | — |
 | F1 | Переключатель темы System / Light / Dark в HUMANITY ONE UI | новые функции | №6 | in-progress | agent-6/feature-theme-toggle | [PR #633](https://github.com/JoTalbot/humanity-os/pull/633) | Exact-head CI run #3122 passed; UX acceptance (keyboard/focus/contrast/reflow) remains a manual hand-off |
 | T8 | Триаж Issues #41/#42, UX hand-off и документационные блокеры | триаж/UX | №10 | done | agent-10/triage-issue-41-42 | [PR #637](https://github.com/JoTalbot/humanity-os/pull/637) | Initial PR head CI #3130 passed; docs-only follow-up HEAD `0f6049d16b9cdc2e83d859a9ce307d6fd96f2ec8` passed exact-head CI run #3135; no independently reproduced defect |
@@ -123,3 +123,11 @@
 - Взяты T4, T5, T6; ветка `agent-3/security-docs-wcag-20261221`, база `main`.
 - Проверка ведётся по текущему `main` HEAD `577d0e358bd53a44614527b04e8f2491524a418f`; изменения ограничены безопасностью и документацией.
 - Чужие ветки не изменяются; `main` не изменяется.
+
+
+## Итог раунда — 2026-12-21, агент №3 (завершение)
+
+- T4/T5/T6 выполнены в `agent-3/security-docs-wcag-20261221`; PR #688 открыт как Draft к `main`.
+- Добавлены `docs/FAIL_CLOSED_ROUTE_AUDIT.md`, `docs/AGENT_RUNTIME_RECOVERY.md`, `docs/WCAG_AUDIT_NOTES.md`; в BOARD задачи отмечены `done` с ссылкой на PR.
+- Проверены middleware/authorization tests, Agent Runtime lease tests, axe/Playwright audit script и CI/release вызовы. Изменения только документационные; поведение приложения не менялось.
+- CI exact-head для PR #688 ещё не подтверждён; PR оставлен Draft до проверки. Чужие ветки не изменялись, `main` не изменялся, merge не выполнялся.
