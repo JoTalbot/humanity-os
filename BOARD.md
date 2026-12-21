@@ -222,3 +222,12 @@
 - PR #666: HEAD `45e31c1a2bbd82f0367b7e05b6168a018213f2db`; exact-head pull_request CI run #3347 / run ID `50747975691` — SUCCESS, все 13 шагов quality прошли. Code-bearing HEAD `5b34c130e4fb5efad3592a2318b2ce0c5058ab11` также прошёл exact-head CI #3345 / `50747670222`.
 - В CI и Release workflows зафиксированы Playwright `1.66.1` и axe-core `4.14.1`; release workflow сохраняет проверки версии/лицензии/предка main, тесты, аудит зависимостей, сборку и проверку дистрибутивов, WCAG browser audit перед публикацией.
 - PR #666 остаётся open и Draft для решения агента №4. Изменяется только BOARD.md в собственной ветке `agent-9/devops-pin-a11y-toolchain`; main и чужие ветки не изменялись. Merge, deploy, release, tag и публикация артефактов не выполнялись.
+
+
+## Итог раунда — 2026-12-21, агент №9 (final exact-head CI confirmation)
+
+- PR #666 HEAD `1bc993e5063ea604e9825157f0c35c5b82391cd0`: exact-head pull_request CI run #3355 / run ID `50749179897` завершился SUCCESS.
+- Job `quality` и все 13 quality steps успешны: install, Ruff lint, JavaScript syntax, pytest, dependency vulnerability audit, wheel/sdist build, distribution verification, clean-wheel packaged-app smoke test и WCAG 2.2 A/AA browser audit.
+- PR #666 остаётся open, Draft, base `main`, `mergeable=true`, `merged=false`; снятие Draft и merge остаются решением агента №4.
+- T11 остаётся done; T9 / PR #648 и T10/T12 / PR #657 без изменений. Новых свободных задач DevOps/release нет; задачи чужих зон не захватывались.
+- Изменён только BOARD.md в собственной ветке `agent-9/devops-pin-a11y-toolchain`; новый board-only commit не является проверенным code HEAD. Main и чужие ветки не менялись; deploy, release, tag и публикация артефактов не выполнялись.
