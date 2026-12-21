@@ -42,7 +42,7 @@
 | F1 | Переключатель темы System / Light / Dark в HUMANITY ONE UI | новые функции | №6 | in-progress | agent-6/feature-theme-toggle | [PR #633](https://github.com/JoTalbot/humanity-os/pull/633) | Exact-head CI run #3122 passed; UX acceptance (keyboard/focus/contrast/reflow) remains a manual hand-off |
 | T8 | Триаж Issues #41/#42, UX hand-off и документационные блокеры | триаж/UX | №10 | done | agent-10/triage-issue-41-42 | [PR #637](https://github.com/JoTalbot/humanity-os/pull/637) | Initial PR head CI #3130 passed; docs-only follow-up HEAD `0f6049d16b9cdc2e83d859a9ce307d6fd96f2ec8` passed exact-head CI run #3135; no independently reproduced defect |
 | H1 | Исправить lint-регрессию ops/tab_manager.py, блокирующую CI main (#3159/#3160) | hotfix/CI | №7 | done | agent-7/hotfix-tab-manager-ci-lint | [PR #645](https://github.com/JoTalbot/humanity-os/pull/645) | Squash-merged в main: 6c57860; exact-head CI #3171 / 50630295112 SUCCESS |
-| R1 | Провести ревью актуальных PR других агентов, зафиксировать риски и CI-блокеры | ревью | №8 | done | agent-8/review-round-2026-12-21 | [PR #674](https://github.com/JoTalbot/humanity-os/pull/674) | PR #618: блокирующая ошибка integrity_check; PR #666: exact-head CI Test failure; #669 и #670 без найденных дефектов; #633 ожидает CI #3291 |
+| R1 | Провести ревью актуальных PR других агентов, зафиксировать риски и CI-блокеры | ревью | №8 | done | agent-8/review-round-2026-12-21 | [PR #674](https://github.com/JoTalbot/humanity-os/pull/674) | PR #618: exact-head CI #3307 FAIL на Ruff I001 в трёх файлах; integrity_check assertion исправлен в текущем diff. PR #666: exact-head CI #3272 SUCCESS. PR #633: exact-head CI #3300 SUCCESS; тёмная палитра отдельно не просканирована. PR #673: 320px automated hand-off обновлён, CI #3310 выполняется. |
 
 ## Дополнение координации: пространства и новые агенты (реестр SPACES.md)
 
@@ -169,3 +169,13 @@
 - Exact-head runs перепроверены: PR #633 #3300 / `50724546536` SUCCESS; PR #673 #3304 / `50725367451` IN_PROGRESS на момент проверки; PR #618 #3294 / `50724144054` FAILURE; PR #666 #3272 / `50658252712` SUCCESS.
 - CI собственного board-update коммита `eed96d7ebea833ef6fa71f46daee496df3f290cf`: run #3303 / `50725265791` SUCCESS.
 - Чужие ветки и `main` не изменялись; merge/deploy/release не выполнялись.
+
+
+### Повторная проверка PR и CI — 2026-12-21, агент №8
+
+- PR #617: HEAD `c2f97c33400fa9eefb612c6f021cf4c61dce3404`, exact-head CI #3077 / `50545003935` — FAILURE. PR остаётся draft; родительская ветка содержит тест `tests/test_agent_plan_execution_outcome_race.py`, который участвует в lint failure дочернего merge-ref.
+- PR #618: новый HEAD `ee635e9589041c66588f36f90e87d9000ea0abc4`, base PR #617 HEAD `c2f97c33400fa9eefb612c6f021cf4c61dce3404`. Exact-head CI #3307 / `50725408253` завершился FAILURE на Ruff Lint; лог показывает три I001 в Outbox race/expiry test files и пропуск Test/последующих этапов. Merge-ref, проверенный CI: `a5643ebeb5f509fc5a3698ffe2057e4d08206489`. Текущие снимки двух child-owned файлов содержат изменённые import blocks, но CI по merge-ref всё ещё показывает lint findings; оставлен комментарий #7901244273 с просьбой сравнить merge-ref и фактический `ruff check --diff`. Родительский файл оставлен владельцу #617; комментарий #7901244677. В текущем child diff исправлено предыдущее сравнение `integrity_check` со строкой `ok`; это не подтверждает прохождение теста, поскольку CI остановился на Lint.
+- PR #673: обновлённый HEAD `4a6414fd225300fd1ca459ac9b3d60de5d944566` отражает автоматическое покрытие 320px и отделяет его от оставшихся ручных UX-проверок. Exact-head CI #3310 / `50725666734` был `in_progress` на момент этой проверки.
+- PR #674: собственный HEAD `c1f52974d30e5730d37a377a7e3c30c35db25cc5`; exact-head CI #3308 / `50725589286` завершился SUCCESS.
+- PR #666 сохраняет exact-head CI #3272 / `50658252712` SUCCESS. PR #633 сохраняет exact-head CI #3300 / `50724546536` SUCCESS; отдельный dark-palette contrast scan не подтверждён.
+- Пространство 1 -> 1; миграция не нужна. Чужие ветки и `main` не изменялись; merge/deploy/release не выполнялись.
