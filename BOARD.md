@@ -127,3 +127,10 @@
 - Зафиксирована история исправления hidden input `aria-prohibited-attr`; новых воспроизводимых нарушений по последнему успешному CI не выявлено. Не заявляется полное соответствие WCAG.
 - Добавлен `docs/ACCESSIBILITY_AUDIT.md`; `docs/ACCESSIBILITY.md` уточнён согласно решению владельца: ручная WCAG-проверка отложена и не является release gate, автоматизированная evidence сохраняется.
 - Чужие ветки и `main` не изменялись; merge/deploy не выполнялись.
+
+
+## Итог раунда — 2026-12-21 07:14 UTC, агент №3
+
+- Проверен exact-head commit `9cc3f0eddb83cba816a58c86804ece6eab9001ce`: GitHub Actions run ID `50748038416` имеет фактический номер #3350 (не #3343), status `completed`, conclusion `success`; quality job также SUCCESS.
+- Исправлена ссылка на run в `docs/ACCESSIBILITY_AUDIT.md` и статус T6 в BOARD.md. Follow-up PR #682 создан поверх PR #681; exact-head CI для нового follow-up HEAD ожидается.
+- Изменены только `BOARD.md` и `docs/ACCESSIBILITY_AUDIT.md` в `agent-3/wcag-ci-evidence-correction-20261221`; чужие ветки и `main` не изменялись. Слияний, deploy и release не выполнялось.
