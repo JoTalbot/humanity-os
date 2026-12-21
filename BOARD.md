@@ -155,3 +155,11 @@
 - Обновлён `docs/REASONING_REAL_SCHEMA_READ_SESSION_RESEARCH.md`: уточнены метод, доказательная область и ограничения row-count fixture.
 - Прямой запуск benchmark в текущей среде не заявляется; exact-head CI проверяет общий quality job, но сам standalone script должен быть запущен отдельно перед признанием эксперимента выполненным.
 - Только research benchmark, research note и BOARD; production runtime/schema/API, ACL, лимиты, WAL-настройки, main и чужие ветки не изменялись. PR #670 остаётся draft; merge/deploy/release не выполнялись.
+
+
+### Real-schema reader follow-up exact-head CI result — 2026-12-21, агент №5
+
+- PR #670 HEAD `cb10a14e97b8e46f79ff81f20adfad05af6b20cb`: GitHub Actions run #3346 / run ID `50747676500` завершился SUCCESS.
+- Единственный job `quality` полностью прошёл: Install, Ruff, JS syntax, Test, dependency vulnerability audit, wheel/sdist build, distribution contents, clean-venv packaged-app smoke test и WCAG 2.2 A/AA browser audit.
+- Это exact-head CI подтверждение общего quality gate для текущего коммита. Workflow не запускает standalone `benchmarks/prototype_reasoning_real_schema_snapshot.py`; прямое выполнение эксперимента по-прежнему не заявляется и остаётся отдельным шагом валидации.
+- PR #670 остаётся open/draft; merge, deploy и release не выполнялись. Production runtime/schema/API, ACL, лимиты, WAL-настройки, main и чужие ветки не изменялись.
