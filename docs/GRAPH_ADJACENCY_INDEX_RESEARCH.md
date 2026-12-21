@@ -38,3 +38,46 @@ A prior exploratory run on the same fixture showed a different timing direction 
 ## Safety boundary
 
 Research-only benchmark and documentation. No production schema, query, API, authorization policy, graph limit, WAL setting, or runtime code is changed. No throughput or production-readiness claim is made.
+
+
+## Follow-up: split endpoint Top-K merge under degree skew
+
+Added `benchmarks/benchmark_graph_adjacency_topk_merge.py`:
+
+```bash
+python benchmarks/benchmark_graph_adjacency_topk_merge.py
+```
+
+The follow-up compares three equivalent strategies for a workspace-scoped bidirectional lookup:
+
+1. Current endpoint/time indexes with the original `source = ? OR target = ?` query.
+2. Composite endpoint/workspace/time/id indexes with the same OR query.
+3. Two independent endpoint queries, each ordered and limited to K, followed by an in-process Top-K merge.
+
+The fixture contains 60,000 rows, 600 claim IDs, and eight equally sized workspaces. It runs both uniform endpoint assignment and a skewed distribution where 80% of endpoint references target 5% of claim IDs. Each of the four distribution/limit scenarios uses 160 identical probes, K=10 or K=100, seven repetitions, and randomized strategy order. Three independent complete invocations were run. Before timing, all three strategies must return identical ordered relation-ID signatures for every probe and limit. The fixture also rejects overlap between source and target result branches; this relies on the production relation invariant that a row cannot have the same claim at both endpoints.
+
+Environment: Python 3.13.5, SQLite 3.46.1, Linux x86_64.
+
+Median of the three per-invocation medians (milliseconds for 160 probes):
+
+| Endpoint distribution | K | Current indexes + OR | Composite indexes + OR | Composite indexes + split Top-K |
+|---|---:|---:|---:|---:|
+| Uniform | 10 | 37.792 | 4.681 | 4.909 |
+| Uniform | 100 | 36.344 | 6.142 | 5.941 |
+| Skewed | 10 | 369.879 | 19.415 | 5.774 |
+| Skewed | 100 | 401.658 | 34.151 | 39.932 |
+
+All ordered-result signatures matched in all scenarios. Query plans show that both OR strategies still use `MULTI-INDEX OR` and a temporary B-tree for ordering. Each split branch uses its corresponding composite index as a covering index and does not report a temporary ORDER BY B-tree.
+
+### Interpretation
+
+- Workspace selectivity matters: this fixture assigns 12.5% of rows to each workspace, so the composite indexes can filter the workspace within each endpoint lookup. The current endpoint-only indexes cannot do that. This differs from the earlier 80/20 workspace fixture and helps explain why index timing is workload-dependent.
+- Splitting the endpoint reads is not a universal win. Under uniform degree, split Top-K is effectively tied with composite OR. Under skew and K=10, split Top-K is about 3.36x faster than composite OR in this local fixture. At K=100, split Top-K is about 17% slower.
+- The likely trade-off is bounded candidate materialization: split Top-K reads at most 2K rows and avoids SQLite's combined OR sort, but adds a second query and Python merge overhead. Small K benefits most when a few high-degree nodes produce many matching rows; larger K can erase the gain.
+- The old-index vs composite-index timing gap is especially large in this selective-workspace fixture, but it is not a production index-migration recommendation. The data is synthetic, all rows are small, and timings are local microbenchmark observations.
+
+### Production parity gaps / next gates
+
+This is not a drop-in implementation for `ClaimGraphStore.list_relations()`. The production method also supports an omitted workspace filter and, when a principal is supplied, applies private-knowledge visibility predicates through both endpoint claims. Neither case is represented in this benchmark. A production-shaped differential prototype must preserve both visibility branches, workspace scoping, the no-claim filter path, deterministic `created_at DESC, id DESC` order, and the 100-row cap. It must also measure index storage/write amplification and use realistic degree/workspace distributions before recommending a query or schema change.
+
+No production query, schema, index, graph limit, authorization behavior, WAL setting, or runtime code was changed.
