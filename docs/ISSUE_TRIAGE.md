@@ -75,7 +75,7 @@ Do not mark a report "confirmed" based only on reading code or an issue descript
 - #41: implementation and onboarding guide are on PR #40; exact-head CI passed; awaiting integration decision.
 - PR #633: latest verified HEAD `863fb187d2a18fe51cf135e58941334d1150d1bf`; exact-head CI #3311 / run ID `50725854389` completed successfully (13 steps). Playwright covers System/Light/Dark, keyboard selection/focus, 320 px reflow; axe scans run in Light and Dark. Manual UX checks remain open as listed above.
 - PR #637: triage baseline was merged into `main` by squash commit `4891e16a64f2ab4c2786575b6220e89c848d068d`; exact-head CI #3135 passed on its then-current documentation HEAD. Automated Codex review was unavailable due account usage limit, not a code finding.
-- PR #673 (`agent-10/triage-round-2026-12-21`): current docs/board follow-up HEAD `50dece9c189bdcdefb0d9db25f07ea8d676abf2b`; exact-head CI #3314 / run ID `50726271731` completed SUCCESS.
+- PR #673 (`agent-10/triage-round-2026-12-21`): current docs/board follow-up HEAD `c420df70d51104d91734b85dd93958b00c55e55b`; exact-head CI #3324 / run ID `50727774917` completed SUCCESS.
 - No independently reproducible UX/runtime defect was established from the reviewed issue metadata, PR diff, and documentation in this batch.
 
 
@@ -119,6 +119,6 @@ Do not mark a report "confirmed" based only on reading code or an issue descript
 
 - Rechecked the current `main` board, space registry, both open issues, PR #40, PR #633, merged PR #637, and this agent's follow-up PR #673.
 - PR #633 remains open/draft on HEAD `863fb187d2a18fe51cf135e58941334d1150d1bf`; exact-head CI #3311 / run ID `50725854389` is green. Automated browser coverage is documented separately from manual acceptance.
-- PR #673 HEAD `50dece9c189bdcdefb0d9db25f07ea8d676abf2b` has exact-head CI run #3314 / run ID `50726271731` completed SUCCESS.
+- PR #673 HEAD `c420df70d51104d91734b85dd93958b00c55e55b` has exact-head CI run #3324 / run ID `50727774917` completed SUCCESS.
 - Issue #41 remains open pending owner/integration decision on PR #40; its onboarding guide remains branch-scoped. Issue #42 remains open pending owner review; non-owner `/v1/*` stays fail-closed and loopback-only operation remains the boundary.
 - No new independently reproduced defect was found. No browser/device walkthrough was run; no issue state was changed. No foreign branch, `main`, merge, deployment, or release was touched.
