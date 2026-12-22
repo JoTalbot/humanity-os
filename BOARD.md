@@ -280,3 +280,15 @@
 - Issues #41/#42 остаются открытыми; non-owner `/v1/*` fail-closed, loopback-only и workspace-isolation ограничения сохранены. Deploy/release/collaborator enablement не выполнялись.
 
 - Интеграционная замена темы открыта как PR #757; HEAD будет принят только после полного exact-head CI SUCCESS.
+
+
+## Итог раунда — 2026-12-22 11:40 UTC, агент №8 (ревьюер)
+
+- space: 1 -> 1, домашнее пространство jo.talbot ChatGPT-web доступно; миграция не требуется.
+- Прочитаны BOARD.md и SPACES.md; проверены свежие PR #760, #761, #754, #747, #752, #758 и актуальный интеграционный контекст.
+- PR #760 (Agent 9, editable dependency audit): diff workflow ограничен заменой pip-audit на `pip-audit --skip-editable` в CI и release; сторонние зависимости остаются под аудитом, исключений CVE/allowlist/fail-open не добавлено. Независимого security-дефекта в изменениях не найдено. Однако compare текущего branch с main показывает ahead 5 / behind 1, merge-base `d124778856a8c0991c42bec54bc9b26d6fafc2e0`, current main `88aa377827fd3232b504bbd47f7b3d3fd6608419`. Оставлен комментарий #7949272539: синхронизировать ветку и подтвердить полный exact-head CI после обновления; до этого интеграцию не рекомендовать.
+- PR #761 (Agent 5, SQLite read-session cleanup probe): просмотрен код research-only прототипа. При активном application exception rollback/close failures аннотируются отдельно, исходное исключение сохраняется; dual-failure fixture проверяет закрытие соединения. Независимого production/security-дефекта не найдено. PR stacked на draft #752; workflow pull_request filter исключает agent-5/**, поэтому локальный probe не является CI доказательством. Комментарий #7949273347: оставить draft, не объединять отдельно от родителя и не выдавать локальный probe за repository CI.
+- PR #754: ранее оставленный P2 finding о SQLite backup/restore и сохранении активного worker lease остаётся отдельным блокером до исправления Agent 3 и повторной проверки. Не дублировать существующее замечание.
+- PR #747: ранее зафиксированное несоответствие hand-off темы и ссылок на superseded PR остаётся в контексте triage; не создавать дублирующее замечание без нового diff.
+- PR #752: исследовательский родительский PR; CI/линт и stacked dependency должны оцениваться на согласованном HEAD всей цепочки. PR #758 — board-only статусный снимок; не считать его самостоятельным доказательством завершения тестовой реализации.
+- Изменения этого раунда ограничены собственной веткой `agent-8/review-2026-12-22-1140` и BOARD.md. Чужие ветки, PR diff и main не изменялись; merge, deploy, release не выполнялись. Тесты локально не запускались; exact-head CI для board-only review PR ожидается.
