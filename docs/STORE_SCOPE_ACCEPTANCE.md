@@ -44,3 +44,16 @@ The registered `/v1/*` route/method matrix and non-owner probe test now establis
 ## Non-claims
 
 This is an evidence inventory, not a security certification, penetration test, or claim that untested adapters are vulnerable or safe. "Not yet accepted" means the evidence has not been established in this batch. Do not enable collaboration, change authorization policy, or mark T4 done based on this document.
+
+
+### Authentication audit write-path findings — 2026-12-22
+
+Source inspection of the current Agent 3 branch confirms that the read-side guard is not yet matched by a scoped/attributed append contract:
+
+- `AuthStore.record_audit_event(event_type, subject)` inserts only `occurred_at`, `event_type`, and `subject`; it accepts neither `workspace_id` nor an actor identity.
+- The domain workspace migration adds `workspace_id` to `auth_audit_events` with the local-owner default. Consequently, current app/auth call sites write implicitly into the owner workspace rather than proving the request's selected workspace.
+- No `actor_id` column or actor value is written by the current auth audit append path. Existing subjects such as `"owner"`, a principal ID, or a hashed IP are not a substitute for a typed actor attribution field.
+- `AuthStore.list_audit_events()` correctly requires an explicit workspace and fails closed when the workspace column is absent, but it selects only event ID/time/type/subject and cannot expose or verify an actor.
+- Current producers include login success/failure/rate-limit, session creation/revocation, password changes, and revocation of other sessions. These paths must be reviewed individually: unauthenticated failures may legitimately have a null actor, while authenticated actions should bind the verified principal and selected workspace. Never store raw credentials, session tokens, CSRF values, or token digests in audit rows.
+
+Acceptance work still required: add an additive migration for typed actor attribution (with conservative legacy handling), make audit writes require explicit workspace scope, thread the verified principal/workspace through authenticated producers, define null-actor semantics for pre-authentication events, and add direct plus HTTP regressions proving no implicit owner fallback, correct actor/workspace pairs, append-only behavior, and secret exclusion. This is a source-audit finding, not a claim that cross-workspace reads currently succeed.
