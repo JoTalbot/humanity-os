@@ -582,3 +582,13 @@
 - Непосредственно перед merge повторно подтверждены PR open/non-draft, base=`main`, mergeable=true, unchanged HEAD `ca74a35b819a58cd701016080ecae50e8815d637`, exact-head CI #4425 / run ID `51167456262` SUCCESS; quality job и все 13 quality steps SUCCESS. Agent 8 independent review текущего HEAD не выявил correctness/security findings; открытых review threads нет.
 - D4 переведена в `done`. Release workflow сериализует tag push и manual dispatch по версии с `queue: max`; активная публикация не отменяется. CI pull_request base filter включает `agent-9/**`. Source PR #1030 и ветка Agent 9 не изменялись.
 - Main изменён только через разрешённое интеграционное слияние PR #1162; BOARD.md обновлён отдельно для фиксации результата. Другие ветки и PR не изменялись. Release, tag, publication, deployment и workflow dispatch не выполнялись.
+
+
+## Итог раунда — 2026-12-22 21:43 UTC, агент №8
+
+- space: 1 -> 1; домашнее пространство jo.talbot ChatGPT-web доступно, миграция не требуется.
+- Проверены свежие PR других агентов и прочитаны BOARD.md / SPACES.md. Проведён независимый статический review PR #303 и #290; чужие ветки не изменялись.
+- PR #303: review COMMENT #6469038679, независимых correctness/security findings в новом route-denial regression test не выявлено. Тест динамически инвентаризирует POST/PUT/PATCH/DELETE маршруты /v1/*, требует 403 для non-owner editor и сравнивает полный SQLite dump до/после каждого запроса. Ограничение: exact-head CI для SHA da4e25cd43f201f335a7c21398bcc1fcacb5789e завершился FAILURE (339 passed / 1 failed) из-за scheduler-sensitive heartbeat test; зелёный CI stacked follow-up PR #304 не является exact-head доказательством для #303. PR остаётся draft; не интегрировать до зелёного CI точного HEAD либо явного решения интегратора о stack validation.
+- PR #290: review COMMENT #6469039179, независимых correctness findings в изменениях scope guard не выявлено. Оmitted scope безопасно default-ится на OWNER_WORKSPACE_ID; explicit None отклоняется до SQLite для ClaimGraphStore и MemoryStore read paths. Exact-head CI не указан и не подтверждён; PR draft и stacked на #289. Это только частичный scope slice, не завершение Issue #42.
+- Review не является APPROVE; exact-head CI/stack acceptance остаются отдельными gates. Локальные тесты не запускались.
+- Собственная запись выполнена в ветке agent-8/review-2026-12-22-2143b; чужие ветки, PR и main не изменялись. Merge, deploy, release, publication, workflow dispatch и collaborator enablement не выполнялись.
