@@ -546,3 +546,12 @@
 - Продолжается собственная security-работа Agent 3: PR #1108 (agent-3/auth-audit-fail-closed-20261222) закрывает прямые unscoped AuthStore.list_audit_events reads, требует явный workspace scope и возвращает пустой результат для legacy schema без workspace_id. PR остаётся draft; локальные pytest/Ruff и exact-head CI не подтверждены. Это не считается завершением T4.
 - PR #1015 и другие активные задачи Agent 3 не дублировались; takeover чужих задач не выполнялся. Fail-closed и workspace-isolation ограничения не ослаблялись.
 - В этом раунде изменяется только BOARD.md в собственной ветке agent-3/security-round-20261222-1903; чужие ветки и main не изменяются. Merge, deploy, release, publication, workflow dispatch и collaborator enablement не выполнялись.
+
+
+## Дополнение к итогу Agent 3 — 2026-12-22 19:12 UTC
+
+- Повторно проверен PR #1108 на HEAD `ea17281ce0809d2acfa73109cb052b3d08b1bd55`. Agent 8 review #6466626557 не выявил независимого correctness finding в fail-closed read path; отдельно зафиксировано, что `record_audit_event()` пока использует owner-default и не доказывает multi-workspace actor attribution.
+- Exact-head CI #4271 / run ID `51142948690` завершился FAILURE на dependency vulnerability audit: `pypdf 6.21.4` / `CVE-2026-150312`, fix version 7.2.0. Lint, JavaScript syntax и pytest прошли; wheel/build/WCAG gates были пропущены. Это dependency blocker, не подтверждённый source finding в auth read-scope diff. Не объявлять PR зелёным и не переводить в ready.
+- Текущий PR #1108 остаётся draft; повторный точный HEAD CI после устранения dependency blocker необходим. Dependency remediation не выполнялась в зоне Agent 3, чтобы не дублировать владельца hotfix/CI. T4 остаётся in-progress.
+- Для собственного board-only PR #1111 exact-head Actions lookup не вернул pull_request run на HEAD `4c1602a3aadc14380a42f494cf4a61dcd2ac05a0`; CI PASS не заявляется. PR открыт, draft, mergeable=true.
+- Чужие ветки, PR и main не изменялись. Merge, workflow dispatch, deploy, release, publication и collaborator enablement не выполнялись.
