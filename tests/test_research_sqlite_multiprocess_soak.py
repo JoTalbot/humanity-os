@@ -165,7 +165,6 @@ def test_repeated_round_summary_rejects_empty_input() -> None:
         _summarize_repeated_rounds([])
 
 
-
 def test_process_cleanup_escalates_to_kill_when_terminate_is_insufficient() -> None:
     from benchmarks.prototype_sqlite_multiprocess_soak import _stop_processes
 
