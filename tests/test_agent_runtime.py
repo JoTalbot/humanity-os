@@ -719,3 +719,58 @@ def test_agent_document_tools_always_pass_selected_workspace(tmp_path):
         "search": "workspace:isolated",
         "context": "workspace:isolated",
     }
+
+
+
+def test_agent_runtime_workspace_scope_guards_and_recovery(tmp_path):
+    store = AgentRuntimeStore(tmp_path / "workspace.sqlite3", lease_duration_seconds=1)
+    started = datetime(2026, 1, 1, tzinfo=UTC)
+    owner = store.start_run("researcher", "documents.search", "a" * 64,
+        now=started, workspace_id="workspace:owner", principal_id=None)
+    member = store.start_run("researcher", "documents.search", "b" * 64,
+        now=started, workspace_id="workspace:member", principal_id=None)
+    store.list_runs(now=started + timedelta(seconds=2), workspace_id="workspace:owner")
+    with store._connect() as connection:
+        statuses = {row["id"]: row["status"] for row in connection.execute(
+            "SELECT id, status FROM agent_runs").fetchall()}
+    assert statuses[owner] == "failed"
+    assert statuses[member] == "running"
+
+
+def test_agent_recovery_explicit_null_scope_is_noop(tmp_path, monkeypatch):
+    store = AgentRuntimeStore(tmp_path / "null-scope.sqlite3")
+    def unexpected():
+        raise AssertionError("null scope must not touch SQLite")
+    monkeypatch.setattr(store, "_connect", unexpected)
+    assert store.recover_expired_runs(workspace_id=None) == 0
+
+
+def test_agent_run_lease_operations_require_matching_workspace(tmp_path):
+    store = AgentRuntimeStore(tmp_path / "lease-scope.sqlite3")
+    run_id = store.start_run("researcher", "documents.search", "a" * 64,
+        workspace_id="workspace:actual", principal_id=None)
+    with pytest.raises(AgentRunLeaseLost):
+        store.renew_run_lease(run_id, workspace_id="workspace:other")
+    with pytest.raises(AgentRunLeaseLost):
+        store.finish_run(run_id, workspace_id="workspace:other")
+    with (
+        pytest.raises(AgentRunLeaseLost),
+        store.owned_lease_transaction(run_id, workspace_id="workspace:other"),
+    ):
+        pytest.fail("mismatched workspace must not acquire lease")
+    store.finish_run(run_id, workspace_id="workspace:actual")
+
+
+def test_agent_run_and_event_listing_reject_null_workspace_before_database_access(
+    tmp_path, monkeypatch
+):
+    store = AgentRuntimeStore(tmp_path / "listing-scope.sqlite3")
+
+    def unexpected(*args, **kwargs):
+        raise AssertionError("null workspace must be rejected before database access")
+
+    monkeypatch.setattr(store, "_connect", unexpected)
+    with pytest.raises(ValueError, match="workspace"):
+        store.list_runs(workspace_id=None)
+    with pytest.raises(ValueError, match="workspace"):
+        store.list_events(workspace_id=None)
