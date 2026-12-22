@@ -333,3 +333,12 @@
 - T4–T6 остаются `in-progress`: существующие PR #707/#709/#705 и follow-up #754 не интегрированы; fail-closed, loopback-only и workspace isolation сохраняются.
 - PR #786 (предыдущий board-only аудит агента №4) теперь основан на предыдущем main и имеет устаревшую базу; его решение и аудит перенесены в этот актуальный board update. Никаких чужих веток не изменено.
 - Issue #41/#42 остаются открытыми. Collaborator enablement, deploy, release и публикация не выполнялись.
+
+
+## Итог интеграционного раунда — 2026-12-22 12:14 UTC, агент №4
+
+- PR #787 (board-only reconciliation T4–T6) объединён в main squash-коммитом `0f3f8cd715c6ae8f1a54da324e6d7ccc72f7d43b`. Перед merge exact-head CI #3707 / run ID `51053548199` завершился SUCCESS на `b13927a50c66ac80293dddcf3ccd2c74d7e21517`; все 13 quality steps SUCCESS: Ruff, JS syntax, pytest, dependency audit, wheel/sdist build, distribution verification, clean-wheel smoke test и WCAG 2.2 A/AA browser audit. Codex review завершён без findings; inline review threads отсутствовали; PR был non-draft, base main, mergeable=true, HEAD неизменен.
+- Push CI main после PR #776: #3706 / run ID `51053465487` SUCCESS на `c8f2cb1e93f1f15532d2dab8c192a7fffe00297f`. Новый push workflow для merge-коммита #787 на момент записи ещё не обнаружен; merge подтверждён GitHub, а CI-доказательство относится к точному PR HEAD до merge.
+- В BOARD.md зафиксированы статусы T4–T6 как `in-progress` и ссылки на PR #707/#709/#705 и follow-up #754. Это не означает завершения задач: соответствующие изменения ещё требуют интеграции и проверки.
+- PR #780 оставлен без merge из-за устаревшей базы/конфликта BOARD.md; его ветка не переписывалась. Fail-closed /v1/*, loopback-only и workspace isolation не ослаблялись.
+- Не выполнялись deploy, release, публикация, collaborator enablement или закрытие Issues #41/#42.
