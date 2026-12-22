@@ -6,7 +6,7 @@ from fastapi.testclient import TestClient as _TestClient
 from humanity_os.app import create_app as _create_app
 from humanity_os.claim_assessments import ClaimAssessmentStore
 from humanity_os.claim_graph import ClaimGraphStore
-from humanity_os.models import ClaimAssessment, ClaimNode, ClaimRelation
+from humanity_os.models import ClaimAssessment, ClaimNode, ClaimRelation, KnowledgeRecord
 from humanity_os.schema import OWNER_WORKSPACE_ID
 from humanity_os.store import KnowledgeStore
 
@@ -348,3 +348,99 @@ def test_claim_graph_fails_closed_without_workspace_and_rejects_foreign_parent_i
         [first["id"]], workspace_id=foreign_workspace
     ) == []
 
+
+
+
+def test_claim_nested_api_routes_reject_known_foreign_workspace_parent_ids(tmp_path):
+    database = tmp_path / "claim-nested-api-foreign-parent.sqlite3"
+    client = TestClient(create_app(str(database)))
+
+    owner_record = _claim_record(client, "Owner workspace claim source")
+    owner_claim = _create_claim(
+        client, owner_record["id"], "Owner workspace proposition."
+    ).json()
+
+    foreign_workspace = "workspace:claim-nested-api-foreign"
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO workspaces(
+                   id, slug, name, kind, privacy_mode,
+                   created_by_principal_id, created_at
+               ) VALUES (?, 'claim-nested-api-foreign', 'Foreign claim workspace',
+                         'shared', 'private', 'principal:local-owner',
+                         '2026-12-17T00:00:00+00:00')""",
+            (foreign_workspace,),
+        )
+
+    foreign_record = KnowledgeRecord.model_validate(owner_record).model_copy(
+        update={"id": "knowledge:claim-nested-api-foreign"}
+    )
+    KnowledgeStore(database).create(
+        foreign_record,
+        workspace_id=foreign_workspace,
+        actor_id="principal:local-owner",
+    )
+    foreign_claim = ClaimNode(
+        knowledge_id=foreign_record.id,
+        statement="A proposition in the foreign workspace.",
+        subject="Foreign subject",
+        predicate="has property",
+        object="foreign value",
+        scope="foreign workspace only",
+        polarity="affirmed",
+        modality="asserted",
+        temporal_scope="2026",
+        evidence_ids=["evidence-1"],
+        actor="owner",
+    )
+    foreign_claim = ClaimGraphStore(database).create_claim(
+        foreign_claim,
+        workspace_id=foreign_workspace,
+        actor_id="principal:local-owner",
+    )
+    ClaimAssessmentStore(database).create(
+        ClaimAssessment(
+            claim_id=foreign_claim.id,
+            classification="fact",
+            rationale="Existing child row in the foreign workspace.",
+            actor="owner",
+        ),
+        workspace_id=foreign_workspace,
+        actor_id="principal:local-owner",
+    )
+
+    # The owner API knows both IDs, but the foreign parent and its child
+    # must remain invisible outside their authoritative workspace.
+    with sqlite3.connect(database) as connection:
+        before = {
+            table: connection.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0]
+            for table in ("claims", "claim_assessments", "claim_relations")
+        }
+
+    assert client.get(f"/v1/claims/{foreign_claim.id}").status_code == 404
+    assert client.get(
+        f"/v1/claims/{foreign_claim.id}/assessments"
+    ).status_code == 404
+    assert client.post(
+        f"/v1/claims/{foreign_claim.id}/assessments",
+        json={"classification": "hypothesis", "rationale": "Must not attach."},
+    ).status_code == 404
+    assert client.get(
+        "/v1/claim-relations", params={"claim_id": foreign_claim.id}
+    ).status_code == 404
+    assert client.post(
+        "/v1/claim-relations",
+        json={
+            "source_claim_id": foreign_claim.id,
+            "target_claim_id": owner_claim["id"],
+            "relation": "supports",
+            "rationale": "Must not connect across workspace boundaries.",
+        },
+    ).status_code == 404
+
+    with sqlite3.connect(database) as connection:
+        after = {
+            table: connection.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0]
+            for table in ("claims", "claim_assessments", "claim_relations")
+        }
+    assert after == before
