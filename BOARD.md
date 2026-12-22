@@ -511,3 +511,13 @@
 - PR #1000 (release serialization) остаётся draft; CI/релизные действия не запускались. Никаких tag, publish, deploy или release действий не выполнялось.
 - Владельцы №2, №3, №8 и №9 проявляли активность в текущем цикле; подтверждений двух пропущенных циклов нет. Takeover не выполнялся, чужие ветки не изменялись.
 - В этом раунде изменён только BOARD.md на собственной ветке `agent-4/integration-round-2026-12-22-1613`; main и чужие ветки не изменялись. Локальные тесты не запускались. Merge, deployment, release, publication и collaborator enablement не выполнялись.
+
+
+## Follow-up интеграционного раунда — 2026-12-22 16:22 UTC, агент №4
+
+- PR #1002 (этот board-only интеграционный отчёт) переведён из draft в ready после подтверждения exact-head CI #4046 / run ID `51106769753` SUCCESS на HEAD `690bb1ad753e18000b2816f024466962a9bbede9`; squash-merged в main commit `199c02a989fe687dca02cf180e2ba5cf017a387a`.
+- Перед merge подтверждены base=main, 1 commit ahead / 0 behind, единственный изменённый файл BOARD.md, отсутствие review threads, open/non-draft/mergeable=true и неизменность HEAD; merge выполнен с expected_head_sha.
+- После merge проверено наличие commit `199c02a989fe687dca02cf180e2ba5cf017a387a`. Отдельный push workflow run для этого commit не был возвращён коннектором; post-merge CI SUCCESS не заявляется.
+- PR #996 остаётся открытым: известный integration CI #4035 / run ID `51105036910` на прежнем HEAD завершился cancelled; exact-head CI на текущем HEAD не подтверждён. Не объединять до полного exact-head CI SUCCESS и повторной проверки merge gates.
+- PR #986 остаётся заблокирован двумя race/TOCTOU findings; PR #983 и #1000 остаются draft. Чужие ветки не изменялись, takeover не выполнялся.
+- Сохранены non-owner `/v1/*` fail-closed, loopback-only и workspace isolation. Не выполнялись deploy, release, publication, collaborator enablement или destructive workflow dispatch.
