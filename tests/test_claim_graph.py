@@ -271,6 +271,7 @@ def test_claim_relation_rejects_parent_from_another_workspace_without_write(tmp_
         "target_claim_id": second["id"],
         "relation": "supports",
         "rationale": "Attempted cross-workspace edge.",
+        "actor": "system",
     })
     store = client.app.state.claim_graph_store
     with pytest.raises(ValueError, match="selected workspace"):
@@ -290,6 +291,7 @@ def test_claim_relation_rejects_missing_workspace_before_database_access(tmp_pat
         "target_claim_id": "target",
         "relation": "supports",
         "rationale": "Missing scope must be rejected.",
+        "actor": "system",
     })
 
     def unexpected_database_access():
