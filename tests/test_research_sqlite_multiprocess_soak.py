@@ -332,3 +332,37 @@ def test_process_cleanup_reports_unknown_liveness_without_raising() -> None:
     assert _stop_processes(
         [UnknownLivenessProcess()], terminate_timeout_s=0, kill_timeout_s=0
     ) == ["worker-liveness-unknown (liveness unknown: OSError)"]
+
+
+def _wait_for_cleanup_signal(ready_event, release_event) -> None:
+    """Keep a spawned child alive until the parent exercises real cleanup."""
+    ready_event.set()
+    release_event.wait()
+
+
+def test_process_cleanup_reaps_a_real_spawned_child() -> None:
+    import multiprocessing
+
+    context = multiprocessing.get_context("spawn")
+    ready_event = context.Event()
+    release_event = context.Event()
+    process = context.Process(
+        target=_wait_for_cleanup_signal,
+        args=(ready_event, release_event),
+        name="research-cleanup-os-smoke",
+    )
+    process.start()
+    try:
+        assert ready_event.wait(timeout=5), "spawned worker did not become ready"
+        survivors = _stop_processes(
+            [process], terminate_timeout_s=2.0, kill_timeout_s=2.0
+        )
+        assert survivors == []
+        assert not process.is_alive()
+        assert process.exitcode is not None
+    finally:
+        if process.is_alive():
+            process.kill()
+            process.join(timeout=2.0)
+        if not process.is_alive():
+            process.close()
