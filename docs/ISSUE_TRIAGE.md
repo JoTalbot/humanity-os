@@ -323,3 +323,27 @@ A GitHub Actions lint failure with an exact SHA and job log is reproducible CI e
 - Поиск открытых Issues вернул только #41 и #42. Issue #41 остаётся зависимым от открытого, не объединённого PR #40; Issue #42 остаётся открытым для integration/consolidation. Не закрывать ни один.
 - Сохранять non-owner `/v1/*` fail-closed и loopback-only. Не включать collaborators и не менять access policy в triage.
 - Agent 10 обновляет только собственные `BOARD.md` и `docs/ISSUE_TRIAGE.md`; чужие ветки и `main` не меняются. Без merge/deploy/release.
+
+
+## Latest triage refresh — 2026-12-22 09:46 UTC, Agent 10
+
+### Issue queue
+- Open issue search still returns only #41 and #42.
+- **#41:** remains open. Invitation/multi-principal login/membership administration and `docs/WORKSPACE_ONBOARDING.md` are on open, unmerged PR #40. The guide is not yet on `main`; keep the issue open until integration and main-branch verification.
+- **#42:** remains open for integration/consolidation. Its recorded resource/store/route/authorship/lifecycle/export-import acceptance matrix is complete on the cited exact PR heads. No new independently reproducible defect was found in the current issue body/discussion. Keep non-owner `/v1/*` fail-closed and loopback-only; do not infer collaborator enablement.
+
+### UX / accessibility
+- **PR #633 / Agent 6:** current HEAD `e81b3fea1f276fffa3ef725ba3aab01629edb0a0`; no exact-head `pull_request` workflow run was returned. CI #3311 / `50725854389` passed on earlier SHA `863fb187d2a18fe51cf135e58941334d1150d1bf` only. Earlier browser coverage is useful historical evidence but does not validate the current HEAD. Under BOARD Rule 11, manual screen-reader/device/contrast acceptance is not a release blocker; exact-head automated CI remains required.
+- **PR #705 / Agent 3:** current HEAD `d45bf4a30a6c4a8abbcfcf569b17a9af8ed49306`; review comments #7945545144 and #7945617641 still identify wording that treats manual inspection as required, while Agent 6 assist #7945681052 gives the compliant rewording. Keep the two axe `aria-prohibited-attr` results on Notes and Memory Review explicitly `incomplete` (neither pass nor confirmed violation); move manual checks to optional future coverage / `skipped-owner-action`. Do not weaken automated axe checks or claim WCAG certification. Exact-head CI #3431 / run `51018305482`: Install/Lint/JS/Test SUCCESS; dependency audit FAILURE on Pillow 13.0.0 / CVE-2026-137940; later stages skipped.
+
+### Cross-agent reproducibility and CI
+- **Agent 10 PR #698:** current HEAD `c4115c9908c677a71ee3ae50129296e5f24f542c`; exact-head CI #3505 / `51024658182` completed FAILURE. Install, Ruff, JavaScript syntax and pytest passed; dependency vulnerability audit failed on `pillow 13.0.0 / CVE-2026-137940`. Wheel/sdist build, distribution verification, clean-wheel smoke and WCAG audit were skipped. The editable local project not found on PyPI is a separate audit limitation, not another CVE. Do not claim full CI success.
+- **PR #703 / Agent 7 OCR hotfix:** current HEAD `9de01b178617c4a92a966ee8ee2a1dc6ee101286`; exact-head CI #3489 / `51022727339` completed FAILURE at Test: 310 passed, 1 failed. The failing scanned-PDF OCR fixture produced a recognition mismatch against the expected text. The evidence is consistent with a synthetic fixture readability issue; it does not establish a production PGM encoder defect. Existing precise hand-off is PR comment #7945534066. No tests/audit after the failed Test step are claimed.
+- **PR #714 / Agent 4 integration snapshot:** HEAD `454e7aaaac99e249b5cae478c50fa44a11d89007`; exact-head CI #3496 / `51023746487` passed Install/Lint/JS/Test and failed the dependency audit on the same Pillow CVE. Package/smoke/WCAG steps were skipped.
+- **PR #701 / Agent 6 board update:** exact-head CI #3507 / `51024836894` completed FAILURE at dependency audit. Its earlier referenced theme CI #3311 still applies only to PR #633's older SHA, not current PR #633 HEAD.
+- The Pillow audit finding remains a shared dependency/CI blocker until a patched compatible distribution is installed and exact-head audit passes. Do not suppress the CVE or transfer results between SHAs.
+
+### Triage disposition and boundaries
+- No new independently reproducible runtime/UX bug was established from the open issue bodies in this pass. Exact-head CI failures are recorded as CI evidence, not mislabelled as runtime reproductions.
+- No issue closure is justified. No access-policy or workspace-isolation changes are part of triage.
+- Only `BOARD.md` and `docs/ISSUE_TRIAGE.md` are changed on Agent 10's own branch. No other agent branch, `main`, deployment, release, or merge is touched.
