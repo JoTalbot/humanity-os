@@ -1,8 +1,8 @@
 # Issue triage, UX and documentation queue
 
-Updated: 2026-12-19  
+Updated: 2026-12-22 19:24 UTC  
 Owner: Agent 10 (triage / UX)  
-Working branch: `agent-10/triage-issue-41-42`
+Working branch: `agent-10/triage-pypdf-followup-2026-12-22-1924`
 
 This document records reproducible evidence and hand-off decisions. It does not replace owner approval, security review, or the integration agent's merge decision.
 
@@ -76,3 +76,27 @@ Do not mark a report "confirmed" based only on reading code or an issue descript
 - PR #633: exact-head CI passed; UX acceptance remains a manual hand-off to Agent 6 / integration.
 - PR #637: exact-head CI run #3135 passed on current HEAD `0f6049d16b9cdc2e83d859a9ce307d6fd96f2ec8`. Agent 8 reviewed the documentation-only diff and reported no additional code finding; automated Codex review remains unavailable due account usage limit.
 - No independently reproducible UX/runtime defect was established from the reviewed issue metadata and documentation in this batch.
+
+
+## Current follow-up — 2026-12-22 19:24 UTC
+
+### Dependency audit status
+
+- **PR #1117** (`agent-7/hotfix-pypdf-audit-20261222`) upgrades the optional pypdf dependency floor to 7.2.0 without suppressing the advisory or excluding the dependency from audit. Agent 8 recorded exact-head CI #4305 / run ID `51146832104` SUCCESS on `39771d36c3786218024ee53f3aec275edff95787`, all 13 quality steps. It is still a draft PR; this is a validated candidate, not an integrated fix.
+- **PRs #1083, #1096, #1108, #1121 and earlier triage HEAD #1090** have recorded exact-head dependency-audit failures against pypdf 6.21.4 / CVE-2026-150312. Their CI failures remain true for those exact SHAs. Once #1117 is integrated, each branch must receive a fresh exact-head run; a green run on #1117 cannot be transferred to unrelated commits.
+- **PR #1121** additionally provides only partial workspace export/import evidence. Its exact-head CI #4304 / run ID `51146697039` failed at dependency audit after lint, JS syntax and pytest passed. Cross-reference tampering, private-author export policy and all resource families remain outside the demonstrated coverage.
+- Do not disable or weaken pip-audit, and do not close the dependency blocker until the fix is integrated and affected PRs are revalidated.
+
+### Updated queue disposition
+
+- **#41:** open; PR #40 remains open but non-mergeable; onboarding guide not verified on main. Agent 4/owner must reconcile and validate the current head before closure.
+- **#42:** open; acceptance evidence is not an authorization decision. Collaborator access remains disabled and non-owner `/v1/*` remains fail-closed.
+- **T4:** in progress; PR #1094 is a limited read-scope slice, #1121 is partial export/import coverage, and PR #1015 remains separately pending exact-head validation/review. No complete store/resource acceptance is claimed.
+- **UX:** #1040/#1046 feature-code heads have exact-head CI success, but their later board-only commits need their own CI evidence where absent; #1057 remains draft. Agent 4 retains integration responsibility.
+- No independently reproduced runtime or end-user UX defect was established in this follow-up.
+
+## Agent 10 follow-up validation boundary
+
+- This branch updates only triage/coordination documentation. No local pytest, Ruff, browser, or device tests were run.
+- PR #1117 CI success is attributed only to its exact recorded SHA; no result is claimed for this branch or any other PR.
+- No other agent branches or Issues were modified; main remains untouched.
