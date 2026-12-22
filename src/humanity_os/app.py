@@ -148,12 +148,31 @@ class AgentInvokeRequest(BaseModel):
     idempotency_key: str | None = Field(default=None, min_length=1, max_length=128)
 
 
+def _agent_quota_setting(value: int | None, env_name: str, default: int) -> int:
+    if value is not None:
+        if isinstance(value, bool) or not isinstance(value, int) or value < 1:
+            raise ValueError(f"{env_name} must be a positive integer")
+        return value
+    raw_value = os.environ.get(env_name)
+    if raw_value is None:
+        return default
+    try:
+        parsed = int(raw_value)
+    except ValueError as exc:
+        raise ValueError(f"{env_name} must be a positive integer") from exc
+    if parsed < 1:
+        raise ValueError(f"{env_name} must be a positive integer")
+    return parsed
+
+
 def create_app(
     database_path: str | None = None,
     api_token: str | None = None,
     *,
     allow_unauthenticated_local: bool = False,
     model_provider: ModelProvider | None = None,
+    agent_max_active_runs_per_workspace: int | None = None,
+    agent_max_runs_per_workspace_per_utc_day: int | None = None,
 ) -> FastAPI:
     path = database_path or os.environ.get(
         "HUMANITY_OS_DB", str(Path.home() / ".humanity-os" / "knowledge.sqlite3")
@@ -162,10 +181,27 @@ def create_app(
     if token is not None and len(token) < 32:
         raise ValueError("HUMANITY_OS_API_TOKEN must contain at least 32 characters")
 
+    agent_max_active = _agent_quota_setting(
+        agent_max_active_runs_per_workspace,
+        "HUMANITY_OS_AGENT_MAX_ACTIVE_RUNS_PER_WORKSPACE",
+        4,
+    )
+    agent_daily_max = _agent_quota_setting(
+        agent_max_runs_per_workspace_per_utc_day,
+        "HUMANITY_OS_AGENT_MAX_RUNS_PER_WORKSPACE_PER_UTC_DAY",
+        100,
+    )
     store = KnowledgeStore(path)
     documents = DocumentStore(path)
     memory = MemoryStore(path)
-    agents = AgentRuntime(path, store, documents, memory)
+    agents = AgentRuntime(
+        path,
+        store,
+        documents,
+        memory,
+        max_active_runs_per_workspace=agent_max_active,
+        max_runs_per_workspace_per_utc_day=agent_daily_max,
+    )
     auth = AuthStore(path)
     evidence_assessments = EvidenceAssessmentStore(store.database_path)
     claim_graph = ClaimGraphStore(store.database_path)
