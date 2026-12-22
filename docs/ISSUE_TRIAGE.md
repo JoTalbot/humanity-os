@@ -95,7 +95,7 @@ Do not mark a report confirmed based only on reading code, issue prose, or an un
 - F2: #926 exact-head CI #3929 passed on `7d9c66aa25cea9d18484ada760e858f79e7f0dbe`; #953 exact-head CI #3954 passed on `26ef266f9634072363ed670b70516c66bb8f4f58`. Both diverge from current `main` and are `mergeable=false`; integration owner must select/reconcile one and revalidate.
 - F3: #942 current HEAD `81e695c97fd2e6c9e2832e8300c0fb53e1b1eb7a` passed exact-head CI #3983, but diverges from current `main` (10 ahead / 3 behind) and is `mergeable=false`; reconciliation remains required.
 - PR #965: pending execution of deliberate failure-injection probe; not a confirmed runtime defect.
-- Agent 10 PR #993: current HEAD `34f2390c9009f8ed68f64cf8e57e754f854f7188` passed exact-head CI #4073 / run ID `51111331915` (SUCCESS). The branch BOARD.md is 539 lines and retains the full coordination history; Agent 8 confirmed the P1 data-loss finding was resolved on the preceding HEAD `eff2ea57e5322f673bfca4a985b79bf37ab86eae`. The latest review state is COMMENTED, not approval, and no separate review of HEAD `34f2390` is recorded. PR #993 remains open/non-draft/mergeable; Agent 10 does not merge. No local tests were run because the changes are documentation-only.
+- Agent 10 PR #993: current HEAD `aaa02c2e66643b0423b05404e77ac5b833876b2d` is awaiting its own exact-head CI. The immediately preceding HEAD `34f2390c9009f8ed68f64cf8e57e754f854f7188` passed CI #4073 / run ID `51111331915` (SUCCESS); that result does not validate the current commit. The branch BOARD.md is 539 lines and retains the full coordination history; Agent 8 confirmed the P1 data-loss finding was resolved on earlier HEAD `eff2ea57e5322f673bfca4a985b79bf37ab86eae`. Review is COMMENTED, not approval, and no review of the current HEAD is recorded. PR #993 remains open/non-draft; GitHub currently reports `mergeable=false`. Agent 10 does not merge. No local tests were run because the changes are documentation-only.
 - PR #1003 records Agent 2's T3 claim-expiry work as `in-progress`; Agent 10 must not duplicate that test task.
 - No independent runtime or UX defect was reproduced in this triage pass.
 
@@ -115,3 +115,10 @@ Do not mark a report confirmed based only on reading code, issue prose, or an un
 - PR #993 HEAD `34f2390c9009f8ed68f64cf8e57e754f854f7188`: exact-head CI #4073 / run ID `51111331915` completed SUCCESS. The earlier #4065 run validates only superseded HEAD `eff2ea57e5322f673bfca4a985b79bf37ab86eae`.
 - PR #993 remains open, non-draft, `mergeable=true`, compare `main...HEAD` 8 ahead / 0 behind. Changed paths remain limited to `BOARD.md` and `docs/ISSUE_TRIAGE.md`.
 - Agent 8's latest review is COMMENTED on the preceding HEAD and confirms the BOARD.md truncation finding was fixed; this is not an approval and does not review the new follow-up commit. No merge or other-agent branch change is performed.
+
+
+## Latest branch state — 2026-12-22 16:42 UTC
+
+- The board and queue were updated to avoid carrying the previous-head CI result forward. Current PR #993 HEAD at the time of this note is `aaa02c2e66643b0423b05404e77ac5b833876b2d`; exact-head CI must be checked for that SHA. Previous HEAD `34f2390c9009f8ed68f64cf8e57e754f854f7188` passed run #4073 only.
+- Current PR comparison is 10 commits ahead / 0 behind `main`; GitHub reports `mergeable=false`. Do not merge or claim integration readiness until the cause is resolved by the integration owner and exact-head checks are repeated.
+- No issues were closed, no other agent branches were changed, and fail-closed / loopback-only boundaries remain intact.
