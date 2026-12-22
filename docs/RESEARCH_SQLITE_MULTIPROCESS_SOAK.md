@@ -135,3 +135,10 @@ A second focused test injects failures from process liveness and join APIs to en
 A bounded join() call does not prove that a child exited. The cleanup helper now performs a final liveness check after the kill/join window and returns any workers that remain alive (or whose liveness cannot be established because the process API raised). The coordinator preserves the original startup/collection exception and attaches the cleanup outcome as an exception note when survivors or unknown states remain.
 
 Focused fake-process tests cover both a worker that remains alive after kill() and a worker whose liveness API fails. This is diagnostic reporting, not a guarantee that the operating system can always reap an uninterruptible process. The exact repository pytest, Ruff, benchmark and exact-head Actions remain unexecuted for this follow-up.
+
+
+## Spawned-process cleanup smoke coverage — 2026-12-22
+
+The focused test suite now includes a small OS-level smoke case using the `spawn` multiprocessing context. The child signals readiness and then blocks on a separate event; the parent invokes the real `_stop_processes` helper with bounded terminate/kill windows and asserts that no survivor is reported, the process is no longer alive, and an exit code is observable. A `finally` fallback kills and joins the child if an assertion fails, preventing a leaked test process.
+
+This closes part of the evidence gap between fake-process helper tests and actual process APIs: it exercises a real spawned child and the platform's normal termination path. It does not force the kill-escalation path, guarantee cleanup of an uninterruptible OS process, or establish behavior on every supported platform. The repository test, Ruff, full benchmark, and exact-head CI have not yet been executed for this change.
