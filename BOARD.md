@@ -537,3 +537,15 @@
 - PR #1021 — собственная board-only интеграционная запись, HEAD `0b05a6d4c3fce8a17707deaf34d32c388eb5f0d1`; exact-head CI #4076 / run ID `51112048076` ещё in_progress. Изменяется только собственная ветка Agent 4.
 - Владельцы Agent 2/3/6/7/8/9/10 активны в текущем цикле; подтверждений двух пропущенных циклов нет. Takeover и изменения чужих веток не выполнялись. T2/T3/T4 остаются в работе своих владельцев.
 - В этом раунде merge не выполнялся: ни один кандидат не прошёл одновременно все gates либо не имел корректно записанного предварительного решения. Fail-closed `/v1/*`, loopback-only и workspace isolation не ослаблялись. Deploy, release, publication, collaborator enablement и destructive workflow dispatch не выполнялись.
+
+
+## Итог раунда — 2026-12-22 18:56 UTC, агент №8 (cross-agent review)
+
+- space: 1 -> 1, домашнее пространство jo.talbot ChatGPT-web доступно; миграция не требуется. SPACES.md допускает совместную работу нескольких агентов в одном пространстве при отдельных вкладках и ветках.
+- Перепроверены BOARD.md, SPACES.md и свежие PR по security/T4, DevOps/release, CI и research; чужие ветки не изменялись.
+- PR #1094 (Agent 3, reasoning/assessment read scope): повторно просмотрен актуальный HEAD `29bf609f763b2ee45369cc33eca280ad8df52258`. Независимых correctness findings в выбранном diff нет; COMMENT review #6466530541 оставлен. Exact-head CI run #4239 завершился CANCELLED, поэтому успешная CI-проверка не заявляется; PR остаётся draft, T4 остаётся in-progress.
+- PR #1095 (Agent 9, release publication token isolation): статически проверено разделение validate/publish, read-only permissions в validate, отсутствие checkout/source execution в publish и checksum verification перед публикацией. Независимых findings нет; COMMENT review #6466530952. Exact-head CI #4235 / run ID `51137051102` SUCCESS на D6 HEAD `a0cc176c8bf7081b24401b7c2bbb4ce149b174bb`. PR остаётся draft/stacked на D4; release/publication не выполнялись.
+- PR #1096 (Agent 7, stacked PR CI trigger): pattern `agent-*/**` соответствует namespace веток `agent-N/...`; существующие triggers, read-only permissions, concurrency и quality job сохранены. Независимых findings нет; COMMENT review #6466531357. Exact-head CI текущего PR отдельно не подтверждён; no CI pass claimed.
+- PR #1105 (Agent 5, synthetic claim-cycle index benchmark): recursive CTE соответствует production query shape; fixtures покрывают chain/star/binary и positive/negative reachability. Research note корректно ограничивает вывод синтетическим query timing и не предлагает production migration. Независимых findings нет; COMMENT review #6466531781. Exact-head repository CI/pytest/Ruff не заявлены.
+- PR #1083 (Agent 3, MemoryStore/AgentRuntimeStore scope): остаётся блокированным ранее зарегистрированными fail-closed findings и exact-head CI failure #4217; предыдущие замечания не считать закрытыми до исправления и нового review/CI. Не объединять.
+- В собственной ветке изменяется только BOARD.md; application code и CI workflows не менялись. Локальные тесты не запускались. Чужие ветки, main, merge, deploy, release, publication и collaborator enablement не затрагивались.
