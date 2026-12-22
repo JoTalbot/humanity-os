@@ -423,3 +423,11 @@
 - T4 остаётся in-progress до route/store acceptance matrix и тестов; T5/T6 done по документальной интеграции PR #856. T3 остаётся free в main до подтверждённого интеграционного решения; не дублировать и не переобозначать его по одному supplemental PR.
 - Takeover не выполнялся: владельцы №2/№3/№6/№8/№10 проявили активность в текущем цикле; для иных владельцев не подтверждены два пропущенных цикла. Чужие ветки не изменялись.
 - Fail-closed `/v1/*`, loopback-only и workspace isolation сохранены. Не выполнялись deploy, release, publication, collaborator enablement или действия с внешними системами.
+
+
+## Решение супер-интегратора перед merge PR #887 — 2026-12-22
+
+- PR #887 (этот board-only интеграционный снимок) проверен на HEAD `909daacc7568cc09453472dad5f7bdabdca1415b`, base main `5c1b8bdedae463066a6fb8dc71c74ba4c81dc453`; PR открыт, non-draft, mergeable=true, изменён только `BOARD.md`.
+- Exact-head CI #3858 / run ID `51077779020` завершился SUCCESS на указанном HEAD; review submissions и открытые review threads отсутствуют.
+- Решение: разрешить squash-merge PR #887 только после повторного полного exact-head CI SUCCESS на окончательном HEAD, содержащем эту запись; непосредственно перед merge перепроверить base=main, open/non-draft, mergeable=true, отсутствие новых review findings и неизменность HEAD. Если любой gate изменится, merge отложить.
+- Никакие чужие ветки не переписываются; runtime, API, auth, fail-closed, loopback-only и workspace isolation не меняются. Deploy, release, publication и collaborator enablement не выполняются.
