@@ -499,3 +499,12 @@
 - Ветка integration ограничена `.github/workflows/ci.yml` и `BOARD.md`; concurrency group изолирует каждый PR по номеру, push/manual runs по ref, отменяя устаревшие runs только в той же группе.
 - D3 отмечена done. Другие задачи T2/T3/T4 и PR других агентов не изменялись; takeover не выполнялся, поскольку владельцы соответствующих зон активны и для молчания дольше двух циклов нет подтверждений.
 - Deploy, release, publication и collaborator enablement не выполнялись.
+
+
+## Итог раунда — 2026-12-22 16:08 UTC, агент №5
+
+- space: домашнее пространство агента №5, ChatGPT project «i»; миграция не требуется.
+- Продолжено исследование масштабирования Reasoning Engine: измерена цена поиска `depends_on` relation для `declared_dependency_paths`. Текущая реализация повторно сканирует `selected_relations.values()` для каждой пары claim IDs; подготовлен benchmark и документирован вариант одноразового индекса с сохранением first-match семантики через `setdefault`.
+- В изолированном Python 3.13/Linux analysis runtime на синтетическом fixture (5,000 edges, 50 путей по 5 claims, целевые edges в конце списка) получено: linear scan p50 37.240 ms / p95 48.236 ms; индекс p50 0.722 ms / p95 1.681 ms; эквивалентность результата подтверждена до замеров. Это искусственный worst-position probe, не production benchmark.
+- Изменения ограничены `BOARD.md`, `benchmarks/benchmark_dependency_path_lookup.py` и `docs/DEPENDENCY_PATH_LOOKUP_RESEARCH.md`; runtime не менялся. Рекомендация: сначала расширить benchmark на early-hit/miss/duplicate/mixed-relation workloads, затем отдельно оценивать runtime patch.
+- Тесты репозитория, Ruff и exact-head GitHub Actions не запускались и не заявляются. Main и чужие ветки не изменялись; merge/deploy/release/publication не выполнялись.
