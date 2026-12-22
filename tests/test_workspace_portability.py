@@ -788,9 +788,10 @@ def test_knowledge_read_methods_reject_explicit_null_workspace_before_database_a
 def test_knowledge_read_methods_default_to_owner_workspace_not_all_workspaces(tmp_path):
     import sqlite3
 
-    from humanity_os.schema import OWNER_PRINCIPAL_ID, run_schema_migrations
+    from humanity_os.schema import OWNER_PRINCIPAL_ID
 
-    store = KnowledgeStore(tmp_path / "default-read-scope.sqlite3")
+    app = create_app(str(tmp_path / "default-read-scope.sqlite3"))
+    store = app.state.knowledge_store
     owner_record = KnowledgeRecord(
         kind="observation", title="Owner record", content="Visible in the default scope"
     )
@@ -799,7 +800,6 @@ def test_knowledge_read_methods_default_to_owner_workspace_not_all_workspaces(tm
     )
     now = other_record.created_at.isoformat()
     with sqlite3.connect(store.database_path) as connection:
-        run_schema_migrations(connection)
         connection.execute(
             """INSERT INTO workspaces(
                    id, slug, name, kind, privacy_mode, created_by_principal_id, created_at
