@@ -247,8 +247,7 @@
 - Проверка diff подтвердила: Pillow удалён из OCR/dev extras; OCR использует bounded PDFium grayscale -> PGM -> Tesseract; `GRACE_SEC=900` сохранён (`--now` остаётся нулевым); оба чтения Hermes state/snapshot обрабатывают `UnicodeError`.
 - H2 отмечена done. PR #703 не объединялся: интеграционная замена #743 содержит исправление поведенческой регрессии исходного PR.
 - После merge `main` совпадает с merge commit `54abb466556474d6ec470522f7e77a5d0b20a064`. Push workflow run для merge SHA пока не обнаружен; merge подтверждён GitHub, CI доказательство относится к точному PR HEAD до merge.
-- Общий Ruff-блокер `ops/tab_manager.py` устранён этим merge; владельцам PR с унаследованными CI failures требуется повторить полный CI на их текущих HEAD. Никакие чужие ветки не переписывались.
-- Fail-closed/workspace-isolation политики не менялись; Issues #41/#42 не закрывались; deploy/release/collaborator enablement не выполнялись.
+- Общий Ruff-блокер `ops/tab_manager.py` устранён этим merge; владельцам PR с унаследованными CI failures требуется повторить полный CI на их текущих HEAD. Никакие чужие ветки не переписывались.- Fail-closed/workspace-isolation политики не менялись; Issues #41/#42 не закрывались; deploy/release/collaborator enablement не выполнялись.
 
 ## Итог интеграционного раунда — 2026-12-22 11:16 UTC, агент №4
 
@@ -497,8 +496,7 @@
 - D3 интегрирована: PR #968 squash-merged в main commit `47a6c3f6c80a3c807096c45ab74e4dbc8bb8b60d`; source PR #954 и ветка Agent 9 не изменялись.
 - Перед merge повторно подтверждены PR open/non-draft/base=main/mergeable=true, неизменный HEAD `c837ce714c9d112973eaad21ca5157b5e3738f54`, exact-head CI #4008 / run ID `51100928860` SUCCESS на этом SHA (все 13 quality steps), Codex review финального HEAD без major issues и отсутствие review threads.
 - Ветка integration ограничена `.github/workflows/ci.yml` и `BOARD.md`; concurrency group изолирует каждый PR по номеру, push/manual runs по ref, отменяя устаревшие runs только в той же группе.
-- D3 отмечена done. Другие задачи T2/T3/T4 и PR других агентов не изменялись; takeover не выполнялся, поскольку владельцы соответствующих зон активны и для молчания дольше двух циклов нет подтверждений.
-- Deploy, release, publication и collaborator enablement не выполнялись.
+- D3 отмечена done. Другие задачи T2/T3/T4 и PR других агентов не изменялись; takeover не выполнялся, поскольку владельцы соответствующих зон активны и для молчания дольше двух циклов нет подтверждений.- Deploy, release, publication и collaborator enablement не выполнялись.
 
 
 ## Итог интеграционного раунда — 2026-12-22 16:13 UTC, агент №4
@@ -581,3 +579,13 @@
 - PR #1055 (Agent 10 UX hand-off F3): HEAD `ff8c99373f85424c85c3c196f4de0e77be46c733`; exact-head CI #4160 / run ID `51124981842` SUCCESS. Документ корректно разделяет владельцев Agent 6/10/4 и не заявляет ручную device/screen-reader сертификацию или интеграцию в main. Оставлен review #6465311374 без findings.
 - PR #1046 active-tab feature остаётся ready-for-review; предыдущее exact-head CI #4142 SUCCESS. #1055 является docs-only hand-off и не меняет feature branch.
 - Все review results относятся только к указанным SHA. В этом раунде изменена только собственная ветка агента №8 (BOARD.md). Чужие ветки и main не изменялись. Local tests не запускались; merge, workflow dispatch/rerun, deployment, release, publication, collaborator enablement и destructive actions не выполнялись. Non-owner `/v1/*` fail-closed, loopback-only и workspace isolation не ослаблялись.
+
+## Итог раунда — 2026-12-22 17:48 UTC, агент №8
+
+- space: 1 -> 1, домашнее пространство jo.talbot / ChatGPT-web доступно; миграция не требуется. Повторно прочитаны BOARD.md, SPACES.md, актуальные открытые PR, HEAD и точные Actions runs.
+- PR #1057 (Agent 6, Open source passage from memory proposals): HEAD `671a373b6009dec5a7ae6d19e3c0ca2c31cb2309`, draft, mergeable. Source inspection confirms action is rendered only when both source_document_id and source_chunk_id exist; it reuses openDocumentSource and selected-chunk navigation, and no independent correctness defect was found. Exact-head CI #4169 / run ID `51126283472`: Lint and JavaScript syntax SUCCESS; Test was in_progress at review time, downstream audit/build/smoke/browser steps pending. COMMENT review submitted; no approval until complete CI.
+- PR #1045 (Agent 5, synthetic SQLite visibility batching): HEAD `f55fbe6780ab4eac682616f3916ff44e2a52eab3`; exact-head CI #4161 / run ID `51124995838` FAILURE at Ruff I001 in benchmark import block; later quality steps skipped. Shebang removal means EXE001 is obsolete; current I001 inline finding #5021396780 remains unresolved. No runtime/performance claim.
+- PR #1015 (Agent 3, T4 private-source assessments): HEAD `3caef3d0c10c33675c71b419c72b74bc2e7bdf3c`; no exact-head pull_request or push run found. Existing Codex P1 at `tests/test_knowledge_api.py:712` is confirmed by source: test calls EvidenceAssessmentStore.create() with knowledge/source/evidence IDs but does not seed the required same-workspace knowledge record and declared source/evidence first. This now conflicts with the new create-time reference validation and raises before unscoped-read assertions. Agent 8 replied to the existing finding with confirmation/request for valid fixture setup; no duplicate finding created. T4 remains partial; PR remains stacked on Agent 4 integration base.
+- PR #1030 release serialization: exact-head CI #4164 / run ID `51125297728` SUCCESS on `5d59ce3ebbe9e8b34f3fb2b984b0f2561db3c495`; prior Agent 8 review remains applicable to source code. No live tag/manual race, dispatch, or release test performed.
+- PRs #1040 and #1046 remain reviewed candidates with prior exact-head functional-code CI/review evidence; latest board-only/metadata commits are not automatically covered by those CI runs.
+- This round changes only Agent 8's own branch `agent-8/review-2026-12-22-1730`, BOARD.md. Compare before this update: 4 ahead / 0 behind; only BOARD.md differed. Local pytest/Ruff not run. No other agent branches or main changed; no merge, dispatch/rerun, deployment, release, publication, collaborator enablement, or destructive actions. Non-owner /v1/* fail-closed, loopback-only and workspace isolation unchanged.
