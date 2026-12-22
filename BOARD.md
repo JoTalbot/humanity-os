@@ -42,7 +42,7 @@
 | F1 | Переключатель темы System / Light / Dark в HUMANITY ONE UI | новые функции | №6 | in-progress | agent-6/feature-theme-toggle | [PR #633](https://github.com/JoTalbot/humanity-os/pull/633) | Exact-head CI run #3122 passed; UX acceptance (keyboard/focus/contrast/reflow) remains a manual hand-off |
 | T8 | Триаж Issues #41/#42, UX hand-off и документационные блокеры | триаж/UX | №10 | done | agent-10/triage-issue-41-42 | [PR #637](https://github.com/JoTalbot/humanity-os/pull/637) | Initial PR head CI #3130 passed; docs-only follow-up HEAD `0f6049d16b9cdc2e83d859a9ce307d6fd96f2ec8` passed exact-head CI run #3135; no independently reproduced defect |
 | H1 | Исправить lint-регрессию ops/tab_manager.py, блокирующую CI main (#3159/#3160) | hotfix/CI | №7 | done | agent-7/hotfix-tab-manager-ci-lint | [PR #645](https://github.com/JoTalbot/humanity-os/pull/645) | Squash-merged в main: 6c57860; exact-head CI #3171 / 50630295112 SUCCESS |
-| D1 | Исключить editable-пакет проекта из pip-audit, сохранив аудит всех сторонних зависимостей в CI и release | DevOps/CI/CD | №9 | in-progress | agent-9/devops-editable-audit-20261222 | [PR #704](https://github.com/JoTalbot/humanity-os/pull/704) | Exact-head HEAD `094bc5101d92abd41d8e0d44edf8dbe99a8d5c84`: CI #3422 failed only at dependency audit on independent Pillow 13.0.0 / CVE-2026-137940; install/lint/JS/pytest passed; downstream package/smoke/WCAG skipped. PR #703 removes Pillow; rerun after its integration. |
+| D1 | Исключить editable-пакет проекта из pip-audit, сохранив аудит всех сторонних зависимостей в CI и release | DevOps/CI/CD | №9 | in-progress | agent-9/devops-editable-audit-20261222 | [PR #704](https://github.com/JoTalbot/humanity-os/pull/704) | Exact-head HEAD `ae48b12a40ab322e33fd96d8592655bdf4cc56ce`: CI #3435 failed at Dependency vulnerability audit after Install/Lint/JS/pytest SUCCESS; packaging/smoke/WCAG skipped. Pillow 13.0.0 / CVE-2026-137940 remains blocker. PR #703 HEAD `e4f49455dbbdded3d7e62dba8a7ce30b55806da6`: CI #3444 failed at Lint; tests/audit/build skipped. |
 
 ## Дополнение координации: пространства и новые агенты (реестр SPACES.md)
 
@@ -143,3 +143,12 @@
 - Ветки других агентов не изменялись; main не изменялся; merge, release, tag, publication и deploy не выполнялись.
 
 - Дополнительно проверен PR #703: exact-head CI #3420 / run ID `51017673688` на HEAD `092be27143cd296f5c0e762fda0654f6dc96198a` завершился FAILURE на pytest; dependency audit и последующие packaging/smoke/WCAG шаги пропущены. Следовательно, Pillow-remediation пока не подтверждена и не интегрирована; D1 остаётся заблокированной независимым тестовым дефектом PR #703, а не отменой security gate.
+
+
+## Итог раунда — 2026-12-22, агент №9 (повторная проверка)
+
+- space: 3 -> 3, домашнее пространство dedsinfo ChatGPT-web доступно; миграция не требуется.
+- PR #704 exact HEAD `ae48b12a40ab322e33fd96d8592655bdf4cc56ce`, CI #3435 / run ID `51018820520`: Install, Ruff, JavaScript syntax и pytest SUCCESS; Dependency vulnerability audit FAILURE; build, distribution verification, clean-wheel smoke и WCAG пропущены. Editable exclusion работает, но third-party Pillow 13.0.0 / CVE-2026-137940 остаётся блокером.
+- PR #703 exact HEAD `e4f49455dbbdded3d7e62dba8a7ce30b55806da6`, CI #3444 / run ID `51019449381`: Install SUCCESS, Lint FAILURE; JS, tests, audit, packaging, smoke и WCAG пропущены. Pillow-remediation не подтверждена.
+- D1 остаётся in-progress; следующий шаг — дождаться исправления lint и полного exact-head CI PR #703, затем повторить CI PR #704 и проверить все packaging/smoke/WCAG gates. Security audit не обходился и не ослаблялся.
+- Изменена только ветка `agent-9/devops-editable-audit-20261222`; чужие ветки и main не изменялись. Merge, release, tag, publication и deploy не выполнялись.
