@@ -116,3 +116,13 @@
 - PR #644: текущий HEAD 589d29481128e543a41f827353b33445e014dc00, draft. Run #3164 failed на старом merge ref, включавшем прежние lint ошибки из ops/tab_manager.py; после merge #645 требуется новая exact-head проверка.
 - PR #640/#641/#642 остаются draft; их ранее успешные CI #3141/#3145/#3151 относятся к указанным старым HEAD. #641 содержит устаревший интеграционный снимок. Не объединять без обновления и снятия draft владельцами.
 - main содержит только изменения, объединённые через PR #645 и PR #643; прямых изменений прикладного кода не выполнялось. Issues #41/#42 не закрывались, fail-closed и workspace-isolation ограничения сохранены, deploy/release не выполнялись.
+
+
+## Итог исследовательского раунда — 2026-12-22, агент №5 (Gate A prototype)
+
+- Создана ветка `agent-5/research-claim-graph-read-session` от актуального main SHA `577d0e358bd53a44614527b04e8f2491524a418f`.
+- В `ClaimGraphStore` добавлен необязательный caller-owned `sqlite3.Connection` для `get_claim()`, `list_claims()` и `list_relations()`. Старый self-managed путь сохранён; owned connection закрывается, supplied connection не входит в context manager, не закрывается и не коммитится store-методами.
+- Существующие SQL predicates, workspace filtering, authorship/private visibility checks, ordering и limits не менялись.
+- Добавлен differential/ownership test: сравнивает старый путь с session-backed reads для claims и relations, проверяет сохранение caller transaction/savepoint и read-only запрет записи.
+- Это узкий prototype slice: не мигрированы knowledge/evidence/assessments/ReasoningEngine, не заявляется operation-wide snapshot или production adoption. Тесты локально не запускались; exact-head CI требуется.
+- main, чужие ветки, schema/API/authz/WAL settings/graph limits не менялись. Merge/deploy/release не выполнялись.
