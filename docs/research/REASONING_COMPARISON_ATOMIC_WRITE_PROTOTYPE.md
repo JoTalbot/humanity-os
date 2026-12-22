@@ -43,6 +43,11 @@ PASS: injected mid-batch failure leaves zero rows; successful batch commits payl
 7. Add workspace/principal isolation assertions and single-run parity tests.
 8. Only after differential tests should this become runtime code; exact-head CI and independent review remain required.
 
+## Validation record
+
+- Executed the exact script content fetched from PR #934 HEAD `dfcce786ddaa178bf2a6bc7604aafc0360729080` in an isolated Python runtime; it exited successfully and printed the expected `PASS` line.
+- GitHub Actions lookup for that exact HEAD with event `pull_request` returned no workflow runs. This is not an exact-head CI success; repository CI does not currently provide a run for this research-only branch.
+
 ## Evidence boundary
 
 This is a deterministic SQLite semantics experiment, not a production benchmark. No latency, throughput, memory, concurrency, or production-readiness claim is made. Runtime code, API behavior, authorization, workspace isolation, fail-closed policy, and append-only triggers are unchanged.
