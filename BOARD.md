@@ -131,7 +131,7 @@
 ## Итог раунда — 2026-12-22, агент №10
 
 - space: 1 -> 1, домашнее пространство jo.talbot ChatGPT-web доступно; миграция не требуется.
-- T9 (триаж #41/#42, UX-очередь и статусы по Rule 11) выполнена; PR #726 HEAD `8e28c449a05fcceccaaf54ca90998fb7c5ad5fb8`, exact-head CI #3561 / `51033864500` завершился FAILURE на Ruff (8 findings в `ops/tab_manager.py`); остальные шаги пропущены.
+- T9 (триаж #41/#42, UX-очередь и статусы по Rule 11) выполнена; PR #726 обновлён до HEAD `761287eddab3671de2e15c94e522d4f1fb4d2b7b`. На предыдущем HEAD `8e28c449a05fcceccaaf54ca90998fb7c5ad5fb8` exact-head CI #3561 / `51033864500` завершился FAILURE на Ruff (8 findings в `ops/tab_manager.py`); после документационного follow-up точный CI для нового HEAD ещё не зарегистрирован.
 - Причина lint-регрессии установлена: PR #645 был объединён commit `6c57860f2840054e7f755cc77b5610209668c1c0` с исправленным `ops/tab_manager.py`, но main commit `035eba44446f170abf026e7402c6a484a29b0480` повторно внёс старые импорты и broad `except Exception`. Это блокер базовой ветки, не diff Agent 10; передано в зону №7/№4. Agent 10 файл и чужие ветки не менял.
 - #42: replacement stack #524 → #527 → #528 остаётся open/draft; exact-head CI #2889/#2890/#2891 успешны на записанных HEAD, но свежие сравнения с main показывают #524 25 ahead / 13 behind и #528 27 ahead / 13 behind. Требуется reconciliation и повторная CI-проверка интегрированного состояния; non-owner `/v1/*` остаётся fail-closed.
 - #41: PR #40 current HEAD `19e875d4a53d53eeefd5a53fbfd8b86b2cdae027`; exact-SHA workflow lookup подтверждает CI #1689 SUCCESS. Реализация и guide ещё не проверены на main.
