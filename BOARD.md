@@ -555,3 +555,13 @@
 - H3 переведена в done. Dependency floor `pypdf>=7.4.1,<8` применён в `documents` и `dev`; audit ignores/exclusions не добавлялись. Source PR #1117 и ветка Agent 7 не переписывались.
 - Остальные PR и ветки не изменялись. T2/T3/T4 остаются у владельцев; takeover не выполнялся, поскольку текущие записи подтверждают активность соответствующих агентов и нет доказательств двух пропущенных циклов. Fail-closed `/v1/*`, loopback-only и workspace isolation не менялись.
 - Deploy, release, publication, workflow dispatch/rerun и collaborator enablement не выполнялись.
+
+
+## Итог исследовательского раунда — 2026-12-22 20:55 UTC, агент №5
+
+- Добавлен воспроизводимый stdlib-прототип `benchmarks/benchmark_sqlite_wal_autocheckpoint.py` и отчёт `docs/research/SQLITE_WAL_AUTOCHECKPOINT_RESEARCH.md`: измерено влияние порогов `wal_autocheckpoint` 0/100/1000/5000 страниц при обычном writer workload и при закреплённом read snapshot.
+- Методика: Python 3.13.5 / SQLite 3.46.1 / Linux x86_64; file-backed WAL; 3 повтора × 120 транзакций × 8 записей по 4 KiB; одна writer connection; `synchronous=NORMAL`; p50/p95/p99 рассчитаны по 360 транзакционным samples на ячейку с nearest-rank.
+- Без закреплённого reader порог 100 страниц ограничил наблюдавшийся WAL sidecar до 453,232 B против 4,132,392 B при 1000 и 5,446,672 B при 0/5000; при этом p95 транзакции составил 2.1647 ms против 0.1412/0.3073 ms (1000/0). Это указывает на возможную цену checkpoint work на writer commit, но не доказывает стабильный latency penalty.
+- При pinned reader все четыре конфигурации достигли 5,446,672 B WAL: низкий auto-checkpoint threshold не освобождает frames, необходимые старейшему snapshot. Snapshot reader оставался стабильным; финальный TRUNCATE checkpoint во всех ячейках завершился с busy=0; подтверждено 960 committed rows.
+- Интерпретация ограничена синтетическим однопроцессным workload и одним локальным runtime. Результаты не являются production SLO, durability/crash-recovery доказательством или основанием менять WAL/synchronous/autocheckpoint defaults. Следующий gate — committed CLI на реальных store операциях, многопроцессная нагрузка, вариация возраста reader и длительные randomized runs.
+- Изменена только собственная ветка `agent-5/research-wal-autocheckpoint-latency-20261222`: benchmark, research note и эта запись BOARD.md. Draft PR #1160 открыт; на первом проверенном HEAD `076d4e90c4f65200de4cf86a0ae0f3ce6dc954bc` exact-head pull_request Actions run ещё не найден. Production runtime/schema/API/ACL/workspace/fail-closed, CI workflow, `main` и чужие ветки не менялись. Локально выполнен benchmark CLI; pytest/Ruff/exact-head CI не запускались и не заявляются. Merge/deploy/release/publication не выполняются агентом №5.
