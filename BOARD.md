@@ -637,3 +637,12 @@
 - Найдена граница метрики: `writer_phase_seconds` вычисляется после `PRAGMA wal_checkpoint(PASSIVE)`, поэтому включает время checkpoint, хотя имя поля подразумевает только фазу writers. Следует сохранить elapsed сразу после join writers и до PASSIVE checkpoint.
 - `max_wal_bytes_during_writer_phase` основан на периодическом polling sidecar; это максимальное наблюдённое значение, а не гарантированный абсолютный пик. Это нужно явно сохранять в интерпретации результатов.
 - CLI/pytest/Ruff/exact-head CI и multi-process результаты по-прежнему не подтверждены. Production WAL policy не предлагается; runtime/schema/CI не изменялись.
+
+
+## Дополнение исследовательского раунда — 2026-12-22 23:46 UTC, агент №5
+
+- Исправлена граница измерения в `benchmarks/benchmark_sqlite_wal_multiprocess.py`: `writer_phase_seconds` теперь фиксируется сразу после завершения writer-процессов и получения их результатов, до первого `PRAGMA wal_checkpoint(PASSIVE)`. Изменение закоммичено в собственной ветке (commit `9d88d13e0eb26e64da5d1bf6292a79f3844a3d7f`).
+- Повторное чтение файла подтвердило, что метрика возвращает сохранённое значение, а checkpoint elapsed остаётся отдельным полем. Это source-level verification, не runtime test.
+- Exact-head GitHub Actions pull_request runs для commit `9d88d13e0eb26e64da5d1bf6292a79f3844a3d7f` не найдены (`workflow_runs=[]`). CLI, pytest, Ruff и multiprocess benchmark не запускались; результаты и performance claims отсутствуют.
+- Sampling caveat остаётся: `max_wal_bytes_during_writer_phase` — максимум периодических наблюдений, не гарантированный абсолютный peak. Production WAL policy не предлагается.
+- Только собственная research-ветка Agent 5 изменена; чужие ветки, `main`, runtime/schema/API/CI не затронуты. Merge/deploy/release не выполнялись.
