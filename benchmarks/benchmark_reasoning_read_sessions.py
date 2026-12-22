@@ -7,12 +7,12 @@ throughput benchmark.
 from __future__ import annotations
 
 import argparse
-from contextlib import closing
 import json
 import sqlite3
 import statistics
 import tempfile
 import time
+from contextlib import closing
 from pathlib import Path
 
 TABLES = (
@@ -91,9 +91,10 @@ def interleaving_demo(path: Path) -> dict[str, object]:
     split_values: dict[str, int] = {}
     for index, table in enumerate(TABLES):
         with closing(connect(path)) as reader, reader:
-            split_values[table] = int(
-                reader.execute("SELECT value FROM generations WHERE name = ?", (table,)).fetchone()[0]
-            )
+            row = reader.execute(
+                "SELECT value FROM generations WHERE name = ?", (table,)
+            ).fetchone()
+            split_values[table] = int(row[0])
         if index == 0:
             with closing(connect(path)) as writer, writer:
                 writer.execute("UPDATE generations SET value = 2")
@@ -104,15 +105,17 @@ def interleaving_demo(path: Path) -> dict[str, object]:
         reader.execute("PRAGMA query_only = ON")
         reader.execute("BEGIN")
         # First SELECT pins the snapshot.
-        shared_values[TABLES[0]] = int(
-            reader.execute("SELECT value FROM generations WHERE name = ?", (TABLES[0],)).fetchone()[0]
-        )
+        row = reader.execute(
+            "SELECT value FROM generations WHERE name = ?", (TABLES[0],)
+        ).fetchone()
+        shared_values[TABLES[0]] = int(row[0])
         with closing(connect(path)) as writer, writer:
             writer.execute("UPDATE generations SET value = 3")
         for table in TABLES[1:]:
-            shared_values[table] = int(
-                reader.execute("SELECT value FROM generations WHERE name = ?", (table,)).fetchone()[0]
-            )
+            row = reader.execute(
+                "SELECT value FROM generations WHERE name = ?", (table,)
+            ).fetchone()
+            shared_values[table] = int(row[0])
         reader.rollback()
     finally:
         reader.close()
