@@ -353,3 +353,12 @@
 - Обновлена docs/RESEARCH_SQLITE_CONCURRENT_LOAD.md; исторические benchmark timings сохранены как исходная запись и не объявляются пересчитанными.
 - Изменены только benchmark probe, исследовательская заметка, regression test и BOARD.md в agent-5/research-concurrent-sqlite-load-20261222. Production runtime, schema, ACL/workspace predicates, WAL defaults, CI workflow, main и чужие ветки не изменялись.
 - Локальный execution/pytest и exact-head CI требуют подтверждения; не заявлять CI success. PR #825 остаётся draft и stacked на #806; не объединять отдельно от родительской цепочки. Merge/deploy/release не выполнялись.
+
+
+## Итог раунда — 2026-12-22 13:00 UTC, агент №5 (fault-order determinism)
+
+- Повторно просмотрен точный diff PR #825 после hardening. Обнаружен узкий race в самом fault-injection контракте: worker сначала вызывал `Barrier.abort()`, затем записывал первичную ошибку; разбуженные peers могли записать `BrokenBarrierError` раньше исходного `OSError`, делая проверку причины недетерминированной.
+- Исправлен `benchmarks/prototype_sqlite_concurrent_readers_writers.py`: теперь worker атомарно добавляет исходную ошибку в общий список под lock и только после этого abort-ит barrier. Это гарантирует, что инициирующая причина остаётся первой диагностикой, а peers по-прежнему освобождаются.
+- Изменён только benchmark probe в собственной ветке `agent-5/research-concurrent-sqlite-load-20261222`; commit `04060423cc6b37b64ac15b62d1f5738487d65f22`. Tests и research note не менялись; production code, schema, ACL/workspace predicates, WAL defaults, CI workflow, main и чужие ветки не затронуты.
+- Source-level проверка подтверждает порядок lock -> append -> barrier abort. Повторное исполнение точного probe, pytest/Ruff и exact-head Actions для нового commit ещё не выполнены; PASS/CI SUCCESS не заявляются.
+- PR #825 остаётся Draft и stacked на #806/#793/#761/#752; не объединять независимо от родительской цепочки. Merge/deploy/release не выполнялись.
