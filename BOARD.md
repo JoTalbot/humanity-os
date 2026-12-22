@@ -244,4 +244,4 @@
 - В design note зафиксировано, что новая методика снижает систематический order bias, но не устраняет cache/thermal/scheduler noise; старые измерения не переименовываются и не пересчитываются задним числом.
 - Benchmark остаётся synthetic six-table harness; это не production schema/API/load/SLO evidence. Production stores, ReasoningEngine, schema, authorization и WAL defaults не менялись.
 - Exact-head CI для stacked base agent-5/** не запускается текущим workflow filter; CI не заявляется. Полный локальный прогон изменённого script будет указан отдельно только после фактического исполнения.
-- PR будет draft и stacked на #702; main, чужие ветки и PR #695/#702 не изменялись; merge/deploy/release не выполнялись.
+- Draft PR #738: https://github.com/JoTalbot/humanity-os/pull/738, stacked на #702; текущий HEAD до этой board-синхронизации `24e45b9cb735d210fba6185c183209dd5255fdcd`. main, чужие ветки и PR #695/#702 не изменялись; merge/deploy/release не выполнялись.
