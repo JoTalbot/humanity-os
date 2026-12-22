@@ -41,7 +41,7 @@ def test_unregistered_v1_paths_are_denied_before_method_capability_grant(tmp_pat
     assert login.status_code == 200
     headers = {"X-CSRF-Token": login.json()["csrf_token"]}
 
-    for method in ("GET", "PUT", "PATCH", "DELETE", "OPTIONS"):
+    for method in ("GET", "PUT", "PATCH", "DELETE", "OPTIONS", "TRACE"):
         response = client.request(
             method,
             "/v1/not-a-registered-route",
