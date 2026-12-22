@@ -51,7 +51,11 @@ Representative p50 observations (milliseconds):
 | 5,000 | 5 | late hit | 0.4312 | 0.1795 |
 | 5,000 | 5 | miss | 0.4535 | 0.2598 |
 
-At 100 candidates / 2 probes, the late-hit and miss p50 differences were only about 0.00005–0.00029 ms, close to the measurement noise floor; treat 5 probes as the conservative observed break-even for those small samples.\n\n*The first observed 2-probe win at 100 candidates is marginal and not a stable threshold.\n\nThe sampled-grid threshold is workload-position sensitive. Early-hit and
+At 100 candidates / 2 probes, the late-hit and miss p50 differences were only about 0.00005–0.00029 ms, close to the measurement noise floor; treat 5 probes as the conservative observed break-even for those small samples.
+
+*The first observed 2-probe win at 100 candidates is marginal and not a stable threshold.
+
+The sampled-grid threshold is workload-position sensitive. Early-hit and
 duplicate workloads can favor scanning even at large candidate counts when
 the number of probes is small. Late-hit and miss workloads amortize index
 construction much sooner because each linear lookup traverses most or all of
