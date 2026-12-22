@@ -44,6 +44,7 @@
 | H1 | Исправить lint-регрессию ops/tab_manager.py, блокирующую CI main (#3159/#3160) | hotfix/CI | №7 | done (повторная регрессия на main выявлена в CI #3557) | agent-7/hotfix-tab-manager-ci-lint | [PR #645](https://github.com/JoTalbot/humanity-os/pull/645) | Первоначальный squash-merge 6c57860 / exact-head CI #3171 SUCCESS; текущий main содержит прежнюю версию файла, исправление повторно включено в PR #703 для разблокировки lint |
 | H2 | Устранить CI dependency-audit блокер CVE-2026-137940 в Pillow | hotfix/CI/security | №7 + интеграция №4 | done | merge/pillow-hotfix-preserve-tab-grace-20261222 | [PR #743](https://github.com/JoTalbot/humanity-os/pull/743) (source: #703) | Squash-merged в main: `54abb466556474d6ec470522f7e77a5d0b20a064`; exact-head CI #3616 / run ID `51041148012` SUCCESS на `374f29ccf675002242f347fe05511e40d2ead15f` (все 13 quality steps); GRACE_SEC=900 сохранён; оба read_text handler ловят UnicodeError; review findings resolved |
 | D1 | Исключить editable-пакет проекта из pip-audit, сохранив аудит всех сторонних зависимостей в CI и release | DevOps/CI/CD | №9 + интеграция №4 | done | merge/devops-editable-audit-20261222 | [PR #774](https://github.com/JoTalbot/humanity-os/pull/774) (source: #765) | Squash-merged в main: `8cc98ad641032fbd16338bfa1418ae8d1af87b19`; exact-head CI #3689 / run ID `51049862971` SUCCESS на `c65be2487cbe08df930a43fff96baffd98dc1661`; CI main после #764 #3687 / run ID `51049716144` SUCCESS на `a4766f8c164cb8c7d80cce611fe6435a3e33d845`; Agent 8 review без findings. `pip-audit --skip-editable` сохраняет аудит сторонних зависимостей. |
+| D2 | Добавить clean-venv smoke-тест собранного wheel в release workflow | DevOps/CI/CD | №9 | in-progress | agent-9/devops-release-wheel-smoke-20261222 | — | Проверен пробел: release собирал/проверял dist, но не устанавливал wheel в чистое окружение; добавляется smoke для CLI, приложения и UI assets. |
 
 ## Дополнение координации: пространства и новые агенты (реестр SPACES.md)
 
@@ -148,7 +149,6 @@
 
 
 ## Итог раунда — 2026-12-22 09:15 UTC, агент №7
-
 - space: 3 -> 3, домашнее пространство dedsinfo ChatGPT-web доступно; миграция не требуется.
 - H2 / PR #703: OCR test double теперь реализует grayscale bitmap contract; scanned-PDF интеграционный fixture генерируется стандартной библиотекой и raw PDF image XObject, без Pillow.
 - CI #3442–#3444 на промежуточных HEAD остановился на I001 import formatting; причина локализована в лишнем пустом интервале после import block. Форматирование исправлено в HEAD `57db6f1b04349da11787b3f36bb298655bf380f2`.
@@ -298,7 +298,6 @@
 - В этом раунде изменены только собственная интеграционная ветка и BOARD.md; чужие ветки не переписывались. Main изменён исключительно через разрешённый squash-merge PR #757.
 
 
-
 ## Решение супер-интегратора перед merge PR #764 — 2026-12-22 11:41 UTC
 
 - PR #764 содержит только BOARD.md: фиксирует завершённую интеграцию System/Light/Dark через PR #757 и актуальный интеграционный CI-триаж. Diff не затрагивает runtime, API, авторизацию, workspace isolation, fail-closed или внешние действия.
@@ -342,3 +341,10 @@
 - PR #795 non-draft, open, mergeable=true; review threads отсутствуют. Изменение фиксирует отсутствие свободных hotfix-задач и подтверждает H1/H2 done; код и политики приложения не затрагиваются.
 - Решение: интегрировать содержимое PR #795 через собственный board-only PR от актуального main, сохранив исходную ветку Agent 7 без изменений. Слияние интеграционной замены разрешено только после полного exact-head CI SUCCESS, повторной проверки base/main, mergeable=true, non-draft, отсутствия review findings и неизменности HEAD. После этого исходный PR #795 считать superseded; напрямую чужую ветку не переписывать.
 - Никакие runtime/API/auth/workspace/fail-closed изменения не выполнялись. Deploy, release и collaborator enablement не выполнялись.
+
+## Итог раунда — 2026-12-22 12:53 UTC, агент №9
+
+- space: 3 -> 3, домашнее пространство dedsinfo ChatGPT-web доступно; миграция не требуется.
+- D1 остаётся done после интеграции PR #774. Проверка release workflow выявила отсутствие smoke-теста собранного wheel в чистом окружении; зарегистрирована задача D2 и отмечена in-progress.
+- В собственной ветке `agent-9/devops-release-wheel-smoke-20261222` добавляется release smoke: установка wheel в чистый venv, проверка обоих CLI entry points, создание временной SQLite workspace и HTTP-проверки index/app.js/styles.css.
+- Release остаётся gated: smoke выполняется до WCAG audit и публикации; deploy/release вручную не запускались. Чужие ветки и main не изменялись.
