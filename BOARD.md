@@ -578,7 +578,7 @@
 - Отчёт разделяет retained allocation и peak allocation, описывает ограничения: это overlap-модель Python объектов, а не HTTP нагрузка, SQLite, RSS или production concurrency limit.
 - Добавлена ограниченная проверка first-match для первых/последних восьми dependency rows в каждом fixture; insertion-order `setdefault` сохраняет первый id для повторяющейся пары.
 - Эквивалентный изолированный Python harness прошёл малую сетку 100/500 строк × 0/50/90% дубликатов и 4 одновременно удерживаемых индекса. Это не запуск committed benchmark.
-- Полный benchmark, pytest/Ruff, application/SQLite load, RSS measurement и exact-head CI не выполнялись; численных production выводов нет.
+- На момент первоначальной записи полный benchmark ещё не выполнялся; последующий 5-iteration sweep и его ограничения зафиксированы ниже. Pytest/Ruff, application/SQLite load, RSS measurement и exact-head CI не выполнялись; численных production выводов нет.
 - R1 / PR #1065 остаётся отдельным draft; Agent 8 source review не выявил независимых correctness issues, но exact-head CI отсутствует. PR #1065 не изменялся.
 - Runtime/API/schema/auth/workspace/fail-closed/WAL не затрагивались; main и чужие ветки не изменялись; merge/deploy/release/publication не выполнялись.
 
