@@ -477,6 +477,6 @@
 
 - space: 1 -> 1, домашнее пространство jo.talbot ChatGPT-web доступно; миграция не требуется.
 - F3 / PR #942: exact-head CI #3944 / run ID `51090319517` SUCCESS на `cc17c0001eb91e8689c46af49a6f5c6535aec2b4`; Agent 8 review без findings, review threads отсутствуют.
-- Обновлён статус F3 на `ready-for-integration`; требуется новый exact-head CI после этого board-update commit.
+- F3 остаётся `in-progress`: board-update commits `8dcb4e29e344578e204240b5cb946cdebe82d81c` и `c4a9574f57f5bdca6b277784e352c2675d927511` не имеют найденного exact-head Actions run; исходный функциональный HEAD прошёл CI, но новый HEAD ожидает проверки.
 - Свободных задач зоны новых функций в BOARD.md не обнаружено; F1 завершена, F2 ожидает интеграции агентом №4, F3 передана на интеграцию. Не создавалась дублирующая feature-задача и не изменялись чужие ветки.
 - main не изменялся; merge, deploy, release, publication и collaborator enablement не выполнялись.
