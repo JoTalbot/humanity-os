@@ -38,3 +38,20 @@ def test_config_rejects_out_of_bounds_values(kwargs) -> None:
     config.update(kwargs)
     with pytest.raises(ValueError):
         validate_config(**config)
+
+
+
+def test_worker_results_are_drained_before_coordinator_joins() -> None:
+    import queue
+    import time
+
+    from benchmarks.prototype_sqlite_multiprocess_soak import _collect_worker_results
+
+    results = queue.Queue()
+    expected = [{"worker": "reader-0"}, {"worker": "writer-0"}]
+    for item in expected:
+        results.put(item)
+
+    collected = _collect_worker_results(results, 2, time.monotonic() + 1)
+
+    assert collected == expected
