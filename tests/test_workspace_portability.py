@@ -710,3 +710,75 @@ def test_authenticated_owner_journey_covers_workspace_and_portability(tmp_path):
 
     assert client.post("/auth/logout", headers=headers).status_code == 204
     assert client.get("/v1/knowledge").status_code == 401
+
+
+
+def test_portable_import_rejects_rehashed_cross_record_source_reference_tampering(
+    tmp_path,
+):
+    source_db = tmp_path / "tampered-reference-source.sqlite3"
+    source_app = create_app(str(source_db), allow_unauthenticated_local=True)
+    source_client = TestClient(source_app, client=("127.0.0.1", 50000))
+
+    first_document = source_client.post(
+        "/v1/documents",
+        json={"filename": "first.txt", "content": "First source document."},
+    )
+    second_document = source_client.post(
+        "/v1/documents",
+        json={"filename": "second.txt", "content": "Second source document."},
+    )
+    assert first_document.status_code == 201
+    assert second_document.status_code == 201
+
+    first = first_document.json()
+    second = second_document.json()
+    proposal = source_client.post(
+        "/v1/memory/proposals",
+        json={
+            "title": "Reference-bound memory",
+            "content": "A fact from the first document.",
+            "rationale": "The source document and chunk must remain paired.",
+            "source_document_id": first["id"],
+            "source_chunk_id": first["chunks"][0]["id"],
+        },
+    )
+    assert proposal.status_code == 201
+
+    portable = KnowledgeStore(source_db).export_workspace()
+    portable["tables"]["memory_proposals"][0]["source_document_id"] = second["id"]
+
+    # Recompute the public digest: this models a deliberately crafted export,
+    # not merely accidental corruption caught by the outer integrity check.
+    unsigned = {key: value for key, value in portable.items() if key != "integrity"}
+    canonical = json.dumps(
+        unsigned, ensure_ascii=False, sort_keys=True, separators=(",", ":")
+    ).encode("utf-8")
+    portable["integrity"] = {
+        "algorithm": "sha256",
+        "canonical_document_sha256": hashlib.sha256(canonical).hexdigest(),
+    }
+    export_path = tmp_path / "rehashed-reference-tampering.json"
+    export_path.write_text(json.dumps(portable), encoding="utf-8")
+
+    target_db = tmp_path / "target.sqlite3"
+    target_app = create_app(str(target_db), allow_unauthenticated_local=True)
+    target_client = TestClient(target_app, client=("127.0.0.1", 50000))
+    existing = target_client.post(
+        "/v1/knowledge",
+        json={
+            "kind": "observation",
+            "title": "Preserve target",
+            "content": "Import must not replace this database.",
+        },
+    )
+    assert existing.status_code == 201
+    safety_backup = tmp_path / "pre-import.sqlite3"
+
+    with pytest.raises(ValueError, match="Memory proposal references an unknown document chunk"):
+        KnowledgeStore(target_db).import_workspace(export_path, safety_backup)
+
+    assert [record.title for record in KnowledgeStore(target_db).list()] == [
+        "Preserve target"
+    ]
+    assert not safety_backup.exists()
