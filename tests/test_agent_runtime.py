@@ -1076,3 +1076,41 @@ def test_start_run_rejects_explicit_null_workspace_before_side_effects(tmp_path,
             workspace_id=None,
             principal_id=OWNER_PRINCIPAL_ID,
         )
+
+
+
+@pytest.mark.parametrize("invalid_workspace", ["", "   ", "\t", 123])
+def test_agent_runtime_rejects_blank_or_non_string_workspace_before_side_effects(
+    tmp_path, monkeypatch, invalid_workspace
+):
+    store = AgentRuntimeStore(tmp_path / "invalid-workspace.sqlite3")
+
+    def unexpected_side_effect(*args, **kwargs):
+        raise AssertionError("invalid workspace must be rejected before recovery or SQLite")
+
+    monkeypatch.setattr(store, "recover_expired_runs", unexpected_side_effect)
+    monkeypatch.setattr(store, "_connect", unexpected_side_effect)
+
+    with pytest.raises(ValueError, match="workspace"):
+        store.start_run(
+            "researcher",
+            "documents.search",
+            "a" * 64,
+            workspace_id=invalid_workspace,
+            principal_id=OWNER_PRINCIPAL_ID,
+        )
+
+
+@pytest.mark.parametrize("invalid_workspace", ["", "   ", "\t", 123])
+def test_agent_recovery_rejects_blank_or_non_string_workspace_before_sqlite(
+    tmp_path, monkeypatch, invalid_workspace
+):
+    store = AgentRuntimeStore(tmp_path / "invalid-recovery-workspace.sqlite3")
+
+    def unexpected_database_access(*args, **kwargs):
+        raise AssertionError("invalid workspace must be rejected before SQLite")
+
+    monkeypatch.setattr(store, "_connect", unexpected_database_access)
+
+    with pytest.raises(ValueError, match="workspace"):
+        store.recover_expired_runs(workspace_id=invalid_workspace)
