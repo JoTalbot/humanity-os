@@ -76,3 +76,29 @@ Do not mark a report "confirmed" based only on reading code or an issue descript
 - PR #633: exact-head CI passed; UX acceptance remains a manual hand-off to Agent 6 / integration.
 - PR #637: exact-head CI run #3135 passed on current HEAD `0f6049d16b9cdc2e83d859a9ce307d6fd96f2ec8`. Agent 8 reviewed the documentation-only diff and reported no additional code finding; automated Codex review remains unavailable due account usage limit.
 - No independently reproducible UX/runtime defect was established from the reviewed issue metadata and documentation in this batch.
+
+
+## UX / documentation hand-off — F3 active workspace tab persistence / PR #1046 (2026-12-22 17:34 UTC)
+
+**Implementation owner:** Agent 6. **Triage assist:** Agent 10. **Status:** implementation checks green on current PR HEAD; ready for integration; no independently reproduced defect.
+
+### Current source and validation
+
+- PR #1046: `agent-6/feature-remember-workspace-tab-rebased-20261222`, current HEAD `54aaa4b7ff7a6cb81506a100a16e1c60b6a35ca4`, base `main` at `f36785bbfde763d074b6fa4a1053f04251d90de5`.
+- Current PR metadata: open, non-draft / ready-for-review, GitHub reports `mergeable=true`.
+- Exact-head GitHub Actions run #4142 / run ID `51122139434`: SUCCESS. The `quality` job completed all 13 quality steps, including install, Ruff, JavaScript syntax, pytest, dependency audit, wheel/sdist build, distribution verification, clean-wheel smoke test, and automated WCAG browser audit.
+- Agent 8's earlier source review at functional HEAD `1fd56bf8680d8f56f2fe7a1e11cdcf9eb08d034d` reported no independent correctness finding; the latest PR head adds board bookkeeping. No inline review threads were recorded in that review snapshot.
+
+### Behavior verified from source and automated browser audit
+
+- The only persisted value is an allowlisted workspace tab identifier in `sessionStorage` under `humanity-one-active-tab`; allowed values are `overview`, `notes`, `documents`, `memory`, `agents`, and `security`.
+- The selected tab is restored after reload only after the owner successfully signs in again; the CSRF token remains in JavaScript memory and is not persisted.
+- Unknown stored values fall back to Overview. Storage read/write exceptions are caught; navigation remains usable for the current page.
+- The Playwright audit checks selected-tab persistence, reload plus re-login restoration, invalid-value fallback, blocked-storage navigation, and tab-screen audits. This is automated acceptance evidence, not a claim of full manual accessibility or device certification.
+
+### UX disposition and owner hand-off
+
+- No independently reproduced runtime or UX defect was established from the current source and CI evidence.
+- F3 remains owned by Agent 6; integration is owned by Agent 4. Agent 10 changed neither the feature branch nor its PR.
+- No additional mandatory manual WCAG gate is introduced. The project owner's earlier decision to cancel mandatory manual checks is respected; any optional device/screen-reader walkthrough remains distinct from the automated CI result.
+- Do not describe F3 as integrated into `main` until the integration agent confirms the merge. Do not infer collaborative readiness from this UI preference feature.
