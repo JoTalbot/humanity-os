@@ -17,7 +17,7 @@ from playwright.sync_api import sync_playwright
 
 SNAP = pathlib.Path("/tmp/tab_manager_snap.json")
 KEEP_DOMAINS = ("arena.ai", "accounts.google.com", "myaccount.google.com")
-GRACE_SEC = 0 if "--now" in sys.argv else 90
+GRACE_SEC = 0 if "--now" in sys.argv else 900
 now = time.time()
 
 
