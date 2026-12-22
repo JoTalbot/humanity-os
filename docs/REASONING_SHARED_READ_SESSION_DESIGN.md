@@ -161,3 +161,40 @@ The WAL assumptions in this research note follow SQLite's documented behavior:
 - [WAL file format and checkpoint details](https://www.sqlite.org/walformat.html): describes the reader marks that constrain checkpoint progress and WAL reset.
 
 These references describe SQLite engine guarantees, not guarantees that HUMANITY OS currently opens one transaction across all ReasoningEngine stores. The latter remains the unimplemented architecture contract under investigation. WAL mode also requires participating processes to share host-local memory; this research does not justify network-filesystem or multi-host deployment.
+
+
+## Gate D propagation audit — 2026-12-22, agent №5
+
+### Current source-level status (PR #702 base snapshot)
+
+A read-session connection is currently accepted only by `ClaimGraphStore.get_claim()`, `list_claims()`, and `list_relations()` in the #695 prototype. The following read paths still open their own connections and do not accept a caller-owned connection:
+
+- `KnowledgeStore.get()` (and the independent-lineage engine calls this once per knowledge ID).
+- `EvidenceAssessmentStore.latest_for_knowledge()` (also `list_for_knowledge()`).
+- `ClaimAssessmentStore.latest_for_claims()` (also `list_for_claim()`).
+- `EvidenceIndependenceEngine.analyze()` has no session parameter and delegates to `KnowledgeStore.get()` for each record.
+- `ReasoningEngine.run()` and `compare()` do not accept or create a shared read session. `run()` invokes graph, knowledge, evidence-assessment, claim-assessment, and lineage reads through the independent paths above.
+
+This is a source inspection of the PR #702 head `6103e5546e3bc32d288d9a1615def7460d0cdc5e`, not a runtime test. PR #738 is a downstream benchmark-methodology branch and does not add the missing store propagation.
+
+### Required propagation contract
+
+1. Add an optional keyword-only `connection: sqlite3.Connection | None = None` to the read APIs actually used by reasoning: knowledge `get`; evidence assessments `latest_for_knowledge`; claim assessments `latest_for_claims`; and the graph methods already prototyped. Add it to lineage `analyze` and forward the same object to every knowledge lookup.
+2. A supplied connection is caller-owned: stores must not close it, commit/rollback it, change its row factory, or silently open a fallback connection. If absent, preserve today's self-managed connection lifecycle. Exceptions from a supplied session propagate; no fallback is allowed.
+3. The orchestration-owned connection must use `sqlite3.Row` (several existing stores address rows by column name), enable `PRAGMA query_only = ON`, and explicitly begin one read transaction before the first domain read. Preserve the existing workspace/principal arguments, visibility predicates, SQL ordering, and each API's current bounded limits without broadening access.
+4. Refactor orchestration into a read-only materialization phase and a write phase. `run()` must finish all graph, knowledge, assessment, and lineage reads under one transaction, materialize bounded model objects, then rollback/close the read session before appending `reasoning_runs`. Do not upgrade the read transaction to write.
+5. `compare()` must open one session around all alternative roots, not call public `run()` in a way that opens one snapshot per root. All alternatives must share the same SQLite snapshot; append per-run and comparison records only after the shared read phase is closed.
+
+### Regression matrix before claiming Gate D
+
+- Per-store parity: owned reads and caller-owned reads return identical models for existing fixtures; tuple/default row factory behavior of the public store contract remains covered where applicable.
+- Ownership: after each store call, supplied connection remains in transaction and usable; a query-only write attempt fails; no store closes or replaces the session.
+- Snapshot interleaving: commit a writer update between graph, knowledge, evidence-assessment, and claim-assessment reads. A single run must observe one generation throughout; independent owned reads should demonstrate the fixture's split-generation control.
+- Compare-wide snapshot: commit between alternatives and assert every alternative observes the same generation; do not merely assert each individual run is internally consistent.
+- Authorization: exercise workspace and principal boundaries, including private knowledge visibility, for each path; missing/denied records remain non-disclosing and never trigger a less-restricted fallback.
+- Failure/cleanup: injected read failure aborts the operation, releases the connection/transaction in `finally`, and writes no partial run/comparison record. Successful writes occur only after read-session release.
+- Bounds/order: retain existing node/root/source/assessment limits and deterministic SQL ordering; verify no new unbounded materialization.
+
+### Gate D conclusion
+
+Gate D is not implemented by the current stack. The #695 graph connection seam is a useful prototype, but the knowledge, evidence-assessment, claim-assessment, lineage, orchestration, and compare-wide transaction boundaries remain absent. This batch is an architecture/coverage map only: no production code, schema, authorization policy, journal-mode default, or CI workflow was changed; no tests or CI are claimed. Keep #695/#702/#738 research-only until an implementation branch and exact-head validation are available.
