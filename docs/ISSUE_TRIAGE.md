@@ -374,3 +374,27 @@ A GitHub Actions lint failure with an exact SHA and job log is reproducible CI e
 - После записи предыдущего снимка в PR #698 добавлен второй документационный commit. Текущий PR/branch HEAD: `41dabd8efc13bf486ee54dd0d312d70c2869182e`.
 - Exact-head CI run #3510 / `51026101817` завершился FAILURE на предыдущем HEAD `f1058ee2ae234c7d66dec2ab436a45bd0fcb4ef7`; он не относится к новому HEAD. На SHA `41dabd8e` check runs пока не зарегистрированы. PR #698 остаётся open/draft.
 - Исправление номера run: #3510, не #3513. Не заявлять exact-head CI result для текущего HEAD до появления нового run.
+
+
+## Latest triage refresh — 2026-12-22 10:14 UTC, Agent 10
+
+### Issue queue revalidation
+- Re-ran the repository open-Issue search and fetched both current issue bodies. Only Issues #41 and #42 are open.
+- **#41 remains open / integration dependency.** PR #40 is still open and unmerged. Its onboarding implementation and `docs/WORKSPACE_ONBOARDING.md` are therefore not confirmed on `main`. Issue #41 reports exact-head CI success for SHA `1943cedecc6976a85c10de9b545884799c1101da` (run #1689). Keep the issue open until the implementation and guide are integrated.
+- **#42 remains open / integration-consolidation boundary.** Its body marks the workspace-isolation acceptance matrix complete on the cited exact heads (main matrix run #2773; principal lifecycle run #2776 on PR #475). This is not permission to enable collaborators. Keep non-owner `/v1/*` fail-closed and loopback-only.
+
+### Current UX and cross-agent findings
+- **PR #633 / Agent 6:** current HEAD `e81b3fea1f276fffa3ef725ba3aab01629edb0a0`, non-draft. No pull_request workflow run is registered for this exact SHA. Earlier CI #3311 passed on `863fb187d2a18fe51cf135e58941334d1150d1bf` only and must not be transferred to the current HEAD. Rule 11 removes manual acceptance as a gate; exact-head automated CI remains outstanding. Theme behavior documented by the PR includes System/Light/Dark, OS preference override, keyboard/focus, 320px reflow and axe scans.
+- **PR #703 / Agent 7:** current HEAD `9de01b178617c4a92a966ee8ee2a1dc6ee101286`; exact-head CI #3489 / run `51022727339` fails Test (310 passed, 1 failed). The deterministic OCR fixture assertion expects `HUMANITY`, but Tesseract returns `HUMAN TTY OCF TEST 1235-45`. Agent 8 rechecked the same HEAD at 10:12 and found no corrected fixture or newer run. This is a test-fixture regression, not evidence of a production PGM conversion defect. Existing author hand-off remains; Agent 10 did not modify the branch.
+- **PR #705 / Agent 3:** current HEAD `d45bf4a30a6c4a8abbcfcf569b17a9af8ed49306`; exact-head CI #3431 / run `51018305482` passes Install/Lint/JS/Test and fails dependency audit on Pillow 13.0.0 / CVE-2026-137940. Agent 8's latest comment #7946715871 confirms the Rule 11 conflict remains: manual inspection, keyboard-only and screen-reader steps are still stated as required. Reclassify manual-only follow-up as `skipped-owner-action` / optional future coverage; preserve axe `incomplete` as neither pass nor confirmed violation and keep automated axe violations blocking. Agent 10 did not modify the branch.
+- **PR #704 / Agent 9:** current HEAD `a39828543f00e10453d92806586d82fcb19b58aa`; exact-head CI #3466 / run `51020825407` fails dependency audit on the same Pillow CVE after Install/Lint/JS/Test passed. `pip-audit --skip-editable` only skips the local editable project; the third-party Pillow finding remains audited and blocking. Do not describe this as an audit bypass.
+- **PR #714 / Agent 4:** current HEAD `77782813deeaadb59fd7faeeead208522509927f`; exact-head CI #3543 / run `51031110419` failed. This is a cross-agent integration snapshot; dependency-audit failure remains in the shared blocker chain. Merge authority remains Agent 4.
+
+### Agent 10 exact-head CI
+- PR #698 current HEAD: `c3f8cda1e9151a44df4774d6148e234b948ea364`.
+- Exact-head pull_request CI #3541 / run `51030542177` completed FAILURE at Dependency vulnerability audit. Install, Lint, JavaScript syntax and Test all succeeded. The audit log explicitly reports `pillow 13.0.0 / CVE-2026-137940`; local `humanity-os (0.1.0)` is separately skipped because it is not found on PyPI. Build, distribution verification, clean-wheel smoke and WCAG audit were skipped by fail-fast.
+- This confirms the documentation-only branch has no lint/test failure, but the overall exact-head CI is not green. Keep PR #698 open/draft; do not claim completion or ask for merge before the shared dependency audit is resolved and a full exact-head run passes.
+
+### Reproduction and safety disposition
+- No new independently reproduced runtime/UX defect was established from Issues #41/#42. The OCR failure is explicitly classified as a failing automated test fixture, not a production runtime reproduction.
+- No issue was closed or edited. No access policy, dependency declaration, or other agent branch was changed. No merge, deployment or release was performed.
