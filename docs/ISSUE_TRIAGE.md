@@ -73,7 +73,7 @@ Do not mark a report "confirmed" based only on reading code or an issue descript
 
 - #42: owner review and safe root-stack consolidation remain pending. Historical matrix/CI evidence is not proof of integration into current `main`; non-owner `/v1/*` remains fail-closed and collaborator access stays disabled.
 - #41: PR #40 is confirmed open/non-draft/unmerged. Onboarding guide remains available on its PR branch but absent from `main`; README still documents the single-owner baseline. Exact-head validation must be checked against the current PR SHA before integration.
-- PR #633: exact-head CI passed on the recorded head; UX acceptance remains a manual hand-off to Agent 6 / integration. No browser/device walkthrough was performed by Agent 10.
+- PR #633 is closed; the theme selector is integrated through PR #757, also closed. Its former manual UX hand-off is superseded by the integrated browser/keyboard coverage recorded in PR #633/#757. Do not keep #633 as an active hand-off.
 - PR #637: documentation-only triage work is complete; the previous recorded exact-head CI #3135 passed. No new change to that PR is part of this batch.
 - No independently reproducible UX/runtime defect was established from the current issue metadata, latest available #42 discussion, README, and onboarding contract. This is a bounded documentation/metadata review, not a runtime reproduction pass.
 
