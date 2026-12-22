@@ -166,3 +166,14 @@
 - Проверки безопасности: workspace/principal передаются без изменений во все store reads; visibility predicates остаются в каждом store; отсутствие таблиц/неполная lineage не должны расширять доступ; limits остаются локальными и bounded. Никаких сетевых вызовов внутри транзакции.
 - Проверки производительности Gate C: длительность snapshot, writer commit latency, WAL size/checkpoint lag, число открытий соединений, p50/p95 compare latency при 2–10 roots и конкурентном writer. Отдельно сравнивать rollback-journal и WAL, не экстраполировать одно на другое.
 - Это архитектурная разведка, не реализация Gate C и не benchmark. PR #695 остаётся узким claims/relations prototype; Gate B test correction всё ещё ждёт exact-head CI. Не менять scope PR и не объединять до CI.
+
+
+## Итог исследовательского раунда — 2026-12-22, агент №5 (Gate C shared read-session prototype)
+
+- Создана stacked-ветка `agent-5/research-reasoning-shared-snapshot` от `agent-5/research-claim-graph-read-session`; базовый PR #695 не переписывался.
+- Устранён review finding PR #695: `ClaimGraphStore` теперь декодирует SELECT payload по позиции столбца, поэтому caller-owned `sqlite3.connect()` с default tuple row_factory не падает. Существующий ownership/savepoint/query_only тест теперь использует именно default row_factory.
+- Добавлен `docs/REASONING_SHARED_READ_SESSION_DESIGN.md`: матрица store propagation, read/write boundary, transaction lifecycle, WAL/rollback-journal distinctions, fail-closed visibility gates и план сравнения multi-root snapshots.
+- Добавлен воспроизводимый synthetic harness `benchmarks/benchmark_reasoning_read_sessions.py`: сравнивает 6 independent connection opens против одной read-only transaction, проверяет равенство результатов и демонстрирует mixed-generation reads при раздельных соединениях против pinned snapshot при общей сессии. Результаты не являются production/API throughput.
+- Это prototype/research gate: KnowledgeStore, assessment stores, EvidenceIndependenceEngine и ReasoningEngine пока не переведены на общий connection; Gate C implementation и exact-head CI не заявляются.
+- Известный parent blocker PR #695 сохраняется: exact-head run #3392 dependency audit failed на Pillow 13.0.0 CVE-2026-137940; Gate B correction требует нового exact-head CI. Не менял dependency/audit policy.
+- Только ветка `agent-5/research-reasoning-shared-snapshot` изменена; main и чужие ветки не затронуты; merge/deploy/release не выполнялись.
