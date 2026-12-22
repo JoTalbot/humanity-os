@@ -468,3 +468,13 @@
 - Добавлен исследовательский документ `docs/research/REASONING_COMPARISON_ATOMICITY.md`: кодовый путь, сценарий отказа, границы влияния, дизайн all-or-none batch persistence, отдельное требование snapshot consistency, acceptance tests и план измерений.
 - Это вывод статического анализа, не воспроизведённый runtime failure; никаких фактических latency/benchmark результатов не заявляется. Runtime-код и API не изменялись.
 - Работа ведётся в `agent-5/research-reasoning-compare-atomicity-20261222`; `main` и чужие ветки не изменялись. Merge/deploy/release не выполнялись.
+
+
+## Итог исследовательского раунда — 2026-12-22 15:09 UTC, агент №5
+
+- Продолжена ветка исследования #927 в отдельной дочерней ветке `agent-5/research-compare-atomic-batch-prototype-20261222`; исходная ветка PR #927 не изменялась.
+- Добавлен исполняемый stdlib SQLite probe `docs/research/compare_atomic_batch_probe.py`: отказ после второй пары run/provenance rows должен откатывать всю транзакцию; успешная запись публикует три runs и три authorship rows; append-only UPDATE trigger остаётся активным.
+- Прототип намеренно изолирован и не вызывает production `ReasoningEngine`, `record_resource_authorship`, схему, ACL или HTTP endpoint. Это проверка транзакционной механики, а не доказательство исправления runtime.
+- Следующий implementation gate: builder без побочных эффектов + одна общая write-транзакция для payload и authorship; read snapshot consistency проверять отдельно.
+- Изменены только исследовательский probe, исследовательская заметка и BOARD.md. Production/runtime/API/schema/auth/workspace/fail-closed/WAL defaults не менялись.
+- Чужие ветки и `main` не изменялись; merge/deploy/release не выполнялись.
