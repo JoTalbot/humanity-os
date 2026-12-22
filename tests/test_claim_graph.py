@@ -285,3 +285,67 @@ def test_claim_graph_read_session_matches_owned_reads_and_preserves_caller_owner
             )
     finally:
         connection.close()
+
+
+
+def test_claim_graph_read_session_pins_snapshot_across_claim_and_relation_reads(tmp_path):
+    database = tmp_path / "claim-read-snapshot.sqlite3"
+    client = TestClient(create_app(str(database)))
+    record = _claim_record(client)
+    first = _create_claim(client, record["id"], "First proposition.").json()
+    second = _create_claim(client, record["id"], "Second proposition.").json()
+    initial_relation = client.post("/v1/claim-relations", json={
+        "source_claim_id": first["id"],
+        "target_claim_id": second["id"],
+        "relation": "supports",
+        "rationale": "Initial relation for the pinned snapshot.",
+    })
+    assert initial_relation.status_code == 201
+
+    store = ClaimGraphStore(database)
+    reader = sqlite3.connect(database)
+    reader.row_factory = sqlite3.Row
+    try:
+        reader.execute("PRAGMA query_only = ON")
+        reader.execute("BEGIN")
+        initial_claims = store.list_claims(
+            record["id"], workspace_id="workspace:local-owner", connection=reader
+        )
+        initial_relations = store.list_relations(
+            workspace_id="workspace:local-owner", connection=reader
+        )
+        assert len(initial_claims) == 2
+        assert len(initial_relations) == 1
+
+        third_response = _create_claim(
+            client, record["id"], "Third proposition committed by a concurrent writer."
+        )
+        assert third_response.status_code == 201
+        third = third_response.json()
+        concurrent_relation = client.post("/v1/claim-relations", json={
+            "source_claim_id": first["id"],
+            "target_claim_id": third["id"],
+            "relation": "supports",
+            "rationale": "Committed after the reader snapshot was established.",
+        })
+        assert concurrent_relation.status_code == 201
+
+        pinned_claims = store.list_claims(
+            record["id"], workspace_id="workspace:local-owner", connection=reader
+        )
+        pinned_relations = store.list_relations(
+            workspace_id="workspace:local-owner", connection=reader
+        )
+        assert pinned_claims == initial_claims
+        assert pinned_relations == initial_relations
+        assert reader.in_transaction
+        assert reader.execute("PRAGMA query_only").fetchone()[0] == 1
+    finally:
+        reader.close()
+
+    fresh_claims = store.list_claims(
+        record["id"], workspace_id="workspace:local-owner"
+    )
+    fresh_relations = store.list_relations(workspace_id="workspace:local-owner")
+    assert len(fresh_claims) == 3
+    assert len(fresh_relations) == 2
