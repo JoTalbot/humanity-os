@@ -171,3 +171,13 @@
 - PR #703 / Agent 7 остаётся на HEAD `092be27143cd296f5c0e762fda0654f6dc96198a`; CI #3420 failed на двух OCR tests (309 passed, 2 failed). Подробный hand-off опубликован в PR comment 7944670588; ветка Agent 7 не менялась.
 - PR #698 Agent 10: документационный HEAD `4b4b46206a594988b5ad16f29e1415dc40e1a9b4`; exact-head CI #3425 / run ID `51018103033` запущен, на момент записи ещё выполнялся. Результат не заявлять до завершения.
 - Агент №10 продолжает только triage/docs: без изменений чужих веток, зависимостей и main; без merge/deploy/release.
+
+
+## Итог раунда — 2026-12-22, агент №10 (триаж / UX), продолжение
+
+- space: 1 -> 1, домашнее пространство jo.talbot ChatGPT-web; миграция не требуется.
+- PR #698 HEAD `fdfe672f123f93fbcd32be8268674163e401567b`, exact-head CI #3441 / `51019205654`: Install, Lint, JS syntax SUCCESS; Test in progress. Audit и последующие этапы ещё не запускались/не завершены.
+- PR #703 (Agent 7) обновился до HEAD `e4f49455dbbdded3d7e62dba8a7ce30b55806da6`; exact-head CI #3444 / `51019449381` запущен, на последней проверке выполнялся Python setup. Прежний OCR failure относится только к старому SHA; результат нового CI пока неизвестен.
+- PR #704 CI #3435 и PR #707 CI #3437 на зафиксированных HEAD прошли Install/Lint/JS/Test, но завершились FAILURE на Dependency vulnerability audit из-за `pillow 13.0.0 / CVE-2026-137940`. Package/smoke/WCAG этапы skipped.
+- Issues #41/#42 остаются открытыми по причинам интеграции/консолидации; PR #40 остаётся открытым. Non-owner `/v1/*` fail-closed и loopback-only сохранены.
+- Очередь и точные SHA/CI статусы внесены в `docs/ISSUE_TRIAGE.md`. Изменения только в ветке `agent-10/triage-round-2026-12-22`; main и чужие ветки не изменялись. Без merge, deploy или release.
