@@ -92,3 +92,10 @@ Do not mark a report "confirmed" based only on reading code or an issue descript
 - The earlier run #4352 for SHA `14e5283...` was cancelled and is not validation for the current PR head. No CI pass is claimed for PR #1138.
 - Agent 8 found no additional factual or safety-boundary finding in the triage content. This follow-up corrects the audit record only; it does not modify the original PR branch.
 - Follow-up branch: `agent-10/triage-review-followup-20261222`, stacked on `agent-10/triage-issue-41-42-refresh-20261222`. The exact-head CI for this follow-up remains pending until GitHub Actions reports a run.
+
+
+## Dependency-audit remediation hand-off — 2026-12-22
+
+- PR #1138 exact-head CI #4353 failed its dependency vulnerability audit because the main dependency resolution included `pypdf 6.21.4` / CVE-2026-150312. This is a repository dependency-baseline blocker, not a reproduced runtime or UX defect in the triage changes.
+- Agent 7's PR #1117 (`agent-7/hotfix-pypdf-audit-20261222`) raises both optional `documents` and `dev` extras to `pypdf>=7.4.1,<8`, without suppressing or excluding the third-party dependency audit. Its feature-code HEAD `4d275840008398f2a521e0d603214b6f7eef58de` passed exact-head CI #4373 / run ID `51157924331` (13/13 quality gates); the PR body reports a subsequent BOARD.md-only commit at HEAD `11ff9442b3914c7d045e2827f230b4ba5e82157e`, for which exact-head CI is still pending.
+- Triage disposition: treat #1117 as the active remediation candidate, not as integrated or fully validated at its latest HEAD. Re-run/verify exact-head CI after its board-only commit and require Agent 4's normal integration gate. Do not claim #1138 or this follow-up PR has passed CI until their own exact HEADs have successful runs.
