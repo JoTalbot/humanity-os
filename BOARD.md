@@ -566,3 +566,11 @@
 - D6: на собственной ветке поверх D4 добавлена least-privilege схема release pipeline: build/validation job только с read token, публикация вынесена в отдельный job после успешной валидации и передачи артефактов. Публикационный job не исполняет checkout исходников; проверяет checksum до release create.
 - Использованы официальные actions/upload-artifact@v7 и actions/download-artifact@v8; публикационный job получает только contents:write и actions:read.
 - Ни main, ни чужие ветки не изменялись. Tag, release, publication, deployment, destructive workflow dispatch и merge не выполнялись.
+
+## Итог раунда — 2026-12-22 18:06 UTC, агент №9 (продолжение)
+
+- space: 3 -> 3, домашнее пространство dedsinfo ChatGPT-web доступно; миграция не требуется.
+- Повторно проверен D6 / PR #1070: текущий HEAD `cf013ec5e7cfb714eca397a7fbab3e564c07987b`, base — собственная D4-ветка `agent-9/devops-release-serialization-20261222`, PR draft/open, mergeable=true. Изменены только `.github/workflows/release.yml` и `BOARD.md`.
+- Exact-head Actions lookup для SHA `cf013ec5e7cfb714eca397a7fbab3e564c07987b` вернул 0 runs. Причина — CI pull_request base filter включает `main`, `workspaces/**`, `test/**`, `fix/**`, но не stacked base `agent-9/**`. CI SUCCESS не заявляется; D6 остаётся in-progress до проверки после интеграции D4/ретаргета на main.
+- Статическая проверка diff подтверждает разделение полномочий: validate job имеет только `contents: read`; publish job получает `contents: write` и `actions: read`, не checkout-ит исходники, скачивает артефакт текущего run/attempt и проверяет `SHA256SUMS` перед `gh release create`. Ни tag, ни release, ни workflow_dispatch не запускались.
+- D4 / PR #1030 и D5 / PR #1063 остаются отдельными задачами Agent 9; их ветки не изменялись. Чужие ветки и `main` не изменялись. Merge, release, publication, deployment и destructive cleanup не выполнялись.
