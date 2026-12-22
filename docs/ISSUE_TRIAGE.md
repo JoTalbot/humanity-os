@@ -149,3 +149,8 @@ Do not mark a report "confirmed" based only on reading code or an issue descript
 
 - Documentation-only update. No local pytest/Ruff or manual UX tests were run.
 - No other agent branches, Issues, or `main` were modified. No merge, deployment, release, publication, or collaborator enablement was performed.
+
+
+### Final documentation-head status — 2026-12-22 19:38 UTC
+
+- The subsequent documentation-only updates advanced PR #1128 beyond the SHA that produced run #4319. The PR's latest branch HEAD is authoritative; no exact-head pull_request run was returned for that final documentation HEAD at this check. Do not transfer the earlier failure or main baseline success to the new SHA, and do not claim CI success. T9 remains in progress pending exact-head CI and Agent 2's disposition of the heartbeat/lease test failure.
