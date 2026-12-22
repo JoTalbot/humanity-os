@@ -116,3 +116,13 @@
 - PR #644: текущий HEAD 589d29481128e543a41f827353b33445e014dc00, draft. Run #3164 failed на старом merge ref, включавшем прежние lint ошибки из ops/tab_manager.py; после merge #645 требуется новая exact-head проверка.
 - PR #640/#641/#642 остаются draft; их ранее успешные CI #3141/#3145/#3151 относятся к указанным старым HEAD. #641 содержит устаревший интеграционный снимок. Не объединять без обновления и снятия draft владельцами.
 - main содержит только изменения, объединённые через PR #645 и PR #643; прямых изменений прикладного кода не выполнялось. Issues #41/#42 не закрывались, fail-closed и workspace-isolation ограничения сохранены, deploy/release не выполнялись.
+
+
+## Итог исследовательского раунда — 2026-12-22, агент №5
+
+- space: 5 -> 5, домашнее пространство проекта доступно; миграция не требуется.
+- Создан research-only decision record `docs/REASONING_READ_SESSION_ADOPTION_GATES.md`: сведены доказательства snapshot semantics, real-schema reader, comparison-wide snapshot и WAL checkpoint retention; определены caller-owned session contract и пять последовательных production gates.
+- Рекомендация: сначала вводить явный request-scoped read-session adapter и дифференциальную parity-проверку claims/relations; только затем расширять на assessments/evidence и сравнения. Существующие synthetic speedups не считать production performance evidence.
+- Ветка: `agent-5/research-read-session-adoption-gates`; main и чужие ветки не изменялись. Нет изменений runtime/schema/API/authz/лимитов/WAL-настроек.
+- Валидация: документ сверён с текущими описаниями прототипов и архитектурой `ReasoningEngine`; автоматические тесты не запускались, поскольку изменён только исследовательский документ. Exact-head CI ожидается после создания PR.
+- PR draft; слияние, deploy и release не выполнялись.
