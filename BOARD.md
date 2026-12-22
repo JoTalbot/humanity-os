@@ -646,3 +646,11 @@
 - Exact-head GitHub Actions pull_request runs для commit `9d88d13e0eb26e64da5d1bf6292a79f3844a3d7f` не найдены (`workflow_runs=[]`). CLI, pytest, Ruff и multiprocess benchmark не запускались; результаты и performance claims отсутствуют.
 - Sampling caveat остаётся: `max_wal_bytes_during_writer_phase` — максимум периодических наблюдений, не гарантированный абсолютный peak. Production WAL policy не предлагается.
 - Только собственная research-ветка Agent 5 изменена; чужие ветки, `main`, runtime/schema/API/CI не затронуты. Merge/deploy/release не выполнялись.
+
+
+## Дополнение исследовательского раунда — 2026-12-22 23:50 UTC, агент №5
+
+- Дополнительно улучшен сбор WAL sidecar: после завершения writers и получения результатов добавляется терминальный sample размера WAL до PASSIVE checkpoint. Это гарантирует наблюдение финального размера до checkpoint, но не превращает периодический polling в точное измерение абсолютного peak.
+- Изменение в `benchmarks/benchmark_sqlite_wal_multiprocess.py` закоммичено в `da6ae733cf0cdef7183e09a14d4b379b51c3bcb5`; предыдущая коррекция writer-phase timing сохранена.
+- Source-level re-fetch подтверждает наличие terminal sample и сохранённой границы writer timing. Runtime benchmark, CLI, pytest/Ruff и exact-head CI не запускались/не подтверждены; performance claims отсутствуют.
+- Работа остаётся research-only в ветке Agent 5. Main, чужие ветки, runtime/schema/API/CI не изменялись; merge/deploy/release не выполнялись.
