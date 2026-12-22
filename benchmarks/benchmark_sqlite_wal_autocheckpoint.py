@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import os
 import platform
 import sqlite3
@@ -21,7 +22,7 @@ def percentile(values: list[float], fraction: float) -> float:
     if not values:
         raise ValueError("percentile requires at least one sample")
     ordered = sorted(values)
-    index = max(0, min(len(ordered) - 1, int((fraction * len(ordered) + 0.999999999) - 1)))
+    index = max(0, min(len(ordered) - 1, math.ceil(fraction * len(ordered)) - 1))
     return ordered[index]
 
 
