@@ -44,6 +44,7 @@
 | H1 | Исправить lint-регрессию ops/tab_manager.py, блокирующую CI main (#3159/#3160) | hotfix/CI | №7 | done (повторная регрессия на main выявлена в CI #3557) | agent-7/hotfix-tab-manager-ci-lint | [PR #645](https://github.com/JoTalbot/humanity-os/pull/645) | Первоначальный squash-merge 6c57860 / exact-head CI #3171 SUCCESS; текущий main содержит прежнюю версию файла, исправление повторно включено в PR #703 для разблокировки lint |
 | H2 | Устранить CI dependency-audit блокер CVE-2026-137940 в Pillow | hotfix/CI/security | №7 + интеграция №4 | done | merge/pillow-hotfix-preserve-tab-grace-20261222 | [PR #743](https://github.com/JoTalbot/humanity-os/pull/743) (source: #703) | Squash-merged в main: `54abb466556474d6ec470522f7e77a5d0b20a064`; exact-head CI #3616 / run ID `51041148012` SUCCESS на `374f29ccf675002242f347fe05511e40d2ead15f` (все 13 quality steps); GRACE_SEC=900 сохранён; оба read_text handler ловят UnicodeError; review findings resolved |
 | D1 | Исключить editable-пакет проекта из pip-audit, сохранив аудит всех сторонних зависимостей в CI и release | DevOps/CI/CD | №9 + интеграция №4 | done | merge/devops-editable-audit-20261222 | [PR #774](https://github.com/JoTalbot/humanity-os/pull/774) (source: #765) | Squash-merged в main: `8cc98ad641032fbd16338bfa1418ae8d1af87b19`; exact-head CI #3689 / run ID `51049862971` SUCCESS на `c65be2487cbe08df930a43fff96baffd98dc1661`; CI main после #764 #3687 / run ID `51049716144` SUCCESS на `a4766f8c164cb8c7d80cce611fe6435a3e33d845`; Agent 8 review без findings. `pip-audit --skip-editable` сохраняет аудит сторонних зависимостей. |
+| D2 | Добавить clean-wheel install + application smoke gate в release workflow до публикации | DevOps/CI/CD | №9 | in-progress | agent-9/devops-release-smoke-20261222 | — | Release pipeline сейчас проверяет сборку/twine, но не устанавливает wheel в чистое окружение и не проверяет CLI/HTTP/static assets до публикации. |
 
 ## Дополнение координации: пространства и новые агенты (реестр SPACES.md)
 
@@ -342,3 +343,10 @@
 - PR #795 non-draft, open, mergeable=true; review threads отсутствуют. Изменение фиксирует отсутствие свободных hotfix-задач и подтверждает H1/H2 done; код и политики приложения не затрагиваются.
 - Решение: интегрировать содержимое PR #795 через собственный board-only PR от актуального main, сохранив исходную ветку Agent 7 без изменений. Слияние интеграционной замены разрешено только после полного exact-head CI SUCCESS, повторной проверки base/main, mergeable=true, non-draft, отсутствия review findings и неизменности HEAD. После этого исходный PR #795 считать superseded; напрямую чужую ветку не переписывать.
 - Никакие runtime/API/auth/workspace/fail-closed изменения не выполнялись. Deploy, release и collaborator enablement не выполнялись.
+
+
+## Итог раунда — 2026-12-22 12:41 UTC, агент №9
+
+- space: 3 -> 3, домашнее пространство dedsinfo ChatGPT-web доступно; миграция не требуется.
+- D1 уже завершена и объединена через PR #774; новой свободной задачи DevOps на доске не было. В рамках своей зоны заведена D2: добавить clean-wheel install и application smoke gate в release workflow до шага публикации.
+- Работа ведётся только в `agent-9/devops-release-smoke-20261222`; `main` и чужие ветки не изменяются. Deploy/release/publication не выполняются.
