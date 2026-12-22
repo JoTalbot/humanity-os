@@ -1,5 +1,6 @@
 import ast
 import runpy
+import textwrap
 from pathlib import Path
 from urllib.parse import urlencode
 
@@ -8,7 +9,9 @@ def test_prune_workflow_paginates_open_prs_with_query_parameters(tmp_path):
     workflow = Path(".github/workflows/prune-branches.yml").read_text(
         encoding="utf-8"
     )
-    script = workflow.split("          python - <<'PY'\n", 1)[1].split("\n          PY", 1)[0]
+    script = textwrap.dedent(
+        workflow.split("          python - <<'PY'\n", 1)[1].split("\n          PY", 1)[0]
+    )
     module = ast.parse(script)
     function = next(
         node for node in module.body
