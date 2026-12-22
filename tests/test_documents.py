@@ -708,11 +708,21 @@ def test_document_search_and_context_enforce_personal_private_authorship(tmp_pat
     create_app(str(database))
     store = DocumentStore(database)
     author_id = "principal:document-author"
+    admin_id = "principal:document-search-admin"
     with sqlite3.connect(database) as connection:
-        connection.execute(
+        connection.executemany(
             """INSERT INTO principals(id, kind, display_name, status, created_at)
-               VALUES (?, 'human', 'Document author', 'active', 'now')""",
-            (author_id,),
+               VALUES (?, 'human', ?, 'active', 'now')""",
+            [
+                (author_id, "Document author"),
+                (admin_id, "Workspace administrator"),
+            ],
+        )
+        connection.execute(
+            """INSERT INTO workspace_memberships(
+                   id, workspace_id, principal_id, role, status, created_at
+               ) VALUES (?, 'workspace:local-owner', ?, 'admin', 'active', 'now')""",
+            ("membership:document-search-admin", admin_id),
         )
 
     owner_document = store.create(
@@ -734,12 +744,17 @@ def test_document_search_and_context_enforce_personal_private_authorship(tmp_pat
     assert store.search("owneronlytoken", principal_id=author_id) == []
     assert store.search("authoronlytoken", principal_id=OWNER_PRINCIPAL_ID) == []
     assert store.search("authoronlytoken", principal_id=None) == []
+    # Workspace Admin rights do not reveal another principal's personal-private source.
+    assert store.search("authoronlytoken", principal_id=admin_id) == []
 
     assert store.prepare_context(
         "authoronlytoken", principal_id=author_id
     )["passages"][0]["document_id"] == author_document["id"]
     assert store.prepare_context(
         "authoronlytoken", principal_id=OWNER_PRINCIPAL_ID
+    )["passages"] == []
+    assert store.prepare_context(
+        "authoronlytoken", principal_id=admin_id
     )["passages"] == []
 
     with sqlite3.connect(database) as connection:
