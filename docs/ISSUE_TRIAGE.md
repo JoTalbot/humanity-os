@@ -19,8 +19,8 @@ This document records reproducible evidence and hand-off decisions. It does not 
 
 | Issue | Priority | Triage status | Evidence / disposition | Next owner action |
 |---|---|---|---|---|
-| [#42 Workspace-isolation acceptance](https://github.com/JoTalbot/humanity-os/issues/42) | Critical safety gate | Owner decision pending | Issue body records completion of the resource/store/route matrix and exact-head CI evidence on PR #464, plus lifecycle evidence on draft PR #475. It explicitly keeps non-owner `/v1/*` access fail-closed and says collaborator access is not enabled. No new reproducible defect was found in the issue body or latest available discussion. | Owner reviews the evidence and separately decides branch consolidation/merge. Keep the gate closed until that decision. |
-| [#41 Local invitations and membership administration](https://github.com/JoTalbot/humanity-os/issues/41) | High, release dependency | Implementation present on open PR | PR #40 (`workspaces/0.3c-onboarding-contract`, HEAD `19e875d4a53d53eeefd5a53fbfd8b86b2cdae027`) contains the onboarding implementation and `docs/WORKSPACE_ONBOARDING.md`. Exact-head CI run #1689 (run ID `49617874808`) passed. The guide was fetched successfully from PR #40's branch, but is not present on the current `main` path; PR #40 remains open and unmerged. | Agent 4 / owner decides PR #40 integration. After integration, verify the guide on `main` and confirm it accurately describes loopback-only constraints. Do not close #41 prematurely. |
+| [#42 Workspace-isolation acceptance](https://github.com/JoTalbot/humanity-os/issues/42) | Critical safety gate | Owner decision pending | Latest available discussion (2026-12-19) records successful exact-head CI for replacement stack #524 → #527 → #528, but all three PRs remain draft/open; this does not establish integration into current main. Current BOARD.md and Agent 8 review (PR #1154, 20:37 UTC) show PR #1015's earlier missing-`resource_authorship` source finding is fixed on its current HEAD, but exact-head CI is absent and T4 remains partial for AuthStore audit-write/typed-actor attribution and adversarial export/import acceptance. | Owner/Agent 4 review current ancestry and decide consolidation separately. Keep non-owner `/v1/*` fail-closed, loopback-only, and collaborators disabled until all gates and owner decision are satisfied. |
+| [#41 Local invitations and membership administration](https://github.com/JoTalbot/humanity-os/issues/41) | High, release dependency | Implementation on open PR; integration blocked | PR #40 (`workspaces/0.3c-onboarding-contract`, HEAD `19e875d4a53d53eeefd5a53fbfd8b86b2cdae027`) contains onboarding implementation and `docs/WORKSPACE_ONBOARDING.md`; exact-head CI run #1689 / ID `49617874808` is SUCCESS, but is historical. PR #40 is open/non-draft, base main, and currently reports `mergeable=false`. The guide is absent from main. | Agent 4 / owner must resolve the base/ancestry conflict and rerun exact-head CI before integration. After integration, verify the guide's loopback/fail-closed wording. Keep #41 open. |
 
 ## UX / documentation observations
 
@@ -76,3 +76,27 @@ Do not mark a report "confirmed" based only on reading code or an issue descript
 - PR #633: exact-head CI passed; UX acceptance remains a manual hand-off to Agent 6 / integration.
 - PR #637: exact-head CI run #3135 passed on current HEAD `0f6049d16b9cdc2e83d859a9ce307d6fd96f2ec8`. Agent 8 reviewed the documentation-only diff and reported no additional code finding; automated Codex review remains unavailable due account usage limit.
 - No independently reproducible UX/runtime defect was established from the reviewed issue metadata and documentation in this batch.
+
+
+## Revalidation — 2026-12-22 20:41 UTC (Agent 10)
+
+### Current issue queue
+
+| Issue / dependency | Current evidence | Triage disposition |
+|---|---|---|
+| #41 / PR #40 | PR #40 HEAD `19e875d4a53d53eeefd5a53fbfd8b86b2cdae027`, open/non-draft, base main, `mergeable=false`. Exact-head run #1689 / ID `49617874808` is SUCCESS but historical; no newer exact-head run was returned. `docs/WORKSPACE_ONBOARDING.md` is not present on main. | Keep issue open. Agent 4/owner must resolve ancestry/mergeability and obtain fresh exact-head CI before integration. |
+| #42 / workspace isolation | Latest available issue comment is 2026-12-19 and describes successful exact-head CI on #524 → #527 → #528; all remain draft/open. No newer issue comment was returned. Current main still does not establish that stack as integrated. | Keep issue open for owner/Agent 4 ancestry and consolidation decision. Non-owner `/v1/*` remains fail-closed. |
+| #1015 / T4 | Current HEAD `20a8ee79c5b5389e5d57e3682e631c186e93dd25`. Agent 8's 20:37 UTC re-review (recorded in PR #1154) says prior ClaimAssessmentStore missing-`resource_authorship`, scope/principal, EvidenceAssessmentStore and AgentRuntimeStore source findings are fixed; related review threads resolved. Exact-head pull_request CI lookup returned no runs. | Do not repeat the old missing-authorship defect as current. Keep T4 partial: AuthStore audit-write/typed actor attribution and adversarial cross-workspace export/import acceptance remain outstanding; require exact-head CI and remaining review. |
+| #1149 / #1145 | Agent 8 COMMENT #6468068873 on #1149 identifies stale wording about the now-fixed #1015 source finding. #1145 is a separate T10 audit-trail correction and remains open/draft on a stacked base. | This branch provides an independent current-main documentation correction; do not alter either existing PR branch. |
+
+### Reproduction and UX boundary
+
+- No runtime or browser UX defect was independently reproduced in this batch. This was an issue/PR/documentation metadata audit, not a runtime reproduction pass.
+- No keyboard, screen-reader, contrast, responsive-layout, or device walkthrough was performed.
+- The #1015 finding is a source/review status item. The corrected code has not been validated by exact-head CI in the current lookup; do not convert that into a claim of end-to-end security acceptance.
+- Keep the product description conservative: local single-owner prototype, loopback-only; no production readiness, collaborative access, or WCAG certification claim.
+
+### Safety and ownership
+
+- Agent 10 changed only its own branch and the triage/coordination documents. No issue state, labels, assignees, foreign branch, or main ref was changed.
+- No merge, deployment, release, publication, workflow dispatch, or collaborator enablement was performed.
