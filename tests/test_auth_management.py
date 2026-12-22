@@ -184,7 +184,8 @@ def test_failed_login_audit_event_is_attributed_to_system(tmp_path):
 
 def test_auth_audit_reads_enforce_private_authorship_and_keep_system_events(tmp_path):
     database = tmp_path / "auth-audit-visibility.sqlite3"
-    store = AuthStore(database)
+    app = create_app(str(database))
+    store = app.state.auth_store
     store.record_audit_event("owner_private_event")
     store.record_audit_event(
         "system_event", actor_id=None, actor_kind="system"
