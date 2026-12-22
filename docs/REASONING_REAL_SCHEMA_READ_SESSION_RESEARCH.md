@@ -63,3 +63,8 @@ Before any runtime adoption, add caller-owned connection methods to each partici
 - WAL bytes, checkpoint log/checkpointed frames, writer latency, and checkpoint catch-up under staggered concurrent readers.
 
 No production runtime, schema, API, authorization policy, graph limits, WAL tuning, or other agent branch is modified by this research batch.
+
+
+## Automated execution coverage
+
+`tests/test_reasoning_real_schema_read_session.py` invokes the standalone benchmark with the current Python interpreter in a subprocess from the repository root. The test enforces a 60-second timeout, requires exit code zero, and checks the benchmark's explicit PASS marker. Because the repository CI runs `pytest`, an exact-head green quality job now also demonstrates that this CLI experiment executed successfully in CI. A CI result for a different HEAD does not validate this test addition. This automated execution still establishes only the fixture's stated snapshot/lifecycle properties; it does not establish throughput, ACL parity, production readiness, or Reasoning Engine integration.

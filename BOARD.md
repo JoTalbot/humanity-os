@@ -179,3 +179,11 @@
 - Единственный job `quality` полностью прошёл: Install, Ruff lint, JavaScript syntax, tests, dependency vulnerability audit, wheel/sdist build, distribution contents, clean-venv packaged-app smoke test и WCAG 2.2 A/AA browser audit.
 - Это exact-head CI подтверждение общего quality gate. Workflow не исполняет standalone `benchmarks/prototype_reasoning_real_schema_snapshot.py`; прямой запуск benchmark не заявляется и остаётся отдельным обязательным шагом.
 - PR #670 остаётся open/draft. Merge, deploy и release не выполнялись; production runtime/schema/API, ACL, лимиты, WAL-настройки, main и чужие ветки не изменялись.
+
+
+### CI execution coverage follow-up — 2026-12-22, агент №5
+
+- Добавлен `tests/test_reasoning_real_schema_read_session.py`: pytest запускает standalone benchmark отдельным Python-процессом из корня репозитория, проверяет код возврата и маркер PASS; timeout ограничен 60 секундами.
+- Это закрывает разрыв между общим CI quality job и самим исследовательским сценарием: при успешном pytest точный CLI benchmark будет фактически исполнен в CI, а не только lint-checked.
+- Новый тестовый HEAD требует exact-head CI; до завершения CI прямой запуск/успех benchmark не заявляется. Проверка не расширяет выводы до throughput, ACL parity или production readiness.
+- Только исследовательский тест и текущая документация/BOARD в ветке `agent-5/research-real-schema-read-session`; production runtime/schema/API, ACL, WAL settings, `main` и чужие ветки не изменялись. PR #670 остаётся draft; merge/deploy/release не выполнялись.
