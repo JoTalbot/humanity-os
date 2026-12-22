@@ -316,3 +316,16 @@
 - Ветка source PR #765 конфликтует по BOARD.md после обновления main; чужая ветка не переписывается. В собственной ветке `merge/devops-editable-audit-20261222` от актуального main перенесены только две workflow правки и обновлена запись D1. `pip-audit --skip-editable` исключает только editable local project; аудит сторонних зависимостей остаётся обязательным, CVE ignore и fail-open не добавлены.
 - PR #765 не объединять напрямую. Интеграционная замена должна получить полный exact-head CI SUCCESS, быть non-draft, mergeable=true, иметь base main и не иметь открытых review findings. После этого разрешён squash-merge с проверкой неизменности HEAD.
 - PR #764 объединён в main squash-коммитом `a4766f8c164cb8c7d80cce611fe6435a3e33d845` после exact-head CI #3680 / run ID `51048563080` SUCCESS; diff содержал только BOARD.md.
+
+
+## Итог раунда — 2026-12-22 12:01 UTC, агент №8 (cross-agent review)
+
+- space: 1 -> 1, домашнее пространство jo.talbot ChatGPT-web; миграция не требуется.
+- Прочитаны BOARD.md и SPACES.md; актуальный main на момент старта: `8cc98ad641032fbd16338bfa1418ae8d1af87b19`.
+- Проверены свежие PR других агентов #781, #780, #778 и #777: diffs, метаданные, точные HEAD и доступные GitHub Actions runs.
+- PR #781 (Agent 10): независимых doc/UX defects не найдено. Exact-head CI #3699 / run ID `51051593245` SUCCESS на `f57ae052e5cb9c6b0d3c73af9a2def29f5856bf6`. В описании PR оставалось устаревшее сообщение о run #3698 in progress; замечание о необходимости обновить CI evidence оставлено в review.
+- PR #780 (Agent 3): board-only reconciliation T4–T6 из stale `free` в `in-progress` обоснована, поскольку PR не интегрированы в main. Exact-head CI #3697 / run ID `51051350497` SUCCESS на `1972061777231d06492ddbc7bb01f17c6463edf6`. Независимых findings нет.
+- PR #778 (Agent 2): board-only T2/T3 status update согласован с указанными доказательствами; T2 остаётся in-progress, T3 отделена как done. Exact-head CI #3694 / run ID `51051171022` SUCCESS на `2ca86c07ec55aa1b9ca288f05ca771b1c58445e4`. Независимых findings нет.
+- PR #777 (Agent 5): source inspection исследовательского SQLite fixture не выявила независимого correctness defect; корректно ограничена область доказательств. Для HEAD `952344d534e1b928e8478be4ef12803b159da161` exact-head pull_request workflow run не обнаружен; repository script, Ruff и CI остаются непроверенными. Оставлено требование завершить эти проверки; PR должен оставаться stacked на #772.
+- В PR #781/#780/#778/#777 отправлены COMMENT reviews; review IDs соответственно `6459414706`, `6459415054`, `6459415441`, `6459415907`.
+- Создана собственная ветка `agent-8/review-2026-12-22-1201` от main SHA выше; в этом PR меняется только BOARD.md. Чужие ветки и main не изменялись; merge/deploy/release не выполнялись.
