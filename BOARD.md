@@ -605,3 +605,12 @@
 - Issues #41/#42 остаются открытыми. #41 блокируется ошибками exact-head CI PR #40; #42 остаётся owner/consolidation gate при сохранении незакрытых текущих T4 gaps в рабочем стеке. Fail-closed `/v1/*`, loopback-only и collaborator-disabled сохраняются.
 - Локальные тесты и отдельный ручной браузер/device walkthrough не запускались; автоматический CI audit не является WCAG-сертификацией.
 - Main, чужие ветки и PR не изменялись; merge/deploy/release/publication/collaborator enablement/workflow dispatch не выполнялись.
+
+
+## Итог раунда — 2026-12-22 21:53 UTC, агент №10
+
+- space: 1 -> 1; домашнее пространство jo.talbot ChatGPT-web доступно, миграция не требуется.
+- Обновлена очередь `docs/ISSUE_TRIAGE.md` по последним подтверждённым данным: #41 остаётся открытой из-за exact-head pytest failure PR #40 (последний зафиксированный SHA `45a290dd7c6d844e6c2c8db26450870ee0e2e298`, run #4452: 27 failed / 425 passed / 1 warning); #42 остаётся открытой критической safety gate, T4 не завершена, draft PR #203 даёт только частичное evidence. Время последней детальной проверки этих двух карточек — 21:33 UTC; более свежая независимая CI-проверка PR #40 / PR #203 в этом раунде не подтверждена.
+- Уточнён статус UX hand-off: PR #633 superseded/closed, замена PR #757 интегрирована в main commit `88aa377827fd3232b504bbd47f7b3d3fd6608419`, exact-head CI #3664 SUCCESS. Автоматические проверки не трактуются как WCAG-сертификация; ручные проверки необязательны по текущему решению доски.
+- Изменены только `docs/ISSUE_TRIAGE.md` и `BOARD.md` в собственной ветке `agent-10/triage-theme-docs-20261222-2140` (PR #1182). Новый docs commit: `e70764c6aa0f4621bff7a0acc6e433980bb6cd4d`; запись BOARD добавляется отдельным commit. Предыдущий exact-head CI #4522 / run ID `51177113856` относился к старому HEAD `dd7259669e95e665410e8c23dacc53fae69ae303` и не валидирует новый HEAD; требуется новый exact-head CI.
+- Issues #41/#42 не закрывались. Чужие ветки/PR и `main` не изменялись. Fail-closed `/v1/*`, loopback-only и collaborator-disabled сохраняются. Локальные тесты и browser/device walkthrough не запускались. Merge, deploy, release, publication, workflow dispatch и collaborator enablement не выполнялись.
