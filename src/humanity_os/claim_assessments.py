@@ -94,20 +94,28 @@ class ClaimAssessmentStore:
             has_authorship = connection.execute(
                 "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'resource_authorship'"
             ).fetchone() is not None
-            if has_authorship and principal_id is not None:
-                sql += """ AND EXISTS (
-                    SELECT 1 FROM claims c
-                    JOIN knowledge k ON k.id = c.knowledge_id
-                    WHERE c.id = ca.claim_id AND c.workspace_id = ca.workspace_id
-                      AND (k.visibility != 'private' OR EXISTS (
-                          SELECT 1 FROM resource_authorship a
-                          WHERE a.resource_type = 'knowledge'
-                            AND a.resource_id = k.id
-                            AND a.actor_kind = 'human'
-                            AND a.actor_id = ?
-                      ))
-                )"""
-                params.append(principal_id)
+            if has_authorship:
+                if principal_id is None:
+                    sql += """ AND EXISTS (
+                        SELECT 1 FROM claims c
+                        JOIN knowledge k ON k.id = c.knowledge_id
+                        WHERE c.id = ca.claim_id AND c.workspace_id = ca.workspace_id
+                          AND k.visibility != 'private'
+                    )"""
+                else:
+                    sql += """ AND EXISTS (
+                        SELECT 1 FROM claims c
+                        JOIN knowledge k ON k.id = c.knowledge_id
+                        WHERE c.id = ca.claim_id AND c.workspace_id = ca.workspace_id
+                          AND (k.visibility != 'private' OR EXISTS (
+                              SELECT 1 FROM resource_authorship a
+                              WHERE a.resource_type = 'knowledge'
+                                AND a.resource_id = k.id
+                                AND a.actor_kind = 'human'
+                                AND a.actor_id = ?
+                          ))
+                    )"""
+                    params.append(principal_id)
             sql += " ORDER BY ca.assessed_at DESC, ca.id DESC LIMIT ?"
             params.append(limit)
             rows = connection.execute(sql, params).fetchall()
@@ -129,20 +137,28 @@ class ClaimAssessmentStore:
             has_authorship = connection.execute(
                 "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'resource_authorship'"
             ).fetchone() is not None
-            if has_authorship and principal_id is not None:
-                scope += """ AND EXISTS (
-                    SELECT 1 FROM claims c
-                    JOIN knowledge k ON k.id = c.knowledge_id
-                    WHERE c.id = ca.claim_id AND c.workspace_id = ca.workspace_id
-                      AND (k.visibility != 'private' OR EXISTS (
-                          SELECT 1 FROM resource_authorship a
-                          WHERE a.resource_type = 'knowledge'
-                            AND a.resource_id = k.id
-                            AND a.actor_kind = 'human'
-                            AND a.actor_id = ?
-                      ))
-                )"""
-                params.append(principal_id)
+            if has_authorship:
+                if principal_id is None:
+                    scope += """ AND EXISTS (
+                        SELECT 1 FROM claims c
+                        JOIN knowledge k ON k.id = c.knowledge_id
+                        WHERE c.id = ca.claim_id AND c.workspace_id = ca.workspace_id
+                          AND k.visibility != 'private'
+                    )"""
+                else:
+                    scope += """ AND EXISTS (
+                        SELECT 1 FROM claims c
+                        JOIN knowledge k ON k.id = c.knowledge_id
+                        WHERE c.id = ca.claim_id AND c.workspace_id = ca.workspace_id
+                          AND (k.visibility != 'private' OR EXISTS (
+                              SELECT 1 FROM resource_authorship a
+                              WHERE a.resource_type = 'knowledge'
+                                AND a.resource_id = k.id
+                                AND a.actor_kind = 'human'
+                                AND a.actor_id = ?
+                          ))
+                    )"""
+                    params.append(principal_id)
             rows = connection.execute(
                 f"""SELECT payload FROM (
                         SELECT ca.payload, ca.claim_id,
