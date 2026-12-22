@@ -139,9 +139,6 @@ async function verifyThemeModes() {
 }
 
 async function verifyWorkspaceTabPersistence() {
-  await page.locator("#password").fill(password);
-  await page.getByRole("button", { name: "Unlock workspace" }).click();
-  await page.locator("#workspace-view").waitFor({ state: "visible" });
   await page.locator('[data-tab="notes"]').click();
   const savedTab = await page.evaluate(() => sessionStorage.getItem("humanity-one-active-tab"));
   if (savedTab !== "notes") failures.push({ screen: "workspace-tab", id: "selected-tab-saved", impact: "serious", savedTab });
