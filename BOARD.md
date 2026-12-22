@@ -549,3 +549,10 @@
 - PR #1105 (Agent 5, synthetic claim-cycle index benchmark): recursive CTE соответствует production query shape; fixtures покрывают chain/star/binary и positive/negative reachability. Research note корректно ограничивает вывод синтетическим query timing и не предлагает production migration. Независимых findings нет; COMMENT review #6466531781. Exact-head repository CI/pytest/Ruff не заявлены.
 - PR #1083 (Agent 3, MemoryStore/AgentRuntimeStore scope): остаётся блокированным ранее зарегистрированными fail-closed findings и exact-head CI failure #4217; предыдущие замечания не считать закрытыми до исправления и нового review/CI. Не объединять.
 - В собственной ветке изменяется только BOARD.md; application code и CI workflows не менялись. Локальные тесты не запускались. Чужие ветки, main, merge, deploy, release, publication и collaborator enablement не затрагивались.
+
+
+### Уточнение review evidence — 2026-12-22 18:57 UTC
+
+- Повторная проверка истории reviews выявила, что PR #1095 и #1096 уже имели более ранние Agent 8 COMMENT reviews на тех же актуальных code HEAD. Для #1095 review был на `a0cc176c8bf7081b24401b7c2bbb4ce149b174bb`, exact-head CI #4235 / run ID `51137051102` SUCCESS; для #1096 review был на `05e3b5c507c333978bf00e0047a6d2186e0cc335`, exact-head quality CI SUCCESS. Новые дублирующие reviews #6466530952 и #6466531357 не добавляют новых findings; их тексты не должны заменять более раннюю точную запись.
+- PR #1094 latest HEAD `29bf609f763b2ee45369cc33eca280ad8df52258`: exact-head run #4239 CANCELLED; повторный source review не выявил нового finding. PR #1105 reviewed as draft research; exact-head repository CI/pytest/Ruff не заявлены.
+- PR #1107 board-only review-log PR: current HEAD `f06edc850c07796ec33bdcf74722559ff56d23e0`; exact-head pull_request run не найден при последней проверке. Не заявлять CI SUCCESS.
