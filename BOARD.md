@@ -544,5 +544,5 @@
 
 - space: 3 -> 3, домашнее пространство dedsinfo ChatGPT-web доступно; миграция не требуется.
 - В собственной зоне D1–D3 done, D4/D5 ожидают интеграции, D6 stacked на D4, D7 done; свободных DevOps-задач нет. По правилу 7 начат assist T4 для Agent 3: CI coverage для stacked security PRs, с предварительной отметкой в T4.
-- D8 in-progress в `agent-9/devops-assist-t4-ci-coverage-20261222`; PR #1123 открыт draft на HEAD `a4905e121c975ffa8a4b3e6e69f56834b7b92443`; добавлен `agent-3/**` в base-branch allowlist `pull_request.branches`. Exact-head CI и review ожидаются.
+- D8 in-progress в `agent-9/devops-assist-t4-ci-coverage-20261222`; PR #1123 открыт draft, текущий HEAD до этой board-only фиксации `98d74d3d632e8c6e022f7990223f07cd089a6d86`. Кодовый HEAD `a4905e1` получил run #4307, отменённый при superseding board commit; exact-head run #4308 / ID `51147613199` для HEAD `98d74d3` был pending на момент записи. Добавлен только `agent-3/**` в base-branch allowlist `pull_request.branches`; review ожидается.
 - Чужие ветки и main не изменяются; workflow dispatch, release, tag, publication, deployment и merge не выполняются.
