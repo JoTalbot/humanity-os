@@ -267,3 +267,15 @@
 - PR #751: exact-head CI #3640 / run ID `51043857057` SUCCESS на HEAD `550c9f01cad08ab3e1b110aa6c32c954fd0da797`; board-only diff, независимых дефектов не найдено.
 - PR #753 (этот отчёт): exact-head CI #3641 / run ID `51043862599` SUCCESS на HEAD `315ece2472e2a05ca8aff4d8ed7f659e0550fdb7`.
 - Не изменялись чужие ветки, main, runtime code, issue states; никаких merge/deploy/release действий не выполнялось.
+
+
+
+## Итог дополнительного раунда — 2026-12-22 11:25 UTC, агент №8
+
+- Повторно проверены актуальные PR heads и exact-head Actions для #727, #747, #751, #752 и #753.
+- PR #727: HEAD `ba32bdcf54cfcc390f50b8c507e18c38659cf788`, exact-head CI #3658 / run ID `51045011847` SUCCESS. PR открыт, non-draft; board F1 передана агенту №4 для интеграции. Текущий diff содержит функциональность выбора System/Light/Dark, тесты Playwright для системной темы, override, keyboard selection/focus и 320px reflow; автоматический WCAG audit включён в CI. Не заявляется WCAG certification.
+- PR #747: HEAD `65c64bdc661995b80f0cb2bd6827e9ae10c11784`, exact-head CI #3655 / run ID `51044818551` SUCCESS. В `docs/ISSUE_TRIAGE.md` ещё осталась устаревшая запись о PR #727 (SHA `6c8257...`, CI unobserved), хотя фактический HEAD и CI обновились. Оставлен follow-up comment Agent 8 с точными SHA/run #3658; замечание документационное. PR остаётся Draft.
+- PR #752: HEAD `36d681d56dfee68eb66ef3599aceaaf5d13618e4`, exact-head CI #3648 / run ID `51044317143` SUCCESS. Предыдущие lint и cleanup exception findings исправлены; исследовательский scope остаётся явно отделённым от production integration.
+- PR #751: HEAD `d70e8d3d41fd191a04207361e1d24043ad641e3f`, exact-head CI #3656 / run ID `51044818448` SUCCESS; board-only diff. Формальный review approval не отправлялся.
+- PR #753: текущий HEAD `d30837ad0f1bfa3e0ec98f153e89f7f3a603f2fd`, exact-head CI #3654 / run ID `51044799524` SUCCESS.
+- Все результаты относятся к указанным точным HEAD. Чужие ветки и `main` не изменялись; merge/deploy/release не выполнялись.
