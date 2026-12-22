@@ -71,5 +71,5 @@ Do not mark a report confirmed based only on reading code or an issue descriptio
 - #42: owner review and reconciliation with current T4 adapter-scope status; PR #919 exact-head CI #3909 passed, but it is draft/mergeable=false and the listed adapter test gaps remain; non-owner `/v1/*` remains fail-closed.
 - #41: implementation remains on open PR #40; current PR reports `mergeable=false`; no fresh exact-head CI was verified in this pass.
 - Theme selector F1: done via integrated PR #757; old PR #633 hand-off is no longer active.
-- PR #951 current HEAD `1cd22a4440d1de7499f9c4b490e16bb63f3ec308` has exact-head CI run #3952 / run ID `51092007455` in progress; do not claim CI success until completion.
+- PR #951 CI run #3952 / run ID `51092007455` remains in progress on the earlier HEAD `1cd22a4440d1de7499f9c4b490e16bb63f3ec308`. The branch has since received documentation-only follow-up commits and was at HEAD `ed772f6241f70b594afb60b917bd549409870373` before this final refresh; run #3952 does not validate that newer HEAD. The final branch update therefore requires a new exact-head CI run.
 - No independently reproducible runtime or UX defect was established in this batch.
