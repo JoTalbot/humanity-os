@@ -160,7 +160,7 @@ def test_store_startup_recovery_is_limited_to_legacy_owner_workspace(tmp_path):
 
 
 
-def test_explicit_none_recovery_scope_defaults_to_owner_workspace(tmp_path):
+def test_explicit_none_recovery_scope_fails_closed_and_omitted_scope_defaults_to_owner(tmp_path):
     database = tmp_path / "none-agent-recovery-scope.sqlite3"
     app = create_app(str(database))
     _add_workspace_member(database, "workspace:none-foreign", "principal:none-foreign-owner")
@@ -168,7 +168,7 @@ def test_explicit_none_recovery_scope_defaults_to_owner_workspace(tmp_path):
     started_at = datetime.now(UTC)
     owner_run = store.start_run(
         "researcher", "documents.search", "f" * 64,
-        now=started_at, workspace_id="workspace:local-owner",
+        now=started_at, workspace_id=OWNER_WORKSPACE_ID,
     )
     foreign_run = store.start_run(
         "researcher", "documents.search", "1" * 64,
@@ -182,7 +182,20 @@ def test_explicit_none_recovery_scope_defaults_to_owner_workspace(tmp_path):
             (expired_at, owner_run, foreign_run),
         )
 
-    recovered = store.recover_expired_runs(workspace_id=None)
+    # An explicit null scope must not be converted into owner-workspace access.
+    assert store.recover_expired_runs(workspace_id=None) == 0
+    with sqlite3.connect(database) as connection:
+        statuses = dict(
+            connection.execute(
+                "SELECT id, status FROM agent_runs WHERE id IN (?, ?)",
+                (owner_run, foreign_run),
+            ).fetchall()
+        )
+    assert statuses[owner_run] == "running"
+    assert statuses[foreign_run] == "running"
+
+    # Omitting the scope keeps the documented owner-workspace default.
+    recovered = store.recover_expired_runs()
 
     with sqlite3.connect(database) as connection:
         statuses = dict(
