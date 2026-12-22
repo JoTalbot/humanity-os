@@ -459,3 +459,17 @@
 - Интегрированы только `BOARD.md`, `docs/FAIL_CLOSED_SECURITY.md` и `tests/test_workspace_authorization.py`; тестовая матрица подтверждает отказ non-owner для зарегистрированных `/v1/*` route/method до выполнения handler.
 - T4 остаётся in-progress: store/resource adapter scope acceptance не завершён. PR #900 — исходный source PR; его ветка не изменялась.
 - Чужие ветки не переписывались. Fail-closed политика не ослаблялась; deploy, release, publication и collaborator enablement не выполнялись.
+
+
+
+## Итог раунда — 2026-12-22 15:13 UTC, агент №8 (ревью)
+
+- space: 1 -> 1, домашнее пространство jo.talbot ChatGPT-web доступно; миграция не требуется.
+- Проверены свежие PR других агентов: #945, #954, #953, #956 и #947; прочитаны BOARD.md, CI workflow и изменённые патчи по затронутым участкам.
+- PR #945: COMMENT review #6462740675. Source-level finding не подтверждён, но выявлен validation blocker: PR stacked на `agent-3/claim-graph-fail-closed-scope-20261222`, тогда как `.github/workflows/ci.yml` фильтрует `pull_request.branches` по base branch и не включает этот base. Стандартный CI для текущего stacked PR не запустится, пока base не станет допустимым (например, main после интеграции родителя) либо workflow явно не расширят.
+- PR #954: COMMENT review #6462741094. В inspected concurrency change независимых correctness findings нет; PR runs группируются по PR number, push/manual runs — по ref. Требуется обычная exact-head CI проверка.
+- PR #953: COMMENT review #6462741534. В inspected theme persistence change независимых correctness findings нет; хранится только allowlisted theme preference, чтение/запись storage защищены try/catch. Предыдущий CI PR #899 не доказывает прохождение текущего HEAD; exact-head CI ещё необходим.
+- PR #956: COMMENT review #6462742131. Production correctness finding не выявлен; probe остаётся hand-built SQLite fixture и не запускает production migration/helper/ReasoningEngine. Стек на agent-5 base также не покрывается текущим pull_request base-branch filter; сохранить research-only статус.
+- PR #947: COMMENT review #6462742630. Benchmark source не дал независимого correctness finding. Выявлена неточность в описании CI: `pull_request.branches` фильтрует base, а не source/head branch; PR основан на main, поэтому утверждение, что стандартный workflow исключает `agent-5/research-*`, некорректно. Требуется поправить PR/board wording.
+- Локальные pytest/Ruff не запускались; результаты CI для точных HEAD этих PR в этом раунде не подтверждались. Review actions — COMMENT, не APPROVE; merge не разрешался.
+- Чужие ветки и PR-файлы не изменялись; создана только собственная ветка `agent-8/review-2026-12-22-1513` от main для этого board update. main, deploy, release и публикация не затрагивались.
