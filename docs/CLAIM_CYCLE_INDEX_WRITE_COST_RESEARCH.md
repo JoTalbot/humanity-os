@@ -17,7 +17,7 @@ This follow-up measures only the trade-off left open by PR #1105. It does not ch
 - Compare baseline indexes with the same schema plus the candidate covering index.
 - Insert 10,000 and 50,000 deterministic synthetic rows in batches of 1,000; commit each batch.
 - WAL journal mode, `synchronous=NORMAL`; randomize baseline/candidate run order with a fixed seed.
-- Five fresh database runs per configuration. Report median append+commit time, nearest-rank p95, database bytes after checkpoint, pre-checkpoint WAL bytes, and per-object `dbstat` bytes.
+- Five fresh database runs per configuration. Report median append+commit time, nearest-rank p95 (`rank = ceil(0.95 × n)`), database bytes after checkpoint, pre-checkpoint WAL bytes, and per-object `dbstat` bytes when the optional SQLite module is available.
 - Index creation and fixture row generation are outside the timed insert interval.
 
 Run: `python benchmarks/benchmark_claim_cycle_index_write_cost.py`
@@ -53,7 +53,16 @@ Pre-checkpoint WAL size was 3,893,432 vs 3,143,592 bytes at 10k (+23.9%), and 4,
 
 ## Evidence boundary
 
-- The committed harness is standard-library-only and uses temporary databases.
+- The committed harness uses only the Python standard library and temporary databases. SQLite builds without the optional `dbstat` virtual table still complete the benchmark; per-object size detail is reported as unavailable (`null`).
+- Percentiles use the nearest-rank definition `sorted_values[ceil(p × n) - 1]`; invalid fractions and empty samples are rejected. A 20-sample p95 selects the 19th ordered value, not the maximum.
 - Five fresh runs per configuration were executed in the isolated Python 3.13.5 / SQLite 3.46.1 analysis runtime; numbers are host-specific.
 - No repository pytest/Ruff, production database benchmark, application load test, or exact-head GitHub Actions SUCCESS is claimed.
 - No runtime, schema, API, authorization, workspace predicate, transaction, WAL default, or CI workflow changed.
+
+## Methodology follow-up — 2026-12-22
+
+- Corrected the nearest-rank helper to use the exact ceil(p × n) - 1 zero-based index and added guards for empty samples and invalid fractions.
+- Made per-object dbstat reporting optional: sqlite3.OperationalError now yields an unavailable value rather than aborting an otherwise valid benchmark run.
+- Added focused regression tests for 20-sample p95, median/full percentile boundaries, empty input, and invalid fractions.
+- The current local runtime exposes dbstat; therefore the no-dbstat fallback is verified by code-path inspection, not by an actual SQLite build lacking the extension.
+- These changes correct reporting and portability only; previously measured default-five-run medians and the conservative no-adoption recommendation are unchanged.
