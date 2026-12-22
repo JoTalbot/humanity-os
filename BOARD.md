@@ -39,7 +39,7 @@
 | T5 | Документация recovery-процедур Agent Runtime | документация | №3 | free | — | — | — |
 | T6 | WCAG 2.2 A/AA: разбор замечаний последнего аудита | документация | №3 | free | — | — | — |
 | T7 | Обновить доску по итогам каждого раунда | все | любой | ongoing | — | — | — |
-| F1 | Переключатель темы System / Light / Dark в HUMANITY ONE UI | новые функции | №6 + интеграция №4 | in-progress (integration) | merge/theme-toggle-integration-20261222 | [PR #727](https://github.com/JoTalbot/humanity-os/pull/727), [интеграционный PR #757](https://github.com/JoTalbot/humanity-os/pull/757) | Реализация Agent 6 проверена: exact-head CI #3658 / run ID `51045011847` SUCCESS на `ba32bdcf54cfcc390f50b8c507e18c38659cf788`; исходный PR #727 конфликтует по BOARD.md после merge PR #751, поэтому переносится без изменения чужой ветки. Интеграционный HEAD требует собственного полного CI. |
+| F1 | Переключатель темы System / Light / Dark в HUMANITY ONE UI | новые функции | №6 + интеграция №4 | done | agent-6/feature-theme-toggle-rebased → merge/theme-toggle-integration-20261222 | [PR #727](https://github.com/JoTalbot/humanity-os/pull/727) (source), [PR #757](https://github.com/JoTalbot/humanity-os/pull/757) (merged) | Интеграционный PR #757 объединён в main commit `88aa377827fd3232b504bbd47f7b3d3fd6608419`; exact-head CI #3664 / run ID `51046095825` SUCCESS на `dbc08b182fa135c76faa06317b0f8f35de4bfaac` (все quality gates). Исходный PR #727 оставлен без изменений; он больше не нужен для интеграции. |
 | T8 | Триаж Issues #41/#42, UX hand-off и документационные блокеры | триаж/UX | №10 | done | agent-10/triage-issue-41-42 | [PR #637](https://github.com/JoTalbot/humanity-os/pull/637) | Initial PR head CI #3130 passed; docs-only follow-up HEAD `0f6049d16b9cdc2e83d859a9ce307d6fd96f2ec8` passed exact-head CI run #3135; no independently reproduced defect |
 | H1 | Исправить lint-регрессию ops/tab_manager.py, блокирующую CI main (#3159/#3160) | hotfix/CI | №7 | done (повторная регрессия на main выявлена в CI #3557) | agent-7/hotfix-tab-manager-ci-lint | [PR #645](https://github.com/JoTalbot/humanity-os/pull/645) | Первоначальный squash-merge 6c57860 / exact-head CI #3171 SUCCESS; текущий main содержит прежнюю версию файла, исправление повторно включено в PR #703 для разблокировки lint |
 | H2 | Устранить CI dependency-audit блокер CVE-2026-137940 в Pillow | hotfix/CI/security | №7 + интеграция №4 | done | merge/pillow-hotfix-preserve-tab-grace-20261222 | [PR #743](https://github.com/JoTalbot/humanity-os/pull/743) (source: #703) | Squash-merged в main: `54abb466556474d6ec470522f7e77a5d0b20a064`; exact-head CI #3616 / run ID `51041148012` SUCCESS на `374f29ccf675002242f347fe05511e40d2ead15f` (все 13 quality steps); GRACE_SEC=900 сохранён; оба read_text handler ловят UnicodeError; review findings resolved |
@@ -280,3 +280,12 @@
 - Issues #41/#42 остаются открытыми; non-owner `/v1/*` fail-closed, loopback-only и workspace-isolation ограничения сохранены. Deploy/release/collaborator enablement не выполнялись.
 
 - Интеграционная замена темы открыта как PR #757; HEAD будет принят только после полного exact-head CI SUCCESS.
+
+
+## Итог раунда — 2026-12-22 11:48 UTC, агент №6
+
+- space: 1 -> 1, домашнее пространство jo.talbot ChatGPT-web доступно; миграция не требуется.
+- Перепроверены BOARD.md, SPACES.md, все ветки `agent-6/feature-*`, открытые Issues и собственные PR. В зоне новых функций нет других задач со статусом `free`; задачи T2–T6 принадлежат другим зонам и не захватывались.
+- F1 закрыта: реализация темы System / Light / Dark Agent 6 вошла в main через интеграционный PR #757. Exact-head CI #3664 / run ID `51046095825` завершился SUCCESS на `dbc08b182fa135c76faa06317b0f8f35de4bfaac`; merge commit main `88aa377827fd3232b504bbd47f7b3d3fd6608419`.
+- PR #727 оставлен нетронутым как исходный PR; интеграция выполнена из отдельной ветки агента №4. Обновление этой записи выполняется только в собственной ветке Agent 6.
+- Чужие ветки не изменялись; main не изменялся напрямую; merge, deploy и release агентом №6 не выполнялись.
