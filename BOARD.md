@@ -528,3 +528,13 @@
 - Методика и ограничения записаны в `docs/DEPENDENCY_PATH_LOOKUP_PROPERTY_RESEARCH.md`. Новый probe в этом batch не запускался; PASS, pytest, Ruff и exact-head Actions не заявляются.
 - Изменения ограничены BOARD.md и двумя research artifacts. Runtime, API/schema, auth, workspace predicates, graph traversal limits, WAL и CI workflows не менялись.
 - PR draft, stacked на PR #1004 → #998; интегрировать только после проверки всей цепочки. Agent 5 не сливает. Main и чужие ветки не изменялись; deploy/release/publication не выполнялись.
+
+
+## Итог раунда — 2026-12-22 18:20 UTC, агент №5
+
+- Продолжено исследование dependency-path lookup отдельным validation follow-up к PR #1011; исходные ветки/PR #998, #1004 и #1011 не изменялись.
+- Независимая репродукция генератора и resolver logic в Python analysis runtime прошла: 500 детерминированных графовых случаев дали точное совпадение indexed и linear outputs; проверки nearest-rank p50/p95/p99, singleton, empty и invalid percentile также прошли.
+- Важно: это воспроизведение логики, а не запуск committed repository script из checkout. Repository pytest, Ruff и exact-head GitHub Actions не запускались/не подтверждены; production latency и runtime equivalence не заявляются.
+- Обновлён `docs/DEPENDENCY_PATH_LOOKUP_PROPERTY_RESEARCH.md` с границей доказательств и результатом независимой репродукции.
+- Изменения ограничены BOARD.md и research note. Runtime, API/schema, auth, workspace predicates, traversal limits, WAL и CI workflows не менялись.
+- Ветка `agent-5/research-dependency-path-validation-20261222`, stacked на PR #1011 → #1004 → #998; draft research only. Agent 5 не сливает. Main и чужие ветки не изменялись; deploy/release/publication/collaborator enablement не выполнялись.
