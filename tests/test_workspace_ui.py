@@ -49,8 +49,9 @@ def test_workspace_ui_contains_no_remote_assets_or_persistent_auth_storage(tmp_p
     html = client.get("/").text
     script = client.get("/static/app.js").text
     assert "https://" not in html
-    assert 'localStorage.getItem("humanity-one-theme")' in script
-    assert 'localStorage.setItem("humanity-one-theme", themeMode.value)' in script
+    assert 'const themeStorageKey = "humanity-one-theme"' in script
+    assert 'window.localStorage.getItem(themeStorageKey)' in script
+    assert 'window.localStorage.setItem(themeStorageKey, themeMode.value)' in script
     assert "csrfToken" in script
     assert "sessionStorage" not in script
     assert "credentials:" in script and "\"same-origin\"" in script
