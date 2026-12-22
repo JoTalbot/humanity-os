@@ -1,4 +1,4 @@
-# SPACES — 4 рабочих пространства для агентов JoTalbot/humanity-os
+# SPACES — 6 рабочих пространств для агентов JoTalbot/humanity-os
 
 Пространство — это среда (профиль браузера + аккаунт + доступы), в которой может работать ЛЮБОЕ количество агентов. Роль не привязана к пространству: агент любой роли может работать в любом пространстве.
 
@@ -8,6 +8,8 @@
 | 2 | jo.talbot (Google) | Arena.ai agent mode | Чаты Arena.ai, авторизованные Google-аккаунтом jo.talbot | GitHub-токен (uploads/github_token.txt), SSH на сервер |
 | 3 | dedsinfo (Google) | ChatGPT web | Браузер chrome-proxy-secondary (CDP 9224), проекты chats | ChatGPT-аккаунт dedsinfo, GitHub-модуль |
 | 4 | dedsinfo (Google) | Arena.ai agent mode | Чаты Arena.ai, авторизованные Google-аккаунтом dedsinfo | GitHub-токен (uploads/github_token.txt), SSH на сервер |
+| 5 | jo.talbot (Google) | Arena.ai agent mode | Дополнительное пространство Arena.ai под Google-аккаунтом jo.talbot | GitHub-токен, SSH на сервер |
+| 6 | dedsinfo (Google) | Arena.ai agent mode | Дополнительное пространство Arena.ai под Google-аккаунтом dedsinfo | GitHub-токен, SSH на сервер |
 
 ## Правила выбора пространства (смешанная схема)
 
@@ -31,9 +33,14 @@
 | №5 | 3 (dedsinfo web) | СУПЕР-исследователь |
 | №6 | 1 (jo.talbot web) | новые фичи |
 | №7 | 3 (dedsinfo web) | hotfix, стабилизация CI |
+| №8 | 1 (jo.talbot web) | ревью кода всех агентов |
+| №9 | 3 (dedsinfo web) | DevOps/релиз |
+| №10 | 1 (jo.talbot web) | триаж Issues, UX, пользовательская документация |
 
-## Arena-пространства (2 и 4)
+## Arena-пространства (2, 4, 5 и 6)
 
 Запускаются открытием чата Arena.ai под соответствующим Google-аккаунтом.
-Карта входа для агента: `ARENA_SPACE_2_jo_talbot.md` / `ARENA_SPACE_4_dedsinfo.md` в рабочей папке.
+Карта входа для агента: `ARENA_SPACE_2_jo_talbot.md`, `ARENA_SPACE_4_dedsinfo.md`, `ARENA_SPACE_5_jo_talbot.md` и `ARENA_SPACE_6_dedsinfo.md` в рабочей папке.
+
+Домашнее пространство Agent 10 — №1 (jo.talbot ChatGPT-web). На момент раунда 2026-12-22 оно доступно; миграция не выполнялась.
 GitHub-доступ — по персональному токену (файл `uploads/github_token.txt`, формат git-credentials).
