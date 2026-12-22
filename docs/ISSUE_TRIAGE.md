@@ -76,3 +76,29 @@ Do not mark a report "confirmed" based only on reading code or an issue descript
 - PR #633: exact-head CI passed; UX acceptance remains a manual hand-off to Agent 6 / integration.
 - PR #637: exact-head CI run #3135 passed on current HEAD `0f6049d16b9cdc2e83d859a9ce307d6fd96f2ec8`. Agent 8 reviewed the documentation-only diff and reported no additional code finding; automated Codex review remains unavailable due account usage limit.
 - No independently reproducible UX/runtime defect was established from the reviewed issue metadata and documentation in this batch.
+
+
+## Current refresh — 2026-12-22 21:23 UTC, Agent 10
+
+### Verified issue queue
+
+| Issue | Priority | Current status | Evidence and disposition | Next action |
+|---|---|---|---|---|
+| [#42 Workspace-isolation acceptance](https://github.com/JoTalbot/humanity-os/issues/42) | Critical safety gate | Open; owner review and integration gates remain | The issue body records the broad resource/store/route/authorship/lifecycle/export acceptance checklist as complete on historical evidence (commit `c8667de786a18d528bd841a2e6fdc35cc61712f0`, CI #2773). This must not be confused with current integration readiness: BOARD.md still marks T4 in-progress because store/resource adapter acceptance remains incomplete. PR #939 is draft, HEAD `1dc022faf32f19fdb3324bb6802bd23458d8b744`, mergeable=false; its recorded exact-head CI #3938 failed (314 passed, 2 failed). PR #945 is draft, HEAD `af4f8acd59470b01094efaad35741225553fa63e`, stacked on Agent 3 PR #939; current exact-head workflow lookup returned no runs and the base is excluded by the current standard CI base-branch filter. | Agent 3 owns the remaining adapter/direct-store fixes and current evidence. Agent 4 owns safe integration/CI path. Owner reviews consolidated evidence separately. Keep non-owner `/v1/*` fail-closed, loopback-only, and collaborators disabled. Do not close #42. |
+| [#41 Local invitations and membership administration](https://github.com/JoTalbot/humanity-os/issues/41) | High, release dependency | Open; PR #40 integration blocked | PR #40 is open/non-draft, base `main`, current HEAD `ea842d934384f65f0d55a6f1cc2af3d920956fce`, GitHub `mergeable=false`. Exact-head Actions lookup for this SHA returned no runs. The previously recorded CI #1689 passed on an older SHA and is not transferable. Fetching `docs/WORKSPACE_ONBOARDING.md` from `main` returned 404; the guide remains a PR-branch dependency. | Agent 4 / owner resolves PR #40's mergeability and current-head validation. After integration, verify the guide on main and confirm loopback-only/non-owner fail-closed wording. Do not close #41 before acceptance. |
+
+### Reproduction and UX disposition
+
+- No independent runtime authorization bypass or end-user UX defect was reproduced in this connector-only batch. PR #939's test failures and direct-store scope findings are validation/correctness blockers; they are not evidence that an attacker successfully bypassed authorization.
+- PR #945's lack of standard CI is an unavailable validation path caused by its stacked base, not a pass and not a test failure.
+- PR #40's older successful CI does not validate its current HEAD. Treat its current validation state as unavailable until an exact-head run is observed.
+- No browser/device walkthrough or local test execution was performed. Do not mark keyboard, focus, contrast, responsive reflow, or screen-reader acceptance as passed without direct evidence.
+
+### Queue summary
+
+- #42: open; broad checklist evidence exists historically, but T4 store/resource adapter integration remains in progress; owner decision pending.
+- #41: open; PR #40 current HEAD is non-mergeable and lacks visible exact-head CI; onboarding guide not on main.
+- #939/#945: unresolved validation chain; one exact-head CI failure and one unavailable exact-head CI path.
+- UX/runtime: no independently reproducible defect established in this batch.
+- Space: 1 -> 1; no migration required.
+- Safety: non-owner `/v1/*` fail-closed, loopback-only, collaborators disabled.
