@@ -30,7 +30,7 @@ The runtime persists only agent ID, tool name, run status/timestamps, SHA-256 di
 
 Agent runs and events are included in workspace export schema 1.5.0. Their live workspace columns are scoped in the active database, while worker IDs and lease expiry remain operational fields excluded from portable JSON. Import validates run/event linkage and rejects event details outside the metadata allowlist. Legacy workspace schemas 1.0.0–1.2.0 remain importable with empty agent audit tables.
 
-Every run creation requires an explicit `workspace_id` and an explicit `principal_id` argument. A non-null principal must be a non-empty identifier and is recorded as the human author of the run and its start event. `principal_id=None` is reserved for an explicitly system-originated run; it never falls back to the owner principal. When the resource-authorship registry is installed, human identities are checked against the principal registry.
+Every run creation requires an explicit `workspace_id` and an explicit `principal_id` argument. A non-null principal must be a non-empty identifier and is recorded as the human author of the run and its start event. `principal_id=None` is reserved for an explicitly system-originated run; it never falls back to the owner principal. When the identity schema is installed, a non-null human principal is checked for existence, human kind, and active status before expired-run recovery can mutate any existing run. If the principal-lifecycle projection exists, its status must also be active. A missing identity schema is tolerated only for standalone legacy-store use; normal application startup installs the identity migrations.
 
 
 ## API

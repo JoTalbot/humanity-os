@@ -1259,3 +1259,50 @@ def test_agent_terminal_event_authorship_is_explicitly_system_attributed(tmp_pat
         (recovered_run_id, "tool_invocation_started"): ("human", OWNER_PRINCIPAL_ID),
         (recovered_run_id, "tool_invocation_failed"): ("system", None),
     }
+
+
+def test_start_run_rejects_unknown_or_inactive_principal_before_recovery(tmp_path):
+    database = tmp_path / "agent-principal-preflight.sqlite3"
+    app = create_app(str(database), api_token="owner-test-token-" + ("x" * 40))
+    store = app.state.agent_runtime.store
+    now = datetime.now(UTC)
+    expired_at = now - timedelta(seconds=1)
+
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO principals(id, kind, display_name, status, created_at)
+               VALUES ('principal:suspended-preflight', 'human', 'Suspended', 'suspended', ?)""",
+            (now.isoformat(),),
+        )
+        connection.execute(
+            """INSERT INTO agent_runs(
+                   id, agent_id, tool_name, status, started_at, input_digest,
+                   workspace_id, worker_id, lease_expires_at
+               ) VALUES (
+                   'expired-before-principal-check', 'researcher', 'documents.search',
+                   'running', ?, ?, ?, 'old-worker', ?
+               )""",
+            (
+                expired_at.isoformat(),
+                "f" * 64,
+                OWNER_WORKSPACE_ID,
+                expired_at.isoformat(),
+            ),
+        )
+
+    for invalid_principal in ("principal:does-not-exist", "principal:suspended-preflight"):
+        with pytest.raises(ValueError, match="principal"):
+            store.start_run(
+                "researcher",
+                "documents.search",
+                "a" * 64,
+                workspace_id=OWNER_WORKSPACE_ID,
+                principal_id=invalid_principal,
+                now=now,
+            )
+
+    with sqlite3.connect(database) as connection:
+        status = connection.execute(
+            "SELECT status FROM agent_runs WHERE id = 'expired-before-principal-check'"
+        ).fetchone()[0]
+    assert status == "running"
