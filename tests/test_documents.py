@@ -999,7 +999,10 @@ def test_document_and_binary_source_routes_do_not_resolve_foreign_workspace_pare
     assert created.status_code == 201, created.text
     document_id = created.json()["id"]
 
-    owner_headers = {"X-Humanity-Workspace": OWNER_WORKSPACE_ID}
+    owner_headers = {
+        "X-Humanity-Workspace": OWNER_WORKSPACE_ID,
+        "X-CSRF-Token": csrf_token,
+    }
     foreign_document = client.get(
         f"/v1/documents/{document_id}", headers=owner_headers
     )
@@ -1023,3 +1026,110 @@ def test_document_and_binary_source_routes_do_not_resolve_foreign_workspace_pare
     )
     assert selected_source.status_code == 200
     assert selected_source.content == source_bytes
+
+
+
+def test_document_list_search_and_context_are_scoped_to_selected_workspace(tmp_path):
+    import sqlite3
+
+    from fastapi.testclient import TestClient
+
+    from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID
+
+    database = tmp_path / "document-search-context-workspaces.sqlite3"
+    app = create_app(str(database))
+    client = TestClient(app, client=("127.0.0.1", 50000))
+    session_token, csrf_token = app.state.auth_store.create_session(OWNER_PRINCIPAL_ID)
+    client.cookies.set("humanity_session", session_token)
+
+    workspace_id = "workspace:document-search-context-isolated"
+    now = "2026-12-18T00:00:00+00:00"
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO workspaces(
+                   id, slug, name, kind, privacy_mode, created_by_principal_id,
+                   created_at
+               ) VALUES (?, ?, ?, 'shared', 'workspace', ?, ?)""",
+            (
+                workspace_id,
+                workspace_id.replace(":", "-"),
+                workspace_id,
+                OWNER_PRINCIPAL_ID,
+                now,
+            ),
+        )
+        connection.execute(
+            """INSERT INTO workspace_memberships(
+                   id, workspace_id, principal_id, role, status, created_at
+               ) VALUES (?, ?, ?, 'owner', 'active', ?)""",
+            (
+                f"membership:{workspace_id}",
+                workspace_id,
+                OWNER_PRINCIPAL_ID,
+                now,
+            ),
+        )
+
+    marker = "isolatedworkspacecontexttoken"
+    selected_headers = {
+        "X-Humanity-Workspace": workspace_id,
+        "X-CSRF-Token": csrf_token,
+    }
+    created = client.post(
+        "/v1/documents",
+        headers=selected_headers,
+        json={
+            "filename": "workspace-context.txt",
+            "content": f"Only this workspace contains {marker} in its source text.",
+        },
+    )
+    assert created.status_code == 201, created.text
+    document_id = created.json()["id"]
+
+    owner_headers = {
+        "X-Humanity-Workspace": OWNER_WORKSPACE_ID,
+        "X-CSRF-Token": csrf_token,
+    }
+    owner_list = client.get("/v1/documents", headers=owner_headers)
+    assert owner_list.status_code == 200
+    assert document_id not in {item["id"] for item in owner_list.json()["items"]}
+
+    owner_search = client.post(
+        "/v1/documents/search",
+        headers=owner_headers,
+        json={"query": marker},
+    )
+    assert owner_search.status_code == 200
+    assert owner_search.json()["items"] == []
+
+    owner_context = client.post(
+        "/v1/documents/context",
+        headers=owner_headers,
+        json={"query": marker},
+    )
+    assert owner_context.status_code == 200
+    assert owner_context.json()["passages"] == []
+    assert marker not in owner_context.json()["context"]
+
+    selected_list = client.get(
+        "/v1/documents", headers=selected_headers
+    )
+    assert selected_list.status_code == 200
+    assert document_id in {item["id"] for item in selected_list.json()["items"]}
+
+    selected_search = client.post(
+        "/v1/documents/search",
+        headers=selected_headers,
+        json={"query": marker},
+    )
+    assert selected_search.status_code == 200
+    assert selected_search.json()["items"][0]["document_id"] == document_id
+
+    selected_context = client.post(
+        "/v1/documents/context",
+        headers=selected_headers,
+        json={"query": marker},
+    )
+    assert selected_context.status_code == 200
+    assert selected_context.json()["passages"][0]["document_id"] == document_id
+    assert marker in selected_context.json()["context"]
