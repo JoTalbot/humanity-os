@@ -322,6 +322,7 @@ def test_api_boundary_fails_closed_for_non_owner_until_store_scoping_is_complete
     _add_member(database, "principal:viewer-api", "viewer")
     _add_member(database, "principal:editor-api", "editor")
     _add_member(database, "principal:reviewer-api", "reviewer")
+    _add_member(database, "principal:admin-api", "admin")
 
     viewer, _ = _session_client(app, "principal:viewer-api")
     assert viewer.get("/v1/knowledge").status_code == 403
@@ -351,6 +352,12 @@ def test_api_boundary_fails_closed_for_non_owner_until_store_scoping_is_complete
     assert reviewer.post(
         approve_url, headers={"X-CSRF-Token": reviewer_csrf}
     ).status_code == 403
+
+    # Admin has broad workspace capabilities, but must not bypass the
+    # temporary fail-closed personal-private data boundary.
+    admin, _ = _session_client(app, "principal:admin-api")
+    assert admin.get("/v1/knowledge").status_code == 403
+    assert admin.get("/v1/documents").status_code == 403
 
     owner, _ = _session_client(app, OWNER_PRINCIPAL_ID)
     assert owner.get("/v1/knowledge").status_code == 200
