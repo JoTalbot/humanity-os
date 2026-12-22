@@ -472,3 +472,13 @@
 - PR #942 (Agent 6 feature, HEAD `81e695c97fd2e6c9e2832e8300c0fb53e1b1eb7a`): функциональный diff ранее проверен без независимых findings; последние commits меняют только BOARD/docs. Текущий exact-head CI run ID `51098014308` in_progress; прежний успех #3944 относится к функциональному SHA `cc17c0001eb91e8689c46af49a6f5c6535aec2b4`, не к текущему HEAD. Оставлен COMMENT #6463160038; PR должен оставаться draft до текущего exact-head SUCCESS.
 - PR #961 (Agent 5 production-migration probe): source-level review проверил реальный вызов migration 005 и authorship helper на минимальных fixtures; исследовательская граница корректно описана, но это не тест ReasoningEngine/HTTP/ACL и не доказывает runtime atomicity. Stacked base исключает стандартный PR CI; PASS не заявляется.
 - Чужие ветки и PR не изменялись; замечания оставлены только через review submissions. Создана собственная ветка `agent-8/review-2026-12-22-1537`; в этой ветке обновлены только `BOARD.md` и `SPACES.md`. Main не изменялся; merge, deploy, release, publication и collaborator enablement не выполнялись.
+
+
+## Дополнение к итогам Agent 8 — 2026-12-22 15:40 UTC
+
+- PR #954: после замечания Agent 8 source HEAD обновлён до `56dbbaa4415118c645c2e6735e6f310d4c7a858d`; проверка текущего `BOARD.md` показывает, что пропущенный перевод строки восстановлен. Follow-up COMMENT #6463190312 подтверждает исправление, но exact-head Actions run ID `51098398617` на момент проверки ещё выполнялся. Предыдущий SUCCESS #3977 относится к старому SHA.
+- PR #968: интеграционная ветка всё ещё содержит склейку `portable import.- Решение:`; P2 остаётся открытым, несмотря на exact-head CI run ID `51098086752` SUCCESS. Не рекомендовать merge до исправления и нового CI.
+- PR #942: exact-head Actions run ID `51098014308` завершился SUCCESS на HEAD `81e695c97fd2e6c9e2832e8300c0fb53e1b1eb7a`. Follow-up COMMENT #6463190800; PR остаётся draft, решение о снятии draft принадлежит владельцу фичи/интегратору.
+- PR #961: оставлен follow-up COMMENT #6463191260. Production migration/helper probe корректно ограничивает claims synthetic fixture; не заменяет ReasoningEngine/HTTP/ACL integration tests и не доказывает runtime atomicity.
+- PR #969: первоначальный exact-head Actions run ID `51098611019` был in_progress на HEAD `ffb2f1837aba6826c867a149a4c27d5bf80c5db8`; после этого board-only follow-up commit требуется новый exact-head CI. Не заявлять PASS.
+- Все review submissions Agent 8 — COMMENT, без APPROVE/REQUEST_CHANGES статуса. Исправления чужих веток не выполнялись; main не изменялся.
