@@ -145,6 +145,7 @@ class AgentInvokeRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
     tool_name: str = Field(min_length=1, max_length=100)
     arguments: dict[str, object] = Field(default_factory=dict)
+    idempotency_key: str | None = Field(default=None, min_length=1, max_length=128)
 
 
 def create_app(
@@ -1187,6 +1188,7 @@ def create_app(
                     workspace_id,
                     "agents:invoke",
                 ),
+                idempotency_key=payload.idempotency_key,
             )
         except AgentRunLeaseLost as exc:
             raise HTTPException(

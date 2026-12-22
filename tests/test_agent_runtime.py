@@ -127,6 +127,7 @@ def test_curator_can_create_pending_memory_but_never_approve_it(tmp_path):
         "/v1/agents/curator/invoke",
         json={
             "tool_name": "memory.propose",
+            "idempotency_key": "proposal-owner-review",
             "arguments": {
                 "title": "Owner review required",
                 "content": "This proposal is not durable memory.",
@@ -151,6 +152,101 @@ def test_curator_can_create_pending_memory_but_never_approve_it(tmp_path):
             "/v1/agents/tools", params={"agent_id": "curator"}
         ).json()["items"]
     }
+
+
+def test_curator_proposal_retry_returns_original_receipt_without_duplicate(tmp_path):
+    app, client = _client(tmp_path)
+    payload = {
+        "tool_name": "memory.propose",
+        "idempotency_key": "stable-proposal-key",
+        "arguments": {
+            "title": "Exactly once proposal",
+            "content": "Retry must return the same proposal.",
+            "rationale": "The client may lose the first response.",
+        },
+    }
+    first = client.post("/v1/agents/curator/invoke", json=payload)
+    second = client.post("/v1/agents/curator/invoke", json=payload)
+
+    assert first.status_code == second.status_code == 201
+    assert second.json() == first.json()
+    assert len(app.state.memory_store.list_proposals()) == 1
+    runs = app.state.agent_runtime.store.list_runs(workspace_id=OWNER_WORKSPACE_ID)
+    assert len(runs) == 2
+    assert all(run["status"] == "completed" for run in runs)
+
+
+def test_curator_proposal_concurrent_retry_returns_original_receipt(tmp_path):
+    app, _ = _client(tmp_path)
+    runtime = app.state.agent_runtime
+    payload = {
+        "title": "Concurrent exactly once proposal",
+        "content": "Two simultaneous retries must create one proposal.",
+        "rationale": "A client can retry while the first request is still running.",
+    }
+    barrier = threading.Barrier(2)
+
+    def invoke():
+        barrier.wait(timeout=10)
+        return runtime.invoke(
+            "curator",
+            "memory.propose",
+            payload,
+            workspace_id=OWNER_WORKSPACE_ID,
+            principal_id=OWNER_PRINCIPAL_ID,
+            authorization_check=lambda: None,
+            idempotency_key="concurrent-stable-key",
+        )
+
+    with ThreadPoolExecutor(max_workers=2) as executor:
+        first, second = list(executor.map(lambda _: invoke(), range(2)))
+
+    assert first == second
+    assert len(app.state.memory_store.list_proposals()) == 1
+    runs = runtime.store.list_runs(workspace_id=OWNER_WORKSPACE_ID)
+    assert len(runs) == 2
+    assert all(run["status"] == "completed" for run in runs)
+
+
+def test_curator_proposal_idempotency_key_rejects_changed_arguments(tmp_path):
+    _, client = _client(tmp_path)
+    first_payload = {
+        "tool_name": "memory.propose",
+        "idempotency_key": "reused-key",
+        "arguments": {
+            "title": "Original",
+            "content": "Original content.",
+            "rationale": "Original request.",
+        },
+    }
+    assert client.post("/v1/agents/curator/invoke", json=first_payload).status_code == 201
+    changed_payload = {
+        **first_payload,
+        "arguments": {
+            "title": "Changed",
+            "content": "Different content.",
+            "rationale": "Different request.",
+        },
+    }
+    response = client.post("/v1/agents/curator/invoke", json=changed_payload)
+    assert response.status_code == 422
+    assert "different arguments" in response.json()["detail"]
+
+
+def test_curator_proposal_requires_idempotency_key_at_api_boundary(tmp_path):
+    _, client = _client(tmp_path)
+    response = client.post(
+        "/v1/agents/curator/invoke",
+        json={
+            "tool_name": "memory.propose",
+            "arguments": {
+                "title": "No key",
+                "content": "Must not be created.",
+                "rationale": "Missing retry identity.",
+            },
+        },
+    )
+    assert response.status_code == 422
 
 
 def test_agent_runtime_requires_explicit_authorization_callback(tmp_path):
@@ -199,6 +295,7 @@ def test_curator_rechecks_workspace_access_inside_proposal_transaction(tmp_path)
             },
             workspace_id=OWNER_WORKSPACE_ID,
             principal_id=OWNER_PRINCIPAL_ID,
+            idempotency_key="revoked-proposal",
             authorization_check=authorization_check,
         )
 
@@ -526,6 +623,7 @@ def test_agent_runtime_cancellation_rolls_back_proposal_and_recovers_run(tmp_pat
             },
             workspace_id=OWNER_WORKSPACE_ID,
             principal_id=OWNER_PRINCIPAL_ID,
+            idempotency_key="cancelled-proposal",
             authorization_check=lambda: None,
         )
 
@@ -836,6 +934,7 @@ def test_curator_memory_proposal_event_identifies_agent_actor(tmp_path):
         "/v1/agents/curator/invoke",
         json={
             "tool_name": "memory.propose",
+            "idempotency_key": "proposal-attributed",
             "arguments": {
                 "title": "Attributed proposal",
                 "content": "The actor must be the curator.",
@@ -883,6 +982,7 @@ def test_curator_does_not_create_proposal_after_lease_expiry(tmp_path):
             },
             workspace_id=OWNER_WORKSPACE_ID,
             principal_id=OWNER_PRINCIPAL_ID,
+            idempotency_key="expired-proposal",
             authorization_check=lambda: None,
         )
 
@@ -944,6 +1044,7 @@ def test_curator_proposal_and_run_completion_roll_back_together_on_lease_loss(tm
             },
             workspace_id=OWNER_WORKSPACE_ID,
             principal_id=OWNER_PRINCIPAL_ID,
+            idempotency_key="lease-loss-proposal",
             authorization_check=lambda: None,
         )
 
