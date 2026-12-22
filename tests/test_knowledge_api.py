@@ -507,7 +507,7 @@ def test_conflicts_survive_backup_and_restore_verification(tmp_path):
     assert created.status_code == 201
     KnowledgeStore(database).backup(backup)
     assert KnowledgeStore.verify_backup(backup) == 2
-    assert len(KnowledgeStore(backup).list_conflicts()) == 1
+    assert len(KnowledgeStore(backup).list_conflicts(workspace_id=OWNER_WORKSPACE_ID)) == 1
 
 
 def test_knowledge_record_with_conflict_cannot_be_deleted_silently(tmp_path):
@@ -550,7 +550,7 @@ def test_restore_migrates_legacy_snapshot_without_conflict_table(tmp_path):
     assert restored == 1
     restored_store = KnowledgeStore(active_database)
     assert [record.title for record in restored_store.list()] == ["Legacy"]
-    assert restored_store.list_conflicts() == []
+    assert restored_store.list_conflicts(workspace_id=OWNER_WORKSPACE_ID) == []
 
 
 
@@ -605,7 +605,7 @@ def test_revision_history_survives_backup_and_restore(tmp_path):
     assert store.verify_backup(backup) == 1
     store.restore(backup, safety)
     restored = KnowledgeStore(database)
-    history = restored.list_revisions(created["id"])
+    history = restored.list_revisions(created["id"], workspace_id=OWNER_WORKSPACE_ID)
     assert [item.revision for item in history] == [2, 1]
 
 
@@ -620,7 +620,7 @@ def test_revision_history_is_not_mutated_by_later_updates(tmp_path):
             "kind": "concept", "title": f"v{version}", "content": f"content-{version}"
         })
         assert response.json()["revision"] == version
-    history = KnowledgeStore(database).list_revisions(record["id"])
+    history = KnowledgeStore(database).list_revisions(record["id"], workspace_id=OWNER_WORKSPACE_ID)
     assert [item.snapshot.title for item in history] == ["v3", "v2", "v1"]
     assert [item.revision for item in history] == [3, 2, 1]
 
@@ -656,7 +656,7 @@ def test_legacy_record_gets_baseline_revision_during_schema_migration(tmp_path):
         connection.execute("DROP TRIGGER knowledge_revisions_no_delete")
         connection.execute("DROP TABLE knowledge_revisions")
     migrated = KnowledgeStore(database)
-    history = migrated.list_revisions(record["id"])
+    history = migrated.list_revisions(record["id"], workspace_id=OWNER_WORKSPACE_ID)
     assert len(history) == 1
     assert history[0].revision == 1
     assert history[0].change_reason == "history initialized during migration"
@@ -748,7 +748,7 @@ def test_decision_ledger_is_append_only_and_included_in_backup(tmp_path):
     store.backup(backup)
     assert store.verify_backup(backup) == 0
     restored = KnowledgeStore(backup)
-    assert restored.get_decision(decision_id).title == "Immutable decision"
+    assert restored.get_decision(decision_id, workspace_id=OWNER_WORKSPACE_ID).title == "Immutable decision"
 
 
 def test_knowledge_revision_history_is_readable_after_update(tmp_path):
