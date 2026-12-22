@@ -113,6 +113,16 @@ def test_agent_event_lookup_cannot_cross_workspace_run_boundary(tmp_path):
         run_id=foreign_run, workspace_id=OWNER_WORKSPACE_ID,
     ) == []
 
+    # The HTTP history endpoint must preserve the same parent-workspace
+    # boundary when the caller supplies a known foreign run ID.
+    owner_token, _ = app.state.auth_store.create_session(OWNER_PRINCIPAL_ID)
+    client = TestClient(app, client=("127.0.0.1", 50001))
+    client.cookies.set("humanity_session", owner_token)
+    response = client.get("/v1/agents/events", params={"run_id": foreign_run})
+    assert response.status_code == 200
+    assert response.json()["items"] == []
+    assert foreign_run not in str(response.json())
+
     # The database rejects a mismatched child workspace label before it
     # can corrupt the parent/child relationship.
     with (
