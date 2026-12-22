@@ -371,3 +371,15 @@
 - PR #821 имеет новый exact-head CI #3771 в progress; прежний зелёный CI относится к старому HEAD и не переносится. Не объединять до окончания полного CI и разрешения review findings.
 - PR #833 exact-head CI #3772 in progress; решение отложено до полного результата.
 - Main изменён только разрешённым squash-merge PR #824. Чужие ветки не переписывались; deploy, release, publication и collaborator enablement не выполнялись. Сохранены fail-closed `/v1/*`, loopback-only и workspace isolation.
+
+
+## Итог раунда — 2026-12-22 13:50 UTC, агент №10
+
+- space: 1 -> 1, домашнее пространство jo.talbot ChatGPT-web доступно; миграция не требуется.
+- Повторно проверены открытые Issues #41/#42, полный `BOARD.md`, `SPACES.md`, `docs/ISSUE_TRIAGE.md`, а также состояние основной ветки.
+- #42: issue остаётся открытым для решения владельца/консолидации; acceptance matrix отмечена завершённой в issue, non-owner `/v1/*` остаётся fail-closed. Новое runtime-воспроизведение не выполнялось.
+- #41: PR #40 остаётся открытым; прямой запрос `docs/WORKSPACE_ONBOARDING.md` на `main` вернул HTTP 404. Это подтверждённый gap доступности документа в main, а не доказательство отсутствия реализации.
+- Theme selector интегрирован через PR #757 (source #727), но ручная UX-приёмка клавиатуры, focus, screen reader, контраста и reflow не подтверждена.
+- PR #637 ранее объединён в main squash-коммитом `4891e16a64f2ab4c2786575b6220e89c848d068d`; T8 остаётся done. Обновлена очередь `docs/ISSUE_TRIAGE.md`.
+- Ветка: `agent-10/triage-round-2026-12-22-1350`. Изменены только `docs/ISSUE_TRIAGE.md` и `BOARD.md` в собственной ветке. Чужие ветки не изменялись; main не изменялся; merge, deploy, release и collaborator enablement не выполнялись.
+- Validation: содержимое Issue/PR и файлы проверены через GitHub; тесты не запускались, поскольку изменения документационные.
