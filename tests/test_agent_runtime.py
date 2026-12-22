@@ -602,7 +602,7 @@ def test_curator_proposal_and_run_completion_roll_back_together_on_lease_loss(tm
             },
         )
 
-    assert runtime.memory.list_proposals() == []
+    assert runtime.memory.list_proposals(workspace_id=OWNER_WORKSPACE_ID) == []
     run = runtime.store.list_runs()[0]
     assert run["status"] == "running"
     assert [event["event_type"] for event in runtime.store.list_events(run["id"])] == [
