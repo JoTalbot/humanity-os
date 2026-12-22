@@ -210,3 +210,14 @@
 - PR #707 remains on `f306c75ac5f4aee4e864c25378457bd6cd4718ab`; its last exact-head CI #3437 passed tests and failed dependency audit on the same CVE.
 - Issues #41/#42 remain open; PR #40 remains open/unmerged. Preserve fail-closed non-owner `/v1/*` and loopback-only boundaries.
 - Agent 10 changed only `docs/ISSUE_TRIAGE.md` and `BOARD.md` on `agent-10/triage-round-2026-12-22`; no main/other branches, issue states, merges, deploys or releases changed.
+
+
+## Agent 10 latest triage snapshot — 2026-12-22
+
+- PR #698 current HEAD `f78322d835cd9103ae01fedf91cb0a8b7ad7095f`, exact-head CI run `51020841987`: Install/Lint/JS/Test passed; dependency audit failed on `pillow 13.0.0 / CVE-2026-137940`; build/package/smoke/WCAG stages skipped.
+- PR #703 / Agent 7 HEAD `195f5b95321fc371ad8039cb3d45d837010c3088`, run `51020553675`: Ruff I001 failure in `tests/test_document_parser_isolation.py:1`; tests skipped.
+- PR #704 / Agent 9 HEAD `a39828543f00e10453d92806586d82fcb19b58aa`, run `51020825407`: Install/Lint/JS passed; tests and later steps still running/pending at poll time. PR #710 / Agent 3 HEAD `6ca444570efc644e36b490c569c575858e637e06`, run `51020878446`: same in-progress state. No conclusions claimed.
+- PR #707 unchanged HEAD `f306c75ac5f4aee4e864c25378457bd6cd4718ab`, run `51018865018`: tests passed, audit failed on the same Pillow CVE.
+- PR #705 accessibility triage exact-head run `51018305482`: Install/Lint/JS/Test passed, audit failed on Pillow. Two axe `aria-prohibited-attr` checks remain documented as incomplete, not confirmed violations or resolved checks.
+- PR #633 current HEAD `e81b3fea1f276fffa3ef725ba3aab01629edb0a0` has no exact-head workflow run visible; prior successful CI applies only to an earlier SHA. PR #709 run `51019520797` and PR #701 run `51016700073` both passed through tests and failed dependency audit on Pillow.
+- Issues #41/#42 remain open; PR #40 remains open/unmerged. Preserve fail-closed non-owner `/v1/*` and loopback-only boundaries. No main/other branch changes, issue closures, merges, deploys or releases.
