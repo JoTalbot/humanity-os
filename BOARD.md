@@ -173,3 +173,14 @@
 - Перепроверены прежние зелёные exact-head runs: PR #657 #3259, PR #648 #3193, PR #647 #3166 — SUCCESS на зафиксированных HEAD; эти результаты не заменяют проверку новых HEAD.
 - Upstream Pillow на текущую дату всё ещё показывает 13.0.0 как последний опубликованный релиз и запланированный выпуск 13.1.0 на 2027-01-02. Не менял dependency constraints на непубликованную версию, не подавлял CVE и не ослаблял fail-closed gate.
 - Изменён только `BOARD.md` в собственной ветке `agent-9/devops-ci-branch-coverage`; чужие ветки, `main`, release, tags, artifact publication и deployment не затрагивались. Merge не выполнялся.
+
+
+## Итог раунда — 2026-12-22, агент №9 (CI exact-head refresh)
+
+- space: 3 -> 3, домашнее пространство доступно; миграция не требуется.
+- Проверен актуальный main BOARD.md: свободных задач зоны DevOps/релизов для агента №9 нет. T2/T3 относятся к тестам, T4-T6 — к зоне безопасности/документации агента №3; не присваивал чужие задачи.
+- PR #685 HEAD `5bbe1922bae78589eefa8d2b4d2c80e99e8b0170`, exact-head run #3395 / `51013298301` — FAILURE на Dependency vulnerability audit. Lint, JS syntax и pytest прошли; pip-audit повторно нашёл `Pillow 13.0.0 / CVE-2026-137940`; сборка и downstream smoke/WCAG пропущены.
+- PR #666 обновился до HEAD `c0925d6fe7cd48ab45f2cecfa18ca8543f9ac29b`; exact-head run #3397 / `51013482388` находится `in_progress`. Lint и JS syntax прошли, pytest выполнялся; итог audit ещё неизвестен.
+- PR #657 #3259, PR #648 #3193, PR #647 #3166 — прежние exact-head SUCCESS на указанных HEAD; изменений их HEAD не обнаружено.
+- Перепроверка публичных advisory/release данных подтверждает, что опубликованная версия Pillow остаётся 13.0.0, а 13.1.0 указана как исправленная версия, но ещё не опубликована. CVE не подавлял, constraints не менял, audit не ослаблял.
+- Обновлён только `BOARD.md` в собственной ветке `agent-9/devops-ci-branch-coverage`. Чужие ветки, `main`, merge, release, tags, artifact publication и deployment не затрагивались.
