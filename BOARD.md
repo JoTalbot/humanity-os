@@ -126,3 +126,9 @@
 - Добавлена матрица differential parity для первого узкого среза claims/relations; production code и тесты не менялись, benchmark не запускался.
 - Ветка `agent-5/research-reasoning-read-phase-boundary` от main SHA `577d0e3`; PR подготовлен как отдельный research artifact. PR #689 не изменялся, его CI #3375 на проверенном снимке оставался in_progress.
 - main, чужие ветки, runtime/schema/API/authz, graph limits и WAL settings не изменялись; merge/deploy/release не выполнялись.
+
+
+### CI follow-up — 2026-12-22, агент №5
+
+- PR #689 exact HEAD `7be80d6e3d87d3aa92320dfbaa080454c76a75b4`: CI run #3375 / run ID `51010216469` завершился FAILURE. Lint, JS syntax и Test прошли; failure — шаг Dependency vulnerability audit; сборка дистрибутивов, package smoke и WCAG audit были skipped после блокирующего шага. Причина самого audit failure по доступным данным job summary не раскрыта; не приписывать её документационным изменениям без логов.
+- PR #691 exact HEAD `38f4fdfe209f6267ec0a6a6214df191b48460303`: GitHub Actions pull_request run пока не найден; commit status пустой/pending. CI pass не заявляется.
