@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import platform
 import sqlite3
 import statistics
@@ -28,8 +29,13 @@ def connect(path: Path, timeout: float = 2.0) -> sqlite3.Connection:
 
 
 def percentile(values: list[float], fraction: float) -> float:
+    """Return the nearest-rank percentile (1-based rank = ceil(p * n))."""
+    if not values:
+        raise ValueError("percentile requires at least one sample")
+    if not 0 < fraction <= 1:
+        raise ValueError("fraction must be in the interval (0, 1]")
     ordered = sorted(values)
-    return ordered[min(len(ordered) - 1, int((len(ordered) - 1) * fraction))]
+    return ordered[math.ceil(fraction * len(ordered)) - 1]
 
 
 def setup(path: Path, journal_mode: str) -> None:
@@ -47,7 +53,7 @@ def setup(path: Path, journal_mode: str) -> None:
         db.commit()
 
 
-def concurrent_round(path: Path) -> dict[str, object]:
+def concurrent_round(path: Path, reader_connect=connect) -> dict[str, object]:
     start = threading.Barrier(READERS + 1)
     errors: list[str] = []
     read_latencies: list[float] = []
@@ -59,8 +65,8 @@ def concurrent_round(path: Path) -> dict[str, object]:
         local_latencies: list[float] = []
         local_observed: list[int] = []
         try:
-            with closing(connect(path)) as db:
-                start.wait()
+            with closing(reader_connect(path)) as db:
+                start.wait(timeout=5)
                 for _ in range(READS_PER_READER):
                     tick = time.perf_counter_ns()
                     row = db.execute(
@@ -73,12 +79,13 @@ def concurrent_round(path: Path) -> dict[str, object]:
                 read_latencies.extend(local_latencies)
                 observed.extend(local_observed)
         except BaseException as exc:
+            start.abort()
             with lock:
                 errors.append(f"reader: {type(exc).__name__}: {exc}")
 
     def writer() -> None:
         try:
-            start.wait()
+            start.wait(timeout=5)
             with closing(connect(path)) as db:
                 for _ in range(WRITES):
                     tick = time.perf_counter_ns()
@@ -86,11 +93,12 @@ def concurrent_round(path: Path) -> dict[str, object]:
                     db.commit()
                     write_latencies.append((time.perf_counter_ns() - tick) / 1e6)
         except BaseException as exc:
+            start.abort()
             with lock:
                 errors.append(f"writer: {type(exc).__name__}: {exc}")
 
-    threads = [threading.Thread(target=reader) for _ in range(READERS)]
-    threads.append(threading.Thread(target=writer))
+    threads = [threading.Thread(target=reader, name=f"sqlite-probe-reader-{i}", daemon=True) for i in range(READERS)]
+    threads.append(threading.Thread(target=writer, name="sqlite-probe-writer", daemon=True))
     for thread in threads:
         thread.start()
     for thread in threads:
