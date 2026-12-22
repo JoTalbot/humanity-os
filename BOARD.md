@@ -546,3 +546,10 @@
 - Добавлена прямая регрессия для owner workspace, foreign workspace и отсутствующего scope в `tests/test_reasoning_engine.py`.
 - Compare с main: 2 commits ahead / 0 behind; изменены только `src/humanity_os/reasoning.py`, `tests/test_reasoning_engine.py` и эта запись BOARD.md. Exact-head CI пока не найден; локальный pytest/Ruff в connector workflow не запускались. T4 остаётся `in-progress`.
 - Non-owner `/v1/*` fail-closed gate и loopback-only boundary не изменялись. Чужие ветки и `main` не изменялись; merge/deploy/release/publication/collaborator enablement не выполнялись.
+
+### Дополнение к батчу — 2026-12-22
+
+- В той же T4 ветке закрыты ещё два fail-open read adapter: `EvidenceAssessmentStore.list_for_knowledge/latest_for_knowledge` и `ClaimAssessmentStore.list_for_claim/latest_for_claims` теперь возвращают пустой результат при `workspace_id=None`; scoped запросы по-прежнему используют явный workspace predicate.
+- Добавлен API/store regression в `tests/test_claim_assessments.py`: записи создаются через локальный API, owner-scoped чтения доступны, unscoped history reads пусты.
+- Проверено по call-site search: API/reasoning передают явный workspace context в эти методы. Другие store families остаются предметом T4 аудита; это не означает завершение T4.
+- Новый exact head `29bf609f763b2ee45369cc33eca280ad8df52258`: 6 commits ahead / 0 behind main. Exact-head Actions lookup вернул 0 запусков; pytest/Ruff локально не запускались.
