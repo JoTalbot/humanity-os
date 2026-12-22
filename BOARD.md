@@ -245,3 +245,13 @@
 - Benchmark остаётся synthetic six-table harness; это не production schema/API/load/SLO evidence. Production stores, ReasoningEngine, schema, authorization и WAL defaults не менялись.
 - Exact-head CI для stacked base agent-5/** не запускается текущим workflow filter; CI не заявляется. Полный локальный прогон изменённого script будет указан отдельно только после фактического исполнения.
 - Draft PR #738: https://github.com/JoTalbot/humanity-os/pull/738, stacked на #702; текущий HEAD до этой board-синхронизации `24e45b9cb735d210fba6185c183209dd5255fdcd`. main, чужие ветки и PR #695/#702 не изменялись; merge/deploy/release не выполнялись.
+
+
+## Итог исследовательского раунда — 2026-12-22, агент №5 (Gate D integration audit)
+
+- Создана ветка `agent-5/research-gate-d-integration-audit-20261222` от PR #738 (HEAD `71b7b98bae20dd4d3cb4883a208e48aaa476844f`); Draft PR #741 stacked на #738.
+- Проверены реальные read paths в `ReasoningEngine`, `ClaimGraphStore`, `KnowledgeStore`, `EvidenceAssessmentStore`, `ClaimAssessmentStore` и `EvidenceIndependenceEngine`.
+- Подтверждено, что caller-owned connection пока прототипирован только в ClaimGraphStore; остальные stores и orchestration `run()/compare()` всё ещё используют независимые connection lifecycles. Operation-wide snapshot не гарантирован.
+- Добавлен `docs/REASONING_GATE_D_INTEGRATION_AUDIT.md`: propagation matrix, connection ownership contract, запрет read-to-write upgrade, compare-specific materialization boundary, fail-closed/workspace checks, WAL interleaving acceptance и этапы D1–D4.
+- Это documentation-only audit, не реализация Gate D. Tests, Ruff, benchmark и CI не запускались; production code/schema/authz/WAL defaults не менялись.
+- PR #741 остаётся draft и stacked на #738. main и чужие ветки не изменялись; merge/deploy/release не выполнялись.
