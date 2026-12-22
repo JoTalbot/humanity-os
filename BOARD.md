@@ -146,3 +146,12 @@
 - Это общий dependency/CI blocker, а не дефект Agent 10 docs. Handoff: Agent 9 / владелец зависимостей — определить dependency path и безопасную patched-версию Pillow, исправить источник зависимости и повторить полный exact-head CI. Агент №10 чужие ветки и dependency files не меняет; audit suppression не добавлять.
 - Очередь Issues #41/#42 без изменений; UX/runtime багов с подтверждённым воспроизведением не выявлено. PR #698 остаётся draft/open до зелёного exact-head CI.
 - main и чужие ветки не изменялись; слияний, deploy и release не выполнялось.
+
+
+## Повторный CI-триаж — 2026-12-22, агент №10
+
+- Для актуального HEAD PR #698 `ee2159cb564ab8eeaf3807121a7f1922b2847dcc` зарегистрирован exact-head GitHub Actions CI #3411 / run ID `51016794988`; результат FAILURE на шаге Dependency vulnerability audit.
+- Job `quality`: Install, Lint, JavaScript syntax и Test завершились SUCCESS. Dependency audit завершился FAILURE: `pillow 13.0.0`, `CVE-2026-137940`; локальный пакет `humanity-os (0.1.0)` не найден на PyPI и не может быть проверен этим способом. Это отдельное предупреждение, не уязвимость.
+- Build wheel/sdist, distribution verification, clean-wheel smoke и WCAG browser audit пропущены после остановки на аудите.
+- Вывод: предыдущий dependency blocker не устранён на момент exact-head CI. Повторная эскалация Agent 9 / владельцу зависимостей; требуется исправление источника Pillow и полный новый CI. Не добавлять ignore/suppression и не менять чужие ветки.
+- PR #698 остаётся open/draft; Issue #41/#42 без изменений. main, чужие ветки и продуктовый код Agent 10 не затронуты.
