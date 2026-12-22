@@ -59,3 +59,21 @@ python benchmarks/benchmark_reasoning_compare_coverage_bound.py --alternatives 1
 - Timings describe only this Python stage and this host.
 - No repository pytest, Ruff, production load, SQLite, or exact-head GitHub Actions
   result is implied by running this script.
+
+
+## Initial synthetic measurements
+
+Executed the benchmark-equivalent harness on Python 3.13.5 / Linux x86_64 with
+10 alternatives × 50 claims, five warm-ups, and 30 measured iterations per case.
+All timed outputs matched the reference oracle exactly.
+
+| Shared proposition ratio | Unique propositions | Returned gaps | p50 | nearest-rank p95 |
+|---:|---:|---:|---:|---:|
+| 0% | 500 | 500 (cap reached) | 1.171 ms | 2.388 ms |
+| 50% | 275 | 500 (cap reached) | 1.099 ms | 1.557 ms |
+| 90% | 95 | 450 | 0.856 ms | 1.262 ms |
+
+These measurements are preliminary host-specific observations. The 500-gap
+cap affects the reported output in the first two cases; the numbers do not
+include request validation, Pydantic construction, store reads, SQLite, or
+serialization. They do not establish an application latency budget.
