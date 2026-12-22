@@ -163,6 +163,7 @@ def run_case(
             "throughput_tx_per_second": round(len(latencies) / elapsed, 1),
             "p50_ms": round(statistics.median(latencies), 3),
             "p95_ms": round(percentile(latencies, 95), 3),
+            "p99_ms": round(percentile(latencies, 99), 3),
             "database_bytes": database.stat().st_size,
         }
 
