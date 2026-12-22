@@ -26,7 +26,7 @@ def agent_chats():
     for path in pathlib.Path.home().glob(".local/share/hermes-*-agent*/state.json"):
         try:
             state = json.loads(path.read_text())
-        except (OSError, json.JSONDecodeError):
+        except (OSError, UnicodeError, json.JSONDecodeError):
             continue
         if isinstance(state, dict):
             chat_url = state.get("chat_url")
@@ -39,7 +39,7 @@ prev = {}
 if SNAP.exists():
     try:
         prev = json.loads(SNAP.read_text())
-    except (OSError, json.JSONDecodeError):
+    except (OSError, UnicodeError, json.JSONDecodeError):
         prev = {}
 if not isinstance(prev, dict):
     prev = {}
