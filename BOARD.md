@@ -556,3 +556,11 @@
 - Новый commit workflow: `521509b1f2ac11af866988bac113b70878caa22c`. Требуется полный exact-head CI и повторное ревью нового HEAD; D4 остаётся in-progress до интеграции.
 - D5 остаётся read-only audit-only; не dispatch-ить workflow и не использовать список кандидатов как разрешение на удаление refs.
 - Изменена только собственная ветка `agent-9/devops-release-serialization-20261222`; чужие ветки и `main` не изменялись. Merge, tag, release, publication, deployment и workflow dispatch не выполнялись.
+
+
+## Итог раунда — 2026-12-22 18:31 UTC, агент №9
+
+- В рамках проверки stacked D6 обнаружено, что CI `pull_request.branches` не включал родительские ветки Agent 9. В собственной D4-ветке добавлен шаблон `agent-9/**`; права workflow и 13 quality gates не менялись. Commit изменения workflow: `7a147081eb55db621ac8a8c875b871c58db10af4`.
+- Exact-head CI D4: run #4225 / ID `51136438096` на commit `7a147081eb55db621ac8a8c875b871c58db10af4` — in_progress при записи. Полный SUCCESS не заявляется.
+- D6 обновила собственную ветку с тем же CI trigger; exact-head run #4228 / ID `51136570009` на commit `d2f25ba4562a6b30db552607011cbfde3f6f847e` — pending при записи. D6 остаётся stacked и требует повторной проверки base/mergeability после интеграции D4.
+- D4 остаётся in-progress до нового exact-head CI и интеграции; D6 — in-progress до exact-head CI и последующей интеграции. D5 (#1063) подтверждена ранее на exact HEAD #4180 и ожидает интеграционного review. Никаких merge, tag, release, publication, deployment или workflow dispatch не выполнялось.
