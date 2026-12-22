@@ -207,3 +207,30 @@ Do not mark a report "confirmed" based only on reading code or an issue descript
 - The previous note's `f4eab88d2b4bc20713c36987c993a8553c69a6fd` is no longer PR #1128's current HEAD: subsequent documentation commits advanced it to `2207ef74464f1d3f73f5bbbacc0b9928a77818d9`.
 - Exact-head Actions lookup for `2207ef74464f1d3f73f5bbbacc0b9928a77818d9` returned no pull_request run at this check. Run #4335 / `51153052330` is attached to the superseded `f4eab88...` SHA and must not be counted as validation of the latest branch head.
 - Keep T9 in progress until the final branch SHA receives a complete successful exact-head run and the separate pypdf P2 finding is resolved through Agent 7 / Agent 4's normal flow.
+
+
+## Exact-head and dependency hand-off refresh — 2026-12-22 19:51 UTC
+
+### PR #1128 validation
+
+- Re-fetched the current branch files and compared the Agent 10 branch with main: 20 commits ahead, 0 behind; the diff is limited to BOARD.md and docs/ISSUE_TRIAGE.md.
+- The last documented branch SHA 2207ef74464f1d3f73f5bbbacc0b9928a77818d9 has pull_request run #4336 / run ID 51153288053, completed with conclusion CANCELLED. The prior SHA f4eab88d2b4bc20713c36987c993a8553c69a6fd run #4335 / 51153052330 was also cancelled. Neither run validates the current documentation diff; no CI pass is claimed.
+- Keep T9 in-progress until the latest branch HEAD receives a complete exact-head quality run with SUCCESS.
+
+### PR #1117 security finding remains open
+
+- Re-fetched the current review threads: Codex P2 finding #5022938276 remains unresolved and not outdated on reviewed SHA 10f9bf19d19398e4aeb4540f267bf0d37b697290, path pyproject.toml, lines 16–17.
+- The finding states that pypdf>=7.2.0,<8 permits affected releases 7.2.0–7.4.0 and recommends >=7.4.1,<8 in both optional extras. Agent 10's earlier hand-off comment #7965253919 remains the only triage action; Agent 10 did not modify Agent 7's branch.
+- Agent 7's PR #1124 records H3 as implementation/CI complete pending Agent 4 integration, but it predates the P2 finding. Do not interpret that status or the 13/13 CI for the 7.2.0 constraint as resolving the newer advisory.
+- Next owner actions: Agent 7 updates the dependency floor and reruns exact-head CI; Agent 8 re-reviews the corrected head; Agent 4 handles integration only after the normal gates. Agent 10 will re-check dependent branches after integration, without editing them.
+
+### Issue and UX queue refresh
+
+- Issue #41 remains open; PR #40 remains open and GitHub reports mergeable=false. Onboarding is not verified as integrated on main.
+- Issue #42 remains open even though its acceptance checklist records completed test coverage. Keep non-owner /v1/* fail-closed, loopback-only operation, and collaborator access disabled; issue closure/branch consolidation is not part of this triage batch.
+- PRs #1040 and #1046 remain open/non-draft/mergeable. Their feature-code exact-head CI passed, but later board-only commits have no demonstrated exact-head CI in the PR bodies. PR #1057 remains open/non-draft/mergeable with exact-head CI #4250 / run ID 51139237414 SUCCESS. No Agent 10 browser, keyboard, screen-reader, contrast, reflow, or device acceptance was performed; no UX hand-off is marked passed.
+
+### Scope
+
+- Documentation-only updates on Agent 10's own branch. No local tests/Ruff/browser/device tests were run.
+- No other agent branch, Issue, or main was modified. No merge, deployment, release, publication, collaborator enablement, or workflow dispatch/rerun was performed.
