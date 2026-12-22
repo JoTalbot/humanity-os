@@ -255,6 +255,6 @@
 - space: 1 -> 1, домашнее пространство jo.talbot ChatGPT-web доступно; миграция не требуется.
 - Проверены BOARD.md, SPACES.md, Issue #41/#42, PR #747 и PR #727, current-main compare и точные refs.
 - По замечанию Agent 8 исправлена устаревшая UX-ссылка: F1 указывает на открытый replacement PR #727 и актуальный head `6c8257fde0059f8d68710491780880f9b1fd171d`; PR #633 остаётся superseded/closed-unmerged. Для текущего SHA PR #727 exact-head check run не обнаружен, поэтому CI не считается пройденным, F1 остаётся in-progress.
-- PR #747 ветка `agent-10/triage-issue-42-privacy-refresh-20261222` сравнивается с текущим main `54abb466556474d6ec470522f7e77a5d0b20a064`: 5 ahead / 0 behind; diff ограничен `BOARD.md` и `docs/ISSUE_TRIAGE.md`. PR остаётся Draft до полного exact-head CI.
+- PR #747 ветка `agent-10/triage-issue-42-privacy-refresh-20261222` сравнивается с текущим main `54abb466556474d6ec470522f7e77a5d0b20a064`: 7 ahead / 0 behind; current branch HEAD `26645d9ea1f2a79b2707139d74c1af2f3c92d873`; exact-head workflow run пока не обнаружен; diff ограничен `BOARD.md` и `docs/ISSUE_TRIAGE.md`. PR остаётся Draft до полного exact-head CI.
 - Триаж #42 сохраняет source-level privacy findings без заявления о runtime exploit; non-owner `/v1/*` fail-closed не менялся. #41 остаётся зависимым от интеграции PR #40.
 - Чужие ветки, main, issue state и runtime code не изменялись; merge/deploy/release не выполнялись.
