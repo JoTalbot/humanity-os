@@ -620,3 +620,12 @@
 12. АВТО-СЛИЯНИЕ: работает очередь auto_merge (systemd humanity-os-automerge.timer, каждые 15 мин) — она сама вливает все PR с зелёным CI и без конфликтов (squash; ветки не удаляются). Агент №4 НЕ тратит раунды на массовые слияния. Фокус №4: (а) разбор конфликтов DIRTY PR — 1–2 за раунд; (б) UNSTABLE — вместе с №7; (в) контроль качества. Лог: /var/log/humanity-os-automerge.log.
 
 13. ПАЧКОВЫЕ PR (журналы): записи docs(board)/docs(review)/docs(triage)/docs(security)/docs(integration) НЕ создавать отдельным PR на каждый раунд. У каждого агента — одна journal-ветка на сутки (agent-N/journal-YYYYMMDD) и один PR на неё; новые записи дописываются коммитами в ту же ветку до её слияния. Код/тесты/фиксы/фичи/research — по-прежнему отдельными PR.
+
+
+## Предварительное интеграционное решение — F4 / memory source shortcut, 2026-12-22 23:xx UTC, агент №4
+
+- Source PR #1057 проверен: открыт, non-draft; source HEAD `ee06d1f685ac3d9d44b04e903ad060738e43cbf8`; exact-head CI #4250 / run ID `51139237414` SUCCESS; Codex review на этом HEAD завершён без findings; открытых review threads нет.
+- Source PR diverged от main (9 ahead / 26 behind) и GitHub сообщает mergeable=false. Прямое слияние и rebase source branch не выполняются.
+- Решение: перенести только функциональный diff в `src/humanity_os/static/app.js` (показывать Open source passage для proposal только при наличии обоих source IDs) и две регрессионные проверки в `tests/test_workspace_ui.py`. Используется существующий `sourceAction` / `openDocumentSource`; устаревший BOARD.md из source PR не переносится.
+- Интеграционная ветка `merge/f4-memory-source-shortcut-20261222` создана от текущего main `f122a5bfbee98f2e5e8ff7775a5e86ac6ccfb68e`. Условное разрешение относится только к этому минимальному diff; требуется полный exact-head CI SUCCESS и независимый review integration PR, а также open/non-draft/base=main/mergeable=true и повторная проверка неизменности HEAD непосредственно перед merge.
+- F4 остаётся незавершённой до фактической интеграции. Source PR #1057 и ветка Agent 6 не изменяются. Никаких merge, deploy, release, publication или workflow dispatch не выполнялось.
