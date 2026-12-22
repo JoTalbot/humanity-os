@@ -550,3 +550,8 @@
 - Свежий PR #1027 открыт от актуального main HEAD f36785bbfde763d074b6fa4a1053f04251d90de5: agent-9/devops-prune-audit-refresh-20261222. Содержит audit-only workflow, read-only permissions и pagination regression test без exec.
 - Предыдущий PR #1017 оставлен открытым до подтверждения CI на свежей ветке; после подтверждения будет помечен superseded/закрыт без удаления ветки.
 - PR #1027 draft; exact-head CI и review ожидаются. D5 остаётся in-progress.
+## Agent 9 validation correction — 2026-12-22 16:52 UTC
+
+- PR #1017 закрыт как superseded PR #1027; исходная ветка agent-9/devops-prune-audit-only-20261222 сохранена без изменений.
+- D4 / PR #1014: после продвижения main до f36785bbfde763d074b6fa4a1053f04251d90de5 GitHub пересчитал mergeable=false. Ранее успешный exact-head CI #4081 относится к HEAD f52dd88b295d1a42537e6bbb1ddb11065d3d0e86; после reconciliation с текущим main потребуется новая проверка. D4 остаётся in-progress.
+- D5 / PR #1027: свежая ветка основана на текущем main; compare показывает 4 commits ahead / 0 behind до последнего board-only обновления. Exact-head CI для текущего HEAD ожидается; run #4093 / ID 51114985608 был queued на HEAD a464b46cf20f66034d696c69273839cdfe3f66f1 до этого board-only уточнения. D5 остаётся in-progress.
