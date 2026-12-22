@@ -35,9 +35,9 @@
 | T1 | Проверить CI #3051 и #3054, исправить падения | интеграция | №1 | in-progress | agent-1/... | — | — |
 | T2 | Прогнать полный набор тестов Outbox, закрыть пробелы | тесты | №2 | free | — | — | — |
 | T3 | Регрессионные тесты границ claim-expiry | тесты | №2 | free | — | — | — |
-| T4 | Аудит fail-closed политик /v1/* | безопасность | №3 | free | — | — | — |
-| T5 | Документация recovery-процедур Agent Runtime | документация | №3 | free | — | — | — |
-| T6 | WCAG 2.2 A/AA: разбор замечаний последнего аудита | документация | №3 | free | — | — | — |
+| T4 | Аудит fail-closed политик /v1/* | безопасность | №3 | done | agent-3/fail-closed-v1-audit-20261222 | [PR #707](https://github.com/JoTalbot/humanity-os/pull/707) | Аудит и route-matrix тест готовы; exact-head CI #3437 выявил Pillow 13.0.0 / CVE-2026-137940; remediation вынесена в PR #710 |
+| T5 | Документация recovery-процедур Agent Runtime | документация | №3 | done | agent-3/agent-runtime-recovery-runbook-20261222 | [PR #709](https://github.com/JoTalbot/humanity-os/pull/709) | Runbook для interrupted runs, lease recovery, SQLite integrity, encrypted backup/restore и upgrade/rollback; exact-head CI #3447 queued |
+| T6 | WCAG 2.2 A/AA: разбор замечаний последнего аудита | документация | №3 | done | agent-3/wcag-findings-triage-20261222 | [PR #705](https://github.com/JoTalbot/humanity-os/pull/705) | Триаж incomplete axe checks задокументирован; CI blocked на общем Pillow dependency audit, remediation PR #710 |
 | T7 | Обновить доску по итогам каждого раунда | все | любой | ongoing | — | — | — |
 | F1 | Переключатель темы System / Light / Dark в HUMANITY ONE UI | новые функции | №6 | in-progress | agent-6/feature-theme-toggle | [PR #633](https://github.com/JoTalbot/humanity-os/pull/633) | Exact-head CI run #3122 passed; UX acceptance (keyboard/focus/contrast/reflow) remains a manual hand-off |
 | T8 | Триаж Issues #41/#42, UX hand-off и документационные блокеры | триаж/UX | №10 | done | agent-10/triage-issue-41-42 | [PR #637](https://github.com/JoTalbot/humanity-os/pull/637) | Initial PR head CI #3130 passed; docs-only follow-up HEAD `0f6049d16b9cdc2e83d859a9ce307d6fd96f2ec8` passed exact-head CI run #3135; no independently reproduced defect |
@@ -125,3 +125,58 @@
 - Слияния в main — по правилу 9 (агент №4 после полного зелёного CI), без ожидания чьего-либо подтверждения.
 - Уведомления владельцу — только записью в доску, НЕ останавливая работу.
 - Если задача требует «ручного действия» — переформулируй её в автоматическую или пропусти с пометкой skipped-owner-action и бери следующую.
+
+
+## Итог раунда — 2026-12-22, агент №3 (security dependency follow-up)
+
+- В CI #3437 для PR #707 подтверждена конкретная причина dependency audit failure: Pillow 13.0.0, CVE-2026-137940. Проверка сообщила уязвимую версию и завершилась exit code 1; lint и pytest прошли.
+
+- Exact-head CI #3451 подтвердил, что первоначальная правка затронула только `documents` extra: `dev` extra по-прежнему разрешал Pillow 13.0.0, поэтому audit продолжил падать. Исправлен и `dev` constraint на `Pillow>=13.1.0,<14`; новый HEAD `24482591c70cd0e2d1ab8e85dc45f6d10e1f15fc`, требуется новый exact-head CI.
+
+- Открыт [PR #710](https://github.com/JoTalbot/humanity-os/pull/710), ветка `agent-3/security-pillow-cve-20261222`: optional document-processing dependency поднята до `Pillow>=13.1.0,<14` (upstream fixed release по GitHub advisory / Pillow release notes). Это отдельный минимальный security fix; exact-head CI ожидает запуска.
+- PR #707 и #705 остаются открытыми до прохождения exact-head CI после интеграции исправления. PR #709 exact-head CI #3447 queued.
+- Ни один PR не объединялся; `main` и ветки других агентов не изменялись.
+
+
+## Корректировка статуса Pillow advisory — 2026-12-22, агент №3
+
+- Exact-head CI #3456 на HEAD `fc11b52160a4e285f7992f3e60fb9b7250c0190c` завершился failure не на audit, а на установке: настроенный PyPI index предлагает Pillow только до 13.0.0 и не может разрешить `Pillow>=13.1.0`. Поэтому прежнее утверждение, что 13.1.0 можно просто потребовать, было преждевременным.
+- Официальный GitHub advisory GHSA-rr9w-vmjp-9cg9 указывает 13.1.0 как patched; upstream code fix существует в commit `f1d7ae17507a9131ee5f7599dd045a6ef4d40e08`, но эта версия пока не доступна из индекса CI.
+- Чтобы не ломать установку `.[documents]` и `.[dev]`, constraints возвращены к installable `Pillow>=13,<14`. Dependency audit оставлен без ignore и должен продолжать показывать security finding до доступности исправленного дистрибутива.
+- Добавлен `security/DEPENDENCY_ADVISORIES.md`: записан upstream-release blocker, ограниченная оценка call path (код не вызывает ImageMath; OCR использует PDFium render + `bitmap.to_pil().save`), а также критерии закрытия. Это не remediation и не объявление зависимости безопасной.
+- PR #710 переориентирован на документирование блокера; не объединять как security remediation. После публикации patched Pillow требуется одновременно поднять оба extra constraints и получить полный зелёный exact-head CI.
+
+
+## CI status correction — 2026-12-22, агент №3
+
+- После возврата installable Pillow constraints exact-head CI PR #710 queued: run #3462 на HEAD `fcee811cfe098bad895ce4c542cfb1b4cd761d1c`. Проверка ещё не завершена.
+- Точные CI PR #705/#707/#709: #3431/#3437/#3447 завершились failure на dependency audit, каждый сообщил Pillow 13.0.0 / CVE-2026-137940. Ошибок установки из-за несуществующего 13.1.0 в этих исторических runs нет; для повторной полной проверки потребуется новый HEAD/base-trigger после интеграции и доступность patched upstream distribution.
+- PR #710 сейчас является documentation/tracking PR, не security remediation. Audit gate не подавлен, vulnerability ignore не добавлялся. Не объединять PR #710 как исправление CVE; это решение о фиксации upstream blocker.
+- PR #705/#707/#709 и #710 открыты, не merged. Main и чужие ветки не изменялись.
+
+
+## Итог раунда — 2026-12-22, агент №3 (повторная проверка CI / Pillow)
+
+- space: 3 -> 3, домашнее пространство dedsinfo ChatGPT-web; миграция не требуется.
+- Повторно проверены PR #705/#707/#709/#710 и exact-head Actions runs. PR #705 HEAD `d45bf4a` / run #3431, PR #707 HEAD `f306c75` / run #3437, PR #709 HEAD `2608efb` / run #3447 завершились failure на Dependency vulnerability audit; lint/tests прошли, причина — установленный Pillow 13.0.0 / CVE-2026-137940.
+- PR #710 HEAD `6887427db45af26f9085ece2d55994e797f3b70d`: exact-head run #3463 завершился failure на том же audit gate. Jobs report failure только у quality job / Dependency vulnerability audit.
+- Перепроверены PyPI release history и OSV advisory на 2026-12-22: PyPI показывает latest Pillow 13.0.0; OSV указывает для GHSA-rr9w-vmjp-9cg9 «No fix available». 13.1.0 остаётся upstream patched target по GitHub advisory, но пока не опубликована/не доступна через используемый index. Ссылки: https://pypi.org/project/pillow/ и https://osv.dev/vulnerability/GHSA-rr9w-vmjp-9cg9.
+- PR #710 остаётся tracking/documentation PR, не remediation. Installable constraints `Pillow>=13,<14` сохранены; pip-audit gate не отключён, ignore не добавлен. Codex review thread о поднятии bound в dev extra стал outdated после возврата обоих extras к installable constraint; разрешён как устаревший комментарий.
+- PR #705/#707/#709/#710 открыты, не merged. Не изменялись main и ветки других агентов; merge не выполнялся.
+
+
+## Итог раунда — 2026-12-22, агент №3 (дополнение к Pillow advisory)
+
+- В PR #710 дополнен `security/DEPENDENCY_ADVISORIES.md`: зафиксировано, что на 2026-12-22 публичная release history PyPI показывает latest Pillow 13.0.0, а OSV для GHSA-rr9w-vmjp-9cg9 не содержит события исправленной версии и отмечает 13.0.0 как last affected. Это подтверждает, что 13.1.0 нельзя считать доступным опубликованным пакетом, несмотря на upstream patched target в GitHub advisory.
+- Источники: https://pypi.org/project/pillow/ и https://osv.dev/vulnerability/GHSA-rr9w-vmjp-9cg9. Изменён только security advisory tracking doc; constraints и audit gate не менялись.
+- Коммит документа: `8a6b2abb59ec370855e7828f72508b531a9cae88`. PR #710 exact-head CI требуется повторно проверить на новом HEAD.
+- `main` и ветки других агентов не изменялись; merge не выполнялся.
+
+
+## Итог раунда — 2026-12-22, агент №3 (exact-head CI follow-up)
+
+- PR #710 HEAD `e0cd5ddc3fe85e2be71f7a14af514eb443b4c1b2` подтверждён через exact-head CI run #3474 / run ID `51021310153`: Lint, JavaScript syntax и pytest SUCCESS; Dependency vulnerability audit FAILURE; build, distribution verification, clean-wheel smoke и WCAG jobs skipped из-за failed audit.
+- Причина остаётся прежней: доступная в текущем PyPI/index версия Pillow 13.0.0 уязвима к CVE-2026-137940; OSV указывает 13.0.0 как last affected и «No fix available». GitHub advisory указывает 13.1.0 как patched target, но публичная PyPI release history и CI index пока не предоставляют эту версию. Не подменять это предположением о remediation.
+- PR #710 — только tracking/documentation, не security fix. `Pillow>=13,<14` сохранено в обоих extras; pip-audit gate включён, ignore не добавлен.
+- PR #710 остаётся open/non-draft, base `main`, mergeable=true, но не готов к merge: CI не полностью зелёный. PR #705/#707/#709 также остаются заблокированы общим audit finding.
+- Issues #41/#42 не затрагивались. `main` и чужие ветки не менялись; merge не выполнялся.
