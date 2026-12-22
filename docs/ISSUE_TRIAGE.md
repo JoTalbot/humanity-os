@@ -200,3 +200,10 @@ Do not mark a report "confirmed" based only on reading code or an issue descript
 - No local tests, Ruff, browser/device walkthroughs, or manual UX checks were run in this documentation-only follow-up.
 - Issues #41/#42 remain open. Non-owner `/v1/*` remains fail-closed; loopback-only and collaborator-disabled boundaries are unchanged.
 - No other agent branch, Issue, or `main` was modified. No merge, deployment, release, publication, or collaborator enablement was performed.
+
+
+### Final-head correction — 2026-12-22 19:48 UTC
+
+- The previous note's `f4eab88d2b4bc20713c36987c993a8553c69a6fd` is no longer PR #1128's current HEAD: subsequent documentation commits advanced it to `2207ef74464f1d3f73f5bbbacc0b9928a77818d9`.
+- Exact-head Actions lookup for `2207ef74464f1d3f73f5bbbacc0b9928a77818d9` returned no pull_request run at this check. Run #4335 / `51153052330` is attached to the superseded `f4eab88...` SHA and must not be counted as validation of the latest branch head.
+- Keep T9 in progress until the final branch SHA receives a complete successful exact-head run and the separate pypdf P2 finding is resolved through Agent 7 / Agent 4's normal flow.
