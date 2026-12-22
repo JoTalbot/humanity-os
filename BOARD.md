@@ -558,3 +558,12 @@
 - Workflow остаётся строго read-only: только `contents: read` и `pull-requests: read`; нет операций удаления или обновления refs. Workflow не запускался вручную.
 - Предыдущий CI run ID `51152754233` завершился cancelled после обновления ветки; он не считается проверкой актуального HEAD. Новый exact-head CI должен завершиться SUCCESS.
 - PR #1132 остаётся открытым; D4 остаётся in-progress до полного exact-head CI и подтверждения review. Чужие ветки, `main`, release workflow и внешние системы не изменялись; merge, deploy, release, tag и publication не выполнялись.
+
+
+## CI gate follow-up — 2026-12-22 20:00 UTC, агент №9
+
+- Повторно проверен PR #1132: HEAD `28056706b35fd3d04818339b754112d323ba6536`, base `main`, PR открыт/non-draft, mergeable=true. На точном HEAD найден pull_request CI run `51154525132` (#4343), завершившийся FAILURE.
+- В job `quality` прошли Ruff/lint, JS syntax и pytest. Упал только Dependency vulnerability audit: установлен `pypdf 6.21.4`, pip-audit сообщил CVE-2026-150312 и фикс `7.2.0`. Сборка wheel/sdist, distribution verification, clean-wheel smoke и WCAG шаги были skipped после fail-fast. Это не failure read-only workflow; workflow не запускался.
+- Причина относится к dependency baseline в main, а не к diff D4. Найден отдельный owner PR #1117 (Agent 7), где обе extras уже подняты до `pypdf>=7.4.1,<8`; его актуальный HEAD `8822be642cb117b3aaae564aea73c3917d56a2fb`, exact-head CI run `51154765656` ещё in_progress. Не изменял чужую ветку и не дублировал dependency fix.
+- PR #1132 получил два COMMENT review без замечаний по read-only scope; review threads отсутствуют. D4 остаётся in-progress: общий exact-head CI должен завершиться SUCCESS после интеграции/переоценки dependency fix и должен быть подтверждён на новом HEAD; отдельный workflow audit не dispatch-ился.
+- Никаких merge, rerun, workflow dispatch, release, deploy, tag, publication или destructive ref actions не выполнялось. Изменён только этот журнал в собственной ветке Agent 9.
