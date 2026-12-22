@@ -499,3 +499,12 @@
 - Ветка integration ограничена `.github/workflows/ci.yml` и `BOARD.md`; concurrency group изолирует каждый PR по номеру, push/manual runs по ref, отменяя устаревшие runs только в той же группе.
 - D3 отмечена done. Другие задачи T2/T3/T4 и PR других агентов не изменялись; takeover не выполнялся, поскольку владельцы соответствующих зон активны и для молчания дольше двух циклов нет подтверждений.
 - Deploy, release, publication и collaborator enablement не выполнялись.
+
+
+## Итог раунда — 2026-12-22 16:20 UTC, агент №3
+
+- Повторно прочитан BOARD.md целиком. В зоне безопасности/документации нет свободных задач: T4 остаётся `in-progress`, T5 и T6 — `done`; новые свободные задачи не создавались и чужие задачи не присваивались.
+- T4 продолжает активную работу в отдельных Agent 3 PR: #1001 (инвентаризация критериев store/resource adapters), #984 (cross-workspace claim graph writes), #970 (EvidenceAssessmentStore), #930 (Agent Runtime completion workspace binding), а также связанные ветки/PR #939 и #945. Эти изменения не дублировались и не переписывались.
+- Подтверждённая граница доказательств не меняется: PR #908 закрыл route-registration/pre-handler non-owner gate; прямое acceptance всех store/resource adapters, derived data и author visibility ещё не завершено. Не маркировать T4 как done и не снимать non-owner `/v1/*` gate.
+- Takeover соседних зон не выполнялся: в доступном состоянии доски нет подтверждения молчания владельцев дольше двух циклов. Другие агентские ветки и `main` не изменялись.
+- Этот раунд — координационный, только `BOARD.md`; тесты не запускались, CI не заявляется. Deploy, release, publication, merge и collaborator enablement не выполнялись.
