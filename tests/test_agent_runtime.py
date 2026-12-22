@@ -719,3 +719,50 @@ def test_agent_document_tools_always_pass_selected_workspace(tmp_path):
         "search": "workspace:isolated",
         "context": "workspace:isolated",
     }
+
+
+@pytest.mark.parametrize(
+    ("renewal_offset", "renewal_succeeds"),
+    [
+        (timedelta(microseconds=-1), True),
+        (timedelta(0), False),
+        (timedelta(microseconds=1), False),
+    ],
+    ids=["just-before-expiry", "at-expiry", "just-after-expiry"],
+)
+def test_agent_run_lease_expiry_boundary_is_exclusive(
+    tmp_path, renewal_offset, renewal_succeeds
+):
+    database = tmp_path / "lease-expiry-boundary.sqlite3"
+    started_at = datetime(2026, 12, 22, 12, 0, 0, tzinfo=UTC)
+    owner = AgentRuntimeStore(
+        database, worker_id="worker-owner", lease_duration_seconds=30
+    )
+    observer = AgentRuntimeStore(
+        database, worker_id="worker-observer", lease_duration_seconds=30
+    )
+    run_id = owner.start_run(
+        "researcher", "documents.search", "a" * 64, now=started_at
+    )
+    expires_at = started_at + timedelta(seconds=30)
+    renewal_at = expires_at + renewal_offset
+
+    if renewal_succeeds:
+        owner.renew_run_lease(run_id, now=renewal_at)
+        run = observer.list_runs(now=renewal_at)[0]
+        assert run["status"] == "running"
+        assert run["lease_expires_at"] == (
+            renewal_at + timedelta(seconds=30)
+        ).isoformat()
+        assert observer.recover_expired_runs(now=expires_at) == 0
+    else:
+        with pytest.raises(AgentRunLeaseLost, match="lease"):
+            owner.renew_run_lease(run_id, now=renewal_at)
+        assert observer.recover_expired_runs(now=renewal_at) == 1
+        recovered = observer.list_runs(now=renewal_at)[0]
+        assert recovered["status"] == "failed"
+        assert recovered["error_code"] == "interrupted"
+        assert observer.recover_expired_runs(now=renewal_at) == 0
+        assert [
+            event["event_type"] for event in observer.list_events(run_id)
+        ] == ["tool_invocation_started", "tool_invocation_failed"]
