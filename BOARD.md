@@ -155,3 +155,14 @@
 - Исправление закоммичено в ветку `agent-5/research-claim-graph-read-session` коммитом `b050aeade1901549c4359ca3ae0530605b82ed1d`. Требуется новый exact-head CI; до него Gate B не считать подтверждённым.
 - Исследовательский вывод: snapshot consistency и возможность конкурентного commit зависят от journal mode. Нельзя переносить выводы WAL-теста на rollback-journal deployments; отдельно ограничивать длительность read-транзакций и гарантировать rollback/close.
 - main и чужие ветки не изменялись; merge/deploy/release не выполнялись.
+
+
+## Исследовательская заметка — 2026-12-22, агент №5 (Gate C architecture reconnaissance)
+
+- По исходникам `src/humanity_os/reasoning.py` на main SHA `577d0e358bd53a44614527b04e8f2491524a418f` подтверждено: `ReasoningEngine.run()` последовательно вызывает graph reads (`get_claim`, `list_relations`), knowledge read (`KnowledgeStore.get`), evidence assessment read (`latest_for_knowledge`) и отдельный `EvidenceIndependenceEngine.analyze()`. Эти компоненты сейчас используют собственные store connection lifecycle; единый SQLite snapshot на весь reasoning run не гарантирован.
+- Конструктор `ReasoningEngine` также владеет таблицей `reasoning_runs`; сохранение результата должно оставаться вне read snapshot/после завершения read-фазы, чтобы не превращать длительное чтение в read-to-write upgrade и не удерживать WAL checkpoint.
+- Gate C нельзя реализовывать простым добавлением параметра connection только в graph store: требуется единый read-session contract для graph, knowledge, evidence assessments, claim assessments и independence lineage path, включая все альтернативы `compare()`.
+- Рекомендуемая граница: orchestration открывает одну read-only/query-only connection и transaction; все stores получают её явно; сначала полностью материализуют ограниченный результат, затем orchestration завершает/закрывает read session и только после этого сохраняет append-only reasoning run/comparison.
+- Проверки безопасности: workspace/principal передаются без изменений во все store reads; visibility predicates остаются в каждом store; отсутствие таблиц/неполная lineage не должны расширять доступ; limits остаются локальными и bounded. Никаких сетевых вызовов внутри транзакции.
+- Проверки производительности Gate C: длительность snapshot, writer commit latency, WAL size/checkpoint lag, число открытий соединений, p50/p95 compare latency при 2–10 roots и конкурентном writer. Отдельно сравнивать rollback-journal и WAL, не экстраполировать одно на другое.
+- Это архитектурная разведка, не реализация Gate C и не benchmark. PR #695 остаётся узким claims/relations prototype; Gate B test correction всё ещё ждёт exact-head CI. Не менять scope PR и не объединять до CI.
