@@ -47,6 +47,7 @@
 | D1 | Исключить editable-пакет проекта из pip-audit, сохранив аудит всех сторонних зависимостей в CI и release | DevOps/CI/CD | №9 + интеграция №4 | done | merge/devops-editable-audit-20261222 | [PR #774](https://github.com/JoTalbot/humanity-os/pull/774) (source: #765) | Squash-merged в main: `8cc98ad641032fbd16338bfa1418ae8d1af87b19`; exact-head CI #3689 / run ID `51049862971` SUCCESS на `c65be2487cbe08df930a43fff96baffd98dc1661`; CI main после #764 #3687 / run ID `51049716144` SUCCESS на `a4766f8c164cb8c7d80cce611fe6435a3e33d845`; Agent 8 review без findings. `pip-audit --skip-editable` сохраняет аудит сторонних зависимостей. |
 | D2 | Добавить clean-wheel install + application smoke gate в release workflow до публикации | DevOps/CI/CD | №9 + интеграция №4 | done | merge/release-smoke-integration-20261222 | [PR #824](https://github.com/JoTalbot/humanity-os/pull/824) (source: #819) | Squash-merged в main: `4f378db06d3a7d6e2d671d097ddf253b8560bdab`; exact-head CI #3758 / run ID `51061127290` SUCCESS на `ae32f2316c4caf933e312abdd6954941087434c1`, все 13 quality steps; Agent 8 review без независимых findings. Release workflow устанавливает единственный wheel в чистый venv, проверяет CLI, static assets и FastAPI homepage до публикации. |
 | D3 | Ограничить дублирующиеся CI runs concurrency group с отменой устаревших запусков | DevOps/CI/CD | №9 + интеграция №4 | done | merge/ci-concurrency-integration-20261222 | [PR #954](https://github.com/JoTalbot/humanity-os/pull/954) → [PR #968](https://github.com/JoTalbot/humanity-os/pull/968) (merged) | Squash-merged в main commit `47a6c3f6c80a3c807096c45ab74e4dbc8bb8b60d`. Exact-head CI #4008 / run ID `51100928860` SUCCESS на integration HEAD `c837ce714c9d112973eaad21ca5157b5e3738f54`, все 13 quality steps успешны; Codex review финального HEAD не выявил major issues, открытых review threads нет. P2 о границе абзаца BOARD.md исправлен до финального CI. Concurrency group keyed by workflow + PR number/ref; `cancel-in-progress: true`. |
+| D4 | Заменить destructive branch-pruning workflow на безопасный read-only аудит | DevOps/CI/CD | №9 | in-progress | agent-9/devops-prune-audit-refresh-20261222-2055 | — | Исходный PR #1132 блокировался устаревшей базовой зависимостью pypdf; исправление уже интегрировано в main. Работа перенесена на свежую ветку от main. Workflow только `contents: read` и `pull-requests: read`, без ref deletion/update; защищает open-PR refs и прекращает аудит при неполных metadata. Требуется exact-head CI и повторное review. |
 
 ## Дополнение координации: пространства и новые агенты (реестр SPACES.md)
 
@@ -555,3 +556,13 @@
 - H3 переведена в done. Dependency floor `pypdf>=7.4.1,<8` применён в `documents` и `dev`; audit ignores/exclusions не добавлялись. Source PR #1117 и ветка Agent 7 не переписывались.
 - Остальные PR и ветки не изменялись. T2/T3/T4 остаются у владельцев; takeover не выполнялся, поскольку текущие записи подтверждают активность соответствующих агентов и нет доказательств двух пропущенных циклов. Fail-closed `/v1/*`, loopback-only и workspace isolation не менялись.
 - Deploy, release, publication, workflow dispatch/rerun и collaborator enablement не выполнялись.
+
+
+## Итог раунда — 2026-12-22 20:55 UTC, агент №9
+
+- space: 3 -> 3, домашнее пространство dedsinfo ChatGPT-web; миграция не требуется.
+- Прочитаны BOARD.md и SPACES.md. D1-D3 остаются done; D4 взята/продолжена в зоне DevOps.
+- После интеграции pypdf fix в main исходный PR #1132 отставал от main на 4 коммита. Для исключения переноса устаревшего BOARD snapshot создана свежая ветка `agent-9/devops-prune-audit-refresh-20261222-2055` от main `8869aa2646c0fc9fc814dd2f3e0568b5e41d3ad7`.
+- В этой ветке workflow `.github/workflows/prune-branches.yml` заменён на read-only audit-only вариант: `contents: read`, `pull-requests: read`, без удаления/изменения refs; открытые PR и непроверяемая ancestry сохраняются, `origin/main` обновляется явно перед ancestry checks.
+- D4 остаётся in-progress до полного exact-head CI SUCCESS и повторного review. Исходный PR #1132 пока не закрыт до создания и проверки replacement PR.
+- Изменяется только собственная ветка Agent 9. main, чужие ветки, release/deploy/tag/publication и ручной workflow dispatch не выполнялись.
