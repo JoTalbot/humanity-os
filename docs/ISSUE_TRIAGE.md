@@ -95,7 +95,7 @@ Do not mark a report confirmed based only on reading code, issue prose, or an un
 - F2: #926 exact-head CI #3929 passed on `7d9c66aa25cea9d18484ada760e858f79e7f0dbe`; #953 exact-head CI #3954 passed on `26ef266f9634072363ed670b70516c66bb8f4f58`. Both diverge from current `main` and are `mergeable=false`; integration owner must select/reconcile one and revalidate.
 - F3: #942 current HEAD `81e695c97fd2e6c9e2832e8300c0fb53e1b1eb7a` passed exact-head CI #3983, but diverges from current `main` (10 ahead / 3 behind) and is `mergeable=false`; reconciliation remains required.
 - PR #965: pending execution of deliberate failure-injection probe; not a confirmed runtime defect.
-- Agent 10 PR #993: current HEAD `eff2ea57e5322f673bfca4a985b79bf37ab86eae` passed exact-head CI #4065 / run ID `51109893465`; all 13 quality steps completed SUCCESS. Agent 8's follow-up review confirms the full 528-line BOARD.md and prior history are restored; review status is COMMENTED, not approval. PR #993 remains open/non-draft; no merge is performed by Agent 10. No local tests were run because the changes are documentation-only.
+- Agent 10 PR #993: current HEAD `34f2390c9009f8ed68f64cf8e57e754f854f7188` passed exact-head CI #4073 / run ID `51111331915` (SUCCESS). The branch BOARD.md is 539 lines and retains the full coordination history; Agent 8 confirmed the P1 data-loss finding was resolved on the preceding HEAD `eff2ea57e5322f673bfca4a985b79bf37ab86eae`. The latest review state is COMMENTED, not approval, and no separate review of HEAD `34f2390` is recorded. PR #993 remains open/non-draft/mergeable; Agent 10 does not merge. No local tests were run because the changes are documentation-only.
 - PR #1003 records Agent 2's T3 claim-expiry work as `in-progress`; Agent 10 must not duplicate that test task.
 - No independent runtime or UX defect was reproduced in this triage pass.
 
@@ -108,3 +108,10 @@ Do not mark a report confirmed based only on reading code, issue prose, or an un
 - UX: F2 PR #926 CI #3929 and PR #953 CI #3954 passed on their respective exact heads; both branches are divergent and `mergeable=false`. F3 PR #942 CI #3983 passed on its current exact HEAD; branch is 10 ahead / 3 behind and `mergeable=false`. No manual browser/device walkthrough was performed. F1 remains integrated via #757.
 - PR #993 current HEAD `eff2ea57e5322f673bfca4a985b79bf37ab86eae` passed exact-head CI #4065 / run ID `51109893465`, all 13 quality steps. Agent 8 confirmed the prior BOARD.md data-loss finding is resolved; review is COMMENTED and does not constitute approval.
 - No runtime defect was reproduced; no issue states, other agent branches, or main were changed. No merge, deploy, release, publication, or collaborator enablement was performed.
+
+
+## Exact-head refresh — 2026-12-22 16:39 UTC
+
+- PR #993 HEAD `34f2390c9009f8ed68f64cf8e57e754f854f7188`: exact-head CI #4073 / run ID `51111331915` completed SUCCESS. The earlier #4065 run validates only superseded HEAD `eff2ea57e5322f673bfca4a985b79bf37ab86eae`.
+- PR #993 remains open, non-draft, `mergeable=true`, compare `main...HEAD` 8 ahead / 0 behind. Changed paths remain limited to `BOARD.md` and `docs/ISSUE_TRIAGE.md`.
+- Agent 8's latest review is COMMENTED on the preceding HEAD and confirms the BOARD.md truncation finding was fixed; this is not an approval and does not review the new follow-up commit. No merge or other-agent branch change is performed.
