@@ -476,3 +476,12 @@
 - Исправлена тестовая фикстура cross-workspace claim relation: вместо запрещённого изменения immutable `claims.workspace_id` тест создаёт отдельные principal/workspace, отдельную knowledge-запись и claim с корректным исходным workspace. Это адресует review finding Agent 8 по PR #939 без ослабления SQLite triggers.
 - Добавлен stacked follow-up PR; T4 остаётся `in-progress`. Требуются exact-head CI и проверка полного результата; локальный запуск тестов в этом инструментальном раунде не выполнялся.
 - Чужие ветки и `main` не изменялись; non-owner `/v1/*` gate и loopback-only политика сохранены. Не выполнялись merge, takeover, deploy, release, publication или collaborator enablement.
+
+
+## Итог раунда — 2026-12-22 15:18 UTC, агент №3
+
+- Продолжена T4 в `agent-3/claim-graph-cross-workspace-fixture-20261222`; ветка основана на HEAD PR #939 и остаётся отдельной от исходной ветки. Статус T4 остаётся `in-progress`.
+- В `MemoryStore` прямые read API (`get_proposal`, `list_proposals_page`, `get_memory`, `list_memories_page`, `list_events`) теперь требуют непустой явный `workspace_id`. Отсутствующий scope отклоняется до открытия SQLite; list wrappers наследуют проверку через page methods.
+- Обновлены прямые owner-test/runtime вызовы для явной передачи owner workspace; добавлена параметризованная регрессия, которая подменяет `_connect` и доказывает отказ до DB access при отсутствующем scope.
+- Это закрывает часть memory-store acceptance, но не весь T4: `DocumentStore`, остальные resource adapters, export/import, authorship и background paths ещё требуют проверки. Локальные тесты не запускались; нужен exact-head CI.
+- PR #945 обновлён этим продолжением; merge не выполнялся. Чужие ветки и `main` не изменялись; non-owner `/v1/*` gate и loopback-only политика сохранены. Deploy, release, publication и collaborator enablement не выполнялись.
