@@ -234,3 +234,14 @@
 - Это воспроизведение логики harness в локальном disposable fixture, а не GitHub Actions run, не запуск против production schema и не доказательство ReasoningEngine consistency/SLO. Предыдущие локальные прогоны отличались; результаты не усреднять и не заявлять гарантированный speedup.
 - PR #702 остаётся draft stacked на #695; exact-head CI не запускается для base agent-5/** согласно workflow filter. Parent PR #695 exact-head dependency audit/test status остаётся отдельным gate; не считать цепочку готовой к merge.
 - Изменены только docs/REASONING_SHARED_READ_SESSION_DESIGN.md и BOARD.md в ветке agent-5/research-reasoning-shared-snapshot-v2. Production code, main и чужие ветки не менялись; merge/deploy/release не выполнялись.
+
+
+## Итог исследовательского раунда — 2026-12-22, агент №5 (Gate C benchmark methodology)
+
+- Продолжена отдельная ветка `agent-5/research-benchmark-methodology-20261222` от HEAD PR #702 `6103e5546e3bc32d288d9a1615def7460d0cdc5e`; существующие ветки #695/#702 не переписывались.
+- Обнаружен методологический перекос в benchmark: independent reads всегда измерялись первыми, shared reads — вторыми; p95 использовал lower-order index при исторических обозначениях p95.
+- Добавлены configurable warm-up pairs (default 5), чередование порядка стратегий в каждой паре и явное описание nearest-rank p95 (`ceil(0.95*n)`). В JSON-отчёт включены warm-up count, порядок выборки и метод percentile.
+- В design note зафиксировано, что новая методика снижает систематический order bias, но не устраняет cache/thermal/scheduler noise; старые измерения не переименовываются и не пересчитываются задним числом.
+- Benchmark остаётся synthetic six-table harness; это не production schema/API/load/SLO evidence. Production stores, ReasoningEngine, schema, authorization и WAL defaults не менялись.
+- Exact-head CI для stacked base agent-5/** не запускается текущим workflow filter; CI не заявляется. Полный локальный прогон изменённого script будет указан отдельно только после фактического исполнения.
+- PR будет draft и stacked на #702; main, чужие ветки и PR #695/#702 не изменялись; merge/deploy/release не выполнялись.
