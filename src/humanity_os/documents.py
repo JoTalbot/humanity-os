@@ -462,6 +462,7 @@ class DocumentStore:
         passage_limit: int = 5,
         max_context_chars: int = 8_000,
         workspace_id: str | None = OWNER_WORKSPACE_ID,
+        principal_id: str | None = OWNER_PRINCIPAL_ID,
     ) -> dict:
         """Build a bounded local context packet with exact source offsets."""
         if workspace_id is None:
@@ -471,7 +472,9 @@ class DocumentStore:
         if not 512 <= max_context_chars <= 16_000:
             raise ValueError("Context character limit must be between 512 and 16,000")
 
-        candidates = self.search(query, limit=50, workspace_id=workspace_id)
+        candidates = self.search(
+            query, limit=50, workspace_id=workspace_id, principal_id=principal_id
+        )
         passages: list[dict] = []
         context_parts: list[str] = []
         context_length = 0
@@ -618,7 +621,12 @@ class DocumentStore:
         return [dict(row) for row in rows]
 
     def search(
-        self, query: str, limit: int = 20, *, workspace_id: str | None = OWNER_WORKSPACE_ID,
+        self,
+        query: str,
+        limit: int = 20,
+        *,
+        workspace_id: str | None = OWNER_WORKSPACE_ID,
+        principal_id: str | None = OWNER_PRINCIPAL_ID,
     ) -> list[dict]:
         if workspace_id is None:
             raise ValueError("Document search requires an explicit workspace scope")
@@ -633,11 +641,43 @@ class DocumentStore:
                              d.content_hash AS document_hash, d.created_at, c.id AS chunk_id,
                              c.ordinal, c.start_offset, c.end_offset, c.content_hash AS chunk_hash,
                              c.content AS excerpt
-                      FROM document_chunks c JOIN documents d ON d.id = c.document_id"""
-            params: list[object] = []
+                      FROM document_chunks c
+                      JOIN documents d ON d.id = c.document_id
+                      JOIN resource_authorship AS document_authorship
+                        ON document_authorship.resource_type = 'documents'
+                       AND document_authorship.resource_id = d.id
+                       AND document_authorship.workspace_id = d.workspace_id
+                      JOIN resource_authorship AS chunk_authorship
+                        ON chunk_authorship.resource_type = 'document_chunks'
+                       AND chunk_authorship.resource_id = c.id
+                       AND chunk_authorship.workspace_id = c.workspace_id"""
+            clauses = [
+                """(
+                    document_authorship.visibility != 'personal_private'
+                    OR document_authorship.actor_kind = 'system'
+                    OR (
+                        ? IS NOT NULL
+                        AND document_authorship.actor_kind = 'human'
+                        AND document_authorship.actor_id = ?
+                    )
+                )""",
+                """(
+                    chunk_authorship.visibility != 'personal_private'
+                    OR chunk_authorship.actor_kind = 'system'
+                    OR (
+                        ? IS NOT NULL
+                        AND chunk_authorship.actor_kind = 'human'
+                        AND chunk_authorship.actor_id = ?
+                    )
+                )""",
+            ]
+            params: list[object] = [
+                principal_id, principal_id, principal_id, principal_id
+            ]
             if workspace_id is not None:
-                sql += " WHERE d.workspace_id = ? AND c.workspace_id = ?"
+                clauses.extend(["d.workspace_id = ?", "c.workspace_id = ?"])
                 params.extend((workspace_id, workspace_id))
+            sql += " WHERE " + " AND ".join(clauses)
             sql += " ORDER BY d.created_at DESC, c.ordinal ASC"
             rows = connection.execute(sql, params)
             for row in rows:
