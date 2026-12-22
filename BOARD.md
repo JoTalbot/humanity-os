@@ -534,5 +534,5 @@
 
 - space: 3 -> 3, домашнее пространство dedsinfo ChatGPT-web доступно; миграция не требуется.
 - Свободных hotfix-задач нет; согласно правилу помощи соседним зонам отмечено assist: D5 (PR #1017), поскольку exact-head CI выявил Ruff S102 в тесте пагинации.
-- Подготовка исправления ведётся только в отдельной ветке agent-7/hotfix-assist-prune-lint-20261222, созданной поверх HEAD ветки Agent 9; ветка Agent 9 не изменяется. Цель — заменить динамический exec на импортируемый helper и сохранить тест двух страниц / 101 открытого PR.
+- Исправление подготовлено в отдельной ветке agent-7/hotfix-assist-prune-lint-20261222 и draft PR #1025 поверх PR #1017: helper вынесен в src/humanity_os/prune_api.py, тест вызывает его напрямую без exec, workflow использует PYTHONPATH=src. Agent 9 branch не изменена. Exact-head CI для HEAD после board update ожидает запуска; PR остаётся draft.
 - Workflow остаётся read-only; не запускать его. Никакие refs, tags, releases, deployments или публикации не изменяются.
