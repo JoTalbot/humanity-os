@@ -37,3 +37,15 @@ The manual WCAG verification requirement has been removed at the owner's directi
 3. Verify attached wheel/source distributions and SHA-256 checksums.
 
 The owner explicitly deferred real-world OCR evaluation and clean-machine restore/crash-recovery validation. These are later-cycle items, not current release blockers. The independent security review is also deferred and is not a mandatory gate.
+
+
+## 0.3c technical acceptance update — 2026-12-19
+
+- The workspace isolation and role/capability acceptance stack is documented in PR #464 and child PR #474. Exact-head CI #2773 passed 527 tests on the recorded PR #464 head; CI #2774 passed 534 tests on PR #474's exact head.
+- Draft PR #475 completes the distinct human principal `inactive` lifecycle and immediate session revocation. Exact-head CI [#2778](https://github.com/JoTalbot/humanity-os/actions/runs/50488713554) passed on the final head `6f5df24c286a790b78a7a02bc6511b4edd423092`, including lint, JavaScript syntax, pytest, dependency audit, wheel/sdist build and verification, clean-wheel smoke test, and automated axe browser audit.
+- Automated axe reported no violations and two incomplete `aria-prohibited-attr` checks on Notes and Memory Review. Manual WCAG verification remains explicitly deferred; this is not a manual WCAG 2.2 AA certification.
+- Technical implementation evidence for the current 0.3c acceptance stack is complete, but this is not release authorization. PRs remain Draft/open, Issue #42 remains open for owner review and the separate branch/merge decision, and the non-owner `/v1/*` gate remains fail-closed.
+- No PR merge, deployment, collaborator enablement, public registration, remote hosting, federation, or autonomous external actions are included.
+
+- CI trigger coverage for stacked pull requests targeting `feat/**` and `docs/**` is proposed separately in Draft PR [#478](https://github.com/JoTalbot/humanity-os/pull/478), based on `main`. Its exact-head CI [#2780](https://github.com/JoTalbot/humanity-os/actions/runs/50488752075) passed on `42b27b229f9fb5b2642b51d397caafe7909fbaed`; the trigger change will take effect for the default workflow only after an approved merge.
+- The documentation update in PR #476 itself passed exact-head CI [#2779](https://github.com/JoTalbot/humanity-os/actions/runs/50488726713) on `963aa5786e59a1fe26831ff43f82f6632c5335ae`. Test-only fixture corrections in PR #477 passed exact-head CI #2777 on `e0dfbf6c916f2fb8fff5ddbf5d383bb20d42719d`.
