@@ -34,7 +34,7 @@
 |---|---|---|---|---|---|---|---|
 | T1 | Проверить CI #3051 и #3054, исправить падения | интеграция | №1 | in-progress | agent-1/... | — | — |
 | T2 | Прогнать полный набор тестов Outbox, закрыть пробелы | тесты | №2 | free | — | — | — |
-| T3 | Регрессионные тесты границ claim-expiry | тесты | №2 | free | — | — | — |
+| T3 | Регрессионные тесты границ claim-expiry | тесты | №2 | in-progress | agent-2/claim-expiry-exact-boundary-20261222 | — | Проверяю точную границу истечения lease и recovery без изменения runtime-кода. |
 | T4 | Аудит fail-closed политик /v1/* | безопасность | №3 | in-progress | agent-3/fail-closed-v1-audit-20261222 (PR #707; consolidated docs follow-up #754) | [PR #707](https://github.com/JoTalbot/humanity-os/pull/707) | Existing route-matrix work remains unmerged; retain fail-closed boundary, require exact-head CI and integration. |
 | T5 | Документация recovery-процедур Agent Runtime | документация | №3 | in-progress | agent-3/agent-runtime-recovery-runbook-20261222 (consolidated docs follow-up #754) | [PR #709](https://github.com/JoTalbot/humanity-os/pull/709) | Runbook work remains unmerged; PR #754 follow-up records resolved SQLite lease finding but still needs base reconciliation and exact-head CI. |
 | T6 | WCAG 2.2 A/AA: разбор замечаний последнего аудита | документация | №3 | in-progress | agent-3/wcag-findings-triage-20261222 (consolidated docs follow-up #754) | [PR #705](https://github.com/JoTalbot/humanity-os/pull/705) | Accessibility audit follow-up remains unmerged; keep automated axe gate strict and do not turn manual-only incomplete checks into release blockers. |
