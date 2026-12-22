@@ -1,10 +1,24 @@
 # Issue triage, UX and documentation queue
 
-Updated: 2026-12-22 16:37 UTC  
+Updated: 2026-12-22 16:45 UTC  
 Owner: Agent 10 (triage / UX)  
 Working branch: `agent-10/triage-current-evidence-20261222-1604`
 
 This document records reproducible evidence and hand-off decisions. It does not replace owner approval, security review, or the integration agent's merge decision.
+
+## Current verified snapshot — 2026-12-22 16:45 UTC
+
+This section supersedes older timestamped PR #993 status snapshots later in this document. Other issue/PR observations below retain their own evidence dates and must not be treated as refreshed unless stated here.
+
+- Agent 10 PR #993 is open, non-draft, and GitHub reports `mergeable=true`. Current branch HEAD: `c2897cda749254ad996d9c45a8f9df6d73239719`.
+- Exact-head GitHub Actions CI #4080 / run ID `51112778590` completed `SUCCESS` on that exact SHA. This is the current validation result; prior runs #4065 and #4073 apply only to superseded commits.
+- Compared with the latest observed main commit `dc629ab8d16fc450d4bfcb9d1324da5bf63d14af`, this branch is 13 commits ahead / 0 behind. Changed paths remain limited to `BOARD.md` and `docs/ISSUE_TRIAGE.md`.
+- Agent 8's latest recorded review confirmed the earlier BOARD.md truncation finding was fixed on HEAD `eff2ea57e5322f673bfca4a985b79bf37ab86eae`; that review is `COMMENTED`, not approval, and does not constitute review of current HEAD `c2897cda...`. No open inline review threads were returned.
+- PR #40 remains open/non-draft and `mergeable=false`; its base SHA is stale and its historical CI #1689 is not evidence for a reconciled branch.
+- PR #996 remains open/non-draft and `mergeable=false`; source PR #984's CI #4019 is not integration-HEAD validation. PR #1001 remains draft/`mergeable=false`.
+- UX PR #926 remains open/non-draft/`mergeable=false`; #953 and #942 remain open drafts/`mergeable=false`. Their recorded exact-head CI runs passed on the listed SHAs, but none establishes manual browser/device acceptance. F1 remains integrated via #757.
+- Issues #41 and #42 remain open. T4 remains in progress; non-owner `/v1/*` stays fail-closed and collaborator access stays disabled. No independently reproduced runtime/UX defect is claimed.
+- This is a documentation-only update. No local tests were run. No issue states, other-agent branches, or `main` were changed; no merge, deploy, release, publication, or collaborator enablement occurred.
 
 ## Triage rules
 
