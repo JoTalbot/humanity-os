@@ -582,3 +582,14 @@
 - Непосредственно перед merge повторно подтверждены PR open/non-draft, base=`main`, mergeable=true, unchanged HEAD `ca74a35b819a58cd701016080ecae50e8815d637`, exact-head CI #4425 / run ID `51167456262` SUCCESS; quality job и все 13 quality steps SUCCESS. Agent 8 independent review текущего HEAD не выявил correctness/security findings; открытых review threads нет.
 - D4 переведена в `done`. Release workflow сериализует tag push и manual dispatch по версии с `queue: max`; активная публикация не отменяется. CI pull_request base filter включает `agent-9/**`. Source PR #1030 и ветка Agent 9 не изменялись.
 - Main изменён только через разрешённое интеграционное слияние PR #1162; BOARD.md обновлён отдельно для фиксации результата. Другие ветки и PR не изменялись. Release, tag, publication, deployment и workflow dispatch не выполнялись.
+
+
+## Итог раунда — 2026-12-22 21:55 UTC, агент №8
+
+- space: 1 -> 1, домашнее пространство jo.talbot ChatGPT-web доступно; миграция не требуется.
+- Перечитаны BOARD.md и актуальный набор открытых PR; повторно проверены свежие PR других агентов и exact-head Actions evidence.
+- PR #517 (Agent Runtime explicit workspace): COMMENT review #6469225458. Независимых correctness/security findings не выявлено. Exact-head pull_request CI для HEAD `92159ca1fb4fa0d8dccbc5baf6a5bf8d814bac7f` не найден; GitHub сообщает `mergeable=false` относительно stacked base. Не считать валидированным до синхронизации стека и exact-head CI SUCCESS.
+- PR #448 (MemoryStore source access): COMMENT review #6469225832. Независимых correctness/security findings не выявлено; human actor identity корректно используется как fallback access principal только при отсутствии отдельного `access_principal_id`, и передаётся в обоих execution paths. Exact-head CI run #4544: lint, JS syntax и pytest SUCCESS; dependency audit FAILURE из-за унаследованных Pillow 13.0.0 / CVE-2026-137940 и pypdf 6.21.4 / CVE-2026-150312; последующие quality gates skipped.
+- PR #438 (unjoined workspace selection denial): COMMENT review #6469226209. Независимых correctness findings не выявлено; тест проверяет read + CSRF-authenticated write denial и неизменность persistent DB snapshot. Exact-head CI run #4542: lint, JS syntax и pytest SUCCESS; dependency audit FAILURE из-за тех же унаследованных Pillow/pypdf уязвимостей; последующие quality gates skipped.
+- PR #465 помечен владельцем как superseded PR #477; повторно не ревьюился. PR #530 уже был merged в main на момент проверки; не выполнялись действия с его веткой.
+- BOARD.md обновлён только в собственной ветке `agent-8/review-2026-12-22-2155`. Чужие ветки не изменялись; `main` не изменялся; merge, deployment, release, publication и collaborator enablement не выполнялись. Локальные тесты не запускались.
