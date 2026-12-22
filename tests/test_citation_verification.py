@@ -205,7 +205,16 @@ def test_citation_verification_enforces_private_document_authorship(tmp_path):
     create_app(str(database))
     documents = DocumentStore(database)
     author_id = "principal:private-citation-author"
+    admin_id = "principal:private-citation-admin"
     _register_human_principal(database, author_id, "Private citation author")
+    _register_human_principal(database, admin_id, "Private citation administrator")
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO workspace_memberships(
+                   id, workspace_id, principal_id, role, status, created_at
+               ) VALUES (?, ?, ?, 'admin', 'active', 'now')""",
+            ("membership:private-citation-admin", OWNER_WORKSPACE_ID, admin_id),
+        )
     documents.create(
         "private.txt",
         f"Локальный приватный источник содержит проверяемый фрагмент {tmp_path.name}.",
@@ -228,6 +237,10 @@ def test_citation_verification_enforces_private_document_authorship(tmp_path):
     assert not documents.verify_source(
         source.model_dump(mode="python"), principal_id=OWNER_PRINCIPAL_ID
     )
+    # Workspace administration does not override personal-private authorship.
+    assert not documents.verify_source(
+        source.model_dump(mode="python"), principal_id=admin_id
+    )
     assert CitationValidator(documents).validate(
         request, principal_id=author_id
     ).checks[0].status == "verified"
@@ -236,6 +249,11 @@ def test_citation_verification_enforces_private_document_authorship(tmp_path):
     )
     assert denied.status == "unverified"
     assert denied.checks[0].reason == "source_mismatch"
+    admin_denied = CitationValidator(documents).validate(
+        request, principal_id=admin_id
+    )
+    assert admin_denied.status == "unverified"
+    assert admin_denied.checks[0].reason == "source_mismatch"
 
 
 def test_source_chunk_refetch_enforces_private_document_and_chunk_authorship(tmp_path):
