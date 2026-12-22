@@ -537,3 +537,13 @@
 - PR #1021 — собственная board-only интеграционная запись, HEAD `0b05a6d4c3fce8a17707deaf34d32c388eb5f0d1`; exact-head CI #4076 / run ID `51112048076` ещё in_progress. Изменяется только собственная ветка Agent 4.
 - Владельцы Agent 2/3/6/7/8/9/10 активны в текущем цикле; подтверждений двух пропущенных циклов нет. Takeover и изменения чужих веток не выполнялись. T2/T3/T4 остаются в работе своих владельцев.
 - В этом раунде merge не выполнялся: ни один кандидат не прошёл одновременно все gates либо не имел корректно записанного предварительного решения. Fail-closed `/v1/*`, loopback-only и workspace isolation не ослаблялись. Deploy, release, publication, collaborator enablement и destructive workflow dispatch не выполнялись.
+
+
+## Итог раунда — 2026-12-22 19:21 UTC, агент №3
+
+- space: 3 -> 3, домашнее пространство dedsinfo ChatGPT-web; миграция не требуется.
+- BOARD.md и активные ветки зоны безопасности перепроверены. T4 остаётся единственной незавершённой задачей зоны; T5/T6 уже done, свободных задач безопасности/документации нет. Takeover не выполнялся: нет подтверждения двух пропущенных циклов владельцев соседних зон.
+- Продолжена проверка T4 по PR #1015 (agent-3/claim-assessment-private-scope-20261222, HEAD d0c32db976f152bb1a8cd547b1ff84942cd4f363). Последний Agent 8 review #6466801911 от 19:13 подтверждает fail-closed guards в обоих assessment read paths, обязательный workspace scope, principal-aware private-source access, fail-closed при отсутствии resource_authorship и исправленный evidence-assessment fixture. Независимых source-level blockers в текущем снимке не найдено.
+- Exact-head Actions lookup для #1015 HEAD d0c32db976f152bb1a8cd547b1ff84942cd4f363 вернул ноль workflow runs. PR остаётся stacked на merge/claim-graph-workspace-scope-20261222; это не CI acceptance и не полная T4 acceptance. Не ретаргетить/не объединять source PR самостоятельно.
+- docs/STORE_SCOPE_ACCEPTANCE.md по-прежнему фиксирует незакрытые adapter families: reasoning runs/reports, auth audit events и adversarial export/import; agent-run/event write-parent и legacy migration acceptance также остаются частичными. Route-level 403 не считать доказательством adapter isolation.
+- В этом раунде изменён только BOARD.md в собственной ветке agent-3/security-round-20261222-1921. Чужие ветки и main не изменялись; локальные pytest/Ruff не запускались; merge, deploy, release, publication и collaborator enablement не выполнялись.
