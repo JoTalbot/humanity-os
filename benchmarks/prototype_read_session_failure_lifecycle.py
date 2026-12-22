@@ -28,11 +28,11 @@ def read_session(
         try:
             if connection.in_transaction:
                 connection.rollback()
-        except BaseException as cleanup_error:
+        except BaseException as cleanup_error:  # noqa: BLE001 -- cleanup must not mask cancellation/SystemExit.
             primary.add_note(f"read-session rollback failed: {cleanup_error!r}")
         try:
             connection.close()
-        except BaseException as cleanup_error:
+        except BaseException as cleanup_error:  # noqa: BLE001 -- preserve the active primary exception.
             primary.add_note(f"read-session close failed: {cleanup_error!r}")
         raise
     else:
