@@ -228,3 +228,73 @@ def test_claim_dependency_cycles_are_rejected(tmp_path):
         "rationale": "Would create a dependency cycle.",
     })
     assert cycle.status_code == 422
+
+
+
+def test_claim_graph_reads_fail_closed_without_explicit_workspace(tmp_path, monkeypatch):
+    client = TestClient(create_app(str(tmp_path / "claim-read-scope.sqlite3")))
+    record = _claim_record(client)
+    claim = _create_claim(client, record["id"], "Scoped proposition.").json()
+    store = client.app.state.claim_graph_store
+
+    def unexpected_database_access():
+        raise AssertionError("unscoped claim read must not open SQLite")
+
+    monkeypatch.setattr(store, "_connect", unexpected_database_access)
+    assert store.get_claim(claim["id"]) is None
+    assert store.get_claim(claim["id"], workspace_id=None) is None
+    assert store.list_claims() == []
+    assert store.list_claims(workspace_id=None) == []
+    assert store.list_relations() == []
+    assert store.list_relations(workspace_id=None) == []
+
+
+def test_claim_relation_rejects_parent_from_another_workspace_without_write(tmp_path):
+    from humanity_os.models import ClaimRelation
+
+    database = tmp_path / "claim-relation-workspace.sqlite3"
+    client = TestClient(create_app(str(database)))
+    record = _claim_record(client)
+    first = _create_claim(client, record["id"], "Workspace A proposition.").json()
+    second = _create_claim(client, record["id"], "Workspace B proposition.").json()
+
+    # Model a known foreign-workspace parent without relying on HTTP middleware,
+    # which intentionally blocks non-owner /v1 access before the store is reached.
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            "UPDATE claims SET workspace_id = ? WHERE id = ?",
+            ("workspace:other", second["id"]),
+        )
+
+    relation = ClaimRelation.model_validate({
+        "source_claim_id": first["id"],
+        "target_claim_id": second["id"],
+        "relation": "supports",
+        "rationale": "Attempted cross-workspace edge.",
+    })
+    store = client.app.state.claim_graph_store
+    with pytest.raises(ValueError, match="selected workspace"):
+        store.create_relation(relation, workspace_id="workspace:local-owner")
+
+    assert store.list_relations(workspace_id="workspace:local-owner") == []
+    assert store.list_relations(workspace_id="workspace:other") == []
+
+
+def test_claim_relation_rejects_missing_workspace_before_database_access(tmp_path, monkeypatch):
+    from humanity_os.models import ClaimRelation
+
+    client = TestClient(create_app(str(tmp_path / "claim-relation-missing-scope.sqlite3")))
+    store = client.app.state.claim_graph_store
+    relation = ClaimRelation.model_validate({
+        "source_claim_id": "source",
+        "target_claim_id": "target",
+        "relation": "supports",
+        "rationale": "Missing scope must be rejected.",
+    })
+
+    def unexpected_database_access():
+        raise AssertionError("missing relation scope must be rejected before SQLite")
+
+    monkeypatch.setattr(store, "_connect", unexpected_database_access)
+    with pytest.raises(ValueError, match="workspace scope is required"):
+        store.create_relation(relation, workspace_id=None)
