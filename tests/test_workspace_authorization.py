@@ -238,7 +238,7 @@ def test_api_boundary_fails_closed_for_non_owner_until_store_scoping_is_complete
         headers={"X-CSRF-Token": editor_csrf},
     )
     assert denied_write.status_code == 403
-    assert app.state.document_store.list() == []
+    assert app.state.document_store.list(workspace_id=OWNER_WORKSPACE_ID) == []
 
     reviewer, reviewer_csrf = _session_client(app, "principal:reviewer-api")
     approve_url = "/v1/memory/proposals/not-a-real-proposal/approve"
