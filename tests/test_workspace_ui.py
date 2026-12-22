@@ -12,6 +12,10 @@ def test_workspace_ui_and_assets_are_served_without_unlocking_api(tmp_path):
     assert home.status_code == 200
     assert home.headers["cache-control"] == "no-store"
     assert "HUMANITY ONE" in home.text
+    assert 'id="theme-mode"' in home.text
+    assert '<option value="system" selected>System</option>' in home.text
+    assert '<option value="light">Light</option>' in home.text
+    assert '<option value="dark">Dark</option>' in home.text
     assert 'id="memory-proposal-form"' in home.text
     assert 'id="provider-consent"' in home.text
     assert 'id="agent-form"' in home.text
@@ -69,3 +73,20 @@ def test_notes_ui_uses_server_cursor_pagination_without_client_side_record_accum
     assert '$("#notes-next").disabled=!notesNextCursor' in script
     assert 'api("/v1/knowledge/"+encodeURIComponent(id),{method:"PUT"' in script
     assert '/revisions?limit=100' in script
+
+
+def test_theme_override_does_not_use_browser_storage(tmp_path):
+    client = TestClient(
+        create_app(str(tmp_path / "workspace.sqlite3")),
+        client=("127.0.0.1", 50000),
+    )
+    css = client.get("/static/styles.css").text
+    script = client.get("/static/app.js").text
+    assert 'option[value="light"]:checked' in css
+    assert 'option[value="dark"]:checked' in css
+    assert "color-scheme:light" in css
+    assert "color-scheme:dark" in css
+    assert '@media(max-width:420px)' in css
+    assert '.connection-state{display:none}' in css
+    assert "localStorage" not in script
+    assert "sessionStorage" not in script
