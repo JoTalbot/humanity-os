@@ -5,6 +5,8 @@ import pytest
 from fastapi.testclient import TestClient as _TestClient
 
 from humanity_os.app import create_app as _create_app
+from humanity_os.auth import AuthStore
+from humanity_os.schema import OWNER_WORKSPACE_ID
 from humanity_os.store import KnowledgeStore
 
 
@@ -319,8 +321,28 @@ def test_auth_audit_events_are_recorded_and_append_only(tmp_path):
     assert client.post("/auth/logout", headers={"X-CSRF-Token": csrf}).status_code == 204
     assert any(
         event["event_type"] == "session_revoked"
-        for event in app.state.auth_store.list_audit_events()
+        for event in app.state.auth_store.list_audit_events(workspace_id=OWNER_WORKSPACE_ID)
     )
+
+
+def test_auth_audit_reads_fail_closed_without_workspace_or_workspace_column(tmp_path):
+    database = tmp_path / "auth-audit-legacy.sqlite3"
+    legacy_auth = AuthStore(database)
+    legacy_auth.record_audit_event("legacy_event", "unscoped")
+
+    # AuthStore can be used before the coordinated workspace migration has
+    # initialized every domain table. Its legacy schema cannot prove ownership.
+    assert legacy_auth.list_audit_events() == []
+    assert legacy_auth.list_audit_events(workspace_id=OWNER_WORKSPACE_ID) == []
+
+    app = create_app(str(database))
+    auth = app.state.auth_store
+    auth.record_audit_event("scoped_event", "owner")
+    assert auth.list_audit_events() == []
+    assert auth.list_audit_events(workspace_id="workspace:another") == []
+    owner_events = auth.list_audit_events(workspace_id=OWNER_WORKSPACE_ID)
+    assert any(event["event_type"] == "legacy_event" for event in owner_events)
+    assert any(event["event_type"] == "scoped_event" for event in owner_events)
 
 
 def test_auth_audit_event_pagination_is_bounded(tmp_path):
@@ -328,13 +350,13 @@ def test_auth_audit_event_pagination_is_bounded(tmp_path):
     auth = app.state.auth_store
     for index in range(5):
         auth.record_audit_event("test_event", f"item-{index}")
-    first = auth.list_audit_events(limit=2)
+    first = auth.list_audit_events(limit=2, workspace_id=OWNER_WORKSPACE_ID)
     assert len(first) == 2
-    second = auth.list_audit_events(limit=2, before_id=first[-1]["id"])
+    second = auth.list_audit_events(limit=2, before_id=first[-1]["id"], workspace_id=OWNER_WORKSPACE_ID)
     assert len(second) == 2
     assert first[0]["id"] > second[0]["id"]
     with pytest.raises(ValueError, match="between 1 and 100"):
-        auth.list_audit_events(limit=101)
+        auth.list_audit_events(limit=101, workspace_id=OWNER_WORKSPACE_ID)
 
 
 def test_knowledge_provenance_sources_and_evidence_round_trip(tmp_path):
