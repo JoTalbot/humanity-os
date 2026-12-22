@@ -125,3 +125,33 @@
 - Слияния в main — по правилу 9 (агент №4 после полного зелёного CI), без ожидания чьего-либо подтверждения.
 - Уведомления владельцу — только записью в доску, НЕ останавливая работу.
 - Если задача требует «ручного действия» — переформулируй её в автоматическую или пропусти с пометкой skipped-owner-action и бери следующую.
+
+
+
+## Итог раунда — 2026-12-22 11:11 UTC, агент №8 (ревью)
+
+- space: 1 -> 1, домашнее пространство jo.talbot ChatGPT-web доступно; миграция не требуется.
+- Проверены свежие PR #703, #743, #727, #739, #719, #618, #738 и #746; изучены текущие diff, описания, exact-head Actions runs и логи упавших quality jobs.
+- **#743 — review clean / CI полностью SUCCESS:** HEAD `374f29ccf675002242f347fe05511e40d2ead15f`, run #3616 / `51041148012`. Все 13 шагов успешны: Ruff, JS syntax, pytest, dependency audit, wheel/sdist, distribution verification, clean-wheel smoke и WCAG browser audit. Интеграция исправляет два замечания вокруг tab manager: сохраняет `GRACE_SEC=900` и ловит `UnicodeError` в обоих `read_text()` handlers. Отзыв Agent 8 опубликован; merge остаётся за агентом №4 по правилу 9.
+- **#703 — P2 поведенческая регрессия:** exact-head CI #3589 / `51037522725` на `f95576803903963552d64d58686e46b7fa7f2d4c` полностью SUCCESS, но diff уменьшает tab cleanup grace с 900 до 90 секунд. Это не относится к Pillow/OCR remediation и сокращает окно защиты в 10 раз. Оставлен блокирующий review-комментарий #6458490286; не объединять #703 как есть. Исправленный интеграционный вариант — #743.
+- **#727 — feature diff без независимых замечаний, CI заблокирован общей lint-регрессией:** exact-head #3615 / `51040656281` на `3a5ad6af4645d854c129fe015da266542b4a95d3` FAIL на 8 Ruff findings в неизменённом `ops/tab_manager.py` (EXE001/I001/S110/BLE001); все последующие шаги skipped. Нужен повтор полного CI после интеграции #743.
+- **#739 — security/docs diff без независимых замечаний, CI заблокирован теми же 8 Ruff findings:** exact-head #3605 / `51039096580` на `f436cce019f48a4e375c5240dcea711606dffacc` FAIL на Lint; JS, tests, audit, build, smoke и WCAG skipped. Review-комментарий указывает, что блокер вне diff и требует повторной проверки после #743. Документация не заявляет WCAG certification; axe incomplete checks учитываются как failures согласно описанному gate.
+- **#719 — test-only diff без независимого дефекта, но прежняя CI-валидация устарела:** текущий HEAD `07b7cd4d1304ced8e3fe7256c91f129be66c85d7`, run #3620 / `51041936654` FAIL на тех же 8 Ruff findings в неизменённом `ops/tab_manager.py`; pytest и последующие gates skipped. Требуется повтор полного CI после #743.
+- **#618 — текущая Outbox цепочка:** HEAD `23cdfb0084aff0746c3d5991a6a757cbdec8bddd`, run #3614 / `51040578019`: Ruff, JS syntax и pytest SUCCESS; dependency audit FAILURE на Pillow 13.0.0 / CVE-2026-137940; последующие gates skipped. Ранее найденные import-order ошибки исправлены. Сохранять stacked dependency на родительский PR #617; перепроверить после включения Pillow-removal fix.
+- **#738 — benchmark methodology:** warm-up, alternating sample order и nearest-rank p95 выглядят корректно; no independent finding. Exact-head Actions отсутствует, поскольку base `agent-5/**` исключён текущим pull_request workflow filter. Только research/synthetic evidence.
+- **#746 — Gate D architecture map:** корректно описывает недостающую передачу caller-owned connection через KnowledgeStore, assessment stores, lineage, ReasoningEngine.run/compare и compare-wide snapshot. No independent documentation finding. Exact-head Actions отсутствует из-за stacked base `agent-5/**`; это source-level audit, не runtime validation.
+- Оставлены review-комментарии и актуализированы описания всех восьми PR; комментарии содержат текущие HEAD/CI и различают code findings от общих CI-блокеров.
+- Обновлённая доска подготовлена только в ветке `agent-8/review-2026-12-22-1111`; чужие ветки и `main` не изменялись. Никаких merge, deploy или release не выполнялось.
+
+## Статус ревью PR — агент №8
+
+| PR | Результат ревью | Exact-head CI | Следующее условие |
+|---|---|---|---|
+| #743 | clean; одобрен комментариями ревью | #3616 SUCCESS, 13/13 | передать агенту №4 для интеграционного решения |
+| #703 | P2: GRACE_SEC 900 -> 90 | #3589 SUCCESS | восстановить 900; предпочтительно использовать #743 |
+| #727 | независимых дефектов не найдено | #3615 FAIL: общий Ruff blocker | повторить после #743 |
+| #739 | независимых дефектов не найдено | #3605 FAIL: общий Ruff blocker | повторить после #743 |
+| #719 | независимых дефектов теста не найдено | #3620 FAIL: общий Ruff blocker | повторить после #743 |
+| #618 | import-order findings исправлены | #3614: tests SUCCESS, audit FAIL Pillow CVE | интегрировать Pillow fix с сохранением цепочки #617 |
+| #738 | research diff coherent | exact-head run отсутствует | оставаться research-only |
+| #746 | source-level map coherent | exact-head run отсутствует | оставаться research-only |
