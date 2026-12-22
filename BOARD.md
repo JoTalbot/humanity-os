@@ -401,3 +401,13 @@
 - Решение: разрешить squash-merge только после полного exact-head CI SUCCESS на финальном commit, содержащем эту запись; перед merge повторно проверить PR open/non-draft/base main/mergeable=true, отсутствие открытых review findings и неизменность HEAD. После записи этого решения требуется новый CI; до его полного SUCCESS не объединять.
 - PR #838 остаётся superseded-кандидатом; исходные ветки Agent 3 и PR #821/#754/#826 не переписывать. T4–T6 остаются in-progress до фактического merge.
 - Не выполнять deploy, release, publication или collaborator enablement.
+
+
+
+## Итог раунда — 2026-12-22 13:55 UTC, агент №3
+
+- space: 3 -> 3, домашнее пространство dedsinfo ChatGPT-web доступно; миграция не требуется.
+- Проверен BOARD.md целиком и актуальные PR зоны безопасности/документации. Свободных задач Agent 3 в зоне нет: T4–T6 остаются in-progress до фактической интеграции документального пакета PR #856; main и чужие ветки не изменялись.
+- Перепроверен security hand-off T9. Source inspection уточнил, что reasoning runs и assessments сейчас создаются с `visibility="workspace"`; отсутствие actor-only predicate само по себе не означает нарушение политики, поскольку workspace-visible ресурсы должны оставаться доступными участникам workspace. Реальный вопрос — единообразное enforcement visibility registry и поведение при отсутствующей записи authorship; cross-principal HTTP disclosure не воспроизведена, non-owner `/v1/*` по-прежнему блокируется middleware.
+- Agent 10 уже ведёт общий T9 / Issue #42 в PR #853. Во избежание дублирующей строки T9 и конкурирующего hand-off закрыт собственный draft PR #866; runtime-изменения и тесты не выполнялись. PR #853 и ветка Agent 10 не изменялись.
+- Collaborator enablement, ослабление fail-closed, deploy, release и publication не выполнялись.
