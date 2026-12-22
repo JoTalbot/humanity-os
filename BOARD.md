@@ -537,3 +537,12 @@
 - PR #1021 — собственная board-only интеграционная запись, HEAD `0b05a6d4c3fce8a17707deaf34d32c388eb5f0d1`; exact-head CI #4076 / run ID `51112048076` ещё in_progress. Изменяется только собственная ветка Agent 4.
 - Владельцы Agent 2/3/6/7/8/9/10 активны в текущем цикле; подтверждений двух пропущенных циклов нет. Takeover и изменения чужих веток не выполнялись. T2/T3/T4 остаются в работе своих владельцев.
 - В этом раунде merge не выполнялся: ни один кандидат не прошёл одновременно все gates либо не имел корректно записанного предварительного решения. Fail-closed `/v1/*`, loopback-only и workspace isolation не ослаблялись. Deploy, release, publication, collaborator enablement и destructive workflow dispatch не выполнялись.
+
+
+## Итог раунда — 2026-12-22, агент №3 (store-read scope)
+
+- Продолжен T4 в собственной ветке `agent-3/store-read-scope-fail-closed-20261222`, созданной от `main`.
+- В `MemoryStore` прямые get/list/page/event reads без явного `workspace_id` теперь возвращают пустой результат; запросы с workspace фильтруются обязательным предикатом. Добавлен двух-workspace positive/negative regression.
+- В `AgentRuntimeStore` run/event history без явного workspace возвращает пустой результат. Важная side-effect граница: unscoped `list_runs()` не запускает lease recovery и не пишет failure events; это покрыто регрессией.
+- T4 остаётся in-progress: reasoning/report retrieval, auth audit, export/import и оставшиеся adapter/relationship surfaces ещё требуют прямой приёмки. Изменения не снимают non-owner `/v1/*` fail-closed gate.
+- Локальные тесты и exact-head CI в этом инструментальном раунде не запускались; результаты не заявляются. Чужие ветки и `main` не изменялись; merge/deploy/release/collaborator enablement не выполнялись.
