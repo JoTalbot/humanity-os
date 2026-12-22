@@ -751,3 +751,33 @@ def test_memory_proposal_creation_requires_explicit_workspace_before_database_ac
             rationale="Regression test for explicit-null workspace scope.",
             workspace_id=None,
         )
+
+
+def test_knowledge_store_creates_require_explicit_workspace_before_database_access(tmp_path, monkeypatch):
+    from datetime import UTC, datetime
+
+    from humanity_os.models import DecisionRecord, KnowledgeConflict
+    from humanity_os.store import KnowledgeStore
+
+    store = KnowledgeStore(tmp_path / "knowledge-store-null-scope.sqlite3")
+
+    def unexpected_database_access():
+        raise AssertionError("Unscoped knowledge writes must not open SQLite")
+
+    monkeypatch.setattr(store, "_connect", unexpected_database_access)
+    now = datetime.now(UTC)
+    record = KnowledgeRecord.model_construct(
+        id="knowledge-test", created_at=now, visibility="workspace"
+    )
+    conflict = KnowledgeConflict.model_construct(
+        id="conflict-test", record_a_id="a", record_b_id="b",
+        created_at=now, status="pending_review",
+    )
+    decision = DecisionRecord.model_construct(id="decision-test", created_at=now)
+
+    with pytest.raises(ValueError, match="explicit workspace scope"):
+        store.create(record, workspace_id=None)
+    with pytest.raises(ValueError, match="explicit workspace scope"):
+        store.create_conflict(conflict, workspace_id=None)
+    with pytest.raises(ValueError, match="explicit workspace scope"):
+        store.create_decision(decision, workspace_id=None)

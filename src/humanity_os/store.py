@@ -442,10 +442,12 @@ class KnowledgeStore:
 
     def create(
         self, record: KnowledgeRecord, *,
-        workspace_id: str = OWNER_WORKSPACE_ID,
+        workspace_id: str | None = OWNER_WORKSPACE_ID,
         actor_id: str = OWNER_PRINCIPAL_ID,
         actor_kind: str = "human",
     ) -> KnowledgeRecord:
+        if workspace_id is None:
+            raise ValueError("Knowledge creation requires an explicit workspace scope")
         with self._connect() as connection:
             connection.execute(
                 """INSERT INTO knowledge(
@@ -739,6 +741,8 @@ class KnowledgeStore:
         workspace_id: str = OWNER_WORKSPACE_ID,
         actor_id: str | None = OWNER_PRINCIPAL_ID,
     ) -> KnowledgeConflict:
+        if workspace_id is None:
+            raise ValueError("Knowledge conflict creation requires an explicit workspace scope")
         if conflict.record_a_id >= conflict.record_b_id:
             raise ValueError("Conflict record IDs must be stored in canonical order")
         with self._connect() as connection:
@@ -830,6 +834,8 @@ class KnowledgeStore:
         workspace_id: str = OWNER_WORKSPACE_ID,
         actor_id: str | None = OWNER_PRINCIPAL_ID,
     ) -> DecisionRecord:
+        if workspace_id is None:
+            raise ValueError("Decision creation requires an explicit workspace scope")
         with self._connect() as connection:
             connection.execute(
                 "INSERT INTO decisions(id, created_at, payload, workspace_id) VALUES (?, ?, ?, ?)",
