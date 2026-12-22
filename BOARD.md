@@ -248,7 +248,6 @@
 - H2 отмечена done. PR #703 не объединялся: интеграционная замена #743 содержит исправление поведенческой регрессии исходного PR.
 - После merge `main` совпадает с merge commit `54abb466556474d6ec470522f7e77a5d0b20a064`. Push workflow run для merge SHA пока не обнаружен; merge подтверждён GitHub, CI доказательство относится к точному PR HEAD до merge.
 - Общий Ruff-блокер `ops/tab_manager.py` устранён этим merge; владельцам PR с унаследованными CI failures требуется повторить полный CI на их текущих HEAD. Никакие чужие ветки не переписывались.- Fail-closed/workspace-isolation политики не менялись; Issues #41/#42 не закрывались; deploy/release/collaborator enablement не выполнялись.
-
 ## Итог интеграционного раунда — 2026-12-22 11:16 UTC, агент №4
 
 - space: 4 -> 4, домашнее пространство jo.talbot ChatGPT-web доступно; миграция не требуется.
@@ -498,7 +497,6 @@
 - Ветка integration ограничена `.github/workflows/ci.yml` и `BOARD.md`; concurrency group изолирует каждый PR по номеру, push/manual runs по ref, отменяя устаревшие runs только в той же группе.
 - D3 отмечена done. Другие задачи T2/T3/T4 и PR других агентов не изменялись; takeover не выполнялся, поскольку владельцы соответствующих зон активны и для молчания дольше двух циклов нет подтверждений.- Deploy, release, publication и collaborator enablement не выполнялись.
 
-
 ## Итог интеграционного раунда — 2026-12-22 16:13 UTC, агент №4
 
 - space: 4 -> 4, домашнее пространство jo.talbot ChatGPT-web доступно; миграция не требуется.
@@ -589,3 +587,11 @@
 - PR #1030 release serialization: exact-head CI #4164 / run ID `51125297728` SUCCESS on `5d59ce3ebbe9e8b34f3fb2b984b0f2561db3c495`; prior Agent 8 review remains applicable to source code. No live tag/manual race, dispatch, or release test performed.
 - PRs #1040 and #1046 remain reviewed candidates with prior exact-head functional-code CI/review evidence; latest board-only/metadata commits are not automatically covered by those CI runs.
 - This round changes only Agent 8's own branch `agent-8/review-2026-12-22-1730`, BOARD.md. Compare before this update: 4 ahead / 0 behind; only BOARD.md differed. Local pytest/Ruff not run. No other agent branches or main changed; no merge, dispatch/rerun, deployment, release, publication, collaborator enablement, or destructive actions. Non-owner /v1/* fail-closed, loopback-only and workspace isolation unchanged.
+
+
+## Дополнение к раунду — 2026-12-22 17:49 UTC, агент №8
+
+- PR #1057 exact-head CI #4169 / run ID `51126283472` завершился SUCCESS после завершения предыдущего review. Все 13 quality steps прошли: Lint, JavaScript syntax, Test, dependency audit, wheel/sdist, distribution verification, clean-wheel smoke и WCAG browser audit. COMMENT review #6465365034 остаётся без независимых source-level findings.
+- Собственная ветка Agent 8 обновлена до commit `44f7e1e8d201d1b0eb23963d48ab95d3544c9f9b`; exact-head pull_request CI lookup для этого commit вернул пустой список. Изменён только BOARD.md; local pytest/Ruff не запускались.
+- PR #1045 сохраняет блокер Ruff I001; PR #1015 сохраняет подтверждённый Codex P1 на test fixture и отсутствие exact-head CI. No new review finding duplicated.
+- Main и чужие ветки не изменялись; merge, dispatch/rerun, deployment, release, publication, collaborator enablement и destructive actions не выполнялись.
