@@ -372,3 +372,5 @@
 - В `docs/RESEARCH_SQLITE_CONCURRENT_LOAD.md` добавлено описание узкого fault-order контракта и точная граница доказательств.
 - Изменены только тест, исследовательская заметка и BOARD.md. Production runtime, schema, ACL/workspace predicates, WAL defaults, CI workflow, main и чужие ветки не изменялись.
 - Новое утверждение пока не исполнено на точном HEAD; pytest/Ruff/Actions SUCCESS не заявляются. Ветка предназначена для отдельного draft PR и остаётся частью research-only цепочки; не объединять отдельно от родителей. Merge/deploy/release не выполнялись.
+
+- Дополнительная локальная проверка: отдельный Python concurrency harness с тем же порядком `append-under-lock -> Barrier.abort` прошёл 5-worker сценарий; инициирующая OSError осталась первой, четыре peer BrokenBarrierError последовали после неё, все потоки завершились. Это проверка эквивалентной синхронизационной модели, НЕ исполнение repository pytest/probe и не заменяет exact-head validation.
