@@ -1,4 +1,4 @@
-"""SQLite proof: reasoning comparison writes and authorship roll back as one batch.
+"""SQLite proof: comparison payloads and production-shaped authorship rows commit together.
 
 Run: python benchmarks/prototype_reasoning_compare_atomic_write.py
 This is a storage-semantics fixture, not an adapter wired into HUMANITY OS.
@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import sqlite3
 import tempfile
+from datetime import UTC, datetime
 from pathlib import Path
 
 
@@ -21,17 +22,26 @@ def setup(db: sqlite3.Connection) -> None:
         """
         CREATE TABLE reasoning_runs (
             id TEXT PRIMARY KEY,
-            workspace_id TEXT NOT NULL,
-            payload TEXT NOT NULL
+            created_at TEXT NOT NULL,
+            payload TEXT NOT NULL,
+            workspace_id TEXT NOT NULL
         );
+        -- Match the production resource_authorship shape relevant to this write:
+        -- its primary key is (resource_type, resource_id); there is no FK from
+        -- resource_id back to a domain table.
         CREATE TABLE resource_authorship (
             resource_type TEXT NOT NULL,
             resource_id TEXT NOT NULL,
             workspace_id TEXT NOT NULL,
-            actor_kind TEXT NOT NULL,
+            actor_kind TEXT NOT NULL CHECK (actor_kind IN ('human', 'service', 'system')),
             actor_id TEXT,
+            visibility TEXT NOT NULL CHECK (visibility IN ('personal_private', 'workspace')),
+            created_at TEXT NOT NULL,
             PRIMARY KEY(resource_type, resource_id),
-            FOREIGN KEY(resource_id) REFERENCES reasoning_runs(id)
+            CHECK (
+                (actor_kind IN ('human', 'service') AND actor_id IS NOT NULL)
+                OR (actor_kind = 'system' AND actor_id IS NULL)
+            )
         );
         CREATE TRIGGER fail_second_authorship
         BEFORE INSERT ON resource_authorship
@@ -44,17 +54,19 @@ def setup(db: sqlite3.Connection) -> None:
 
 
 def persist_batch(db: sqlite3.Connection, run_ids: list[str]) -> None:
-    # The caller owns one explicit transaction for both payload and provenance.
+    # The caller owns one transaction for every payload and its provenance row.
     with db:
         for run_id in run_ids:
+            created_at = datetime.now(UTC).isoformat()
             db.execute(
-                "INSERT INTO reasoning_runs VALUES (?, ?, ?)",
-                (run_id, "workspace:test", "{}"),
+                "INSERT INTO reasoning_runs VALUES (?, ?, ?, ?)",
+                (run_id, created_at, "{}", "workspace:test"),
             )
             db.execute(
                 """INSERT INTO resource_authorship
-                   VALUES ('reasoning_runs', ?, ?, 'human', 'principal:test')""",
-                (run_id, "workspace:test"),
+                   VALUES ('reasoning_runs', ?, ?, 'human', 'principal:test',
+                           'workspace', ?)""",
+                (run_id, "workspace:test", created_at),
             )
 
 
@@ -63,6 +75,16 @@ def counts(db: sqlite3.Connection) -> tuple[int, int]:
         db.execute("SELECT count(*) FROM reasoning_runs").fetchone()[0],
         db.execute("SELECT count(*) FROM resource_authorship").fetchone()[0],
     )
+
+
+def assert_no_orphaned_authorship(db: sqlite3.Connection) -> None:
+    orphaned = db.execute(
+        """SELECT count(*) FROM resource_authorship a
+           LEFT JOIN reasoning_runs r
+             ON r.id = a.resource_id AND a.resource_type = 'reasoning_runs'
+           WHERE a.resource_type = 'reasoning_runs' AND r.id IS NULL"""
+    ).fetchone()[0]
+    assert orphaned == 0, f"{orphaned} orphaned authorship rows"
 
 
 def main() -> None:
@@ -82,14 +104,11 @@ def main() -> None:
             db.execute("DROP TRIGGER fail_second_authorship")
             persist_batch(db, ["run-a", "run-b", "run-c"])
             assert counts(db) == (3, 3), counts(db)
-            assert db.execute(
-                """SELECT count(*) FROM reasoning_runs r
-                   LEFT JOIN resource_authorship a
-                     ON a.resource_type='reasoning_runs'
-                    AND a.resource_id=r.id
-                   WHERE a.resource_id IS NULL"""
-            ).fetchone()[0] == 0
-    print("PASS: injected mid-batch failure leaves zero rows; successful batch commits payload and authorship together")
+            assert_no_orphaned_authorship(db)
+    print(
+        "PASS: injected mid-batch failure leaves zero rows; "
+        "successful batch commits payload and authorship together"
+    )
 
 
 if __name__ == "__main__":
