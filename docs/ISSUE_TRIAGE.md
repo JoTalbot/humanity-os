@@ -130,3 +130,9 @@ This snapshot supersedes the 16:49 queue where evidence has changed; it does not
 - PR #939's original cross-workspace fixture issue remains classified as an invalid test setup, not a production authorization bypass. PR #945's correction has not gained exact-head CI evidence in this snapshot.
 - No manual browser/device walkthrough was performed. Automated CI/WCAG browser checks do not substitute for manual UX or assistive-technology acceptance.
 - No issue was closed, no collaborator access enabled, and no authorization boundary relaxed.
+
+
+### Validation follow-up — final documentation HEAD
+
+- The evidence refresh above was committed after CI run #4091. The final branch HEAD is now `d3dbebabf0d7b6c5d7abd5b0cb39069cd71d66b1` (four commits ahead, zero behind `main`; only `BOARD.md` and this document differ).
+- CI #4091 / run ID `51114817019` passed on the earlier HEAD `0131a7da71faf621111ef34e49546671749967e0`, not on the final HEAD. No Actions run was found yet for `d3dbebabf0d7b6c5d7abd5b0cb39069cd71d66b1`; final exact-head CI is pending. Do not carry the earlier PASS forward.
