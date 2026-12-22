@@ -494,4 +494,4 @@
 - Эквивалентный локальный Python `spawn` harness выполнен: survivor list пуст, дочерний процесс завершён, exit code `-15`. Это подтверждает только механизм smoke на текущем runtime, а не исполнение repository pytest.
 - Изменены только `tests/test_research_sqlite_multiprocess_soak.py`, `docs/RESEARCH_SQLITE_MULTIPROCESS_SOAK.md` и `BOARD.md`; production runtime/schema, ACL/workspace predicates, WAL defaults, CI workflow, main и чужие ветки не затрагивались.
 - Repository pytest, Ruff, benchmark и exact-head GitHub Actions для нового HEAD ещё не запускались; PASS/timings/CI SUCCESS не заявляются. Workflow pull_request исключает `agent-5/research-*`; доступного workflow_dispatch connector action нет.
-- Ветка предназначена для Draft PR поверх #909 и всей родительской research-цепочки; отдельно не интегрировать. Merge/deploy/release не выполнялись.
+- Draft PR #913 открыт поверх PR #909 и всей родительской research-цепочки; текущий HEAD до board follow-up: `e9c1db2c00538fbd03827c0c0a8f7eec3758562a`. Отдельно не интегрировать. Merge/deploy/release не выполнялись.
