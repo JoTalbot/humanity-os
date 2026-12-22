@@ -1625,3 +1625,54 @@ def test_start_run_revalidates_principal_after_scoped_recovery(tmp_path, monkeyp
             "SELECT COUNT(*) FROM agent_runs WHERE input_digest = ?", ("b" * 64,)
         ).fetchone()[0]
     assert created == 0
+
+
+def test_memory_proposal_idempotency_receipts_are_isolated_by_principal(tmp_path):
+    app = create_app(
+        str(tmp_path / "workspace.sqlite3"),
+        api_token="test-owner-token-" + ("x" * 32),
+        allow_unauthenticated_local=True,
+    )
+    runtime = app.state.agent_runtime
+    arguments = {
+        "title": "Principal-scoped proposal",
+        "content": "An idempotency key must not cross principal boundaries.",
+        "rationale": "Receipts are scoped to the initiating principal.",
+    }
+
+    owner_response = runtime.invoke(
+        "curator",
+        "memory.propose",
+        arguments,
+        workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=OWNER_PRINCIPAL_ID,
+        authorization_check=lambda: None,
+        idempotency_key="shared-client-key",
+    )
+    system_response = runtime.invoke(
+        "curator",
+        "memory.propose",
+        arguments,
+        workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=None,
+        authorization_check=lambda: None,
+        idempotency_key="shared-client-key",
+    )
+    system_retry = runtime.invoke(
+        "curator",
+        "memory.propose",
+        arguments,
+        workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=None,
+        authorization_check=lambda: None,
+        idempotency_key="shared-client-key",
+    )
+
+    assert owner_response != system_response
+    assert system_retry == system_response
+    proposals = app.state.memory_store.list_proposals()
+    assert len(proposals) == 2
+    assert len({proposal["id"] for proposal in proposals}) == 2
+    runs = runtime.store.list_runs(workspace_id=OWNER_WORKSPACE_ID)
+    assert len(runs) == 3
+    assert [run["status"] for run in runs] == ["completed", "completed", "completed"]
