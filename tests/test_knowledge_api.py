@@ -354,10 +354,39 @@ def test_auth_audit_reads_fail_closed_without_workspace_or_workspace_column(tmp_
     auth = app.state.auth_store
     assert auth.list_audit_events() == []
     assert auth.list_audit_events(workspace_id="workspace:foreign") == []
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO workspaces(
+                   id, slug, name, kind, privacy_mode, created_by_principal_id, created_at
+               ) VALUES (?, ?, ?, 'personal', 'private', ?, ?)""",
+            (
+                "workspace:foreign", "foreign", "Foreign workspace",
+                OWNER_PRINCIPAL_ID, "2026-12-22T00:00:00+00:00",
+            ),
+        )
+    auth.record_audit_event(
+        "foreign_event", "foreign", workspace_id="workspace:foreign",
+        actor_kind="system", actor_id=None,
+    )
+
     owner_events = auth.list_audit_events(workspace_id=OWNER_WORKSPACE_ID)
     legacy = next(event for event in owner_events if event["event_type"] == "legacy_event")
     assert legacy["actor_kind"] is None
     assert legacy["actor_id"] is None
+    assert "foreign_event" not in {event["event_type"] for event in owner_events}
+    foreign_events = auth.list_audit_events(workspace_id="workspace:foreign")
+    assert [event["event_type"] for event in foreign_events] == ["foreign_event"]
+
+    with pytest.raises(ValueError, match="must match an existing principal"):
+        auth.record_audit_event(
+            "invalid_actor", workspace_id=OWNER_WORKSPACE_ID,
+            actor_kind="human", actor_id="principal:missing",
+        )
+    with pytest.raises(ValueError, match="require an actor_id"):
+        auth.record_audit_event(
+            "missing_actor", workspace_id=OWNER_WORKSPACE_ID,
+            actor_kind="human", actor_id=None,
+        )
 
 
 def test_auth_audit_event_pagination_is_bounded(tmp_path):
