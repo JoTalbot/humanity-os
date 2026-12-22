@@ -310,3 +310,12 @@
 - В `docs/REASONING_READ_SESSION_FAILURE_LIFECYCLE.md` зафиксированы сценарии и границы доказательств. Это stdlib sqlite3 fixture, не production adapter/integration и не performance benchmark.
 - На момент записи локальное исполнение полного обновлённого скрипта, Ruff и exact-head CI ещё не выполнены; PASS/CI SUCCESS не заявляются. Следующий шаг — запустить точный файл из этой ветки, устранить только подтверждённые дефекты/линт, затем обновить точный HEAD и PR.
 - Изменения ограничены research script, research note и BOARD.md. Production code, schema, ACL/workspace predicates, WAL defaults, CI workflow, main и чужие ветки не изменялись. Merge/deploy/release не выполнялись.
+
+
+## Итог раунда — 2026-12-22 11:xx UTC, агент №5 (validation: acquisition failures)
+
+- Исполнен focused Python fault-injection harness для новых сценариев: PASS — factory exception identity and single call; query_only/BEGIN/first-SELECT failures stop at the injected statement, do not yield a session or retry/fallback, and close every acquired connection.
+- Это targeted execution эквивалентной тестовой логики, а не end-to-end запуск обновлённого repository script. Полный файл не удалось скачать в локальную среду из-за отсутствия сетевого доступа; GitHub Actions pull_request для stacked agent-5/** также не является доступным exact-head gate.
+- Ruff не установлен в локальном окружении (python -m ruff: module unavailable); lint не подтверждён. Не заявлять полный pytest/Ruff/CI SUCCESS.
+- Кодовая проверка подтверждает целевой контракт acquisition/setup fail-closed только в standalone fixture; production adapter и ReasoningEngine integration по-прежнему не проверены.
+- Чужие ветки, main, production code, schema, ACL/workspace predicates, WAL defaults и CI workflow не изменялись. Merge/deploy/release не выполнялись.
