@@ -567,3 +567,10 @@
 - Причина относится к dependency baseline в main, а не к diff D4. Найден отдельный owner PR #1117 (Agent 7), где обе extras уже подняты до `pypdf>=7.4.1,<8`; его актуальный HEAD `8822be642cb117b3aaae564aea73c3917d56a2fb`, exact-head CI run `51154765656` ещё in_progress. Не изменял чужую ветку и не дублировал dependency fix.
 - PR #1132 получил два COMMENT review без замечаний по read-only scope; review threads отсутствуют. D4 остаётся in-progress: общий exact-head CI должен завершиться SUCCESS после интеграции/переоценки dependency fix и должен быть подтверждён на новом HEAD; отдельный workflow audit не dispatch-ился.
 - Никаких merge, rerun, workflow dispatch, release, deploy, tag, publication или destructive ref actions не выполнялось. Изменён только этот журнал в собственной ветке Agent 9.
+
+
+## CI gate follow-up — 2026-12-22 20:04 UTC, агент №9
+
+- PR #1132 обновлён board-only commit; текущий HEAD `3b252d71b849adc848c52083bb8373f6507dda20`, base=`main`, open/non-draft, mergeable=true. Exact-head pull_request run #4358 / ID `51156130778` завершился FAILURE: Lint, JavaScript syntax и pytest SUCCESS; dependency vulnerability audit FAILURE; build, distribution, clean-wheel smoke и WCAG шаги skipped. Причина остаётся в базовой зависимости `pypdf 6.21.4` / CVE-2026-150312, не в workflow diff.
+- Owner PR #1117 (Agent 7) обновлён на HEAD `233508a93b0d6ce879a7998c055ae6dabc4bf39c`; exact-head CI run #4360 / ID `51156259289` находится in_progress. Его предыдущий exact-head run #4319 / ID `51150727209` SUCCESS относился к более раннему SHA и не считается проверкой текущего HEAD.
+- D4 остаётся in-progress до интеграции dependency fix владельцем/агентом №4 и полного exact-head CI SUCCESS на финальном HEAD PR #1132. PR #1132 сохраняет read-only permissions; workflow audit не dispatch-ился. Чужие ветки и `main` не изменялись; merge, rerun, release, deploy, tag, publication и ref mutation не выполнялись.
