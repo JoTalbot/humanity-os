@@ -121,3 +121,25 @@ def test_prepare_dispatch_rejects_whitespace_only_claim_token(claim_token):
             operation, worker_id="dispatcher-a", claim_token=claim_token,
             now=datetime(2026, 12, 19, 12, 0, tzinfo=UTC),
         )
+
+
+@pytest.mark.parametrize(
+    ("field", "value", "worker", "token", "message"),
+    [
+        ("id", " operation-1 ", "dispatcher-a", "claim-secret", "Operation identity"),
+        ("idempotency_key", " once-1 ", "dispatcher-a", "claim-secret", "Idempotency key"),
+        ("claim_worker_id", " dispatcher-a ", " dispatcher-a ", "claim-secret", "Worker identity"),
+        ("claim_token", " claim-secret ", "dispatcher-a", " claim-secret ", "Claim token"),
+    ],
+)
+def test_prepare_dispatch_rejects_padded_identity_values(
+    field, value, worker, token, message
+):
+    operation = _claimed_operation()
+    operation[field] = value
+
+    with pytest.raises(OutboxDispatchClaimInvalid, match=message):
+        prepare_outbox_dispatch(
+            operation, worker_id=worker, claim_token=token,
+            now=datetime(2026, 12, 19, 12, 0, tzinfo=UTC),
+        )

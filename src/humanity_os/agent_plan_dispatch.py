@@ -51,8 +51,12 @@ def prepare_outbox_dispatch(
         raise TypeError("Outbox operation must be an object")
     if not isinstance(worker_id, str) or not worker_id.strip():
         raise OutboxDispatchClaimInvalid("A worker identity is required")
+    if worker_id != worker_id.strip():
+        raise OutboxDispatchClaimInvalid("Worker identity must be trimmed")
     if not isinstance(claim_token, str) or not claim_token.strip():
         raise OutboxDispatchClaimInvalid("A claim token is required")
+    if claim_token != claim_token.strip():
+        raise OutboxDispatchClaimInvalid("Claim token must be trimmed")
     if operation.get("status") != "claimed":
         raise OutboxDispatchClaimInvalid("Only claimed operations can be prepared")
     if operation.get("claim_worker_id") != worker_id:
@@ -88,8 +92,12 @@ def prepare_outbox_dispatch(
     idempotency_key = operation.get("idempotency_key")
     if not isinstance(operation_id, str) or not operation_id.strip():
         raise OutboxDispatchClaimInvalid("Operation identity is missing")
+    if operation_id != operation_id.strip():
+        raise OutboxDispatchClaimInvalid("Operation identity must be trimmed")
     if not isinstance(idempotency_key, str) or not idempotency_key.strip():
         raise OutboxDispatchClaimInvalid("Idempotency key is missing")
+    if idempotency_key != idempotency_key.strip():
+        raise OutboxDispatchClaimInvalid("Idempotency key must be trimmed")
     return OutboxDispatchEnvelope(
         operation_id=operation_id,
         idempotency_key=idempotency_key,
