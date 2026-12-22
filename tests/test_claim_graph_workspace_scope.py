@@ -126,3 +126,46 @@ def test_claim_assessment_rejects_claim_from_another_workspace_without_partial_w
             "SELECT COUNT(*) FROM resource_authorship WHERE resource_type = 'claim_assessments' AND resource_id = ?",
             (assessment.id,),
         ).fetchone()[0] == 0
+
+
+
+def test_claim_assessment_reads_respect_private_source_author(tmp_path):
+    database = tmp_path / "claim-assessment-private-read.sqlite3"
+    app = create_app(str(database))
+    source = _knowledge(app, OWNER_WORKSPACE_ID, "Private claim source")
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            "UPDATE knowledge SET visibility = 'private' WHERE id = ?", (source.id,)
+        )
+    claim = app.state.claim_graph_store.create_claim(
+        _claim(source.id, "A private-source claim."),
+        workspace_id=OWNER_WORKSPACE_ID,
+        actor_id=OWNER_PRINCIPAL_ID,
+    )
+    assessment = ClaimAssessment(
+        claim_id=claim.id,
+        classification="fact",
+        rationale="Assessment attached to a private source.",
+        actor="owner",
+    )
+    app.state.claim_assessment_store.create(
+        assessment, workspace_id=OWNER_WORKSPACE_ID, actor_id=OWNER_PRINCIPAL_ID
+    )
+
+    store = app.state.claim_assessment_store
+    assert store.list_for_claim(
+        claim.id, workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=OWNER_PRINCIPAL_ID,
+    ) == [assessment]
+    assert store.list_for_claim(
+        claim.id, workspace_id=OWNER_WORKSPACE_ID,
+        principal_id="principal:other",
+    ) == []
+    assert store.latest_for_claims(
+        [claim.id], workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=OWNER_PRINCIPAL_ID,
+    ) == [assessment]
+    assert store.latest_for_claims(
+        [claim.id], workspace_id=OWNER_WORKSPACE_ID,
+        principal_id="principal:other",
+    ) == []
