@@ -122,8 +122,8 @@ class ClaimGraphStore:
         if workspace_id is not None:
             clauses.append("c.workspace_id = ?")
             params.append(workspace_id)
-        with self._read_connection(connection) as connection:
-            has_authorship = connection.execute(
+        with self._read_connection(connection) as read_connection:
+            has_authorship = read_connection.execute(
                 "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'resource_authorship'"
             ).fetchone() is not None
             if has_authorship and principal_id is not None:
@@ -139,7 +139,7 @@ class ClaimGraphStore:
                       ))
                 )""")
                 params.append(principal_id)
-            row = connection.execute(
+            row = read_connection.execute(
                 "SELECT c.payload FROM claims c WHERE " + " AND ".join(clauses), params
             ).fetchone()
         return ClaimNode.model_validate_json(row["payload"]) if row else None
@@ -161,8 +161,8 @@ class ClaimGraphStore:
             clauses.append("c.workspace_id = ?")
             params.append(workspace_id)
         sql = "SELECT c.payload FROM claims c"
-        with self._read_connection(connection) as connection:
-            has_authorship = connection.execute(
+        with self._read_connection(connection) as read_connection:
+            has_authorship = read_connection.execute(
                 "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'resource_authorship'"
             ).fetchone() is not None
             if has_authorship and principal_id is not None:
@@ -182,7 +182,7 @@ class ClaimGraphStore:
                 sql += " WHERE " + " AND ".join(clauses)
             sql += " ORDER BY c.created_at DESC, c.id DESC LIMIT ?"
             params.append(limit)
-            rows = connection.execute(sql, params).fetchall()
+            rows = read_connection.execute(sql, params).fetchall()
         return [ClaimNode.model_validate_json(row["payload"]) for row in rows]
 
     def create_relation(
@@ -258,8 +258,8 @@ class ClaimGraphStore:
             clauses.append("r.workspace_id = ?")
             params.append(workspace_id)
         sql = "SELECT r.payload FROM claim_relations r"
-        with self._read_connection(connection) as connection:
-            has_authorship = connection.execute(
+        with self._read_connection(connection) as read_connection:
+            has_authorship = read_connection.execute(
                 "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'resource_authorship'"
             ).fetchone() is not None
             if has_authorship and principal_id is not None:
@@ -287,5 +287,5 @@ class ClaimGraphStore:
                 sql += " WHERE " + " AND ".join(clauses)
             sql += " ORDER BY r.created_at DESC, r.id DESC LIMIT ?"
             params.append(limit)
-            rows = connection.execute(sql, params).fetchall()
+            rows = read_connection.execute(sql, params).fetchall()
         return [ClaimRelation.model_validate_json(row["payload"]) for row in rows]
