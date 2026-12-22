@@ -6,7 +6,7 @@ on:
   pull_request:
     branches: [main, 'workspaces/**', 'test/**', 'fix/**']
   push:
-    branches: [main, docs/reconcile-document-intelligence-status]
+    branches: [main, docs/reconcile-document-intelligence-status, 'test/**']
   workflow_dispatch:
 
 permissions:
