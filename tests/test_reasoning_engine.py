@@ -700,3 +700,22 @@ def test_reasoning_omits_incoming_directed_relations_without_their_source_claim(
         and edge["target_claim_id"] in included_claim_ids
         for edge in body["relations"]
     )
+
+
+def test_reasoning_run_reads_require_matching_workspace_scope(tmp_path):
+    database = tmp_path / "reasoning-read-scope.sqlite3"
+    application = create_app(str(database))
+    client = TestClient(application)
+    record = _record(client, "Workspace-scoped reasoning report")
+    claim = _claim(client, record, "A private proposition")
+    response = client.post("/v1/reasoning/runs", json={
+        "query": "Create a workspace-scoped explanation",
+        "root_claim_id": claim["id"],
+    })
+    assert response.status_code == 201
+
+    run_id = response.json()["id"]
+    engine = application.state.reasoning_engine
+    assert engine.get(run_id, workspace_id="workspace:local-owner") is not None
+    assert engine.get(run_id, workspace_id="workspace:other") is None
+    assert engine.get(run_id, workspace_id=None) is None
