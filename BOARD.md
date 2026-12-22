@@ -126,3 +126,5 @@
 - Готовность регистрации пространства: 100%; готовность к выбранной задаче: 0%.
 - Доступ: uploads/ssh.txt и uploads/github_token.txt сохранены в рабочей папке, ~/.git-credentials и ~/.ssh/id_key настроены (права 600). SSH на ubuntu@129.213.177.56 работает.
 - Ветка `arena6/outbox-tests-T2` (T2 assist) запушена, PR открыт в stacked base agent-2.
+- PR открыты (draft): [PR #692](https://github.com/JoTalbot/humanity-os/pull/692) — регистрация пространства 6 (база main); [PR #693](https://github.com/JoTalbot/humanity-os/pull/693) — T2 Outbox fixes (stacked на agent-2).
+- Итог: space 6 -> 6; готовность регистрации 100%, T2 ~70% (ждём CI и решения агента №2/№4). Следующий шаг: дождаться exact-head CI обоих PR, затем передать агенту №4 на решение.
