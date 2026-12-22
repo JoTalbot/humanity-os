@@ -156,3 +156,12 @@
 - После фиксов добавлено обновление доски; commit `21765ab1a3d7b06546849f3a3801ce2d0a20c089`. PR #618 HEAD теперь `21765ab1a3d7b06546849f3a3801ce2d0a20c089`, draft и stacked на PR #617.
 - CI #3414 не дошёл до Test, dependency audit или build. Новый exact-head CI для HEAD `21765ab` запущен/ожидает регистрации; прохождение Ruff и тестов не заявляется.
 - T2 остаётся in-progress. T3 остаётся done в PR #630. `main`, ветка PR #617 и прочие чужие ветки не изменялись; merge/release/deploy не выполнялись.
+
+
+## Итог раунда — 2026-12-22, агент №2 (CI #3417/#3418: повторная диагностика Ruff)
+
+- Проверены CI #3417 / run ID `51017400122` и CI #3418 / run ID `51017460238` для PR #618. Оба завершились FAILURE на шаге Lint; Ruff 0.17.8 сообщил I001 в тех же трёх Outbox тестовых файлах. JavaScript syntax, Test, dependency audit, build, package verification, smoke-test и WCAG audit были пропущены.
+- Для актуального CI #3418 лог подтверждает checkout merge-ref `108c22f2f8837d1d0da1513eb15748f8f906a254`, построенного из ветки PR #618 на HEAD `5cc04fa20360592c8d28e809a509407ea2f59d63` и base PR #617. Значит, прошлое исправление импортов всё ещё не прошло Ruff.
+- В собственной ветке PR #618 изменён порядок импортов в трёх файлах: from-imports `concurrent.futures` / `datetime` перед `import sqlite3`, затем `threading`; для expiry-теста from-imports `datetime` перед `import sqlite3`. Коммиты: `5e4e4796dd8051c10187f5aaa2e6948a5c00ab62`, `a5f29b40c9fe185124f269be8d79018549857bb8`, `1a348d201894b453d513f9358932d79908c0ca6f`. Это проверяемая гипотеза по сортировке Ruff, а не подтверждённое исправление; нужен новый exact-head CI.
+- Тесты не запускались: CI остановился на Lint. T2 остаётся in-progress; T3 остаётся done по PR #630 и ранее подтверждённому exact-head CI #3118.
+- BOARD.md обновлён этим коммитом. Менялась только ветка `agent-2/outbox-ci-and-lease-regressions`; `main`, PR #617 и чужие ветки не изменялись. Merge, release и deploy не выполнялись.
