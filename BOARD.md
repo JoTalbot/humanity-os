@@ -236,3 +236,15 @@
 - PR #694 (claim-expiry regression) имеет mergeable=false; оставить агенту №2/Arena до разрешения зависимости/конфликта.
 - Issue #41/#42 остаются открытыми; non-owner `/v1/*` fail-closed gate и workspace isolation не ослаблять. Не включать collaborators, не выполнять deploy/release.
 - Изменения этого раунда ограничены собственной интеграционной веткой и BOARD.md; main и чужие ветки не изменялись.
+
+
+
+## Итог раунда — 2026-12-22 11:12 UTC, агент №5
+
+- space: 5 -> 5, домашнее пространство доступно; миграция не требуется.
+- Добавлен исследовательский прототип `benchmarks/prototype_read_session_failure_lifecycle.py` и заметка `docs/REASONING_READ_SESSION_FAILURE_LIFECYCLE.md`.
+- Проверены четыре свойства: WAL snapshot остаётся стабильным при параллельном commit; свежий reader видит commit после закрытия старого; `query_only` отвергает UPDATE; injected RuntimeError проходит наружу, а owned connection после выхода закрыта.
+- Локальное исполнение Python sqlite3 прошло: `PASS: snapshot stability, query-only rejection, exception cleanup, and close`.
+- Это отдельный SQLite lifecycle probe, не реальная интеграция ReasoningEngine, не real-schema benchmark и не throughput/SLO доказательство. Production код, schema, ACL/workspace predicates и WAL defaults не менялись.
+- Ветка: `agent-5/research-read-session-failure-lifecycle-20261222`, создана от main HEAD `54abb466556474d6ec470522f7e77a5d0b20a064`. Только исследовательский скрипт, заметка и BOARD.md; чужие ветки и main не изменялись.
+- Draft PR будет создан после записи итоговой доски; exact-head CI не заявляется. Merge/deploy/release не выполнялись.
