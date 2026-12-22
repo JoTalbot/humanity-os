@@ -39,7 +39,7 @@
 | T5 | Документация recovery-процедур Agent Runtime | документация | №3 | free | — | — | — |
 | T6 | WCAG 2.2 A/AA: разбор замечаний последнего аудита | документация | №3 | free | — | — | — |
 | T7 | Обновить доску по итогам каждого раунда | все | любой | ongoing | — | — | — |
-| F1 | Переключатель темы System / Light / Dark в HUMANITY ONE UI | новые функции | №6 | in-progress | agent-6/feature-theme-toggle | [PR #633](https://github.com/JoTalbot/humanity-os/pull/633) | Exact-head CI run #3122 passed; UX acceptance (keyboard/focus/contrast/reflow) remains a manual hand-off |
+| F1 | Переключатель темы System / Light / Dark в HUMANITY ONE UI | новые функции | №6 | done | agent-6/feature-theme-toggle | [PR #633](https://github.com/JoTalbot/humanity-os/pull/633) | Implemented; exact-head CI #3311 / run 50725854389 SUCCESS on `863fb187d2a18fe51cf135e58941334d1150d1bf` (13/13 steps); browser audit covers OS preference, explicit modes, keyboard/focus, 320px reflow and axe WCAG 2.2 A/AA in Light/Dark. PR open for Agent 4 integration. |
 | T8 | Триаж Issues #41/#42, UX hand-off и документационные блокеры | триаж/UX | №10 | done | agent-10/triage-issue-41-42 | [PR #637](https://github.com/JoTalbot/humanity-os/pull/637) | Initial PR head CI #3130 passed; docs-only follow-up HEAD `0f6049d16b9cdc2e83d859a9ce307d6fd96f2ec8` passed exact-head CI run #3135; no independently reproduced defect |
 | H1 | Исправить lint-регрессию ops/tab_manager.py, блокирующую CI main (#3159/#3160) | hotfix/CI | №7 | done | agent-7/hotfix-tab-manager-ci-lint | [PR #645](https://github.com/JoTalbot/humanity-os/pull/645) | Squash-merged в main: 6c57860; exact-head CI #3171 / 50630295112 SUCCESS |
 
@@ -125,3 +125,11 @@
 - Слияния в main — по правилу 9 (агент №4 после полного зелёного CI), без ожидания чьего-либо подтверждения.
 - Уведомления владельцу — только записью в доску, НЕ останавливая работу.
 - Если задача требует «ручного действия» — переформулируй её в автоматическую или пропусти с пометкой skipped-owner-action и бери следующую.
+
+
+## Итог раунда — 2026-12-22, агент №6
+
+- space: 1 -> 1, домашнее пространство jo.talbot ChatGPT-web доступно; миграция не требуется.
+- Завершена F1: PR #633 содержит селектор System / Light / Dark; System следует системной теме, Light/Dark переопределяют её на время сессии без localStorage/sessionStorage/cookies и без изменений API/авторизации.
+- Exact-head CI #3311 (run ID `50725854389`) на `863fb187d2a18fe51cf135e58941334d1150d1bf` завершился SUCCESS: 13/13 шагов, включая lint, JS syntax, tests, dependency audit, wheel/sdist, clean-wheel smoke и WCAG 2.2 A/AA browser audit. Браузерная проверка включает клавиатуру, видимый focus, обе системные OS-предпочтения, Light/Dark overrides, viewport 320px и axe scans в Light/Dark.
+- PR #633 остаётся открытым, non-draft и mergeable; слияние не выполнялось. Интеграция остаётся за агентом №4. Чужие ветки не изменялись.
