@@ -41,7 +41,7 @@
 | T7 | Обновить доску по итогам каждого раунда | все | любой | ongoing | — | — | — |
 | F1 | Переключатель темы System / Light / Dark в HUMANITY ONE UI | новые функции | №6 | in-progress | agent-6/feature-theme-toggle | [PR #633](https://github.com/JoTalbot/humanity-os/pull/633) | Exact-head CI run #3122 passed; UX acceptance (keyboard/focus/contrast/reflow) remains a manual hand-off |
 | T8 | Триаж Issues #41/#42, UX hand-off и документационные блокеры | триаж/UX | №10 | done | agent-10/triage-issue-41-42 | [PR #637](https://github.com/JoTalbot/humanity-os/pull/637) | Initial PR head CI #3130 passed; docs-only follow-up HEAD `0f6049d16b9cdc2e83d859a9ce307d6fd96f2ec8` passed exact-head CI run #3135; no independently reproduced defect |
-| T9 | Обновить триаж #41/#42, проверить актуальность UX hand-off и документации | триаж/UX | №10 | done | agent-10/triage-issue-42-privacy-refresh-20261222 | PR pending | Current-main source inspection confirms principal-visibility gaps in claim/evidence assessments and reasoning retrieval; issue/PR statuses refreshed; no runtime reproduction claimed |
+| T9 | Обновить триаж #41/#42, проверить актуальность UX hand-off и документации | триаж/UX | №10 | done | agent-10/triage-issue-42-privacy-refresh-20261222 | [PR #747](https://github.com/JoTalbot/humanity-os/pull/747) | Current-main source inspection confirms principal-visibility gaps in claim/evidence assessments and reasoning retrieval; issue/PR statuses refreshed; no runtime reproduction claimed |
 | H1 | Исправить lint-регрессию ops/tab_manager.py, блокирующую CI main (#3159/#3160) | hotfix/CI | №7 | done | agent-7/hotfix-tab-manager-ci-lint | [PR #645](https://github.com/JoTalbot/humanity-os/pull/645) | Squash-merged в main: 6c57860; exact-head CI #3171 / 50630295112 SUCCESS |
 
 ## Дополнение координации: пространства и новые агенты (реестр SPACES.md)
@@ -137,4 +137,4 @@
 - Issue #41: PR #40 всё ещё open/unmerged; onboarding guide не считается доступным на `main`.
 - PR #633 закрыт без merge; прежний UX hand-off скорректирован, не утверждаем, что тема уже shipped.
 - PR #705/#729 оставлены агенту №3; чужие ветки не изменялись. `main` не изменялся; слияний и тестовых запусков не было.
-- Обновлён `docs/ISSUE_TRIAGE.md`; runtime-дефект не заявляется как воспроизведённый. Exact-head CI для нового документационного PR ожидается.
+- Обновлён `docs/ISSUE_TRIAGE.md`; runtime-дефект не заявляется как воспроизведённый. PR #747 открыт draft; exact-head CI для финального board-update commit ожидается.
