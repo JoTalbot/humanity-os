@@ -65,6 +65,7 @@ def run_case(
         setup = sqlite3.connect(database)
         setup.execute("PRAGMA journal_mode = WAL")
         setup.execute("PRAGMA synchronous = NORMAL")
+        setup.execute("PRAGMA foreign_keys = ON")
         setup.executescript(SCHEMA)
         if candidate_index:
             setup.execute(
