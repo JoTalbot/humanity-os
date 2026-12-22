@@ -51,7 +51,37 @@ async function audit(label) {
   }
 }
 
+async function verifyThemeStorageFailure(mode) {
+  const context = await browser.newContext();
+  await context.addInitScript((storageMethod) => {
+    Object.defineProperty(Storage.prototype, storageMethod, {
+      configurable: true,
+      value() {
+        throw new DOMException("Storage is disabled", "SecurityError");
+      }
+    });
+  }, mode);
+  const isolatedPage = await context.newPage();
+  const pageErrors = [];
+  isolatedPage.on("pageerror", (error) => pageErrors.push(error.message));
+  try {
+    await isolatedPage.goto(baseURL, { waitUntil: "networkidle" });
+    const selector = isolatedPage.locator("#theme-mode");
+    await selector.selectOption("dark");
+    if (await selector.inputValue() !== "dark") {
+      failures.push({ screen: "theme-storage", id: `${mode}-failure-keeps-selector-usable`, impact: "serious" });
+    }
+    if (pageErrors.length) {
+      failures.push({ screen: "theme-storage", id: `${mode}-failure-causes-no-page-error`, impact: "serious", errors: pageErrors });
+    }
+  } finally {
+    await context.close();
+  }
+}
+
 async function verifyThemeModes() {
+  await verifyThemeStorageFailure("getItem");
+  await verifyThemeStorageFailure("setItem");
   const theme = page.locator("#theme-mode");
   await theme.selectOption("dark");
   await page.reload({ waitUntil: "networkidle" });
