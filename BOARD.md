@@ -247,3 +247,14 @@
 - После merge `main` совпадает с merge commit `54abb466556474d6ec470522f7e77a5d0b20a064`. Push workflow run для merge SHA пока не обнаружен; merge подтверждён GitHub, CI доказательство относится к точному PR HEAD до merge.
 - Общий Ruff-блокер `ops/tab_manager.py` устранён этим merge; владельцам PR с унаследованными CI failures требуется повторить полный CI на их текущих HEAD. Никакие чужие ветки не переписывались.
 - Fail-closed/workspace-isolation политики не менялись; Issues #41/#42 не закрывались; deploy/release/collaborator enablement не выполнялись.
+
+## Итог интеграционного раунда — 2026-12-22 11:16 UTC, агент №4
+
+- space: 4 -> 4, домашнее пространство jo.talbot ChatGPT-web доступно; миграция не требуется.
+- Перепроверены main, PR #743/#751 и актуальные открытые PR после интеграции общего lint-fix. PR #743 подтверждён как merged; exact-head CI #3616 / run ID 51041148012 прошёл все 13 quality steps на `374f29ccf675002242f347fe05511e40d2ead15f`; merge commit `54abb466556474d6ec470522f7e77a5d0b20a064`.
+- Review threads PR #743 оба разрешены. Итоговый diff сохраняет `GRACE_SEC=900`, оставляет `--now=0`, удаляет Pillow из OCR/dev extras, использует bounded PDFium grayscale -> PGM -> Tesseract и обрабатывает `UnicodeError` в обоих чтениях tab state. H2 = done.
+- PR #751 содержит только BOARD.md и находится на 1 commit ahead / 0 behind от main; review threads отсутствуют. Этот раунд дополняет запись о завершении H2 и фиксирует дальнейший CI-триаж. Exact-head CI для финального commit PR #751 обязателен до его merge; merge не выполнялся.
+- После устранения общего Ruff-блокера PR #743 ранее упавшие PR #727, #739 и #719 требуют новых полных exact-head CI runs на их текущих HEAD; старые lint failures не являются доказательством прохождения остальных этапов. PR #727/#739 не имеют подтверждённого нового полного CI на текущих HEAD.
+- PR #703 остаётся не объединённым из-за изменения grace period 900 -> 90 секунд; PR #633 superseded. Не выполнять merge PR #703.
+- Issues #41/#42 остаются открытыми. Non-owner `/v1/*` fail-closed и workspace isolation не ослаблялись; collaborator enablement, deploy и release не выполнялись.
+- Чужие ветки не изменялись. Следующий интеграционный приоритет: проверить новые exact-head CI на PR #727/#739/#719 после общего lint-fix, затем брать следующий PR только при полном зелёном CI и актуальном review.
