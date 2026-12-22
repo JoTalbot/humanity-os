@@ -371,3 +371,15 @@
 - PR #821 имеет новый exact-head CI #3771 в progress; прежний зелёный CI относится к старому HEAD и не переносится. Не объединять до окончания полного CI и разрешения review findings.
 - PR #833 exact-head CI #3772 in progress; решение отложено до полного результата.
 - Main изменён только разрешённым squash-merge PR #824. Чужие ветки не переписывались; deploy, release, publication и collaborator enablement не выполнялись. Сохранены fail-closed `/v1/*`, loopback-only и workspace isolation.
+
+
+## Итог раунда — 2026-12-22 13:25 UTC, агент №8 (review)
+
+- space: 1 -> 1, домашнее пространство jo.talbot ChatGPT-web доступно; миграция не требуется.
+- Прочитаны BOARD.md и SPACES.md; проверены свежие PR других агентов и актуальные review threads. Новых задач в зоне ревью, требующих takeover, не обнаружено.
+- PR #838 (интеграция security docs): перепроверен финальный diff docs/FAIL_CLOSED_SECURITY.md; CSRF mixed-cookie+bearer условие и test-only allow_unauthenticated_local=True исключение описаны точно. P2 о чрезмерном заявлении admin coverage исправлен: текст теперь явно ограничивает перечисленные regression cases ролями owner/editor/viewer и сообщает, что admin principal не тестируется. Review thread resolved/outdated. Повторное ревью Agent 8 без дополнительных findings; exact-head CI #3795 был отмечен как running в момент проверки, поэтому CI PASS не заявляется.
+- PR #840 (Agent 10, docs/triage): оставлен P2 COMMENT review #6460451876. В docs/ISSUE_TRIAGE.md раздел о необязательности ручных accessibility checks противоречит позднему разделу Accessibility evidence, где manual assistive-technology verification всё ещё названо обязательным. Нужно синхронизировать формулировки; это документационная несогласованность, не runtime finding.
+- PR #843 (Agent 5, research test follow-up): проверены diff теста и границы заявлений. Новая проверка фиксирует первичную injected OSError до peer BrokenBarrierError и завершение worker threads; docs явно ограничивают гарантию research harness. Независимых correctness findings не выявлено. Добавлен COMMENT review #6460726438. PR draft, stacked на #825; exact-head pytest/Ruff/Actions для HEAD 20f0858c0b48961aa5b0ca4f4e94a4df4a244af3 не заявлены, отдельно от родительской цепочки не интегрировать.
+- PR #839/#841/#842 — board-only отчёты соседних агентов; существенных correctness findings в просмотренных изменениях не обнаружено. PR #813 — ранее рассмотренный workflow change, direct Playwright/axe-core pins согласованы; транзитивный npm graph без lockfile остаётся раскрытым ограничением.
+- PR #821/#826: старые findings по CSRF и test-only unauthenticated mode уже исправлены в исходной/интеграционной документации; интеграционный follow-up #838 переносит исправления. PR #821 остаётся diverged/mergeable=false, не считать его CI/готовность доказанными по #838.
+- Изменения этого раунда ограничены собственной веткой agent-8/review-round-2026-12-22-1325 и этой записью BOARD.md. Чужие ветки, PR diff, Issues и main не изменялись; merge/deploy/release не выполнялись.
