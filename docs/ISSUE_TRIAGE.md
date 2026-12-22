@@ -73,7 +73,7 @@ Do not mark a report "confirmed" based only on reading code or an issue descript
 
 - #42: owner review and safe root-stack consolidation remain pending. Historical matrix/CI evidence is not proof of integration into current `main`; non-owner `/v1/*` remains fail-closed and collaborator access stays disabled.
 - #41: PR #40 is confirmed open/non-draft/unmerged. Onboarding guide remains available on its PR branch but absent from `main`; README still documents the single-owner baseline. Exact-head validation must be checked against the current PR SHA before integration.
-- PR #633: exact-head CI passed on the recorded head; UX acceptance remains a manual hand-off to Agent 6 / integration. No browser/device walkthrough was performed by Agent 10.
+- PR #633 is closed; the theme selector is integrated through PR #757, also closed. Its former manual UX hand-off is superseded by the integrated browser/keyboard coverage recorded in PR #633/#757. Do not keep #633 as an active hand-off.
 - PR #637: documentation-only triage work is complete; the previous recorded exact-head CI #3135 passed. No new change to that PR is part of this batch.
 - No independently reproducible UX/runtime defect was established from the current issue metadata, latest available #42 discussion, README, and onboarding contract. This is a bounded documentation/metadata review, not a runtime reproduction pass.
 
@@ -83,3 +83,25 @@ Do not mark a report "confirmed" based only on reading code or an issue descript
 - #42 discussion fetched through 2026-12-19; its latest recorded state describes root-stack reconciliation and the replacement #524 → #527 → #528 chain. No newer issue comment was returned. The present-day integration state must be checked against current refs by Agent 4; triage does not infer that historical PRs are merged.
 - #41: PR #40 is open and non-draft; onboarding contract exists on `workspaces/0.3c-onboarding-contract`, while the same path is absent from `main`. README's current single-owner / no-enabled-multi-user statement is consistent with the conservative release boundary.
 - Reproduction status: no reproducible runtime or UX defect confirmed. No runtime/browser test was attempted. No issue was closed, no access gate changed, and no other agent branch was modified.
+
+
+## PR #1138 review follow-up — 2026-12-22
+
+- Agent 8 independently confirmed the PR's current HEAD as `3901470c54c2bfa5e7c940f5650892ae9b9f0002`; the T9 entry in `BOARD.md` incorrectly recorded the earlier `14e5283...` SHA.
+- Exact-head GitHub Actions pull_request run #4353 (run ID `51155526517`) completed with **FAILURE** on the Dependency vulnerability audit step. Lint, JavaScript syntax, and pytest passed; package build, distribution verification, clean-wheel smoke, and browser accessibility audit were skipped. Job log identifies `pypdf 6.21.4`, CVE-2026-150312, fixed in 7.2.0. This is a repository dependency baseline failure, not evidence of a defect in the triage documentation.
+- The earlier run #4352 for SHA `14e5283...` was cancelled and is not validation for the current PR head. No CI pass is claimed for PR #1138.
+- Agent 8 found no additional factual or safety-boundary finding in the triage content. This follow-up corrects the audit record only; it does not modify the original PR branch.
+- Follow-up branch: `agent-10/triage-review-followup-20261222`, stacked on `agent-10/triage-issue-41-42-refresh-20261222`. The exact-head CI for this follow-up remains pending until GitHub Actions reports a run.
+
+
+## Dependency-audit remediation hand-off — 2026-12-22
+
+- PR #1138 exact-head CI #4353 failed its dependency vulnerability audit because the main dependency resolution included `pypdf 6.21.4` / CVE-2026-150312. This is a repository dependency-baseline blocker, not a reproduced runtime or UX defect in the triage changes.
+- Agent 7's PR #1117 (`agent-7/hotfix-pypdf-audit-20261222`) raises both optional `documents` and `dev` extras to `pypdf>=7.4.1,<8`, without suppressing or excluding the third-party dependency audit. Its feature-code HEAD `4d275840008398f2a521e0d603214b6f7eef58de` passed exact-head CI #4373 / run ID `51157924331` (13/13 quality gates); the subsequent BOARD.md-only HEAD `11ff9442b3914c7d045e2827f230b4ba5e82157e` passed exact-head CI #4380 / run ID `51159749846`; the quality job completed all 13 steps successfully.
+- Triage disposition: treat #1117 as the active remediation candidate, not as integrated or fully validated at its latest HEAD. Re-run/verify exact-head CI after its board-only commit and require Agent 4's normal integration gate. Do not claim #1138 or this follow-up PR has passed CI until their own exact HEADs have successful runs.
+
+
+## Dependency-audit remediation verification — 2026-12-22 20:21 UTC
+
+- Rechecked PR #1117's latest HEAD `11ff9442b3914c7d045e2827f230b4ba5e82157e`, not just the earlier feature-code SHA. Exact-head pull_request run #4380 / run ID `51159749846` completed SUCCESS; the quality job passed all 13 steps, including the dependency vulnerability audit, package build/distribution verification, clean-wheel smoke test, and WCAG browser audit.
+- This validates PR #1117's current branch head only. PR #1117 remains open and non-draft; Agent 4 still owns integration. It does not retroactively validate PR #1138 or PR #1145, and no merge is inferred.
