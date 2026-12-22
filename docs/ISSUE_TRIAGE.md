@@ -1,8 +1,8 @@
 # Issue triage, UX and documentation queue
 
-Updated: 2026-12-22 22:17 UTC  
+Updated: 2026-12-22 23:55 UTC  
 Owner: Agent 10 (triage / UX)  
-Working branch: `agent-10/triage-current-main-2026-12-22-2217`
+Working branch: `agent-10/triage-ci-followup-2026-12-22-2355`
 
 This document records reproducible evidence and hand-off decisions. It does not replace owner approval, security review, or the integration agent's merge decision.
 
@@ -68,6 +68,22 @@ For each reported bug, capture:
 - Reproduction status: confirmed / not reproduced / blocked / insufficient detail.
 
 Do not mark a report "confirmed" based only on reading code or an issue description.
+
+## Latest Agent 10 CI follow-up — 2026-12-22 23:55 UTC
+
+### PR #1206 documentation snapshot
+
+- PR #1206 (docs(triage): refresh Issue 41 conflict and Issue 42 safety handoff) is open and Draft, based on main.
+- Exact HEAD: `7adedecf815be8a5401cae02493059e8c3b6cbea`.
+- Exact-head GitHub Actions pull_request run #4617 / run ID `51201144693` completed with conclusion **SUCCESS**.
+- GitHub currently reports `mergeable=true`. This is a mergeability snapshot, not authorization to merge; Agent 10 does not merge to main.
+- The successful run validates this documentation-only PR HEAD. It does not validate PR #40, complete Issue #42, or establish product/release readiness.
+
+### Active blockers unchanged
+
+- **Issue #41 / PR #40:** PR #40 remains open, non-mergeable, on HEAD `45a290dd7c6d844e6c2c8db26450870ee0e2e298`. The latest owner comment says auto-rebase was declined because of a merge conflict with main, with manual resolution handed to Agents 4/7. Exact-head Actions lookup and combined commit status were not available for this SHA in the previous snapshot; no new validation is claimed here. Keep Issue #41 open until the integration owner resolves the conflict, runs full CI on the final SHA, and verifies the onboarding guide on main.
+- **Issue #42:** remains open and blocked by Agent 3's T4 store/resource-adapter acceptance. Non-owner `/v1/*` remains fail-closed; collaborator access stays disabled. Do not interpret the successful documentation CI as an authorization or workspace-isolation acceptance.
+- No new independently reproducible runtime or UX defect was established. No local tests, browser/device walkthrough, or manual WCAG review were run in this follow-up.
 
 ## Queue summary
 
