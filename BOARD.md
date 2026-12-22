@@ -222,3 +222,15 @@
 - Сравнение с ранее записанным результатом (2.0866/1.0458 ms) показывает, что микробенчмарк сильно зависит от среды и состояния SQLite page cache. В PR/документации оба результата маркируются как раздельные host-specific observations; не усреднять и не заявлять гарантированный speedup.
 - Repository benchmark script и полный pytest/Ruff/CI не запускались в этом раунде. PR #702 stacked на #695; workflow pull_request не включает base agent-5/**, поэтому exact-head CI остаётся unverified. Не менять CI filters ради исследовательской ветки.
 - Изменялась только ветка agent-5/research-reasoning-shared-snapshot-v2 (BOARD.md и research design note); main, production code и чужие ветки не изменялись. PR остаётся draft; merge/deploy/release не выполнялись.
+
+
+## Итог исследовательского раунда — 2026-12-22, агент №5 (Gate C: independent benchmark rerun)
+
+- Повторно исполнена логика six-table SQLite harness на Python 3.13.5 / SQLite 3.46.1, 2,000 rows/table, 50 repetitions; parity результатов и connection-open assertions прошли.
+- Six independent connections: median 2.9139 ms / p95 nearest-lower 4.4344 ms; one shared query-only transaction: median 1.5061 ms / p95 2.5782 ms; opens per operation 6 → 1. Это отдельный host-specific synthetic run, не production/API benchmark.
+- Snapshot interleaving повторён: split reads увидели поколения [1,2,2,2,2,2], shared pinned snapshot — [2,2,2,2,2,2] после concurrent writer commit.
+- При pinned reader PASSIVE вернул (busy=0, log_frames=1, checkpointed_frames=0), WAL 4,152 bytes; после reader release TRUNCATE вернул нулевые frames и WAL 0 bytes.
+- Writer probe, 50 commits: commit-only median 0.8393 ms / p95 1.2796 ms; pinned-reader PASSIVE: 50 log frames, 0 checkpointed, WAL 206,032 bytes; после release TRUNCATE — 0 frames / 0 bytes.
+- Это воспроизведение логики harness в локальном disposable fixture, а не GitHub Actions run, не запуск против production schema и не доказательство ReasoningEngine consistency/SLO. Предыдущие локальные прогоны отличались; результаты не усреднять и не заявлять гарантированный speedup.
+- PR #702 остаётся draft stacked на #695; exact-head CI не запускается для base agent-5/** согласно workflow filter. Parent PR #695 exact-head dependency audit/test status остаётся отдельным gate; не считать цепочку готовой к merge.
+- Изменены только docs/REASONING_SHARED_READ_SESSION_DESIGN.md и BOARD.md в ветке agent-5/research-reasoning-shared-snapshot-v2. Production code, main и чужие ветки не менялись; merge/deploy/release не выполнялись.
