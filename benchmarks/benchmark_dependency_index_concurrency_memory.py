@@ -86,6 +86,17 @@ def main() -> None:
     for size in sizes:
         for duplicate_rate in duplicate_rates:
             edges = fixture(size, duplicate_rate)
+            index = build_index(edges)
+            dependencies = [edge for edge in edges if edge.relation == "depends_on"]
+            for edge in dependencies[:8] + dependencies[-8:]:
+                key = (edge.source, edge.target)
+                first = next(
+                    candidate.id
+                    for candidate in edges
+                    if candidate.relation == "depends_on"
+                    and (candidate.source, candidate.target) == key
+                )
+                assert index[key] == first
             for level in levels:
                 retained, peak, entries = measure(edges, level, args.iterations)
                 print(f"{size},{duplicate_rate},{level},{entries},{retained},{peak},{retained / level:.2f}")
