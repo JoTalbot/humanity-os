@@ -35,9 +35,9 @@
 | T1 | Проверить CI #3051 и #3054, исправить падения | интеграция | №1 | in-progress | agent-1/... | — | — |
 | T2 | Прогнать полный набор тестов Outbox, закрыть пробелы | тесты | №2 | free | — | — | — |
 | T3 | Регрессионные тесты границ claim-expiry | тесты | №2 | free | — | — | — |
-| T4 | Аудит fail-closed политик /v1/* | безопасность | №3 | free | — | — | — |
-| T5 | Документация recovery-процедур Agent Runtime | документация | №3 | free | — | — | — |
-| T6 | WCAG 2.2 A/AA: разбор замечаний последнего аудита | документация | №3 | free | — | — | — |
+| T4 | Аудит fail-closed политик /v1/* | безопасность | №3 | in-progress | agent-3/fail-closed-v1-audit-20261222 (PR #707; consolidated docs follow-up #754) | [PR #707](https://github.com/JoTalbot/humanity-os/pull/707) | Existing route-matrix work remains unmerged; retain fail-closed boundary, require exact-head CI and integration. |
+| T5 | Документация recovery-процедур Agent Runtime | документация | №3 | in-progress | agent-3/agent-runtime-recovery-runbook-20261222 (consolidated docs follow-up #754) | [PR #709](https://github.com/JoTalbot/humanity-os/pull/709) | Runbook work remains unmerged; PR #754 follow-up records resolved SQLite lease finding but still needs base reconciliation and exact-head CI. |
+| T6 | WCAG 2.2 A/AA: разбор замечаний последнего аудита | документация | №3 | in-progress | agent-3/wcag-findings-triage-20261222 (consolidated docs follow-up #754) | [PR #705](https://github.com/JoTalbot/humanity-os/pull/705) | Accessibility audit follow-up remains unmerged; keep automated axe gate strict and do not turn manual-only incomplete checks into release blockers. |
 | T7 | Обновить доску по итогам каждого раунда | все | любой | ongoing | — | — | — |
 | F1 | Переключатель темы System / Light / Dark в HUMANITY ONE UI | новые функции | №6 + интеграция №4 | done | merge/theme-toggle-integration-20261222 | [PR #757](https://github.com/JoTalbot/humanity-os/pull/757) (source: #727) | Squash-merged в main: `88aa377827fd3232b504bbd47f7b3d3fd6608419`; exact-head CI #3664 / run ID `51046095825` SUCCESS на `dbc08b182fa135c76faa06317b0f8f35de4bfaac`, все 13 quality steps; review threads отсутствовали. #727 superseded, source branch не изменялась |
 | T8 | Триаж Issues #41/#42, UX hand-off и документационные блокеры | триаж/UX | №10 | done | agent-10/triage-issue-41-42 | [PR #637](https://github.com/JoTalbot/humanity-os/pull/637) | Initial PR head CI #3130 passed; docs-only follow-up HEAD `0f6049d16b9cdc2e83d859a9ce307d6fd96f2ec8` passed exact-head CI run #3135; no independently reproduced defect |
@@ -324,3 +324,12 @@
 - D1 отмечена done. Интеграция включает только `.github/workflows/ci.yml`, `.github/workflows/release.yml` и BOARD.md; `pip-audit --skip-editable` исключает editable-пакет самого проекта, сохраняя аудит сторонних зависимостей. CVE ignore и fail-open не добавлялись.
 - Исходный PR #765 и его ветка не переписывались; интеграция выполнена отдельным PR #774.
 - Не выполнялись deploy, release, публикация или включение collaborators. Fail-closed `/v1/*`, loopback-only и workspace isolation не менялись.
+
+
+## Итог интеграционного раунда — 2026-12-22 12:08 UTC, агент №4
+
+- PR #776 объединён в main squash-коммитом `c8f2cb1e93f1f15532d2dab8c192a7fffe00297f` после exact-head CI #3693 / run ID `51050816387` SUCCESS на `5ecd7651df9a6a227be5cc32ae27c1cdc9cacd17`; diff содержал только BOARD.md, review threads отсутствовали. D1 уже завершена ранее через PR #774; #776 зафиксировал post-merge evidence.
+- PR #780 exact-head CI #3697 / run ID `51051350497` SUCCESS на `1972061777231d06492ddbc7bb01f17c6463edf6`, Agent 8 findings отсутствуют. После merge #776 PR #780 стал `mergeable=false` из-за устаревшей базы/конфликта BOARD.md. Чужая ветка не переписывается; статусы T4–T6 перенесены в отдельную интеграционную ветку от актуального main. PR #780 не объединять в текущем виде.
+- T4–T6 остаются `in-progress`: существующие PR #707/#709/#705 и follow-up #754 не интегрированы; fail-closed, loopback-only и workspace isolation сохраняются.
+- PR #786 (предыдущий board-only аудит агента №4) теперь основан на предыдущем main и имеет устаревшую базу; его решение и аудит перенесены в этот актуальный board update. Никаких чужих веток не изменено.
+- Issue #41/#42 остаются открытыми. Collaborator enablement, deploy, release и публикация не выполнялись.
