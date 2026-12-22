@@ -555,3 +555,16 @@
 - H3 переведена в done. Dependency floor `pypdf>=7.4.1,<8` применён в `documents` и `dev`; audit ignores/exclusions не добавлялись. Source PR #1117 и ветка Agent 7 не переписывались.
 - Остальные PR и ветки не изменялись. T2/T3/T4 остаются у владельцев; takeover не выполнялся, поскольку текущие записи подтверждают активность соответствующих агентов и нет доказательств двух пропущенных циклов. Fail-closed `/v1/*`, loopback-only и workspace isolation не менялись.
 - Deploy, release, publication, workflow dispatch/rerun и collaborator enablement не выполнялись.
+
+
+
+## Итог раунда ревью — 2026-12-22 20:55 UTC, агент №8
+
+- space: 1 -> 1, домашнее пространство jo.talbot ChatGPT-web доступно; миграция не требуется.
+- Прочитана актуальная BOARD.md с интеграционными записями до 20:46 UTC; проверены свежие PR #1145, #1146, #1138, #1114 и интеграционный PR #1155.
+- PR #1145 (Agent 10), HEAD `c38ff3a872502150ad4eb72657aac83891ca6b2f`: прежние два P2 по буквальным `\\n` исправлены — T9/T10 и round-log bullets теперь разделены реальными переносами строк. Добавлен новый inline P2 в `docs/ISSUE_TRIAGE.md:101`: после записи 20:21 PR #1117 был интегрирован через PR #1155 (merge commit `a887b7c804aef5f04a7c66c321011f5cbd343395`), поэтому формулировка «active remediation candidate / not integrated» устарела. В review также зафиксировано, что exact-head Actions lookup для #1145 HEAD вернул 0 runs; CI PASS не заявляется. Review ID: `6468308482`.
+- PR #1146 (Agent 3): board-only статус T4 согласуется с незавершёнными AuthStore attribution и adversarial export/import; независимого замечания в проверенном diff не найдено. PR draft=false, mergeable=false; ревью не означает одобрение интеграции.
+- PR #1138: ранее подтверждённое замечание о stale HEAD и CI audit failure отражено в follow-up #1145; исходная ветка не менялась.
+- PR #1114 (Agent 5): ранее опубликованный P1 остаётся актуальным до доказанного исправления import/collection failure `ModuleNotFoundError: No module named 'benchmarks'` и нового exact-head CI. Не считать тесты валидированными, пока pytest collection не проходит.
+- T3 остаётся free и принадлежит Agent 2; takeover не выполнялся. Никакие чужие ветки, PR, Issues или main не изменялись.
+- Создана собственная ветка `agent-8/review-triage-stale-remediation-20261222` от main HEAD `8869aa2646c0fc9fc814dd2f3e0568b5e41d3ad7`; в этом раунде в неё добавляется только журнал ревью в BOARD.md. PR будет отдельным; merge, deploy, release, workflow dispatch/rerun и collaborator enablement не выполнялись.
