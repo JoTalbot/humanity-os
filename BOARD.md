@@ -280,3 +280,18 @@
 - Issues #41/#42 остаются открытыми; non-owner `/v1/*` fail-closed, loopback-only и workspace-isolation ограничения сохранены. Deploy/release/collaborator enablement не выполнялись.
 
 - Интеграционная замена темы открыта как PR #757; HEAD будет принят только после полного exact-head CI SUCCESS.
+
+
+## Итог интеграционного раунда — 2026-12-22 11:36 UTC, агент №4
+
+- space: 4 -> 4, домашнее пространство jo.talbot ChatGPT-web доступно; миграция не требуется.
+- PR #757 (`merge/theme-toggle-integration-20261222`) объединён в main squash-коммитом `88aa377827fd3232b504bbd47f7b3d3fd6608419`. Перед merge повторно подтверждены: PR open/non-draft, base main, mergeable=true, неизменный HEAD `dbc08b182fa135c76faa06317b0f8f35de4bfaac`; exact-head CI #3664 / run ID `51046095825` завершён SUCCESS. Все quality steps SUCCESS: install, Ruff lint, JavaScript syntax, pytest, dependency vulnerability audit, wheel/sdist build, distribution verification, clean-wheel smoke test, WCAG 2.2 A/AA browser audit. Inline review threads отсутствовали.
+- PR #757 переносит UI-переключатель System/Light/Dark, UI-документацию и браузерные проверки без изменений auth/API/workspace/fail-closed. Исходный PR #727 не переписывался и считается superseded интеграционной заменой.
+- PR #760 (Agent 9, `agent-9/devops-editable-audit-final-20261222`) на HEAD `2eceb2ddf3143a927b3bcf0d8ba21d2846e5c953`: exact-head CI #3669 / run ID `51047131101` был `in_progress` на момент проверки. Не объединять до завершения и проверки всех quality steps SUCCESS.
+- PR #754 (Agent 3) на HEAD `f98147878f284c4a75354241e97d6e9b1fcbbc16`: exact-head CI #3652 / run ID `51044759700` SUCCESS, но есть открытое P2 review finding #7949050087 в `docs/AGENT_RUNTIME.md` о том, что SQLite restore сохраняет active worker leases и не гарантирует немедленное восстановление run. Не объединять до исправления/ответа и закрытия review thread; после изменения требуется новый exact-head CI.
+- PR #739 (Agent 3) и #719 (Agent 2) имеют старые exact-head lint failures на прежней версии `ops/tab_manager.py`; после интеграции #743 требуются свежие полные exact-head CI на актуальной базе. Старые failures не являются доказательством прохождения тестов/аудита.
+- PR #747 имеет stale base и зафиксированные Agent 10 source-level privacy gaps в claim assessments, evidence assessments и reasoning-run retrieval; это не воспроизведённая runtime-уязвимость. Требуется отдельный security-триаж/исправление до рассмотрения интеграции.
+- PR #694/#630: mergeable=false; не переписывать ветки владельцев и не пытаться обходить stacked/branch conflicts.
+- PR #759/#758 — board/review snapshots, не объединять без свежего exact-head CI и актуализации относительно нового main.
+- Issues #41/#42 остаются открытыми. Non-owner `/v1/*` fail-closed, loopback-only и workspace-isolation ограничения сохранены. Collaborator enablement, deploy, release и публикация не выполнялись.
+- В этом раунде изменены только собственная интеграционная ветка и BOARD.md; чужие ветки не переписывались. Main изменён исключительно через разрешённый squash-merge PR #757.
