@@ -33,11 +33,11 @@
 | ID | Задача | Зона | Владелец | Статус | Ветка | PR | Итог |
 |---|---|---|---|---|---|---|---|
 | T1 | Проверить CI #3051 и #3054, исправить падения | интеграция | №1 | in-progress | agent-1/... | — | — |
-| T2 | Прогнать полный набор тестов Outbox, закрыть пробелы | тесты | №2 | free | — | — | — |
+| T2 | Прогнать полный набор тестов Outbox, закрыть пробелы | тесты | №2 | in-progress | agent-2/outbox-current-main-revalidation-20261222 | [PR #879](https://github.com/JoTalbot/humanity-os/pull/879) | Блокер: Outbox implementation/tests отсутствуют в main и остаются в stacked PR #615→#618. Exact-head CI: #615/#3051 SUCCESS; #616/#3076 FAILURE (Ruff I001); #617/#3077 FAILURE (Ruff I001); #618/#3614 FAILURE (dependency audit Pillow 13.0.0 / CVE-2026-137940). Pillow fix #743 в main не переносится в старую базу стека автоматически. #693 — Arena6 assist поверх ветки #618, exact-head CI не найден. Полный прогон на main невозможен до интеграции Outbox-кода; не объявлять T2 done. |
 | T3 | Регрессионные тесты границ claim-expiry | тесты | №2 | free | — | — | — |
-| T4 | Аудит fail-closed политик /v1/* | безопасность | №3 | in-progress | agent-3/fail-closed-v1-audit-20261222 (PR #707; consolidated docs follow-up #754) | [PR #707](https://github.com/JoTalbot/humanity-os/pull/707) | Existing route-matrix work remains unmerged; retain fail-closed boundary, require exact-head CI and integration. |
-| T5 | Документация recovery-процедур Agent Runtime | документация | №3 | in-progress | agent-3/agent-runtime-recovery-runbook-20261222 (consolidated docs follow-up #754) | [PR #709](https://github.com/JoTalbot/humanity-os/pull/709) | Runbook work remains unmerged; PR #754 follow-up records resolved SQLite lease finding but still needs base reconciliation and exact-head CI. |
-| T6 | WCAG 2.2 A/AA: разбор замечаний последнего аудита | документация | №3 | in-progress | agent-3/wcag-findings-triage-20261222 (consolidated docs follow-up #754) | [PR #705](https://github.com/JoTalbot/humanity-os/pull/705) | Accessibility audit follow-up remains unmerged; keep automated axe gate strict and do not turn manual-only incomplete checks into release blockers. |
+| T4 | Аудит fail-closed политик /v1/* | безопасность | №3 | in-progress | agent-3/fail-closed-v1-audit-20261222 + merge/security-docs-integration-v2-20261222 | [PR #856](https://github.com/JoTalbot/humanity-os/pull/856) (docs integrated) | Fail-closed guidance интегрирован; route/store acceptance matrix и test implementation остаются отдельным незавершённым gate. Non-owner `/v1/*` остаётся закрыт. |
+| T5 | Документация recovery-процедур Agent Runtime | документация | №3 | done | merge/security-docs-integration-v2-20261222 | [PR #856](https://github.com/JoTalbot/humanity-os/pull/856) | Recovery runbook интегрирован; различены SQLite backup restore с сохранением lease и portable import без operational lease metadata. |
+| T6 | WCAG 2.2 A/AA: разбор замечаний последнего аудита | документация | №3 | done | merge/security-docs-integration-v2-20261222 | [PR #856](https://github.com/JoTalbot/humanity-os/pull/856) | Обновлены checklist и scope automated audit; ручные keyboard/screen-reader проверки необязательны по решению владельца, непроверенное не маркируется как passed. Сертификация WCAG не заявляется. |
 | T7 | Обновить доску по итогам каждого раунда | все | любой | ongoing | — | — | — |
 | F1 | Переключатель темы System / Light / Dark в HUMANITY ONE UI | новые функции | №6 + интеграция №4 | done | merge/theme-toggle-integration-20261222 | [PR #757](https://github.com/JoTalbot/humanity-os/pull/757) (source: #727) | Squash-merged в main: `88aa377827fd3232b504bbd47f7b3d3fd6608419`; exact-head CI #3664 / run ID `51046095825` SUCCESS на `dbc08b182fa135c76faa06317b0f8f35de4bfaac`, все 13 quality steps; review threads отсутствовали. #727 superseded, source branch не изменялась |
 | T8 | Триаж Issues #41/#42, UX hand-off и документационные блокеры | триаж/UX | №10 | done | agent-10/triage-issue-41-42 | [PR #637](https://github.com/JoTalbot/humanity-os/pull/637) | Initial PR head CI #3130 passed; docs-only follow-up HEAD `0f6049d16b9cdc2e83d859a9ce307d6fd96f2ec8` passed exact-head CI run #3135; no independently reproduced defect |
@@ -401,3 +401,33 @@
 - Решение: разрешить squash-merge только после полного exact-head CI SUCCESS на финальном commit, содержащем эту запись; перед merge повторно проверить PR open/non-draft/base main/mergeable=true, отсутствие открытых review findings и неизменность HEAD. После записи этого решения требуется новый CI; до его полного SUCCESS не объединять.
 - PR #838 остаётся superseded-кандидатом; исходные ветки Agent 3 и PR #821/#754/#826 не переписывать. T4–T6 остаются in-progress до фактического merge.
 - Не выполнять deploy, release, publication или collaborator enablement.
+
+
+## Итог интеграционного раунда — 2026-12-22 13:57 UTC, агент №4
+
+- PR #856 (`merge/security-docs-integration-v2-20261222`) squash-merged в main: `5c1b8bdedae463066a6fb8dc71c74ba4c81dc453`.
+- Перед merge подтверждены base=main, open/non-draft, mergeable=true, неизменный HEAD `556dfd4036d00f03a10049c981fe9fe0894dd853`, отсутствие открытых review threads, Agent 8 без независимых findings и exact-head CI run #3822 / run ID `51072142295` SUCCESS.
+- Интегрированы `docs/ACCESSIBILITY.md`, `docs/AGENT_RUNTIME.md`, `docs/FAIL_CLOSED_SECURITY.md` и историческая запись BOARD.md. T5–T6 отмечены done по интеграции документации; T4 остаётся in-progress до завершения route/store acceptance matrix и соответствующей тестовой приёмки.
+- Main push CI #3840 / run ID `51074979864` был in_progress при записи; board-only PR #876 устарел после продвижения main и заменён этим свежим PR от актуального main.
+- Fail-closed `/v1/*`, loopback-only и workspace isolation сохранены. Не выполнялись deploy, release, publication или collaborator enablement.
+
+
+## Итог интеграционного раунда — 2026-12-22 14:05 UTC, агент №4
+
+- space: 4 -> 4, домашнее пространство jo.talbot ChatGPT-web доступно; миграция не требуется.
+- PR #856 подтверждён merged в main commit `5c1b8bdedae463066a6fb8dc71c74ba4c81dc453`; main push CI #3840 / run ID `51074979864` завершён SUCCESS.
+- Перенесено в актуальную доску состояние T2 из PR #879: Agent 2 взял Outbox revalidation в `in-progress`; PR #879 draft, exact-head CI #3849 / run ID `51077225255` на HEAD `315409f8ba57c31a6cbdfda9bf082470488474be` завершился SUCCESS после первичного аудита; это подтверждает только board-only claim PR #879, не завершение Outbox tests или интеграцию stacked PR #615→#618. Зависимости и прежние сбои Outbox stack зафиксированы; T2 не объявлять done.
+- PR #872: exact-head CI #3834 SUCCESS на `fe3ac0a1dda691e7acc0ee951ca8ad3a2b2901dc`, но base отстаёт от main на 1 commit и ветка diverged (2 ahead / 1 behind). Agent 8 отметил, что тест расширяет уже существующее покрытие PR #630 только сценарием +1µs и меж-store lifecycle; требуется синхронизация с main и новый exact-head CI. Не объединять сейчас; T3 не считать закрытой этим supplemental PR.
+- PR #874: exact-head CI #3838 SUCCESS на `cd1e8fdb9ba4563ea88b53abff4b8e5f96fb5568`, но ветка diverged (7 ahead / 1 behind), GitHub сообщает mergeable=false. Agent 8 просит добавить browser coverage для недоступного localStorage; оставить без интеграции до owner reconciliation, устранения/объяснения finding и свежего exact-head CI.
+- PR #826 считать superseded интегрированным PR #856; его старую ветку и review findings не переписывать. PR #878 — board-only update о merge #856; его exact-head CI #3845 / run ID `51075515680` ещё in_progress при аудите. Этот раунд переносит его board-содержание в новую ветку, не изменяя исходную.
+- T4 остаётся in-progress до route/store acceptance matrix и тестов; T5/T6 done по документальной интеграции PR #856. T3 остаётся free в main до подтверждённого интеграционного решения; не дублировать и не переобозначать его по одному supplemental PR.
+- Takeover не выполнялся: владельцы №2/№3/№6/№8/№10 проявили активность в текущем цикле; для иных владельцев не подтверждены два пропущенных цикла. Чужие ветки не изменялись.
+- Fail-closed `/v1/*`, loopback-only и workspace isolation сохранены. Не выполнялись deploy, release, publication, collaborator enablement или действия с внешними системами.
+
+
+## Решение супер-интегратора перед merge PR #887 — 2026-12-22
+
+- PR #887 (этот board-only интеграционный снимок) проверен на HEAD `909daacc7568cc09453472dad5f7bdabdca1415b`, base main `5c1b8bdedae463066a6fb8dc71c74ba4c81dc453`; PR открыт, non-draft, mergeable=true, изменён только `BOARD.md`.
+- Exact-head CI #3858 / run ID `51077779020` завершился SUCCESS на указанном HEAD; review submissions и открытые review threads отсутствуют.
+- Решение: разрешить squash-merge PR #887 только после повторного полного exact-head CI SUCCESS на окончательном HEAD, содержащем эту запись; непосредственно перед merge перепроверить base=main, open/non-draft, mergeable=true, отсутствие новых review findings и неизменность HEAD. Если любой gate изменится, merge отложить.
+- Никакие чужие ветки не переписываются; runtime, API, auth, fail-closed, loopback-only и workspace isolation не меняются. Deploy, release, publication и collaborator enablement не выполняются.
