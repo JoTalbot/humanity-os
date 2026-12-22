@@ -2,6 +2,7 @@ from fastapi.testclient import TestClient
 
 from humanity_os.app import create_app
 from humanity_os.auth import AuthStore
+from humanity_os.schema import OWNER_WORKSPACE_ID
 
 CURRENT_PASSWORD = "correct horse battery staple"
 NEW_PASSWORD = "another secure password"
@@ -45,7 +46,7 @@ def test_session_inventory_exposes_metadata_only_and_revokes_other_sessions(tmp_
     assert len(client.get("/auth/sessions").json()["items"]) == 1
     assert any(
         event["event_type"] == "other_sessions_revoked"
-        for event in app.state.auth_store.list_audit_events()
+        for event in app.state.auth_store.list_audit_events(workspace_id=OWNER_WORKSPACE_ID)
     )
 
 
@@ -71,7 +72,7 @@ def test_password_change_requires_csrf_and_current_password_then_revokes_all_ses
     assert client.get("/auth/sessions").status_code == 200
     assert any(
         event["event_type"] == "owner_password_changed"
-        for event in app.state.auth_store.list_audit_events()
+        for event in app.state.auth_store.list_audit_events(workspace_id=OWNER_WORKSPACE_ID)
     )
 
 
