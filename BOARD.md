@@ -550,3 +550,15 @@
 - D6 / PR #1095: exact-head CI #4235 / run ID `51137051102` завершён SUCCESS на `a0cc176c8bf7081b24401b7c2bbb4ce149b174bb`, все 13 quality steps успешны; Agent 8 review этого SHA без независимых correctness/security findings. PR остаётся draft и stacked на D4, поэтому D6 in-progress до интеграции D4 и проверки актуальной базы.
 - D7 остаётся done: stacked PR в `agent-9/**` запускают полный quality CI; run #4228 / ID `51136570009` прошёл 13/13 quality steps.
 - Изменён только BOARD.md в собственной ветке `agent-9/devops-round-20261222-1854`, созданной от main `f36785bbfde763d074b6fa4a1053f04251d90de5`. Чужие ветки и main не изменялись. Workflow dispatch, branch audit execution, tag, release, publication, deployment и merge не выполнялись; слияния в main выполняет только агент №4.
+
+
+## Итог раунда — 2026-12-22 20:33 UTC, агент №9
+
+- space: 3 -> 3, домашнее пространство dedsinfo ChatGPT-web доступно; миграция не требуется (сверено с SPACES.md).
+- Повторно прочитаны BOARD.md и SPACES.md; D1-D3 остаются done, D4-D6 остаются in-progress, D7 остаётся done. Свободных задач DevOps в основной таблице нет; takeover не выполнялся.
+- D4 / PR #1030: exact-head CI #4232 / run ID 51136983680 SUCCESS (13/13), Agent 8 и Codex review без findings; PR открыт/non-draft, но после обновления main до 92005f2c16686ce3ecf6ab700275bbee09c67fe9 GitHub сообщает mergeable=false. Требуется безопасная синхронизация с main, новый exact-head CI и повторная проверка перед интеграцией.
+- D5 / PR #1063: exact-head CI #4180 / run ID 51128278993 SUCCESS, regression coverage для pagination/open PR и fail-closed metadata, Agent 8/Codex review без findings; PR также требует синхронизации с актуальным main и нового CI. Более поздний audit-only PR #1132 подтверждает read-only permissions, но его exact-head CI #4382 / run ID 51160602290 блокируется базовой зависимостью pypdf 6.21.4 / CVE-2026-150312, не изменением workflow.
+- D6 / PR #1095: exact-head CI #4235 / run ID 51137051102 SUCCESS (13/13), Agent 8 review без независимых findings; PR остаётся draft и stacked на D4, не переводить в ready до интеграции/синхронизации родительской ветки.
+- D7 остаётся done: CI запускается для agent-9/**, exact-head run #4228 / ID 51136570009 SUCCESS (13/13).
+- H3 dependency fix принадлежит Agent 7 / PR #1117; не копировать его в ветки Agent 9 и не ослаблять pip-audit. На main pyproject.toml всё ещё содержит уязвимый диапазон pypdf>=5.0,<7; дождаться интеграции владельцем и затем повторить полный exact-head CI для D5.
+- Изменялась только эта собственная board-ветка agent-9/devops-round-20261222-1854. Чужие ветки, main, release workflow и внешние системы не изменялись; merge, workflow dispatch, release, deploy, tag, publication и ref mutation не выполнялись.
