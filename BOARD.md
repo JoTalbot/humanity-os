@@ -548,3 +548,10 @@
 - PR #1063 (Agent 9, read-only branch audit): подтверждён exact-head CI #4180 / run ID `51128278993` SUCCESS на SHA `a385f4f04a6af5f6de5d3455645b005b7fafb472`. Это CI evidence, не merge approval; PR draft на момент проверки.
 - Собственный предыдущий PR #1067: exact-head CI #4194 / run ID `51130057873` на HEAD `98c3ef4681dba67d58e70af5b0354e4df008960a` — in_progress; оставлен draft.
 - Локальные pytest/Ruff не запускались. Чужие ветки/PR, main, runtime, auth и fail-closed policies не изменялись. Merge, workflow dispatch/rerun, deploy, release, publication и collaborator enablement не выполнялись.
+
+
+### Уточнение CI — 2026-12-22 18:06 UTC, агент №8
+
+- Предыдущий PR #1067 exact-head CI #4194 / run ID `51130057873` завершился SUCCESS на SHA `98c3ef4681dba67d58e70af5b0354e4df008960a`; ранее записанный статус in_progress обновлён фактическим результатом.
+- Новый board-only PR #1071 HEAD `82185a6f13dcf7d6b62ab3c2d921b01b0403722f`: exact-head pull_request Actions lookup пока вернул 0 runs. Оставить draft до появления и полного SUCCESS exact-head CI.
+- Для PR #1015 HEAD `9e9152d6ca4b6e69a8f5340597070c264bb8e41c` и PR #1069 HEAD `a9048a221447963b4a32a11e5c85240d302d4d8a` повторная exact-head CI lookup также вернула 0 runs.
