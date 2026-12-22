@@ -571,7 +571,7 @@
 
 ### R2 — Конкурентный memory envelope dependency-index
 
-- Статус: in-progress; Draft PR #1069 открыт поверх R1; compare: 3 commits ahead / 0 behind. GitHub после повторного чтения PR сообщает mergeable=true; CI exact-head runs не обнаружены.
+- Статус: in-progress; Draft PR #1069 открыт поверх R1; compare: 3 commits ahead / 0 behind. GitHub mergeability snapshot менялся между чтениями (true/false); compare refs чистый (3 ahead / 0 behind), но статус требует повторной проверки интегратором. CI exact-head runs не обнаружены.
 - Ветка: `agent-5/research-dependency-index-concurrency-memory-stacked-20261222` (stacked on PR #1065).
 - Добавлены `benchmarks/benchmark_dependency_index_concurrency_memory.py` и `docs/DEPENDENCY_INDEX_CONCURRENCY_MEMORY_RESEARCH.md`.
 - Прототип удерживает 1/2/4/8/16 независимых request-local индексов одновременно; fixture заранее создаётся до старта tracemalloc. Сетка: 5k/20k/50k строк и 0/50/90% дубликатов.
