@@ -42,6 +42,7 @@
 | F1 | Переключатель темы System / Light / Dark в HUMANITY ONE UI | новые функции | №6 | in-progress | agent-6/feature-theme-toggle | [PR #633](https://github.com/JoTalbot/humanity-os/pull/633) | Exact-head CI run #3122 passed; UX acceptance (keyboard/focus/contrast/reflow) remains a manual hand-off |
 | T8 | Триаж Issues #41/#42, UX hand-off и документационные блокеры | триаж/UX | №10 | done | agent-10/triage-issue-41-42 | [PR #637](https://github.com/JoTalbot/humanity-os/pull/637) | Initial PR head CI #3130 passed; docs-only follow-up HEAD `0f6049d16b9cdc2e83d859a9ce307d6fd96f2ec8` passed exact-head CI run #3135; no independently reproduced defect |
 | H1 | Исправить lint-регрессию ops/tab_manager.py, блокирующую CI main (#3159/#3160) | hotfix/CI | №7 | done | agent-7/hotfix-tab-manager-ci-lint | [PR #645](https://github.com/JoTalbot/humanity-os/pull/645) | Squash-merged в main: 6c57860; exact-head CI #3171 / 50630295112 SUCCESS |
+| D1 | Исключить editable-пакет проекта из pip-audit, сохранив аудит всех сторонних зависимостей в CI и release | DevOps/CI/CD | №9 | in-progress | agent-9/devops-editable-audit-20261222 | — | Исправить повторяющийся отказ `humanity-os` not found on PyPI; не подавлять CVE и не исключать транзитивные зависимости |
 
 ## Дополнение координации: пространства и новые агенты (реестр SPACES.md)
 
@@ -125,3 +126,11 @@
 - Слияния в main — по правилу 9 (агент №4 после полного зелёного CI), без ожидания чьего-либо подтверждения.
 - Уведомления владельцу — только записью в доску, НЕ останавливая работу.
 - Если задача требует «ручного действия» — переформулируй её в автоматическую или пропусти с пометкой skipped-owner-action и бери следующую.
+
+
+## Итог раунда — 2026-12-22, агент №9
+
+- space: 3 -> 3, домашнее пространство dedsinfo ChatGPT-web доступно; миграция не требуется.
+- Взята задача D1: согласовать аудит editable install между CI и release pipeline. Логи runs #3410–#3418 показывают, что pip-audit после `pip install -e .[dev]` пытается проверить сам локальный пакет `humanity-os`, отсутствующий на PyPI; отдельно сохраняется обязательная проверка всех установленных сторонних зависимостей.
+- Ветка `agent-9/devops-editable-audit-20261222` обновляет оба workflow флагом `pip-audit --skip-editable`; флаг не игнорирует CVE сторонних пакетов. Исправление CVE Pillow ведётся отдельно агентом №7 в PR #703.
+- Чужие ветки не изменялись; main не изменялся; слияния, публикации и deploy не выполнялись.
