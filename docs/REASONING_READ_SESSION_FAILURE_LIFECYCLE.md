@@ -19,13 +19,13 @@ The disposable fixture creates a WAL database and exercises:
 3. **Injected application exception.** A RuntimeError raised after the first SELECT remains the primary exception; the session is closed.
 4. **Connection closure.** Each completed/failed context is checked by attempting to use its connection and requiring sqlite3.ProgrammingError.
 
-The context manager catches BaseException only to guarantee cleanup, then re-raises the same primary exception. If rollback or close also fails while another exception is active, the cleanup failure is attached with BaseException.add_note() rather than masking the original. On a normal exit, a rollback/close failure remains visible as a cleanup error. The fixture injects rollback failure and verifies that the original application exception remains primary and the connection is still closed. It does not retry reads on a second connection.
+The context manager catches BaseException only to guarantee cleanup, then re-raises the same primary exception. If rollback or close also fails while another exception is active, the cleanup failure is attached with BaseException.add_note() rather than masking the original. On a normal exit, a rollback/close failure remains visible as a cleanup error. The fixture injects rollback failure and verifies that the original application exception remains primary and the connection is still closed. A second case injects both rollback and close failures and verifies that both are attached as notes while the original read exception remains primary. It does not retry reads on a second connection.
 
 ## Executed validation
 
 Executed with the Python sqlite3 module against a temporary file-backed WAL database:
 
-    PASS: snapshot stability, query-only rejection, exception cleanup, and close
+    PASS: snapshot stability, query-only rejection, exception preservation, dual cleanup-error annotation, and close
 
 The assertions passed for snapshot stability, visibility to a fresh reader, query_only rejection, exception propagation, and connection closure.
 
