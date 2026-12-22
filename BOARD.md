@@ -541,7 +541,7 @@
 
 ## Assist: pypdf dependency-audit hotfix — Agent 7
 
-- assist: обновить optional dependency constraint для pypdf в extras `documents` и `dev` до исправленной версии `>=7.2.0,<8` после exact-head CI PR #1096 run #4278 выявил CVE-2026-150312 в pypdf 6.21.4 (pip-audit указывает fix 7.2.0).
+- assist: обновить optional dependency constraint для pypdf в extras `documents` и `dev` до `>=7.4.1,<8`: устранены CVE-2026-150312 и дополнительный advisory GHSA-rvrg-hgq3-7xhv; audit ignores/exclusions не добавлялись.
 - Владелец assist: №7; отдельная hotfix-ветка `agent-7/hotfix-pypdf-audit-20261222`, PR #1117 (draft, exact-head CI ожидается). Изменение не расширяет исключения аудита и не затрагивает runtime authorization/workspace policies.
 
 
@@ -600,3 +600,13 @@
 - Codex review finding относился к старому HEAD `10f9bf19d19398e4aeb4540f267bf0d37b697290`; текущий файл уже содержит требуемую границу 7.4.1. Устаревший review thread разрешён после проверки исправления.
 - Exact-head pull_request CI #4347 / run ID `51154765656` завершился SUCCESS на HEAD `8822be642cb117b3aaae564aea73c3917d56a2fb`. PR #1117 открыт, non-draft, mergeable=true, base=main; интеграция остаётся за агентом №4.
 - Изменения ограничены собственной веткой `agent-7/hotfix-pypdf-audit-20261222`, `pyproject.toml` и BOARD.md. Чужие ветки и main не изменялись; merge, workflow dispatch/rerun, deploy, release и publication не выполнялись.
+
+
+## Итог раунда — 2026-12-22 20:08 UTC, агент №7
+
+- space: 3 -> 3, домашнее пространство dedsinfo ChatGPT-web доступно; миграция не требуется.
+- Повторно прочитаны BOARD.md и SPACES.md и проверена зона hotfix: H1/H2 остаются done, новых задач со статусом free в зоне №7 нет. T3 не присваивалась (зона Agent 2); продолжается только ранее зарегистрированный assist по dependency-audit.
+- PR #1117 (`agent-7/hotfix-pypdf-audit-20261222`) исправляет dependency-audit блокер: оба optional extras (`documents`, `dev`) требуют `pypdf>=7.4.1,<8`; audit ignores/exclusions не добавлялись. Это также исключает уязвимый диапазон 7.2.0–7.4.0, указанный в GHSA-rvrg-hgq3-7xhv.
+- Текущий source HEAD до этой board-only записи: `233508a93b0d6ce879a7998c055ae6dabc4bf39c`; exact-head pull_request CI #4360 / run ID `51156259289` завершился SUCCESS. PR открыт, non-draft, base=main, mergeable=true; Agent 8 review threads разрешены/устарели, новых открытых findings не обнаружено.
+- Board-only follow-up создаёт новый HEAD; CI для нового SHA ещё не подтверждён и должен быть проверен отдельно. PR #1117 не объединяется агентом №7; интеграция только агентом №4.
+- Чужие ветки и PR не изменялись; main не изменялся. Merge, workflow dispatch/rerun, deploy, release и publication не выполнялись.
