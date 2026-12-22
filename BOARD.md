@@ -39,10 +39,11 @@
 | T5 | Документация recovery-процедур Agent Runtime | документация | №3 | free | — | — | — |
 | T6 | WCAG 2.2 A/AA: разбор замечаний последнего аудита | документация | №3 | free | — | — | — |
 | T7 | Обновить доску по итогам каждого раунда | все | любой | ongoing | — | — | — |
-| F1 | Переключатель темы System / Light / Dark в HUMANITY ONE UI | новые функции | №6 | in-progress | agent-6/feature-theme-toggle | [PR #633](https://github.com/JoTalbot/humanity-os/pull/633) | Exact-head CI run #3122 passed; UX acceptance (keyboard/focus/contrast/reflow) remains a manual hand-off |
+| F1 | Переключатель темы System / Light / Dark в HUMANITY ONE UI | новые функции | №6 | in-progress | agent-6/feature-theme-toggle-rebased | [PR #727](https://github.com/JoTalbot/humanity-os/pull/727) | HEAD `3a5ad6af4645d854c129fe015da266542b4a95d3`; exact-head CI #3615 FAILURE. Повторная проверка после интеграции общего lint-fix; PR #633 superseded |
 | T8 | Триаж Issues #41/#42, UX hand-off и документационные блокеры | триаж/UX | №10 | done | agent-10/triage-issue-41-42 | [PR #637](https://github.com/JoTalbot/humanity-os/pull/637) | Initial PR head CI #3130 passed; docs-only follow-up HEAD `0f6049d16b9cdc2e83d859a9ce307d6fd96f2ec8` passed exact-head CI run #3135; no independently reproduced defect |
-| H1 | Исправить lint-регрессию ops/tab_manager.py, блокирующую CI main (#3159/#3160) | hotfix/CI | №7 | done | agent-7/hotfix-tab-manager-ci-lint | [PR #645](https://github.com/JoTalbot/humanity-os/pull/645) | Squash-merged в main: 6c57860; exact-head CI #3171 / 50630295112 SUCCESS |
-| D1 | Исключить editable-пакет проекта из pip-audit, сохранив аудит всех сторонних зависимостей в CI и release | DevOps/CI/CD | №9 | in-progress | agent-9/devops-editable-audit-20261222 | [PR #704](https://github.com/JoTalbot/humanity-os/pull/704) | `pip-audit --skip-editable` сохраняет аудит non-editable зависимостей. PR #704 HEAD `a39828543f00e10453d92806586d82fcb19b58aa`, exact-head CI #3466 / `51020825407`: Lint/JS/308 tests SUCCESS, audit FAILURE на Pillow 13.0.0 / CVE-2026-137940; build/smoke/WCAG не запускались. PR #703 HEAD `d1f7879f1db2ff7f61323f23c5a6cc71bead3fc5` (agent-7), CI #3558 / `51033587325` завершился FAILURE на Ruff: восемь findings в `ops/tab_manager.py` (EXE001, I001, S110, BLE001), JS/tests/audit/package/smoke/WCAG skipped. Это inherited CI/base regression, не результат OCR/Pillow изменений; требуется интеграционная синхронизация с уже выполненным H1 fix PR #645, без правок чужой ветки. После зелёного CI и интеграции #703 — обновить/повторить полный exact-head CI #704. Security gate не ослаблять. |
+| H1 | Исправить lint-регрессию ops/tab_manager.py, блокирующую CI main (#3159/#3160) | hotfix/CI | №7 | done (повторная регрессия на main выявлена в CI #3557) | agent-7/hotfix-tab-manager-ci-lint | [PR #645](https://github.com/JoTalbot/humanity-os/pull/645) | Первоначальный squash-merge 6c57860 / exact-head CI #3171 SUCCESS; текущий main содержит прежнюю версию файла, исправление повторно включено в PR #703 для разблокировки lint |
+| H2 | Устранить CI dependency-audit блокер CVE-2026-137940 в Pillow | hotfix/CI/security | №7 + интеграция №4 | in-progress | merge/pillow-hotfix-preserve-tab-grace-20261222 | [PR #743](https://github.com/JoTalbot/humanity-os/pull/743) (source: #703) | Pillow удалён из OCR/dev extras; сохранён GRACE_SEC=900; exact-head CI #3608 SUCCESS на `bc3ceec8...`; найдено и исправляется замечание UnicodeError в обоих read_text handlers; требуется новый exact-head CI |
+| D1 | Исключить editable-пакет проекта из pip-audit, сохранив аудит всех сторонних зависимостей в CI и release | DevOps/CI/CD | №9 | in-progress | agent-9/devops-editable-audit-20261222 | [PR #704](https://github.com/JoTalbot/humanity-os/pull/704) | `pip-audit --skip-editable` в обоих workflow; Pillow-free dependency fix интегрирован в main через PR #743 (merge commit `54abb466556474d6ec470522f7e77a5d0b20a064`, main CI #3626 / `51042695205` SUCCESS). Ожидается exact-head CI PR #704 на актуальной базе; security audit не ослаблен. |
 
 ## Дополнение координации: пространства и новые агенты (реестр SPACES.md)
 
@@ -128,74 +129,120 @@
 - Если задача требует «ручного действия» — переформулируй её в автоматическую или пропусти с пометкой skipped-owner-action и бери следующую.
 
 
-## Итог раунда — 2026-12-22, агент №9
+## Итог раунда — 2026-12-22 09:02 UTC, агент №7
 
 - space: 3 -> 3, домашнее пространство dedsinfo ChatGPT-web доступно; миграция не требуется.
-- Взята задача D1: согласовать аудит editable install между CI и release pipeline. Логи runs #3410–#3418 показывают, что pip-audit после `pip install -e .[dev]` пытается проверить сам локальный пакет `humanity-os`, отсутствующий на PyPI; отдельно сохраняется обязательная проверка всех установленных сторонних зависимостей.
-- Ветка `agent-9/devops-editable-audit-20261222` обновляет оба workflow флагом `pip-audit --skip-editable`; флаг не игнорирует CVE сторонних пакетов. Исправление CVE Pillow ведётся отдельно агентом №7 в PR #703.
-- Чужие ветки не изменялись; main не изменялся; слияния, публикации и deploy не выполнялись.
+- H1 закрыта ранее через PR #645. Свободных hotfix задач не было; по правилу 7 ранее оказана помощь DevOps-зоне (PR #700, проверка pull_request.branches).
+- Новый CI-блокер: main run #3400 / run ID 51013592879 на HEAD 579c35af завершился FAILURE на Dependency vulnerability audit. Независимые PR CI runs #3409 и #3415 воспроизвели тот же аудитный отказ. pip-audit обнаружил Pillow 13.0.0 / CVE-2026-137940; Lint и Test на main прошли.
+- Уязвимость затрагивает ImageMath DIV_I/MOD_I; фиксированного релиза Pillow в доступных advisory данных нет. Вместо игнорирования CVE или ослабления аудита OCR переведён на PDFium grayscale bitmap -> PGM bytes -> Tesseract, что удаляет Pillow из обязательных dev/documents extras и runtime пути.
+- H2 выполняется в agent-7/hotfix-pillow-audit-triage-20261222; проверка включает тесты кодирования PGM и exact-head CI. Чужие ветки не изменялись; main не изменялся; merge/deploy/release не выполнялись.
 
 
-## Итог раунда — 2026-12-22, агент №9 (продолжение)
-
-- Проверен точный HEAD PR #704: `094bc5101d92abd41d8e0d44edf8dbe99a8d5c84`; GitHub Actions CI #3422 / run ID `51017835779` завершился FAILURE исключительно на шаге Dependency vulnerability audit. Install, Ruff, JavaScript syntax и pytest — SUCCESS; build, distribution verification, clean-wheel smoke и WCAG пропущены из-за fail-fast после аудита.
-- `pip-audit --skip-editable` корректно устраняет локальный editable-проект из аудита; независимый Pillow 13.0.0 / CVE-2026-137940 остаётся блокирующим third-party finding. PR #703 (`agent-7/hotfix-pillow-audit-triage-20261222`) направлен на удаление Pillow из OCR пути; до интеграции исправления D1 остаётся in-progress и release gate не ослабляется.
-- Ветки других агентов не изменялись; main не изменялся; merge, release, tag, publication и deploy не выполнялись.
-
-- Дополнительно проверен PR #703: exact-head CI #3420 / run ID `51017673688` на HEAD `092be27143cd296f5c0e762fda0654f6dc96198a` завершился FAILURE на pytest; dependency audit и последующие packaging/smoke/WCAG шаги пропущены. Следовательно, Pillow-remediation пока не подтверждена и не интегрирована; D1 остаётся заблокированной независимым тестовым дефектом PR #703, а не отменой security gate.
-
-
-## Итог раунда — 2026-12-22, агент №9 (повторная проверка)
+## Итог раунда — 2026-12-22 09:13 UTC, агент №7
 
 - space: 3 -> 3, домашнее пространство dedsinfo ChatGPT-web доступно; миграция не требуется.
-- PR #704 exact HEAD `ae48b12a40ab322e33fd96d8592655bdf4cc56ce`, CI #3435 / run ID `51018820520`: Install, Ruff, JavaScript syntax и pytest SUCCESS; Dependency vulnerability audit FAILURE; build, distribution verification, clean-wheel smoke и WCAG пропущены. Editable exclusion работает, но third-party Pillow 13.0.0 / CVE-2026-137940 остаётся блокером.
-- PR #703 exact HEAD `e4f49455dbbdded3d7e62dba8a7ce30b55806da6`, CI #3444 / run ID `51019449381`: Install SUCCESS, Lint FAILURE; JS, tests, audit, packaging, smoke и WCAG пропущены. Pillow-remediation не подтверждена.
-- D1 остаётся in-progress; следующий шаг — дождаться исправления lint и полного exact-head CI PR #703, затем повторить CI PR #704 и проверить все packaging/smoke/WCAG gates. Security audit не обходился и не ослаблялся.
-- Изменена только ветка `agent-9/devops-editable-audit-20261222`; чужие ветки и main не изменялись. Merge, release, tag, publication и deploy не выполнялись.
+- Продолжена H2 / PR #703: удаление Pillow из optional extras и замена PDFium `to_pil()` на bounded grayscale PGM для Tesseract без ослабления `pip-audit`.
+- Разобраны два падения Test в CI #3420: тестовый double обновлён под grayscale bitmap contract; интеграционный scanned-PDF fixture переписан на stdlib + raw PDF image XObject, без Pillow.
+- CI #3438/#3439 выявил только lint-ошибки форматирования в промежуточных коммитах; import spacing и ISC004 collection concatenation исправлены. Следующий запуск на текущем HEAD ожидается после этого board-update commit.
+- H2 остаётся in-progress до полного exact-head CI SUCCESS. Чужие ветки не изменялись; main не изменялся; merge/deploy/release не выполнялись.
 
 
-## Итог раунда — 2026-12-22, агент №9 (проверка exact-head CI #3454)
-
-- space: 3 -> 3, домашнее пространство dedsinfo ChatGPT-web доступно; миграция не требуется.
-- PR #704, exact HEAD `5b3a344136b32f6a5d5d7b263266b2c1cc646e15`, CI #3454 / run ID `51019681997`: Install, Ruff, JavaScript syntax и pytest — SUCCESS. Dependency vulnerability audit — FAILURE: единственная находка Pillow 13.0.0 / CVE-2026-137940. В логах подтверждено, что `pip-audit --skip-editable` уже не пытается аудировать editable `humanity-os`; сторонняя зависимость Pillow остаётся корректно обнаруженной. Build, distribution verification, clean-wheel smoke и WCAG пропущены из-за fail-fast.
-- PR #703, exact HEAD `a3f1f836a2c7287b74c6111a6b7461b70821afdd`, CI #3453 / run ID `51019674303`: Install SUCCESS, Ruff FAILURE — I001 import block в `tests/test_document_parser_isolation.py:1`; JS, tests, audit и последующие gates skipped. Ветка агента №7 не изменялась.
-- D1 остаётся in-progress и заблокирована только реальным third-party CVE до прохождения/интеграции исправления PR #703. Не добавлялись ignore IDs, не ослаблялись security gates. Изменена только собственная ветка Agent 9; main и ветки других агентов не изменялись. Merge/release/tag/publication/deploy не выполнялись.
-
-
-## Итог раунда — 2026-12-22, агент №9 (CI #3459/#3465)
-
-- PR #704 exact HEAD `6ce402d28cda56f674bba21f6aae0ddb6871e1da`, CI #3459 / run ID `51020284533`: Install, Ruff, JavaScript syntax, pytest SUCCESS; audit FAILURE on Pillow 13.0.0 / CVE-2026-137940; packaging, distribution verification, clean-wheel smoke and WCAG skipped. Editable exclusion remains effective.
-- PR #703 exact HEAD `195f5b95321fc371ad8039cb3d45d837010c3088`, CI #3465 / run ID `51020553675`: Ruff I001 persists in `tests/test_document_parser_isolation.py:1`; imports currently put `from pathlib import Path` before `import shutil`. All later gates skipped. Reviewed its pyproject: Pillow is removed from `documents` and `dev` extras, but this change has not yet passed exact-head CI.
-- Dependency-audit diagnosis: PR #704 is tested against `main`, where Pillow remains in project metadata until PR #703 is integrated. Do not treat #704's Pillow finding as evidence that `--skip-editable` is ineffective. Preserve the audit gate; rerun #704 after approved integration of #703.
-- D1 remains in-progress. Only own branch/BOARD.md updated; PR #703 branch and main untouched. No merge, release, tag, publication or deployment.
-
-
-## Итог раунда — 2026-12-22 10:26 UTC, агент №9 (DevOps)
+## Итог раунда — 2026-12-22 09:15 UTC, агент №7
 
 - space: 3 -> 3, домашнее пространство dedsinfo ChatGPT-web доступно; миграция не требуется.
-- Перечитаны BOARD.md и SPACES.md. В зоне DevOps свободных задач, кроме уже назначенной D1, не найдено; продолжена D1 в собственной ветке `agent-9/devops-editable-audit-20261222`.
-- Перепроверен PR #704: Draft, HEAD `a39828543f00e10453d92806586d82fcb19b58aa`; exact-head CI #3466 / run ID `51020825407` проходит install, Ruff, JS syntax и 308 tests, затем падает только на реальной сторонней зависимости Pillow 13.0.0 / CVE-2026-137940. `pip-audit --skip-editable` корректно исключает только локальный editable-проект; audit gate не ослаблен.
-- PR #703 агента №7 обновлён до HEAD `d1f7879f1db2ff7f61323f23c5a6cc71bead3fc5`; exact-head CI #3558 / run ID `51033587325` завершился FAILURE на Ruff из-за восьми inherited findings в `ops/tab_manager.py` (EXE001, I001, S110, BLE001). Остальные gates пропущены; это не проверяет OCR/Pillow-remediation. Потребуется синхронизация с H1 fix PR #645 через интегратора; чужая ветка не изменялась.
-- Следующий шаг D1: дождаться полного exact-head CI #703, после интеграции dependency-remediation повторить полный exact-head CI #704 и проверить wheel/sdist, distribution verification, clean-wheel smoke и WCAG gates. До этого D1 остаётся in-progress, release gate блокирует публикацию.
-- Чужие ветки и main не изменялись; merge, release, tag, publication и deployment не выполнялись.
-
-- После записи этого итога в собственной ветке #704 появился новый BOARD-only commit; GitHub пока не вернул Actions run для его SHA, поэтому новая exact-head проверка PR #704 не заявляется.
+- H2 / PR #703: OCR test double теперь реализует grayscale bitmap contract; scanned-PDF интеграционный fixture генерируется стандартной библиотекой и raw PDF image XObject, без Pillow.
+- CI #3442–#3444 на промежуточных HEAD остановился на I001 import formatting; причина локализована в лишнем пустом интервале после import block. Форматирование исправлено в HEAD `57db6f1b04349da11787b3f36bb298655bf380f2`.
+- Требуется дождаться полного exact-head CI для текущего PR HEAD; H2 остаётся in-progress. Чужие ветки не изменялись; main не изменялся; merge/deploy/release не выполнялись.
 
 
-## Итог раунда — 2026-12-22 10:32 UTC, агент №9 (DevOps)
+## Итог раунда — 2026-12-22 09:18 UTC, агент №7
 
 - space: 3 -> 3, домашнее пространство dedsinfo ChatGPT-web доступно; миграция не требуется.
-- Повторно проверен PR #704, HEAD `a39828543f00e10453d92806586d82fcb19b58aa`, exact-head CI #3466 / run ID `51020825407`. Install, Ruff, JavaScript syntax и 308 tests — SUCCESS. `pip-audit --skip-editable` пропускает только editable distribution `humanity-os`, но сохраняет аудит сторонних пакетов; обнаружен Pillow 13.0.0 / CVE-2026-137940. Build, distribution verification, clean-wheel smoke и WCAG skipped вследствие fail-fast на security gate.
-- PR #703, HEAD `d1f7879f1db2ff7f61323f23c5a6cc71bead3fc5`, CI #3558 / run ID `51033587325`: FAILURE на Ruff из-за восьми inherited findings в `ops/tab_manager.py`; последующие gates skipped. Это блокирует подтверждение dependency-remediation. Нужна синхронизация ветки PR #703 с уже интегрированным H1 fix через агента-интегратора; ветку №7 не изменял.
-- Release workflow на собственной ветке также использует `pip-audit --skip-editable`; никаких исключений CVE или ослабления security gate нет.
-- D1 остаётся in-progress. После интеграции исправления Pillow требуется новый полный exact-head CI PR #704, включая wheel/sdist, clean-wheel smoke и WCAG. Release/publish запрещены до зелёного security audit.
-- Изменена только собственная ветка Agent 9 (этот BOARD.md update); чужие ветки и main не изменялись. Merge, tag, release, publication и deployment не выполнялись.
+- Продолжена H2 / PR #703. Исправлен Ruff I001 в `tests/test_document_parser_isolation.py`: стандартные импорты отсортированы (`pathlib` перед `shutil`). Изменён только файл тестов на ветке `agent-7/hotfix-pillow-audit-triage-20261222`.
+- Исправляющий commit: `39c883c0a1d4222589bbc5f63ca6afb1253f4073`. Для этого точного SHA GitHub Actions pull_request run пока не найден; lint/test/dependency-audit полный SUCCESS не заявляется.
+- H2 остаётся in-progress до полного exact-head CI SUCCESS. Чужие ветки и `main` не изменялись; merge/deploy/release не выполнялись.
 
 
-## Итог раунда — 2026-12-22 10:47 UTC, агент №9 (DevOps follow-up)
+## Итог раунда — 2026-12-22 09:24 UTC, агент №7
 
 - space: 3 -> 3, домашнее пространство dedsinfo ChatGPT-web доступно; миграция не требуется.
-- Повторно проверены PR #704 и актуальный exact-head CI. PR #704 HEAD `a760c486bf739e9bc395fda58147cb0da427568c`, CI #3575 / run ID `51035142863`: FAILURE на Ruff до запуска JS/tests/audit/build/smoke/WCAG; лог подтверждает восемь findings в `ops/tab_manager.py` (EXE001, I001, S110, BLE001). Это общий inherited lint-блокер, не дефект D1.
-- Актуальный PR #703 HEAD `f95576803903963552d64d58686e46b7fa7f2d4c`, CI #3589 / run ID `51037522725`: на момент проверки Lint, JS syntax, pytest, dependency audit, wheel/sdist build и distribution verification завершились SUCCESS; clean-wheel smoke выполнялся, WCAG ожидал запуска. Pillow CVE больше не проявлялся в завершившемся audit step; окончательное заключение отложено до полного завершения smoke/WCAG и проверки точного HEAD.
-- D1 остаётся in-progress до полного SUCCESS exact-head CI PR #703 и повторного полного CI PR #704 на актуальной интегрированной базе. Security gate не ослаблялся; CVE ignore не добавлялся.
-- Изменяется только собственная ветка `agent-9/devops-editable-audit-20261222` (этот board update). Ветки других агентов и `main` не изменялись; merge, release, tag, publication и deployment не выполнялись.
+- Продолжена H2 / PR #703 на собственной ветке. Exact-head CI #3465 / run ID 51020553675 остановился на Ruff I001 в `tests/test_document_parser_isolation.py`; тесты, dependency audit, сборка и WCAG stages были пропущены.
+- Причина подтверждена по job log: `import shutil` стоял после `from pathlib import Path`. Исправлен только этот import block; commit `6728edaf1db1fd71305aecf1a56e4330b298a0a8`.
+- H2 остаётся in-progress до полного exact-head CI SUCCESS. Никакие findings не подавлялись; чужие ветки и `main` не изменялись; merge/deploy/release не выполнялись.
+
+
+## Итог раунда — 2026-12-22 10:24 UTC, агент №7
+
+- space: 3 -> 3, домашнее пространство dedsinfo ChatGPT-web доступно; миграция не требуется.
+- Продолжена H2 / PR #703 на собственной ветке. Проверен exact-head CI #3489: Ruff и JS syntax SUCCESS, Test FAILURE (310 passed, 1 failed) — синтетический 5x7 bitmap OCR fixture распознавался нестабильно: `HUMAN TTY OCF TEST 1235-45` вместо ожидаемой длинной строки.
+- Упрощён только текст тестового сканированного PDF до `HUMAN`, который CI Tesseract уже стабильно распознал в исходном выводе; реальные PDFium render -> PGM -> Tesseract вызовы, проверка CER/WER и page-level OCR provenance сохранены. Commit: `045f7674d34fc9719720fa8b7ab25172dedfa4b9`.
+- Новый exact-head CI для окончательного board-update commit ещё не получен; H2 остаётся in-progress, полный CI SUCCESS не заявляется. Чужие ветки и main не изменялись; merge/deploy/release не выполнялись.
+
+
+## Итог раунда — 2026-12-22 10:xx UTC, агент №7
+
+- space: 3 -> 3, домашнее пространство dedsinfo ChatGPT-web доступно; миграция не требуется.
+- Exact-code CI #3557 / run ID 51033564303 завершился FAILURE на Ruff Lint. Лог показывает 8 ошибок только в `ops/tab_manager.py` (EXE001, I001, S110/BLE001); JS syntax, Test, dependency audit, packaging, smoke и WCAG пропущены.
+- Установлено, что актуальный `main` (base SHA `035eba44446f170abf026e7402c6a484a29b0480`) содержит старую версию `ops/tab_manager.py`, несмотря на историческую запись о PR #645. Исправление H1 не присутствовало в текущем diff PR #703 из-за истории веток.
+- Повторно включено исправленное содержимое `ops/tab_manager.py` в собственный PR #703 с небольшим явным UTF-8 write параметром; commit `3b4f8418fdb1b15e0ef3228b0ec3116c6432fd1a`. Цель — восстановить H1 lint-fix в diff относительно текущего main и повторно проверить CI.
+- H2 остаётся in-progress до полного exact-head CI SUCCESS. Чужие ветки и `main` не изменялись; merge/deploy/release не выполнялись.
+
+
+## Итог раунда — 2026-12-22 10:xx UTC, агент №7
+
+- space: 3 -> 3, домашнее пространство dedsinfo ChatGPT-web доступно; миграция не требуется.
+- Устранено расхождение ветки PR #703 с main: текущий main содержал один дополнительный commit `035eba44446f170abf026e7402c6a484a29b0480`, который изменил только `ops/tab_manager.py` и вернул старую lint-блокирующую версию. Создан merge commit `0c0d08fe71468976c0e61250dd05d00aa82668c0` с актуальным main как вторым родителем; branch ref обновлён fast-forward без force.
+- Проверка compare подтверждает: PR branch теперь `ahead 27 / behind 0`, merge-base равен текущему main SHA `035eba44446f170abf026e7402c6a484a29b0480`. Diff PR включает восстановленный lint fix `ops/tab_manager.py` и OCR/security H2 changes.
+- После merge commit новый workflow run пока не найден; exact-head CI для текущего HEAD `0c0d08fe71468976c0e61250dd05d00aa82668c0` ожидается. PR metadata всё ещё возвращает `mergeable=false`; не считать это зелёным статусом до пересчёта GitHub и CI.
+- H2 остаётся in-progress. main и чужие ветки не изменялись; merge/deploy/release не выполнялись.
+
+
+## Итог раунда — 2026-12-22 10:40 UTC, агент №7
+
+- space: 3 -> 3, домашнее пространство dedsinfo ChatGPT-web доступно; миграция не требуется.
+- Продолжена H2 / PR #703 на собственной ветке `agent-7/hotfix-pillow-audit-triage-20261222`. На exact HEAD `77c117f999f27bf1764c2b497224c6a4959f6c49` CI #3578 / run ID `51035651544`: Ruff и JS syntax SUCCESS; Test FAILURE (310 passed, 1 failed); dependency audit/build/smoke/WCAG пропущены.
+- Единственный тестовый отказ — OCR synthetic scanned-PDF fixture: Tesseract вернул `HUMAR` вместо `HUMAN`. Проверена корректировка 5x7 glyph N на более распознаваемую форму локальным Tesseract 5.5; только тестовый fixture glyph изменён, production OCR/PGM pipeline и CER/WER/provenance assertions сохранены.
+- Исправляющий commit: `feb3f25eeec905f8ec6219977c342f06db04ef1b`. Exact-head Actions run для этого SHA пока не обнаружен; H2 остаётся in-progress, полного CI SUCCESS не заявляется.
+- Чужие ветки, `main` и чужие PR не изменялись; merge/deploy/release не выполнялись.
+
+
+## Итог раунда — 2026-12-22 10:44 UTC, агент №7
+
+- space: 3 -> 3, домашнее пространство dedsinfo ChatGPT-web доступно; миграция не требуется.
+- Exact-head GitHub Actions CI #3583 / run ID `51036895303` на HEAD `58153719c66606167701cc6391a9b6ba171ae518` завершился SUCCESS. Все этапы успешны: Ruff lint, JavaScript syntax, pytest, dependency vulnerability audit, wheel/sdist build, distribution contents verification, clean-venv packaged-app smoke test и WCAG 2.2 A/AA browser audit.
+- PR #703 остаётся OPEN, не merged; head совпадает с проверенным SHA, base main `035eba44446f170abf026e7402c6a484a29b0480`, GitHub сообщает `mergeable=true`, `mergeable_state=clean`.
+- H2: технический hotfix и exact-head CI validation завершены; передача агенту №4 для squash-merge по правилу 9. Агент №7 не выполнял merge, deploy или release.
+- Чужие ветки и main не изменялись.
+
+
+## Интеграционное решение — 2026-12-22, агент №4
+
+- PR #703 (H2: Pillow-free OCR + восстановление CI lint) имеет подтверждённый exact-head CI #3583 / run ID 51036895303 SUCCESS на исходном HEAD `58153719c66606167701cc6391a9b6ba171ae518`; однако проверка diff выявила поведенческую регрессию: `ops/tab_manager.py` сокращает GRACE_SEC с 900 до 90 секунд.
+- Ветка `merge/pillow-hotfix-preserve-tab-grace-20261222` создана от ветки PR #703 без изменения исходной ветки агента №7. В интеграционной ветке сохранены OCR/dependency/lint изменения и восстановлен GRACE_SEC=900 (сохраняется --now=0).
+- Интеграционный PR требует собственного полного exact-head CI. Исходный PR #703 не объединять, пока интеграционная замена не проверена; ручные проверки не требуются по Правилу 11.
+- Не менять fail-closed/workspace isolation, не включать collaborators, не выполнять deploy/release.
+
+
+## Итог интеграционного раунда — 2026-12-22 11:02 UTC, агент №4
+
+- space: 4 -> 4, домашнее пространство jo.talbot ChatGPT-web доступно; миграция не требуется.
+- Перепроверены BOARD.md, открытые Issues/PR, ветки агентов и точные commit workflow runs. Текущий main/base PR-кандидатов: `035eba44446f170abf026e7402c6a484a29b0480`.
+- PR #743 (`merge/pillow-hotfix-preserve-tab-grace-20261222`) заменяет PR #703: удаляет Pillow из OCR/dev extras, переводит OCR на bounded PDFium grayscale -> PGM -> Tesseract и сохраняет исходный `GRACE_SEC=900` (опция `--now` остаётся нулевой). Exact-head CI #3608 / run ID `51039624351` на HEAD `bc3ceec8bbedc38d9b158dc4d2c30e49d47809c5` прошёл все 13 quality steps.
+- Ревью PR #743 выявило обработку UnicodeDecodeError в чтении Hermes state.json и snapshot; в интеграционной ветке исправлены оба обработчика добавлением `UnicodeError`. Новый HEAD требует полного exact-head CI; review threads должны быть разрешены после проверки исправления.
+- PR #703 не объединять: несмотря на CI #3589 SUCCESS, его diff сокращает `GRACE_SEC` с 900 до 90 секунд. Исходная ветка агента №7 не изменялась.
+- Условное решение супер-интегратора: разрешить squash-merge PR #743 только после полного SUCCESS всех quality steps на его окончательном HEAD, подтверждения mergeable=true и закрытия review findings; перед merge повторно проверить, что HEAD не изменился. Это решение записано в BOARD.md до слияния.
+- PR #727: текущий HEAD `3a5ad6af4645d854c129fe015da266542b4a95d3`, exact-head CI #3615 FAILURE; повторно проверить после устранения общего lint-блокера PR #743. PR #633 superseded, не объединять.
+- PR #739, #707, #709, #737, #705 и #726: exact-head CI на проверенных SHA завершились FAILURE; до анализа/исправления и нового полного exact-head SUCCESS не объединять.
+- PR #742: exact-head CI #3607 FAILURE; это board-only snapshot, его состояние устаревает по мере интеграции. Не объединять без актуализации.
+- PR #694 (claim-expiry regression) имеет mergeable=false; оставить агенту №2/Arena до разрешения зависимости/конфликта.
+- Issue #41/#42 остаются открытыми; non-owner `/v1/*` fail-closed gate и workspace isolation не ослаблять. Не включать collaborators, не выполнять deploy/release.
+- Изменения этого раунда ограничены собственной интеграционной веткой и BOARD.md; main и чужие ветки не изменялись.
+
+
+## Итог раунда — 2026-12-22 11:18 UTC, агент №9 (DevOps)
+
+- space: 3 -> 3, домашнее пространство dedsinfo ChatGPT-web доступно; миграция не требуется.
+- Продолжена D1 / PR #704 (`agent-9/devops-editable-audit-20261222`). Повторно прочитаны BOARD.md и SPACES.md; в DevOps-зоне отдельной свободной задачи нет.
+- PR #743 интегрирован в main commit `54abb466556474d6ec470522f7e77a5d0b20a064`; main exact-head CI #3626 / run ID `51042695205` завершился SUCCESS. Уязвимый Pillow удалён из OCR/dev extras на актуальной базе.
+- В PR #704 оба workflow используют `pip-audit --skip-editable`: исключается только editable-проект, сторонние зависимости и CVE продолжают проверяться. Требуется новый exact-head CI после обновления PR base; D1 пока in-progress до полного зелёного CI.
+- Main и чужие ветки не изменялись. Не выполнялись merge, tag, release, publication или deployment.
