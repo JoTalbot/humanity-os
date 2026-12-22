@@ -13,7 +13,7 @@ python benchmarks/prototype_sqlite_concurrent_readers_writers.py --journal-mode 
 python benchmarks/prototype_sqlite_concurrent_readers_writers.py --journal-mode DELETE
 ```
 
-Each invocation creates a fresh temporary database. Four reader threads each execute 40 aggregate reads while one writer performs 30 commits. The probe records read and writer-commit p50/p95/p99, checks that all writes commit, and confirms that readers return 160 samples. WAL mode additionally pins a read snapshot, commits 12 updates on a separate connection, records WAL size and PASSIVE checkpoint state, verifies snapshot stability, then releases the reader and requires TRUNCATE to reclaim the WAL.
+Each invocation creates a fresh temporary database. Four reader threads each execute 40 aggregate reads while one writer performs 30 commits. The probe records read and writer-commit p50/p95/p99 using the nearest-rank estimator (rank = ceil(p × n)), checks that all writes commit, and confirms that readers return 160 samples. For n=30, p95 and p99 therefore select the 29th and 30th ordered observations; these small-sample tail estimates are coarse. WAL mode additionally pins a read snapshot, commits 12 updates on a separate connection, records WAL size and PASSIVE checkpoint state, verifies snapshot stability, then releases the reader and requires TRUNCATE to reclaim the WAL.
 
 ## Executed observations
 
@@ -42,3 +42,10 @@ WAL pinned-reader observation: 49,472 WAL bytes before PASSIVE; PASSIVE returned
 This probe does not model production SQL joins, workspace/principal/authorship predicates, ReasoningEngine orchestration, API request mix, multiple processes, disk saturation, checkpoint autocheckpoint policy, busy retries, or long-lived transaction distributions. It does not validate the production shared-session implementation.
 
 Next useful research step is a parameterized soak test with configurable reader count, writer batch size, transaction hold duration, page size, and checkpoint policy, plus multiple independent processes and explicit busy/locked error accounting. Keep WAL and DELETE results separate.
+
+
+## Probe robustness follow-up
+
+The startup barrier now has a bounded wait and is aborted by any worker that fails before or during synchronization. Worker threads are daemonized as a final process-exit safeguard; the coordinator still joins each worker and fails the run if any remain alive. A deterministic injected reader-connection failure verifies that the barrier releases all peers rather than leaving the process stuck.
+
+Percentiles use the documented nearest-rank estimator, not floor((n-1) × p). This changes the small-sample p95/p99 selection explicitly and avoids silently understating the upper tail. These methodological corrections do not alter the historical timing table above; those values are retained as the original run record and should not be reinterpreted as recomputed estimates.
