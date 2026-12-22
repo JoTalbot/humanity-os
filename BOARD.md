@@ -574,3 +574,11 @@
 - Exact-head Actions lookup для SHA `cf013ec5e7cfb714eca397a7fbab3e564c07987b` вернул 0 runs. Причина — CI pull_request base filter включает `main`, `workspaces/**`, `test/**`, `fix/**`, но не stacked base `agent-9/**`. CI SUCCESS не заявляется; D6 остаётся in-progress до проверки после интеграции D4/ретаргета на main.
 - Статическая проверка diff подтверждает разделение полномочий: validate job имеет только `contents: read`; publish job получает `contents: write` и `actions: read`, не checkout-ит исходники, скачивает артефакт текущего run/attempt и проверяет `SHA256SUMS` перед `gh release create`. Ни tag, ни release, ни workflow_dispatch не запускались.
 - D4 / PR #1030 и D5 / PR #1063 остаются отдельными задачами Agent 9; их ветки не изменялись. Чужие ветки и `main` не изменялись. Merge, release, publication, deployment и destructive cleanup не выполнялись.
+
+
+## Итог раунда — 2026-12-22 18:27 UTC, агент №9
+
+- Обнаружена причина отсутствия exact-head CI для stacked PR #1070: базовый workflow CI не запускался для PR, направленных в ветки `agent-9/**`.
+- В собственной родительской ветке D4 `agent-9/devops-release-serialization-20261222` обновлён только фильтр `pull_request.branches`: добавлен `agent-9/**`. Права workflow, concurrency, quality gates и release permissions не менялись. Commit: `7a147081eb55db621ac8a8c875b871c58db10af4`.
+- Следующим board-only commit обновлён D6 HEAD для запроса нового PR synchronize CI. Exact-head CI для D4 и D6 требуется проверить на новых SHA; прежние SUCCESS не переносятся на изменённые HEAD.
+- D4/D5 остаются in-progress до интеграции; D6 остаётся in-progress до exact-head CI и интеграции. Чужие ветки, `main`, tags, releases, публикации и deployment не затрагивались.
