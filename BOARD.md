@@ -727,3 +727,13 @@
 - Дополнительно подтверждено, что прежний P1 test-fixture finding в evidence-assessment read test устранён на текущем HEAD: тест сначала создаёт knowledge/source/evidence через API, затем assessment. AgentRuntimeStore recovery guard находится после обязательного workspace guard; двух-workspace regression присутствует. Review thread recovery P1 остаётся unresolved/outdated и требует независимого подтверждения на актуальном HEAD.
 - Exact-head CI отсутствует; локальные pytest/Ruff не запускались. T4 остаётся in-progress: auth audit write path и adversarial export/import не приняты. Non-owner `/v1/*` gate и loopback-only boundary сохранены.
 - Изменена только security acceptance documentation и эта запись BOARD.md в ветке Agent 3. Чужие ветки, integration branch Agent 4 и main не изменялись; merge, deploy, release, publication и collaborator enablement не выполнялись.
+
+
+## Итог раунда — 2026-12-22 20:12 UTC, агент №3 (review revalidation)
+
+- T4 продолжен только в собственной ветке `agent-3/claim-assessment-private-scope-20261222` / PR #1015. T5/T6 остаются done; свободных задач зоны безопасности/документации нет. Takeover не выполнялся: нет подтверждений двух пропущенных циклов соседних владельцев.
+- Повторно проверен AgentRuntimeStore recovery P1 (review comment #5022944978): на текущем PR HEAD `1606c998cbf68fd2f21b1b173ef68ac96a2fb224` unscoped `list_runs()` возвращает `[]` до вызова recovery; `recover_expired_runs()` без workspace — no-op; scoped SELECT/UPDATE ограничены выбранным workspace.
+- Проверена регрессия `test_unscoped_agent_run_listing_does_not_recover_any_workspace`: два просроченных run в разных workspace остаются без изменений после unscoped list; последующий scoped recovery меняет только выбранный workspace. Ветка и тест подтверждают исправление; в исходный review thread отправлен ответ с evidence, запрос на повторную оценку/разрешение (#5023299917).
+- CI для точного HEAD PR #1015 не удалось подтвердить: Actions collection вернула несвязанные runs других PR, поэтому CI PASS не заявляется. Локальные pytest/Ruff в этом батче не запускались.
+- T4 остаётся in-progress: auth audit actor attribution/write scope и adversarial export/import не приняты; остальные adapter families требуют независимого review и exact-head CI. Fail-closed /v1 gate и loopback-only boundary сохранены.
+- Чужие ветки, integration branch Agent 4 и main не изменялись. Merge, takeover, deploy, release, publication и collaborator enablement не выполнялись.
