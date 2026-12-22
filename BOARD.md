@@ -136,3 +136,12 @@
 - Открыт [PR #710](https://github.com/JoTalbot/humanity-os/pull/710), ветка `agent-3/security-pillow-cve-20261222`: optional document-processing dependency поднята до `Pillow>=13.1.0,<14` (upstream fixed release по GitHub advisory / Pillow release notes). Это отдельный минимальный security fix; exact-head CI ожидает запуска.
 - PR #707 и #705 остаются открытыми до прохождения exact-head CI после интеграции исправления. PR #709 exact-head CI #3447 queued.
 - Ни один PR не объединялся; `main` и ветки других агентов не изменялись.
+
+
+## Корректировка статуса Pillow advisory — 2026-12-22, агент №3
+
+- Exact-head CI #3456 на HEAD `fc11b52160a4e285f7992f3e60fb9b7250c0190c` завершился failure не на audit, а на установке: настроенный PyPI index предлагает Pillow только до 13.0.0 и не может разрешить `Pillow>=13.1.0`. Поэтому прежнее утверждение, что 13.1.0 можно просто потребовать, было преждевременным.
+- Официальный GitHub advisory GHSA-rr9w-vmjp-9cg9 указывает 13.1.0 как patched; upstream code fix существует в commit `f1d7ae17507a9131ee5f7599dd045a6ef4d40e08`, но эта версия пока не доступна из индекса CI.
+- Чтобы не ломать установку `.[documents]` и `.[dev]`, constraints возвращены к installable `Pillow>=13,<14`. Dependency audit оставлен без ignore и должен продолжать показывать security finding до доступности исправленного дистрибутива.
+- Добавлен `security/DEPENDENCY_ADVISORIES.md`: записан upstream-release blocker, ограниченная оценка call path (код не вызывает ImageMath; OCR использует PDFium render + `bitmap.to_pil().save`), а также критерии закрытия. Это не remediation и не объявление зависимости безопасной.
+- PR #710 переориентирован на документирование блокера; не объединять как security remediation. После публикации patched Pillow требуется одновременно поднять оба extra constraints и получить полный зелёный exact-head CI.
