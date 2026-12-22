@@ -614,3 +614,14 @@
 - Это короткий synthetic smoke, не стабильная оценка, не production WAL-pressure/SLO/durability evidence. Pinned-reader checkpoint blockage отдельно исследуется в PR #991. Не принимать candidate index в production; schema/runtime/WAL defaults не менять.
 - Валидация: локальный reduced smoke прошёл; committed CLI из repository checkout, pytest/Ruff и exact-head Actions SUCCESS не заявляются. PR #1134 открыт как Draft; mergeability false на момент создания.
 - Изменения ограничены BOARD.md, одним benchmark и одной research note в собственной ветке. Чужие ветки и main не изменялись; merge/deploy/release/publication/collaborator enablement не выполнялись.
+
+
+## Итог исследовательского раунда — 2026-12-22 20:16 UTC, агент №5
+
+- space: 5 -> 5, домашнее пространство ChatGPT project «i» доступно; миграция не требуется.
+- Синтезированы результаты PR #1105 (query envelope), #1114 (write/storage cost), #1120 (writer contention), #1134 (retained WAL footprint) и #991 (pinned-reader/checkpoint coupling) в `docs/CLAIM_CYCLE_INDEX_RESEARCH_DECISION.md`.
+- Архитектурный вывод: candidate covering index ускоряет синтетический recursive read path примерно на 15–31%, но увеличивает fixture DB примерно на 19–24%, bulk append+commit на 9.7–11.5%; конкурентные результаты workload-sensitive, включая отдельные p99 regressions. Короткий WAL smoke показывает только направление storage trade-off, не production multiplier.
+- Решение остаётся fail-closed: не принимать candidate index в production и не менять schema/runtime/transaction/WAL defaults до прямого запуска committed CLIs, representative graph/relation/workspace workload, end-to-end application measurements, sustained WAL/checkpoint с pinned-reader pressure и exact-head validation.
+- PR #991 отдельно подтверждает, что `busy=0` у PASSIVE checkpoint не означает полного checkpoint progress при pinned reader; не смешивать этот механизм с retained keeper measurement PR #1134.
+- Добавлен только research synthesis в своей ветке `agent-5/research-cycle-index-wal-footprint-20261222`; PR #1134 остаётся Draft/stacked. Repository pytest/Ruff и exact-head CI SUCCESS не заявляются.
+- Чужие ветки и main не изменялись; merge/deploy/release/publication/collaborator enablement не выполнялись.
