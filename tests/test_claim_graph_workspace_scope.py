@@ -175,3 +175,23 @@ def test_claim_assessment_reads_respect_private_source_author(tmp_path):
     assert store.latest_for_claims(
         [claim.id], workspace_id=OWNER_WORKSPACE_ID,
     ) == []
+
+    # A legacy/partially migrated database may not have the authorship table.
+    # Missing metadata must not disable private-source visibility enforcement.
+    with sqlite3.connect(database) as connection:
+        connection.execute("DROP TABLE resource_authorship")
+
+    assert store.list_for_claim(
+        claim.id, workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=OWNER_PRINCIPAL_ID,
+    ) == []
+    assert store.list_for_claim(
+        claim.id, workspace_id=OWNER_WORKSPACE_ID,
+    ) == []
+    assert store.latest_for_claims(
+        [claim.id], workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=OWNER_PRINCIPAL_ID,
+    ) == []
+    assert store.latest_for_claims(
+        [claim.id], workspace_id=OWNER_WORKSPACE_ID,
+    ) == []
