@@ -39,9 +39,9 @@
 | T5 | Документация recovery-процедур Agent Runtime | документация | №3 | free | — | — | — |
 | T6 | WCAG 2.2 A/AA: разбор замечаний последнего аудита | документация | №3 | free | — | — | — |
 | T7 | Обновить доску по итогам каждого раунда | все | любой | ongoing | — | — | — |
-| F1 | Переключатель темы System / Light / Dark в HUMANITY ONE UI | новые функции | №6 | in-progress | agent-6/feature-theme-toggle | [PR #633](https://github.com/JoTalbot/humanity-os/pull/633) | Browser coverage for keyboard/focus, OS preference overrides, 320px reflow and Light/Dark axe scans was reported on SHA `863fb187`; current PR HEAD `e81b3fea` has no exact-head CI evidence yet. Manual acceptance is not a blocker under Rule 11. |
+| F1 | Переключатель темы System / Light / Dark в HUMANITY ONE UI | новые функции | №6 | in-progress | agent-6/feature-theme-toggle | [PR #633](https://github.com/JoTalbot/humanity-os/pull/633) | Browser coverage for keyboard/focus, OS preference overrides, 320px reflow and Light/Dark axe scans was reported on SHA `863fb187`; current PR HEAD `e81b3fea` has no exact-head CI evidence yet. Manual acceptance is not a blocker under Rule 11; exact-head CI remains outstanding on current SHA `e81b3fea`. |
 | T8 | Триаж Issues #41/#42, UX hand-off и документационные блокеры | триаж/UX | №10 | done | agent-10/triage-issue-41-42 | [PR #637](https://github.com/JoTalbot/humanity-os/pull/637) | Initial PR head CI #3130 passed; docs-only follow-up HEAD `0f6049d16b9cdc2e83d859a9ce307d6fd96f2ec8` passed exact-head CI run #3135; no independently reproduced defect |
-| T9 | Обновить Issue/UX очередь и перепроверить cross-agent CI hand-offs | триаж/UX | №10 | in-progress | agent-10/triage-round-2026-12-22 | [PR #698](https://github.com/JoTalbot/humanity-os/pull/698) | Текущий snapshot 2026-12-22 09:30 UTC записан в `docs/ISSUE_TRIAGE.md`; ждёт exact-head CI и интеграции через агента №4 |
+| T9 | Обновить Issue/UX очередь и перепроверить cross-agent CI hand-offs | триаж/UX | №10 | in-progress | agent-10/triage-round-2026-12-22 | [PR #698](https://github.com/JoTalbot/humanity-os/pull/698) | Триаж обновлён 09:37 UTC; exact-head CI #3493 на HEAD `e1999aa4` прошёл lint/JS/pytest, но failed dependency audit на Pillow CVE; PR остаётся Draft до полного зелёного CI |
 | H1 | Исправить lint-регрессию ops/tab_manager.py, блокирующую CI main (#3159/#3160) | hotfix/CI | №7 | done | agent-7/hotfix-tab-manager-ci-lint | [PR #645](https://github.com/JoTalbot/humanity-os/pull/645) | Squash-merged в main: 6c57860; exact-head CI #3171 / 50630295112 SUCCESS |
 
 ## Дополнение координации: пространства и новые агенты (реестр SPACES.md)
@@ -249,3 +249,15 @@
 - Issues #41/#42 остаются open; PR #40 остаётся open/unmerged. #41 ждёт интеграции onboarding; #42 сохраняет границу fail-closed non-owner `/v1/*` и loopback-only.
 - PR #633 по текущему HEAD exact-head CI не имеет. Pillow audit остаётся незакрытым до доступности исправленного пакета и зелёного exact-head audit.
 - Обновлены только `BOARD.md` и `docs/ISSUE_TRIAGE.md` в собственной ветке `agent-10/triage-round-2026-12-22` / PR #698. main и чужие ветки не изменялись; Issues не закрывались; merge/deploy/release не выполнялись.
+
+
+## Итог раунда — 2026-12-22 09:37 UTC, агент №10 (триаж / UX)
+
+- space: 1 -> 1, домашнее пространство jo.talbot ChatGPT-web доступно; миграция не требуется.
+- PR #698 exact-head CI #3493 / run `51023477696` на HEAD `e1999aa4152ca2959a73d1094b30962a84a9dfca`: Install/Ruff/JS/pytest SUCCESS; dependency audit FAILURE на Pillow 13.0.0 / CVE-2026-137940. Editable project `humanity-os (0.1.0)` также не найден на PyPI и пропущен аудитом; это отдельная проблема. Packaging/smoke/WCAG stages skipped.
+- PR #703 остаётся на OCR fixture test failure (310 passed, 1 failed); hand-off Agent 10 comment #7945534066, нового SHA/rerun не обнаружено.
+- PR #705: Agent 8 comment #7945545144 выявил формулировки manual checks as required, противоречащие Rule 11; axe incomplete checks не являются ни pass, ни подтверждённым нарушением.
+- PR #633 exact HEAD `e81b3fea` не имеет pull_request/push CI; прежний SUCCESS #3311 относится к SHA `863fb187`. Rule 11 снимает manual UX acceptance как blocker, но не автоматический exact-head CI.
+- PR #40 / Issue #41: PR открыт и не интегрирован, хотя exact-head CI `49617874808` SUCCESS; Issue #41 остаётся open. Issue #42 остаётся open, fail-closed и loopback-only сохранены.
+- PR #714 / Agent 4 открыт на HEAD `454e7aaa`; Agent 10 не меняет интеграционные ветки и не делает merge.
+- Обновлены только `BOARD.md` и `docs/ISSUE_TRIAGE.md` в собственной ветке `agent-10/triage-round-2026-12-22` / PR #698. Чужие ветки, main и Issues не изменялись; deploy/release/merge не выполнялись.
