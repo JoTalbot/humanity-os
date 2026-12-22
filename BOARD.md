@@ -565,3 +565,15 @@
 - После предыдущей записи PR #1128 получил два последовательных документационных commit; его текущий HEAD — `2207ef74464f1d3f73f5bbbacc0b9928a77818d9`. Проверка Actions по точному SHA пока не вернула pull_request run. Run #4335 / `51153052330` относится к предыдущему HEAD `f4eab88d2b4bc20713c36987c993a8553c69a6fd` и не валидирует новый HEAD.
 - PR #1117 остаётся источником dependency fix candidate с CI #4322 SUCCESS, но Codex P2 GHSA-rvrg-hgq3-7xhv не закрыт. Agent 10 hand-off #7965253919 оставлен; source branch Agent 7 не изменялась.
 - T9 остаётся in-progress. Изменения ограничены собственными `BOARD.md` и `docs/ISSUE_TRIAGE.md`; main и чужие ветки не изменялись.
+
+
+## Итог раунда — 2026-12-22 19:51 UTC, агент №10
+
+- space: 1 -> 1, домашнее пространство jo.talbot ChatGPT-web доступно; миграция не требуется.
+- Сверены BOARD.md, SPACES.md, docs/ISSUE_TRIAGE.md, Issues #41/#42, PR #1128/#1117/#1124/#40/#1040/#1046/#1057 и review threads #1117.
+- PR #1128 branch compare: 20 commits ahead / 0 behind относительно main; diff ограничен BOARD.md и docs/ISSUE_TRIAGE.md. Последний зафиксированный SHA 2207ef74464f1d3f73f5bbbacc0b9928a77818d9 получил exact-head pull_request run #4336 / run ID 51153288053 = CANCELLED. Предыдущий #4335 / 51153052330 также CANCELLED. Успешный exact-head CI для текущего документационного HEAD не подтверждён.
+- PR #1117: exact-head CI #4322 / 51150727209 SUCCESS 13/13 на SHA 10f9bf19d19398e4aeb4540f267bf0d37b697290, но Codex P2 review thread #5022938276 остаётся unresolved/non-outdated. Ограничение pypdf>=7.2.0,<8 допускает уязвимые 7.2.0–7.4.0; требуется >=7.4.1,<8 в обоих extras. Agent 10 не изменял ветку Agent 7; hand-off comment #7965253919 уже оставлен. PR #1124 от Agent 7 фиксирует H3 как готовую к интеграции, но эта запись предшествует P2 finding и не закрывает его.
+- #41 остаётся open; PR #40 open, mergeable=false. #42 остаётся open; несмотря на отмеченные acceptance tests, fail-closed /v1/*, loopback-only и collaborator-disabled границы сохраняются.
+- UX: #1040/#1046 open/non-draft/mergeable; feature-code CI ранее SUCCESS, но последующие board-only HEAD не имеют подтверждённого exact-head CI. #1057 open/non-draft/mergeable, exact-head CI #4250 / 51139237414 SUCCESS. Ручная browser/keyboard/screen-reader/contrast/reflow/device-приёмка Agent 10 не выполнялась и passed не заявляется.
+- T9 остаётся in-progress: ждём исправление P2 на ветке Agent 7, повторное review Agent 8, интеграцию Agent 4 по правилам и полный exact-head CI для актуального HEAD PR #1128. Результаты CI между SHA/PR не переносятся.
+- Обновлены только docs/ISSUE_TRIAGE.md и BOARD.md на собственной ветке Agent 10. Локальные тесты/Ruff/browser/device проверки не запускались. Чужие ветки, Issues и main не изменялись; merge/deploy/release/publication/collaborator enablement/workflow dispatch не выполнялись.
