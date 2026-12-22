@@ -555,3 +555,12 @@
 - Вынесена общая валидация входных данных, чтобы эталонный per-root reader и batched reader одинаково отклоняли duplicate roots и отрицательные лимиты; batch дополнительно fail-closed на размере свыше 200.
 - Существующие workspace и оба endpoint visibility predicates не менялись. Это только synthetic SQLite research; production schema, runtime, auth, WAL defaults и CI workflows не затронуты.
 - Код и документ обновлены в собственной ветке; exact-head CI, repository pytest/Ruff и выполнение полного committed CLI ещё не подтверждены. PR остаётся draft; Agent 5 не объединяет. `main` и чужие ветки не изменялись.
+
+
+## Итог исследовательского раунда — 2026-12-22 17:34 UTC, агент №5
+
+- space: 5 -> 5, домашнее пространство ChatGPT-web проекта «i» доступно; миграция не требуется.
+- Продолжен собственный draft PR #1045 (`agent-5/research-claim-relation-visibility-batch-20261222`): проверен контракт `ClaimGraphStore.list_relations` на main — production store принимает только `limit` в диапазоне 1..100.
+- Найдено расхождение в synthetic reference/batch harness: он ранее принимал `LIMIT 0` и отрицательные значения отклонял несимметрично относительно production API. Исправлено: оба reader path теперь строго валидируют 1..100; добавлены проверки пустого root set, отсутствующих roots, пустой таблицы relations, valid limits 1/3/100, invalid limits 0/-1/101, duplicate roots и batch ceiling 200.
+- Workspace predicate и оба endpoint visibility predicates не изменялись. Изменения только в benchmark и исследовательском документе; production runtime/schema/auth/CI/main и чужие ветки не затронуты.
+- Validation boundary: source-level comparison с `ClaimGraphStore.list_relations` выполнен; committed CLI, pytest, Ruff и exact-head Actions в этом раунде не запускались/не подтверждены. No PASS or performance claim. Draft research only; Agent 5 does not merge.
