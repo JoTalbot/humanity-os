@@ -61,6 +61,4 @@ Memory proposals and the approved memory library use server-side keyset paginati
 
 The top-bar theme selector offers System, Light, and Dark modes. System follows the operating system preference; Light and Dark override it immediately. The selected mode is persisted in local browser storage under the non-sensitive `humanity-one-theme` preference key and restored on the next page load. If browser storage is unavailable or throws during reads/writes, the selector continues to work for the current page without persistence. No authentication, session, or CSRF token is stored in browser storage; those secrets remain in JavaScript memory only.
 
-The top-bar theme selector offers System, Light, and Dark modes. System follows the operating system preference; Light and Dark override it immediately for the current page. The selection is intentionally not persisted, and the control does not access browser storage or interact with authentication/CSRF state.
-
 The CI Playwright browser audit verifies computed page colors for System under both operating-system color preferences, verifies that explicit Light and Dark choices override the operating-system preference in both directions, and exercises the native selector with keyboard navigation and visible focus. This is a functional regression check for the theme control, not a complete manual accessibility assessment.
