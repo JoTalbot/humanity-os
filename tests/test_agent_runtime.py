@@ -895,3 +895,56 @@ def test_agent_runtime_store_requires_explicit_principal_and_rejects_blank_value
                 workspace_id=OWNER_WORKSPACE_ID,
                 principal_id=invalid_principal,
             )
+
+
+def test_agent_run_and_event_api_reads_are_isolated_by_workspace(tmp_path):
+    app, client = _client(tmp_path)
+    store = app.state.agent_runtime.store
+    owner_run_id = store.start_run(
+        "researcher",
+        "documents.search",
+        "a" * 64,
+        workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=OWNER_PRINCIPAL_ID,
+    )
+    now = datetime.now(UTC).isoformat()
+    with sqlite3.connect(tmp_path / "workspace.sqlite3") as connection:
+        connection.execute(
+            """INSERT INTO workspaces(
+                   id, slug, name, kind, privacy_mode, created_by_principal_id, created_at
+               ) VALUES ('workspace:foreign', 'foreign', 'Foreign workspace', 'shared',
+                         'workspace', ?, ?)""",
+            (OWNER_PRINCIPAL_ID, now),
+        )
+
+    foreign_run_id = store.start_run(
+        "researcher",
+        "documents.search",
+        "b" * 64,
+        workspace_id="workspace:foreign",
+        principal_id=OWNER_PRINCIPAL_ID,
+    )
+
+    owner_runs_response = client.get("/v1/agents/runs")
+    assert owner_runs_response.status_code == 200
+    owner_runs = owner_runs_response.json()["items"]
+    assert [run["id"] for run in owner_runs] == [owner_run_id]
+    assert foreign_run_id not in {run["id"] for run in owner_runs}
+
+    foreign_events = store.list_events(
+        foreign_run_id, workspace_id="workspace:foreign"
+    )
+    assert foreign_events
+    response = client.get(
+        "/v1/agents/events", params={"run_id": foreign_run_id}
+    )
+    assert response.status_code == 200
+    assert response.json()["items"] == []
+
+    owner_events = client.get(
+        "/v1/agents/events", params={"run_id": owner_run_id}
+    )
+    assert owner_events.status_code == 200
+    assert [event["run_id"] for event in owner_events.json()["items"]] == [
+        owner_run_id
+    ]
