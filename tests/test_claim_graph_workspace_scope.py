@@ -3,7 +3,7 @@ import sqlite3
 import pytest
 
 from humanity_os.app import create_app
-from humanity_os.models import ClaimNode, ClaimRelation, KnowledgeRecord
+from humanity_os.models import ClaimAssessment, ClaimNode, ClaimRelation, KnowledgeRecord
 from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID
 
 
@@ -93,4 +93,36 @@ def test_claim_relation_rejects_cross_workspace_endpoint_without_partial_write(t
         assert connection.execute(
             "SELECT COUNT(*) FROM resource_authorship WHERE resource_type = 'claim_relations' AND resource_id = ?",
             (relation.id,),
+        ).fetchone()[0] == 0
+
+
+
+def test_claim_assessment_rejects_claim_from_another_workspace_without_partial_write(tmp_path):
+    database = tmp_path / "claim-assessment-scope.sqlite3"
+    app = create_app(str(database))
+    _workspace(database, "workspace:other")
+    foreign_source = _knowledge(app, "workspace:other", "Foreign assessment source")
+    foreign_claim = app.state.claim_graph_store.create_claim(
+        _claim(foreign_source.id, "Foreign claim."),
+        workspace_id="workspace:other",
+    )
+    assessment = ClaimAssessment(
+        claim_id=foreign_claim.id,
+        classification="fact",
+        rationale="Must remain in the claim's workspace.",
+        actor="owner",
+    )
+
+    with pytest.raises(ValueError, match="outside the requested workspace"):
+        app.state.claim_assessment_store.create(
+            assessment, workspace_id=OWNER_WORKSPACE_ID, actor_id=OWNER_PRINCIPAL_ID
+        )
+
+    with sqlite3.connect(database) as connection:
+        assert connection.execute(
+            "SELECT COUNT(*) FROM claim_assessments WHERE id = ?", (assessment.id,)
+        ).fetchone()[0] == 0
+        assert connection.execute(
+            "SELECT COUNT(*) FROM resource_authorship WHERE resource_type = 'claim_assessments' AND resource_id = ?",
+            (assessment.id,),
         ).fetchone()[0] == 0
