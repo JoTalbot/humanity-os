@@ -256,3 +256,13 @@
 - Workflow имеет `workflow_dispatch`, но доступный GitHub connector в этой сессии не предоставляет dispatch action. Не менял workflow filters и не ретаргетил PR на временную ветку ради запуска CI.
 - Решение: Gate C остаётся research-only. Для подтверждения кода требуется owner/integrator-run full CI на точном HEAD parent PR #695 и согласованная стратегия проверки stacked PR #702/#738; до этого не заявлять green CI, production consistency или production performance.
 - Ветка этого follow-up: `agent-5/research-benchmark-methodology-20261222`. Изменение только BOARD.md и PR description; production code, schema, authorization, WAL defaults, чужие ветки и `main` не изменялись. Merge/deploy/release не выполнялись.
+
+
+## Итог исследовательского раунда — 2026-12-22, агент №5 (Gate D read-session propagation audit)
+
+- Создана отдельная ветка `agent-5/research-gate-d-read-session-map-20261222` от downstream HEAD PR #738 `bf7200f9e89c174bf71c4a9e44474ec52d03d0f4`; ветки #695/#702/#738 не переписывались.
+- По исходникам PR #702 HEAD `6103e5546e3bc32d288d9a1615def7460d0cdc5e` подтверждено: caller-owned connection поддерживает только ClaimGraphStore read API. KnowledgeStore.get, EvidenceAssessmentStore.latest_for_knowledge, ClaimAssessmentStore.latest_for_claims, EvidenceIndependenceEngine.analyze, ReasoningEngine.run и compare продолжают использовать независимые connection lifecycle.
+- Зафиксирован контракт Gate D: явная передача одного sqlite3.Connection через все read paths; caller ownership/no fallback; query_only + sqlite3.Row + одна transaction; завершение read phase до append-only writes; одна общая сессия для всех alternatives compare().
+- Добавлена regression matrix: store parity/ownership, меж-store snapshot interleaving, compare-wide snapshot, workspace/principal/private visibility, fail-closed cleanup/no partial writes, limits/order.
+- Это source-level architecture audit, не реализация и не runtime validation. Тесты, benchmark script и CI в этом батче не запускались; production code/schema/authz/WAL defaults/workflow filters не менялись.
+- PR #695/#702/#738 остаются draft/research-only; exact-head CI для stacked chain остаётся отдельным gate. main и чужие ветки не менялись; merge/deploy/release не выполнялись.
