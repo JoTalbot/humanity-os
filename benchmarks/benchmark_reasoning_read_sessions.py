@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import sqlite3
 import statistics
 import tempfile
@@ -74,8 +75,13 @@ def shared_reads(path: Path) -> tuple[list[tuple[int, int]], int]:
 
 
 def percentile(values: list[float], fraction: float) -> float:
+    """Return the nearest-rank percentile (ceil(p * n), one-based)."""
+    if not values:
+        raise ValueError("Percentile requires at least one observation")
+    if not 0 < fraction <= 1:
+        raise ValueError("Percentile fraction must be in (0, 1]")
     ordered = sorted(values)
-    index = min(len(ordered) - 1, max(0, int((len(ordered) - 1) * fraction)))
+    index = min(len(ordered) - 1, math.ceil(fraction * len(ordered)) - 1)
     return ordered[index]
 
 
@@ -194,9 +200,10 @@ def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--rows", type=int, default=2000)
     parser.add_argument("--repetitions", type=int, default=50)
+    parser.add_argument("--warmup", type=int, default=5)
     args = parser.parse_args()
-    if args.rows < 1 or args.repetitions < 3:
-        parser.error("--rows must be positive and --repetitions must be at least 3")
+    if args.rows < 1 or args.repetitions < 3 or args.warmup < 0:
+        parser.error("--rows must be positive, --repetitions at least 3, and --warmup non-negative")
 
     with tempfile.TemporaryDirectory(prefix="humanity-read-session-") as directory:
         database = Path(directory) / "benchmark.sqlite3"
@@ -206,17 +213,46 @@ def main() -> None:
         if expected != actual:
             raise AssertionError("Independent and shared-session read results differ")
 
+        # Warm both paths before collecting samples to reduce cold-start bias.
+        for index in range(args.warmup):
+            if index % 2 == 0:
+                independent_result, _ = independent_reads(database)
+                shared_result, _ = shared_reads(database)
+            else:
+                shared_result, _ = shared_reads(database)
+                independent_result, _ = independent_reads(database)
+            if independent_result != shared_result:
+                raise AssertionError("Read result equivalence failed during warm-up")
+
         independent_ms = []
         shared_ms = []
-        for _ in range(args.repetitions):
+        # Alternate execution order so one strategy is not always measured
+        # with the same relative cache/thermal position in each pair.
+        for index in range(args.repetitions):
+            if index % 2 == 0:
+                first, second = independent_reads, shared_reads
+                first_name, second_name = "independent", "shared"
+            else:
+                first, second = shared_reads, independent_reads
+                first_name, second_name = "shared", "independent"
+
             start = time.perf_counter_ns()
-            independent_result, independent_opens = independent_reads(database)
-            independent_ms.append((time.perf_counter_ns() - start) / 1_000_000)
+            first_result, first_opens = first(database)
+            first_elapsed = (time.perf_counter_ns() - start) / 1_000_000
             start = time.perf_counter_ns()
-            shared_result, shared_opens = shared_reads(database)
-            shared_ms.append((time.perf_counter_ns() - start) / 1_000_000)
-            if independent_result != shared_result:
+            second_result, second_opens = second(database)
+            second_elapsed = (time.perf_counter_ns() - start) / 1_000_000
+
+            if first_result != second_result:
                 raise AssertionError("Read result equivalence failed during timed run")
+            measurements = {
+                first_name: (first_elapsed, first_opens),
+                second_name: (second_elapsed, second_opens),
+            }
+            independent_elapsed, independent_opens = measurements["independent"]
+            shared_elapsed, shared_opens = measurements["shared"]
+            independent_ms.append(independent_elapsed)
+            shared_ms.append(shared_elapsed)
             if independent_opens != len(TABLES) or shared_opens != 1:
                 raise AssertionError("Unexpected connection-open count")
 
@@ -226,6 +262,9 @@ def main() -> None:
                 "sqlite": sqlite3.sqlite_version,
                 "rows_per_table": args.rows,
                 "repetitions": args.repetitions,
+                "warmup_pairs": args.warmup,
+                "sample_order": "alternating independent/shared then shared/independent",
+                "percentile_method": "nearest-rank (ceil(p*n), one-based)",
             },
             "connection_opens_per_operation": {
                 "independent": len(TABLES),
