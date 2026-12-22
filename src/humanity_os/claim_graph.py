@@ -142,7 +142,7 @@ class ClaimGraphStore:
             row = read_connection.execute(
                 "SELECT c.payload FROM claims c WHERE " + " AND ".join(clauses), params
             ).fetchone()
-        return ClaimNode.model_validate_json(row["payload"]) if row else None
+        return ClaimNode.model_validate_json(row[0]) if row else None
 
     def list_claims(
         self, knowledge_id: str | None = None, limit: int = 100, *,
@@ -183,7 +183,7 @@ class ClaimGraphStore:
             sql += " ORDER BY c.created_at DESC, c.id DESC LIMIT ?"
             params.append(limit)
             rows = read_connection.execute(sql, params).fetchall()
-        return [ClaimNode.model_validate_json(row["payload"]) for row in rows]
+        return [ClaimNode.model_validate_json(row[0]) for row in rows]
 
     def create_relation(
         self, relation: ClaimRelation, *,
@@ -288,4 +288,4 @@ class ClaimGraphStore:
             sql += " ORDER BY r.created_at DESC, r.id DESC LIMIT ?"
             params.append(limit)
             rows = read_connection.execute(sql, params).fetchall()
-        return [ClaimRelation.model_validate_json(row["payload"]) for row in rows]
+        return [ClaimRelation.model_validate_json(row[0]) for row in rows]
