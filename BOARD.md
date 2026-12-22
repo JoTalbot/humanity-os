@@ -704,3 +704,6 @@
 - Коммиты этого батча: `02adb24c38c3132ce193c09c5944cc24262844a9` (scoped history API), `81845d00f614135baea1e6c5103d5be5e3913213` и `7239d787e7b68421c87d17e4e956045e53ef45c4` (regression), `56ac41c5a35a316124237f59cf4d5c915f152b1f` (acceptance matrix).
 - Auth audit actor attribution/write-path scope и adversarial export/import остаются открытыми; T4 остаётся in-progress. Локальные pytest/Ruff не запускались; exact-head CI и независимый review не подтверждены.
 - Чужие ветки, parent integration branch Agent 4 и `main` не изменялись. Non-owner `/v1/*` fail-closed gate и loopback-only boundary сохранены; merge, takeover, deploy, release, publication и collaborator enablement не выполнялись.
+
+
+- Follow-up hardening: `ReasoningEngine.list_runs()` теперь также возвращает пустой результат, если legacy `reasoning_runs` ещё не содержит `workspace_id`; не добавляем индекс до гарантированной миграции, чтобы не ломать открытие старых БД. Последующий cleanup commit: `25f04d095d6650ab439b5461db8d2bc995e5cfd1`; test import cleanup: `2bf40f3d1cbfbcd9585bf6c559ec3cb0809dad41`.
