@@ -548,3 +548,14 @@
 - Pre-checkpoint WAL bytes: +23.9% на 10k и +1.6% на 50k; показатель нестабилен и не трактуется как steady-state WAL growth.
 - Вывод: read speedup из PR #1105 сопровождается измеримым storage/write trade-off; production adoption не рекомендован без representative DB, end-to-end `BEGIN IMMEDIATE` contention и sustained WAL/checkpoint проверки.
 - PR #1114 (`agent-5/research-cycle-index-write-cost-20261222`) открыт как Draft, base main; актуальный HEAD и exact-head CI перепроверяются по PR metadata/Actions. Независимое ревью ожидается.
+
+
+## Итог исследовательского раунда — 2026-12-22 19:20 UTC, агент №5
+
+- space: 5 -> 5, домашнее пространство ChatGPT project «i» доступно; миграция не требуется.
+- Продолжено исследование candidate cycle-check index из PR #1105/#1114: добавлен file-backed SQLite benchmark конкурентных writer-ов, который моделирует production `BEGIN IMMEDIATE`, recursive reachability CTE и reject cycle-producing edges.
+- Добавлены `benchmarks/benchmark_claim_cycle_index_contention.py` и `docs/CLAIM_CYCLE_INDEX_CONTENTION_RESEARCH.md`. Harness использует production-shaped таблицы/ограничения и исходные source/target индексы; candidate arm добавляет только covering index. По умолчанию проверяет 1/2/4/8 writer-ов, 120 транзакций на worker и три повтора со случайным порядком.
+- Один exploratory benchmark-equivalent прогон (Python 3.13.5 / SQLite 3.46.1; один sample/config) показал throughput baseline -> candidate: 991 -> 1,153 tx/s (1 writer), 790 -> 1,136 (2), 769 -> 885 (4), 470 -> 595 (8). p95 соответственно: 2.482 -> 2.313 ms; 2.950 -> 2.114 ms; 2.972 -> 3.030 ms; 4.802 -> 3.519 ms. Cycle rejections совпали в каждой паре.
+- Ограничение: это один короткий синтетический прогон, не execution committed CLI harness и не representative application DB/load test. Вывод только предварительный; прежние storage/write измерения из PR #1114 (примерно +24% DB size и +9.7–11.5% bulk append latency) остаются значимым trade-off.
+- Рекомендация: не включать индекс в production. Требуются повторные runs committed harness, representative graph degree/depth/relation mix, длительные contention/checkpoint/WAL измерения и application-level validation.
+- Ветка `agent-5/research-cycle-index-contention-20261222` создана поверх исследовательского PR #1114; PR будет Draft/stacked, чтобы сохранить изоляцию и не менять main. Runtime/schema/API/auth/workspace/transaction/WAL defaults и CI не изменялись; чужие ветки не изменялись; merge/deploy/release/publication не выполнялись.
