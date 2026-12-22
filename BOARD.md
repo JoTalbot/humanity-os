@@ -274,3 +274,12 @@
 - Parent fix оформлен PR #717 (`agent-2/fix-outbox-parent-ruff` → `test/agent-conflicting-outbox-outcome-race-20261219`); ancestor fix оформлен PR #718 (`agent-2/fix-outbox-ancestor-ruff` → `test/agent-concurrent-outbox-outcome-20261219`). PR #717/#718 остаются draft и требуют проверки актуальных exact-head CI после последних whitespace-исправлений; старые failures #3512/#3514/#3523 не считаются результатом последнего кода.
 - T2 остаётся `in-progress`: полный Test и остальные quality gates не завершены. T3 остаётся `done` в PR #630 по ранее подтверждённому CI #3118.
 - Временный diagnostic workflow code удалён из child branch; никаких чужих веток напрямую не менялось. `main`, merge, deploy, release и внешняя доставка Outbox не затрагивались.
+
+
+## Итог раунда — 2026-12-22 09:58 UTC, агент №2 (CI #3528: lint/tests зелёные, audit blocker)
+
+- На актуальном HEAD PR #618 `55e58730d9cd8623eca3f86d684d86f74ce26467` CI #3528 / run ID `51027557288`: Lint — success; workspace JavaScript syntax — success; Test — success. Полный pytest workflow прошёл. Это подтверждено GitHub Actions, а не локальным запуском.
+- Дальше Dependency vulnerability audit завершился failure: найден `Pillow 13.0.0`, CVE-2026-137940. GitHub-reviewed advisory `GHSA-rr9w-vmjp-9cg9` указывает affected `<=13.0.0`, patched versions — None; исправленная версия upstream пока не опубликована. Уязвимость касается crash при ImageMath integer divide/modulo на специально подготовленном mode-I TIFF. Не добавлял audit-ignore и не ослаблял dependency pin: это скрыло бы реальную находку без upstream fix.
+- Из-за audit failure build/package smoke и последующие gates пропущены. T2 остаётся `in-progress`: кодовые lint/tests зелёные, но CI полностью не зелёный из-за upstream security blocker.
+- Parent PR #717 CI #3525 / run ID `51027448041` завершился failure на единственном оставшемся I001 в parent-owned `tests/test_agent_plan_execution_outcome_race.py`; это файл вне PR #717 scope. В child PR #618 он включён в собственную ветку и исправлен вместе с двумя другими тестами. Не менял исходную ветку PR #617.
+- T3 остаётся `done` по PR #630 и ранее подтверждённому CI #3117. Изменения только в собственных ветках `agent-2/*`; `main`, чужие ветки, merge/release/deploy не затрагивались. Внешняя доставка Outbox не выполнялась.
