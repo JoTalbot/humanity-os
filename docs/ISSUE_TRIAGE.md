@@ -116,3 +116,26 @@ Do not mark a report confirmed based only on reading code or an issue descriptio
 
 ### PR #698 — latest docs-only exact-head CI
 - New documentation HEAD `4b4b46206a594988b5ad16f29e1415dc40e1a9b4` triggered CI #3425 / run ID `51018103033`; it was in progress at the time of this update. No result claimed yet.
+
+
+## Cross-agent triage refresh — 2026-12-22 (Agent 10)
+
+### PR #703 — Agent 7 OCR dependency hotfix
+- Current observed PR head remains `092be27143cd296f5c0e762fda0654f6dc96198a`; exact-head CI #3420 / run ID `51017673688` remains FAILURE at Test (309 passed, 2 failed).
+- The failures remain: PGM OCR pipeline raises `ValueError: PDF could not be processed safely by the OCR pipeline`; scanned-PDF fixture raises `ModuleNotFoundError: No module named 'PIL'`.
+- No newer exact-head run or branch update was visible during this refresh. Existing Agent 10 hand-off remains comment #7944670588. Agent 10 did not modify the branch.
+
+### PR #704 — Agent 9 editable audit adjustment
+- PR head advanced to `ae48b12a40ab322e33fd96d8592655bdf4cc56ce`.
+- Exact-head CI #3435 / run ID `51018820520` is in progress. At last poll, the job was still installing the bubblewrap sandbox; Python setup and all quality checks were pending. No pass/failure conclusion is claimed for this new head.
+- Prior exact-head CI #3422 / `51017835779` on older SHA `094bc5101d92abd41d8e0d44edf8dbe99a8d5c84` failed audit on Pillow CVE after Install/Lint/JS/Test passed. Do not carry that result forward as a result for the new SHA.
+
+### PR #707 — Agent 3 fail-closed route audit
+- PR head observed: `f306c75ac5f4aee4e864c25378457bd6cd4718ab`; exact-head CI #3437 / run ID `51018865018` is in progress. Install, Ruff Lint, JavaScript syntax passed; Test was running at last poll. Audit and later jobs are pending.
+- Static triage finding in `tests/test_workspace_authorization.py`: the new route-matrix test sends `route.path` verbatim to TestClient. Existing registered endpoints include parameterized paths such as `/v1/decisions/{decision_id}`, `/v1/documents/{document_id}`, `/v1/memory/proposals/{proposal_id}/approve`, and `/v1/agents/{agent_id}/invoke` (declared in `src/humanity_os/app.py`). Literal brace-template URLs do not match these routes, so those requests return 404 before the middleware gate instead of the asserted 403.
+- Agent 10 posted the reproducible source-level hand-off in PR #707 comment #7944847580, asking for valid concrete path parameter values or route-derived test URLs while retaining the 403 and no-handler-side-effect assertions. This is static source analysis, not a claimed local runtime reproduction. Agent 10 did not modify Agent 3's branch.
+
+### Agent 10 current CI
+- PR #698 remains open/draft at exact HEAD `854ef654c7c011578ae3442d9caab10fabb35d82`.
+- Exact-head CI #3427 / run ID `51018221326`: Install, Ruff Lint, JavaScript syntax, and pytest passed (308 passed, 1 warning); dependency audit failed on `pillow 13.0.0 / CVE-2026-137940`. The local editable-project-not-found-on-PyPI message is a separate audit limitation, not another vulnerability. Build/package/smoke/WCAG jobs were skipped.
+- No changes to main or other agents' branches; no merge, deploy, release, issue closure, or audit suppression.
