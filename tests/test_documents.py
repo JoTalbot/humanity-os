@@ -325,7 +325,7 @@ def test_workspace_export_and_import_round_trip_document_content(tmp_path):
         json={"filename": "handover.md", "content": "A locally stored source document."},
     ).json()
 
-    exported = KnowledgeStore(source).export_workspace()
+    exported = KnowledgeStore(source).export_workspace(workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID)
     assert exported["schema_version"] == "1.5.0"
     assert len(exported["tables"]["documents"]) == 1
     assert len(exported["tables"]["document_chunks"]) == 1
@@ -352,7 +352,7 @@ def test_document_export_tampering_is_rejected_before_import(tmp_path):
     client.post(
         "/v1/documents", json={"filename": "notes.txt", "content": "original content"}
     )
-    exported = KnowledgeStore(source).export_workspace()
+    exported = KnowledgeStore(source).export_workspace(workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID)
     exported["tables"]["documents"][0]["content"] = "tampered"
     export_path = tmp_path / "tampered.json"
     export_path.write_text(json.dumps(exported), encoding="utf-8")
@@ -410,7 +410,7 @@ def test_binary_docx_upload_retains_original_and_round_trips_workspace(tmp_path)
     assert locators[1]["cells"][1]["text"] == "Cell provenance"
     assert "Binary source provenance survives export." in document["chunks"][0]["content"]
 
-    exported = KnowledgeStore(database).export_workspace()
+    exported = KnowledgeStore(database).export_workspace(workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID)
     assert exported["schema_version"] == "1.5.0"
     assert len(exported["tables"]["document_sources"]) == 1
     source_row = exported["tables"]["document_sources"][0]
@@ -536,7 +536,7 @@ def test_schema_1_4_binary_export_import_defaults_missing_locators(tmp_path):
     store = DocumentStore(source_db)
     media_type = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
     created = store.create_binary("legacy.docx", binary, media_type, workspace_id=OWNER_WORKSPACE_ID, actor_id=OWNER_PRINCIPAL_ID)
-    exported = KnowledgeStore(source_db).export_workspace()
+    exported = KnowledgeStore(source_db).export_workspace(workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID)
     exported["schema_version"] = "1.4.0"
     for row in exported["tables"]["document_sources"]:
         row.pop("source_locators_json", None)
@@ -756,7 +756,7 @@ def test_document_delete_requires_explicit_memory_source_detachment_and_exports_
     assert details["document_id"] == document["id"]
     assert chunk_id in details["source_chunk_ids"]
 
-    exported = KnowledgeStore(database).export_workspace()
+    exported = KnowledgeStore(database).export_workspace(workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID)
     export_path = tmp_path / "detached-workspace.json"
     export_path.write_text(json.dumps(exported, ensure_ascii=False), encoding="utf-8")
     target = tmp_path / "imported.sqlite3"

@@ -127,3 +127,18 @@ Work in coherent milestone batches. Run targeted checks during development and t
 - [ ] Complete resource-by-resource operation matrix, nested foreign-parent/known-child checks, role/grant/status and session lifecycle matrix, background/cache/search/context propagation matrix, and all export/import variants.
 - [ ] Reconcile stacked draft branches and review exact-head CI evidence before considering any merge or release decision.
 - [ ] Keep non-owner `/v1/*` access denied until Issue #42 exit criteria are met. No collaborator enablement, remote hosting, federation, or deployment is authorized by this roadmap update.
+
+
+#### 0.3c workspace isolation acceptance — completion candidate 2026-12-19
+
+- [x] Complete the resource-by-resource operation inventory and map the six scope axes (owner, authorized second workspace, unjoined second workspace, unknown workspace, omitted scope, explicit null scope) to store-level and all-route regression evidence.
+- [x] Complete nested foreign-parent/known-child coverage across documents/chunks, claims/relations/assessments, evidence, memory, and Agent Runtime runs/events.
+- [x] Confirm the complete role/grant/status/session matrix for Owner, Admin, Editor, Reviewer, and Viewer; reviewer grants/revocation; suspended principals/memberships; revoked memberships; and already-issued session revalidation. Exact-head CI #2768 passed.
+- [x] Complete background/lease/recovery, answer-context, citation, search/index, request-local cache, audit-event, and agent/tool workspace/principal propagation evidence.
+- [x] Bind Knowledge and Memory pagination cursors to workspace/principal scope (and query/status filters); reject cross-scope replay.
+- [x] Verify portable workspace/knowledge export-import and full/encrypted backup-restore behavior for private authorship and foreign-workspace preservation.
+- [x] Keep the non-owner `/v1/*` API gate fail-closed; no collaborator enablement, public registration, remote hosting, federation, or deployment.
+- [x] Update the migration inventory, collaborative-workspace architecture, privacy model, repository status, local-development/release instructions, and delivery roadmap with the implementation and validation evidence.
+- [ ] Reconcile stacked Draft branches and make any merge/release decision only with explicit approval. No PR in this stack is merged by this batch.
+
+The current exact-head CI attached to [PR #464](https://github.com/JoTalbot/humanity-os/pull/464) is authoritative for release readiness. CI #2772 on `ce0bf597fdbb176df340387fb679f5239e7c97c0` passed 527 tests and the full Ruff/JS, dependency-audit, packaging, clean-wheel smoke, and automated axe pipeline, including the `httpx2` TestClient backend and installed-version dependency audit. The axe scan retained two incomplete checks on Notes and Memory Review; manual WCAG review remains deferred and no manual WCAG 2.2 AA certification is claimed. Technical acceptance is ready for review; the stacked Draft PRs still require a separate explicit merge/release decision.

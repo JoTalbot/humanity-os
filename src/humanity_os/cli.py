@@ -13,6 +13,7 @@ from humanity_os.backup_encryption import (
     encrypt_backup_file,
     restore_encrypted_backup,
 )
+from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID
 from humanity_os.store import KnowledgeStore
 
 
@@ -116,7 +117,10 @@ def main() -> None:
         print(f"Encrypted backup authenticated and verified: {count} knowledge records")
         return
     if args.export_workspace:
-        document = KnowledgeStore(database_path).export_workspace()
+        document = KnowledgeStore(database_path).export_workspace(
+            workspace_id=OWNER_WORKSPACE_ID,
+            principal_id=OWNER_PRINCIPAL_ID,
+        )
         target = Path(args.export_workspace).expanduser()
         target.parent.mkdir(parents=True, exist_ok=True)
         descriptor = os.open(target, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)

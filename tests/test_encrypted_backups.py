@@ -98,10 +98,10 @@ def test_encrypted_restore_preserves_encrypted_pre_restore_backup(tmp_path):
     encrypted_safety = tmp_path / "pre-restore.hosb"
     safety_plaintext = tmp_path / "safety-decrypted.sqlite3"
     store = KnowledgeStore(database)
-    store.create(KnowledgeRecord(kind="concept", title="Before", content="Original state"), workspace_id=OWNER_WORKSPACE_ID, actor_id=OWNER_PRINCIPAL_ID)
+    store.create(KnowledgeRecord(kind="concept", title="Before", content="Original state", visibility="shared"), workspace_id=OWNER_WORKSPACE_ID, actor_id=OWNER_PRINCIPAL_ID)
     store.backup(plaintext)
     encrypt_backup_file(plaintext, encrypted_source, "correct horse battery staple")
-    store.create(KnowledgeRecord(kind="concept", title="After", content="Changed state"), workspace_id=OWNER_WORKSPACE_ID, actor_id=OWNER_PRINCIPAL_ID)
+    store.create(KnowledgeRecord(kind="concept", title="After", content="Changed state", visibility="shared"), workspace_id=OWNER_WORKSPACE_ID, actor_id=OWNER_PRINCIPAL_ID)
 
     restored_count = restore_encrypted_backup(
         database,
@@ -111,7 +111,7 @@ def test_encrypted_restore_preserves_encrypted_pre_restore_backup(tmp_path):
     )
 
     assert restored_count == 1
-    assert [record.title for record in KnowledgeStore(database).list(workspace_id=OWNER_WORKSPACE_ID)] == ["Before"]
+    assert [record.title for record in KnowledgeStore(database).list(workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID)] == ["Before"]
     decrypt_backup_file(encrypted_safety, safety_plaintext, "correct horse battery staple")
     assert KnowledgeStore.verify_backup(safety_plaintext) == 2
 
@@ -127,7 +127,7 @@ def test_encrypted_restore_rejects_invalid_snapshot_without_replacing_active_sta
     encrypted_safety = tmp_path / "pre-restore.hosb"
     safety_plaintext = tmp_path / "safety-decrypted.sqlite3"
     store = KnowledgeStore(database)
-    store.create(KnowledgeRecord(kind="concept", title="Keep", content="Must survive"), workspace_id=OWNER_WORKSPACE_ID, actor_id=OWNER_PRINCIPAL_ID)
+    store.create(KnowledgeRecord(kind="concept", title="Keep", content="Must survive", visibility="shared"), workspace_id=OWNER_WORKSPACE_ID, actor_id=OWNER_PRINCIPAL_ID)
     invalid_snapshot.write_bytes(b"not a sqlite database")
     encrypt_backup_file(invalid_snapshot, encrypted_source, "correct horse battery staple")
 
@@ -139,6 +139,108 @@ def test_encrypted_restore_rejects_invalid_snapshot_without_replacing_active_sta
             "correct horse battery staple",
         )
 
-    assert [record.title for record in KnowledgeStore(database).list(workspace_id=OWNER_WORKSPACE_ID)] == ["Keep"]
+    assert [record.title for record in KnowledgeStore(database).list(workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID)] == ["Keep"]
     decrypt_backup_file(encrypted_safety, safety_plaintext, "correct horse battery staple")
     assert KnowledgeStore.verify_backup(safety_plaintext) == 1
+
+
+def test_encrypted_restore_preserves_private_authorship_and_workspace_scope(tmp_path):
+    from humanity_os.app import create_app
+    from humanity_os.backup_encryption import restore_encrypted_backup
+    from humanity_os.models import KnowledgeRecord
+    from humanity_os.store import KnowledgeStore
+
+    database = tmp_path / "private-active.sqlite3"
+    plaintext = tmp_path / "private-source.sqlite3"
+    encrypted_source = tmp_path / "private-source.hosb"
+    encrypted_safety = tmp_path / "private-safety.hosb"
+    safety_plaintext = tmp_path / "private-safety-decrypted.sqlite3"
+    app = create_app(str(database))
+    store = app.state.knowledge_store
+    other_principal = "principal:encrypted-backup-admin"
+    created_at = "2026-12-19T00:00:00+00:00"
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO principals(id, kind, display_name, status, created_at)
+               VALUES (?, 'human', 'Encrypted backup admin', 'active', ?)""",
+            (other_principal, created_at),
+        )
+        connection.execute(
+            """INSERT INTO workspace_memberships(
+                   id, workspace_id, principal_id, role, status, created_at
+               ) VALUES (?, ?, ?, 'admin', 'active', ?)""",
+            (
+                "membership:encrypted-backup-admin",
+                OWNER_WORKSPACE_ID,
+                other_principal,
+                created_at,
+            ),
+        )
+
+    private_record = KnowledgeRecord(
+        kind="concept",
+        title="Private before encrypted backup",
+        content="Only the recorded author may read this.",
+        visibility="private",
+    )
+    store.create(
+        private_record,
+        workspace_id=OWNER_WORKSPACE_ID,
+        actor_id=OWNER_PRINCIPAL_ID,
+    )
+    store.backup(plaintext)
+    encrypt_backup_file(plaintext, encrypted_source, "correct horse battery staple")
+
+    later_record = KnowledgeRecord(
+        kind="concept",
+        title="Private after encrypted backup",
+        content="This row must disappear after restore.",
+        visibility="private",
+    )
+    store.create(
+        later_record,
+        workspace_id=OWNER_WORKSPACE_ID,
+        actor_id=OWNER_PRINCIPAL_ID,
+    )
+    assert store.get(
+        private_record.id,
+        workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=other_principal,
+    ) is None
+
+    restored_count = restore_encrypted_backup(
+        database,
+        encrypted_source,
+        encrypted_safety,
+        "correct horse battery staple",
+    )
+    restored_app = create_app(str(database))
+    restored_store = restored_app.state.knowledge_store
+
+    assert restored_count == 1
+    assert restored_store.get(
+        private_record.id,
+        workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=OWNER_PRINCIPAL_ID,
+    ) is not None
+    assert restored_store.get(
+        private_record.id,
+        workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=other_principal,
+    ) is None
+    assert restored_store.get(
+        later_record.id,
+        workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=OWNER_PRINCIPAL_ID,
+    ) is None
+    with sqlite3.connect(database) as connection:
+        authorship = connection.execute(
+            """SELECT actor_kind, actor_id, visibility
+               FROM resource_authorship
+               WHERE resource_type = 'knowledge' AND resource_id = ?""",
+            (private_record.id,),
+        ).fetchone()
+    assert authorship == ("human", OWNER_PRINCIPAL_ID, "personal_private")
+
+    decrypt_backup_file(encrypted_safety, safety_plaintext, "correct horse battery staple")
+    assert KnowledgeStore.verify_backup(safety_plaintext) == 2

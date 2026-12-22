@@ -229,7 +229,7 @@ def test_memory_export_import_round_trip_and_secret_exclusion(tmp_path):
     ).json()
     approved = client.post(f"/v1/memory/proposals/{proposal['id']}/approve").json()
     client.post(f"/v1/memories/{approved['id']}/archive")
-    exported = KnowledgeStore(source).export_workspace()
+    exported = KnowledgeStore(source).export_workspace(workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID)
     assert exported["schema_version"] == "1.5.0"
     assert len(exported["tables"]["memory_proposals"]) == 1
     assert len(exported["tables"]["memory_items"]) == 1
@@ -265,7 +265,7 @@ def test_memory_import_rejects_domain_tampering_even_with_recomputed_digest(tmp_
         json={"title": "Tamper", "content": "Original memory content.", "rationale": "Test."},
     ).json()
     client.post(f"/v1/memory/proposals/{proposal['id']}/approve")
-    exported = KnowledgeStore(source).export_workspace()
+    exported = KnowledgeStore(source).export_workspace(workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID)
     exported["tables"]["memory_items"][0]["content_hash"] = hashlib.sha256(
         b"forged content"
     ).hexdigest()
@@ -321,9 +321,14 @@ def test_legacy_workspace_exports_remain_importable_after_memory_schema_upgrade(
     )
     client.post(
         "/v1/knowledge",
-        json={"kind": "concept", "title": "Legacy data", "content": "Keep this record."},
+        json={
+            "kind": "concept",
+            "title": "Legacy data",
+            "content": "Keep this record.",
+            "visibility": "shared",
+        },
     )
-    exported = KnowledgeStore(source).export_workspace()
+    exported = KnowledgeStore(source).export_workspace(workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID)
     tables = dict(exported["tables"])
     if legacy_version in {"1.0.0", "1.1.0"}:
         tables.pop("memory_proposals")
@@ -351,7 +356,7 @@ def test_legacy_workspace_exports_remain_importable_after_memory_schema_upgrade(
     KnowledgeStore(target).import_workspace(
         export_path, tmp_path / f"safety-{legacy_version}.sqlite3"
     )
-    assert KnowledgeStore(target).list(workspace_id=OWNER_WORKSPACE_ID)[0].content == "Keep this record."
+    assert KnowledgeStore(target).list(workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID)[0].content == "Keep this record."
     assert MemoryStore(target).list_memories(workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID) == []
 
 
@@ -963,3 +968,113 @@ def test_memory_store_operations_require_explicit_scope_and_actor(tmp_path):
         store.set_archived("memory", True, workspace_id=OWNER_WORKSPACE_ID)
     with pytest.raises(TypeError):
         store.list_events(workspace_id=OWNER_WORKSPACE_ID)
+
+
+def test_memory_cursors_are_bound_to_workspace_principal_and_status(tmp_path):
+    database = tmp_path / "memory-cursor-scope.sqlite3"
+    app = create_app(str(database))
+    memory = app.state.memory_store
+    second_workspace = "workspace:memory-cursor-second"
+    other_principal = "principal:memory-cursor-other"
+    created_at = "2026-12-19T00:00:00+00:00"
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO workspaces(
+                   id, slug, name, kind, privacy_mode, created_by_principal_id, created_at
+               ) VALUES (?, 'memory-cursor-second', 'Memory cursor second',
+                         'shared', 'workspace', ?, ?)""",
+            (second_workspace, OWNER_PRINCIPAL_ID, created_at),
+        )
+        connection.execute(
+            """INSERT INTO workspace_memberships(
+                   id, workspace_id, principal_id, role, status, created_at
+               ) VALUES (?, ?, ?, 'owner', 'active', ?)""",
+            ("membership:memory-cursor-second", second_workspace, OWNER_PRINCIPAL_ID, created_at),
+        )
+        connection.execute(
+            """INSERT INTO principals(id, kind, display_name, status, created_at)
+               VALUES (?, 'human', 'Memory cursor other', 'active', ?)""",
+            (other_principal, created_at),
+        )
+        connection.execute(
+            """INSERT INTO workspace_memberships(
+                   id, workspace_id, principal_id, role, status, created_at
+               ) VALUES (?, ?, ?, 'editor', 'active', ?)""",
+            ("membership:memory-cursor-other", OWNER_WORKSPACE_ID, other_principal, created_at),
+        )
+    for index in range(2):
+        proposal = memory.create_proposal(
+            title=f"Cursor proposal {index}",
+            content=f"Memory cursor fixture {index}.",
+            rationale="Verify pagination cursor scope binding.",
+            actor="owner",
+            workspace_id=OWNER_WORKSPACE_ID,
+            actor_id=OWNER_PRINCIPAL_ID,
+        )
+        memory.approve(
+            proposal["id"],
+            workspace_id=OWNER_WORKSPACE_ID,
+            actor_id=OWNER_PRINCIPAL_ID,
+        )
+
+    proposal_page = memory.list_proposals_page(
+        limit=1,
+        workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=OWNER_PRINCIPAL_ID,
+    )
+    assert len(proposal_page["items"]) == 1
+    proposal_cursor = proposal_page["next_cursor"]
+    assert proposal_cursor
+    assert len(
+        memory.list_proposals_page(
+            limit=1,
+            cursor=proposal_cursor,
+            workspace_id=OWNER_WORKSPACE_ID,
+            principal_id=OWNER_PRINCIPAL_ID,
+        )["items"]
+    ) == 1
+
+    memory_page = memory.list_memories_page(
+        limit=1,
+        workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=OWNER_PRINCIPAL_ID,
+    )
+    assert len(memory_page["items"]) == 1
+    memory_cursor = memory_page["next_cursor"]
+    assert memory_cursor
+    assert len(
+        memory.list_memories_page(
+            limit=1,
+            cursor=memory_cursor,
+            workspace_id=OWNER_WORKSPACE_ID,
+            principal_id=OWNER_PRINCIPAL_ID,
+        )["items"]
+    ) == 1
+
+    for workspace_id, principal_id, status in (
+        (second_workspace, OWNER_PRINCIPAL_ID, None),
+        (OWNER_WORKSPACE_ID, other_principal, None),
+        (OWNER_WORKSPACE_ID, OWNER_PRINCIPAL_ID, "pending_review"),
+    ):
+        with pytest.raises(ValueError, match="Invalid memory pagination cursor or scope"):
+            memory.list_proposals_page(
+                limit=1,
+                cursor=proposal_cursor,
+                workspace_id=workspace_id,
+                principal_id=principal_id,
+                status=status,
+            )
+
+    for workspace_id, principal_id, status in (
+        ("workspace:memory-cursor-foreign", OWNER_PRINCIPAL_ID, None),
+        (OWNER_WORKSPACE_ID, "principal:memory-cursor-foreign", None),
+        (OWNER_WORKSPACE_ID, OWNER_PRINCIPAL_ID, "archived"),
+    ):
+        with pytest.raises(ValueError, match="Invalid memory pagination cursor or scope"):
+            memory.list_memories_page(
+                limit=1,
+                cursor=memory_cursor,
+                workspace_id=workspace_id,
+                principal_id=principal_id,
+                status=status,
+            )

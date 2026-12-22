@@ -248,7 +248,7 @@ def create_app(
         run_schema_migrations(migration_connection)
     # Agent Runtime may only recover interrupted runs after the canonical
     # authorship registry and its legacy backfill have been installed.
-    agents.store.recover_expired_runs()
+    agents.store.recover_expired_runs(workspace_id=OWNER_WORKSPACE_ID)
     workspace_authorizer = WorkspaceAuthorizer(store.database_path)
     independence = EvidenceIndependenceEngine(store)
     model_gateway = ModelGateway(model_provider)
@@ -641,13 +641,17 @@ def create_app(
         limit: Annotated[int, Query(ge=1, le=100)] = 50,
     ) -> list[DecisionRecord]:
         return store.list_decisions(
-            limit=limit, workspace_id=request.state.workspace_id
+            limit=limit,
+            workspace_id=request.state.workspace_id,
+            principal_id=request.state.principal_id,
         )
 
     @app.get("/v1/decisions/{decision_id}", response_model=DecisionRecord)
     def get_decision(decision_id: str, request: Request) -> DecisionRecord:
         decision = store.get_decision(
-            decision_id, workspace_id=request.state.workspace_id
+            decision_id,
+            workspace_id=request.state.workspace_id,
+            principal_id=request.state.principal_id,
         )
         if decision is None:
             raise HTTPException(status_code=404, detail="Decision not found")
@@ -690,6 +694,7 @@ def create_app(
             status=status,
             limit=limit,
             workspace_id=request.state.workspace_id,
+            principal_id=request.state.principal_id,
         )}
 
     @app.post(
@@ -703,9 +708,14 @@ def create_app(
         decided = store.decide_conflict(
             conflict_id, payload.status, payload.resolution_note,
             workspace_id=workspace_id,
+            principal_id=request.state.principal_id,
         )
         if decided is None:
-            existing = store.get_conflict(conflict_id, workspace_id=workspace_id)
+            existing = store.get_conflict(
+                conflict_id,
+                workspace_id=workspace_id,
+                principal_id=request.state.principal_id,
+            )
             if existing is None:
                 raise HTTPException(status_code=404, detail="Conflict not found")
             raise HTTPException(status_code=409, detail="Conflict is no longer pending review")
@@ -1359,7 +1369,15 @@ def create_app(
             )
         except ValueError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
-        next_cursor = store.encode_cursor(records[-1]) if len(records) == limit else None
+        next_cursor = (
+            store.encode_cursor(
+                records[-1],
+                workspace_id=request.state.workspace_id,
+                principal_id=request.state.principal_id,
+                query=q,
+            )
+            if len(records) == limit else None
+        )
         return KnowledgeList(items=records, next_cursor=next_cursor)
 
     @app.get("/v1/workspace/export")

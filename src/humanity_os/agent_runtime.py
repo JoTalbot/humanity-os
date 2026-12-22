@@ -17,7 +17,6 @@ from pydantic import BaseModel, ConfigDict, Field
 from humanity_os.documents import DocumentStore
 from humanity_os.memory import MemoryStore
 from humanity_os.schema import (
-    OWNER_PRINCIPAL_ID,
     OWNER_WORKSPACE_ID,
     record_resource_authorship,
 )
@@ -89,13 +88,6 @@ TOOL_CATALOG = {
         "requires_separate_approval": True,
     },
 }
-
-
-class _DefaultWorkspaceScope:
-    """Sentinel distinguishing an omitted workspace from an explicit null scope."""
-
-
-_DEFAULT_WORKSPACE_SCOPE = _DefaultWorkspaceScope()
 
 
 class AgentRunLeaseLost(RuntimeError):
@@ -209,7 +201,7 @@ class AgentRuntimeStore:
                 "AND name = 'resource_authorship'"
             ).fetchone() is not None
         if authorship_registry_ready:
-            self.recover_expired_runs()
+            self.recover_expired_runs(workspace_id=OWNER_WORKSPACE_ID)
 
     def _connect(self) -> sqlite3.Connection:
         current_process_id = os.getpid()
@@ -245,7 +237,7 @@ class AgentRuntimeStore:
         occurred_at: str,
         details: dict,
         *,
-        workspace_id: str = OWNER_WORKSPACE_ID,
+        workspace_id: str,
         actor_kind: str = "system",
         actor_id: str | None = None,
         visibility: str = "personal_private",
@@ -278,10 +270,10 @@ class AgentRuntimeStore:
         input_digest: str,
         *,
         now: datetime | None = None,
-        workspace_id: str | None = OWNER_WORKSPACE_ID,
-        principal_id: str | None = OWNER_PRINCIPAL_ID,
+        workspace_id: str,
+        principal_id: str | None,
     ) -> str:
-        if workspace_id is None:
+        if not workspace_id:
             raise ValueError("Agent run workspace scope is required")
         started = self._timestamp(now)
         self.recover_expired_runs(now=started, workspace_id=workspace_id)
@@ -297,7 +289,8 @@ class AgentRuntimeStore:
                     workspace_id, worker_id, lease_expires_at
                 ) VALUES (?, ?, ?, 'running', ?, ?, ?, ?, ?)""",
                 (
-                    run_id,                    agent_id,
+                    run_id,
+                    agent_id,
                     tool_name,
                     started_at,
                     input_digest,
@@ -333,8 +326,10 @@ class AgentRuntimeStore:
         run_id: str,
         *,
         now: datetime | None = None,
-        workspace_id: str = OWNER_WORKSPACE_ID,
+        workspace_id: str,
     ) -> None:
+        if not workspace_id:
+            raise ValueError("Agent lease renewal requires an explicit workspace scope")
         renewed_at = self._timestamp(now)
         timestamp = renewed_at.isoformat()
         lease_expires_at = (
@@ -365,7 +360,7 @@ class AgentRuntimeStore:
 
     @contextmanager
     def owned_lease_transaction(
-        self, run_id: str, *, workspace_id: str = OWNER_WORKSPACE_ID
+        self, run_id: str, *, workspace_id: str
     ):
         """Hold SQLite's write lock while committing a side effect for a live lease.
 
@@ -373,6 +368,8 @@ class AgentRuntimeStore:
         side effect. Recovery and competing workers cannot pass this write lock
         until the side effect commits or rolls back.
         """
+        if not workspace_id:
+            raise ValueError("Agent lease transaction requires an explicit workspace scope")
         renewed_at = self._timestamp()
         timestamp = renewed_at.isoformat()
         lease_expires_at = (
@@ -407,16 +404,13 @@ class AgentRuntimeStore:
         self,
         *,
         now: datetime | None = None,
-        workspace_id: str | None | _DefaultWorkspaceScope = _DEFAULT_WORKSPACE_SCOPE,
+        workspace_id: str,
     ) -> int:
-        # An explicit null scope must never become an unscoped recovery operation.
-        if workspace_id is None:
-            return 0
-        if isinstance(workspace_id, _DefaultWorkspaceScope):
-            workspace_id = OWNER_WORKSPACE_ID
+        if not workspace_id:
+            raise ValueError("Agent recovery requires an explicit workspace scope")
         recovered_at = self._timestamp(now).isoformat()
         recovered = 0
-        scope_clause = " AND workspace_id = ?" if workspace_id is not None else ""
+        scope_clause = " AND workspace_id = ?"
         with self._connect() as connection:
             connection.execute("BEGIN IMMEDIATE")
             # Recovery must not silently strand expired runs whose provenance
@@ -434,7 +428,7 @@ class AgentRuntimeStore:
                      AND (runs.lease_expires_at IS NULL OR runs.lease_expires_at <= ?)"""
                 + scope_clause.replace("workspace_id", "runs.workspace_id")
                 + " AND authorship.resource_id IS NULL LIMIT 1",
-                (recovered_at, workspace_id) if workspace_id is not None else (recovered_at,),
+                (recovered_at, workspace_id),
             ).fetchone()
             if missing_authorship is not None:
                 raise RuntimeError(
@@ -453,7 +447,7 @@ class AgentRuntimeStore:
                    AND (runs.lease_expires_at IS NULL OR runs.lease_expires_at <= ?)"""
                 + scope_clause.replace("workspace_id", "runs.workspace_id")
                 + " ORDER BY runs.started_at, runs.id",
-                (recovered_at, workspace_id) if workspace_id is not None else (recovered_at,),
+                (recovered_at, workspace_id),
             ).fetchall()
             for row in candidates:
                 cursor = connection.execute(
@@ -462,9 +456,7 @@ class AgentRuntimeStore:
                        WHERE id = ? AND status = 'running'
                        AND (lease_expires_at IS NULL OR lease_expires_at <= ?)"""
                     + scope_clause,
-                    (recovered_at, row["id"], recovered_at, workspace_id)
-                    if workspace_id is not None
-                    else (recovered_at, row["id"], recovered_at),
+                    (recovered_at, row["id"], recovered_at, workspace_id),
                 )
                 if cursor.rowcount != 1:
                     continue
@@ -490,8 +482,10 @@ class AgentRuntimeStore:
         error_code: str | None = None,
         now: datetime | None = None,
         connection: sqlite3.Connection | None = None,
-        workspace_id: str = OWNER_WORKSPACE_ID,
+        workspace_id: str,
     ) -> None:
+        if not workspace_id:
+            raise ValueError("Agent run completion requires an explicit workspace scope")
         if connection is not None:
             self._finish_run(
                 connection,
@@ -520,8 +514,10 @@ class AgentRuntimeStore:
         result_digest: str | None = None,
         error_code: str | None = None,
         now: datetime | None = None,
-        workspace_id: str = OWNER_WORKSPACE_ID,
+        workspace_id: str,
     ) -> None:
+        if not workspace_id:
+            raise ValueError("Agent run completion requires an explicit workspace scope")
         finished_at = self._timestamp(now).isoformat()
         status = "failed" if error_code else "completed"
         authorship = connection.execute(
@@ -553,8 +549,8 @@ class AgentRuntimeStore:
         if cursor.rowcount != 1:
             row = connection.execute(
                 "SELECT status, worker_id, lease_expires_at, error_code "
-                "FROM agent_runs WHERE id = ?",
-                (run_id,),
+                "FROM agent_runs WHERE id = ? AND workspace_id = ?",
+                (run_id, workspace_id),
             ).fetchone()
             if row is None:
                 raise ValueError("Agent run is missing or already finished")
@@ -581,10 +577,10 @@ class AgentRuntimeStore:
 
     def list_runs(
         self, limit: int = 50, *, now: datetime | None = None,
-        workspace_id: str | None = OWNER_WORKSPACE_ID,
-        principal_id: str | None = OWNER_PRINCIPAL_ID,
+        workspace_id: str,
+        principal_id: str | None,
     ) -> list[dict]:
-        if workspace_id is None:
+        if not workspace_id:
             raise ValueError("Agent run reads require an explicit workspace scope")
         if not 1 <= limit <= 100:
             raise ValueError("Agent run limit must be between 1 and 100")
@@ -616,10 +612,10 @@ class AgentRuntimeStore:
 
     def list_events(
         self, run_id: str | None = None, limit: int = 100, *,
-        workspace_id: str | None = OWNER_WORKSPACE_ID,
-        principal_id: str | None = OWNER_PRINCIPAL_ID,
+        workspace_id: str,
+        principal_id: str | None,
     ) -> list[dict]:
-        if workspace_id is None:
+        if not workspace_id:
             raise ValueError("Agent event reads require an explicit workspace scope")
         if not 1 <= limit <= 100:
             raise ValueError("Agent event limit must be between 1 and 100")
@@ -741,8 +737,8 @@ class AgentRuntime:
 
     def invoke(
         self, agent_id: str, tool_name: str, arguments: dict, *,
-        workspace_id: str = OWNER_WORKSPACE_ID,
-        principal_id: str | None = OWNER_PRINCIPAL_ID,
+        workspace_id: str,
+        principal_id: str | None,
     ) -> dict:
         profile = AGENT_PROFILES.get(agent_id)
         if profile is None:
@@ -751,6 +747,8 @@ class AgentRuntime:
             raise PermissionError("Tool is not granted to this agent profile")
         if not isinstance(arguments, dict):
             raise TypeError("Tool arguments must be an object")
+        if not workspace_id:
+            raise ValueError("Agent invocation requires an explicit workspace scope")
         self._assert_workspace_access(principal_id, workspace_id)
         input_bytes = json.dumps(
             arguments, ensure_ascii=False, sort_keys=True, separators=(",", ":")
@@ -758,18 +756,13 @@ class AgentRuntime:
         if len(input_bytes) > 20_000:
             raise ValueError("Agent tool arguments exceed the 20,000-byte limit")
         input_digest = hashlib.sha256(input_bytes).hexdigest()
-        if workspace_id == OWNER_WORKSPACE_ID and principal_id == OWNER_PRINCIPAL_ID:
-            # Preserve the narrow legacy library call shape for local callers and
-            # test doubles; the default arguments still scope to the owner workspace.
-            run_id = self.store.start_run(agent_id, tool_name, input_digest)
-        else:
-            run_id = self.store.start_run(
-                agent_id,
-                tool_name,
-                input_digest,
-                workspace_id=workspace_id,
-                principal_id=principal_id,
-            )
+        run_id = self.store.start_run(
+            agent_id,
+            tool_name,
+            input_digest,
+            workspace_id=workspace_id,
+            principal_id=principal_id,
+        )
 
         heartbeat_stop = threading.Event()
         heartbeat_lost = threading.Event()
@@ -896,7 +889,8 @@ class AgentRuntime:
                     self._assert_workspace_access(
                         principal_id, workspace_id, connection=connection
                     )
-                    self.store.finish_run(                        run_id,
+                    self.store.finish_run(
+                        run_id,
                         result_digest=result_digest,
                         connection=connection,
                         workspace_id=workspace_id,
