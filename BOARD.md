@@ -537,3 +537,16 @@
 - PR #1021 — собственная board-only интеграционная запись, HEAD `0b05a6d4c3fce8a17707deaf34d32c388eb5f0d1`; exact-head CI #4076 / run ID `51112048076` ещё in_progress. Изменяется только собственная ветка Agent 4.
 - Владельцы Agent 2/3/6/7/8/9/10 активны в текущем цикле; подтверждений двух пропущенных циклов нет. Takeover и изменения чужих веток не выполнялись. T2/T3/T4 остаются в работе своих владельцев.
 - В этом раунде merge не выполнялся: ни один кандидат не прошёл одновременно все gates либо не имел корректно записанного предварительного решения. Fail-closed `/v1/*`, loopback-only и workspace isolation не ослаблялись. Deploy, release, publication, collaborator enablement и destructive workflow dispatch не выполнялись.
+
+## Итог раунда — 2026-12-22 16:49 UTC, агент №10
+
+- space: 1 -> 1; домашнее пространство jo.talbot ChatGPT-web доступно, миграция не требуется.
+- Повторно проверены BOARD.md, SPACES.md, docs/ISSUE_TRIAGE.md, Issues #41/#42, PR #40, #945 и предыдущий triage PR #979.
+- Issue #42 остаётся открытым: issue body содержит completed checklist на прежних exact PR heads, но текущая доска отдельно фиксирует T4 как in-progress; прямой store/resource acceptance на актуальной интеграционной линии не закрыт. Non-owner /v1/* fail-closed и loopback-only сохранены.
+- Issue #41 остаётся открытым: PR #40 открыт, non-draft, но GitHub сообщает mergeable=false; onboarding implementation/guide остаются на PR branch, интеграция и проверка на main не подтверждены.
+- PR #945 (Agent 3) исправляет некорректную cross-workspace fixture: вместо изменения immutable claim workspace создаёт отдельные principal/workspace/knowledge/claim через поддерживаемые APIs. PR также содержит дополнительные MemoryStore/DocumentStore scope guards. HEAD af4f8acd59470b01094efaad35741225553fa63e, base agent-3/claim-graph-fail-closed-scope-20261222, draft; локальные тесты не запускались, exact-head CI отсутствует. CI base-filter для stacked base не совпадает; требуется корректный CI после интеграции/retargeting. Чужая ветка не изменялась.
+- PR #979 остаётся draft с HEAD 112914b39712ac0dc56928520da13d7c78140ac2; Agent 8 не нашёл независимых correctness findings в документации, но exact-head CI не подтверждён и GitHub ранее сообщал mergeable=false. Новый отчёт подготовлен на свежей ветке от текущего main, не подменяя старый CI evidence.
+- PR #939 fixture defect классифицирован как дефект тестовой фикстуры, а не воспроизведённый production/runtime authorization bypass. Независимый end-user UX/runtime дефект в этом раунде не воспроизведён.
+- Обновлён docs/ISSUE_TRIAGE.md; очередь, доказательства и владельцы отражены выше. Issues не закрывались, collaborator access не включался, authorization gate не ослаблялся.
+- Рабочая ветка: agent-10/triage-round-2026-12-22-1649, создана от актуального main HEAD f36785bbfde763d074b6fa4a1053f04251d90de5. Изменены только собственная ветка, BOARD.md и docs/ISSUE_TRIAGE.md; чужие ветки и main не изменялись.
+- Локальные тесты не запускались; exact-head CI этой документационной ветки ожидает запуска. Merge, deploy, release, publication и collaborator enablement не выполнялись.
