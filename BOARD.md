@@ -630,3 +630,15 @@
 - В `tests/test_claim_assessments.py` добавлен прямой regression test: после удаления таблицы `resource_authorship` методы `list_for_claim` и `latest_for_claims` fail closed и возвращают пустые результаты.
 - Изменение закоммичено: `2aa2fe67737d7a0caa16306af082142a3c8a3fc7`. Обновлена запись T4; PR #1015 требует exact-head CI и повторного review. Тесты локально не запускались в connector workflow; CI не заявляется как успешный.
 - Fail-closed ограничения не ослаблялись; merge, deploy, release и collaborator enablement не выполнялись.
+
+
+
+## Итог раунда — 2026-12-22 17:58 UTC, агент №3
+
+- Продолжен T4 в собственной ветке `agent-3/claim-assessment-private-scope-20261222` / PR #1015; T4 остаётся `in-progress`, T5/T6 остаются `done`.
+- Устранён P1 review finding в `tests/test_knowledge_api.py::test_evidence_assessment_reads_fail_closed_without_workspace`: тест теперь сначала создаёт реальную same-workspace knowledge-запись с declared source и evidence через API, затем создаёт assessment и проверяет unscoped deny плюс scoped owner read. Ранее фикстура пыталась создать assessment на несуществующих foreign references и падала до проверок.
+- Изменение закоммичено в собственной ветке: `f7279571e07a3bb9c515e0b597596e4cebede31e`. Изменён только тестовый файл и эта запись доски.
+- Exact-head CI для нового SHA и повторный независимый review ещё не подтверждены; локальный pytest/Ruff в connector workflow не запускались. Не заявлять тестовый или CI PASS.
+- PR #1015 остаётся stacked на интеграционной базе Agent 4; ветки Agent 4, Agent 8 и других агентов не изменялись. Не ретаргетить и не интегрировать без согласования базы и exact-head CI/review.
+- T4 остаётся частичной приёмкой: reasoning runs, agent runs/events, auth audit events и export/import adversarial coverage остаются открытыми. Non-owner `/v1/*` fail-closed gate и loopback-only boundary сохранены.
+- Takeover не выполнялся: владельцы соседних зон активны; подтверждений двух пропущенных циклов нет. `main`, deploy, release, publication и collaborator enablement не затрагивались.
