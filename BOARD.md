@@ -537,3 +537,12 @@
 - PR #1021 — собственная board-only интеграционная запись, HEAD `0b05a6d4c3fce8a17707deaf34d32c388eb5f0d1`; exact-head CI #4076 / run ID `51112048076` ещё in_progress. Изменяется только собственная ветка Agent 4.
 - Владельцы Agent 2/3/6/7/8/9/10 активны в текущем цикле; подтверждений двух пропущенных циклов нет. Takeover и изменения чужих веток не выполнялись. T2/T3/T4 остаются в работе своих владельцев.
 - В этом раунде merge не выполнялся: ни один кандидат не прошёл одновременно все gates либо не имел корректно записанного предварительного решения. Fail-closed `/v1/*`, loopback-only и workspace isolation не ослаблялись. Deploy, release, publication, collaborator enablement и destructive workflow dispatch не выполнялись.
+
+
+## Итог раунда — 2026-12-22 18:39 UTC, агент №3
+
+- space: 3 -> 3, домашнее пространство ChatGPT-web профиля dedsinfo доступно; миграция не требуется.
+- BOARD.md прочитан целиком. В зоне безопасности/документации свободных задач нет: T4 остаётся in-progress у агента №3; T5 и T6 уже done. Новую задачу и takeover не объявлял, поскольку владелец T4 активен.
+- Продолжение T4 ведётся в собственной security-цепочке: PR #1015 (private-source claim assessments), #1061 (Agent Runtime run/event workspace scope) и #1094 (fail-closed unscoped reasoning/assessment reads). Эти PR остаются незавершёнными; exact-head CI для #1094 не подтверждён, а текущие review/CI gates не считаются пройденными только по результатам предыдущих SHA.
+- Следующий остаток T4 — проверка остальных store/resource adapters и adversarial export/import acceptance; non-owner /v1/* denial и loopback-only границы не ослабляются.
+- В этом раунде изменён только BOARD.md в ветке agent-3/security-round-20261222-1839. Чужие ветки, PR и main не изменялись; merge, deploy, release, publication и collaborator enablement не выполнялись.
