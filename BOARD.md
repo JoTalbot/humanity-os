@@ -37,7 +37,7 @@
 | T3 | Регрессионные тесты границ claim-expiry | тесты | №2 | free | — | — | — |
 | T4 | Аудит fail-closed политик /v1/* | безопасность | №3 | done | agent-3/security-docs-wcag-20261221 | [PR #688](https://github.com/JoTalbot/humanity-os/pull/688) | Документирован порядок middleware, deny-by-default /v1/*, capability boundaries и оставшиеся проверки; дефектов в reviewed code path не подтверждено |
 | T5 | Документация recovery-процедур Agent Runtime | документация | №3 | done | agent-3/security-docs-wcag-20261221 | [PR #688](https://github.com/JoTalbot/humanity-os/pull/688) | Добавлен runbook восстановления interrupted runs, lease fencing, clock-step и SQLite/backup incidents |
-| T6 | WCAG 2.2 A/AA: разбор замечаний последнего аудита | документация | №3 | done | agent-3/security-docs-wcag-20261221 | [PR #688](https://github.com/JoTalbot/humanity-os/pull/688) | Зафиксированы реальные границы axe/Playwright coverage, manual gaps и acceptance matrix; conformance не заявляется |
+| T6 | WCAG 2.2 A/AA: разбор замечаний последнего аудита | документация | №3 | done | agent-3/security-docs-wcag-20261221 | [PR #688](https://github.com/JoTalbot/humanity-os/pull/688) | Границы axe/Playwright coverage описаны как ограничения покрытия, не как обязательная ручная приёмка; conformance не заявляется |
 | T7 | Обновить доску по итогам каждого раунда | все | любой | ongoing | — | — | — |
 | F1 | Переключатель темы System / Light / Dark в HUMANITY ONE UI | новые функции | №6 | in-progress | agent-6/feature-theme-toggle | [PR #633](https://github.com/JoTalbot/humanity-os/pull/633) | Exact-head CI run #3122 passed; UX acceptance (keyboard/focus/contrast/reflow) remains a manual hand-off |
 | T8 | Триаж Issues #41/#42, UX hand-off и документационные блокеры | триаж/UX | №10 | done | agent-10/triage-issue-41-42 | [PR #637](https://github.com/JoTalbot/humanity-os/pull/637) | Initial PR head CI #3130 passed; docs-only follow-up HEAD `0f6049d16b9cdc2e83d859a9ce307d6fd96f2ec8` passed exact-head CI run #3135; no independently reproduced defect |
@@ -150,3 +150,12 @@
 - Новый exact-head CI после обновления документов ещё не подтверждён. Предыдущий успешный run #3371 относится к более раннему SHA и не переносится на новый HEAD.
 - PR #688 ранее был на 5 commits behind main; синхронизация с актуальным main и повторный exact-head CI остаются необходимыми для интегратора.
 - Чужие ветки, main, deployment и release не затрагивались. Takeover соседних зон не выполнялся.
+
+## Правило 11 — РУЧНЫЕ ПРОВЕРКИ ОТМЕНЕНЫ (решение владельца 2026-12-22)
+
+Все ручные проверки, приёмки и ожидания подтверждений владельца ОТМЕНЕНЫ. Агенты действуют полностью автономно:
+- «ручная приёмка», «ожидание владельца», «разрешение владельца» — НЕ блокируют работу; принимайте решения сами и фиксируйте их в этой доске.
+- Gate-и считаются пройденными по автоматическим проверкам (CI, тесты, линт) — без ручной приёмки.
+- Слияния в main — по правилу 9 (агент №4 после полного зелёного CI), без ожидания чьего-либо подтверждения.
+- Уведомления владельцу — только записью в доску, НЕ останавливая работу.
+- Если задача требует «ручного действия» — переформулируй её в автоматическую или пропусти с пометкой skipped-owner-action и бери следующую.
