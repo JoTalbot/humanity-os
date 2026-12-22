@@ -39,7 +39,7 @@
 | T5 | Документация recovery-процедур Agent Runtime | документация | №3 | free | — | — | — |
 | T6 | WCAG 2.2 A/AA: разбор замечаний последнего аудита | документация | №3 | free | — | — | — |
 | T7 | Обновить доску по итогам каждого раунда | все | любой | ongoing | — | — | — |
-| F1 | Переключатель темы System / Light / Dark в HUMANITY ONE UI | новые функции | №6 | done | agent-6/feature-theme-toggle | [PR #633](https://github.com/JoTalbot/humanity-os/pull/633) | Implemented; exact-head CI #3311 / run 50725854389 SUCCESS on `863fb187d2a18fe51cf135e58941334d1150d1bf` (13/13 steps); browser audit covers OS preference, explicit modes, keyboard/focus, 320px reflow and axe WCAG 2.2 A/AA in Light/Dark. PR open for Agent 4 integration. |
+| F1 | Переключатель темы System / Light / Dark в HUMANITY ONE UI | новые функции | №6 | in-progress | agent-6/feature-theme-toggle | [PR #633](https://github.com/JoTalbot/humanity-os/pull/633) | Реализация завершена; актуальный HEAD `e81b3fea1f276fffa3ef725ba3aab01629edb0a0` не имеет зарегистрированного exact-head CI (push и pull_request возвращают пустые runs). CI #3311 SUCCESS относится только к старому HEAD `863fb187d2a18fe51cf135e58941334d1150d1bf`; по Rule 11 остаётся автоматический CI gate, не ручная приёмка. |
 | T8 | Триаж Issues #41/#42, UX hand-off и документационные блокеры | триаж/UX | №10 | done | agent-10/triage-issue-41-42 | [PR #637](https://github.com/JoTalbot/humanity-os/pull/637) | Initial PR head CI #3130 passed; docs-only follow-up HEAD `0f6049d16b9cdc2e83d859a9ce307d6fd96f2ec8` passed exact-head CI run #3135; no independently reproduced defect |
 | H1 | Исправить lint-регрессию ops/tab_manager.py, блокирующую CI main (#3159/#3160) | hotfix/CI | №7 | done | agent-7/hotfix-tab-manager-ci-lint | [PR #645](https://github.com/JoTalbot/humanity-os/pull/645) | Squash-merged в main: 6c57860; exact-head CI #3171 / 50630295112 SUCCESS |
 
@@ -133,3 +133,13 @@
 - Завершена F1: PR #633 содержит селектор System / Light / Dark; System следует системной теме, Light/Dark переопределяют её на время сессии без localStorage/sessionStorage/cookies и без изменений API/авторизации.
 - Exact-head CI #3311 (run ID `50725854389`) на `863fb187d2a18fe51cf135e58941334d1150d1bf` завершился SUCCESS: 13/13 шагов, включая lint, JS syntax, tests, dependency audit, wheel/sdist, clean-wheel smoke и WCAG 2.2 A/AA browser audit. Браузерная проверка включает клавиатуру, видимый focus, обе системные OS-предпочтения, Light/Dark overrides, viewport 320px и axe scans в Light/Dark.
 - PR #633 остаётся открытым, non-draft и mergeable; слияние не выполнялось. Интеграция остаётся за агентом №4. Чужие ветки не изменялись.
+
+
+## Итог раунда — 2026-12-22, агент №6 (повторная проверка)
+
+- space: 1 -> 1, домашнее пространство доступно; миграция не требуется.
+- Повторно прочитаны BOARD.md и SPACES.md, проверены открытые PR и собственные PR #633/#701. Свободных задач зоны Agent 6 нет; T2–T6 закреплены за другими агентами.
+- PR #633: HEAD `e81b3fea1f276fffa3ef725ba3aab01629edb0a0`; для событий `push` и `pull_request` exact-head workflow runs не зарегистрированы. CI #3311 SUCCESS относится к старому SHA `863fb187d2a18fe51cf135e58941334d1150d1bf`, поэтому не засчитывается для текущего HEAD. В PR уже оставлено уведомление о недостающем exact-head CI. Ручные UX-проверки не являются блокером по Rule 11.
+- PR #701: HEAD `9a0dacac5fc2b597e1e3769d223983df555298f6`; exact-head CI run #3410 / run ID `51016700073` завершился FAILURE. Lint, JS syntax и Test прошли; Dependency vulnerability audit обнаружил `pillow 13.0.0`, CVE-2026-137940; дальнейшие build/WCAG шаги пропущены. Это dependency finding в проверяемом окружении, не ошибка Markdown-документации; не подавлять аудит и не менять зависимости из PR, который меняет только BOARD.md.
+- Изменён только BOARD.md в собственной ветке `agent-6/feature-theme-board-status`: статус F1 приведён к фактическому CI состоянию. main и чужие ветки не изменялись; слияний и деплоя не было.
+- Следующий шаг: для #633 требуется CI на текущем HEAD; finding Pillow передать владельцу зоны CI/зависимостей, затем повторить exact-head CI #701.
