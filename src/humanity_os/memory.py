@@ -234,6 +234,8 @@ class MemoryStore:
         return dict(row)
 
     def get_proposal(
+        if not workspace_id:
+            raise ValueError("Memory reads require an explicit workspace scope")
         self, proposal_id: str, *, workspace_id: str | None = None
     ) -> dict | None:
         sql = "SELECT * FROM memory_proposals WHERE id = ?"
@@ -265,6 +267,8 @@ class MemoryStore:
             raise ValueError("Invalid pagination cursor") from exc
 
     def list_proposals_page(
+        if not workspace_id:
+            raise ValueError("Memory reads require an explicit workspace scope")
         self, status: str | None = None, limit: int = 30, cursor: str | None = None,
         *, workspace_id: str | None = None,
     ) -> dict:
@@ -405,6 +409,8 @@ class MemoryStore:
         return self.get_proposal(proposal_id, workspace_id=workspace_id)
 
     def get_memory(
+        if not workspace_id:
+            raise ValueError("Memory reads require an explicit workspace scope")
         self, memory_id: str, *, workspace_id: str | None = None
     ) -> dict | None:
         sql = "SELECT * FROM memory_items WHERE id = ?"
@@ -417,6 +423,8 @@ class MemoryStore:
         return dict(row) if row else None
 
     def list_memories_page(
+        if not workspace_id:
+            raise ValueError("Memory reads require an explicit workspace scope")
         self, status: str | None = None, limit: int = 30, cursor: str | None = None,
         *, workspace_id: str | None = None,
     ) -> dict:
@@ -493,6 +501,8 @@ class MemoryStore:
         return self.get_memory(memory_id, workspace_id=workspace_id)
 
     def list_events(
+        if not workspace_id:
+            raise ValueError("Memory reads require an explicit workspace scope")
         self, proposal_id: str | None = None, memory_id: str | None = None, *,
         workspace_id: str | None = None,
     ) -> list[dict]:
