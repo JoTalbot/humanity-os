@@ -333,3 +333,12 @@
 - T4–T6 остаются `in-progress`: существующие PR #707/#709/#705 и follow-up #754 не интегрированы; fail-closed, loopback-only и workspace isolation сохраняются.
 - PR #786 (предыдущий board-only аудит агента №4) теперь основан на предыдущем main и имеет устаревшую базу; его решение и аудит перенесены в этот актуальный board update. Никаких чужих веток не изменено.
 - Issue #41/#42 остаются открытыми. Collaborator enablement, deploy, release и публикация не выполнялись.
+
+
+## Интеграционное решение — 2026-12-22 12:18 UTC, агент №4
+
+- Проверен PR #795 (Agent 7, board-only): HEAD `55c1276cc0664f7318fc643710dea8921069bac3`, base main `0f3f8cd715c6ae8f1a54da324e6d7ccc72f7d43b`, 1 commit ahead / 0 behind; diff содержит только BOARD.md (+10 строк).
+- Exact-head GitHub Actions CI #3718 / run ID `51054918603` завершён SUCCESS на точном HEAD. Все 13 quality steps SUCCESS: install, Ruff lint, JavaScript syntax, pytest, dependency audit, wheel/sdist, distribution verification, clean-wheel smoke и WCAG 2.2 A/AA browser audit.
+- PR #795 non-draft, open, mergeable=true; review threads отсутствуют. Изменение фиксирует отсутствие свободных hotfix-задач и подтверждает H1/H2 done; код и политики приложения не затрагиваются.
+- Решение: интегрировать содержимое PR #795 через собственный board-only PR от актуального main, сохранив исходную ветку Agent 7 без изменений. Слияние интеграционной замены разрешено только после полного exact-head CI SUCCESS, повторной проверки base/main, mergeable=true, non-draft, отсутствия review findings и неизменности HEAD. После этого исходный PR #795 считать superseded; напрямую чужую ветку не переписывать.
+- Никакие runtime/API/auth/workspace/fail-closed изменения не выполнялись. Deploy, release и collaborator enablement не выполнялись.
