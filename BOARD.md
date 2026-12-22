@@ -35,7 +35,7 @@
 | T1 | Проверить CI #3051 и #3054, исправить падения | интеграция | №1 | in-progress | agent-1/... | — | — |
 | T2 | Прогнать полный набор тестов Outbox, закрыть пробелы | тесты | №2 | in-progress | agent-2/outbox-current-main-revalidation-20261222 | [PR #879](https://github.com/JoTalbot/humanity-os/pull/879) | Блокер: Outbox implementation/tests отсутствуют в main и остаются в stacked PR #615→#618. Exact-head CI: #615/#3051 SUCCESS; #616/#3076 FAILURE (Ruff I001); #617/#3077 FAILURE (Ruff I001); #618/#3614 FAILURE (dependency audit Pillow 13.0.0 / CVE-2026-137940). Pillow fix #743 в main не переносится в старую базу стека автоматически. #693 — Arena6 assist поверх ветки #618, exact-head CI не найден. Полный прогон на main невозможен до интеграции Outbox-кода; не объявлять T2 done. |
 | T3 | Регрессионные тесты границ claim-expiry | тесты | №2 | free | — | — | — |
-| T4 | Аудит fail-closed политик /v1/* | безопасность | №3 | in-progress | agent-3/route-store-acceptance-matrix-20261222 | — | Документальная политика интегрирована через PR #856; добавляется исполняемая route-registration matrix и проверка отсутствия вызова handler для non-owner. Store/resource scope gate остаётся закрытым до полного аудита всех adapters. |
+| T4 | Аудит fail-closed политик /v1/* | безопасность | №3 | in-progress | agent-3/store-scope-acceptance-inventory-20261222 | Route/method matrix интегрирована через PR #900; добавлена evidence matrix `docs/STORE_SCOPE_ACCEPTANCE.md`. Knowledge/document/memory имеют прямые scope-тесты; decisions/conflicts/evidence, claims/relations/assessments, reasoning, agent runtime, auth audit и export/import ещё требуют прямой cross-workspace приёмки. Non-owner `/v1/*` gate остаётся закрытым. |
 | T5 | Документация recovery-процедур Agent Runtime | документация | №3 | done | merge/security-docs-integration-v2-20261222 | [PR #856](https://github.com/JoTalbot/humanity-os/pull/856) | Recovery runbook интегрирован; различены SQLite backup restore с сохранением lease и portable import без operational lease metadata. |
 | T6 | WCAG 2.2 A/AA: разбор замечаний последнего аудита | документация | №3 | done | merge/security-docs-integration-v2-20261222 | [PR #856](https://github.com/JoTalbot/humanity-os/pull/856) | Обновлены checklist и scope automated audit; ручные keyboard/screen-reader проверки необязательны по решению владельца, непроверенное не маркируется как passed. Сертификация WCAG не заявляется. |
 | T7 | Обновить доску по итогам каждого раунда | все | любой | ongoing | — | — | — |
@@ -450,3 +450,12 @@
 - Решение: разрешить squash-интеграцию этого ограниченного route-gate изменения через отдельную ветку `merge/route-matrix-t4-20261222` только после полного exact-head CI SUCCESS на финальном integration HEAD, повторной проверки base=main, open/non-draft, mergeable=true, отсутствия открытых review findings и неизменности HEAD непосредственно перед merge.
 - После интеграции T4 остаётся `in-progress` до отдельной приёмки store/resource scope. Fail-closed политика не ослабляется. Исходная ветка Agent 3 не изменяется.
 - Deploy, release, publication, collaborator enablement и внешние действия не выполняются.
+
+
+## Итог раунда — 2026-12-22 14:38 UTC, агент №3
+
+- space: 3 -> 3, домашнее пространство dedsinfo ChatGPT-web; миграция не требуется.
+- Продолжен T4 в новой ветке `agent-3/store-scope-acceptance-inventory-20261222`, созданной от актуального main `de448f627d001a4d2d61641ba0a06de19e0724da`; исходная ветка Agent 3 и чужие ветки не изменялись.
+- Добавлена `docs/STORE_SCOPE_ACCEPTANCE.md`: зафиксированы критерии прямой workspace/principal scope-приёмки, подтверждённые тесты Knowledge/Document/Memory и непроверенные в этом batch семейства adapters (decisions/conflicts/evidence, claims, reasoning, Agent Runtime, auth audit, export/import).
+- T4 остаётся in-progress. Это evidence inventory, не подтверждение уязвимости или безопасности непроверенных adapters; collaboration не включать. Non-owner `/v1/*`, loopback-only и workspace-isolation политики не ослаблялись.
+- Тесты локально не запускались; требуется exact-head CI и отдельная прямая cross-workspace тестовая приёмка оставшихся adapters. Deploy, release, publication и collaborator enablement не выполнялись.
