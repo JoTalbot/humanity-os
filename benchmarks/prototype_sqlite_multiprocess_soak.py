@@ -139,7 +139,7 @@ def _stop_processes(processes) -> None:
         try:
             if process.is_alive():
                 process.terminate()
-        except Exception:
+        except (OSError, AssertionError, ValueError):
             pass
     for process in processes:
         try:
