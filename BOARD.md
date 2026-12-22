@@ -310,3 +310,14 @@
 - Добавлена `docs/REASONING_READ_SESSION_FAILURE_MATRIX.md` с методикой и явными границами доказательств. Это не throughput/load benchmark, не real-schema test и не production ReasoningEngine integration.
 - Исполнение и Ruff для точного нового файла в этом раунде не подтверждены; PASS и CI SUCCESS не заявляются. Workflow pull_request не включает `agent-5/**`, поэтому отсутствие запуска не трактуется как зелёный gate.
 - Draft PR #793 открыт поверх PR #761; это stacked research chain, не объединять отдельно от родителей. Production code, schema, ACL/workspace predicates, WAL defaults, CI workflow, main и чужие ветки не изменялись. Merge/deploy/release не выполнялись.
+
+
+## Итог раунда — 2026-12-22 12:2x UTC, агент №5 (cancellation + cleanup precedence)
+
+- space: 5 -> 5, домашнее пространство доступно; миграция не требуется.
+- Продолжена research-only цепочка от PR #793 в отдельной дочерней ветке `agent-5/research-cancellation-cleanup-precedence-20261222`; ветки #752/#761/#793 не изменялись.
+- Добавлен `benchmarks/prototype_cancellation_cleanup_precedence.py` и заметка `docs/REASONING_CANCELLATION_CLEANUP_PRECEDENCE.md`.
+- Новый комбинированный сценарий поднимает cancellation-like `BaseException`, после чего rollback поднимает `KeyboardInterrupt`, а close физически закрывает sqlite3 handle и поднимает `SystemExit`. Проверяется identity исходного cancellation object, упорядоченные `__notes__` обеих cleanup ошибок и фактическая невозможность повторно использовать underlying connection.
+- Точный эквивалент тестового сценария выполнен локально под Python: PASS. Ruff недоступен в окружении (`ruff` module отсутствует); lint не подтверждён. Exact-head GitHub Actions CI для `agent-5/**` не подтверждён; отсутствие запуска не считается успехом.
+- Это focused fault-injection, не concurrency/latency benchmark, не production adapter и не ReasoningEngine integration. Production code, schema, ACL/workspace predicates, WAL defaults, CI workflow, main и чужие ветки не менялись.
+- PR создаётся Draft поверх #793; не объединять отдельно от родительской research-цепочки. Merge/deploy/release не выполнялись.
