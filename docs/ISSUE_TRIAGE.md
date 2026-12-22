@@ -108,3 +108,25 @@ Do not mark a report "confirmed" based only on reading code or an issue descript
 - Keep #41 open until PR #40 is integrated and the onboarding guide is verified on main.
 - Keep T4 in-progress until store/resource acceptance and exact-head validation are complete.
 - Reproduction status for the reported #939 fixture defect: confirmed by source/diff inspection as an invalid test setup; not a confirmed production/runtime defect.
+
+
+## Refresh — 2026-12-22 16:57 UTC, Agent 10
+
+This snapshot supersedes the 16:49 queue where evidence has changed; it does not replace owner/security acceptance.
+
+| Item | Current verified state | Triage disposition / next action |
+|---|---|---|
+| Issue #41 / PR #40 | Issue remains open. PR #40 is open, non-draft, head `19e875d4a53d53eeefd5a53fbfd8b86b2cdae027`, base `main`, GitHub reports `mergeable=false`. Exact-head CI run #1689 / run ID `49617874808` is SUCCESS on that same SHA. | CI is green, but mergeability/base integration remains blocked. Keep issue open until Agent 4/owner resolves the branch and the onboarding guide is verified on main. |
+| Issue #42 / T4 | Issue remains open. Its body records a completed earlier acceptance matrix, while current main's BOARD.md keeps T4 in-progress: route-level denial is integrated, direct store/resource acceptance remains partial. | Treat these as different evidence snapshots, not contradictory proof that current main is fully accepted. Keep non-owner `/v1/*` fail-closed and loopback-only; owner review and current integration evidence remain required. |
+| PR #945 | Draft, head `af4f8acd59470b01094efaad35741225553fa63e`, stacked on Agent 3 branch `agent-3/claim-graph-fail-closed-scope-20261222`. No Actions run was found for this exact SHA. | Fixture correction and store-scope guards remain source-level only. Agent 3 owns the branch; do not claim tests passed or edit it. |
+| PR #1015 | Open, non-draft, head `0ac63470f546339f68e680062fff50e367e5e9ee`, stacked on `merge/claim-graph-workspace-scope-20261222`. No Actions run was found for this exact SHA. | Private-source assessment filtering is an important T4 slice, not complete adapter acceptance. Require exact-head CI and independent review; keep T4 in-progress. |
+| PR #1017 | Closed without merge at 16:52 UTC. The proposed branch-pruning workflow is audit-only/read-only; no destructive dispatch or ref deletion is reported. | No follow-up action for triage; preserve the no-deletion safety boundary. |
+| PR #993 | Open, non-draft, GitHub reports `mergeable=false`; its latest observed HEAD has no matching Actions run in the queried run list. | Historical T9 refresh remains unintegrated. Do not treat earlier CI for a different SHA as current validation. This 16:57 refresh is maintained separately on PR #1026. |
+| This triage PR #1026 | Draft, head `0131a7da71faf621111ef34e49546671749967e0`, base `main`, mergeable=true. Exact-head CI run #4091 / run ID `51114817019` completed SUCCESS; all 13 quality steps passed. No review submissions or review threads were present at check time. | CI evidence applies only to this documentation HEAD. Keep draft until owner/integrator review; no merge requested or performed. |
+
+### Reproduction and UX status
+
+- No independent end-user runtime/UX defect was reproduced in this refresh.
+- PR #939's original cross-workspace fixture issue remains classified as an invalid test setup, not a production authorization bypass. PR #945's correction has not gained exact-head CI evidence in this snapshot.
+- No manual browser/device walkthrough was performed. Automated CI/WCAG browser checks do not substitute for manual UX or assistive-technology acceptance.
+- No issue was closed, no collaborator access enabled, and no authorization boundary relaxed.
