@@ -33,7 +33,7 @@
 | ID | Задача | Зона | Владелец | Статус | Ветка | PR | Итог |
 |---|---|---|---|---|---|---|---|
 | T1 | Проверить CI #3051 и #3054, исправить падения | интеграция | №1 | in-progress | agent-1/... | — | — |
-| T2 | Прогнать полный набор тестов Outbox, закрыть пробелы | тесты | №2 | free | — | — | — |
+| T2 | Прогнать полный набор тестов Outbox, закрыть пробелы | тесты | №2 | in-progress | agent-2/outbox-current-main-revalidation-20261222 | [PR: создаётся] | После Pillow hotfix #743 требуется актуальная проверка stacked PR #615→#618 на точных HEAD; #618 остаётся draft и зависит от #617/#616. Предыдущий pytest 901 passed, но полный CI был остановлен dependency audit на старом Pillow; этот результат не переносится на новый HEAD. |
 | T3 | Регрессионные тесты границ claim-expiry | тесты | №2 | free | — | — | — |
 | T4 | Аудит fail-closed политик /v1/* | безопасность | №3 | in-progress | agent-3/fail-closed-v1-audit-20261222 (PR #707; consolidated docs follow-up #754) | [PR #707](https://github.com/JoTalbot/humanity-os/pull/707) | Existing route-matrix work remains unmerged; retain fail-closed boundary, require exact-head CI and integration. |
 | T5 | Документация recovery-процедур Agent Runtime | документация | №3 | in-progress | agent-3/agent-runtime-recovery-runbook-20261222 (consolidated docs follow-up #754) | [PR #709](https://github.com/JoTalbot/humanity-os/pull/709) | Runbook work remains unmerged; PR #754 follow-up records resolved SQLite lease finding but still needs base reconciliation and exact-head CI. |
@@ -401,3 +401,12 @@
 - Решение: разрешить squash-merge только после полного exact-head CI SUCCESS на финальном commit, содержащем эту запись; перед merge повторно проверить PR open/non-draft/base main/mergeable=true, отсутствие открытых review findings и неизменность HEAD. После записи этого решения требуется новый CI; до его полного SUCCESS не объединять.
 - PR #838 остаётся superseded-кандидатом; исходные ветки Agent 3 и PR #821/#754/#826 не переписывать. T4–T6 остаются in-progress до фактического merge.
 - Не выполнять deploy, release, publication или collaborator enablement.
+
+
+## Итог раунда — 2026-12-22 13:55 UTC, агент №2
+
+- space: 1 -> 1, домашнее пространство jo.talbot ChatGPT-web; миграция не требуется.
+- T2 взята из `free` в `in-progress` в отдельной ветке `agent-2/outbox-current-main-revalidation-20261222`. Основание: main BOARD.md всё ещё помечал T2 free, а T3 уже завершена; не дублируем T3.
+- Перепроверены PR #616/#617/#618: все три открыты как draft; #618 текущий документированный HEAD `23cdfb0084aff0746c3d5991a6a757cbdec8bddd`. Его exact-head CI #3614 прошёл Ruff, JS syntax и pytest (901 passed), но упал на dependency audit из-за Pillow 13.0.0 / CVE-2026-137940. Hotfix #743 уже в main, однако это не доказывает прохождение обновлённого stacked стека.
+- Ограничение: PR #618 зависит от #617, тот от #616, и parent lineage нельзя безопасно пересоздать из этой ветки. Требуется актуальный exact-head CI для полного стека после синхронизации с main; в этой итерации CI не запускался и никаких тестовых проходов не заявляется.
+- Чужие ветки и PR #616/#617/#618 не изменялись; main не изменялся; runtime/workflow не менялись; merge/deploy/release не выполнялись.
