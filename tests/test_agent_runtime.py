@@ -714,6 +714,46 @@ def test_expired_worker_cannot_renew_lease_or_resurrect_run(tmp_path):
     assert len(observer.list_events(run_id)) == 2
 
 
+@pytest.mark.parametrize("expiry_offset", [timedelta(0), timedelta(microseconds=1)])
+def test_agent_run_cannot_complete_at_or_after_lease_expiry_before_recovery(
+    tmp_path, expiry_offset
+):
+    started_at = datetime(2026, 12, 22, 12, 0, 0, tzinfo=UTC)
+    database = tmp_path / "expired-completion.sqlite3"
+    owner = AgentRuntimeStore(
+        database, worker_id="worker-owner", lease_duration_seconds=30
+    )
+    observer = AgentRuntimeStore(
+        database, worker_id="worker-observer", lease_duration_seconds=30
+    )
+    run_id = owner.start_run(
+        "researcher", "documents.search", "a" * 64, now=started_at
+    )
+    expired_at = started_at + timedelta(seconds=30)
+    attempt_at = expired_at + expiry_offset
+
+    # Expiry is exclusive: a worker must not commit a result at equality or later,
+    # even if no recovery worker has changed the run's persisted status yet.
+    with pytest.raises(AgentRunLeaseLost, match="lease"):
+        owner.finish_run(run_id, result_digest="b" * 64, now=attempt_at)
+
+    still_running = observer.list_runs(now=started_at + timedelta(seconds=29))[0]
+    assert still_running["status"] == "running"
+    assert still_running["result_digest"] is None
+    assert [event["event_type"] for event in observer.list_events(run_id)] == [
+        "tool_invocation_started"
+    ]
+
+    assert observer.recover_expired_runs(now=attempt_at) == 1
+    recovered = observer.list_runs(now=attempt_at)[0]
+    assert recovered["status"] == "failed"
+    assert recovered["error_code"] == "interrupted"
+    assert [event["event_type"] for event in observer.list_events(run_id)] == [
+        "tool_invocation_started",
+        "tool_invocation_failed",
+    ]
+
+
 @pytest.mark.parametrize("lease_duration", [0, -1, float("nan"), float("inf"), -float("inf"), True])
 def test_agent_runtime_rejects_non_finite_or_non_positive_lease_duration(
     tmp_path, lease_duration
