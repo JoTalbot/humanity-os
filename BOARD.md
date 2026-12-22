@@ -562,5 +562,5 @@
 - T3 взята из `free` в `in-progress` на свежей ветке `agent-2/claim-expiry-current-main-20261222`, основанной на актуальном main HEAD `8869aa2646c0fc9fc814dd2f3e0568b5e41d3ad7`.
 - Main содержит проверку восстановления после expiry (+31s), но не явную границу ровно `lease_expires_at == now`; PR #983 уже содержит нужные тесты, однако его base SHA устарел и PR draft. Избегая изменения старой ветки, тесты перенесены на текущий main.
 - Добавлены проверки recovery в трёх точках (expiry−1µs, expiry, expiry+1µs) и отказа renew/finish ровно на expiry с проверкой неизменности run/event history.
-- PR #1158 создан как draft; локальные pytest/Ruff не запускались. Exact-head CI для финального HEAD после board-link commit ожидается.
+- PR #1158 создан как draft; локальные pytest/Ruff не запускались. Exact-head GitHub Actions run #4418 / run ID `51166739043` на HEAD `277c965715c79f958fe6285292953682907de513` завершился SUCCESS: все 13 quality gates прошли (Install, Ruff, JS syntax, pytest, dependency audit, wheel/sdist, distribution verification, clean-wheel smoke, WCAG browser audit).
 - T2 остаётся in-progress; чужие ветки и main не изменялись. Merge/deploy/release не выполнялись.
