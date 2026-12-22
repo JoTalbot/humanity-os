@@ -740,6 +740,10 @@ def test_agent_runtime_history_reads_require_scope_and_do_not_recover_runs(tmp_p
         ).fetchone()[0] == "running"
 
     assert store.list_runs(workspace_id="workspace:b", now=now) == []
+    with sqlite3.connect(database) as connection:
+        assert connection.execute(
+            "SELECT status FROM agent_runs WHERE id = ?", (run_id,)
+        ).fetchone()[0] == "running"
     scoped_runs = store.list_runs(workspace_id="workspace:a", now=now)
     assert len(scoped_runs) == 1
     assert scoped_runs[0]["status"] == "failed"
