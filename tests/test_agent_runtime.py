@@ -13,7 +13,7 @@ from fastapi.testclient import TestClient
 
 from humanity_os.agent_runtime import AgentRunLeaseLost, AgentRuntimeStore
 from humanity_os.app import create_app
-from humanity_os.schema import OWNER_PRINCIPAL_ID
+from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID
 from humanity_os.store import KnowledgeStore
 
 
@@ -719,3 +719,60 @@ def test_agent_document_tools_always_pass_selected_workspace(tmp_path):
         "search": "workspace:isolated",
         "context": "workspace:isolated",
     }
+
+
+
+def test_listing_agent_runs_recovers_only_the_selected_workspace(tmp_path):
+    app, _ = _client(tmp_path)
+    store = app.state.agent_runtime.store
+    store.lease_duration_seconds = 1
+    started_at = datetime(2026, 12, 16, 12, 0, tzinfo=UTC)
+    local_run = store.start_run(
+        "researcher", "documents.search", "a" * 64,
+        now=started_at, workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=OWNER_PRINCIPAL_ID,
+    )
+    foreign_workspace = "workspace:recovery-foreign"
+    with sqlite3.connect(tmp_path / "workspace.sqlite3") as connection:
+        connection.execute(
+            """INSERT INTO workspaces(
+                   id, slug, name, kind, privacy_mode, created_by_principal_id, created_at
+               ) VALUES (?, 'recovery-foreign', 'Recovery Foreign', 'personal',
+                         'private', ?, ?)""",
+            (foreign_workspace, OWNER_PRINCIPAL_ID, started_at.isoformat()),
+        )
+        connection.execute(
+            """INSERT INTO workspace_memberships(
+                   id, workspace_id, principal_id, role, status, created_at
+               ) VALUES (?, ?, ?, 'owner', 'active', ?)""",
+            ("membership:recovery-foreign", foreign_workspace,
+             OWNER_PRINCIPAL_ID, started_at.isoformat()),
+        )
+    foreign_run = store.start_run(
+        "researcher", "documents.search", "b" * 64,
+        now=started_at, workspace_id=foreign_workspace,
+        principal_id=OWNER_PRINCIPAL_ID,
+    )
+
+    observed_at = started_at + timedelta(seconds=2)
+    local_rows = store.list_runs(
+        now=observed_at, workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=OWNER_PRINCIPAL_ID,
+    )
+    assert [row["id"] for row in local_rows] == [local_run]
+    assert local_rows[0]["status"] == "failed"
+
+    with sqlite3.connect(tmp_path / "workspace.sqlite3") as connection:
+        foreign_status = connection.execute(
+            "SELECT status FROM agent_runs WHERE id = ?", (foreign_run,)
+        ).fetchone()[0]
+    assert foreign_status == "running"
+
+    assert store.recover_expired_runs(
+        now=observed_at, workspace_id=foreign_workspace
+    ) == 1
+    with sqlite3.connect(tmp_path / "workspace.sqlite3") as connection:
+        foreign_status = connection.execute(
+            "SELECT status FROM agent_runs WHERE id = ?", (foreign_run,)
+        ).fetchone()[0]
+    assert foreign_status == "failed"
