@@ -18,7 +18,7 @@ The order is security-significant. Do not move route execution, body parsing wit
 
 ## Fail-closed invariants
 
-- Unknown or missing principal, inactive membership, and ambiguous workspace selection never fall back to the owner workspace.
+- In the default authenticated mode, unknown or missing principal, inactive membership, and ambiguous workspace selection are denied without falling back to the owner workspace. The test-only `allow_unauthenticated_local=True` app-factory mode is an explicit exception: it can allow requests without principal/workspace context and handlers may use owner defaults; it is for isolated automated tests only and must never be enabled in a deployed service (see `docs/LOCAL_DEVELOPMENT.md`).
 - A legacy bearer token is owner-only; it must not be repurposed as a multi-user token.
 - Non-owner `/v1/*` requests remain denied even when the principal has a valid workspace membership or explicit reviewer grant.
 - A capability not present in a role's baseline set is denied unless a separately authorized, auditable grant exists.
