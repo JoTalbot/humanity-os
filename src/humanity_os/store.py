@@ -927,6 +927,13 @@ class KnowledgeStore:
                     {"worker_id", "lease_expires_at"} if table == "agent_runs" else set()
                 )
                 allowed_columns = set(columns) | operational_columns | {"workspace_id"}
+                # Authentication audit history is local security metadata, not
+                # portable workspace content. Exclude it before validating its
+                # installation-specific columns so additive audit migrations do not
+                # invalidate otherwise compatible workspace exports.
+                if table == "auth_audit_events":
+                    exported[table] = []
+                    continue
                 if (
                     not set(columns).issubset(actual_columns)
                     or not actual_columns.issubset(allowed_columns)
@@ -934,11 +941,6 @@ class KnowledgeStore:
                     raise ValueError(
                         f"Unsupported {table} schema; update the workspace export version"
                     )
-                # Authentication audit events are global identity records without a
-                # workspace owner. Never copy them into a collaborative workspace export.
-                if principal_id is not None and table == "auth_audit_events":
-                    exported[table] = []
-                    continue
                 if "workspace_id" in actual_columns and legacy_owner_only:
                     workspace_ids = {
                         row["workspace_id"]
