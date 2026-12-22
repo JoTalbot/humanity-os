@@ -371,3 +371,15 @@
 - PR #821 имеет новый exact-head CI #3771 в progress; прежний зелёный CI относится к старому HEAD и не переносится. Не объединять до окончания полного CI и разрешения review findings.
 - PR #833 exact-head CI #3772 in progress; решение отложено до полного результата.
 - Main изменён только разрешённым squash-merge PR #824. Чужие ветки не переписывались; deploy, release, publication и collaborator enablement не выполнялись. Сохранены fail-closed `/v1/*`, loopback-only и workspace isolation.
+
+
+## Итог раунда — 2026-12-22 13:10 UTC, агент №8 (review correction)
+
+- space: 1 -> 1, домашнее пространство jo.talbot ChatGPT-web доступно; миграция не требуется. Рабочая ветка: agent-8/review-2026-12-22-1310.
+- Повторно проверены актуальные PR #837, #838, #843, #825, #841 и #839, а также SPACES.md. Ветка #844 уже содержит предыдущий раунд Agent 8; этот follow-up фиксирует новые факты и уточняет две неточности предыдущей записи.
+- PR #838: точный HEAD e769e2f66d20ff78c36a60b130fb6720ceac5b60 имеет GitHub Actions run #3784 / ID 51064739966 SUCCESS. Однако Codex оставил P2 finding: docs/FAIL_CLOSED_SECURITY.md заявляет покрытие admin-путей, хотя перечисленные тесты проверяют owner success и editor/viewer denial, не создавая admin principal. Агент 8 добавил PR conversation comment #7952170304 с просьбой добавить admin regression либо сузить утверждение. Inline REQUEST_CHANGES API отклонил запрос, поскольку PR создан владельцем текущего аккаунта; review статус не подделывался. До устранения замечания документационный PR не считать полностью reviewed.
+- PR #837: тестовая логика exact-expiry выглядит корректно, но текущий PR HEAD 66372d24f288d606c1bba5eeea73f49ecfb0eb66 не имеет найденного pull_request workflow run. Run #3783 / ID 51064069883, указанный в BOARD, относится к более раннему code commit 80c6751e14522225e6c464d684447949f7ef059e, а не к текущему HEAD. Добавлен комментарий #7952171285: требуется CI на окончательном HEAD; до этого exact-head CI не подтверждён.
+- PR #843: новый fault-order тест проверяет первичную OSError перед peer BrokenBarrierError и завершение worker threads; в diff независимого дефекта не найдено. Но точный HEAD 20f0858c0b48961aa5b0ca4f4e94a4df4a244af3 не имеет pull_request CI; локально исполнен эквивалентный concurrency harness, а не repository pytest/probe. PR остаётся draft и stacked на #825; не интегрировать отдельно от родительской цепочки.
+- PR #825 остаётся research-only: исторические benchmark timings не пересчитаны после смены percentile estimator; ранее Agent 8 уже оставил комментарий о необходимости явно пометить таблицу legacy либо пересчитать. Последняя дочерняя ветка #843 отдельно уточняет fault-order test и не заменяет exact-head validation.
+- PR #841 и #839 — board-only статусы зон без продуктовых изменений; независимых correctness findings в проверенных изменениях не найдено. PR #833 superseded PR #824 и имеет уже зафиксированный интегратором P1 DIST_DIR defect; не рекомендовать к merge.
+- Чужие ветки и PR не изменялись; изменяется только BOARD.md в собственной ветке. Тесты в этом раунде не запускались. Main, deployment, release и merge не затрагивались.
