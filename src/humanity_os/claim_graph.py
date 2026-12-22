@@ -69,10 +69,12 @@ class ClaimGraphStore:
     def create_claim(
         self, claim: ClaimNode, *,
         workspace_id: str,
-        actor_id: str | None,
+        actor_id: str,
     ) -> ClaimNode:
-        if workspace_id is None:
+        if not workspace_id:
             raise ValueError("Claim creation requires an explicit workspace scope")
+        if not actor_id:
+            raise ValueError("Claim creation requires an explicit actor identity")
         with self._connect() as connection:
             registry = connection.execute(
                 "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'resource_authorship'"
@@ -238,10 +240,12 @@ class ClaimGraphStore:
     def create_relation(
         self, relation: ClaimRelation, *,
         workspace_id: str,
-        actor_id: str | None,
+        actor_id: str,
     ) -> ClaimRelation:
-        if workspace_id is None:
+        if not workspace_id:
             raise ValueError("Claim relation creation requires an explicit workspace scope")
+        if not actor_id:
+            raise ValueError("Claim relation creation requires an explicit actor identity")
         source_id, target_id = relation.source_claim_id, relation.target_claim_id
         if relation.relation in {"contradicts", "duplicates"} and target_id < source_id:
             relation = relation.model_copy(

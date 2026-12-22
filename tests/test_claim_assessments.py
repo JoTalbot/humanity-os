@@ -216,7 +216,7 @@ def test_assessment_store_creation_requires_explicit_workspace_before_database_a
 
     with pytest.raises(ValueError, match="explicit workspace scope"):
         claim_store.create(claim_assessment, workspace_id=None, actor_id=OWNER_PRINCIPAL_ID)
-    with pytest.raises(ValueError, match="explicit workspace scope"):
+    with pytest.raises(ValueError, match="explicit workspace and actor identity"):
         evidence_store.create(evidence_assessment, workspace_id=None, actor_id=OWNER_PRINCIPAL_ID)
 
 
@@ -727,3 +727,31 @@ def test_claim_assessment_create_requires_explicit_workspace_and_actor(tmp_path,
         store.create(assessment)
     with pytest.raises(TypeError):
         store.create(assessment, workspace_id=OWNER_WORKSPACE_ID)
+
+
+@pytest.mark.parametrize("actor_id", [None, ""])
+def test_claim_assessment_creation_rejects_missing_actor_before_database_access(
+    tmp_path, monkeypatch, actor_id
+):
+    from datetime import UTC, datetime
+
+    from humanity_os.claim_assessments import ClaimAssessmentStore
+    from humanity_os.models import ClaimAssessment
+
+    store = ClaimAssessmentStore(tmp_path / "claim-assessment-missing-actor.sqlite3")
+    assessment = ClaimAssessment.model_construct(
+        id="assessment-missing-actor",
+        claim_id="claim:missing",
+        assessed_at=datetime.now(UTC),
+    )
+
+    def unexpected_database_access():
+        raise AssertionError("Missing actor identity must be rejected before opening SQLite")
+
+    monkeypatch.setattr(store, "_connect", unexpected_database_access)
+    with pytest.raises(ValueError, match="explicit actor identity"):
+        store.create(
+            assessment,
+            workspace_id=OWNER_WORKSPACE_ID,
+            actor_id=actor_id,
+        )
