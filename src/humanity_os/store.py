@@ -1010,6 +1010,96 @@ class KnowledgeStore:
                     select_params.extend((selected_workspace, principal_id))
                     # A durable memory item inherits the privacy boundary of its
                     # source proposal; approval must not silently transfer ownership.
+                    # Derived claim/evidence records inherit the privacy of
+                    # their source knowledge. Their own authorship rows describe
+                    # who created the assessment, not who may export its source.
+                    if table == "claims":
+                        where_clauses.append(
+                            """EXISTS (
+                                SELECT 1 FROM knowledge AS parent
+                                WHERE parent.id = claims.knowledge_id
+                                  AND parent.workspace_id = claims.workspace_id
+                                  AND (
+                                      parent.visibility != 'private'
+                                      OR EXISTS (
+                                          SELECT 1 FROM resource_authorship AS parent_authorship
+                                          WHERE parent_authorship.resource_type = 'knowledge'
+                                            AND parent_authorship.resource_id = parent.id
+                                            AND parent_authorship.workspace_id = parent.workspace_id
+                                            AND parent_authorship.actor_kind = 'human'
+                                            AND parent_authorship.actor_id = ?
+                                      )
+                                  )
+                            )"""
+                        )
+                        select_params.append(principal_id)
+                    elif table == "claim_relations":
+                        for endpoint in ("source_claim_id", "target_claim_id"):
+                            where_clauses.append(
+                                f"""EXISTS (
+                                    SELECT 1 FROM claims AS parent_claim
+                                    JOIN knowledge AS parent
+                                      ON parent.id = parent_claim.knowledge_id
+                                     AND parent.workspace_id = parent_claim.workspace_id
+                                    WHERE parent_claim.id = claim_relations.{endpoint}
+                                      AND parent_claim.workspace_id = claim_relations.workspace_id
+                                      AND (
+                                          parent.visibility != 'private'
+                                          OR EXISTS (
+                                              SELECT 1 FROM resource_authorship AS parent_authorship
+                                              WHERE parent_authorship.resource_type = 'knowledge'
+                                                AND parent_authorship.resource_id = parent.id
+                                                AND parent_authorship.workspace_id = parent.workspace_id
+                                                AND parent_authorship.actor_kind = 'human'
+                                                AND parent_authorship.actor_id = ?
+                                          )
+                                      )
+                                )"""
+                            )
+                            select_params.append(principal_id)
+                    elif table == "claim_assessments":
+                        where_clauses.append(
+                            """EXISTS (
+                                SELECT 1 FROM claims AS parent_claim
+                                JOIN knowledge AS parent
+                                  ON parent.id = parent_claim.knowledge_id
+                                 AND parent.workspace_id = parent_claim.workspace_id
+                                WHERE parent_claim.id = claim_assessments.claim_id
+                                  AND parent_claim.workspace_id = claim_assessments.workspace_id
+                                  AND (
+                                      parent.visibility != 'private'
+                                      OR EXISTS (
+                                          SELECT 1 FROM resource_authorship AS parent_authorship
+                                          WHERE parent_authorship.resource_type = 'knowledge'
+                                            AND parent_authorship.resource_id = parent.id
+                                            AND parent_authorship.workspace_id = parent.workspace_id
+                                            AND parent_authorship.actor_kind = 'human'
+                                            AND parent_authorship.actor_id = ?
+                                      )
+                                  )
+                            )"""
+                        )
+                        select_params.append(principal_id)
+                    elif table == "evidence_assessments":
+                        where_clauses.append(
+                            """EXISTS (
+                                SELECT 1 FROM knowledge AS parent
+                                WHERE parent.id = evidence_assessments.knowledge_id
+                                  AND parent.workspace_id = evidence_assessments.workspace_id
+                                  AND (
+                                      parent.visibility != 'private'
+                                      OR EXISTS (
+                                          SELECT 1 FROM resource_authorship AS parent_authorship
+                                          WHERE parent_authorship.resource_type = 'knowledge'
+                                            AND parent_authorship.resource_id = parent.id
+                                            AND parent_authorship.workspace_id = parent.workspace_id
+                                            AND parent_authorship.actor_kind = 'human'
+                                            AND parent_authorship.actor_id = ?
+                                      )
+                                  )
+                            )"""
+                        )
+                        select_params.append(principal_id)
                     if table == "memory_items":
                         where_clauses.append(
                             """(proposal_id IS NULL OR EXISTS (

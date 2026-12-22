@@ -456,22 +456,78 @@ def backfill_resource_authorship(
             continue
         if table == "knowledge_revisions":
             resource_id = "record_id || ':' || CAST(revision AS TEXT)"
-            parent_resource_id = "record_id"
+            parent_resource_id = "knowledge_revisions.record_id"
+        elif table == "knowledge":
+            resource_id = "id"
+            parent_resource_id = "knowledge.id"
         elif table == "document_sources":
             resource_id = "document_id"
             parent_resource_id = "document_id"
         else:
             resource_id = "id"
             parent_resource_id = "id"
-        # Knowledge rows carry their visibility in the portable domain record.
-        # Preserve shared knowledge on import instead of silently converting it
-        # into owner-private data. Revisions inherit the parent record's scope.
+        # Preserve shared knowledge on import. Revisions and derived claim/evidence
+        # records inherit the visibility of their parent knowledge, rather than
+        # being silently converted to owner-private data.
         if table in {"knowledge", "knowledge_revisions"}:
             visibility_expression = (
-                f"CASE WHEN (SELECT visibility FROM knowledge "
-                f"WHERE id = {parent_resource_id}) = 'shared' "
+                f"CASE WHEN (SELECT parent_knowledge.visibility FROM knowledge AS parent_knowledge "
+                f"WHERE parent_knowledge.id = {parent_resource_id}) = 'shared' "
                 "THEN 'workspace' "
                 "WHEN workspace_id = ? THEN 'personal_private' ELSE 'workspace' END"
+            )
+        elif table == "claims":
+            visibility_expression = (
+                "CASE WHEN EXISTS ("
+                "SELECT 1 FROM knowledge parent "
+                "WHERE parent.id = claims.knowledge_id "
+                "AND parent.workspace_id = claims.workspace_id "
+                "AND parent.visibility = 'shared'"
+                ") THEN 'workspace' "
+                "WHEN claims.workspace_id = ? THEN 'personal_private' ELSE 'workspace' END"
+            )
+        elif table == "claim_assessments":
+            visibility_expression = (
+                "CASE WHEN EXISTS ("
+                "SELECT 1 FROM claims parent_claim "
+                "JOIN knowledge parent ON parent.id = parent_claim.knowledge_id "
+                "WHERE parent_claim.id = claim_assessments.claim_id "
+                "AND parent_claim.workspace_id = claim_assessments.workspace_id "
+                "AND parent.workspace_id = claim_assessments.workspace_id "
+                "AND parent.visibility = 'shared'"
+                ") THEN 'workspace' "
+                "WHEN claim_assessments.workspace_id = ? THEN 'personal_private' "
+                "ELSE 'workspace' END"
+            )
+        elif table == "claim_relations":
+            visibility_expression = (
+                "CASE WHEN EXISTS ("
+                "SELECT 1 FROM claims source_claim "
+                "JOIN knowledge source_parent ON source_parent.id = source_claim.knowledge_id "
+                "JOIN claims target_claim "
+                "ON target_claim.id = claim_relations.target_claim_id "
+                "JOIN knowledge target_parent ON target_parent.id = target_claim.knowledge_id "
+                "WHERE source_claim.id = claim_relations.source_claim_id "
+                "AND source_claim.workspace_id = claim_relations.workspace_id "
+                "AND target_claim.workspace_id = claim_relations.workspace_id "
+                "AND source_parent.workspace_id = claim_relations.workspace_id "
+                "AND target_parent.workspace_id = claim_relations.workspace_id "
+                "AND source_parent.visibility = 'shared' "
+                "AND target_parent.visibility = 'shared'"
+                ") THEN 'workspace' "
+                "WHEN claim_relations.workspace_id = ? THEN 'personal_private' "
+                "ELSE 'workspace' END"
+            )
+        elif table == "evidence_assessments":
+            visibility_expression = (
+                "CASE WHEN EXISTS ("
+                "SELECT 1 FROM knowledge parent "
+                "WHERE parent.id = evidence_assessments.knowledge_id "
+                "AND parent.workspace_id = evidence_assessments.workspace_id "
+                "AND parent.visibility = 'shared'"
+                ") THEN 'workspace' "
+                "WHEN evidence_assessments.workspace_id = ? THEN 'personal_private' "
+                "ELSE 'workspace' END"
             )
         else:
             visibility_expression = (
