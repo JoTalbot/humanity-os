@@ -79,6 +79,20 @@ def percentile(values: list[float], fraction: float) -> float:
     return ordered[index]
 
 
+def checkpoint_state(path: Path, mode: str) -> dict[str, int]:
+    if mode not in {"PASSIVE", "TRUNCATE"}:
+        raise ValueError("Unsupported checkpoint mode")
+    wal_path = Path(f"{path}-wal")
+    with closing(connect(path)) as connection:
+        row = connection.execute(f"PRAGMA wal_checkpoint({mode})").fetchone()
+        return {
+            "busy": int(row[0]),
+            "log_frames": int(row[1]),
+            "checkpointed_frames": int(row[2]),
+            "wal_bytes": wal_path.stat().st_size if wal_path.exists() else 0,
+        }
+
+
 def interleaving_demo(path: Path) -> dict[str, object]:
     """Show a split read mixing generations while a shared snapshot does not."""
     with closing(connect(path)) as setup_connection, setup_connection:
@@ -111,6 +125,9 @@ def interleaving_demo(path: Path) -> dict[str, object]:
         shared_values[TABLES[0]] = int(row[0])
         with closing(connect(path)) as writer, writer:
             writer.execute("UPDATE generations SET value = 3")
+        # A PASSIVE checkpoint may copy frames up to the pinned reader's end
+        # mark, but it cannot complete/truncate the WAL past that snapshot.
+        wal_while_reader_pinned = checkpoint_state(path, "PASSIVE")
         for table in TABLES[1:]:
             row = reader.execute(
                 "SELECT value FROM generations WHERE name = ?", (table,)
@@ -119,11 +136,16 @@ def interleaving_demo(path: Path) -> dict[str, object]:
         reader.rollback()
     finally:
         reader.close()
+    # Once the snapshot is released, a TRUNCATE checkpoint should reclaim
+    # the retained WAL frames in this disposable benchmark database.
+    wal_after_reader_release = checkpoint_state(path, "TRUNCATE")
     return {
         "split_connection_values": split_values,
         "shared_snapshot_values": shared_values,
         "split_is_mixed": len(set(split_values.values())) > 1,
         "shared_is_consistent": len(set(shared_values.values())) == 1,
+        "wal_while_reader_pinned": wal_while_reader_pinned,
+        "wal_after_reader_release": wal_after_reader_release,
     }
 
 
@@ -157,7 +179,6 @@ def main() -> None:
             if independent_opens != len(TABLES) or shared_opens != 1:
                 raise AssertionError("Unexpected connection-open count")
 
-        wal_path = Path(f"{database}-wal")
         report = {
             "environment": {
                 "python": __import__("platform").python_version(),
@@ -175,7 +196,6 @@ def main() -> None:
                 "shared_median": round(statistics.median(shared_ms), 4),
                 "shared_p95": round(percentile(shared_ms, 0.95), 4),
             },
-            "wal_bytes_before_checkpoint": wal_path.stat().st_size if wal_path.exists() else 0,
             "interleaving": interleaving_demo(database),
             "limitations": [
                 "Synthetic table shapes; no production joins, predicates, or API stack.",
