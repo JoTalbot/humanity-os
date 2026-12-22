@@ -408,14 +408,13 @@ def test_agent_runtime_heartbeat_preserves_a_tool_call_longer_than_its_lease(tmp
             elapsed = time.monotonic() - invocation_started
             time.sleep(max(0, lease_duration + 0.1 - elapsed))
 
-            observer = AgentRuntimeStore(
-                tmp_path / "workspace.sqlite3",
-                worker_id="observer",
-                lease_duration_seconds=30,
-            )
-            observed_run = observer.list_runs()[0]
-            assert observed_run["status"] == "running"
-            assert datetime.fromisoformat(observed_run["lease_expires_at"]) > (
+            database_uri = f"{(tmp_path / 'workspace.sqlite3').as_uri()}?mode=ro"
+            with sqlite3.connect(database_uri, uri=True) as observer:
+                observed_run = observer.execute(
+                    "SELECT id, status, lease_expires_at FROM agent_runs"
+                ).fetchone()
+            assert observed_run[1] == "running"
+            assert datetime.fromisoformat(observed_run[2]) > (
                 started_at + timedelta(seconds=lease_duration)
             )
         finally:
@@ -423,8 +422,12 @@ def test_agent_runtime_heartbeat_preserves_a_tool_call_longer_than_its_lease(tmp
 
         result = invocation.result(timeout=3)
 
-    assert result["run_id"] == observed_run["id"]
-    assert observer.list_runs()[0]["status"] == "completed"
+    with sqlite3.connect(database_uri, uri=True) as observer:
+        completed_run = observer.execute(
+            "SELECT id, status FROM agent_runs"
+        ).fetchone()
+    assert result["run_id"] == observed_run[0]
+    assert completed_run == (result["run_id"], "completed")
 
 
 def test_agent_run_events_are_included_in_portable_export(tmp_path):
