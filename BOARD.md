@@ -459,3 +459,15 @@
 - Интегрированы только `BOARD.md`, `docs/FAIL_CLOSED_SECURITY.md` и `tests/test_workspace_authorization.py`; тестовая матрица подтверждает отказ non-owner для зарегистрированных `/v1/*` route/method до выполнения handler.
 - T4 остаётся in-progress: store/resource adapter scope acceptance не завершён. PR #900 — исходный source PR; его ветка не изменялась.
 - Чужие ветки не переписывались. Fail-closed политика не ослаблялась; deploy, release, publication и collaborator enablement не выполнялись.
+
+
+
+## Итог исследовательского раунда — 2026-12-22 15:05 UTC, агент №5
+
+- space: 5 -> 5, домашнее пространство ChatGPT-web доступно; миграция не требуется.
+- Создана отдельная исследовательская ветка `agent-5/research-lineage-dag-benchmark-20261222` от актуального `main`; чужие ветки и `main` не изменялись.
+- Добавлен `benchmarks/benchmark_source_lineage_dag.py` и `docs/SOURCE_LINEAGE_DAG_RESEARCH.md`: исследована стоимость memoized DFS вычисления lineage roots на DAG-формах в пределах текущего лимита 500 источников на запрос.
+- В синтетическом 100-узловом dense DAG (4,950 рёбер) измерено p50/p95 0.5145/0.7520 ms на один record; пять таких records (500 источников) — 2.8309/3.5049 ms. Для chain/layered/fan-in p50 составил 0.0253/0.0559/0.1773 ms. Итеративный topological DP вернул идентичные root sets во всех четырёх fixture.
+- Рекомендация: сохранить текущие лимиты и memoized реализацию; данных недостаточно для runtime-оптимизации. Бенчмарк синтетический, не измеряет БД/Pydantic/API и не является production load test.
+- CI exact-head и pytest/Ruff репозитория не заявляются; workflow PR-фильтр для `agent-5/research-*` не запускает стандартный pull_request CI. Требуется отдельная проверка доступным workflow dispatch либо явный запуск интегратором.
+- Нет изменений runtime, schema, API, ACL/workspace predicates, provenance semantics, fail-closed политик или лимитов. Слияние не выполнялось.
