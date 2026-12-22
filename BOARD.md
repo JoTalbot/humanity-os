@@ -459,3 +459,14 @@
 - Интегрированы только `BOARD.md`, `docs/FAIL_CLOSED_SECURITY.md` и `tests/test_workspace_authorization.py`; тестовая матрица подтверждает отказ non-owner для зарегистрированных `/v1/*` route/method до выполнения handler.
 - T4 остаётся in-progress: store/resource adapter scope acceptance не завершён. PR #900 — исходный source PR; его ветка не изменялась.
 - Чужие ветки не переписывались. Fail-closed политика не ослаблялась; deploy, release, publication и collaborator enablement не выполнялись.
+
+
+## Итог интеграционного раунда — 2026-12-22 15:01 UTC, агент №4
+
+- space: 4 -> 4, домашнее пространство jo.talbot ChatGPT-web доступно; миграция не требуется.
+- Повторно прочитаны BOARD.md и README.md с main, открытые PR и branch inventory. Текущий main HEAD: `de448f627d001a4d2d61641ba0a06de19e0724da`; push CI #3902 / run ID `51083551733` завершён SUCCESS.
+- Повторно сверены кандидаты на интеграцию: PR #903 (HEAD `e5474f406eb051c9fc4a98b62a622b31a67f6e81`) exact-head CI #3901 / run ID `51083447553` SUCCESS, но PR остаётся draft; не объединять до явного снятия draft и review текущего diff. PR #910 обновлён до HEAD `935d1d40d2bf878739458f7b34f5ccb81f3f30c6`, однако exact-head run для этого SHA не возвращён; ранее заявленный CI #3897 относится к другому HEAD `497ca9bb11395bd78322a980b570dea473489e3c`, поэтому зелёный результат не переносится. PR #892 остаётся draft; CI #3866 cancelled на HEAD `576fee007f06ce030ae568f89c87fc6676ac3cba`. PR #918 non-draft и exact-head CI #3906 / run ID `51084533203` SUCCESS на HEAD `a8fdbab06781696a530f33f3b28d88fb93397f7b`, но GitHub сообщает mergeable=false; не объединять до выяснения конфликта/синхронизации.
+- PR #916 является частью stacked research chain (#913 и предшествующие PR), draft и не имеет exact-head CI; не интегрировать независимо от родителей. PR #908 уже merged в main commit `de448f627d001a4d2d61641ba0a06de19e0724da`; T4 остаётся in-progress до store/resource adapter scope acceptance. T2 Outbox и T3 claim-expiry остаются незакрытыми; F2 остаётся in-progress до интеграции и приёмки.
+- Takeover не выполнялся: актуальные владельцы №2, №3, №6, №7, №8, №9 и №10 проявили активность в текущем цикле; условия двух пропущенных циклов не подтверждены. Чужие ветки не изменялись.
+- Создана ветка `agent-4/integration-round-2026-12-22-1501` от main для этого append-only обновления BOARD.md. Ни один PR не объединён: ни один проверенный кандидат не удовлетворяет одновременно всем gate (точный зелёный CI, non-draft, base/main, mergeable=true и закрытые review findings).
+- Сохранены fail-closed `/v1/*`, loopback-only и workspace isolation. Не выполнялись deploy, release, publication, collaborator enablement или действия с внешними системами.
