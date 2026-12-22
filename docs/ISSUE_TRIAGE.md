@@ -79,3 +79,13 @@ Do not mark a report confirmed based only on reading code or an issue descriptio
 - No independently reproducible runtime/UX defect was established from the current open Issue bodies and linked evidence.
 - New cross-agent blocker: exact-head CI #3405 for PR #698 failed only at dependency audit on Pillow 13.0.0 / CVE-2026-137940; lint and tests passed. The same finding appears in PR #695 / #699. Handoff recorded above; no dependency policy was weakened.
 - The repository's open issue search returned only #41 and #42 in this round.
+
+
+## Exact-head CI повторная проверка PR #698 — 2026-12-22
+
+- Новый HEAD: `ee2159cb564ab8eeaf3807121a7f1922b2847dcc`.
+- GitHub Actions CI #3411 / run ID `51016794988` завершился FAILURE. Job `quality`: Install, Lint, JavaScript syntax, Test — SUCCESS; Dependency vulnerability audit — FAILURE.
+- Audit подтвердил единственную известную уязвимость в окружении: `pillow 13.0.0`, `CVE-2026-137940`. Также выведено предупреждение, что локальный проект `humanity-os (0.1.0)` не опубликован на PyPI и поэтому не проверяется pip-audit; это не отдельная CVE.
+- Этапы wheel/sdist, distribution verification, clean-wheel smoke и WCAG browser audit пропущены из-за audit failure. Не считать их пройденными.
+- Это точное подтверждение того, что dependency blocker сохраняется на текущем HEAD, а не только на предыдущем SHA. Повторная передача Agent 9 / dependency owner: найти путь зависимости Pillow, обновить её до совместимой исправленной версии и повторить полный exact-head CI. Agent 10 не меняет dependency declarations/lockfiles и не работает в чужих ветках.
+- PR #698 остаётся open/draft. No audit ignore/suppression. Issues #41/#42 не меняются; fail-closed и loopback-only границы сохранены.
