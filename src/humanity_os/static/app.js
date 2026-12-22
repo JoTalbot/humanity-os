@@ -7,6 +7,8 @@ const loginView = $("#login-view");
 const workspaceView = $("#workspace-view");
 const logoutButton = $("#logout-button");
 const statusBox = $("#status-message");
+const workspaceTabs = new Set(["overview", "notes", "documents", "memory", "agents", "security"]);
+const workspaceTabStorageKey = "humanity-one-active-tab";
 const themeMode = $("#theme-mode");
 const themeStorageKey = "humanity-one-theme";
 try {
@@ -31,6 +33,37 @@ async function api(path,options={}){
  return data;
 }
 function setSignedIn(signedIn){loginView.classList.toggle("hidden",signedIn);workspaceView.classList.toggle("hidden",!signedIn);logoutButton.classList.toggle("hidden",!signedIn);$("#connection-state").textContent=signedIn?"Session active · local":"Local workspace";}
+function readWorkspaceTab(){
+ try{
+  const saved=window.sessionStorage.getItem(workspaceTabStorageKey);
+  return workspaceTabs.has(saved)?saved:"overview";
+ }catch{
+  return "overview";
+ }
+}
+function persistWorkspaceTab(tab){
+ if(!workspaceTabs.has(tab))return;
+ try{window.sessionStorage.setItem(workspaceTabStorageKey,tab);}catch{
+  // Navigation persistence is optional; keep the current tab usable when storage is blocked.
+ }
+}
+function activateWorkspaceTab(tab,{persist=true,loadData=true}={}){
+ if(!workspaceTabs.has(tab))return;
+ document.querySelectorAll(".tab").forEach(item=>{
+  const active=item.dataset.tab===tab;
+  item.classList.toggle("active",active);
+  if(active)item.setAttribute("aria-current","page");
+  else item.removeAttribute("aria-current");
+ });
+ document.querySelectorAll(".tab-panel").forEach(panel=>panel.classList.toggle("hidden",panel.id!=="tab-"+tab));
+ if(persist)persistWorkspaceTab(tab);
+ if(!loadData)return;
+ if(tab==="memory")loadMemory().catch(error=>notify(error.message,true));
+ if(tab==="agents")loadAgents().catch(error=>notify(error.message,true));
+ if(tab==="documents")loadDocuments().catch(error=>notify(error.message,true));
+ if(tab==="notes")loadNotes().catch(error=>notify(error.message,true));
+ if(tab==="security")loadSecurity().catch(error=>notify(error.message,true));
+}
 function element(tag,className,text){const node=document.createElement(tag);if(className)node.className=className;if(text!==undefined)node.textContent=text;return node;}
 function itemCard(title,copy,meta){const card=element("article","item");card.append(element("h4","item-title",title||"Untitled"));if(copy)card.append(element("p","item-copy",copy));if(meta)card.append(element("div","item-meta",meta));return card;}
 function actionButton(label,action,danger=false){const button=element("button","button "+(danger?"button-danger":"button-secondary"),label);button.type="button";button.addEventListener("click",action);return button;}
@@ -161,7 +194,7 @@ async function loadSecurity(){
   itemCard(event.event_type.replaceAll("_"," "),event.occurred_at,event.subject&&event.subject.startsWith("count:")?event.subject:"Local owner event"));
 }
 async function refreshAll(){try{await Promise.all([loadNotes(),loadDocuments(),loadMemory(),loadModelCapabilities(),loadAgents(),loadSecurity()]);}catch(error){if(/Authentication required/i.test(error.message)){csrfToken=null;setSignedIn(false);}notify(error.message,true);}}
-$("#login-form").addEventListener("submit",async event=>{event.preventDefault();try{const result=await api("/auth/login",{method:"POST",body:JSON.stringify({password:$("#password").value})});csrfToken=result.csrf_token;$("#password").value="";setSignedIn(true);await refreshAll();notify("Workspace unlocked.");}catch(error){notify(error.message,true);}});
+$("#login-form").addEventListener("submit",async event=>{event.preventDefault();try{const result=await api("/auth/login",{method:"POST",body:JSON.stringify({password:$("#password").value})});csrfToken=result.csrf_token;$("#password").value="";setSignedIn(true);activateWorkspaceTab(readWorkspaceTab(),{persist:false,loadData:false});await refreshAll();notify("Workspace unlocked.");}catch(error){notify(error.message,true);}});
 logoutButton.addEventListener("click",async()=>{try{await api("/auth/logout",{method:"POST"});csrfToken=null;setSignedIn(false);notify("Signed out.");}catch(error){notify(error.message,true);}});
 $("#note-form").addEventListener("submit",async event=>{event.preventDefault();try{await api("/v1/knowledge",{method:"POST",body:JSON.stringify({kind:"observation",title:$("#note-title").value,content:$("#note-content").value,visibility:"private"})});$("#note-form").reset();notify("Note saved.");await loadNotes();}catch(error){notify(error.message,true);}});
 $("#note-edit-form").addEventListener("submit",async event=>{event.preventDefault();const id=$("#note-edit-id").value;try{await api("/v1/knowledge/"+encodeURIComponent(id),{method:"PUT",body:JSON.stringify({kind:$("#note-edit-kind").value,title:$("#note-edit-title").value,content:$("#note-edit-content").value,visibility:$("#note-edit-visibility").value})});$("#note-editor").classList.add("hidden");notify("Knowledge record updated. A new immutable revision was recorded.");await loadNotes();}catch(error){notify(error.message,true);}});
@@ -233,6 +266,6 @@ $("#password-change-form").addEventListener("submit",async event=>{
   csrfToken=null;$("#password-change-form").reset();setSignedIn(false);notify("Password changed. All sessions were revoked. Sign in with the new password.");
  }catch(error){notify(error.message,true);}
 });
-document.querySelectorAll("[data-tab],[data-open-tab]").forEach(button=>button.addEventListener("click",()=>{const tab=button.dataset.tab||button.dataset.openTab;document.querySelectorAll(".tab").forEach(item=>{const active=item.dataset.tab===tab;item.classList.toggle("active",active);if(active)item.setAttribute("aria-current","page");else item.removeAttribute("aria-current");});document.querySelectorAll(".tab-panel").forEach(panel=>panel.classList.toggle("hidden",panel.id!=="tab-"+tab));if(tab==="memory")loadMemory().catch(error=>notify(error.message,true));if(tab==="agents"){loadAgents().catch(error=>notify(error.message,true));}if(tab==="documents")loadDocuments().catch(error=>notify(error.message,true));if(tab==="notes")loadNotes().catch(error=>notify(error.message,true));if(tab==="security")loadSecurity().catch(error=>notify(error.message,true));}));
+document.querySelectorAll("[data-tab],[data-open-tab]").forEach(button=>button.addEventListener("click",()=>activateWorkspaceTab(button.dataset.tab||button.dataset.openTab)));
 setSignedIn(false);
 })();
