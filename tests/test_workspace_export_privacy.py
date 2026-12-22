@@ -1,3 +1,4 @@
+import hashlib
 import json
 import sqlite3
 
@@ -43,6 +44,55 @@ def _create_private_record(store, principal_id):
         actor_id=principal_id,
     )
     return record
+
+
+def test_workspace_import_rejects_foreign_workspace_metadata_without_replacing_database(tmp_path):
+    database = tmp_path / "workspace-import-foreign-scope.sqlite3"
+    app = create_app(str(database), allow_unauthenticated_local=True)
+    store = app.state.knowledge_store
+    existing = KnowledgeRecord(
+        kind="observation",
+        title="Existing local record",
+        content="ACTIVE-DATABASE-MUST-SURVIVE-REJECTED-IMPORT",
+    )
+    store.create(
+        existing,
+        workspace_id=OWNER_WORKSPACE_ID,
+        actor_id=OWNER_PRINCIPAL_ID,
+    )
+    incoming = KnowledgeRecord(
+        kind="observation",
+        title="Foreign workspace injection",
+        content="This row attempts to carry an external workspace identifier.",
+    )
+    store.create(
+        incoming,
+        workspace_id=OWNER_WORKSPACE_ID,
+        actor_id=OWNER_PRINCIPAL_ID,
+    )
+
+    document = store.export_workspace(
+        workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=OWNER_PRINCIPAL_ID,
+    )
+    document["tables"]["knowledge"][0]["workspace_id"] = "workspace:foreign-injected"
+    unsigned = {key: value for key, value in document.items() if key != "integrity"}
+    canonical = json.dumps(
+        unsigned, ensure_ascii=False, sort_keys=True, separators=(",", ":")
+    ).encode("utf-8")
+    document["integrity"]["canonical_document_sha256"] = hashlib.sha256(canonical).hexdigest()
+
+    export_path = tmp_path / "foreign-workspace-import.json"
+    export_path.write_text(json.dumps(document), encoding="utf-8")
+    safety_path = tmp_path / "workspace-import-safety.sqlite3"
+
+    with pytest.raises(ValueError, match="Invalid row shape in workspace table: knowledge"):
+        KnowledgeStore(database).import_workspace(export_path, safety_path)
+
+    reopened = KnowledgeStore(database)
+    assert reopened.get(existing.id, workspace_id=OWNER_WORKSPACE_ID) is not None
+    assert reopened.get(incoming.id, workspace_id=OWNER_WORKSPACE_ID) is not None
+    assert not safety_path.exists()
 
 
 def test_workspace_export_denies_owner_when_another_member_has_private_records(tmp_path):
