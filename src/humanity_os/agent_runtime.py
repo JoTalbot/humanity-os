@@ -464,8 +464,10 @@ class AgentRuntimeStore:
 
     def list_runs(
         self, limit: int = 50, *, now: datetime | None = None,
-        workspace_id: str | None = None,
+        workspace_id: str | None = OWNER_WORKSPACE_ID,
     ) -> list[dict]:
+        if workspace_id is None:
+            raise ValueError("Agent run reads require an explicit workspace scope")
         if not 1 <= limit <= 100:
             raise ValueError("Agent run limit must be between 1 and 100")
         self.recover_expired_runs(now=now)
@@ -482,8 +484,10 @@ class AgentRuntimeStore:
 
     def list_events(
         self, run_id: str | None = None, limit: int = 100, *,
-        workspace_id: str | None = None,
+        workspace_id: str | None = OWNER_WORKSPACE_ID,
     ) -> list[dict]:
+        if workspace_id is None:
+            raise ValueError("Agent event reads require an explicit workspace scope")
         if not 1 <= limit <= 100:
             raise ValueError("Agent event limit must be between 1 and 100")
         clauses: list[str] = []
