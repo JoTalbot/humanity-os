@@ -709,3 +709,26 @@ def test_private_knowledge_hides_all_historical_revisions_even_after_deletion(tm
     assert len(store.list_revisions(
         record.id, workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID
     )) == 3
+
+
+
+def test_document_store_creation_requires_explicit_workspace_scope(tmp_path, monkeypatch):
+    from humanity_os.documents import DocumentStore
+
+    store = DocumentStore(tmp_path / "document-create-scope.sqlite3")
+
+    def unexpected_database_access():
+        raise AssertionError("Unscoped document creation must not open SQLite")
+
+    def unexpected_binary_parse(*args, **kwargs):
+        raise AssertionError("Unscoped binary creation must be rejected before parsing")
+
+    monkeypatch.setattr(store, "_connect", unexpected_database_access)
+    monkeypatch.setattr("humanity_os.documents.parse_document_isolated", unexpected_binary_parse)
+
+    with pytest.raises(ValueError, match="explicit workspace scope"):
+        store.create("unscoped.md", "This content must not be persisted.", workspace_id=None)
+    with pytest.raises(ValueError, match="explicit workspace scope"):
+        store.create_binary(
+            "unscoped.pdf", b"not parsed", "application/pdf", workspace_id=None
+        )
