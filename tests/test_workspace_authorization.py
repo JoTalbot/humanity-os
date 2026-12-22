@@ -1288,3 +1288,40 @@ def test_every_registered_workspace_api_method_has_an_explicit_capability(tmp_pa
     assert workspace_capability_for_route("/v1/knowledge/{record_id}", "DELETE") == (
         "resources:delete"
     )
+
+
+def test_reviewer_grant_matrix_requires_each_explicit_grant_and_honors_revocation(
+    tmp_path,
+):
+    database = tmp_path / "reviewer-grant-matrix.sqlite3"
+    create_app(str(database))
+    _add_member(database, "principal:matrix-reviewer", "reviewer")
+    authorizer = WorkspaceAuthorizer(database)
+    review_capabilities = (
+        "memory:approve",
+        "conflicts:resolve",
+        "claims:assess",
+        "evidence:review",
+    )
+
+    for capability in review_capabilities:
+        with pytest.raises(WorkspaceAccessDenied):
+            authorizer.require_capability(
+                "principal:matrix-reviewer", OWNER_WORKSPACE_ID, capability
+            )
+
+        grant_id = authorizer.grant_reviewer_capability(
+            OWNER_WORKSPACE_ID,
+            "principal:matrix-reviewer",
+            capability,
+            OWNER_PRINCIPAL_ID,
+        )
+        assert authorizer.require_capability(
+            "principal:matrix-reviewer", OWNER_WORKSPACE_ID, capability
+        ).role == "reviewer"
+
+        authorizer.revoke_capability(grant_id, OWNER_PRINCIPAL_ID)
+        with pytest.raises(WorkspaceAccessDenied):
+            authorizer.require_capability(
+                "principal:matrix-reviewer", OWNER_WORKSPACE_ID, capability
+            )
