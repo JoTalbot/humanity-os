@@ -2689,3 +2689,87 @@ def test_concurrent_outbox_claims_compete_for_single_pending_operation(tmp_path)
     ]
     assert len(claim_events) == 1
     assert claim_events[0]["details"]["operation_id"] == operation["id"]
+
+
+def test_outbox_outcome_racing_expired_step_recovery_has_one_terminal_result(tmp_path):
+    database = tmp_path / "outbox-outcome-recovery-race.sqlite3"
+    plan = _approved_plan(database)
+    store = AgentPlanExecutionStore(database, lease_duration_seconds=2)
+    now = datetime(2026, 12, 19, tzinfo=UTC)
+    execution = store.create_execution(
+        plan["id"], workspace_id=WORKSPACE,
+        principal_id=OWNER_PRINCIPAL_ID, now=now,
+    )
+    step_token = store.claim_step(
+        execution["id"], 0, worker_id="step-worker",
+        workspace_id=WORKSPACE, principal_id=OWNER_PRINCIPAL_ID, now=now,
+    )
+    operation = store.enqueue_external_operation(
+        execution["id"], 0, idempotency_key="outcome-recovery-race",
+        payload={"kind": "race"}, lease_token=step_token,
+        worker_id="step-worker", workspace_id=WORKSPACE,
+        principal_id=OWNER_PRINCIPAL_ID, now=now + timedelta(seconds=0.5),
+    )
+    claim = store.claim_outbox_operation(
+        worker_id="dispatcher", workspace_id=WORKSPACE,
+        principal_id=OWNER_PRINCIPAL_ID, lease_duration_seconds=30,
+        now=now + timedelta(seconds=1),
+    )
+    assert claim["id"] == operation["id"]
+    expired = now + timedelta(seconds=3)
+    barrier = Barrier(2)
+
+    def race(action):
+        barrier.wait()
+        try:
+            return action()
+        except AgentPlanExecutionLeaseLost as exc:
+            return exc
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        outcome_future = pool.submit(
+            race,
+            lambda: store.record_outbox_outcome(
+                operation["id"], claim_token=claim["claim_token"],
+                worker_id="dispatcher", outcome="delivered",
+                workspace_id=WORKSPACE, principal_id=OWNER_PRINCIPAL_ID,
+                now=expired,
+            ),
+        )
+        recovery_future = pool.submit(
+            race,
+            lambda: store.recover_expired_steps(
+                workspace_id=WORKSPACE, principal_id=OWNER_PRINCIPAL_ID,
+                now=expired,
+            ),
+        )
+        outcome_result = outcome_future.result(timeout=10)
+        recovery_result = recovery_future.result(timeout=10)
+
+    final_operation = store.get_outbox_operation(
+        operation["id"], workspace_id=WORKSPACE,
+        principal_id=OWNER_PRINCIPAL_ID,
+    )
+    final_execution = store.get_execution(
+        execution["id"], workspace_id=WORKSPACE,
+        principal_id=OWNER_PRINCIPAL_ID,
+    )
+    terminal_events = [
+        event for event in final_execution["events"]
+        if event["event_type"] in {
+            "outbox_delivery_delivered", "outbox_delivery_unknown",
+        }
+    ]
+    assert recovery_result == 1
+    assert final_execution["status"] == "failed"
+    assert final_execution["steps"][0]["status"] == "failed"
+    assert len(terminal_events) == 1
+    if final_operation["status"] == "delivered":
+        assert isinstance(outcome_result, dict)
+        assert isinstance(recovery_result, int)
+        assert terminal_events[0]["event_type"] == "outbox_delivery_delivered"
+    else:
+        assert final_operation["status"] == "unknown"
+        assert isinstance(outcome_result, AgentPlanExecutionLeaseLost)
+        assert terminal_events[0]["event_type"] == "outbox_delivery_unknown"
+        assert terminal_events[0]["details"]["reason"] == "step_lease_expired"
