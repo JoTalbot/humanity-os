@@ -11,6 +11,80 @@ from humanity_os import isolated_document_parser as isolated
 from humanity_os.document_parsers import PARSER_VERSION
 
 
+_OCR_FONT = {
+    "A": (".###.", "#...#", "#...#", "#####", "#...#", "#...#", "#...#"),
+    "B": ("####.", "#...#", "#...#", "####.", "#...#", "#...#", "####."),
+    "C": (".####", "#....", "#....", "#....", "#....", "#....", ".####"),
+    "E": ("#####", "#....", "#....", "####.", "#....", "#....", "#####"),
+    "H": ("#...#", "#...#", "#...#", "#####", "#...#", "#...#", "#...#"),
+    "I": ("#####", "..#..", "..#..", "..#..", "..#..", "..#..", "#####"),
+    "M": ("#...#", "##.##", "#.#.#", "#.#.#", "#...#", "#...#", "#...#"),
+    "N": ("#...#", "##..#", "##..#", "#.#.#", "#..##", "#..##", "#...#"),
+    "O": (".###.", "#...#", "#...#", "#...#", "#...#", "#...#", ".###."),
+    "R": ("####.", "#...#", "#...#", "####.", "#.#..", "#..#.", "#...#"),
+    "S": (".####", "#....", "#....", ".###.", "....#", "....#", "####."),
+    "T": ("#####", "..#..", "..#..", "..#..", "..#..", "..#..", "..#.."),
+    "U": ("#...#", "#...#", "#...#", "#...#", "#...#", "#...#", ".###."),
+    "Y": ("#...#", "#...#", ".#.#.", "..#..", "..#..", "..#..", "..#.."),
+    "1": ("..#..", ".##..", "..#..", "..#..", "..#..", "..#..", ".###."),
+    "2": (".###.", "#...#", "....#", "...#.", "..#..", ".#...", "#####"),
+    "3": ("####.", "....#", "....#", ".###.", "....#", "....#", "####."),
+    "4": ("...#.", "..##.", ".#.#.", "#..#.", "#####", "...#.", "...#."),
+    "5": ("#####", "#....", "#....", "####.", "....#", "....#", "####."),
+    " ": (".....", ".....", ".....", ".....", ".....", ".....", "....."),
+}
+
+
+def _scanned_pdf_fixture() -> bytes:
+    import zlib
+
+    text = "HUMANITY OCR TEST 12345"
+    scale, width, height = 16, 2400, 600
+    pixels = bytearray(b"\\xff" * (width * height))
+    text_width = len(text) * 6 * scale - scale
+    left = (width - text_width) // 2
+    top = (height - 7 * scale) // 2
+    for char_index, char in enumerate(text):
+        glyph = _OCR_FONT[char]
+        for row, pattern in enumerate(glyph):
+            for column, pixel in enumerate(pattern):
+                if pixel == "#":
+                    x0 = left + (char_index * 6 + column) * scale
+                    y0 = top + row * scale
+                    for y in range(y0, y0 + scale):
+                        start = y * width + x0
+                        pixels[start:start + scale] = b"\\x00" * scale
+
+    image_data = zlib.compress(bytes(pixels))
+    objects = [
+        b"<< /Type /Catalog /Pages 2 0 R >>",
+        b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+        b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 1600 400] "
+        b"/Resources << /XObject << /Im0 4 0 R >> >> /Contents 5 0 R >>",
+        (
+            f"<< /Type /XObject /Subtype /Image /Width {width} /Height {height} "
+            f"/ColorSpace /DeviceGray /BitsPerComponent 8 /Filter /FlateDecode "
+            f"/Interpolate true /Length {len(image_data)} >>\\nstream\\n"
+        ).encode() + image_data + b"\\nendstream",
+        b"<< /Length 42 >>\\nstream\\nq 1600 0 0 400 0 0 cm /Im0 Do Q\\nendstream",
+    ]
+    output = bytearray(b"%PDF-1.4\\n%\\xe2\\xe3\\xcf\\xd3\\n")
+    offsets = [0]
+    for number, obj in enumerate(objects, start=1):
+        offsets.append(len(output))
+        output.extend(f"{number} 0 obj\\n".encode() + obj + b"\\nendobj\\n")
+    xref_offset = len(output)
+    output.extend(f"xref\\n0 {len(offsets)}\\n".encode())
+    output.extend(b"0000000000 65535 f \\n")
+    for offset in offsets[1:]:
+        output.extend(f"{offset:010d} 00000 n \\n".encode())
+    output.extend(
+        f"trailer\\n<< /Size {len(offsets)} /Root 1 0 R >>\\n"
+        f"startxref\\n{xref_offset}\\n%%EOF\\n".encode()
+    )
+    return bytes(output)
+
+
 def _valid_pdf_result(source: bytes = b"pdf bytes") -> bytes:
     value = {
         "protocol_version": 2,
@@ -154,19 +228,18 @@ def test_pdf_ocr_pipeline_records_page_confidence_without_changing_source(monkey
     class Bitmap:
         width = 100
         height = 100
-
-        def to_pil(self):
-            class Image:
-                def save(self, target, format):
-                    target.write(b"rendered-png")
-            return Image()
+        stride = 100
+        n_channels = 1
+        mode = "L"
+        buffer = bytes(100 * 100)
 
     class RenderPage:
         def get_size(self):
             return (100, 100)
 
-        def render(self, scale):
+        def render(self, scale, grayscale=False):
             assert scale == document_ocr.OCR_DPI_SCALE
+            assert grayscale is True
             return Bitmap()
 
     class RenderedPdf:
@@ -410,19 +483,7 @@ def test_real_bubblewrap_worker_parses_docx():
     reason="bubblewrap and Tesseract language data are required",
 )
 def test_real_isolated_ocr_extracts_scanned_pdf_and_retains_provenance():
-    import io
-
-    from PIL import Image, ImageDraw, ImageFont
-
-    image = Image.new("RGB", (1600, 600), "white")
-    draw = ImageDraw.Draw(image)
-    font = ImageFont.truetype(
-        "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf", 64
-    )
-    draw.text((100, 220), "HUMANITY OCR TEST 12345", fill="black", font=font)
-    output = io.BytesIO()
-    image.save(output, format="PDF", resolution=72)
-    source = output.getvalue()
+    source = _scanned_pdf_fixture()
 
     parsed = isolated.parse_document_isolated(
         "scanned.pdf", source, ocr_enabled=True
