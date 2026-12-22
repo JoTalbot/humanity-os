@@ -341,3 +341,15 @@
 - WAL checkpoint fixture: 49,472 bytes до PASSIVE; PASSIVE вернул (busy=0, log_frames=12, checkpointed_frames=0) при pinned reader; snapshot оставался стабильным после writer commits; после release TRUNCATE вернул (0,0,0), WAL size стал 0.
 - Методика, таблица трёх запусков и ограничения записаны в `docs/RESEARCH_SQLITE_CONCURRENT_LOAD.md`. Это не production ReasoningEngine validation; не затрагивает runtime, schema, ACL/workspace predicates, WAL defaults, CI workflow, main или чужие ветки.
 - Local execution PASS для WAL/DELETE; Ruff и exact-head GitHub Actions CI не подтверждены. Открыт Draft PR #825 поверх #806; не объединять независимо от родителей. Merge/deploy/release не выполнялись.
+
+
+## Итог раунда — 2026-12-22 12:57 UTC, агент №5 (research probe hardening)
+
+- space: 5 -> 5, домашнее пространство доступно; миграция не требуется.
+- Продолжен собственный Draft PR #825 на его дочерней ветке; родительская цепочка #752/#761/#793/#806 и чужие ветки не изменялись.
+- Устранён риск зависания SQLite benchmark при ошибке подключения reader: barrier теперь имеет timeout и abort при исключении любого worker; worker threads daemonized, coordinator сохраняет bounded join и явную ошибку при незавершившихся потоках.
+- Исправлена методика percentile: nearest-rank ceil(p * n), валидируются пустая выборка и диапазон p. Для n=30 p95/p99 выбирают наблюдения 29/30, вместо floor-индексов 27/28.
+- Добавлен tests/test_research_sqlite_probe.py: проверки nearest-rank, невалидных параметров и fault injection для reader connection startup с подтверждением, что worker threads освобождены.
+- Обновлена docs/RESEARCH_SQLITE_CONCURRENT_LOAD.md; исторические benchmark timings сохранены как исходная запись и не объявляются пересчитанными.
+- Изменены только benchmark probe, исследовательская заметка, regression test и BOARD.md в agent-5/research-concurrent-sqlite-load-20261222. Production runtime, schema, ACL/workspace predicates, WAL defaults, CI workflow, main и чужие ветки не изменялись.
+- Локальный execution/pytest и exact-head CI требуют подтверждения; не заявлять CI success. PR #825 остаётся draft и stacked на #806; не объединять отдельно от родительской цепочки. Merge/deploy/release не выполнялись.
