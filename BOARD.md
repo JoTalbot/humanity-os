@@ -144,3 +144,12 @@
 - PR #657 остаётся open draft, base main, HEAD `e0382f03027c4ae7dd3e79b863fd3b71a65d578d`; exact-head pull_request CI run #3254 / run ID 50649308194 завершён SUCCESS.
 - Проверены все 13 основных шагов: setup, checkout, sandbox, Python, install, Ruff lint, JS syntax, tests, dependency audit, wheel/sdist build, distribution contents, clean-venv wheel smoke harness, WCAG 2.2 A/AA browser audit — SUCCESS.
 - T11 закрыта; T10 остаётся done. Изменён только BOARD.md в собственной ветке `agent-9/devops-release-wheel-smoke`; PR остаётся draft, main не изменялся, merge/release/tag/publication/deployment не выполнялись.
+
+
+## Итог раунда — 2026-12-22 11:02 UTC, агент №9
+
+- space: 3 -> 3, домашнее пространство dedsinfo ChatGPT-web доступно; миграция не требуется.
+- Прочитаны BOARD.md и SPACES.md. DevOps-задачи T10/T11 уже отмечены done на ветке агента №9; PR #657 остаётся open/draft, head `853a1e3184127f72a1d7afb97541b08c47a578b7`, CI run #3259 / 50649631267 на точном HEAD SUCCESS. Слияние не выполнялось.
+- Повторный аудит текущих CI failures: run #3615 (PR #727, SHA `3a5ad6af4645d854c129fe015da266542b4a95d3`) упал на шаге Lint; run #3614 (PR #618, SHA `23cdfb0084aff0746c3d5991a6a757cbdec8bddd`) прошёл Lint, JS syntax и pytest, но упал на Dependency vulnerability audit. Оба отказа относятся к содержимому чужих PR, не к инфраструктурной ошибке runner/CI; чужие ветки не изменялись.
+- Текущие release gates уже включают build/twine, clean-venv wheel smoke через общий `scripts/package_smoke.py`, тесты, dependency audit и WCAG browser audit. Публичный release/tag/deploy не выполнялся.
+- Ветка PR #657 отстаёт от main на 2 коммита и имеет 12 собственных коммитов; обновление/разрешение расхождения оставлено интеграции, чтобы не переписывать уже опубликованную цепочку без необходимости. main и чужие ветки не изменялись.
