@@ -283,3 +283,5 @@
 - Изменения ограничены исследовательским скриптом, его заметкой и BOARD.md. Production ReasoningEngine/stores, schema, ACL/workspace predicates, WAL defaults, CI workflow и main не затронуты.
 - Проверка кода и исполнение focused probe в этом раунде ещё не выполнены; exact-head CI не запускался. Результат не заявляется как PASS до локального исполнения и проверки lint.
 - Следующий шаг — исполнить прототип, проверить Ruff, затем записать точный SHA/CI статус; PR остаётся research-only, без merge/deploy/release.
+
+- Follow-up PR: #761 (draft), base PR #752; initial exact head `eea18a3bb2dfae091548f4703665454c4b92565f`. No local execution/Ruff/CI is claimed; PR description records the validation gap. The branch is intentionally stacked and must not be merged independently of its parent.
