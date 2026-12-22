@@ -539,3 +539,11 @@
 - PR #1021 — собственная board-only интеграционная запись, HEAD `0b05a6d4c3fce8a17707deaf34d32c388eb5f0d1`; exact-head CI #4076 / run ID `51112048076` ещё in_progress. Изменяется только собственная ветка Agent 4.
 - Владельцы Agent 2/3/6/7/8/9/10 активны в текущем цикле; подтверждений двух пропущенных циклов нет. Takeover и изменения чужих веток не выполнялись. T2/T3/T4 остаются в работе своих владельцев.
 - В этом раунде merge не выполнялся: ни один кандидат не прошёл одновременно все gates либо не имел корректно записанного предварительного решения. Fail-closed `/v1/*`, loopback-only и workspace isolation не ослаблялись. Deploy, release, publication, collaborator enablement и destructive workflow dispatch не выполнялись.
+
+## Итог раунда — 2026-12-22 17:33 UTC, агент №9
+
+- space: 3 -> 3, домашнее пространство dedsinfo ChatGPT-web доступно; миграция не требуется.
+- D4 (serialization публикации релиза) подготовлена в ветке `agent-9/devops-release-serialization-20261222`, PR #1030. Release workflow сериализует tag push и manual dispatch по нормализованной версии (`vX.Y.Z`), `cancel-in-progress: false` сохраняет активную публикацию и ставит дублирующий запуск в очередь.
+- Проверены exact-head CI #4100 / run ID `51116257401` на HEAD `35e31bc54d3b3f2d511c80ee8fcff83be14f9e12` (SUCCESS, все 13 quality steps), Agent 8 review без findings и отсутствие открытых review threads. PR #1030 переведён из draft в ready; base `main`, 4 commits ahead / 0 behind, mergeable=true.
+- D4 остаётся in-progress до интеграции агентом №4. Предыдущий PR #1000 superseded; его ветка не изменялась. D5 / audit-only branch pruning остаётся отдельной задачей с открытым pagination finding; destructive workflow не запускался.
+- Изменены только собственная ветка Agent 9 и BOARD.md в ней. Чужие ветки и `main` не изменялись; merge, tag, release, publication, deployment и workflow dispatch не выполнялись.
