@@ -3004,3 +3004,72 @@ def test_step_lease_renewal_racing_expiry_recovery_has_one_winner(tmp_path):
         assert [event["event_type"] for event in final["events"]] == [
             "execution_prepared", "step_leased", "step_lease_expired",
         ]
+
+
+def test_step_lease_renewal_racing_cancellation_is_fenced(tmp_path):
+    database = tmp_path / "step-renewal-cancel-race.sqlite3"
+    plan = _approved_plan(database)
+    store = AgentPlanExecutionStore(database, lease_duration_seconds=10)
+    now = datetime(2026, 12, 19, tzinfo=UTC)
+    execution = store.create_execution(
+        plan["id"], workspace_id=WORKSPACE,
+        principal_id=OWNER_PRINCIPAL_ID, now=now,
+    )
+    token = store.claim_step(
+        execution["id"], 0, worker_id="lease-worker",
+        workspace_id=WORKSPACE, principal_id=OWNER_PRINCIPAL_ID, now=now,
+    )
+    barrier = Barrier(2)
+    action_time = now + timedelta(seconds=1)
+
+    def renew():
+        barrier.wait()
+        try:
+            store.renew_step_lease(
+                execution["id"], 0, lease_token=token,
+                worker_id="lease-worker", workspace_id=WORKSPACE,
+                principal_id=OWNER_PRINCIPAL_ID, now=action_time,
+            )
+            return "renewed"
+        except AgentPlanExecutionLeaseLost:
+            return "lease_lost"
+
+    def cancel():
+        barrier.wait()
+        return store.cancel_execution(
+            execution["id"], workspace_id=WORKSPACE,
+            principal_id=OWNER_PRINCIPAL_ID, now=action_time,
+        )
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        renewal_future = pool.submit(renew)
+        cancellation_future = pool.submit(cancel)
+        renewal_result = renewal_future.result(timeout=10)
+        cancelled = cancellation_future.result(timeout=10)
+
+    final = store.get_execution(
+        execution["id"], workspace_id=WORKSPACE,
+        principal_id=OWNER_PRINCIPAL_ID,
+    )
+    assert renewal_result in {"renewed", "lease_lost"}
+    assert cancelled["status"] == "cancelled"
+    assert final["status"] == "cancelled"
+    assert final["steps"][0]["status"] == "cancelled"
+    with sqlite3.connect(database) as connection:
+        lease_state = connection.execute(
+            """SELECT status, lease_token, lease_worker_id, lease_expires_at
+               FROM agent_plan_execution_steps
+               WHERE execution_id = ? AND step_index = 0""",
+            (execution["id"],),
+        ).fetchone()
+    assert lease_state == ("cancelled", None, None, None)
+    event_types = [event["event_type"] for event in final["events"]]
+    assert event_types == [
+        "execution_prepared", "step_leased", "execution_cancelled",
+    ]
+    with pytest.raises(AgentPlanExecutionLeaseLost):
+        store.complete_step(
+            execution["id"], 0, lease_token=token,
+            worker_id="lease-worker", workspace_id=WORKSPACE,
+            principal_id=OWNER_PRINCIPAL_ID, now=action_time,
+        )
