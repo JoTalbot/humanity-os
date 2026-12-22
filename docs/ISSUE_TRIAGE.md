@@ -398,3 +398,8 @@ A GitHub Actions lint failure with an exact SHA and job log is reproducible CI e
 ### Reproduction and safety disposition
 - No new independently reproduced runtime/UX defect was established from Issues #41/#42. The OCR failure is explicitly classified as a failing automated test fixture, not a production runtime reproduction.
 - No issue was closed or edited. No access policy, dependency declaration, or other agent branch was changed. No merge, deployment or release was performed.
+
+
+## Exact-head correction after this refresh — 2026-12-22 10:15 UTC
+
+The documentation refresh created new commits after the CI evidence above. Therefore CI #3541 / run `51030542177` validates the immediately preceding Agent 10 HEAD `c3f8cda1e9151a44df4774d6148e234b948ea364`, not the newest documentation HEAD. The newest HEAD has no registered exact-head pull_request run at the time of this correction. Do not claim CI success or failure for the newest HEAD until its own run appears. The known shared blocker on the preceding HEAD remains Pillow 13.0.0 / CVE-2026-137940.
