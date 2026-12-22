@@ -2,7 +2,7 @@
 
 **Target:** WCAG 2.2 Level AA, as adopted in `docs/ACCESSIBILITY.md`.  
 **Evidence reviewed:** `scripts/accessibility_audit.mjs`, CI/release workflow invocation, `docs/WORKSPACE_UI.md`, and the accessibility verification plan.  
-**Disposition:** The automated axe scan is a useful regression gate. It is not a complete WCAG conformance audit.
+**Disposition:** The automated axe scan is a useful regression gate. It is not a complete WCAG conformance audit. This document records coverage limits; it does not create a manual acceptance or release gate.
 
 ## What the automated gate currently covers
 
@@ -24,28 +24,28 @@ axe-core is restricted to WCAG 2.0 A/AA, WCAG 2.1 A/AA, and WCAG 2.2 AA tags. An
 2. **Limited state coverage:** each primary tab is scanned in its initial visible state. Dialogs, menus, validation errors, upload progress/failure, empty states, pagination, confirmation flows, and session-expiry states are not systematically opened.
 3. **Focus check is narrow:** one Tab press checks that some outline or box shadow exists. It does not prove logical focus order, no focus trap, no obscured focus, restoration after dialogs, or keyboard completion of each workflow.
 4. **Screen-reader checks are absent:** the script does not run NVDA/Firefox or VoiceOver/Safari and cannot verify announcement quality, accessible names in context, or dynamic status/error announcements.
-5. **Manual visual checks remain:** target size/spacing, contrast in disabled/focus/status states, text zoom, reflow, and non-color cues require targeted review. axe's `incomplete` items are logged as IDs, not treated as failures or retained as a detailed report artifact.
-6. **Evidence retention:** the script prints pass counts and incomplete rule IDs, but does not persist a structured, versioned audit report with browser version, commit SHA, viewport/state matrix, and manual reviewer sign-off.
+5. **Visual coverage is incomplete:** target size/spacing, contrast in disabled/focus/status states, text zoom, reflow, and non-color cues are not covered comprehensively. axe's `incomplete` items are logged as IDs, not treated as failures or retained as a detailed report artifact.
+6. **Evidence retention:** the script prints pass counts and incomplete rule IDs, but does not persist a structured, versioned audit report with browser version, commit SHA, viewport/state matrix, and reviewer evidence.
 
-These are limitations of the current verification harness, not claims that a specific UI defect was observed in the reviewed source.
+These are limitations of the current verification harness, not claims that a specific UI defect was observed in the reviewed source. Under the project process decision recorded in BOARD.md Rule 11 (2026-12-22), these unautomated checks are documented coverage limitations and optional future quality improvements, not pending mandatory acceptance, owner sign-off, or release blockers.
 
-## Recommended follow-up matrix
+## Coverage improvement matrix
 
-| Area | Minimum additional check | Current status |
+| Area | Useful future coverage improvement | Current automated evidence |
 |---|---|---|
-| Keyboard | Complete login, note edit/delete, document upload/source navigation, memory approval, agent invocation, session revocation/password change without a pointer | Manual verification required |
-| Focus | Visible and unobscured focus, predictable order, modal/menu entry and return, no keyboard trap | Not proven by the single Tab assertion |
-| Reflow / zoom | 320 CSS px viewport and 400% zoom at a 1280 CSS px baseline; no two-dimensional scrolling except permitted content | Not covered by current script |
-| Contrast | Text 4.5:1 (or 3:1 large text), UI components/focus indicators 3:1 against adjacent colors | Manual verification required |
-| Target size | WCAG 2.2 AA 24 × 24 CSS px minimum or documented spacing/exception | Not covered by current script |
-| Screen reader | NVDA + Firefox and VoiceOver + Safari spot checks for landmarks, labels, status, errors, dialogs, and source navigation | Not run by Playwright axe scan |
-| States | Error/success/progress, dialogs, menus, upload and confirmation states | Expand automated state coverage |
-| Reporting | Store JSON report keyed by exact commit and attach reviewer evidence | Not implemented |
+| Keyboard | Exercise login, note edit/delete, document upload/source navigation, memory approval, agent invocation, session revocation/password change without a pointer | One Tab-key focus assertion only |
+| Focus | Check visible and unobscured focus, predictable order, modal/menu entry and return, and absence of keyboard traps | Not proven by the single Tab assertion |
+| Reflow / zoom | Add 320 CSS px viewport and 400% zoom at a 1280 CSS px baseline; check permitted exceptions to two-dimensional scrolling | Not covered by current script |
+| Contrast | Measure text 4.5:1 (or 3:1 large text), and UI components/focus indicators 3:1 against adjacent colors | Not covered comprehensively by current script |
+| Target size | Check WCAG 2.2 AA 24 × 24 CSS px minimum or documented spacing/exception | Not covered by current script |
+| Screen reader | Add NVDA + Firefox and VoiceOver + Safari spot checks for landmarks, labels, status, errors, dialogs, and source navigation | Not run by Playwright axe scan |
+| States | Exercise error/success/progress, dialogs, menus, upload and confirmation states | Expand automated state coverage |
+| Reporting | Store JSON report keyed by exact commit and attach available evidence | Not implemented |
 
-## Acceptance guidance
+## Acceptance and reporting guidance
 
-- Treat an axe violation as a release-blocking regression until fixed or explicitly dispositioned with evidence.
+- Treat an axe violation as a regression detected by the existing automated quality gate; fix it or document an explicit evidence-based disposition.
 - Do not treat axe passes as proof of full WCAG 2.2 AA conformance.
-- Do not mark manual checks complete without recording browser/assistive technology, viewport/zoom, tested workflow, result, date, and reviewer.
+- Do not describe the coverage gaps above as outstanding mandatory manual checks, required reviewer sign-off, or a release gate. Optional future verification may improve confidence but is not required by the current project process.
 - Re-run the exact-head CI audit after UI changes; retain the run URL and commit SHA.
-- Keep the project statement accurate: WCAG 2.2 AA is the adopted target; formal assistive-technology and end-to-end manual verification remain open.
+- Keep the project statement accurate: WCAG 2.2 AA is the adopted target. The current automated scan provides partial evidence only; no complete conformance audit or certification is claimed.
