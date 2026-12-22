@@ -13,7 +13,7 @@ from fastapi.testclient import TestClient
 
 from humanity_os.agent_runtime import AgentRunLeaseLost, AgentRuntimeStore
 from humanity_os.app import create_app
-from humanity_os.schema import OWNER_PRINCIPAL_ID
+from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID
 from humanity_os.store import KnowledgeStore
 
 
@@ -51,6 +51,25 @@ def _agent_store(database_path, **kwargs):
         create_app(database_key, allow_unauthenticated_local=True)
         _DATABASES_WITH_CANONICAL_SCHEMA.add(database_key)
     return AgentRuntimeStore(database_path, **kwargs)
+
+
+def _create_agent_workspace(store, workspace_id):
+    now = datetime.now(UTC).isoformat()
+    with store._connect() as connection:
+        connection.execute(
+            """INSERT INTO workspaces(
+                   id, slug, name, kind, privacy_mode, created_by_principal_id,
+                   created_at
+               ) VALUES (?, ?, ?, 'shared', 'workspace', ?, ?)""",
+            (workspace_id, workspace_id.replace(":", "-"), workspace_id,
+             OWNER_PRINCIPAL_ID, now),
+        )
+        connection.execute(
+            """INSERT INTO workspace_memberships(
+                   id, workspace_id, principal_id, role, status, created_at
+               ) VALUES (?, ?, ?, 'owner', 'active', ?)""",
+            (f"membership:{workspace_id}", workspace_id, OWNER_PRINCIPAL_ID, now),
+        )
 
 
 def test_profiles_expose_only_declared_local_capabilities(tmp_path):
@@ -990,7 +1009,7 @@ def test_expired_run_recovery_keeps_system_event_in_initiating_workspace(tmp_pat
     )
     recovered_at = started_at + timedelta(seconds=store.lease_duration_seconds + 1)
 
-    assert store.recover_expired_runs(now=recovered_at) == 1
+    assert store.recover_expired_runs(now=recovered_at, workspace_id=workspace_id) == 1
 
     # Recovery must preserve the normal workspace-scoped read boundary too.
     assert store.list_runs() == []
@@ -1038,3 +1057,78 @@ def test_expired_run_recovery_keeps_system_event_in_initiating_workspace(tmp_pat
         workspace_id,
         "failed",
     )
+
+
+def test_list_runs_recovers_expired_runs_only_in_selected_workspace(tmp_path):
+    store = _agent_store(
+        tmp_path / "workspace.sqlite3", lease_duration_seconds=1
+    )
+    _create_agent_workspace(store, "workspace:member")
+    started = datetime(2026, 1, 1, tzinfo=UTC)
+    owner_run = store.start_run(
+        "researcher", "documents.search", "a" * 64,
+        now=started, workspace_id=OWNER_WORKSPACE_ID, principal_id=None,
+    )
+    member_run = store.start_run(
+        "researcher", "documents.search", "b" * 64,
+        now=started, workspace_id="workspace:member", principal_id=None,
+    )
+
+    store.list_runs(
+        now=started + timedelta(seconds=2), workspace_id=OWNER_WORKSPACE_ID
+    )
+
+    with store._connect() as connection:
+        statuses = {
+            row["id"]: row["status"]
+            for row in connection.execute(
+                "SELECT id, status FROM agent_runs"
+            ).fetchall()
+        }
+
+    assert statuses[owner_run] == "failed"
+    assert statuses[member_run] == "running"
+
+
+def test_start_run_recovers_expired_runs_only_in_selected_workspace(tmp_path):
+    store = _agent_store(
+        tmp_path / "workspace.sqlite3", lease_duration_seconds=1
+    )
+    _create_agent_workspace(store, "workspace:member")
+    started = datetime(2026, 1, 1, tzinfo=UTC)
+    owner_run = store.start_run(
+        "researcher", "documents.search", "a" * 64,
+        now=started, workspace_id=OWNER_WORKSPACE_ID, principal_id=None,
+    )
+    member_run = store.start_run(
+        "researcher", "documents.search", "b" * 64,
+        now=started, workspace_id="workspace:member", principal_id=None,
+    )
+
+    store.start_run(
+        "researcher", "documents.search", "c" * 64,
+        now=started + timedelta(seconds=2),
+        workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=None,
+    )
+
+    with store._connect() as connection:
+        statuses = {
+            row["id"]: row["status"]
+            for row in connection.execute(
+                "SELECT id, status FROM agent_runs"
+            ).fetchall()
+        }
+
+    assert statuses[owner_run] == "failed"
+    assert statuses[member_run] == "running"
+
+
+def test_agent_recovery_explicit_null_scope_is_a_noop(tmp_path, monkeypatch):
+    store = _agent_store(tmp_path / "agent-recovery-null-scope.sqlite3")
+
+    def unexpected_database_access():
+        raise AssertionError("explicit null workspace scope must not access SQLite")
+
+    monkeypatch.setattr(store, "_connect", unexpected_database_access)
+    assert store.recover_expired_runs(workspace_id=None) == 0

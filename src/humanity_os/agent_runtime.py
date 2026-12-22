@@ -90,6 +90,13 @@ TOOL_CATALOG = {
 }
 
 
+class _DefaultWorkspaceScope:
+    """Sentinel distinguishing an omitted workspace from an explicit null scope."""
+
+
+_DEFAULT_WORKSPACE_SCOPE = _DefaultWorkspaceScope()
+
+
 class AgentRunLeaseLost(RuntimeError):
     """Raised when a worker no longer owns a live agent run lease."""
 
@@ -269,11 +276,13 @@ class AgentRuntimeStore:
         input_digest: str,
         *,
         now: datetime | None = None,
-        workspace_id: str = OWNER_WORKSPACE_ID,
+        workspace_id: str | None = OWNER_WORKSPACE_ID,
         principal_id: str | None = OWNER_PRINCIPAL_ID,
     ) -> str:
+        if workspace_id is None:
+            raise ValueError("Agent run workspace scope is required")
         started = self._timestamp(now)
-        self.recover_expired_runs(now=started)
+        self.recover_expired_runs(now=started, workspace_id=workspace_id)
         started_at = started.isoformat()
         lease_expires_at = (
             started + timedelta(seconds=self.lease_duration_seconds)
@@ -363,25 +372,40 @@ class AgentRuntimeStore:
                 )
             yield connection
 
-    def recover_expired_runs(self, *, now: datetime | None = None) -> int:
+    def recover_expired_runs(
+        self,
+        *,
+        now: datetime | None = None,
+        workspace_id: str | None | _DefaultWorkspaceScope = _DEFAULT_WORKSPACE_SCOPE,
+    ) -> int:
+        # An explicit null scope must never become an unscoped recovery operation.
+        if workspace_id is None:
+            return 0
+        if isinstance(workspace_id, _DefaultWorkspaceScope):
+            workspace_id = OWNER_WORKSPACE_ID
         recovered_at = self._timestamp(now).isoformat()
         recovered = 0
+        scope_clause = " AND workspace_id = ?" if workspace_id is not None else ""
         with self._connect() as connection:
             connection.execute("BEGIN IMMEDIATE")
             candidates = connection.execute(
                 """SELECT id, workspace_id FROM agent_runs
                    WHERE status = 'running'
-                   AND (lease_expires_at IS NULL OR lease_expires_at <= ?)
-                   ORDER BY started_at, id""",
-                (recovered_at,),
+                   AND (lease_expires_at IS NULL OR lease_expires_at <= ?)"""
+                + scope_clause
+                + " ORDER BY started_at, id",
+                (recovered_at, workspace_id) if workspace_id is not None else (recovered_at,),
             ).fetchall()
             for row in candidates:
                 cursor = connection.execute(
                     """UPDATE agent_runs SET status = 'failed', finished_at = ?,
                        error_code = 'interrupted'
                        WHERE id = ? AND status = 'running'
-                       AND (lease_expires_at IS NULL OR lease_expires_at <= ?)""",
-                    (recovered_at, row["id"], recovered_at),
+                       AND (lease_expires_at IS NULL OR lease_expires_at <= ?)"""
+                    + scope_clause,
+                    (recovered_at, row["id"], recovered_at, workspace_id)
+                    if workspace_id is not None
+                    else (recovered_at, row["id"], recovered_at),
                 )
                 if cursor.rowcount != 1:
                     continue
@@ -490,7 +514,7 @@ class AgentRuntimeStore:
         with self._connect() as connection:
             if not self._authorship_registry_ready(connection):
                 return []
-        self.recover_expired_runs(now=now)
+        self.recover_expired_runs(now=now, workspace_id=workspace_id)
         with self._connect() as connection:
             rows = connection.execute(
                 """SELECT runs.*
