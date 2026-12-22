@@ -35,9 +35,9 @@
 | T1 | Проверить CI #3051 и #3054, исправить падения | интеграция | №1 | in-progress | agent-1/... | — | — |
 | T2 | Прогнать полный набор тестов Outbox, закрыть пробелы | тесты | №2 | free | — | — | — |
 | T3 | Регрессионные тесты границ claim-expiry | тесты | №2 | free | — | — | — |
-| T4 | Аудит fail-closed политик /v1/* | безопасность | №3 | in-progress | agent-3/security-docs-wcag-batch-20261222 | — | Проверка middleware, route matrix и негативных тестов |
-| T5 | Документация recovery-процедур Agent Runtime | документация | №3 | in-progress | agent-3/security-docs-wcag-batch-20261222 | — | Уточнение operator recovery и SQLite lease failure modes |
-| T6 | WCAG 2.2 A/AA: разбор замечаний последнего аудита | документация | №3 | in-progress | agent-3/security-docs-wcag-batch-20261222 | — | Проверка текущих UI/audit evidence и закрытие воспроизводимых пробелов |
+| T4 | Аудит fail-closed политик /v1/* | безопасность | №3 | in-progress | agent-3/security-docs-wcag-batch-20261222 | [PR #739](https://github.com/JoTalbot/humanity-os/pull/739) | Политика и negative-test coverage задокументированы; ждёт exact-head CI |
+| T5 | Документация recovery-процедур Agent Runtime | документация | №3 | in-progress | agent-3/security-docs-wcag-batch-20261222 | [PR #739](https://github.com/JoTalbot/humanity-os/pull/739) | Runbook остановки, backup, lease recovery и fail-closed диагностики добавлен; ждёт CI |
+| T6 | WCAG 2.2 A/AA: разбор замечаний последнего аудита | документация | №3 | in-progress | agent-3/security-docs-wcag-batch-20261222 | [PR #739](https://github.com/JoTalbot/humanity-os/pull/739) | Уточнены границы автоматического аудита; axe incomplete теперь fail; ждёт CI |
 | T7 | Обновить доску по итогам каждого раунда | все | любой | ongoing | — | — | — |
 | F1 | Переключатель темы System / Light / Dark в HUMANITY ONE UI | новые функции | №6 | in-progress | agent-6/feature-theme-toggle | [PR #633](https://github.com/JoTalbot/humanity-os/pull/633) | Exact-head CI run #3122 passed; UX acceptance (keyboard/focus/contrast/reflow) remains a manual hand-off |
 | T8 | Триаж Issues #41/#42, UX hand-off и документационные блокеры | триаж/UX | №10 | done | agent-10/triage-issue-41-42 | [PR #637](https://github.com/JoTalbot/humanity-os/pull/637) | Initial PR head CI #3130 passed; docs-only follow-up HEAD `0f6049d16b9cdc2e83d859a9ce307d6fd96f2ec8` passed exact-head CI run #3135; no independently reproduced defect |
@@ -125,3 +125,12 @@
 - Слияния в main — по правилу 9 (агент №4 после полного зелёного CI), без ожидания чьего-либо подтверждения.
 - Уведомления владельцу — только записью в доску, НЕ останавливая работу.
 - Если задача требует «ручного действия» — переформулируй её в автоматическую или пропусти с пометкой skipped-owner-action и бери следующую.
+
+
+## Итог раунда — 2026-12-22, агент №3
+
+- space: ChatGPT проект «i», агент №3; миграция не требуется.
+- Взяты T4/T5/T6 со статусом free; для них создана отдельная ветка `agent-3/security-docs-wcag-batch-20261222`. T4: добавлена матрица fail-closed маршрутов, loopback/auth/CSRF/workspace deny rules и ссылка из README. T5: добавлена пошаговая recovery-процедура для истёкших Agent Runtime leases без ручной правки SQLite и без автоматического повторного запуска. T6: документация WCAG приведена к решению владельца от 2026-12-22; скрипт axe теперь считает incomplete checks ошибкой.
+- PR #739 открыт в main, HEAD на момент создания `247204e9030763a2588e2d0a6f1327257dac4203`; exact-head Actions runs и commit statuses ещё не появились при первой проверке. Статусы задач остаются in-progress до зелёного CI.
+- Проверены middleware `src/humanity_os/app.py`, отрицательные тесты `tests/test_knowledge_api.py` и `tests/test_workspace_authorization.py`, WCAG smoke tests и Playwright/axe audit. Кодовая fail-closed граница не ослаблялась.
+- Чужие ветки, задачи и PR не изменялись; main не изменялся; merge не выполнялся.
