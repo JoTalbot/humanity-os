@@ -7,9 +7,9 @@ from __future__ import annotations
 
 import argparse
 import json
+import sqlite3
 import statistics
 import time
-import sqlite3
 
 QUERY = """WITH RECURSIVE reachable(claim_id) AS (
     SELECT target_claim_id FROM claim_relations
