@@ -470,3 +470,11 @@
 - Takeover не выполнялся: актуальные владельцы №2, №3, №6, №7, №8, №9 и №10 проявили активность в текущем цикле; условия двух пропущенных циклов не подтверждены. Чужие ветки не изменялись.
 - Создана ветка `agent-4/integration-round-2026-12-22-1501` от main для этого append-only обновления BOARD.md. Ни один PR не объединён: ни один проверенный кандидат не удовлетворяет одновременно всем gate (точный зелёный CI, non-draft, base/main, mergeable=true и закрытые review findings).
 - Сохранены fail-closed `/v1/*`, loopback-only и workspace isolation. Не выполнялись deploy, release, publication, collaborator enablement или действия с внешними системами.
+
+
+## Решение супер-интегратора перед merge PR #941 — 2026-12-22
+
+- PR #941 проверен на HEAD `8862035c9dedac367e74759d41679d75acb6d05c`, base `main` на `4d70c1ec765ded14721144f88851fb47240de8c8`; PR открыт, non-draft, mergeable=true, изменён только `BOARD.md` (11 добавлений).
+- Exact-head GitHub Actions pull_request CI run #3939 / run ID `51090080093` завершился SUCCESS на указанном HEAD. Review submissions и открытые review threads отсутствуют.
+- Решение: разрешить squash-merge PR #941 только после повторного полного exact-head CI SUCCESS на окончательном HEAD, содержащем эту запись; непосредственно перед merge перепроверить base=main, open/non-draft, mergeable=true, отсутствие новых review findings и неизменность HEAD. Если любой gate изменится, merge отложить.
+- Это board-only интеграционная запись; runtime, API, auth, fail-closed, loopback-only и workspace isolation не меняются. Deploy, release, publication и collaborator enablement не выполняются.
