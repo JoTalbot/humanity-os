@@ -1,0 +1,261 @@
+import sqlite3
+from datetime import UTC, datetime, timedelta
+
+import pytest
+
+from humanity_os.agent_plan_execution import (
+    AgentPlanExecutionLeaseLost,
+    AgentPlanExecutionStore,
+)
+from humanity_os.agent_plans import AgentPlanProposal, AgentPlanStore
+from humanity_os.schema import OWNER_PRINCIPAL_ID
+
+WORKSPACE = "workspace:local-owner"
+
+
+def _approved_plan(database, *, agent_id="curator"):
+    plans = AgentPlanStore(database)
+    proposal = AgentPlanProposal.model_validate({
+        "agent_id": agent_id,
+        "title": "Review and propose a memory update",
+        "steps": [
+            {"tool_name": "documents.context", "arguments": {"query": "source material"}},
+            {"tool_name": "memory.propose", "arguments": {
+                "title": "Candidate", "content": "Evidence-backed note",
+                "rationale": "Relevant source context",
+            }},
+        ],
+    })
+    plan = plans.create_plan(
+        proposal, workspace_id=WORKSPACE, principal_id=OWNER_PRINCIPAL_ID
+    )
+    return plans.approve_plan(
+        plan["id"], workspace_id=WORKSPACE, principal_id=OWNER_PRINCIPAL_ID
+    )
+
+
+def test_execution_requires_owner_and_approved_plan(tmp_path):
+    database = tmp_path / "execution.sqlite3"
+    approved = _approved_plan(database)
+    executions = AgentPlanExecutionStore(database)
+
+    with pytest.raises(PermissionError):
+        executions.create_execution(
+            approved["id"], workspace_id=WORKSPACE, principal_id="principal:other"
+        )
+
+    pending = AgentPlanStore(database).create_plan(
+        AgentPlanProposal.model_validate({
+            "agent_id": "researcher", "title": "Pending",
+            "steps": [{"tool_name": "knowledge.search", "arguments": {"query": "x"}}],
+        }),
+        workspace_id=WORKSPACE, principal_id=OWNER_PRINCIPAL_ID,
+    )
+    with pytest.raises(ValueError, match="approved"):
+        executions.create_execution(
+            pending["id"], workspace_id=WORKSPACE, principal_id=OWNER_PRINCIPAL_ID
+        )
+
+
+def test_execution_enforces_sequential_leases_and_human_checkpoint(tmp_path):
+    database = tmp_path / "execution.sqlite3"
+    plan = _approved_plan(database)
+    executions = AgentPlanExecutionStore(database, lease_duration_seconds=10)
+    now = datetime(2026, 12, 19, tzinfo=UTC)
+    execution = executions.create_execution(
+        plan["id"], workspace_id=WORKSPACE, principal_id=OWNER_PRINCIPAL_ID, now=now
+    )
+    assert execution["status"] == "ready"
+    assert [step["status"] for step in execution["steps"]] == [
+        "pending", "awaiting_confirmation"
+    ]
+
+    token = executions.claim_step(
+        execution["id"], 0, worker_id="worker-a", workspace_id=WORKSPACE,
+        principal_id=OWNER_PRINCIPAL_ID, now=now,
+    )
+    with pytest.raises(ValueError, match="order"):
+        executions.claim_step(
+            execution["id"], 1, worker_id="worker-a", workspace_id=WORKSPACE,
+            principal_id=OWNER_PRINCIPAL_ID, now=now,
+        )
+    with pytest.raises(AgentPlanExecutionLeaseLost):
+        executions.complete_step(
+            execution["id"], 0, lease_token=token, worker_id="worker-b",
+            workspace_id=WORKSPACE, principal_id=OWNER_PRINCIPAL_ID,
+            now=now + timedelta(seconds=1),
+        )
+
+    after_first = executions.complete_step(
+        execution["id"], 0, lease_token=token, worker_id="worker-a",
+        workspace_id=WORKSPACE, principal_id=OWNER_PRINCIPAL_ID,
+        now=now + timedelta(seconds=1),
+    )
+    assert after_first["status"] == "awaiting_confirmation"
+    with pytest.raises(ValueError, match="not ready"):
+        executions.claim_step(
+            execution["id"], 1, worker_id="worker-a", workspace_id=WORKSPACE,
+            principal_id=OWNER_PRINCIPAL_ID, now=now + timedelta(seconds=2),
+        )
+
+    confirmed = executions.confirm_step(
+        execution["id"], 1, workspace_id=WORKSPACE,
+        principal_id=OWNER_PRINCIPAL_ID, now=now + timedelta(seconds=2),
+    )
+    assert confirmed["steps"][1]["status"] == "pending"
+    second_token = executions.claim_step(
+        execution["id"], 1, worker_id="worker-a", workspace_id=WORKSPACE,
+        principal_id=OWNER_PRINCIPAL_ID, now=now + timedelta(seconds=3),
+    )
+    completed = executions.complete_step(
+        execution["id"], 1, lease_token=second_token, worker_id="worker-a",
+        workspace_id=WORKSPACE, principal_id=OWNER_PRINCIPAL_ID,
+        now=now + timedelta(seconds=4),
+    )
+    assert completed["status"] == "completed"
+    with pytest.raises(ValueError, match="already has an execution"):
+        executions.create_execution(
+            plan["id"], workspace_id=WORKSPACE,
+            principal_id=OWNER_PRINCIPAL_ID, now=now + timedelta(seconds=5),
+        )
+    assert [event["event_type"] for event in completed["events"]] == [
+        "execution_prepared", "step_leased", "step_completed",
+        "step_confirmed", "step_leased", "step_completed",
+    ]
+
+
+def test_cancel_revokes_active_step_lease(tmp_path):
+    database = tmp_path / "execution.sqlite3"
+    # Use a read-only one-step plan to exercise cancellation of an active lease.
+    plans = AgentPlanStore(database)
+    read_only = plans.create_plan(
+        AgentPlanProposal.model_validate({
+            "agent_id": "researcher", "title": "Read-only",
+            "steps": [{"tool_name": "knowledge.search", "arguments": {"query": "x"}}],
+        }),
+        workspace_id=WORKSPACE, principal_id=OWNER_PRINCIPAL_ID,
+    )
+    read_only = plans.approve_plan(
+        read_only["id"], workspace_id=WORKSPACE, principal_id=OWNER_PRINCIPAL_ID
+    )
+    executions = AgentPlanExecutionStore(database)
+    execution = executions.create_execution(
+        read_only["id"], workspace_id=WORKSPACE, principal_id=OWNER_PRINCIPAL_ID
+    )
+    token = executions.claim_step(
+        execution["id"], 0, worker_id="worker-a", workspace_id=WORKSPACE,
+        principal_id=OWNER_PRINCIPAL_ID,
+    )
+    cancelled = executions.cancel_execution(
+        execution["id"], workspace_id=WORKSPACE, principal_id=OWNER_PRINCIPAL_ID
+    )
+    assert cancelled["status"] == "cancelled"
+    assert cancelled["steps"][0]["status"] == "cancelled"
+    with pytest.raises(AgentPlanExecutionLeaseLost):
+        executions.complete_step(
+            execution["id"], 0, lease_token=token, worker_id="worker-a",
+            workspace_id=WORKSPACE, principal_id=OWNER_PRINCIPAL_ID,
+        )
+
+
+def test_expired_step_lease_fails_closed_without_automatic_retry(tmp_path):
+    database = tmp_path / "execution.sqlite3"
+    plan = _approved_plan(database)
+    executions = AgentPlanExecutionStore(database, lease_duration_seconds=2)
+    now = datetime(2026, 12, 19, tzinfo=UTC)
+    execution = executions.create_execution(
+        plan["id"], workspace_id=WORKSPACE, principal_id=OWNER_PRINCIPAL_ID, now=now
+    )
+    token = executions.claim_step(
+        execution["id"], 0, worker_id="worker-a", workspace_id=WORKSPACE,
+        principal_id=OWNER_PRINCIPAL_ID, now=now,
+    )
+    expired = now + timedelta(seconds=3)
+    assert executions.recover_expired_steps(
+        workspace_id=WORKSPACE, principal_id=OWNER_PRINCIPAL_ID, now=expired
+    ) == 1
+    recovered = executions.get_execution(
+        execution["id"], workspace_id=WORKSPACE, principal_id=OWNER_PRINCIPAL_ID
+    )
+    assert recovered["status"] == "failed"
+    assert recovered["steps"][0]["status"] == "failed"
+    with pytest.raises(AgentPlanExecutionLeaseLost):
+        executions.complete_step(
+            execution["id"], 0, lease_token=token, worker_id="worker-a",
+            workspace_id=WORKSPACE, principal_id=OWNER_PRINCIPAL_ID, now=expired,
+        )
+    assert executions.recover_expired_steps(
+        workspace_id=WORKSPACE, principal_id=OWNER_PRINCIPAL_ID, now=expired
+    ) == 0
+
+
+def test_execution_audit_events_are_append_only_and_workspace_scoped(tmp_path):
+    database = tmp_path / "execution.sqlite3"
+    plan = _approved_plan(database)
+    executions = AgentPlanExecutionStore(database)
+    execution = executions.create_execution(
+        plan["id"], workspace_id=WORKSPACE, principal_id=OWNER_PRINCIPAL_ID
+    )
+    with pytest.raises(LookupError):
+        executions.get_execution(
+            execution["id"], workspace_id="workspace:other",
+            principal_id=OWNER_PRINCIPAL_ID,
+        )
+    with sqlite3.connect(database) as connection:
+        with pytest.raises(sqlite3.IntegrityError, match="append-only"):
+            connection.execute(
+                "UPDATE agent_plan_execution_events SET event_type = 'tampered' "
+                "WHERE execution_id = ?", (execution["id"],)
+            )
+        with pytest.raises(sqlite3.IntegrityError, match="append-only"):
+            connection.execute(
+                "DELETE FROM agent_plan_execution_events WHERE execution_id = ?",
+                (execution["id"],),
+            )
+
+
+
+def test_step_lease_renewal_is_worker_bound_and_extends_live_lease(tmp_path):
+    database = tmp_path / "execution.sqlite3"
+    plan = _approved_plan(database)
+    executions = AgentPlanExecutionStore(database, lease_duration_seconds=2)
+    now = datetime(2026, 12, 19, tzinfo=UTC)
+    execution = executions.create_execution(
+        plan["id"], workspace_id=WORKSPACE, principal_id=OWNER_PRINCIPAL_ID, now=now
+    )
+    token = executions.claim_step(
+        execution["id"], 0, worker_id="worker-a", workspace_id=WORKSPACE,
+        principal_id=OWNER_PRINCIPAL_ID, now=now,
+    )
+    with pytest.raises(AgentPlanExecutionLeaseLost):
+        executions.renew_step_lease(
+            execution["id"], 0, lease_token=token, worker_id="worker-b",
+            workspace_id=WORKSPACE, principal_id=OWNER_PRINCIPAL_ID,
+            now=now + timedelta(seconds=1),
+        )
+    executions.renew_step_lease(
+        execution["id"], 0, lease_token=token, worker_id="worker-a",
+        workspace_id=WORKSPACE, principal_id=OWNER_PRINCIPAL_ID,
+        now=now + timedelta(seconds=1),
+    )
+    completed = executions.complete_step(
+        execution["id"], 0, lease_token=token, worker_id="worker-a",
+        workspace_id=WORKSPACE, principal_id=OWNER_PRINCIPAL_ID,
+        now=now + timedelta(seconds=2, milliseconds=500),
+    )
+    assert completed["steps"][0]["status"] == "completed"
+
+
+
+def test_execution_rejects_tampered_approved_plan_steps(tmp_path):
+    database = tmp_path / "execution.sqlite3"
+    plan = _approved_plan(database)
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            "UPDATE agent_plans SET steps_json = '[]' WHERE id = ?", (plan["id"],)
+        )
+    executions = AgentPlanExecutionStore(database)
+    with pytest.raises(ValueError, match="integrity"):
+        executions.create_execution(
+            plan["id"], workspace_id=WORKSPACE, principal_id=OWNER_PRINCIPAL_ID
+        )
