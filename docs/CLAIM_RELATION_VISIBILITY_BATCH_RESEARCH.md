@@ -17,11 +17,16 @@ visibility for the source and target claim's knowledge record. The fixture
 contains two workspaces, shared and private knowledge, and two human authors.
 
 For each case, exact ordered payload equality is asserted before timing. The
-harness then reports median wall-clock time and the deterministic query count
-(`N` per-root SELECTs versus one batch SELECT). Root batches are capped at 200 and duplicate root IDs are rejected;
-the generated VALUES clause uses two bind parameters per root, plus three
-request-level parameters, staying below SQLite's traditional 999-variable
-limit.
+harness reports median wall-clock time and deterministic query count
+(`N` per-root SELECTs versus one batch SELECT). Root batches are capped at 200
+and duplicate root IDs are rejected. Two bind parameters per root plus three
+request-level parameters keep the generated VALUES clause below SQLite's
+traditional 999-variable limit.
+
+The reference reader now enforces the production `ClaimGraphStore.list_relations`
+contract: `limit` must be in the inclusive range 1..100. The batch reader enforces
+the same range, plus its own 200-root ceiling. This prevents an apparently
+equivalent benchmark from accepting inputs that the production store rejects.
 
 Run:
 
@@ -53,20 +58,10 @@ duplicate-root rejection, and snapshot expectations. Require exact-head CI and
 representative file-backed WAL measurements before claiming an operational
 improvement.
 
-
-## Bounded SQL equivalence spot-check
-
-A separate Python/in-memory SQLite spot-check reconstructed the two query shapes
-and exercised two principals across root counts 1, 5, 10, and 20. All eight
-exact ordered-output comparisons passed. This was a focused SQL semantics
-check, not execution of the committed CLI benchmark, repository pytest/Ruff,
-file-backed WAL workload, or GitHub Actions; it supplies no latency claim.
-
-
 ## Boundary-case follow-up
 
-The harness now runs deterministic pre-timing checks for zero limits, missing roots,
-empty relation tables, duplicate-root rejection in both reference and batch readers,
-negative-limit rejection, and the 200-root ceiling. These checks protect the
-comparison contract from vacuous timing-only success. They remain synthetic fixture
-checks and do not replace production-schema or authorization acceptance tests.
+The committed harness checks empty root sets, missing roots, empty relation
+tables, duplicate-root rejection in both reader paths, valid limits at 1, 3,
+and 100, rejection of 0, negative, and 101 limits in both readers, and the
+200-root batch ceiling before timing. These are deterministic synthetic-fixture
+checks, not production-schema or authorization acceptance tests.
