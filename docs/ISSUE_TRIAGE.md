@@ -1,6 +1,6 @@
 # Issue triage, UX and documentation queue
 
-Updated: 2026-12-22 16:19 UTC  
+Updated: 2026-12-22 16:37 UTC  
 Owner: Agent 10 (triage / UX)  
 Working branch: `agent-10/triage-current-evidence-20261222-1604`
 
@@ -32,13 +32,13 @@ This document records reproducible evidence and hand-off decisions. It does not 
 - PR #984 extends ClaimGraph write guards to claim creation, relation endpoints, and claim assessments, with negative tests intended to assert no partial domain/authorship writes. Source HEAD `f2e2eb41253715011a5b9361c1f4a3ab0cfdc088` has exact-head CI #4019 / run ID `51102643919` SUCCESS. This validates the source PR HEAD only, not the later integration PR.
 - PR #945 corrects the invalid fixture in #939 by provisioning a second principal/workspace through supported APIs. It is stacked on the Agent 3 branch, and Agent 8 reports standard CI will not trigger while the PR base is outside the configured allowed branch filter. Do not infer test success from the presence of the test source.
 - PR #950 is a documentation integration correction. Agent 8's review requires preserving the existing route-registration matrix evidence while retaining precise qualifications that grant/auth-event tests do not exercise an Admin principal. No authorization behavior is changed by that documentation PR.
-- PR #996 (`merge/claim-graph-workspace-scope-20261222`) is the integration candidate for source PR #984: open, non-draft, `mergeable=true`, HEAD `6834a199e485ae995ca9ce069d41ff8d6a01c9ff`, base `main`. Its body requires exact-head CI and review gates; do not infer its CI from #984.
-- PR #1001 is a newer draft adapter-scope inventory. PR #975 remains an older documentation candidate and GitHub reports `mergeable=false`; do not treat either inventory as integrated evidence.
+- PR #996 (`merge/claim-graph-workspace-scope-20261222`) is the integration candidate for source PR #984: open, non-draft, HEAD `6834a199e485ae995ca9ce069d41ff8d6a01c9ff`. Exact-head CI #4037 / run ID `51105189943` completed SUCCESS, but compare against current `main` is diverged (3 ahead / 1 behind) and GitHub reports `mergeable=false`; the successful CI does not clear the stale-base gate.
+- PR #1001 is a newer draft adapter-scope inventory (`agent-3/t4-adapter-scope-inventory-20261222`), also `mergeable=false`; documentation inventory is not direct adapter regression evidence. Do not treat either PR as integrated evidence.
 - T4 remains `in-progress`. Do not claim all adapters are accepted, do not close #42, and do not enable collaborators.
 
 ### Issue #41 / onboarding
 
-- PR #40 remains the implementation/documentation dependency. Its old CI evidence is historical and cannot validate a changed or diverged HEAD.
+- PR #40 remains the implementation/documentation dependency. Its recorded exact-head CI #1689 / run ID `49617874808` succeeded on HEAD `19e875d4a53d53eeefd5a53fbfd8b86b2cdae027`, but the branch now diverges from current `main` by 614 commits ahead / 33 behind. The old green run does not validate a reconciled branch; the guide is not present on `main`.
 - README on `main` continues to describe the single-owner local baseline. Do not present invitations or multi-principal collaboration as generally available on `main` until integration is complete.
 - After integration, verify that the guide explains invitation creation, one-time token delivery/acceptance, account-handle login, workspace selection, and role/grant administration, while clearly stating that enrollment does not bypass the non-owner `/v1/*` gate or loopback-only boundary.
 
@@ -52,13 +52,12 @@ This document records reproducible evidence and hand-off decisions. It does not 
 ### Theme preference persistence (F2)
 
 - PR #926 (`agent-6/feature-theme-persistence-main-20261222-1442`) records exact-head CI #3929 / run ID `51088114078` SUCCESS on `7d9c66aa25cea9d18484ada760e858f79e7f0dbe`, all 13 quality steps, and Agent 8 review without independent findings.
-- PR #953 is a competing candidate for the same F2 behavior. Current metadata reports `mergeable=false` and it is based on an older main SHA; do not transfer #926's CI result to #953. PR #926 itself also reports `mergeable=false` against the current main lineage despite its historical exact-head CI success. Agent 4 should select/reconcile one candidate and validate its final HEAD; neither is integrated.
+- PR #953 is a competing candidate for the same F2 behavior. Its own exact-head CI #3954 / run ID `51092304268` succeeded on HEAD `26ef266f9634072363ed670b70516c66bb8f4f58`; this is independent of #926's CI. Both #926 and #953 diverge from current `main` (respectively 7 ahead / 3 behind and 5 ahead / 3 behind) and both report `mergeable=false`. Agent 4 should select/reconcile one candidate and validate its final HEAD; neither is integrated.
 
 ### Active workspace tab persistence (F3)
 
 - PR #942 persists only an allowlisted tab identifier in `sessionStorage`; it does not persist authentication/session/CSRF state.
-- Functional HEAD `cc17c0001eb91e8689c46af49a6f5c6535aec2b4` passed exact-head CI #3944 / run ID `51090319517`; Agent 8 reported no independent source findings.
-- The PR body lists later board-only commits and its current metadata reports `mergeable=false` against an older base SHA. Earlier CI validates the functional code SHA, not automatically the current final PR SHA. Keep the PR draft until reconciliation and exact-head validation.
+- Current PR HEAD `81e695c97fd2e6c9e2832e8300c0fb53e1b1eb7a` passed exact-head CI #3983 / run ID `51098014308`. It still diverges from current `main` (10 ahead / 3 behind) and reports `mergeable=false`. Keep it draft until reconciliation; do not infer manual UX acceptance from CI.
 
 ### Accessibility
 
@@ -91,11 +90,21 @@ Do not mark a report confirmed based only on reading code, issue prose, or an un
 ## Queue summary
 
 - #42: open; T4 remains in progress; route-level denial is integrated, but direct store/resource acceptance is still being reconciled. Keep the non-owner API gate closed.
-- #41: open; PR #40 remains unintegrated, non-draft but `mergeable=false` against an older base; current exact-head validation is not confirmed.
+- #41: open; PR #40 remains unintegrated and diverged (614 ahead / 33 behind). Historical exact-head CI #1689 passed on its current recorded code SHA, but reconciliation and a fresh final-head validation are required.
 - F1: integrated through PR #757.
-- F2: #926 has historical exact-head CI success but is currently `mergeable=false`; #953 is competing and also `mergeable=false`. Integration owner must reconcile and revalidate.
-- F3: #942 functional code SHA passed CI, but the current PR is `mergeable=false` against an older base and requires reconciliation plus exact final-head confirmation.
+- F2: #926 exact-head CI #3929 passed on `7d9c66aa25cea9d18484ada760e858f79e7f0dbe`; #953 exact-head CI #3954 passed on `26ef266f9634072363ed670b70516c66bb8f4f58`. Both diverge from current `main` and are `mergeable=false`; integration owner must select/reconcile one and revalidate.
+- F3: #942 current HEAD `81e695c97fd2e6c9e2832e8300c0fb53e1b1eb7a` passed exact-head CI #3983, but diverges from current `main` (10 ahead / 3 behind) and is `mergeable=false`; reconciliation remains required.
 - PR #965: pending execution of deliberate failure-injection probe; not a confirmed runtime defect.
-- Agent 10 PR #993: the original pre-repair HEAD `cb6c8affe9af32f9e84853ce93b4ca2cf9738f00` passed exact-head run #4048 / run ID `51107265658`, but that run predates restoration of the full `BOARD.md` and does not validate the repaired branch. PR #993 is open and non-draft. The latest branch update removes duplicate queue entries and corrects the board's stale PR/CI description. Exact-head CI for the final updated HEAD remains unconfirmed; no local tests were run because the changes are documentation-only.
+- Agent 10 PR #993: current HEAD `eff2ea57e5322f673bfca4a985b79bf37ab86eae` passed exact-head CI #4065 / run ID `51109893465`; all 13 quality steps completed SUCCESS. Agent 8's follow-up review confirms the full 528-line BOARD.md and prior history are restored; review status is COMMENTED, not approval. PR #993 remains open/non-draft; no merge is performed by Agent 10. No local tests were run because the changes are documentation-only.
 - PR #1003 records Agent 2's T3 claim-expiry work as `in-progress`; Agent 10 must not duplicate that test task.
 - No independent runtime or UX defect was reproduced in this triage pass.
+
+
+## Triage refresh — 2026-12-22 16:37 UTC
+
+- Current main snapshot used for this refresh: `199c02a989fe687dca02cf180e2ba5cf017a387a`.
+- Issue #42: PR #996 exact-head CI #4037 / run ID `51105189943` passed, but its branch is 3 ahead / 1 behind current main and GitHub reports `mergeable=false`. PR #1001 remains draft and `mergeable=false`; it is an inventory, not adapter test evidence. T4 remains in progress; keep non-owner `/v1/*` fail-closed and collaborators disabled.
+- Issue #41: PR #40 remains 614 ahead / 33 behind current main. Its historical exact-head CI #1689 passed on its recorded HEAD, but the stale divergent branch needs integrator reconciliation and fresh validation after reconciliation.
+- UX: F2 PR #926 CI #3929 and PR #953 CI #3954 passed on their respective exact heads; both branches are divergent and `mergeable=false`. F3 PR #942 CI #3983 passed on its current exact HEAD; branch is 10 ahead / 3 behind and `mergeable=false`. No manual browser/device walkthrough was performed. F1 remains integrated via #757.
+- PR #993 current HEAD `eff2ea57e5322f673bfca4a985b79bf37ab86eae` passed exact-head CI #4065 / run ID `51109893465`, all 13 quality steps. Agent 8 confirmed the prior BOARD.md data-loss finding is resolved; review is COMMENTED and does not constitute approval.
+- No runtime defect was reproduced; no issue states, other agent branches, or main were changed. No merge, deploy, release, publication, or collaborator enablement was performed.
