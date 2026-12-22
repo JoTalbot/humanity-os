@@ -1329,3 +1329,68 @@ def test_memory_and_agent_event_updates_cannot_retarget_foreign_workspace_parent
             (owner_agent_event_id,),
         ).fetchone()[0] == owner_run_id
 
+
+
+def test_document_source_updates_cannot_retarget_foreign_workspace_documents(tmp_path):
+    database = tmp_path / "workspace-document-source-update-guard.sqlite3"
+    app = create_app(str(database))
+    foreign_workspace = "workspace:document-source-other"
+    now = "2026-12-15T00:00:00+00:00"
+
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO workspaces(
+                   id, slug, name, kind, privacy_mode, created_by_principal_id, created_at
+               ) VALUES (?, 'document-source-other', 'Document source other',
+                         'shared', 'workspace', ?, ?)""",
+            (foreign_workspace, OWNER_PRINCIPAL_ID, now),
+        )
+        connection.execute(
+            """INSERT INTO workspace_memberships(
+                   id, workspace_id, principal_id, role, status, created_at
+               ) VALUES ('membership:document-source-other', ?, ?, 'owner',
+                         'active', ?)""",
+            (foreign_workspace, OWNER_PRINCIPAL_ID, now),
+        )
+
+    documents = app.state.document_store
+    owner_document = documents.create(
+        "owner-source-guard.txt", "Owner document source relationship."
+    )
+    foreign_document = documents.create(
+        "foreign-source-guard.txt",
+        "Foreign document source relationship.",
+        workspace_id=foreign_workspace,
+    )
+
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO document_sources(
+                   document_id, source_sha256, media_type, parser,
+                   parser_version, page_count, source_bytes_base64,
+                   source_locators_json, workspace_id
+               ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+            (
+                owner_document["id"],
+                "a" * 64,
+                "application/pdf",
+                "test-parser",
+                "1",
+                1,
+                "dGVzdA==",
+                "[]",
+                OWNER_WORKSPACE_ID,
+            ),
+        )
+        with pytest.raises(
+            sqlite3.IntegrityError, match="cross-workspace relationship denied"
+        ):
+            connection.execute(
+                "UPDATE document_sources SET document_id = ? WHERE document_id = ?",
+                (foreign_document["id"], owner_document["id"]),
+            )
+
+        assert connection.execute(
+            "SELECT document_id FROM document_sources WHERE document_id = ?",
+            (owner_document["id"],),
+        ).fetchone()[0] == owner_document["id"]
