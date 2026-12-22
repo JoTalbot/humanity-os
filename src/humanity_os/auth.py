@@ -334,6 +334,8 @@ class AuthStore:
         self, current_token: str, *, principal_id: str | None = OWNER_PRINCIPAL_ID
     ) -> list[dict]:
         """List one principal's active sessions without exposing token digests."""
+        if principal_id is None:
+            raise ValueError("Session listing requires an explicit principal scope")
         now = datetime.now(UTC).isoformat()
         current_digest = self._digest(current_token)
         with self._connect() as connection:
@@ -359,6 +361,8 @@ class AuthStore:
         self, current_token: str, *, principal_id: str | None = OWNER_PRINCIPAL_ID
     ) -> int:
         """Revoke every active session for this principal except the current one."""
+        if principal_id is None:
+            raise ValueError("Session revocation requires an explicit principal scope")
         current_digest = self._digest(current_token)
         with self._connect() as connection:
             connection.execute("BEGIN IMMEDIATE")

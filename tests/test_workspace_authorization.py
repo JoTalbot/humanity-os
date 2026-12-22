@@ -1023,3 +1023,33 @@ def test_legacy_auth_audit_rows_are_migrated_into_owner_workspace(tmp_path):
     events = store.list_audit_events()
     assert [event["event_type"] for event in events] == ["legacy_event"]
     assert events[0]["subject"] == "owner"
+
+
+def test_session_listing_and_revocation_require_one_principal_scope(tmp_path, monkeypatch):
+    database = tmp_path / "session-principal-scope.sqlite3"
+    app = create_app(str(database))
+    _add_member(database, "principal:session-member", "editor")
+    store = app.state.auth_store
+
+    owner_current, _ = store.create_session(OWNER_PRINCIPAL_ID)
+    owner_other, _ = store.create_session(OWNER_PRINCIPAL_ID)
+    member_token, _ = store.create_session("principal:session-member")
+
+    assert len(store.list_sessions(owner_current)) == 2
+    assert len(
+        store.list_sessions(member_token, principal_id="principal:session-member")
+    ) == 1
+
+    assert store.revoke_other_sessions(owner_current) == 1
+    assert store.validate_session(owner_current)
+    assert not store.validate_session(owner_other)
+    assert store.validate_session(member_token)
+
+    def unexpected_database_access():
+        raise AssertionError("Explicit-null session scope must not access SQLite")
+
+    monkeypatch.setattr(store, "_connect", unexpected_database_access)
+    with pytest.raises(ValueError, match="explicit principal scope"):
+        store.list_sessions(owner_current, principal_id=None)
+    with pytest.raises(ValueError, match="explicit principal scope"):
+        store.revoke_other_sessions(owner_current, principal_id=None)
