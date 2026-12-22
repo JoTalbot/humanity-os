@@ -46,7 +46,6 @@ def test_config_rejects_out_of_bounds_values(kwargs) -> None:
         validate_config(**config)
 
 
-
 def test_worker_results_are_drained_before_coordinator_joins() -> None:
     import queue
     import time
