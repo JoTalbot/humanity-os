@@ -6,6 +6,7 @@ from fastapi.testclient import TestClient as _TestClient
 
 from humanity_os.app import create_app as _create_app
 from humanity_os.store import KnowledgeStore
+from humanity_os.schema import OWNER_WORKSPACE_ID
 
 
 # Existing API behavior tests explicitly opt into the isolated, loopback-only
@@ -500,7 +501,9 @@ def test_conflicts_survive_backup_and_restore_verification(tmp_path):
     assert created.status_code == 201
     KnowledgeStore(database).backup(backup)
     assert KnowledgeStore.verify_backup(backup) == 2
-    assert len(KnowledgeStore(backup).list_conflicts()) == 1
+    assert len(KnowledgeStore(backup).list_conflicts(
+        workspace_id=OWNER_WORKSPACE_ID
+    )) == 1
 
 
 def test_knowledge_record_with_conflict_cannot_be_deleted_silently(tmp_path):
@@ -691,6 +694,64 @@ def test_decision_ledger_records_alternatives_rationale_and_actor(tmp_path):
     assert client.get("/v1/decisions").json()[0]["id"] == decision["id"]
 
 
+def test_decision_and_conflict_store_reads_fail_closed_without_workspace(tmp_path):
+    database = tmp_path / "unscoped-ledgers.sqlite3"
+    client = TestClient(create_app(str(database)))
+    records = []
+    for title in ("Scoped A", "Scoped B"):
+        created = client.post(
+            "/v1/knowledge",
+            json={"kind": "claim", "title": title, "content": f"Content for {title}"},
+        )
+        assert created.status_code == 201
+        records.append(created.json()["id"])
+
+    decision_response = client.post("/v1/decisions", json={
+        "title": "Scoped decision",
+        "question": "Which option?",
+        "context": "Workspace-only ledger.",
+        "alternatives": ["A", "B"],
+        "selected_option": "A",
+        "rationale": "The selected option is supported.",
+    })
+    assert decision_response.status_code == 201
+    decision_id = decision_response.json()["id"]
+
+    conflict_response = client.post("/v1/conflicts", json={
+        "record_a_id": records[0],
+        "record_b_id": records[1],
+        "reason": "A scoped conflict.",
+    })
+    assert conflict_response.status_code == 201
+    conflict_id = conflict_response.json()["id"]
+
+    store = KnowledgeStore(database)
+    assert store.get_decision(decision_id) is None
+    assert store.list_decisions() == []
+    assert store.get_conflict(conflict_id) is None
+    assert store.list_conflicts() == []
+    assert store.decide_conflict(
+        conflict_id, "resolved", "Must not resolve without workspace."
+    ) is None
+
+    # Explicit scope retains the owner path and proves the failed mutation had no side effect.
+    assert store.get_decision(
+        decision_id, workspace_id=OWNER_WORKSPACE_ID
+    ).id == decision_id
+    assert [item.id for item in store.list_decisions(
+        workspace_id=OWNER_WORKSPACE_ID
+    )] == [decision_id]
+    conflict = store.get_conflict(conflict_id, workspace_id=OWNER_WORKSPACE_ID)
+    assert conflict is not None and conflict.status == "pending_review"
+    assert [item.id for item in store.list_conflicts(
+        workspace_id=OWNER_WORKSPACE_ID
+    )] == [conflict_id]
+    assert store.decide_conflict(
+        conflict_id, "resolved", "Owner reviewed.",
+        workspace_id=OWNER_WORKSPACE_ID,
+    ).status == "resolved"
+
+
 def test_decision_requires_selected_option_from_unique_alternatives(tmp_path):
     client = TestClient(create_app(str(tmp_path / "decisions.sqlite3")))
     payload = {
@@ -741,7 +802,9 @@ def test_decision_ledger_is_append_only_and_included_in_backup(tmp_path):
     store.backup(backup)
     assert store.verify_backup(backup) == 0
     restored = KnowledgeStore(backup)
-    assert restored.get_decision(decision_id).title == "Immutable decision"
+    assert restored.get_decision(
+        decision_id, workspace_id=OWNER_WORKSPACE_ID
+    ).title == "Immutable decision"
 
 
 def test_knowledge_revision_history_is_readable_after_update(tmp_path):
