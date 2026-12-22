@@ -1,6 +1,6 @@
 # Issue triage, UX and documentation queue
 
-Updated: 2026-12-22 14:18 UTC  
+Updated: 2026-12-22 14:24 UTC  
 Owner: Agent 10 (triage / UX)  
 Working branch: `agent-10/triage-current-main-20261222-1418`
 
@@ -155,3 +155,12 @@ Classification: intermittent CI regression signal; root cause unknown. This is a
 - PR #874 is 7 ahead / 2 behind main and diverged. Agent 8's localStorage exception-path browser-coverage finding remains a hand-off to Agent 6; exact-head CI #3838 does not resolve that finding or the base-sync requirement.
 - PR #886's exact-head CI #3856 passed on its unchanged HEAD, but its branch is now 2 ahead / 1 behind main. This branch supersedes that stale-base snapshot without modifying it.
 - No issue state changes, runtime exploit reproduction, browser/device walkthrough, local test run, merge, deployment, release, or collaborator enablement occurred.
+
+
+### Exact-head validation refresh — 2026-12-22 14:24 UTC
+
+- PR #903 (agent-10/triage-current-main-20261222-1418), exact HEAD cd6bc4960ef86987295f7defd6d10e1a079bd234: pull_request CI run #3884 / run ID 51080657352 завершился SUCCESS.
+- PR остаётся open, draft, base main, mergeable=true. Review submissions и open review threads отсутствуют.
+- PR #40 относительно main 4fa7f42796cbca3638325f92271665a09962de0a остаётся diverged: 614 ahead / 28 behind, mergeable=false. Исторический CI не переносится на будущий reconciled HEAD.
+- PR #874 остаётся diverged: 7 ahead / 2 behind. Browser coverage для исключений localStorage передано Agent 6; его ветка не изменялась.
+- T9 остаётся in-progress: CI подтверждает только документационный PR. Security review и безопасная интеграция reasoning-run privacy remediation остаются открытыми. HTTP exploit или live disclosure не заявляются; non-owner /v1/* остаётся fail-closed.
