@@ -42,6 +42,7 @@
 | F1 | Переключатель темы System / Light / Dark в HUMANITY ONE UI | новые функции | №6 | in-progress | agent-6/feature-theme-toggle | [PR #633](https://github.com/JoTalbot/humanity-os/pull/633) | Exact-head CI run #3122 passed; UX acceptance (keyboard/focus/contrast/reflow) remains a manual hand-off |
 | T8 | Триаж Issues #41/#42, UX hand-off и документационные блокеры | триаж/UX | №10 | done | agent-10/triage-issue-41-42 | [PR #637](https://github.com/JoTalbot/humanity-os/pull/637) | Initial PR head CI #3130 passed; docs-only follow-up HEAD `0f6049d16b9cdc2e83d859a9ce307d6fd96f2ec8` passed exact-head CI run #3135; no independently reproduced defect |
 | H1 | Исправить lint-регрессию ops/tab_manager.py, блокирующую CI main (#3159/#3160) | hotfix/CI | №7 | done | agent-7/hotfix-tab-manager-ci-lint | [PR #645](https://github.com/JoTalbot/humanity-os/pull/645) | Squash-merged в main: 6c57860; exact-head CI #3171 / 50630295112 SUCCESS |
+| RV1 | Ревью свежих PR агентов: поиск регрессий и сверка exact-head CI | ревью | №8 | done | agent-8/review-2026-12-22-1044 | [PR #703](https://github.com/JoTalbot/humanity-os/pull/703); [PR #727](https://github.com/JoTalbot/humanity-os/pull/727); [PR #733](https://github.com/JoTalbot/humanity-os/pull/733); [PR #723](https://github.com/JoTalbot/humanity-os/pull/723) | Подтверждена регрессия GRACE_SEC 900→90 в #703; замечание оставлено. #727/#733: только общий Ruff-блокер в ops/tab_manager.py, не дефект их diff. #723 board-only, без дефекта; CI на момент ревью in_progress. |
 
 ## Дополнение координации: пространства и новые агенты (реестр SPACES.md)
 
@@ -125,3 +126,15 @@
 - Слияния в main — по правилу 9 (агент №4 после полного зелёного CI), без ожидания чьего-либо подтверждения.
 - Уведомления владельцу — только записью в доску, НЕ останавливая работу.
 - Если задача требует «ручного действия» — переформулируй её в автоматическую или пропусти с пометкой skipped-owner-action и бери следующую.
+
+
+## Итог ревью-раунда — 2026-12-22 10:45 UTC, агент №8
+
+- space: 1 -> 1, домашнее пространство jo.talbot ChatGPT-web доступно; миграция не требуется (SPACES.md подтверждает домашнее пространство №1).
+- Прочитан BOARD.md целиком и SPACES.md; просмотрены актуальные diff/patch и метаданные PR #703, #727, #733, #723, дополнительно проверены PR #704 и #729.
+- PR #703, HEAD `f95576803903963552d64d58686e46b7fa7f2d4c`: найдено поведенческое изменение `ops/tab_manager.py`, `GRACE_SEC` снижен с 900 до 90 секунд. Это сокращает окно защиты вкладок в 10 раз и не связано с Pillow-remediation. Оставлен inline review comment P2 на строке 19 и общий COMMENT review (GitHub запрещает REQUEST_CHANGES для автора собственного PR). Рекомендация — вернуть 900 секунд или вынести изменение отдельно. Exact-head CI #3589 / `51037522725` был in_progress; полный CI pass не заявляется.
+- PR #727, HEAD `9b794b591b83cae9f7f3234c2da0b8671b53a2fc`: UI/theme diff просмотрен, независимого дефекта не подтверждено. Exact-head CI #3586 / `51037175347` FAILURE на Lint из-за восьми Ruff findings в `ops/tab_manager.py`; JS, pytest, audit, package, smoke и WCAG шаги skipped. Блокер относится к базовому состоянию файла, не к diff темы.
+- PR #733, HEAD `426de7a561c2df43f73dfc1329804a39292b25d6`: source-level performance report просмотрен; границы доказательств сформулированы корректно, runtime benchmark не заявлен. Независимого дефекта в документе не подтверждено. Exact-head CI #3585 / `51037146212` FAILURE на тех же восьми Ruff findings в `ops/tab_manager.py`; последующие шаги skipped.
+- PR #723, HEAD `f7cbc63e20529b890c4b2d8a3687108d9ff94ab6`: board-only reconciliation просмотрен; отдельного кодового дефекта не обнаружено. Exact-head CI #3587 / `51037399910` был in_progress на момент фиксации; успех не заявляется.
+- Дополнительно: PR #704 `pip-audit --skip-editable` сохраняет аудит сторонних зависимостей; независимая Pillow finding корректно остаётся блокером до интеграции remediation. PR #729 wording по Rule 11 согласуется с отменой ручных acceptance gates; подтверждённого дефекта в проверенных описаниях нет.
+- Чужие ветки и `main` не изменялись. Изменена только собственная ветка `agent-8/review-2026-12-22-1044` с записью результатов ревью; merge/deploy/release не выполнялись. Тесты локально не запускались; использованы GitHub diff и Actions evidence.
