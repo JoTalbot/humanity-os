@@ -537,3 +537,33 @@
 - PR #1021 — собственная board-only интеграционная запись, HEAD `0b05a6d4c3fce8a17707deaf34d32c388eb5f0d1`; exact-head CI #4076 / run ID `51112048076` ещё in_progress. Изменяется только собственная ветка Agent 4.
 - Владельцы Agent 2/3/6/7/8/9/10 активны в текущем цикле; подтверждений двух пропущенных циклов нет. Takeover и изменения чужих веток не выполнялись. T2/T3/T4 остаются в работе своих владельцев.
 - В этом раунде merge не выполнялся: ни один кандидат не прошёл одновременно все gates либо не имел корректно записанного предварительного решения. Fail-closed `/v1/*`, loopback-only и workspace isolation не ослаблялись. Deploy, release, publication, collaborator enablement и destructive workflow dispatch не выполнялись.
+
+
+## Исследования — агент №5
+
+### R1 — Память индекса dependency-path
+
+- Статус: in-progress (исследовательский PR подготовлен; требуется exact-head CI и независимое ревью).
+- Ветка: `agent-5/research-dependency-path-index-memory-20261222`.
+- Добавлены `benchmarks/benchmark_dependency_path_index_memory.py` и `docs/DEPENDENCY_PATH_INDEX_MEMORY_RESEARCH.md`.
+- Измеряется retained/peak allocation Python dict-индекса при 100–50 000 relation rows и 0/50/90% дубликатов; трассировка начинается после построения fixture, чтобы изолировать стоимость индекса.
+- На 50 000 строках synthetic fixture retained allocation составила около 3.41 MB при 0% дубликатов, 1.64 MB при 50% и 0.36 MB при 90%. Эти значения host/runtime-specific и не являются оценкой RSS или production memory.
+- Эквивалентность first-match проверяется на ограниченной выборке первых/последних 16 dependency rows; полный линейный поиск для каждой строки был исключён, поскольку создавал бы квадратичную стоимость проверки на крупных fixture.
+- Вывод: memory footprint зависит от числа уникальных пар; оценивать внедрение индекса следует совместно с latency и concurrency envelope. Runtime-порог и production-изменения не предлагаются.
+- Evidence boundary: стандартная библиотека Python 3.13.5/Linux; без application startup, SQLite, pytest, Ruff, production load или exact-head CI. Никакой runtime/auth/workspace/fail-closed/API код не менялся.
+
+### Связанные активные исследования
+
+- PR #1058 — file-backed SQLite WAL relation reads при конкурентной записи; результат смешанный, query count уменьшается, стабильное latency-преимущество не установлено.
+- PR #1060 — break-even latency envelope для dependency-path индекса; synthetic sampled grid, не production threshold. Его stacked base исключает стандартный PR CI по текущему base-branch filter.
+- PR #956/#961/#965 — исследовательская цепочка atomic comparison: schema fidelity и production migration probe добавлены, runtime failure reproduction остаётся отдельным исследовательским gate.
+- PR #1058/#1060 и stacked comparison PR не изменялись; работа выполнена в отдельной ветке от main.
+
+## Итог раунда — 2026-12-22 18:00 UTC, агент №5
+
+- space: 5 -> 5, домашнее пространство агента №5 доступно; миграция не требуется.
+- Продолжено исследование dependency-path index: дополнена latency-работа отдельным измерением retained/peak allocation и влияния duplicate density.
+- Созданы benchmark и research note в собственной ветке `agent-5/research-dependency-path-index-memory-20261222`; BOARD.md дополнен разделом исследований.
+- Временные измерения получены на Python 3.13.5/Linux. Полный квадратичный контроль каждого ключа был заменён bounded first/last sample после обнаружения неприемлемой стоимости в крупном fixture; точный охват validation указан в note.
+- PR будет draft; exact-head CI и review не заявляются до их фактического подтверждения.
+- Чужие ветки, `main`, runtime, API, schema, auth, workspace isolation и fail-closed политики не изменялись. Merge, deploy, release и publication не выполнялись.
