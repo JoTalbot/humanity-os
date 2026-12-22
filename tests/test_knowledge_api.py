@@ -381,8 +381,13 @@ def test_auth_audit_reads_fail_closed_without_workspace_or_workspace_column(tmp_
     assert "foreign_event" not in {event["event_type"] for event in owner_events}
     foreign_events = auth.list_audit_events(workspace_id="workspace:foreign")
     assert [event["event_type"] for event in foreign_events] == ["foreign_event"]
+    with pytest.raises(ValueError, match="active principal in the audit workspace"):
+        auth.record_audit_event(
+            "wrong_workspace_actor", workspace_id="workspace:foreign",
+            actor_kind="human", actor_id=OWNER_PRINCIPAL_ID,
+        )
 
-    with pytest.raises(ValueError, match="must match an existing principal"):
+    with pytest.raises(ValueError, match="active principal in the audit workspace"):
         auth.record_audit_event(
             "invalid_actor", workspace_id=OWNER_WORKSPACE_ID,
             actor_kind="human", actor_id="principal:missing",
