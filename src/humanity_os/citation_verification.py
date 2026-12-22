@@ -62,6 +62,8 @@ class CitationValidator:
         workspace_id: str,
         principal_id: str | None,
     ) -> CitationValidationResponse:
+        if not workspace_id:
+            raise ValueError("Citation validation requires an explicit workspace scope")
         citation_ids = list(dict.fromkeys(self._citation_pattern.findall(request.answer)))
         source_markers = self._source_marker_pattern.findall(request.answer)
         malformed_markers = list(dict.fromkeys(marker for marker in source_markers if not re.fullmatch(r"src-[a-f0-9]{24}", marker)))

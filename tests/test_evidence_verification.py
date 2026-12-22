@@ -424,6 +424,7 @@ def test_evidence_assessment_routes_reject_known_foreign_workspace_knowledge_id(
     client = TestClient(app)
     session_token, csrf_token = app.state.auth_store.create_session(OWNER_PRINCIPAL_ID)
     client.cookies.set("humanity_session", session_token)
+    client.headers.update({"X-CSRF-Token": csrf_token})
 
     owner_record_response = client.post(
         "/v1/knowledge",

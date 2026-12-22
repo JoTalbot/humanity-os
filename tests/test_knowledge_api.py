@@ -5,6 +5,7 @@ import pytest
 from fastapi.testclient import TestClient as _TestClient
 
 from humanity_os.app import create_app as _create_app
+from humanity_os.models import KnowledgeRecord
 from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID
 from humanity_os.store import KnowledgeStore
 
@@ -207,7 +208,7 @@ def test_sqlite_backup_is_consistent_and_verifiable(tmp_path):
     assert created == backup
     assert backup.stat().st_mode & 0o777 == 0o600
     assert KnowledgeStore.verify_backup(backup) == 2
-    assert len(KnowledgeStore(backup).list(workspace_id=OWNER_WORKSPACE_ID)) == 2
+    assert len(KnowledgeStore(backup).list(workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID)) == 2
 
 
 def test_backup_never_overwrites_existing_destination(tmp_path):
@@ -239,9 +240,9 @@ def test_restore_validates_backup_and_preserves_pre_restore_snapshot(tmp_path):
         "/v1/knowledge",
         json={"kind": "concept", "title": "newer-local", "content": "preserve me"},
     ).status_code == 201
-    assert len(store.list(workspace_id=OWNER_WORKSPACE_ID)) == 3
+    assert len(store.list(workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID)) == 3
     assert store.restore(backup, safety) == 2
-    assert {record.title for record in store.list(workspace_id=OWNER_WORKSPACE_ID)} == {"original-a", "original-b"}
+    assert {record.title for record in store.list(workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID)} == {"original-a", "original-b"}
     assert KnowledgeStore.verify_backup(safety) == 3
 
 
@@ -253,7 +254,7 @@ def test_restore_rejects_invalid_backup_without_touching_active_database(tmp_pat
     invalid_backup.write_text("not a sqlite database", encoding="utf-8")
     with pytest.raises(sqlite3.DatabaseError):
         store.restore(invalid_backup, safety)
-    assert [record.title for record in store.list(workspace_id=OWNER_WORKSPACE_ID)] == ["keep"]
+    assert [record.title for record in store.list(workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID)] == ["keep"]
     assert not safety.exists()
 
 
@@ -507,7 +508,7 @@ def test_conflicts_survive_backup_and_restore_verification(tmp_path):
     assert created.status_code == 201
     KnowledgeStore(database).backup(backup)
     assert KnowledgeStore.verify_backup(backup) == 2
-    assert len(KnowledgeStore(backup).list_conflicts(workspace_id=OWNER_WORKSPACE_ID)) == 1
+    assert len(KnowledgeStore(backup).list_conflicts(workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID)) == 1
 
 
 def test_knowledge_record_with_conflict_cannot_be_deleted_silently(tmp_path):
@@ -549,7 +550,7 @@ def test_restore_migrates_legacy_snapshot_without_conflict_table(tmp_path):
     restored = KnowledgeStore(active_database).restore(legacy_backup, safety_backup)
     assert restored == 1
     restored_store = KnowledgeStore(active_database)
-    assert [record.title for record in restored_store.list(workspace_id=OWNER_WORKSPACE_ID)] == ["Legacy"]
+    assert [record.title for record in restored_store.list(workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID)] == ["Legacy"]
     assert restored_store.list_conflicts(workspace_id=OWNER_WORKSPACE_ID) == []
 
 
@@ -605,7 +606,7 @@ def test_revision_history_survives_backup_and_restore(tmp_path):
     assert store.verify_backup(backup) == 1
     store.restore(backup, safety)
     restored = KnowledgeStore(database)
-    history = restored.list_revisions(created["id"], workspace_id=OWNER_WORKSPACE_ID)
+    history = restored.list_revisions(created["id"], workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID)
     assert [item.revision for item in history] == [2, 1]
 
 
@@ -620,7 +621,7 @@ def test_revision_history_is_not_mutated_by_later_updates(tmp_path):
             "kind": "concept", "title": f"v{version}", "content": f"content-{version}"
         })
         assert response.json()["revision"] == version
-    history = KnowledgeStore(database).list_revisions(record["id"], workspace_id=OWNER_WORKSPACE_ID)
+    history = KnowledgeStore(database).list_revisions(record["id"], workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID)
     assert [item.snapshot.title for item in history] == ["v3", "v2", "v1"]
     assert [item.revision for item in history] == [3, 2, 1]
 
@@ -656,7 +657,7 @@ def test_legacy_record_gets_baseline_revision_during_schema_migration(tmp_path):
         connection.execute("DROP TRIGGER knowledge_revisions_no_delete")
         connection.execute("DROP TABLE knowledge_revisions")
     migrated = KnowledgeStore(database)
-    history = migrated.list_revisions(record["id"], workspace_id=OWNER_WORKSPACE_ID)
+    history = migrated.list_revisions(record["id"], workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID)
     assert len(history) == 1
     assert history[0].revision == 1
     assert history[0].change_reason == "history initialized during migration"
@@ -766,3 +767,85 @@ def test_knowledge_revision_history_is_readable_after_update(tmp_path):
     assert history.status_code == 200
     assert [entry["revision"] for entry in history.json()] == [2, 1]
     assert history.json()[1]["snapshot"]["content"] == "Original text"
+
+
+def test_knowledge_cursor_is_bound_to_workspace_principal_and_query(tmp_path):
+    database = tmp_path / "knowledge-cursor-scope.sqlite3"
+    app = create_app(str(database))
+    store = app.state.knowledge_store
+    second_workspace = "workspace:knowledge-cursor-second"
+    other_principal = "principal:knowledge-cursor-other"
+    created_at = "2026-12-19T00:00:00+00:00"
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO workspaces(
+                   id, slug, name, kind, privacy_mode, created_by_principal_id, created_at
+               ) VALUES (?, 'knowledge-cursor-second', 'Knowledge cursor second',
+                         'shared', 'workspace', ?, ?)""",
+            (second_workspace, OWNER_PRINCIPAL_ID, created_at),
+        )
+        connection.execute(
+            """INSERT INTO workspace_memberships(
+                   id, workspace_id, principal_id, role, status, created_at
+               ) VALUES (?, ?, ?, 'owner', 'active', ?)""",
+            ("membership:knowledge-cursor-second", second_workspace, OWNER_PRINCIPAL_ID, created_at),
+        )
+        connection.execute(
+            """INSERT INTO principals(id, kind, display_name, status, created_at)
+               VALUES (?, 'human', 'Knowledge cursor other', 'active', ?)""",
+            (other_principal, created_at),
+        )
+        connection.execute(
+            """INSERT INTO workspace_memberships(
+                   id, workspace_id, principal_id, role, status, created_at
+               ) VALUES (?, ?, ?, 'editor', 'active', ?)""",
+            ("membership:knowledge-cursor-other", OWNER_WORKSPACE_ID, other_principal, created_at),
+        )
+    for title in ("Cursor first", "Cursor second"):
+        store.create(
+            KnowledgeRecord(
+                kind="observation",
+                title=title,
+                content="cursor scope fixture",
+                visibility="shared",
+            ),
+            workspace_id=OWNER_WORKSPACE_ID,
+            actor_id=OWNER_PRINCIPAL_ID,
+        )
+
+    page = store.list(
+        limit=1,
+        workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=OWNER_PRINCIPAL_ID,
+        query="cursor",
+    )
+    assert len(page) == 1
+    cursor = store.encode_cursor(
+        page[0],
+        workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=OWNER_PRINCIPAL_ID,
+        query="cursor",
+    )
+    second_page = store.list(
+        limit=1,
+        cursor=cursor,
+        workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=OWNER_PRINCIPAL_ID,
+        query="cursor",
+    )
+    assert len(second_page) == 1
+    assert second_page[0].id != page[0].id
+
+    for workspace_id, principal_id, query in (
+        (second_workspace, OWNER_PRINCIPAL_ID, "cursor"),
+        (OWNER_WORKSPACE_ID, other_principal, "cursor"),
+        (OWNER_WORKSPACE_ID, OWNER_PRINCIPAL_ID, "different-query"),
+    ):
+        with pytest.raises(ValueError, match="Invalid pagination cursor or scope"):
+            store.list(
+                limit=1,
+                cursor=cursor,
+                workspace_id=workspace_id,
+                principal_id=principal_id,
+                query=query,
+            )

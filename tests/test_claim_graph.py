@@ -888,6 +888,7 @@ def test_claim_relation_route_rejects_known_foreign_workspace_claim_id(tmp_path)
     client = TestClient(app)
     session_token, csrf_token = app.state.auth_store.create_session(OWNER_PRINCIPAL_ID)
     client.cookies.set("humanity_session", session_token)
+    client.headers.update({"X-CSRF-Token": csrf_token})
     owner_record = _claim_record(client, title="Owner workspace claim source")
     owner_claim_response = _create_claim(
         client, owner_record["id"], "Claim known only in owner workspace."
@@ -934,6 +935,13 @@ def test_claim_relation_route_rejects_known_foreign_workspace_claim_id(tmp_path)
             "kind": "claim",
             "title": "Selected workspace claim source",
             "content": "A claim source in a different workspace.",
+            "sources": [{"id": "source-1", "uri": "https://example.org/selected"}],
+            "evidence": [{
+                "id": "evidence-1",
+                "source_id": "source-1",
+                "relation": "supports",
+                "excerpt": "Selected workspace evidence.",
+            }],
         },
     )
     assert selected_record.status_code == 201
@@ -958,7 +966,7 @@ def test_claim_relation_route_rejects_known_foreign_workspace_claim_id(tmp_path)
             "rationale": "Must not connect a known claim from another workspace.",
         },
     )
-    assert response.status_code == 422
+    assert response.status_code == 404
     assert client.get(
         "/v1/claim-relations", headers=selected_headers
     ).json() == []
@@ -975,6 +983,7 @@ def test_claim_assessment_routes_reject_known_foreign_workspace_claim_id(tmp_pat
     client = TestClient(app)
     session_token, csrf_token = app.state.auth_store.create_session(OWNER_PRINCIPAL_ID)
     client.cookies.set("humanity_session", session_token)
+    client.headers.update({"X-CSRF-Token": csrf_token})
 
     owner_record = _claim_record(client, title="Owner workspace assessment source")
     owner_claim_response = _create_claim(

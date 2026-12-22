@@ -9,6 +9,7 @@ from fastapi.testclient import TestClient
 
 from humanity_os.answer_context import AnswerContextBuilder, AnswerContextRequest
 from humanity_os.app import create_app
+from humanity_os.citation_verification import CitationValidationRequest, CitationValidator
 from humanity_os.documents import DocumentStore
 from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID
 
@@ -213,3 +214,41 @@ def test_document_retrieval_routes_propagate_authenticated_principal(tmp_path):
     assert context.json()["passages"] == []
     assert answer_context.status_code == 200
     assert answer_context.json()["sources"] == []
+
+
+def test_answer_context_and_citation_validation_require_explicit_workspace_scope(
+    tmp_path, monkeypatch
+):
+    store = DocumentStore(tmp_path / "workspace.sqlite3")
+    builder = AnswerContextBuilder(store)
+    validator = CitationValidator(store)
+    context_request = AnswerContextRequest(query="needle provenance")
+    citation_request = CitationValidationRequest(
+        answer="No citations are present.",
+        manifest_sha256="0" * 64,
+        sources=[],
+    )
+
+    def unexpected_store_access(*_args, **_kwargs):
+        raise AssertionError("Invalid workspace scope must be rejected before store access")
+
+    monkeypatch.setattr(store, "search", unexpected_store_access)
+    monkeypatch.setattr(store, "verify_source", unexpected_store_access)
+
+    with pytest.raises(TypeError):
+        builder.build(context_request, principal_id=OWNER_PRINCIPAL_ID)
+    with pytest.raises(ValueError, match="explicit workspace scope"):
+        builder.build(
+            context_request,
+            workspace_id=None,
+            principal_id=OWNER_PRINCIPAL_ID,
+        )
+
+    with pytest.raises(TypeError):
+        validator.validate(citation_request, principal_id=OWNER_PRINCIPAL_ID)
+    with pytest.raises(ValueError, match="explicit workspace scope"):
+        validator.validate(
+            citation_request,
+            workspace_id=None,
+            principal_id=OWNER_PRINCIPAL_ID,
+        )

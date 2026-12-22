@@ -178,7 +178,7 @@ This section is the live status for the current branch; earlier sections are his
 
 ## Current acceptance status — 2026-12-17
 
-- The default branch remains `main`; the current main head observed for this batch is `d9d05abe65cbac56e6ed110fd31c138fe1e372c1`. No changes were made to `main`.
+- Historical snapshot as of 2026-12-17: the default branch was `main` at `d9d05abe65cbac56e6ed110fd31c138fe1e372c1`; no changes had been made to `main` at that time. This statement is superseded by the repository-history correction in the 2026-12-19 status section below.
 - Workspace-isolation work is being developed as draft, stacked pull requests. The latest provenance regression is PR [#269](https://github.com/JoTalbot/humanity-os/pull/269), exact head `5552ba39b839c9b2f753bcb3826f927cf3107e86`; exact-head CI run [#2209](https://github.com/JoTalbot/humanity-os/actions/runs/50094782892) succeeded. It validates the agent run's initiating principal/workspace and the workspace/actor provenance of start and terminal events.
 - Related exact-head evidence: PR #268 / CI #2207 succeeded; PR #267 / CI #2204 succeeded; PR #266 / CI #2194 succeeded; PR #264 / CI #2195 succeeded; corrective PR #265 / CI #2192 succeeded. PR #262 / CI #2189 and PR #261 / CI #2188 also succeeded. These are focused validations, not completion of the full acceptance matrix.
 - PR #263's original CI #2190 failed on a malformed-row fixture blocked by a database trigger. The corrective fixture is isolated in PR #265; the original failed run is not counted as passing evidence.
@@ -198,3 +198,26 @@ This section is the live status for the current branch; earlier sections are his
 - Both PRs are Draft and unmerged. They are stacked on the preceding workspace-isolation PR chain; green CI for these heads is not equivalent to merging that chain or closing Issue #42.
 - Issue #42 remains open. The remaining acceptance matrix still requires resource-by-resource operation coverage, nested-resource isolation, role/grant/status combinations, background job and agent context propagation, and complete import/export privacy checks.
 - Safety boundary unchanged: `main` untouched; non-owner `/v1/*` remains fail-closed; loopback-only remains enforced; no collaborators, deployment, public registration, or remote hosting enabled.
+
+
+## Current acceptance status — 2026-12-19 (Agent Runtime, export, and derived privacy tranche)
+
+- PR [#464](https://github.com/JoTalbot/humanity-os/pull/464), Draft branch `fix/csrf-headers-in-foreign-workspace-regressions-20261219`, exact code head `89120ea7b4e052526acac5a6cc099e3bca5f48e8`, passed exact-head CI [#2710](https://github.com/JoTalbot/humanity-os/actions/runs/50483844369).
+- CI #2710 passed install, Ruff, JavaScript syntax, **519 pytest tests with 1 warning**, dependency vulnerability audit, wheel and source-distribution build, distribution-content verification, clean-wheel installation/smoke test, and automated axe WCAG 2.2 A/AA scan.
+- The automated accessibility scan passed across login and the primary workspace tabs. It reported two axe `incomplete` checks for `aria-prohibited-attr` on Notes and Memory Review; these are not counted as violations. Manual WCAG 2.2 AA acceptance remains deferred.
+- The implementation tranche adds explicit Agent Runtime workspace scope, explicit portable-export scope, and private-source visibility propagation for KnowledgeStore conflicts and decisions, including fail-closed authorship checks and atomic conflict resolution.
+- PR #464 remains Draft/unmerged. This exact-head green CI validates the current focused tranche only; it does not complete Issue [#42](https://github.com/JoTalbot/humanity-os/issues/42).
+- Issue #42 remains open. The full operation-by-operation scope matrix, every nested foreign-parent/known-child route, complete role/grant/status combinations, background/cache/search/context propagation matrix, and all export/import variants still need explicit evidence and documentation.
+- Safety boundary: no PR was merged, no deployment occurred, and no collaborators were enabled. **Repository-history correction:** a test file was accidentally created on `main` in commit `2d119582bca6b50831d94dad0e08dbe0fcd67cc4` because the branch argument was omitted; it was immediately deleted in `06dc41a398a76baca41f4ce92dcbc8b97d92e72d`. The current `main` tree was verified not to contain that file. Its tree SHA `e20fe7f2b626cb52ca5ea810fdd31ec09dc7d454` is identical to the pre-incident tree at `d9d05abe65cbac56e6ed110fd31c138fe1e372c1`, so tracked content is fully restored; its history has advanced by the add/delete commits and was not rewritten. This is a process deviation that must remain visible in review. Non-owner `/v1/*` remains fail-closed; loopback-only remains enforced; no public registration, remote hosting, federation, or autonomous external actions enabled. No merge or production-readiness claim is made.
+
+
+## 2026-12-19 — 0.3c workspace-isolation batch
+
+- Draft implementation stack: [PR #464](https://github.com/JoTalbot/humanity-os/pull/464), based on PR #463. It remains open and unmerged.
+- The batch closes the previously documented acceptance gaps with operation-family scope evidence, all-route denial tests for unjoined and unknown workspaces, nested known-ID isolation tests, role/grant/status/session coverage, workspace/principal-bound Knowledge and Memory cursors, explicit AnswerContext/CitationValidator scope guards, Agent Runtime lifecycle scope, and encrypted-backup private-authorship preservation.
+- The migration inventory, workspace architecture, privacy model, local development instructions, release process, and delivery roadmap now describe the enforcement boundary and test evidence.
+- Exact-head CI #2772 on PR head `ce0bf597fdbb176df340387fb679f5239e7c97c0` passed 527 pytest tests, Ruff, JavaScript syntax, dependency audit, wheel/sdist build and verification, clean-wheel smoke test, and automated axe WCAG 2.2 A/AA scan. This validates the `httpx2` TestClient backend and installed-version dependency audit, excluding only the unpublished local project distribution.
+- The automated axe scan passed with incomplete checks on Notes and Memory Review. Manual WCAG review remains deferred; no manual WCAG 2.2 AA certification is claimed.
+- The non-owner `/v1/*` gate remains fail-closed. No collaborator enablement, deployment, or merge is included in this batch.
+- No new changes to `main` were made in this batch. The earlier add/delete history incident and restored tree state remain documented above; branch history was not rewritten.
+- Issue #42 remains open for final exact-head check review and release/branch decision. The PR stack remains Draft; do not infer merge authorization from completion of the implementation matrix.

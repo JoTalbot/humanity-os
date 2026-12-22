@@ -9,7 +9,7 @@ from fastapi.testclient import TestClient
 from humanity_os.app import create_app
 from humanity_os.cli import main
 from humanity_os.models import KnowledgeRecord
-from humanity_os.schema import OWNER_WORKSPACE_ID
+from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID
 from humanity_os.store import KnowledgeStore
 
 
@@ -329,7 +329,7 @@ def test_portable_workspace_import_round_trips_domain_history_and_resets_identit
     )
     export_path = tmp_path / "workspace.json"
     export_path.write_text(
-        json.dumps(KnowledgeStore(source_db).export_workspace(), ensure_ascii=False),
+        json.dumps(KnowledgeStore(source_db).export_workspace(workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID), ensure_ascii=False),
         encoding="utf-8",
     )
 
@@ -346,9 +346,9 @@ def test_portable_workspace_import_round_trips_domain_history_and_resets_identit
 
     imported = KnowledgeStore(target_db)
     assert count == 1
-    assert imported.get(created["id"], workspace_id=OWNER_WORKSPACE_ID).content == "Updated"
-    assert [item.revision for item in imported.list_revisions(created["id"], workspace_id=OWNER_WORKSPACE_ID)] == [2, 1]
-    assert imported.list(workspace_id=OWNER_WORKSPACE_ID)[0].title == "Portable v2"
+    assert imported.get(created["id"], workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID).content == "Updated"
+    assert [item.revision for item in imported.list_revisions(created["id"], workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID)] == [2, 1]
+    assert imported.list(workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID)[0].title == "Portable v2"
     assert KnowledgeStore.verify_backup(safety_backup) == 1
     from humanity_os.auth import AuthStore
 
@@ -385,18 +385,24 @@ def test_import_preserves_private_visibility_and_source_detached_history(tmp_pat
         f"/v1/documents/{document['id']}?detach_memory_sources=true"
     ).status_code == 204
 
+    from humanity_os.memory import MemoryStore
+    from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID
+
     export_path = tmp_path / "source-detached.json"
     export_path.write_text(
-        json.dumps(KnowledgeStore(source_db).export_workspace()), encoding="utf-8"
+        json.dumps(
+            KnowledgeStore(source_db).export_workspace(
+                workspace_id=OWNER_WORKSPACE_ID,
+                principal_id=OWNER_PRINCIPAL_ID,
+            )
+        ),
+        encoding="utf-8",
     )
     target_db = tmp_path / "target-detached.sqlite3"
     create_app(str(target_db), allow_unauthenticated_local=True)
     count = KnowledgeStore(target_db).import_workspace(
         export_path, tmp_path / "source-detached-safety.sqlite3"
     )
-
-    from humanity_os.memory import MemoryStore
-    from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID
 
     target_store = KnowledgeStore(target_db)
     assert count == 1
@@ -433,7 +439,7 @@ def test_portable_workspace_import_rejects_tampering_before_replacement(tmp_path
         "/v1/knowledge",
         json={"kind": "concept", "title": "Original", "content": "Untampered"},
     )
-    document = KnowledgeStore(source_db).export_workspace()
+    document = KnowledgeStore(source_db).export_workspace(workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID)
     document["tables"]["knowledge"][0]["payload"] = "{}"
     export_path = tmp_path / "tampered.json"
     export_path.write_text(json.dumps(document), encoding="utf-8")
@@ -448,7 +454,7 @@ def test_portable_workspace_import_rejects_tampering_before_replacement(tmp_path
 
     with pytest.raises(ValueError, match="integrity"):
         KnowledgeStore(target_db).import_workspace(export_path, tmp_path / "safety.sqlite3")
-    assert KnowledgeStore(target_db).list(workspace_id=OWNER_WORKSPACE_ID)[0].title == "Keep me"
+    assert KnowledgeStore(target_db).list(workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID)[0].title == "Keep me"
     assert not (tmp_path / "safety.sqlite3").exists()
 
 
@@ -476,7 +482,7 @@ def test_workspace_deletion_rejects_safety_backup_on_sqlite_sidecar(tmp_path, mo
         main()
 
     assert database.exists()
-    assert KnowledgeStore(database).list(workspace_id=OWNER_WORKSPACE_ID)[0].title == "Keep"
+    assert KnowledgeStore(database).list(workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID)[0].title == "Keep"
     assert not Path(str(database) + "-journal").exists()
 
 
@@ -490,7 +496,7 @@ def test_portable_import_rejects_safety_backup_on_sqlite_sidecar(tmp_path):
     )
     export_path = tmp_path / "workspace.json"
     export_path.write_text(
-        json.dumps(KnowledgeStore(source_db).export_workspace()), encoding="utf-8"
+        json.dumps(KnowledgeStore(source_db).export_workspace(workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID)), encoding="utf-8"
     )
 
     target_db = tmp_path / "target.sqlite3"
@@ -505,7 +511,7 @@ def test_portable_import_rejects_safety_backup_on_sqlite_sidecar(tmp_path):
         KnowledgeStore(target_db).import_workspace(
             export_path, str(target_db) + "-wal"
         )
-    assert KnowledgeStore(target_db).list(workspace_id=OWNER_WORKSPACE_ID)[0].title == "Target"
+    assert KnowledgeStore(target_db).list(workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID)[0].title == "Target"
 
 
 def test_workspace_export_fails_closed_on_unversioned_table_schema_change(tmp_path):
@@ -515,7 +521,7 @@ def test_workspace_export_fails_closed_on_unversioned_table_schema_change(tmp_pa
         connection.execute("ALTER TABLE knowledge ADD COLUMN future_secret TEXT")
 
     with pytest.raises(ValueError, match="Unsupported knowledge schema"):
-        KnowledgeStore(database).export_workspace()
+        KnowledgeStore(database).export_workspace(workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID)
 
 
 
@@ -576,7 +582,7 @@ def test_cli_restore_creates_verified_pre_restore_backup_and_replaces_database(
     main()
 
     restored = KnowledgeStore(database)
-    assert [record.title for record in restored.list(workspace_id=OWNER_WORKSPACE_ID)] == ["Known good"]
+    assert [record.title for record in restored.list(workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID)] == ["Known good"]
     assert KnowledgeStore.verify_backup(safety_backup) == 2
     output = capsys.readouterr().out
     assert "Restore completed: 1 knowledge records" in output
@@ -600,7 +606,7 @@ def test_restore_rejects_corrupt_backup_without_touching_active_database(tmp_pat
     with pytest.raises(sqlite3.DatabaseError):
         KnowledgeStore(database).restore(corrupt_backup, safety_backup)
 
-    assert [record.title for record in KnowledgeStore(database).list(workspace_id=OWNER_WORKSPACE_ID)] == ["Keep active"]
+    assert [record.title for record in KnowledgeStore(database).list(workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID)] == ["Keep active"]
     assert not safety_backup.exists()
 
 
@@ -621,7 +627,7 @@ def test_restore_rejects_safety_backup_on_active_database_or_sidecar(
     with pytest.raises(ValueError, match="active database and SQLite sidecars"):
         KnowledgeStore(database).restore(source, str(database) + suffix)
 
-    assert KnowledgeStore(database).list(workspace_id=OWNER_WORKSPACE_ID)[0].title == "Preserve"
+    assert KnowledgeStore(database).list(workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID)[0].title == "Preserve"
     if suffix:
         assert not Path(str(database) + suffix).exists()
     else:
@@ -636,7 +642,7 @@ def test_backup_rejects_destination_on_active_database_or_sidecar(tmp_path, suff
 
     store.create(
         KnowledgeRecord(
-            kind="concept", title="Protect active database", content="Do not overwrite"
+            kind="concept", title="Protect active database", content="Do not overwrite", visibility="shared"
         ),
         workspace_id=OWNER_WORKSPACE_ID,
         actor_id=OWNER_PRINCIPAL_ID,
@@ -645,7 +651,7 @@ def test_backup_rejects_destination_on_active_database_or_sidecar(tmp_path, suff
     with pytest.raises(ValueError, match="active database and SQLite sidecars"):
         store.backup(str(database) + suffix)
 
-    assert store.list(workspace_id=OWNER_WORKSPACE_ID)[0].title == "Protect active database"
+    assert store.list(workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID)[0].title == "Protect active database"
 
 
 def test_authenticated_owner_journey_covers_workspace_and_portability(tmp_path):
@@ -782,7 +788,7 @@ def test_knowledge_read_methods_reject_explicit_null_workspace_before_database_a
     monkeypatch.setattr(store, "_connect", unexpected_connect)
     operations = [
         lambda: store.get("missing", workspace_id=None),
-        lambda: store.list(workspace_id=None),
+        lambda: store.list(workspace_id=None, principal_id=OWNER_PRINCIPAL_ID),
         lambda: store.list_revisions("missing", workspace_id=None),
         lambda: store.get_conflict("missing", workspace_id=None),
         lambda: store.list_conflicts(workspace_id=None),
@@ -800,7 +806,7 @@ def test_knowledge_read_methods_reject_explicit_null_workspace_before_database_a
         lambda: store.get_decision("missing"),
         lambda: store.list_decisions(),
         lambda: store.get("missing"),
-        lambda: store.list(),
+        lambda: store.list(principal_id=OWNER_PRINCIPAL_ID),
     ]
     for operation in omitted_scope_operations:
         with pytest.raises(TypeError, match="workspace_id"):
@@ -832,9 +838,9 @@ def test_knowledge_read_methods_require_explicit_workspace_scope(tmp_path):
     store.create(owner_record, workspace_id=OWNER_WORKSPACE_ID, actor_id=OWNER_PRINCIPAL_ID)
     store.create(other_record, workspace_id="workspace:other", actor_id=OWNER_PRINCIPAL_ID)
 
-    assert store.get(owner_record.id, workspace_id=OWNER_WORKSPACE_ID) is not None
-    assert store.get(other_record.id, workspace_id=OWNER_WORKSPACE_ID) is None
-    assert [record.id for record in store.list(workspace_id=OWNER_WORKSPACE_ID)] == [owner_record.id]
+    assert store.get(owner_record.id, workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID) is not None
+    assert store.get(other_record.id, workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID) is None
+    assert [record.id for record in store.list(workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID)] == [owner_record.id]
 
 def test_knowledge_export_fails_closed_without_authorship_registry(tmp_path):
     database = tmp_path / "knowledge-export-no-authorship.sqlite3"
@@ -853,6 +859,41 @@ def test_knowledge_export_fails_closed_without_authorship_registry(tmp_path):
 
     with sqlite3.connect(database) as connection:
         connection.execute("DROP TABLE resource_authorship")
+
+    store = app.state.knowledge_store
+    record_id = created.json()["id"]
+    assert store.get(
+        record_id,
+        workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=OWNER_PRINCIPAL_ID,
+    ) is None
+    assert store.list(
+        workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=OWNER_PRINCIPAL_ID,
+    ) == []
+    assert store.list_revisions(
+        record_id,
+        workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=OWNER_PRINCIPAL_ID,
+    ) == []
+    assert store.update(
+        KnowledgeRecord(
+            id=record_id,
+            kind="observation",
+            title="Attempted private update",
+            content="Must not be exposed.",
+            visibility="private",
+        ),
+        actor="owner",
+        workspace_id=OWNER_WORKSPACE_ID,
+        actor_id=OWNER_PRINCIPAL_ID,
+        principal_id=OWNER_PRINCIPAL_ID,
+    ) is None
+    assert store.delete(
+        record_id,
+        workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=OWNER_PRINCIPAL_ID,
+    ) is False
 
     response = client.get("/v1/knowledge/export")
     assert response.status_code == 403

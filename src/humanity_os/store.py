@@ -23,8 +23,6 @@ from humanity_os.models import (
     KnowledgeRevision,
 )
 from humanity_os.schema import (
-    OWNER_PRINCIPAL_ID,
-    OWNER_WORKSPACE_ID,
     backfill_resource_authorship,
     record_resource_authorship,
     run_schema_migrations,
@@ -422,23 +420,67 @@ class KnowledgeStore:
             temporary.unlink(missing_ok=True)
 
     @staticmethod
-    def encode_cursor(record: KnowledgeRecord) -> str:
-        raw = f"{record.created_at.isoformat()}|{record.id}".encode()
+    def encode_cursor(
+        record: KnowledgeRecord,
+        *,
+        workspace_id: str,
+        principal_id: str | None,
+        query: str | None = None,
+    ) -> str:
+        if not workspace_id:
+            raise ValueError("Pagination cursor requires an explicit workspace scope")
+        scope_digest = hashlib.sha256(
+            json.dumps(
+                [workspace_id, principal_id, query or None],
+                separators=(",", ":"),
+                ensure_ascii=False,
+            ).encode("utf-8")
+        ).hexdigest()
+        payload = {
+            "version": 2,
+            "created_at": record.created_at.isoformat(),
+            "record_id": record.id,
+            "scope_digest": scope_digest,
+        }
+        raw = json.dumps(payload, separators=(",", ":"), sort_keys=True).encode("utf-8")
         return base64.urlsafe_b64encode(raw).decode().rstrip("=")
 
     @staticmethod
-    def decode_cursor(cursor: str) -> tuple[str, str]:
+    def decode_cursor(
+        cursor: str,
+        *,
+        workspace_id: str,
+        principal_id: str | None,
+        query: str | None = None,
+    ) -> tuple[str, str]:
         try:
             if not cursor or len(cursor) > 512:
                 raise ValueError
             padded = cursor + "=" * (-len(cursor) % 4)
-            raw = base64.b64decode(padded, altchars=b"-_", validate=True).decode()
-            created_at, record_id = raw.split("|", 1)
-            if not created_at or not record_id:
+            raw = base64.b64decode(padded, altchars=b"-_", validate=True).decode("utf-8")
+            payload = json.loads(raw)
+            if not isinstance(payload, dict) or payload.get("version") != 2:
+                raise ValueError
+            expected_scope_digest = hashlib.sha256(
+                json.dumps(
+                    [workspace_id, principal_id, query or None],
+                    separators=(",", ":"),
+                    ensure_ascii=False,
+                ).encode("utf-8")
+            ).hexdigest()
+            if payload.get("scope_digest") != expected_scope_digest:
+                raise ValueError(
+                    "Pagination cursor does not match the selected workspace, principal, or query"
+                )
+            created_at = payload.get("created_at")
+            record_id = payload.get("record_id")
+            if not isinstance(created_at, str) or not created_at:
+                raise ValueError
+            if not isinstance(record_id, str) or not record_id:
                 raise ValueError
             return created_at, record_id
-        except (ValueError, UnicodeDecodeError, binascii.Error) as exc:
-            raise ValueError("Invalid pagination cursor") from exc
+        except (ValueError, UnicodeDecodeError, binascii.Error, TypeError) as exc:
+            raise ValueError("Invalid pagination cursor or scope") from exc
 
     def create(
         self, record: KnowledgeRecord, *,
@@ -500,12 +542,17 @@ class KnowledgeStore:
             has_authorship = connection.execute(
                 "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'resource_authorship'"
             ).fetchone() is not None
-            if has_authorship and principal_id is not None:
-                clauses.append("""(visibility != 'private' OR EXISTS (
-                    SELECT 1 FROM resource_authorship a
-                    WHERE a.resource_type = 'knowledge' AND a.resource_id = knowledge.id
-                      AND a.actor_kind = 'human' AND a.actor_id = ?))""")
-                params.append(principal_id)
+            if has_authorship:
+                clauses.append("""(visibility != 'private' OR (
+                    ? IS NOT NULL AND EXISTS (
+                        SELECT 1 FROM resource_authorship a
+                        WHERE a.resource_type = 'knowledge' AND a.resource_id = knowledge.id
+                          AND a.actor_kind = 'human' AND a.actor_id = ?
+                    )
+                ))""")
+                params.extend((principal_id, principal_id))
+            else:
+                clauses.append("visibility != 'private'")
             row = connection.execute(
                 "SELECT payload FROM knowledge WHERE " + " AND ".join(clauses), params
             ).fetchone()
@@ -528,18 +575,28 @@ class KnowledgeStore:
             if workspace_id is not None:
                 clauses.append("workspace_id = ?")
                 params.append(workspace_id)
-            if has_authorship and principal_id is not None:
-                clauses.append("""(visibility != 'private' OR EXISTS (
-                    SELECT 1 FROM resource_authorship a
-                    WHERE a.resource_type = 'knowledge' AND a.resource_id = knowledge.id
-                      AND a.actor_kind = 'human' AND a.actor_id = ?))""")
-                params.append(principal_id)
+            if has_authorship:
+                clauses.append("""(visibility != 'private' OR (
+                    ? IS NOT NULL AND EXISTS (
+                        SELECT 1 FROM resource_authorship a
+                        WHERE a.resource_type = 'knowledge' AND a.resource_id = knowledge.id
+                          AND a.actor_kind = 'human' AND a.actor_id = ?
+                    )
+                ))""")
+                params.extend((principal_id, principal_id))
+            else:
+                clauses.append("visibility != 'private'")
             if query:
                 escaped = query.replace("!", "!!").replace("%", "!%").replace("_", "!_")
                 clauses.append("(payload LIKE ? ESCAPE '!')")
                 params.append(f"%{escaped}%")
             if cursor:
-                created_at, record_id = self.decode_cursor(cursor)
+                created_at, record_id = self.decode_cursor(
+                    cursor,
+                    workspace_id=workspace_id,
+                    principal_id=principal_id,
+                    query=query,
+                )
                 clauses.append("(created_at < ? OR (created_at = ? AND id < ?))")
                 params.extend((created_at, created_at, record_id))
             if clauses:
@@ -554,13 +611,15 @@ class KnowledgeStore:
         actor: str = "system",
         *,
         workspace_id: str | None = None,
-        actor_id: str | None = OWNER_PRINCIPAL_ID,
+        actor_id: str | None,
         principal_id: str | None = None,
     ) -> KnowledgeRecord | None:
         if workspace_id is None:
             raise ValueError("Knowledge update requires an explicit workspace scope")
         if actor not in {"owner", "system"}:
             raise ValueError("Revision actor must be owner or system")
+        if actor == "owner" and not actor_id:
+            raise ValueError("Owner revision requires an explicit principal identity")
         reason = change_reason.strip()
         if not reason or len(reason) > 2_000:
             raise ValueError("Revision change reason must contain 1 to 2000 characters")
@@ -574,12 +633,17 @@ class KnowledgeStore:
             has_authorship = connection.execute(
                 "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'resource_authorship'"
             ).fetchone() is not None
-            if has_authorship and principal_id is not None:
-                clauses.append("""(visibility != 'private' OR EXISTS (
-                    SELECT 1 FROM resource_authorship a
-                    WHERE a.resource_type = 'knowledge' AND a.resource_id = knowledge.id
-                      AND a.actor_kind = 'human' AND a.actor_id = ?))""")
-                params.append(principal_id)
+            if has_authorship:
+                clauses.append("""(visibility != 'private' OR (
+                    ? IS NOT NULL AND EXISTS (
+                        SELECT 1 FROM resource_authorship a
+                        WHERE a.resource_type = 'knowledge' AND a.resource_id = knowledge.id
+                          AND a.actor_kind = 'human' AND a.actor_id = ?
+                    )
+                ))""")
+                params.extend((principal_id, principal_id))
+            else:
+                clauses.append("visibility != 'private'")
             row = connection.execute(
                 "SELECT payload, workspace_id FROM knowledge WHERE " + " AND ".join(clauses), params
             ).fetchone()
@@ -661,7 +725,7 @@ class KnowledgeStore:
             has_authorship = connection.execute(
                 "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'resource_authorship'"
             ).fetchone() is not None
-            if has_authorship and principal_id is not None:
+            if has_authorship:
                 sql += """ AND (
                     (
                         k.id IS NOT NULL
@@ -697,6 +761,10 @@ class KnowledgeStore:
                     )
                 )"""
                 params.extend((principal_id, principal_id, principal_id))
+            else:
+                # Without authorship metadata, never expose potentially private
+                # current records or orphaned historical revisions.
+                sql += " AND k.id IS NOT NULL AND k.visibility != 'private'"
             sql += " ORDER BY r.revision DESC LIMIT ?"
             params.append(limit)
             rows = connection.execute(sql, params).fetchall()
@@ -718,12 +786,17 @@ class KnowledgeStore:
             has_authorship = connection.execute(
                 "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'resource_authorship'"
             ).fetchone() is not None
-            if has_authorship and principal_id is not None:
-                clauses.append("""(visibility != 'private' OR EXISTS (
-                    SELECT 1 FROM resource_authorship a
-                    WHERE a.resource_type = 'knowledge' AND a.resource_id = knowledge.id
-                      AND a.actor_kind = 'human' AND a.actor_id = ?))""")
-                params.append(principal_id)
+            if has_authorship:
+                clauses.append("""(visibility != 'private' OR (
+                    ? IS NOT NULL AND EXISTS (
+                        SELECT 1 FROM resource_authorship a
+                        WHERE a.resource_type = 'knowledge' AND a.resource_id = knowledge.id
+                          AND a.actor_kind = 'human' AND a.actor_id = ?
+                    )
+                ))""")
+                params.extend((principal_id, principal_id))
+            else:
+                clauses.append("visibility != 'private'")
             row = connection.execute(
                 "SELECT visibility FROM knowledge WHERE " + " AND ".join(clauses),
                 params,
@@ -748,6 +821,77 @@ class KnowledgeStore:
             )
         return result.rowcount > 0
 
+    def _knowledge_references_visible(
+        self,
+        connection: sqlite3.Connection,
+        knowledge_ids: list[str],
+        *,
+        workspace_id: str,
+        principal_id: str | None,
+    ) -> bool:
+        unique_ids = list(dict.fromkeys(knowledge_ids))
+        if not unique_ids:
+            return True
+        placeholders = ", ".join("?" for _ in unique_ids)
+        registry_ready = connection.execute(
+            "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'resource_authorship'"
+        ).fetchone() is not None
+        if registry_ready:
+            rows = connection.execute(
+                f"""SELECT knowledge.id, knowledge.visibility,
+                           authorship.visibility AS authorship_visibility,
+                           authorship.actor_kind, authorship.actor_id
+                    FROM knowledge
+                    LEFT JOIN resource_authorship AS authorship
+                      ON authorship.resource_type = 'knowledge'
+                     AND authorship.resource_id = knowledge.id
+                     AND authorship.workspace_id = knowledge.workspace_id
+                    WHERE knowledge.workspace_id = ?
+                      AND knowledge.id IN ({placeholders})""",
+                (workspace_id, *unique_ids),
+            ).fetchall()
+        else:
+            rows = connection.execute(
+                f"""SELECT id, visibility, NULL AS authorship_visibility,
+                           NULL AS actor_kind, NULL AS actor_id
+                    FROM knowledge
+                    WHERE workspace_id = ? AND id IN ({placeholders})""",
+                (workspace_id, *unique_ids),
+            ).fetchall()
+        if len(rows) != len(unique_ids):
+            return False
+        for row in rows:
+            is_private = (
+                row["visibility"] == "private"
+                or row["authorship_visibility"] == "personal_private"
+            )
+            if is_private and (
+                principal_id is None
+                or row["actor_kind"] != "human"
+                or row["actor_id"] != principal_id
+            ):
+                return False
+        return True
+
+    @staticmethod
+    def _has_resource_authorship(
+        connection: sqlite3.Connection,
+        *,
+        resource_type: str,
+        resource_id: str,
+        workspace_id: str,
+    ) -> bool:
+        registry_ready = connection.execute(
+            "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'resource_authorship'"
+        ).fetchone() is not None
+        if not registry_ready:
+            return False
+        return connection.execute(
+            """SELECT 1 FROM resource_authorship
+               WHERE resource_type = ? AND resource_id = ? AND workspace_id = ?""",
+            (resource_type, resource_id, workspace_id),
+        ).fetchone() is not None
+
     def create_conflict(
         self, conflict: KnowledgeConflict, *,
         workspace_id: str,
@@ -760,6 +904,13 @@ class KnowledgeStore:
         if conflict.record_a_id >= conflict.record_b_id:
             raise ValueError("Conflict record IDs must be stored in canonical order")
         with self._connect() as connection:
+            if not self._knowledge_references_visible(
+                connection,
+                [conflict.record_a_id, conflict.record_b_id],
+                workspace_id=workspace_id,
+                principal_id=actor_id,
+            ):
+                raise ValueError("Conflict knowledge records are unavailable to the acting principal")
             connection.execute(
                 """INSERT INTO knowledge_conflicts(
                        id, record_a_id, record_b_id, status, created_at, payload, workspace_id
@@ -774,80 +925,147 @@ class KnowledgeStore:
                     workspace_id,
                 ),
             )
-            record_resource_authorship(
-                connection, resource_type="knowledge_conflicts", resource_id=conflict.id,
+            recorded = record_resource_authorship(
+                connection,
+                resource_type="knowledge_conflicts",
+                resource_id=conflict.id,
                 workspace_id=workspace_id,
-                actor_kind="human" if actor_id is not None else "system",
+                actor_kind="human",
                 actor_id=actor_id,
-                visibility="workspace", created_at=conflict.created_at.isoformat(),
+                visibility="workspace",
+                created_at=conflict.created_at.isoformat(),
             )
+            if not recorded:
+                raise RuntimeError("Conflict authorship registry is required for writes")
         return conflict
 
     def get_conflict(
-        self, conflict_id: str, *, workspace_id: str | None
+        self,
+        conflict_id: str,
+        *,
+        workspace_id: str | None,
+        principal_id: str | None = None,
     ) -> KnowledgeConflict | None:
         if workspace_id is None:
             raise ValueError("get_conflict requires an explicit workspace scope")
-        sql = "SELECT payload FROM knowledge_conflicts WHERE id = ?"
-        params: list[object] = [conflict_id]
-        if workspace_id is not None:
-            sql += " AND workspace_id = ?"
-            params.append(workspace_id)
         with self._connect() as connection:
-            row = connection.execute(sql, params).fetchone()
-        return KnowledgeConflict.model_validate_json(row["payload"]) if row else None
+            row = connection.execute(
+                "SELECT payload FROM knowledge_conflicts WHERE id = ? AND workspace_id = ?",
+                (conflict_id, workspace_id),
+            ).fetchone()
+            if row is None:
+                return None
+            conflict = KnowledgeConflict.model_validate_json(row["payload"])
+            if not self._has_resource_authorship(
+                connection,
+                resource_type="knowledge_conflicts",
+                resource_id=conflict.id,
+                workspace_id=workspace_id,
+            ):
+                return None
+            if not self._knowledge_references_visible(
+                connection,
+                [conflict.record_a_id, conflict.record_b_id],
+                workspace_id=workspace_id,
+                principal_id=principal_id,
+            ):
+                return None
+            return conflict
 
     def list_conflicts(
-        self, status: str | None = None, limit: int = 50, *,
+        self,
+        status: str | None = None,
+        limit: int = 50,
+        *,
         workspace_id: str | None,
+        principal_id: str | None = None,
     ) -> list[KnowledgeConflict]:
         if workspace_id is None:
             raise ValueError("list_conflicts requires an explicit workspace scope")
         if not 1 <= limit <= 100:
             raise ValueError("Conflict limit must be between 1 and 100")
-        clauses: list[str] = []
-        params: list[object] = []
+        clauses = ["workspace_id = ?"]
+        params: list[object] = [workspace_id]
         if status is not None:
             clauses.append("status = ?")
             params.append(status)
-        if workspace_id is not None:
-            clauses.append("workspace_id = ?")
-            params.append(workspace_id)
-        sql = "SELECT payload FROM knowledge_conflicts"
-        if clauses:
-            sql += " WHERE " + " AND ".join(clauses)
+        sql = "SELECT payload FROM knowledge_conflicts WHERE " + " AND ".join(clauses)
         sql += " ORDER BY created_at DESC, id DESC LIMIT ?"
         params.append(limit)
         with self._connect() as connection:
             rows = connection.execute(sql, params).fetchall()
-        return [KnowledgeConflict.model_validate_json(row["payload"]) for row in rows]
+            visible = []
+            for row in rows:
+                conflict = KnowledgeConflict.model_validate_json(row["payload"])
+                if not self._has_resource_authorship(
+                    connection,
+                    resource_type="knowledge_conflicts",
+                    resource_id=conflict.id,
+                    workspace_id=workspace_id,
+                ):
+                    continue
+                if self._knowledge_references_visible(
+                    connection,
+                    [conflict.record_a_id, conflict.record_b_id],
+                    workspace_id=workspace_id,
+                    principal_id=principal_id,
+                ):
+                    visible.append(conflict)
+        return visible
 
     def decide_conflict(
-        self, conflict_id: str, status: str, resolution_note: str, *,
+        self,
+        conflict_id: str,
+        status: str,
+        resolution_note: str,
+        *,
         workspace_id: str | None = None,
+        principal_id: str | None = None,
     ) -> KnowledgeConflict | None:
         if workspace_id is None:
             raise ValueError("Conflict decisions require an explicit workspace scope")
-        existing = self.get_conflict(conflict_id, workspace_id=workspace_id)
-        if existing is None or existing.status != "pending_review":
-            return None
-        updated = existing.model_copy(
-            update={
-                "status": status,
-                "resolution_note": resolution_note,
-                "updated_at": datetime.now(UTC),
-            }
-        )
-        sql = """UPDATE knowledge_conflicts
-                 SET status = ?, payload = ?
-                 WHERE id = ? AND status = 'pending_review'"""
-        params: list[object] = [updated.status, updated.model_dump_json(), conflict_id]
-        if workspace_id is not None:
-            sql += " AND workspace_id = ?"
-            params.append(workspace_id)
         with self._connect() as connection:
-            result = connection.execute(sql, params)
-        return updated if result.rowcount else None
+            connection.execute("BEGIN IMMEDIATE")
+            row = connection.execute(
+                "SELECT payload FROM knowledge_conflicts WHERE id = ? AND workspace_id = ?",
+                (conflict_id, workspace_id),
+            ).fetchone()
+            if row is None:
+                return None
+            existing = KnowledgeConflict.model_validate_json(row["payload"])
+            if existing.status != "pending_review":
+                return None
+            if not self._has_resource_authorship(
+                connection,
+                resource_type="knowledge_conflicts",
+                resource_id=existing.id,
+                workspace_id=workspace_id,
+            ) or not self._knowledge_references_visible(
+                connection,
+                [existing.record_a_id, existing.record_b_id],
+                workspace_id=workspace_id,
+                principal_id=principal_id,
+            ):
+                return None
+            updated = existing.model_copy(
+                update={
+                    "status": status,
+                    "resolution_note": resolution_note,
+                    "updated_at": datetime.now(UTC),
+                }
+            )
+            result = connection.execute(
+                """UPDATE knowledge_conflicts
+                   SET status = ?, payload = ?
+                   WHERE id = ? AND workspace_id = ? AND status = 'pending_review'""",
+                (
+                    updated.status,
+                    updated.model_dump_json(),
+                    conflict_id,
+                    workspace_id,
+                ),
+            )
+            return updated if result.rowcount else None
 
     def create_decision(
         self, decision: DecisionRecord, *,
@@ -859,65 +1077,114 @@ class KnowledgeStore:
                 "Decision creation requires explicit workspace and principal scopes"
             )
         with self._connect() as connection:
+            if not self._knowledge_references_visible(
+                connection,
+                decision.related_knowledge_ids,
+                workspace_id=workspace_id,
+                principal_id=actor_id,
+            ):
+                raise ValueError("Decision knowledge references are unavailable to the acting principal")
             connection.execute(
                 "INSERT INTO decisions(id, created_at, payload, workspace_id) VALUES (?, ?, ?, ?)",
                 (decision.id, decision.created_at.isoformat(), decision.model_dump_json(), workspace_id),
             )
-            record_resource_authorship(
-                connection, resource_type="decisions", resource_id=decision.id,
+            recorded = record_resource_authorship(
+                connection,
+                resource_type="decisions",
+                resource_id=decision.id,
                 workspace_id=workspace_id,
-                actor_kind="human" if actor_id is not None else "system",
+                actor_kind="human",
                 actor_id=actor_id,
-                visibility="workspace", created_at=decision.created_at.isoformat(),
+                visibility="workspace",
+                created_at=decision.created_at.isoformat(),
             )
+            if not recorded:
+                raise RuntimeError("Decision authorship registry is required for writes")
         return decision
 
     def get_decision(
-        self, decision_id: str, *, workspace_id: str | None
+        self,
+        decision_id: str,
+        *,
+        workspace_id: str | None,
+        principal_id: str | None = None,
     ) -> DecisionRecord | None:
         if workspace_id is None:
             raise ValueError("get_decision requires an explicit workspace scope")
-        sql = "SELECT payload FROM decisions WHERE id = ?"
-        params: list[object] = [decision_id]
-        if workspace_id is not None:
-            sql += " AND workspace_id = ?"
-            params.append(workspace_id)
         with self._connect() as connection:
-            row = connection.execute(sql, params).fetchone()
-        return DecisionRecord.model_validate_json(row["payload"]) if row else None
+            row = connection.execute(
+                "SELECT payload FROM decisions WHERE id = ? AND workspace_id = ?",
+                (decision_id, workspace_id),
+            ).fetchone()
+            if row is None:
+                return None
+            decision = DecisionRecord.model_validate_json(row["payload"])
+            if not self._has_resource_authorship(
+                connection,
+                resource_type="decisions",
+                resource_id=decision.id,
+                workspace_id=workspace_id,
+            ):
+                return None
+            if not self._knowledge_references_visible(
+                connection,
+                decision.related_knowledge_ids,
+                workspace_id=workspace_id,
+                principal_id=principal_id,
+            ):
+                return None
+            return decision
 
     def list_decisions(
-        self, limit: int = 50, *, workspace_id: str | None
+        self,
+        limit: int = 50,
+        *,
+        workspace_id: str | None,
+        principal_id: str | None = None,
     ) -> list[DecisionRecord]:
         if workspace_id is None:
             raise ValueError("list_decisions requires an explicit workspace scope")
         if not 1 <= limit <= 100:
             raise ValueError("Decision limit must be between 1 and 100")
-        sql = "SELECT payload FROM decisions"
-        params: list[object] = []
-        if workspace_id is not None:
-            sql += " WHERE workspace_id = ?"
-            params.append(workspace_id)
-        sql += " ORDER BY created_at DESC, id DESC LIMIT ?"
-        params.append(limit)
         with self._connect() as connection:
-            rows = connection.execute(sql, params).fetchall()
-        return [DecisionRecord.model_validate_json(row["payload"]) for row in rows]
+            rows = connection.execute(
+                "SELECT payload FROM decisions WHERE workspace_id = ? "
+                "ORDER BY created_at DESC, id DESC LIMIT ?",
+                (workspace_id, limit),
+            ).fetchall()
+            visible = []
+            for row in rows:
+                decision = DecisionRecord.model_validate_json(row["payload"])
+                if not self._has_resource_authorship(
+                    connection,
+                    resource_type="decisions",
+                    resource_id=decision.id,
+                    workspace_id=workspace_id,
+                ):
+                    continue
+                if self._knowledge_references_visible(
+                    connection,
+                    decision.related_knowledge_ids,
+                    workspace_id=workspace_id,
+                    principal_id=principal_id,
+                ):
+                    visible.append(decision)
+        return visible
 
 
     def export_workspace(
         self,
-        workspace_id: str | None = None,
-        principal_id: str | None = None,
+        *,
+        workspace_id: str,
+        principal_id: str,
     ) -> dict:
-        """Return a versioned portable export of one workspace.
-
-        Omitting ``workspace_id`` preserves the legacy owner-only export guard;
-        authenticated callers pass their resolved workspace explicitly.
-        """
-        selected_workspace = workspace_id or OWNER_WORKSPACE_ID
-        selected_principal = principal_id or OWNER_PRINCIPAL_ID
-        legacy_owner_only = workspace_id is None
+        """Return a versioned portable export for an explicitly selected principal/workspace."""
+        if not workspace_id or not principal_id:
+            raise ValueError(
+                "Workspace export requires explicit workspace and principal scopes"
+            )
+        selected_workspace = workspace_id
+        selected_principal = principal_id
         table_columns = {
             "knowledge": ("id", "visibility", "created_at", "payload"),
             "knowledge_revisions": ("record_id", "revision", "actor", "change_reason", "created_at", "payload"),
@@ -948,6 +1215,29 @@ class KnowledgeStore:
                     "SELECT name FROM sqlite_master WHERE type = 'table'"
                 ).fetchall()
             }
+            # Validate the portable schema before authorization checks so an
+            # unsupported schema is reported deterministically without reading
+            # or returning any workspace data.
+            for table, columns in table_columns.items():
+                if table not in available:
+                    continue
+                actual_columns = {
+                    row["name"]
+                    for row in connection.execute(
+                        f'PRAGMA table_info("{table}")'
+                    ).fetchall()
+                }
+                operational_columns = (
+                    {"worker_id", "lease_expires_at"} if table == "agent_runs" else set()
+                )
+                allowed_columns = set(columns) | operational_columns | {"workspace_id"}
+                if (
+                    not set(columns).issubset(actual_columns)
+                    or not actual_columns.issubset(allowed_columns)
+                ):
+                    raise ValueError(
+                        f"Unsupported {table} schema; update the workspace export version"
+                    )
             # A workspace export is an aggregate read. Do not let an Owner/Admin
             # export another human's personal-private material merely because
             # they can manage the workspace itself. Until per-resource export
@@ -1097,19 +1387,6 @@ class KnowledgeStore:
                     raise ValueError(
                         f"Unsupported {table} schema; update the workspace export version"
                     )
-                if "workspace_id" in actual_columns and legacy_owner_only:
-                    workspace_ids = {
-                        row["workspace_id"]
-                        for row in connection.execute(
-                            f'SELECT DISTINCT workspace_id FROM "{table}"'
-                        ).fetchall()
-                    }
-                    if workspace_ids - {OWNER_WORKSPACE_ID}:
-                        raise ValueError(
-                            "This export endpoint currently supports only the local "
-                            "owner workspace; select a workspace-specific export after "
-                            "collaborative authorization is enabled"
-                        )
                 primary_key_info = connection.execute(
                     f'PRAGMA table_info("{table}")'
                 ).fetchall()
