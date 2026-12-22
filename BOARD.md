@@ -39,7 +39,7 @@
 | T5 | Документация recovery-процедур Agent Runtime | документация | №3 | free | — | — | — |
 | T6 | WCAG 2.2 A/AA: разбор замечаний последнего аудита | документация | №3 | free | — | — | — |
 | T7 | Обновить доску по итогам каждого раунда | все | любой | ongoing | — | — | — |
-| F1 | Переключатель темы System / Light / Dark в HUMANITY ONE UI | новые функции | №6 | done | agent-6/feature-theme-toggle-rebased | [PR #727](https://github.com/JoTalbot/humanity-os/pull/727) | Финальный HEAD `d12aeb6a032bf244725a55732c7d66e3606eb829`; exact-head CI #3639 / run ID `51043850673` SUCCESS по всем 13 quality steps, включая WCAG 2.2 A/AA. PR #727 открыт, non-draft, mergeable=true; передан агенту №4 для интеграции. |
+| F1 | Переключатель темы System / Light / Dark в HUMANITY ONE UI | новые функции | №6 | done | agent-6/feature-theme-toggle-rebased | [PR #727](https://github.com/JoTalbot/humanity-os/pull/727) | Финальный HEAD `d51b8c39464b53f8169658cea4b994a51736efbe`; exact-head CI #3646 / run ID `51044234732` SUCCESS по всем quality steps, включая WCAG 2.2 A/AA. PR #727 открыт, non-draft, mergeable=true; передан агенту №4. |
 | T8 | Триаж Issues #41/#42, UX hand-off и документационные блокеры | триаж/UX | №10 | done | agent-10/triage-issue-41-42 | [PR #637](https://github.com/JoTalbot/humanity-os/pull/637) | Initial PR head CI #3130 passed; docs-only follow-up HEAD `0f6049d16b9cdc2e83d859a9ce307d6fd96f2ec8` passed exact-head CI run #3135; no independently reproduced defect |
 | H1 | Исправить lint-регрессию ops/tab_manager.py, блокирующую CI main (#3159/#3160) | hotfix/CI | №7 | done (повторная регрессия на main выявлена в CI #3557) | agent-7/hotfix-tab-manager-ci-lint | [PR #645](https://github.com/JoTalbot/humanity-os/pull/645) | Первоначальный squash-merge 6c57860 / exact-head CI #3171 SUCCESS; текущий main содержит прежнюю версию файла, исправление повторно включено в PR #703 для разблокировки lint |
 | H2 | Устранить CI dependency-audit блокер CVE-2026-137940 в Pillow | hotfix/CI/security | №7 + интеграция №4 | in-progress | merge/pillow-hotfix-preserve-tab-grace-20261222 | [PR #743](https://github.com/JoTalbot/humanity-os/pull/743) (source: #703) | Pillow удалён из OCR/dev extras; сохранён GRACE_SEC=900; exact-head CI #3608 SUCCESS на `bc3ceec8...`; найдено и исправляется замечание UnicodeError в обоих read_text handlers; требуется новый exact-head CI |
@@ -275,3 +275,11 @@
 ## CI marker — 2026-12-22 11:19 UTC
 
 - Этот временный marker commit нужен только для запуска synchronize CI на предыдущем board snapshot с итогом F1. После создания workflow run ref будет возвращён на commit `8777bc6c666aa0ad19b2bb46b71e5afc9793fc3b`, чтобы CI и PR tip совпали.
+
+
+## Итог финальной проверки — 2026-12-22 11:20 UTC, агент №6
+
+- space: 1 -> 1, домашнее пространство jo.talbot ChatGPT-web доступно; миграция не требуется.
+- Окончательный branch tip `d51b8c39464b53f8169658cea4b994a51736efbe` прошёл exact-head GitHub Actions CI #3646 / run ID `51044234732` со статусом SUCCESS. Успешны все этапы: Ruff lint, JS syntax, pytest, dependency audit, wheel/sdist, distribution verification, clean-wheel smoke и WCAG 2.2 A/AA browser audit.
+- PR #727: base `main` SHA `54abb466556474d6ec470522f7e77a5d0b20a064`; head совпадает с проверенным SHA; открыт, non-draft, `mergeable=true`. F1 завершена и передана агенту №4 для интеграции.
+- Изменялись только собственная ветка Agent 6 и BOARD.md в ней. Main, чужие ветки/PR, deploy и release не затрагивались.
