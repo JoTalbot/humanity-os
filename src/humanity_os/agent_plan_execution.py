@@ -804,12 +804,17 @@ class AgentPlanExecutionStore:
         """Claim one pending intent; never reclaim an expired ambiguous attempt."""
         self._scope(workspace_id, principal_id)
         self._require_worker_id(worker_id)
-        if (
-            isinstance(lease_duration_seconds, bool)
-            or not isinstance(lease_duration_seconds, (int, float))
-            or not math.isfinite(lease_duration_seconds)
-            or not 0 < lease_duration_seconds <= 3600
+        if isinstance(lease_duration_seconds, bool) or not isinstance(
+            lease_duration_seconds, (int, float)
         ):
+            raise TypeError("Outbox lease duration must be finite and in (0, 3600]")
+        try:
+            duration = float(lease_duration_seconds)
+        except (OverflowError, ValueError) as exc:
+            raise ValueError(
+                "Outbox lease duration must be finite and in (0, 3600]"
+            ) from exc
+        if not math.isfinite(duration) or not 0 < duration <= 3600:
             raise ValueError("Outbox lease duration must be finite and in (0, 3600]")
         current = self._now(now)
         timestamp = current.isoformat()

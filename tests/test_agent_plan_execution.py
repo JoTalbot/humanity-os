@@ -1416,3 +1416,23 @@ def test_outbox_enqueue_rejects_invalid_step_indexes_before_database_access(
             workspace_id=WORKSPACE,
             principal_id=OWNER_PRINCIPAL_ID,
         )
+
+
+@pytest.mark.parametrize(
+    "duration",
+    [10**1000, float("inf"), float("nan"), 0, -1, 3600.1, "30", None, True],
+)
+def test_claim_outbox_rejects_invalid_lease_durations_before_database_access(
+    tmp_path, monkeypatch, duration
+):
+    store = AgentPlanExecutionStore(tmp_path / "execution.sqlite3")
+    monkeypatch.setattr(
+        store, "_connect", lambda: pytest.fail("database must not be accessed")
+    )
+    with pytest.raises((TypeError, ValueError), match="Outbox lease duration"):
+        store.claim_outbox_operation(
+            worker_id="dispatcher",
+            workspace_id=WORKSPACE,
+            principal_id=OWNER_PRINCIPAL_ID,
+            lease_duration_seconds=duration,
+        )
