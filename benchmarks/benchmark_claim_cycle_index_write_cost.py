@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import random
 import sqlite3
 import statistics
@@ -82,12 +83,16 @@ def run_once(count: int, candidate: bool) -> dict[str, object]:
         connection.execute("PRAGMA wal_checkpoint(TRUNCATE)")
         connection.commit()
         database_bytes = database.stat().st_size
-        index_sizes = dict(
-            connection.execute(
-                """SELECT name, SUM(pgsize) FROM dbstat
-                   WHERE name NOT LIKE 'sqlite_%' GROUP BY name"""
-            ).fetchall()
-        )
+        try:
+            index_sizes: dict[str, int] | None = dict(
+                connection.execute(
+                    """SELECT name, SUM(pgsize) FROM dbstat
+                       WHERE name NOT LIKE 'sqlite_%' GROUP BY name"""
+                ).fetchall()
+            )
+        except sqlite3.OperationalError:
+            # SQLite builds may omit the optional dbstat virtual table.
+            index_sizes = None
         connection.close()
         return {
             "candidate_index": candidate,
@@ -101,9 +106,13 @@ def run_once(count: int, candidate: bool) -> dict[str, object]:
 
 
 def nearest_rank(values: list[float], fraction: float) -> float:
+    """Return the nearest-rank percentile (rank = ceil(p * n))."""
+    if not values:
+        raise ValueError("values must not be empty")
+    if not 0 < fraction <= 1:
+        raise ValueError("fraction must be in the interval (0, 1]")
     ordered = sorted(values)
-    index = max(0, min(len(ordered) - 1, int((len(ordered) - 1) * fraction + 0.999999)))
-    return ordered[index]
+    return ordered[math.ceil(fraction * len(ordered)) - 1]
 
 
 def run_size(count: int, repeats: int, seed: int) -> dict[str, object]:
