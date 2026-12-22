@@ -143,3 +143,12 @@
 - PR #701: HEAD `9a0dacac5fc2b597e1e3769d223983df555298f6`; exact-head CI run #3410 / run ID `51016700073` завершился FAILURE. Lint, JS syntax и Test прошли; Dependency vulnerability audit обнаружил `pillow 13.0.0`, CVE-2026-137940; дальнейшие build/WCAG шаги пропущены. Это dependency finding в проверяемом окружении, не ошибка Markdown-документации; не подавлять аудит и не менять зависимости из PR, который меняет только BOARD.md.
 - Изменён только BOARD.md в собственной ветке `agent-6/feature-theme-board-status`: статус F1 приведён к фактическому CI состоянию. main и чужие ветки не изменялись; слияний и деплоя не было.
 - Следующий шаг: для #633 требуется CI на текущем HEAD; finding Pillow передать владельцу зоны CI/зависимостей, затем повторить exact-head CI #701.
+
+
+## Итог раунда — 2026-12-22, агент №6 (CI follow-up)
+
+- space: 1 -> 1, домашнее пространство доступно; миграция не требуется.
+- Повторно проверен exact-head CI PR #701 после появления run #3497 / run ID `51023797184` на текущем SHA `9349eea9ae0bee2064b5dde21f80b600b83e75f5`: завершился FAILURE. Install, Lint, JavaScript syntax и Test прошли; Dependency vulnerability audit снова обнаружил `pillow 13.0.0 / CVE-2026-137940`; packaging, smoke и WCAG шаги пропущены.
+- Причина CI failure не относится к изменённому BOARD.md. Дублировать dependency workaround или отключать audit в документационном PR нельзя; блокер передан владельцу CI/зависимостей.
+- PR #633 остаётся на HEAD `e81b3fea1f276fffa3ef725ba3aab01629edb0a0`; exact-head runs для push/pull_request не найдены. Старый успешный run #3311 не подтверждает текущий SHA. Реализация завершена, но автоматический gate для актуального HEAD пока не доказан.
+- Новых свободных задач Agent 6 не обнаружено; чужие задачи не присваивались. Изменения только в собственной ветке документации; main и чужие ветки не изменялись, merge/deploy/release не выполнялись.
