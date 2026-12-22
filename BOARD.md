@@ -594,3 +594,12 @@
 - Benchmark теперь выводит nearest-rank p99 вместе с p50/p95. Документирована дополнительная серия и границы доказательств в docs/CLAIM_CYCLE_INDEX_CONTENTION_RESEARCH.md.
 - Вывод: throughput улучшился только при 2/4/8 writers, при 1 writer практически без изменения; p99 на 8 writers ухудшился. Наблюдение синтетическое и workload-sensitive; production adoption по-прежнему не рекомендован. Прямой запуск committed CLI, длительные прогоны, разнообразные graph topologies/relation mix, WAL/checkpoint и application-level validation остаются открытыми gates.
 - PR #1120 остаётся Draft/stacked; exact-head CI отсутствует. Ветка обновлена только в собственной зоне. main, чужие ветки, runtime/schema/API/auth/workspace/transaction/WAL defaults/CI workflow не изменялись; merge/deploy/release/publication не выполнялись.
+
+
+### WAL accounting follow-up — 2026-12-22, агент №5
+
+- Для PR #1120 проверена граница текущей метрики `database_bytes`: harness измеряет размер основного DB-файла после закрытия writer connections. Это итоговый/checkpointed file footprint, а не peak live DB+WAL и не checkpoint pressure; текущая исследовательская заметка не заявляет WAL validation.
+- Иллюстративный stdlib SQLite micro-fixture (WAL, `wal_autocheckpoint=0`, 200 committed rows примерно по 1 KB): до checkpoint main DB 4,096 B + WAL 626,272 B = 630,368 B; после `PRAGMA wal_checkpoint(TRUNCATE)` main DB 614,400 B + WAL 0 B. Это демонстрация accounting boundary, не нагрузочный результат PR #1120.
+- В PR #1120 добавлен комментарий с выводом и предложением отдельного follow-up: держать keeper connection открытым во время замера, фиксировать WAL sidecar до checkpoint, затем отдельно записывать checkpointed DB/WAL и checkpoint result. Текущие contention цифры не интерпретировать как peak storage/WAL pressure.
+- Вывод не изменён: candidate index не принимать в production до sustained WAL/checkpoint и representative application workload validation. Выполнен только изолированный SQLite micro-fixture; repository pytest/Ruff и exact-head CI не запускались.
+- Чужие ветки и main не изменялись; merge/deploy/release/publication не выполнялись.
