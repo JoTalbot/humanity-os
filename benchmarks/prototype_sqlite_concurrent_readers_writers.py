@@ -97,7 +97,10 @@ def concurrent_round(path: Path, reader_connect=connect) -> dict[str, object]:
             with lock:
                 errors.append(f"writer: {type(exc).__name__}: {exc}")
 
-    threads = [threading.Thread(target=reader, name=f"sqlite-probe-reader-{i}", daemon=True) for i in range(READERS)]
+    threads = [
+        threading.Thread(target=reader, name=f"sqlite-probe-reader-{i}", daemon=True)
+        for i in range(READERS)
+    ]
     threads.append(threading.Thread(target=writer, name="sqlite-probe-writer", daemon=True))
     for thread in threads:
         thread.start()
