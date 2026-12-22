@@ -2519,3 +2519,51 @@ def test_execution_history_ignores_events_outside_workspace_scope(tmp_path):
     )
     assert all(event["event_type"] != "private_foreign_event" for event in history["events"])
     assert all("must not be exposed" not in str(event["details"]) for event in history["events"])
+
+
+def test_execution_and_outbox_reads_return_detached_snapshots(tmp_path):
+    database = tmp_path / "detached-read-snapshots.sqlite3"
+    plan = _approved_plan(database)
+    store = AgentPlanExecutionStore(database)
+    now = datetime(2026, 12, 19, tzinfo=UTC)
+    execution = store.create_execution(
+        plan["id"], workspace_id=WORKSPACE,
+        principal_id=OWNER_PRINCIPAL_ID, now=now,
+    )
+    step_token = store.claim_step(
+        execution["id"], 0, worker_id="snapshot-worker",
+        workspace_id=WORKSPACE, principal_id=OWNER_PRINCIPAL_ID, now=now,
+    )
+    operation = store.enqueue_external_operation(
+        execution["id"], 0, idempotency_key="detached-snapshot",
+        payload={"nested": {"labels": ["original"]}},
+        lease_token=step_token, worker_id="snapshot-worker",
+        workspace_id=WORKSPACE, principal_id=OWNER_PRINCIPAL_ID,
+        now=now + timedelta(seconds=1),
+    )
+
+    execution_snapshot = store.get_execution(
+        execution["id"], workspace_id=WORKSPACE,
+        principal_id=OWNER_PRINCIPAL_ID,
+    )
+    execution_snapshot["events"][0]["details"]["mutated"] = True
+    execution_snapshot["steps"].clear()
+
+    outbox_snapshot = store.get_outbox_operation(
+        operation["id"], workspace_id=WORKSPACE,
+        principal_id=OWNER_PRINCIPAL_ID,
+    )
+    outbox_snapshot["payload"]["nested"]["labels"].append("mutated")
+    outbox_snapshot["payload"]["extra"] = "caller-owned"
+
+    fresh_execution = store.get_execution(
+        execution["id"], workspace_id=WORKSPACE,
+        principal_id=OWNER_PRINCIPAL_ID,
+    )
+    fresh_operation = store.get_outbox_operation(
+        operation["id"], workspace_id=WORKSPACE,
+        principal_id=OWNER_PRINCIPAL_ID,
+    )
+    assert fresh_execution["steps"]
+    assert "mutated" not in fresh_execution["events"][0]["details"]
+    assert fresh_operation["payload"] == {"nested": {"labels": ["original"]}}
