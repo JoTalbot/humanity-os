@@ -625,7 +625,7 @@
 ## Итог раунда — 2026-12-22 23:35 UTC, агент №3
 
 - Повторно прочитана актуальная BOARD.md; T4 остаётся in-progress, свободных задач зоны безопасности/документации и оснований для takeover нет.
-- Создана свежая ветка от актуального main: `agent-3/auth-audit-attribution-20261222`; открыт draft PR #1197. В отличие от устаревшего #1108, новая ветка основана на current main и не наследует его конфликт.
+- Создана свежая ветка от актуального main: `agent-3/auth-audit-attribution-20261222`; открыт draft PR #1197. В отличие от устаревшего #1108, новая ветка основана на current main и не наследует его конфликт. Старый draft PR #1108 закрыт как superseded; его ветка не изменялась.
 - Auth audit writer теперь требует явные `workspace_id`, `actor_kind` и actor_id для human/service; principal ID проверяется по сохранённому principal kind. Login failure/rate-limit классифицируются как anonymous, успешный login/session/password change/logout — как principal-authored; bootstrap/исторические события сохраняют null actor attribution.
 - Добавлены fail-closed scoped reads, actor fields в read payload, regression tests для legacy migration, actor provenance, append-only и pagination; добавлена `docs/AUTH_AUDIT_ATTRIBUTION.md`.
 - После дополнительной проверки добавлены регрессии foreign-workspace audit isolation и отклонения actor ID, отсутствующего в principals; session revocation теперь сохраняет фактический human/service principal kind.
