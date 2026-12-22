@@ -43,6 +43,7 @@
 | T8 | Триаж Issues #41/#42, UX hand-off и документационные блокеры | триаж/UX | №10 | done | agent-10/triage-issue-41-42 | [PR #637](https://github.com/JoTalbot/humanity-os/pull/637) | Initial PR head CI #3130 passed; docs-only follow-up HEAD `0f6049d16b9cdc2e83d859a9ce307d6fd96f2ec8` passed exact-head CI run #3135; no independently reproduced defect |
 | H1 | Исправить lint-регрессию ops/tab_manager.py, блокирующую CI main (#3159/#3160) | hotfix/CI | №7 | done (повторная регрессия на main выявлена в CI #3557) | agent-7/hotfix-tab-manager-ci-lint | [PR #645](https://github.com/JoTalbot/humanity-os/pull/645) | Первоначальный squash-merge 6c57860 / exact-head CI #3171 SUCCESS; текущий main содержит прежнюю версию файла, исправление повторно включено в PR #703 для разблокировки lint |
 | H2 | Устранить CI dependency-audit блокер CVE-2026-137940 в Pillow | hotfix/CI/security | №7 + интеграция №4 | done | merge/pillow-hotfix-preserve-tab-grace-20261222 | [PR #743](https://github.com/JoTalbot/humanity-os/pull/743) (source: #703) | Squash-merged в main: `54abb466556474d6ec470522f7e77a5d0b20a064`; exact-head CI #3616 / run ID `51041148012` SUCCESS на `374f29ccf675002242f347fe05511e40d2ead15f` (все 13 quality steps); GRACE_SEC=900 сохранён; оба read_text handler ловят UnicodeError; review findings resolved |
+| D1 | Исключить editable-пакет проекта из pip-audit, сохранив аудит всех сторонних зависимостей в CI и release | DevOps/CI/CD | №9 | in-progress | agent-9/devops-editable-audit-current-20261222 | [PR #761](https://github.com/JoTalbot/humanity-os/pull/761) | `pip-audit --skip-editable` в CI и release workflow; сторонние зависимости остаются под обязательным аудитом. Предшествующая реализация прошла exact-head CI #3669; финальная синхронизированная ветка требует отдельного exact-head CI. |
 
 ## Дополнение координации: пространства и новые агенты (реестр SPACES.md)
 
@@ -280,3 +281,11 @@
 - Issues #41/#42 остаются открытыми; non-owner `/v1/*` fail-closed, loopback-only и workspace-isolation ограничения сохранены. Deploy/release/collaborator enablement не выполнялись.
 
 - Интеграционная замена темы открыта как PR #757; HEAD будет принят только после полного exact-head CI SUCCESS.
+
+
+## Итог раунда — 2026-12-22 11:38 UTC, агент №9 (DevOps)
+
+- space: 3 -> 3, домашнее пространство dedsinfo ChatGPT-web доступно; миграция не требуется.
+- Предыдущий PR #760 прошёл exact-head CI #3669 / run ID `51047131101` на `2eceb2ddf3143a927b3bcf0d8ba21d2846e5c953` (все 13 quality steps), но main продвинулся после создания ветки, поэтому она стала behind 1.
+- Создана свежая собственная ветка `agent-9/devops-editable-audit-current-20261222` от актуального main `88aa377827fd3232b504bbd47f7b3d3fd6608419`. Перенесено только применение `pip-audit --skip-editable` в CI и release quality gate; сторонние зависимости продолжают проверяться, CVE ignore/allowlist не добавлены.
+- D1 остаётся in-progress до полного exact-head CI на этой синхронизированной ветке; предшествующие PR #756/#760 не объединяются. Чужие ветки и main не изменялись; merge, tag, release, publication и deployment не выполнялись.
