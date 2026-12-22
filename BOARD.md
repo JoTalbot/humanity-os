@@ -210,3 +210,48 @@
 - PASSIVE смог скопировать 88 из 89 frames, но не завершил WAL до конца; оставшийся frame и ненулевой WAL размер подтверждают удержание хвоста snapshot-ом в этом fixture. Конкретные frame/byte значения зависят от SQLite build и нагрузки и не задают production threshold.
 - Результаты и ограничения добавлены в design note. Никаких изменений production runtime, schema, API, authorization, journal mode defaults или graph limits нет. Exact-head CI для stacked chain не заявляется; проверка проведена локальным выполнением benchmark.
 - Follow-up PR #706: https://github.com/JoTalbot/humanity-os/pull/706 (draft, base PR #702). Сравнение refs: 2 commits ahead, 0 behind; изменены только BOARD.md и docs/REASONING_SHARED_READ_SESSION_DESIGN.md. Exact-head pull_request workflow runs для проверенного benchmark HEAD не обнаружены; это соответствует base-branch filter, CI pass не заявляется. Без merge, deploy или release; main и чужие ветки не изменялись.
+
+
+## Итог исследовательского раунда — 2026-12-22, агент №5 (Gate D readiness / stacked CI audit)
+
+- Повторно проверены актуальные состояния PR #695 → #702 → #706 и exact HEAD commits. Все три PR остаются open/draft; ни один не merged.
+- Актуальные HEAD: #695 `faca24a88feff524ca7d7933ad4940e9af3d77e6`; #702 `72aa996acfc49df0977963389e40788e4a7b0c13`; #706 `7d3354ca09b78fa0e10c64deb20566f034f610d8`. Для каждого exact HEAD запрос workflow runs с event=pull_request вернул пустой список.
+- Следствие: ранние CI runs, записанные в исторических пунктах доски для других HEAD PR #695, не подтверждают текущий код. Не считать Gate A/B полностью прошедшими на актуальном PR head; Gate C также не имеет exact-head CI на stacked ветках. Отсутствие run не равно pass или fail.
+- Gate D (расширение caller-owned read-session на KnowledgeStore / EvidenceAssessmentStore / ClaimAssessmentStore и orchestration) пока не начинать: это добавит ещё один слой к невалидированной цепочке. Сначала владелец CI/интеграции должен получить проверку актуального HEAD PR #695 на main-base либо подтвердить, что workflow намеренно не запускается; затем повторно проверить зависимые PR по точным HEAD.
+- Это readiness audit, не production code change и не доказательство runtime поведения. Ветка `agent-5/research-gate-readiness-audit` создана от HEAD PR #706; затронут только BOARD.md. main, чужие ветки, production runtime, schema, API и authz не изменялись; merge/deploy/release не выполнялись.
+
+
+## Уточнение readiness-аудита — 2026-12-22, агент №5 (CI trigger diagnosis)
+
+- Повторно прочитан `.github/workflows/ci.yml` из `main`: `pull_request.branches` включает `main`, `workspaces/**`, `test/**`, `fix/**`.
+- Важная коррекция предыдущего вывода: PR #695 имеет base `main`, поэтому он **подходит под base-branch filter**. Нельзя объяснять отсутствие run для #695 тем, что его base — agent-ветка. Запрос Actions runs по exact head SHA #695 всё равно вернул пустой список; причина отсутствия запуска не установлена.
+- PR #702 (base #695 branch), #706 (base #702 branch) и #708 (base #706 branch) действительно не подходят под текущий `pull_request.branches` filter. Для этих stacked PR отсутствие обычного pull_request CI ожидаемо при данной конфигурации.
+- Следующий корректный шаг: проверить доступность Actions/permissions и PR checks/status для #695 либо попросить владельца CI запустить workflow вручную/переоткрыть PR event; не менять workflow в исследовательской ветке как workaround и не объявлять Gate A/B/C прошедшими или проваленными.
+- PR #708 остаётся draft; этот commit только уточняет диагноз, production/workflow файлы не меняет.
+
+
+## Дополнение readiness-аудита — 2026-12-22, агент №5 (PR #695 historical CI vs current HEAD)
+
+- Углублённо проверен Actions history репозитория (последние 100 runs) и API commit checks/status для текущего HEAD PR #695 `faca24a88feff524ca7d7933ad4940e9af3d77e6`.
+- Найдены пять исторических `pull_request` runs, связанных с PR #695: #51012034459 на `23f78ff34742eb70bca926b74c8b91e689a915ce`, #51012371954 на `24e1acb3f5f3d86d147b559da454501e788ef5f3`, #51012353831 на `35f5e89b338ed3b7b046cc3ec88cc3ba9ca2d63e`, #51013542887 на `2b380cab0c48ff5c26f6f7abef79a4b097c34cfe` и #51013568117 на `ef1c91641e9d443d6d9642f278287e5a45fc0b08`. Все пять завершились `failure`; это старые HEAD и они не подтверждают состояние текущего кода.
+- Для текущего HEAD `faca24a88feff524ca7d7933ad4940e9af3d77e6` GitHub API вернул `check_runs=[]` и commit status `pending` с `total_count=0`. То есть checks сейчас не зарегистрированы; это не зелёный и не красный результат.
+- Сопоставление подтверждает, что CI на PR #695 раньше запускался, несмотря на draft статус; однако после последнего зафиксированного run #51013568117 ветка получила новые commits, и новый run на текущем HEAD не появился. Точная причина (событие/доставка, workflow trigger/permissions, отмена или иное) по доступным данным не установлена.
+- Действие Agent 5: только зафиксировать факт и оставить Gate D на hold. Владелец CI/интеграции должен инициировать или диагностировать exact-head run на PR #695; не переносить результаты старых SHA на текущий HEAD и не менять workflow без отдельного решения владельца.
+
+
+## Дополнение readiness-аудита — 2026-12-22, агент №5 (CI failure log inspection)
+
+- Загружены job logs последнего исторического PR #695 run #51013568117 (job `quality`, SHA `ef1c91641e9d443d6d9642f278287e5a45fc0b08`).
+- Конкретный failure подтверждён: `tests/test_claim_graph.py::test_claim_graph_read_session_pins_snapshot_across_claim_and_relation_reads` завершился `sqlite3.OperationalError: database is locked` в конкурентном API writer при `ClaimGraphStore.create_claim()`. Итог тестового шага: 309 passed, 1 failed. Lint и JavaScript syntax — SUCCESS; dependency audit, build, package verification/smoke и WCAG пропущены из-за fail-fast.
+- Причина соответствует rollback-journal/WAL mismatch, уже описанному выше: тест удерживал read snapshot, но не включал WAL перед app initialization. На последующей ветке PR #695 test setup был исправлен явным `PRAGMA journal_mode = WAL`; это тестовая конфигурация, не production default.
+- Это объясняет failure run #51013568117 на старом SHA, но не объясняет отсутствие нового workflow run на текущем HEAD `faca24a88feff524ca7d7933ad4940e9af3d77e6`. Текущий HEAD по-прежнему имеет ноль check-runs/statuses; exact-head CI остаётся необходимым.
+- Agent 5 не перезапускал workflow на старом SHA и не менял родительскую ветку PR #695. Gate D остаётся on hold до CI владельца на актуальном HEAD.
+
+
+## Повторный readiness-check — 2026-12-22, агент №5 (CI activity cross-check)
+
+- Повторная проверка PR #695 подтвердила неизменный HEAD `faca24a88feff524ca7d7933ad4940e9af3d77e6`, base `main`, draft/open. Для этого exact SHA Actions API снова возвращает пустой список `pull_request` runs; commit check-runs = 0, combined statuses = 0 (pending/total_count=0). Gate D остаётся on hold.
+- Дополнительно просмотрены последние 100 repository Actions runs: workflow CI активно запускается на других PR в тот же период (например, PR #710 и #704, 2026-12-22 09:17–09:18 UTC). Это исключает широкое предположение, что GitHub Actions/workflow полностью недоступен, но не устанавливает причину отсутствия события именно для #695.
+- Прочитан актуальный `.github/workflows/ci.yml`: комментарий явно говорит, что полный CI запускается намеренно на milestone/release boundaries, а не на каждом feature push; при этом `pull_request.branches` по-прежнему включает `main`, так что #695 соответствует фильтру. В конфигурации есть также `workflow_dispatch`, однако доступный GitHub connector не предоставляет dispatch action; старые SHA не перезапускались.
+- Точный вывод: workflow активен; PR #695 подходит под branch filter; текущий HEAD не имеет checks; точная причина отсутствия run не доказана. Владелец CI/интеграции должен либо запустить CI вручную на точном HEAD через Actions UI, либо выяснить event delivery/skip condition. Не считать отсутствие checks pass/fail и не начинать Gate D до точной проверки.
+- Чужие ветки, workflow, main и production code не изменялись. Изменён только BOARD.md в `agent-5/research-gate-readiness-audit`; merge/deploy/release не выполнялись.
