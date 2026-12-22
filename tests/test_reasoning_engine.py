@@ -8,6 +8,8 @@ from fastapi.testclient import TestClient as _TestClient
 
 from humanity_os.app import create_app as _create_app
 from humanity_os.models import ClaimNode, ClaimRelation
+from humanity_os.claim_graph import ClaimGraphStore
+from humanity_os.reasoning import ReasoningEngine
 from humanity_os.store import KnowledgeStore
 
 
@@ -700,3 +702,19 @@ def test_reasoning_omits_incoming_directed_relations_without_their_source_claim(
         and edge["target_claim_id"] in included_claim_ids
         for edge in body["relations"]
     )
+
+
+
+def test_reasoning_run_and_compare_require_explicit_workspace_scope(tmp_path):
+    database = tmp_path / "reasoning-unscoped.sqlite3"
+    knowledge = KnowledgeStore(database)
+    graph = ClaimGraphStore(database)
+    engine = ReasoningEngine(database, knowledge, graph)
+
+    with pytest.raises(LookupError, match="explicit workspace_id"):
+        engine.run(object(), actor="system")
+    with pytest.raises(LookupError, match="explicit workspace_id"):
+        engine.compare(object(), actor="system")
+
+    # An explicitly scoped lookup remains safe without relying on an owner default.
+    assert engine.get("missing-run", workspace_id="workspace:isolated") is None

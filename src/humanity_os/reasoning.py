@@ -239,9 +239,11 @@ class ReasoningEngine:
 
     def run(
         self, request: ReasoningQuery, actor: str,
-        *, workspace_id: str = OWNER_WORKSPACE_ID,
-        principal_id: str | None = OWNER_PRINCIPAL_ID,
+        *, workspace_id: str | None = None,
+        principal_id: str | None = None,
     ) -> ReasoningRun:
+        if not workspace_id:
+            raise LookupError("An explicit workspace_id is required")
         root = self.graph.get_claim(
             request.root_claim_id, workspace_id=workspace_id, principal_id=principal_id
         )
@@ -507,9 +509,11 @@ class ReasoningEngine:
 
     def compare(
         self, request: ReasoningComparisonQuery, actor: str, *,
-        workspace_id: str = OWNER_WORKSPACE_ID,
-        principal_id: str | None = OWNER_PRINCIPAL_ID,
+        workspace_id: str | None = None,
+        principal_id: str | None = None,
     ) -> ReasoningComparison:
+        if not workspace_id:
+            raise LookupError("An explicit workspace_id is required")
         roots = []
         for claim_id in request.root_claim_ids:
             claim = self.graph.get_claim(
