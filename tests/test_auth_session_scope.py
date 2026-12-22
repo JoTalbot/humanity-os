@@ -8,8 +8,8 @@ from humanity_os.schema import OWNER_PRINCIPAL_ID
 def test_revoke_other_sessions_requires_explicit_principal_before_mutation(tmp_path):
     app = create_app(str(tmp_path / "session-scope.sqlite3"))
     store = app.state.auth_store
-    current_token, _ = store.create_session()
-    other_token, _ = store.create_session()
+    current_token, _ = store.create_session(principal_id=OWNER_PRINCIPAL_ID)
+    other_token, _ = store.create_session(principal_id=OWNER_PRINCIPAL_ID)
 
     with pytest.raises(TypeError):
         store.revoke_other_sessions(current_token)
@@ -25,8 +25,8 @@ def test_revoke_other_sessions_requires_explicit_principal_before_mutation(tmp_p
 def test_revoke_other_sessions_is_limited_to_explicit_principal(tmp_path):
     app = create_app(str(tmp_path / "session-scope.sqlite3"))
     store = app.state.auth_store
-    current_token, _ = store.create_session()
-    other_token, _ = store.create_session()
+    current_token, _ = store.create_session(principal_id=OWNER_PRINCIPAL_ID)
+    other_token, _ = store.create_session(principal_id=OWNER_PRINCIPAL_ID)
 
     revoked = store.revoke_other_sessions(
         current_token, principal_id=OWNER_PRINCIPAL_ID
@@ -40,7 +40,7 @@ def test_revoke_other_sessions_is_limited_to_explicit_principal(tmp_path):
 def test_list_sessions_requires_explicit_non_empty_principal(tmp_path):
     app = create_app(str(tmp_path / "session-list-scope.sqlite3"))
     store = app.state.auth_store
-    current_token, _ = store.create_session()
+    current_token, _ = store.create_session(principal_id=OWNER_PRINCIPAL_ID)
 
     with pytest.raises(TypeError):
         store.list_sessions(current_token)
