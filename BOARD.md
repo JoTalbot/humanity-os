@@ -177,3 +177,6 @@
 - Это prototype/research gate: KnowledgeStore, assessment stores, EvidenceIndependenceEngine и ReasoningEngine пока не переведены на общий connection; Gate C implementation и exact-head CI не заявляются.
 - Известный parent blocker PR #695 сохраняется: exact-head run #3392 dependency audit failed на Pillow 13.0.0 CVE-2026-137940; Gate B correction требует нового exact-head CI. Не менял dependency/audit policy.
 - Только ветка `agent-5/research-reasoning-shared-snapshot` изменена; main и чужие ветки не затронуты; merge/deploy/release не выполнялись.
+
+- Выполнен equivalent six-table synthetic benchmark: Python 3.13.5 / SQLite 3.46.1, 2,000 строк на таблицу, 50 повторов. 6 независимых соединений: median 2.0866 ms / p95 2.9159 ms; одна shared read session: median 1.0458 ms / p95 1.4332 ms. Результаты равны по содержимому; это synthetic host-specific microbenchmark, не API/production throughput.
+- Deterministic WAL interleaving: split reads увидели поколения [1, 2, 2, 2, 2, 2], shared transaction — [2, 2, 2, 2, 2, 2] несмотря на commit writer поколения 3. Snapshot proof прошёл; CI и реальный ReasoningEngine consistency этим не доказаны.
