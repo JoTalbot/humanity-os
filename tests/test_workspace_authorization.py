@@ -930,3 +930,56 @@ def test_nested_memory_routes_hide_foreign_proposal_memory_and_event_ids(tmp_pat
         memory_id=memory["id"],
         workspace_id="workspace:isolated",
     ) == initial_memory_events
+
+
+
+def test_agent_run_and_events_routes_hide_foreign_workspace_run_and_known_event_ids(tmp_path):
+    database = tmp_path / "nested-agent-route-workspace.sqlite3"
+    app = create_app(
+        str(database),
+        allow_unauthenticated_local=True,
+    )
+    _add_owner_workspace(database, "workspace:isolated")
+
+    # Create a completed run and its event history in the foreign workspace.
+    result = app.state.agent_runtime.invoke(
+        "researcher",
+        "documents.search",
+        {"query": "foreign workspace agent fixture", "limit": 1},
+        workspace_id="workspace:isolated",
+        principal_id=OWNER_PRINCIPAL_ID,
+    )
+    assert result["run_id"]
+    foreign_run_id = result["run_id"]
+    foreign_runs = app.state.agent_runtime.store.list_runs(
+        workspace_id="workspace:isolated"
+    )
+    foreign_events = app.state.agent_runtime.store.list_events(
+        run_id=foreign_run_id,
+        workspace_id="workspace:isolated",
+    )
+    assert [run["id"] for run in foreign_runs] == [foreign_run_id]
+    assert foreign_events
+    known_event_ids = {event["id"] for event in foreign_events}
+
+    client = TestClient(app, client=("127.0.0.1", 50000))
+
+    # The owner-scoped API must not reveal the foreign run or its event history.
+    assert client.get("/v1/agents/runs").json()["items"] == []
+    assert client.get(
+        f"/v1/agents/events?run_id={foreign_run_id}"
+    ).json()["items"] == []
+    visible_event_ids = {
+        event["id"]
+        for event in client.get("/v1/agents/events").json()["items"]
+    }
+    assert known_event_ids.isdisjoint(visible_event_ids)
+
+    # The foreign run and append-only event history remain intact after denied reads.
+    assert app.state.agent_runtime.store.list_runs(
+        workspace_id="workspace:isolated"
+    ) == foreign_runs
+    assert app.state.agent_runtime.store.list_events(
+        run_id=foreign_run_id,
+        workspace_id="workspace:isolated",
+    ) == foreign_events
