@@ -349,6 +349,11 @@ def test_auth_audit_reads_fail_closed_without_workspace_or_workspace_column(tmp_
     # column; even an explicit requested scope cannot prove row ownership.
     assert legacy_auth.list_audit_events() == []
     assert legacy_auth.list_audit_events(workspace_id=OWNER_WORKSPACE_ID) == []
+    with pytest.raises(RuntimeError, match="Only the local-owner workspace"):
+        legacy_auth.record_audit_event(
+            "foreign_pre_migration", workspace_id="workspace:foreign",
+            actor_kind="system", actor_id=None,
+        )
 
     app = create_app(str(database))
     auth = app.state.auth_store
