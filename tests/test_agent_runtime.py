@@ -732,8 +732,8 @@ def test_agent_runtime_history_reads_require_scope_and_do_not_recover_runs(tmp_p
         principal_id="principal:a",
     )
 
-    assert store.list_runs(now=now) == []
-    assert store.list_events(run_id=run_id) == []
+    assert store.list_runs(now=now, workspace_id=None) == []
+    assert store.list_events(run_id=run_id, workspace_id=None) == []
     with sqlite3.connect(database) as connection:
         assert connection.execute(
             "SELECT status FROM agent_runs WHERE id = ?", (run_id,)
