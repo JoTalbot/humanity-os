@@ -91,6 +91,78 @@ from humanity_os.workspaces import (
 SESSION_COOKIE = "humanity_session"
 SESSION_MAX_AGE = 12 * 60 * 60
 
+# Exact route-template + HTTP-method authorization registry. New API routes are
+# intentionally absent until their capability has been reviewed and assigned.
+API_ROUTE_CAPABILITIES = {
+    # Read-only answer, model, document-query, and analysis operations.
+    **{(path, "POST"): "resources:read" for path in (
+        "/v1/answers/validate",
+        "/v1/answers/context",
+        "/v1/answers",
+        "/v1/models/generate",
+        "/v1/documents/search",
+        "/v1/documents/context",
+        "/v1/documents/answer",
+        "/v1/evidence-independence/analyze",
+    )},
+    # Resource creation operations.
+    **{(path, "POST"): "resources:create" for path in (
+        "/v1/decisions",
+        "/v1/conflicts",
+        "/v1/claims",
+        "/v1/claim-relations",
+        "/v1/reasoning/runs",
+        "/v1/reasoning/compare",
+        "/v1/memory/proposals",
+        "/v1/documents",
+        "/v1/documents/file",
+        "/v1/knowledge",
+    )},
+    # Explicit review, approval, resolution, and agent invocation capabilities.
+    ("/v1/claims/{claim_id}/assessments", "POST"): "claims:assess",
+    ("/v1/evidence-assessments", "POST"): "evidence:review",
+    ("/v1/conflicts/{conflict_id}/decision", "POST"): "conflicts:resolve",
+    ("/v1/memory/proposals/{proposal_id}/approve", "POST"): "memory:approve",
+    ("/v1/memory/proposals/{proposal_id}/reject", "POST"): "memory:approve",
+    ("/v1/agents/{agent_id}/invoke", "POST"): "agents:invoke",
+    ("/v1/memories/{memory_id}/archive", "POST"): "resources:update",
+    ("/v1/memories/{memory_id}/restore", "POST"): "resources:update",
+    # Workspace export is more privileged than an ordinary resource read.
+    ("/v1/workspace/export", "GET"): "workspace:manage",
+    ("/v1/knowledge/export", "GET"): "workspace:manage",
+    # All remaining registered GET endpoints are individually enumerated reads.
+    **{(path, "GET"): "resources:read" for path in (
+        "/v1/decisions",
+        "/v1/decisions/{decision_id}",
+        "/v1/conflicts",
+        "/v1/claims",
+        "/v1/claims/{claim_id}",
+        "/v1/claims/{claim_id}/assessments",
+        "/v1/claim-relations",
+        "/v1/reasoning/runs/{run_id}",
+        "/v1/evidence-assessments",
+        "/v1/memory/proposals",
+        "/v1/memory/proposals/{proposal_id}",
+        "/v1/memories",
+        "/v1/memories/{memory_id}",
+        "/v1/memory/events",
+        "/v1/documents",
+        "/v1/documents/{document_id}",
+        "/v1/documents/{document_id}/source",
+        "/v1/agents",
+        "/v1/agents/tools",
+        "/v1/agents/runs",
+        "/v1/agents/events",
+        "/v1/models/capabilities",
+        "/v1/knowledge",
+        "/v1/knowledge/{record_id}",
+        "/v1/knowledge/{record_id}/revisions",
+    )},
+    ("/v1/knowledge/{record_id}", "PUT"): "resources:update",
+    ("/v1/knowledge/{record_id}", "DELETE"): "resources:delete",
+    ("/v1/documents/{document_id}", "DELETE"): "resources:delete",
+}
+
 
 class LoginRequest(BaseModel):
     password: str = Field(min_length=1, max_length=1024)
@@ -300,12 +372,15 @@ def create_app(
             # Middleware runs before endpoint dispatch. Do not let a generic
             # method capability turn a completely unknown URL into an
             # authorized API operation; require a full router path+method match.
-            matched_route = any(
-                match == Match.FULL
-                for route in app.router.routes
-                for match, _ in (route.matches(request.scope),)
+            matched_route = next(
+                (
+                    route
+                    for route in app.router.routes
+                    if route.matches(request.scope)[0] == Match.FULL
+                ),
+                None,
             )
-            if not matched_route:
+            if matched_route is None:
                 return JSONResponse(
                     status_code=403, content={"detail": "Unknown API route"}
                 )
@@ -313,44 +388,12 @@ def create_app(
         if request.url.path == "/auth/events" and workspace_context is not None:
             capability = "workspace:manage"
         elif request.url.path.startswith("/v1/") and workspace_context is not None:
-            path = request.url.path
-            method = request.method.upper()
-            if path.endswith(("/approve", "/reject")):
-                capability = "memory:approve"
-            elif path in {"/v1/workspace/export", "/v1/knowledge/export"}:
-                capability = "workspace:manage"
-            elif path.endswith(("/archive", "/restore")):
-                capability = "resources:update"
-            elif path.endswith("/decision") and path.startswith("/v1/conflicts/"):
-                capability = "conflicts:resolve"
-            elif path.startswith("/v1/claims/") and path.endswith("/assessments") and method == "POST":
-                capability = "claims:assess"
-            elif path == "/v1/evidence-assessments" and method == "POST":
-                capability = "evidence:review"
-            elif path.startswith("/v1/agents/") and path.endswith("/invoke"):
-                capability = "agents:invoke"
-            elif method in {"GET", "HEAD", "OPTIONS"}:
-                capability = "resources:read"
-            elif method in {"PUT", "PATCH"}:
-                capability = "resources:update"
-            elif method == "DELETE":
-                capability = "resources:delete"
-            elif method == "POST" and path in {
-                "/v1/answers/validate",
-                "/v1/answers/context",
-                "/v1/answers",
-                "/v1/models/generate",
-                "/v1/documents/search",
-                "/v1/documents/context",
-                "/v1/documents/answer",
-                "/v1/evidence-independence/analyze",
-            }:
-                capability = "resources:read"
-            else:
-                # Never infer a grant for a newly-added or unclassified route.
-                # Unknown capabilities are rejected by WorkspaceAuthorizer, so
-                # route registration must be accompanied by an explicit policy.
-                capability = "unclassified:deny"
+            # No method fallback: only exact registered route-template/method
+            # pairs in the reviewed policy registry can receive a capability.
+            capability = API_ROUTE_CAPABILITIES.get(
+                (matched_route.path, request.method.upper()),
+                "unclassified:deny",
+            )
         else:
             capability = None
 

@@ -37,3 +37,4 @@
 ## Итог
 
 - Агент №3: T4 и T5 завершены в `agent-3/fail-closed-api-audit`; PR #619 открыт (Draft). T4: fail-closed для неизвестных /v1/* маршрутов + регрессионный тест. T5: добавлен пошаговый runbook recovery Agent Runtime. T6 оставлена free: в репозитории не найден отчёт последнего WCAG-аудита с конкретными замечаниями; имеется только target и verification plan.
+- Агент №3: продолжен fail-closed аудит: PR #626 вводит точный реестр `(route template, HTTP method) -> capability`, запрещает новые пары без политики и добавляет проверку полноты реестра. Ветка `agent-3/explicit-api-route-capabilities`; PR Draft, stacked на #625. T6 остаётся free до появления конкретных замечаний WCAG-аудита.
