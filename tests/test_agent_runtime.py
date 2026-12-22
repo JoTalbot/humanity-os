@@ -367,34 +367,63 @@ def test_legacy_running_rows_without_lease_columns_are_migrated_and_recovered(tm
 def test_agent_runtime_heartbeat_preserves_a_tool_call_longer_than_its_lease(tmp_path):
     app, _ = _client(tmp_path)
     runtime = app.state.agent_runtime
-    runtime.store.lease_duration_seconds = 0.3
-    runtime.store.heartbeat_interval_seconds = 0.05
+    lease_duration = 1.0
+    runtime.store.lease_duration_seconds = lease_duration
+    runtime.store.heartbeat_interval_seconds = 0.1
     entered = threading.Event()
     release = threading.Event()
+    renewals_observed = threading.Event()
+    renewal_lock = threading.Lock()
+    renewal_count = 0
+    original_renew = runtime.store.renew_run_lease
+
+    def tracked_renew(run_id, *, now=None):
+        nonlocal renewal_count
+        original_renew(run_id, now=now)
+        with renewal_lock:
+            renewal_count += 1
+            if renewal_count >= 3:
+                renewals_observed.set()
+
+    runtime.store.renew_run_lease = tracked_renew
     original_search = runtime.documents.search
+
     def blocked_search(query, limit=10, **kwargs):
         entered.set()
-        if not release.wait(timeout=3):
+        if not release.wait(timeout=5):
             raise TimeoutError("test did not release the blocked tool")
         return original_search(query, limit=limit, **kwargs)
 
     runtime.documents.search = blocked_search
+    invocation_started = time.monotonic()
+    started_at = datetime.now(UTC)
 
     with ThreadPoolExecutor(max_workers=1) as executor:
         invocation = executor.submit(
             runtime.invoke, "researcher", "documents.search", {"query": "local"}
         )
-        assert entered.wait(timeout=2)
-        time.sleep(0.45)
+        try:
+            assert entered.wait(timeout=2)
+            assert renewals_observed.wait(timeout=3)
+            elapsed = time.monotonic() - invocation_started
+            time.sleep(max(0, lease_duration + 0.1 - elapsed))
 
-        observer = AgentRuntimeStore(
-            tmp_path / "workspace.sqlite3", worker_id="observer", lease_duration_seconds=30
-        )
-        assert observer.list_runs()[0]["status"] == "running"
-        release.set()
+            observer = AgentRuntimeStore(
+                tmp_path / "workspace.sqlite3",
+                worker_id="observer",
+                lease_duration_seconds=30,
+            )
+            observed_run = observer.list_runs()[0]
+            assert observed_run["status"] == "running"
+            assert datetime.fromisoformat(observed_run["lease_expires_at"]) > (
+                started_at + timedelta(seconds=lease_duration)
+            )
+        finally:
+            release.set()
+
         result = invocation.result(timeout=3)
 
-    assert result["run_id"] == observer.list_runs()[0]["id"]
+    assert result["run_id"] == observed_run["id"]
     assert observer.list_runs()[0]["status"] == "completed"
 
 
