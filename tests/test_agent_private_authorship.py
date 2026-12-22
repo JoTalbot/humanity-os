@@ -44,11 +44,11 @@ def test_private_agent_runs_and_events_are_visible_only_to_their_author(tmp_path
     author_runs = runtime_store.list_runs(
         workspace_id=OWNER_WORKSPACE_ID, principal_id=author_id
     )
-    author_events = runtime_store.list_events(
+    author_event_records = runtime_store.list_events(
         run_id=run_id, workspace_id=OWNER_WORKSPACE_ID, principal_id=author_id
     )
     assert [run["id"] for run in author_runs] == [run_id]
-    assert {event["event_type"] for event in author_events} == {
+    assert {event["event_type"] for event in author_event_records} == {
         "tool_invocation_started", "tool_invocation_completed"
     }
 
@@ -69,7 +69,7 @@ def test_private_agent_runs_and_events_are_visible_only_to_their_author(tmp_path
                     workspace_id=OWNER_WORKSPACE_ID, principal_id=principal_id
                 )
             }
-            for event in author_events
+            for event in author_event_records
         )
 
     # The owner-facing HTTP collections must apply the same private-author filter,
@@ -83,26 +83,32 @@ def test_private_agent_runs_and_events_are_visible_only_to_their_author(tmp_path
     ).json()["items"] == []
     assert owner_client.get("/v1/agents/events").json()["items"] == []
 
-    # The author's authenticated API sees the same resources, while a second
-    # active Editor receives empty collections even when the run ID is known.
+    # Non-owner HTTP access remains fail-closed until the full acceptance
+    # matrix in Issue #42 is complete. Store-level author filtering is tested above.
     author_client = TestClient(app, client=("127.0.0.1", 50001))
     author_session, _ = app.state.auth_store.create_session(author_id)
     author_client.cookies.set("humanity_session", author_session)
-    assert [item["id"] for item in author_client.get(
-        "/v1/agents/runs"
-    ).json()["items"]] == [run_id]
-    assert {item["event_type"] for item in author_client.get(
-        f"/v1/agents/events?run_id={run_id}"
-    ).json()["items"]} == {"tool_invocation_started", "tool_invocation_completed"}
+    author_runs = author_client.get("/v1/agents/runs")
+    author_events_response = author_client.get(f"/v1/agents/events?run_id={run_id}")
+    assert author_runs.status_code == 403
+    assert author_events_response.status_code == 403
+    assert run_id not in author_runs.text
+    assert run_id not in author_events_response.text
+    assert "private-agent-result-digest" not in author_events_response.text
 
     other_client = TestClient(app, client=("127.0.0.1", 50002))
     other_session, _ = app.state.auth_store.create_session(other_editor_id)
     other_client.cookies.set("humanity_session", other_session)
-    assert other_client.get("/v1/agents/runs").json()["items"] == []
-    assert other_client.get(
-        f"/v1/agents/events?run_id={run_id}"
-    ).json()["items"] == []
-    assert other_client.get("/v1/agents/events").json()["items"] == []
+    other_runs = other_client.get("/v1/agents/runs")
+    other_events = other_client.get(f"/v1/agents/events?run_id={run_id}")
+    assert other_runs.status_code == 403
+    assert other_events.status_code == 403
+    assert run_id not in other_runs.text
+    assert run_id not in other_events.text
+    other_event_feed = other_client.get("/v1/agents/events")
+    assert other_event_feed.status_code == 403
+    assert run_id not in other_event_feed.text
+    assert "private-agent-result-digest" not in other_event_feed.text
 
     with sqlite3.connect(database) as connection:
         authorship = {
@@ -118,6 +124,6 @@ def test_private_agent_runs_and_events_are_visible_only_to_their_author(tmp_path
     expected = {
         ("agent_runs", run_id, "human", author_id),
         *(("agent_events", event["id"], "human", author_id)
-          for event in author_events),
+          for event in author_event_records),
     }
     assert expected <= authorship
