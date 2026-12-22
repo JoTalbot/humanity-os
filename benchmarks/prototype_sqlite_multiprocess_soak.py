@@ -326,7 +326,6 @@ def run_round(
         return report
 
 
-
 def _summarize_repeated_rounds(reports: list[dict[str, object]]) -> dict[str, object]:
     """Summarize run-level latency distributions without pooling operation samples."""
     if not reports:
@@ -354,22 +353,47 @@ def _summarize_repeated_rounds(reports: list[dict[str, object]]) -> dict[str, ob
     }
 
 
-def run_repeated(journal_mode: str, rounds: int, readers: int, writers: int,
-                 operations: int, hold_ms: float, page_size: int,
-                 busy_timeout_ms: int, timeout_s: float,
-                 checkpoint_policy: str) -> tuple[list[dict[str, object]], dict[str, object]]:
+def run_repeated(
+    journal_mode: str,
+    rounds: int,
+    readers: int,
+    writers: int,
+    operations: int,
+    hold_ms: float,
+    page_size: int,
+    busy_timeout_ms: int,
+    timeout_s: float,
+    checkpoint_policy: str,
+) -> tuple[list[dict[str, object]], dict[str, object]]:
     """Run isolated fixtures repeatedly and summarize run-level, not pooled, latency."""
     if not 1 <= rounds <= 20:
         raise ValueError("rounds must be 1..20")
-    reports = [run_round(journal_mode, readers, writers, operations, hold_ms,
-                         page_size, busy_timeout_ms, timeout_s, checkpoint_policy)
-               for _ in range(rounds)]
+    reports = [
+        run_round(
+            journal_mode,
+            readers,
+            writers,
+            operations,
+            hold_ms,
+            page_size,
+            busy_timeout_ms,
+            timeout_s,
+            checkpoint_policy,
+        )
+        for _ in range(rounds)
+    ]
     return reports, _summarize_repeated_rounds(reports)
+
 
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--journal-mode", choices=("WAL", "DELETE"), default="WAL")
-    parser.add_argument("--rounds", type=int, default=3, help="independent disposable-fixture repetitions (1..20)")
+    parser.add_argument(
+        "--rounds",
+        type=int,
+        default=3,
+        help="independent disposable-fixture repetitions (1..20)",
+    )
     parser.add_argument("--readers", type=int, default=2)
     parser.add_argument("--writers", type=int, default=2)
     parser.add_argument("--operations", type=int, default=40)
