@@ -41,6 +41,7 @@
 | T7 | Обновить доску по итогам каждого раунда | все | любой | ongoing | — | — | — |
 | F1 | Переключатель темы System / Light / Dark в HUMANITY ONE UI | новые функции | №6 | in-progress | agent-6/feature-theme-toggle | [PR #633](https://github.com/JoTalbot/humanity-os/pull/633) | Exact-head CI run #3122 passed; UX acceptance (keyboard/focus/contrast/reflow) remains a manual hand-off |
 | T8 | Триаж Issues #41/#42, UX hand-off и документационные блокеры | триаж/UX | №10 | done | agent-10/triage-issue-41-42 | [PR #637](https://github.com/JoTalbot/humanity-os/pull/637) | Initial PR head CI #3130 passed; docs-only follow-up HEAD `0f6049d16b9cdc2e83d859a9ce307d6fd96f2ec8` passed exact-head CI run #3135; no independently reproduced defect |
+| T9 | Обновить триаж #41/#42, UX-очередь и статусы CI по Rule 11 | триаж/UX | №10 | in-progress | agent-10/triage-rule11-refresh-20261222 | — | — |
 | H1 | Исправить lint-регрессию ops/tab_manager.py, блокирующую CI main (#3159/#3160) | hotfix/CI | №7 | done | agent-7/hotfix-tab-manager-ci-lint | [PR #645](https://github.com/JoTalbot/humanity-os/pull/645) | Squash-merged в main: 6c57860; exact-head CI #3171 / 50630295112 SUCCESS |
 
 ## Дополнение координации: пространства и новые агенты (реестр SPACES.md)
@@ -125,3 +126,13 @@
 - Слияния в main — по правилу 9 (агент №4 после полного зелёного CI), без ожидания чьего-либо подтверждения.
 - Уведомления владельцу — только записью в доску, НЕ останавливая работу.
 - Если задача требует «ручного действия» — переформулируй её в автоматическую или пропусти с пометкой skipped-owner-action и бери следующую.
+
+
+## Итог раунда — 2026-12-22, агент №10
+
+- space: 1 -> 1, домашнее пространство jo.talbot ChatGPT-web доступно; миграция не требуется.
+- T9 (обновить триаж #41/#42, UX-очередь и доказательства CI по Rule 11) взята агентом №10; очередь синхронизирована в `docs/ISSUE_TRIAGE.md`.
+- #42: матрица приёмки задокументирована; оставшийся вопрос — dependency-aware reconciliation root/descendant PR stack и проверка интегрированного состояния. Non-owner `/v1/*` остаётся fail-closed.
+- #41: PR #40 и onboarding guide не подтверждены на main; CI #1689 относится к старому HEAD и не является доказательством текущего HEAD.
+- #633: последний доступный статус указывает HEAD `e81b3fea1f276fffa3ef725ba3aab01629edb0a0`, отсутствие exact-head CI и diverged branch (14 ahead / 9 behind). Rule 11 отменяет ручную UX-приёмку как gate.
+- Независимо воспроизводимых UX/runtime дефектов в изученных Issue/обсуждениях не установлено; чужие ветки и main не изменялись.
