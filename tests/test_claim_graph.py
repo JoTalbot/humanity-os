@@ -228,3 +228,23 @@ def test_claim_dependency_cycles_are_rejected(tmp_path):
         "rationale": "Would create a dependency cycle.",
     })
     assert cycle.status_code == 422
+
+
+def test_claim_graph_reads_fail_closed_without_workspace_scope(tmp_path, monkeypatch):
+    from humanity_os.claim_graph import ClaimGraphStore
+
+    client = TestClient(create_app(str(tmp_path / "claim-graph-scope.sqlite3")))
+    record = _claim_record(client)
+    claim = _create_claim(client, record["id"], "A workspace-scoped claim.").json()
+    store = ClaimGraphStore(tmp_path / "claim-graph-scope.sqlite3")
+
+    def unexpected_database_access():
+        raise AssertionError("Unscoped claim graph read must not open SQLite")
+
+    monkeypatch.setattr(store, "_connect", unexpected_database_access)
+    assert store.get_claim(claim["id"]) is None
+    assert store.get_claim(claim["id"], workspace_id=None) is None
+    assert store.list_claims() == []
+    assert store.list_claims(workspace_id=None) == []
+    assert store.list_relations() == []
+    assert store.list_relations(workspace_id=None) == []
