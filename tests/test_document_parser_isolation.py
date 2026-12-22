@@ -38,24 +38,25 @@ _OCR_FONT = {
 def _scanned_pdf_fixture() -> bytes:
     import zlib
 
+    newline = bytes((10,))
     text = "HUMANITY OCR TEST 12345"
     scale, width, height = 16, 2400, 600
-    pixels = bytearray(b"\\xff" * (width * height))
+    pixels = bytearray(bytes((255,)) * (width * height))
     text_width = len(text) * 6 * scale - scale
     left = (width - text_width) // 2
     top = (height - 7 * scale) // 2
     for char_index, char in enumerate(text):
-        glyph = _OCR_FONT[char]
-        for row, pattern in enumerate(glyph):
+        for row, pattern in enumerate(_OCR_FONT[char]):
             for column, pixel in enumerate(pattern):
                 if pixel == "#":
                     x0 = left + (char_index * 6 + column) * scale
                     y0 = top + row * scale
                     for y in range(y0, y0 + scale):
                         start = y * width + x0
-                        pixels[start:start + scale] = b"\\x00" * scale
+                        pixels[start:start + scale] = bytes((0,)) * scale
 
     image_data = zlib.compress(bytes(pixels))
+    content_stream = b"q 1600 0 0 400 0 0 cm /Im0 Do Q"
     objects = [
         b"<< /Type /Catalog /Pages 2 0 R >>",
         b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
@@ -64,26 +65,28 @@ def _scanned_pdf_fixture() -> bytes:
         (
             f"<< /Type /XObject /Subtype /Image /Width {width} /Height {height} "
             f"/ColorSpace /DeviceGray /BitsPerComponent 8 /Filter /FlateDecode "
-            f"/Interpolate true /Length {len(image_data)} >>\\nstream\\n"
-        ).encode() + image_data + b"\\nendstream",
-        b"<< /Length 42 >>\\nstream\\nq 1600 0 0 400 0 0 cm /Im0 Do Q\\nendstream",
+            f"/Interpolate true /Length {len(image_data)} >>"
+        ).encode() + newline + b"stream" + newline + image_data + newline + b"endstream",
+        (
+            f"<< /Length {len(content_stream)} >>"
+        ).encode() + newline + b"stream" + newline + content_stream + newline + b"endstream",
     ]
-    output = bytearray(b"%PDF-1.4\\n%\\xe2\\xe3\\xcf\\xd3\\n")
+    output = bytearray(b"%PDF-1.4" + newline + bytes((37, 226, 227, 207, 211)) + newline)
     offsets = [0]
     for number, obj in enumerate(objects, start=1):
         offsets.append(len(output))
-        output.extend(f"{number} 0 obj\\n".encode() + obj + b"\\nendobj\\n")
+        output.extend(f"{number} 0 obj".encode() + newline + obj + newline + b"endobj" + newline)
     xref_offset = len(output)
-    output.extend(f"xref\\n0 {len(offsets)}\\n".encode())
-    output.extend(b"0000000000 65535 f \\n")
+    output.extend(f"xref{newline.decode()}0 {len(offsets)}".encode() + newline)
+    output.extend(b"0000000000 65535 f " + newline)
     for offset in offsets[1:]:
-        output.extend(f"{offset:010d} 00000 n \\n".encode())
+        output.extend(f"{offset:010d} 00000 n ".encode() + newline)
     output.extend(
-        f"trailer\\n<< /Size {len(offsets)} /Root 1 0 R >>\\n"
-        f"startxref\\n{xref_offset}\\n%%EOF\\n".encode()
+        f"trailer{newline.decode()}<< /Size {len(offsets)} /Root 1 0 R >>".encode()
+        + newline + f"startxref{newline.decode()}{xref_offset}".encode()
+        + newline + b"%%EOF" + newline
     )
     return bytes(output)
-
 
 def _valid_pdf_result(source: bytes = b"pdf bytes") -> bytes:
     value = {
