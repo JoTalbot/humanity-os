@@ -94,9 +94,11 @@ class ClaimGraphStore:
         return claim
 
     def get_claim(
-        self, claim_id: str, *, workspace_id: str | None = None,
+        self, claim_id: str, *, workspace_id: str | None = OWNER_WORKSPACE_ID,
         principal_id: str | None = None,
     ) -> ClaimNode | None:
+        if workspace_id is None:
+            raise ValueError("Claim reads require an explicit workspace scope")
         clauses = ["c.id = ?"]
         params: list[object] = [claim_id]
         if workspace_id is not None:
@@ -126,9 +128,11 @@ class ClaimGraphStore:
 
     def list_claims(
         self, knowledge_id: str | None = None, limit: int = 100, *,
-        workspace_id: str | None = None,
+        workspace_id: str | None = OWNER_WORKSPACE_ID,
         principal_id: str | None = None,
     ) -> list[ClaimNode]:
+        if workspace_id is None:
+            raise ValueError("Claim reads require an explicit workspace scope")
         if not 1 <= limit <= 100:
             raise ValueError("Claim limit must be between 1 and 100")
         clauses: list[str] = []
@@ -224,9 +228,11 @@ class ClaimGraphStore:
 
     def list_relations(
         self, claim_id: str | None = None, limit: int = 100, *,
-        workspace_id: str | None = None,
+        workspace_id: str | None = OWNER_WORKSPACE_ID,
         principal_id: str | None = None,
     ) -> list[ClaimRelation]:
+        if workspace_id is None:
+            raise ValueError("Claim relation reads require an explicit workspace scope")
         if not 1 <= limit <= 100:
             raise ValueError("Claim relation limit must be between 1 and 100")
         clauses: list[str] = []
