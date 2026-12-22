@@ -18,7 +18,6 @@ from humanity_os.documents import DocumentStore
 from humanity_os.memory import MemoryStore
 from humanity_os.schema import (
     OWNER_PRINCIPAL_ID,
-    OWNER_WORKSPACE_ID,
     record_resource_authorship,
 )
 from humanity_os.store import KnowledgeStore
@@ -553,7 +552,7 @@ class AgentRuntime:
 
     def invoke(
         self, agent_id: str, tool_name: str, arguments: dict, *,
-        workspace_id: str = OWNER_WORKSPACE_ID,
+        workspace_id: str,
         principal_id: str | None = OWNER_PRINCIPAL_ID,
     ) -> dict:
         profile = AGENT_PROFILES.get(agent_id)
