@@ -195,3 +195,38 @@ def test_claim_assessment_reads_respect_private_source_author(tmp_path):
     assert store.latest_for_claims(
         [claim.id], workspace_id=OWNER_WORKSPACE_ID,
     ) == []
+
+def test_claim_assessment_reads_fail_closed_on_unknown_source_visibility(tmp_path):
+    database = tmp_path / "claim-assessment-unknown-visibility.sqlite3"
+    app = create_app(str(database))
+    source = _knowledge(app, OWNER_WORKSPACE_ID, "Unknown-visibility claim source")
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            "UPDATE knowledge SET visibility = 'unrecognized' WHERE id = ?",
+            (source.id,),
+        )
+    claim = app.state.claim_graph_store.create_claim(
+        _claim(source.id, "A claim with unknown source visibility."),
+        workspace_id=OWNER_WORKSPACE_ID,
+        actor_id=OWNER_PRINCIPAL_ID,
+    )
+    assessment = ClaimAssessment(
+        claim_id=claim.id,
+        classification="fact",
+        rationale="Unknown source visibility must not expose this assessment.",
+        actor="owner",
+    )
+    app.state.claim_assessment_store.create(
+        assessment, workspace_id=OWNER_WORKSPACE_ID, actor_id=OWNER_PRINCIPAL_ID
+    )
+
+    store = app.state.claim_assessment_store
+    assert store.list_for_claim(
+        claim.id, workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=OWNER_PRINCIPAL_ID,
+    ) == []
+    assert store.latest_for_claims(
+        [claim.id], workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=OWNER_PRINCIPAL_ID,
+    ) == []
+
