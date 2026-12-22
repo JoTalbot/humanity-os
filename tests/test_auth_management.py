@@ -308,3 +308,26 @@ def test_session_management_fails_closed_without_matching_principal(tmp_path):
     auth.revoke_session(other_token, principal_id="principal:other")
     assert auth.validate_session(other_token) is False
     assert auth.validate_session(owner_token) is True
+
+
+def test_session_revocation_audit_subject_matches_non_owner_principal(tmp_path):
+    database = tmp_path / "non-owner-session-revocation-audit.sqlite3"
+    auth = AuthStore(database)
+    now = "2026-12-15T00:00:00+00:00"
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO principals(id, kind, display_name, status, created_at)
+               VALUES ('principal:auditor', 'human', 'Auditor', 'active', ?)""",
+            (now,),
+        )
+
+    token, _ = auth.create_session("principal:auditor")
+    auth.revoke_session(token, principal_id="principal:auditor")
+
+    events = [
+        event for event in auth.list_audit_events()
+        if event["event_type"] == "session_revoked"
+    ]
+    assert len(events) == 1
+    assert events[0]["subject"] == "principal:auditor"
+    assert events[0]["principal_id"] == "principal:auditor"
