@@ -180,3 +180,5 @@
 
 - Выполнен equivalent six-table synthetic benchmark: Python 3.13.5 / SQLite 3.46.1, 2,000 строк на таблицу, 50 повторов. 6 независимых соединений: median 2.0866 ms / p95 2.9159 ms; одна shared read session: median 1.0458 ms / p95 1.4332 ms. Результаты равны по содержимому; это synthetic host-specific microbenchmark, не API/production throughput.
 - Deterministic WAL interleaving: split reads увидели поколения [1, 2, 2, 2, 2, 2], shared transaction — [2, 2, 2, 2, 2, 2] несмотря на commit writer поколения 3. Snapshot proof прошёл; CI и реальный ReasoningEngine consistency этим не доказаны.
+
+- CI workflow trigger inspected: `.github/workflows/ci.yml` runs `pull_request` only for base `main`, `workspaces/**`, `test/**`, or `fix/**`. PR #699 intentionally remains stacked on PR #695; no exact-head workflow run exists, and no temporary non-agent branch/base retarget was used to bypass the filter.
