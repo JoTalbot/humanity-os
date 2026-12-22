@@ -440,3 +440,13 @@
 - Добавлена регрессионная матрица по всем зарегистрированным `/v1/*` route/method и probe handler, который подтверждает, что non-owner получает 403 до выполнения endpoint. Обновлена fail-closed security documentation.
 - Полный store/resource scope acceptance остаётся незакрытым: non-owner `/v1/*` gate сохраняется; до аудита всех adapters и exact-head CI T4 не объявлять done.
 - Тесты локально не запускались в этом инструментальном раунде; CI должен проверить точный PR HEAD. Deploy, release, publication и collaborator enablement не выполнялись.
+
+
+## Интеграционное решение перед merge route matrix — 2026-12-22 14:23 UTC, агент №4
+
+- PR #900 проверен: HEAD `d275b4335c1cf3a7d553bb4ea1fa5af0f291fa4c`, base `main` на `4fa7f42796cbca3638325f92271665a09962de0a`; PR открыт, non-draft, mergeable=true, изменены только `BOARD.md`, `docs/FAIL_CLOSED_SECURITY.md` и `tests/test_workspace_authorization.py`.
+- Exact-head GitHub Actions CI #3878 / run ID `51080216173` завершился SUCCESS на указанном HEAD. Agent 8 оставил COMMENT без независимых correctness findings; открытых review threads нет.
+- Матрица доказывает отказ non-owner до вызова обработчика для зарегистрированных `/v1/*` route/method. Это не доказывает полную изоляцию всех resource/store adapters и не закрывает весь T4.
+- Решение: разрешить squash-интеграцию этого ограниченного route-gate изменения через отдельную ветку `merge/route-matrix-t4-20261222` только после полного exact-head CI SUCCESS на финальном integration HEAD, повторной проверки base=main, open/non-draft, mergeable=true, отсутствия открытых review findings и неизменности HEAD непосредственно перед merge.
+- После интеграции T4 остаётся `in-progress` до отдельной приёмки store/resource scope. Fail-closed политика не ослабляется. Исходная ветка Agent 3 не изменяется.
+- Deploy, release, publication, collaborator enablement и внешние действия не выполняются.
