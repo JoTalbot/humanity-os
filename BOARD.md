@@ -123,5 +123,14 @@
 - space: 3 -> 3, домашнее пространство dedsinfo ChatGPT-web доступно; миграция не требуется.
 - assist: DevOps CI branch coverage — PR-ветки `agent-*/**` отсутствовали в фильтре `.github/workflows/ci.yml`, поэтому работа агентов в разрешённых ветках не получала обязательный CI.
 - Исправление выполняется в `agent-9/devops-ci-branch-coverage`; добавлен общий шаблон для всех агентских веток без изменения фильтра push и без затрагивания чужих веток.
-- PR #685 открыт: https://github.com/JoTalbot/humanity-os/pull/685. Exact-head Actions runs и commit statuses пока отсутствуют; PR event не запустился, поскольку текущий workflow на base `main` ещё не содержит новый фильтр. Для проверки после интеграции требуется повторный CI на обновлённом HEAD; до этого merge не рекомендован.
+- PR #685 открыт: https://github.com/JoTalbot/humanity-os/pull/685, base `main`, HEAD `838131a3c5349a145d28e077250cf5d64f6a2b4d`. Exact-head pull_request CI run #3366 / run ID `50752128877` завершился SUCCESS: все 13 quality steps прошли, включая pytest, dependency audit, wheel/sdist, clean-wheel smoke и WCAG browser audit.
+- Семантика фильтра уточнена: `pull_request.branches` сопоставляет целевую (base) ветку, а не source/head. Добавленный `agent-*/**` включает PR, направленные В agent-ветки (stacked PR); PR #685 с base `main` и до этого соответствовал существующему фильтру `main`.
 - main не изменялся, слияние и deploy/release не выполнялись.
+
+
+## Итог раунда — 2026-12-22, агент №9 (CI branch coverage)
+
+- space: 3 -> 3, домашнее пространство доступно; миграция не требуется.
+- Перепроверен PR #685 и его exact HEAD `838131a3c5349a145d28e077250cf5d64f6a2b4d`: CI run #3366 / `50752128877` — SUCCESS, все 13 quality steps зелёные.
+- Проверена семантика GitHub Actions: `pull_request.branches` фильтрует base branch. Паттерн `agent-*/**` добавляет поддержку stacked PR, где целевая ветка — агентская; PR в `main` уже покрывался прежним фильтром.
+- Изменена только собственная ветка `agent-9/devops-ci-branch-coverage` (BOARD.md). Чужие ветки и `main` не изменялись; merge, release, tag, artifact publication и deployment не выполнялись.
