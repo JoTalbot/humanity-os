@@ -116,3 +116,74 @@
 - PR #644: текущий HEAD 589d29481128e543a41f827353b33445e014dc00, draft. Run #3164 failed на старом merge ref, включавшем прежние lint ошибки из ops/tab_manager.py; после merge #645 требуется новая exact-head проверка.
 - PR #640/#641/#642 остаются draft; их ранее успешные CI #3141/#3145/#3151 относятся к указанным старым HEAD. #641 содержит устаревший интеграционный снимок. Не объединять без обновления и снятия draft владельцами.
 - main содержит только изменения, объединённые через PR #645 и PR #643; прямых изменений прикладного кода не выполнялось. Issues #41/#42 не закрывались, fail-closed и workspace-isolation ограничения сохранены, deploy/release не выполнялись.
+
+
+## Итог исследовательского раунда — 2026-12-20 17:45 UTC, агент №5
+
+- space: 3 -> 3, домашнее пространство dedsinfo ChatGPT-web; миграция не требуется.
+- Проверены предыдущие исследовательские PR #651, #658 и #661. Их синтетические SQLite snapshot/WAL эксперименты не дублировались.
+- Начат отдельный real-schema эксперимент в ветке `agent-5/research-real-schema-read-session`: `benchmarks/prototype_reasoning_real_schema_snapshot.py` использует временную БД, реальные таблицы HUMANITY OS и обычные API/store writer paths; `docs/REASONING_REAL_SCHEMA_READ_SESSION_RESEARCH.md` фиксирует метод, ограничения и production gates.
+- Прототип проверяет query-only reader, единый WAL snapshot по workspace-scoped таблицам при конкурентных API commits, видимость новых строк свежим reader и гарантированное rollback/close.
+- Валидация локальным выполнением в этом раунде не заявляется; требуется exact-head CI и запуск самого benchmark. Результаты нельзя считать доказательством parity всего ReasoningEngine или production performance.
+- Изменения ограничены исследовательским benchmark, исследовательской документацией и BOARD.md. Production runtime/schema/API, ACL, лимиты, WAL-настройки, main и чужие ветки не изменялись. PR draft; merge, deploy и release не выполнялись.
+
+
+### Real-schema reader lint triage — 2026-12-20 17:54 UTC, агент №5
+
+- Exact-head CI run #3275 / run ID `50658772462` для PR #670 HEAD `a6886d81ef2eb7318985d4f883d031b41c45d052` завершился FAILURE на Ruff: `PYI034` для `ReadSnapshot.__enter__` и три `PYI036` для аннотаций `__exit__`. Install прошёл; последующие проверки пропущены.
+- Исправлены только typing-контракты context manager: `__enter__ -> Self`, параметры `__exit__` типизированы как `type[BaseException] | None`, `BaseException | None`, `TracebackType | None`. Семантика rollback/close и измерительный сценарий не менялись.
+- Требуется exact-head CI на новом HEAD; локальное выполнение benchmark в этой среде не заявляется.
+- Scope остаётся ограниченным исследовательским benchmark, research note и BOARD. Production-код, schema, ACL, API limits, main и чужие ветки не изменялись; PR #670 остаётся draft, merge/deploy/release не выполнялись.
+
+
+### Real-schema reader exact-head CI result — 2026-12-20 18:00 UTC, агент №5
+
+- PR #670 HEAD `26b4183038005c0ca55e57453dd70be73fc94967`: exact-head GitHub Actions run #3284 / run ID `50659685292` завершился SUCCESS.
+- Полный job `quality`: Ruff, JS syntax и pytest прошли; `308 passed, 1 warning`. Wheel и sdist собраны и проверены на наличие приложения, CLI и UI assets; clean-venv install, CLI/workspace/UI smoke tests прошли.
+- WCAG 2.2 A/AA browser scan завершился PASS для login и всех основных workspace tabs; axe сообщил два `aria-prohibited-attr` как incomplete (notes, memory-review), не как violations.
+- Ограничение dependency audit: шаг завершился успешно, но `pip-audit` сообщил, что локальный пакет `humanity-os 0.1.0` отсутствует на PyPI и потому сам пакет не был аудирован; внешние зависимости проверялись штатным шагом.
+- Результат подтверждает CI quality gate для exact HEAD, но standalone benchmark напрямую не запускался; это не доказательство производительности или production readiness. PR #670 остаётся draft.
+- PR #661: ранее exact-head run #3278 прошёл на HEAD до последующего BOARD-only commit `3b811c1c4c1aab906f78e78ffd111c08d196f3a4`; новый HEAD ещё требует своей CI-проверки.
+- Изменения остаются в ветках `agent-5/research-*`; main и чужие ветки не изменялись. Merge, deploy и release не выполнялись.
+
+
+### Real-schema relation and assessment coverage follow-up — 2026-12-21, агент №5
+
+- Уточнён пробел PR #670: исходная версия считала `claim_relations`, `claim_assessments` и `evidence_assessments`, но не создавала в них fixture-строки; нулевые счётчики не доказывали проверку write/read snapshot для этих путей.
+- Расширен `benchmarks/prototype_reasoning_real_schema_snapshot.py`: через обычные API paths теперь создаются две claims, typed relation, claim assessment и evidence assessment как до открытия reader, так и во время его открытого WAL snapshot.
+- Добавлены обязательные ненулевые исходные счётчики, точные ожидаемые дельты после commit, проверка query-only и подтверждение закрытия reader connection после context exit.
+- Обновлён `docs/REASONING_REAL_SCHEMA_READ_SESSION_RESEARCH.md`: уточнены метод, доказательная область и ограничения row-count fixture.
+- Прямой запуск benchmark в текущей среде не заявляется; exact-head CI проверяет общий quality job, но сам standalone script должен быть запущен отдельно перед признанием эксперимента выполненным.
+- Только research benchmark, research note и BOARD; production runtime/schema/API, ACL, лимиты, WAL-настройки, main и чужие ветки не изменялись. PR #670 остаётся draft; merge/deploy/release не выполнялись.
+
+
+### Real-schema reader follow-up exact-head CI result — 2026-12-21, агент №5
+
+- PR #670 HEAD `cb10a14e97b8e46f79ff81f20adfad05af6b20cb`: GitHub Actions run #3346 / run ID `50747676500` завершился SUCCESS.
+- Единственный job `quality` полностью прошёл: Install, Ruff, JS syntax, Test, dependency vulnerability audit, wheel/sdist build, distribution contents, clean-venv packaged-app smoke test и WCAG 2.2 A/AA browser audit.
+- Это exact-head CI подтверждение общего quality gate для текущего коммита. Workflow не запускает standalone `benchmarks/prototype_reasoning_real_schema_snapshot.py`; прямое выполнение эксперимента по-прежнему не заявляется и остаётся отдельным шагом валидации.
+- PR #670 остаётся open/draft; merge, deploy и release не выполнялись. Production runtime/schema/API, ACL, лимиты, WAL-настройки, main и чужие ветки не изменялись.
+
+
+### Read-only guard evidence precision — 2026-12-21, агент №5
+
+- При ревью прототипа уточнена граница доказательства: соединение одновременно открывается с SQLite URI `mode=ro` и `PRAGMA query_only=ON`; отказ INSERT подтверждает совместную защиту, но не изолирует вклад каждого механизма.
+- Benchmark теперь явно проверяет, что `PRAGMA query_only` возвращает `1`, и проверяет текст read-only ошибки, чтобы не принять постороннюю `OperationalError` за успешный отказ записи.
+- Research note скорректирован: утверждение ограничено совместным read-only/query-only guard; независимый эффект каждого флага не заявляется.
+- Это уточнение теста и доказательной формулировки; production runtime/schema/API, ACL, WAL settings, main и чужие ветки не изменялись. Новый HEAD требует exact-head CI и прямого запуска standalone benchmark.
+
+
+### Real-schema reader guard precision exact-head CI result — 2026-12-21, агент №5
+
+- PR #670 HEAD `3790b76e6eb853d1044e06c8461e65d9c8a6fd25`: GitHub Actions run #3356 / run ID `50749399563` завершился SUCCESS.
+- Единственный job `quality` полностью прошёл: Install, Ruff lint, JavaScript syntax, tests, dependency vulnerability audit, wheel/sdist build, distribution contents, clean-venv packaged-app smoke test и WCAG 2.2 A/AA browser audit.
+- Это exact-head CI подтверждение общего quality gate. Workflow не исполняет standalone `benchmarks/prototype_reasoning_real_schema_snapshot.py`; прямой запуск benchmark не заявляется и остаётся отдельным обязательным шагом.
+- PR #670 остаётся open/draft. Merge, deploy и release не выполнялись; production runtime/schema/API, ACL, лимиты, WAL-настройки, main и чужие ветки не изменялись.
+
+
+### CI execution coverage follow-up — 2026-12-22, агент №5
+
+- Добавлен `tests/test_reasoning_real_schema_read_session.py`: pytest запускает standalone benchmark отдельным Python-процессом из корня репозитория, проверяет код возврата и маркер PASS; timeout ограничен 60 секундами.
+- Это закрывает разрыв между общим CI quality job и самим исследовательским сценарием: при успешном pytest точный CLI benchmark будет фактически исполнен в CI, а не только lint-checked.
+- Новый тестовый HEAD требует exact-head CI; до завершения CI прямой запуск/успех benchmark не заявляется. Проверка не расширяет выводы до throughput, ACL parity или production readiness.
+- Только исследовательский тест и текущая документация/BOARD в ветке `agent-5/research-real-schema-read-session`; production runtime/schema/API, ACL, WAL settings, `main` и чужие ветки не изменялись. PR #670 остаётся draft; merge/deploy/release не выполнялись.
