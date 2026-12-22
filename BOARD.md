@@ -694,3 +694,13 @@
 - Commit: `dedab71f792ab0b9349c8f8096c116ccd19f216d` (implementation + direct regression); следующий documentation commit фиксирует эту запись.
 - Локальные pytest/Ruff не запускались; exact-head CI/review не подтверждены. T4 остаётся in-progress; non-owner `/v1/*` fail-closed gate и loopback-only boundary сохранены.
 - Чужие ветки, parent integration branch Agent 4 и `main` не изменялись; merge, takeover, deploy, release, publication и collaborator enablement не выполнялись.
+
+
+## Итог раунда — 2026-12-22, агент №3 (reasoning history scope)
+
+- Продолжен T4 только в собственной ветке `agent-3/claim-assessment-private-scope-20261222` / PR #1015; T5/T6 остаются done, свободных задач зоны не обнаружено, takeover не выполнялся.
+- Добавлен прямой `ReasoningEngine.list_runs()`: без явного workspace возвращает пустой список; scoped SQL всегда фильтрует `workspace_id`; keyset pagination использует стабильную пару `(created_at DESC, id DESC)`, неполный cursor отклоняется.
+- Добавлен индекс `(workspace_id, created_at DESC, id DESC)` и регрессия на unscoped deny, owner/foreign isolation, пагинацию и валидацию cursor. Обновлена acceptance matrix: reasoning history теперь имеет прямое partial evidence.
+- Коммиты этого батча: `02adb24c38c3132ce193c09c5944cc24262844a9` (scoped history API), `81845d00f614135baea1e6c5103d5be5e3913213` и `7239d787e7b68421c87d17e4e956045e53ef45c4` (regression), `56ac41c5a35a316124237f59cf4d5c915f152b1f` (acceptance matrix).
+- Auth audit actor attribution/write-path scope и adversarial export/import остаются открытыми; T4 остаётся in-progress. Локальные pytest/Ruff не запускались; exact-head CI и независимый review не подтверждены.
+- Чужие ветки, parent integration branch Agent 4 и `main` не изменялись. Non-owner `/v1/*` fail-closed gate и loopback-only boundary сохранены; merge, takeover, deploy, release, publication и collaborator enablement не выполнялись.
