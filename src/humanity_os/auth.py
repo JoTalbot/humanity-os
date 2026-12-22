@@ -390,19 +390,31 @@ class AuthStore:
         return self.resolve_session_principal(token) is not None
 
     def validate_csrf(self, token: str, csrf: str) -> bool:
-        """Validate CSRF only for a live session owned by an active principal."""
+        """Validate CSRF and permanently revoke sessions for inactive principals."""
         now = datetime.now(UTC).isoformat()
+        digest = self._digest(token)
         with self._connect() as connection:
             row = connection.execute(
-                """SELECT s.csrf_hash
+                """SELECT s.csrf_hash, s.principal_id, s.expires_at, p.status
                    FROM auth_sessions AS s
                    JOIN principals AS p ON p.id = s.principal_id
-                   WHERE s.token_hash = ?
-                     AND s.expires_at > ?
-                     AND p.status = 'active'""",
-                (self._digest(token), now),
+                   WHERE s.token_hash = ?""",
+                (digest,),
             ).fetchone()
-        return row is not None and secrets.compare_digest(row["csrf_hash"], self._digest(csrf))
+            if row is None:
+                return False
+            if row["status"] != "active":
+                connection.execute(
+                    "DELETE FROM auth_sessions WHERE principal_id = ?",
+                    (row["principal_id"],),
+                )
+                return False
+            if row["expires_at"] <= now:
+                connection.execute(
+                    "DELETE FROM auth_sessions WHERE token_hash = ?", (digest,)
+                )
+                return False
+        return secrets.compare_digest(row["csrf_hash"], self._digest(csrf))
 
     def list_sessions(
         self, current_token: str, *, principal_id: str | None = OWNER_PRINCIPAL_ID
