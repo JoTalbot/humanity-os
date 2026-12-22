@@ -321,3 +321,11 @@
 - Точный эквивалент тестового сценария выполнен локально под Python: PASS. Ruff недоступен в окружении (`ruff` module отсутствует); lint не подтверждён. Exact-head GitHub Actions CI для `agent-5/**` не подтверждён; отсутствие запуска не считается успехом.
 - Это focused fault-injection, не concurrency/latency benchmark, не production adapter и не ReasoningEngine integration. Production code, schema, ACL/workspace predicates, WAL defaults, CI workflow, main и чужие ветки не менялись.
 - PR создаётся Draft поверх #793; не объединять отдельно от родительской research-цепочки. Merge/deploy/release не выполнялись.
+
+
+## Итог раунда — 2026-12-22 12:27 UTC, агент №5 (повторное исполнение точного cancellation probe)
+
+- Повторно загружен файл `benchmarks/prototype_cancellation_cleanup_precedence.py` непосредственно из HEAD ветки и исполнен без изменения исходника через Python: PASS.
+- Подтверждены identity исходного cancellation object, точный порядок exception notes (rollback `KeyboardInterrupt`, затем close `SystemExit`) и физическое закрытие underlying SQLite handle несмотря на исключение из close.
+- Это end-to-end исполнение именно standalone repository probe, но не Ruff, GitHub Actions CI, production adapter или ReasoningEngine integration. Lint/CI остаются неподтверждёнными; ветка `agent-5/**` не получает CI run по текущему workflow filter.
+- Изменён только BOARD.md в собственной ветке. PR #806 остаётся Draft и stacked на #793/#761; не объединять независимо от родителей. main, production code, schema, ACL/workspace predicates, WAL defaults, CI workflow и чужие ветки не изменялись; merge/deploy/release не выполнялись.
