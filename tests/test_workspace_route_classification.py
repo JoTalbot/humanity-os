@@ -35,8 +35,8 @@ def test_sensitive_workspace_routes_keep_dedicated_capabilities():
         assert workspace_capability_for_route(path, method) == capability
 
     # Export privileges are attached to the actual GET endpoints only.
-    assert workspace_capability_for_route("/v1/workspace/export", "POST") == "resources:create"
-    assert workspace_capability_for_route("/v1/knowledge/export", "POST") == "resources:create"
+    assert workspace_capability_for_route("/v1/workspace/export", "POST") is None
+    assert workspace_capability_for_route("/v1/knowledge/export", "POST") is None
 
 
 def test_only_memory_proposal_decisions_receive_memory_approval_capability():
@@ -47,24 +47,24 @@ def test_only_memory_proposal_decisions_receive_memory_approval_capability():
         "/v1/memory/proposals/{proposal_id}/reject", "POST"
     ) == "memory:approve"
 
-    # A future route with the same suffix must use its ordinary method policy,
-    # not inherit a privileged memory capability by accident.
+    # A future route with the same suffix remains unclassified until explicitly
+    # added to the route capability registry.
     assert workspace_capability_for_route(
         "/v1/workspace/members/{member_id}/approve", "POST"
-    ) == "resources:create"
+    ) is None
     assert workspace_capability_for_route(
         "/v1/claims/{claim_id}/reject", "POST"
-    ) == "resources:create"
+    ) is None
 
 
 def test_sensitive_capabilities_require_exact_route_templates():
     # Similar-looking future routes must not inherit a capability reserved
     # for the currently registered resource operation.
     unrelated = {
-        ("/v1/teams/{team_id}/archive", "POST"): "resources:create",
-        ("/v1/claims/{claim_id}/notes/assessments", "POST"): "resources:create",
-        ("/v1/conflicts/{conflict_id}/comments/decision", "POST"): "resources:create",
-        ("/v1/workspace/agents/{agent_id}/invoke", "POST"): "resources:create",
+        ("/v1/teams/{team_id}/archive", "POST"): None,
+        ("/v1/claims/{claim_id}/notes/assessments", "POST"): None,
+        ("/v1/conflicts/{conflict_id}/comments/decision", "POST"): None,
+        ("/v1/workspace/agents/{agent_id}/invoke", "POST"): None,
     }
 
     for (path, method), capability in unrelated.items():
@@ -76,10 +76,10 @@ def test_sensitive_capabilities_require_exact_route_templates():
     ) == "resources:update"
     assert workspace_capability_for_route(
         "/v1/memories/{memory_id}/archive", "GET"
-    ) == "resources:read"
+    ) is None
     assert workspace_capability_for_route(
         "/v1/agents/{agent_id}/invoke", "POST"
     ) == "agents:invoke"
     assert workspace_capability_for_route(
         "/v1/agents/{agent_id}/invoke", "GET"
-    ) == "resources:read"
+    ) is None

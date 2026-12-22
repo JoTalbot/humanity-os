@@ -91,56 +91,75 @@ SESSION_COOKIE = "humanity_session"
 SESSION_MAX_AGE = 12 * 60 * 60
 
 
+_WORKSPACE_ROUTE_CAPABILITIES = {
+    ("GET", "/auth/events"): "workspace:manage",
+    ("POST", "/v1/answers/validate"): "resources:read",
+    ("POST", "/v1/answers/context"): "resources:read",
+    ("POST", "/v1/answers"): "resources:read",
+    ("POST", "/v1/models/generate"): "resources:read",
+    ("POST", "/v1/decisions"): "resources:create",
+    ("GET", "/v1/decisions"): "resources:read",
+    ("GET", "/v1/decisions/{decision_id}"): "resources:read",
+    ("POST", "/v1/conflicts"): "resources:create",
+    ("GET", "/v1/conflicts"): "resources:read",
+    ("POST", "/v1/conflicts/{conflict_id}/decision"): "conflicts:resolve",
+    ("POST", "/v1/claims"): "resources:create",
+    ("GET", "/v1/claims"): "resources:read",
+    ("GET", "/v1/claims/{claim_id}"): "resources:read",
+    ("POST", "/v1/claims/{claim_id}/assessments"): "claims:assess",
+    ("GET", "/v1/claims/{claim_id}/assessments"): "resources:read",
+    ("POST", "/v1/claim-relations"): "resources:create",
+    ("GET", "/v1/claim-relations"): "resources:read",
+    ("POST", "/v1/reasoning/runs"): "resources:create",
+    ("POST", "/v1/reasoning/compare"): "resources:create",
+    ("GET", "/v1/reasoning/runs/{run_id}"): "resources:read",
+    ("POST", "/v1/evidence-independence/analyze"): "resources:read",
+    ("POST", "/v1/evidence-assessments"): "evidence:review",
+    ("GET", "/v1/evidence-assessments"): "resources:read",
+    ("POST", "/v1/memory/proposals"): "resources:create",
+    ("GET", "/v1/memory/proposals"): "resources:read",
+    ("GET", "/v1/memory/proposals/{proposal_id}"): "resources:read",
+    ("POST", "/v1/memory/proposals/{proposal_id}/approve"): "memory:approve",
+    ("POST", "/v1/memory/proposals/{proposal_id}/reject"): "memory:approve",
+    ("GET", "/v1/memories"): "resources:read",
+    ("GET", "/v1/memories/{memory_id}"): "resources:read",
+    ("POST", "/v1/memories/{memory_id}/archive"): "resources:update",
+    ("POST", "/v1/memories/{memory_id}/restore"): "resources:update",
+    ("GET", "/v1/memory/events"): "resources:read",
+    ("POST", "/v1/documents"): "resources:create",
+    ("POST", "/v1/documents/file"): "resources:create",
+    ("GET", "/v1/documents"): "resources:read",
+    ("GET", "/v1/documents/{document_id}"): "resources:read",
+    ("GET", "/v1/documents/{document_id}/source"): "resources:read",
+    ("DELETE", "/v1/documents/{document_id}"): "resources:delete",
+    ("POST", "/v1/documents/search"): "resources:read",
+    ("POST", "/v1/documents/context"): "resources:read",
+    ("GET", "/v1/agents"): "resources:read",
+    ("GET", "/v1/agents/tools"): "resources:read",
+    ("POST", "/v1/agents/{agent_id}/invoke"): "agents:invoke",
+    ("GET", "/v1/agents/runs"): "resources:read",
+    ("GET", "/v1/agents/events"): "resources:read",
+    ("GET", "/v1/models/capabilities"): "resources:read",
+    ("POST", "/v1/documents/answer"): "resources:read",
+    ("POST", "/v1/knowledge"): "resources:create",
+    ("GET", "/v1/knowledge"): "resources:read",
+    ("GET", "/v1/workspace/export"): "workspace:manage",
+    ("GET", "/v1/knowledge/export"): "workspace:manage",
+    ("GET", "/v1/knowledge/{record_id}"): "resources:read",
+    ("PUT", "/v1/knowledge/{record_id}"): "resources:update",
+    ("GET", "/v1/knowledge/{record_id}/revisions"): "resources:read",
+    ("DELETE", "/v1/knowledge/{record_id}"): "resources:delete",
+}
+
+
 def workspace_capability_for_route(path: str, method: str) -> str | None:
-    """Classify every workspace API method before authorization is evaluated."""
-    method = method.upper()
-    if path == "/auth/events" and method == "GET":
-        return "workspace:manage"
-    if not path.startswith("/v1/"):
-        return None
-    if method == "POST" and path in {
-        "/v1/memory/proposals/{proposal_id}/approve",
-        "/v1/memory/proposals/{proposal_id}/reject",
-    }:
-        return "memory:approve"
-    if method == "GET" and path in {
-        "/v1/workspace/export",
-        "/v1/knowledge/export",
-    }:
-        return "workspace:manage"
-    if method == "POST" and path in {
-        "/v1/memories/{memory_id}/archive",
-        "/v1/memories/{memory_id}/restore",
-    }:
-        return "resources:update"
-    if method == "POST" and path == "/v1/conflicts/{conflict_id}/decision":
-        return "conflicts:resolve"
-    if method == "POST" and path == "/v1/claims/{claim_id}/assessments":
-        return "claims:assess"
-    if path == "/v1/evidence-assessments" and method == "POST":
-        return "evidence:review"
-    if method == "POST" and path == "/v1/agents/{agent_id}/invoke":
-        return "agents:invoke"
-    if method == "POST" and path in {
-        "/v1/answers/validate",
-        "/v1/answers/context",
-        "/v1/answers",
-        "/v1/models/generate",
-        "/v1/documents/search",
-        "/v1/documents/context",
-        "/v1/documents/answer",
-        "/v1/evidence-independence/analyze",
-    }:
-        return "resources:read"
-    return {
-        "GET": "resources:read",
-        "HEAD": "resources:read",
-        "OPTIONS": "resources:read",
-        "POST": "resources:create",
-        "PUT": "resources:update",
-        "PATCH": "resources:update",
-        "DELETE": "resources:delete",
-    }.get(method)
+    """Return the explicit capability for a registered workspace route/method.
+
+    Unknown paths and methods deliberately remain unclassified. A new endpoint
+    must receive an explicit policy entry rather than inheriting a broad
+    method-only permission such as resources:create.
+    """
+    return _WORKSPACE_ROUTE_CAPABILITIES.get((method.upper(), path))
 
 
 class LoginRequest(BaseModel):
