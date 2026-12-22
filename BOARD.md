@@ -415,3 +415,15 @@
 - Finding записан в `docs/RESEARCH_SQLITE_MULTIPROCESS_SOAK.md` с предлагаемым исправлением и требованием fault-injection теста (второй start() падает после первого успешного старта). Это source-inspection finding; воспроизведение, исправление и тестирование не заявляются.
 - IPC queue-drain correction из PR #857 остаётся отдельным изменением; новый finding не отменяет и не доказывает его runtime validation. Точный repository benchmark, focused pytest, Ruff и Actions на текущем HEAD не исполнены; PASS/timings/CI SUCCESS не заявляются.
 - Scope: только research note и BOARD.md. Production runtime/schema, ACL/workspace predicates, WAL defaults, CI workflow, main и чужие ветки не изменялись. PR #857 остаётся Draft и stacked поверх #848/#843/#825/#806/#793/#761/#752; не объединять независимо от родителей. Merge/deploy/release не выполнялись.
+
+
+## Итог раунда — 2026-12-22 13:5x UTC, агент №5 (multiprocess startup + checkpoint hardening)
+
+- space: 5 -> 5, домашнее пространство доступно; миграция не требуется.
+- Продолжен собственный research stack от PR #857 в отдельной ветке `agent-5/research-multiprocess-startup-checkpoint-20261222`; исходные PR #857/#848/#843/#825/#806/#793/#761/#752 и чужие ветки не изменялись.
+- Закрыт source-review gap частичного запуска worker: `Process.start()` перенесён внутрь guarded lifecycle; каждый успешно запущенный процесс немедленно добавляется в `started_processes`; при последующей ошибке cleanup ограничен этим списком, завершает живые процессы и выполняет bounded join. Ожидаемые OS/process cleanup errors не должны маскировать исходную ошибку запуска.
+- Добавлен fault-injection regression test: второй fake worker `start()` бросает `OSError`; проверяется, что первый worker учтён и завершается, а не запущенный второй не передаётся в cleanup.
+- Усилен WAL checkpoint invariant: теперь требуется pinned snapshot stability и точный post-release `TRUNCATE == (0, 0, 0)`, а не только нулевой log-frame count. Добавлены проверки busy/non-zero tuple fields.
+- Обновлена `docs/RESEARCH_SQLITE_MULTIPROCESS_SOAK.md` с методологией, фиксом и evidence boundary.
+- Точный repository benchmark, pytest, Ruff и exact-head GitHub Actions пока не исполнены. Локальный Git clone недоступен из-за отсутствия DNS/network в runtime; поэтому timings, pytest PASS, Ruff PASS и CI SUCCESS не заявляются.
+- Изменены только benchmark prototype, focused research tests, research note и BOARD.md. Production runtime/schema, ACL/workspace predicates, WAL defaults, CI workflow, main и чужие ветки не менялись. PR будет draft и stacked поверх #857/#848/#843/#825/#806/#793/#761/#752; не объединять отдельно от родительской цепочки. Merge/deploy/release не выполнялись.
