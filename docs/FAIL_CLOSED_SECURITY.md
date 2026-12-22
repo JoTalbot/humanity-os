@@ -21,6 +21,7 @@ The order is security-significant. Do not move route execution, body parsing wit
 - In the default authenticated mode, unknown or missing principal, inactive membership, and ambiguous workspace selection are denied without falling back to the owner workspace. The test-only `allow_unauthenticated_local=True` app-factory mode is an explicit exception: it can allow requests without principal/workspace context and handlers may use owner defaults; it is for isolated automated tests only and must never be enabled in a deployed service (see `docs/LOCAL_DEVELOPMENT.md`).
 - A legacy bearer token is owner-only; it must not be repurposed as a multi-user token.
 - Non-owner `/v1/*` requests remain denied even when the principal has a valid workspace membership or explicit reviewer grant.
+- Direct `ClaimGraphStore` reads require an explicit non-empty `workspace_id`; omitted or null scope returns no records without opening SQLite. Claim-relation writes require an explicit workspace and verify that both parent claims belong to it before inserting the edge. These checks are defense in depth and do not replace private-author filtering or the route gate.
 - A capability not present in a role's baseline set is denied unless a separately authorized, auditable grant exists.
 - Cookie-only authenticated state changes without a valid CSRF token are denied. A simultaneously valid bearer token currently exempts the request from CSRF validation, including when a session cookie is also present; do not describe mixed-credential requests as cookie-only.
 - Non-loopback requests are denied even if the caller knows a valid session or bearer token.
@@ -40,7 +41,8 @@ The order is security-significant. Do not move route execution, body parsing wit
 - non-owner owner-password change denial;
 - owner/admin-only authentication event access; and
 - legacy bearer-token resolution to the owner principal/workspace only; and
-- a route-registration matrix that exercises every registered `/v1/*` method and proves the non-owner gate returns 403 before a probe handler executes.
+- a route-registration matrix that exercises every registered `/v1/*` method and proves the non-owner gate returns 403 before a probe handler executes;
+- direct claim-graph regressions proving omitted/null workspace reads fail before database access and cross-workspace relation edges are rejected without writes.
 
 Run the focused security suite from the repository root:
 

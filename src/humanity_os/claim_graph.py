@@ -95,6 +95,9 @@ class ClaimGraphStore:
         self, claim_id: str, *, workspace_id: str | None = None,
         principal_id: str | None = None,
     ) -> ClaimNode | None:
+        # A direct store caller must never turn an omitted scope into a global read.
+        if not workspace_id:
+            return None
         clauses = ["c.id = ?"]
         params: list[object] = [claim_id]
         if workspace_id is not None:
@@ -127,6 +130,10 @@ class ClaimGraphStore:
         workspace_id: str | None = None,
         principal_id: str | None = None,
     ) -> list[ClaimNode]:
+        # Route callers pass the validated owner/workspace explicitly. Missing scope
+        # is a denial, not a request to enumerate claims across every workspace.
+        if not workspace_id:
+            return []
         if not 1 <= limit <= 100:
             raise ValueError("Claim limit must be between 1 and 100")
         clauses: list[str] = []
@@ -172,11 +179,22 @@ class ClaimGraphStore:
             relation = relation.model_copy(
                 update={"source_claim_id": target_id, "target_claim_id": source_id}
             )
+        if not workspace_id:
+            raise ValueError("Claim relation workspace scope is required")
         with self._connect() as connection:
             # The cycle check and insert must share one reserved write
             # transaction. Otherwise two workers can validate opposite edges
             # against the same pre-insert graph and jointly create a cycle.
             connection.execute("BEGIN IMMEDIATE")
+            # Foreign keys prove that both claims exist, but do not prove that
+            # their workspace matches this write or that the edge stays in one
+            # workspace. Check both parents before any relation mutation.
+            parents = connection.execute(
+                "SELECT id FROM claims WHERE id IN (?, ?) AND workspace_id = ?",
+                (source_id, target_id, workspace_id),
+            ).fetchall()
+            if len(parents) != 2:
+                raise ValueError("Claim relation parents must belong to the selected workspace")
             if relation.relation == "depends_on":
                 cycle = connection.execute(
                     """WITH RECURSIVE reachable(claim_id) AS (
@@ -223,6 +241,8 @@ class ClaimGraphStore:
         workspace_id: str | None = None,
         principal_id: str | None = None,
     ) -> list[ClaimRelation]:
+        if not workspace_id:
+            return []
         if not 1 <= limit <= 100:
             raise ValueError("Claim relation limit must be between 1 and 100")
         clauses: list[str] = []
