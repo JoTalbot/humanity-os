@@ -389,7 +389,7 @@ def test_memory_store_reads_fail_closed_without_workspace_scope(tmp_path):
     assert store.list_events(workspace_id=None) == []
 
     assert store.get_proposal(proposal_a["id"], workspace_id="workspace:a")["id"] == proposal_a["id"]
-    assert store.list_proposals(workspace_id="workspace:a") == []
+    assert [item["id"] for item in store.list_proposals(workspace_id="workspace:a")] == [proposal_a["id"]]
     assert store.get_memory(memory_a["id"], workspace_id="workspace:a")["id"] == memory_a["id"]
     assert [item["id"] for item in store.list_memories(workspace_id="workspace:a")] == [memory_a["id"]]
     assert all(event["workspace_id"] == "workspace:a" for event in store.list_events(workspace_id="workspace:a"))
