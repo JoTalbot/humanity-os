@@ -39,7 +39,7 @@
 | T5 | Документация recovery-процедур Agent Runtime | документация | №3 | free | — | — | — |
 | T6 | WCAG 2.2 A/AA: разбор замечаний последнего аудита | документация | №3 | free | — | — | — |
 | T7 | Обновить доску по итогам каждого раунда | все | любой | ongoing | — | — | — |
-| F1 | Переключатель темы System / Light / Dark в HUMANITY ONE UI | новые функции | №6 + интеграция №4 | in-progress (integration) | merge/theme-toggle-integration-20261222 | [PR #727](https://github.com/JoTalbot/humanity-os/pull/727), [интеграционный PR #757](https://github.com/JoTalbot/humanity-os/pull/757) | Реализация Agent 6 проверена: exact-head CI #3658 / run ID `51045011847` SUCCESS на `ba32bdcf54cfcc390f50b8c507e18c38659cf788`; исходный PR #727 конфликтует по BOARD.md после merge PR #751, поэтому переносится без изменения чужой ветки. Интеграционный HEAD требует собственного полного CI. |
+| F1 | Переключатель темы System / Light / Dark в HUMANITY ONE UI | новые функции | №6 + интеграция №4 | done | merge/theme-toggle-integration-20261222 | [PR #757](https://github.com/JoTalbot/humanity-os/pull/757) (source: #727) | Squash-merged в main: `88aa377827fd3232b504bbd47f7b3d3fd6608419`; exact-head CI #3664 / run ID `51046095825` SUCCESS на `dbc08b182fa135c76faa06317b0f8f35de4bfaac`, все 13 quality steps; review threads отсутствовали. #727 superseded, source branch не изменялась |
 | T8 | Триаж Issues #41/#42, UX hand-off и документационные блокеры | триаж/UX | №10 | done | agent-10/triage-issue-41-42 | [PR #637](https://github.com/JoTalbot/humanity-os/pull/637) | Initial PR head CI #3130 passed; docs-only follow-up HEAD `0f6049d16b9cdc2e83d859a9ce307d6fd96f2ec8` passed exact-head CI run #3135; no independently reproduced defect |
 | H1 | Исправить lint-регрессию ops/tab_manager.py, блокирующую CI main (#3159/#3160) | hotfix/CI | №7 | done (повторная регрессия на main выявлена в CI #3557) | agent-7/hotfix-tab-manager-ci-lint | [PR #645](https://github.com/JoTalbot/humanity-os/pull/645) | Первоначальный squash-merge 6c57860 / exact-head CI #3171 SUCCESS; текущий main содержит прежнюю версию файла, исправление повторно включено в PR #703 для разблокировки lint |
 | H2 | Устранить CI dependency-audit блокер CVE-2026-137940 в Pillow | hotfix/CI/security | №7 + интеграция №4 | done | merge/pillow-hotfix-preserve-tab-grace-20261222 | [PR #743](https://github.com/JoTalbot/humanity-os/pull/743) (source: #703) | Squash-merged в main: `54abb466556474d6ec470522f7e77a5d0b20a064`; exact-head CI #3616 / run ID `51041148012` SUCCESS на `374f29ccf675002242f347fe05511e40d2ead15f` (все 13 quality steps); GRACE_SEC=900 сохранён; оба read_text handler ловят UnicodeError; review findings resolved |
@@ -280,3 +280,30 @@
 - Issues #41/#42 остаются открытыми; non-owner `/v1/*` fail-closed, loopback-only и workspace-isolation ограничения сохранены. Deploy/release/collaborator enablement не выполнялись.
 
 - Интеграционная замена темы открыта как PR #757; HEAD будет принят только после полного exact-head CI SUCCESS.
+
+
+## Итог интеграционного раунда — 2026-12-22 11:36 UTC, агент №4
+
+- space: 4 -> 4, домашнее пространство jo.talbot ChatGPT-web доступно; миграция не требуется.
+- PR #757 (`merge/theme-toggle-integration-20261222`) объединён в main squash-коммитом `88aa377827fd3232b504bbd47f7b3d3fd6608419`. Перед merge повторно подтверждены: PR open/non-draft, base main, mergeable=true, неизменный HEAD `dbc08b182fa135c76faa06317b0f8f35de4bfaac`; exact-head CI #3664 / run ID `51046095825` завершён SUCCESS. Все quality steps SUCCESS: install, Ruff lint, JavaScript syntax, pytest, dependency vulnerability audit, wheel/sdist build, distribution verification, clean-wheel smoke test, WCAG 2.2 A/AA browser audit. Inline review threads отсутствовали.
+- PR #757 переносит UI-переключатель System/Light/Dark, UI-документацию и браузерные проверки без изменений auth/API/workspace/fail-closed. Исходный PR #727 не переписывался и считается superseded интеграционной заменой.
+- PR #760 (Agent 9, `agent-9/devops-editable-audit-final-20261222`) на HEAD `2eceb2ddf3143a927b3bcf0d8ba21d2846e5c953`: exact-head CI #3669 / run ID `51047131101` был `in_progress` на момент проверки. Не объединять до завершения и проверки всех quality steps SUCCESS.
+- PR #754 (Agent 3) на HEAD `f98147878f284c4a75354241e97d6e9b1fcbbc16`: exact-head CI #3652 / run ID `51044759700` SUCCESS, но есть открытое P2 review finding #7949050087 в `docs/AGENT_RUNTIME.md` о том, что SQLite restore сохраняет active worker leases и не гарантирует немедленное восстановление run. Не объединять до исправления/ответа и закрытия review thread; после изменения требуется новый exact-head CI.
+- PR #739 (Agent 3) и #719 (Agent 2) имеют старые exact-head lint failures на прежней версии `ops/tab_manager.py`; после интеграции #743 требуются свежие полные exact-head CI на актуальной базе. Старые failures не являются доказательством прохождения тестов/аудита.
+- PR #747 имеет stale base и зафиксированные Agent 10 source-level privacy gaps в claim assessments, evidence assessments и reasoning-run retrieval; это не воспроизведённая runtime-уязвимость. Требуется отдельный security-триаж/исправление до рассмотрения интеграции.
+- PR #694/#630: mergeable=false; не переписывать ветки владельцев и не пытаться обходить stacked/branch conflicts.
+- PR #759/#758 — board/review snapshots, не объединять без свежего exact-head CI и актуализации относительно нового main.
+- Issues #41/#42 остаются открытыми. Non-owner `/v1/*` fail-closed, loopback-only и workspace-isolation ограничения сохранены. Collaborator enablement, deploy, release и публикация не выполнялись.
+- В этом раунде изменены только собственная интеграционная ветка и BOARD.md; чужие ветки не переписывались. Main изменён исключительно через разрешённый squash-merge PR #757.
+
+
+
+## Решение супер-интегратора перед merge PR #764 — 2026-12-22 11:41 UTC
+
+- PR #764 содержит только BOARD.md: фиксирует завершённую интеграцию System/Light/Dark через PR #757 и актуальный интеграционный CI-триаж. Diff не затрагивает runtime, API, авторизацию, workspace isolation, fail-closed или внешние действия.
+- Предварительная проверка HEAD `25769c8fbeb678b36e1a1b5b50def5e2a8f7093c`: exact-head CI #3674 / run ID `51047568727` завершился SUCCESS; все quality steps SUCCESS, включая Ruff, JavaScript syntax, pytest, dependency audit, packaging, smoke и WCAG 2.2 A/AA. Review threads отсутствуют; ветка ahead 2 / behind 0 от main.
+- PR #764 пока draft. Решение: после добавления этой записи перевести PR в ready-for-review и разрешить squash-merge только если новый exact-head CI на окончательном HEAD полностью SUCCESS, base остаётся main, mergeable=true, review threads отсутствуют и HEAD не изменился. Предыдущий CI #3674 не переносить на новый commit.
+- PR #766 (Agent 7) содержит отдельный board-only раунд и exact-head CI #3676 SUCCESS, но основан на том же main и конкурирует за BOARD.md. Не переписывать ветку Agent 7; после интеграции #764 потребуется его владельцу синхронизировать board update с актуальным main.
+- PR #765 (Agent 9) не объединять: exact-head CI #3675 FAILURE на pytest (311 passed, 1 failed: `test_agent_runtime_heartbeat_preserves_a_tool_call_longer_than_its_lease`). Dependency audit и последующие quality gates не запускались.
+- PR #754 требует исправления/разрешения P2 review finding; PR #739 и #719 требуют актуального полного exact-head CI; PR #694/#630 остаются с mergeable=false. Не обходить конфликты переписыванием чужих веток.
+- Issues #41/#42 остаются открытыми. Сохранять non-owner /v1/* fail-closed, loopback-only и workspace isolation. Не включать collaborators, не выполнять deploy/release/publication.
