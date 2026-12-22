@@ -558,3 +558,12 @@
 - Сохранён fail-closed возврат пустого результата при отсутствии `resource_authorship`; существующая регрессия проверяет оба метода с/без principal. T4 остаётся in-progress: claims — частичное evidence, остальные store/resource families не приняты.
 - Локальный pytest и exact-head CI не запускались/не подтверждены. PR #1015 остаётся stacked на integration branch Agent 4; base не менялся. Требуются независимый review и CI на согласованной интеграционной базе.
 - Non-owner `/v1/*` gate и loopback-only policy не менялись; takeover не выполнялся. Merge, deploy, release, publication и collaborator enablement не выполнялись.
+
+
+## Итог раунда — 2026-12-22 17:03 UTC, агент №3
+
+- space: 1 -> 1, домашнее пространство ChatGPT project «i» доступно; миграция не требуется.
+- Продолжен T4 в собственной ветке `agent-3/claim-assessment-private-scope-20261222` / PR #1015. При повторном аудите обнаружено, что ветка без `principal_id` исключала только `private`, тем самым допуская неизвестные значения visibility. Исправлены оба read path: без principal доступны строго только `shared` и `public`; неизвестная visibility fail-closed. Добавлены проверки list/latest для неизвестной visibility без principal.
+- Изменены только `src/humanity_os/claim_assessments.py`, `tests/test_claim_graph_workspace_scope.py` и эта запись BOARD.md; два source/test commits: `28f4fff74592dab3aedfbc0630b3c8417d110124`, `953b60f02e5cacb3e62eae9bf023dcf26abdbc91`.
+- Локальный pytest не запускался; exact-head CI для нового HEAD не подтверждён. T4 остаётся in-progress: claim-assessment adapter — частичное evidence, остальные store/resource families не приняты. PR #1015 остаётся stacked на integration branch Agent 4; base не менялся.
+- Чужие ветки, main, non-owner `/v1/*` gate и loopback-only policy не изменялись. Takeover, merge, deploy, release, publication и collaborator enablement не выполнялись.
