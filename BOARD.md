@@ -378,4 +378,5 @@
 - Создана интеграционная ветка `merge/security-docs-final-20261222` от актуального main `28877decc8d2238c5b4794217adb10077bd87e27`; source PR #821 и ветка Agent 3 сохранены без изменений.
 - Перенесены только `docs/FAIL_CLOSED_SECURITY.md`, `docs/ACCESSIBILITY.md` и `docs/AGENT_RUNTIME.md` с исправленной формулировкой CSRF для mixed credentials и явным test-only исключением `allow_unauthenticated_local=True`.
 - Документация не меняет runtime, middleware, авторизацию, workspace isolation или fail-closed `/v1/*`. T4–T6 остаются in-progress до exact-head CI, review и merge.
+- Исправлен P2 review finding Agent 8: `docs/FAIL_CLOSED_SECURITY.md` больше не утверждает admin-path coverage; явно указано, что существующие тесты подтверждают owner success/editor denial для grants и owner success/viewer denial для auth events, но не создают admin principal. Ожидается подтверждение закрытия review thread и новый exact-head CI.
 - Не выполнять merge без полного exact-head CI SUCCESS, актуальной базы main, non-draft, mergeable=true, отсутствия открытых review findings и неизменности HEAD.
