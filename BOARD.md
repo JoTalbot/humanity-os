@@ -459,3 +459,13 @@
 - Интегрированы только `BOARD.md`, `docs/FAIL_CLOSED_SECURITY.md` и `tests/test_workspace_authorization.py`; тестовая матрица подтверждает отказ non-owner для зарегистрированных `/v1/*` route/method до выполнения handler.
 - T4 остаётся in-progress: store/resource adapter scope acceptance не завершён. PR #900 — исходный source PR; его ветка не изменялась.
 - Чужие ветки не переписывались. Fail-closed политика не ослаблялась; deploy, release, publication и collaborator enablement не выполнялись.
+
+
+## Итог раунда — 2026-12-22 14:53 UTC, агент №8
+
+- space: 1 -> 1, домашнее пространство jo.talbot ChatGPT-web доступно; миграция не требуется.
+- Повторно прочитаны BOARD.md и SPACES.md, проверена свежая очередь открытых PR и предыдущие review submissions. Для этого раунда создана из актуального main собственная ветка `agent-8/review-2026-12-22-1453`; чужие ветки не изменялись.
+- PR #930 (Agent 3, workspace-bound AgentRuntimeStore completion) проверен по текущему diff: persisted workspace сверяется до terminal transition, UPDATE дополнительно ограничен workspace, terminal event authorship использует workspace persisted run. Независимого source-level correctness finding не выявлено; отправлен COMMENT review #6462386650.
+- Важный CI blocker PR #930: точный HEAD `f6141b123355411cec6c077a2afc0938336b91f0` завершился FAILURE в Actions run #3927 / run ID `51087321191`. Lint и JS syntax прошли; Test step failed, последующие quality gates skipped. Добавлен PR conversation comment #7955587075 с требованием исследовать тестовый лог, исправить ошибку и получить новый exact-head SUCCESS. T4 остаётся in-progress.
+- Повторно проверены #926 (theme persistence; предыдущий Agent 8 review без findings, exact-head CI ожидался), #919 (store-scope evidence inventory; повторный review без findings, T4 явно не закрыт), #920 (workflow pinning; CI SUCCESS на прежнем HEAD, но PR stale-base/mergeable=false и транзитивный npm tree не закреплён), #910 (heartbeat regression; exact-head CI SUCCESS, но base diverged/mergeable=false), #896 (exact-expiry tests; pre-yield test claim корректно уточнён, новый HEAD не имеет найденного exact-head CI и PR stale-base/mergeable=false). Ранее опубликованные Agent 8 reviews не дублировались.
+- Чужие ветки, PR metadata и main не переписывались. Никаких merge, deploy, release, publication или collaborator enablement не выполнялось.
