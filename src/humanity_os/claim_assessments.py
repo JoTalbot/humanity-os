@@ -54,12 +54,33 @@ class ClaimAssessmentStore:
         if workspace_id is None:
             raise ValueError("Claim assessment creation requires an explicit workspace")
         with self._connect() as connection:
+            has_authorship = connection.execute(
+                "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'resource_authorship'"
+            ).fetchone() is not None
+            if not has_authorship:
+                raise ValueError("Resource authorship registry is required")
             parent = connection.execute(
-                "SELECT workspace_id FROM claims WHERE id = ?",
-                (assessment.claim_id,),
+                """SELECT claims.workspace_id, knowledge.visibility,
+                          EXISTS (
+                              SELECT 1 FROM resource_authorship AS authorship
+                              WHERE authorship.resource_type = 'knowledge'
+                                AND authorship.resource_id = knowledge.id
+                                AND authorship.workspace_id = knowledge.workspace_id
+                                AND authorship.actor_kind = 'human'
+                                AND authorship.actor_id = ?
+                          ) AS authored_by_actor
+                   FROM claims
+                   JOIN knowledge
+                     ON knowledge.id = claims.knowledge_id
+                    AND knowledge.workspace_id = claims.workspace_id
+                   WHERE claims.id = ?""",
+                (actor_id, assessment.claim_id),
             ).fetchone()
             if parent is None or parent["workspace_id"] != workspace_id:
                 raise ValueError("Assessed claim must belong to the selected workspace")
+            private_parent = parent["visibility"] == "private"
+            if private_parent and (actor_id is None or not parent["authored_by_actor"]):
+                raise ValueError("Private knowledge is not authored by this principal")
             connection.execute(
                 """INSERT INTO claim_assessments(
                        id, claim_id, assessed_at, payload, workspace_id
@@ -77,7 +98,8 @@ class ClaimAssessmentStore:
                 workspace_id=workspace_id,
                 actor_kind="human" if actor_id is not None else "system",
                 actor_id=actor_id,
-                visibility="workspace", created_at=assessment.assessed_at.isoformat(),
+                visibility="personal_private" if private_parent else "workspace",
+                created_at=assessment.assessed_at.isoformat(),
             )
         return assessment
 
@@ -103,9 +125,15 @@ class ClaimAssessmentStore:
             "AND authorship.resource_id = source.id "
             "AND authorship.workspace_id = source.workspace_id "
             "AND authorship.actor_kind = 'human' AND authorship.actor_id = ?)) "
+            "AND EXISTS (SELECT 1 FROM resource_authorship AS derived_authorship "
+            "WHERE derived_authorship.resource_type = 'claim_assessments' "
+            "AND derived_authorship.resource_id = assessment.id "
+            "AND derived_authorship.workspace_id = assessment.workspace_id "
+            "AND (derived_authorship.visibility != 'personal_private' OR "
+            "(derived_authorship.actor_kind = 'human' AND derived_authorship.actor_id = ?))) "
             "ORDER BY assessment.assessed_at DESC, assessment.id DESC LIMIT ?"
         )
-        params: list[object] = [claim_id, workspace_id, principal_id, limit]
+        params: list[object] = [claim_id, workspace_id, principal_id, principal_id, limit]
         with self._connect() as connection:
             has_authorship = connection.execute(
                 "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'resource_authorship'"
@@ -151,9 +179,18 @@ class ClaimAssessmentStore:
                                 AND authorship.actor_kind = 'human'
                                 AND authorship.actor_id = ?
                           ))
+                          AND EXISTS (
+                              SELECT 1 FROM resource_authorship AS derived_authorship
+                              WHERE derived_authorship.resource_type = 'claim_assessments'
+                                AND derived_authorship.resource_id = assessment.id
+                                AND derived_authorship.workspace_id = assessment.workspace_id
+                                AND (derived_authorship.visibility != 'personal_private' OR
+                                    (derived_authorship.actor_kind = 'human'
+                                     AND derived_authorship.actor_id = ?))
+                          )
                     ) WHERE position = 1
                     ORDER BY claim_id""",
-                [*params, principal_id],
+                [*params, principal_id, principal_id],
             ).fetchall()
         return [ClaimAssessment.model_validate_json(row["payload"]) for row in rows]
 

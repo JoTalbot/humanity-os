@@ -77,9 +77,8 @@ class EvidenceAssessmentStore:
             ).fetchone()
             if parent is None or parent["workspace_id"] != workspace_id:
                 raise ValueError("Assessed knowledge must belong to the selected workspace")
-            if parent["visibility"] == "personal_private" and (
-                actor_id is None or not parent["authored_by_actor"]
-            ):
+            private_parent = parent["visibility"] == "private"
+            if private_parent and (actor_id is None or not parent["authored_by_actor"]):
                 raise ValueError("Private knowledge is not authored by this principal")
             connection.execute(
                 """INSERT INTO evidence_assessments(
@@ -96,7 +95,8 @@ class EvidenceAssessmentStore:
                 workspace_id=workspace_id,
                 actor_kind="human" if actor_id is not None else "system",
                 actor_id=actor_id,
-                visibility="workspace", created_at=assessment.assessed_at.isoformat(),
+                visibility="personal_private" if private_parent else "workspace",
+                created_at=assessment.assessed_at.isoformat(),
             )
         return assessment
 
@@ -131,9 +131,18 @@ class EvidenceAssessmentStore:
                            AND authorship.actor_kind = 'human'
                            AND authorship.actor_id = ?
                      ))
+                     AND EXISTS (
+                         SELECT 1 FROM resource_authorship AS derived_authorship
+                         WHERE derived_authorship.resource_type = 'evidence_assessments'
+                           AND derived_authorship.resource_id = assessment.id
+                           AND derived_authorship.workspace_id = assessment.workspace_id
+                           AND (derived_authorship.visibility != 'personal_private' OR
+                               (derived_authorship.actor_kind = 'human'
+                                AND derived_authorship.actor_id = ?))
+                     )
                    ORDER BY assessment.assessed_at DESC, assessment.id DESC
                    LIMIT ?""",
-                (knowledge_id, workspace_id, principal_id, limit),
+                (knowledge_id, workspace_id, principal_id, principal_id, limit),
             ).fetchall()
         return [EvidenceAssessment.model_validate_json(row["payload"]) for row in rows]
 
@@ -182,8 +191,17 @@ class EvidenceAssessmentStore:
                                AND authorship.actor_kind = 'human'
                                AND authorship.actor_id = ?
                          ))
+                         AND EXISTS (
+                             SELECT 1 FROM resource_authorship AS derived_authorship
+                             WHERE derived_authorship.resource_type = 'evidence_assessments'
+                               AND derived_authorship.resource_id = assessment.id
+                               AND derived_authorship.workspace_id = assessment.workspace_id
+                               AND (derived_authorship.visibility != 'personal_private' OR
+                                   (derived_authorship.actor_kind = 'human'
+                                    AND derived_authorship.actor_id = ?))
+                         )
                    ) WHERE position = 1
                    ORDER BY assessed_at DESC LIMIT ?""",
-                (knowledge_id, workspace_id, principal_id, limit),
+                (knowledge_id, workspace_id, principal_id, principal_id, limit),
             ).fetchall()
         return [EvidenceAssessment.model_validate_json(row["payload"]) for row in rows]

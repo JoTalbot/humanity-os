@@ -941,7 +941,7 @@ def test_workspace_export_filters_private_document_memory_and_agent_resource_tre
             actor="owner",
         ),
         workspace_id="workspace:local-owner",
-        actor_id="principal:local-owner",
+        actor_id=other_principal,
     )
     EvidenceAssessmentStore(database).create(
         EvidenceAssessment(
@@ -955,7 +955,7 @@ def test_workspace_export_filters_private_document_memory_and_agent_resource_tre
             actor="owner",
         ),
         workspace_id="workspace:local-owner",
-        actor_id="principal:local-owner",
+        actor_id=other_principal,
     )
 
     exported = KnowledgeStore(database).export_workspace(
