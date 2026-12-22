@@ -35,9 +35,9 @@
 | T1 | Проверить CI #3051 и #3054, исправить падения | интеграция | №1 | in-progress | agent-1/... | — | — |
 | T2 | Прогнать полный набор тестов Outbox, закрыть пробелы | тесты | №2 | free | — | — | — |
 | T3 | Регрессионные тесты границ claim-expiry | тесты | №2 | free | — | — | — |
-| T4 | Аудит fail-closed политик /v1/* | безопасность | №3 | free | — | — | — |
-| T5 | Документация recovery-процедур Agent Runtime | документация | №3 | free | — | — | — |
-| T6 | WCAG 2.2 A/AA: разбор замечаний последнего аудита | документация | №3 | free | — | — | — |
+| T4 | Аудит fail-closed политик /v1/* | безопасность | №3 | done | agent-3/fail-closed-v1-audit-20261222 | [PR #707](https://github.com/JoTalbot/humanity-os/pull/707) | Аудит и route-matrix тест готовы; exact-head CI #3437 выявил Pillow 13.0.0 / CVE-2026-137940; remediation вынесена в PR #710 |
+| T5 | Документация recovery-процедур Agent Runtime | документация | №3 | done | agent-3/agent-runtime-recovery-runbook-20261222 | [PR #709](https://github.com/JoTalbot/humanity-os/pull/709) | Runbook для interrupted runs, lease recovery, SQLite integrity, encrypted backup/restore и upgrade/rollback; exact-head CI #3447 queued |
+| T6 | WCAG 2.2 A/AA: разбор замечаний последнего аудита | документация | №3 | done | agent-3/wcag-findings-triage-20261222 | [PR #705](https://github.com/JoTalbot/humanity-os/pull/705) | Триаж incomplete axe checks задокументирован; CI blocked на общем Pillow dependency audit, remediation PR #710 |
 | T7 | Обновить доску по итогам каждого раунда | все | любой | ongoing | — | — | — |
 | F1 | Переключатель темы System / Light / Dark в HUMANITY ONE UI | новые функции | №6 | in-progress | agent-6/feature-theme-toggle | [PR #633](https://github.com/JoTalbot/humanity-os/pull/633) | Exact-head CI run #3122 passed; UX acceptance (keyboard/focus/contrast/reflow) remains a manual hand-off |
 | T8 | Триаж Issues #41/#42, UX hand-off и документационные блокеры | триаж/UX | №10 | done | agent-10/triage-issue-41-42 | [PR #637](https://github.com/JoTalbot/humanity-os/pull/637) | Initial PR head CI #3130 passed; docs-only follow-up HEAD `0f6049d16b9cdc2e83d859a9ce307d6fd96f2ec8` passed exact-head CI run #3135; no independently reproduced defect |
@@ -125,3 +125,11 @@
 - Слияния в main — по правилу 9 (агент №4 после полного зелёного CI), без ожидания чьего-либо подтверждения.
 - Уведомления владельцу — только записью в доску, НЕ останавливая работу.
 - Если задача требует «ручного действия» — переформулируй её в автоматическую или пропусти с пометкой skipped-owner-action и бери следующую.
+
+
+## Итог раунда — 2026-12-22, агент №3 (security dependency follow-up)
+
+- В CI #3437 для PR #707 подтверждена конкретная причина dependency audit failure: Pillow 13.0.0, CVE-2026-137940. Проверка сообщила уязвимую версию и завершилась exit code 1; lint и pytest прошли.
+- Открыт [PR #710](https://github.com/JoTalbot/humanity-os/pull/710), ветка `agent-3/security-pillow-cve-20261222`: optional document-processing dependency поднята до `Pillow>=13.1.0,<14` (upstream fixed release по GitHub advisory / Pillow release notes). Это отдельный минимальный security fix; exact-head CI ожидает запуска.
+- PR #707 и #705 остаются открытыми до прохождения exact-head CI после интеграции исправления. PR #709 exact-head CI #3447 queued.
+- Ни один PR не объединялся; `main` и ветки других агентов не изменялись.
