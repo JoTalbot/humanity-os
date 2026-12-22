@@ -211,3 +211,26 @@ def test_claim_assessment_reads_fail_closed_without_workspace_scope(tmp_path):
         [claim["id"]], workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID
     )
     assert store.latest_for_claims([claim["id"]]) == []
+
+
+
+def test_claim_assessment_reads_fail_closed_when_authorship_table_is_missing(tmp_path):
+    database = tmp_path / "claim-assessment-missing-authorship.sqlite3"
+    client = TestClient(create_app(str(database)))
+    claim = _claim(client)
+    created = client.post(
+        f"/v1/claims/{claim['id']}/assessments",
+        json={"classification": "fact", "rationale": "Owner reviewed the source."},
+    )
+    assert created.status_code == 201
+
+    store = ClaimAssessmentStore(database)
+    with sqlite3.connect(database) as connection:
+        connection.execute("DROP TABLE resource_authorship")
+
+    assert store.list_for_claim(
+        claim["id"], workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID
+    ) == []
+    assert store.latest_for_claims(
+        [claim["id"]], workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID
+    ) == []
