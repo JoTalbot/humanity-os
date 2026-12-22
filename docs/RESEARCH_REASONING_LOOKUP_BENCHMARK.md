@@ -14,10 +14,10 @@ Environment: Python 3.13.5; SQLite 3.46.1; Linux x86_64/glibc 2.41; in-memory SQ
 
 | Fixture | Relations | Baseline p50 | Indexed p50 | Baseline p95 | Indexed p95 |
 |---|---:|---:|---:|---:|---:|
-| tiny | 49 | 0.0187 ms | 0.0066 ms | 0.0281 ms | 0.0083 ms |
-| typical | 629 | 0.3234 ms | 0.0212 ms | 0.5310 ms | 0.0240 ms |
-| dense | 5,049 | 4.2189 ms | 0.0951 ms | 4.9874 ms | 0.1272 ms |
-| duplicate-neighbor | 5,049 | 4.1215 ms | 0.0948 ms | 4.5174 ms | 0.1213 ms |
+| tiny | 49 | 0.0192 ms | 0.0067 ms | 0.0223 ms | 0.0088 ms |
+| typical | 629 | 0.3276 ms | 0.0211 ms | 0.4132 ms | 0.0304 ms |
+| dense | 5,049 | 4.0957 ms | 0.0950 ms | 5.0676 ms | 0.1569 ms |
+| duplicate-neighbor | 5,049 | 4.3446 ms | 0.0958 ms | 5.2630 ms | 0.2230 ms |
 
 The fixture deliberately puts non-dependency edges before dependency edges, a pessimistic lookup order. The index uses `setdefault` to preserve first-match behavior for duplicate ordered pairs. Outputs matched.
 
@@ -25,10 +25,10 @@ The fixture deliberately puts non-dependency edges before dependency edges, a pe
 
 | Fixture | Edges | Unique missing IDs | Baseline SQL reads | Cached SQL reads | Baseline p50 | Cached p50 |
 |---|---:|---:|---:|---:|---:|
-| tiny | 40 | 4 | 40 | 4 | 0.0878 ms | 0.0147 ms |
-| typical | 600 | 20 | 600 | 20 | 1.4369 ms | 0.1081 ms |
-| dense | 5,000 | 100 | 5,000 | 100 | 13.2306 ms | 1.8862 ms |
-| duplicate-neighbor | 5,000 | 5 | 5,000 | 5 | 13.3204 ms | 1.5509 ms |
+| tiny | 40 | 4 | 40 | 4 | 0.0888 ms | 0.0150 ms |
+| typical | 600 | 20 | 600 | 20 | 1.3799 ms | 0.1081 ms |
+| dense | 5,000 | 100 | 5,000 | 100 | 13.7166 ms | 1.9847 ms |
+| duplicate-neighbor | 5,000 | 5 | 5,000 | 5 | 13.0897 ms | 1.5852 ms |
 
 All `(source, payload-or-None)` sequences matched. Explicit cached `None` values prevent repeated queries for missing rows.
 
