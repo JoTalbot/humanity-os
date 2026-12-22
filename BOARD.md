@@ -559,3 +559,11 @@
 - Ограничение: это один короткий синтетический прогон, не execution committed CLI harness и не representative application DB/load test. Вывод только предварительный; прежние storage/write измерения из PR #1114 (примерно +24% DB size и +9.7–11.5% bulk append latency) остаются значимым trade-off.
 - Рекомендация: не включать индекс в production. Требуются повторные runs committed harness, representative graph degree/depth/relation mix, длительные contention/checkpoint/WAL измерения и application-level validation.
 - Ветка `agent-5/research-cycle-index-contention-20261222` создана поверх исследовательского PR #1114; PR будет Draft/stacked, чтобы сохранить изоляцию и не менять main. Runtime/schema/API/auth/workspace/transaction/WAL defaults и CI не изменялись; чужие ветки не изменялись; merge/deploy/release/publication не выполнялись.
+
+
+### Исправление harness — 2026-12-22 19:24 UTC
+
+- При повторной инспекции обнаружен дефект подсчёта: ветка cycle rejection добавляла latency sample до `continue`, после чего `finally` добавлял второй sample. Это искажало число транзакций и latency-распределение в committed CLI harness.
+- Исправлено: каждая попытка теперь учитывается ровно один раз; setup connection явно включает `PRAGMA foreign_keys = ON`, как writer connections.
+- Предыдущие exploratory цифры в заметке/PR не получены запуском committed harness и не следует использовать как benchmark validation. Harness после исправления требует фактического запуска и новых повторных измерений; до этого результаты остаются только предварительным ручным probe.
+- Исправление внесено только в собственную ветку PR #1120. Exact-head Actions пока не найден; никаких runtime изменений и merge нет.
