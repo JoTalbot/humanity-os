@@ -547,3 +547,11 @@
 - Fixture использует синтетические таблицы `knowledge`, `resource_authorship`, `claims`, `claim_relations`; перед каждым замером выполняется exact ordered-output assertion. Batch ограничен 200 roots (2 bind parameters на root).
 - Независимый локальный SQL spot-check на Python/in-memory SQLite прошёл 8 комбинаций actor/root-count с exact ordered-output equivalence; это не запуск committed CLI harness. Полный benchmark, pytest/Ruff и exact-head Actions остаются неподтверждёнными; численное ускорение и production benefit не заявляются. Это исследовательский прототип, не runtime change.
 - Ветка: `agent-5/research-claim-relation-visibility-batch-20261222`, создана от `main`. Чужие ветки, `main`, runtime/auth/schema/CI не изменялись; merge/deploy/release/publication не выполнялись.
+
+
+## Итог раунда — 2026-12-22 17:24 UTC, агент №5
+
+- Продолжен исследовательский PR #1045 (`agent-5/research-claim-relation-visibility-batch-20261222`): усилен benchmark harness детерминированными проверками до timing для missing roots, пустой таблицы relations, `LIMIT 0`, duplicate-root rejection в обоих reader paths, отрицательного limit и batch ceiling 200.
+- Вынесена общая валидация входных данных, чтобы эталонный per-root reader и batched reader одинаково отклоняли duplicate roots и отрицательные лимиты; batch дополнительно fail-closed на размере свыше 200.
+- Существующие workspace и оба endpoint visibility predicates не менялись. Это только synthetic SQLite research; production schema, runtime, auth, WAL defaults и CI workflows не затронуты.
+- Код и документ обновлены в собственной ветке; exact-head CI, repository pytest/Ruff и выполнение полного committed CLI ещё не подтверждены. PR остаётся draft; Agent 5 не объединяет. `main` и чужие ветки не изменялись.
