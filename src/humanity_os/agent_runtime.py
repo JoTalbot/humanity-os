@@ -192,8 +192,8 @@ class AgentRuntimeStore:
                 "CREATE INDEX IF NOT EXISTS idx_agent_events_run "
                 "ON agent_events(run_id, occurred_at, id)"
             )
-        # Old rows have no owner or expiry and are therefore orphaned.
-        self.recover_expired_runs()
+        # Store construction is schema-only. Recovery mutates run state and
+        # must happen only from an explicitly workspace-scoped operation.
 
     def _connect(self) -> sqlite3.Connection:
         current_process_id = os.getpid()
@@ -257,7 +257,7 @@ class AgentRuntimeStore:
         principal_id: str | None = OWNER_PRINCIPAL_ID,
     ) -> str:
         started = self._timestamp(now)
-        self.recover_expired_runs(now=started)
+        self.recover_expired_runs(now=started, workspace_id=workspace_id)
         started_at = started.isoformat()
         lease_expires_at = (
             started + timedelta(seconds=self.lease_duration_seconds)
@@ -349,6 +349,10 @@ class AgentRuntimeStore:
     def recover_expired_runs(
         self, *, now: datetime | None = None, workspace_id: str | None = None
     ) -> int:
+        # Recovery appends failure events and changes run state, so an omitted
+        # workspace must never become a global maintenance operation.
+        if workspace_id is None:
+            return 0
         recovered_at = self._timestamp(now).isoformat()
         recovered = 0
         with self._connect() as connection:
@@ -357,9 +361,8 @@ class AgentRuntimeStore:
                      WHERE status = 'running'
                      AND (lease_expires_at IS NULL OR lease_expires_at <= ?)"""
             params: list[object] = [recovered_at]
-            if workspace_id is not None:
-                sql += " AND workspace_id = ?"
-                params.append(workspace_id)
+            sql += " AND workspace_id = ?"
+            params.append(workspace_id)
             sql += " ORDER BY started_at, id"
             candidates = connection.execute(sql, params).fetchall()
             for row in candidates:
