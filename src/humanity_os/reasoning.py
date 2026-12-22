@@ -310,8 +310,20 @@ class ReasoningEngine:
             )
             if record is None:
                 continue
+            with self._connect() as connection:
+                source_authorship = connection.execute(
+                    """SELECT visibility FROM resource_authorship
+                       WHERE resource_type = 'knowledge'
+                         AND resource_id = ? AND workspace_id = ?""",
+                    (record.id, workspace_id),
+                ).fetchone()
             contains_personal_private_source = (
-                contains_personal_private_source or record.visibility == "private"
+                contains_personal_private_source
+                or record.visibility == "private"
+                or (
+                    source_authorship is not None
+                    and source_authorship["visibility"] == "personal_private"
+                )
             )
             source_by_id = {source.id: source for source in record.sources}
             evidence_by_id = {item.id: item for item in record.evidence}
