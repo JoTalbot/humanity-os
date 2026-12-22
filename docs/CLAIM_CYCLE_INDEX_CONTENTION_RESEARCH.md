@@ -67,3 +67,19 @@ python benchmarks/benchmark_claim_cycle_index_contention.py --repeats 5 --transa
 
 The second command is a longer synthetic run; it still does not access a real
 application database.
+
+
+## Harness audit correction
+
+A follow-up code inspection found that the first committed harness version
+recorded a cycle-rejection latency twice (once before `continue`, then again
+in `finally`). This inflated the transaction sample count and distorted the
+latency distribution. The harness has been corrected so each attempt is
+recorded once; fixture setup now explicitly enables foreign-key enforcement.
+
+The exploratory table above came from a separate benchmark-equivalent local
+probe, not from execution of the committed CLI harness. It must not be treated
+as a validation result for the corrected harness. Run the committed harness
+and replace these observations with repeated output before drawing any
+contention conclusion. Until then, the only safe decision remains to defer
+production adoption.
