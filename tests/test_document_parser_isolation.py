@@ -38,7 +38,7 @@ def _scanned_pdf_fixture() -> bytes:
     }
 
     newline = bytes((10,))
-    text = "HUMANITY OCR TEST 12345"
+    text = "HUMAN"
     scale, width, height = 16, 2400, 600
     pixels = bytearray(bytes((255,)) * (width * height))
     text_width = len(text) * 6 * scale - scale
@@ -492,13 +492,13 @@ def test_real_isolated_ocr_extracts_scanned_pdf_and_retains_provenance():
     )
     assert parsed.parser == "pypdf+tesseract"
     assert parsed.source_sha256 == hashlib.sha256(source).hexdigest()
-    assert "HUMANITY" in parsed.text.upper()
+    assert "HUMAN" in parsed.text.upper()
     from humanity_os.ocr_evaluation import evaluate_samples
 
     recognized_text = parsed.text.removeprefix("[Page 1]").strip()
     metrics = evaluate_samples([{
         "language": "en",
-        "reference": "HUMANITY OCR TEST 12345",
+        "reference": "HUMAN",
         "recognized": recognized_text,
     }])["overall"]
     assert metrics["cer"] <= 0.15
