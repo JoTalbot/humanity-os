@@ -1,12 +1,11 @@
-# Release readiness — 2026-12-05
+# Release readiness — 2026-12-19
 
-## Integration and current source
+## Published baseline
 
-- PR #35 is merged into `main` as squash commit [e88da3c7f9a31c1ed753b617c0712920784339b6](https://github.com/JoTalbot/humanity-os/commit/e88da3c7f9a31c1ed753b617c0712920784339b6).
-- Follow-up commits added the AGPL legal notice to the interactive UI, packaged the license text, and added an end-to-end test for the notice.
-- Latest code commit with successful exact-HEAD CI: `0d880361e757215ca05a16b587307f1a0c5ac444`.
-- Exact-HEAD CI [run #47572748658](https://github.com/JoTalbot/humanity-os/actions/runs/47572748658) completed successfully.
-- Branch cleanup deleted all 20 non-main refs; a fresh branch query confirms `main` is the only remaining branch.
+- HUMANITY OS `v0.1.0` has been published and verified.
+- The repository status records the release workflow and CI as successful on commit `89187ec43dcde39bbd0adf9373f5dd06c2c2effe`.
+- The project version declared in `pyproject.toml` is `0.1.0`.
+- This confirms the initial public release. It does not mean the ongoing 0.3 collaborative-workspace implementation or the overall platform is complete.
 
 ## Adopted owner decisions
 
@@ -16,24 +15,25 @@
 - **Clean-machine restore/crash-recovery exercise:** deferred by owner, not a current gate. Resume only when explicitly requested.
 - **Independent security review:** not mandatory; deferred until the owner explicitly requests it.
 
-## Exact-HEAD verification
+## Evidence for the published 0.1.0 release
 
-CI run #47572748658 passed:
-- Ruff and JavaScript syntax checks.
-- Full test suite: **276 passed**, one warning.
-- Dependency vulnerability audit.
-- Wheel and source distribution build and content validation.
-- Clean virtual-environment wheel install, CLI, workspace, and UI asset smoke tests.
-- axe-core WCAG 2.2 A/AA scan across login, overview, notes, documents, memory review, agents, and security screens, with no violations and no incomplete checks.
-- Basic keyboard focus visibility assertion.
+The repository status records successful CI and release workflow execution on `89187ec43dcde39bbd0adf9373f5dd06c2c2effe`. The documented release workflow validates the project version and AGPL license, runs lint and JavaScript checks, pytest and dependency audit, builds and verifies wheel/source distributions, runs the automated browser accessibility audit, generates SHA-256 checksums, and publishes the GitHub Release.
 
-The above run validated code commit `0d880361e757215ca05a16b587307f1a0c5ac444`. Documentation-only commits followed it; the release workflow must validate the exact current `main` HEAD before publishing.
+The earlier exact-head validation on `0d880361e757215ca05a16b587307f1a0c5ac444` (CI run [#47572748658](https://github.com/JoTalbot/humanity-os/actions/runs/47572748658)) passed 276 tests and the documented packaging, dependency, smoke, and automated accessibility checks. This is historical validation evidence, not a substitute for the later release workflow on the published release commit.
 
-## Release execution
+## Current release readiness
 
-The manual WCAG verification requirement has been removed at the owner's direction. The remaining release work is:
-1. Run the release workflow for the exact version in `pyproject.toml` against current `main`.
-2. Confirm the workflow completed successfully and published the GitHub Release.
-3. Verify attached wheel/source distributions and SHA-256 checksums.
+- The initial `v0.1.0` release is complete.
+- The current `0.1.0` project version remains the published baseline; do not create or push another `v0.1.0` tag.
+- Any future release requires an intentional version increment, a release candidate commit reachable from `main`, and a successful release workflow for that exact version/tag.
+- Current post-0.1 development is ongoing. Workspace isolation and agent-runtime changes must be integrated and validated before they can be represented as part of a future release.
 
-The owner explicitly deferred real-world OCR evaluation and clean-machine restore/crash-recovery validation. These are later-cycle items, not current release blockers. The independent security review is also deferred and is not a mandatory gate.
+## Future release execution
+
+1. Choose and commit an intentional new version in `pyproject.toml`.
+2. Ensure the candidate commit is reachable from `main`.
+3. Run the release workflow for the exact version and tag.
+4. Confirm the workflow completed successfully and published the GitHub Release.
+5. Verify attached wheel/source distributions and SHA-256 checksums.
+
+Manual WCAG verification is not a release gate. Owner-deferred OCR evaluation, clean-machine restore/crash-recovery validation, and independent security review are not current release blockers.
