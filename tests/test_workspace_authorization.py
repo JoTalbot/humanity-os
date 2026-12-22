@@ -950,3 +950,76 @@ def test_document_store_reads_default_to_owner_workspace_and_reject_null(
         store.search("orchid evidence", workspace_id=None)
     with pytest.raises(ValueError, match="explicit workspace scope"):
         store.delete(local["id"], workspace_id=None)
+
+
+def test_auth_audit_events_are_workspace_scoped_and_reject_null(
+    tmp_path, monkeypatch
+):
+    app = create_app(str(tmp_path / "audit-read-scope.sqlite3"))
+    store = app.state.auth_store
+    with sqlite3.connect(store.database_path) as connection:
+        connection.execute(
+            """INSERT INTO workspaces(
+                   id, slug, name, kind, privacy_mode, created_by_principal_id, created_at
+               ) VALUES (
+                   'workspace:audit-isolated', 'audit-isolated', 'Audit isolated',
+                   'personal', 'private', ?, '2026-12-06T00:00:00+00:00'
+               )""",
+            (OWNER_PRINCIPAL_ID,),
+        )
+        connection.execute(
+            """INSERT INTO workspace_memberships(
+                   id, workspace_id, principal_id, role, status, created_at
+               ) VALUES (
+                   'membership:audit-isolated', 'workspace:audit-isolated', ?,
+                   'owner', 'active', '2026-12-06T00:00:00+00:00'
+               )""",
+            (OWNER_PRINCIPAL_ID,),
+        )
+    store.record_audit_event("owner_only")
+    store.record_audit_event(
+        "other_workspace_only", workspace_id="workspace:audit-isolated"
+    )
+
+    assert [event["event_type"] for event in store.list_audit_events()] == [
+        "owner_only"
+    ]
+    assert [
+        event["event_type"]
+        for event in store.list_audit_events(
+            workspace_id="workspace:audit-isolated"
+        )
+    ] == ["other_workspace_only"]
+
+    def unexpected_database_access():
+        raise AssertionError("Explicit-null audit reads must not access SQLite")
+
+    monkeypatch.setattr(store, "_connect", unexpected_database_access)
+    with pytest.raises(ValueError, match="explicit workspace scope"):
+        store.list_audit_events(workspace_id=None)
+    with pytest.raises(ValueError, match="explicit workspace scope"):
+        store.record_audit_event("invalid_scope", workspace_id=None)
+
+
+def test_legacy_auth_audit_rows_are_migrated_into_owner_workspace(tmp_path):
+    from humanity_os.auth import AuthStore
+
+    database = tmp_path / "legacy-audit.sqlite3"
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """CREATE TABLE auth_audit_events (
+                   id INTEGER PRIMARY KEY AUTOINCREMENT,
+                   occurred_at TEXT NOT NULL,
+                   event_type TEXT NOT NULL,
+                   subject TEXT
+               )"""
+        )
+        connection.execute(
+            """INSERT INTO auth_audit_events(occurred_at, event_type, subject)
+               VALUES ('2026-12-01T00:00:00+00:00', 'legacy_event', 'owner')"""
+        )
+
+    store = AuthStore(database)
+    events = store.list_audit_events()
+    assert [event["event_type"] for event in events] == ["legacy_event"]
+    assert events[0]["subject"] == "owner"
