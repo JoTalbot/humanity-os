@@ -1310,3 +1310,50 @@ def test_execution_timestamp_rejects_naive_datetime(tmp_path):
             principal_id=OWNER_PRINCIPAL_ID,
             now=datetime(2026, 12, 19),
         )
+
+@pytest.mark.parametrize("token", [None, 0, [], {}, "", " token "])
+def test_step_lease_renewal_rejects_invalid_tokens_before_database_access(
+    tmp_path, monkeypatch, token
+):
+    store = AgentPlanExecutionStore(tmp_path / "execution.sqlite3")
+    monkeypatch.setattr(
+        store, "_connect", lambda: pytest.fail("database must not be accessed")
+    )
+    with pytest.raises(ValueError, match="Execution lease token"):
+        store.renew_step_lease(
+            "missing", 0, lease_token=token, worker_id="worker",
+            workspace_id=WORKSPACE, principal_id=OWNER_PRINCIPAL_ID,
+        )
+
+
+@pytest.mark.parametrize("token", [None, 0, [], {}, "", " token "])
+def test_step_effect_transaction_rejects_invalid_tokens_before_database_access(
+    tmp_path, monkeypatch, token
+):
+    store = AgentPlanExecutionStore(tmp_path / "execution.sqlite3")
+    monkeypatch.setattr(
+        store, "_connect", lambda: pytest.fail("database must not be accessed")
+    )
+    with (
+        pytest.raises(ValueError, match="Execution lease token"),
+        store.owned_step_effect_transaction(
+            "missing", 0, lease_token=token, worker_id="worker",
+            workspace_id=WORKSPACE, principal_id=OWNER_PRINCIPAL_ID,
+        ),
+    ):
+        pytest.fail("invalid token must not enter the effect transaction")
+
+
+@pytest.mark.parametrize("token", [None, 0, [], {}, "", " token "])
+def test_step_completion_rejects_invalid_tokens_before_database_access(
+    tmp_path, monkeypatch, token
+):
+    store = AgentPlanExecutionStore(tmp_path / "execution.sqlite3")
+    monkeypatch.setattr(
+        store, "_connect", lambda: pytest.fail("database must not be accessed")
+    )
+    with pytest.raises(ValueError, match="Execution lease token"):
+        store.complete_step(
+            "missing", 0, lease_token=token, worker_id="worker",
+            workspace_id=WORKSPACE, principal_id=OWNER_PRINCIPAL_ID,
+        )

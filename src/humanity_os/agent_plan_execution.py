@@ -396,6 +396,7 @@ class AgentPlanExecutionStore:
     ) -> None:
         self._scope(workspace_id, principal_id)
         self._require_worker_id(worker_id)
+        self._require_token(lease_token, "Execution lease token")
         renewed_at = self._now(now)
         timestamp = renewed_at.isoformat()
         expires = (
@@ -435,6 +436,7 @@ class AgentPlanExecutionStore:
         """
         self._scope(workspace_id, principal_id)
         self._require_worker_id(worker_id)
+        self._require_token(lease_token, "Execution lease token")
         started_at = self._now(now)
         with self._connect() as connection:
             connection.execute("BEGIN IMMEDIATE")
@@ -471,6 +473,7 @@ class AgentPlanExecutionStore:
     ) -> dict:
         self._scope(workspace_id, principal_id)
         self._require_worker_id(worker_id)
+        self._require_token(lease_token, "Execution lease token")
         timestamp = self._now(now).isoformat()
         with self._connect() as connection:
             connection.execute("BEGIN IMMEDIATE")
