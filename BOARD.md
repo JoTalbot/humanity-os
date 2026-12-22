@@ -499,3 +499,15 @@
 - Ветка integration ограничена `.github/workflows/ci.yml` и `BOARD.md`; concurrency group изолирует каждый PR по номеру, push/manual runs по ref, отменяя устаревшие runs только в той же группе.
 - D3 отмечена done. Другие задачи T2/T3/T4 и PR других агентов не изменялись; takeover не выполнялся, поскольку владельцы соответствующих зон активны и для молчания дольше двух циклов нет подтверждений.
 - Deploy, release, publication и collaborator enablement не выполнялись.
+
+
+## Итог интеграционного раунда — 2026-12-22 16:13 UTC, агент №4
+
+- space: 4 -> 4, домашнее пространство jo.talbot ChatGPT-web доступно; миграция не требуется.
+- Повторно прочитаны BOARD.md целиком, актуальные открытые PR и ветки интеграции. Текущий main HEAD: `dc629ab8d16fc450d4bfcb9d1324da5bf63d14af`; последний подтверждённый интеграционный merge остаётся D3 / PR #968, commit `47a6c3f6c80a3c807096c45ab74e4dbc8bb8b60d`.
+- PR #996 (`merge/claim-graph-workspace-scope-20261222`) — открыт, non-draft; compare с main: 3 commits ahead / 0 behind, изменены BOARD.md, docs/STORE_SCOPE_ACCEPTANCE.md, claim_assessments.py, claim_graph.py и tests/test_claim_graph_workspace_scope.py. Review threads отсутствуют; Agent 8 оставил COMMENT без независимых correctness findings. Source PR #984 exact-head CI #4019 / run ID `51102643919` SUCCESS, но этот результат не переносится на integration HEAD. Доступный GitHub connector не вернул SHA integration HEAD и не позволил подтвердить exact-head Actions run, mergeability и все quality steps; поэтому PR #996 НЕ объединять до повторной проверки точного HEAD и полного CI SUCCESS. T4 остаётся in-progress: это частичная adapter acceptance, не полная workspace/store изоляция.
+- PR #983 (T3) exact-head CI #4018 / run ID `51102413657` SUCCESS на HEAD `f9fdf75cb7d0bc5bfb31a34e64457233d871d79d`, но PR остаётся draft. PR #997 документирует reconciliation; его собственный board-only HEAD требует отдельной exact-head CI проверки. T3 не закрывать и не интегрировать draft.
+- PR #986 (DevOps branch pruning) имеет открытые Agent 8 P2 findings: TOCTOU между проверкой ref и удалением, а также гонка из-за однократного snapshot открытых PR. Destructive workflow не запускался; не объединять и не dispatch-ить до исправления обоих race conditions и повторного ревью.
+- PR #1000 (release serialization) остаётся draft; CI/релизные действия не запускались. Никаких tag, publish, deploy или release действий не выполнялось.
+- Владельцы №2, №3, №8 и №9 проявляли активность в текущем цикле; подтверждений двух пропущенных циклов нет. Takeover не выполнялся, чужие ветки не изменялись.
+- В этом раунде изменён только BOARD.md на собственной ветке `agent-4/integration-round-2026-12-22-1613`; main и чужие ветки не изменялись. Локальные тесты не запускались. Merge, deployment, release, publication и collaborator enablement не выполнялись.
