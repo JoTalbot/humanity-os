@@ -5,6 +5,8 @@ from fastapi.testclient import TestClient as _TestClient
 
 from humanity_os.app import create_app as _create_app
 from humanity_os.claim_assessments import ClaimAssessmentStore
+from humanity_os.claim_graph import ClaimGraphStore
+from humanity_os.reasoning import ReasoningEngine
 from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID
 from humanity_os.store import KnowledgeStore
 
@@ -234,3 +236,24 @@ def test_claim_assessment_reads_fail_closed_when_authorship_table_is_missing(tmp
     assert store.latest_for_claims(
         [claim["id"]], workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID
     ) == []
+
+
+def test_reasoning_run_get_requires_explicit_workspace_scope(tmp_path):
+    database = tmp_path / "reasoning-run-read-scope.sqlite3"
+    client = TestClient(create_app(str(database)))
+    claim = _claim(client)
+    created = client.post("/v1/reasoning/runs", json={
+        "query": "Check scoped run retrieval",
+        "root_claim_id": claim["id"],
+    })
+    assert created.status_code == 201
+
+    engine = ReasoningEngine(
+        database, KnowledgeStore(database), ClaimGraphStore(database)
+    )
+    run_id = created.json()["id"]
+    assert engine.get(run_id) is None
+    assert engine.get(run_id, workspace_id="workspace:foreign") is None
+    scoped = engine.get(run_id, workspace_id=OWNER_WORKSPACE_ID)
+    assert scoped is not None
+    assert scoped.id == run_id
