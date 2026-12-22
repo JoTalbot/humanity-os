@@ -469,6 +469,8 @@ class AgentRuntimeStore:
         if not 1 <= limit <= 100:
             raise ValueError("Agent run limit must be between 1 and 100")
         self.recover_expired_runs(now=now)
+        if workspace_id is None:
+            return []
         sql = "SELECT * FROM agent_runs"
         params: list[object] = []
         if workspace_id is not None:
@@ -486,6 +488,8 @@ class AgentRuntimeStore:
     ) -> list[dict]:
         if not 1 <= limit <= 100:
             raise ValueError("Agent event limit must be between 1 and 100")
+        if workspace_id is None:
+            return []
         clauses: list[str] = []
         params: list[object] = []
         if run_id is not None:
