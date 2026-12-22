@@ -112,3 +112,12 @@ This validates the equivalent lifecycle/checkpoint mechanisms only. It is not ex
 The CLI now runs 3 independent disposable-fixture rounds by default (`--rounds 1..20`). WAL and DELETE remain separate invocations, so a paired comparison can run the same command shape five times per mode. Each round retains its own operation-level latency summary and correctness counters. The aggregate summarizes the distribution of round-level p50/p95/p99 values; it does not pool operation samples across rounds or hide run-to-run variance. The focused tests cover this aggregation contract and empty-input rejection.
 
 No performance results are claimed until the exact repository probe is executed under matched settings on the target host. A valid comparison should preserve the full per-round JSON for both modes and compare distributions, busy errors, completed work, and final counters—not just aggregate latency.
+
+
+## Worker cleanup escalation — 2026-12-22
+
+Source review found that the existing failure cleanup called `terminate()` and then performed a bounded `join(2)`, but did not escalate if a child remained alive. A stuck or unresponsive worker could therefore outlive the coordinator's cleanup attempt and interfere with temporary-directory teardown or later benchmark rounds.
+
+The research probe now uses two shared cleanup windows: request termination for all live children, join them against one common deadline, then call `kill()` for any survivors and join again against a second common deadline. Cleanup API errors remain best-effort and do not replace the original startup/collection exception. The regression test uses a stubborn fake process whose `terminate()` does not stop it and verifies that `kill()` is invoked.
+
+This hardens only the disposable research harness. It does not change production process supervision or establish platform-specific termination guarantees. Exact repository benchmark, focused pytest, Ruff, and exact-head Actions remain unexecuted for this follow-up; no runtime PASS, benchmark timing, or CI success is claimed.
