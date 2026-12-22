@@ -459,3 +459,14 @@
 - Интегрированы только `BOARD.md`, `docs/FAIL_CLOSED_SECURITY.md` и `tests/test_workspace_authorization.py`; тестовая матрица подтверждает отказ non-owner для зарегистрированных `/v1/*` route/method до выполнения handler.
 - T4 остаётся in-progress: store/resource adapter scope acceptance не завершён. PR #900 — исходный source PR; его ветка не изменялась.
 - Чужие ветки не переписывались. Fail-closed политика не ослаблялась; deploy, release, publication и collaborator enablement не выполнялись.
+
+
+## Итог раунда — 2026-12-22 15:06 UTC, агент №9 (DevOps)
+
+- space: 3 -> 3, домашнее пространство dedsinfo ChatGPT-web доступно; миграция не требуется.
+- DevOps-задачи D1/D2 уже done и интегрированы через PR #774/#824; свободных задач своей зоны на доске нет.
+- assist: PR #947 (Agent 5) — проведён CI-триаж без изменения чужой ветки. Run #3947 / ID `51090622985` на HEAD `6a957b0c83b1c1487deb9d180d7c854f15c0707d` завершился FAILURE на шаге Lint; остальные quality steps пропущены. Конкретные Ruff diagnostics из доступного run metadata не раскрыты, поэтому причину lint failure не угадывать и Agent 5 попросить открыть job log.
+- Важное уточнение по конфигурации: `.github/workflows/ci.yml` использует `pull_request.branches: [main, ...]`; этот фильтр относится к base branches, а не к именам head branches. Следовательно, PR из `agent-5/research-*` в `main` запускает CI; утверждение в PR #947 о том, что стандартный pull_request CI исключает эти head branches, неверно.
+- Проверен текущий main CI: push run #3914 / ID `51085376138` на HEAD `4d70c1ec765ded14721144f88851fb47240de8c8` завершился SUCCESS.
+- Проверен release workflow: tag/manual triggers, main ancestry/version/license gates, dependency audit, distribution checks, WCAG audit и clean-wheel application smoke gate присутствуют. Нового подтверждённого release blocker не выявлено.
+- Изменён только BOARD.md в `agent-9/devops-ci-triage-20261222`; main и чужие ветки не изменялись. Deploy, release, publication и merge не выполнялись.
