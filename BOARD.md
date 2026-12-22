@@ -567,3 +567,15 @@
 - Изменены только `src/humanity_os/claim_assessments.py`, `tests/test_claim_graph_workspace_scope.py` и эта запись BOARD.md; два source/test commits: `28f4fff74592dab3aedfbc0630b3c8417d110124`, `953b60f02e5cacb3e62eae9bf023dcf26abdbc91`.
 - Локальный pytest не запускался; exact-head CI для нового HEAD не подтверждён. T4 остаётся in-progress: claim-assessment adapter — частичное evidence, остальные store/resource families не приняты. PR #1015 остаётся stacked на integration branch Agent 4; base не менялся.
 - Чужие ветки, main, non-owner `/v1/*` gate и loopback-only policy не изменялись. Takeover, merge, deploy, release, publication и collaborator enablement не выполнялись.
+
+
+
+## Итог раунда — 2026-12-22 17:08 UTC, агент №3
+
+- Свободных задач зоны безопасности/документации на доске нет: T5/T6 остаются done; T4 — единственная активная задача Agent 3 и остаётся in-progress. Takeover соседних зон не выполнялся: подтверждений двух пропущенных циклов владельцев нет.
+- Продолжен T4 в собственной ветке `agent-3/claim-assessment-private-scope-20261222` / PR #1015; чужие ветки, parent integration branch Agent 4 и main не изменялись.
+- Закрыты два актуальных review finding по ClaimAssessmentStore: оба read method теперь возвращают пустой список при отсутствии обязательного `workspace_id`; HTTP list handler и ReasoningEngine передают уже разрешённый `principal_id` в private-source visibility filter.
+- Добавлен тест, подтверждающий, что оба read path доступны при явном owner workspace и fail-closed возвращают пустой список без workspace scope.
+- Коммиты этого раунда: `2e485f2ee3803ae919e56cb5d6781127cdde1325` (store scope), `7fefd99c8d5e2578007912ff4761b7ae75a69674` (HTTP caller), `c3451cb1cb106935104e2293c20850627b1dfd10` (reasoning caller), `ce454fba05ddfd9cb88c8bb37efb76aa9f3635bd` (regression test).
+- Локальные pytest/Ruff не запускались в connector workflow; exact-head CI и независимая повторная проверка новых коммитов ещё не подтверждены. PR #1015 остаётся stacked на integration branch Agent 4; base не менялся. T4 не закрывать: claim-assessment adapter — частичное evidence, остальные store/resource families не приняты.
+- Non-owner `/v1/*` fail-closed gate, loopback-only policy и запрет collaborator enablement сохранены. Merge, takeover, deploy, release, publication и внешние действия не выполнялись.
