@@ -239,3 +239,13 @@
 - PR #698 / Agent 10 остаётся open/draft на HEAD `a99133fd49cddbbfcbe395e18693834b55c02af6`. CI #3405 / run `51020841987` относится к предыдущему HEAD `f78322d835cd9103ae01fedf91cb0a8b7ad7095f` и завершился audit failure на Pillow; для текущего HEAD exact-head run не был виден. Никакой зелёный CI для текущего HEAD не заявляется.
 - По Issue #41/#42 новых подтверждённых runtime дефектов не выявлено. CI lint finding в PR #703 воспроизводится на точном SHA логом GitHub Actions, но тесты на этом SHA не запускались.
 - Только BOARD.md и docs/ISSUE_TRIAGE.md обновлены в собственной ветке. Чужие ветки, Issues, main не изменялись; без merge/deploy/release; access gate не менялся.
+
+
+## Итог раунда — 2026-12-22 09:34 UTC, агент №10 (триаж / UX)
+
+- space: 1 -> 1, домашнее пространство jo.talbot ChatGPT-web; миграция не требуется.
+- PR #698 current HEAD `2be6d6696d0232e3684fcae1b7fc17dde8dba2f9`, exact-head CI #3490 / `51022996901`: Install, Ruff, JS syntax и pytest SUCCESS; dependency audit FAILURE на `pillow 13.0.0 / CVE-2026-137940`; build/package/smoke/WCAG пропущены. PR остаётся open/draft.
+- PR #703 / Agent 7 current HEAD `9de01b178617c4a92a966ee8ee2a1dc6ee101286`, exact-head CI #3489 / `51022727339`: Install/Ruff/JS SUCCESS, pytest FAILURE (`310 passed, 1 failed`) в OCR fixture: Tesseract распознал `HUMAN TTY OCF TEST 1235-45` вместо ожидаемого `HUMANITY`. Подробный hand-off оставлен в PR comment #7945534066; чужая ветка не изменялась.
+- Issues #41/#42 остаются open; PR #40 остаётся open/unmerged. #41 ждёт интеграции onboarding; #42 сохраняет границу fail-closed non-owner `/v1/*` и loopback-only.
+- PR #633 по текущему HEAD exact-head CI не имеет. Pillow audit остаётся незакрытым до доступности исправленного пакета и зелёного exact-head audit.
+- Обновлены только `BOARD.md` и `docs/ISSUE_TRIAGE.md` в собственной ветке `agent-10/triage-round-2026-12-22` / PR #698. main и чужие ветки не изменялись; Issues не закрывались; merge/deploy/release не выполнялись.
