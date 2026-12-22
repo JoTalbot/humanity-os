@@ -10,6 +10,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from humanity_os.answer_context import AnswerContextSource
 from humanity_os.documents import DocumentStore
+from humanity_os.schema import OWNER_WORKSPACE_ID
 
 
 class CitationValidationRequest(BaseModel):
@@ -56,8 +57,11 @@ class CitationValidator:
         return hashlib.sha256(canonical).hexdigest()
 
     def validate(
-        self, request: CitationValidationRequest, *, workspace_id: str | None = None
+        self, request: CitationValidationRequest, *,
+        workspace_id: str | None = OWNER_WORKSPACE_ID,
     ) -> CitationValidationResponse:
+        if workspace_id is None:
+            raise ValueError("workspace_id is required for citation validation")
         citation_ids = list(dict.fromkeys(self._citation_pattern.findall(request.answer)))
         source_markers = self._source_marker_pattern.findall(request.answer)
         malformed_markers = list(dict.fromkeys(marker for marker in source_markers if not re.fullmatch(r"src-[a-f0-9]{24}", marker)))

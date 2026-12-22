@@ -4,6 +4,7 @@ import hashlib
 import json
 import sqlite3
 
+import pytest
 from fastapi.testclient import TestClient
 
 from humanity_os.answer_context import AnswerContextBuilder, AnswerContextRequest
@@ -172,3 +173,20 @@ def test_malformed_source_markers_are_explicitly_unverified(tmp_path):
     assert "malformed_citation" in result.reasons
     assert result.checks[0].status == "unverified"
     assert result.checks[0].reason == "invalid_format"
+
+
+def test_citation_validation_rejects_explicit_null_workspace_before_verification(tmp_path, monkeypatch):
+    documents, _, context = _context(tmp_path / "workspace.sqlite3")
+    source = context.sources[0]
+    request = CitationValidationRequest(
+        answer=f"Claim [{source.citation_id}].",
+        manifest_sha256=context.manifest_sha256,
+        sources=context.sources,
+    )
+
+    def forbidden_verify(*args, **kwargs):
+        pytest.fail("unscoped source verification must not be reached")
+
+    monkeypatch.setattr(documents, "verify_source", forbidden_verify)
+    with pytest.raises(ValueError, match="workspace_id is required"):
+        CitationValidator(documents).validate(request, workspace_id=None)

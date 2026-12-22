@@ -3,6 +3,7 @@ from __future__ import annotations
 import hashlib
 import json
 
+import pytest
 from fastapi.testclient import TestClient
 
 from humanity_os.answer_context import AnswerContextBuilder, AnswerContextRequest
@@ -129,3 +130,15 @@ def test_answer_context_api_is_authenticated_and_does_not_call_model_gateway(tmp
         "/v1/answers/context",
         json={"query": "source evidence", "unknown": True},
     ).status_code == 422
+
+
+def test_answer_context_rejects_explicit_null_workspace_before_search(tmp_path, monkeypatch):
+    store = DocumentStore(tmp_path / "workspace.sqlite3")
+    builder = AnswerContextBuilder(store)
+
+    def forbidden_search(*args, **kwargs):
+        pytest.fail("unscoped document search must not be reached")
+
+    monkeypatch.setattr(store, "search", forbidden_search)
+    with pytest.raises(ValueError, match="workspace_id is required"):
+        builder.build(AnswerContextRequest(query="private source"), workspace_id=None)
