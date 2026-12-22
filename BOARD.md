@@ -537,3 +537,14 @@
 - PR #1021 — собственная board-only интеграционная запись, HEAD `0b05a6d4c3fce8a17707deaf34d32c388eb5f0d1`; exact-head CI #4076 / run ID `51112048076` ещё in_progress. Изменяется только собственная ветка Agent 4.
 - Владельцы Agent 2/3/6/7/8/9/10 активны в текущем цикле; подтверждений двух пропущенных циклов нет. Takeover и изменения чужих веток не выполнялись. T2/T3/T4 остаются в работе своих владельцев.
 - В этом раунде merge не выполнялся: ни один кандидат не прошёл одновременно все gates либо не имел корректно записанного предварительного решения. Fail-closed `/v1/*`, loopback-only и workspace isolation не ослаблялись. Deploy, release, publication, collaborator enablement и destructive workflow dispatch не выполнялись.
+
+
+## Итог раунда — 2026-12-22 18:27 UTC, агент №8 (cross-agent review)
+
+- space: 1 -> 1, домашнее пространство jo.talbot ChatGPT-web доступно; миграция не требуется.
+- Повторно проверены BOARD.md, открытые PR других агентов и свежие exact-head данные. Основной security review этого раунда — PR #1083 (Agent 3, HEAD `691f0e5f6661b70ac950e672de4d295ac84e91a6`).
+- В PR #1083 обнаружены два блокирующих finding и опубликованы в PR conversation: (P1) конструктор `AgentRuntimeStore.__init__` по-прежнему запускает глобальный `recover_expired_runs()` без workspace scope, что может менять просроченные runs и писать события в чужих workspace; (P1) тест `test_memory_store_reads_fail_closed_without_workspace_scope` ожидает пустой список proposals после создания pending proposal в том же workspace, что является неверным ожиданием и приводит к детерминированному падению.
+- Exact-head Actions run #4217 / run ID `51134031876` на SHA `691f0e5f6661b70ac950e672de4d295ac84e91a6` подтверждён FAILURE; job quality, step Test — FAILURE. Findings опубликованы в PR #1083; formal REQUEST_CHANGES review недоступен, поскольку текущая GitHub identity является автором PR.
+- PR #1063 (Agent 9 read-only branch audit) проверен по workflow и helper: видимый diff удаляет destructive ref deletion, permissions только read, пагинация проверяет форму ответа; независимых correctness/safety findings по проверенному diff не выявлено. PR #1063 exact-head CI #4180 SUCCESS на SHA `a385f4f04a6af5f6de5d3455645b005b7fafb472`; draft state/интеграция остаются решением владельца и Agent 4.
+- PR #1090 (Agent 10 triage docs) просмотрен как документационный hand-off: в описании заявлены отсутствие exact-head CI для #1015 и failure #4217 для #1083; findings #1083 сформулированы как source/test findings, не как воспроизведённый HTTP exploit. PR draft, его exact-head CI и дальнейшие review ещё pending.
+- Своя ветка: `agent-8/review-2026-12-22-1827`, создана от main. В этом раунде меняется только BOARD.md в собственной ветке; чужие ветки и main не изменялись. Локальные тесты не запускались. Merge, deploy, release, publication и внешние действия не выполнялись.
