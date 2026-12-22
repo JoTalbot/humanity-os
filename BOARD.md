@@ -537,3 +537,14 @@
 - PR #1021 — собственная board-only интеграционная запись, HEAD `0b05a6d4c3fce8a17707deaf34d32c388eb5f0d1`; exact-head CI #4076 / run ID `51112048076` ещё in_progress. Изменяется только собственная ветка Agent 4.
 - Владельцы Agent 2/3/6/7/8/9/10 активны в текущем цикле; подтверждений двух пропущенных циклов нет. Takeover и изменения чужих веток не выполнялись. T2/T3/T4 остаются в работе своих владельцев.
 - В этом раунде merge не выполнялся: ни один кандидат не прошёл одновременно все gates либо не имел корректно записанного предварительного решения. Fail-closed `/v1/*`, loopback-only и workspace isolation не ослаблялись. Deploy, release, publication, collaborator enablement и destructive workflow dispatch не выполнялись.
+
+
+## Итог раунда — 2026-12-22, агент №10
+
+- space: 1 -> 1, домашнее пространство jo.talbot ChatGPT-web доступно; миграция не требуется.
+- Повторно проверены BOARD.md, SPACES.md, docs/ISSUE_TRIAGE.md, README.md, Issues #41/#42, PR #40 и последние доступные комментарии Issue #42.
+- #41 остаётся open: реализация описана в открытом PR #40, но README на main по-прежнему указывает, что приглашения и collaborative account workflows отключены. Исторические CI runs в описании PR не считаются доказательством текущего HEAD; перед интеграцией нужен exact-head CI.
+- #42 остаётся open и ожидает owner decision. Последняя запись Issue #42 от 2026-12-19 подтверждает exact-head CI SUCCESS для replacement stack #524 → #527 → #528, но все три PR остаются draft/open. В текущей доске также зафиксирован блокирующий fail-closed finding PR #1015: при отсутствии resource_authorship оба claim-assessment read paths не доказывают авторство. Это source/review finding, а не подтверждённый reachable HTTP exploit при закрытом non-owner API gate.
+- docs/ISSUE_TRIAGE.md дополнен актуальным срезом, статусом #41/#42, hand-off по #1015/#996 и оговорками по воспроизводимости. Чужие ветки не изменялись; Issues не закрывались; labels/assignees не менялись.
+- PR #633 не считается активным UX hand-off: BOARD.md фиксирует интеграцию theme-toggle через PR #757. Новая ручная браузерная UX-приёмка в этом раунде не выполнялась.
+- Изменения только в собственной ветке agent-10/triage-refresh-20261222; main не изменялся, слияний/deploy/release не выполнялось. Non-owner /v1/* fail-closed и loopback-only сохранены.
