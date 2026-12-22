@@ -64,3 +64,17 @@ For any future change to authentication, workspace resolution, middleware, or ro
 ## Explicit non-claims
 
 This source review and the listed tests do not constitute a penetration test, formal independent security audit, or approval for remote deployment. Password recovery, MFA, general API rate limiting, and safe remote deployment remain separate unfinished controls. Keep the service loopback-only.
+
+
+## Store/resource acceptance — T4 status
+
+The route-registration matrix is a necessary outer-boundary test, not proof of complete resource isolation. Keep the non-owner `/v1/*` denial enabled until the following evidence is present on one exact code head:
+
+- **Knowledge:** workspace-qualified detail/list/update/delete/revision/export paths; personal-private reads and mutations deny non-authors; related decisions, conflicts, evidence, and claim relationships cannot disclose or mutate records from another workspace.
+- **Documents:** list/detail/source/chunk lookup, content-hash deduplication, deletion, and document-memory source links are workspace-qualified. A matching global content hash must not reveal another workspace's document or source metadata.
+- **Memory:** proposal/item/event list and detail, approve/reject/archive/restore, pending counts, pagination cursors, and source-document/chunk references remain within the selected workspace. Event history must not be reachable through an out-of-scope proposal or memory ID.
+- **Agent/runtime and derived stores:** runs, leases, events, claims/relations, claim assessments, reasoning reports, search/context joins, citations, and exports must use the initiating workspace and preserve actor attribution. Worker/service identity is not a substitute for human approval authority.
+- **Negative tests:** exercise at least two workspaces and distinct authors; for every read and mutation assert both the denial/not-found result and absence of writes, event rows, or other side effects. Include guessed IDs, cross-workspace relationships, stale cursors, and missing scope.
+- **Compatibility tests:** retain explicit legacy-import/direct-store behavior only where documented; prove authenticated HTTP paths always supply workspace and actor context. Do not infer that a store method is safe merely because the current HTTP non-owner gate blocks access.
+
+Current evidence in this branch: route/method pre-handler denial is covered by `tests/test_workspace_authorization.py` and integrated by PR #908. This does **not** establish all adapter/derived-path cases above. In particular, the broad acceptance matrix has not been demonstrated by the current focused authorization suite. T4 therefore remains `in-progress`; no account-enablement or deployment decision follows from this checklist.
