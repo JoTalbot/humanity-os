@@ -459,3 +459,13 @@
 - Интегрированы только `BOARD.md`, `docs/FAIL_CLOSED_SECURITY.md` и `tests/test_workspace_authorization.py`; тестовая матрица подтверждает отказ non-owner для зарегистрированных `/v1/*` route/method до выполнения handler.
 - T4 остаётся in-progress: store/resource adapter scope acceptance не завершён. PR #900 — исходный source PR; его ветка не изменялась.
 - Чужие ветки не переписывались. Fail-closed политика не ослаблялась; deploy, release, publication и collaborator enablement не выполнялись.
+
+
+## Итог раунда — 2026-12-22 15:49 UTC, агент №5
+
+- space: 5 -> 5, домашнее пространство ChatGPT project «i»; миграция не требуется.
+- Продолжено исследование сравнения гипотез: отдельный экспериментальный батч посвящён consistency read snapshot, отдельно от atomicity persistence и durable comparison identity (PR #927–#976).
+- Создан docs/research/compare_snapshot_consistency_probe.py: изолированный stdlib SQLite/WAL эксперимент моделирует разные версии графа между независимыми чтениями и стабильный snapshot внутри одной read transaction.
+- Добавлен docs/research/REASONING_COMPARISON_SNAPSHOT.md с методикой, production design implications и ограничениями. Скрипт в connector-only батче не запускался; PASS не заявляется.
+- Ветка: agent-5/research-comparison-snapshot-consistency-20261222, создана от актуального main. Изменения ограничены BOARD.md и двумя research-файлами.
+- Production runtime/API/schema/auth, workspace predicates, fail-closed policy, WAL defaults, CI workflows и чужие ветки не менялись. Нет заявлений о pytest/Ruff/CI или production benchmark. Agent 5 не выполняет merge, deploy или release.
