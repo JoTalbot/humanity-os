@@ -189,3 +189,12 @@ This section is the live status for the current branch; earlier sections are his
 - PR #270 documentation exact head `e820b5e14571a441d4c764e21dea17982aa0e9a6` passed exact-head CI run [#2210](https://github.com/JoTalbot/humanity-os/actions/runs/50096124611): Ruff, JavaScript syntax, pytest, dependency audit, wheel/sdist build and verification, clean-wheel smoke test, and automated WCAG 2.2 A/AA browser audit all succeeded. This validates the documentation head only and does not close Issue #42.
 
 - PR #270 documentation follow-up exact head `870074d8217a36a42a10b4241a03bb20479de2cb` passed exact-head CI run [#2211](https://github.com/JoTalbot/humanity-os/actions/runs/50097203939): install, Ruff, JavaScript syntax, pytest, dependency audit, wheel/sdist build and verification, clean-wheel smoke test, and automated WCAG 2.2 A/AA browser audit all succeeded. This validates this documentation-only head; it does not close Issue #42 or authorize changes to the non-owner API gate.
+
+
+## Current acceptance status — 2026-12-18 (authentication session tranche)
+
+- PR #381 (`c85e81421f1f03bb0041ac05f2ea2a7f6ed7d044`) passed exact-head CI run [#50289426661](https://github.com/JoTalbot/humanity-os/actions/runs/50289426661). It covers principal-scoped session enumeration/revocation and audit authorship.
+- PR #382 (`817c3738bf87759afda3c20cdedf0113187c50f3`) passed exact-head CI run [#50289949509](https://github.com/JoTalbot/humanity-os/actions/runs/50289949509), including pytest, lint, JS syntax, dependency audit, wheel/sdist verification, clean-wheel smoke test, and automated WCAG 2.2 A/AA browser audit.
+- Both PRs are Draft and unmerged. They are stacked on the preceding workspace-isolation PR chain; green CI for these heads is not equivalent to merging that chain or closing Issue #42.
+- Issue #42 remains open. The remaining acceptance matrix still requires resource-by-resource operation coverage, nested-resource isolation, role/grant/status combinations, background job and agent context propagation, and complete import/export privacy checks.
+- Safety boundary unchanged: `main` untouched; non-owner `/v1/*` remains fail-closed; loopback-only remains enforced; no collaborators, deployment, public registration, or remote hosting enabled.
