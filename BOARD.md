@@ -245,4 +245,5 @@
 - Продолжена D1 / PR #704 (`agent-9/devops-editable-audit-20261222`). Повторно прочитаны BOARD.md и SPACES.md; в DevOps-зоне отдельной свободной задачи нет.
 - PR #743 интегрирован в main commit `54abb466556474d6ec470522f7e77a5d0b20a064`; main exact-head CI #3626 / run ID `51042695205` завершился SUCCESS. Уязвимый Pillow удалён из OCR/dev extras на актуальной базе.
 - В PR #704 оба workflow используют `pip-audit --skip-editable`: исключается только editable-проект, сторонние зависимости и CVE продолжают проверяться. Требуется новый exact-head CI после обновления PR base; D1 пока in-progress до полного зелёного CI.
+- SPACES.md на ветке PR #704 уже содержит домашнее пространство №9 = №3; отдельное изменение не требуется.
 - Main и чужие ветки не изменялись. Не выполнялись merge, tag, release, publication или deployment.
