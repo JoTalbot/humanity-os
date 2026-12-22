@@ -321,15 +321,16 @@ class AuthStore:
         now = datetime.now(UTC)
         with self._connect() as connection:
             principal = connection.execute(
-                """SELECT p.kind
-                   FROM principals AS p
-                   JOIN workspace_memberships AS m ON m.principal_id = p.id
-                   WHERE p.id = ? AND p.status = 'active'
-                     AND m.workspace_id = ? AND m.status = 'active'""",
-                (principal_id, OWNER_WORKSPACE_ID),
+                "SELECT kind FROM principals WHERE id = ? AND status = 'active'",
+                (principal_id,),
             ).fetchone()
             if principal is None:
                 raise PermissionError("An active principal is required to create a session")
+            membership = connection.execute(
+                """SELECT 1 FROM workspace_memberships
+                   WHERE principal_id = ? AND workspace_id = ? AND status = 'active'""",
+                (principal_id, OWNER_WORKSPACE_ID),
+            ).fetchone()
             connection.execute(
                 """INSERT INTO auth_sessions(
                        token_hash, csrf_hash, created_at, expires_at, principal_id
@@ -347,7 +348,8 @@ class AuthStore:
             )
         self.record_audit_event(
             "session_created", principal_id, workspace_id=OWNER_WORKSPACE_ID,
-            actor_kind=principal["kind"], actor_id=principal_id,
+            actor_kind=principal["kind"] if membership is not None else None,
+            actor_id=principal_id if membership is not None else None,
         )
         return token, csrf
 
