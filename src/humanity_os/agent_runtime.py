@@ -22,6 +22,7 @@ from humanity_os.schema import (
     record_resource_authorship,
 )
 from humanity_os.store import KnowledgeStore
+from humanity_os.workspaces import WorkspaceAccessDenied, WorkspaceAuthorizer
 
 
 class SearchToolInput(BaseModel):
@@ -522,6 +523,33 @@ class AgentRuntime:
         self.knowledge = knowledge
         self.documents = documents
         self.memory = memory
+        self.workspace_authorizer = WorkspaceAuthorizer(database_path)
+
+    def _assert_workspace_access(
+        self, principal_id: str | None, workspace_id: str,
+        *, connection: sqlite3.Connection | None = None,
+    ) -> None:
+        """Revalidate the initiating principal's current workspace membership."""
+        if principal_id is None:
+            return  # Explicit system-originated maintenance invocation.
+        if connection is None:
+            self.workspace_authorizer.resolve_workspace(principal_id, workspace_id)
+            return
+        principal = connection.execute(
+            "SELECT 1 FROM principals WHERE id = ? AND status = 'active'",
+            (principal_id,),
+        ).fetchone()
+        membership = connection.execute(
+            """SELECT 1 FROM workspace_memberships AS m
+               JOIN workspaces AS w ON w.id = m.workspace_id
+               WHERE m.principal_id = ? AND m.workspace_id = ?
+                 AND m.status = 'active'""",
+            (principal_id, workspace_id),
+        ).fetchone()
+        if principal is None or membership is None:
+            raise WorkspaceAccessDenied(
+                "Principal has no active membership in the requested workspace"
+            )
 
     @staticmethod
     def list_agents() -> list[dict]:
@@ -554,6 +582,7 @@ class AgentRuntime:
             raise PermissionError("Tool is not granted to this agent profile")
         if not isinstance(arguments, dict):
             raise TypeError("Tool arguments must be an object")
+        self._assert_workspace_access(principal_id, workspace_id)
         input_bytes = json.dumps(
             arguments, ensure_ascii=False, sort_keys=True, separators=(",", ":")
         ).encode("utf-8")
@@ -637,6 +666,9 @@ class AgentRuntime:
                         "Agent run lease was lost before the memory proposal could be written"
                     )
                 with self.store.owned_lease_transaction(run_id) as connection:
+                    self._assert_workspace_access(
+                        principal_id, workspace_id, connection=connection
+                    )
                     proposal = self.memory.create_proposal(
                         **payload.model_dump(),
                         actor=agent_id,
@@ -682,9 +714,16 @@ class AgentRuntime:
                     "Agent run lease was lost before the tool result could be committed"
                 )
             if not run_finished:
-                self.store.finish_run(
-                    run_id, result_digest=result_digest, workspace_id=workspace_id
-                )
+                with self.store.owned_lease_transaction(run_id) as connection:
+                    self._assert_workspace_access(
+                        principal_id, workspace_id, connection=connection
+                    )
+                    self.store.finish_run(
+                        run_id,
+                        result_digest=result_digest,
+                        connection=connection,
+                        workspace_id=workspace_id,
+                    )
             return {
                 "run_id": run_id,
                 "agent_id": agent_id,
