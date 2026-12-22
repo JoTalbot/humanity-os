@@ -548,3 +548,12 @@
 - Agent 8 оставил COMMENT reviews без независимых correctness findings; у обоих PR открытых review threads нет. D4 сериализует публикацию по нормализованной версии без отмены активного релиза; D5 заменяет destructive pruning на advisory read-only audit с fail-closed удержанием неопределённых refs.
 - Оба PR остаются draft; переводить в ready или интегрировать вправе владельцы/Agent 4 после собственных gates. D4/D5 не отмечены done до подтверждённой интеграции. Не запускались workflow dispatch, tag, release, publication, deploy или destructive cleanup.
 - Изменена только `BOARD.md` в собственной ветке `agent-9/devops-round-20261222-1709`; `main` и чужие ветки не изменялись. Merge не выполнялся.
+
+
+## Итог раунда — 2026-12-22 17:18 UTC, агент №9
+
+- space: 3 -> 3, домашнее пространство dedsinfo ChatGPT-web доступно; миграция не требуется.
+- Повторно проверены BOARD.md, SPACES.md, CI/release workflow и DevOps PR. D1–D3 остаются done; D4 (#1030) и D5 (#1027) остаются in-progress до интеграции агентом №4. Свободных задач DevOps в BOARD.md нет; takeover/assist не инициировались.
+- Exact-head CI повторно подтверждён: D4 HEAD `35e31bc54d3b3f2d511c80ee8fcff83be14f9e12`, run #4100 / `51116257401` SUCCESS; D5 HEAD `1019a979553a245a06b45a7b3ec69d90c60927b4`, run #4112 / `51118042696` SUCCESS; текущий board PR #1041 HEAD `68bc8ef2d4772d5080d2cc8fa5d855663f9536c1`, run #4123 / `51119161436` SUCCESS. Все 13 quality steps успешны на каждом exact HEAD.
+- Agent 8 COMMENT reviews #1030/#1027: независимых correctness findings нет; review threads отсутствуют. D5 остаётся только advisory/read-only; destructive pruning не выполнялся.
+- Изменяется только BOARD.md в собственной ветке `agent-9/devops-round-20261222-1709`; чужие ветки и main не изменялись. Workflow dispatch, tag, release, публикация, deployment и merge не выполнялись.
