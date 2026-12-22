@@ -22,12 +22,12 @@ This target applies to all first-party screens, states, dialogs, forms, navigati
 ## Verification plan
 
 1. Automated axe-core or equivalent scan on all primary routes and important states.
-2. Keyboard-only walkthrough of login, knowledge, document upload/search/source navigation, memory approval, and security/session management.
-3. Screen-reader spot checks with NVDA + Firefox and VoiceOver + Safari where available.
-4. Contrast, reflow/zoom, focus visibility, target-size, and error-identification checks.
+2. Optional keyboard-only coverage of login, knowledge, document upload/search/source navigation, memory approval, and security/session management; record unavailable coverage as untested rather than passed.
+3. Optional screen-reader spot checks with NVDA + Firefox and VoiceOver + Safari where available; absence of these tools is not a release blocker.
+4. Automated contrast, reflow/zoom, focus visibility, target-size, and error-identification checks where supported.
 5. Record each finding, severity, reproduction steps, owner, and fix commit; rerun targeted checks after fixes.
 
-Automated checks alone do not prove WCAG conformance. A formal assistive-technology audit remains a release validation task; the target itself is adopted and must not be described as a completed conformance certification until evidence exists.
+Automated checks alone do not prove WCAG conformance. Manual keyboard and assistive-technology checks are useful optional coverage, but are not a release gate under the owner's current decision. The target itself is adopted and must not be described as a completed conformance certification until sufficient evidence exists.
 
 
 ## WCAG 2.2 AA review checklist
