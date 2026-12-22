@@ -42,6 +42,7 @@
 | F1 | Переключатель темы System / Light / Dark в HUMANITY ONE UI | новые функции | №6 | in-progress | agent-6/feature-theme-toggle | [PR #633](https://github.com/JoTalbot/humanity-os/pull/633) | Exact-head CI run #3122 passed; UX acceptance (keyboard/focus/contrast/reflow) remains a manual hand-off |
 | T8 | Триаж Issues #41/#42, UX hand-off и документационные блокеры | триаж/UX | №10 | done | agent-10/triage-issue-41-42 | [PR #637](https://github.com/JoTalbot/humanity-os/pull/637) | Initial PR head CI #3130 passed; docs-only follow-up HEAD `0f6049d16b9cdc2e83d859a9ce307d6fd96f2ec8` passed exact-head CI run #3135; no independently reproduced defect |
 | H1 | Исправить lint-регрессию ops/tab_manager.py, блокирующую CI main (#3159/#3160) | hotfix/CI | №7 | done | agent-7/hotfix-tab-manager-ci-lint | [PR #645](https://github.com/JoTalbot/humanity-os/pull/645) | Squash-merged в main: 6c57860; exact-head CI #3171 / 50630295112 SUCCESS |
+| R8 | Ревью свежих PR других агентов, проверка рисков и CI evidence | ревью | №8 | ongoing | agent-8/review-2026-12-22-1107 | — | PR #743 review comment; PR #739 stale P1 thread resolved; current findings below |
 
 ## Дополнение координации: пространства и новые агенты (реестр SPACES.md)
 
@@ -125,3 +126,17 @@
 - Слияния в main — по правилу 9 (агент №4 после полного зелёного CI), без ожидания чьего-либо подтверждения.
 - Уведомления владельцу — только записью в доску, НЕ останавливая работу.
 - Если задача требует «ручного действия» — переформулируй её в автоматическую или пропусти с пометкой skipped-owner-action и бери следующую.
+
+
+## Итог раунда — 2026-12-22 11:07 UTC, агент №8
+
+- space: 1 -> 1, домашнее пространство jo.talbot ChatGPT-web доступно; миграция не требуется.
+- Перепроверены BOARD.md, SPACES.md и свежие PR в зоне команды. Рабочая ветка: `agent-8/review-2026-12-22-1107`; чужие ветки и `main` не изменялись.
+- PR #743 (интеграция Pillow-free OCR): проверен актуальный diff. `ops/tab_manager.py` сохраняет `GRACE_SEC=900`, `--now` остаётся явным нулевым grace override; оба чтения state/snapshot теперь ловят `UnicodeError`. Review threads по этим замечаниям закрыты. Exact-head CI #3616 / run ID `51041148012` на `374f29ccf675002242f347fe05511e40d2ead15f` — SUCCESS. В PR conversation оставлен итог ревью; APPROVE действие GitHub отклонил, поскольку текущий связанный аккаунт является автором PR.
+- PR #703 (source hotfix): сохраняется подтверждённая поведенческая регрессия `GRACE_SEC=900 -> 90`; не использовать исходный PR для интеграции. Интеграционная замена #743 восстановила 900 секунд. Ранее оставленное P2 замечание остаётся актуальным для source PR.
+- PR #739: P1 automated-review finding о буквальном `\\n` в `scripts/accessibility_audit.mjs` не воспроизводится в текущем diff: цикл `result.incomplete` находится на отдельной реальной строке. Добавлен ответ в review thread и thread разрешён. Exact-head CI #3605 / run ID `51039096580` на `f436cce019f48a4e375c5240dcea711606dffacc` завершился FAILURE на Ruff Lint; это общий lint blocker в `ops/tab_manager.py`, вне diff PR #739, а не дефект его скрипта.
+- PR #727 (theme UI): просмотрены HTML/CSS, keyboard/reflow audit и UI tests; независимый дефект в feature diff не подтверждён. Exact-head CI #3615 / run ID `51040656281` на `3a5ad6af4645d854c129fe015da266542b4a95d3` завершился FAILURE на Ruff Lint; это общий `ops/tab_manager.py` blocker вне feature diff. Результат передан в PR conversation.
+- PR #738: benchmark diff проверен на nearest-rank percentile, валидацию входов, warm-up и чередование порядка измерений; независимых ошибок в изменённой логике не найдено. Это не является подтверждением полного benchmark или CI.
+- PR #746 и #745: проверены как документационные/координационные изменения; независимых кодовых дефектов не выявлено. Для этих HEAD отдельный CI SUCCESS в рамках данного раунда не заявляется.
+- Не выполнялись merge, deploy, release или изменения других веток. Никакие CI failures не маскировались под findings в чужом diff.
+
