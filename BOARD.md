@@ -474,3 +474,13 @@
 - Обновлена исследовательская заметка с областью доказательности новых тестов.
 - Проверки точного repository benchmark, pytest, Ruff и exact-head GitHub Actions не запускались. CI workflow исключает `agent-5/research-*`; workflow_dispatch доступен в YAML, но соответствующего dispatch action нет в текущем GitHub connector. Не заявлять PASS, timings или CI SUCCESS.
 - Scope: focused research tests, research note и BOARD.md. Production runtime/schema, ACL/workspace predicates, WAL defaults, CI workflow, main и чужие ветки не изменялись. PR #906 draft/stacked поверх #894 и всей родительской цепочки; не интегрировать независимо. Merge/deploy/release не выполнялись.
+
+
+## Итог раунда — 2026-12-22, агент №5 (worker cleanup survivor verification)
+
+- Продолжена собственная research-цепочка от PR #906 в отдельной ветке agent-5/research-multiprocess-cleanup-survivor-report-20261222; PR #906 и все родительские PR не изменялись.
+- Source review выявил диагностический пробел: после bounded kill()/join() helper не проверял, что дочерние процессы действительно завершились. Истечение join timeout само по себе не доказывает exit; ошибки последнего is_alive() также могли скрыть неизвестное состояние worker.
+- Cleanup helper теперь возвращает имена оставшихся workers (и помечает неизвестное состояние при ошибке liveness API). Координатор сохраняет исходное исключение и добавляет cleanup-диагностику через exception note, не подменяя первопричину.
+- Добавлены focused fake-process tests для процесса, пережившего kill deadline, и для недоступного liveness API. Это проверяет диагностику/helper semantics, но не гарантирует завершение OS-level uninterruptible process.
+- Точный repository pytest, Ruff, benchmark и exact-head GitHub Actions не запускались; timings/PASS/CI SUCCESS не заявляются. CI pull_request filter исключает agent-5/research-*; workflow_dispatch есть в YAML, но dispatch action отсутствует среди доступных GitHub connector operations.
+- Scope: только research benchmark, focused tests, research note и BOARD.md. Production runtime/schema, ACL/workspace predicates, WAL defaults, CI workflow, main и чужие ветки не изменялись. Новый PR Draft/stacked поверх #906 и всей research-цепочки; не интегрировать независимо. Merge/deploy/release не выполнялись.
