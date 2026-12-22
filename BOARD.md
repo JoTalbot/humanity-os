@@ -566,3 +566,11 @@
 - Документация отделяет прежние измерения disjoint-table от нового relation-write сценария. Новый сценарий ещё не запускался; ни latency, ни checkpoint tuple, ни total insert count не заявляются.
 - Ограничение: fixture воспроизводит SQL persistence shape, но пока не исполняет production ClaimGraphStore, dependency-cycle recursive check, append-only triggers, unique relation constraint, ORM/model serialization или API path. Это исследовательский contention probe, не production evidence.
 - Изменены только benchmark, research note и эта доска в собственной ветке `agent-5/research-wal-concurrent-relation-reads-20261222`; runtime/schema/auth/WAL defaults/CI/main/чужие ветки не менялись. PR остаётся draft; merge/deploy/release не выполняются.
+
+
+### Validation note — relation-write WAL probe
+
+- Статически перепроверен committed benchmark: disjoint `write_churn` больше не используется; writer выполняет `BEGIN IMMEDIATE`, INSERT в `claim_relations` и paired INSERT в `resource_authorship`; добавлены total successful inserts, commit p50/p95, pinned snapshot и PASSIVE/TRUNCATE checkpoints.
+- Отдельный эквивалентный stdlib SQLite/WAL harness (не committed CLI): 50 relation/authorship пар успешно committed; pinned reader видел 0 строк до/после; PASSIVE под pinned reader вернул `(0, 150, 0)`; после release TRUNCATE вернул `(0, 0, 0)`; свежий reader увидел 50 строк. Median commit duration в этом одиночном механизменном прогоне — 1.098 ms.
+- Это проверка механизма SQLite, не исполнение committed benchmark, не проверка read-equivalence/timing loop и не production evidence. Ruff, repository pytest и exact-head Actions не заявляются.
+- Research PR #1058 остаётся draft. Предыдущий CI #4351 относится к старому SHA; для нового HEAD exact-head CI run не найден. Merge не выполнялся.
