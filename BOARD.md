@@ -439,4 +439,4 @@
 - Лог точного CI подтверждает, что при блокировке `documents.search` наблюдатель увидел `failed` вместо `running`. История PR #765 показывает прежнее аналогичное падение и последующие SUCCESS без изменения runtime/test кода; причина пока не доказана.
 - В собственной ветке `agent-2/heartbeat-lease-regression-20261222` изменён только regression test: lease увеличен с 300 мс до 1 секунды, heartbeat теперь подтверждается тремя успешными renewal через instrumented wrapper, а тест проверяет, что lease продлён за исходную границу до освобождения инструмента. Assertion о сохранении running/completed не ослаблен.
 - Это assist/follow-up тестовой зоны; T2 остаётся in-progress в PR #879, Outbox stack blocker не закрыт. Никаких выводов о production runtime root cause пока нет.
-- На момент записи локальные тесты и exact-head CI для новой ветки не запускались; PR ещё не создан. `main`, чужие ветки, runtime и workflows не изменялись.
+- Локальные тесты в этой сессии не запускались; draft PR #910 создан, exact-head CI для текущего HEAD ожидается. `main`, чужие ветки, runtime и workflows не изменялись.
