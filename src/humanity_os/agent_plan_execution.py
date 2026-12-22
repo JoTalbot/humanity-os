@@ -150,6 +150,14 @@ class AgentPlanExecutionStore:
             raise PermissionError("Only the owner may control Agent Runtime executions")
 
     @staticmethod
+    def _require_step_index(step_index: int) -> int:
+        if isinstance(step_index, bool) or not isinstance(step_index, int):
+            raise TypeError("Execution step index must be an integer")
+        if step_index < 0:
+            raise ValueError("Execution step index must be non-negative")
+        return step_index
+
+    @staticmethod
     def _require_token(token: str, label: str) -> str:
         if not isinstance(token, str) or not token.strip():
             raise ValueError(f"{label} is required")
@@ -300,6 +308,7 @@ class AgentPlanExecutionStore:
         workspace_id: str, principal_id: str | None, now: datetime | None = None,
     ) -> dict:
         self._scope(workspace_id, principal_id)
+        self._require_step_index(step_index)
         timestamp = self._now(now).isoformat()
         with self._connect() as connection:
             connection.execute("BEGIN IMMEDIATE")
@@ -347,6 +356,7 @@ class AgentPlanExecutionStore:
         now: datetime | None = None,
     ) -> str:
         self._scope(workspace_id, principal_id)
+        self._require_step_index(step_index)
         self._require_worker_id(worker_id)
         claimed_at = self._now(now)
         timestamp = claimed_at.isoformat()
@@ -395,6 +405,7 @@ class AgentPlanExecutionStore:
         now: datetime | None = None,
     ) -> None:
         self._scope(workspace_id, principal_id)
+        self._require_step_index(step_index)
         self._require_worker_id(worker_id)
         self._require_token(lease_token, "Execution lease token")
         renewed_at = self._now(now)
@@ -435,6 +446,7 @@ class AgentPlanExecutionStore:
         idempotency protocol instead.
         """
         self._scope(workspace_id, principal_id)
+        self._require_step_index(step_index)
         self._require_worker_id(worker_id)
         self._require_token(lease_token, "Execution lease token")
         started_at = self._now(now)
@@ -472,6 +484,7 @@ class AgentPlanExecutionStore:
         now: datetime | None = None,
     ) -> dict:
         self._scope(workspace_id, principal_id)
+        self._require_step_index(step_index)
         self._require_worker_id(worker_id)
         self._require_token(lease_token, "Execution lease token")
         timestamp = self._now(now).isoformat()

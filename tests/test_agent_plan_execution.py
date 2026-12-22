@@ -1357,3 +1357,41 @@ def test_step_completion_rejects_invalid_tokens_before_database_access(
             "missing", 0, lease_token=token, worker_id="worker",
             workspace_id=WORKSPACE, principal_id=OWNER_PRINCIPAL_ID,
         )
+
+
+@pytest.mark.parametrize("step_index", [None, True, False, -1, 1.5, "0", [], {}])
+@pytest.mark.parametrize(
+    "operation",
+    ["confirm", "claim", "renew", "effect", "complete"],
+)
+def test_step_mutations_reject_invalid_indexes_before_database_access(
+    tmp_path, monkeypatch, step_index, operation
+):
+    store = AgentPlanExecutionStore(tmp_path / "execution.sqlite3")
+    monkeypatch.setattr(
+        store, "_connect", lambda: pytest.fail("database must not be accessed")
+    )
+    common = {
+        "execution_id": "missing",
+        "step_index": step_index,
+        "workspace_id": WORKSPACE,
+        "principal_id": OWNER_PRINCIPAL_ID,
+    }
+    with pytest.raises((TypeError, ValueError), match="step index"):
+        if operation == "confirm":
+            store.confirm_step(**common)
+        elif operation == "claim":
+            store.claim_step(**common, worker_id="worker")
+        elif operation == "renew":
+            store.renew_step_lease(
+                **common, lease_token="lease-token", worker_id="worker"
+            )
+        elif operation == "effect":
+            with store.owned_step_effect_transaction(
+                **common, lease_token="lease-token", worker_id="worker"
+            ):
+                pytest.fail("invalid step index must not enter the transaction")
+        else:
+            store.complete_step(
+                **common, lease_token="lease-token", worker_id="worker"
+            )
