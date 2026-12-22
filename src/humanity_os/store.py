@@ -742,6 +742,17 @@ class KnowledgeStore:
         if conflict.record_a_id >= conflict.record_b_id:
             raise ValueError("Conflict record IDs must be stored in canonical order")
         with self._connect() as connection:
+            records = connection.execute(
+                """SELECT id, workspace_id FROM knowledge
+                   WHERE id IN (?, ?)""",
+                (conflict.record_a_id, conflict.record_b_id),
+            ).fetchall()
+            if len(records) != 2 or any(
+                row["workspace_id"] != workspace_id for row in records
+            ):
+                raise ValueError(
+                    "Conflict records must belong to the requested workspace"
+                )
             connection.execute(
                 """INSERT INTO knowledge_conflicts(
                        id, record_a_id, record_b_id, status, created_at, payload, workspace_id
@@ -830,6 +841,20 @@ class KnowledgeStore:
         actor_id: str | None = OWNER_PRINCIPAL_ID,
     ) -> DecisionRecord:
         with self._connect() as connection:
+            related_ids = set(decision.related_knowledge_ids)
+            if related_ids:
+                placeholders = ",".join("?" for _ in related_ids)
+                records = connection.execute(
+                    f"""SELECT id, workspace_id FROM knowledge
+                        WHERE id IN ({placeholders})""",
+                    list(related_ids),
+                ).fetchall()
+                if len(records) != len(related_ids) or any(
+                    row["workspace_id"] != workspace_id for row in records
+                ):
+                    raise ValueError(
+                        "Decision references must belong to the requested workspace"
+                    )
             connection.execute(
                 "INSERT INTO decisions(id, created_at, payload, workspace_id) VALUES (?, ?, ?, ?)",
                 (decision.id, decision.created_at.isoformat(), decision.model_dump_json(), workspace_id),
