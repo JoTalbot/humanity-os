@@ -609,6 +609,14 @@ def test_original_binary_source_is_verified_and_served_with_safe_disposition(tmp
                 base64.b64encode(pdf_bytes).decode("ascii"),
             ),
         )
+        connection.execute(
+            """INSERT INTO resource_authorship(
+                resource_type, resource_id, workspace_id, actor_kind,
+                actor_id, visibility, created_at
+            ) VALUES ('document_sources', ?, 'workspace:local-owner',
+                      'human', ?, 'personal_private', 'now')""",
+            (pdf["id"], OWNER_PRINCIPAL_ID),
+        )
 
     docx_output = io.BytesIO()
     word = Document()
