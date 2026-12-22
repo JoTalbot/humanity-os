@@ -64,3 +64,22 @@ The implementation should make the owner/legacy compatibility behavior explicit 
 - `docs/FAIL_CLOSED_SECURITY.md`
 - Current coordination findings in `BOARD.md` concerning PR #1015 / T4
 
+
+## Follow-up audit: principal propagation (PR #1015, current HEAD 0ac6347)
+
+A second review of Agent 3's current PR branch confirms the missing-authorship-table guard is now symmetric in both store methods. However, the new principal_id parameter is not yet propagated by two production callers:
+
+- The claim-assessment HTTP read route resolves request.state.principal_id and checks the claim with that principal, but calls list_for_claim(..., workspace_id=workspace_id) without passing principal_id.
+- ReasoningEngine.run() accepts and uses principal_id for claim/knowledge graph reads, but calls latest_for_claims(..., workspace_id=workspace_id) without passing it.
+
+**Impact classification:** this is a fail-closed functional regression, not a privacy bypass. With the current store contract, omitted principal_id excludes private-source assessments. Therefore an authorized author/owner cannot retrieve their own private-source assessment through the route, and reasoning omits that assessment from its inputs. The direct store tests do not cover either caller boundary.
+
+**Required follow-up before acceptance:**
+
+1. Pass the already-resolved principal into the route's list_for_claim call.
+2. Pass principal_id from ReasoningEngine.run() into latest_for_claims.
+3. Add an HTTP route regression proving the private-source author receives their assessment while a non-author receives no assessment payload.
+4. Add a reasoning regression proving the authorized author's private-source assessment is included in the reasoning result, while a non-author cannot cause it to be included.
+5. Re-run focused tests, full pytest, Ruff, and exact-head CI after the stacked base is reconciled. Keep the global non-owner /v1/* denial in place until the complete adapter matrix is accepted.
+
+Evidence: source inspection of PR #1015 HEAD 0ac63470f546339f68e680062fff50e367e5e9ee, specifically src/humanity_os/app.py and src/humanity_os/reasoning.py, plus the current PR review comment #7959713406. No tests were executed by this research pass.
