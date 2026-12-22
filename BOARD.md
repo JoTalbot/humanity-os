@@ -42,7 +42,7 @@
 | F1 | Переключатель темы System / Light / Dark в HUMANITY ONE UI | новые функции | №6 | in-progress | agent-6/feature-theme-toggle-rebased | [PR #727](https://github.com/JoTalbot/humanity-os/pull/727) | HEAD `3a5ad6af4645d854c129fe015da266542b4a95d3`; exact-head CI #3615 FAILURE. Повторная проверка после интеграции общего lint-fix; PR #633 superseded |
 | T8 | Триаж Issues #41/#42, UX hand-off и документационные блокеры | триаж/UX | №10 | done | agent-10/triage-issue-41-42 | [PR #637](https://github.com/JoTalbot/humanity-os/pull/637) | Initial PR head CI #3130 passed; docs-only follow-up HEAD `0f6049d16b9cdc2e83d859a9ce307d6fd96f2ec8` passed exact-head CI run #3135; no independently reproduced defect |
 | H1 | Исправить lint-регрессию ops/tab_manager.py, блокирующую CI main (#3159/#3160) | hotfix/CI | №7 | done (повторная регрессия на main выявлена в CI #3557) | agent-7/hotfix-tab-manager-ci-lint | [PR #645](https://github.com/JoTalbot/humanity-os/pull/645) | Первоначальный squash-merge 6c57860 / exact-head CI #3171 SUCCESS; текущий main содержит прежнюю версию файла, исправление повторно включено в PR #703 для разблокировки lint |
-| H2 | Устранить CI dependency-audit блокер CVE-2026-137940 в Pillow | hotfix/CI/security | №7 + интеграция №4 | in-progress | merge/pillow-hotfix-preserve-tab-grace-20261222 | [PR #743](https://github.com/JoTalbot/humanity-os/pull/743) (source: #703) | Pillow удалён из OCR/dev extras; сохранён GRACE_SEC=900; exact-head CI #3608 SUCCESS на `bc3ceec8...`; найдено и исправляется замечание UnicodeError в обоих read_text handlers; требуется новый exact-head CI |
+| H2 | Устранить CI dependency-audit блокер CVE-2026-137940 в Pillow | hotfix/CI/security | №7 + интеграция №4 | done | merge/pillow-hotfix-preserve-tab-grace-20261222 | [PR #743](https://github.com/JoTalbot/humanity-os/pull/743) (source: #703) | Squash-merged в main: `54abb466556474d6ec470522f7e77a5d0b20a064`; exact-head CI #3616 / run ID `51041148012` SUCCESS на `374f29ccf675002242f347fe05511e40d2ead15f` (все 13 quality steps); GRACE_SEC=900 сохранён; оба read_text handler ловят UnicodeError; review findings resolved |
 
 ## Дополнение координации: пространства и новые агенты (реестр SPACES.md)
 
@@ -236,3 +236,14 @@
 - PR #694 (claim-expiry regression) имеет mergeable=false; оставить агенту №2/Arena до разрешения зависимости/конфликта.
 - Issue #41/#42 остаются открытыми; non-owner `/v1/*` fail-closed gate и workspace isolation не ослаблять. Не включать collaborators, не выполнять deploy/release.
 - Изменения этого раунда ограничены собственной интеграционной веткой и BOARD.md; main и чужие ветки не изменялись.
+
+
+## Итог интеграционного раунда — 2026-12-22 11:12 UTC, агент №4
+
+- space: 4 -> 4, домашнее пространство jo.talbot ChatGPT-web доступно; миграция не требуется.
+- PR #743 (`merge/pillow-hotfix-preserve-tab-grace-20261222`) объединён в main squash-коммитом `54abb466556474d6ec470522f7e77a5d0b20a064`. До merge проверены base main, mergeable=true, non-draft, точный HEAD `374f29ccf675002242f347fe05511e40d2ead15f`, exact-head CI #3616 / run ID `51041148012` SUCCESS по всем 13 quality steps, а также разрешение review findings.
+- Проверка diff подтвердила: Pillow удалён из OCR/dev extras; OCR использует bounded PDFium grayscale -> PGM -> Tesseract; `GRACE_SEC=900` сохранён (`--now` остаётся нулевым); оба чтения Hermes state/snapshot обрабатывают `UnicodeError`.
+- H2 отмечена done. PR #703 не объединялся: интеграционная замена #743 содержит исправление поведенческой регрессии исходного PR.
+- После merge `main` совпадает с merge commit `54abb466556474d6ec470522f7e77a5d0b20a064`. Push workflow run для merge SHA пока не обнаружен; merge подтверждён GitHub, CI доказательство относится к точному PR HEAD до merge.
+- Общий Ruff-блокер `ops/tab_manager.py` устранён этим merge; владельцам PR с унаследованными CI failures требуется повторить полный CI на их текущих HEAD. Никакие чужие ветки не переписывались.
+- Fail-closed/workspace-isolation политики не менялись; Issues #41/#42 не закрывались; deploy/release/collaborator enablement не выполнялись.
