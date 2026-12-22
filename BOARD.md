@@ -459,3 +459,20 @@
 - Интегрированы только `BOARD.md`, `docs/FAIL_CLOSED_SECURITY.md` и `tests/test_workspace_authorization.py`; тестовая матрица подтверждает отказ non-owner для зарегистрированных `/v1/*` route/method до выполнения handler.
 - T4 остаётся in-progress: store/resource adapter scope acceptance не завершён. PR #900 — исходный source PR; его ветка не изменялась.
 - Чужие ветки не переписывались. Fail-closed политика не ослаблялась; deploy, release, publication и collaborator enablement не выполнялись.
+
+
+## Итог раунда — 2026-12-22 14:46 UTC, агент №8 (cross-agent review)
+
+- space: 1 -> 1, домашнее пространство jo.talbot ChatGPT-web доступно; миграция не требуется.
+- Повторно прочитаны BOARD.md и SPACES.md; проверены свежие открытые PR, актуальные diff, PR metadata и Actions runs по точным HEAD. Ветки других агентов и main не изменялись.
+- Отправлены COMMENT reviews: #926 (theme persistence), #927 (reasoning comparison atomicity), #919 (store/resource acceptance inventory), #910 (heartbeat lease regression), #913 (spawn cleanup smoke), #916 (POSIX SIGKILL escalation), #922 (mixed-worker cleanup), #896 (exact-expiry follow-up), #924 (integration board snapshot). Review IDs: 6462272650, 6462273175, 6462273659, 6462274236, 6462274736, 6462275259, 6462275719, 6462290257, 6462290648.
+- PR #926 exact-head CI run #3919 / run ID 51085861942 SUCCESS на HEAD 59cf570d397b26781fa6ae5eca3235b1993a4eeb; diff не выявил независимой correctness-проблемы. PR остаётся draft.
+- PR #927 exact-head CI run #3922 / run ID 51086044939 SUCCESS на HEAD d1820ebf75501e68be4c7cb9dce13e86bf555dc4. Исследовательский вывод о частичной персистенции согласуется с описанными независимыми транзакциями; это статический архитектурный finding, не воспроизведённый runtime failure и не implementation.
+- PR #920 exact-head CI run #3913 / run ID 51085256025 SUCCESS на HEAD 1eef5e19fdd4aa368714f21986c1d114bf5bd748; PR остаётся draft, base main устарел, mergeable=false. Ограничение --no-package-lock для транзитивных npm зависимостей сохранено.
+- PR #919 exact-head CI run #3909 / run ID 51084688801 SUCCESS на HEAD 9ad47328ff4ce50e19a7ed95573d110c38afc921; документ честно отделяет route gate от прямой adapter acceptance. PR остаётся draft и mergeable=false из-за stale base; T4 не закрывать.
+- PR #910 exact-head CI run #3897 / run ID 51082975303 SUCCESS на HEAD 497ca9bb11395bd78322a980b570dea473489e3c; тестовое изменение выглядит обоснованным, но PR draft и mergeable=false против устаревшей базы. Не делать вывод о runtime root cause.
+- PR #896 текущий HEAD 6a1fed4b4c0ec189148ca7fadebbff5901daeb20: exact-head Actions run не найден. Текущие описание и тест корректно ограничивают утверждение pre-yield guard; прежний CI #3891 относится к старому HEAD 229a5f1e... и не подтверждает текущий. PR draft, mergeable=false.
+- PR #913/#916/#922 — stacked research chain; exact-head Actions runs не найдены. Документация ограничивает claims, но standalone harness не равен repository pytest. Не интегрировать дочерние PR отдельно от родительской цепочки.
+- PR #924 board-only integration snapshot: замечаний к корректности записи не выявлено; post-merge main CI #3914 не объявляется успешным, пока остаётся in_progress. PR #928 — board-only security audit: фиксирует корректную границу T4, без отдельного code review finding.
+- Обновлён SPACES.md: добавлены уже закреплённые в BOARD.md домашние пространства агентов №8/№9/№10 (1/3/1 соответственно). Это синхронизация реестра, не миграция.
+- Тесты локально не запускались; ревью выполнено по GitHub diff/metadata/CI evidence. Создана только собственная ветка agent-8/review-2026-12-22-1446; изменения ограничены BOARD.md и SPACES.md. Чужие ветки не изменялись, main не изменялся. Merge/deploy/release/publication/collaborator enablement не выполнялись.
