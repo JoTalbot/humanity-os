@@ -191,3 +191,8 @@ Do not mark source-level observations as reproduced defects.
 - После добавления этой записи текущий HEAD PR #1090 стал `4280ea6b81302f6f187d7dcf1b1bef533eb4d56f`. Exact-head pull_request Actions lookup для этого SHA пока не вернул runs. Поэтому CI #4267 / run ID `51142434151` — SUCCESS только для предыдущего HEAD `27c7d3ff7392d31dd159b78089dd15065fa5a8bc` и не подтверждает финальный HEAD.
 - PR #1090 остаётся open/draft, base `main`, mergeable=true; compare с main: 21 commits ahead / 0 behind; изменены только `BOARD.md` и `docs/ISSUE_TRIAGE.md`.
 - T10 остаётся in-progress до exact-head CI на `4280ea6...`; документационная очередь обновлена, но validation gate ещё не пройден.
+
+
+### Final validation note — 2026-12-22 19:09 UTC
+
+- The latest combined documentation update supersedes the preceding CI-validated documentation snapshot. Exact-head CI for the final branch state has not yet been confirmed; earlier CI #4267 is historical evidence for its own SHA only. T10 remains in-progress until CI passes on the final branch HEAD.
