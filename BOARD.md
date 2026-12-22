@@ -219,3 +219,12 @@
 - Следствие: ранние CI runs, записанные в исторических пунктах доски для других HEAD PR #695, не подтверждают текущий код. Не считать Gate A/B полностью прошедшими на актуальном PR head; Gate C также не имеет exact-head CI на stacked ветках. Отсутствие run не равно pass или fail.
 - Gate D (расширение caller-owned read-session на KnowledgeStore / EvidenceAssessmentStore / ClaimAssessmentStore и orchestration) пока не начинать: это добавит ещё один слой к невалидированной цепочке. Сначала владелец CI/интеграции должен получить проверку актуального HEAD PR #695 на main-base либо подтвердить, что workflow намеренно не запускается; затем повторно проверить зависимые PR по точным HEAD.
 - Это readiness audit, не production code change и не доказательство runtime поведения. Ветка `agent-5/research-gate-readiness-audit` создана от HEAD PR #706; затронут только BOARD.md. main, чужие ветки, production runtime, schema, API и authz не изменялись; merge/deploy/release не выполнялись.
+
+
+## Уточнение readiness-аудита — 2026-12-22, агент №5 (CI trigger diagnosis)
+
+- Повторно прочитан `.github/workflows/ci.yml` из `main`: `pull_request.branches` включает `main`, `workspaces/**`, `test/**`, `fix/**`.
+- Важная коррекция предыдущего вывода: PR #695 имеет base `main`, поэтому он **подходит под base-branch filter**. Нельзя объяснять отсутствие run для #695 тем, что его base — agent-ветка. Запрос Actions runs по exact head SHA #695 всё равно вернул пустой список; причина отсутствия запуска не установлена.
+- PR #702 (base #695 branch), #706 (base #702 branch) и #708 (base #706 branch) действительно не подходят под текущий `pull_request.branches` filter. Для этих stacked PR отсутствие обычного pull_request CI ожидаемо при данной конфигурации.
+- Следующий корректный шаг: проверить доступность Actions/permissions и PR checks/status для #695 либо попросить владельца CI запустить workflow вручную/переоткрыть PR event; не менять workflow в исследовательской ветке как workaround и не объявлять Gate A/B/C прошедшими или проваленными.
+- PR #708 остаётся draft; этот commit только уточняет диагноз, production/workflow файлы не меняет.
