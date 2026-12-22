@@ -11,7 +11,7 @@ from humanity_os.answer_context import AnswerContextBuilder, AnswerContextReques
 from humanity_os.app import create_app
 from humanity_os.citation_verification import CitationValidationRequest, CitationValidator
 from humanity_os.documents import DocumentStore
-from humanity_os.schema import OWNER_PRINCIPAL_ID
+from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID
 
 
 @pytest.fixture(autouse=True)
@@ -238,13 +238,22 @@ def test_citation_verification_enforces_private_document_authorship(tmp_path):
     assert denied.checks[0].reason == "source_mismatch"
 
 
-
 def test_source_chunk_refetch_enforces_private_document_and_chunk_authorship(tmp_path):
     database = tmp_path / "private-source-refetch.sqlite3"
     create_app(str(database))
     documents = DocumentStore(database)
     author_id = "principal:source-refetch-author"
+    admin_id = "principal:source-refetch-admin"
     _register_human_principal(database, author_id, "Source refetch author")
+    _register_human_principal(database, admin_id, "Source refetch administrator")
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO workspace_memberships(
+                   id, workspace_id, principal_id, role, status, created_at
+               ) VALUES (?, ?, ?, 'admin', 'active', 'now')""",
+            ("membership:source-refetch-admin", OWNER_WORKSPACE_ID, admin_id),
+        )
+
     document = documents.create(
         "private-source.txt",
         f"Содержимое приватного источника для повторной проверки {tmp_path.name}.",
@@ -257,6 +266,10 @@ def test_source_chunk_refetch_enforces_private_document_and_chunk_authorship(tmp
     ) is not None
     assert documents.get_source_chunk(
         document["id"], chunk_id, principal_id=OWNER_PRINCIPAL_ID
+    ) is None
+    # An active workspace Admin is not the recorded author and gains no implicit access.
+    assert documents.get_source_chunk(
+        document["id"], chunk_id, principal_id=admin_id
     ) is None
     assert documents.get_source_chunk(
         document["id"], chunk_id, principal_id=None
