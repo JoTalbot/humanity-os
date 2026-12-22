@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """Measure retained and peak Python allocation for a first-match dependency index.
 
 Synthetic standard-library probe only; it does not initialize the application.
