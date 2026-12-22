@@ -215,6 +215,10 @@ class ReasoningEngine:
                 "ON reasoning_runs(created_at DESC, id DESC)"
             )
             connection.execute(
+                "CREATE INDEX IF NOT EXISTS idx_reasoning_runs_workspace_created "
+                "ON reasoning_runs(workspace_id, created_at DESC, id DESC)"
+            )
+            connection.execute(
                 """CREATE TRIGGER IF NOT EXISTS reasoning_runs_no_update
                    BEFORE UPDATE ON reasoning_runs
                    BEGIN SELECT RAISE(ABORT, 'reasoning runs are append-only'); END"""
@@ -740,6 +744,40 @@ class ReasoningEngine:
             ],
             actor=actor,
         )
+
+    def list_runs(
+        self,
+        limit: int = 50,
+        *,
+        before_created_at: str | None = None,
+        before_id: str | None = None,
+        workspace_id: str | None = None,
+    ) -> list[ReasoningRun]:
+        """List immutable reasoning runs within one explicit workspace.
+
+        Pagination uses a stable (created_at, id) descending keyset. A cursor
+        must contain both fields so callers cannot accidentally skip or widen
+        a page by supplying only half of its ordering key.
+        """
+        if not 1 <= limit <= 100:
+            raise ValueError("Reasoning run limit must be between 1 and 100")
+        if (before_created_at is None) != (before_id is None):
+            raise ValueError("Both reasoning run pagination cursor fields are required")
+        if not workspace_id:
+            return []
+        sql = (
+            "SELECT payload FROM reasoning_runs "
+            "WHERE workspace_id = ?"
+        )
+        params: list[object] = [workspace_id]
+        if before_created_at is not None and before_id is not None:
+            sql += " AND (created_at < ? OR (created_at = ? AND id < ?))"
+            params.extend([before_created_at, before_created_at, before_id])
+        sql += " ORDER BY created_at DESC, id DESC LIMIT ?"
+        params.append(limit)
+        with self._connect() as connection:
+            rows = connection.execute(sql, params).fetchall()
+        return [ReasoningRun.model_validate_json(row["payload"]) for row in rows]
 
     def get(
         self, run_id: str, *, workspace_id: str | None = None
