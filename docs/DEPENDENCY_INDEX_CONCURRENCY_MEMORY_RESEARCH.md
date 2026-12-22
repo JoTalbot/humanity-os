@@ -53,7 +53,7 @@ processes, execute pytest/Ruff, or claim production-load/CI validation.
 
 ## Follow-up measurement (2026-12-22)
 
-A full 45-cell parameter sweep was executed in an isolated Python 3.13.5 process using the benchmark's fixture, index-building, first-match checks, and tracemalloc measurement logic, with **one measurement iteration per cell** (not the documented five-iteration median run). Elapsed time was approximately 12.2 seconds. This reproduces the committed benchmark logic; it is not represented as a direct CLI invocation of the checked-in file.
+The benchmark source fetched from this branch was executed as a standalone CLI in an isolated Python 3.13.5 / Linux x86_64 runtime with its documented default grid and `--iterations 5`. All 45 parameter cells completed; all bounded first-match assertions passed. Wall time was 51.81 seconds. The reported retained and peak values below are medians across five repetitions per cell.
 
 Selected retained-allocation results (bytes):
 
@@ -69,4 +69,6 @@ Selected retained-allocation results (bytes):
 | 50,000 | 50% | 1,640,056 | 6,559,792 | 26,238,832 | 1,639,927 |
 | 50,000 | 90% | 357,688 | 1,430,320 | 5,720,944 | 357,559 |
 
-All 45 cells completed and bounded first-match assertions passed. Retained allocation scaled near-linearly with the number of simultaneously resident indexes in this synthetic model. These are single-iteration traced Python allocations, not RSS, confidence intervals, application load, SQLite, or a production capacity limit. Run the documented five-iteration command on a representative host before treating the figures as stable benchmark medians.
+At 50,000 rows / 0% duplicates, the corresponding peak values were 3,410,944 B (1 index), 13,643,376 B (4), and 54,573,072 B (16). At 50% duplicates: 1,640,112 B / 6,559,880 B / 26,238,920 B. At 90%: 374,368 B / 1,447,032 B / 5,727,656 B.
+
+Retained allocation per resident index remains nearly constant as concurrency increases, so aggregate allocation grows approximately linearly in this synthetic overlap model. The benchmark isolates index allocations: it does not measure process RSS, allocator arenas, HTTP scheduling, SQLite/cache memory, application object graphs, or a production capacity limit. No pytest/Ruff, application/SQLite load, or exact-head CI result is claimed.
