@@ -41,7 +41,7 @@ def test_workspace_ui_and_static_assets_keep_loopback_boundary(tmp_path):
     assert client.get("/health").status_code == 403
 
 
-def test_workspace_ui_contains_no_remote_assets_or_persistent_token_storage(tmp_path):
+def test_workspace_ui_contains_no_remote_assets_or_persistent_auth_storage(tmp_path):
     client = TestClient(
         create_app(str(tmp_path / "workspace.sqlite3")),
         client=("127.0.0.1", 50000),
@@ -49,7 +49,11 @@ def test_workspace_ui_contains_no_remote_assets_or_persistent_token_storage(tmp_
     html = client.get("/").text
     script = client.get("/static/app.js").text
     assert "https://" not in html
-    assert "localStorage" not in script
+    assert 'const themeStorageKey = "humanity-one-theme"' in script
+    assert 'window.localStorage.getItem(themeStorageKey)' in script
+    assert 'window.localStorage.setItem(themeStorageKey, themeMode.value)' in script
+    assert 'localStorage.setItem("csrfToken"' not in script
+    assert "sessionStorage" not in script
     assert "sessionStorage" not in script
     assert "credentials:" in script and "\"same-origin\"" in script
     assert "X-CSRF-Token" in script
@@ -75,7 +79,7 @@ def test_notes_ui_uses_server_cursor_pagination_without_client_side_record_accum
     assert '/revisions?limit=100' in script
 
 
-def test_theme_override_does_not_use_browser_storage(tmp_path):
+def test_theme_preference_persists_without_persisting_auth_state(tmp_path):
     client = TestClient(
         create_app(str(tmp_path / "workspace.sqlite3")),
         client=("127.0.0.1", 50000),
@@ -88,5 +92,9 @@ def test_theme_override_does_not_use_browser_storage(tmp_path):
     assert "color-scheme:dark" in css
     assert '@media(max-width:420px)' in css
     assert '.connection-state{display:none}' in css
-    assert "localStorage" not in script
+    assert 'const themeStorageKey = "humanity-one-theme"' in script
+    assert 'window.localStorage.getItem(themeStorageKey)' in script
+    assert 'window.localStorage.setItem(themeStorageKey, themeMode.value)' in script
+    assert 'localStorage.setItem("csrfToken"' not in script
+    assert "sessionStorage" not in script
     assert "sessionStorage" not in script
