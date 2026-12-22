@@ -150,6 +150,14 @@ class AgentPlanExecutionStore:
             raise PermissionError("Only the owner may control Agent Runtime executions")
 
     @staticmethod
+    def _require_worker_id(worker_id: str) -> str:
+        if not isinstance(worker_id, str) or not worker_id.strip():
+            raise ValueError("Execution worker ID is required")
+        if worker_id != worker_id.strip():
+            raise ValueError("Execution worker ID must be trimmed")
+        return worker_id
+
+    @staticmethod
     def _now(value: datetime | None = None) -> datetime:
         if value is not None and not isinstance(value, datetime):
             raise TypeError("Execution timestamp must be a datetime")
@@ -331,10 +339,7 @@ class AgentPlanExecutionStore:
         now: datetime | None = None,
     ) -> str:
         self._scope(workspace_id, principal_id)
-        if not isinstance(worker_id, str) or not worker_id.strip():
-            raise ValueError("Execution worker ID is required")
-        if worker_id != worker_id.strip():
-            raise ValueError("Execution worker ID must be trimmed")
+        self._require_worker_id(worker_id)
         claimed_at = self._now(now)
         timestamp = claimed_at.isoformat()
         expires = (claimed_at + timedelta(seconds=self.lease_duration_seconds)).isoformat()
@@ -382,6 +387,7 @@ class AgentPlanExecutionStore:
         now: datetime | None = None,
     ) -> None:
         self._scope(workspace_id, principal_id)
+        self._require_worker_id(worker_id)
         renewed_at = self._now(now)
         timestamp = renewed_at.isoformat()
         expires = (
@@ -455,6 +461,7 @@ class AgentPlanExecutionStore:
         now: datetime | None = None,
     ) -> dict:
         self._scope(workspace_id, principal_id)
+        self._require_worker_id(worker_id)
         timestamp = self._now(now).isoformat()
         with self._connect() as connection:
             connection.execute("BEGIN IMMEDIATE")
@@ -672,6 +679,7 @@ class AgentPlanExecutionStore:
         Delivery is deliberately a separate, not-yet-enabled concern.
         """
         self._scope(workspace_id, principal_id)
+        self._require_worker_id(worker_id)
         if not isinstance(idempotency_key, str) or not idempotency_key.strip():
             raise ValueError("A non-empty idempotency key is required")
         if len(idempotency_key) > 200 or idempotency_key != idempotency_key.strip():
@@ -768,10 +776,7 @@ class AgentPlanExecutionStore:
     ) -> dict | None:
         """Claim one pending intent; never reclaim an expired ambiguous attempt."""
         self._scope(workspace_id, principal_id)
-        if not isinstance(worker_id, str) or not worker_id.strip():
-            raise ValueError("Outbox worker identity is required")
-        if worker_id != worker_id.strip():
-            raise ValueError("Outbox worker identity must be trimmed")
+        self._require_worker_id(worker_id)
         if (
             isinstance(lease_duration_seconds, bool)
             or not isinstance(lease_duration_seconds, (int, float))
@@ -844,6 +849,7 @@ class AgentPlanExecutionStore:
     ) -> dict:
         """Record an explicit adapter result; ambiguous outcomes are terminal."""
         self._scope(workspace_id, principal_id)
+        self._require_worker_id(worker_id)
         if outcome not in {"delivered", "failed", "unknown"}:
             raise ValueError("Outbox outcome must be delivered, failed, or unknown")
         if error is not None and (not isinstance(error, str) or len(error) > 2000):

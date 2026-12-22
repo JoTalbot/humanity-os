@@ -1166,6 +1166,40 @@ def test_concurrent_outbox_claims_reserve_distinct_pending_operations(tmp_path):
 
 
 
+@pytest.mark.parametrize("worker_id", ["", " ", " dispatcher-a", "dispatcher-a "])
+@pytest.mark.parametrize("operation", ["complete", "enqueue", "record_outcome"])
+def test_execution_worker_mutations_reject_noncanonical_identity_before_database_access(
+    tmp_path, monkeypatch, worker_id, operation
+):
+    store = AgentPlanExecutionStore(tmp_path / "execution.sqlite3")
+
+    def unexpected_database_access(*args, **kwargs):
+        raise AssertionError("worker identity validation must precede SQLite")
+
+    monkeypatch.setattr(store, "_connect", unexpected_database_access)
+    common = {
+        "execution_id": "missing",
+        "step_index": 0,
+        "worker_id": worker_id,
+        "workspace_id": WORKSPACE,
+        "principal_id": OWNER_PRINCIPAL_ID,
+    }
+    with pytest.raises(ValueError, match="worker ID"):
+        if operation == "complete":
+            store.complete_step(**common, lease_token="lease-token")
+        elif operation == "enqueue":
+            store.enqueue_external_operation(
+                **common, idempotency_key="operation-1", payload={"kind": "test"},
+                lease_token="lease-token",
+            )
+        else:
+            store.record_outbox_outcome(
+                "operation-1", worker_id=worker_id, claim_token="claim-token",
+                outcome="delivered", workspace_id=WORKSPACE,
+                principal_id=OWNER_PRINCIPAL_ID,
+            )
+
+
 @pytest.mark.parametrize("worker_id", [" dispatcher-a", "dispatcher-a "])
 def test_claim_outbox_operation_rejects_noncanonical_worker_identity(
     tmp_path, worker_id
