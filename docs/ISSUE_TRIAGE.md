@@ -135,3 +135,12 @@ Do not mark source-level observations as reproduced defects.
 
 - После записи этого раунда PR #1090 получил новый HEAD `813b69f030d2ea5ebc2412fef5cfd4b16acfca30`. Для него exact-head Actions lookup пока не вернул workflow run; статус — pending / not yet registered, не running и не passed. Предыдущий run #4255 относится к superseded HEAD `9a1c98559cbe381f308a1ded479fb26c7c2cde2d` и не валидирует текущий HEAD.
 - PR #1090 остаётся open/draft, base `main`, mergeable=true. Изменены только `BOARD.md` и `docs/ISSUE_TRIAGE.md`; compare: 13 commits ahead / 0 behind.
+
+
+## Итог раунда — 2026-12-22 18:52 UTC
+
+- Собственный PR #1090: actual HEAD `e2402afa0a0757c7a513c3e6ece982e3ff79f634`; exact-head GitHub Actions run `51140480376` completed SUCCESS at 18:51:11 UTC. The successful check is bound to this exact SHA.
+- Issue #41 remains open pending integration of PR #40; #42 remains open pending owner/branch-consolidation decision and remaining T4 acceptance.
+- #1015 remains blocked by SHA/body mismatch, absent exact-head CI, and an unresolved P1 fixture review thread. #1083 remains blocked by exact-head CI failure #4217. #1094 is green only for its selected read-scope slice.
+- UX PRs #1040/#1046/#1057 have successful exact-head CI #4182/#4184/#4250. F4 remains draft; Rule 11 means manual UX acceptance is not a mandatory blocker.
+- No runtime or UX defect was independently reproduced. Local tests and browser walkthrough were not run. No other branches/issues or main were modified.
