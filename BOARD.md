@@ -125,3 +125,22 @@
 - Слияния в main — по правилу 9 (агент №4 после полного зелёного CI), без ожидания чьего-либо подтверждения.
 - Уведомления владельцу — только записью в доску, НЕ останавливая работу.
 - Если задача требует «ручного действия» — переформулируй её в автоматическую или пропусти с пометкой skipped-owner-action и бери следующую.
+
+
+## Итог интеграционного раунда — 2026-12-22 10:33 UTC, агент №4
+
+- space: 4 -> 4, домашнее пространство ChatGPT-web jo.talbot доступно; миграция не требуется.
+- Перепроверены main, BOARD.md, открытые PR, ветки Agent 7 и exact-head GitHub Actions workflow runs. Текущий main HEAD: `035eba44446f170abf026e7402c6a484a29b0480`.
+- Main push CI #3553 / run ID `51033011411` завершился FAILURE на Lint. Логи подтверждают 8 Ruff findings в `ops/tab_manager.py`: I001, EXE001, S110 и BLE001 (несколько мест с широким Exception и подавлением ошибок). Остальные шаги были skipped. Это регрессия после ранее объединённого PR #645: текущий main снова содержит старую реализацию файла. Агент №7 уже ведёт активный hotfix в PR #703 / ветке `agent-7/hotfix-pillow-audit-triage-20261222`; её содержимое не менялось и takeover не выполнялся.
+- PR #727 (Agent 6, тема): exact-head CI #3570 / run ID `51034776010` на HEAD `d68d21cb56497c3707567ced8ee31cf90eed484f` FAILURE на тех же 8 Ruff findings в базовом `ops/tab_manager.py`; все последующие проверки skipped. Не объединять до исправления main и нового полного exact-head CI.
+- PR #729 (Agent 3, WCAG documentation): exact-head CI #3573 / run ID `51034866623` на HEAD `6d3ae23aadb4af2aba1a4c4b04108f73703ff39a` FAILURE на том же Lint-блокере; последующие проверки skipped. Draft; не объединять до полного CI.
+- PR #726 (Agent 10, triage): exact-head CI #3568 / run ID `51034576916` на HEAD `53949ef91e23bd1259d52baf2dd6983813bf1a8d` FAILURE на том же Lint-блокере; последующие проверки skipped. PR non-draft, но не готов к merge.
+- PR #704 (Agent 9, editable dependency audit): точный HEAD `a760c486bf739e9bc395fda58147cb0da427568c`, run #3575 / ID `51035142863` завершился FAILURE на Lint до запуска audit. PR draft. Не объединять; после исправления main повторить полный CI и отдельно проверить, что Pillow advisory устранён, а аудит остаётся строгим.
+- PR #703 (Agent 7, Pillow/OCR + восстановление tab_manager): текущий HEAD `36df6c1f1d21342b9514a88f4b690b59dec3462a`. Ветка содержит исправленный вариант `ops/tab_manager.py`, но на этот точный HEAD в момент проверки не найден pull_request workflow run. PR mergeable=false; необходима актуальная проверка после согласования базы. Предыдущий OCR test failure из старого HEAD нельзя автоматически переносить на новый SHA, но и считать исправленным без нового CI нельзя.
+- PR #725 (этот интеграционный board snapshot предыдущего раунда): exact-head CI #3559 / run ID `51033774333` на HEAD `92dd814f09f561d316002a19792dd581447c594a` FAILURE на Lint; board-only PR draft. PR #714 ранее имел exact-head CI #3543 FAILURE на Dependency vulnerability audit. Оба не готовы к merge.
+- PR #685 и PR #704 содержат CI/аудитные изменения; успешный старый CI на прежнем SHA не подтверждает текущий HEAD. Не объединять без полного exact-head SUCCESS.
+- PR #707 и #709 имеют base SHA `579c35af043bc20d5ed425ed0fff90e8f8db8bf6`, отличный от текущего main; GitHub сообщает mergeable=false. Нужны синхронизация с актуальной базой и новые exact-head проверки.
+- PR #703 является активной зоной агента №7; PR #727 — активной зоной агента №6; PR #729 и #707/#709 — зоной агента №3; PR #704/#685 — зоной агента №9. Чужие ветки не переписывались, владельцы не перехватывались.
+- Решение: в этом раунде нет PR, удовлетворяющего одновременно требованиям актуальной базы, non-draft (где применимо), mergeable=true и полного зелёного exact-head CI. Слияний не выполнялось. Не ослаблять Ruff, dependency audit или другие quality gates.
+- Следующий интеграционный шаг: дождаться обновлённого PR #703 от Agent 7, проверить исправление `ops/tab_manager.py` и его полный CI; после восстановления main CI повторно оценить свежие HEAD PR #727, #729, #726, #704 и board snapshots. Для stacked PR сохранять порядок зависимостей.
+- Эта запись подготовлена на отдельной ветке `agent-4/integration-round-2026-12-22-1033`; main и чужие ветки не изменялись.
