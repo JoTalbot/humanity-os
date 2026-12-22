@@ -1633,3 +1633,70 @@ def test_execution_mutations_reject_invalid_timestamps_before_database_access(
                 "execution-1", 0, workspace_id=WORKSPACE,
                 principal_id=OWNER_PRINCIPAL_ID, now=timestamp,
             )
+
+
+@pytest.mark.parametrize(
+    "timestamp, error, message",
+    [
+        ("not-a-datetime", TypeError, "Execution timestamp must be a datetime"),
+        (datetime(2026, 12, 19), ValueError, "Execution timestamps must include a timezone"),
+    ],
+)
+@pytest.mark.parametrize(
+    "operation",
+    [
+        "claim", "renew", "complete", "cancel", "recover",
+        "enqueue", "claim_outbox", "record_outcome", "resolve_unknown",
+    ],
+)
+def test_remaining_execution_mutations_reject_invalid_timestamps_before_database_access(
+    tmp_path, monkeypatch, timestamp, error, message, operation
+):
+    store = AgentPlanExecutionStore(tmp_path / "execution.sqlite3")
+    monkeypatch.setattr(
+        store, "_connect", lambda: pytest.fail("database must not be accessed")
+    )
+    common = {
+        "workspace_id": WORKSPACE,
+        "principal_id": OWNER_PRINCIPAL_ID,
+        "now": timestamp,
+    }
+    with pytest.raises(error, match=message):
+        if operation == "claim":
+            store.claim_step(
+                "execution-1", 0, worker_id="worker", **common
+            )
+        elif operation == "renew":
+            store.renew_step_lease(
+                "execution-1", 0, lease_token="lease-token",
+                worker_id="worker", **common,
+            )
+        elif operation == "complete":
+            store.complete_step(
+                "execution-1", 0, lease_token="lease-token",
+                worker_id="worker", **common,
+            )
+        elif operation == "cancel":
+            store.cancel_execution("execution-1", **common)
+        elif operation == "recover":
+            store.recover_expired_steps(**common)
+        elif operation == "enqueue":
+            store.enqueue_external_operation(
+                "execution-1", 0, idempotency_key="request-1",
+                payload={"kind": "test"}, lease_token="lease-token",
+                worker_id="worker", **common,
+            )
+        elif operation == "claim_outbox":
+            store.claim_outbox_operation(
+                worker_id="dispatcher", **common,
+            )
+        elif operation == "record_outcome":
+            store.record_outbox_outcome(
+                "operation-1", claim_token="claim-token",
+                worker_id="dispatcher", outcome="unknown", **common,
+            )
+        else:
+            store.resolve_outbox_unknown(
+                "operation-1", resolution="confirmed_not_delivered",
+                note="reviewed", **common,
+            )
