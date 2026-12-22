@@ -11,6 +11,7 @@ from humanity_os.answer_context import AnswerContextBuilder, AnswerContextReques
 from humanity_os.app import create_app
 from humanity_os.citation_verification import CitationValidationRequest, CitationValidator
 from humanity_os.documents import DocumentStore
+from humanity_os.schema import OWNER_PRINCIPAL_ID
 
 
 @pytest.fixture(autouse=True)
@@ -179,3 +180,46 @@ def test_malformed_source_markers_are_explicitly_unverified(tmp_path):
     assert "malformed_citation" in result.reasons
     assert result.checks[0].status == "unverified"
     assert result.checks[0].reason == "invalid_format"
+
+
+def test_citation_verification_enforces_private_document_authorship(tmp_path):
+    database = tmp_path / "private-citation.sqlite3"
+    create_app(str(database))
+    documents = DocumentStore(database)
+    author_id = "principal:private-citation-author"
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO principals(id, kind, display_name, status, created_at)
+               VALUES (?, 'human', 'Private citation author', 'active', ?)""",
+            (author_id, "2026-12-18T00:00:00+00:00"),
+        )
+    documents.create(
+        "private.txt",
+        f"Локальный приватный источник содержит проверяемый фрагмент {tmp_path.name}.",
+        actor_id=author_id,
+    )
+    context = AnswerContextBuilder(documents).build(
+        AnswerContextRequest(query="приватный источник"),
+        principal_id=author_id,
+    )
+    source = context.sources[0]
+    request = CitationValidationRequest(
+        answer=f"Claim [{source.citation_id}].",
+        manifest_sha256=context.manifest_sha256,
+        sources=context.sources,
+    )
+
+    assert documents.verify_source(
+        source.model_dump(mode="python"), principal_id=author_id
+    )
+    assert not documents.verify_source(
+        source.model_dump(mode="python"), principal_id=OWNER_PRINCIPAL_ID
+    )
+    assert CitationValidator(documents).validate(
+        request, principal_id=author_id
+    ).checks[0].status == "verified"
+    denied = CitationValidator(documents).validate(
+        request, principal_id=OWNER_PRINCIPAL_ID
+    )
+    assert denied.status == "unverified"
+    assert denied.checks[0].reason == "source_mismatch"

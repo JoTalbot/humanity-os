@@ -618,7 +618,11 @@ class DocumentStore:
         return source
 
     def verify_source(
-        self, source: dict, *, workspace_id: str | None = OWNER_WORKSPACE_ID
+        self,
+        source: dict,
+        *,
+        workspace_id: str | None = OWNER_WORKSPACE_ID,
+        principal_id: str | None = OWNER_PRINCIPAL_ID,
     ) -> bool:
         """Verify a context source against the current stored document and chunk."""
         if workspace_id is None:
@@ -630,12 +634,44 @@ class DocumentStore:
                    FROM documents d
                    JOIN document_chunks c
                      ON c.document_id = d.id AND c.workspace_id = d.workspace_id
-                   WHERE d.id = ? AND c.id = ?"""
-        params: list[object] = [source.get("document_id"), source.get("chunk_id")]
-        if workspace_id is not None:
-            sql += " AND d.workspace_id = ? AND c.workspace_id = ?"
-            params.extend((workspace_id, workspace_id))
+                   JOIN resource_authorship AS document_authorship
+                     ON document_authorship.resource_type = 'documents'
+                    AND document_authorship.resource_id = d.id
+                    AND document_authorship.workspace_id = d.workspace_id
+                   JOIN resource_authorship AS chunk_authorship
+                     ON chunk_authorship.resource_type = 'document_chunks'
+                    AND chunk_authorship.resource_id = c.id
+                    AND chunk_authorship.workspace_id = c.workspace_id
+                   WHERE d.id = ? AND c.id = ?
+                     AND (
+                         document_authorship.visibility != 'personal_private'
+                         OR (
+                             ? IS NOT NULL
+                             AND document_authorship.actor_kind = 'human'
+                             AND document_authorship.actor_id = ?
+                         )
+                     )
+                     AND (
+                         chunk_authorship.visibility != 'personal_private'
+                         OR (
+                             ? IS NOT NULL
+                             AND chunk_authorship.actor_kind = 'human'
+                             AND chunk_authorship.actor_id = ?
+                         )
+                     )
+                     AND d.workspace_id = ? AND c.workspace_id = ?"""
+        params: list[object] = [
+            source.get("document_id"), source.get("chunk_id"),
+            principal_id, principal_id, principal_id, principal_id,
+            workspace_id, workspace_id,
+        ]
         with self._connect() as connection:
+            registry_ready = connection.execute(
+                "SELECT 1 FROM sqlite_master WHERE type = 'table' "
+                "AND name = 'resource_authorship'"
+            ).fetchone()
+            if registry_ready is None:
+                return False
             row = connection.execute(sql, params).fetchone()
         if row is None:
             return False

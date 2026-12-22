@@ -271,7 +271,9 @@ class DocumentAnswerService:
                 raise SourceChangedDuringGeneration(
                     "A source document changed while the answer was being generated"
                 )
-            if not self.documents.verify_source(current, workspace_id=workspace_id):
+            if not self.documents.verify_source(
+                current, workspace_id=workspace_id, principal_id=principal_id
+            ):
                 raise SourceChangedDuringGeneration(
                     "A source document changed while the answer was being generated"
                 )
