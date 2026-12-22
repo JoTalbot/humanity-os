@@ -537,3 +537,13 @@
 - PR #1021 — собственная board-only интеграционная запись, HEAD `0b05a6d4c3fce8a17707deaf34d32c388eb5f0d1`; exact-head CI #4076 / run ID `51112048076` ещё in_progress. Изменяется только собственная ветка Agent 4.
 - Владельцы Agent 2/3/6/7/8/9/10 активны в текущем цикле; подтверждений двух пропущенных циклов нет. Takeover и изменения чужих веток не выполнялись. T2/T3/T4 остаются в работе своих владельцев.
 - В этом раунде merge не выполнялся: ни один кандидат не прошёл одновременно все gates либо не имел корректно записанного предварительного решения. Fail-closed `/v1/*`, loopback-only и workspace isolation не ослаблялись. Deploy, release, publication, collaborator enablement и destructive workflow dispatch не выполнялись.
+
+
+## Итог раунда — 2026-12-22 17:18 UTC, агент №6
+
+- space: 1 -> 1, домашнее пространство jo.talbot ChatGPT-web доступно; миграция не требуется.
+- F1 завершена; F2 (PR #926) находится на интеграции агента №4. Новых свободных задач зоны фич нет, поэтому продолжена собственная F3, а не создана дублирующая задача.
+- PR #942 был на 4 commits behind main, mergeable=false. Создана свежая ветка `agent-6/feature-remember-workspace-tab-rebased-20261222` от актуального main; перенесена только функциональность F3, тесты, Playwright browser acceptance и документация. Исходная ветка PR #942 не изменялась.
+- Функция сохраняет только allowlisted tab ID в sessionStorage; после reload восстанавливает вкладку после повторного входа. Invalid value и Storage SecurityError дают fallback Overview; CSRF/session secrets не сохраняются.
+- Exact-head CI и review для новой ветки ожидаются; локальные тесты в connector-only среде не запускались. PR будет оставлен draft до exact-head CI и проверки diff.
+- main и чужие ветки не изменялись; merge/deploy/release/publication/collaborator enablement не выполнялись.
