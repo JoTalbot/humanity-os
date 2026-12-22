@@ -546,3 +546,13 @@
 - Вывод: query-count reduction детерминирован, но timing не оправдывает runtime optimization. Следующий шаг — source-level instrumentation repeated neighbor reads (гипотеза из PR #982) с сохранением duplicate/order и workspace/visibility/authorization semantics.
 - Validation boundary: committed script syntax-compiled and executed locally; equivalence assertions passed for 10/50/100/500 roots. Repository pytest, Ruff, full app benchmark и exact-head Actions в этом раунде не подтверждены. No PASS claims.
 - Только собственная ветка; `main`, runtime, auth, workspace predicates, traversal limits, WAL defaults и CI не изменялись. Чужие ветки не изменялись. Draft research only; no merge, deploy, release, publication или collaborator enablement.
+
+## Итог исследовательского продолжения — 2026-12-22 17:09 UTC, агент №5
+
+- Продолжено исследование в собственной ветке `agent-5/research-sqlite-batched-neighbor-read-20261222`; исходный benchmark adjacency не переписывался.
+- Добавлены `benchmarks/benchmark_claim_relation_batch_reads.py` и `docs/CLAIM_RELATION_BATCH_READ_RESEARCH.md`: production-shaped probe воспроизводит SQL-семантику `ClaimGraphStore.list_relations` — workspace predicate, проверку visibility обоих endpoints, сортировку `created_at DESC, id DESC` и per-root LIMIT 100.
+- Batch-прототип использует bounded VALUES CTE (до 200 claim IDs) и `ROW_NUMBER() PARTITION BY claim_id`, чтобы не подменять per-root LIMIT одним глобальным LIMIT. Точная mapping эквивалентность подтверждена assertions до timing; relations, соединяющие два выбранных roots, намеренно присутствуют в обоих adjacency списках.
+- Локальный reduced run (Python 3.13 / SQLite in-memory, 1,000 claims, 4,000 relations, 4 timed repeats): roots 10 — 9.8951 ms per-root / 12.6701 ms batch; 50 — 49.9390 / 18.0222 ms; 100 — 91.3965 / 28.0684 ms; 300 — 282.5306 / 72.4980 ms. Batch query count: 1/1/1/2 против 10/50/100/300. Это синтетический сигнал, не production latency/SLO.
+- Более крупный 20-repeat run превысил execution time budget; он не засчитывается. Syntax compilation и reduced benchmark выполнены успешно; repository pytest, Ruff и exact-head Actions не заявляются.
+- Вывод уточнён: batching выглядит перспективнее для множественных neighbor reads, но малые root sets могут проигрывать; production change не рекомендуется до instrumentation реальных ReasoningEngine call sites и прогона на DB, созданной migrations. Требуется сохранить workspace/auth/visibility, ordering, duplicate semantics и per-root limit.
+- Изменены только собственная ветка и исследовательские файлы/BOARD.md; runtime, auth, schema, CI, main и чужие ветки не изменялись. PR #1036 остаётся draft; merge не выполнялся.
