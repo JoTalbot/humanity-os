@@ -710,3 +710,85 @@ def test_memory_proposal_routes_do_not_resolve_foreign_workspace_ids(tmp_path):
     assert selected_list.status_code == 200
     assert {item["id"] for item in selected_list.json()["items"]} == set(proposal_ids)
     assert all(item["status"] == "pending_review" for item in selected_list.json()["items"])
+
+
+
+def test_memory_proposal_rejects_source_document_from_another_workspace(tmp_path):
+    database = tmp_path / "memory-source-reference-workspaces.sqlite3"
+    app = create_app(str(database))
+    client = TestClient(app, client=("127.0.0.1", 50000))
+    session_token, csrf_token = app.state.auth_store.create_session(OWNER_PRINCIPAL_ID)
+    client.cookies.set("humanity_session", session_token)
+
+    workspace_id = "workspace:memory-source-reference-isolated"
+    now = "2026-12-18T00:00:00+00:00"
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO workspaces(
+                   id, slug, name, kind, privacy_mode, created_by_principal_id,
+                   created_at
+               ) VALUES (?, ?, ?, 'shared', 'workspace', ?, ?)""",
+            (
+                workspace_id,
+                workspace_id.replace(":", "-"),
+                workspace_id,
+                OWNER_PRINCIPAL_ID,
+                now,
+            ),
+        )
+        connection.execute(
+            """INSERT INTO workspace_memberships(
+                   id, workspace_id, principal_id, role, status, created_at
+               ) VALUES (?, ?, ?, 'owner', 'active', ?)""",
+            (
+                f"membership:{workspace_id}",
+                workspace_id,
+                OWNER_PRINCIPAL_ID,
+                now,
+            ),
+        )
+
+    selected_headers = {
+        "X-Humanity-Workspace": workspace_id,
+        "X-CSRF-Token": csrf_token,
+    }
+    owner_headers = {
+        "X-Humanity-Workspace": OWNER_WORKSPACE_ID,
+        "X-CSRF-Token": csrf_token,
+    }
+
+    foreign_document = client.post(
+        "/v1/documents",
+        headers=selected_headers,
+        json={
+            "filename": "private-source.txt",
+            "content": "This source belongs only to the second workspace.",
+        },
+    )
+    assert foreign_document.status_code == 201, foreign_document.text
+    foreign_source = foreign_document.json()
+    foreign_chunk_id = foreign_source["chunks"][0]["id"]
+
+    rejected_proposal = client.post(
+        "/v1/memory/proposals",
+        headers=owner_headers,
+        json={
+            "title": "Cross-workspace source reference",
+            "content": "This proposal must not attach a foreign source.",
+            "rationale": "A known document and chunk ID must remain workspace-scoped.",
+            "source_document_id": foreign_source["id"],
+            "source_chunk_id": foreign_chunk_id,
+        },
+    )
+    assert rejected_proposal.status_code == 404
+
+    owner_proposals = client.get("/v1/memory/proposals", headers=owner_headers)
+    assert owner_proposals.status_code == 200
+    assert owner_proposals.json()["items"] == []
+
+    selected_document = client.get(
+        f"/v1/documents/{foreign_source['id']}",
+        headers=selected_headers,
+    )
+    assert selected_document.status_code == 200
+    assert selected_document.json()["id"] == foreign_source["id"]
