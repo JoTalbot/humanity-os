@@ -99,7 +99,7 @@ jobs:
                   protected_by_pr.add(ref)
 
           fetched = subprocess.run(
-              ["git", "fetch", "origin", "main", "--no-tags"],
+              ["git", "fetch", "origin", "+refs/heads/main:refs/remotes/origin/main", "--no-tags"],
               check=False, capture_output=True, text=True,
           )
           if fetched.returncode:
