@@ -360,3 +360,102 @@ def test_memory_pagination_rejects_invalid_cursor(tmp_path):
     )
     assert client.get("/v1/memory/proposals", params={"cursor": "invalid"}).status_code == 400
     assert client.get("/v1/memories", params={"cursor": "invalid"}).status_code == 400
+
+
+
+def test_memory_workspace_pagination_keeps_rows_counts_and_events_scoped(tmp_path):
+    store = MemoryStore(tmp_path / "memory-pagination-workspaces.sqlite3")
+    local_workspace = "workspace:memory-pagination-local"
+    foreign_workspace = "workspace:memory-pagination-foreign"
+
+    local_proposals = [
+        store.create_proposal(
+            title=f"Local proposal {index}",
+            content=f"Local proposal content {index}.",
+            rationale="Workspace pagination regression.",
+            workspace_id=local_workspace,
+        )
+        for index in range(3)
+    ]
+    foreign_proposals = [
+        store.create_proposal(
+            title=f"Foreign proposal {index}",
+            content=f"Foreign proposal content {index}.",
+            rationale="Workspace pagination regression.",
+            workspace_id=foreign_workspace,
+        )
+        for index in range(3)
+    ]
+
+    first_proposals = store.list_proposals_page(
+        limit=2, workspace_id=local_workspace
+    )
+    assert len(first_proposals["items"]) == 2
+    assert first_proposals["next_cursor"]
+    assert first_proposals["pending_count"] == 3
+    second_proposals = store.list_proposals_page(
+        limit=2,
+        cursor=first_proposals["next_cursor"],
+        workspace_id=local_workspace,
+    )
+    assert len(second_proposals["items"]) == 1
+    assert second_proposals["next_cursor"] is None
+    assert second_proposals["pending_count"] == 3
+    assert {
+        item["id"]
+        for item in first_proposals["items"] + second_proposals["items"]
+    } == {item["id"] for item in local_proposals}
+    assert not (
+        {item["id"] for item in first_proposals["items"] + second_proposals["items"]}
+        & {item["id"] for item in foreign_proposals}
+    )
+    unknown_proposals = store.list_proposals_page(
+        limit=2, workspace_id="workspace:memory-pagination-unknown"
+    )
+    assert unknown_proposals == {
+        "items": [],
+        "next_cursor": None,
+        "pending_count": 0,
+    }
+
+    local_memories = [
+        store.approve(item["id"], workspace_id=local_workspace)
+        for item in local_proposals
+    ]
+    foreign_memories = [
+        store.approve(item["id"], workspace_id=foreign_workspace)
+        for item in foreign_proposals
+    ]
+    first_memories = store.list_memories_page(
+        limit=2, workspace_id=local_workspace
+    )
+    assert len(first_memories["items"]) == 2
+    assert first_memories["next_cursor"]
+    second_memories = store.list_memories_page(
+        limit=2,
+        cursor=first_memories["next_cursor"],
+        workspace_id=local_workspace,
+    )
+    assert len(second_memories["items"]) == 1
+    assert second_memories["next_cursor"] is None
+    assert {
+        item["id"]
+        for item in first_memories["items"] + second_memories["items"]
+    } == {item["id"] for item in local_memories}
+    assert not (
+        {item["id"] for item in first_memories["items"] + second_memories["items"]}
+        & {item["id"] for item in foreign_memories}
+    )
+    assert store.list_memories_page(
+        limit=2, workspace_id="workspace:memory-pagination-unknown"
+    ) == {"items": [], "next_cursor": None}
+
+    local_events = store.list_events(workspace_id=local_workspace)
+    foreign_events = store.list_events(workspace_id=foreign_workspace)
+    assert local_events
+    assert foreign_events
+    assert all(event["workspace_id"] == local_workspace for event in local_events)
+    assert all(event["workspace_id"] == foreign_workspace for event in foreign_events)
+    assert store.list_events(
+        workspace_id="workspace:memory-pagination-unknown"
+    ) == []
