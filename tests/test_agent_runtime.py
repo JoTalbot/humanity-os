@@ -286,6 +286,78 @@ def test_forked_process_does_not_reuse_parent_worker_identity(tmp_path):
         parent.finish_run(run_id, result_digest="d" * 64)
 
 
+@pytest.mark.parametrize(
+    ("offset", "expected_recovered"),
+    [
+        (timedelta(microseconds=-1), 0),
+        (timedelta(0), 1),
+        (timedelta(microseconds=1), 1),
+    ],
+)
+def test_lease_recovery_uses_inclusive_expiry_boundary(
+    tmp_path, offset, expected_recovered
+):
+    started_at = datetime(2026, 12, 22, 12, 0, tzinfo=UTC)
+    store = AgentRuntimeStore(
+        tmp_path / "lease-boundary.sqlite3",
+        worker_id="worker-a",
+        lease_duration_seconds=30,
+    )
+    run_id = store.start_run(
+        "researcher",
+        "documents.search",
+        "a" * 64,
+        now=started_at,
+    )
+
+    expiry = started_at + timedelta(seconds=30)
+    recovery_at = expiry + offset
+
+    assert store.recover_expired_runs(now=recovery_at) == expected_recovered
+    run = store.list_runs(now=recovery_at)[0]
+    if expected_recovered:
+        assert run["status"] == "failed"
+        assert run["error_code"] == "interrupted"
+        assert run["finished_at"] == recovery_at.isoformat()
+        assert [event["event_type"] for event in store.list_events(run_id)] == [
+            "tool_invocation_started",
+            "tool_invocation_failed",
+        ]
+    else:
+        assert run["status"] == "running"
+        assert [event["event_type"] for event in store.list_events(run_id)] == [
+            "tool_invocation_started"
+        ]
+
+
+def test_lease_renewal_and_finish_reject_exact_expiry(tmp_path):
+    started_at = datetime(2026, 12, 22, 12, 0, tzinfo=UTC)
+    expiry = started_at + timedelta(seconds=30)
+    store = AgentRuntimeStore(
+        tmp_path / "lease-mutation-boundary.sqlite3",
+        worker_id="worker-a",
+        lease_duration_seconds=30,
+    )
+    run_id = store.start_run(
+        "researcher",
+        "documents.search",
+        "a" * 64,
+        now=started_at,
+    )
+
+    with pytest.raises(AgentRunLeaseLost, match="lease"):
+        store.renew_run_lease(run_id, now=expiry)
+    with pytest.raises(AgentRunLeaseLost, match="lease"):
+        store.finish_run(run_id, result_digest="b" * 64, now=expiry)
+
+    run = store.list_runs(now=expiry - timedelta(microseconds=1))[0]
+    assert run["status"] == "running"
+    assert run["lease_expires_at"] == expiry.isoformat()
+    assert [event["event_type"] for event in store.list_events(run_id)] == [
+        "tool_invocation_started"
+    ]
+
+
 def test_agent_run_lease_can_be_renewed_before_expiry(tmp_path):
     started_at = datetime.now(UTC)
     store = AgentRuntimeStore(
