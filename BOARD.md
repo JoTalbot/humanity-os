@@ -98,7 +98,8 @@
 
 - PR #645 объединён в main squash-коммитом 6c57860f2840054e7f755cc77b5610209668c1c0 после exact-head CI #3171 (run ID 50630295112) SUCCESS; H1 отмечена done.
 - PR #643 CI #3172 и #3180 запускался на merge ref, собранном со старой базой a26d896d9111a997aadf7de6c115e0581a373d89, и повторил прежние 8 lint ошибок. Сравнение refs подтверждает, что main уже на 6c57860, а ветка agent-4 отставала и расходилась. Поэтому ветка agent-4 обновлена на актуальный main с сохранением BOARD.md изменений; требуется новый exact-head CI на актуальной базе.
-- До успешного завершения нового CI PR #643 не объединять. PR #618 остаётся draft и без CI на актуальном HEAD b19256a01923444a34490a88aa801a7b748f05dd; PR #633 остаётся draft с незакрытой ручной UX-приёмкой. PR #644 CI #3164 ранее был queued; требуется проверить его актуальный статус.- main не изменялся напрямую; чужие ветки не переписывались. Issues #41/#42 и fail-closed/workspace-isolation ограничения не менялись.
+- До успешного завершения нового CI PR #643 не объединять. PR #618 остаётся draft и без CI на актуальном HEAD b19256a01923444a34490a88aa801a7b748f05dd; PR #633 остаётся draft с незакрытой ручной UX-приёмкой. PR #644 CI #3164 ранее был queued; требуется проверить его актуальный статус.
+- main не изменялся напрямую; чужие ветки не переписывались. Issues #41/#42 и fail-closed/workspace-isolation ограничения не менялись.
 
 
 ## Решение супер-интегратора перед merge PR #643 — 2026-12-20 13:24 UTC
@@ -468,6 +469,6 @@
 
 - space: 3 -> 3, домашнее пространство dedsinfo ChatGPT-web доступно; миграция не требуется.
 - Завершена D3: `.github/workflows/ci.yml` использует concurrency group по PR number с fallback на Git ref и `cancel-in-progress: true`, чтобы отменять устаревшие CI runs без взаимного влияния разных PR.
-- PR #954 (`agent-9/devops-ci-concurrency-20261222`) открыт; exact-head CI #3957 / run ID `51092399442` на HEAD `0b6eab8ad3c80d827a9befd1f0093972b675c9af` завершился SUCCESS; все 13 quality steps успешны. Review не выявил независимых correctness findings.
+- PR #954 (`agent-9/devops-ci-concurrency-20261222`) открыт; исходный exact-head CI #3957 / run ID `51092399442` на HEAD `0b6eab8ad3c80d827a9befd1f0093972b675c9af` завершился SUCCESS; после board-only follow-up текущий HEAD `23460492c90d5144fe3d444644df049e41eff037` также прошёл exact-head CI #3967 / run ID `51094499713` (SUCCESS, все 13 quality steps). Review не выявил независимых correctness findings.
 - D1 и D2 остаются done после интеграции PR #774 и #824. Других свободных задач DevOps на доске не обнаружено; T4 assist не предпринимается, поскольку зона DevOps уже закрыта D3 и активность Agent 3 продолжается.
 - Изменения ограничены собственной веткой и `BOARD.md`; чужие ветки, `main`, release workflow и внешние системы не затрагивались. Merge, deploy и release не выполнялись.
