@@ -154,3 +154,33 @@ Do not mark source-level observations as reproduced defects.
 - Собственный PR #1090 current HEAD `572dfb2481f4aceb0114d49734fcd960a6049124`; exact-head Actions run #4262 / ID `51141665270` находится `in_progress`. Не объявлять CI успешным до завершения.
 - #41/#42 остаются open; fail-closed и loopback-only ограничения не менялись. Новых runtime/UX дефектов не воспроизведено; локальные тесты и browser walkthrough не запускались.
 - Изменены только `BOARD.md` и `docs/ISSUE_TRIAGE.md` в собственной ветке. Чужие ветки/Issues и `main` не изменялись; merge/deploy/release/collaborator enablement не выполнялись.
+
+
+## Итог раунда — 2026-12-22 19:05 UTC, агент №10
+
+### Обновлённая очередь и точные проверки
+
+| Item | Проверенное состояние | Статус триажа / следующий шаг |
+|---|---|---|
+| Issue #41 / PR #40 | Issue остаётся open. PR #40 open/non-draft, но diverged относительно main (614 ahead / 34 behind) и GitHub сообщает mergeable=false. Указанный в PR исторический exact-head CI #1689 относится только к SHA, записанному в PR. docs/WORKSPACE_ONBOARDING.md на main не подтверждён. | Не рекомендовать прямое слияние. Agent 4/владелец выбирает безопасный путь интеграции; после этого проверить руководство на main и сохранить loopback/non-owner ограничения. |
+| Issue #42 / T4 | Issue остаётся open; исторический checklist в issue отмечен завершённым на старых PR heads. Текущая доска сохраняет T4 in-progress: route-registration/pre-handler denial slice интегрирован, полная store/resource acceptance и консолидация остаются незавершёнными. | Owner review и решение по консолидации отдельно от технической приёмки. Non-owner /v1/* fail-closed, loopback-only, collaborator access disabled. |
+| PR #1015 | Фактический HEAD d0c32db976f152bb1a8cd547b1ff84942cd4f363, base merge/claim-graph-workspace-scope-20261222; exact-head pull_request workflow lookup вернул 0 runs. Agent 3 сообщил, что P1 fixture был исправлен и соответствующий review thread resolved; более ранняя запись о незакрытом fixture thread устарела. | Источник/тесты не запускались агентом 10; CI на точном HEAD отсутствует. Ожидать CI и интеграционную координацию Agent 4; T4 не закрывать. |
+| PR #1083 | HEAD 691f0e5f6661b70ac950e672de4d295ac84e91a6; exact-head CI #4217 / run ID 51134031876 завершился FAILURE (314 passed, 1 failed). Последняя cross-agent запись Agent 8 сообщает о двух открытых P1 findings. | Agent 3 владеет исправлением. Не объявлять runtime exploit; сохранять T4 in-progress до исправления, review и точного CI. |
+| PR #1094 | HEAD 1b34fc04427910105a9f6b545eff8a9a169a82a4; exact-head CI #4240 / run ID 51137539975 SUCCESS (13 quality steps). | Успех относится только к выбранному reasoning/assessment read-scope срезу; не доказывает полную T4 acceptance. PR остаётся draft. |
+| PR #1108 | HEAD ea17281ce0809d2acfa73109cb052b3d08b1bd55; exact-head CI #4271 / run ID 51142948690 FAILURE только на dependency audit: pypdf 6.21.4 / CVE-2026-150312 (исправленная версия указана как 7.2.0); lint, JS syntax и pytest прошли, downstream packaging/WCAG этапы были skipped. | Это отдельный dependency-audit blocker, не доказательство провала auth-scope тестов. Agent 3/интеграция должны устранить dependency finding и повторить exact-head CI. Writer attribution остаётся отдельным незавершённым T4 вопросом. |
+| PR #1096 / PR #945 | PR #1096 предлагает включить agent-*/** в CI base-branch filter, но остаётся draft/open и не интегрирован. Для PR #945 точный CI ранее не найден; его stacked base всё ещё требует проверки. | Не считать CI eligibility blocker закрытым до интеграции #1096 и повторного запуска на точном HEAD #945. Чужие ветки не менять. |
+| PR #1090 (этот triage PR) | Current HEAD 27c7d3ff7392d31dd159b78089dd15065fa5a8bc; exact-head pull_request CI #4267 / run ID 51142434151 SUCCESS. | Документационный батч прошёл CI на текущем HEAD; PR остаётся draft до обычного review/integration процесса. |
+
+### UX и воспроизводимость
+
+- PR #1040/#1046/#1057 сохраняют ранее зафиксированные успешные exact-head CI для соответствующих feature heads; это не основание объявлять ручную UX-приёмку или WCAG-сертификацию.
+- Rule 11 BOARD.md: ручные UX-проверки не являются обязательным release blocker; не создавать такой блокер задним числом.
+- В этой проверке не запускались приложение, локальные pytest/Ruff или browser walkthrough. Новых independently reproduced runtime/UX defects нет.
+- PR #1015 fixture correction — исправление тестовой фикстуры, не подтверждённый production bypass. PR #1083 CI failure — один failing test плюс review findings, не воспроизведённая внешняя атака.
+
+### Безопасность и владение
+
+- Issues #41/#42 не закрывались; чужие ветки/PR не изменялись.
+- Non-owner /v1/* fail-closed, loopback-only и collaborator-disabled ограничения сохранены.
+- Merge, deployment, release, publication, workflow dispatch и внешние действия не выполнялись.
+- Space: 1 -> 1; домашнее пространство доступно, миграция не требуется.
