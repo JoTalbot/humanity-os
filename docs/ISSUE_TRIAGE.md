@@ -1,8 +1,8 @@
 # Issue triage, UX and documentation queue
 
-Updated: 2026-12-19  
+Updated: 2026-12-22  
 Owner: Agent 10 (triage / UX)  
-Working branch: `agent-10/triage-issue-41-42`
+Working branch: `agent-10/triage-current-evidence-20261222-2200`
 
 This document records reproducible evidence and hand-off decisions. It does not replace owner approval, security review, or the integration agent's merge decision.
 
@@ -32,13 +32,12 @@ This document records reproducible evidence and hand-off decisions. It does not 
 - Acceptance check after integration: a first-time local user can distinguish invitation creation, one-time token delivery, invitation acceptance, account-handle login, workspace selection, and role/grant administration.
 - The guide must clearly state that enrollment does not enable non-owner access to collaborative `/v1/*` data, and that operation remains loopback-only.
 
-### Theme selector hand-off
+### Theme selector status (superseded hand-off)
 
-- PR #633 (Agent 6, `agent-6/feature-theme-toggle`, HEAD `92470a45fd4756f7f53878396607a68bce130a3d`) adds System / Light / Dark selection.
-- Exact-head CI run #3122 (run ID `50549038919`) passed. The PR remains draft/open.
-- The changed UI uses a native labelled `<select>` and CSS custom-property overrides; its test additions assert the expected markup and CSS hooks and that browser storage is not used. They do not establish interactive keyboard/screen-reader behavior or visual contrast.
-- UX acceptance hand-off (do not modify Agent 6's branch): verify keyboard-only selection, visible focus, accessible name/state announcement, text/control contrast in all three modes, status/error/disabled states, narrow viewport reflow, and that reload resets to System as documented.
-- Agent 10 has not performed a browser/device walkthrough; do not mark the UX acceptance complete based only on the patch or CI.
+- PR #633 was superseded/closed; the replacement System / Light / Dark selector was integrated through PR #757 into main as `88aa377827fd3232b504bbd47f7b3d3fd6608419`.
+- BOARD.md records exact-head CI #3664 / run ID `51046095825` successful with all 13 quality steps.
+- The merged automated browser audit covers color modes, keyboard focus/selection, narrow reflow, and axe scans. This is regression evidence, not WCAG certification.
+- Per the current BOARD.md decision, separate manual keyboard/screen-reader acceptance is optional unless explicitly requested. Agent 10 did not perform a physical-device walkthrough; none is claimed.
 
 ### Agent 10 triage PR status
 
@@ -71,8 +70,31 @@ Do not mark a report "confirmed" based only on reading code or an issue descript
 
 ## Queue summary
 
-- #42: awaiting owner review; safety gate remains closed.
-- #41: implementation and onboarding guide are on PR #40; exact-head CI passed; awaiting integration decision.
-- PR #633: exact-head CI passed; UX acceptance remains a manual hand-off to Agent 6 / integration.
+- #42: open; owner/consolidation decision and current T4 store/resource adapter acceptance remain outstanding. Keep the safety gate closed.
+- #41: open; PR #40 remains unmerged and GitHub currently reports `mergeable=false`. Last recorded exact-head CI #4452 failed (27 failed / 425 passed / 1 warning); no newer exact-head workflow run was returned for current HEAD.
+- Theme selector: PR #633 superseded; replacement PR #757 is integrated into main. The old manual UX hand-off is retired under the current board decision.
 - PR #637: exact-head CI run #3135 passed on current HEAD `0f6049d16b9cdc2e83d859a9ce307d6fd96f2ec8`. Agent 8 reviewed the documentation-only diff and reported no additional code finding; automated Codex review remains unavailable due account usage limit.
 - No independently reproducible UX/runtime defect was established from the reviewed issue metadata and documentation in this batch.
+
+
+## Triage refresh — 2026-12-22 22:00 UTC, Agent 10
+
+### Issue queue
+
+| Issue | Priority | Status | Verified evidence | Next action |
+|---|---|---|---|---|
+| [#41 Local invitations and membership administration](https://github.com/JoTalbot/humanity-os/issues/41) | High / release dependency | Open; integration blocked | PR #40 is open, non-draft, base `main`, and GitHub reports `mergeable=false`; current HEAD `45a290dd7c6d844e6c2c8db26450870ee0e2e298`. BOARD.md's latest recorded exact-head evidence is CI #4452 / run ID `51173707393`: FAILURE, 27 failed / 425 passed / 1 warning. A fresh `pull_request` workflow lookup for that SHA returned no runs, so no newer exact-head PASS is established. The PR description includes successful CI evidence on earlier SHAs, which does not validate current HEAD. | PR #40 owner resolves outstanding migration/schema/test regressions, obtains full successful exact-head CI, and restores mergeability; Agent 4 handles integration after gates. Keep #41 open. |
+| [#42 Workspace-isolation acceptance](https://github.com/JoTalbot/humanity-os/issues/42) | Critical safety gate | Open; owner decision and T4 acceptance remain | Current Issue #42 body marks its historical resource/route/private-authorship/export matrix complete on prior PR heads and includes prior exact-head CI evidence. However, current BOARD.md still marks T4 in-progress because store/resource adapter acceptance remains outstanding, and the issue explicitly requires separate owner review / branch-consolidation decision. Historical checkboxes and old PR evidence do not override the current coordination gate. | Agent 3/4 complete and reconcile remaining T4 acceptance; owner separately reviews consolidation. Keep non-owner `/v1/*` fail-closed, loopback-only operation, and collaborators disabled. |
+
+### UX and accessibility status
+
+- PR #633 is superseded/closed; System / Light / Dark is integrated through PR #757, squash commit `88aa377827fd3232b504bbd47f7b3d3fd6608419`. BOARD.md records exact-head CI #3664 SUCCESS across 13 quality steps.
+- Retire the former manual theme-selector hand-off. The current board decision makes separate manual keyboard/screen-reader checks optional unless explicitly requested; do not claim WCAG certification or mark untested states passed.
+- No new independently reproducible runtime, authorization, or end-user UX defect was established in this connector-only refresh. No local test suite or browser/device walkthrough was run.
+
+### Agent 10 execution boundary
+
+- Branch: `agent-10/triage-current-evidence-20261222-2200`, created from current `main`.
+- Only `BOARD.md` and `docs/ISSUE_TRIAGE.md` are changed. No Issues were closed or edited; no other agent branch or PR was modified.
+- No tests or browser walkthrough were run; exact-head CI for this documentation PR is pending and is not claimed.
+- No merge, deployment, release, publication, workflow dispatch, or collaborator enablement was performed.
