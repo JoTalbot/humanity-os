@@ -52,6 +52,7 @@ async function openDocumentSource(documentId,selectedChunkId=null){
    const passage=element("pre","source-passage",chunk.content);
    passage.tabIndex=0;
    card.append(passage);
+   card.append(actionButton("Copy passage & source",()=>copySourcePassage(chunk,doc.filename,matches)));
    return card;
   });
   viewer.classList.remove("hidden");
@@ -61,6 +62,15 @@ async function openDocumentSource(documentId,selectedChunkId=null){
    if(selected){selected.scrollIntoView({behavior:"auto",block:"center"});selected.querySelector("pre")?.focus({preventScroll:true});}
   }
  }catch(error){notify(error.message,true);}
+}
+async function copySourcePassage(chunk,filename,locators){
+ const sourceDetails="Source: "+filename+" · characters "+chunk.start_offset+"–"+chunk.end_offset;
+ const locatorDetails=locators.length?" · "+locators.map(describeSourceLocator).join(" · "):"";
+ try{
+  if(!navigator.clipboard||typeof navigator.clipboard.writeText!=="function")throw new Error("Clipboard access is unavailable in this browser context.");
+  await navigator.clipboard.writeText(chunk.content+"\n\n"+sourceDetails+locatorDetails);
+  notify("Source passage and citation copied.");
+ }catch(error){notify(error.message||"Could not copy source passage.",true);}
 }
 function sourceAction(documentId,chunkId){
  return actionButton("Open source passage",()=>openDocumentSource(documentId,chunkId));
