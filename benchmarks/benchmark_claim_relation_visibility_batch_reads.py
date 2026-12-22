@@ -28,6 +28,7 @@ EXISTS (
 )
 """
 VISIBILITY_TARGET = VISIBILITY_SOURCE.replace("source.", "target.")
+MAX_BATCH_ROOTS = 200
 
 
 def build_database(claim_count: int, relation_count: int, seed: int) -> sqlite3.Connection:
@@ -109,6 +110,8 @@ def batched(db: sqlite3.Connection, roots: list[str], workspace: str,
             principal: str, per_root_limit: int) -> dict[str, list[str]]:
     if not roots:
         return {}
+    if len(roots) > MAX_BATCH_ROOTS:
+        raise ValueError(f"Batch root count must not exceed {MAX_BATCH_ROOTS}")
     values = ", ".join("(?, ?)" for _ in roots)
     params: list[object] = []
     for ordinal, root in enumerate(roots):
@@ -164,6 +167,8 @@ def main() -> None:
     parser.add_argument("--relations", type=int, default=10000)
     parser.add_argument("--repeats", type=int, default=7)
     args = parser.parse_args()
+    if args.claims < 4 or args.relations < 0 or args.repeats < 1:
+        parser.error("--claims must be >= 4, --relations >= 0, and --repeats >= 1")
     db = build_database(args.claims, args.relations, seed=20261222)
     roots = [f"c{index}" for index in range(0, args.claims, 2)]
     for principal in ("alice", "bob"):
