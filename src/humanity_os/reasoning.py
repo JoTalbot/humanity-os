@@ -526,13 +526,15 @@ class ReasoningEngine:
                    ) VALUES (?, ?, ?, ?)""",
                 (result.id, result.created_at.isoformat(), result.model_dump_json(), workspace_id),
             )
-            record_resource_authorship(
+            recorded = record_resource_authorship(
                 connection, resource_type="reasoning_runs", resource_id=result.id,
                 workspace_id=workspace_id,
                 actor_kind="human" if principal_id is not None else "system",
                 actor_id=principal_id,
                 visibility=run_visibility, created_at=result.created_at.isoformat(),
             )
+            if not recorded:
+                raise RuntimeError("Reasoning run authorship registry is required for writes")
         return result
 
 
