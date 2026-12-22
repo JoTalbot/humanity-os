@@ -62,6 +62,12 @@ class TestClient(_TestClient):
     def __init__(self, app, **kwargs):
         kwargs.setdefault("client", ("127.0.0.1", 50000))
         super().__init__(app, **kwargs)
+        token, csrf = app.state.auth_store.create_session(OWNER_PRINCIPAL_ID)
+        self.cookies.set("humanity_session", token)
+        self.headers.update({
+            "X-CSRF-Token": csrf,
+            "X-Humanity-Workspace": OWNER_WORKSPACE_ID,
+        })
 
     def post(self, url, *args, **kwargs):
         # Reasoning creation now requires an authenticated, explicitly scoped
@@ -262,6 +268,7 @@ def test_reasoning_runs_are_append_only_and_backup_verified(tmp_path):
     assert store.verify_backup(backup) == 1
     restored = TestClient(create_app(str(backup)))
     run_url = "/v1/reasoning/runs/" + run["id"]
+    restored.cookies.delete("humanity_session")
     assert restored.get(run_url).status_code == 404
     _authenticate_owner(restored)
     assert restored.get(run_url).status_code == 200

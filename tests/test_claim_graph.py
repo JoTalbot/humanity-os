@@ -7,7 +7,7 @@ from humanity_os.app import create_app as _create_app
 from humanity_os.claim_assessments import ClaimAssessmentStore
 from humanity_os.claim_graph import ClaimGraphStore
 from humanity_os.models import ClaimAssessment, ClaimNode, ClaimRelation
-from humanity_os.schema import OWNER_WORKSPACE_ID
+from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID
 from humanity_os.store import KnowledgeStore
 
 
@@ -55,6 +55,12 @@ class TestClient(_TestClient):
     def __init__(self, app, **kwargs):
         kwargs.setdefault("client", ("127.0.0.1", 50000))
         super().__init__(app, **kwargs)
+        token, csrf = app.state.auth_store.create_session(OWNER_PRINCIPAL_ID)
+        self.cookies.set("humanity_session", token)
+        self.headers.update({
+            "X-CSRF-Token": csrf,
+            "X-Humanity-Workspace": OWNER_WORKSPACE_ID,
+        })
 
 
 def test_claim_node_is_atomic_and_grounded_in_existing_knowledge_evidence(tmp_path):
@@ -66,7 +72,7 @@ def test_claim_node_is_atomic_and_grounded_in_existing_knowledge_evidence(tmp_pa
     assert claim["knowledge_id"] == record["id"]
     assert claim["evidence_ids"] == ["evidence-1"]
     assert claim["polarity"] == "affirmed"
-    assert claim["actor"] == "system"
+    assert claim["actor"] == "owner"
     assert client.get(f"/v1/claims/{claim['id']}").json()["statement"] == claim["statement"]
     assert client.get("/v1/claims", params={"knowledge_id": record["id"]}).json()[0]["id"] == claim["id"]
 
@@ -348,3 +354,46 @@ def test_claim_graph_fails_closed_without_workspace_and_rejects_foreign_parent_i
         [first["id"]], workspace_id=foreign_workspace
     ) == []
 
+
+
+def test_claim_graph_api_requires_explicit_authenticated_scope(tmp_path):
+    app = create_app(str(tmp_path / "claim-graph-api-scope.sqlite3"))
+    owner = TestClient(app)
+    record = _claim_record(owner, "Owner-scoped claim source")
+    claim_response = _create_claim(owner, record["id"], "Owner-only proposition.")
+    assert claim_response.status_code == 201
+    claim_id = claim_response.json()["id"]
+    second_response = _create_claim(owner, record["id"], "Second owner-only proposition.")
+    assert second_response.status_code == 201
+    second_claim_id = second_response.json()["id"]
+
+    anonymous = _TestClient(app, client=("127.0.0.1", 50001))
+    requests = [
+        ("GET", "/v1/claims", None),
+        ("GET", f"/v1/claims/{claim_id}", None),
+        ("POST", "/v1/claims", {
+            "knowledge_id": record["id"],
+            "statement": "Anonymous creation must be denied.",
+        }),
+        ("GET", f"/v1/claims/{claim_id}/assessments", None),
+        ("POST", f"/v1/claims/{claim_id}/assessments", {
+            "classification": "hypothesis", "rationale": "Anonymous assessment must be denied.",
+        }),
+        ("GET", "/v1/claim-relations", None),
+        ("POST", "/v1/claim-relations", {
+            "source_claim_id": claim_id, "target_claim_id": second_claim_id,
+            "relation": "supports", "rationale": "Anonymous relation must be denied.",
+        }),
+    ]
+    for method, path, payload in requests:
+        response = anonymous.request(method, path, json=payload)
+        assert response.status_code == 404, (method, path, response.text)
+        assert response.json()["detail"] == "Request context not found"
+
+    graph = ClaimGraphStore(tmp_path / "claim-graph-api-scope.sqlite3")
+    assert len(graph.list_claims(
+        workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID
+    )) == 2
+    assert graph.list_relations(
+        workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID
+    ) == []
