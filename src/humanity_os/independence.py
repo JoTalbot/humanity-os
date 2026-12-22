@@ -69,9 +69,11 @@ class EvidenceIndependenceEngine:
 
     def analyze(
         self, request: IndependenceQuery, *,
-        workspace_id: str | None = None,
+        workspace_id: str,
         principal_id: str | None = None,
     ) -> EvidenceIndependenceReport:
+        if workspace_id is None:
+            raise ValueError("Evidence independence analysis requires an explicit workspace scope")
         records: list[KnowledgeRecord] = []
         for knowledge_id in request.knowledge_ids:
             record = self.knowledge.get(
