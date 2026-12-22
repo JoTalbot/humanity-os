@@ -356,7 +356,7 @@ def test_api_boundary_fails_closed_for_non_owner_until_store_scoping_is_complete
         headers={"X-CSRF-Token": editor_csrf},
     )
     assert denied_write.status_code == 403
-    assert app.state.document_store.list() == []
+    assert app.state.document_store.list(workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID) == []
 
     reviewer, reviewer_csrf = _session_client(app, "principal:reviewer-api")
     approve_url = "/v1/memory/proposals/not-a-real-proposal/approve"
@@ -686,10 +686,10 @@ def test_document_reads_search_context_and_source_verification_are_workspace_sco
         actor_id=OWNER_PRINCIPAL_ID,
     )
 
-    assert [item["id"] for item in store.list(workspace_id=OWNER_WORKSPACE_ID)] == [
+    assert [item["id"] for item in store.list(workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID)] == [
         local["id"]
     ]
-    assert [item["id"] for item in store.list(workspace_id="workspace:isolated")] == [
+    assert [item["id"] for item in store.list(workspace_id="workspace:isolated", principal_id=OWNER_PRINCIPAL_ID)] == [
         isolated["id"]
     ]
     assert store.get(
@@ -699,13 +699,13 @@ def test_document_reads_search_context_and_source_verification_are_workspace_sco
         local["id"], workspace_id="workspace:isolated", principal_id=OWNER_PRINCIPAL_ID
     ) is None
     assert store.search(
-        "orchid evidence", workspace_id=OWNER_WORKSPACE_ID
+        "orchid evidence", workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID
     )[0]["document_id"] == local["id"]
     assert store.search(
-        "telescope evidence", workspace_id=OWNER_WORKSPACE_ID
+        "telescope evidence", workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID
     ) == []
     assert store.prepare_context(
-        "telescope evidence", workspace_id=OWNER_WORKSPACE_ID
+        "telescope evidence", workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID
     )["passages"] == []
 
     local_source = store.get_source_chunk(
@@ -723,7 +723,7 @@ def test_document_reads_search_context_and_source_verification_are_workspace_sco
     assert not store.verify_source(
         local_source, workspace_id="workspace:isolated", principal_id=OWNER_PRINCIPAL_ID
     )
-    assert store.delete(isolated["id"], workspace_id=OWNER_WORKSPACE_ID) is False
+    assert store.delete(isolated["id"], workspace_id=OWNER_WORKSPACE_ID, actor_id=OWNER_PRINCIPAL_ID) is False
     assert store.get(
         isolated["id"], workspace_id="workspace:isolated", principal_id=OWNER_PRINCIPAL_ID
     ) is not None
@@ -1094,16 +1094,28 @@ def test_document_store_reads_default_to_owner_workspace_and_reject_null(
             ),
         )
 
-    assert [item["id"] for item in store.list()] == [local["id"]]
+    assert [item["id"] for item in store.list(workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID)] == [local["id"]]
     assert store.get(
         local["id"], workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID
     )["id"] == local["id"]
     assert store.get(
         isolated["id"], workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID
     ) is None
-    assert store.search("orchid evidence")[0]["document_id"] == local["id"]
-    assert store.search("telescope evidence") == []
-    assert store.prepare_context("telescope evidence")["passages"] == []
+    assert store.search("orchid evidence", workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID)[0]["document_id"] == local["id"]
+    assert store.search("telescope evidence", workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID) == []
+    assert store.prepare_context("telescope evidence", workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID)["passages"] == []
+    with pytest.raises(TypeError):
+        store.search("orchid evidence")
+    with pytest.raises(TypeError):
+        store.search("orchid evidence", workspace_id=OWNER_WORKSPACE_ID)
+    with pytest.raises(TypeError):
+        store.search("orchid evidence", principal_id=OWNER_PRINCIPAL_ID)
+    with pytest.raises(TypeError):
+        store.prepare_context("orchid evidence")
+    with pytest.raises(TypeError):
+        store.prepare_context("orchid evidence", workspace_id=OWNER_WORKSPACE_ID)
+    with pytest.raises(TypeError):
+        store.prepare_context("orchid evidence", principal_id=OWNER_PRINCIPAL_ID)
     local_chunk = local["chunks"][0]
     with pytest.raises(TypeError):
         store.get_source_chunk(local["id"], local_chunk["id"])
@@ -1138,7 +1150,7 @@ def test_document_store_reads_default_to_owner_workspace_and_reject_null(
     assert store.get_source_file(
         isolated["id"], workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID
     ) is None
-    assert store.delete(isolated["id"]) is False
+    assert store.delete(isolated["id"], workspace_id=OWNER_WORKSPACE_ID, actor_id=OWNER_PRINCIPAL_ID) is False
 
     def unexpected_database_access():
         raise AssertionError("Explicit-null document reads must not open SQLite")
@@ -1149,9 +1161,9 @@ def test_document_store_reads_default_to_owner_workspace_and_reject_null(
             local["id"], workspace_id=None, principal_id=OWNER_PRINCIPAL_ID
         )
     with pytest.raises(ValueError, match="explicit workspace scope"):
-        store.get_source_file(local["id"], workspace_id=None)
+        store.get_source_file(local["id"], workspace_id=None, principal_id=OWNER_PRINCIPAL_ID)
     with pytest.raises(ValueError, match="explicit workspace scope"):
-        store.prepare_context("orchid evidence", workspace_id=None)
+        store.prepare_context("orchid evidence", workspace_id=None, principal_id=OWNER_PRINCIPAL_ID)
     with pytest.raises(ValueError, match="explicit workspace scope"):
         store.get_source_chunk(
             local["id"], local_chunk["id"], workspace_id=None, principal_id=OWNER_PRINCIPAL_ID
@@ -1161,11 +1173,17 @@ def test_document_store_reads_default_to_owner_workspace_and_reject_null(
             source, workspace_id=None, principal_id=OWNER_PRINCIPAL_ID
         )
     with pytest.raises(ValueError, match="explicit workspace scope"):
-        store.list(workspace_id=None)
+        store.list(workspace_id=None, principal_id=OWNER_PRINCIPAL_ID)
     with pytest.raises(ValueError, match="explicit workspace scope"):
-        store.search("orchid evidence", workspace_id=None)
+        store.search("orchid evidence", workspace_id=None, principal_id=OWNER_PRINCIPAL_ID)
     with pytest.raises(ValueError, match="explicit workspace scope"):
-        store.delete(local["id"], workspace_id=None)
+        store.delete(local["id"], workspace_id=None, actor_id=OWNER_PRINCIPAL_ID)
+    with pytest.raises(TypeError):
+        store.delete(local["id"])
+    with pytest.raises(TypeError):
+        store.delete(local["id"], workspace_id=OWNER_WORKSPACE_ID)
+    with pytest.raises(TypeError):
+        store.delete(local["id"], actor_id=OWNER_PRINCIPAL_ID)
 
 
 def test_auth_audit_events_are_workspace_scoped_and_reject_null(

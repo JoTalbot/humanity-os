@@ -99,7 +99,7 @@ def test_document_input_is_allowlisted_bounded_and_deduplicated(tmp_path):
 def test_source_aware_search_returns_document_and_chunk_references(tmp_path):
     store = DocumentStore(tmp_path / "workspace.sqlite3")
     document = store.create("research.txt", "Quantum systems preserve source provenance.", workspace_id=OWNER_WORKSPACE_ID, actor_id=OWNER_PRINCIPAL_ID)
-    results = store.search("quantum provenance")
+    results = store.search("quantum provenance", workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID)
 
     assert len(results) == 1
     assert results[0]["document_id"] == document["id"]
@@ -111,7 +111,7 @@ def test_source_aware_search_returns_document_and_chunk_references(tmp_path):
 def test_source_aware_search_casefolds_ukrainian_text(tmp_path):
     store = DocumentStore(tmp_path / "workspace.sqlite3")
     document = store.create("ukraine.txt", "КИЇВ зберігає джерела знань.", workspace_id=OWNER_WORKSPACE_ID, actor_id=OWNER_PRINCIPAL_ID)
-    results = store.search("київ джерела")
+    results = store.search("київ джерела", workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID)
     assert len(results) == 1
     assert results[0]["document_id"] == document["id"]
 
@@ -120,7 +120,7 @@ def test_context_packet_is_bounded_and_preserves_exact_citations(tmp_path):
     store = DocumentStore(tmp_path / "workspace.sqlite3")
     content = "Context evidence. " * 120
     document = store.create("context.txt", content, workspace_id=OWNER_WORKSPACE_ID, actor_id=OWNER_PRINCIPAL_ID)
-    packet = store.prepare_context("context evidence", passage_limit=1, max_context_chars=512)
+    packet = store.prepare_context("context evidence", passage_limit=1, max_context_chars=512, workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID)
 
     assert len(packet["context"]) <= 512
     assert packet["processing"] == {
@@ -139,16 +139,16 @@ def test_context_packet_is_bounded_and_preserves_exact_citations(tmp_path):
 def test_context_packet_supports_unicode_and_empty_results(tmp_path):
     store = DocumentStore(tmp_path / "workspace.sqlite3")
     store.create("ukrainian.md", "Кропивницький — локальне джерело знань.", workspace_id=OWNER_WORKSPACE_ID, actor_id=OWNER_PRINCIPAL_ID)
-    packet = store.prepare_context("кропивницький знань")
+    packet = store.prepare_context("кропивницький знань", workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID)
     assert len(packet["passages"]) == 1
     assert "Кропивницький" in packet["context"]
     assert packet["passages"][0]["end_offset"] > packet["passages"][0]["start_offset"]
 
-    empty = store.prepare_context("nonexistent phrase")
+    empty = store.prepare_context("nonexistent phrase", workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID)
     assert empty["passages"] == []
     assert empty["context"] == ""
     with pytest.raises(ValueError, match="Context character limit"):
-        store.prepare_context("knowledge", max_context_chars=128)
+        store.prepare_context("knowledge", max_context_chars=128, workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID)
 
 
 def test_document_context_api_requires_auth_and_never_calls_a_model(tmp_path):
@@ -455,7 +455,7 @@ def test_binary_duplicate_failure_is_atomic(tmp_path):
     store.create_binary("first.docx", binary, media_type, workspace_id=OWNER_WORKSPACE_ID, actor_id=OWNER_PRINCIPAL_ID)
     with pytest.raises(ValueError, match="identical content"):
         store.create_binary("second.docx", binary, media_type, workspace_id=OWNER_WORKSPACE_ID, actor_id=OWNER_PRINCIPAL_ID)
-    assert len(store.list()) == 1
+    assert len(store.list(workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID)) == 1
     with store._connect() as connection:
         assert connection.execute("SELECT COUNT(*) FROM document_sources").fetchone()[0] == 1
         assert connection.execute("SELECT COUNT(*) FROM document_chunks").fetchone()[0] > 0
@@ -780,26 +780,26 @@ def test_document_search_and_context_enforce_personal_private_authorship(tmp_pat
     )
 
     assert [
-        item["document_id"] for item in store.search("owneronlytoken")
+        item["document_id"] for item in store.search("owneronlytoken", workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID)
     ] == [owner_document["id"]]
     assert [
         item["document_id"]
-        for item in store.search("authoronlytoken", principal_id=author_id)
+        for item in store.search("authoronlytoken", workspace_id=OWNER_WORKSPACE_ID, principal_id=author_id)
     ] == [author_document["id"]]
-    assert store.search("owneronlytoken", principal_id=author_id) == []
-    assert store.search("authoronlytoken", principal_id=OWNER_PRINCIPAL_ID) == []
-    assert store.search("authoronlytoken", principal_id=None) == []
+    assert store.search("owneronlytoken", workspace_id=OWNER_WORKSPACE_ID, principal_id=author_id) == []
+    assert store.search("authoronlytoken", workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID) == []
+    assert store.search("authoronlytoken", workspace_id=OWNER_WORKSPACE_ID, principal_id=None) == []
     # Workspace Admin rights do not reveal another principal's personal-private source.
-    assert store.search("authoronlytoken", principal_id=admin_id) == []
+    assert store.search("authoronlytoken", workspace_id=OWNER_WORKSPACE_ID, principal_id=admin_id) == []
 
     assert store.prepare_context(
-        "authoronlytoken", principal_id=author_id
+        "authoronlytoken", workspace_id=OWNER_WORKSPACE_ID, principal_id=author_id
     )["passages"][0]["document_id"] == author_document["id"]
     assert store.prepare_context(
-        "authoronlytoken", principal_id=OWNER_PRINCIPAL_ID
+        "authoronlytoken", workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID
     )["passages"] == []
     assert store.prepare_context(
-        "authoronlytoken", principal_id=admin_id
+        "authoronlytoken", workspace_id=OWNER_WORKSPACE_ID, principal_id=admin_id
     )["passages"] == []
 
     with sqlite3.connect(database) as connection:
@@ -810,7 +810,7 @@ def test_document_search_and_context_enforce_personal_private_authorship(tmp_pat
         )
 
     # Missing chunk authorship is fail-closed even when document authorship matches.
-    assert store.search("authoronlytoken", principal_id=author_id) == []
+    assert store.search("authoronlytoken", workspace_id=OWNER_WORKSPACE_ID, principal_id=author_id) == []
 
 
 
@@ -846,7 +846,7 @@ def test_document_read_apis_hide_personal_private_documents_and_sources(tmp_path
     )
     client = TestClient(app, client=("127.0.0.1", 50000))
 
-    assert app.state.document_store.list(principal_id=author_id)[0]["id"] == private_document["id"]
+    assert app.state.document_store.list(workspace_id=OWNER_WORKSPACE_ID, principal_id=author_id)[0]["id"] == private_document["id"]
     assert app.state.document_store.get(
         private_document["id"], workspace_id=OWNER_WORKSPACE_ID, principal_id=author_id
     ) is not None
@@ -854,7 +854,7 @@ def test_document_read_apis_hide_personal_private_documents_and_sources(tmp_path
         private_document["id"], workspace_id=OWNER_WORKSPACE_ID, principal_id=author_id
     ) is not None
 
-    assert app.state.document_store.list(principal_id=OWNER_PRINCIPAL_ID) == []
+    assert app.state.document_store.list(workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID) == []
     assert app.state.document_store.get(
         private_document["id"], workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID
     ) is None
@@ -930,9 +930,9 @@ def test_document_search_fails_closed_when_authorship_registry_is_missing(tmp_pa
     with sqlite3.connect(database) as connection:
         connection.execute("DROP TABLE resource_authorship")
 
-    assert store.search("private source") == []
+    assert store.search("private source", workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID) == []
     context = AnswerContextBuilder(store).build(
-        AnswerContextRequest(query="private source")
+        AnswerContextRequest(query="private source"), workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID
     )
     assert context.sources == []
 
@@ -1276,14 +1276,14 @@ def test_document_delete_respects_personal_private_authorship(tmp_path):
     document_id = private_document["id"]
 
     # Owner/Admin membership is not an override for personal-private authorship.
-    assert store.delete(document_id, actor_id=OWNER_PRINCIPAL_ID) is False
-    assert store.delete(document_id, actor_id=admin_id) is False
+    assert store.delete(document_id, workspace_id=OWNER_WORKSPACE_ID, actor_id=OWNER_PRINCIPAL_ID) is False
+    assert store.delete(document_id, workspace_id=OWNER_WORKSPACE_ID, actor_id=admin_id) is False
     assert store.get(
         document_id, workspace_id=OWNER_WORKSPACE_ID, principal_id=author_id
     ) is not None
 
     # The recorded human author retains the ability to delete their own document.
-    assert store.delete(document_id, actor_id=author_id) is True
+    assert store.delete(document_id, workspace_id=OWNER_WORKSPACE_ID, actor_id=author_id) is True
     assert store.get(
         document_id, workspace_id=OWNER_WORKSPACE_ID, principal_id=author_id
     ) is None
@@ -1297,7 +1297,7 @@ def test_document_delete_fails_closed_without_authorship_registry(tmp_path):
     with sqlite3.connect(database) as connection:
         connection.execute("DROP TABLE resource_authorship")
 
-    assert store.delete(created["id"]) is False
+    assert store.delete(created["id"], workspace_id=OWNER_WORKSPACE_ID, actor_id=OWNER_PRINCIPAL_ID) is False
     with sqlite3.connect(database) as connection:
         assert connection.execute("SELECT COUNT(*) FROM documents").fetchone()[0] == 1
 

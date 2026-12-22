@@ -12,11 +12,7 @@ from uuid import uuid4
 
 from humanity_os.document_parsers import MAX_SOURCE_BYTES
 from humanity_os.isolated_document_parser import parse_document_isolated
-from humanity_os.schema import (
-    OWNER_PRINCIPAL_ID,
-    OWNER_WORKSPACE_ID,
-    record_resource_authorship,
-)
+from humanity_os.schema import record_resource_authorship
 
 MAX_DOCUMENT_CHARS = 1_000_000
 CHUNK_SIZE = 1_200
@@ -450,9 +446,9 @@ class DocumentStore:
 
     def delete(
         self, document_id: str, *, detach_memory_sources: bool = False,
-        workspace_id: str | None = OWNER_WORKSPACE_ID,
+        workspace_id: str,
         actor: str = "owner",
-        actor_id: str | None = OWNER_PRINCIPAL_ID,
+        actor_id: str | None,
         actor_kind: str = "human",
     ) -> bool:
         """Delete one document and detach only provenance in its own workspace."""
@@ -569,8 +565,8 @@ class DocumentStore:
         *,
         passage_limit: int = 5,
         max_context_chars: int = 8_000,
-        workspace_id: str | None = OWNER_WORKSPACE_ID,
-        principal_id: str | None = OWNER_PRINCIPAL_ID,
+        workspace_id: str,
+        principal_id: str | None,
     ) -> dict:
         """Build a bounded local context packet with exact source offsets."""
         if workspace_id is None:
@@ -780,8 +776,8 @@ class DocumentStore:
         self,
         limit: int = 50,
         *,
-        workspace_id: str | None = OWNER_WORKSPACE_ID,
-        principal_id: str | None = OWNER_PRINCIPAL_ID,
+        workspace_id: str,
+        principal_id: str | None,
     ) -> list[dict]:
         if workspace_id is None:
             raise ValueError("Document reads require an explicit workspace scope")
@@ -816,8 +812,8 @@ class DocumentStore:
         query: str,
         limit: int = 20,
         *,
-        workspace_id: str | None = OWNER_WORKSPACE_ID,
-        principal_id: str | None = OWNER_PRINCIPAL_ID,
+        workspace_id: str,
+        principal_id: str | None,
     ) -> list[dict]:
         if workspace_id is None:
             raise ValueError("Document search requires an explicit workspace scope")
