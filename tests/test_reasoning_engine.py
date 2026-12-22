@@ -7,8 +7,8 @@ import pytest
 from fastapi.testclient import TestClient as _TestClient
 
 from humanity_os.app import create_app as _create_app
-from humanity_os.models import ClaimNode, ClaimRelation
 from humanity_os.claim_graph import ClaimGraphStore
+from humanity_os.models import ClaimNode, ClaimRelation
 from humanity_os.reasoning import ReasoningEngine
 from humanity_os.store import KnowledgeStore
 
