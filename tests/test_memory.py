@@ -13,6 +13,50 @@ from humanity_os.memory import MemoryStore
 from humanity_os.store import KnowledgeStore
 
 
+def test_memory_mutations_reject_null_workspace_without_side_effects(tmp_path):
+    database = tmp_path / "memory-mutation-null-workspace.sqlite3"
+    create_app(str(database))
+    store = MemoryStore(database)
+    approve_target = store.create_proposal(
+        title="Approve target", content="Pending approval", rationale="Null scope test"
+    )
+    reject_target = store.create_proposal(
+        title="Reject target", content="Pending rejection", rationale="Null scope test"
+    )
+    archive_target = store.create_proposal(
+        title="Archive target", content="Existing memory", rationale="Null scope test"
+    )
+    memory = store.approve(archive_target["id"])
+
+    with store._connect() as connection:
+        before = {
+            table: connection.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0]
+            for table in ("memory_proposals", "memory_items", "memory_events")
+        }
+
+    with pytest.raises(LookupError, match="not found"):
+        store.approve(approve_target["id"], workspace_id=None)
+    with pytest.raises(LookupError, match="not found"):
+        store.reject(reject_target["id"], workspace_id=None)
+    assert store.set_archived(memory["id"], True, workspace_id=None) is None
+
+    with store._connect() as connection:
+        after = {
+            table: connection.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0]
+            for table in ("memory_proposals", "memory_items", "memory_events")
+        }
+        assert after == before
+        assert connection.execute(
+            "SELECT status FROM memory_proposals WHERE id = ?", (approve_target["id"],)
+        ).fetchone()["status"] == "pending_review"
+        assert connection.execute(
+            "SELECT status FROM memory_proposals WHERE id = ?", (reject_target["id"],)
+        ).fetchone()["status"] == "pending_review"
+        assert connection.execute(
+            "SELECT status FROM memory_items WHERE id = ?", (memory["id"],)
+        ).fetchone()["status"] == "active"
+
+
 def test_proposal_is_not_memory_until_explicit_approval(tmp_path):
     database = tmp_path / "workspace.sqlite3"
     store = MemoryStore(database)
