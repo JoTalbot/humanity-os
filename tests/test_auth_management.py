@@ -1,3 +1,5 @@
+import sqlite3
+
 from fastapi.testclient import TestClient
 
 from humanity_os.app import create_app
@@ -182,3 +184,53 @@ def test_audit_event_writes_preserve_explicit_workspace_scope_and_reject_none(
     assert auth.record_audit_event(
         "unscoped_event", "nobody", workspace_id=None
     ) is None
+
+
+def test_audit_event_writes_retain_initiating_principal(tmp_path):
+    auth = AuthStore(tmp_path / "audit-principal.sqlite3")
+    auth.record_audit_event(
+        "workspace_action",
+        "resource-123",
+        workspace_id="workspace:private",
+        principal_id="principal:initiator",
+    )
+
+    events = auth.list_audit_events(workspace_id="workspace:private")
+    assert len(events) == 1
+    assert events[0]["event_type"] == "workspace_action"
+    assert events[0]["subject"] == "resource-123"
+    assert events[0]["principal_id"] == "principal:initiator"
+
+
+def test_audit_principal_column_is_added_to_existing_workspace_audit_table(tmp_path):
+    database = tmp_path / "legacy-audit-schema.sqlite3"
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """CREATE TABLE auth_audit_events (
+                   id INTEGER PRIMARY KEY AUTOINCREMENT,
+                   occurred_at TEXT NOT NULL,
+                   event_type TEXT NOT NULL,
+                   subject TEXT,
+                   workspace_id TEXT NOT NULL DEFAULT 'workspace:local-owner'
+               )"""
+        )
+        connection.execute(
+            """INSERT INTO auth_audit_events(
+                   occurred_at, event_type, subject, workspace_id
+               ) VALUES (?, ?, ?, ?)""",
+            ("2026-12-15T00:00:00+00:00", "legacy_event", "legacy", "workspace:private"),
+        )
+
+    auth = AuthStore(database)
+    legacy = auth.list_audit_events(workspace_id="workspace:private")
+    assert len(legacy) == 1
+    assert legacy[0]["principal_id"] is None
+
+    auth.record_audit_event(
+        "new_event",
+        "new",
+        workspace_id="workspace:private",
+        principal_id="principal:migrated",
+    )
+    events = auth.list_audit_events(workspace_id="workspace:private")
+    assert [event["principal_id"] for event in events] == ["principal:migrated", None]

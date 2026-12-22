@@ -559,7 +559,7 @@ def create_app(
 
         for bucket in buckets:
             auth.clear_login_failures(bucket)
-        auth.record_audit_event("login_succeeded", "owner")
+        auth.record_audit_event("login_succeeded", "owner", principal_id=OWNER_PRINCIPAL_ID)
         session_token, csrf_token = auth.create_session()
         response.set_cookie(
             SESSION_COOKIE,

@@ -538,3 +538,12 @@ Exact-head validation: commit `04a7f078562345b85c2f8ac3465b4c74faac7fe7`, GitHub
 - The test creates distinct audit events in the owner and second workspace, selects each workspace through `X-Humanity-Workspace`, and asserts that each response contains only its selected workspace's event.
 - It also checks that an unknown workspace selection is denied.
 - This complements store-level explicit-null read/write coverage; it does not complete Issue #42's full role/status, authorship, or background-operation matrix.
+
+
+## Audit-event initiating-principal attribution — 2026-12-15
+
+- Added an additive nullable `principal_id` column to `auth_audit_events`; existing databases gain the column without rewriting prior rows.
+- `AuthStore.record_audit_event()` accepts explicit workspace and principal attribution. Explicit `workspace_id=None` remains a fail-closed no-op.
+- Audit reads return the stored principal ID alongside event type, subject, timestamp, and workspace-filtered rows.
+- Successful owner login events now identify the owner principal. Failed or rate-limited unauthenticated attempts are not falsely attributed to the owner.
+- Regression coverage checks persistence through the store and selected-workspace API reads. This is a narrow audit attribution slice, not the full Issue #42 matrix.
