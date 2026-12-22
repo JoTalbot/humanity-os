@@ -178,6 +178,69 @@ def test_memory_reads_fail_closed_and_filter_private_authorship(tmp_path):
         )
 
 
+def test_memory_mutations_preserve_private_authorship(tmp_path):
+    database = tmp_path / "private-memory-mutations.sqlite3"
+    app = create_app(str(database))
+    owner = _owner_client(app)
+    store = MemoryStore(database)
+    private_author = "principal:private-memory-author"
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO principals(id, kind, display_name, status, created_at)
+               VALUES (?, 'human', 'Private memory author', 'active', ?)""",
+            (private_author, "2026-12-17T00:00:00+00:00"),
+        )
+        connection.execute(
+            """INSERT INTO workspace_memberships(
+                   id, workspace_id, principal_id, role, status, created_at
+               ) VALUES (?, ?, ?, 'editor', 'active', ?)""",
+            (
+                "membership:private-memory-author",
+                OWNER_WORKSPACE_ID,
+                private_author,
+                "2026-12-17T00:00:00+00:00",
+            ),
+        )
+
+    private_proposal = store.create_proposal(
+        title="Private active memory",
+        content="Approval must preserve the proposal author's privacy.",
+        rationale="Private authorship mutation regression.",
+        actor="workspace-member",
+        workspace_id=OWNER_WORKSPACE_ID,
+        actor_id=private_author,
+        actor_kind="human",
+    )
+    # The owner may perform the review action, but approval must not transfer
+    # ownership of the resulting memory item to the reviewer.
+    private_memory = store.approve(
+        private_proposal["id"],
+        workspace_id=OWNER_WORKSPACE_ID,
+        actor_id=OWNER_PRINCIPAL_ID,
+    )
+    assert private_memory is not None
+    assert store.get_memory(
+        private_memory["id"],
+        workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=OWNER_PRINCIPAL_ID,
+    ) is None
+    assert store.get_memory(
+        private_memory["id"],
+        workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=private_author,
+    ) is not None
+
+    archive = owner.post(f"/v1/memories/{private_memory['id']}/archive")
+    restore = owner.post(f"/v1/memories/{private_memory['id']}/restore")
+    assert archive.status_code == 404
+    assert restore.status_code == 404
+    assert store.get_memory(
+        private_memory["id"],
+        workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=private_author,
+    )["status"] == "active"
+
+
 def test_memory_archive_restore_is_explicit_and_audited(tmp_path):
     database = tmp_path / "workspace.sqlite3"
     create_app(str(database))
