@@ -172,3 +172,68 @@ def test_claim_relation_api_records_private_authorship_from_private_endpoint(tmp
     assert ClaimGraphStore(database).list_relations(
         claim_id=first["id"], principal_id="principal:unrelated-reader"
     ) == []
+
+
+def test_claim_relation_api_fails_closed_when_endpoint_authorship_is_missing(tmp_path):
+    database = tmp_path / "missing-claim-relation-authorship.sqlite3"
+    client = TestClient(
+        create_app(str(database), allow_unauthenticated_local=True),
+        client=("127.0.0.1", 50000),
+    )
+    knowledge = client.post("/v1/knowledge", json={
+        "kind": "claim",
+        "title": "Workspace-visible source",
+        "content": "Source for claims whose authorship may be missing.",
+        "sources": [{"id": "source-1", "uri": "https://example.org/source"}],
+        "evidence": [{
+            "id": "evidence-1",
+            "source_id": "source-1",
+            "relation": "supports",
+            "excerpt": "Supporting evidence.",
+        }],
+    })
+    assert knowledge.status_code == 201
+    knowledge_id = knowledge.json()["id"]
+
+    def create_claim(statement):
+        response = client.post("/v1/claims", json={
+            "knowledge_id": knowledge_id,
+            "statement": statement,
+            "subject": "Authorship subject",
+            "predicate": "has property",
+            "object": statement,
+            "scope": "test",
+            "polarity": "affirmed",
+            "modality": "asserted",
+            "temporal_scope": "2026",
+            "evidence_ids": ["evidence-1"],
+        })
+        assert response.status_code == 201
+        return response.json()
+
+    source = create_claim("Source proposition.")
+    target = create_claim("Target proposition.")
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """DELETE FROM resource_authorship
+               WHERE resource_type = 'claims' AND resource_id = ?""",
+            (source["id"],),
+        )
+
+    response = client.post("/v1/claim-relations", json={
+        "source_claim_id": source["id"],
+        "target_claim_id": target["id"],
+        "relation": "supports",
+        "rationale": "Missing endpoint authorship must fail closed.",
+    })
+    assert response.status_code == 404
+    assert response.json()["detail"] == "Source claim not found"
+
+    with sqlite3.connect(database) as connection:
+        assert connection.execute(
+            "SELECT COUNT(*) FROM claim_relations"
+        ).fetchone()[0] == 0
+        assert connection.execute(
+            """SELECT COUNT(*) FROM resource_authorship
+               WHERE resource_type = 'claim_relations'"""
+        ).fetchone()[0] == 0
