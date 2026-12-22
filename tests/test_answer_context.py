@@ -312,3 +312,49 @@ def test_answer_context_and_citations_do_not_expose_private_documents_to_admin(t
     )
     assert validation.checks[0].status == "unverified"
     assert validation.checks[0].reason == "source_mismatch"
+
+
+def test_answer_context_and_citations_fail_closed_without_principal_identity(tmp_path):
+    from humanity_os.citation_verification import (
+        CitationValidationRequest,
+        CitationValidator,
+    )
+    from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID
+
+    app = create_app(str(tmp_path / "answer-context-missing-principal.sqlite3"))
+    store = app.state.document_store
+    document = store.create(
+        "private-no-principal.txt",
+        "Obsidian private source must never enter anonymous answer context.",
+        workspace_id=OWNER_WORKSPACE_ID,
+        actor_id=OWNER_PRINCIPAL_ID,
+    )
+    builder = AnswerContextBuilder(store)
+    request = AnswerContextRequest(query="obsidian private source")
+
+    authenticated = builder.build(
+        request, workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=OWNER_PRINCIPAL_ID,
+    )
+    anonymous = builder.build(
+        request, workspace_id=OWNER_WORKSPACE_ID, principal_id=None,
+    )
+
+    assert [item.document_id for item in authenticated.sources] == [document["id"]]
+    assert anonymous.sources == []
+    assert anonymous.context_characters == 0
+
+    source = authenticated.sources[0]
+    citation_request = CitationValidationRequest(
+        answer=f"Private evidence [{source.citation_id}]",
+        manifest_sha256=authenticated.manifest_sha256,
+        sources=authenticated.sources,
+    )
+    validation = CitationValidator(store).validate(
+        citation_request,
+        workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=None,
+    )
+    assert validation.status == "unverified"
+    assert validation.checks[0].status == "unverified"
+    assert validation.checks[0].reason == "source_mismatch"
