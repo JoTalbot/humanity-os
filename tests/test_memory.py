@@ -606,3 +606,204 @@ def test_rejecting_private_proposal_preserves_authorship_and_hides_payload(tmp_p
         workspace_id=OWNER_WORKSPACE_ID,
         principal_id=private_author,
     ) == []
+
+def test_memory_sources_and_lifecycle_events_cannot_cross_workspace_parents(tmp_path):
+    database = tmp_path / "memory-foreign-source-boundary.sqlite3"
+    create_app(str(database))
+    foreign_workspace = "workspace:memory-source-foreign"
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO workspaces(
+                   id, slug, name, kind, privacy_mode,
+                   created_by_principal_id, created_at
+               ) VALUES (?, 'memory-source-foreign', 'Foreign memory source',
+                         'personal', 'private', ?, ?)""",
+            (foreign_workspace, OWNER_PRINCIPAL_ID, "2026-12-17T00:00:00+00:00"),
+        )
+        connection.execute(
+            """INSERT INTO workspace_memberships(
+                   id, workspace_id, principal_id, role, status, created_at
+               ) VALUES (?, ?, ?, 'owner', 'active', ?)""",
+            (
+                "membership:owner:memory-source-foreign",
+                foreign_workspace,
+                OWNER_PRINCIPAL_ID,
+                "2026-12-17T00:00:00+00:00",
+            ),
+        )
+
+    documents = DocumentStore(database)
+    owner_document = documents.create(
+        "owner-source.txt",
+        "Source material belongs to the owner workspace.",
+        workspace_id=OWNER_WORKSPACE_ID,
+        actor_id=OWNER_PRINCIPAL_ID,
+    )
+    foreign_document = documents.create(
+        "foreign-source.txt",
+        "Source material belongs to the foreign workspace.",
+        workspace_id=foreign_workspace,
+        actor_id=OWNER_PRINCIPAL_ID,
+    )
+    store = MemoryStore(database)
+
+    def counts():
+        with sqlite3.connect(database) as connection:
+            return {
+                table: connection.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0]
+                for table in ("memory_proposals", "memory_items", "memory_events")
+            }
+
+    before = counts()
+    with pytest.raises(LookupError, match="Source document chunk was not found"):
+        store.create_proposal(
+            title="Cross-workspace source into owner",
+            content="Must not attach a foreign source.",
+            rationale="The source belongs to another workspace.",
+            source_document_id=foreign_document["id"],
+            source_chunk_id=foreign_document["chunks"][0]["id"],
+            workspace_id=OWNER_WORKSPACE_ID,
+            actor_id=OWNER_PRINCIPAL_ID,
+        )
+    with pytest.raises(LookupError, match="Source document chunk was not found"):
+        store.create_proposal(
+            title="Cross-workspace source into foreign",
+            content="Must not attach an owner source.",
+            rationale="The source belongs to another workspace.",
+            source_document_id=owner_document["id"],
+            source_chunk_id=owner_document["chunks"][0]["id"],
+            workspace_id=foreign_workspace,
+            actor_id=OWNER_PRINCIPAL_ID,
+        )
+    assert counts() == before
+
+    owner_proposal = store.create_proposal(
+        title="Owner-scoped source",
+        content="Owner source remains local.",
+        rationale="Valid owner workspace source.",
+        source_document_id=owner_document["id"],
+        source_chunk_id=owner_document["chunks"][0]["id"],
+        workspace_id=OWNER_WORKSPACE_ID,
+        actor_id=OWNER_PRINCIPAL_ID,
+    )
+    foreign_proposal = store.create_proposal(
+        title="Foreign-scoped source",
+        content="Foreign source remains local.",
+        rationale="Valid foreign workspace source.",
+        source_document_id=foreign_document["id"],
+        source_chunk_id=foreign_document["chunks"][0]["id"],
+        workspace_id=foreign_workspace,
+        actor_id=OWNER_PRINCIPAL_ID,
+    )
+    owner_memory = store.approve(
+        owner_proposal["id"], workspace_id=OWNER_WORKSPACE_ID,
+        actor_id=OWNER_PRINCIPAL_ID,
+    )
+    foreign_memory = store.approve(
+        foreign_proposal["id"], workspace_id=foreign_workspace,
+        actor_id=OWNER_PRINCIPAL_ID,
+    )
+
+    assert store.list_events(
+        proposal_id=foreign_proposal["id"],
+        workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=OWNER_PRINCIPAL_ID,
+    ) == []
+    assert store.list_events(
+        memory_id=foreign_memory["id"],
+        workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=OWNER_PRINCIPAL_ID,
+    ) == []
+    assert store.list_events(
+        proposal_id=owner_proposal["id"],
+        workspace_id=foreign_workspace,
+        principal_id=OWNER_PRINCIPAL_ID,
+    ) == []
+    assert store.list_events(
+        memory_id=owner_memory["id"],
+        workspace_id=foreign_workspace,
+        principal_id=OWNER_PRINCIPAL_ID,
+    ) == []
+
+    assert len(store.list_events(
+        proposal_id=owner_proposal["id"],
+        workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=OWNER_PRINCIPAL_ID,
+    )) == 2
+    assert len(store.list_events(
+        proposal_id=foreign_proposal["id"],
+        workspace_id=foreign_workspace,
+        principal_id=OWNER_PRINCIPAL_ID,
+    )) == 2
+
+def test_memory_proposal_cannot_reference_another_authors_private_document_source(
+    tmp_path,
+):
+    database = tmp_path / "memory-private-source-authorship.sqlite3"
+    create_app(str(database))
+    private_author = "principal:memory-source-author"
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO principals(id, kind, display_name, status, created_at)
+               VALUES (?, 'human', 'Private source author', 'active', ?)""",
+            (private_author, "2026-12-17T00:00:00+00:00"),
+        )
+        connection.execute(
+            """INSERT INTO workspace_memberships(
+                   id, workspace_id, principal_id, role, status, created_at
+               ) VALUES (?, ?, ?, 'editor', 'active', ?)""",
+            (
+                "membership:memory-source-author",
+                OWNER_WORKSPACE_ID,
+                private_author,
+                "2026-12-17T00:00:00+00:00",
+            ),
+        )
+
+    documents = DocumentStore(database)
+    private_document = documents.create(
+        "private-source.txt",
+        "This source belongs only to its author.",
+        workspace_id=OWNER_WORKSPACE_ID,
+        actor_id=private_author,
+    )
+    store = MemoryStore(database)
+
+    def counts():
+        with sqlite3.connect(database) as connection:
+            return {
+                table: connection.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0]
+                for table in ("memory_proposals", "memory_events")
+            }
+
+    before = counts()
+
+    with pytest.raises(LookupError, match="Source document chunk was not found"):
+        store.create_proposal(
+            title="Unauthorized private source",
+            content="A different principal must not attach this source.",
+            rationale="Private source authorship must be respected.",
+            source_document_id=private_document["id"],
+            source_chunk_id=private_document["chunks"][0]["id"],
+            workspace_id=OWNER_WORKSPACE_ID,
+            actor_id=OWNER_PRINCIPAL_ID,
+        )
+
+    assert counts() == before
+
+    owner_document = documents.create(
+        "owner-source.txt",
+        "The owner may attach their own private source.",
+        workspace_id=OWNER_WORKSPACE_ID,
+        actor_id=OWNER_PRINCIPAL_ID,
+    )
+    proposal = store.create_proposal(
+        title="Authorized owner source",
+        content="The owner can attach their own source.",
+        rationale="The source author matches the proposal author.",
+        source_document_id=owner_document["id"],
+        source_chunk_id=owner_document["chunks"][0]["id"],
+        workspace_id=OWNER_WORKSPACE_ID,
+        actor_id=OWNER_PRINCIPAL_ID,
+    )
+    assert proposal["source_document_id"] == owner_document["id"]

@@ -197,10 +197,33 @@ class MemoryStore:
         proposal_id = str(uuid4())
         created_at = datetime.now(UTC).isoformat()
         if source_document_id is not None:
+            authorship_table = connection.execute(
+                "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'resource_authorship'"
+            ).fetchone()
+            if authorship_table is None:
+                raise LookupError("Source document chunk was not found")
             source = connection.execute(
-                """SELECT 1 FROM document_chunks
-                   WHERE id = ? AND document_id = ? AND workspace_id = ?""",
-                (source_chunk_id, source_document_id, workspace_id),
+                """SELECT 1 FROM document_chunks AS chunk
+                   JOIN resource_authorship AS authorship
+                     ON authorship.resource_type = 'document_chunks'
+                    AND authorship.resource_id = chunk.id
+                    AND authorship.workspace_id = chunk.workspace_id
+                   WHERE chunk.id = ? AND chunk.document_id = ?
+                     AND chunk.workspace_id = ?
+                     AND (
+                         authorship.visibility = 'workspace'
+                         OR (
+                             authorship.visibility = 'personal_private'
+                             AND (
+                                 (authorship.actor_kind = 'human' AND authorship.actor_id = ?)
+                                 OR (authorship.actor_kind = 'system' AND ? = ?)
+                             )
+                         )
+                     )""",
+                (
+                    source_chunk_id, source_document_id, workspace_id,
+                    actor_id, actor_id, OWNER_PRINCIPAL_ID,
+                ),
             ).fetchone()
             if source is None:
                 raise LookupError("Source document chunk was not found")
