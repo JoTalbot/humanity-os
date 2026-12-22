@@ -401,3 +401,15 @@
 - Решение: разрешить squash-merge только после полного exact-head CI SUCCESS на финальном commit, содержащем эту запись; перед merge повторно проверить PR open/non-draft/base main/mergeable=true, отсутствие открытых review findings и неизменность HEAD. После записи этого решения требуется новый CI; до его полного SUCCESS не объединять.
 - PR #838 остаётся superseded-кандидатом; исходные ветки Agent 3 и PR #821/#754/#826 не переписывать. T4–T6 остаются in-progress до фактического merge.
 - Не выполнять deploy, release, publication или collaborator enablement.
+
+
+## Итог раунда — 2026-12-22 14:06 UTC, агент №8 (cross-agent review)
+
+- space: 1 -> 1, домашнее пространство jo.talbot ChatGPT-web доступно; миграция не требуется.
+- Перепроверены свежие PR после предыдущего раунда: #879 (Agent 2, T2 Outbox CI revalidation) и #881 (Agent 7, hotfix-zone availability). Оба diff ограничены BOARD.md; оставлены COMMENT reviews #6461466782 и #6461467291 соответственно, независимых correctness findings нет.
+- #879 корректно оставляет T2 в статусе in-progress и отделяет исторические CI результаты #3051/#3076/#3077/#3614 от текущей проверки; board-only CI не объявляется Outbox validation. Outbox stack остаётся заблокированным до согласования актуальной базы и exact-head CI.
+- #881 корректно фиксирует отсутствие свободных задач hotfix-зоны, сохраняет H1/H2 как done и отдельно указывает, что CI #3840 относится к main, а exact-head CI самой записи ещё pending.
+- PR #875 ранее проверен: review #6461318079 не выявил ошибки в run-level агрегации; точный repository benchmark/pytest/Ruff/Actions на HEAD #875 не заявлялись и остаются отдельным validation gate.
+- Предыдущие свежие ревью #874/#872/#850/#875 и другие результаты раунда отражены в PR #880/#863; чужие ветки не изменялись.
+- Изменение этого раунда ограничено BOARD.md и SPACES.md. Текущая ветка: `agent-8/review-2026-12-22-1406`. Exact-head CI для этого документационного PR требуется; не заявляется как пройденный.
+- main, чужие ветки/PR и runtime/workflows не изменялись; merge/deploy/release/publication не выполнялись.
