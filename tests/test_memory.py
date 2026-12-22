@@ -795,7 +795,8 @@ def test_memory_proposal_rejects_source_document_from_another_workspace(tmp_path
 
 
 
-def test_memory_api_hides_private_authorship_from_another_workspace_member(tmp_path):
+
+def test_memory_api_keeps_non_owner_members_fail_closed_until_acceptance(tmp_path):
     database = tmp_path / "private-memory-api.sqlite3"
     app = create_app(str(database))
     alice = "principal:memory-api-alice"
@@ -858,43 +859,36 @@ def test_memory_api_hides_private_authorship_from_another_workspace_member(tmp_p
         headers=alice_headers,
         json={
             "title": "Alice private API memory",
-            "content": "This proposal must remain private to its author.",
-            "rationale": "Verify authorship filtering through authenticated routes.",
+            "content": "This proposal must not be created before collaboration is enabled.",
+            "rationale": "The current release gate intentionally denies non-owner data access.",
         },
     )
-    assert created.status_code == 201, created.text
-    proposal_id = created.json()["id"]
-
-    alice_get = alice_client.get(
-        f"/v1/memory/proposals/{proposal_id}",
-        headers=alice_headers,
+    expected_detail = (
+        "Collaborative data access is not enabled until all resource stores "
+        "enforce workspace and personal-private author scope"
     )
-    assert alice_get.status_code == 200
+    assert created.status_code == 403
+    assert created.json()["detail"] == expected_detail
 
-    bob_list = bob_client.get("/v1/memory/proposals", headers=bob_headers)
-    assert bob_list.status_code == 200
-    assert proposal_id not in {item["id"] for item in bob_list.json()["items"]}
+    for response in (
+        bob_client.get("/v1/memory/proposals", headers=bob_headers),
+        bob_client.get(
+            "/v1/memory/proposals/known-private-proposal",
+            headers=bob_headers,
+        ),
+        bob_client.get(
+            "/v1/memory/events",
+            params={"proposal_id": "known-private-proposal"},
+            headers=bob_headers,
+        ),
+    ):
+        assert response.status_code == 403
+        assert response.json()["detail"] == expected_detail
 
-    bob_get = bob_client.get(
-        f"/v1/memory/proposals/{proposal_id}",
-        headers=bob_headers,
-    )
-    assert bob_get.status_code == 404
-
-    bob_events = bob_client.get(
-        "/v1/memory/events",
-        params={"proposal_id": proposal_id},
-        headers=bob_headers,
-    )
-    assert bob_events.status_code == 200
-    assert bob_events.json() == {"items": []}
-
-    alice_events = alice_client.get(
-        "/v1/memory/events",
-        params={"proposal_id": proposal_id},
-        headers=alice_headers,
-    )
-    assert alice_events.status_code == 200
-    assert [event["event_type"] for event in alice_events.json()["items"]] == [
-        "proposal_created"
-    ]
+    with sqlite3.connect(database) as connection:
+        assert connection.execute(
+            "SELECT COUNT(*) FROM memory_proposals"
+        ).fetchone()[0] == 0
+        assert connection.execute(
+            "SELECT COUNT(*) FROM memory_events"
+        ).fetchone()[0] == 0
