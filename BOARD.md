@@ -394,3 +394,6 @@
 - Рекомендация: дренировать по одному сообщению на worker в течение общего deadline до join/reap либо перейти на bounded streaming/per-worker pipes с агрегацией latency; сохранить worker error reporting и final-counter invariant.
 - На момент этого раунда finding основан на чтении исходника; воспроизведение не выполнялось. Exact-head benchmark, focused pytest, Ruff и Actions не запускались; timings/PASS/CI SUCCESS не заявляются.
 - Исследовательская заметка дополнена source-review finding и чёткой границей доказательств. Изменения только в docs и BOARD.md собственной ветки; production runtime/schema, ACL/workspace predicates, WAL defaults, CI workflow, main и чужие ветки не изменялись. PR #848 остаётся Draft, stacked на #843/#825/#806/#793/#761/#752. Merge/deploy/release не выполнялись.
+
+
+- Дополнительная проверка механизма IPC выполнена отдельным минимальным Python spawn probe (не repository benchmark): worker отправил одно queue-сообщение с 100,000 float samples; parent `join(timeout=2)` оставил child живым; после чтения queue payload child завершился с exit code 0. Это воспроизводит feeder/join blocking mechanism, но не устанавливает точный порог для всех платформ и не заменяет исполнение benchmark. Результат добавлен в research note.
