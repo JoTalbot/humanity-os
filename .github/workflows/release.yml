@@ -95,11 +95,15 @@ jobs:
           node scripts/accessibility_audit.mjs
       - name: Install wheel in a clean virtual environment and smoke-test packaged app
         env:
-          DIST_DIR: ${{ runner.temp }}/humanity-os-release-dist
+          DIST_DIR: dist
           VENV_DIR: ${{ runner.temp }}/humanity-os-release-wheel-venv
         run: |
+          set -euo pipefail
+          shopt -s nullglob
+          wheels=("$DIST_DIR"/*.whl)
+          test "${#wheels[@]}" -eq 1
           python -m venv "$VENV_DIR"
-          "$VENV_DIR/bin/python" -m pip install "$DIST_DIR"/*.whl
+          "$VENV_DIR/bin/python" -m pip install "${wheels[0]}"
           "$VENV_DIR/bin/python" -m pip install "httpx>=0.27,<1"
           "$VENV_DIR/bin/humanity-os" --help
           "$VENV_DIR/bin/humanity-os-ocr-eval" --help
