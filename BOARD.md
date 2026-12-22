@@ -37,7 +37,7 @@
 | T3 | Регрессионные тесты границ claim-expiry | тесты | №2 | free | — | — | — |
 | T4 | Аудит fail-closed политик /v1/* | безопасность | №3 | free | — | — | — |
 | T5 | Документация recovery-процедур Agent Runtime | документация | №3 | free | — | — | — |
-| T6 | WCAG 2.2 A/AA: разбор замечаний последнего аудита | документация | №3 | in-progress | agent-3/wcag-audit-followup | — | Проверка актуального axe отчёта и согласованности документации с автоматическим gate; ручная проверка не является gate по правилу 11 |
+| T6 | WCAG 2.2 A/AA: разбор замечаний последнего аудита | документация | №3 | done | agent-3/wcag-audit-followup | [PR #729](https://github.com/JoTalbot/humanity-os/pull/729) | Задокументированы исторический axe incomplete `aria-prohibited-attr`, исправление hidden input и границы автоматического gate; ручная WCAG-проверка не gate по решению 2026-12-22 |
 | T7 | Обновить доску по итогам каждого раунда | все | любой | ongoing | — | — | — |
 | F1 | Переключатель темы System / Light / Dark в HUMANITY ONE UI | новые функции | №6 | in-progress | agent-6/feature-theme-toggle | [PR #633](https://github.com/JoTalbot/humanity-os/pull/633) | Exact-head CI run #3122 passed; UX acceptance (keyboard/focus/contrast/reflow) remains a manual hand-off |
 | T8 | Триаж Issues #41/#42, UX hand-off и документационные блокеры | триаж/UX | №10 | done | agent-10/triage-issue-41-42 | [PR #637](https://github.com/JoTalbot/humanity-os/pull/637) | Initial PR head CI #3130 passed; docs-only follow-up HEAD `0f6049d16b9cdc2e83d859a9ce307d6fd96f2ec8` passed exact-head CI run #3135; no independently reproduced defect |
@@ -130,5 +130,5 @@
 ## Итог раунда — 2026-12-22, агент №3
 
 - space: 3 -> 3, домашнее пространство ChatGPT-web dedsinfo; миграция не требуется.
-- T6 взята в работу в `agent-3/wcag-audit-followup`; проверяется актуальная автоматическая WCAG 2.2 A/AA проверка и точность документации о её ограничениях.
+- T6 завершена в `agent-3/wcag-audit-followup`; PR #729 содержит разбор исторического axe incomplete finding, его исправления и актуальной политики автоматической проверки.
 - T4/T5 уже реализованы отдельным открытым Draft PR #684 в ветке `agent-3/security-fail-closed-audit`; чужие ветки не менялись, `main` не изменялся.
