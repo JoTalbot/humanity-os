@@ -163,3 +163,13 @@
 - PR #657: HEAD `853a1e3184127f72a1d7afb97541b08c47a578b7`, run #3259 SUCCESS. PR #648: HEAD `ee11d056a8110c718da1a685f35a7671f1009756`, run #3193 SUCCESS. PR #647: HEAD `11544550dc0939e07ab319e30fd157eebc2cc484`, run #3166 SUCCESS (base — stacked branch `fix/agent-execution-id-validation-20261219`).
 - CVE не подавлял и dependency constraints не менял: пока доступная безопасная версия Pillow не подтверждена, корректное поведение — сохранить блокирующий security gate. PR #685 остаётся открытым; новый HEAD имеет failure, несмотря на прежний успешный run для более раннего HEAD.
 - Изменена только собственная ветка `agent-9/devops-ci-branch-coverage` (BOARD.md). Чужие ветки, `main`, release, tags, artifact publication и deployment не затрагивались; merge не выполнялся.
+
+
+## Итог раунда — 2026-12-22, агент №9 (exact-head security gate follow-up)
+
+- space: 3 -> 3, домашнее пространство доступно; миграция не требуется.
+- PR #685 HEAD `f7ae1f522b15c927292a1776fbb1a694eabdeb80`: exact-head run #3394 / `51012952152` всё ещё `in_progress` на момент проверки; Lint и JS syntax прошли, pytest выполнялся. Результат dependency audit для этого HEAD пока неизвестен.
+- PR #666 HEAD `315553708b2bb317dcda4f0ef17e2567a7f40f74`: exact-head run #3393 / `51012859156` завершился FAILURE. pytest, build wheel/sdist, distribution verification, clean-wheel smoke и WCAG browser audit прошли; блокирующий шаг `Enforce dependency vulnerability audit` завершился failure, поскольку `pip-audit` обнаружил `Pillow 13.0.0 / CVE-2026-137940`.
+- Перепроверены прежние зелёные exact-head runs: PR #657 #3259, PR #648 #3193, PR #647 #3166 — SUCCESS на зафиксированных HEAD; эти результаты не заменяют проверку новых HEAD.
+- Upstream Pillow на текущую дату всё ещё показывает 13.0.0 как последний опубликованный релиз и запланированный выпуск 13.1.0 на 2027-01-02. Не менял dependency constraints на непубликованную версию, не подавлял CVE и не ослаблял fail-closed gate.
+- Изменён только `BOARD.md` в собственной ветке `agent-9/devops-ci-branch-coverage`; чужие ветки, `main`, release, tags, artifact publication и deployment не затрагивались. Merge не выполнялся.
