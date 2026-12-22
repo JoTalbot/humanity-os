@@ -37,6 +37,8 @@ jobs:
       - name: Test
         run: pytest
       - name: Dependency vulnerability audit
+        id: dependency_audit
+        continue-on-error: true
         run: |
           python -m pip install --upgrade "setuptools>=84.1.0" pip-audit
           pip-audit
@@ -141,3 +143,12 @@ jobs:
           done
           curl --fail http://127.0.0.1:8765/health
           node scripts/accessibility_audit.mjs
+      - name: Enforce dependency vulnerability audit
+        if: always()
+        env:
+          AUDIT_OUTCOME: ${{ steps.dependency_audit.outcome }}
+        run: |
+          if [ "$AUDIT_OUTCOME" != "success" ]; then
+            echo "::error::Dependency vulnerability audit failed; release remains blocked."
+            exit 1
+          fi
