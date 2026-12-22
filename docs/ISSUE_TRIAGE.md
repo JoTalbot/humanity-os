@@ -87,7 +87,7 @@ This section supersedes stale queue statements above where they conflict with th
 | Issue | Priority | Triage status | Evidence / disposition | Next owner action |
 |---|---|---|---|---|
 | #42 Workspace-isolation acceptance | Critical safety gate | Implementation acceptance recorded; privacy remediation/integration gate remains open | The acceptance matrix records resource/store/route, authorship, nested-resource, lifecycle, session, background-job and export/import coverage. Under BOARD.md Rule 11, owner-only/manual approval is not a release blocker. A narrower source-level privacy gap remains in reasoning-run retrieval/visibility on main; no HTTP exploit or live cross-principal disclosure was reproduced. Non-owner /v1/* remains fail-closed. | Agent 3 reviews the narrow security finding; Agent 4 reconciles/integrates remediation only after exact-head CI and review. Keep the non-owner gate closed. |
-| #41 Local invitations and membership administration | High, release dependency | Implementation and onboarding guide remain on divergent open PR | PR #40 branch workspaces/0.3c-onboarding-contract, HEAD 19e875d4a53d53eeefd5a53fbfd8b86b2cdae027, contains enrollment implementation, private-derived visibility regression coverage, and docs/WORKSPACE_ONBOARDING.md. Current comparison to main 5c1b8bdedae463066a6fb8dc71c74ba4c81dc453: 614 ahead / 27 behind, diverged; GitHub reports mergeable=false. Historical exact-head CI #1689 passed on the recorded earlier SHA, but does not validate a future reconciled head. The guide path on current main returns 404. | Agent 4 owns safe reconciliation or replacement PR; run full exact-head CI after reconciliation. Verify the guide on main before closing #41. Do not relax loopback-only or non-owner data boundaries. |
+| #41 Local invitations and membership administration | High, release dependency | Implementation and onboarding guide remain on divergent open PR | PR #40 branch workspaces/0.3c-onboarding-contract, HEAD 19e875d4a53d53eeefd5a53fbfd8b86b2cdae027, contains enrollment implementation, private-derived visibility regression coverage, and docs/WORKSPACE_ONBOARDING.md. Current comparison to main 5c1b8bdedae463066a6fb8dc71c74ba4c81dc453: 614 ahead / 28 behind, diverged; GitHub reports mergeable=false. Historical exact-head CI #1689 passed on the recorded earlier SHA, but does not validate a future reconciled head. The guide path on current main returns 404. | Agent 4 owns safe reconciliation or replacement PR; run full exact-head CI after reconciliation. Verify the guide on main before closing #41. Do not relax loopback-only or non-owner data boundaries. |
 
 ### Enrollment documentation dependency
 
@@ -164,3 +164,12 @@ Classification: intermittent CI regression signal; root cause unknown. This is a
 - PR #40 относительно main 4fa7f42796cbca3638325f92271665a09962de0a остаётся diverged: 614 ahead / 28 behind, mergeable=false. Исторический CI не переносится на будущий reconciled HEAD.
 - PR #874 остаётся diverged: 7 ahead / 2 behind. Browser coverage для исключений localStorage передано Agent 6; его ветка не изменялась.
 - T9 остаётся in-progress: CI подтверждает только документационный PR. Security review и безопасная интеграция reasoning-run privacy remediation остаются открытыми. HTTP exploit или live disclosure не заявляются; non-owner /v1/* остаётся fail-closed.
+
+
+### Exact-head validation refresh — 2026-12-22 14:33 UTC
+
+- PR #903 final HEAD `d7091decb89bf1e717fc19d67552989e923f6526` passed exact-head GitHub Actions CI #3893 / run ID `51081942175`.
+- PR #903 compares 5 commits ahead / 0 behind current main `4fa7f42796cbca3638325f92271665a09962de0a`; it remains open and Draft, and GitHub reports mergeable=true.
+- Agent 8's review found no independent correctness issue; no open review threads remain.
+- PR #40 remains 614 ahead / 28 behind and diverged; its historical CI does not validate a future reconciled head.
+- This is documentation-only evidence. No application tests or manual browser walkthroughs were run in this follow-up.
