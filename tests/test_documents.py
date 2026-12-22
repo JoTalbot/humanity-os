@@ -64,7 +64,7 @@ def test_document_input_is_allowlisted_bounded_and_deduplicated(tmp_path):
 def test_source_aware_search_returns_document_and_chunk_references(tmp_path):
     store = DocumentStore(tmp_path / "workspace.sqlite3")
     document = store.create("research.txt", "Quantum systems preserve source provenance.")
-    results = store.search("quantum provenance")
+    results = store.search("quantum provenance", workspace_id="workspace:local-owner")
 
     assert len(results) == 1
     assert results[0]["document_id"] == document["id"]
@@ -76,7 +76,7 @@ def test_source_aware_search_returns_document_and_chunk_references(tmp_path):
 def test_source_aware_search_casefolds_ukrainian_text(tmp_path):
     store = DocumentStore(tmp_path / "workspace.sqlite3")
     document = store.create("ukraine.txt", "КИЇВ зберігає джерела знань.")
-    results = store.search("київ джерела")
+    results = store.search("київ джерела", workspace_id="workspace:local-owner")
     assert len(results) == 1
     assert results[0]["document_id"] == document["id"]
 
@@ -85,7 +85,7 @@ def test_context_packet_is_bounded_and_preserves_exact_citations(tmp_path):
     store = DocumentStore(tmp_path / "workspace.sqlite3")
     content = "Context evidence. " * 120
     document = store.create("context.txt", content)
-    packet = store.prepare_context("context evidence", passage_limit=1, max_context_chars=512)
+    packet = store.prepare_context("context evidence", passage_limit=1, max_context_chars=512, workspace_id="workspace:local-owner")
 
     assert len(packet["context"]) <= 512
     assert packet["processing"] == {
@@ -104,12 +104,12 @@ def test_context_packet_is_bounded_and_preserves_exact_citations(tmp_path):
 def test_context_packet_supports_unicode_and_empty_results(tmp_path):
     store = DocumentStore(tmp_path / "workspace.sqlite3")
     store.create("ukrainian.md", "Кропивницький — локальне джерело знань.")
-    packet = store.prepare_context("кропивницький знань")
+    packet = store.prepare_context("кропивницький знань", workspace_id="workspace:local-owner")
     assert len(packet["passages"]) == 1
     assert "Кропивницький" in packet["context"]
     assert packet["passages"][0]["end_offset"] > packet["passages"][0]["start_offset"]
 
-    empty = store.prepare_context("nonexistent phrase")
+    empty = store.prepare_context("nonexistent phrase", workspace_id="workspace:local-owner")
     assert empty["passages"] == []
     assert empty["context"] == ""
     with pytest.raises(ValueError, match="Context character limit"):
@@ -275,7 +275,7 @@ def test_workspace_export_and_import_round_trip_document_content(tmp_path):
     target_app = create_app(str(target), allow_unauthenticated_local=True)
     TestClient(target_app, client=("127.0.0.1", 50000))
     KnowledgeStore(target).import_workspace(export_path, tmp_path / "safety.sqlite3")
-    imported = DocumentStore(target).get(created["id"])
+    imported = DocumentStore(target).get(created["id"], workspace_id="workspace:local-owner")
     assert imported["content_hash"] == created["content_hash"]
     assert imported["chunks"][0]["content"] == "A locally stored source document."
 
@@ -364,7 +364,7 @@ def test_binary_docx_upload_retains_original_and_round_trips_workspace(tmp_path)
         client=("127.0.0.1", 50000),
     )
     KnowledgeStore(target).import_workspace(export_path, tmp_path / "binary-safety.sqlite3")
-    imported = DocumentStore(target).get(document["id"])
+    imported = DocumentStore(target).get(document["id"], workspace_id="workspace:local-owner")
     assert imported["source"]["source_sha256"] == document["source"]["source_sha256"]
     with sqlite3.connect(target) as connection:
         retained = connection.execute(
@@ -414,7 +414,7 @@ def test_binary_duplicate_failure_is_atomic(tmp_path):
     store.create_binary("first.docx", binary, media_type)
     with pytest.raises(ValueError, match="identical content"):
         store.create_binary("second.docx", binary, media_type)
-    assert len(store.list()) == 1
+    assert len(store.list(workspace_id="workspace:local-owner")) == 1
     with store._connect() as connection:
         assert connection.execute("SELECT COUNT(*) FROM document_sources").fetchone()[0] == 1
         assert connection.execute("SELECT COUNT(*) FROM document_chunks").fetchone()[0] > 0
