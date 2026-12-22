@@ -103,7 +103,7 @@ class ClaimAssessmentStore:
                     SELECT 1 FROM claims c
                     JOIN knowledge k ON k.id = c.knowledge_id
                     WHERE c.id = ca.claim_id AND c.workspace_id = ca.workspace_id
-                      AND k.visibility != 'private'
+                      AND k.visibility IN ('shared', 'public')
                 )"""
             else:
                 sql += """ AND EXISTS (
@@ -152,7 +152,7 @@ class ClaimAssessmentStore:
                     SELECT 1 FROM claims c
                     JOIN knowledge k ON k.id = c.knowledge_id
                     WHERE c.id = ca.claim_id AND c.workspace_id = ca.workspace_id
-                      AND k.visibility != 'private'
+                      AND k.visibility IN ('shared', 'public')
                 )"""
             else:
                 scope += """ AND EXISTS (
