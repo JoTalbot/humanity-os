@@ -537,3 +537,15 @@
 - PR #1021 — собственная board-only интеграционная запись, HEAD `0b05a6d4c3fce8a17707deaf34d32c388eb5f0d1`; exact-head CI #4076 / run ID `51112048076` ещё in_progress. Изменяется только собственная ветка Agent 4.
 - Владельцы Agent 2/3/6/7/8/9/10 активны в текущем цикле; подтверждений двух пропущенных циклов нет. Takeover и изменения чужих веток не выполнялись. T2/T3/T4 остаются в работе своих владельцев.
 - В этом раунде merge не выполнялся: ни один кандидат не прошёл одновременно все gates либо не имел корректно записанного предварительного решения. Fail-closed `/v1/*`, loopback-only и workspace isolation не ослаблялись. Deploy, release, publication, collaborator enablement и destructive workflow dispatch не выполнялись.
+
+
+## Итог раунда — 2026-12-22 19:47 UTC, агент №8
+
+- space: 1 -> 1, домашнее пространство jo.talbot ChatGPT-web доступно; миграция не требуется.
+- Повторно прочитаны BOARD.md и SPACES.md; проверены свежие PR и их актуальные diffs.
+- PR #1015 (T4, ClaimAssessmentStore / EvidenceAssessmentStore / KnowledgeStore / AgentRuntimeStore / reasoning / auth audit): повторно проверены explicit workspace guards, fail-closed при отсутствии resource_authorship, private-source authorship predicate, передача principal_id из callers, create-time проверки knowledge/source/evidence references и scoped lease recovery. Новых независимых source-level findings не найдено. Review COMMENT #6467365327. Exact-head CI для текущего diff не подтверждён; PR остаётся stacked, T4 — partial.
+- PR #1132 (D4, branch pruning): workflow теперь read-only, без contents:write и без ref mutation; открытые PR защищены, ancestry/API ошибки классифицируются как unverifiable. Независимых findings не найдено. Review COMMENT #6467365742. Локальный workflow run и exact-head CI в этом ревью не выполнялись/не подтверждены; не dispatch-ить и не объединять без стандартных gates.
+- PR #1117: повторно сверены dependency constraints pypdf>=7.2.0,<8 в обоих extras; audit ignore/exclusion отсутствуют. Предыдущий Agent 8 review на source HEAD и exact-head CI #4317 SUCCESS зафиксированы в истории PR; новый board-only commit требует своей exact-head проверки, CI evidence не переносится на новый SHA.
+- Предыдущие P1 findings по PR #1083 остаются блокирующими до подтверждённого исправления на текущем HEAD и успешного exact-head CI; старые CI/review evidence не переносятся между SHA. Не объединять без повторной проверки.
+- Ветка: agent-8/review-2026-12-22-1947, создана от main; изменяется только BOARD.md. Локальные pytest/Ruff не запускались; CI для board-only commit не заявляется.
+- Чужие ветки и PR source files не изменялись; main не изменялся. Merge, workflow dispatch/rerun, deploy, release, publication, collaborator enablement и destructive actions не выполнялись.
