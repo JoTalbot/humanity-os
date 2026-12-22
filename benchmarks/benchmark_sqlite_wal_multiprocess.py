@@ -62,6 +62,7 @@ def writer_worker(db_path: str, writer_id: int, threshold: int, transactions: in
     payload = bytes([65 + writer_id % 26]) * payload_bytes
     samples: list[float] = []
     base_id = writer_id * transactions * rows_per_transaction
+    error = None
     try:
         if not start.wait(90):
             raise TimeoutError("writer was not started")
@@ -76,15 +77,70 @@ def writer_worker(db_path: str, writer_id: int, threshold: int, transactions: in
             )
             db.commit()
             samples.append((time.perf_counter_ns() - began) / 1_000_000)
-        results.put({"writer": writer_id, "samples_ms": samples, "error": None})
     except Exception as exc:
-        results.put({"writer": writer_id, "samples_ms": samples,
-                     "error": f"{type(exc).__name__}: {exc}"})
+        error = f"{type(exc).__name__}: {exc}"
         raise
     finally:
         db.close()
+        # Keep IPC messages bounded. The parent drains these batches while
+        # writers are alive, so Queue feeder threads never need to flush one
+        # unbounded per-writer payload before a child can exit.
+        batch_size = 128
+        for offset in range(0, len(samples), batch_size):
+            results.put({
+                "writer": writer_id,
+                "samples_ms": samples[offset:offset + batch_size],
+                "error": None,
+                "done": False,
+            })
+        results.put({
+            "writer": writer_id,
+            "samples_ms": [],
+            "error": error,
+            "done": True,
+        })
 
 
+def collect_writer_results(writer_procs: list[mp.Process], results: mp.Queue,
+                           writer_count: int, wal_path: Path,
+                           wal_size_samples: list[int],
+                           poll_interval_seconds: float) -> list[dict]:
+    """Drain bounded writer batches while children are running.
+
+    Waiting for every child to exit before reading its Queue can deadlock:
+    a child's Queue feeder may block flushing a large payload while the
+    parent waits in join(). This collector continuously consumes IPC first.
+    """
+    collected = {
+        writer_id: {"writer": writer_id, "samples_ms": [], "error": None, "done": False}
+        for writer_id in range(writer_count)
+    }
+    completed = set()
+    while len(completed) < writer_count:
+        wal_size_samples.append(wal_path.stat().st_size if wal_path.exists() else 0)
+        try:
+            item = results.get(timeout=poll_interval_seconds)
+        except Empty:
+            if not any(proc.is_alive() for proc in writer_procs):
+                break
+            continue
+        writer_id = item["writer"]
+        if writer_id not in collected:
+            raise RuntimeError(f"unexpected writer result id: {writer_id}")
+        target = collected[writer_id]
+        target["samples_ms"].extend(item["samples_ms"])
+        if item["error"]:
+            target["error"] = item["error"]
+        if item["done"]:
+            target["done"] = True
+            completed.add(writer_id)
+
+    for writer_id in range(writer_count):
+        if writer_id not in completed:
+            collected[writer_id]["error"] = (
+                collected[writer_id]["error"] or "writer exited without terminal IPC record"
+            )
+    return [collected[writer_id] for writer_id in range(writer_count)]
 def run_case(root: Path, writers: int, readers: int, threshold: int,
              transactions: int, rows: int, payload_bytes: int,
              checkpoint_interval_ms: int) -> dict:
@@ -99,7 +155,7 @@ def run_case(root: Path, writers: int, readers: int, threshold: int,
     monitor.commit()
 
     ctx = mp.get_context("spawn")
-    ready, results = ctx.Queue(), ctx.Queue()
+    ready, results = ctx.Queue(), ctx.Queue(maxsize=max(2, writers * 2))
     release_readers, start_writers = ctx.Event(), ctx.Event()
     reader_procs = [
         ctx.Process(target=reader_worker, args=(str(path), ready, release_readers))
@@ -124,14 +180,14 @@ def run_case(root: Path, writers: int, readers: int, threshold: int,
         started_at = time.perf_counter()
         start_writers.set()
         wal_path = Path(f"{path}-wal")
-        while any(proc.is_alive() for proc in writer_procs):
-            # Observe the WAL sidecar only: running PASSIVE checkpoints here
-            # would change the checkpoint progress being measured.
-            wal_size_samples.append(wal_path.stat().st_size if wal_path.exists() else 0)
-            time.sleep(checkpoint_interval_ms / 1000)
+        # Drain writer IPC concurrently with execution. Joining children
+        # before consuming Queue payloads can deadlock when feeder pipes fill.
+        writer_results = collect_writer_results(
+            writer_procs, results, writers, wal_path, wal_size_samples,
+            checkpoint_interval_ms / 1000,
+        )
         for proc in writer_procs:
             proc.join(timeout=30)
-        writer_results = [results.get(timeout=15) for _ in writer_procs]
         # Capture the terminal WAL size before the observational checkpoint;
         # periodic polling can otherwise miss the final writer-side growth.
         wal_size_samples.append(wal_path.stat().st_size if wal_path.exists() else 0)
