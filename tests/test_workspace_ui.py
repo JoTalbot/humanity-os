@@ -55,7 +55,11 @@ def test_workspace_ui_contains_no_remote_assets_or_persistent_auth_storage(tmp_p
     assert "csrfToken" in script
     assert "catch {" in script
     assert 'if (["system", "light", "dark"].includes(savedTheme))' in script
-    assert "sessionStorage" not in script
+    assert 'const workspaceTabStorageKey = "humanity-one-active-tab"' in script
+    assert "window.sessionStorage.getItem(workspaceTabStorageKey)" in script
+    assert "window.sessionStorage.setItem(workspaceTabStorageKey,tab)" in script
+    assert 'new Set(["overview", "notes", "documents", "memory", "agents", "security"])' in script
+    assert "csrfToken" in script
     assert "credentials:" in script and "\"same-origin\"" in script
     assert "X-CSRF-Token" in script
     assert 'api("/v1/memory/proposals"' in script
@@ -97,4 +101,5 @@ def test_theme_preference_persists_without_persisting_auth_state(tmp_path):
     assert "window.localStorage.getItem(themeStorageKey)" in script
     assert "window.localStorage.setItem(themeStorageKey, themeMode.value)" in script
     assert "csrfToken" in script
-    assert "sessionStorage" not in script
+    assert "workspaceTabStorageKey" in script
+    assert "csrfToken" in script
