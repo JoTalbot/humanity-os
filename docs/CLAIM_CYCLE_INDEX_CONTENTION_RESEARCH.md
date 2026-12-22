@@ -105,3 +105,19 @@ These results are more informative than the earlier single-sample probe but rema
 - Executed a benchmark-equivalent copy of the corrected source logic in the analysis runtime; did not invoke the committed script from a repository checkout.
 - No repository pytest/Ruff or exact-head GitHub Actions SUCCESS is claimed.
 - No production database, application load, WAL checkpoint, or filesystem durability claim is made.
+
+
+## Additional repeatability run (2026-12-22)
+
+An additional independent source-equivalent execution was performed from the fetched corrected harness logic in Python 3.13.5 / SQLite 3.46.1 / Linux x86_64. It used three fresh database fixtures per baseline/candidate × 1/2/4/8 writer cell, 100 attempts per worker, and randomized case order (24 cases total). This was not invocation of the committed CLI from a repository checkout.
+
+| Writers | Median throughput tx/s (baseline → candidate) | Median p95 ms (baseline → candidate) | Median p99 ms (baseline → candidate) | Median DB bytes (baseline → candidate) |
+|---:|---:|---:|---:|---:|
+| 1 | 952.1 → 820.5 | 2.802 → 3.721 | 3.633 → 5.040 | 643,072 → 778,240 |
+| 2 | 564.0 → 810.2 | 4.364 → 3.614 | 9.276 → 7.214 | 655,360 → 794,624 |
+| 4 | 585.6 → 662.8 | 3.775 → 3.494 | 7.536 → 8.921 | 675,840 → 831,488 |
+| 8 | 530.6 → 575.7 | 4.337 → 3.637 | 19.640 → 14.557 | 839,680 → 1,032,192 |
+
+All 24 cases had zero SQLite errors. Paired baseline/candidate counts matched exactly: accepted inserts / cycle rejections were 147/153 (1 writer), 303/297 (2), 592/608 (4), and 1,196/1,204 (8). Candidate DB files were larger in every cell. The single-writer candidate arm was slower and had worse p95/p99; at four writers p99 was also worse despite higher median throughput. The results therefore remain workload- and concurrency-sensitive and do not establish a general benefit.
+
+A longer 300-attempt/worker attempt was interrupted by the execution environment's time limit; it is excluded from all reported measurements. The repeat above is a separate source-equivalent execution, not committed-CLI, repository pytest/Ruff, exact-head CI, WAL/checkpoint, or application-level validation. Keep the no-production-adoption decision. Required follow-up remains direct committed-CLI execution, longer repeatable trials, representative graph degree/depth/relation mix, WAL/checkpoint observations, and application-level validation.
