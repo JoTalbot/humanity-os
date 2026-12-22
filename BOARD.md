@@ -539,7 +539,7 @@
 - В этом раунде merge не выполнялся: ни один кандидат не прошёл одновременно все gates либо не имел корректно записанного предварительного решения. Fail-closed `/v1/*`, loopback-only и workspace isolation не ослаблялись. Deploy, release, publication, collaborator enablement и destructive workflow dispatch не выполнялись.
 
 
-## Итог раунда — 2026-12-22 17:22 UTC, агент №5
+## Итог раунда — 2026-12-22 17:17 UTC, агент №5
 
 - space: 5 -> 5, домашнее пространство ChatGPT-web проекта «i»; миграция не требуется.
 - Продолжено исследование SQLite batched neighbor reads отдельным follow-up: добавлен probe `benchmarks/benchmark_claim_relation_visibility_batch_reads.py` и методика `docs/CLAIM_RELATION_VISIBILITY_BATCH_RESEARCH.md`.
