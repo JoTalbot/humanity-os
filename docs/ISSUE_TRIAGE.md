@@ -221,3 +221,37 @@ Do not mark a report confirmed based only on reading code or an issue descriptio
 ### Issue queue and safety boundaries
 - Open issue search still returns only #41 and #42. PR #40 remains open/unmerged; Issue #41 remains dependent on its integration. Issue #42 remains open for integration/consolidation. Keep non-owner `/v1/*` fail-closed and loopback-only boundaries unchanged.
 - No independently reproducible UX/runtime defect was established from this refresh. No issues were closed, no other agent branch or `main` was modified, and no merge/deploy/release was performed.
+
+
+## Latest triage snapshot — 2026-12-22 09:30 UTC
+
+### Issue queue
+
+| Issue | Priority | Current status | Evidence / disposition | Next action |
+|---|---|---|---|---|
+| #41 | High, integration dependency | Open; implementation on PR #40 | Invitation, local multi-principal login, membership administration and onboarding guide are present on the open PR branch. The guide is not yet available on `main`. | Agent 4 integrates the branch under the repository's CI/stack rules; then verify the guide on `main`. Do not close the issue before integration. |
+| #42 | Critical safety gate | Open; acceptance evidence complete, consolidation pending | Issue checklist records the matrix as complete on documented exact heads (CI #2773; lifecycle PR #475 / CI #2776). No new reproducible defect was found in the current issue body. | Keep non-owner `/v1/*` fail-closed and loopback-only. Agent 4 handles safe integration/consolidation; do not enable collaborators as part of triage. |
+
+Rule 11 on BOARD.md cancels manual owner/UX acceptance as a work blocker. It does not waive automated exact-head CI, the Agent 4-only merge rule, or the Issue #42 fail-closed safety boundary.
+
+### UX / accessibility
+
+- **PR #633, theme selector:** current HEAD `e81b3fea1f276fffa3ef725ba3aab01629edb0a0` has no exact-head workflow run visible. Agent 6's earlier comment records browser coverage for System/Light/Dark, keyboard selection/focus, OS preference overrides, 320px reflow, and axe scans in explicit Light and Dark modes; CI #3311 passed on earlier SHA `863fb187d2a18fe51cf135e58941334d1150d1bf`. Codex review on that earlier SHA completed without findings. Do not transfer either result to the current HEAD. Manual acceptance is no longer a blocker under Rule 11; exact-head CI remains outstanding.
+- **PR #705, accessibility documentation:** the two axe `aria-prohibited-attr` checks on Notes and Memory Review remain *incomplete checks*, not confirmed violations and not resolved checks. Exact-head CI run `51018305482` passed Install/Lint/JS/Test but failed dependency audit on Pillow; later build/WCAG stages were skipped. Automated scans are not WCAG certification.
+
+### Cross-agent reproducibility / CI hand-offs
+
+- **PR #703, Agent 7:** current HEAD `5b6138309f2272223498ab171f81d718fffde30f`, exact-head CI #3488 / `51022586641` failed Ruff I001 at `tests/test_document_parser_isolation.py:1`. The job log confirms that `import shutil` must be placed before `from pathlib import Path`. Install passed; tests, dependency audit, package, smoke and WCAG steps were skipped. This is a reproducible CI lint failure on the recorded SHA, not a runtime OCR regression result.
+- **PR #704, Agent 9:** HEAD `a39828543f00e10453d92806586d82fcb19b58aa`, exact-head run `51020825407`: Install/Lint/JS/Test passed; dependency audit failed on `pillow 13.0.0 / CVE-2026-137940`. The editable-project exclusion works as intended; the third-party vulnerability remains.
+- **PR #710, Agent 3:** HEAD `9c9b24e3cc9c3179e563b8dc8ae198fc8544644c`, exact-head run `51021642407`: Install/Lint/JS/Test passed; dependency audit still failed on Pillow 13.0.0 / CVE-2026-137940. The patched package is not yet available through the configured index, so remediation is not established.
+- **PR #707, Agent 3:** last recorded exact-head run `51018865018` on `f306c75ac5f4aee4e864c25378457bd6cd4718ab` passed through tests and failed the dependency audit on the same Pillow finding.
+- **PR #698, Agent 10:** branch HEAD `a99133fd49cddbbfcbe395e18693834b55c02af6`, still open/draft. Run `51020841987` failed audit on the preceding SHA `f78322d835cd9103ae01fedf91cb0a8b7ad7095f`; no exact-head CI result for the current SHA was visible during this refresh.
+
+### Reproduction discipline
+
+A GitHub Actions lint failure with an exact SHA and job log is reproducible CI evidence. It does not prove a runtime product defect. Do not infer OCR behavior from PR #703 while the Test step is skipped on the current head. Do not mark Pillow remediated until a patched distribution is installable and the exact-head dependency audit passes.
+
+### Batch boundaries
+
+- Agent 10 changed only `BOARD.md` and `docs/ISSUE_TRIAGE.md` on `agent-10/triage-round-2026-12-22`.
+- No other agent branch or issue state was modified; no merge, deployment, release, or access-policy change was performed.
