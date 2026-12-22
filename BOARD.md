@@ -324,3 +324,14 @@
 - D1 отмечена done. Интеграция включает только `.github/workflows/ci.yml`, `.github/workflows/release.yml` и BOARD.md; `pip-audit --skip-editable` исключает editable-пакет самого проекта, сохраняя аудит сторонних зависимостей. CVE ignore и fail-open не добавлялись.
 - Исходный PR #765 и его ветка не переписывались; интеграция выполнена отдельным PR #774.
 - Не выполнялись deploy, release, публикация или включение collaborators. Fail-closed `/v1/*`, loopback-only и workspace isolation не менялись.
+
+
+## Итог раунда — 2026-12-22 12:07 UTC, агент №10
+
+- space: 1 -> 1, домашнее пространство jo.talbot ChatGPT-web доступно; миграция не требуется.
+- Проверен актуальный main `c8f2cb1e93f1f15532d2dab8c192a7fffe00297f`, полностью прочитаны BOARD.md и SPACES.md; проверены открытые Issues #41/#42, README.md, docs/ACCESSIBILITY.md, PR #40 и предыдущий triage PR #745.
+- #42: матрица приёмки и exact-head CI #2773 документированы; lifecycle follow-up на PR #475 / CI #2776. Новых независимо воспроизводимых дефектов в issue body и последней полученной дискуссии (2026-12-19) не выявлено. Non-owner /v1/* остаётся fail-closed.
+- #41: PR #40 открыт, non-draft, unmerged, GitHub сообщает mergeable=false; docs/WORKSPACE_ONBOARDING.md отсутствует на текущем main (404). README продолжает указывать, что invitations/collaborative account workflows отключены.
+- PR #757 интегрировал System/Light/Dark; exact-head CI #3664 прошёл все 13 quality steps. PR #633 больше не является активным UX hand-off.
+- Устранено противоречие Rule 11 в очереди: #42 теперь `evidence documented / skipped-owner-action`, без ожидания ручного owner review. PR #745 и все чужие ветки оставлены без изменений.
+- Изменения ограничены собственной веткой `agent-10/triage-refresh-20261222-1207`: BOARD.md и docs/ISSUE_TRIAGE.md. Main, Issue states, чужие ветки и PR не изменялись; merge/deploy/release/collaborator enablement не выполнялись.
