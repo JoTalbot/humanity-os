@@ -6,6 +6,8 @@ from fastapi.testclient import TestClient as _TestClient
 
 from humanity_os.app import create_app as _create_app
 from humanity_os.store import KnowledgeStore
+from humanity_os.evidence import EvidenceAssessmentStore
+from humanity_os.models import EvidenceAssessment
 from humanity_os.schema import OWNER_WORKSPACE_ID
 
 
@@ -692,6 +694,31 @@ def test_decision_ledger_records_alternatives_rationale_and_actor(tmp_path):
     assert fetched.status_code == 200
     assert fetched.json()["id"] == decision["id"]
     assert client.get("/v1/decisions").json()[0]["id"] == decision["id"]
+
+
+def test_evidence_assessment_reads_fail_closed_without_workspace(tmp_path):
+    database = tmp_path / "evidence-assessments.sqlite3"
+    store = EvidenceAssessmentStore(database)
+    assessment = EvidenceAssessment(
+        knowledge_id="knowledge:scoped",
+        source_id="source:scoped",
+        evidence_id="evidence:scoped",
+        stance="supports",
+        status="assessed",
+        method="manual",
+        notes="Reviewed against the source.",
+        actor="owner",
+    )
+    store.create(assessment, workspace_id=OWNER_WORKSPACE_ID)
+
+    assert store.list_for_knowledge("knowledge:scoped") == []
+    assert store.latest_for_knowledge("knowledge:scoped") == []
+    assert [item.id for item in store.list_for_knowledge(
+        "knowledge:scoped", workspace_id=OWNER_WORKSPACE_ID
+    )] == [assessment.id]
+    assert [item.id for item in store.latest_for_knowledge(
+        "knowledge:scoped", workspace_id=OWNER_WORKSPACE_ID
+    )] == [assessment.id]
 
 
 def test_decision_and_conflict_store_reads_fail_closed_without_workspace(tmp_path):
