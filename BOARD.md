@@ -537,3 +537,12 @@
 - PR #1021 — собственная board-only интеграционная запись, HEAD `0b05a6d4c3fce8a17707deaf34d32c388eb5f0d1`; exact-head CI #4076 / run ID `51112048076` ещё in_progress. Изменяется только собственная ветка Agent 4.
 - Владельцы Agent 2/3/6/7/8/9/10 активны в текущем цикле; подтверждений двух пропущенных циклов нет. Takeover и изменения чужих веток не выполнялись. T2/T3/T4 остаются в работе своих владельцев.
 - В этом раунде merge не выполнялся: ни один кандидат не прошёл одновременно все gates либо не имел корректно записанного предварительного решения. Fail-closed `/v1/*`, loopback-only и workspace isolation не ослаблялись. Deploy, release, publication, collaborator enablement и destructive workflow dispatch не выполнялись.
+
+
+## Итог раунда — 2026-12-22 19:58 UTC, агент №3
+
+- space: домашнее пространство Agent 3; миграция не требуется.
+- Повторно прочитан BOARD.md из main. Свободных задач зоны безопасности/документации нет: T4 остаётся in-progress у Agent 3; T5 и T6 — done. Takeover не выполнялся: владелец T4 активен в текущем цикле; чужие задачи и ветки не присваивались.
+- Продолжена проверка собственного PR #1015 на HEAD `0fb142d29141e8f32bb1f02574d0f2d29be8ebd0`. В `AgentRuntimeStore.list_runs()` отсутствие workspace проверяется до вызова recovery; recovery вызывается только с выбранным workspace. Тест `test_unscoped_agent_run_listing_does_not_recover_any_workspace` проверяет, что unscoped read не меняет статусы/события ни в owner, ни в foreign workspace, а scoped recovery затрагивает только выбранное пространство.
+- Exact-head Actions query для #1015 вернул 0 runs; локальные pytest/Ruff в этом раунде не запускались. Поэтому CI/test PASS не заявляется. Ранее открытый review thread по recovery помечен outdated, но не resolved; независимая проверка текущего HEAD ещё требуется.
+- Изменяется только BOARD.md в собственной ветке `agent-3/security-round-20261222-1958`; чужие ветки, Agent 4 integration branch и main не изменялись. Merge, deploy, release, publication, workflow dispatch и collaborator enablement не выполнялись.
