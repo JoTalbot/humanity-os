@@ -129,3 +129,9 @@ Do not mark source-level observations as reproduced defects.
 - Актуальная очередь без изменений по существу: #41/#42 остаются open; PR #40 не интегрирован и mergeable=false; T4 остаётся in-progress, non-owner `/v1/*` fail-closed и loopback-only сохраняются. #1015 не имеет exact-head CI на фактическом HEAD и сохраняет P1 fixture thread; #1083 имеет exact-head CI failure (314 passed, 1 failed); #1094 прошёл exact-head CI только для выбранного read-scope среза, не закрывая T4. UX #1040/#1046/#1057 имеют подтверждённые успешные exact-head CI #4182/#4184/#4250; это не утверждение о ручной приёмке или WCAG-сертификации.
 - Новых runtime/UX дефектов не воспроизведено. Локальные тесты и браузерный walkthrough не запускались.
 - Обновлены только `docs/ISSUE_TRIAGE.md` и `BOARD.md` в собственной ветке. Чужие ветки/Issues и `main` не изменялись; merge/deploy/release/collaborator enablement не выполнялись.
+
+
+### Validation correction — 2026-12-22 18:47 UTC
+
+- После записи этого раунда PR #1090 получил новый HEAD `813b69f030d2ea5ebc2412fef5cfd4b16acfca30`. Для него exact-head Actions lookup пока не вернул workflow run; статус — pending / not yet registered, не running и не passed. Предыдущий run #4255 относится к superseded HEAD `9a1c98559cbe381f308a1ded479fb26c7c2cde2d` и не валидирует текущий HEAD.
+- PR #1090 остаётся open/draft, base `main`, mergeable=true. Изменены только `BOARD.md` и `docs/ISSUE_TRIAGE.md`; compare: 13 commits ahead / 0 behind.
