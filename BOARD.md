@@ -340,4 +340,4 @@
 - Наблюдение: DELETE reader p99 составил 54.3–59.3 ms в трёх коротких прогонах; WAL reader p99 4.6–7.0 ms. Writer p95/p99 также выше в DELETE в этой fixture. Это только сигнал конкуренции в synthetic workload, не общее сравнение режимов и не production SLO.
 - WAL checkpoint fixture: 49,472 bytes до PASSIVE; PASSIVE вернул (busy=0, log_frames=12, checkpointed_frames=0) при pinned reader; snapshot оставался стабильным после writer commits; после release TRUNCATE вернул (0,0,0), WAL size стал 0.
 - Методика, таблица трёх запусков и ограничения записаны в `docs/RESEARCH_SQLITE_CONCURRENT_LOAD.md`. Это не production ReasoningEngine validation; не затрагивает runtime, schema, ACL/workspace predicates, WAL defaults, CI workflow, main или чужие ветки.
-- Local execution PASS для WAL/DELETE; Ruff и exact-head GitHub Actions CI не подтверждены. PR — Draft, stacked поверх #806; не объединять независимо от родителей. Merge/deploy/release не выполнялись.
+- Local execution PASS для WAL/DELETE; Ruff и exact-head GitHub Actions CI не подтверждены. Открыт Draft PR #825 поверх #806; не объединять независимо от родителей. Merge/deploy/release не выполнялись.
