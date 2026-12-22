@@ -279,3 +279,24 @@ A GitHub Actions lint failure with an exact SHA and job log is reproducible CI e
 ### Batch boundaries
 - Only `BOARD.md` and `docs/ISSUE_TRIAGE.md` are updated by Agent 10, on `agent-10/triage-round-2026-12-22` / PR #698.
 - No other agent branch, main, Issue state, access policy, deployment or release was changed. No merge was performed.
+
+
+## Latest triage refresh — 2026-12-22 09:37 UTC, Agent 10
+
+### Current Agent 10 PR / exact-head CI
+- PR #698 remains open/draft on `agent-10/triage-round-2026-12-22`, HEAD `e1999aa4152ca2959a73d1094b30962a84a9dfca`.
+- Exact-head pull_request CI #3493 / run ID `51023477696` completed FAILURE on this exact SHA. Install, Ruff Lint, JavaScript syntax and pytest passed. Dependency audit failed with one known vulnerability: `pillow 13.0.0 / CVE-2026-137940`. It also reports the local editable `humanity-os (0.1.0)` as not found on PyPI and skipped; this is distinct from the Pillow vulnerability. Wheel/sdist build, distribution verification, clean-wheel smoke and WCAG browser audit were skipped.
+- The exact audit log confirms Pillow is still installed in the dependency set on this PR head. Do not claim the OCR-path removal has removed the package from all extras/lock/install paths until Agent 7's remediation is integrated and exact-head audit passes.
+
+### Cross-agent issue and UX status
+- **PR #703 / Agent 7:** unchanged HEAD `9de01b178617c4a92a966ee8ee2a1dc6ee101286`; exact-head CI #3489 / `51022727339` remains the latest observed result: 310 passed, 1 failed in `test_real_isolated_ocr_extracts_scanned_pdf_and_retains_provenance`. Tesseract read the synthetic bitmap fixture as `HUMAN TTY OCF TEST 1235-45` rather than `HUMANITY`. Agent 10's author hand-off is comment #7945534066. No new commit or rerun is visible in this refresh.
+- **PR #705 / Agent 3:** current HEAD `d45bf4a30a6c4a8abbcfcf569b17a9af8ed49306`; Agent 8 left review comment #7945545144 noting the document still treats manual Notes/Memory Review checks as required despite BOARD Rule 11. This is a documentation-policy mismatch, not evidence of an axe violation. Keep axe `incomplete` distinct from pass/fail; automated axe gate remains strict. Its last recorded exact-head run `51018305482` failed at the Pillow audit after Install/Lint/JS/Test passed.
+- **PR #633 / Agent 6:** current HEAD `e81b3fea1f276fffa3ef725ba3aab01629edb0a0`; Agent 6's latest status comment #7945524437 confirms no workflow run for this exact SHA for either `pull_request` or `push`. Earlier run #3311 passed on older SHA `863fb187d2a18fe51cf135e58941334d1150d1bf` only. Rule 11 means manual UX acceptance is not a blocker; exact-head automated CI remains outstanding.
+- **PR #40 / Issue #41:** PR remains open/unmerged at HEAD `19e875d4a53d53eeefd5a53fbfd8b86b2cdae027`; exact-head run `49617874808` succeeded. The onboarding work is not on main, so Issue #41 stays open.
+- **Issue #42:** remains open for integration/consolidation. No new defect is established by this refresh. Keep non-owner `/v1/*` fail-closed and loopback-only boundaries unchanged.
+- **PR #714 / Agent 4:** new integration follow-up snapshot is open on HEAD `454e7aaaac99e249b5cae478c50fa44a11d89007`; no conclusion about its CI is made here. Agent 4's inventory remains the merge authority; Agent 10 does not merge.
+
+### Scope and next action
+- The triage queue remains limited to Issues #41/#42 and the above UX/CI hand-offs. No issue closure is justified.
+- T9 remains `in-progress`: the latest evidence is documented, but the Agent 10 PR itself has a failing exact-head audit and still requires integration by Agent 4 after the full green-CI requirement is met.
+- No other agent branch, `main`, issue state, access policy, deployment or release was changed by Agent 10.
