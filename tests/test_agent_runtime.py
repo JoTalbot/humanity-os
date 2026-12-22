@@ -196,9 +196,13 @@ def test_agent_events_are_append_only_and_live_runs_survive_second_worker_startu
     assert run["status"] == "running"
     assert run["worker_id"] == "worker-a"
     assert run["lease_expires_at"] == (started_at + timedelta(seconds=30)).isoformat()
-    assert observer.recover_expired_runs(now=started_at + timedelta(seconds=29)) == 0
+    assert observer.recover_expired_runs(
+        now=started_at + timedelta(seconds=29), workspace_id=OWNER_WORKSPACE_ID
+    ) == 0
     assert observer.list_runs(now=started_at + timedelta(seconds=31))[0]["status"] == "failed"
-    assert observer.recover_expired_runs(now=started_at + timedelta(seconds=32)) == 0
+    assert observer.recover_expired_runs(
+        now=started_at + timedelta(seconds=32), workspace_id=OWNER_WORKSPACE_ID
+    ) == 0
     with pytest.raises(RuntimeError, match="lease"):
         owner.finish_run(run_id, result_digest="b" * 64, now=started_at + timedelta(seconds=32))
 
@@ -666,7 +670,9 @@ def test_curator_proposal_and_run_completion_roll_back_together_on_lease_loss(tm
     ]
 
     recovered_at = datetime.now(UTC) + timedelta(seconds=120)
-    assert runtime.store.recover_expired_runs(now=recovered_at) == 1
+    assert runtime.store.recover_expired_runs(
+        now=recovered_at, workspace_id=OWNER_WORKSPACE_ID
+    ) == 1
     recovered = runtime.store.list_runs(now=recovered_at)[0]
     assert recovered["status"] == "failed"
     assert recovered["error_code"] == "interrupted"
