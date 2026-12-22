@@ -18,7 +18,7 @@ contains two workspaces, shared and private knowledge, and two human authors.
 
 For each case, exact ordered payload equality is asserted before timing. The
 harness then reports median wall-clock time and the deterministic query count
-(`N` per-root SELECTs versus one batch SELECT). Root batches are capped at 200;
+(`N` per-root SELECTs versus one batch SELECT). Root batches are capped at 200 and duplicate root IDs are rejected;
 the generated VALUES clause uses two bind parameters per root, plus three
 request-level parameters, staying below SQLite's traditional 999-variable
 limit.
@@ -49,7 +49,7 @@ Optional fixture controls: `--claims`, `--relations`, and `--repeats`.
 Consider runtime adoption only after a separate integration test runs the
 candidate query against the real application schema and asserts workspace
 isolation, both-endpoint visibility, ordering, per-root LIMIT semantics,
-duplicate-root behavior, and snapshot expectations. Require exact-head CI and
+duplicate-root rejection, and snapshot expectations. Require exact-head CI and
 representative file-backed WAL measurements before claiming an operational
 improvement.
 
