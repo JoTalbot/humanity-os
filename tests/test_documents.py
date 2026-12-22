@@ -1032,3 +1032,147 @@ def test_document_chunk_workspace_index_is_created(tmp_path):
         }
 
     assert "idx_document_chunks_workspace_document" in indexes
+
+def test_private_document_authorship_is_enforced_by_search_and_context(tmp_path):
+    from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID
+
+    database = tmp_path / "private-search-context.sqlite3"
+    create_app(str(database), allow_unauthenticated_local=True)
+    author_id = "principal:private-search-author"
+    reader_id = "principal:authorized-private-search-reader"
+    with sqlite3.connect(database) as connection:
+        for principal_id, display_name in (
+            (author_id, "Private Search Author"),
+            (reader_id, "Authorized Private Search Reader"),
+        ):
+            connection.execute(
+                """INSERT INTO principals(id, kind, display_name, status, created_at)
+                   VALUES (?, 'human', ?, 'active', '2026-12-15T00:00:00+00:00')""",
+                (principal_id, display_name),
+            )
+            connection.execute(
+                """INSERT INTO workspace_memberships(
+                       id, workspace_id, principal_id, role, status, created_at
+                   ) VALUES (?, ?, ?, 'editor', 'active', '2026-12-15T00:00:00+00:00')""",
+                ("membership:" + principal_id, OWNER_WORKSPACE_ID, principal_id),
+            )
+
+    store = DocumentStore(database)
+    private_doc = store.create(
+        "private-research.md",
+        "ORCHID-NEBULA confidential project evidence and unique retrieval phrase.",
+        workspace_id=OWNER_WORKSPACE_ID,
+        actor_id=author_id,
+    )
+    shared_doc = store.create(
+        "shared-research.md",
+        "ORCHID-NEBULA shared project evidence and public retrieval phrase.",
+        workspace_id=OWNER_WORKSPACE_ID,
+        actor_id=author_id,
+    )
+    # DocumentStore.create defaults authorship to personal_private. Promote this
+    # fixture to workspace visibility so every workspace principal can retrieve it.
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """UPDATE resource_authorship
+               SET visibility = 'workspace'
+               WHERE resource_type = 'documents' AND resource_id = ?""",
+            (shared_doc["id"],),
+        )
+        connection.execute(
+            """UPDATE resource_authorship
+               SET visibility = 'workspace'
+               WHERE resource_type = 'document_chunks'
+                 AND resource_id IN (
+                     SELECT id FROM document_chunks WHERE document_id = ?
+                 )""",
+            (shared_doc["id"],),
+        )
+
+    for principal_id in (OWNER_PRINCIPAL_ID, reader_id):
+        results = store.search(
+            "ORCHID-NEBULA", workspace_id=OWNER_WORKSPACE_ID,
+            principal_id=principal_id,
+        )
+        assert [item["document_id"] for item in results] == [shared_doc["id"]]
+        packet = store.prepare_context(
+            "ORCHID-NEBULA", workspace_id=OWNER_WORKSPACE_ID,
+            principal_id=principal_id,
+        )
+        assert private_doc["id"] not in {item["document_id"] for item in packet["passages"]}
+        assert "confidential project evidence" not in packet["context"]
+
+    author_results = store.search(
+        "ORCHID-NEBULA", workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=author_id,
+    )
+    assert {item["document_id"] for item in author_results} == {
+        private_doc["id"], shared_doc["id"]
+    }
+    author_packet = store.prepare_context(
+        "ORCHID-NEBULA", workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=author_id,
+    )
+    assert private_doc["id"] in {item["document_id"] for item in author_packet["passages"]}
+
+def test_private_document_citation_verification_is_principal_scoped(tmp_path):
+    from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID
+
+    database = tmp_path / "private-citation-verification.sqlite3"
+    create_app(str(database), allow_unauthenticated_local=True)
+    author_id = "principal:private-citation-author"
+    reader_id = "principal:authorized-private-citation-reader"
+    with sqlite3.connect(database) as connection:
+        for principal_id, display_name in (
+            (author_id, "Private Citation Author"),
+            (reader_id, "Authorized Private Citation Reader"),
+        ):
+            connection.execute(
+                """INSERT INTO principals(id, kind, display_name, status, created_at)
+                   VALUES (?, 'human', ?, 'active', '2026-12-15T00:00:00+00:00')""",
+                (principal_id, display_name),
+            )
+            connection.execute(
+                """INSERT INTO workspace_memberships(
+                       id, workspace_id, principal_id, role, status, created_at
+                   ) VALUES (?, ?, ?, 'editor', 'active', '2026-12-15T00:00:00+00:00')""",
+                ("membership:" + principal_id, OWNER_WORKSPACE_ID, principal_id),
+            )
+
+    store = DocumentStore(database)
+    created = store.create(
+        "private-citation.md",
+        "CITATION-BOUNDARY confidential source passage for citation verification.",
+        workspace_id=OWNER_WORKSPACE_ID,
+        actor_id=author_id,
+    )
+    author_packet = store.prepare_context(
+        "CITATION-BOUNDARY",
+        workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=author_id,
+    )
+    assert len(author_packet["passages"]) == 1
+    passage = author_packet["passages"][0]
+    source = store.get_source_chunk(
+        created["id"],
+        passage["chunk_id"],
+        workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=author_id,
+    )
+    assert source is not None
+
+    # A citation copied from the author's packet cannot be verified by the
+    # workspace owner or another principal after crossing the trust boundary.
+    assert source["document_id"] == created["id"]
+    assert store.verify_source(
+        source, workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID
+    ) is False
+    assert store.verify_source(
+        source, workspace_id=OWNER_WORKSPACE_ID, principal_id=reader_id
+    ) is False
+    assert store.verify_source(
+        source, workspace_id=OWNER_WORKSPACE_ID, principal_id=author_id
+    ) is True
+    assert store.verify_source(
+        source, workspace_id=None, principal_id=author_id
+    ) is False

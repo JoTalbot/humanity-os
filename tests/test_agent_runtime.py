@@ -1164,3 +1164,55 @@ def test_agent_run_listing_rejects_explicitly_unscoped_workspace(tmp_path):
     assert store.list_events(run_id=run, workspace_id=None) == []
     assert len(store.list_runs()) == 1
     assert len(store.list_events(run_id=run)) == 1
+
+
+
+def test_agent_private_authorship_is_enforced_by_portable_export(tmp_path):
+    database = tmp_path / "private-agent-export.sqlite3"
+    app = create_app(str(database), allow_unauthenticated_local=True)
+    store = app.state.agent_runtime.store
+    author_id = "principal:agent-export-author"
+    now = datetime.now(UTC).isoformat()
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO principals(id, kind, display_name, status, created_at)
+               VALUES (?, 'human', 'Agent Export Author', 'active', ?)""",
+            (author_id, now),
+        )
+        connection.execute(
+            """INSERT INTO workspace_memberships(
+                   id, workspace_id, principal_id, role, status, created_at
+               ) VALUES (?, 'workspace:local-owner', ?, 'editor', 'active', ?)""",
+            ("membership:" + author_id, author_id, now),
+        )
+
+    run_id = store.start_run(
+        "researcher",
+        "documents.search",
+        "a" * 64,
+        workspace_id="workspace:local-owner",
+        principal_id=author_id,
+    )
+    store.finish_run(
+        run_id,
+        result_digest="b" * 64,
+        workspace_id="workspace:local-owner",
+    )
+
+    # A workspace owner cannot export another human's private agent history.
+    with pytest.raises(PermissionError, match="personal-private"):
+        KnowledgeStore(database).export_workspace(
+            workspace_id="workspace:local-owner",
+            principal_id=OWNER_PRINCIPAL_ID,
+        )
+
+    # The initiating human can export their own run and its event history.
+    exported = KnowledgeStore(database).export_workspace(
+        workspace_id="workspace:local-owner",
+        principal_id=author_id,
+    )
+    exported_runs = exported["tables"]["agent_runs"]
+    exported_events = exported["tables"]["agent_events"]
+    assert [row["id"] for row in exported_runs] == [run_id]
+    assert {row["run_id"] for row in exported_events} == {run_id}
+    assert len(exported_events) == 2
