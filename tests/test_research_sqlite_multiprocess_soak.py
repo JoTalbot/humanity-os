@@ -11,11 +11,9 @@ from benchmarks.prototype_sqlite_multiprocess_soak import (
     validate_config,
 )
 
-
 def test_percentile_uses_nearest_rank() -> None:
     assert percentile(list(range(1, 31)), 0.95) == 29
     assert percentile(list(range(1, 31)), 0.99) == 30
-
 
 @pytest.mark.parametrize(
     "kwargs",
@@ -45,7 +43,6 @@ def test_config_rejects_out_of_bounds_values(kwargs) -> None:
     with pytest.raises(ValueError):
         validate_config(**config)
 
-
 def test_worker_results_are_drained_before_coordinator_joins() -> None:
     import queue
     import time
@@ -74,10 +71,8 @@ def test_checkpoint_invariant_rejects_incomplete_result(stable, truncate) -> Non
     with pytest.raises(AssertionError):
         _validate_checkpoint_invariants(stable, truncate)
 
-
 def test_checkpoint_invariant_accepts_complete_truncate() -> None:
     _validate_checkpoint_invariants(True, (0, 0, 0))
-
 
 def test_partial_process_start_tracks_and_cleans_started_children() -> None:
     class FakeProcess:
@@ -117,7 +112,6 @@ def test_partial_process_start_tracks_and_cleans_started_children() -> None:
     assert first.joined
     assert not second.joined
 
-
 def test_repeated_round_summary_keeps_run_level_latency_samples() -> None:
     from benchmarks.prototype_sqlite_multiprocess_soak import _summarize_repeated_rounds
     reports = [
@@ -156,12 +150,10 @@ def test_repeated_round_summary_keeps_run_level_latency_samples() -> None:
     assert summary["total_busy_errors"] == 1
     assert summary["final_counters"] == [10, 10]
 
-
 def test_repeated_round_summary_rejects_empty_input() -> None:
     from benchmarks.prototype_sqlite_multiprocess_soak import _summarize_repeated_rounds
     with pytest.raises(ValueError, match="at least one"):
         _summarize_repeated_rounds([])
-
 
 def test_process_cleanup_escalates_to_kill_when_terminate_is_insufficient() -> None:
     from benchmarks.prototype_sqlite_multiprocess_soak import _stop_processes
@@ -193,7 +185,6 @@ def test_process_cleanup_escalates_to_kill_when_terminate_is_insufficient() -> N
     assert process.kill_called
     assert not process.alive
     assert len(process.join_timeouts) == 2
-
 
 def test_process_cleanup_uses_shared_deadlines_for_each_phase(monkeypatch) -> None:
     import benchmarks.prototype_sqlite_multiprocess_soak as probe
@@ -231,7 +222,6 @@ def test_process_cleanup_uses_shared_deadlines_for_each_phase(monkeypatch) -> No
     assert processes[1].join_timeouts == pytest.approx([0.6, 0.6])
     assert all(not process.alive for process in processes)
 
-
 def test_process_cleanup_swallows_cleanup_api_errors() -> None:
     class BrokenProcess:
         def is_alive(self) -> bool:
@@ -242,8 +232,6 @@ def test_process_cleanup_swallows_cleanup_api_errors() -> None:
 
     # Cleanup is best-effort: its own API errors must not replace the active failure.
     _stop_processes([BrokenProcess()])
-
-
 
 def test_process_cleanup_reports_worker_that_survives_kill_deadline() -> None:
     from benchmarks.prototype_sqlite_multiprocess_soak import _stop_processes
@@ -271,7 +259,6 @@ def test_process_cleanup_reports_worker_that_survives_kill_deadline() -> None:
 
     assert process.kill_called
     assert survivors == ["worker-still-alive"]
-
 
 def test_process_cleanup_reports_unknown_liveness_without_raising() -> None:
     from benchmarks.prototype_sqlite_multiprocess_soak import _stop_processes
