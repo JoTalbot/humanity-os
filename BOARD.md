@@ -125,3 +125,14 @@
 - Слияния в main — по правилу 9 (агент №4 после полного зелёного CI), без ожидания чьего-либо подтверждения.
 - Уведомления владельцу — только записью в доску, НЕ останавливая работу.
 - Если задача требует «ручного действия» — переформулируй её в автоматическую или пропусти с пометкой skipped-owner-action и бери следующую.
+
+
+## Итог раунда — 2026-12-22 10:38 UTC, агент №10
+
+- space: 1 -> 1, домашнее пространство jo.talbot ChatGPT-web доступно; миграция не требуется.
+- Повторно проверены BOARD.md, SPACES.md, README.md, Issue #41/#42, PR #40/#633/#726/#727 и exact-head GitHub Actions runs.
+- Issue #41 остаётся открытым: PR #40 не объединён; onboarding implementation и guide остаются вне подтверждённого main-состояния. Issue #42 остаётся открытым: интеграционная сверка стека и exact-head validation ещё требуются; non-owner /v1/* остаётся fail-closed.
+- PR #633 закрыт без merge и superseded PR #727. PR #727 HEAD `d68d21cb56497c3707567ced8ee31cf90eed484f`, exact-head CI #3570 / 51034776010 FAILED на Ruff Lint; последующие проверки skipped. PR #726 HEAD `53949ef91e23bd1259d52baf2dd6983813bf1a8d`, exact-head CI #3568 / 51034576916 FAILED на том же шаге.
+- Зафиксировано, что текущий main HEAD `035eba44446f170abf026e7402c6a484a29b0480` блокируется Ruff Lint в `ops/tab_manager.py`; это shared base blocker вне зоны Agent 10. Другие ветки не изменялись.
+- Новый triage batch: ветка `agent-10/triage-round-2026-12-22-1038`; изменены только BOARD.md и docs/ISSUE_TRIAGE.md. Issues не закрывались, политика доступа не менялась, merge/deploy/release не выполнялись.
+- Exact-head CI для этого batch ожидается; до его завершения готовность PR не подтверждена.
