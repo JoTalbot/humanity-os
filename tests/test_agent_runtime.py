@@ -1203,3 +1203,59 @@ def test_agent_start_event_authorship_matches_explicit_run_initiator(tmp_path):
         human_run_id: ("human", OWNER_PRINCIPAL_ID),
         system_run_id: ("system", None),
     }
+
+
+def test_agent_terminal_event_authorship_is_explicitly_system_attributed(tmp_path):
+    database = tmp_path / "agent-terminal-event-authorship.sqlite3"
+    app = create_app(str(database), api_token="owner-test-token-" + ("x" * 40))
+    store = app.state.agent_runtime.store
+
+    run_id = store.start_run(
+        "researcher",
+        "documents.search",
+        "a" * 64,
+        workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=OWNER_PRINCIPAL_ID,
+    )
+    store.finish_run(
+        run_id,
+        result_digest="b" * 64,
+        workspace_id=OWNER_WORKSPACE_ID,
+    )
+
+    expired_at = datetime.now(UTC) - timedelta(minutes=2)
+    recovered_run_id = store.start_run(
+        "researcher",
+        "documents.search",
+        "c" * 64,
+        workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=OWNER_PRINCIPAL_ID,
+        now=expired_at,
+    )
+    recovery_time = expired_at + timedelta(minutes=1)
+    assert store.recover_expired_runs(
+        workspace_id=OWNER_WORKSPACE_ID,
+        now=recovery_time,
+    ) == 1
+
+    with sqlite3.connect(database) as connection:
+        event_authorship = {
+            (run_id, event_type): (actor_kind, actor_id)
+            for run_id, event_type, actor_kind, actor_id in connection.execute(
+                """SELECT events.run_id, events.event_type,
+                          authorship.actor_kind, authorship.actor_id
+                   FROM agent_events AS events
+                   JOIN resource_authorship AS authorship
+                     ON authorship.resource_type = 'agent_events'
+                    AND authorship.resource_id = events.id
+                   WHERE events.run_id IN (?, ?)""",
+                (run_id, recovered_run_id),
+            )
+        }
+
+    assert event_authorship == {
+        (run_id, "tool_invocation_started"): ("human", OWNER_PRINCIPAL_ID),
+        (run_id, "tool_invocation_completed"): ("system", None),
+        (recovered_run_id, "tool_invocation_started"): ("human", OWNER_PRINCIPAL_ID),
+        (recovered_run_id, "tool_invocation_failed"): ("system", None),
+    }
