@@ -1,28 +1,23 @@
-import ast
-from pathlib import Path
+from humanity_os.prune_api import paginated
 
 
 def test_prune_workflow_paginates_open_prs_with_query_parameters():
-    workflow = Path(".github/workflows/prune-branches.yml").read_text()
-    script = workflow.split("          python - <<'PY'\n", 1)[1].split("\n          PY", 1)[0]
-    module = ast.parse(script)
-    function = next(
-        node for node in module.body
-        if isinstance(node, ast.FunctionDef) and node.name == "paginated"
-    )
     calls = []
-    batches = [[{"number": number} for number in range(1, 101)],
-               [{"number": 101}]]
+    batches = [
+        [{"number": number} for number in range(1, 101)],
+        [{"number": 101}],
+    ]
 
     def get_json(url):
         calls.append(url)
         return batches[len(calls) - 1]
 
-    namespace = {"api": "https://api.github.com/repos/example/project",
-                 "get_json": get_json}
-    exec(compile(ast.Module(body=[function], type_ignores=[]), "<workflow>", "exec"),
-         namespace)
-    result = namespace["paginated"]("pulls", state="open")
+    result = paginated(
+        "https://api.github.com/repos/example/project",
+        "pulls",
+        get_json,
+        state="open",
+    )
 
     assert len(result) == 101
     assert len(calls) == 2
