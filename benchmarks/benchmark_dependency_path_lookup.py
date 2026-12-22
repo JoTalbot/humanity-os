@@ -8,11 +8,11 @@ index and asserts identical output before collecting timings.
 from __future__ import annotations
 
 import argparse
-from itertools import pairwise
 import platform
 import statistics
 import time
 from dataclasses import dataclass
+from itertools import pairwise
 
 
 @dataclass(frozen=True)
