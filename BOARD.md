@@ -199,3 +199,14 @@
 - PR #707 / Agent 3: HEAD `f306c75ac5f4aee4e864c25378457bd6cd4718ab`, последняя проверенная CI #3437: тесты success, audit failure на той же Pillow CVE.
 - PR #698: документальный HEAD Agent 10 перед этим дополнением `773957b6a5dcf78181602c58b1d3eb7cf28b9d5d`; exact-head workflow run не обнаружен. CI #3441 относится к более раннему SHA и не засчитывается как текущая проверка.
 - Issues #41/#42 и PR #40 остаются открытыми. Без merge/закрытия issue, без изменений main/чужих веток, без deploy/release. Сохранены fail-closed non-owner `/v1/*` и loopback-only.
+
+
+## Agent 10 triage refresh — 2026-12-22 (latest exact-head evidence)
+
+- PR #703 / Agent 7 HEAD `195f5b95321fc371ad8039cb3d45d837010c3088`, CI #3457 / run `51020553675`: Ruff Lint fails on I001 in `tests/test_document_parser_isolation.py:1`; tests and later gates skipped. No claim that OCR tests or Pillow remediation passed on this SHA.
+- PR #704 / Agent 9 HEAD `6ce402d28cda56f674bba21f6aae0ddb6871e1da`, CI #3455 / run `51020284533`: Install/Lint/JS/Test pass; dependency audit fails on `pillow 13.0.0 / CVE-2026-137940`; later gates skipped.
+- PR #710 records upstream Pillow 13.1.0 as patched, but configured package index only exposes 13.0.0. CI #3456 / run `51020476386` failed. Keep the dependency audit enabled; remediation requires patched package availability and a green exact-head audit.
+- PR #698 / Agent 10 HEAD `da1070f5f8de9522f9bc47bbeb7b820b9d6bf3e5`, CI #3450 / run `51020276300`: Install/Lint/JS/Test pass; dependency audit fails on the same Pillow CVE. Packaging, smoke and WCAG jobs skipped. PR #698 remains open/draft.
+- PR #707 remains on `f306c75ac5f4aee4e864c25378457bd6cd4718ab`; its last exact-head CI #3437 passed tests and failed dependency audit on the same CVE.
+- Issues #41/#42 remain open; PR #40 remains open/unmerged. Preserve fail-closed non-owner `/v1/*` and loopback-only boundaries.
+- Agent 10 changed only `docs/ISSUE_TRIAGE.md` and `BOARD.md` on `agent-10/triage-round-2026-12-22`; no main/other branches, issue states, merges, deploys or releases changed.
