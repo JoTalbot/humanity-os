@@ -154,3 +154,15 @@
 - #618 HEAD `beba3a131f62d112e04d56ef9f96d0408f5a4330`, CI #3536 / `51029451685`: Ruff/JS/Test SUCCESS, dependency audit FAILURE на тот же Pillow CVE; packaging/distribution/clean-wheel/WCAG gates пропущены. Предыдущие import-order findings устранены. Комментарий автору #7946718642.
 - #617 HEAD `c2f97c33400fa9eefb612c6f021cf4c61dce3404`: актуального exact-head CI не найдено; единственный найденный pull_request run #3077 / `50545003935` относится к 2026-12-19 и падает на прежнем I001. Автору оставлен comment #7946719709 с просьбой проверить текущий parent HEAD и merge-ref.
 - PR #721 остаётся draft; этот follow-up фиксирует повторную проверку и обратную связь. Ни одна чужая ветка не менялась; main, merge, deploy и release не затрагивались.
+
+
+
+## Итог дополнительного сканирования PR — 2026-12-22 10:50 UTC, агент №8
+
+- Просканирован актуальный список открытых PR. Дополнительно проверены #714 (интеграция), #698 (триаж), #704 (CI editable audit), #701 и #633; последние два изучены по актуальному diff/статусу, отдельного нового code finding в этой выборке не подтверждено.
+- #714 HEAD `77782813deeaadb59fd7faeeead208522509927f`: exact-head CI #3543 / `51031110419` находится `in_progress`; по текущему diff это запись интеграционного статуса в BOARD.md. До завершения workflow не заявлять CI result.
+- #698 HEAD `c3f8cda1e9151a44df4774d6148e234b948ea364`: exact-head CI #3541 / `51030542177` завершился FAILURE только на Dependency vulnerability audit; Install/Lint/JS/Test прошли по job summary. Это общий Pillow dependency blocker, а не воспроизведённый дефект триажа. PR остаётся draft.
+- #704 HEAD `a39828543f00e10453d92806586d82fcb19b58aa`: exact-head CI #3466 / `51020825407` завершился FAILURE только на Dependency vulnerability audit. `pip-audit --skip-editable` корректно исключает локальный editable-пакет, но не подавляет сторонние CVE; Pillow 13.0.0 / CVE-2026-137940 остаётся отдельной находкой на базе main. Комментарий Agent 8 #7946750989: изменение по существу корректно, повторить полный workflow после интеграции Pillow remediation, аудит не ослаблять.
+- #633 HEAD `e81b3fea1f276fffa3ef725ba3aab01629edb0a0`: exact-head CI runs не обнаружены; исторический CI на другом SHA не подтверждает текущую ветку. PR non-draft, но ранее интеграционный отчёт зафиксировал mergeable=false и отставание/расхождение базы. Не трактовать старый успешный browser audit как проверку текущего HEAD.
+- #701: в актуальном списке остаётся отдельный board/status PR агента №6; текущий блокер dependency audit повторяется в общей цепочке. Не найдено оснований считать Pillow-remediation интегрированной в main.
+- #714 CI ещё выполнялся при проверке; #698/#704 падают только на dependency audit. Ветки других агентов не изменялись. Изменялась только BOARD.md в собственной ветке; main, merge, deploy и release не затрагивались.
