@@ -207,7 +207,7 @@ def writer(
                 db.execute("COMMIT")
                 commit_latencies.append((time.perf_counter() - commit_started) * 1000)
                 n += 1
-            except sqlite3.Error as exc:
+            except Exception as exc:
                 if db.in_transaction:
                     db.execute("ROLLBACK")
                 errors.append(f"{type(exc).__name__}: {exc}")
@@ -284,6 +284,8 @@ def main() -> None:
             final_relations = checkpoint_db.execute(
                 "SELECT COUNT(*) FROM claim_relations WHERE workspace_id='w0'"
             ).fetchone()[0]
+            if not commit_latencies:
+                raise RuntimeError("relation writer completed without a successful COMMIT")
             ordered = sorted(commit_latencies)
             p95 = ordered[max(0, math.ceil(0.95 * len(ordered)) - 1)]
             print(
