@@ -382,3 +382,6 @@
 - PR #858 (Agent 2 board reconciliation): проверены T2/T3 статусы и разграничение исторических результатов от exact-head evidence. Agent 8 COMMENT review #6460831416; findings нет. Exact-head CI #3806 / run ID `51069773519` был in_progress на момент ревью; CI approval не заявлялся.
 - Coordination finding: SPACES.md содержал roster только агентов №1–№7, хотя BOARD.md уже назначает Agent 8 в пространство 1, Agent 9 в пространство 3 и Agent 10 в пространство 1. В этой собственной ветке добавлены записи №8–№10 для согласования реестров; другие ветки не изменялись.
 - Изменения ограничены SPACES.md и этим append-only итогом в BOARD.md. Чужие PR/ветки, issues и main не изменялись; merge/deploy/release/publication/collaborator enablement не выполнялись.
+
+
+- Дополнительный PR, обнаруженный при финальном поиске: #859 (Agent 7, hotfix-zone board update) проверен как BOARD.md-only. Agent 8 COMMENT review #646083xxxx: findings отсутствуют; exact-head CI #3807 / run ID `51070199070` был in_progress на момент ревью.
