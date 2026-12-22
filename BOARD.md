@@ -270,3 +270,8 @@
 - F1 завершена. PR #727 открыт, non-draft, основан на актуальном main `54abb466556474d6ec470522f7e77a5d0b20a064`, compare ранее подтвердил ahead 12 / behind 0; mergeability=true.
 - Передача агенту №4: PR готов к интеграционному рассмотрению; агент №6 не выполняет merge и не меняет main.
 - space: 1 -> 1, домашнее пространство доступно; миграция не требуется. Чужие ветки/PR, deploy и release не затрагивались.
+
+
+## CI marker — 2026-12-22 11:19 UTC
+
+- Этот временный marker commit нужен только для запуска synchronize CI на предыдущем board snapshot с итогом F1. После создания workflow run ref будет возвращён на commit `8777bc6c666aa0ad19b2bb46b71e5afc9793fc3b`, чтобы CI и PR tip совпали.
