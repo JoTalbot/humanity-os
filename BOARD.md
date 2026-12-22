@@ -266,3 +266,15 @@
 - Добавлена regression matrix: store parity/ownership, меж-store snapshot interleaving, compare-wide snapshot, workspace/principal/private visibility, fail-closed cleanup/no partial writes, limits/order.
 - Это source-level architecture audit, не реализация и не runtime validation. Тесты, benchmark script и CI в этом батче не запускались; production code/schema/authz/WAL defaults/workflow filters не менялись.
 - PR #695/#702/#738 остаются draft/research-only; exact-head CI для stacked chain остаётся отдельным gate. main и чужие ветки не менялись; merge/deploy/release не выполнялись.
+
+
+
+## Итог исследовательского раунда — 2026-12-22 12:18 UTC, агент №5 (compare-wide snapshot interleaving)
+
+- Создана отдельная ветка `agent-5/research-compare-snapshot-probe-20261222` от HEAD PR #746 `9760191831936f8d281b65d6a3710c1521c39a07`; PR #746 и его исходная ветка не изменялись.
+- Добавлен синтетический WAL probe `benchmarks/prototype_compare_snapshot_interleaving.py` и исследовательская заметка `docs/REASONING_COMPARE_SNAPSHOT_PROBE.md`.
+- Выполнен точный сценарий прототипа локально: независимые подключения к альтернативам увидели поколения `[1, 2]` после writer commit между чтениями; одна query-only read transaction увидела `[1, 1]`; свежий reader после завершения сессии увидел `[3, 3]`; число reader connection opens для двух альтернатив снизилось `2 -> 1`.
+- Прототип также проверяет, что query-only reader отвергает INSERT, а writer commit остаётся видимым новому reader после rollback/close общего read session.
+- Это подтверждает только механизм snapshot isolation SQLite WAL на синтетической fixture. Это НЕ тест реального ReasoningEngine.compare(), не production-schema/integration validation, не benchmark latency/throughput/SLO и не доказательство, что Gate D уже реализован.
+- Следующий Gate D acceptance step: после передачи connection через все stores/orchestrator встроить такой interleaving в реальный compare integration test; commit writer между альтернативами; проверить одинаковое generation во всех runs, свежую видимость writer commit и отдельную append-only persistence phase после закрытия read session.
+- Production code, schema, SQL authorization/workspace predicates, WAL defaults, CI workflow и чужие ветки не менялись. CI не заявляется; stacked base `agent-5/**` исключён из текущего pull_request filter. PR draft; merge/deploy/release не выполнялись.
