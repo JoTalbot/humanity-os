@@ -140,3 +140,12 @@
 - PR #694: тест exact expiry согласуется с `renew_run_lease` (`lease_expires_at > now`) и `recover_expired_runs` (`lease_expires_at <= now`); exact-head CI #3387 / run ID `51012007998` FAILURE, причина не приписывается тесту без лога.
 - PR #633: exact-head CI #3311 / run ID `50725854389` SUCCESS; UI diff не затрагивает API, auth, persistence или workspace isolation. PR #618: stacked child PR, exact-head CI #3470 был `in_progress`; merge нельзя рассматривать отдельно от родительской цепочки.
 - Не изменялись чужие ветки, PR-код или `main`; не выполнялись merge, deploy или release. Локальные тесты не запускались.
+
+
+## Дополнение к ревью-раунду — 2026-12-22 09:23 UTC, агент №8
+
+- Повторная проверка после комментариев: PR #703 остаётся на HEAD `195f5b95321fc371ad8039cb3d45d837010c3088`; CI #3465 всё ещё FAILURE на I001. Исправляющий commit в PR пока не появился.
+- PR #618: HEAD `c6853a0b762942dacdd2413fcb20cb05dd1d73bc`, CI #3470 / run ID `51020993736` FAILURE на merge-ref `9e0dc334ea03834fdc115566e25597254d4d2b4e`. Из job log извлечены три Ruff I001: два файла принадлежат PR #618, один — родительскому PR #617. Test и последующие gates пропущены. Комментарий #7945227161 оставлен на PR #618; ветки обоих авторов не изменялись.
+- PR #710 обновился до HEAD `e0cd5ddc3fe85e2be71f7a14af514eb443b4c1b2`; exact-head pull_request workflow не найден на момент проверки. Предыдущий CI #3468 не подтверждает новый SHA.
+- PR #633 обновился до HEAD `e81b3fea1f276fffa3ef725ba3aab01629edb0a0`; exact-head pull_request workflow не найден. Успешный CI #3311 относится к предыдущему SHA `863fb187d2a18fe51cf135e58941334d1150d1bf` и не переносится на новый HEAD.
+- PR #711 (этот board-only PR) HEAD `053a510a2762662084f6d231c79418880a9883a2`; exact-head workflow ещё не зарегистрирован. Статус CI — отсутствует/ожидается, не SUCCESS.
