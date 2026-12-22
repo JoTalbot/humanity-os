@@ -867,11 +867,13 @@ def create_app(
     def analyze_evidence_independence(
         payload: IndependenceQuery, request: Request
     ) -> EvidenceIndependenceReport:
+        if request.state.principal_id is None or request.state.workspace_id is None:
+            raise HTTPException(status_code=401, detail="Authentication required")
         try:
             return independence.analyze(
                 payload,
-                workspace_id=request.state.workspace_id or OWNER_WORKSPACE_ID,
-                principal_id=request.state.principal_id or OWNER_PRINCIPAL_ID,
+                workspace_id=request.state.workspace_id,
+                principal_id=request.state.principal_id,
             )
         except LookupError as exc:
             raise HTTPException(status_code=404, detail=str(exc)) from exc
