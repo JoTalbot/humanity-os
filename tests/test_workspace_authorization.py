@@ -774,6 +774,7 @@ def test_every_v1_route_fails_closed_for_non_owner_without_side_effects(tmp_path
     [
         ("membership", "suspended", 403),
         ("membership", "revoked", 403),
+        ("membership", "deleted", 403),
         ("principal", "suspended", 401),
     ],
 )
@@ -802,19 +803,25 @@ def test_existing_session_loses_workspace_access_after_membership_or_principal_s
     assert allowed.json()["principal_id"] == principal_id
     assert allowed.json()["workspace_id"] == OWNER_WORKSPACE_ID
 
-    table = "workspace_memberships" if target == "membership" else "principals"
-    key = "principal_id" if target == "membership" else "id"
     with sqlite3.connect(database) as connection:
-        connection.execute(
-            f"UPDATE {table} SET status = ? WHERE {key} = ?",
-            (status, principal_id),
-        )
+        if target == "membership" and status == "deleted":
+            connection.execute(
+                "DELETE FROM workspace_memberships WHERE principal_id = ?",
+                (principal_id,),
+            )
+        else:
+            table = "workspace_memberships" if target == "membership" else "principals"
+            key = "principal_id" if target == "membership" else "id"
+            connection.execute(
+                f"UPDATE {table} SET status = ? WHERE {key} = ?",
+                (status, principal_id),
+            )
 
     denied = client.get("/test/session-workspace-context")
     assert denied.status_code == expected_status
 
     # Principal suspension invalidates session resolution itself. Membership
-    # status changes are enforced by workspace resolution on every request.
+    # status changes/deletion are enforced by workspace resolution per request.
     resolved = app.state.auth_store.resolve_session_principal(
         client.cookies.get("humanity_session")
     )
