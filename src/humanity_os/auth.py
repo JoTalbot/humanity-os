@@ -266,7 +266,9 @@ class AuthStore:
                 ),
             )
             connection.execute(
-                "DELETE FROM auth_sessions WHERE expires_at <= ?", (now.isoformat(),)
+                """DELETE FROM auth_sessions
+                   WHERE principal_id = ? AND expires_at <= ?""",
+                (principal_id, now.isoformat()),
             )
         self.record_audit_event("session_created", principal_id)
         return token, csrf
@@ -315,7 +317,11 @@ class AuthStore:
             ).fetchone()
             if current is None:
                 raise PermissionError("Current session does not belong to principal")
-            connection.execute("DELETE FROM auth_sessions WHERE expires_at <= ?", (now,))
+            connection.execute(
+                """DELETE FROM auth_sessions
+                   WHERE principal_id = ? AND expires_at <= ?""",
+                (principal_id, now),
+            )
             rows = connection.execute(
                 """SELECT token_hash, created_at, expires_at
                    FROM auth_sessions WHERE principal_id = ?

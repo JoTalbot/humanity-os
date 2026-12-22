@@ -168,3 +168,74 @@ def test_session_listing_and_revocation_are_principal_scoped(tmp_path):
         if event["event_type"] == "session_revoked"
     )
     assert revoked_event["subject"] == second_principal
+
+
+def test_session_creation_expiry_cleanup_is_principal_scoped(tmp_path):
+    import sqlite3
+    from datetime import UTC, datetime, timedelta
+
+    database = tmp_path / "session-create-cleanup.sqlite3"
+    auth = AuthStore(database)
+    owner_expired, _ = auth.create_session(OWNER_PRINCIPAL_ID)
+    second_principal = "principal:expiry-cleanup"
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO principals(id, kind, display_name, status, created_at)
+               VALUES (?, 'human', 'Expiry principal', 'active', ?)""",
+            (second_principal, datetime.now(UTC).isoformat()),
+        )
+    second_expired, _ = auth.create_session(second_principal)
+    expired_at = (datetime.now(UTC) - timedelta(seconds=1)).isoformat()
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            "UPDATE auth_sessions SET expires_at = ? WHERE token_hash IN (?, ?)",
+            (expired_at, auth._digest(owner_expired), auth._digest(second_expired)),
+        )
+
+    auth.create_session(OWNER_PRINCIPAL_ID)
+
+    with sqlite3.connect(database) as connection:
+        remaining = {
+            row[0] for row in connection.execute(
+                "SELECT token_hash FROM auth_sessions"
+            )
+        }
+    assert auth._digest(owner_expired) not in remaining
+    assert auth._digest(second_expired) in remaining
+
+
+def test_session_listing_expiry_cleanup_is_principal_scoped(tmp_path):
+    import sqlite3
+    from datetime import UTC, datetime, timedelta
+
+    database = tmp_path / "session-list-cleanup.sqlite3"
+    auth = AuthStore(database)
+    owner_current, _ = auth.create_session(OWNER_PRINCIPAL_ID)
+    owner_expired, _ = auth.create_session(OWNER_PRINCIPAL_ID)
+    second_principal = "principal:listing-expiry-cleanup"
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO principals(id, kind, display_name, status, created_at)
+               VALUES (?, 'human', 'Listing expiry principal', 'active', ?)""",
+            (second_principal, datetime.now(UTC).isoformat()),
+        )
+    second_expired, _ = auth.create_session(second_principal)
+    expired_at = (datetime.now(UTC) - timedelta(seconds=1)).isoformat()
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            "UPDATE auth_sessions SET expires_at = ? WHERE token_hash IN (?, ?)",
+            (expired_at, auth._digest(owner_expired), auth._digest(second_expired)),
+        )
+
+    listed = auth.list_sessions(owner_current, principal_id=OWNER_PRINCIPAL_ID)
+    assert len(listed) == 1
+    assert listed[0]["is_current"] is True
+    with sqlite3.connect(database) as connection:
+        remaining = {
+            row[0] for row in connection.execute(
+                "SELECT token_hash FROM auth_sessions"
+            )
+        }
+    assert auth._digest(owner_expired) not in remaining
+    assert auth._digest(second_expired) in remaining
+
