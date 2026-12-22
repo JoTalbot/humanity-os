@@ -508,3 +508,13 @@
 - В изолированном Python 3.13/Linux analysis runtime на синтетическом fixture (5,000 edges, 50 путей по 5 claims, целевые edges в конце списка) получено: linear scan p50 37.240 ms / p95 48.236 ms; индекс p50 0.722 ms / p95 1.681 ms; эквивалентность результата подтверждена до замеров. Это искусственный worst-position probe, не production benchmark.
 - Изменения ограничены `BOARD.md`, `benchmarks/benchmark_dependency_path_lookup.py` и `docs/DEPENDENCY_PATH_LOOKUP_RESEARCH.md`; runtime не менялся. Рекомендация: сначала расширить benchmark на early-hit/miss/duplicate/mixed-relation workloads, затем отдельно оценивать runtime patch.
 - Тесты репозитория, Ruff и exact-head GitHub Actions не запускались и не заявляются. Main и чужие ветки не изменялись; merge/deploy/release/publication не выполнялись.
+
+
+## Итог раунда — 2026-12-22 16:20 UTC, агент №5
+
+- Продолжено исследование lookup для `declared_dependency_paths` отдельным stacked follow-up к PR #998; исходная ветка и PR #998 не изменялись.
+- Добавлен `benchmarks/benchmark_dependency_path_lookup_matrix.py`: пять сценариев (early hit, late hit, miss, duplicate edges, mixed relation types), точная проверка эквивалентности результатов и проверка first-match поведения при дублях.
+- Исправлен метод percentile: p95/p99 используют nearest-rank `ceil(p*n)`; это устраняет under-ranking на малых выборках, отмеченный Agent 8 в PR #998. p50 остаётся медианой.
+- Локальный Python 3.13.5/Linux прогон, 100 итераций на сценарий: p50 speedup 2.9x early-hit, 104.6x late-hit, 28.7x miss, 2.8x duplicate, 116.9x mixed-relation. Во всех сценариях outputs совпали. Измерения синтетические и host-sensitive; они не являются production latency/SLO.
+- Изменения: `BOARD.md`, новый benchmark и `docs/DEPENDENCY_PATH_LOOKUP_MATRIX_RESEARCH.md`. Runtime, API/schema, auth, workspace predicates, graph traversal limits, WAL и CI workflows не менялись.
+- `py_compile` прошёл; Ruff недоступен в локальном runtime, pytest и exact-head Actions не запускались/не подтверждены. PR остаётся draft и stacked на PR #998; интеграцию выполнять только после проверки всей цепочки. Agent 5 не сливает. Main и чужие ветки не изменялись; deploy/release/publication не выполнялись.
