@@ -187,3 +187,43 @@ def test_reasoning_comparison_rejects_duplicate_or_missing_roots_without_partial
     assert missing.status_code == 404
     runs = client.get("/v1/reasoning/runs/" + "missing")
     assert runs.status_code == 404
+
+
+def test_assessment_history_reads_fail_closed_without_workspace_scope(tmp_path):
+    database = tmp_path / "assessment-read-scope.sqlite3"
+    client = TestClient(create_app(str(database)))
+    record = client.post("/v1/knowledge", json={
+        "kind": "claim", "title": "Scoped evidence", "content": "Evidence-backed claim.",
+        "sources": [{"id": "source-1", "uri": "https://example.org/scoped"}],
+        "evidence": [{
+            "id": "evidence-1", "source_id": "source-1", "relation": "supports",
+            "excerpt": "A scoped excerpt.",
+        }],
+    }).json()
+    claim_response = client.post("/v1/claims", json={
+        "knowledge_id": record["id"], "statement": "A scoped proposition",
+        "evidence_ids": ["evidence-1"],
+    })
+    assert claim_response.status_code == 201
+    claim_id = claim_response.json()["id"]
+    claim_assessment = client.post(f"/v1/claims/{claim_id}/assessments", json={
+        "classification": "hypothesis", "rationale": "Scoped test assessment.",
+    })
+    assert claim_assessment.status_code == 201
+    evidence_assessment = client.post("/v1/evidence-assessments", json={
+        "knowledge_id": record["id"], "source_id": "source-1",
+        "evidence_id": "evidence-1", "stance": "supports", "status": "assessed",
+        "method": "manual", "notes": "Scoped test assessment.",
+    })
+    assert evidence_assessment.status_code == 201
+
+    from humanity_os.claim_assessments import ClaimAssessmentStore
+    from humanity_os.evidence import EvidenceAssessmentStore
+    claim_store = ClaimAssessmentStore(database)
+    evidence_store = EvidenceAssessmentStore(database)
+    assert claim_store.list_for_claim(claim_id, workspace_id="workspace:local-owner")
+    assert claim_store.list_for_claim(claim_id, workspace_id=None) == []
+    assert claim_store.latest_for_claims([claim_id], workspace_id=None) == []
+    assert evidence_store.list_for_knowledge(record["id"], workspace_id="workspace:local-owner")
+    assert evidence_store.list_for_knowledge(record['id'], workspace_id=None) == []
+    assert evidence_store.latest_for_knowledge(record["id"], workspace_id=None) == []
