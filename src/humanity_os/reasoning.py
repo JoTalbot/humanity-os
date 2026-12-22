@@ -242,6 +242,8 @@ class ReasoningEngine:
         *, workspace_id: str = OWNER_WORKSPACE_ID,
         principal_id: str | None = OWNER_PRINCIPAL_ID,
     ) -> ReasoningRun:
+        if workspace_id is None:
+            raise ValueError("Reasoning runs require an explicit workspace scope")
         root = self.graph.get_claim(
             request.root_claim_id, workspace_id=workspace_id, principal_id=principal_id
         )
@@ -539,6 +541,8 @@ class ReasoningEngine:
         workspace_id: str = OWNER_WORKSPACE_ID,
         principal_id: str | None = OWNER_PRINCIPAL_ID,
     ) -> ReasoningComparison:
+        if workspace_id is None:
+            raise ValueError("Reasoning comparisons require an explicit workspace scope")
         roots = []
         for claim_id in request.root_claim_ids:
             claim = self.graph.get_claim(

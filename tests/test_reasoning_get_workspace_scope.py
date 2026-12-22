@@ -3,6 +3,7 @@ import sqlite3
 import pytest
 
 from humanity_os.app import create_app
+from humanity_os.reasoning import ReasoningComparisonQuery, ReasoningQuery
 from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID
 
 
@@ -59,3 +60,44 @@ def test_reasoning_run_get_defaults_to_owner_workspace_and_excludes_other_worksp
 
     assert engine.get("run:other-workspace") is None
     assert engine.get("missing-run", workspace_id=OWNER_WORKSPACE_ID) is None
+
+
+def test_reasoning_run_rejects_explicit_null_workspace_before_graph_access(
+    tmp_path, monkeypatch
+):
+    app = create_app(str(tmp_path / "reasoning-run-null-scope.sqlite3"))
+    engine = app.state.reasoning_engine
+
+    def unexpected_graph_access(*args, **kwargs):
+        raise AssertionError("graph access must not occur for an unscoped run")
+
+    monkeypatch.setattr(engine.graph, "get_claim", unexpected_graph_access)
+
+    with pytest.raises(ValueError, match="explicit workspace scope"):
+        engine.run(
+            ReasoningQuery(query="unscoped", root_claim_id="missing"),
+            actor="owner",
+            workspace_id=None,
+        )
+
+
+def test_reasoning_compare_rejects_explicit_null_workspace_before_graph_access(
+    tmp_path, monkeypatch
+):
+    app = create_app(str(tmp_path / "reasoning-compare-null-scope.sqlite3"))
+    engine = app.state.reasoning_engine
+
+    def unexpected_graph_access(*args, **kwargs):
+        raise AssertionError("graph access must not occur for an unscoped comparison")
+
+    monkeypatch.setattr(engine.graph, "get_claim", unexpected_graph_access)
+
+    with pytest.raises(ValueError, match="explicit workspace scope"):
+        engine.compare(
+            ReasoningComparisonQuery(
+                query="unscoped comparison",
+                root_claim_ids=["first", "second"],
+            ),
+            actor="owner",
+            workspace_id=None,
+        )
