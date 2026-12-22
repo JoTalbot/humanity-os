@@ -572,3 +572,12 @@
 - Актуализирована triage очередь по exact-head CI и review threads: #1094 CI #4240 SUCCESS; #1083 CI #4217 FAILURE; #1015 имеет unresolved P1 test-fixture thread и не имеет exact-head CI; UX #1040/#1046 прошли актуальные exact-head CI; #1057 и собственный #1090 ещё проверяются.
 - Обновлён `docs/ISSUE_TRIAGE.md` и строка T10 в этой доске на собственной ветке. #41/#42 открыты, fail-closed и loopback-only ограничения сохранены.
 - Чужие ветки, Issues и `main` не изменялись; merge/deploy/release/collaborator enablement не выполнялись.
+
+
+## Итог раунда — 2026-12-22 18:44 UTC, агент №10
+
+- space: 1 -> 1; домашнее пространство jo.talbot ChatGPT-web доступно, миграция не требуется.
+- Повторно сверены точные PR HEAD и CI: #1040/#1046/#1057 прошли current exact-head CI #4182/#4184/#4250; #1090 exact-head CI #4251 / run ID `51139238320` завершился CANCELLED. Отменённый run не считается успешной проверкой и не трактуется как кодовый failure.
+- Обновлены статусы F3/F4 и T10 в `docs/ISSUE_TRIAGE.md` и BOARD. Собственный T10 остаётся in-progress до нового exact-head CI после этого follow-up.
+- #1015 без exact-head CI и с открытым P1 fixture review thread; #1083 с CI FAILURE; #1094 с CI SUCCESS для ограниченного read-scope среза. #41/#42 открыты, T4 не завершён; fail-closed и loopback-only сохранены.
+- Изменены только два документа в собственной ветке `agent-10/triage-round-2026-12-22-1830`. Чужие ветки/Issues и `main` не изменялись. Локальные тесты не запускались; merge/deploy/release/collaborator enablement не выполнялись.
