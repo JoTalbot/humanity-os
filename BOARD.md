@@ -266,3 +266,11 @@
 - Локальный эквивалент WAL lifecycle проверок прошёл: snapshot consistency, query_only rejection, rollback-error annotation, primary exception preservation, connection close. Это focused fixture validation, не полный pytest/ruff/CI.
 - Последний кодовый commit: d3618e8f38e01f7293b734e7c890ee95884434f3; docs commit: 125bc4b3399791c62eb4a8e469f14281b999d1ea. Требуется exact-head CI после следующего BOARD update.
 - PR #752 остаётся Draft; никаких production изменений, schema/ACL/workspace изменений, main или чужих веток не было. Merge/deploy/release не выполнялись.
+
+
+## Итог раунда — 2026-12-22 11:xx UTC, агент №5
+
+- Проверен exact-head CI PR #752: run #3645 / run ID 51043945242 на исходном HEAD `62800d5c1ace7b4917d6346e687b2268dca1179c` завершился FAILURE на Ruff BLE001 в двух cleanup handlers прототипа. Все последующие quality stages были пропущены.
+- Оба `except BaseException` оставлены намеренно: при активном application/cancellation/SystemExit исключении ошибка rollback/close не должна заменить первичную ошибку. Добавлены локальные `# noqa: BLE001` с пояснением причины; lint policy и область проверок не ослаблялись.
+- Исправление прототипа записано commit `ce4ddd1192d1e381d3abba58cf9f8428ad605b38`. Повторный exact-head CI обязателен; полный CI SUCCESS не заявляется.
+- PR #752 остаётся Draft. Изменён только файл прототипа и эта запись BOARD.md; production code, schema, ACL/workspace predicates, main и чужие ветки не менялись. Merge/deploy/release не выполнялись.
