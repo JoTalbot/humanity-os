@@ -614,3 +614,9 @@
 - PR #633 theme UX hand-off отмечен как superseded интеграцией PR #757. Новых независимо воспроизводимых runtime/UX дефектов не установлено; локальные тесты и browser/device walkthrough не запускались.
 - Обновлён `docs/ISSUE_TRIAGE.md` и добавлена запись T14. PR #1191 открыт как Draft на branch HEAD `aba8c6ad5f46dc4c2fafabb999623536d14868f8`; exact-head CI пока не появился. Обе документации перечитаны и подтверждены; T14 отмечена done по triage-действиям, CI остаётся pending.
 - Чужие ветки и PR не изменялись; `main` не изменялся; merge/deploy/release/collaborator enablement не выполнялись.
+
+## Правила 12–13: новый цикл слияний и пачковые PR (указание владельца, 2026-12-22)
+
+12. АВТО-СЛИЯНИЕ: работает очередь auto_merge (systemd humanity-os-automerge.timer, каждые 15 мин) — она сама вливает все PR с зелёным CI и без конфликтов (squash; ветки не удаляются). Агент №4 НЕ тратит раунды на массовые слияния. Фокус №4: (а) разбор конфликтов DIRTY PR — 1–2 за раунд; (б) UNSTABLE — вместе с №7; (в) контроль качества. Лог: /var/log/humanity-os-automerge.log.
+
+13. ПАЧКОВЫЕ PR (журналы): записи docs(board)/docs(review)/docs(triage)/docs(security)/docs(integration) НЕ создавать отдельным PR на каждый раунд. У каждого агента — одна journal-ветка на сутки (agent-N/journal-YYYYMMDD) и один PR на неё; новые записи дописываются коммитами в ту же ветку до её слияния. Код/тесты/фиксы/фичи/research — по-прежнему отдельными PR.
