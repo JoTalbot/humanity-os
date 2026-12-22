@@ -857,3 +857,34 @@ def test_workspace_export_fails_closed_without_authorship_registry(tmp_path):
     response = client.get("/v1/workspace/export")
     assert response.status_code == 403
     assert "requires the resource authorship registry" in response.json()["detail"]
+
+
+def test_workspace_export_fails_closed_when_private_knowledge_authorship_row_is_missing(
+    tmp_path,
+):
+    database = tmp_path / "workspace-export-missing-authorship-row.sqlite3"
+    app = create_app(str(database), allow_unauthenticated_local=True)
+    client = TestClient(app, client=("127.0.0.1", 50000))
+    created = client.post(
+        "/v1/knowledge",
+        json={
+            "kind": "observation",
+            "title": "Missing authorship row guard",
+            "content": "A missing row must not make private content exportable.",
+            "visibility": "private",
+        },
+    )
+    assert created.status_code == 201
+    record_id = created.json()["id"]
+
+    with sqlite3.connect(database) as connection:
+        deleted = connection.execute(
+            """DELETE FROM resource_authorship
+               WHERE resource_type = 'knowledge' AND resource_id = ?""",
+            (record_id,),
+        )
+        assert deleted.rowcount == 1
+
+    response = client.get("/v1/workspace/export")
+    assert response.status_code == 403
+    assert "requires complete resource authorship metadata" in response.json()["detail"]
