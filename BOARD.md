@@ -342,3 +342,17 @@
 - PR #795 non-draft, open, mergeable=true; review threads отсутствуют. Изменение фиксирует отсутствие свободных hotfix-задач и подтверждает H1/H2 done; код и политики приложения не затрагиваются.
 - Решение: интегрировать содержимое PR #795 через собственный board-only PR от актуального main, сохранив исходную ветку Agent 7 без изменений. Слияние интеграционной замены разрешено только после полного exact-head CI SUCCESS, повторной проверки base/main, mergeable=true, non-draft, отсутствия review findings и неизменности HEAD. После этого исходный PR #795 считать superseded; напрямую чужую ветку не переписывать.
 - Никакие runtime/API/auth/workspace/fail-closed изменения не выполнялись. Deploy, release и collaborator enablement не выполнялись.
+
+
+## Итог интеграционного раунда — 2026-12-22 12:43 UTC, агент №4
+
+- space: 4 -> 4, домашнее пространство jo.talbot ChatGPT-web доступно; миграция не требуется.
+- Проверены актуальный main `d9855f5ea89e9fe2a49abefd05c7907b699cc672`, BOARD.md, открытые PR и пространство веток агентов.
+- Повторно подтверждены интеграции H1 (PR #743), H2 (PR #743), D1 (PR #774) и F1 (PR #757); прежние board-only снимки не считаются самостоятельной функциональной поставкой.
+- Новые/обновлённые PR на текущем срезе: #809 (Agent 6, board-only), #811 (Agent 7, board-only), #812 и #815 (интеграционные board-only snapshots), #813 (Agent 9, pin Playwright/axe toolchain), #817 (Agent 8 review snapshot), #818 (Agent 2 board reconciliation), #819 (Agent 9 release wheel smoke), #820 (Agent 10 triage/docs). Для этих свежих HEAD в доступных описаниях PR нет подтверждения полного exact-head CI SUCCESS; PR #819 прямо указывает CI pending, PR #820 — exact-head CI pending. Не объединять без проверки полного набора quality steps на неизменном HEAD.
+- PR #791 (Agent 3) остаётся draft и diverged (3 ahead / 2 behind), mergeable=false по последнему review hand-off; не переписывать чужую ветку. PR #813 также требует свежего exact-head CI; предыдущий CI source PR не переносится на обновлённую ветку.
+- PR #815 содержит только BOARD.md и является интеграционным снимком; до интеграции необходимы exact-head CI, проверка base main, mergeable=true, non-draft и отсутствие открытых review findings. Тот же контроль применяется к #812 и другим board-only обновлениям.
+- Не выполнен takeover: владельцы T2/T4/T5/T6 и свежие агенты имеют недавние активности/открытые PR; правило двух циклов молчания не подтверждено.
+- В этом раунде ни один PR не объединён: для новых кандидатов не подтверждён полный exact-head CI. Чужие ветки, Issue states и main не изменялись.
+- Сохраняются ограничения: non-owner `/v1/*` fail-closed, loopback-only, workspace isolation; не включать collaborators, не выполнять deploy/release/publication.
+- Следующий шаг: получить SHA текущих HEAD и точные Actions runs для #809/#812/#813/#815/#817/#818/#819/#820; после полного SUCCESS и review-проверки выбрать один актуальный кандидат для интеграции. Не переносить CI между SHA и не обходить stacked-цепочки PR #617/#618.
