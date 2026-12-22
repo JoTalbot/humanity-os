@@ -349,17 +349,21 @@ def create_app(
     def validate_answer_citations(
         payload: CitationValidationRequest, request: Request
     ) -> CitationValidationResponse:
+        if request.state.principal_id is None or request.state.workspace_id is None:
+            raise HTTPException(status_code=401, detail="Authentication required")
         return citation_validator.validate(
-            payload, workspace_id=request.state.workspace_id or OWNER_WORKSPACE_ID
+            payload, workspace_id=request.state.workspace_id
         )
 
     @app.post("/v1/answers/context", response_model=AnswerContextResponse)
     def prepare_answer_context(
         payload: AnswerContextRequest, request: Request
     ) -> AnswerContextResponse:
+        if request.state.principal_id is None or request.state.workspace_id is None:
+            raise HTTPException(status_code=401, detail="Authentication required")
         try:
             return answer_context.build(
-                payload, workspace_id=request.state.workspace_id or OWNER_WORKSPACE_ID
+                payload, workspace_id=request.state.workspace_id
             )
         except ValueError as exc:
             raise HTTPException(status_code=422, detail=str(exc)) from exc
@@ -368,6 +372,8 @@ def create_app(
     async def generate_source_grounded_answer(
         payload: DocumentAnswerRequest, request: Request
     ) -> dict:
+        if request.state.principal_id is None or request.state.workspace_id is None:
+            raise HTTPException(status_code=401, detail="Authentication required")
         reasoning_context = None
         if payload.root_claim_id is not None:
             if not payload.allow_provider_processing:
@@ -388,8 +394,8 @@ def create_app(
                         temporal_scope=payload.reasoning_temporal_scope,
                     ),
                     actor="owner" if request.state.auth_session_token else "system",
-                    workspace_id=request.state.workspace_id or OWNER_WORKSPACE_ID,
-                    principal_id=request.state.principal_id or OWNER_PRINCIPAL_ID,
+                    workspace_id=request.state.workspace_id,
+                    principal_id=request.state.principal_id,
                 )
                 reasoning_context = reasoning_run.model_dump(mode="json")
             except LookupError as exc:
@@ -404,7 +410,7 @@ def create_app(
                 max_context_chars=payload.max_context_chars,
                 max_output_tokens=payload.max_output_tokens,
                 reasoning_context=reasoning_context,
-                workspace_id=request.state.workspace_id or OWNER_WORKSPACE_ID,
+                workspace_id=request.state.workspace_id,
             )
         except PermissionError as exc:
             raise HTTPException(status_code=403, detail=str(exc)) from exc
