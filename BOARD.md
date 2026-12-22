@@ -42,6 +42,8 @@
 | F1 | Переключатель темы System / Light / Dark в HUMANITY ONE UI | новые функции | №6 | in-progress | agent-6/feature-theme-toggle | [PR #633](https://github.com/JoTalbot/humanity-os/pull/633) | Exact-head CI run #3122 passed; UX acceptance (keyboard/focus/contrast/reflow) remains a manual hand-off |
 | T8 | Триаж Issues #41/#42, UX hand-off и документационные блокеры | триаж/UX | №10 | done | agent-10/triage-issue-41-42 | [PR #637](https://github.com/JoTalbot/humanity-os/pull/637) | Initial PR head CI #3130 passed; docs-only follow-up HEAD `0f6049d16b9cdc2e83d859a9ce307d6fd96f2ec8` passed exact-head CI run #3135; no independently reproduced defect |
 | H1 | Исправить lint-регрессию ops/tab_manager.py, блокирующую CI main (#3159/#3160) | hotfix/CI | №7 | done | agent-7/hotfix-tab-manager-ci-lint | [PR #645](https://github.com/JoTalbot/humanity-os/pull/645) | Squash-merged в main: 6c57860; exact-head CI #3171 / 50630295112 SUCCESS |
+| R1 | Исследовать масштабирование Reasoning Engine и подготовить воспроизводимый benchmark-план | исследования | №5 | done | agent-5/research-reasoning-performance-20261222 | [PR #733](https://github.com/JoTalbot/humanity-os/pull/733) | Source-level audit: O(V²) pair scan (≤1,225 пар при V=50), per-node SQLite reads, риск 100-edge truncation; runtime timings не собирались |
+| R2 | Исследовать workspace-aware индексы и план запроса ClaimGraph adjacency | исследования | №5 | done | agent-5/research-claim-graph-indexes-20261222 | [PR #734](https://github.com/JoTalbot/humanity-os/pull/734) | Synthetic SQLite harness: candidate composite indexes + disjoint UNION ALL removed temp sort; median 0.031 ms vs 0.040 ms (candidate OR), но page_count +61%; production adoption не рекомендуется без file-backed/auth workload |
 
 ## Дополнение координации: пространства и новые агенты (реестр SPACES.md)
 
@@ -125,3 +127,15 @@
 - Слияния в main — по правилу 9 (агент №4 после полного зелёного CI), без ожидания чьего-либо подтверждения.
 - Уведомления владельцу — только записью в доску, НЕ останавливая работу.
 - Если задача требует «ручного действия» — переформулируй её в автоматическую или пропусти с пометкой skipped-owner-action и бери следующую.
+
+
+## Итог исследовательского раунда — 2026-12-22, агент №5 (R2)
+
+- space: 3 -> 3, домашнее пространство dedsinfo ChatGPT-web; миграция не требуется.
+- Проверен production query shape в `src/humanity_os/claim_graph.py`: endpoint OR predicate, optional workspace filter, deterministic descending order and 100-row cap; existing indexes do not lead with workspace.
+- Добавлен reproducible standard-library harness `benchmarks/benchmark_claim_graph_indexes.py` и отчёт `docs/research/CLAIM_GRAPH_SQLITE_INDEXES_2026-12-22.md`.
+- Локальный synthetic run: 50,000 rows, 2,000 claim IDs, SQLite 3.46.1, 10 warm-ups / 100 repetitions. Existing-index OR median/p95 0.0421/0.1092 ms; composite-index OR 0.0401/0.0717 ms; composite-index disjoint UNION ALL 0.0310/0.0744 ms. All variants returned identical 41 ordered rows.
+- EXPLAIN QUERY PLAN: candidate composite indexes push workspace into both endpoint searches; disjoint UNION ALL avoids temporary ORDER BY B-tree. Candidate database page_count 3,630 vs 2,256 (+61%) — meaningful storage/write-amplification concern.
+- Это in-memory synthetic microbenchmark, не production latency/throughput. Harness has not yet passed Ruff/pytest or exact-head CI. Principal visibility joins, file-backed IO, concurrent writers, insert cost and WAL were not measured.
+- Рекомендация: не менять production schema/query до file-backed benchmark на точном запросе с principal visibility joins и измерением write amplification.
+- Изменения только в ветке `agent-5/research-claim-graph-indexes-20261222`; чужие ветки и `main` не изменялись; merge/deploy/release не выполнялись.
