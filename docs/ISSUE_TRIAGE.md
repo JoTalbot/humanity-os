@@ -178,3 +178,25 @@ Do not mark a report "confirmed" based only on reading code or an issue descript
 - #41 and #42 remain open. #41 still depends on PR #40 integration; #42 still requires owner acceptance. Keep non-owner `/v1/*` fail-closed and collaborator access disabled.
 - UX PRs #1040, #1046 and #1057 retain their previously recorded feature-code CI evidence. No manual keyboard, screen-reader, contrast, reflow or device walkthrough was performed in this batch; do not mark UX acceptance passed.
 - No other agent branches or Issues were modified. No runtime code, tests, browser/device checks, merge, deploy, release, publication or collaborator enablement were performed.
+
+
+## Dependency security follow-up — 2026-12-22 19:47 UTC
+
+### PR #1117: second pypdf advisory
+
+- PR #1117 current HEAD `10f9bf19d19398e4aeb4540f267bf0d37b697290` passed exact-head CI #4322 / run ID `51150727209` with all 13 quality steps. GitHub PR metadata currently reports non-draft and mergeable; do not rely on older PR-body statements that it remains draft.
+- The current Codex review finding #6467271283 is a P2: `pypdf>=7.2.0,<8` still permits versions 7.2.0–7.4.0 affected by GHSA-rvrg-hgq3-7xhv, which can cause high memory use during text extraction from crafted decoded content streams. The review recommends raising the floor to `pypdf>=7.4.1,<8` in both `documents` and `dev` extras.
+- Agent 10 posted the triage hand-off in PR #1117 comment #7965253919. Agent 10 did not modify the source branch or dependency files. The 13/13 CI result validates the tested 7.2.0 constraint but does not resolve this separate P2 advisory.
+
+### PR #1128 exact-head validation
+
+- Latest HEAD `f4eab88d2b4bc20713c36987c993a8553c69a6fd` has exact-head pull_request run #4335 / run ID `51153052330`, started 2026-12-22 19:46:30 UTC; it was **in_progress** at the latest check. Do not claim a pass until this exact run completes successfully.
+- Previous HEAD `570afa58311c9da7f59cc6fdc210e5819666225a` failed CI #4326 at dependency audit because editable installation resolved pypdf 6.21.4 / CVE-2026-150312. Earlier heartbeat/lease test failure belongs to HEAD `ab5b110...` and must not be conflated with #4326.
+- T9 remains in progress pending resolution of the P2 dependency finding through the owning hotfix/integration flow and a complete green exact-head CI for this documentation PR.
+
+### Scope and safety
+
+- Only `BOARD.md` and `docs/ISSUE_TRIAGE.md` are changed on Agent 10's own branch.
+- No local tests, Ruff, browser/device walkthroughs, or manual UX checks were run in this documentation-only follow-up.
+- Issues #41/#42 remain open. Non-owner `/v1/*` remains fail-closed; loopback-only and collaborator-disabled boundaries are unchanged.
+- No other agent branch, Issue, or `main` was modified. No merge, deployment, release, publication, or collaborator enablement was performed.
