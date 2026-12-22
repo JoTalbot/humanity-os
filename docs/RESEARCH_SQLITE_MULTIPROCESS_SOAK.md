@@ -11,8 +11,8 @@ The existing concurrent reader/writer probe uses threads in one process. This fo
 Run separate disposable fixtures so journal modes are not pooled:
 
 ```bash
-python benchmarks/prototype_sqlite_multiprocess_soak.py --journal-mode WAL
-python benchmarks/prototype_sqlite_multiprocess_soak.py --journal-mode DELETE
+python benchmarks/prototype_sqlite_multiprocess_soak.py --journal-mode WAL --rounds 5
+python benchmarks/prototype_sqlite_multiprocess_soak.py --journal-mode DELETE --rounds 5
 ```
 
 Useful controlled variants:
@@ -22,11 +22,12 @@ python benchmarks/prototype_sqlite_multiprocess_soak.py --journal-mode WAL --rea
 python benchmarks/prototype_sqlite_multiprocess_soak.py --journal-mode WAL --readers 2 --writers 4 --operations 100 --hold-ms 5 --checkpoint-policy FULL
 ```
 
-The default is deliberately small: two reader processes, two writer processes, 40 writer transactions per process, 80 read attempts per reader, 1 ms writer hold time inside each explicit `BEGIN IMMEDIATE` transaction, 4096-byte pages, and a 5-second SQLite busy timeout. The multiprocessing start method is `spawn` so every worker owns its own connection in an independent process.
+The default is deliberately small: three independent rounds, two reader processes, two writer processes, 40 writer transactions per process, 80 read attempts per reader, 1 ms writer hold time inside each explicit `BEGIN IMMEDIATE` transaction, 4096-byte pages, and a 5-second SQLite busy timeout. `--rounds` accepts 1..20; every round gets a fresh temporary database. The multiprocessing start method is `spawn` so every worker owns its own connection in an independent process.
 
 ## Measurements and invariants
 
-- Reader SELECT latency and writer transaction/commit latency: count, p50, nearest-rank p95/p99, and max.
+- Per-round reader SELECT latency and writer transaction/commit latency: count, p50, nearest-rank p95/p99, and max.
+- Repeated-run aggregate summarizes the distribution of each round’s p50/p95/p99 values; it deliberately does not pool all operation samples across rounds. Total operations, commits, busy errors, and each round’s final counter are reported separately.
 - Completed read operations, successful writer commits, busy/locked errors, final counter value, and process exit codes.
 - The final counter must equal the number of successful writer commits; partial progress is reported rather than silently treated as the requested write count.
 - Worker joins have a shared wall-clock deadline. Remaining workers are terminated and the run fails explicitly.
@@ -104,3 +105,10 @@ Validation boundary: these are focused helper-level regression tests and source 
 A standalone harness (not the repository prototype) was executed with Python multiprocessing `spawn`, one reader and one writer, for each journal mode. WAL and DELETE both completed; each writer run committed 40 operations and the final counter was 40. In WAL mode the pinned reader snapshot remained stable while another connection committed eight writes; PASSIVE returned `(0, 51, 43)` with the snapshot pinned, and post-release TRUNCATE returned exactly `(0, 0, 0)`. The harness also exercised a synthetic second-start `OSError` and the strict checkpoint tuple acceptance/rejection cases.
 
 This validates the equivalent lifecycle/checkpoint mechanisms only. It is not execution of `benchmarks/prototype_sqlite_multiprocess_soak.py` or the repository pytest suite, and it does not provide comparable benchmark timings. Exact prototype execution, pytest, Ruff, and GitHub Actions remain outstanding.
+
+
+## Repeated-run support — 2026-12-22
+
+The CLI now runs 3 independent disposable-fixture rounds by default (`--rounds 1..20`). WAL and DELETE remain separate invocations, so a paired comparison can run the same command shape five times per mode. Each round retains its own operation-level latency summary and correctness counters. The aggregate summarizes the distribution of round-level p50/p95/p99 values; it does not pool operation samples across rounds or hide run-to-run variance. The focused tests cover this aggregation contract and empty-input rejection.
+
+No performance results are claimed until the exact repository probe is executed under matched settings on the target host. A valid comparison should preserve the full per-round JSON for both modes and compare distributions, busy errors, completed work, and final counters—not just aggregate latency.
