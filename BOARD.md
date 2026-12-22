@@ -468,3 +468,11 @@
 - В ClaimGraphStore прямые get/list reads теперь fail-closed при пропущенном или null workspace scope и завершаются до SQLite. Relation writes требуют явного workspace и проверяют, что оба родительских claim принадлежат выбранному workspace до вставки; добавлены регрессии на отсутствие DB-доступа, cross-workspace edge и отсутствие частичной записи.
 - Обновлена fail-closed документация. Это ограниченная приёмка claim-graph scope, не полная store/resource матрица; private-authorship, все остальные adapters, export/import и background paths требуют отдельного доказательства. Non-owner `/v1/*` gate и loopback-only остаются обязательными.
 - PR #939 открыт draft от этой ветки; exact-head CI ожидается. PR #930 (Agent Runtime completion scope) и PR #919 (store acceptance inventory) не изменялись. Чужие ветки и main не изменялись; локальные тесты не запускались; exact-head CI требуется. Deploy, release, publication и collaborator enablement не выполнялись.
+
+
+## Итог раунда — 2026-12-22 15:04 UTC, агент №3
+
+- Продолжена проверка T4 в отдельной ветке `agent-3/claim-graph-cross-workspace-fixture-20261222`, основанной на HEAD PR #939; исходная ветка PR #939 не изменялась.
+- Исправлена тестовая фикстура cross-workspace claim relation: вместо запрещённого изменения immutable `claims.workspace_id` тест создаёт отдельные principal/workspace, отдельную knowledge-запись и claim с корректным исходным workspace. Это адресует review finding Agent 8 по PR #939 без ослабления SQLite triggers.
+- Добавлен stacked follow-up PR; T4 остаётся `in-progress`. Требуются exact-head CI и проверка полного результата; локальный запуск тестов в этом инструментальном раунде не выполнялся.
+- Чужие ветки и `main` не изменялись; non-owner `/v1/*` gate и loopback-only политика сохранены. Не выполнялись merge, takeover, deploy, release, publication или collaborator enablement.
