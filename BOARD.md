@@ -577,3 +577,11 @@
 
 
 - Дополнительная точность метрики: writer p50/p95 теперь измеряет только вызов SQLite `COMMIT`, без `BEGIN IMMEDIATE` и INSERT. Для новой версии с этим определением benchmark CLI ещё не запускался; mechanism harness ранее проверял транзакционный interleaving, но его 1.098 ms нельзя трактовать как актуальную commit-only метрику.
+
+
+### Reliability and documentation follow-up — 2026-12-22
+
+- Static review found that the benchmark writer only surfaced `sqlite3.Error`; an unexpected exception in its daemon thread could otherwise be lost and leave the final output looking successful. The writer now records any ordinary `Exception` for the main thread to fail on.
+- The report now explicitly fails if the writer completes without a successful COMMIT, preventing empty latency samples from producing an opaque statistics/index error.
+- Corrected the research note's opening method description: disjoint-table writes describe only the historical experiment; the current follow-up uses `claim_relations` plus paired `resource_authorship` inserts.
+- Static-only change. The committed CLI has still not been executed; no relation-write latency, checkpoint, Ruff, pytest, or CI result is claimed.
