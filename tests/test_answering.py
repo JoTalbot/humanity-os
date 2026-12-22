@@ -374,18 +374,24 @@ def test_answer_route_scopes_retrieval_and_citation_verification_to_selected_wor
         actor_id=OWNER_PRINCIPAL_ID,
     )
 
+    owner_token, csrf = client.app.state.auth_store.create_session(OWNER_PRINCIPAL_ID)
+    client.cookies.set("humanity_session", owner_token)
     payload = {
         "query": "violet workspace answer evidence",
         "allow_provider_processing": True,
     }
-    default_workspace = client.post("/v1/answers", json=payload)
+    csrf_headers = {"X-CSRF-Token": csrf}
+    default_workspace = client.post(
+        "/v1/answers", json=payload, headers=csrf_headers
+    )
     selected_workspace = client.post(
         "/v1/answers",
         json=payload,
-        headers={"X-Humanity-Workspace": second_workspace},
+        headers={**csrf_headers, "X-Humanity-Workspace": second_workspace},
     )
 
-    assert default_workspace.status_code == 404
+    # A principal with multiple memberships must select one explicitly.
+    assert default_workspace.status_code == 400
     assert selected_workspace.status_code == 200
     body = selected_workspace.json()
     assert [citation["document_id"] for citation in body["citations"]] == [
@@ -397,7 +403,7 @@ def test_answer_route_scopes_retrieval_and_citation_verification_to_selected_wor
     owner_workspace_replay = client.post(
         "/v1/answers",
         json=payload,
-        headers={"X-Humanity-Workspace": OWNER_WORKSPACE_ID},
+        headers={**csrf_headers, "X-Humanity-Workspace": OWNER_WORKSPACE_ID},
     )
     assert owner_workspace_replay.status_code == 404
 
@@ -448,10 +454,12 @@ def test_answer_route_excludes_another_principals_personal_private_document(tmp_
     )
 
     assert response.status_code == 404
-    assert response.json()["detail"] == "No source context is available for this query"
+    assert response.json()["detail"] == "No matching source passages were found"
 
+    # The store permits the author-scoped read, but the HTTP API remains
+    # fail-closed for non-owners until Issue #42's acceptance matrix is complete.
     author_app = create_app(str(database), model_provider=CitedProvider())
-    author_token, _ = author_app.state.auth_store.create_session(private_author)
+    author_token, author_csrf = author_app.state.auth_store.create_session(private_author)
     author_client = TestClient(author_app, client=("127.0.0.1", 50001))
     author_client.cookies.set("humanity_session", author_token)
 
@@ -461,9 +469,9 @@ def test_answer_route_excludes_another_principals_personal_private_document(tmp_
             "query": "quartz private answer evidence",
             "allow_provider_processing": True,
         },
+        headers={"X-CSRF-Token": author_csrf},
     )
 
-    assert author_response.status_code == 200
-    assert [citation["document_id"] for citation in author_response.json()["citations"]] == [
-        private_document["id"]
-    ]
+    assert author_response.status_code == 403
+    assert private_document["id"] not in author_response.text
+    assert "Quartz private answer evidence" not in author_response.text
