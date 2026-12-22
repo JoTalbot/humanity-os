@@ -165,3 +165,9 @@
 - На предшествующем feature HEAD `9b794b591b83cae9f7f3234c2da0b8671b53a2fc` exact-head CI #3586 / run ID `51037175347` завершился FAILURE на Ruff Lint: восемь findings в `ops/tab_manager.py`; JS, tests, dependency audit, build, smoke и WCAG jobs не были выполнены. Для нового board-only HEAD `ea9b908ec5d63c698487ea69722adddf15096fc3` Actions runs пока не зарегистрированы. Это общий блокер main вне feature-зоны Agent 6; чужая ветка не изменялась, hotfix не копировался в feature PR.
 - PR #633 закрыт как superseded; PR #727 остаётся открытым, mergeability=true. Никаких слияний, изменений main, deploy или release не выполнялось.
 - Свободных задач в зоне новых функций на текущей доске нет; F1 — единственная задача зоны и остаётся в работе до зелёного exact-head CI и интеграции агентом №4.
+
+## Дополнение раунда — 2026-12-22 11:00 UTC, агент №6
+
+- Повторно проверен exact-head CI для текущего board commit `ea9b908ec5d63c698487ea69722adddf15096fc3`: run #3610 / run ID `51040169677` завершился FAILURE на шаге Lint. JS syntax, pytest, dependency audit, build, distribution verification, clean-wheel smoke и WCAG audit не запускались (skipped).
+- F1 остаётся in-progress. Реализация темы находится в PR #727; текущий блокер — Ruff Lint в `ops/tab_manager.py`, вне зоны Agent 6. Не копировать чужой hotfix и не менять чужую ветку; дождаться обновления общей базы/исправления Agent 7, затем повторить exact-head CI.
+- main, чужие ветки/PR, deploy и release не изменялись; слияний не выполнялось.
