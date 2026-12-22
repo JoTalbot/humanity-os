@@ -834,10 +834,14 @@ def create_app(
 
     @app.get("/v1/reasoning/runs/{run_id}", response_model=ReasoningRun)
     def get_reasoning_run(run_id: str, request: Request) -> ReasoningRun:
+        workspace_id = request.state.workspace_id
+        principal_id = request.state.principal_id
+        if workspace_id is None or principal_id is None:
+            raise HTTPException(status_code=404, detail="Reasoning run not found")
         result = reasoning.get(
             run_id,
-            workspace_id=request.state.workspace_id or OWNER_WORKSPACE_ID,
-            principal_id=request.state.principal_id or OWNER_PRINCIPAL_ID,
+            workspace_id=workspace_id,
+            principal_id=principal_id,
         )
         if result is None:
             raise HTTPException(status_code=404, detail="Reasoning run not found")

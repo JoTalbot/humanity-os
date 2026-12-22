@@ -63,6 +63,7 @@ def test_foreign_workspace_claim_parent_cannot_expose_assessments_or_relations(t
     client.cookies.set("humanity_session", token)
     first = _create_claim(client, csrf, "First private claim")
     second = _create_claim(client, csrf, "Second private claim")
+    # Relation creation must use the same explicit workspace as both parent claims.
     relation = client.post(
         "/v1/claim-relations",
         headers={"X-CSRF-Token": csrf, "X-Humanity-Workspace": OWNER_WORKSPACE_ID},

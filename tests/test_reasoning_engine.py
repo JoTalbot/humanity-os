@@ -64,6 +64,11 @@ class TestClient(_TestClient):
         super().__init__(app, **kwargs)
 
 
+def _authenticate_owner(client):
+    token, _csrf = client.app.state.auth_store.create_session(OWNER_PRINCIPAL_ID)
+    client.cookies.set("humanity_session", token)
+
+
 def test_reasoning_run_traverses_typed_edges_and_returns_evidence_paths(tmp_path):
     client = TestClient(create_app(str(tmp_path / "reasoning.sqlite3")))
     first_record = _record(client, "First")
@@ -92,7 +97,10 @@ def test_reasoning_run_traverses_typed_edges_and_returns_evidence_paths(tmp_path
     assert {item["source_id"] for item in run["evidence"]} == {"source-1"}
     assert run["evidence"][0]["locator"] == "page 2"
     assert "This is a graph explanation, not a proof of truth." in run["limitations"]
-    assert client.get("/v1/reasoning/runs/" + run["id"]).json() == run
+    run_url = "/v1/reasoning/runs/" + run["id"]
+    assert client.get(run_url).status_code == 404
+    _authenticate_owner(client)
+    assert client.get(run_url).json() == run
 
 
 def test_reasoning_respects_exact_scope_and_temporal_filters(tmp_path):
@@ -193,7 +201,10 @@ def test_reasoning_runs_are_append_only_and_backup_verified(tmp_path):
     store.backup(backup)
     assert store.verify_backup(backup) == 1
     restored = TestClient(create_app(str(backup)))
-    assert restored.get("/v1/reasoning/runs/" + run["id"]).status_code == 200
+    run_url = "/v1/reasoning/runs/" + run["id"]
+    assert restored.get(run_url).status_code == 404
+    _authenticate_owner(restored)
+    assert restored.get(run_url).status_code == 200
 
 
 def test_reasoning_rejects_missing_root_and_oversized_limits(tmp_path):
