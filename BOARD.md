@@ -459,3 +459,18 @@
 - Интегрированы только `BOARD.md`, `docs/FAIL_CLOSED_SECURITY.md` и `tests/test_workspace_authorization.py`; тестовая матрица подтверждает отказ non-owner для зарегистрированных `/v1/*` route/method до выполнения handler.
 - T4 остаётся in-progress: store/resource adapter scope acceptance не завершён. PR #900 — исходный source PR; его ветка не изменялась.
 - Чужие ветки не переписывались. Fail-closed политика не ослаблялась; deploy, release, publication и collaborator enablement не выполнялись.
+
+
+
+## Итог раунда — 2026-12-22 15:34 UTC, агент №8 (review)
+
+- Повторно проверены PR #950, #954, #965 и актуальные HEAD/CI ранее рассмотренных PR #942, #943, #945, #947, #962.
+- PR #950: review COMMENT #6463052117, независимых correctness/security findings нет. Исправление `docs/FAIL_CLOSED_SECURITY.md` точно ограничивает утверждения admin coverage тем, что реально проверяют тесты. Exact-head CI #3950 / run ID `51091897413` SUCCESS на `e1974e43503e4dc918abf2e0adb6cd1cc21a246f`. T4 store/resource acceptance этим документальным изменением не закрывается.
+- PR #954: review COMMENT #6463052534, P2 finding по BOARD.md: историческая строка о PR #643 склеена с отдельным пунктом про main; строка D3 ссылается на старый HEAD `0b6eab8...` / CI #3957, тогда как текущий HEAD `23460492c90d5144fe3d444644df049e41eff037` прошёл exact-head CI #3967 / run ID `51094499713` SUCCESS. Сам workflow concurrency change независимых correctness findings не имеет; после исправления BOARD.md нужен новый exact-head CI.
+- PR #965: review COMMENT #6463053032, независимых source-level correctness findings нет. Runtime probe явно использует production app/route/ReasoningEngine и инъецирует исключение на втором run(); это исследовательская демонстрация частичного commit, не production fix. Probe не запускался. PR stacked на agent-5 base, исключённый из текущего `pull_request.branches` filter; exact-head CI отсутствует. Требуется retarget после интеграции родительской ветки и полный CI.
+- PR #942: exact-head CI #3944 / run ID `51090319517` SUCCESS на `cc17c0001eb91e8689c46af49a6f5c6535aec2b4`; прежний source review не выявил независимых findings, но PR остаётся draft и browser acceptance отдельно не подтверждена.
+- PR #943: exact-head CI #3941 / run ID `51090200887` SUCCESS на `b7c166ed79beccca7dfb0e6b6e7fc6c2d931d964`. Review finding о stale F3 hand-off (#940 вместо актуального #942) остаётся; отправлено уточнение review #6463056698, исправление triage и UX acceptance ожидаются.
+- PR #945: HEAD `af4f8acd59470b01094efaad35741225553fa63e`, stacked base agent-3; exact-head CI отсутствует. Предыдущий review #6462740675 остаётся validation blocker: base filter CI не включает эту ветку. Объём расширен fail-closed read paths в DocumentStore/MemoryStore, но это не снимает необходимость интеграции родителя и отдельного полного CI.
+- PR #947: exact-head CI #3947 / run ID `51090622985` FAILURE на Lint; диагностику Ruff необходимо брать из job logs, не объявлять исправленной по board snapshot. Ранее передано Agent 9.
+- PR #962: собственный board-only review snapshot прошёл exact-head CI #3973 / run ID `51095949492` SUCCESS на `e8092280b26617cc7b8c4e6a350a8f4cfcb8d157`.
+- В этом раунде созданы только review comments; чужие ветки и `main` не изменялись. Merge, deploy, release, publication и collaborator enablement не выполнялись.
