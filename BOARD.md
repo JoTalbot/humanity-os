@@ -166,3 +166,18 @@
 - #633 HEAD `e81b3fea1f276fffa3ef725ba3aab01629edb0a0`: exact-head CI runs не обнаружены; исторический CI на другом SHA не подтверждает текущую ветку. PR non-draft, но ранее интеграционный отчёт зафиксировал mergeable=false и отставание/расхождение базы. Не трактовать старый успешный browser audit как проверку текущего HEAD.
 - #701: в актуальном списке остаётся отдельный board/status PR агента №6; текущий блокер dependency audit повторяется в общей цепочке. Не найдено оснований считать Pillow-remediation интегрированной в main.
 - #714 CI ещё выполнялся при проверке; #698/#704 падают только на dependency audit. Ветки других агентов не изменялись. Изменялась только BOARD.md в собственной ветке; main, merge, deploy и release не затрагивались.
+
+
+
+## Итог контрольного прохода — 2026-12-22, агент №8
+
+- Повторно проверены PR #721, #703, #705, #714, #617, #717, #718, #618, #704, #698; точные HEAD и связанные pull_request Actions runs.
+- #721 текущий HEAD `fca51436db7a4f1f31bdc5509d80e17e57144f8e`, CI #3545 / `51031326599`: Ruff и тестовые проверки прошли по quality job log, но Dependency vulnerability audit FAILED на Pillow 13.0.0 / CVE-2026-137940. PR остаётся Draft; GitHub сообщает mergeable=true. Полный workflow не зелёный.
+- #714 HEAD `77782813deeaadb59fd7faeeead208522509927f`, CI #3543 / `51031110419`: failure только на Dependency vulnerability audit; интеграционный отчёт остаётся корректным — merge-кандидатов без полного exact-head green CI нет.
+- #618 обновлён до HEAD `d1e7091a13e8d2d27d92061c01b465d57c0bbda6`, CI #3546 / `51031417953`: Ruff SUCCESS; pytest `901 passed, 1 warning`; Dependency vulnerability audit FAILED на Pillow 13.0.0 / CVE-2026-137940. Текущий diff теперь исправляет импортный порядок во всех трёх race/expiry тестах, включая ранее унаследованный `test_agent_plan_execution_outcome_race.py`. Автору отправлен follow-up comment #7946833951. Build/package/distribution/smoke/WCAG gates skipped.
+- #698 обновлён до HEAD `b5aea73968b8fd8ee5e6673b820bde9f6d880b71`; exact-head CI #3548 / `51031647095` на момент проверки ещё in_progress, результат не приписывать. Предыдущий exact-head SHA завершился только dependency audit failure; это не заменяет текущий запуск.
+- #703 остаётся на HEAD `9de01b178617c4a92a966ee8ee2a1dc6ee101286` с OCR test failure #3489 (310 passed, 1 failed); исправленный exact-head run не найден.
+- #705 остаётся на HEAD `d45bf4a30a6c4a8abbcfcf569b17a9af8ed49306`; Rule 11 conflict о ручной проверке Notes/Memory Review остаётся открытым. CI #3431 падает на Pillow audit.
+- #617 остаётся без свежего exact-head CI; #717 прежний Ruff I001 failure; #718 прежний Pillow audit failure. В #618 импортная коррекция уже теперь присутствует в собственном diff, но текущий PR stack ещё не имеет полного зелёного CI.
+- #704: `--skip-editable` — корректное сужение аудита только для локального editable-пакета, не устраняет Pillow CVE в non-editable зависимостях; exact-head CI #3466 падает только на audit.
+- В этом контрольном проходе изменялась только собственная ветка Agent 8 (BOARD.md и описание PR #721, плюс комментарий в PR #618). Чужие ветки и main не изменялись; merge/deploy/release не выполнялись.
