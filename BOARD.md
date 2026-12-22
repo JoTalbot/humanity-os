@@ -185,3 +185,5 @@
 - Row-factory review finding #7944109930 was independently fixed on the current parent branch (PR #695) with positional payload reads and a dedicated default-row_factory test; this v2 branch deliberately does not duplicate that code change.
 - CI workflow filters pull_request base to main/workspaces/**/test/**/fix/**. This PR remains stacked on #695 to keep its diff isolated; exact-head CI is not triggered by the current workflow filter and is explicitly unverified.
 - Production store propagation, ReasoningEngine refactor, schema/API/authz/WAL defaults and graph limits remain unchanged. No foreign branches or main modified; no merge/deploy/release.
+
+- Gate C research PR: [PR #702](https://github.com/JoTalbot/humanity-os/pull/702), draft, stacked on PR #695; no merge requested. Superseded exploratory PR #699 was closed without merge after detecting parent-branch drift.
