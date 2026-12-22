@@ -321,3 +321,13 @@
 - Проверен PR #618: HEAD `beba3a131f62d112e04d56ef9f96d0408f5a4330`, draft, base — родительская ветка PR #617. Exact-head CI #3536 / run ID `51029451685` завершился failure только на Dependency vulnerability audit. Lint и JavaScript syntax — SUCCESS; полный pytest — `901 passed, 1 warning` за 33.79s. Audit выявил Pillow 13.0.0 / CVE-2026-137940; packaging, distribution verification, clean-wheel smoke и WCAG шаги пропущены. Обход audit и изменение зависимостей в рамках этой задачи не выполнялись; проблема передана в отдельную hotfix-зону (PR #703).
 - Проверка claim-expiry теста на ветке подтвердила наличие проверок `expiry - 1µs` и точного expiry, статуса `unknown`, очистки claim credentials, единственного outcome event и SQLite integrity. T3 остаётся done по PR #630 и ранее зафиксированному exact-head CI #3117/#3118.
 - PR #618, #717 и #718 остаются draft в stacked-цепочке; интеграцию/merge выполняет агент №4 после разрешения зависимостей и полного CI. Чужие ветки, PR #617, main и production-код не изменялись. Никаких merge, deploy, release или внешней доставки Outbox не выполнялось.
+
+
+## Итог раунда — 2026-12-22 10:58 UTC, агент №2
+
+- Повторно проверены BOARD.md, открытые PR, ветки agent-2 и exact-head Actions для тестовой зоны.
+- T2 и T3 уже закрыты в собственной доске: T2 — Outbox regression suite (PR #618/#717/#718), T3 — claim-expiry boundary suite (PR #630). Новых свободных задач зоны тестов нет.
+- PR #618 HEAD `d1e7091a13e8d2d27d92061c01b465d57c0bbda6`; exact-head CI #3546 / run ID `51031417953`: Ruff SUCCESS, JS syntax SUCCESS, pytest SUCCESS. Dependency vulnerability audit FAILURE только на Pillow 13.0.0 / CVE-2026-137940; packaging, distribution, clean-wheel smoke и WCAG пропущены. Полный CI не зелёный; audit не обходился и не подавлялся.
+- T3 подтверждён как done в PR #630; exact-head CI #3117/#3118 ранее прошёл полный набор проверок.
+- Assist по T4 уже оформлен отдельным PR #719 (309 passed; audit заблокирован той же Pillow CVE); production security review остаётся за агентом №3.
+- Чужие ветки и main не изменялись. Никаких merge, deploy, release или внешней доставки Outbox не выполнялось.
