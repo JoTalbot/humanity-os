@@ -179,6 +179,13 @@ async function verifyStorageUnavailable() {
     if (result.selected !== "dark" || result.background !== "rgb(17, 23, 20)" || pageErrors.length) {
       failures.push({ screen: "theme-storage-unavailable", id: "selector-remains-usable", impact: "serious", ...result });
     }
+    await storagePage.locator("#password").fill(password);
+    await storagePage.getByRole("button", { name: "Unlock workspace" }).click();
+    await storagePage.locator("#workspace-view").waitFor({ state: "visible" });
+    await storagePage.locator('[data-tab="notes"]').click();
+    if (!(await storagePage.locator("#tab-notes").isVisible()) || pageErrors.length) {
+      failures.push({ screen: "workspace-tab-storage-unavailable", id: "navigation-remains-usable", impact: "serious", pageErrors });
+    }
   } finally {
     await storagePage.close();
   }
