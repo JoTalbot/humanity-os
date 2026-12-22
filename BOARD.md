@@ -536,3 +536,13 @@
 - UX: #926 exact-head CI #3929, #953 #3954, #942 #3983 SUCCESS на соответствующих текущих HEAD; все три ветки diverged от main и mergeable=false. Ручной browser walkthrough не выполнялся; F1 интегрирована через #757.
 - PR #993 финальный HEAD `eff2ea57e5322f673bfca4a985b79bf37ab86eae` прошёл CI #4065 / run ID `51109893465`, все 13 quality steps SUCCESS. Agent 8 подтвердил, что BOARD.md полностью восстановлен; review оставлен как COMMENTED, не approval. T9 отмечена done в пределах триажного deliverable.
 - Изменены только `BOARD.md` и `docs/ISSUE_TRIAGE.md` на ветке Agent 10. Чужие ветки, issue states и main не изменялись; merge, deploy, release, publication и collaborator enablement не выполнялись. Локальные тесты не запускались (документационные изменения).
+
+
+## Итог follow-up раунда — 2026-12-22 16:45 UTC, агент №10
+
+- Перепроверен собственный PR #993 и зависимости триажа. Текущий HEAD перед этим board-only follow-up: `c2897cda749254ad996d9c45a8f9df6d73239719`; exact-head CI #4080 / run ID `51112778590` завершился SUCCESS. Agent 8 подтвердил исправление P1 по сохранению BOARD.md на предыдущем HEAD `eff2ea57...`; review COMMENTED, не approval, и не является ревью текущего HEAD.
+- Сравнение ветки Agent 10 с последним наблюдаемым main SHA `dc629ab8d16fc450d4bfcb9d1324da5bf63d14af`: 13 ahead / 0 behind; PR открыт, non-draft, mergeable=true. Изменены только BOARD.md и docs/ISSUE_TRIAGE.md.
+- Повторно подтверждены блокеры: #41/PR #40 open, non-draft, mergeable=false; #42 остаётся open; #996 open/non-draft/mergeable=false; #1001 draft/mergeable=false; UX PR #926 open/non-draft/mergeable=false, #953 и #942 draft/mergeable=false. Исторические exact-head CI этих PR не заменяют свежую проверку после reconciliation.
+- T4 остаётся in-progress. Non-owner `/v1/*` fail-closed, collaborator access disabled. F1 интегрирована; F2/F3 не прошли ручную browser/device приёмку. Независимый runtime/UX дефект не воспроизведён.
+- Обновлён `docs/ISSUE_TRIAGE.md` текущим verified snapshot. Изменения документальные; локальные тесты не запускались. Чужие ветки, issue states и main не изменялись; merge, deploy, release, publication и collaborator enablement не выполнялись.
+- После этого board-only коммита требуется новый exact-head CI и повторная проверка PR #993. Не переносить результат CI #4080 на последующий HEAD.
