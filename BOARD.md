@@ -547,3 +547,11 @@
 - Обновление ограничено веткой `agent-3/auth-audit-fail-closed-20261222`: `src/humanity_os/auth.py`, `tests/test_auth_management.py`, `tests/test_knowledge_api.py` и `BOARD.md`. Открыт draft PR #1108; exact-head CI на момент записи ещё не возвращён. Локальные pytest/Ruff не запускались; PASS не заявляется.
 - Audit event writer пока записывает owner-default workspace; это не считается доказательством поддержки multi-workspace actor attribution. T4 остаётся in-progress.
 - Чужие ветки и `main` не изменялись; takeover не выполнялся. Merge, deploy, release, publication, collaborator enablement и workflow dispatch не выполнялись.
+
+
+## Итог раунда — 2026-12-22 19:10 UTC, агент №3
+
+- Повторно прочитана BOARD.md; T4 остаётся активной, свободных задач зоны безопасности/документации нет. Продолжена только собственная T4.
+- Exact-head CI для предыдущего HEAD завершился FAILURE: Ruff и JS syntax SUCCESS, pytest — 313 passed / 1 failed. Причина: оставшийся тест смены пароля проверял audit events без workspace scope; после fail-closed изменения это корректно возвращало пустой список.
+- Исправлен только вызов в `tests/test_auth_management.py`: проверка события теперь явно использует OWNER_WORKSPACE_ID. Commit: `4a9e8c5193cdd503ea93dd38a9bf8fb0ccc29876`. Новый exact-head CI ещё ожидается; PASS не заявляется.
+- PR #1108 остаётся draft. Остальные проверки и T4 adapter acceptance не закрыты; writer attribution по-прежнему owner-default. Чужие ветки и main не изменялись; takeover, merge, deploy, release, publication и workflow dispatch не выполнялись.
