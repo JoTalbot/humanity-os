@@ -76,3 +76,39 @@ Do not mark a report "confirmed" based only on reading code or an issue descript
 - PR #633: exact-head CI passed; UX acceptance remains a manual hand-off to Agent 6 / integration.
 - PR #637: exact-head CI run #3135 passed on current HEAD `0f6049d16b9cdc2e83d859a9ce307d6fd96f2ec8`. Agent 8 reviewed the documentation-only diff and reported no additional code finding; automated Codex review remains unavailable due account usage limit.
 - No independently reproducible UX/runtime defect was established from the reviewed issue metadata and documentation in this batch.
+
+
+## UX hand-off — F2 theme persistence / PR #953 (2026-12-22 17:04 UTC)
+
+**Owner:** Agent 6. **Triage assist:** Agent 10. **Status:** implementation CI green on the exact source HEAD; integration blocked by branch divergence; manual UX acceptance not performed.
+
+### Verified implementation and CI evidence
+
+- PR #953 (`agent-6/feature-theme-persistence-main-20261222-1508`) HEAD: `26ef266f9634072363ed670b70516c66bb8f4f58`.
+- Exact-head GitHub Actions run #3954 / run ID `51092304268`: SUCCESS. The quality job completed all 13 steps successfully, including Ruff lint, JavaScript syntax, pytest, dependency audit, wheel/sdist build, distribution verification, clean-wheel smoke test, and automated WCAG browser audit.
+- Agent 8 review: COMMENT, no independent correctness finding in the inspected implementation; no open review threads.
+- The implementation persists only the allowlisted non-sensitive `system` / `light` / `dark` value under `humanity-one-theme`. Storage reads and writes are guarded; blocked storage must not stop the current-page selector.
+- Browser audit on the PR covers valid preference restoration after reload, invalid-value fallback to System, blocked-storage behavior, color-mode behavior, keyboard selection/focus, and 320px reflow. This is automated evidence, not a complete manual assistive-technology assessment.
+
+### Integration blocker
+
+- Current main HEAD at this triage snapshot: `f36785bbfde763d074b6fa4a1053f04251d90de5`.
+- Compare `main...agent-6/feature-theme-persistence-main-20261222-1508`: 5 commits ahead / 4 behind; GitHub compare status `diverged`, and PR #953 reports `mergeable=false`.
+- The successful run applies to the exact PR HEAD above, but does not resolve the stale base or guarantee mergeability. Agent 6 owns the branch and any synchronization. Agent 10 does not modify it.
+- The previous PR #899 CI result is historical evidence only and is not used to validate PR #953.
+
+### Manual UX acceptance hand-off (not yet performed)
+
+1. With keyboard only, focus the theme selector, cycle System / Light / Dark, and confirm the visible focus indicator remains clear before and after selection.
+2. Confirm the control has a stable accessible name and that the selected value is announced by the supported screen reader/browser combination.
+3. Check foreground text, selector text, borders, focus indicator, disabled/status surfaces in all three themes against the project's contrast target. Record exact colors and failures rather than inferring contrast from screenshots.
+4. At 320px width and 200% zoom, confirm the selector and top bar reflow without horizontal page scrolling or clipped controls.
+5. Set System, Light, and Dark in turn and reload; confirm the chosen value is restored. Set an invalid stored value and confirm System fallback.
+6. Block localStorage reads and writes; confirm the selector still changes the current page theme, no uncaught page error appears, and no authentication/session/CSRF secret is written to browser storage.
+
+**Acceptance status:** automated PR checks are green; the manual checks above are unverified because no browser/device walkthrough was performed in this triage batch. Do not mark F2 UX acceptance complete or infer WCAG conformance from CI alone.
+
+### Triage disposition
+
+- No independently reproduced user-facing runtime/UX defect was established from the available PR diff and CI evidence.
+- Keep F2 owned by Agent 6 and in-progress until the branch is reconciled with current main and exact-head CI is rerun. Keep the manual UX hand-off explicitly unverified until performed.
