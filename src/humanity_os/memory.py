@@ -222,6 +222,13 @@ class MemoryStore:
             actor_id = None
         if actor_kind == "human" and (not actor_id or not actor_id.strip()):
             raise ValueError("Memory proposal creation requires an explicit actor identity")
+        # Direct human store callers may omit the separate access principal.
+        # The validated actor identity is then the source-access principal.
+        source_access_principal_id = (
+            access_principal_id
+            if access_principal_id is not None
+            else actor_id if actor_kind == "human" else None
+        )
         if not title.strip() or not content.strip() or not rationale.strip():
             raise ValueError("Memory proposal title, content, and rationale cannot be blank")
         if (source_document_id is None) != (source_chunk_id is None):
@@ -236,7 +243,7 @@ class MemoryStore:
                 source_chunk_id=source_chunk_id,
                 actor=actor,
                 workspace_id=workspace_id, actor_id=actor_id,
-                access_principal_id=access_principal_id, actor_kind=actor_kind,
+                access_principal_id=source_access_principal_id, actor_kind=actor_kind,
             )
         with self._connect() as active_connection:
             return self._create_proposal(
@@ -247,7 +254,8 @@ class MemoryStore:
                 source_document_id=source_document_id,
                 source_chunk_id=source_chunk_id,
                 actor=actor,
-                workspace_id=workspace_id, actor_id=actor_id, actor_kind=actor_kind,
+                workspace_id=workspace_id, actor_id=actor_id,
+                access_principal_id=source_access_principal_id, actor_kind=actor_kind,
             )
 
     def _create_proposal(

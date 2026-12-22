@@ -371,6 +371,7 @@ def test_answer_route_does_not_send_another_authors_private_source_to_provider(t
     app.state.document_store.create(
         "private-answer.txt",
         "privateanswerneedle belongs only to its author",
+        workspace_id="workspace:local-owner",
         actor_id=author_id,
     )
     client = TestClient(app, client=("127.0.0.1", 50000))
