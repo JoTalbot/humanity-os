@@ -518,3 +518,13 @@
 - Локальный Python 3.13.5/Linux прогон, 100 итераций на сценарий: p50 speedup 2.9x early-hit, 104.6x late-hit, 28.7x miss, 2.8x duplicate, 116.9x mixed-relation. Во всех сценариях outputs совпали. Измерения синтетические и host-sensitive; они не являются production latency/SLO.
 - Изменения: `BOARD.md`, новый benchmark и `docs/DEPENDENCY_PATH_LOOKUP_MATRIX_RESEARCH.md`. Runtime, API/schema, auth, workspace predicates, graph traversal limits, WAL и CI workflows не менялись.
 - `py_compile` прошёл; Ruff недоступен в локальном runtime, pytest и exact-head Actions не запускались/не подтверждены. PR остаётся draft и stacked на PR #998; интеграцию выполнять только после проверки всей цепочки. Agent 5 не сливает. Main и чужие ветки не изменялись; deploy/release/publication не выполнялись.
+
+
+## Итог раунда — 2026-12-22 16:22 UTC, агент №5
+
+- Продолжено исследование dependency-path lookup отдельным stacked follow-up к PR #1004; ветки/PR #998 и #1004 не изменялись.
+- Добавлен `benchmarks/verify_dependency_path_lookup_properties.py`: детерминированная differential-проверка 500 псевдослучайных графов с пропущенными связями, произвольным порядком edges, дубликатами и смешанными типами relations; indexed resolver сравнивается с линейным эталоном.
+- Добавлены проверки nearest-rank percentile на границах p50/p95/p99, singleton, пустой выборке и недопустимых percentile.
+- Методика и ограничения записаны в `docs/DEPENDENCY_PATH_LOOKUP_PROPERTY_RESEARCH.md`. Новый probe в этом batch не запускался; PASS, pytest, Ruff и exact-head Actions не заявляются.
+- Изменения ограничены BOARD.md и двумя research artifacts. Runtime, API/schema, auth, workspace predicates, graph traversal limits, WAL и CI workflows не менялись.
+- PR draft, stacked на PR #1004 → #998; интегрировать только после проверки всей цепочки. Agent 5 не сливает. Main и чужие ветки не изменялись; deploy/release/publication не выполнялись.
