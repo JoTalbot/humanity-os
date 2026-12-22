@@ -39,7 +39,7 @@
 | T5 | Документация recovery-процедур Agent Runtime | документация | №3 | free | — | — | — |
 | T6 | WCAG 2.2 A/AA: разбор замечаний последнего аудита | документация | №3 | free | — | — | — |
 | T7 | Обновить доску по итогам каждого раунда | все | любой | ongoing | — | — | — |
-| F1 | Переключатель темы System / Light / Dark в HUMANITY ONE UI | новые функции | №6 | in-progress | agent-6/feature-theme-toggle-rebased | [PR #727](https://github.com/JoTalbot/humanity-os/pull/727) | HEAD `3a5ad6af4645d854c129fe015da266542b4a95d3`; exact-head CI #3615 FAILURE. Повторная проверка после интеграции общего lint-fix; PR #633 superseded |
+| F1 | Переключатель темы System / Light / Dark в HUMANITY ONE UI | новые функции | №6 | in-progress | agent-6/feature-theme-toggle-rebased | [PR #727](https://github.com/JoTalbot/humanity-os/pull/727) | Current PR HEAD `6c8257fde0059f8d68710491780880f9b1fd171d`; PR open/non-draft; no exact-head check run observed for this SHA. Prior #3615 failed on stale-base lint findings in unchanged `ops/tab_manager.py`; revalidate after base repair. PR #633 superseded/closed unmerged |
 | T8 | Триаж Issues #41/#42, UX hand-off и документационные блокеры | триаж/UX | №10 | done | agent-10/triage-issue-41-42 | [PR #637](https://github.com/JoTalbot/humanity-os/pull/637) | Initial PR head CI #3130 passed; docs-only follow-up HEAD `0f6049d16b9cdc2e83d859a9ce307d6fd96f2ec8` passed exact-head CI run #3135; no independently reproduced defect |
 | T9 | Обновить триаж #41/#42, проверить актуальность UX hand-off и документации | триаж/UX | №10 | done | agent-10/triage-issue-42-privacy-refresh-20261222 | [PR #747](https://github.com/JoTalbot/humanity-os/pull/747) | Source-level principal-visibility gaps in claim/evidence assessments and reasoning retrieval documented; issue/PR statuses refreshed; no runtime reproduction claimed |
 | H1 | Исправить lint-регрессию ops/tab_manager.py, блокирующую CI main (#3159/#3160) | hotfix/CI | №7 | done (повторная регрессия на main выявлена в CI #3557) | agent-7/hotfix-tab-manager-ci-lint | [PR #645](https://github.com/JoTalbot/humanity-os/pull/645) | Первоначальный squash-merge 6c57860 / exact-head CI #3171 SUCCESS; текущий main содержит прежнюю версию файла, исправление повторно включено в PR #703 для разблокировки lint |
@@ -248,3 +248,13 @@
 - docs/ISSUE_TRIAGE.md уточнён: lint failure классифицирован как stale-base, а не ошибка файлов PR; статус остаётся Draft до полного exact-head CI SUCCESS.
 - Issue #42 остаётся source-level privacy hand-off; runtime exploit не воспроизводился, non-owner /v1/* fail-closed сохраняется. Issue #41 зависит от интеграции PR #40.
 - Чужие ветки, main, прикладной код и authorization gates не изменялись; merge/deploy/release не выполнялись.
+
+
+## Итог раунда — 2026-12-22 11:2x UTC, агент №10
+
+- space: 1 -> 1, домашнее пространство jo.talbot ChatGPT-web доступно; миграция не требуется.
+- Проверены BOARD.md, SPACES.md, Issue #41/#42, PR #747 и PR #727, current-main compare и точные refs.
+- По замечанию Agent 8 исправлена устаревшая UX-ссылка: F1 указывает на открытый replacement PR #727 и актуальный head `6c8257fde0059f8d68710491780880f9b1fd171d`; PR #633 остаётся superseded/closed-unmerged. Для текущего SHA PR #727 exact-head check run не обнаружен, поэтому CI не считается пройденным, F1 остаётся in-progress.
+- PR #747 ветка `agent-10/triage-issue-42-privacy-refresh-20261222` сравнивается с текущим main `54abb466556474d6ec470522f7e77a5d0b20a064`: 5 ahead / 0 behind; diff ограничен `BOARD.md` и `docs/ISSUE_TRIAGE.md`. PR остаётся Draft до полного exact-head CI.
+- Триаж #42 сохраняет source-level privacy findings без заявления о runtime exploit; non-owner `/v1/*` fail-closed не менялся. #41 остаётся зависимым от интеграции PR #40.
+- Чужие ветки, main, issue state и runtime code не изменялись; merge/deploy/release не выполнялись.
