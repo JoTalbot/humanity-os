@@ -114,7 +114,7 @@ class AuthStore:
             raise ValueError("Audit event type must contain 1 to 64 characters")
         if subject is not None and len(subject) > 128:
             raise ValueError("Audit subject must not exceed 128 characters")
-        if not workspace_id:
+        if not workspace_id or not workspace_id.strip():
             raise ValueError("Audit workspace_id is required")
         if actor_kind not in {None, "human", "service", "system", "anonymous"}:
             raise ValueError("Unsupported audit actor kind")
@@ -156,7 +156,7 @@ class AuthStore:
     ) -> list[dict]:
         if not 1 <= limit <= 100:
             raise ValueError("Audit event limit must be between 1 and 100")
-        if workspace_id is None:
+        if not workspace_id:
             return []
         with self._connect() as connection:
             columns = {
@@ -407,11 +407,20 @@ class AuthStore:
             cursor = connection.execute(sql, params)
             revoked = cursor.rowcount
         if revoked:
+            actor_kind = "system"
+            actor_id = None
+            if principal_id is not None:
+                with self._connect() as connection:
+                    principal = connection.execute(
+                        "SELECT kind FROM principals WHERE id = ?", (principal_id,)
+                    ).fetchone()
+                if principal is not None:
+                    actor_kind = principal["kind"]
+                    actor_id = principal_id
             self.record_audit_event(
                 "other_sessions_revoked", f"count:{revoked}",
                 workspace_id=OWNER_WORKSPACE_ID,
-                actor_kind="human" if principal_id is not None else "system",
-                actor_id=principal_id,
+                actor_kind=actor_kind, actor_id=actor_id,
             )
         return revoked
 
