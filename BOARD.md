@@ -567,3 +567,16 @@
 - Временные измерения получены на Python 3.13.5/Linux. Полный квадратичный контроль каждого ключа был заменён bounded first/last sample после обнаружения неприемлемой стоимости в крупном fixture; точный охват validation указан в note.
 - PR будет draft; exact-head CI и review не заявляются до их фактического подтверждения.
 - Чужие ветки, `main`, runtime, API, schema, auth, workspace isolation и fail-closed политики не изменялись. Merge, deploy, release и publication не выполнялись.
+
+
+### R2 — Конкурентный memory envelope dependency-index
+
+- Статус: in-progress; исследовательский прототип подготовлен поверх R1.
+- Ветка: `agent-5/research-dependency-index-concurrency-memory-stacked-20261222` (stacked on PR #1065).
+- Добавлены `benchmarks/benchmark_dependency_index_concurrency_memory.py` и `docs/DEPENDENCY_INDEX_CONCURRENCY_MEMORY_RESEARCH.md`.
+- Прототип удерживает 1/2/4/8/16 независимых request-local индексов одновременно; fixture заранее создаётся до старта tracemalloc. Сетка: 5k/20k/50k строк и 0/50/90% дубликатов.
+- Отчёт разделяет retained allocation и peak allocation, описывает ограничения: это overlap-модель Python объектов, а не HTTP нагрузка, SQLite, RSS или production concurrency limit.
+- Добавлена ограниченная проверка first-match для первых/последних восьми dependency rows в каждом fixture; insertion-order `setdefault` сохраняет первый id для повторяющейся пары.
+- Выполнение полного benchmark, pytest/Ruff и exact-head CI не заявляется; до измерений результат является воспроизводимым протоколом, а не численным выводом.
+- R1 / PR #1065 остаётся отдельным draft; Agent 8 source review не выявил независимых correctness issues, но exact-head CI отсутствует. PR #1065 не изменялся.
+- Runtime/API/schema/auth/workspace/fail-closed/WAL не затрагивались; main и чужие ветки не изменялись; merge/deploy/release/publication не выполнялись.
