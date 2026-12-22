@@ -48,9 +48,11 @@ class ClaimAssessmentStore:
 
     def create(
         self, assessment: ClaimAssessment, *,
-        workspace_id: str = OWNER_WORKSPACE_ID,
+        workspace_id: str | None = OWNER_WORKSPACE_ID,
         actor_id: str | None = OWNER_PRINCIPAL_ID,
     ) -> ClaimAssessment:
+        if workspace_id is None:
+            raise ValueError("Claim assessment creation requires an explicit workspace scope")
         with self._connect() as connection:
             connection.execute(
                 """INSERT INTO claim_assessments(
