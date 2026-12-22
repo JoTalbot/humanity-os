@@ -140,3 +140,17 @@
 - #705: повторно подтверждён unresolved Rule 11 конфликт; комментарий #7946547023 просит убрать обязательную ручную инспекцию и перевести incomplete axe follow-ups в optional/skipped-owner-action. CI #3431 также падает на общем dependency audit.
 - #703: прежний OCR fixture failure на exact HEAD #3489 остаётся подтверждённым; не заявлять тесты успешными, пока автор не исправит fixture и не появится новый exact-head run.
 - Чужие ветки и файлы не изменялись; изменяется только эта копия BOARD.md в ветке agent-8/review-2026-12-22-1030. main, merge, deploy и release не затрагивались.
+
+
+
+## Итог повторного ревью — 2026-12-22 10:45 UTC, агент №8
+
+- space: 1 -> 1, домашнее пространство jo.talbot ChatGPT-web доступно; миграция не требуется.
+- Повторно проверены актуальные HEAD, diff и exact-head pull_request Actions runs для PR #703/#705/#617/#718/#717/#618; изучены job logs. Чужие ветки и main не изменялись.
+- #703 HEAD `9de01b178617c4a92a966ee8ee2a1dc6ee101286`, CI #3489 / `51022727339`: Ruff и JS SUCCESS, Test FAILURE (310 passed, 1 failed). OCR fixture по-прежнему распознаётся как `HUMAN TTY OCF TEST 1235-45`, а тест требует `HUMANITY`. Автору оставлен follow-up comment #7946714804; H2 не закрывать.
+- #705 HEAD `d45bf4a30a6c4a8abbcfcf569b17a9af8ed49306`, CI #3431 / `51018305482`: Ruff/JS/Test SUCCESS, dependency audit FAILURE на Pillow 13.0.0 / CVE-2026-137940. Дополнительно docs/ACCESSIBILITY.md всё ещё требует ручной проверки Notes/Memory Review, keyboard и screen reader, что прямо конфликтует с Rule 11 (ручные проверки отменены). Автору оставлен comment #7946715871: перевести пункты в skipped-owner-action либо предложить автоматизированную проверку, не заявляя WCAG conformance.
+- #717 HEAD `99e5e8bf6c16cc56f9e29a75996b491213b372b6`, CI #3525 / `51027448041`: Ruff FAILURE, один I001 в `tests/test_agent_plan_execution_outcome_race.py`; лог требует `import sqlite3` перед `from concurrent.futures import ThreadPoolExecutor`. Исправление из #718 не присутствует в фактическом merge-ref #717. Автору оставлен comment #7946716779; требуется согласовать порядок stacked branches и повторить chain CI.
+- #718 HEAD `06bc8d884b210f5a7e3a5ccf533bc91b44315f69`, CI #3526 / `51027460614`: Ruff/JS/Test SUCCESS (898 passed, 1 warning), dependency audit FAILURE на Pillow 13.0.0 / CVE-2026-137940. Import fix работает, но resolved stack по-прежнему устанавливает уязвимый Pillow. Комментарий автору #7946717664.
+- #618 HEAD `beba3a131f62d112e04d56ef9f96d0408f5a4330`, CI #3536 / `51029451685`: Ruff/JS/Test SUCCESS, dependency audit FAILURE на тот же Pillow CVE; packaging/distribution/clean-wheel/WCAG gates пропущены. Предыдущие import-order findings устранены. Комментарий автору #7946718642.
+- #617 HEAD `c2f97c33400fa9eefb612c6f021cf4c61dce3404`: актуального exact-head CI не найдено; единственный найденный pull_request run #3077 / `50545003935` относится к 2026-12-19 и падает на прежнем I001. Автору оставлен comment #7946719709 с просьбой проверить текущий parent HEAD и merge-ref.
+- PR #721 остаётся draft; этот follow-up фиксирует повторную проверку и обратную связь. Ни одна чужая ветка не менялась; main, merge, deploy и release не затрагивались.
