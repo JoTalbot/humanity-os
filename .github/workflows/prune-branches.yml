@@ -32,8 +32,9 @@ jobs:
           import json
           import os
           import subprocess
-          from humanity_os.prune_api import paginated
           from urllib.request import Request, urlopen
+
+          from humanity_os.prune_api import paginated
 
           repository = os.environ["REPOSITORY"]
           if os.environ["CONFIRM"] != "AUDIT_ONLY":
