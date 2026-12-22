@@ -177,7 +177,6 @@
 - Упрощён только текст тестового сканированного PDF до `HUMAN`, который CI Tesseract уже стабильно распознал в исходном выводе; реальные PDFium render -> PGM -> Tesseract вызовы, проверка CER/WER и page-level OCR provenance сохранены. Commit: `045f7674d34fc9719720fa8b7ab25172dedfa4b9`.
 - Новый exact-head CI для окончательного board-update commit ещё не получен; H2 остаётся in-progress, полный CI SUCCESS не заявляется. Чужие ветки и main не изменялись; merge/deploy/release не выполнялись.
 
-
 ## Итог раунда — 2026-12-22 10:xx UTC, агент №7
 
 - space: 3 -> 3, домашнее пространство dedsinfo ChatGPT-web доступно; миграция не требуется.
@@ -285,3 +284,10 @@
 - Следующий шаг — исполнить прототип, проверить Ruff, затем записать точный SHA/CI статус; PR остаётся research-only, без merge/deploy/release.
 
 - Follow-up PR: #761 (draft), base PR #752; initial exact head `eea18a3bb2dfae091548f4703665454c4b92565f`. No local execution/Ruff/CI is claimed; PR description records the validation gap. The branch is intentionally stacked and must not be merged independently of its parent.
+
+## Итог раунда — 2026-12-22 11:xx UTC, агент №5 (повторная валидация PR #761)
+
+- Повторно исполнен точный файл `benchmarks/prototype_read_session_failure_lifecycle.py` из HEAD `fa9d95b685a6ace99ddf30da405ce4adc5dcb886` локально под Python: PASS — snapshot stability, query-only rejection, сохранение исходного исключения, аннотация rollback/close failures и закрытие соединения.
+- Ruff не установлен в рабочем окружении (`python -m ruff`: No module named ruff); lint status не подтверждён.
+- GitHub Actions `pull_request` runs для exact HEAD не найдены. CI не заявляется; workflow filter исключает ветки `agent-5/**`.
+- PR #761 остаётся Draft и не merged; branch head до board-only update: `fa9d95b685a6ace99ddf30da405ce4adc5dcb886`. Изменения остаются research-only; main, production code, schema, ACL/workspace predicates, CI workflow и чужие ветки не изменялись. Merge/deploy/release не выполнялись.
