@@ -150,3 +150,14 @@ mandatory on every timed pair.
 This is still a synthetic six-table fixture. Methodology hardening improves
 measurement hygiene; it does not convert the harness into a production schema,
 API latency, concurrency-capacity, or SLO benchmark.
+
+
+## Upstream SQLite references
+
+The WAL assumptions in this research note follow SQLite's documented behavior:
+
+- [Write-Ahead Logging](https://www.sqlite.org/wal.html): a read transaction retains its WAL end mark; a checkpoint must stop before overwriting content needed by an active reader; a long-running reader can prevent checkpoint completion. WAL readers and writers can overlap, but SQLite still permits only one writer at a time.
+- [Isolation In SQLite](https://www.sqlite.org/isolation.html): WAL mode provides snapshot isolation for a read transaction, while rollback-journal mode has different reader/writer locking behavior.
+- [WAL file format and checkpoint details](https://www.sqlite.org/walformat.html): describes the reader marks that constrain checkpoint progress and WAL reset.
+
+These references describe SQLite engine guarantees, not guarantees that HUMANITY OS currently opens one transaction across all ReasoningEngine stores. The latter remains the unimplemented architecture contract under investigation. WAL mode also requires participating processes to share host-local memory; this research does not justify network-filesystem or multi-host deployment.
