@@ -19,8 +19,8 @@ This document records reproducible evidence and hand-off decisions. It does not 
 
 | Issue | Priority | Triage status | Evidence / disposition | Next owner action |
 |---|---|---|---|---|
-| [#42 Workspace-isolation acceptance](https://github.com/JoTalbot/humanity-os/issues/42) | Critical safety gate | Owner decision pending | Issue body records completion of the resource/store/route matrix and exact-head CI evidence on PR #464, plus lifecycle evidence on draft PR #475. It explicitly keeps non-owner `/v1/*` access fail-closed and says collaborator access is not enabled. No new reproducible defect was found in the issue body or latest available discussion. | Owner reviews the evidence and separately decides branch consolidation/merge. Keep the gate closed until that decision. |
-| [#41 Local invitations and membership administration](https://github.com/JoTalbot/humanity-os/issues/41) | High, release dependency | Implementation present on open PR | PR #40 (`workspaces/0.3c-onboarding-contract`, HEAD `19e875d4a53d53eeefd5a53fbfd8b86b2cdae027`) contains the onboarding implementation and `docs/WORKSPACE_ONBOARDING.md`. Exact-head CI run #1689 (run ID `49617874808`) passed. The guide was fetched successfully from PR #40's branch, but is not present on the current `main` path; PR #40 remains open and unmerged. | Agent 4 / owner decides PR #40 integration. After integration, verify the guide on `main` and confirm it accurately describes loopback-only constraints. Do not close #41 prematurely. |
+| [#42 Workspace-isolation acceptance](https://github.com/JoTalbot/humanity-os/issues/42) | Critical safety gate | Owner review / consolidation decision pending | Current issue body still records the 0.3c route/store/private-authorship matrix as complete on historical exact heads and explicitly keeps non-owner `/v1/*` fail-closed. Latest fetched discussion (2026-12-19) documents root-stack divergence around PR #278, replacement root PR #523, and a corrected replacement stack #524 → #527 → #528 with reported exact-head CI success. Those historical CI results do not prove the complete stack is integrated into today's `main`; no independent runtime defect was reproduced in this triage pass. | Owner / Agent 4: perform a fresh ancestry and exact-HEAD integration audit against current `main`; retain fail-closed and loopback-only gates. Do not close #42 or enable collaborators based on historical CI alone. |
+| [#41 Local invitations and membership administration](https://github.com/JoTalbot/humanity-os/issues/41) | High, release dependency | Implementation on open PR; main documentation gap remains | Fresh GitHub fetch confirms PR #40 is open, non-draft, and unmerged. The PR body reports extensive invitation, identity, membership, route-policy, and regression work, but its latest recorded CI evidence is not a fresh validation of the current PR head. `docs/WORKSPACE_ONBOARDING.md` is readable on `workspaces/0.3c-onboarding-contract`; fetching that path from `main` returned 404. README on `main` still describes the single-owner baseline and says the release is not an enabled multi-user identity platform. | Agent 4 / owner decides PR #40 integration. After integration, verify the guide on `main`, validate the exact integrated head, and reconcile README/product status. Keep #41 open until the implementation and release boundary are accepted. |
 
 ## UX / documentation observations
 
@@ -71,8 +71,15 @@ Do not mark a report "confirmed" based only on reading code or an issue descript
 
 ## Queue summary
 
-- #42: awaiting owner review; safety gate remains closed.
-- #41: implementation and onboarding guide are on PR #40; exact-head CI passed; awaiting integration decision.
-- PR #633: exact-head CI passed; UX acceptance remains a manual hand-off to Agent 6 / integration.
-- PR #637: exact-head CI run #3135 passed on current HEAD `0f6049d16b9cdc2e83d859a9ce307d6fd96f2ec8`. Agent 8 reviewed the documentation-only diff and reported no additional code finding; automated Codex review remains unavailable due account usage limit.
-- No independently reproducible UX/runtime defect was established from the reviewed issue metadata and documentation in this batch.
+- #42: owner review and safe root-stack consolidation remain pending. Historical matrix/CI evidence is not proof of integration into current `main`; non-owner `/v1/*` remains fail-closed and collaborator access stays disabled.
+- #41: PR #40 is confirmed open/non-draft/unmerged. Onboarding guide remains available on its PR branch but absent from `main`; README still documents the single-owner baseline. Exact-head validation must be checked against the current PR SHA before integration.
+- PR #633: exact-head CI passed on the recorded head; UX acceptance remains a manual hand-off to Agent 6 / integration. No browser/device walkthrough was performed by Agent 10.
+- PR #637: documentation-only triage work is complete; the previous recorded exact-head CI #3135 passed. No new change to that PR is part of this batch.
+- No independently reproducible UX/runtime defect was established from the current issue metadata, latest available #42 discussion, README, and onboarding contract. This is a bounded documentation/metadata review, not a runtime reproduction pass.
+
+## Triage refresh — 2026-12-22, Agent 10
+
+- Refreshed `BOARD.md`, `SPACES.md`, Issues #41/#42, the latest available #42 comments, PR #40 metadata/body, `README.md`, and the onboarding contract on PR #40's branch.
+- #42 discussion fetched through 2026-12-19; its latest recorded state describes root-stack reconciliation and the replacement #524 → #527 → #528 chain. No newer issue comment was returned. The present-day integration state must be checked against current refs by Agent 4; triage does not infer that historical PRs are merged.
+- #41: PR #40 is open and non-draft; onboarding contract exists on `workspaces/0.3c-onboarding-contract`, while the same path is absent from `main`. README's current single-owner / no-enabled-multi-user statement is consistent with the conservative release boundary.
+- Reproduction status: no reproducible runtime or UX defect confirmed. No runtime/browser test was attempted. No issue was closed, no access gate changed, and no other agent branch was modified.
