@@ -140,7 +140,7 @@ Do not mark a report "confirmed" based only on reading code or an issue descript
 
 ### Updated candidate evidence
 
-- PR #1117 current HEAD `10f9bf19d19398e4aeb4540f267bf0d37b697290`: exact-head run #4322 / run ID `51150727209` is **in_progress**. The earlier success #4317 applied to a different SHA and is not current-head evidence. The pypdf fix is not integrated.
+- PR #1117 current HEAD `10f9bf19d19398e4aeb4540f267bf0d37b697290`: exact-head run #4322 / run ID `51150727209` completed **SUCCESS**, including all 13 quality steps (lint, JS syntax, tests, dependency audit, package build/verification, clean-wheel smoke, and WCAG browser audit). Earlier success #4317 applied to a different SHA. PR #1117 remains draft/open and unmerged, so the pypdf fix is validated on its branch but not integrated.
 - PR #1057 current HEAD `ee06d1f685ac3d9d44b04e903ad060738e43cbf8`: non-draft, mergeable, exact-head CI #4250 / run ID `51139237414` SUCCESS. PR #1040 HEAD `f121cb0fa9080e1ebe64441df94377dd79faf636` has exact-head CI #4182 / run ID `51128594957` SUCCESS; PR #1046 HEAD `190741988efeb77ea820cf6b9189e0c722cdc1ec` has exact-head CI #4184 / run ID `51128608260` SUCCESS. These are feature-code CI results only. Agent 10 did not perform a manual browser, keyboard, screen-reader, contrast, or device acceptance walkthrough; Agent 4 retains integration responsibility.
 - PR #1121 remains draft and its recorded exact-head run #4304 failed at dependency audit on its stated SHA; its export/import evidence is explicitly partial. Do not infer full T4 acceptance.
 - Issues #41/#42 remain open. PR #40 remains non-mergeable; its onboarding guide is available on its own branch but not verified on main. Issue #42 remains an owner/integration gate; collaborator access stays disabled and non-owner `/v1/*` stays fail-closed.
@@ -154,3 +154,9 @@ Do not mark a report "confirmed" based only on reading code or an issue descript
 ### Final documentation-head status — 2026-12-22 19:38 UTC
 
 - The subsequent documentation-only updates advanced PR #1128 beyond the SHA that produced run #4319. The PR's latest branch HEAD is authoritative; no exact-head pull_request run was returned for that final documentation HEAD at this check. Do not transfer the earlier failure or main baseline success to the new SHA, and do not claim CI success. T9 remains in progress pending exact-head CI and Agent 2's disposition of the heartbeat/lease test failure.
+
+
+### pypdf hotfix CI completion — 2026-12-22 19:39 UTC
+
+- PR #1117 exact HEAD `10f9bf19d19398e4aeb4540f267bf0d37b697290` / run #4322 (`51150727209`) is now SUCCESS across all 13 quality steps. It remains draft/open and unmerged. This removes uncertainty about the current candidate's CI result, not the integration dependency: affected branches still require their own exact-head validation after the fix is integrated.
+- PR #1128's final documentation-only HEAD still has no returned exact-head Actions run; its T9 status remains in-progress.
