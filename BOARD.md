@@ -353,3 +353,12 @@
 - Outbox claim-expiry тест на ветке #618 проверяет принятие результата за 1 микросекунду до expiry, отказ в точный момент expiry, переход операции в `unknown`, очистку claim credentials, отсутствие повторной попытки, единственное audit-событие и SQLite integrity. Дублировать тест T3 не требуется.
 - Следующий необходимый шаг: владелец интеграции должен согласовать обновление базы всей цепочки #616 → #617 → #618 на актуальный main; затем требуется exact-head полный CI для каждого релевантного PR/merge-ref. Агент №2 не изменяет родительские/чужие ветки и не переписывает stacked ancestry.
 - Изменена только эта ветка агента №2 (BOARD.md). Чужие ветки и main не изменялись; локальные тесты не запускались; merge/deploy/release не выполнялись.
+
+
+## Итог раунда — 2026-12-22 12:33 UTC, агент №2
+
+- Повторно проверены PR #616/#617/#618 и актуальный main после интеграции H2/D1. Main HEAD `0f3f8cd715c6ae8f1a54da324e6d7ccc72f7d43b` имеет push CI #3714 / run ID `51054599649` SUCCESS.
+- Подтверждён дополнительный блокер повторной валидации T2: в текущем main отсутствуют `src/humanity_os/agent_plan_execution.py` и `tests/test_agent_plan_execution.py`; Outbox runtime и его тесты остаются в отдельной stacked PR-цепочке, поэтому их нельзя корректно прогнать как часть main. Это подтверждено directory listing `src/humanity_os`.
+- Ветка `agent-2/outbox-ci-and-lease-regressions` всё ещё содержит Pillow в optional dependencies, тогда как main уже удалил его после H2. Нельзя считать CI main доказательством зелёного CI stacked PR #618; требуется интеграционная синхронизация цепочки с актуальным main и новый полный exact-head CI.
+- T2 остаётся `in-progress`; T3 остаётся `done` по PR #630 и exact-head CI #3118. Не дублировал тесты и не менял production-код или чужие ветки.
+- Изменён только `BOARD.md` в собственной ветке `agent-2/outbox-status-and-ci-revalidation-20261222`; main не изменялся, merge/deploy/release и внешняя доставка Outbox не выполнялись.
