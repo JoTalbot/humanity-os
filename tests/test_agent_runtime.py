@@ -1045,3 +1045,29 @@ def test_expired_run_recovery_only_mutates_selected_workspace(tmp_path):
             "SELECT status FROM agent_runs WHERE id = ?", (foreign_run_id,)
         ).fetchone()
     assert foreign_run["status"] == "running"
+
+
+def test_store_construction_does_not_recover_runs_across_workspaces(tmp_path):
+    database = tmp_path / "workspace.sqlite3"
+    AgentRuntimeStore(database, worker_id="initializer")
+    expired_at = (datetime.now(UTC) - timedelta(minutes=2)).isoformat()
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO agent_runs(
+                   id, agent_id, tool_name, status, started_at, input_digest,
+                   workspace_id, worker_id, lease_expires_at
+               ) VALUES (
+                   'foreign-expired-run', 'researcher', 'documents.search',
+                   'running', ?, ?, 'workspace:foreign', 'foreign-worker', ?
+               )""",
+            (expired_at, "f" * 64, expired_at),
+        )
+
+    observer = AgentRuntimeStore(database, worker_id="observer")
+    observer.list_runs(workspace_id=OWNER_WORKSPACE_ID)
+
+    with sqlite3.connect(database) as connection:
+        status = connection.execute(
+            "SELECT status FROM agent_runs WHERE id = 'foreign-expired-run'"
+        ).fetchone()[0]
+    assert status == "running"
