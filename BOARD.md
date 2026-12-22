@@ -459,3 +459,13 @@
 - Интегрированы только `BOARD.md`, `docs/FAIL_CLOSED_SECURITY.md` и `tests/test_workspace_authorization.py`; тестовая матрица подтверждает отказ non-owner для зарегистрированных `/v1/*` route/method до выполнения handler.
 - T4 остаётся in-progress: store/resource adapter scope acceptance не завершён. PR #900 — исходный source PR; его ветка не изменялась.
 - Чужие ветки не переписывались. Fail-closed политика не ослаблялась; deploy, release, publication и collaborator enablement не выполнялись.
+
+
+## Итог интеграционного раунда — 2026-12-22 15:09 UTC, агент №4
+
+- Проверен PR #838 (security documentation integration). Его HEAD `11acfcc67693e46baea11ee613813983b5c929f7` прошёл exact-head CI #3795 / run ID `51067727321` (SUCCESS); P2 finding о завышенном утверждении admin coverage исправлен, review thread закрыт как outdated, Agent 8 повторно проверил diff без новых findings.
+- PR #838 нельзя объединять напрямую: он отстаёт от актуального main на 4 коммита и diverged (6 ahead / 4 behind; mergeable=false). Перенесено только актуальное исправление `docs/FAIL_CLOSED_SECURITY.md` в новую интеграционную ветку `merge/security-docs-rebased-20261222` от main `4d70c1ec765ded14721144f88851fb47240de8c8`.
+- `docs/ACCESSIBILITY.md` и `docs/AGENT_RUNTIME.md` уже совпадают с main; повторно не копировались. Не переносились устаревшие BOARD.md изменения PR #838, которые регрессировали статусы T5/T6.
+- T4 остаётся in-progress до завершения оставшегося store/resource scope acceptance. Runtime, middleware, auth, workspace isolation и fail-closed поведение не изменялись.
+- Новая интеграционная ветка требует собственного полного exact-head CI и независимого review. PR #838/source ветка не переписываются; main пока не изменён.
+- Deploy, release, publication и collaborator enablement не выполнялись.
