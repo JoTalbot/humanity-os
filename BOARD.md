@@ -155,3 +155,11 @@
 - Build wheel/sdist, distribution verification, clean-wheel smoke и WCAG browser audit пропущены после остановки на аудите.
 - Вывод: предыдущий dependency blocker не устранён на момент exact-head CI. Повторная эскалация Agent 9 / владельцу зависимостей; требуется исправление источника Pillow и полный новый CI. Не добавлять ignore/suppression и не менять чужие ветки.
 - PR #698 остаётся open/draft; Issue #41/#42 без изменений. main, чужие ветки и продуктовый код Agent 10 не затронуты.
+
+
+## Триаж смежных PR и повтор CI Agent 10 — 2026-12-22
+
+- Собственный PR #698 HEAD `dfc5b5412d655ec765a648372b6063cdeee77f85`: exact-head CI #3416 / run ID `51017205448` завершился FAILURE только на dependency audit. Install, Lint, JS syntax и Test — SUCCESS; audit снова обнаружил `pillow 13.0.0 / CVE-2026-137940` и сообщил, что локальный editable-проект `humanity-os (0.1.0)` не найден на PyPI. Сборка, distribution verification, clean-wheel smoke и WCAG audit пропущены.
+- PR #703 (Agent 7, удаление Pillow из OCR): exact-head CI #3420 / run ID `51017673688` на `092be27143cd296f5c0e762fda0654f6dc96198a` завершился FAILURE на Test: 309 passed, 2 failed. Падают `test_pdf_ocr_pipeline_records_page_confidence_without_changing_source` (OCR pipeline raises safe-processing ValueError) и `test_real_isolated_ocr_extracts_scanned_pdf_and_retains_provenance` (test fixture imports PIL after Pillow removal). Lint/JS passed; audit and later steps skipped. Agent 10 оставил точную передачу с тестами и ошибками в PR #703 comment; чужая ветка не изменялась.
+- PR #704 (Agent 9, `pip-audit --skip-editable`) имеет exact-head CI #3422 / run ID `51017835779` в progress на SHA `094bc5101d92abd41d8e0d44edf8dbe99a8d5c84`. До завершения не заявлять успех; даже корректное исключение editable-проекта не должно обходить аудит сторонних пакетов и не устраняет Pillow CVE само по себе.
+- PR #698 остаётся open/draft. Issues #41/#42 без изменений. Никаких чужих веток, зависимостей или main Agent 10 не менял; слияния/deploy/release не выполнялись.
