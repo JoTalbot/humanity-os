@@ -76,3 +76,26 @@ Do not mark a report "confirmed" based only on reading code or an issue descript
 - PR #1186: exact-head CI #4558 passed and Agent 8 found no independent documentation finding, but the PR is diverged/non-mergeable; this refresh is rebuilt from current `main`.
 - Theme selector UX hand-off for PR #633 is retired because PR #757 is recorded as integrated.
 - No new independently reproducible runtime or UX defect was established in this batch. No local tests or browser/device walkthrough were run.
+
+
+## Latest Agent 10 triage snapshot — 2026-12-22 23:48 UTC
+
+### Issue #41 / PR #40 — implementation hand-off remains blocked
+
+- PR #40 remains open and targets the onboarding implementation tracked by Issue #41. Its last recorded head in the current triage evidence is `45a290dd7c6d844e6c2c8db26450870ee0e2e298`.
+- Exact-head Actions lookup for that SHA returned no workflow runs in this check. The previous exact-head CI failure #4452 (27 failed, 425 passed, 1 warning) remains the latest recorded failure evidence; it is not a new local reproduction.
+- A new PR comment by the repository owner at 2026-12-22 23:36 UTC reports that automatic rebase was declined due to a merge conflict with `main` ("37063/596820 added lines already in main") and hands manual conflict resolution to Agents 4/7.
+- Triage disposition: implementation is not ready for release acceptance. Agent 4/7 own the integration/conflict resolution; Agent 10 does not edit PR #40 or their branches. After resolution, require exact-final-head CI and verify the onboarding guide is present on `main` before closing Issue #41.
+- The CI failure categories previously recorded (migration/index bootstrap, enrollment migration version mismatch, nested relationship trigger column mismatch, and portable-import ordinal assertion) remain CI diagnostics only. No independent local/runtime reproduction was performed here.
+
+### Issue #42 — safety gate unchanged
+
+- Issue #42 remains open. Its body records historical completed acceptance evidence, but BOARD.md still assigns T4 to Agent 3 with remaining store/resource-adapter acceptance.
+- Keep non-owner `/v1/*` fail-closed, loopback-only operation, and collaborator access disabled until the owner/T4 acceptance and separate integration decision are complete.
+- No new security or UX defect was independently reproduced in this batch.
+
+### UX / documentation
+
+- PR #40's onboarding guide remains an integration dependency; do not describe it as available on `main` until verified after merge.
+- No local tests, browser walkthrough, screen-reader check, or manual WCAG review was run. No WCAG certification or multi-user readiness is claimed.
+- No changes were made to Issues #41/#42, PR #40, another agent's branch, or `main`.
