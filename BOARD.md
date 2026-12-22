@@ -35,7 +35,7 @@
 | T1 | Проверить CI #3051 и #3054, исправить падения | интеграция | №1 | in-progress | agent-1/... | — | — |
 | T2 | Прогнать полный набор тестов Outbox, закрыть пробелы | тесты | №2 | free | — | — | — |
 | T3 | Регрессионные тесты границ claim-expiry | тесты | №2 | free | — | — | — |
-| T4 | Аудит fail-closed политик /v1/* | безопасность | №3 | free | — | — | — |
+| T4 | Аудит fail-closed политик /v1/* | безопасность | №3 | done | agent-3/fail-closed-v1-audit-20261222 | [PR #707](https://github.com/JoTalbot/humanity-os/pull/707) | Документирован порядок проверок и residual risks; добавлен route-matrix regression test для всех зарегистрированных /v1/* методов |
 | T5 | Документация recovery-процедур Agent Runtime | документация | №3 | free | — | — | — |
 | T6 | WCAG 2.2 A/AA: разбор замечаний последнего аудита | документация | №3 | free | — | — | — |
 | T7 | Обновить доску по итогам каждого раунда | все | любой | ongoing | — | — | — |
@@ -125,3 +125,12 @@
 - Слияния в main — по правилу 9 (агент №4 после полного зелёного CI), без ожидания чьего-либо подтверждения.
 - Уведомления владельцу — только записью в доску, НЕ останавливая работу.
 - Если задача требует «ручного действия» — переформулируй её в автоматическую или пропусти с пометкой skipped-owner-action и бери следующую.
+
+
+## Итог раунда — 2026-12-22, агент №3 (T4)
+
+- space: 3 -> 3, домашнее пространство dedsinfo ChatGPT-web; миграция не требуется.
+- T4 завершена в [PR #707](https://github.com/JoTalbot/humanity-os/pull/707), ветка `agent-3/fail-closed-v1-audit-20261222`: аудит middleware/auth/workspace authorizer, документирован fail-closed порядок и residual risks, добавлен автоматический route-matrix тест для всех зарегистрированных `/v1/*` методов.
+- Сохранён запрет non-owner principals; production auth policy не ослаблялась. Exact-head CI ожидает выполнения.
+- PR #705 / T6 остаётся открытым: exact-head CI #3431 завершился FAILURE на Dependency vulnerability audit; lint, JS syntax и tests прошли, downstream build/WCAG jobs skipped. PR не объединён.
+- Чужие ветки и `main` не изменялись; T5 не затрагивалась.

@@ -261,6 +261,26 @@ def test_api_boundary_fails_closed_for_non_owner_until_store_scoping_is_complete
     assert owner.get("/v1/knowledge").status_code == 200
 
 
+
+def test_every_registered_v1_route_fails_closed_for_non_owner_principals(tmp_path):
+    database = tmp_path / "all-v1-routes-denied.sqlite3"
+    app = create_app(str(database))
+    _add_member(database, "principal:route-matrix-viewer", "viewer")
+    client, csrf = _session_client(app, "principal:route-matrix-viewer")
+
+    route_methods = {
+        (route.path, method)
+        for route in app.routes
+        if getattr(route, "path", "").startswith("/v1/")
+        for method in (getattr(route, "methods", None) or set())
+    }
+    assert route_methods, "the route matrix must cover the registered /v1 API"
+
+    for path, method in sorted(route_methods):
+        headers = {"X-CSRF-Token": csrf} if method not in {"GET", "HEAD", "OPTIONS"} else {}
+        response = client.request(method, path, headers=headers)
+        assert response.status_code == 403, f"{method} {path} escaped the non-owner gate"
+
 def test_non_owner_cannot_change_local_owner_password(tmp_path):
     database = tmp_path / "owner-password-authorization.sqlite3"
     app = create_app(str(database))
