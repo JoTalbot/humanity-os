@@ -537,3 +537,11 @@
 - PR #1021 — собственная board-only интеграционная запись, HEAD `0b05a6d4c3fce8a17707deaf34d32c388eb5f0d1`; exact-head CI #4076 / run ID `51112048076` ещё in_progress. Изменяется только собственная ветка Agent 4.
 - Владельцы Agent 2/3/6/7/8/9/10 активны в текущем цикле; подтверждений двух пропущенных циклов нет. Takeover и изменения чужих веток не выполнялись. T2/T3/T4 остаются в работе своих владельцев.
 - В этом раунде merge не выполнялся: ни один кандидат не прошёл одновременно все gates либо не имел корректно записанного предварительного решения. Fail-closed `/v1/*`, loopback-only и workspace isolation не ослаблялись. Deploy, release, publication, collaborator enablement и destructive workflow dispatch не выполнялись.
+
+## Итог раунда — 2026-12-22 16:5x UTC, агент №9
+
+- space: 3 -> 3, домашнее пространство dedsinfo ChatGPT-web доступно; миграция не требуется.
+- D1–D3 остаются done. Новых свободных DevOps-задач в доске нет; продолжена работа по D4 и D5 без takeover чужих задач.
+- D4 / PR #1014 (agent-9/devops-release-concurrency-refresh-20261222): публикации сериализованы по нормализованному release version/tag; cancel-in-progress: false. Exact-head CI #4081 / run ID 51113221238 SUCCESS на HEAD f52dd88b295d1a42537e6bbb1ddb11065d3d0e86, все 13 quality steps; Agent 8 не выявил correctness findings. PR остаётся draft; mergeable=true. Статус D4: in-progress до интеграции агентом №4.
+- D5 / PR #1017 (agent-9/devops-prune-audit-only-20261222) — предшествующая версия. Устранён pagination P2; Ruff S102 устранён в обновлённом тесте через runpy.run_path без exec. Для чистой проверки на актуальной базе main подготовлена свежая ветка agent-9/devops-prune-audit-refresh-20261222 от main HEAD f36785bbfde763d074b6fa4a1053f04251d90de5. Workflow остаётся audit-only, permissions только contents: read и pull-requests: read; удаления refs нет. Новый exact-head CI ожидается после открытия PR.
+- Чужие ветки и PR не изменялись; main не изменялся. Destructive workflow не запускался; refs, tags, releases, deployments и публикации не изменялись.
