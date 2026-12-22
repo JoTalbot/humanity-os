@@ -52,3 +52,12 @@ isolation, both-endpoint visibility, ordering, per-root LIMIT semantics,
 duplicate-root behavior, and snapshot expectations. Require exact-head CI and
 representative file-backed WAL measurements before claiming an operational
 improvement.
+
+
+## Bounded SQL equivalence spot-check
+
+A separate Python/in-memory SQLite spot-check reconstructed the two query shapes
+and exercised two principals across root counts 1, 5, 10, and 20. All eight
+exact ordered-output comparisons passed. This was a focused SQL semantics
+check, not execution of the committed CLI benchmark, repository pytest/Ruff,
+file-backed WAL workload, or GitHub Actions; it supplies no latency claim.
