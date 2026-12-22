@@ -1164,8 +1164,8 @@ def create_app(
                 detach_memory_sources=detach_memory_sources,
                 workspace_id=request.state.workspace_id or OWNER_WORKSPACE_ID,
                 actor="owner" if request.state.auth_session_token else "system",
-                actor_id=request.state.principal_id if request.state.principal_id else None,
-                actor_kind="human" if request.state.principal_id else "system",
+                actor_id=request.state.principal_id or OWNER_PRINCIPAL_ID,
+                actor_kind="human",
             )
         except ValueError as exc:
             raise HTTPException(status_code=409, detail=str(exc)) from exc

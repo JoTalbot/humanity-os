@@ -462,13 +462,27 @@ class DocumentStore:
             raise ValueError("Document deletion actor must be owner or system")
         with self._connect() as connection:
             connection.execute("BEGIN IMMEDIATE")
-            exists_sql = "SELECT workspace_id FROM documents WHERE id = ?"
-            exists_params: list[object] = [document_id]
-            if workspace_id is not None:
-                exists_sql += " AND workspace_id = ?"
-                exists_params.append(workspace_id)
-            exists = connection.execute(exists_sql, exists_params).fetchone()
+            registry = connection.execute(
+                "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'resource_authorship'"
+            ).fetchone()
+            if registry is None:
+                return False
+            exists_sql = """SELECT d.workspace_id, authorship.visibility,
+                                   authorship.actor_kind, authorship.actor_id
+                            FROM documents AS d
+                            JOIN resource_authorship AS authorship
+                              ON authorship.resource_type = 'documents'
+                             AND authorship.resource_id = d.id
+                             AND authorship.workspace_id = d.workspace_id
+                            WHERE d.id = ? AND d.workspace_id = ?"""
+            exists = connection.execute(exists_sql, (document_id, workspace_id)).fetchone()
             if exists is None:
+                return False
+            if exists["visibility"] == "personal_private" and not (
+                actor_id is not None
+                and exists["actor_kind"] == "human"
+                and exists["actor_id"] == actor_id
+            ):
                 return False
 
             tables = {

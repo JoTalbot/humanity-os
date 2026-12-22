@@ -1189,3 +1189,54 @@ def test_document_list_search_and_context_are_scoped_to_selected_workspace(tmp_p
     assert selected_context.status_code == 200
     assert selected_context.json()["passages"][0]["document_id"] == document_id
     assert marker in selected_context.json()["context"]
+
+
+def test_document_delete_respects_personal_private_authorship(tmp_path):
+    from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID
+
+    database = tmp_path / "private-document-delete.sqlite3"
+    create_app(str(database))
+    store = DocumentStore(database)
+    author_id = "principal:private-document-delete-author"
+    admin_id = "principal:private-document-delete-admin"
+    with sqlite3.connect(database) as connection:
+        connection.executemany(
+            """INSERT INTO principals(id, kind, display_name, status, created_at)
+               VALUES (?, 'human', ?, 'active', 'now')""",
+            [(author_id, "Private document author"), (admin_id, "Workspace admin")],
+        )
+        connection.execute(
+            """INSERT INTO workspace_memberships(
+                   id, workspace_id, principal_id, role, status, created_at
+               ) VALUES (?, ?, ?, 'admin', 'active', 'now')""",
+            ("membership:private-document-delete-admin", OWNER_WORKSPACE_ID, admin_id),
+        )
+
+    private_document = store.create(
+        "private-delete.txt",
+        "Only its author may delete this personal-private document.",
+        actor_id=author_id,
+    )
+    document_id = private_document["id"]
+
+    # Owner/Admin membership is not an override for personal-private authorship.
+    assert store.delete(document_id, actor_id=OWNER_PRINCIPAL_ID) is False
+    assert store.delete(document_id, actor_id=admin_id) is False
+    assert store.get(document_id, principal_id=author_id) is not None
+
+    # The recorded human author retains the ability to delete their own document.
+    assert store.delete(document_id, actor_id=author_id) is True
+    assert store.get(document_id, principal_id=author_id) is None
+
+
+def test_document_delete_fails_closed_without_authorship_registry(tmp_path):
+    database = tmp_path / "private-document-delete-no-registry.sqlite3"
+    create_app(str(database))
+    store = DocumentStore(database)
+    created = store.create("private.txt", "Document that must not be deleted blindly.")
+    with sqlite3.connect(database) as connection:
+        connection.execute("DROP TABLE resource_authorship")
+
+    assert store.delete(created["id"]) is False
+    with sqlite3.connect(database) as connection:
+        assert connection.execute("SELECT COUNT(*) FROM documents").fetchone()[0] == 1
