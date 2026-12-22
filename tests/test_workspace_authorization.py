@@ -7,7 +7,12 @@ from fastapi import Request
 from fastapi.testclient import TestClient
 
 from humanity_os.app import create_app, workspace_capability_for_route
-from humanity_os.models import KnowledgeRecord
+from humanity_os.models import (
+    ClaimAssessment,
+    ClaimNode,
+    ClaimRelation,
+    KnowledgeRecord,
+)
 from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID
 from humanity_os.workspaces import (
     WorkspaceAccessDenied,
@@ -1325,3 +1330,114 @@ def test_reviewer_grant_matrix_requires_each_explicit_grant_and_honors_revocatio
             authorizer.require_capability(
                 "principal:matrix-reviewer", OWNER_WORKSPACE_ID, capability
             )
+
+
+
+def test_claim_graph_rejects_cross_workspace_parent_ids_without_side_effects(tmp_path):
+    database = tmp_path / "claim-edge-workspace-scope.sqlite3"
+    app = create_app(str(database))
+    _add_owner_workspace(database)
+
+    local_record = KnowledgeRecord(
+        kind="claim", title="Local source", content="Belongs to the local workspace."
+    )
+    foreign_record = KnowledgeRecord(
+        kind="claim", title="Foreign source", content="Belongs to another workspace."
+    )
+    app.state.knowledge_store.create(
+        local_record, workspace_id=OWNER_WORKSPACE_ID, actor_id=OWNER_PRINCIPAL_ID
+    )
+    app.state.knowledge_store.create(
+        foreign_record, workspace_id="workspace:isolated", actor_id=OWNER_PRINCIPAL_ID
+    )
+
+    local_claim = ClaimNode(
+        knowledge_id=local_record.id,
+        statement="A local claim.",
+        actor="owner",
+    )
+    foreign_claim = ClaimNode(
+        knowledge_id=foreign_record.id,
+        statement="A claim in another workspace.",
+        actor="owner",
+    )
+    graph = app.state.claim_graph_store
+    graph.create_claim(local_claim, workspace_id=OWNER_WORKSPACE_ID)
+    graph.create_claim(foreign_claim, workspace_id="workspace:isolated")
+
+    rejected_claim = ClaimNode(
+        knowledge_id=foreign_record.id,
+        statement="Must not attach a foreign parent.",
+        actor="owner",
+    )
+    # The store's explicit scope check should reject this before issuing SQL.
+    with pytest.raises(ValueError, match="Claim source must belong"):
+        graph.create_claim(rejected_claim, workspace_id=OWNER_WORKSPACE_ID)
+
+    # Exercise the database trigger independently as defense in depth. This
+    # simulates a future or legacy writer that bypasses the store-level guard.
+    with sqlite3.connect(database) as connection:
+        connection.execute("PRAGMA foreign_keys = ON")
+        with pytest.raises(
+            sqlite3.IntegrityError, match="cross-workspace relationship denied"
+        ):
+            connection.execute(
+                """INSERT INTO claims(id, knowledge_id, created_at, payload, workspace_id)
+                   VALUES (?, ?, ?, ?, ?)""",
+                (
+                    rejected_claim.id,
+                    rejected_claim.knowledge_id,
+                    rejected_claim.created_at.isoformat(),
+                    rejected_claim.model_dump_json(),
+                    OWNER_WORKSPACE_ID,
+                ),
+            )
+
+    rejected_relation = ClaimRelation(
+        source_claim_id=local_claim.id,
+        target_claim_id=foreign_claim.id,
+        relation="supports",
+        rationale="Must not connect claims across workspaces.",
+        actor="owner",
+    )
+    with pytest.raises(
+        ValueError,
+        match="Claim relation endpoints must belong to the selected workspace",
+    ):
+        graph.create_relation(rejected_relation, workspace_id=OWNER_WORKSPACE_ID)
+
+    rejected_assessment = ClaimAssessment(
+        claim_id=foreign_claim.id,
+        classification="hypothesis",
+        rationale="Must not assess a claim from another workspace.",
+        actor="owner",
+    )
+    with pytest.raises(
+        ValueError, match="Claim assessment parent is unavailable in the selected workspace"
+    ):
+        app.state.claim_assessment_store.create(
+            rejected_assessment, workspace_id=OWNER_WORKSPACE_ID
+        )
+
+    with sqlite3.connect(database) as connection:
+        assert connection.execute(
+            "SELECT COUNT(*) FROM claims WHERE id = ?", (rejected_claim.id,)
+        ).fetchone()[0] == 0
+        assert connection.execute(
+            "SELECT COUNT(*) FROM claim_relations WHERE id = ?", (rejected_relation.id,)
+        ).fetchone()[0] == 0
+        assert connection.execute(
+            "SELECT COUNT(*) FROM claim_assessments WHERE id = ?", (rejected_assessment.id,)
+        ).fetchone()[0] == 0
+        assert connection.execute(
+            """SELECT COUNT(*) FROM resource_authorship
+               WHERE resource_id IN (?, ?, ?)""",
+            (rejected_claim.id, rejected_relation.id, rejected_assessment.id),
+        ).fetchone()[0] == 0
+
+    assert graph.get_claim(
+        local_claim.id, workspace_id=OWNER_WORKSPACE_ID
+    ) == local_claim
+    assert graph.get_claim(
+        foreign_claim.id, workspace_id="workspace:isolated"
+    ) == foreign_claim
