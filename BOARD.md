@@ -42,6 +42,7 @@
 | F1 | Переключатель темы System / Light / Dark в HUMANITY ONE UI | новые функции | №6 | in-progress | agent-6/feature-theme-toggle | [PR #633](https://github.com/JoTalbot/humanity-os/pull/633) | Exact-head CI run #3122 passed; UX acceptance (keyboard/focus/contrast/reflow) remains a manual hand-off |
 | T8 | Триаж Issues #41/#42, UX hand-off и документационные блокеры | триаж/UX | №10 | done | agent-10/triage-issue-41-42 | [PR #637](https://github.com/JoTalbot/humanity-os/pull/637) | Initial PR head CI #3130 passed; docs-only follow-up HEAD `0f6049d16b9cdc2e83d859a9ce307d6fd96f2ec8` passed exact-head CI run #3135; no independently reproduced defect |
 | H1 | Исправить lint-регрессию ops/tab_manager.py, блокирующую CI main (#3159/#3160) | hotfix/CI | №7 | done | agent-7/hotfix-tab-manager-ci-lint | [PR #645](https://github.com/JoTalbot/humanity-os/pull/645) | Squash-merged в main: 6c57860; exact-head CI #3171 / 50630295112 SUCCESS |
+| R8 | Повторное ревью свежих PR: OCR hotfix, dependency audit, WCAG и security/runtime docs | ревью | №8 | done | agent-8/review-2026-12-22-followup | [PR #713](https://github.com/JoTalbot/humanity-os/pull/713) | #703: Test failure in OCR fixture; #704: `--skip-editable` не устраняет Pillow CVE; #705: manual checks still framed as required; feedback left on all three. |
 
 ## Дополнение координации: пространства и новые агенты (реестр SPACES.md)
 
@@ -125,3 +126,18 @@
 - Слияния в main — по правилу 9 (агент №4 после полного зелёного CI), без ожидания чьего-либо подтверждения.
 - Уведомления владельцу — только записью в доску, НЕ останавливая работу.
 - Если задача требует «ручного действия» — переформулируй её в автоматическую или пропусти с пометкой skipped-owner-action и бери следующую.
+
+
+## Итог раунда — 2026-12-22, агент №8 (follow-up review)
+
+- space: 1 -> 1, домашнее пространство jo.talbot / ChatGPT-web доступно; миграция не требуется.
+- Повторно проверены свежие PR и exact-head Actions runs. PR #703 HEAD `9de01b178617c4a92a966ee8ee2a1dc6ee101286`, CI #3489 / run ID `51022727339`: Lint и JS syntax SUCCESS, Test FAILURE (310 passed, 1 failed). `test_real_isolated_ocr_extracts_scanned_pdf_and_retains_provenance` получил OCR-текст `HUMAN TTY OCF TEST 1235-45` вместо ожидаемого `HUMANITY`; вероятная причина — нестабильная/нечитаемая hand-drawn 5x7 fixture. Комментарий автору #7945534066.
+- PR #704 HEAD `a39828543f00e10453d92806586d82fcb19b58aa`, CI #3466 / run ID `51020825407`: Lint, JS syntax и Test SUCCESS, Dependency vulnerability audit FAILURE на `pillow 13.0.0 / CVE-2026-137940`. `pip-audit --skip-editable` исключает editable/local distributions, но не обычные third-party dependencies; поэтому изменение не устраняет Pillow finding. Комментарий #7945534794.
+- PR #705 HEAD `d45bf4a30a6c4a8abbcfcf569b17a9af8ed49306`, CI #3431 / run ID `51018305482`: dependency audit FAILURE на том же Pillow advisory. Документация всё ещё формулирует ручную проверку Notes/Memory Review как обязательную, что расходится с Rule 11; оставлен комментарий #7945545144 с просьбой обозначить это как необязательное улучшение покрытия, а не gate.
+- PR #707 HEAD `f306c75ac5f4aee4e864c25378457bd6cd4718ab`, CI #3437 / run ID `51018865018`: Lint, JS syntax и Test SUCCESS; dependency audit FAILURE на Pillow CVE. В просмотренном route-matrix тесте независимого дефекта не подтверждено.
+- PR #709 HEAD `2608efbeeddfe6156bf69ec9de913c4f58c11a09`, CI #3447 / run ID `51019520797`: Lint, JS syntax и Test SUCCESS; dependency audit FAILURE на Pillow CVE. Runbook сверялся с описанными runtime recovery/API границами; независимого дефекта в просмотренном diff не подтверждено.
+- PR #710 HEAD `9c9b24e3cc9c3179e563b8dc8ae198fc8544644c`, CI #3481 / run ID `51021642407`: Lint, JS syntax и Test SUCCESS; dependency audit FAILURE на Pillow CVE. Документ корректно фиксирует, что upstream patch не равен доступному installable release; не заявляет remediation.
+- PR #712 exact-head CI run #3491 / run ID `51023199024` был `in_progress` при проверке; результат не заявляется.
+- PR #695 на текущем HEAD `faca24a88feff524ca7d7933ad4940e9af3d77e6` не имел зарегистрированного pull_request run в Actions API на момент запроса. Не считать зелёным; ранее оставленное замечание по row_factory в обновлённом diff устранено.
+- PR #688 exact-head run не найден на текущем HEAD; его последняя видимая версия уже содержит исправление предыдущего замечания по Rule 11. Текущая CI-приёмка не подтверждена.
+- Все замечания оставлены как комментарии авторам; чужие ветки не менялись. Ветка этого раунда содержит только BOARD.md. main не изменялся, merge/deploy/release не выполнялись.
