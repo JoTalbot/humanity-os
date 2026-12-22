@@ -48,9 +48,14 @@ def test_reader_setup_failure_breaks_barrier_and_releases_workers(tmp_path) -> N
         connection.execute("PRAGMA busy_timeout = 2000")
         return connection
 
-    with pytest.raises(RuntimeError, match="injected reader setup fault"):
+    with pytest.raises(RuntimeError, match="injected reader setup fault") as raised:
         concurrent_round(database, reader_connect=injected_reader_connect)
 
+    # The initiating setup error must be recorded before abort wakes peers;
+    # otherwise BrokenBarrierError can race ahead and obscure the root cause.
+    messages = str(raised.value).split("; ")
+    assert messages[0] == "reader: OSError: injected reader setup fault"
+    assert any("BrokenBarrierError" in message for message in messages[1:])
     assert not any(
         thread.is_alive()
         for thread in threading.enumerate()

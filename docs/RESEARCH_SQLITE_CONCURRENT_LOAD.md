@@ -49,3 +49,10 @@ Next useful research step is a parameterized soak test with configurable reader 
 The startup barrier now has a bounded wait and is aborted by any worker that fails before or during synchronization. Worker threads are daemonized as a final process-exit safeguard; the coordinator still joins each worker and fails the run if any remain alive. A deterministic injected reader-connection failure verifies that the barrier releases all peers rather than leaving the process stuck.
 
 Tail percentiles p95/p99 use the documented nearest-rank estimator, not floor((n-1) × p); p50 remains the conventional median. This changes the small-sample p95/p99 selection explicitly and avoids silently understating the upper tail. These methodological corrections do not alter the historical timing table above; those values are retained as the original run record and should not be reinterpreted as recomputed estimates.
+
+
+## Fault-order regression follow-up
+
+The reader-startup fault test now checks not only that the injected setup error is reported and all worker threads exit, but also that the initiating `OSError` is the first diagnostic before any peer `BrokenBarrierError`. This is the observable contract for the worker's record-under-lock-then-abort ordering. It is a deterministic regression assertion for the research harness only; it does not imply a production SQLite adapter or Reasoning Engine guarantee.
+
+Validation status for this follow-up: source/test change only. The updated pytest, Ruff, and GitHub Actions results have not yet been executed on this exact branch HEAD; do not treat the inherited PR #825 timings or prior source inspection as validation of this new assertion.
