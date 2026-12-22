@@ -852,10 +852,11 @@ def test_document_store_creation_requires_explicit_workspace_scope(tmp_path, mon
     monkeypatch.setattr("humanity_os.documents.parse_document_isolated", unexpected_binary_parse)
 
     with pytest.raises(ValueError, match="non-empty workspace scope and actor identity"):
-        store.create("unscoped.md", "This content must not be persisted.", workspace_id=None)
+        store.create("unscoped.md", "This content must not be persisted.", workspace_id=None, actor_id=OWNER_PRINCIPAL_ID)
     with pytest.raises(ValueError, match="non-empty workspace scope and actor identity"):
         store.create_binary(
-            "unscoped.pdf", b"not parsed", "application/pdf", workspace_id=None
+            "unscoped.pdf", b"not parsed", "application/pdf", workspace_id=None,
+            actor_id=OWNER_PRINCIPAL_ID
         )
 
 
