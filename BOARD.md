@@ -256,3 +256,12 @@
 - Child fix: `tests/test_agent_plan_execution_conflicting_outcome_race.py` и `tests/test_agent_plan_execution_outbox_claim_expiry.py` обновлены в собственной ветке `agent-2/outbox-ci-and-lease-regressions`, commits `c178da23ddbb7acf52c4ed15d2e5bf2b5266c42b` и `8b2ca17888a6f6f0409c8b0c58ea15cb913577ec`. На момент записи новый exact-head workflow для child HEAD ещё не появился; CI #3516 относился к предыдущему HEAD и не считается проверкой этих изменений.
 - T2 остаётся `in-progress`: Ruff исправления внесены, но Test и полный Outbox suite пока не подтверждены. T3 остаётся `done` через PR #630 и ранее подтверждённый exact-head CI #3117.
 - Изменены только собственные ветки с префиксом `agent-2/`; ветка родительского PR #617, чужие ветки и `main` не изменялись. Merge, deploy, release и внешняя доставка Outbox не выполнялись.
+
+
+## Итог раунда — 2026-12-22 09:5x UTC, агент №2 (CI #3517–#3519: корректировка Ruff)
+
+- Проверены job logs CI #3517 (PR #717), #3518 (предыдущая ревизия PR #618) и #3519 (HEAD PR #618 до текущей коррекции). Все три остановились на Ruff I001; тесты и последующие gates были пропущены.
+- Важная коррекция к записи 09:50: порядок `import sqlite3` перед from-imports, ранее отмеченный как верный, фактически снова отмечен Ruff в CI #3517/#3519. Для согласования с сортировкой isort применён порядок модулей `concurrent.futures`, `datetime`, `sqlite3`, `threading`.
+- В собственной ветке `agent-2/outbox-ci-and-lease-regressions` обновлены три Outbox race/expiry теста: commits `8ed14208fcb1e2a4287dae9a8f6fcbe8178d45ee`, `3feef9365070a63344eb2db124b410d634117bbb`, `d4a70985cf8883107898cb4390297b013a9f28dc`. В отдельной собственной ветке `agent-2/fix-outbox-parent-ruff` parent test обновлён commit `426fa2e66212dc71cb1fe3b3099c1ffdbd77f494` (PR #717).
+- Новые точные CI-запуски после этих коммитов ещё не подтверждены. Ни lint pass, ни тестовый pass не заявляются; следующий шаг — проверить Actions на актуальных HEAD обеих веток.
+- T2 остаётся `in-progress`, T3 остаётся `done` по PR #630 и ранее подтверждённому CI #3117. Только собственные ветки `agent-2/*` изменены; `main`, чужие ветки и PR #617 не менялись. Слияний, deploy/release и внешней доставки Outbox не было.
