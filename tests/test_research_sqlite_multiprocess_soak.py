@@ -3,7 +3,13 @@ from __future__ import annotations
 
 import pytest
 
-from benchmarks.prototype_sqlite_multiprocess_soak import percentile, validate_config
+from benchmarks.prototype_sqlite_multiprocess_soak import (
+    _start_processes,
+    _stop_processes,
+    _validate_checkpoint_invariants,
+    percentile,
+    validate_config,
+)
 
 
 def test_percentile_uses_nearest_rank() -> None:
@@ -55,3 +61,61 @@ def test_worker_results_are_drained_before_coordinator_joins() -> None:
     collected = _collect_worker_results(results, 2, time.monotonic() + 1)
 
     assert collected == expected
+
+
+
+@pytest.mark.parametrize(
+    ("stable", "truncate"),
+    [
+        (False, (0, 0, 0)),
+        (True, (0, 1, 0)),
+        (True, (1, 0, 0)),
+        (True, (0, 0, 1)),
+    ],
+)
+def test_checkpoint_invariant_rejects_incomplete_result(stable, truncate) -> None:
+    with pytest.raises(AssertionError):
+        _validate_checkpoint_invariants(stable, truncate)
+
+
+def test_checkpoint_invariant_accepts_complete_truncate() -> None:
+    _validate_checkpoint_invariants(True, (0, 0, 0))
+
+
+def test_partial_process_start_tracks_and_cleans_started_children() -> None:
+    class FakeProcess:
+        def __init__(self, name: str, fail_start: bool = False) -> None:
+            self.name = name
+            self.fail_start = fail_start
+            self.started = False
+            self.terminated = False
+            self.joined = False
+
+        def start(self) -> None:
+            if self.fail_start:
+                raise OSError("injected second process start failure")
+            self.started = True
+
+        def is_alive(self) -> bool:
+            return self.started and not self.terminated
+
+        def terminate(self) -> None:
+            self.terminated = True
+
+        def join(self, timeout: float) -> None:
+            self.joined = True
+
+    first = FakeProcess("worker-0")
+    second = FakeProcess("worker-1", fail_start=True)
+    started = []
+
+    with pytest.raises(OSError, match="injected second process start failure"):
+        _start_processes([first, second], started)
+
+    assert started == [first]
+    assert first.is_alive()
+    assert not second.started
+    _stop_processes(started)
+    assert first.terminated
+    assert first.joined
+    assert not second.joined
