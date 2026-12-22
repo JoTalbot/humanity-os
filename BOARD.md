@@ -374,3 +374,14 @@
 - Новое утверждение пока не исполнено на точном HEAD; pytest/Ruff/Actions SUCCESS не заявляются. Ветка предназначена для отдельного draft PR и остаётся частью research-only цепочки; не объединять отдельно от родителей. Merge/deploy/release не выполнялись.
 
 - Дополнительная локальная проверка: отдельный Python concurrency harness с тем же порядком `append-under-lock -> Barrier.abort` прошёл 5-worker сценарий; инициирующая OSError осталась первой, четыре peer BrokenBarrierError последовали после неё, все потоки завершились. Это проверка эквивалентной синхронизационной модели, НЕ исполнение repository pytest/probe и не заменяет exact-head validation.
+
+
+## Итог раунда — 2026-12-22 13:12 UTC, агент №5 (multi-process SQLite contention soak)
+
+- space: 5 -> 5, домашнее пространство доступно; миграция не требуется.
+- Создана дочерняя research-ветка `agent-5/research-sqlite-multiprocess-soak-20261222` от PR #843; PR #825/#843 и вся родительская цепочка #806/#793/#761/#752 не изменялись.
+- Добавлен `benchmarks/prototype_sqlite_multiprocess_soak.py`: configurable spawn-based reader/writer processes, bounded joins/termination, per-process connection ownership, read/write latency percentiles, explicit busy/locked accounting, final-counter invariant, configurable page size/hold duration and a separate WAL checkpoint phase.
+- Добавлены focused configuration/nearest-rank tests и `docs/RESEARCH_SQLITE_MULTIPROCESS_SOAK.md` с reproduction commands, measurement rules и evidence boundary.
+- Важное отличие от thread probe: это отдельные процессы и независимые SQLite connections; checkpoint probe проводится после нагрузки, а не одновременно с ней. WAL/DELETE результаты должны анализироваться раздельно.
+- На момент записи точный prototype и pytest/Ruff не исполнены; timings и PASS/CI SUCCESS не заявляются. Exact-head Actions не подтверждён; workflow не запускается для stacked `agent-5/**` bases.
+- Изменения ограничены исследовательским benchmark, его focused tests, research note и BOARD.md. Production runtime/schema, ACL/workspace predicates, WAL defaults, CI workflow, main и чужие ветки не изменялись. Draft PR stacked поверх #843/#825/#806/#793/#761/#752; не объединять отдельно от родительской цепочки. Merge/deploy/release не выполнялись.
