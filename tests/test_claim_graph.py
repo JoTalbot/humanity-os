@@ -330,3 +330,26 @@ def test_claim_graph_hides_private_knowledge_from_reads_without_principal(tmp_pa
     assert [item.id for item in store.list_relations(principal_id=OWNER_PRINCIPAL_ID)] == [
         relation.json()["id"]
     ]
+
+    # A real, active Admin member of the same workspace must still not
+    # inherit access to another human's personal-private source.
+    from humanity_os.schema import OWNER_WORKSPACE_ID
+
+    other_principal = "principal:another-human"
+    created_at = "2026-12-17T00:00:00+00:00"
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO principals(id, kind, display_name, status, created_at)
+               VALUES (?, 'human', 'Another human', 'active', ?)""",
+            (other_principal, created_at),
+        )
+        connection.execute(
+            """INSERT INTO workspace_memberships(
+                   id, workspace_id, principal_id, role, status, created_at
+               ) VALUES (?, ?, ?, 'admin', 'active', ?)""",
+            ("membership:another-human", OWNER_WORKSPACE_ID, other_principal, created_at),
+        )
+
+    assert store.get_claim(first["id"], principal_id=other_principal) is None
+    assert store.list_claims(principal_id=other_principal) == []
+    assert store.list_relations(principal_id=other_principal) == []
