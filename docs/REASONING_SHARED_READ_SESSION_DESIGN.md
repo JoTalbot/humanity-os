@@ -128,3 +128,36 @@ The same run reproduced the intended consistency distinction: split connections 
 The pinned-reader checkpoint probe reported PASSIVE (busy=0, log_frames=1, checkpointed_frames=0, WAL=4,152 bytes); after reader release, TRUNCATE returned zero frames and zero WAL bytes. The 50-commit writer probe reported commit-only median 0.8393 ms / p95 1.2796 ms; while the reader was pinned, PASSIVE reported 50 log frames, 0 checkpointed frames, and 206,032 WAL bytes; after release, TRUNCATE returned zero frames and zero WAL bytes.
 
 These are local synthetic-fixture observations, not production throughput, API latency, capacity, or writer-SLO evidence. The independent/shared median ratio in this run is about 1.93x, but prior independent runs varied materially; do not average these observations or claim a guaranteed speedup. This execution reproduced the harness logic in an isolated local fixture; it is not a GitHub Actions run or real-schema ReasoningEngine validation.
+
+
+## Benchmark methodology hardening (2026-12-22)
+
+The synthetic connection/session benchmark now performs configurable warm-up pairs
+(default five) before recording samples and alternates paired execution order
+(independent→shared, then shared→independent). This reduces systematic bias from
+always measuring one strategy first or second, but does not eliminate host noise,
+page-cache effects, thermal drift, or scheduler variance. The report records the
+warm-up count, order policy, and percentile convention.
+
+p95 now uses the nearest-rank definition: sort n observations and select the
+one-based rank ceil(0.95 × n). Earlier reports using a lower-order-statistic
+index must retain their original labels and values; do not silently relabel or
+recompute historical observations. Comparisons should report raw sample count,
+median, and p95, and should be repeated on the same host/build before drawing
+performance conclusions. Result parity and connection-open assertions remain
+mandatory on every timed pair.
+
+This is still a synthetic six-table fixture. Methodology hardening improves
+measurement hygiene; it does not convert the harness into a production schema,
+API latency, concurrency-capacity, or SLO benchmark.
+
+
+## Upstream SQLite references
+
+The WAL assumptions in this research note follow SQLite's documented behavior:
+
+- [Write-Ahead Logging](https://www.sqlite.org/wal.html): a read transaction retains its WAL end mark; a checkpoint must stop before overwriting content needed by an active reader; a long-running reader can prevent checkpoint completion. WAL readers and writers can overlap, but SQLite still permits only one writer at a time.
+- [Isolation In SQLite](https://www.sqlite.org/isolation.html): WAL mode provides snapshot isolation for a read transaction, while rollback-journal mode has different reader/writer locking behavior.
+- [WAL file format and checkpoint details](https://www.sqlite.org/walformat.html): describes the reader marks that constrain checkpoint progress and WAL reset.
+
+These references describe SQLite engine guarantees, not guarantees that HUMANITY OS currently opens one transaction across all ReasoningEngine stores. The latter remains the unimplemented architecture contract under investigation. WAL mode also requires participating processes to share host-local memory; this research does not justify network-filesystem or multi-host deployment.
