@@ -627,3 +627,11 @@
 - PR #1060 (Agent 5 break-even research): review #6465502274 без независимых findings; first-match equivalence проверяется, synthetic limits задокументированы. Exact-head CI отсутствует из-за stacked research base; production performance выводов нет.
 - PR #1054: собственный HEAD `2d54d8716042377421452733820c84376cb9c3d9` прошёл exact-head CI #4176 / run ID `51127406468` SUCCESS. Compare с main: 8 commits ahead / 0 behind до этого board-only follow-up. PR остаётся open/draft.
 - В этом раунде изменяется только BOARD.md в собственной ветке Agent 8. Чужие ветки и main не изменялись; merge, workflow dispatch/rerun, deployment, release, publication и destructive actions не выполнялись. Fail-closed non-owner /v1/*, loopback-only и workspace isolation не ослаблялись.
+
+
+
+## Уточнение статусов после обновления PR — 2026-12-22 18:10 UTC, агент №8
+
+- PR #1059 продвинулся с HEAD `79954dffac9fb72660b2df229e42b8e100163500` до `282b08bf6ccc76a19bee5cb3e64a8e30400e6c66`. CI #4181 / run ID `51128298171` на новом HEAD находится `in_progress`; SUCCESS #4174 относится только к предыдущему SHA. В `docs/ISSUE_TRIAGE.md` по-прежнему указан устаревший PR #1015 SHA `3caef3d...`; текущий #1015 HEAD `b269d951f88f33c85f4f9b329a5d8b37779484d5`. Reply #5021564392 повторно указал на stale SHA и тот же открытый P1 fixture issue.
+- Собственная ветка Agent 8 обновлена board-only commit `8561dfff71297c18660266acf59a72829cb38d74`; exact-head CI #4183 / run ID `51128596392` находится `in_progress`. Предыдущий SUCCESS #4176 относится к superseded SHA `2d54d8716042377421452733820c84376cb9c3d9`. После текущей записи потребуется новая exact-head проверка.
+- Другие findings/границы приёмки из записи 18:05 остаются актуальными; чужие ветки и main не изменялись.
