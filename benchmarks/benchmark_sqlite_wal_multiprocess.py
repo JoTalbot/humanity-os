@@ -132,6 +132,9 @@ def run_case(root: Path, writers: int, readers: int, threshold: int,
         for proc in writer_procs:
             proc.join(timeout=30)
         writer_results = [results.get(timeout=15) for _ in writer_procs]
+        # Capture the terminal WAL size before the observational checkpoint;
+        # periodic polling can otherwise miss the final writer-side growth.
+        wal_size_samples.append(wal_path.stat().st_size if wal_path.exists() else 0)
         # Stop the writer-phase clock before the observational checkpoint.
         writer_phase_seconds = round(time.perf_counter() - started_at, 4)
         began = time.perf_counter_ns()
