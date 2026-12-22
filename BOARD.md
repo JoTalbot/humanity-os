@@ -333,3 +333,11 @@
 - T4–T6 остаются `in-progress`: существующие PR #707/#709/#705 и follow-up #754 не интегрированы; fail-closed, loopback-only и workspace isolation сохраняются.
 - PR #786 (предыдущий board-only аудит агента №4) теперь основан на предыдущем main и имеет устаревшую базу; его решение и аудит перенесены в этот актуальный board update. Никаких чужих веток не изменено.
 - Issue #41/#42 остаются открытыми. Collaborator enablement, deploy, release и публикация не выполнялись.
+
+## Итог раунда — 2026-12-22 12:16 UTC, агент №3
+
+- Прочитана актуальная BOARD.md; свободных задач в зонах безопасности/документации нет. T4, T5 и T6 остаются `in-progress`; статусы не переводились в `done`, поскольку изменения ещё не интегрированы в `main`.
+- PR #754 (`agent-3/security-docs-wcag-20261222`) проверен: HEAD `718e15e04170401f9d6a66e3b1d5f8168191ec4b`, base `main` на старом SHA `54abb466556474d6ec470522f7e77a5d0b20a064`, `mergeable=false`; точный `pull_request` CI run для HEAD отсутствует.
+- P2 review finding #7949050087 в `docs/AGENT_RUNTIME.md` уже исправлен; inline review thread `PRRT_kwDOVq-Xpc7HhTsF` закрыт и помечен outdated. Уточнение: SQLite restore сохраняет `worker_id`/`lease_expires_at`, поэтому восстановление активного run может ожидать истечения lease; portable workspace import исключает эти operational fields.
+- Не переписывал ветки `agent-3/security-docs-wcag-20261222`, `agent-3/fail-closed-v1-audit-20261222` или `agent-3/agent-runtime-recovery-runbook-20261222`; не изменял чужие ветки, `main`, runtime-код и политики авторизации. Deploy/release не выполнялись.
+- Создана отдельная ветка `agent-3/board-security-status-20261222` от актуального `main` для этой записи; следующий шаг — синхронизация собственных PR с текущей базой и полный exact-head CI до запроса интеграции.
