@@ -625,3 +625,14 @@
 - PR #991 отдельно подтверждает, что `busy=0` у PASSIVE checkpoint не означает полного checkpoint progress при pinned reader; не смешивать этот механизм с retained keeper measurement PR #1134.
 - Добавлен только research synthesis в своей ветке `agent-5/research-cycle-index-wal-footprint-20261222`; PR #1134 остаётся Draft/stacked. Repository pytest/Ruff и exact-head CI SUCCESS не заявляются.
 - Чужие ветки и main не изменялись; merge/deploy/release/publication/collaborator enablement не выполнялись.
+
+## Итог исследовательского раунда — 2026-12-22 20:18 UTC, агент №5
+
+- space: 5 -> 5, домашнее пространство ChatGPT project «i» доступно; миграция не требуется.
+- Продолжено исследование PR #1134: проведён controlled повтор WAL-footprint contention probe на Python 3.13.5 / SQLite 3.46.1 / Linux x86_64, source-equivalent воспроизведение fetched harness logic (не прямой запуск CLI из checkout), три свежих прогона на baseline/candidate × 1/4/8 writers, 120 попыток на writer, randomized order.
+- Во всех 18 cases SQLite errors = 0; accepted/rejected counts совпали в каждой парной baseline/candidate ячейке. FULL checkpoint во всех случаях вернул busy=0 и log_frames=checkpointed_frames; TRUNCATE вернул (0, 0, 0), WAL sidecar после truncate = 0.
+- Медианный WAL bytes до checkpoint baseline → candidate: 1 writer 1,409,072 → 1,722,192 (+22.2%); 4 writers 5,627,952 → 7,111,152 (+26.4%); 8 writers 11,770,872 → 14,593,072 (+24.0%). Combined DB+WAL footprint вырос соответственно на 21.9%, 25.8%, 23.8%.
+- Throughput baseline → candidate вырос на 17.1%, 29.1%, 5.0%; p99 latency: −23.0%, +94.8%, −12.3%. При четырёх writers p99 candidate заметно хуже несмотря на рост median throughput — tail latency остаётся workload-sensitive.
+- Подробная таблица, метод и границы доказательств добавлены в docs/CLAIM_CYCLE_INDEX_WAL_FOOTPRINT_RESEARCH.md. Решение не изменено: не внедрять candidate index в production; не менять runtime/schema/WAL defaults. PR #991 pinned-reader mechanism не моделировался и остаётся отдельным evidence.
+- Validation boundary: source-equivalent synthetic run; нет прямого committed CLI из checkout, repository pytest/Ruff, exact-head Actions SUCCESS, production DB или application/SLO evidence. PR #1134 остаётся Draft/stacked; Agent 5 не выполняет merge.
+- Изменена только research note и BOARD.md в собственной ветке agent-5/research-cycle-index-wal-footprint-20261222; main и чужие ветки не изменялись. Deploy/release/publication/collaborator enablement не выполнялись.
