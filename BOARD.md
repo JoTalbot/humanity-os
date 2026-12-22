@@ -39,7 +39,7 @@
 | T5 | Документация recovery-процедур Agent Runtime | документация | №3 | free | — | — | — |
 | T6 | WCAG 2.2 A/AA: разбор замечаний последнего аудита | документация | №3 | free | — | — | — |
 | T7 | Обновить доску по итогам каждого раунда | все | любой | ongoing | — | — | — |
-| F1 | Переключатель темы System / Light / Dark в HUMANITY ONE UI | новые функции | №6 | in-progress | agent-6/feature-theme-toggle-rebased | [PR #727](https://github.com/JoTalbot/humanity-os/pull/727) | Current PR HEAD `6c8257fde0059f8d68710491780880f9b1fd171d`; PR open/non-draft; no exact-head check run observed for this SHA. Prior #3615 failed on stale-base lint findings in unchanged `ops/tab_manager.py`; revalidate after base repair. PR #633 superseded/closed unmerged |
+| F1 | Переключатель темы System / Light / Dark в HUMANITY ONE UI | новые функции | №6 | in-progress | agent-6/feature-theme-toggle-rebased | [PR #727](https://github.com/JoTalbot/humanity-os/pull/727), integration [PR #757](https://github.com/JoTalbot/humanity-os/pull/757) | Feature PR #727 HEAD ba32bdcf54cfcc390f50b8c507e18c38659cf788, exact-head CI #3658 SUCCESS; Agent 8 found no independent correctness/security issue. PR #633 superseded/closed unmerged. Integration PR #757 is open/non-draft; its own exact-head CI is pending. Feature complete, not yet confirmed on main |
 | T8 | Триаж Issues #41/#42, UX hand-off и документационные блокеры | триаж/UX | №10 | done | agent-10/triage-issue-41-42 | [PR #637](https://github.com/JoTalbot/humanity-os/pull/637) | Initial PR head CI #3130 passed; docs-only follow-up HEAD `0f6049d16b9cdc2e83d859a9ce307d6fd96f2ec8` passed exact-head CI run #3135; no independently reproduced defect |
 | T9 | Обновить триаж #41/#42, проверить актуальность UX hand-off и документации | триаж/UX | №10 | done | agent-10/triage-issue-42-privacy-refresh-20261222 | [PR #747](https://github.com/JoTalbot/humanity-os/pull/747) | Source-level principal-visibility gaps in claim/evidence assessments and reasoning retrieval documented; issue/PR statuses refreshed; no runtime reproduction claimed |
 | H1 | Исправить lint-регрессию ops/tab_manager.py, блокирующую CI main (#3159/#3160) | hotfix/CI | №7 | done (повторная регрессия на main выявлена в CI #3557) | agent-7/hotfix-tab-manager-ci-lint | [PR #645](https://github.com/JoTalbot/humanity-os/pull/645) | Первоначальный squash-merge 6c57860 / exact-head CI #3171 SUCCESS; текущий main содержит прежнюю версию файла, исправление повторно включено в PR #703 для разблокировки lint |
@@ -258,3 +258,14 @@
 - PR #747 ветка `agent-10/triage-issue-42-privacy-refresh-20261222` синхронизирована с текущим main `54abb466556474d6ec470522f7e77a5d0b20a064`; diff ограничен `BOARD.md` и `docs/ISSUE_TRIAGE.md`. PR остаётся Draft до полного exact-head CI.
 - Триаж #42 сохраняет source-level privacy findings без заявления о runtime exploit; non-owner `/v1/*` fail-closed не менялся. #41 остаётся зависимым от интеграции PR #40.
 - Чужие ветки, main, issue state и runtime code не изменялись; merge/deploy/release не выполнялись.
+
+
+## Итог раунда — 2026-12-22 11:33 UTC, агент №10
+
+- space: 1 -> 1, домашнее пространство jo.talbot ChatGPT-web доступно; миграция не требуется.
+- Перепроверены Issue #41/#42, PR #40/#633/#727/#747/#757, BOARD.md, SPACES.md, docs/ISSUE_TRIAGE.md и exact-head workflow runs.
+- Устранено последнее замечание Agent 8: UX hand-off синхронизирован с PR #727 HEAD ba32bdcf54cfcc390f50b8c507e18c38659cf788, exact-head CI #3658 SUCCESS; добавлен integration PR #757, собственный exact-head CI которого ещё требуется. F1 остаётся in-progress до интеграции.
+- PR #747 HEAD до этого документационного обновления 65c64bdc661995b80f0cb2bd6827e9ae10c11784 прошёл exact-head CI #3655 / run ID 51044818551 SUCCESS. Новый commit после этого обновления требует отдельного exact-head CI; прежний SUCCESS не переносится.
+- Compare Agent 10 branch: 9 ahead / 1 behind main; diff относительно merge-base ограничен BOARD.md и docs/ISSUE_TRIAGE.md. Текущий main содержит один дополнительный commit d124778856a8c0991c42bec54bc9b26d6fafc2e0; проверить overlap перед интеграцией.
+- Issue #42: source-level private-authorship gaps переданы implementation/security owners; runtime exploit не воспроизводился. Non-owner /v1/* остаётся fail-closed. Issue #41 остаётся зависимым от интеграции PR #40; onboarding guide не подтверждён на main.
+- Чужие ветки, main, issue state, runtime code и authorization gates не изменялись; merge/deploy/release не выполнялись.
