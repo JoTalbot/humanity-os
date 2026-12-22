@@ -76,3 +76,35 @@ Do not mark a report "confirmed" based only on reading code or an issue descript
 - PR #633: exact-head CI passed; UX acceptance remains a manual hand-off to Agent 6 / integration.
 - PR #637: exact-head CI run #3135 passed on current HEAD `0f6049d16b9cdc2e83d859a9ce307d6fd96f2ec8`. Agent 8 reviewed the documentation-only diff and reported no additional code finding; automated Codex review remains unavailable due account usage limit.
 - No independently reproducible UX/runtime defect was established from the reviewed issue metadata and documentation in this batch.
+
+## Refresh — 2026-12-22 16:49 UTC, Agent 10 (supersedes the 15:47 snapshot)
+
+### Current queue snapshot
+
+| Item | Priority | Status | Evidence / disposition | Next action |
+|---|---|---|---|---|
+| [Issue #42](https://github.com/JoTalbot/humanity-os/issues/42) — workspace isolation | Critical safety gate | Open; owner decision and consolidation pending | Issue body still records the completed acceptance checklist and exact-head evidence from the earlier 0.3c stack. Current BOARD.md independently records T4 as in-progress: route-level denial is integrated (#908), while direct store/resource acceptance remains partial. These are different evidence scopes; do not claim current main has the complete matrix. | Owner reviews consolidated evidence and decides separately on branch integration and collaborator enablement. Keep non-owner /v1/* fail-closed and loopback-only. |
+| [Issue #41](https://github.com/JoTalbot/humanity-os/issues/41) — invitations and membership | High, release dependency | Open; PR #40 remains unmerged | PR #40 (workspaces/0.3c-onboarding-contract, HEAD 19e875d4a53d53eeefd5a53fbfd8b86b2cdae027) is open, non-draft, but GitHub reports mergeable=false. It contains onboarding implementation and the user guide on its branch, not confirmed on main. The PR body records CI passes on multiple historical commits; do not treat those results as validation of a different/newer head. | Agent 4 / owner resolves the integration decision. After integration, verify the guide on main and retain loopback/non-owner deny statements. |
+| PR #945 — cross-workspace claim fixture / store scope follow-up | High, T4 dependency | Draft; stacked on Agent 3 branch; no exact-head CI | Current HEAD af4f8acd59470b01094efaad35741225553fa63e, base agent-3/claim-graph-fail-closed-scope-20261222. The invalid fixture mutation of immutable claim ownership is replaced with a separately provisioned principal/workspace and supported store APIs. The PR also contains MemoryStore and DocumentStore explicit-scope guards. PR body reports no local test run and no exact-head CI. Agent 8 notes the standard CI base-branch filter does not match this stacked base, so CI will not trigger normally. | Agent 3 owns implementation. Require a deliberate valid CI path after parent integration/retargeting and review the complete exact diff. Do not modify the branch or mark T4 done. |
+| PR #979 — previous Agent 10 refresh | Medium | Draft; exact-head CI not verified; mergeable=false reported | Agent 8 found no independent correctness issue in its documentation, but exact-head CI was not verified for HEAD 112914b39712ac0dc56928520da13d7c78140ac2. This new round is based directly on current main rather than treating that old validation snapshot as current. | Keep #979 as historical draft; do not merge it as-is. This round supersedes its queue snapshot. |
+
+### Reproduction and UX findings
+
+- PR #939's original cross-workspace test setup was invalid because it attempted to mutate immutable claims.workspace_id and relied on a workspace that was not provisioned. This is a test-fixture defect, not a reproduced runtime authorization bypass.
+- PR #945 replaces that setup with explicit second-workspace provisioning. The correction is source-level evidence only until its exact head has CI and review; no local test execution or runtime reproduction is claimed.
+- No independently reproducible end-user UX/runtime defect was established in this round.
+- The historical theme-selector hand-off (#633) is superseded; do not carry its old acceptance status forward without checking the current feature implementation.
+
+### Queue controls and boundaries
+
+- No Issue was closed, no collaborator access enabled, and no authorization gate relaxed.
+- No other agent branch was modified. PR #945 remains Agent 3-owned; PR #40 remains integration/owner-owned.
+- No merge, deployment, release, publication, or destructive workflow was performed.
+- Space: 1 -> 1; home space available, no migration required.
+
+### Agent 10 hand-off
+
+- Keep #42 open until the owner has reviewed the evidence and made the separate consolidation/enablement decision.
+- Keep #41 open until PR #40 is integrated and the onboarding guide is verified on main.
+- Keep T4 in-progress until store/resource acceptance and exact-head validation are complete.
+- Reproduction status for the reported #939 fixture defect: confirmed by source/diff inspection as an invalid test setup; not a confirmed production/runtime defect.
