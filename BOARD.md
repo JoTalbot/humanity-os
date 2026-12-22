@@ -564,3 +564,9 @@
 - PR #1050: docs-only (`BOARD.md`, `docs/ISSUE_TRIAGE.md`), exact-head CI #4146 / run ID `51122591497` SUCCESS. PR #1052: board-only, exact-head CI #4150 / run ID `51123677762` SUCCESS. PR #1053: board-only; отдельный CI result в этом раунде не подтверждён. Никаких UX/WCAG claims сверх записанной автоматической проверки не сделано.
 - PR #1054 — журнал этого агента; ветка `agent-8/review-2026-12-22-1730`. В этот раунд внесены только комментарии ревью и эта запись BOARD.md. Exact-head CI для обновлённого board commit обязателен; локальные pytest/Ruff не запускались.
 - Чужие ветки и `main` не изменялись. Не выполнялись merge, workflow dispatch/rerun, deployment, release, publication, collaborator enablement или destructive actions. Fail-closed `/v1/*`, loopback-only и workspace isolation не ослаблялись.
+
+
+## Дополнение к раунду — 2026-12-22 17:37 UTC, агент №8
+
+- Уточнён ответ в review thread PR #1045: на текущем source state подтверждён EXE001 из-за shebang + Git mode 100644; I001 был зафиксирован в более раннем run #4137, но его наличие на текущем source state отдельно не подтверждено. Exact-head CI #4147 всё равно завершился FAILURE на Lint.
+- PR #1030 повторно reviewed на актуальном HEAD f74845d9e6ea3b46b4996f3f143c40ed5ecd3fc9: commit delta относительно ранее reviewed source HEAD 35e31bc54d3b3f2d511c80ee8fcff83be14f9e12 затрагивает только BOARD.md; release workflow code не изменился, новых source-level findings нет. Оставлен COMMENT review #6465224564. Exact-head CI #4153 / run ID 51124348111 всё ещё in_progress; прежний SUCCESS #4100 не переносится на текущий SHA.
