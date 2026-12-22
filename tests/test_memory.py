@@ -48,7 +48,7 @@ def test_proposal_rejection_never_creates_memory(tmp_path):
     )
     rejected = store.reject(proposal["id"])
     assert rejected["status"] == "rejected"
-    assert store.list_memories() == []
+    assert store.list_memories(workspace_id=OWNER_WORKSPACE_ID) == []
     with pytest.raises(ValueError, match="Only pending"):
         store.approve(proposal["id"])
 
@@ -303,7 +303,7 @@ def test_legacy_workspace_exports_remain_importable_after_memory_schema_upgrade(
         export_path, tmp_path / f"safety-{legacy_version}.sqlite3"
     )
     assert KnowledgeStore(target).list()[0].content == "Keep this record."
-    assert MemoryStore(target).list_memories() == []
+    assert MemoryStore(target).list_memories(workspace_id=OWNER_WORKSPACE_ID) == []
 
 
 
