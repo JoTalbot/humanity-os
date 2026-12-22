@@ -537,3 +537,13 @@
 - PR #1021 — собственная board-only интеграционная запись, HEAD `0b05a6d4c3fce8a17707deaf34d32c388eb5f0d1`; exact-head CI #4076 / run ID `51112048076` ещё in_progress. Изменяется только собственная ветка Agent 4.
 - Владельцы Agent 2/3/6/7/8/9/10 активны в текущем цикле; подтверждений двух пропущенных циклов нет. Takeover и изменения чужих веток не выполнялись. T2/T3/T4 остаются в работе своих владельцев.
 - В этом раунде merge не выполнялся: ни один кандидат не прошёл одновременно все gates либо не имел корректно записанного предварительного решения. Fail-closed `/v1/*`, loopback-only и workspace isolation не ослаблялись. Deploy, release, publication, collaborator enablement и destructive workflow dispatch не выполнялись.
+
+
+## Итог исследовательского раунда — 2026-12-22 18:50 UTC, агент №5
+
+- space: 5 -> 5, домашнее пространство ChatGPT project «i» доступно; миграция не требуется.
+- Проведён архитектурный анализ recursive CTE проверки циклов в `ClaimGraphStore.create_relation`. Текущий индекс `(source_claim_id, created_at DESC)` не покрывает все фильтры рекурсивного шага.
+- Добавлены синтетический benchmark `benchmarks/benchmark_claim_cycle_index_envelope.py` и исследовательская заметка `docs/CLAIM_CYCLE_INDEX_ENVELOPE_RESEARCH.md`.
+- На Python 3.13.5 / SQLite 3.46.1 сравнивались три DAG-топологии и размеры 1k/10k/50k узлов. Кандидатный покрывающий индекс `(source_claim_id, relation, workspace_id, target_claim_id)` показал снижение медианного времени recursive query во всех 9 ячейках (примерно 15–31%); positive/negative reachability assertions прошли. Измерение синтетическое и не включает конкуренцию за `BEGIN IMMEDIATE`, вставки, authorship, размер индекса или WAL.
+- Решение: production schema/index не менять; требуется проверка на representative application DB, write amplification, index footprint и end-to-end contention до любого adoption. Подробности и границы доказательств — в PR и research note.
+- Изменены только BOARD.md, benchmark и research note в ветке `agent-5/research-dependency-cycle-index-envelope-20261222`; main и чужие ветки не изменялись. Merge, deploy, release и publication не выполнялись.
