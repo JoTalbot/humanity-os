@@ -12,7 +12,7 @@ from humanity_os.models import (
     KnowledgeRecord,
     KnowledgeSource,
 )
-from humanity_os.reasoning import ReasoningQuery
+from humanity_os.reasoning import ReasoningComparisonQuery, ReasoningQuery
 from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID
 
 
@@ -126,3 +126,47 @@ def test_reasoning_context_keeps_private_derived_assessments_private(tmp_path, v
     assert other_result.claim_assessments == []
     assert len(other_result.evidence) == 1
     assert other_result.evidence[0].assessments == []
+
+    # Comparison persists one immutable reasoning run per alternative. Each
+    # persisted alternative must inherit the private assessment visibility.
+    alternate_claim = ClaimNode(
+        knowledge_id=record.id,
+        statement="An alternative claim grounded in the same private material.",
+        evidence_ids=["evidence:private"],
+        actor="owner",
+    )
+    app.state.claim_graph_store.create_claim(
+        alternate_claim,
+        workspace_id=OWNER_WORKSPACE_ID,
+        actor_id=OWNER_PRINCIPAL_ID,
+    )
+    comparison = app.state.reasoning_engine.compare(
+        ReasoningComparisonQuery(
+            query="Compare source-backed alternatives",
+            root_claim_ids=[claim.id, alternate_claim.id],
+            max_depth=0,
+        ),
+        actor="owner",
+        workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=OWNER_PRINCIPAL_ID,
+    )
+
+    assert {run.root_claim_id for run in comparison.runs} == {
+        claim.id,
+        alternate_claim.id,
+    }
+    for saved_run in comparison.runs:
+        assert any(
+            item.assessments == [evidence_assessment]
+            for item in saved_run.evidence
+        )
+        assert app.state.reasoning_engine.get(
+            saved_run.id,
+            workspace_id=OWNER_WORKSPACE_ID,
+            principal_id=OWNER_PRINCIPAL_ID,
+        ) == saved_run
+        assert app.state.reasoning_engine.get(
+            saved_run.id,
+            workspace_id=OWNER_WORKSPACE_ID,
+            principal_id=other_principal,
+        ) is None
