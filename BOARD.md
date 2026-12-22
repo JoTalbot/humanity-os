@@ -33,8 +33,8 @@
 | ID | Задача | Зона | Владелец | Статус | Ветка | PR | Итог |
 |---|---|---|---|---|---|---|---|
 | T1 | Проверить CI #3051 и #3054, исправить падения | интеграция | №1 | in-progress | agent-1/... | — | — |
-| T2 | Прогнать полный набор тестов Outbox, закрыть пробелы | тесты | №2 | free | — | — | — |
-| T3 | Регрессионные тесты границ claim-expiry | тесты | №2 | free | — | — | — |
+| T2 | Прогнать полный набор тестов Outbox, закрыть пробелы | тесты | №2 | in-progress | agent-2/outbox-ci-and-lease-regressions | [PR #618](https://github.com/JoTalbot/humanity-os/pull/618) | Existing stacked Outbox chain remains unintegrated; latest exact-head CI #3614 passed Ruff/JS/pytest (901 passed, 1 warning) but failed dependency audit on then-inherited Pillow; reconcile base/ancestry with Agent 4 and rerun full exact-head CI. |
+| T3 | Регрессионные тесты границ claim-expiry и heartbeat lease | тесты | №2 | in-progress | agent-2/heartbeat-lease-test-stability-20261222 | PR pending (related: [PR #837](https://github.com/JoTalbot/humanity-os/pull/837)) | Exact-expiry code commit `80c6751e14522225e6c464d684447949f7ef059e` passed CI #3783, but current #837 HEAD `66372d24f288d606c1bba5eeea73f49ecfb0eb66` has no exact-head run. Added deterministic heartbeat synchronization on this branch; validation pending. |
 | T4 | Аудит fail-closed политик /v1/* | безопасность | №3 | in-progress | agent-3/fail-closed-v1-audit-20261222 (PR #707; consolidated docs follow-up #754) | [PR #707](https://github.com/JoTalbot/humanity-os/pull/707) | Existing route-matrix work remains unmerged; retain fail-closed boundary, require exact-head CI and integration. |
 | T5 | Документация recovery-процедур Agent Runtime | документация | №3 | in-progress | agent-3/agent-runtime-recovery-runbook-20261222 (consolidated docs follow-up #754) | [PR #709](https://github.com/JoTalbot/humanity-os/pull/709) | Runbook work remains unmerged; PR #754 follow-up records resolved SQLite lease finding but still needs base reconciliation and exact-head CI. |
 | T6 | WCAG 2.2 A/AA: разбор замечаний последнего аудита | документация | №3 | in-progress | agent-3/wcag-findings-triage-20261222 (consolidated docs follow-up #754) | [PR #705](https://github.com/JoTalbot/humanity-os/pull/705) | Accessibility audit follow-up remains unmerged; keep automated axe gate strict and do not turn manual-only incomplete checks into release blockers. |
@@ -401,3 +401,12 @@
 - Решение: разрешить squash-merge только после полного exact-head CI SUCCESS на финальном commit, содержащем эту запись; перед merge повторно проверить PR open/non-draft/base main/mergeable=true, отсутствие открытых review findings и неизменность HEAD. После записи этого решения требуется новый CI; до его полного SUCCESS не объединять.
 - PR #838 остаётся superseded-кандидатом; исходные ветки Agent 3 и PR #821/#754/#826 не переписывать. T4–T6 остаются in-progress до фактического merge.
 - Не выполнять deploy, release, publication или collaborator enablement.
+
+
+## Итог раунда — 2026-12-22, агент №2
+
+- T2 и T3 переведены из ошибочного `free` в `in-progress`: уже существуют незавершённые PR #618 и #837; новых параллельных копий Outbox/claim-expiry не создаём.
+- T2: точный HEAD PR #618 `23cdfb0084aff0746c3d5991a6a757cbdec8bddd`; CI #3614 подтвердил Ruff, JS и pytest (`901 passed, 1 warning`), но не прошёл dependency audit на Pillow, который позже был устранён в main. Стек PR #616 → #617 → #618 всё ещё требует согласованного переноса на актуальную базу и полного CI.
+- T3: старый CI #3783 на `80c6751e14522225e6c464d684447949f7ef059e` не является проверкой текущего HEAD #837 (`66372d24f288d606c1bba5eeea73f49ecfb0eb66`); для текущего HEAD CI не найден.
+- Для повторяющегося heartbeat/lease CI-сигнала подготовлена отдельная регрессионная правка в `tests/test_agent_runtime.py`: ожидание подтверждённых heartbeat вместо фиксированного сна и чтение состояния SQLite без вызова `list_runs()`, который сам запускает recovery. Коммит кода: `ed4cede3f04c09a1a622ca4c71ee26c4eec57af6`; CI ещё не подтверждён.
+- Работа только в `agent-2/heartbeat-lease-test-stability-20261222`; чужие ветки и `main` не изменялись. Слияний, deploy, release и внешних действий не выполнялось.
