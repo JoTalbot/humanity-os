@@ -76,8 +76,7 @@ jobs:
           if "main" not in names:
               raise SystemExit("Refusing cleanup: main branch was not found.")
 
-          open_prs = paginated("pulls?state=open".split("?")[0])
-          # Fetch open PRs separately because the pagination helper owns query parameters.
+          # Read open PRs with explicit state and pagination parameters.
           open_prs = []
           page = 1
           while True:
