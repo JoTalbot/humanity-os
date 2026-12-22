@@ -111,3 +111,20 @@ An independent local execution of an equivalent six-table SQLite fixture (not th
 A separate pinned-reader writer probe (50 commits) measured commit-only median 0.6352 ms and lower-order-statistic p95 0.8960 ms. While the reader remained pinned, PASSIVE returned (busy=0, log_frames=135, checkpointed_frames=85) and the WAL file was 556,232 bytes. After reader rollback/close, TRUNCATE returned (0, 0, 0) and the WAL file was 0 bytes. This illustrates partial checkpoint progress with retained frames under a pinned snapshot and reclamation after release; it is not production capacity, load, or SLO evidence.
 
 This was an independent equivalent fixture, not an execution of benchmarks/benchmark_reasoning_read_sessions.py; no repository pytest, Ruff, or exact-head CI result is claimed by this rerun.
+
+
+## Independent benchmark rerun — 2026-12-22
+
+The committed harness logic was independently re-executed on Python 3.13.5 / SQLite 3.46.1 with 2,000 rows per table and 50 repetitions. Result parity and connection-open assertions passed.
+
+| Metric | Six independent reads | One shared read session |
+|---|---:|---:|
+| Median elapsed time | 2.9139 ms | 1.5061 ms |
+| p95 (nearest lower sample) | 4.4344 ms | 2.5782 ms |
+| Connection opens per operation | 6 | 1 |
+
+The same run reproduced the intended consistency distinction: split connections observed generations [1, 2, 2, 2, 2, 2], while the pinned shared snapshot observed [2, 2, 2, 2, 2, 2] after a concurrent writer commit.
+
+The pinned-reader checkpoint probe reported PASSIVE (busy=0, log_frames=1, checkpointed_frames=0, WAL=4,152 bytes); after reader release, TRUNCATE returned zero frames and zero WAL bytes. The 50-commit writer probe reported commit-only median 0.8393 ms / p95 1.2796 ms; while the reader was pinned, PASSIVE reported 50 log frames, 0 checkpointed frames, and 206,032 WAL bytes; after release, TRUNCATE returned zero frames and zero WAL bytes.
+
+These are local synthetic-fixture observations, not production throughput, API latency, capacity, or writer-SLO evidence. The independent/shared median ratio in this run is about 1.93x, but prior independent runs varied materially; do not average these observations or claim a guaranteed speedup. This execution reproduced the harness logic in an isolated local fixture; it is not a GitHub Actions run or real-schema ReasoningEngine validation.
