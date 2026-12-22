@@ -142,3 +142,9 @@ Focused fake-process tests cover both a worker that remains alive after kill() a
 The focused test suite now includes a small OS-level smoke case using the `spawn` multiprocessing context. The child signals readiness and then blocks on a separate event; the parent invokes the real `_stop_processes` helper with bounded terminate/kill windows and asserts that no survivor is reported, the process is no longer alive, and an exit code is observable. A `finally` fallback kills and joins the child if an assertion fails, preventing a leaked test process.
 
 This closes part of the evidence gap between fake-process helper tests and actual process APIs: it exercises a real spawned child and the platform's normal termination path. It does not force the kill-escalation path, guarantee cleanup of an uninterruptible OS process, or establish behavior on every supported platform. The repository test, Ruff, full benchmark, and exact-head CI have not yet been executed for this change.
+
+## POSIX kill-escalation smoke coverage — 2026-12-22
+
+A POSIX-only spawned-process test now installs SIG_IGN for SIGTERM in the child, signals readiness, and waits in signal.pause(). The parent invokes the real bounded cleanup helper with a short terminate window; the test requires the child to exit specifically via SIGKILL, with no survivor reported. The test is skipped on non-POSIX platforms because Windows process termination does not expose the same signal contract.
+
+The test includes a finally fallback to kill and join a child if an assertion fails. This is stronger OS-level evidence for the escalation path than a fake process, but it still does not model uninterruptible kernel sleep, process-tree cleanup, or every POSIX runtime. The repository test, Ruff, full benchmark, and exact-head CI remain unexecuted for this change unless separately reported.

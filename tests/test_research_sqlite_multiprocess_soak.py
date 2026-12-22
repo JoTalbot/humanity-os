@@ -1,6 +1,8 @@
 """Focused checks for the multi-process SQLite research probe."""
 from __future__ import annotations
 
+import os
+import signal
 import pytest
 
 from benchmarks.prototype_sqlite_multiprocess_soak import (
@@ -295,6 +297,44 @@ def _wait_for_cleanup_signal(ready_event, release_event) -> None:
     """Keep a spawned child alive until the parent exercises real cleanup."""
     ready_event.set()
     release_event.wait()
+
+
+def _ignore_terminate_until_killed(ready_event) -> None:
+    """Ignore SIGTERM so the parent must exercise the POSIX kill escalation."""
+    import signal
+
+    signal.signal(signal.SIGTERM, signal.SIG_IGN)
+    ready_event.set()
+    while True:
+        signal.pause()
+
+
+@pytest.mark.skipif(os.name != "posix", reason="SIGTERM/SIGKILL semantics are POSIX-specific")
+def test_process_cleanup_escalates_to_os_kill_for_sigterm_ignoring_child() -> None:
+    import multiprocessing
+
+    context = multiprocessing.get_context("spawn")
+    ready_event = context.Event()
+    process = context.Process(
+        target=_ignore_terminate_until_killed,
+        args=(ready_event,),
+        name="research-cleanup-kill-escalation",
+    )
+    process.start()
+    try:
+        assert ready_event.wait(timeout=5), "spawned worker did not become ready"
+        survivors = _stop_processes(
+            [process], terminate_timeout_s=0.2, kill_timeout_s=2.0
+        )
+        assert survivors == []
+        assert not process.is_alive()
+        assert process.exitcode == -signal.SIGKILL
+    finally:
+        if process.is_alive():
+            process.kill()
+            process.join(timeout=2.0)
+        if not process.is_alive():
+            process.close()
 
 
 def test_process_cleanup_reaps_a_real_spawned_child() -> None:
