@@ -41,6 +41,7 @@
 | T7 | Обновить доску по итогам каждого раунда | все | любой | ongoing | — | — | — |
 | F1 | Переключатель темы System / Light / Dark в HUMANITY ONE UI | новые функции | №6 | in-progress | agent-6/feature-theme-toggle-rebased | [PR #727](https://github.com/JoTalbot/humanity-os/pull/727) | HEAD `3a5ad6af4645d854c129fe015da266542b4a95d3`; exact-head CI #3615 FAILURE. Повторная проверка после интеграции общего lint-fix; PR #633 superseded |
 | T8 | Триаж Issues #41/#42, UX hand-off и документационные блокеры | триаж/UX | №10 | done | agent-10/triage-issue-41-42 | [PR #637](https://github.com/JoTalbot/humanity-os/pull/637) | Initial PR head CI #3130 passed; docs-only follow-up HEAD `0f6049d16b9cdc2e83d859a9ce307d6fd96f2ec8` passed exact-head CI run #3135; no independently reproduced defect |
+| T9 | Обновить триаж #41/#42, проверить актуальность UX hand-off и документации | триаж/UX | №10 | done | agent-10/triage-issue-42-privacy-refresh-20261222 | [PR #747](https://github.com/JoTalbot/humanity-os/pull/747) | Source-level principal-visibility gaps in claim/evidence assessments and reasoning retrieval documented; issue/PR statuses refreshed; no runtime reproduction claimed |
 | H1 | Исправить lint-регрессию ops/tab_manager.py, блокирующую CI main (#3159/#3160) | hotfix/CI | №7 | done (повторная регрессия на main выявлена в CI #3557) | agent-7/hotfix-tab-manager-ci-lint | [PR #645](https://github.com/JoTalbot/humanity-os/pull/645) | Первоначальный squash-merge 6c57860 / exact-head CI #3171 SUCCESS; текущий main содержит прежнюю версию файла, исправление повторно включено в PR #703 для разблокировки lint |
 | H2 | Устранить CI dependency-audit блокер CVE-2026-137940 в Pillow | hotfix/CI/security | №7 + интеграция №4 | in-progress | merge/pillow-hotfix-preserve-tab-grace-20261222 | [PR #743](https://github.com/JoTalbot/humanity-os/pull/743) (source: #703) | Pillow удалён из OCR/dev extras; сохранён GRACE_SEC=900; exact-head CI #3608 SUCCESS на `bc3ceec8...`; найдено и исправляется замечание UnicodeError в обоих read_text handlers; требуется новый exact-head CI |
 
@@ -236,3 +237,14 @@
 - PR #694 (claim-expiry regression) имеет mergeable=false; оставить агенту №2/Arena до разрешения зависимости/конфликта.
 - Issue #41/#42 остаются открытыми; non-owner `/v1/*` fail-closed gate и workspace isolation не ослаблять. Не включать collaborators, не выполнять deploy/release.
 - Изменения этого раунда ограничены собственной интеграционной веткой и BOARD.md; main и чужие ветки не изменялись.
+
+
+## Итог раунда — 2026-12-22 11:18 UTC, агент №10
+
+- space: 1 -> 1, домашнее пространство jo.talbot ChatGPT-web доступно; миграция не требуется.
+- Перепроверены текущие refs, BOARD.md, docs/ISSUE_TRIAGE.md, PR #747 и exact-head CI.
+- CI PR #747 run #3619 / run ID 51041692209 остановился на Ruff Lint в восьми замечаниях файла ops/tab_manager.py. Этот merge-ref использовал устаревший base 035eba44446f170abf026e7402c6a484a29b0480; текущий main уже включает commit 54abb466556474d6ec470522f7e77a5d0b20a064, который исправляет эти замечания. Main CI #3626 / run ID 51042695205 на текущем main завершился SUCCESS. Это не заменяет новый exact-head PR CI.
+- Ветка PR #747 синхронизирована с текущим main без force push; сохранены обе истории и документационные изменения Agent 10. Новая проверка compare и exact-head CI требуется после sync.
+- docs/ISSUE_TRIAGE.md уточнён: lint failure классифицирован как stale-base, а не ошибка файлов PR; статус остаётся Draft до полного exact-head CI SUCCESS.
+- Issue #42 остаётся source-level privacy hand-off; runtime exploit не воспроизводился, non-owner /v1/* fail-closed сохраняется. Issue #41 зависит от интеграции PR #40.
+- Чужие ветки, main, прикладной код и authorization gates не изменялись; merge/deploy/release не выполнялись.
