@@ -818,3 +818,51 @@ def test_listing_agent_runs_recovers_only_the_selected_workspace(tmp_path):
             "SELECT status FROM agent_runs WHERE id = ?", (foreign_run,)
         ).fetchone()[0]
     assert foreign_status == "failed"
+
+
+def test_agent_history_api_hides_known_foreign_workspace_run_and_events(tmp_path):
+    app, client = _client(tmp_path)
+    database = tmp_path / "workspace.sqlite3"
+    foreign_workspace = "workspace:agent-history-foreign"
+    now = datetime.now(UTC).isoformat()
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO workspaces(
+                   id, slug, name, kind, privacy_mode,
+                   created_by_principal_id, created_at
+               ) VALUES (?, 'agent-history-foreign', 'Foreign agent workspace',
+                         'personal', 'private', ?, ?)""",
+            (foreign_workspace, OWNER_PRINCIPAL_ID, now),
+        )
+
+    foreign_run_id = app.state.agent_runtime.store.start_run(
+        "researcher",
+        "documents.search",
+        "f" * 64,
+        workspace_id=foreign_workspace,
+        principal_id=OWNER_PRINCIPAL_ID,
+    )
+
+    with sqlite3.connect(database) as connection:
+        before = {
+            table: connection.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0]
+            for table in ("agent_runs", "agent_events")
+        }
+
+    assert client.get("/v1/agents/runs").json() == {"items": []}
+    assert client.get(
+        "/v1/agents/events", params={"run_id": foreign_run_id}
+    ).json() == {"items": []}
+    assert client.get("/v1/agents/events").json() == {"items": []}
+
+    with sqlite3.connect(database) as connection:
+        after = {
+            table: connection.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0]
+            for table in ("agent_runs", "agent_events")
+        }
+        status = connection.execute(
+            "SELECT status FROM agent_runs WHERE id = ?", (foreign_run_id,)
+        ).fetchone()[0]
+
+    assert after == before
+    assert status == "running"
