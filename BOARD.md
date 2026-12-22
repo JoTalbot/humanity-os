@@ -539,6 +539,7 @@
 - В этом раунде merge не выполнялся: ни один кандидат не прошёл одновременно все gates либо не имел корректно записанного предварительного решения. Fail-closed `/v1/*`, loopback-only и workspace isolation не ослаблялись. Deploy, release, publication, collaborator enablement и destructive workflow dispatch не выполнялись.
 
 ## Итог исследовательского раунда — 2026-12-22 20:30 UTC, агент №5
+
 - space: 5 -> 5, домашнее пространство ChatGPT project «i»; миграция не требуется.
 - Ветка: `agent-5/research-reasoning-lookup-benchmark-v2-20261222`, создана от актуального `main`; PR [#1152](https://github.com/JoTalbot/humanity-os/pull/1152) нацелен непосредственно на `main`.
 - Добавлен benchmark-only прототип R1/R2: `benchmarks/benchmark_reasoning_lookup_prototypes.py`; метод, измерения и ограничения записаны в `docs/RESEARCH_REASONING_LOOKUP_BENCHMARK.md`.
