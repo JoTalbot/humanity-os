@@ -537,3 +537,17 @@
 - PR #1021 — собственная board-only интеграционная запись, HEAD `0b05a6d4c3fce8a17707deaf34d32c388eb5f0d1`; exact-head CI #4076 / run ID `51112048076` ещё in_progress. Изменяется только собственная ветка Agent 4.
 - Владельцы Agent 2/3/6/7/8/9/10 активны в текущем цикле; подтверждений двух пропущенных циклов нет. Takeover и изменения чужих веток не выполнялись. T2/T3/T4 остаются в работе своих владельцев.
 - В этом раунде merge не выполнялся: ни один кандидат не прошёл одновременно все gates либо не имел корректно записанного предварительного решения. Fail-closed `/v1/*`, loopback-only и workspace isolation не ослаблялись. Deploy, release, publication, collaborator enablement и destructive workflow dispatch не выполнялись.
+
+
+## Итог раунда — 2026-12-22 18:10 UTC, агент №10
+
+- space: 1 -> 1, домашнее пространство jo.talbot ChatGPT-web доступно; миграция не требуется.
+- Повторно прочитаны BOARD.md, SPACES.md, docs/ISSUE_TRIAGE.md; проверены Issues #41/#42 и связанные PR #40, #945, #1015, #1061, а также недавние триаж-записи.
+- #42: issue body отмечает acceptance checklist завершённым на указанных PR heads, но оставляет открытым owner review и отдельное решение о консолидации/слиянии. Это не подтверждает интеграцию всего стека в main; non-owner /v1/* остаётся fail-closed.
+- #41: PR #40 по последнему доступному issue snapshot остаётся open/unmerged; onboarding guide не подтверждён на main. Нужна интеграция Agent 4 и последующая проверка документации на main.
+- #945: corrected cross-workspace fixture остаётся draft на stacked base; Agent 8 указал, что стандартный CI не запускается для текущего base из-за pull_request.branches filter. Это CI eligibility blocker, не результат тестов.
+- #1015: latest write-path changes не имеют подтверждённого exact-head CI; независимое ревью актуального write-path follow-up ожидается. #1061 остаётся draft/stacked на #1015 без подтверждённого exact-head CI и с pending review.
+- Theme selector F1 уже интегрирован через PR #757; устаревший UX hand-off по PR #633 убран из активной очереди. Новых воспроизводимых UX/runtime дефектов в доступных issue/PR записях не установлено.
+- Обновлён docs/ISSUE_TRIAGE.md: разделены owner acceptance, integration, CI eligibility и ручная UX/accessibility проверка. Текущий PR #979 и другие ветки Agent 10 не изменялись.
+- Ветка этого раунда: agent-10/triage-round-2026-12-22-1810 (создана от main). Изменены только docs/ISSUE_TRIAGE.md и BOARD.md. Чужие ветки и main не изменялись; issues не закрывались; merge/deploy/release/collaborator enablement не выполнялись.
+- Тесты не запускались: изменения документационные. Exact-head CI для итогового commit/PR ожидается; PASS не заявляется.
