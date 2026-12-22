@@ -153,6 +153,43 @@ def interleaving_demo(path: Path) -> dict[str, object]:
     }
 
 
+def writer_commit_probe(path: Path, repetitions: int) -> dict[str, float]:
+    """Measure WAL writer commits while a query-only reader pins a snapshot."""
+    with closing(connect(path)) as setup_connection, setup_connection:
+        setup_connection.execute(
+            "CREATE TABLE writer_probe (id INTEGER PRIMARY KEY, value INTEGER NOT NULL)"
+        )
+        setup_connection.execute("INSERT INTO writer_probe(id, value) VALUES (1, 0)")
+
+    reader = connect(path)
+    commit_ms: list[float] = []
+    try:
+        reader.execute("PRAGMA query_only = ON")
+        reader.execute("BEGIN")
+        reader.execute("SELECT value FROM writer_probe WHERE id = 1").fetchone()
+        for _ in range(repetitions):
+            with closing(connect(path)) as writer:
+                writer.execute("BEGIN IMMEDIATE")
+                writer.execute("UPDATE writer_probe SET value = value + 1 WHERE id = 1")
+                started = time.perf_counter_ns()
+                writer.commit()
+                commit_ms.append((time.perf_counter_ns() - started) / 1_000_000)
+        pinned_wal = checkpoint_state(path, "PASSIVE")
+    finally:
+        reader.rollback()
+        reader.close()
+
+    released_wal = checkpoint_state(path, "TRUNCATE")
+    return {
+        "commit_median": round(statistics.median(commit_ms), 4),
+        "commit_p95": round(percentile(commit_ms, 0.95), 4),
+        "pinned_wal_bytes": float(pinned_wal["wal_bytes"]),
+        "pinned_wal_log_frames": float(pinned_wal["log_frames"]),
+        "pinned_wal_checkpointed_frames": float(pinned_wal["checkpointed_frames"]),
+        "released_wal_bytes": float(released_wal["wal_bytes"]),
+    }
+
+
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--rows", type=int, default=2000)
@@ -201,6 +238,7 @@ def main() -> None:
                 "shared_p95": round(percentile(shared_ms, 0.95), 4),
             },
             "interleaving": interleaving_demo(database),
+            "writer_commit_under_pinned_reader": writer_commit_probe(database, args.repetitions),
             "limitations": [
                 "Synthetic table shapes; no production joins, predicates, or API stack.",
                 "Does not model authorization, concurrent load distribution, or writer queueing.",
