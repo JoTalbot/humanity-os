@@ -428,7 +428,7 @@ def test_agent_run_events_are_included_in_portable_export(tmp_path):
     KnowledgeStore(target).import_workspace(export_path, tmp_path / "safety.sqlite3")
     restored = AgentRuntimeStore(target)
     assert restored.list_runs(workspace_id=OWNER_WORKSPACE_ID)[0]["id"] == invocation.json()["run_id"]
-    assert len(restored.list_events(invocation.json()["run_id"])) == 2
+    assert len(restored.list_events(invocation.json()["run_id"], workspace_id=OWNER_WORKSPACE_ID)) == 2
 
 
 def test_imported_running_agent_run_is_recovered_without_a_live_owner_lease(tmp_path):
@@ -611,7 +611,7 @@ def test_curator_proposal_and_run_completion_roll_back_together_on_lease_loss(tm
 
     recovered_at = datetime.now(UTC) + timedelta(seconds=120)
     assert runtime.store.recover_expired_runs(now=recovered_at) == 1
-    recovered = runtime.store.list_runs(now=recovered_at)[0]
+    recovered = runtime.store.list_runs(now=recovered_at, workspace_id=OWNER_WORKSPACE_ID)[0]
     assert recovered["status"] == "failed"
     assert recovered["error_code"] == "interrupted"
     assert [event["event_type"] for event in runtime.store.list_events(run["id"], workspace_id=OWNER_WORKSPACE_ID)] == [
