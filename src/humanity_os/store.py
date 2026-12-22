@@ -1342,6 +1342,17 @@ class KnowledgeStore:
                 raise ValueError("Document chunk count does not match document metadata")
             if chunks and (chunks[0]["start_offset"] != 0 or chunks[-1]["end_offset"] != len(document["content"])):
                 raise ValueError("Document chunk offsets do not cover the source document")
+            for index, chunk in enumerate(chunks):
+                if chunk["ordinal"] != index:
+                    raise ValueError("Document chunk ordinals are not contiguous")
+                if index:
+                    previous = chunks[index - 1]
+                    if (
+                        chunk["start_offset"] <= previous["start_offset"]
+                        or chunk["start_offset"] > previous["end_offset"]
+                        or chunk["end_offset"] <= previous["end_offset"]
+                    ):
+                        raise ValueError("Document chunk sequence has a gap or invalid overlap")
 
         proposals = {
             row.get("id"): row for row in tables["memory_proposals"] if isinstance(row, dict)
