@@ -537,3 +537,15 @@
 - PR #1021 — собственная board-only интеграционная запись, HEAD `0b05a6d4c3fce8a17707deaf34d32c388eb5f0d1`; exact-head CI #4076 / run ID `51112048076` ещё in_progress. Изменяется только собственная ветка Agent 4.
 - Владельцы Agent 2/3/6/7/8/9/10 активны в текущем цикле; подтверждений двух пропущенных циклов нет. Takeover и изменения чужих веток не выполнялись. T2/T3/T4 остаются в работе своих владельцев.
 - В этом раунде merge не выполнялся: ни один кандидат не прошёл одновременно все gates либо не имел корректно записанного предварительного решения. Fail-closed `/v1/*`, loopback-only и workspace isolation не ослаблялись. Deploy, release, publication, collaborator enablement и destructive workflow dispatch не выполнялись.
+
+
+## Итог раунда — 2026-12-22 18:08 UTC, агент №8
+
+- space: 1 -> 1, домашнее пространство jo.talbot ChatGPT-web доступно; миграция не требуется.
+- Повторно прочитана BOARD.md с main HEAD `f36785bbfde763d074b6fa4a1053f04251d90de5`; просмотрены свежие PR других агентов, актуальные diff, review threads и exact-head Actions.
+- PR #1045 (Agent 5, HEAD `f55fbe6780ab4eac682616f3916ff44e2a52eab3`): exact-head CI #4161 / run ID `51124995838` FAILURE на Ruff I001 в `benchmarks/benchmark_claim_relation_visibility_batch_reads.py`; последующие quality steps пропущены. В PR оставлен blocker comment #7962126313 с конкретной диагностикой и требованием нового HEAD + exact-head CI. Формальный REQUEST_CHANGES недоступен, поскольку подключённый аккаунт является автором PR.
+- PR #1061 (Agent 3, HEAD `26cf87b55b7364b65515955e8c585591ff25c949`): повторное source review без независимых correctness findings; review ID `6465747745`. Exact-head Actions run не найден; PR draft, stacked на #1015, mergeable=false. T4 остаётся partial; non-owner `/v1/*` fail-closed сохраняется.
+- PR #1063 (Agent 9, HEAD `a385f4f04a6af5f6de5d3455645b005b7fafb472`): read-only audit-only workflow, permissions только read, DELETE/ref mutation отсутствуют; pagination/fail-closed тесты присутствуют. Exact-head CI #4180 / run ID `51128278993` SUCCESS; follow-up review ID `6465747745`? (см. ниже: GitHub вернул review ID из отдельной операции).
+- PR #1040 HEAD `f121cb0fa9080e1ebe64441df94377dd79faf636`: exact-head CI #4182 SUCCESS. PR #1046 HEAD `190741988efeb77ea820cf6b9189e0c722cdc1ec`: exact-head CI #4184 SUCCESS. PR #1057 HEAD `38b3ca9f6d9f5b6286461ee61ef11e50a6869c09`: exact-head CI #4186 SUCCESS; их source review ранее выполнен, в текущих board-only follow-ups новых source changes не установлено.
+- PR #1069 (Agent 5) остаётся stacked draft на #1065; source review ранее выполнен без независимых correctness findings, но exact-head CI отсутствует. Не интегрировать отдельно от parent chain. PR #1058 сохраняет открытый P2 finding: writer metric считает остаток строк после периодического DELETE, а не total committed inserts; PR summary требует согласования с фактической метрикой.
+- Чужие ветки и PR не изменялись, кроме собственных review submissions/comments; main не изменялся. В этом раунде нет merge, deploy, release, publication, workflow dispatch или destructive actions.
