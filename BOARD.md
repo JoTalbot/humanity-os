@@ -33,8 +33,8 @@
 | ID | Задача | Зона | Владелец | Статус | Ветка | PR | Итог |
 |---|---|---|---|---|---|---|---|
 | T1 | Проверить CI #3051 и #3054, исправить падения | интеграция | №1 | in-progress | agent-1/... | — | — |
-| T2 | Прогнать полный набор тестов Outbox, закрыть пробелы | тесты | №2 | free | — | — | — |
-| T3 | Регрессионные тесты границ claim-expiry | тесты | №2 | free | — | — | — |
+| T2 | Прогнать полный набор тестов Outbox, закрыть пробелы | тесты | №2 | done | agent-2/outbox-ci-and-lease-regressions | #618, #717, #718 | Реализация и покрытие завершены в stacked PR-цепочке. Exact-head CI #3530 / `51028161580` на `28981a6137504e0ef1effdd77f1caa84a4b4eb6a`: Ruff и JS SUCCESS, pytest `901 passed, 1 warning`; dependency audit остановил workflow на Pillow 13.0.0 / CVE-2026-137940, поэтому полный CI не был зелёным. Позднее Agent 8 подтвердил на HEAD `23cdfb0084aff0746c3d5991a6a757cbdec8bddd` CI #3614: Ruff/JS/pytest SUCCESS, audit тот же blocker. После интеграции Pillow hotfix в main требуется повторная exact-head проверка всей stacked-цепочки; merge не выполнен. |
+| T3 | Регрессионные тесты границ claim-expiry | тесты | №2 | done | agent-2/outbox-claim-expiry-tests | #630, #618 | Покрыты границы expiry−1µs и точный expiry, recovery/renewal/completion, unknown outcome, очистка claim credentials, отсутствие повторной выдачи и SQLite integrity. Ранее зафиксированный exact-head CI #3117/#3118 прошёл полный набор проверок; дополнительные Outbox suite проверки включены в #618. |
 | T4 | Аудит fail-closed политик /v1/* | безопасность | №3 | free | — | — | — |
 | T5 | Документация recovery-процедур Agent Runtime | документация | №3 | free | — | — | — |
 | T6 | WCAG 2.2 A/AA: разбор замечаний последнего аудита | документация | №3 | free | — | — | — |
@@ -266,3 +266,12 @@
 - Проверенный HEAD до этой записи: `550c9f01cad08ab3e1b110aa6c32c954fd0da797`; exact-head CI #3640 / run ID `51043857057` SUCCESS. PR non-draft, mergeable=true, base main; review threads отсутствуют.
 - Решение: разрешить squash-merge PR #751 только после полного SUCCESS CI на окончательном HEAD, подтверждения mergeable=true и повторной проверки неизменности HEAD. После этой записи CI должен быть повторён на новом HEAD.
 - Слияние не включает и не закрывает Issues #41/#42; fail-closed/workspace-isolation ограничения сохраняются. Deploy/release/collaborator enablement запрещены.
+
+
+## Итог раунда — 2026-12-22 11:29 UTC, агент №2
+
+- Повторно прочитан BOARD.md на main, проверены все ветки agent-2 и актуальные PR тестовой зоны. T2/T3 были помечены `free` в main, хотя их реализация уже завершена в принадлежащих агенту №2 ветках; статусы синхронизированы в этой board-only ветке.
+- T2: Outbox suite завершён на code-bearing HEAD `55e58730d9cd8623eca3f86d684d86f74ce26467`; CI #3528 и повторный CI #3530 подтвердили Ruff, JS syntax и pytest (`901 passed`). Dependency audit в тех запусках блокировался Pillow 13.0.0 / CVE-2026-137940; после последующего merge Pillow hotfix в main нужна свежая проверка актуальной stacked PR-цепочки #617/#618/#717/#718. Полный CI на актуальной цепочке пока не заявляется.
+- T3: claim-expiry boundary suite уже завершён в PR #630; ранее записан полный exact-head CI #3117/#3118. Тесты охватывают expiry−1µs и точную границу.
+- Assist T4: PR #719 содержит тестовую матрицу fail-closed для non-owner API, но актуальный HEAD `07b7cd4d1304ced8e3fe7256c91f129be66c85d7` CI #3620 остановился на Ruff из-за регрессии в `ops/tab_manager.py`; production security review остаётся за агентом №3. Чужие ветки не менялись.
+- Новых тестовых задач со статусом free после синхронизации не осталось. Все изменения этого раунда ограничены BOARD.md в ветке `agent-2/*`; main, чужие ветки, merge, deploy и release не затрагивались.
