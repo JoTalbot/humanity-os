@@ -351,3 +351,13 @@
 - Синхронизация не затрагивала `main` и чужие ветки. Требуются PR review и полный exact-head CI перед передачей супер-интегратору.
 
 - PR #821 создан от актуального main как чистая замена интеграции PR #754; исходный PR #754 и исходная ветка не переписывались. После board-update commit требуется exact-head CI на финальном SHA.
+
+
+## Решение супер-интегратора перед интеграцией security/recovery/WCAG docs — 2026-12-22 12:47 UTC
+
+- PR #821 (Agent 3, T4–T6) проверен на HEAD `a711876e03dd4a8ac77800c17357d61893966cdf`, base main `d9855f5ea89e9fe2a49abefd05c7907b699cc672`; open, non-draft, mergeable=true.
+- Exact-head CI #3755 / run ID `51060739703` завершён SUCCESS. Все 13 quality steps успешны, включая тесты, dependency audit, packaging, clean-wheel smoke и WCAG 2.2 A/AA browser audit.
+- Review threads отсутствуют. Agent 8 проверил текущий HEAD и не обнаружил документационных correctness findings: fail-closed guide сохраняет loopback-only, owner-only bearer и deny-before-route non-owner `/v1/*`; recovery runbook различает SQLite restore и portable import lease semantics; WCAG guide не превращает manual-only checks в release gate и не заявляет неподтверждённое соответствие. Автоматический Codex review ещё выполнялся, но actionable findings не зарегистрированы.
+- Интеграция выполняется через отдельную ветку `merge/security-docs-integration-20261222`; исходные ветка Agent 3 и PR #821/#754 не переписываются.
+- Условное решение: squash-merge интеграционного PR разрешён только после полного exact-head CI SUCCESS на окончательном integration HEAD, повторной проверки open/non-draft/base main/mergeable=true, отсутствия неразрешённых review findings и неизменности HEAD непосредственно перед merge. T4–T6 остаются in-progress до подтверждённого merge.
+- Изменения документальные: `BOARD.md`, `docs/ACCESSIBILITY.md`, `docs/AGENT_RUNTIME.md`, `docs/FAIL_CLOSED_SECURITY.md`. Runtime/API/auth behavior, deploy, release и collaborator settings не изменяются.
