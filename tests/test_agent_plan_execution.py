@@ -2391,3 +2391,131 @@ def test_outbox_reconciliation_is_terminal_and_workspace_scoped(tmp_path):
     assert len(first_reconciliations) == 1
     assert first_reconciliations[0]["details"]["status"] == "failed"
     assert second_reconciliations == []
+
+
+def test_outbox_and_execution_history_reads_are_workspace_scoped(tmp_path):
+    database = tmp_path / "workspace-outbox-history-read-isolation.sqlite3"
+    first_workspace = "workspace:first"
+    second_workspace = "workspace:second"
+    store = AgentPlanExecutionStore(database)
+    now = datetime(2026, 12, 19, tzinfo=UTC)
+    operations = {}
+    executions = {}
+
+    for workspace_id, label in (
+        (first_workspace, "first"),
+        (second_workspace, "second"),
+    ):
+        plan = _approved_plan(database, workspace_id=workspace_id)
+        execution = store.create_execution(
+            plan["id"], workspace_id=workspace_id,
+            principal_id=OWNER_PRINCIPAL_ID, now=now,
+        )
+        executions[workspace_id] = execution
+        step_token = store.claim_step(
+            execution["id"], 0, worker_id=f"step-{label}",
+            workspace_id=workspace_id, principal_id=OWNER_PRINCIPAL_ID, now=now,
+        )
+        operation = store.enqueue_external_operation(
+            execution["id"], 0, idempotency_key="history-read-isolation",
+            payload={"private_workspace_marker": label}, lease_token=step_token,
+            worker_id=f"step-{label}", workspace_id=workspace_id,
+            principal_id=OWNER_PRINCIPAL_ID, now=now + timedelta(seconds=1),
+        )
+        claim = store.claim_outbox_operation(
+            worker_id=f"dispatcher-{label}", workspace_id=workspace_id,
+            principal_id=OWNER_PRINCIPAL_ID, now=now + timedelta(seconds=2),
+        )
+        operations[workspace_id] = store.record_outbox_outcome(
+            operation["id"], claim_token=claim["claim_token"],
+            worker_id=f"dispatcher-{label}", outcome="unknown",
+            error=f"{label} history marker",
+            workspace_id=workspace_id, principal_id=OWNER_PRINCIPAL_ID,
+            now=now + timedelta(seconds=3),
+        )
+
+    first_operation = store.get_outbox_operation(
+        operations[first_workspace]["id"], workspace_id=first_workspace,
+        principal_id=OWNER_PRINCIPAL_ID,
+    )
+    second_operation = store.get_outbox_operation(
+        operations[second_workspace]["id"], workspace_id=second_workspace,
+        principal_id=OWNER_PRINCIPAL_ID,
+    )
+    assert first_operation["payload"] == {"private_workspace_marker": "first"}
+    assert second_operation["payload"] == {"private_workspace_marker": "second"}
+    with pytest.raises(LookupError, match="Outbox operation was not found"):
+        store.get_outbox_operation(
+            operations[first_workspace]["id"], workspace_id=second_workspace,
+            principal_id=OWNER_PRINCIPAL_ID,
+        )
+    with pytest.raises(LookupError, match="Outbox operation was not found"):
+        store.get_outbox_operation(
+            operations[second_workspace]["id"], workspace_id=first_workspace,
+            principal_id=OWNER_PRINCIPAL_ID,
+        )
+
+    first_history = store.get_execution(
+        executions[first_workspace]["id"], workspace_id=first_workspace,
+        principal_id=OWNER_PRINCIPAL_ID,
+    )
+    second_history = store.get_execution(
+        executions[second_workspace]["id"], workspace_id=second_workspace,
+        principal_id=OWNER_PRINCIPAL_ID,
+    )
+    assert first_history["events"]
+    assert second_history["events"]
+    assert all(event["actor_id"] == OWNER_PRINCIPAL_ID for event in first_history["events"])
+    assert all(event["actor_id"] == OWNER_PRINCIPAL_ID for event in second_history["events"])
+    assert any(
+        event["event_type"] == "outbox_delivery_unknown"
+        and operations[first_workspace]["id"] in str(event["details"])
+        for event in first_history["events"]
+    )
+    assert any(
+        event["event_type"] == "outbox_delivery_unknown"
+        and operations[second_workspace]["id"] in str(event["details"])
+        for event in second_history["events"]
+    )
+    with pytest.raises(LookupError, match="Agent Runtime execution was not found"):
+        store.get_execution(
+            executions[first_workspace]["id"], workspace_id=second_workspace,
+            principal_id=OWNER_PRINCIPAL_ID,
+        )
+    with pytest.raises(LookupError, match="Agent Runtime execution was not found"):
+        store.get_execution(
+            executions[second_workspace]["id"], workspace_id=first_workspace,
+            principal_id=OWNER_PRINCIPAL_ID,
+        )
+
+
+def test_execution_history_ignores_events_outside_workspace_scope(tmp_path):
+    database = tmp_path / "execution-event-workspace-filter.sqlite3"
+    workspace_id = "workspace:owner"
+    store = AgentPlanExecutionStore(database)
+    plan = _approved_plan(database, workspace_id=workspace_id)
+    execution = store.create_execution(
+        plan["id"], workspace_id=workspace_id,
+        principal_id=OWNER_PRINCIPAL_ID,
+    )
+
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO agent_plan_execution_events(
+                id, execution_id, workspace_id, event_type, actor_id,
+                occurred_at, details
+            ) VALUES (?, ?, ?, ?, ?, ?, ?)""",
+            (
+                "event:foreign-workspace", execution["id"],
+                "workspace:foreign", "private_foreign_event",
+                OWNER_PRINCIPAL_ID, datetime(2026, 12, 19, tzinfo=UTC).isoformat(),
+                '{"secret":"must not be exposed"}',
+            ),
+        )
+
+    history = store.get_execution(
+        execution["id"], workspace_id=workspace_id,
+        principal_id=OWNER_PRINCIPAL_ID,
+    )
+    assert all(event["event_type"] != "private_foreign_event" for event in history["events"])
+    assert all("must not be exposed" not in str(event["details"]) for event in history["events"])
