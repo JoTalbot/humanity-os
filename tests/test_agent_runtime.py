@@ -719,3 +719,34 @@ def test_agent_document_tools_always_pass_selected_workspace(tmp_path):
         "search": "workspace:isolated",
         "context": "workspace:isolated",
     }
+
+
+def test_agent_runtime_history_reads_require_scope_and_do_not_recover_runs(tmp_path):
+    database = tmp_path / "agent-history-scope.sqlite3"
+    now = datetime.now(UTC)
+    store = AgentRuntimeStore(database, worker_id="scope-worker", lease_duration_seconds=30)
+    run_id = store.start_run(
+        "researcher", "documents.search", "a" * 64,
+        now=now - timedelta(seconds=60),
+        workspace_id="workspace:a",
+        principal_id="principal:a",
+    )
+
+    assert store.list_runs(now=now) == []
+    assert store.list_events(run_id=run_id) == []
+    with sqlite3.connect(database) as connection:
+        assert connection.execute(
+            "SELECT status FROM agent_runs WHERE id = ?", (run_id,)
+        ).fetchone()[0] == "running"
+
+    assert store.list_runs(workspace_id="workspace:b", now=now) == []
+    scoped_runs = store.list_runs(workspace_id="workspace:a", now=now)
+    assert len(scoped_runs) == 1
+    assert scoped_runs[0]["status"] == "failed"
+    assert store.list_events(run_id=run_id, workspace_id="workspace:b") == []
+    scoped_events = store.list_events(run_id=run_id, workspace_id="workspace:a")
+    assert [event["event_type"] for event in scoped_events] == [
+        "tool_invocation_started",
+        "tool_invocation_failed",
+    ]
+    assert all(event["workspace_id"] == "workspace:a" for event in scoped_events)
