@@ -73,3 +73,18 @@ Before optimizing, benchmark existing and prototype paths with 2, 5, and 10 root
 ## Recommendation
 
 Treat all-or-none persistence as the first correctness gate. Treat consistent-snapshot semantics as an explicit product/contract decision. Prototype the builder plus batch persistence behind tests before changing the API contract or claiming the comparison operation is atomic.
+
+
+## Prototype follow-up — transaction boundary probe
+
+A standard-library executable probe now models the two persistence records that must move together: the append-only `reasoning_runs` payload and its `resource_authorship` provenance row.
+
+The probe injects an exception after the second component run has inserted both records, then verifies SQLite's connection context rolls back the entire batch (0 run rows / 0 authorship rows). It also verifies a successful three-run batch commits all six rows and that the append-only UPDATE trigger still rejects mutation.
+
+Run with:
+
+```bash
+python docs/research/compare_atomic_batch_probe.py
+```
+
+**Evidence boundary:** this validates SQLite transaction behavior and the proposed all-or-none persistence shape in an isolated schema. It does not import or execute `ReasoningEngine`, `record_resource_authorship`, the production schema, workspace authorization queries, or the HTTP endpoint. It is not proof that the production implementation is atomic. Snapshot consistency remains a separate read-path requirement.
