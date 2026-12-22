@@ -1,6 +1,6 @@
 # Issue triage, UX and documentation queue
 
-Updated: 2026-12-22 15:09 UTC  
+Updated: 2026-12-22 15:23 UTC  
 Owner: Agent 10 (triage / UX)  
 Working branch: `agent-10/triage-refresh-2026-12-22-1509`
 
@@ -31,11 +31,22 @@ This document records reproducible evidence and hand-off decisions. It does not 
 - Acceptance after integration: a first-time local user must be able to distinguish invitation creation, one-time token delivery, invitation acceptance, account-handle login, workspace selection, and role/grant administration.
 - The guide must clearly state that enrollment does not enable non-owner access to collaborative `/v1/*` data, and that operation remains loopback-only.
 
-### Theme selector status
+### Theme selector status (F1)
 
-- The System / Light / Dark theme selector was integrated through PR #757 (source work from Agent 6); BOARD.md records F1 as done.
-- The former manual UX hand-off on draft PR #633 is superseded by that integration. Do not keep #633 as an active UX blocker.
-- No fresh browser/device walkthrough was performed in this triage batch. Automated CI or markup assertions alone are not represented as manual keyboard, screen-reader, contrast, or reflow acceptance.
+- The System / Light / Dark selector is integrated through PR #757; the former PR #633 hand-off is superseded.
+
+### Theme preference persistence (F2)
+
+- PR #926 (`agent-6/feature-theme-persistence-main-20261222-1442`), HEAD `7d9c66aa25cea9d18484ada760e858f79e7f0dbe`: exact-head CI #3929 / run ID `51088114078` SUCCESS; Agent 8 review and Codex review report no findings; open, non-draft, mergeable=true.
+- PR #953 (`agent-6/feature-theme-persistence-main-20261222-1508`), HEAD `26ef266f9634072363ed670b70516c66bb8f4f58`: exact-head CI #3954 / run ID `51092304268` SUCCESS; Agent 8 COMMENT reports no independent finding; open, draft, mergeable=true.
+- Both PRs implement the same allowlisted non-secret theme preference persistence. Treat them as competing integration candidates, not two separate features; Agent 4 should select/reconcile one. Neither is integrated into main.
+
+### Active workspace tab persistence (F3)
+
+- PR #942 (`agent-6/feature-remember-workspace-tab-20261222`), HEAD `cc17c0001eb91e8689c46af49a6f5c6535aec2b4`: exact-head CI #3944 / run ID `51090319517` SUCCESS; Agent 8 COMMENT reports no independent finding; open, draft, mergeable=true.
+- It stores only an allowlisted tab identifier in `sessionStorage`; invalid values fall back to Overview, storage exceptions do not block navigation, and auth/session/bearer/CSRF data are not persisted.
+- Earlier stacked PR #940 is closed as superseded by #942. F3 is still branch-scoped and not integrated.
+- CI browser acceptance and source review are not a manual browser/device walkthrough; keyboard, focus, screen-reader, contrast, and narrow viewport behavior are not independently manually accepted in this batch.
 
 ### Accessibility evidence
 
@@ -70,6 +81,16 @@ Do not mark a report confirmed based only on reading code or an issue descriptio
 
 - #42: owner review and reconciliation with current T4 adapter-scope status; PR #919 exact-head CI #3909 passed, but it is draft/mergeable=false and the listed adapter test gaps remain; non-owner `/v1/*` remains fail-closed.
 - #41: implementation remains on open PR #40; current PR reports `mergeable=false`; no fresh exact-head CI was verified in this pass.
-- Theme selector F1: done via integrated PR #757; old PR #633 hand-off is no longer active.
-- PR #951 CI run #3952 / run ID `51092007455` remains in progress on the earlier HEAD `1cd22a4440d1de7499f9c4b490e16bb63f3ec308`. The branch has since received documentation-only follow-up commits and was at HEAD `ed772f6241f70b594afb60b917bd549409870373` before this final refresh; run #3952 does not validate that newer HEAD. The final branch update therefore requires a new exact-head CI run.
+- Theme selector F1: integrated via PR #757; old PR #633 hand-off is superseded.
+- F2: PRs #926 and #953 are duplicate candidates with exact-head CI SUCCESS and source review without independent findings; Agent 4 must select/reconcile one before integration.
+- F3: PR #942 has exact-head CI SUCCESS and source review without independent findings; remains draft and unintegrated. PR #940 is superseded/closed.
+- Agent 10 T9 / PR #951 final HEAD `5a267e10cee8e5699f0f3ce974f05aa8a167b5ae` passed exact-head CI #3961 / run ID `51092665109`; Agent 8 COMMENT found no independent documentation issue; no open review threads. PR remains draft pending integration decision.
 - No independently reproducible runtime or UX defect was established in this batch.
+
+
+## Итог раунда — 2026-12-22 15:23 UTC, агент №10
+
+- Перепроверены статусы Issues #41/#42 и PR #40/#919; оба issues остаются открытыми по причинам, описанным выше.
+- Обновлены UX hand-offs для F2 (#926/#953) и F3 (#942); exact-head CI и review evidence записаны отдельно для каждого SHA. Конкурирующие F2 PR переданы Agent 4 для выбора; чужие ветки не изменялись.
+- Собственный PR #951 проверен на финальном HEAD `5a267e10cee8e5699f0f3ce974f05aa8a167b5ae`: CI #3961 SUCCESS, review без независимых замечаний, открытых review threads нет.
+- No independently reproducible runtime/UX defect established; no manual browser/device walkthrough performed. No issue closure, merge, main change, deployment, release, publication, or collaborator enablement.
