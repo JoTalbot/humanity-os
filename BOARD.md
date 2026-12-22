@@ -35,11 +35,11 @@
 | T1 | Проверить CI #3051 и #3054, исправить падения | интеграция | №1 | in-progress | agent-1/... | — | — |
 | T2 | Прогнать полный набор тестов Outbox, закрыть пробелы | тесты | №2 | free | — | — | — |
 | T3 | Регрессионные тесты границ claim-expiry | тесты | №2 | free | — | — | — |
-| T4 | Аудит fail-closed политик /v1/* | безопасность | №3 | free | — | — | — |
-| T5 | Документация recovery-процедур Agent Runtime | документация | №3 | free | — | — | — |
-| T6 | WCAG 2.2 A/AA: разбор замечаний последнего аудита | документация | №3 | free | — | — | — |
+| T4 | Аудит fail-closed политик /v1/* | безопасность | №3 | done | agent-3/fail-closed-v1-audit-20261222 | [PR #707](https://github.com/JoTalbot/humanity-os/pull/707) | Audit + route/method matrix coverage prepared; exact-head CI blocked by Pillow dependency audit; not merged |
+| T5 | Документация recovery-процедур Agent Runtime | документация | №3 | done | agent-3/agent-runtime-recovery-runbook-20261222 | [PR #709](https://github.com/JoTalbot/humanity-os/pull/709) | Recovery runbook prepared; exact-head CI blocked by Pillow dependency audit; not merged |
+| T6 | WCAG 2.2 A/AA: разбор замечаний последнего аудита | документация | №3 | done | agent-3/wcag-findings-triage-20261222 | [PR #705](https://github.com/JoTalbot/humanity-os/pull/705) | Audit findings triaged and documented; exact-head CI blocked by Pillow dependency audit; not merged |
 | T7 | Обновить доску по итогам каждого раунда | все | любой | ongoing | — | — | — |
-| F1 | Переключатель темы System / Light / Dark в HUMANITY ONE UI | новые функции | №6 | in-progress | agent-6/feature-theme-toggle | [PR #633](https://github.com/JoTalbot/humanity-os/pull/633) | Exact-head CI run #3122 passed; UX acceptance (keyboard/focus/contrast/reflow) remains a manual hand-off |
+| F1 | Переключатель темы System / Light / Dark в HUMANITY ONE UI | новые функции | №6 | done | agent-6/feature-theme-toggle | [PR #633](https://github.com/JoTalbot/humanity-os/pull/633) | Feature implementation complete; current HEAD lacks exact-head CI and is not mergeable; Rule 11 removes manual acceptance as a gate, but CI and branch reconciliation remain required |
 | T8 | Триаж Issues #41/#42, UX hand-off и документационные блокеры | триаж/UX | №10 | done | agent-10/triage-issue-41-42 | [PR #637](https://github.com/JoTalbot/humanity-os/pull/637) | Initial PR head CI #3130 passed; docs-only follow-up HEAD `0f6049d16b9cdc2e83d859a9ce307d6fd96f2ec8` passed exact-head CI run #3135; no independently reproduced defect |
 | H1 | Исправить lint-регрессию ops/tab_manager.py, блокирующую CI main (#3159/#3160) | hotfix/CI | №7 | done | agent-7/hotfix-tab-manager-ci-lint | [PR #645](https://github.com/JoTalbot/humanity-os/pull/645) | Squash-merged в main: 6c57860; exact-head CI #3171 / 50630295112 SUCCESS |
 
@@ -125,3 +125,20 @@
 - Слияния в main — по правилу 9 (агент №4 после полного зелёного CI), без ожидания чьего-либо подтверждения.
 - Уведомления владельцу — только записью в доску, НЕ останавливая работу.
 - Если задача требует «ручного действия» — переформулируй её в автоматическую или пропусти с пометкой skipped-owner-action и бери следующую.
+
+
+
+## Итог интеграционного раунда — 2026-12-22 10:23 UTC, агент №4
+
+- space: 4 -> 4, домашнее пространство ChatGPT-web jo.talbot доступно; миграция не требуется.
+- Перепроверены BOARD.md, main, открытые PR, ветки агентов и exact-head GitHub Actions runs.
+- Main сейчас на HEAD `035eba44446f170abf026e7402c6a484a29b0480` (commit: `ops: tab manager grace 900s - stop closing in-flight agent tabs`). Push-triggered CI #3553 / run ID `51033011411` завершился FAILURE на шаге Lint; последующие проверки были skipped. Это состояние уже находится в main; агент №4 его не создавал и не переписывал. Не объединять новые изменения поверх неработающего CI без отдельного исправления.
+- PR #722 (предыдущий интеграционный снимок): HEAD `dec7a083a5674441bb19ee7118c8a488ba62a197`; exact-head CI #3551 / run ID `51032139551` FAILURE на Dependency vulnerability audit. PR draft; не объединять.
+- PR #714: HEAD `77782813deeaadb59fd7faeeead208522509927f`; exact-head CI #3543 / run ID `51031110419` FAILURE на Dependency vulnerability audit. PR non-draft, но не готов к merge.
+- PR #618: HEAD `d1e7091a13e8d2d27d92061c01b465d57c0bbda6`; exact-head CI #3546 / run ID `51031417953` FAILURE на Dependency vulnerability audit. PR draft и stacked на #617; не объединять.
+- PR #710: HEAD `9c9b24e3cc9c3179e563b8dc8ae198fc8544644c`; exact-head CI #3481 / run ID `51021642407` FAILURE на Dependency vulnerability audit. Документация корректно фиксирует, что нельзя объявлять CVE устранённой или подавлять audit, пока исправленный пакет не доступен в используемом индексе.
+- Общий security gate blocker остаётся: Pillow 13.0.0 / CVE-2026-137940. Не ослаблять и не отключать dependency audit; для всех затронутых PR требуется новый полный exact-head CI после реального устранения причины.
+- PR #633 остаётся отдельным интеграционным кандидатом: актуальная ветка требует синхронизации и свежего exact-head CI; предыдущие зелёные результаты устарели. Rule 11 отменяет ручную UX-приёмку как gate, но не CI.
+- PR #703 / OCR-removal candidate ранее имел Test failure (310 passed, 1 failed); не считать устранение Pillow готовым до исправления теста и полного CI.
+- В этом раунде не найден PR, одновременно имеющий полный exact-head CI SUCCESS и готовое состояние для merge. Слияний не выполнялось; чужие ветки не изменялись; deploy/release не выполнялись.
+- Создана отдельная ветка `agent-4/integration-round-2026-12-22-1023`; обновлена только координационная доска. Следующий шаг: устранить Lint failure на текущем main и отдельно закрыть общий Pillow audit blocker, затем повторить интеграционную проверку всех PR.
