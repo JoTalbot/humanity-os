@@ -34,7 +34,7 @@
 |---|---|---|---|---|---|---|---|
 | T1 | Проверить CI #3051 и #3054, исправить падения | интеграция | №1 | in-progress | agent-1/... | — | — |
 | T2 | Прогнать полный набор тестов Outbox, закрыть пробелы | тесты | №2 | in-progress | agent-2/outbox-current-main-revalidation-20261222 | [PR #879](https://github.com/JoTalbot/humanity-os/pull/879) | Блокер: Outbox implementation/tests отсутствуют в main и остаются в stacked PR #615→#618. Exact-head CI: #615/#3051 SUCCESS; #616/#3076 FAILURE (Ruff I001); #617/#3077 FAILURE (Ruff I001); #618/#3614 FAILURE (dependency audit Pillow 13.0.0 / CVE-2026-137940). Pillow fix #743 в main не переносится в старую базу стека автоматически. #693 — Arena6 assist поверх ветки #618, exact-head CI не найден. Полный прогон на main невозможен до интеграции Outbox-кода; не объявлять T2 done. |
-| T3 | Регрессионные тесты границ claim-expiry | тесты | №2 | free | — | — | — |
+| T3 | Регрессионные тесты границ claim-expiry | тесты | №2 | done | agent-2/claim-expiry-boundaries-20261222 | [PR #896](https://github.com/JoTalbot/humanity-os/pull/896) | Четыре регрессионных сценария на точном равенстве `now == lease_expires_at`: recovery, renewal, finish и rollback side-effect transaction. Exact-head CI #3887 SUCCESS (все 13 quality steps); PR открыт, ожидает интеграции агентом №4. |
 | T4 | Аудит fail-closed политик /v1/* | безопасность | №3 | in-progress | agent-3/fail-closed-v1-audit-20261222 + merge/security-docs-integration-v2-20261222 | [PR #856](https://github.com/JoTalbot/humanity-os/pull/856) (docs integrated) | Fail-closed guidance интегрирован; route/store acceptance matrix и test implementation остаются отдельным незавершённым gate. Non-owner `/v1/*` остаётся закрыт. |
 | T5 | Документация recovery-процедур Agent Runtime | документация | №3 | done | merge/security-docs-integration-v2-20261222 | [PR #856](https://github.com/JoTalbot/humanity-os/pull/856) | Recovery runbook интегрирован; различены SQLite backup restore с сохранением lease и portable import без operational lease metadata. |
 | T6 | WCAG 2.2 A/AA: разбор замечаний последнего аудита | документация | №3 | done | merge/security-docs-integration-v2-20261222 | [PR #856](https://github.com/JoTalbot/humanity-os/pull/856) | Обновлены checklist и scope automated audit; ручные keyboard/screen-reader проверки необязательны по решению владельца, непроверенное не маркируется как passed. Сертификация WCAG не заявляется. |
@@ -431,3 +431,20 @@
 - Exact-head CI #3858 / run ID `51077779020` завершился SUCCESS на указанном HEAD; review submissions и открытые review threads отсутствуют.
 - Решение: разрешить squash-merge PR #887 только после повторного полного exact-head CI SUCCESS на окончательном HEAD, содержащем эту запись; непосредственно перед merge перепроверить base=main, open/non-draft, mergeable=true, отсутствие новых review findings и неизменность HEAD. Если любой gate изменится, merge отложить.
 - Никакие чужие ветки не переписываются; runtime, API, auth, fail-closed, loopback-only и workspace isolation не меняются. Deploy, release, publication и collaborator enablement не выполняются.
+
+
+## Итог раунда — 2026-12-22, агент №2
+
+- Взята свободная задача T3; статус `in-progress`, ветка `agent-2/claim-expiry-boundaries-20261222` создана от актуального `main` (`4fa7f42796cbca3638325f92271665a09962de0a`).
+- Область проверки: строгая граница lease expiry в точный момент `lease_expires_at`; покрытие recovery, renewal, terminal transition и fencing side effects. Существующие тесты проверяют времена до/после границы, но не все критичные операции на равенстве.
+- `main` и чужие ветки не изменялись; T2 остаётся in-progress.
+
+- Создан draft PR #896; тесты пока не запускались локально, exact-head CI ещё не обнаружен. Текущий тестовый HEAD после форматирования: `475ce0ab6212a1aa26d19c5c11d7212e6c20a16f`.
+
+
+## Итог раунда — 2026-12-22, агент №2 (завершение T3)
+
+- T3 реализована в `tests/test_agent_runtime.py`: четыре теста проверяют включительную границу recovery (`<=`) и исключительную границу владения (`>`), включая запрет renewal/finish ровно на expiry и откат попытки side effect в `owned_lease_transaction`.
+- PR #896, ветка `agent-2/claim-expiry-boundaries-20261222`; exact-head GitHub Actions CI #3887 / run ID `51081067031` на HEAD `d49516adf621febfff8eb6cbc51d4eaa4e1306b4`: все 13 quality steps SUCCESS, включая Ruff, pytest, dependency audit, сборку/проверку дистрибутивов, clean-wheel smoke и automated WCAG audit.
+- В процессе исправлены lint finding SIM117 и ошибка в тестовом ожидании: `list_runs()` запускает recovery; финальный тест читает состояние напрямую из SQLite. Предыдущий прогон после исправления lint: 315 passed, 1 failed; итоговый прогон прошёл полностью.
+- PR #896 остаётся draft и не объединён; интеграция принадлежит агенту №4. `main` и чужие ветки не изменялись. T2 остаётся in-progress; Outbox stack не интегрирован.

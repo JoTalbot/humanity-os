@@ -302,6 +302,110 @@ def test_agent_run_lease_can_be_renewed_before_expiry(tmp_path):
     assert store.recover_expired_runs(now=started_at + timedelta(seconds=31)) == 0
 
 
+def test_agent_run_lease_recovery_includes_exact_expiry_boundary(tmp_path):
+    started_at = datetime(2026, 1, 1, tzinfo=UTC)
+    store = AgentRuntimeStore(
+        tmp_path / "exact-recovery.sqlite3",
+        worker_id="worker-a",
+        lease_duration_seconds=30,
+    )
+    run_id = store.start_run(
+        "researcher", "documents.search", "a" * 64, now=started_at
+    )
+    expires_at = started_at + timedelta(seconds=30)
+
+    assert store.recover_expired_runs(now=expires_at) == 1
+    run = store.list_runs(now=expires_at)[0]
+    assert run["id"] == run_id
+    assert run["status"] == "failed"
+    assert run["error_code"] == "interrupted"
+    assert len(store.list_events(run_id)) == 2
+
+
+def test_agent_run_lease_cannot_be_renewed_at_exact_expiry(tmp_path):
+    started_at = datetime(2026, 1, 1, tzinfo=UTC)
+    store = AgentRuntimeStore(
+        tmp_path / "exact-renewal.sqlite3",
+        worker_id="worker-a",
+        lease_duration_seconds=30,
+    )
+    run_id = store.start_run(
+        "researcher", "documents.search", "a" * 64, now=started_at
+    )
+    expires_at = started_at + timedelta(seconds=30)
+
+    with pytest.raises(AgentRunLeaseLost, match="lease"):
+        store.renew_run_lease(run_id, now=expires_at)
+
+    assert store.recover_expired_runs(now=expires_at) == 1
+    run = store.list_runs(now=expires_at)[0]
+    assert run["status"] == "failed"
+    assert run["lease_expires_at"] == expires_at.isoformat()
+
+
+def test_agent_run_cannot_finish_at_exact_lease_expiry(tmp_path):
+    started_at = datetime(2026, 1, 1, tzinfo=UTC)
+    store = AgentRuntimeStore(
+        tmp_path / "exact-finish.sqlite3",
+        worker_id="worker-a",
+        lease_duration_seconds=30,
+    )
+    run_id = store.start_run(
+        "researcher", "documents.search", "a" * 64, now=started_at
+    )
+    expires_at = started_at + timedelta(seconds=30)
+
+    with pytest.raises(AgentRunLeaseLost, match="lease"):
+        store.finish_run(
+            run_id, result_digest="b" * 64, now=expires_at
+        )
+
+    assert store.recover_expired_runs(now=expires_at) == 1
+    run = store.list_runs(now=expires_at)[0]
+    assert run["status"] == "failed"
+    assert run["result_digest"] is None
+    assert run["error_code"] == "interrupted"
+
+
+def test_owned_lease_transaction_rejects_exact_expiry_without_side_effect(
+    tmp_path, monkeypatch
+):
+    started_at = datetime(2026, 1, 1, tzinfo=UTC)
+    store = AgentRuntimeStore(
+        tmp_path / "exact-side-effect.sqlite3",
+        worker_id="worker-a",
+        lease_duration_seconds=30,
+    )
+    run_id = store.start_run(
+        "researcher", "documents.search", "a" * 64, now=started_at
+    )
+    expires_at = started_at + timedelta(seconds=30)
+    monkeypatch.setattr(store, "_timestamp", lambda value=None: expires_at)
+
+    with (
+        pytest.raises(AgentRunLeaseLost, match="lease"),
+        store.owned_lease_transaction(run_id) as connection,
+    ):
+        connection.execute(
+            "CREATE TABLE forbidden_side_effect (value TEXT)"
+        )
+        connection.execute(
+            "INSERT INTO forbidden_side_effect(value) VALUES ('must-not-commit')"
+        )
+
+    with sqlite3.connect(store.database_path) as connection:
+        table = connection.execute(
+            "SELECT 1 FROM sqlite_master WHERE type = 'table' "
+            "AND name = 'forbidden_side_effect'"
+        ).fetchone()
+    assert table is None
+    with sqlite3.connect(store.database_path) as connection:
+        status = connection.execute(
+            "SELECT status FROM agent_runs WHERE id = ?", (run_id,)
+        ).fetchone()[0]
+    assert status == "running"
+
+
 def test_expired_run_is_recovered_exactly_once_by_concurrent_workers(tmp_path):
     database = tmp_path / "workspace.sqlite3"
     now = datetime.now(UTC)
