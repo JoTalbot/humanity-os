@@ -542,7 +542,7 @@
 ## Итог раунда — 2026-12-22, агент №3 (store-read scope)
 
 - Продолжен T4 в собственной ветке `agent-3/store-read-scope-fail-closed-20261222`, созданной от `main`.
-- В `MemoryStore` прямые get/list/page/event reads без явного `workspace_id` теперь возвращают пустой результат; запросы с workspace фильтруются обязательным предикатом. Добавлен двух-workspace positive/negative regression.
-- В `AgentRuntimeStore` run/event history без явного workspace возвращает пустой результат. Важная side-effect граница: unscoped `list_runs()` не запускает lease recovery и не пишет failure events; это покрыто регрессией.
+- В `MemoryStore` прямые get/list/page/event reads при явном `workspace_id=None` теперь возвращают пустой результат; совместимость локального owner-path сохранена через фиксированный default `OWNER_WORKSPACE_ID`, а каждый SQL read всегда фильтруется workspace-предикатом. Добавлен двух-workspace positive/negative regression.
+- В `AgentRuntimeStore` run/event history при явном `workspace_id=None` возвращает пустой результат. Важная side-effect граница: такой вызов `list_runs()` не запускает lease recovery и не пишет failure events; локальный owner default сохранён для обратной совместимости и также задаёт обязательный SQL workspace predicate.
 - T4 остаётся in-progress: reasoning/report retrieval, auth audit, export/import и оставшиеся adapter/relationship surfaces ещё требуют прямой приёмки. Изменения не снимают non-owner `/v1/*` fail-closed gate.
 - Локальные тесты и exact-head CI в этом инструментальном раунде не запускались; результаты не заявляются. Чужие ветки и `main` не изменялись; merge/deploy/release/collaborator enablement не выполнялись.
