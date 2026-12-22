@@ -1494,7 +1494,13 @@ def test_outbox_operations_reject_noncanonical_ids_before_database_access(
             )
 
 
-@pytest.mark.parametrize("record_id", [None, 0, [], {}, "", " execution-1", "execution-1 "])
+@pytest.mark.parametrize(
+    "record_id",
+    [
+        None, True, 0, 1.5, [], {}, b"execution-1", "", "   ",
+        " execution-1", "execution-1 ", "\texecution-1", "execution-1\n",
+    ],
+)
 @pytest.mark.parametrize(
     "operation",
     ["get", "confirm", "claim", "renew", "effect", "complete", "cancel", "enqueue"],
@@ -1540,7 +1546,13 @@ def test_execution_mutations_reject_invalid_ids_before_database_access(
             )
 
 
-@pytest.mark.parametrize("plan_id", [None, 0, [], {}, "", " plan-1", "plan-1 "])
+@pytest.mark.parametrize(
+    "plan_id",
+    [
+        None, True, 0, 1.5, [], {}, b"plan-1", "", "   ",
+        " plan-1", "plan-1 ", "\tplan-1", "plan-1\n",
+    ],
+)
 def test_execution_creation_rejects_invalid_plan_ids_before_database_access(
     tmp_path, monkeypatch, plan_id
 ):
