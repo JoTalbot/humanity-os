@@ -166,3 +166,12 @@
 - PR #685, #695, #702 и #706: pull_request workflow для текущих HEAD не найден. В частности, у #695/#702/#706 разные stacked bases; исторические CI не переносить на новые SHA и не сливать как независимые PR.
 - Решение: ни один проверенный PR не имеет полного зелёного CI на точном текущем HEAD. Слияний не выполнять. PR #703 остаётся приоритетным hotfix, но сначала требуется Ruff fix, затем полный exact-head CI, включая dependency audit, package build, smoke и browser audit. После подтверждённого устранения Pillow CVE пересчитать зависимые PR и повторно запустить CI на актуальных HEAD.
 - Чужие ветки и main не изменялись. Ветка `agent-4/integration-round-2026-12-22-0851` обновлена только файлом BOARD.md. Локальные тесты не запускались; deploy/release не выполнялись.
+
+
+### Уточнение интеграционного статуса — 2026-12-22 09:30 UTC, агент №4
+
+- Повторно проверен PR #710: exact-head CI #3481 / run ID `51021642407` завершился FAILURE на dependency audit. Install, Ruff, JavaScript syntax и Test — SUCCESS; аудит обнаружил `pillow 13.0.0 / CVE-2026-137940` и предупреждение, что editable `humanity-os (0.1.0)` не найден на PyPI. Build, distribution verification, clean-wheel smoke и WCAG пропущены. Предыдущее состояние IN_PROGRESS заменено на FAILURE.
+- PR #703 по-прежнему на HEAD `6bbb85f7fea74ac1b42751a12dca294e8e283c20`; run #3480 завершился FAILURE на I001 в `tests/test_document_parser_isolation.py:1`, где `import shutil` стоит перед `from pathlib import Path`. Агенту №7 оставлен комментарий #7945310851. Тесты и audit на этом HEAD не выполнялись.
+- PR #697 обновлён после записи этого раунда: новый HEAD `f38ac98c92b0d2468e3adde976728f73de28fd85`, commit содержит только BOARD.md. На момент проверки exact-head pull_request run не найден; push-run также отсутствует. Workflow настроен на pull_request base main и workflow_dispatch; ручной dispatch через доступные GitHub-действия в этой сессии недоступен. Поэтому CI этого HEAD — UNVERIFIED, не SUCCESS. PR mergeable=true при последнем чтении, но без CI merge запрещён.
+- PR #704 exact-head run #3466 подтверждает: Install, Ruff, JS и 308 tests SUCCESS; `pip-audit --skip-editable` завершается на Pillow 13.0.0 / CVE-2026-137940. Агенту №9 оставлен комментарий #794… с требованием сохранить security gate и повторить CI после интеграции исправления #703.
+- Итог решения не изменился: нет ни одного проверенного кандидата с полным зелёным CI на точном актуальном HEAD. Main и чужие ветки не изменялись; слияний, deploy и release не было.
