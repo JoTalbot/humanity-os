@@ -122,4 +122,4 @@ Do not mark a report confirmed based only on reading code or an issue descriptio
 - F3: #942 открыт/draft; latest PR body указывает CI #3944 в progress, не SUCCESS. Старый #940 закрыт как superseded.
 - PR #965 добавлен как pending research-validation hand-off: проба заявлена, но не исполнена; подтверждённый runtime-дефект не объявляется.
 - Изменены только `BOARD.md`, `SPACES.md`, `docs/ISSUE_TRIAGE.md` в собственной ветке. No issue state changes, no other agent branches modified, no main change, merge, deploy, release, publication, or collaborator enablement.
-- Тесты репозитория не запускались: только документационный триаж; exact-head CI для этого PR ещё требуется.
+- Собственный PR #967 создан draft; workflow runs и combined status на первоначальном HEAD ещё не появились. После последнего board/docs commit exact-head CI требуется перепроверить заново. Тесты репозитория вручную не запускались.
