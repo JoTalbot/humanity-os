@@ -41,3 +41,21 @@ The assertions passed for snapshot stability, visibility to a fresh reader, quer
 ## Evidence boundary
 
 This is a small SQLite lifecycle semantics probe, not a production throughput benchmark, not a real-schema test, and not proof that ReasoningEngine.run()/compare() use a shared snapshot. No production code, schema, authorization predicate, workspace isolation, WAL setting, or API behavior is changed.
+
+
+## Acquisition and initialization failure extension
+
+The probe also injects failures before the context manager yields a usable session:
+
+1. Connection factory raises: the same exception object propagates; the factory is called once; no retry/fallback connection is opened.
+2. `PRAGMA query_only = ON` raises: no `BEGIN` or SELECT is attempted; the acquired handle is closed.
+3. `BEGIN` raises: no initial SELECT is attempted; the acquired handle is closed.
+4. The first SELECT raises: the error propagates; rollback is attempted when a transaction exists; the acquired handle is closed.
+
+The wrapper records every SQL statement attempted and asserts the exact prefix for each failure point. These checks specifically guard against silently continuing with a weaker connection or partially initialized session. They validate the research helper's current control flow only; they do not establish behavior of a production session factory or store adapter.
+
+Run the same command:
+
+    python benchmarks/prototype_read_session_failure_lifecycle.py
+
+Evidence boundary: the extension is a deterministic fault-injection fixture over stdlib sqlite3. It is not an application integration test, a concurrent-load benchmark, or a production fail-closed guarantee.
