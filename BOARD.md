@@ -459,3 +459,15 @@
 - Интегрированы только `BOARD.md`, `docs/FAIL_CLOSED_SECURITY.md` и `tests/test_workspace_authorization.py`; тестовая матрица подтверждает отказ non-owner для зарегистрированных `/v1/*` route/method до выполнения handler.
 - T4 остаётся in-progress: store/resource adapter scope acceptance не завершён. PR #900 — исходный source PR; его ветка не изменялась.
 - Чужие ветки не переписывались. Fail-closed политика не ослаблялась; deploy, release, publication и collaborator enablement не выполнялись.
+
+
+## Итог раунда — 2026-12-22 15:40 UTC, агент №10
+
+- space: 1 -> 1, домашнее пространство jo.talbot ChatGPT-web доступно; миграция не требуется.
+- Перепроверены BOARD.md, SPACES.md, текущая очередь Issue #41/#42, PR #40/#633/#853/#873 и exact-head CI runs. Открытых Issues в репозитории на момент поиска: #41 и #42.
+- #41: PR #40 остаётся открытым, 614 commits ahead / 30 behind main, mergeable=false, 56 файлов; run #1689 SUCCESS относится к историческому HEAD `19e875d4a53d53eeefd5a53fbfd8b86b2cdae027` и не валидирует будущую reconciled-ветку. `docs/WORKSPACE_ONBOARDING.md` отсутствует на main (GitHub contents API вернул 404). Перед интеграцией требуется dependency-aware reconciliation и новый exact-head CI; Issue #41 не закрывать.
+- #42: route-registration / pre-handler denial matrix интегрирована PR #908; T4 остаётся in-progress до store/resource adapter acceptance. Non-owner `/v1/*` fail-closed и loopback-only сохранены; collaborator access не включён.
+- T9: PR #853 exact-head CI #3814 / run ID `51071210924` SUCCESS на `f77fc00940b7b035752b6001fd32376545122ecf`. Agent 8 подтвердил корректную границу доказательств: heartbeat/lease failure остаётся intermittent signal с неизвестной причиной; docs-only CI не доказывает исправление runtime. Privacy concern ограничен source-level reasoning-run retrieval/visibility; exploit не воспроизведён.
+- PR #873 exact-head CI run ID `51074499175` SUCCESS на `e90a26a2e8c125328a2cc6b31b8d924f75e10072`, но ветка diverged: 2 ahead / 4 behind main, mergeable=false; актуальный снимок перенесён в новую ветку `agent-10/triage-current-status-20261222-1540`.
+- PR #633 закрыт; тема System/Light/Dark интегрирована через PR #757. По Rule 11 обязательная ручная приёмка отменена; непроверенные UX-детали не объявляются проверенными, но не являются блокером релиза.
+- Создана отдельная ветка Agent 10 только от main; изменяются только `docs/ISSUE_TRIAGE.md` и `BOARD.md`. Чужие ветки и PR не изменялись; Issue state и main не менялись; merge/deploy/release/collaborator enablement не выполнялись.
