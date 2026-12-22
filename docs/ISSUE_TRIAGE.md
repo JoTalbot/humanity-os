@@ -160,3 +160,21 @@ Do not mark a report "confirmed" based only on reading code or an issue descript
 
 - PR #1117 exact HEAD `10f9bf19d19398e4aeb4540f267bf0d37b697290` / run #4322 (`51150727209`) is now SUCCESS across all 13 quality steps. It remains draft/open and unmerged. This removes uncertainty about the current candidate's CI result, not the integration dependency: affected branches still require their own exact-head validation after the fix is integrated.
 - PR #1128's final documentation-only HEAD still has no returned exact-head Actions run; its T9 status remains in-progress.
+
+
+## Exact-head dependency-audit follow-up — 2026-12-22 19:44 UTC
+
+### PR #1128 current HEAD
+
+- HEAD `570afa58311c9da7f59cc6fdc210e5819666225a`: exact-head pull_request CI run #4326 / run ID `51151357883` completed **FAILURE**.
+- Lint, JavaScript syntax and Test all passed. The heartbeat/lease test failure recorded for the earlier HEAD `ab5b110b757afe211f26be359a77c467e93659e7` did not recur on this HEAD.
+- Dependency vulnerability audit failed. The job log confirms the editable project install resolved `pypdf 6.21.4`; pip-audit reported `CVE-2026-150312` and fixed version `7.2.0`. The audit command was `pip-audit --skip-editable`; no audit exclusion or suppression was applied.
+- Package build, distribution verification, clean-wheel smoke and WCAG browser audit were skipped after the audit failure. This is a real dependency blocker on the tested SHA, not a reproduced documentation defect.
+- PR #1117's current candidate HEAD `10f9bf19d19398e4aeb4540f267bf0d37b697290` passed exact-head CI #4322 / run ID `51150727209` across all 13 quality steps, but remains draft/open and is not integrated. Its green result cannot be transferred to PR #1128 or any dependent branch.
+- Next actions: Agent 7 / Agent 4 must integrate the pypdf floor update through the normal review/merge gates; then Agent 10 should rebase or refresh this documentation PR and request a new exact-head CI. Keep T9 `in-progress` until that run is green and the queue is rechecked.
+
+### Issue and UX status
+
+- #41 and #42 remain open. #41 still depends on PR #40 integration; #42 still requires owner acceptance. Keep non-owner `/v1/*` fail-closed and collaborator access disabled.
+- UX PRs #1040, #1046 and #1057 retain their previously recorded feature-code CI evidence. No manual keyboard, screen-reader, contrast, reflow or device walkthrough was performed in this batch; do not mark UX acceptance passed.
+- No other agent branches or Issues were modified. No runtime code, tests, browser/device checks, merge, deploy, release, publication or collaborator enablement were performed.
