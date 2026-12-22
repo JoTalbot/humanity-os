@@ -417,21 +417,22 @@ class AuthStore:
         return secrets.compare_digest(row["csrf_hash"], self._digest(csrf))
 
     def list_sessions(
-        self, current_token: str, *, principal_id: str | None = OWNER_PRINCIPAL_ID
+        self, current_token: str, *, principal_id: str
     ) -> list[dict]:
-        """List one principal's active sessions without exposing token digests."""
+        """List active sessions for the explicitly named principal only."""
+        if not principal_id:
+            raise ValueError("Session listing requires an explicit principal identity")
         now = datetime.now(UTC).isoformat()
         current_digest = self._digest(current_token)
         with self._connect() as connection:
             connection.execute("DELETE FROM auth_sessions WHERE expires_at <= ?", (now,))
-            sql = """SELECT token_hash, created_at, expires_at
-                     FROM auth_sessions"""
-            params: list[object] = []
-            if principal_id is not None:
-                sql += " WHERE principal_id = ?"
-                params.append(principal_id)
-            sql += " ORDER BY created_at DESC"
-            rows = connection.execute(sql, params).fetchall()
+            rows = connection.execute(
+                """SELECT token_hash, created_at, expires_at
+                   FROM auth_sessions
+                   WHERE principal_id = ?
+                   ORDER BY created_at DESC""",
+                (principal_id,),
+            ).fetchall()
         return [
             {
                 "created_at": row["created_at"],
