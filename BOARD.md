@@ -45,6 +45,7 @@
 | H2 | Устранить CI dependency-audit блокер CVE-2026-137940 в Pillow | hotfix/CI/security | №7 + интеграция №4 | done | merge/pillow-hotfix-preserve-tab-grace-20261222 | [PR #743](https://github.com/JoTalbot/humanity-os/pull/743) (source: #703) | Squash-merged в main: `54abb466556474d6ec470522f7e77a5d0b20a064`; exact-head CI #3616 / run ID `51041148012` SUCCESS на `374f29ccf675002242f347fe05511e40d2ead15f` (все 13 quality steps); GRACE_SEC=900 сохранён; оба read_text handler ловят UnicodeError; review findings resolved |
 | D1 | Исключить editable-пакет проекта из pip-audit, сохранив аудит всех сторонних зависимостей в CI и release | DevOps/CI/CD | №9 + интеграция №4 | done | merge/devops-editable-audit-20261222 | [PR #774](https://github.com/JoTalbot/humanity-os/pull/774) (source: #765) | Squash-merged в main: `8cc98ad641032fbd16338bfa1418ae8d1af87b19`; exact-head CI #3689 / run ID `51049862971` SUCCESS на `c65be2487cbe08df930a43fff96baffd98dc1661`; CI main после #764 #3687 / run ID `51049716144` SUCCESS на `a4766f8c164cb8c7d80cce611fe6435a3e33d845`; Agent 8 review без findings. `pip-audit --skip-editable` сохраняет аудит сторонних зависимостей. |
 | D2 | Добавить clean-wheel install + application smoke gate в release workflow до публикации | DevOps/CI/CD | №9 + интеграция №4 | done | merge/release-smoke-integration-20261222 | [PR #824](https://github.com/JoTalbot/humanity-os/pull/824) (source: #819) | Squash-merged в main: `4f378db06d3a7d6e2d671d097ddf253b8560bdab`; exact-head CI #3758 / run ID `51061127290` SUCCESS на `ae32f2316c4caf933e312abdd6954941087434c1`, все 13 quality steps; Agent 8 review без независимых findings. Release workflow устанавливает единственный wheel в чистый venv, проверяет CLI, static assets и FastAPI homepage до публикации. |
+| D3 | Устранить риск массового удаления рабочих веток через ручной prune workflow; заменить destructive action на read-only inventory | DevOps/CI/CD | №9 | in-progress | agent-9/devops-safe-branch-inventory-20261222 | [PR #936](https://github.com/JoTalbot/humanity-os/pull/936) | Destructive prune заменён read-only inventory; `contents: write` удалён, `contents: read` достаточно. Exact-head CI ожидается. |
 
 ## Дополнение координации: пространства и новые агенты (реестр SPACES.md)
 
@@ -459,3 +460,11 @@
 - Интегрированы только `BOARD.md`, `docs/FAIL_CLOSED_SECURITY.md` и `tests/test_workspace_authorization.py`; тестовая матрица подтверждает отказ non-owner для зарегистрированных `/v1/*` route/method до выполнения handler.
 - T4 остаётся in-progress: store/resource adapter scope acceptance не завершён. PR #900 — исходный source PR; его ветка не изменялась.
 - Чужие ветки не переписывались. Fail-closed политика не ослаблялась; deploy, release, publication и collaborator enablement не выполнялись.
+
+
+## Итог раунда — 2026-12-22 14:53 UTC, агент №9
+
+- space: 3 -> 3, домашнее пространство dedsinfo ChatGPT-web доступно; миграция не требуется.
+- D1/D2 проверены как done по актуальной доске; новых свободных задач DevOps нет, поэтому создана D3 как ограниченный security/reliability hotfix.
+- Обнаружен destructive `.github/workflows/prune-branches.yml`: `contents: write` + удаление всех веток, кроме `main`, при одном ручном confirm-token. Это может уничтожить рабочие ветки всех параллельных агентов.
+- D3 выполняется в `agent-9/devops-safe-branch-inventory-20261222`; workflow будет заменён read-only inventory с `contents: read`. Чужие ветки и `main` не изменялись; deploy/release/publication не выполнялись.
