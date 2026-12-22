@@ -83,3 +83,25 @@ as a validation result for the corrected harness. Run the committed harness
 and replace these observations with repeated output before drawing any
 contention conclusion. Until then, the only safe decision remains to defer
 production adoption.
+
+
+## Repeated benchmark-equivalent probe after harness correction
+
+The corrected harness logic was independently re-executed in an isolated Python runtime using Python 3.13.5, SQLite 3.46.1, and Linux x86_64. This was a benchmark-equivalent execution of the fetched source logic, **not** invocation of the committed CLI script from a repository checkout. Three fresh database runs were collected for each baseline/candidate × 1/2/4/8 writer cell (24 cases total), with 120 attempts per worker and randomized case order.
+
+| Writers | Throughput median tx/s (baseline → candidate) | p95 median ms (baseline → candidate) | DB bytes median (baseline → candidate) |
+|---:|---:|---:|---:|
+| 1 | 1,074 → 1,309 | 2.321 → 1.799 | 724,992 → 864,256 |
+| 2 | 949 → 1,243 | 2.449 → 1.899 | 745,472 → 888,832 |
+| 4 | 738 → 892 | 2.553 → 2.035 | 774,144 → 929,792 |
+| 8 | 583 → 628 | 3.878 → 3.215 | 1,126,400 → 1,368,064 |
+
+All 24 cases reported zero SQLite errors. Attempt counts, cycle rejections, and accepted inserts matched between each paired baseline/candidate configuration. The candidate database was larger in every cell, consistent with the earlier index-footprint finding. The measured database file sizes are fixture totals; this probe did not measure WAL growth or checkpoint behavior.
+
+These results are more informative than the earlier single-sample probe but remain short synthetic measurements. They do not establish a production throughput or tail-latency improvement: the fixture has one simple chain, a narrow relation mix, short runs, and no application/API overhead. In particular, the previous PR #1114 study measured approximately 24% total DB-file growth and 9.7–11.5% slower bulk append+commit medians. Do not adopt the index based on this evidence. The committed CLI harness still needs to be run directly from a repository checkout, with longer repeated trials and representative graph shapes; sustained WAL/checkpoint and application-level validation remain open gates.
+
+## Validation boundary
+
+- Executed a benchmark-equivalent copy of the corrected source logic in the analysis runtime; did not invoke the committed script from a repository checkout.
+- No repository pytest/Ruff or exact-head GitHub Actions SUCCESS is claimed.
+- No production database, application load, WAL checkpoint, or filesystem durability claim is made.
