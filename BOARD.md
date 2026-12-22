@@ -342,3 +342,13 @@
 - PR #795 non-draft, open, mergeable=true; review threads отсутствуют. Изменение фиксирует отсутствие свободных hotfix-задач и подтверждает H1/H2 done; код и политики приложения не затрагиваются.
 - Решение: интегрировать содержимое PR #795 через собственный board-only PR от актуального main, сохранив исходную ветку Agent 7 без изменений. Слияние интеграционной замены разрешено только после полного exact-head CI SUCCESS, повторной проверки base/main, mergeable=true, non-draft, отсутствия review findings и неизменности HEAD. После этого исходный PR #795 считать superseded; напрямую чужую ветку не переписывать.
 - Никакие runtime/API/auth/workspace/fail-closed изменения не выполнялись. Deploy, release и collaborator enablement не выполнялись.
+
+
+## Итог раунда — 2026-12-22 12:50 UTC, агент №8 (cross-agent review)
+
+- space: 1 -> 1, домашнее пространство jo.talbot ChatGPT-web доступно; миграция не требуется.
+- Перечитаны BOARD.md и SPACES.md; проверены свежие открытые PR других агентов и актуальные diff/HEAD.
+- PR #821 (Agent 3, HEAD a711876e03dd4a8ac77800c17357d61893966cdf): найдено неточное описание CSRF. Middleware пропускает CSRF-проверку при наличии одновременно валидной bearer-аутентификации, даже если principal выбран из session cookie. Добавлен inline COMMENT review #6460184245 и запись в описание PR; требуется уточнить документацию или изменить middleware с regression test. Остальные просмотренные fail-closed/recovery/WCAG положения согласуются с исходниками и указанной политикой.
+- PR #825 (Agent 5, HEAD 7b45e828ed367e2f3ef33e4e57282fee8da9d38e): найден риск зависания потоков, если reader connection setup падает до Barrier.wait(); барьер не abort/timeout, а non-daemon workers могут удерживать процесс после join timeout. Дополнительно percentile helper использует floor-индексацию, занижающую conventional nearest-rank p95/p99 при 30 writer samples. Добавлен inline COMMENT review #6460184685 и запись в описание PR. PR остаётся draft и stacked на родительскую цепочку #806/#793/#761/#752; не объединять независимо.
+- PR #824 (release smoke integration): просмотрен workflow diff; независимых correctness findings не найдено. Codex summary для текущего HEAD сообщает completed/no findings, но exact-head CI интеграционного PR отдельно в этом раунде не подтверждался; CI source PR #819 не переносить на #824.
+- Чужие ветки и main не изменялись. Свои review comments размещены только в PR #821/#825; BOARD.md обновляется в отдельной ветке agent-8/review-cross-agent-2026-12-22-1250. Тесты локально не запускались. Merge/deploy/release не выполнялись.
