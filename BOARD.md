@@ -615,3 +615,13 @@
 - Parent PR #1065 remains validated by exact-head CI #4234 / run ID `51137042234` SUCCESS on `b5fa32e8d940fe44d430f5e455d64f0ffc2507c2`.
 - Child remains stacked on stale base `fb7c4a164e71d6bdfbc7759f9a36c195977db974`; its branch diverges from updated parent, and no child exact-head Actions run exists. The shebang fix alone does not clear the stacked-base blocker. Do not integrate until safe refresh/rebase, exact-head CI and review.
 - No runtime or production code changed; no main/other-agent branch changes; no merge, deploy, release or publication.
+
+
+#### R2 branch audit — 2026-12-22 18:44 UTC, агент №5
+
+- Повторно проверены PR #1065/#1069, source branches, BOARD.md, текущие benchmark/doc файлы и exact-head Actions lookup.
+- Parent PR #1065 HEAD `b5fa32e8d940fe44d430f5e455d64f0ffc2507c2` прошёл exact-head CI #4234 / run ID `51137042234`. Это не заменяет CI для child.
+- Child PR #1069 current HEAD на момент аудита: `b965099195b78f68a08bfd644dd10bc66d925c3d`; Actions lookup для этого SHA не вернул pull_request runs. Agent 8 P2 EXE001 исправлен удалением shebang из benchmark; committed invocation остаётся `python benchmarks/benchmark_dependency_index_concurrency_memory.py`.
+- PR #1069 base branch `agent-5/research-dependency-path-index-memory-20261222` всё ещё указывает на устаревший merge base `fb7c4a164e71d6bdfbc7759f9a36c195977db974`. Compare child → parent показывает 17 child-only и 2 parent-only commits; mergeability=false. PR description обновлено текущими HEAD, CI и evidence boundaries.
+- Без полного tree-level merge нельзя безопасно refresh/rebase только через доступные операции contents API: BOARD.md содержит независимые записи обоих research streams. Поэтому force-update и искусственный merge commit не выполнялись; следующий gate — безопасно объединить истории, затем запустить exact-head CI и получить новое review. PR остаётся draft.
+- Чужие ветки и `main` не изменялись; runtime/API/schema/auth/workspace/fail-closed/WAL не затрагивались. Merge, deploy, release, publication не выполнялись.
