@@ -1320,3 +1320,34 @@ def test_document_routes_reject_missing_principal_before_store_access(tmp_path, 
         response.json() == {"detail": "Authentication required"}
         for response in responses
     )
+
+
+def test_auth_audit_and_memory_proposal_routes_reject_missing_principal_before_store_access(
+    tmp_path, monkeypatch
+):
+    app = create_app(
+        str(tmp_path / "auth-memory-routes-unscoped.sqlite3"),
+        allow_unauthenticated_local=True,
+    )
+    client = TestClient(app, client=("127.0.0.1", 50000))
+
+    def unexpected_call(*args, **kwargs):
+        raise AssertionError("route storage must not run without a scoped principal")
+
+    monkeypatch.setattr(app.state.auth_store, "list_audit_events", unexpected_call)
+    monkeypatch.setattr(app.state.memory_store, "create_proposal", unexpected_call)
+
+    audit_response = client.get("/auth/events")
+    proposal_response = client.post(
+        "/v1/memory/proposals",
+        json={
+            "title": "Unscoped proposal",
+            "content": "Must not be stored.",
+            "rationale": "Regression coverage for missing request identity.",
+        },
+    )
+
+    assert audit_response.status_code == 401
+    assert audit_response.json() == {"detail": "Authentication required"}
+    assert proposal_response.status_code == 401
+    assert proposal_response.json() == {"detail": "Authentication required"}

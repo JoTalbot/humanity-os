@@ -496,6 +496,8 @@ def create_app(
         limit: Annotated[int, Query(ge=1, le=100)] = 50,
         before_id: Annotated[int | None, Query(ge=1)] = None,
     ) -> dict[str, list[dict]]:
+        if request.state.principal_id is None or request.state.workspace_id is None:
+            raise HTTPException(status_code=401, detail="Authentication required")
         return {"items": auth.list_audit_events(
             limit=limit,
             before_id=before_id,
@@ -944,6 +946,8 @@ def create_app(
 
     @app.post("/v1/memory/proposals", status_code=201)
     def create_memory_proposal(payload: MemoryProposalCreate, request: Request) -> dict:
+        if request.state.principal_id is None or request.state.workspace_id is None:
+            raise HTTPException(status_code=401, detail="Authentication required")
         try:
             return memory.create_proposal(
                 **payload.model_dump(),
