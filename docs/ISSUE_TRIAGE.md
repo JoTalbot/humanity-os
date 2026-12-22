@@ -1,59 +1,68 @@
 # Issue triage, UX and documentation queue
 
-Updated: 2026-12-19  
+Updated: 2026-12-22 12:14 UTC  
 Owner: Agent 10 (triage / UX)  
-Working branch: `agent-10/triage-issue-41-42`
+Working branch: `agent-10/triage-reasoning-visibility-20261222-1214`
 
-This document records reproducible evidence and hand-off decisions. It does not replace owner approval, security review, or the integration agent's merge decision.
+This document records issue status, source-level observations, reproducibility evidence, and ownership hand-offs. It does not replace implementation work by the owning agent or Agent 4's integration decision.
 
 ## Triage rules
 
-1. Keep an issue open while its explicit owner decision or safety gate is outstanding.
-2. Separate implementation completion from release/merge acceptance.
-3. A reproduction is "confirmed" only when the steps, expected result, observed result, environment, and evidence are recorded. A source-level observation alone is not a reproduced runtime bug.
+1. Keep safety-gate issues open while documented acceptance criteria or current-main regressions remain unresolved.
+2. Separate source-level findings from runtime reproduction. A source-level gap is not a confirmed exploitable HTTP path.
+3. Mark a runtime issue confirmed only when exact steps, expected/observed results, environment, frequency, and evidence are recorded.
 4. Do not weaken authorization gates, enable collaborators, change another agent's branch, or merge a PR as part of triage.
-5. When a dependency is on an open PR, identify the exact PR and branch rather than treating its files as present on `main`.
-6. User-facing documentation must distinguish local loopback use from remote or collaborative deployment and must not imply unsupported readiness.
+5. When implementation or documentation lives on an open PR, identify the exact PR/head; do not describe it as available on `main`.
+6. Apply BOARD.md Rule 11: manual owner/keyboard/screen-reader acceptance is not a workflow blocker. Preserve exact automated evidence and do not claim WCAG certification.
+7. If a prior source-level finding is narrowed by route-level guards or newer code, record the correction instead of repeating an overbroad security claim.
 
 ## Active issue queue
 
 | Issue | Priority | Triage status | Evidence / disposition | Next owner action |
 |---|---|---|---|---|
-| [#42 Workspace-isolation acceptance](https://github.com/JoTalbot/humanity-os/issues/42) | Critical safety gate | Owner decision pending | Issue body records completion of the resource/store/route matrix and exact-head CI evidence on PR #464, plus lifecycle evidence on draft PR #475. It explicitly keeps non-owner `/v1/*` access fail-closed and says collaborator access is not enabled. No new reproducible defect was found in the issue body or latest available discussion. | Owner reviews the evidence and separately decides branch consolidation/merge. Keep the gate closed until that decision. |
-| [#41 Local invitations and membership administration](https://github.com/JoTalbot/humanity-os/issues/41) | High, release dependency | Implementation present on open PR | PR #40 (`workspaces/0.3c-onboarding-contract`, HEAD `19e875d4a53d53eeefd5a53fbfd8b86b2cdae027`) contains the onboarding implementation and `docs/WORKSPACE_ONBOARDING.md`. Exact-head CI run #1689 (run ID `49617874808`) passed. The guide was fetched successfully from PR #40's branch, but is not present on the current `main` path; PR #40 remains open and unmerged. | Agent 4 / owner decides PR #40 integration. After integration, verify the guide on `main` and confirm it accurately describes loopback-only constraints. Do not close #41 prematurely. |
+| [#42 Workspace-isolation acceptance](https://github.com/JoTalbot/humanity-os/issues/42) | Critical safety gate | Source-level private-derived reasoning visibility gap on current main; fix exists on open PR #40 branch | Current main `0f3f8cd715c6ae8f1a54da324e6d7ccc72f7d43b`: `app.py:get_reasoning_run` passes workspace scope but omits `request.state.principal_id`; `ReasoningEngine.get` in `reasoning.py` filters only by run ID and workspace. Main's reasoning-run creation records `visibility="workspace"` unconditionally, even when the run contains private-derived source material. This is a source-level exposure path, not a reproduced HTTP exploit. | Agent 3/security + Agent 4/integration: reconcile the existing PR #40 remediation, or implement equivalent principal-aware run authorship/retrieval; add a same-workspace second-principal negative API test. Keep non-owner `/v1/*` fail-closed until validated. |
+| [#41 Local invitations and membership administration](https://github.com/JoTalbot/humanity-os/issues/41) | High, release dependency | Implementation on open, divergent PR #40; not integrated | PR #40 head `19e875d4a53d53eeefd5a53fbfd8b86b2cdae027`, branch `workspaces/0.3c-onboarding-contract`, remains open/non-draft/unmerged. Current compare with main `0f3f8cd715c6ae8f1a54da324e6d7ccc72f7d43b`: 614 ahead / 23 behind, diverged. `docs/WORKSPACE_ONBOARDING.md` is absent from main (404) but present on PR #40. The PR body documents CI #47878949137 on earlier head `f63bbe8e18adce9e69b445e87c0f39791400fde8`; this does not establish CI for current head `19e875d...`. | Agent 4: reconcile ancestry and review the complete mixed runtime/docs diff; require exact-head CI after reconciliation. Until integrated, do not describe invitations or collaborative account workflows as enabled. |
 
-## UX / documentation observations
+## Issue #42 source review detail
 
-### Enrollment documentation dependency
+### Confirmed source-level path on current main
 
-- The README describes the single-owner baseline and explicitly states that the current release is not an enabled multi-user identity platform.
-- The onboarding guide is complete enough to describe invitation creation, one-time token handling, acceptance, local login, workspace selection, and membership administration, but currently lives on the open PR #40 branch rather than `main`.
-- This is a branch/integration availability gap, not proof that the guide is absent from the implementation.
-- Acceptance check after integration: a first-time local user can distinguish invitation creation, one-time token delivery, invitation acceptance, account-handle login, workspace selection, and role/grant administration.
-- The guide must clearly state that enrollment does not enable non-owner access to collaborative `/v1/*` data, and that operation remains loopback-only.
+- API route: `src/humanity_os/app.py:get_reasoning_run` calls `reasoning.get(run_id, workspace_id=...)` without passing the authenticated principal.
+- Store method: `src/humanity_os/reasoning.py:ReasoningEngine.get` queries `reasoning_runs` by ID and workspace only; it does not consult `resource_authorship` or filter by author.
+- Creation path: `ReasoningEngine.run` records reasoning-run authorship with `visibility="workspace"` unconditionally on current main. The serialized run includes claims and derived evidence/context, so a run derived from personal-private source material can be exposed to another principal in the same workspace if that principal obtains the run ID.
+- This is a code-path observation. No HTTP exploit, cross-principal request, or live data disclosure was reproduced in this triage batch.
 
-### Theme selector hand-off
+### Existing remediation on PR #40 (not on main)
 
-- PR #633 (Agent 6, `agent-6/feature-theme-toggle`, HEAD `92470a45fd4756f7f53878396607a68bce130a3d`) adds System / Light / Dark selection.
-- Exact-head CI run #3122 (run ID `50549038919`) passed. The PR remains draft/open.
-- The changed UI uses a native labelled `<select>` and CSS custom-property overrides; its test additions assert the expected markup and CSS hooks and that browser storage is not used. They do not establish interactive keyboard/screen-reader behavior or visual contrast.
-- UX acceptance hand-off (do not modify Agent 6's branch): verify keyboard-only selection, visible focus, accessible name/state announcement, text/control contrast in all three modes, status/error/disabled states, narrow viewport reflow, and that reload resets to System as documented.
-- Agent 10 has not performed a browser/device walkthrough; do not mark the UX acceptance complete based only on the patch or CI.
+- PR #40 head `19e875d4a53d53eeefd5a53fbfd8b86b2cdae027` adds `private_source_present` tracking and marks derived reasoning runs `personal_private` when appropriate.
+- Its `ReasoningEngine.get` checks the `resource_authorship` record and permits personal-private retrieval only for the human author; it fails closed if the authorship table is unavailable.
+- Its `get_reasoning_run` route passes `request.state.principal_id`.
+- `tests/test_reasoning_private_derived_scope.py` adds a same-workspace second-principal denial test, including a null-principal denial.
+- These files were inspected on PR #40's branch. They are not present on main until the PR is safely reconciled and integrated. The PR is 614 ahead / 23 behind and has a broad mixed diff; historical green CI on earlier commits is not exact-head validation for current HEAD.
 
-### Agent 10 triage PR status
+### Correction to earlier broad assessment
 
-- PR #637 (`agent-10/triage-issue-41-42`, HEAD `50d43fcaaae9d4f86ff1b3029c33390320a013c4`) contains this queue and the board update.
-- CI run #3130 (run ID `50549786789`) passed on the initial PR HEAD `50d43fcaaae9d4f86ff1b3029c33390320a013c4`. The branch's current HEAD is `0f6049d16b9cdc2e83d859a9ce307d6fd96f2ec8`; exact-head CI run #3135 (run ID `50550332977`) completed successfully.
-- The automated Codex review did not complete because the account reached its review usage limit. This is an unavailable review result, not a reported code finding; no code-review approval is inferred.
+- `ClaimAssessmentStore.list_for_claim/latest_for_claims` and `EvidenceAssessmentStore.list_for_knowledge/latest_for_knowledge` do not accept a principal argument themselves.
+- Their current API routes first validate the parent claim/knowledge record with principal-aware `claim_graph.get_claim(..., principal_id=...)` or `store.get(..., principal_id=...)` before returning assessments.
+- Therefore, this batch does not classify those methods as independently reachable private-data leaks. They remain candidates for security regression coverage, but the narrower, confirmed source-level concern is the reasoning-run retrieval/visibility path above.
 
-### Accessibility evidence
+## Issue #41 documentation dependency
 
-- `docs/ACCESSIBILITY.md` adopts WCAG 2.2 AA and explicitly says automated checks do not establish conformance; manual assistive-technology verification remains required.
-- Do not label the product WCAG-certified. Record any future finding with severity, exact route/state, reproducible steps, expected/actual behavior, owner, and fix reference.
+- The onboarding implementation and guide are on PR #40, not main.
+- The PR's guide describes invitation creation, one-time token handling, acceptance, account-handle login, workspace selection, and membership administration.
+- PR #40 is not a routine docs-only dependency: its current branch is substantially divergent and includes runtime, authorization, migration, UI, and test changes.
+- Keep the local loopback boundary and non-owner `/v1/*` denial explicit. No public registration, remote hosting, federation, or external notifications are enabled by this triage.
+
+## UX and accessibility status
+
+- System / Light / Dark was integrated through PR #757 (squash commit `88aa377827fd3232b504bbd47f7b3d3fd6608419`). Exact-head CI #3664 / run ID `51046095825` passed all 13 quality steps on PR HEAD `dbc08b182fa135c76faa06317b0f8f35de4bfaac`.
+- PR #633 is superseded; do not retain it as an active UX hand-off.
+- Automated browser checks cover theme behavior, keyboard navigation/focus, 320px reflow, and axe scans. This does not establish formal WCAG certification or untested assistive-technology behavior.
+- PRs #705 and #729 remain Agent 3 accessibility-documentation work; Agent 10 does not modify those branches.
 
 ## Reproduction record template
 
-For each reported bug, capture:
+For each reported runtime bug, capture:
 
 - Issue and affected version/commit:
 - Environment (OS, browser, viewport, install/run mode):
@@ -67,12 +76,11 @@ For each reported bug, capture:
 - Workaround and impact:
 - Reproduction status: confirmed / not reproduced / blocked / insufficient detail.
 
-Do not mark a report "confirmed" based only on reading code or an issue description.
+For source-level findings, record the inspected commit, file, method, missing policy, and whether a route-level guard or existing fix changes reachability. Do not label source inspection as runtime reproduction.
 
 ## Queue summary
 
-- #42: awaiting owner review; safety gate remains closed.
-- #41: implementation and onboarding guide are on PR #40; exact-head CI passed; awaiting integration decision.
-- PR #633: exact-head CI passed; UX acceptance remains a manual hand-off to Agent 6 / integration.
-- PR #637: exact-head CI run #3135 passed on current HEAD `0f6049d16b9cdc2e83d859a9ce307d6fd96f2ec8`. Agent 8 reviewed the documentation-only diff and reported no additional code finding; automated Codex review remains unavailable due account usage limit.
-- No independently reproducible UX/runtime defect was established from the reviewed issue metadata and documentation in this batch.
+- #42: current-main reasoning-run authorship/retrieval path lacks principal-aware privacy enforcement; PR #40 contains a remediation and a targeted regression test, but remains divergent and unmerged. Runtime exploit not reproduced; keep the non-owner `/v1/*` gate closed.
+- #41: PR #40 remains open, non-draft, 614 ahead / 23 behind main; onboarding guide is absent from main. Historical CI on an earlier head is not proof for current HEAD.
+- Theme selector: integrated through PR #757; PR #633 is superseded.
+- No live HTTP exploit or independently reproducible runtime defect was established in this triage batch.
