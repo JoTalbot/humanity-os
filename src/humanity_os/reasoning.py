@@ -20,7 +20,7 @@ from humanity_os.independence import (
     IndependenceQuery,
 )
 from humanity_os.models import ClaimAssessment, ClaimNode, ClaimRelation, EvidenceAssessment
-from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID, record_resource_authorship
+from humanity_os.schema import record_resource_authorship
 from humanity_os.store import KnowledgeStore
 
 
@@ -239,9 +239,11 @@ class ReasoningEngine:
 
     def run(
         self, request: ReasoningQuery, actor: str,
-        *, workspace_id: str = OWNER_WORKSPACE_ID,
-        principal_id: str | None = OWNER_PRINCIPAL_ID,
+        *, workspace_id: str | None = None,
+        principal_id: str | None = None,
     ) -> ReasoningRun:
+        if not workspace_id:
+            raise LookupError("An explicit workspace_id is required")
         root = self.graph.get_claim(
             request.root_claim_id, workspace_id=workspace_id, principal_id=principal_id
         )
@@ -476,7 +478,7 @@ class ReasoningEngine:
             claims=list(selected.values()),
             relations=list(selected_relations.values()),
             claim_assessments=self.assessments.latest_for_claims(
-                list(selected), workspace_id=workspace_id
+                list(selected), workspace_id=workspace_id, principal_id=principal_id
             ),
             paths=paths,
             declared_dependency_paths=declared_dependency_paths,
@@ -507,9 +509,11 @@ class ReasoningEngine:
 
     def compare(
         self, request: ReasoningComparisonQuery, actor: str, *,
-        workspace_id: str = OWNER_WORKSPACE_ID,
-        principal_id: str | None = OWNER_PRINCIPAL_ID,
+        workspace_id: str | None = None,
+        principal_id: str | None = None,
     ) -> ReasoningComparison:
+        if not workspace_id:
+            raise LookupError("An explicit workspace_id is required")
         roots = []
         for claim_id in request.root_claim_ids:
             claim = self.graph.get_claim(
@@ -737,14 +741,57 @@ class ReasoningEngine:
             actor=actor,
         )
 
+    def list_runs(
+        self,
+        limit: int = 50,
+        *,
+        before_created_at: str | None = None,
+        before_id: str | None = None,
+        workspace_id: str | None = None,
+    ) -> list[ReasoningRun]:
+        """List immutable reasoning runs within one explicit workspace.
+
+        Pagination uses a stable (created_at, id) descending keyset. A cursor
+        must contain both fields so callers cannot accidentally skip or widen
+        a page by supplying only half of its ordering key.
+        """
+        if not 1 <= limit <= 100:
+            raise ValueError("Reasoning run limit must be between 1 and 100")
+        if (before_created_at is None) != (before_id is None):
+            raise ValueError("Both reasoning run pagination cursor fields are required")
+        if not workspace_id:
+            return []
+        with self._connect() as connection:
+            columns = {
+                row["name"] for row in connection.execute(
+                    "PRAGMA table_info(reasoning_runs)"
+                )
+            }
+            if "workspace_id" not in columns:
+                return []
+            sql = (
+                "SELECT payload FROM reasoning_runs "
+                "WHERE workspace_id = ?"
+            )
+        params: list[object] = [workspace_id]
+        if before_created_at is not None and before_id is not None:
+            sql += " AND (created_at < ? OR (created_at = ? AND id < ?))"
+            params.extend([before_created_at, before_created_at, before_id])
+        sql += " ORDER BY created_at DESC, id DESC LIMIT ?"
+        params.append(limit)
+        with self._connect() as connection:
+            rows = connection.execute(sql, params).fetchall()
+        return [ReasoningRun.model_validate_json(row["payload"]) for row in rows]
+
     def get(
         self, run_id: str, *, workspace_id: str | None = None
     ) -> ReasoningRun | None:
-        sql = "SELECT payload FROM reasoning_runs WHERE id = ?"
-        params: list[object] = [run_id]
-        if workspace_id is not None:
-            sql += " AND workspace_id = ?"
-            params.append(workspace_id)
+        # A run ID is not an authorization boundary. Never turn an omitted
+        # workspace into a global lookup, even for direct store callers.
+        if workspace_id is None:
+            return None
+        sql = "SELECT payload FROM reasoning_runs WHERE id = ? AND workspace_id = ?"
+        params: list[object] = [run_id, workspace_id]
         with self._connect() as connection:
             row = connection.execute(sql, params).fetchone()
         return ReasoningRun.model_validate_json(row["payload"]) if row else None

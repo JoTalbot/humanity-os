@@ -4,7 +4,7 @@ from __future__ import annotations
 import sqlite3
 from pathlib import Path
 
-from humanity_os.models import EvidenceAssessment
+from humanity_os.models import EvidenceAssessment, KnowledgeRecord
 from humanity_os.schema import (
     OWNER_PRINCIPAL_ID,
     OWNER_WORKSPACE_ID,
@@ -55,6 +55,22 @@ class EvidenceAssessmentStore:
         actor_id: str | None = OWNER_PRINCIPAL_ID,
     ) -> EvidenceAssessment:
         with self._connect() as connection:
+            knowledge_row = connection.execute(
+                "SELECT payload FROM knowledge WHERE id = ? AND workspace_id = ?",
+                (assessment.knowledge_id, workspace_id),
+            ).fetchone()
+            if knowledge_row is None:
+                raise ValueError("Assessment knowledge must belong to the requested workspace")
+            knowledge = KnowledgeRecord.model_validate_json(knowledge_row["payload"])
+            source_ids = {source.id for source in knowledge.sources}
+            if assessment.source_id not in source_ids:
+                raise ValueError("Assessment source must belong to the referenced knowledge record")
+            if assessment.evidence_id is not None and not any(
+                evidence.id == assessment.evidence_id
+                and evidence.source_id == assessment.source_id
+                for evidence in knowledge.evidence
+            ):
+                raise ValueError("Assessment evidence must belong to the referenced source")
             connection.execute(
                 """INSERT INTO evidence_assessments(
                        id, knowledge_id, source_id, assessed_at, payload, workspace_id
@@ -81,14 +97,13 @@ class EvidenceAssessmentStore:
         self, knowledge_id: str, limit: int = 100, *,
         workspace_id: str | None = None,
     ) -> list[EvidenceAssessment]:
+        if workspace_id is None:
+            return []
         if not 1 <= limit <= 100:
             raise ValueError("Assessment limit must be between 1 and 100")
         sql = """SELECT payload FROM evidence_assessments
-                   WHERE knowledge_id = ?"""
-        params: list[object] = [knowledge_id]
-        if workspace_id is not None:
-            sql += " AND workspace_id = ?"
-            params.append(workspace_id)
+                   WHERE knowledge_id = ? AND workspace_id = ?"""
+        params: list[object] = [knowledge_id, workspace_id]
         sql += " ORDER BY assessed_at DESC, id DESC LIMIT ?"
         params.append(limit)
         with self._connect() as connection:
@@ -106,13 +121,12 @@ class EvidenceAssessmentStore:
         workspace_id: str | None = None,
     ) -> list[EvidenceAssessment]:
         """Return the latest assessment event per source/evidence pair."""
+        if workspace_id is None:
+            return []
         if not 1 <= limit <= 500:
             raise ValueError("Assessment limit must be between 1 and 500")
-        scope = ""
-        params: list[object] = [knowledge_id]
-        if workspace_id is not None:
-            scope = " AND workspace_id = ?"
-            params.append(workspace_id)
+        scope = " AND workspace_id = ?"
+        params: list[object] = [knowledge_id, workspace_id]
         params.append(limit)
         with self._connect() as connection:
             rows = connection.execute(

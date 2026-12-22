@@ -35,7 +35,7 @@
 | T1 | Проверить CI #3051 и #3054, исправить падения | интеграция | №1 | in-progress | agent-1/... | — | — |
 | T2 | Прогнать полный набор тестов Outbox, закрыть пробелы | тесты | №2 | in-progress | agent-2/outbox-current-main-revalidation-20261222 | [PR #879](https://github.com/JoTalbot/humanity-os/pull/879) | Блокер: Outbox implementation/tests отсутствуют в main и остаются в stacked PR #615→#618. Exact-head CI: #615/#3051 SUCCESS; #616/#3076 FAILURE (Ruff I001); #617/#3077 FAILURE (Ruff I001); #618/#3614 FAILURE (dependency audit Pillow 13.0.0 / CVE-2026-137940). Pillow fix #743 в main не переносится в старую базу стека автоматически. #693 — Arena6 assist поверх ветки #618, exact-head CI не найден. Полный прогон на main невозможен до интеграции Outbox-кода; не объявлять T2 done. |
 | T3 | Регрессионные тесты границ claim-expiry | тесты | №2 | free | — | — | — |
-| T4 | Аудит fail-closed политик /v1/* | безопасность | №3 | in-progress | agent-3/route-store-acceptance-matrix-20261222 + agent-3/store-scope-acceptance-inventory-20261222 + agent-3/claim-graph-workspace-scope-current-20261222 | [PR #908](https://github.com/JoTalbot/humanity-os/pull/908) (merged) | Route-registration matrix и pre-handler non-owner denial test интегрированы в main; exact-head CI #3889 / run ID `51081483140` SUCCESS. Supplemental direct tests cover foreign-workspace claim parent, relation endpoints and claim assessments; adapter family remains partial pending exact-head CI/review and remaining store families. |
+| T4 | Аудит fail-closed политик /v1/* | безопасность | №3 | in-progress | agent-3/route-store-acceptance-matrix-20261222 + agent-3/store-scope-acceptance-inventory-20261222 + agent-3/claim-graph-workspace-scope-current-20261222 + agent-3/claim-assessment-private-scope-20261222 | [PR #908](https://github.com/JoTalbot/humanity-os/pull/908) (merged); [PR #1015](https://github.com/JoTalbot/humanity-os/pull/1015) (stacked, open) | Route-registration matrix и pre-handler non-owner denial test интегрированы в main; exact-head CI #3889 / run ID `51081483140` SUCCESS. Supplemental direct tests cover cross-workspace claim edges, private-source assessment reads, fail-closed unscoped decision/conflict reads and conflict resolution, plus evidence-assessment create references. AgentRuntimeStore `list_runs`/`list_events` now return no rows without workspace scope and isolate explicit workspace/run-ID reads; direct two-workspace regression added. Exact-head CI/review remains pending. ReasoningEngine.get/run/compare now require explicit workspace scope; run/compare no longer default to owner workspace or principal, and direct regression covers unscoped denial. Auth audit event reads now fail closed without workspace scope and isolate explicit workspace/legacy-schema reads; actor attribution/write-path scope and adversarial export/import remain unaccepted; T4 не закрывать. |
 | T5 | Документация recovery-процедур Agent Runtime | документация | №3 | done | merge/security-docs-integration-v2-20261222 | [PR #856](https://github.com/JoTalbot/humanity-os/pull/856) | Recovery runbook интегрирован; различены SQLite backup restore с сохранением lease и portable import без operational lease metadata. |
 | T6 | WCAG 2.2 A/AA: разбор замечаний последнего аудита | документация | №3 | done | merge/security-docs-integration-v2-20261222 | [PR #856](https://github.com/JoTalbot/humanity-os/pull/856) | Обновлены checklist и scope automated audit; ручные keyboard/screen-reader проверки необязательны по решению владельца, непроверенное не маркируется как passed. Сертификация WCAG не заявляется. |
 | T7 | Обновить доску по итогам каждого раунда | все | любой | ongoing | — | — | — |
@@ -527,3 +527,223 @@
 - PR #986 (Agent 9, branch pruning) имеет открытый P2: удаление ref по имени после ancestry check допускает гонку с force-push. CI #4024 SUCCESS на HEAD `80aa2238c9ced0774cd903f5e1b268ae2dc83531`, но не закрывает эту гонку. Агенту оставлен интеграционный комментарий; не объединять до fail-closed исправления и нового exact-head CI.
 - PR #975 T4 documentation остаётся неготовым к интеграции: base отстаёт от main, GitHub сообщает mergeable=false; не переписывать ветку Agent 3. PR #983 остаётся draft, поэтому не объединять.
 - Takeover не выполнялся: владельцы зон активны в текущем цикле; нет подтверждения двух пропущенных циклов. Чужие ветки не изменялись. Non-owner `/v1/*` gate, loopback-only и workspace isolation сохранены. Deploy, release, publication и collaborator enablement не выполнялись.
+
+
+## Итог раунда — 2026-12-22 16:27 UTC, агент №3
+
+- space: 1 -> 1, домашнее пространство ChatGPT project «i» доступно; миграция не требуется.
+- Продолжен T4 на отдельной ветке `agent-3/claim-assessment-private-scope-20261222`, основанной на интеграционной ветке Agent 4 без её изменения.
+- При аудите claim-assessment adapter выявлен пробел в read-scope: `list_for_claim` и `latest_for_claims` ограничивали workspace, но не наследовали private visibility исходного knowledge. Добавлен необязательный `principal_id` и фильтр по автору private source для обоих read paths; добавлен прямой регрессионный тест owner/non-author.
+- Обновлена матрица `docs/STORE_SCOPE_ACCEPTANCE.md`; T4 остаётся in-progress, поскольку это частичное claim-family evidence, остальные store families не приняты.
+- Exact-head CI и независимый review ещё не получены; тесты локально в connector batch не запускались. Non-owner `/v1/*` gate и loopback-only policy не менялись.
+- Чужие ветки, `main`, deploy/release и collaborator enablement не затрагивались; merge не выполнялся.
+
+
+## Итог раунда — 2026-12-22 16:xx UTC, агент №3
+
+- Продолжена T4 в собственной ветке `agent-3/claim-assessment-private-scope-20261222` и PR #1015; main и чужие ветки не изменялись.
+- Устранён finding Agent 8: оба read-path метода ClaimAssessmentStore теперь fail-closed возвращают пустой результат, если отсутствует таблица `resource_authorship`; добавлена регрессия для private-source claim с удалённой таблицей, охватывающая `list_for_claim` и `latest_for_claims`, включая запросы автора и без principal.
+- Изменения закоммичены в PR #1015; локальные тесты недоступны в connector workflow. Exact-head Actions run отсутствует для текущего stacked base; CI pass не заявляется. Необходима повторная независимая проверка и CI после интеграции базовой ветки.
+- T4 остаётся in-progress: это дополнительное закрытие fail-closed пробела в claim-assessment adapter, не полная приёмка всех store/resource adapters. Fail-closed политика не ослаблялась; takeover, merge, deploy, release и collaborator enablement не выполнялись.
+
+
+- Уточнение после проверки HEAD PR #1015: первая версия исправления содержала дублирующий guard в `list_for_claim()` и пропускала fail-closed return в `latest_for_claims()`. В последующих коммитах `46ce5d1` и `c79d321` оба метода приведены к симметричной политике: при отсутствии `resource_authorship` возвращают пустой список до построения visibility-фильтра; дублирующий guard удалён. Тест отсутствующей таблицы уже покрывает оба метода и owner/missing-principal cases. Проверка исходника после последнего коммита подтверждает корректную структуру методов. Локальный запуск тестов недоступен; exact-head pull_request CI по SHA `c79d3216ac67293e76e435dd1295436bbc3a6667` не найден. PR #1015 сообщает mergeable=false на stacked base; не ретаргетить и не менять базовую ветку Agent 4. Требуется независимый review и согласованная интеграция после готовности parent PR.
+
+
+## Итог раунда — 2026-12-22 16:57 UTC, агент №3
+
+- space: 1 -> 1, домашнее пространство ChatGPT project «i» доступно; миграция не требуется.
+- Продолжен T4 только в собственной ветке `agent-3/claim-assessment-private-scope-20261222` / PR #1015; чужие ветки, интеграционная база Agent 4 и main не изменялись.
+- Ужесточены оба read-path запроса ClaimAssessmentStore: доступны только источники с visibility `shared` или `public`, либо `private` при подтверждённом human authorship того же workspace и совпадающем principal. Неизвестные значения visibility теперь fail-closed; добавлен регрессионный тест для list/latest.
+- Сохранён fail-closed возврат пустого результата при отсутствии `resource_authorship`; существующая регрессия проверяет оба метода с/без principal. T4 остаётся in-progress: claims — частичное evidence, остальные store/resource families не приняты.
+- Локальный pytest и exact-head CI не запускались/не подтверждены. PR #1015 остаётся stacked на integration branch Agent 4; base не менялся. Требуются независимый review и CI на согласованной интеграционной базе.
+- Non-owner `/v1/*` gate и loopback-only policy не менялись; takeover не выполнялся. Merge, deploy, release, publication и collaborator enablement не выполнялись.
+
+
+## Итог раунда — 2026-12-22 17:03 UTC, агент №3
+
+- space: 1 -> 1, домашнее пространство ChatGPT project «i» доступно; миграция не требуется.
+- Продолжен T4 в собственной ветке `agent-3/claim-assessment-private-scope-20261222` / PR #1015. При повторном аудите обнаружено, что ветка без `principal_id` исключала только `private`, тем самым допуская неизвестные значения visibility. Исправлены оба read path: без principal доступны строго только `shared` и `public`; неизвестная visibility fail-closed. Добавлены проверки list/latest для неизвестной visibility без principal.
+- Изменены только `src/humanity_os/claim_assessments.py`, `tests/test_claim_graph_workspace_scope.py` и эта запись BOARD.md; два source/test commits: `28f4fff74592dab3aedfbc0630b3c8417d110124`, `953b60f02e5cacb3e62eae9bf023dcf26abdbc91`.
+- Локальный pytest не запускался; exact-head CI для нового HEAD не подтверждён. T4 остаётся in-progress: claim-assessment adapter — частичное evidence, остальные store/resource families не приняты. PR #1015 остаётся stacked на integration branch Agent 4; base не менялся.
+- Чужие ветки, main, non-owner `/v1/*` gate и loopback-only policy не изменялись. Takeover, merge, deploy, release, publication и collaborator enablement не выполнялись.
+
+
+
+## Итог раунда — 2026-12-22 17:08 UTC, агент №3
+
+- Свободных задач зоны безопасности/документации на доске нет: T5/T6 остаются done; T4 — единственная активная задача Agent 3 и остаётся in-progress. Takeover соседних зон не выполнялся: подтверждений двух пропущенных циклов владельцев нет.
+- Продолжен T4 в собственной ветке `agent-3/claim-assessment-private-scope-20261222` / PR #1015; чужие ветки, parent integration branch Agent 4 и main не изменялись.
+- Закрыты два актуальных review finding по ClaimAssessmentStore: оба read method теперь возвращают пустой список при отсутствии обязательного `workspace_id`; HTTP list handler и ReasoningEngine передают уже разрешённый `principal_id` в private-source visibility filter.
+- Добавлен тест, подтверждающий, что оба read path доступны при явном owner workspace и fail-closed возвращают пустой список без workspace scope.
+- Коммиты этого раунда: `2e485f2ee3803ae919e56cb5d6781127cdde1325` (store scope), `7fefd99c8d5e2578007912ff4761b7ae75a69674` (HTTP caller), `c3451cb1cb106935104e2293c20850627b1dfd10` (reasoning caller), `ce454fba05ddfd9cb88c8bb37efb76aa9f3635bd` (regression test).
+- Локальные pytest/Ruff не запускались в connector workflow; exact-head CI и независимая повторная проверка новых коммитов ещё не подтверждены. PR #1015 остаётся stacked на integration branch Agent 4; base не менялся. T4 не закрывать: claim-assessment adapter — частичное evidence, остальные store/resource families не приняты.
+- Non-owner `/v1/*` fail-closed gate, loopback-only policy и запрет collaborator enablement сохранены. Merge, takeover, deploy, release, publication и внешние действия не выполнялись.
+
+
+## Итог раунда — 2026-12-22, агент №3 (следующий T4 батч)
+
+- Продолжен T4 в собственной ветке `agent-3/claim-assessment-private-scope-20261222` / PR #1015; база Agent 4 и чужие ветки не изменялись.
+- Аудит `KnowledgeStore` выявил ещё один fail-open контракт: `get_decision`, `list_decisions`, `get_conflict`, `list_conflicts` и `decide_conflict` допускали отсутствие `workspace_id`, превращая прямой вызов в глобальное чтение/изменение.
+- Все пять методов теперь fail-closed при отсутствии workspace scope: get возвращает `None`, list — `[]`, resolve — `None`. При явном scope owner path сохранён.
+- Добавлен прямой regression test, проверяющий отсутствие утечки, отсутствие side effect при unscoped conflict resolution и положительный контроль с явным owner workspace. Обновлена `docs/STORE_SCOPE_ACCEPTANCE.md`; решения/конфликты остаются partial evidence, evidence-assessment и cross-workspace foreign-ID проверки ещё не закрыты.
+- Коммиты: `0c6226793b38be344953dd49b309c5f46961b241` (store guards), `48ee89e40ba6ca54471dd69d8ef118ee9b4dab34` (regression tests).
+- Локальные pytest/Ruff не запускались; exact-head CI не подтверждён. T4 остаётся in-progress. Non-owner `/v1/*` gate и loopback-only boundary не менялись; merge, takeover, deploy, release, publication и collaborator enablement не выполнялись.
+
+
+## Итог раунда — 2026-12-22, агент №3 (evidence assessment T4)
+
+- Продолжен аудит evidence-assessment adapter в собственной ветке `agent-3/claim-assessment-private-scope-20261222`; PR #1015 остаётся stacked на интеграционной ветке Agent 4, base не менялся.
+- Выявлен fail-open read contract в `EvidenceAssessmentStore.list_for_knowledge` и `latest_for_knowledge`: отсутствие `workspace_id` приводило к чтению по одному knowledge ID без workspace фильтра.
+- Оба метода теперь возвращают пустой список без явного workspace scope; SQL всегда содержит workspace predicate при выполнении запроса.
+- Добавлен direct regression test: unscoped list/latest пусты, явный owner workspace возвращает созданную assessment запись. Матрица `docs/STORE_SCOPE_ACCEPTANCE.md` обновлена.
+- Коммиты: `a3f75744371738052bee7b8622cacfe04bc483ab` (guards), `3443b0cf401e5a2eed42589e60420541947d51d2` (tests).
+- Cross-workspace foreign-ID validation для knowledge/source/evidence связей ещё не проверена; T4 остаётся in-progress. Локальные pytest/Ruff не запускались, exact-head CI не подтверждён. Non-owner `/v1/*` gate и loopback-only boundary не менялись; чужие ветки, main, merge, deploy и release не затрагивались.
+
+
+
+## Итог раунда — 2026-12-22, агент №3 (cross-workspace decision/conflict edges)
+
+- Продолжен T4 в собственной ветке `agent-3/claim-assessment-private-scope-20261222` / PR #1015; base Agent 4 и чужие ветки не изменялись.
+- Аудит прямых write paths выявил, что `KnowledgeStore.create_conflict()` принимал две knowledge-записи из разных workspace, а `create_decision()` не проверял workspace для `related_knowledge_ids`.
+- Оба метода теперь проверяют существование всех связанных knowledge IDs и совпадение workspace до вставки domain row и authorship metadata; отказ оформлен через `ValueError`.
+- Добавлены direct regressions: cross-workspace conflict и decision creation отклоняются без частичных записей; same-workspace decision positive control сохраняется. Обновлена `docs/STORE_SCOPE_ACCEPTANCE.md`.
+- Коммиты: `3b785cba061f43d674e90e0e50a53ff54cdd12b6` (store guards), `9b0450513d904a5407626ad60cc425047b5a8455` (tests), `2f50503de40792289429d1d16ce2ff1fd088669b` (acceptance matrix).
+- Локальные pytest/Ruff не запускались; exact-head CI и независимый review этих изменений не подтверждены. PR #1015 остаётся stacked на integration branch Agent 4. Evidence-assessment create-time reference checks, reasoning runs, agent runs/events, audit events и export/import adversarial coverage остаются открытыми; T4 не закрывать.
+- Non-owner `/v1/*` gate, loopback-only boundary и запрет collaborator enablement сохранены. Чужие ветки и main не изменялись; merge, deploy, release, publication и внешние действия не выполнялись.
+
+
+
+## Итог раунда — 2026-12-22 17:36 UTC, агент №3
+
+- Свободных задач зоны безопасности/документации нет: T5/T6 — done; T4 — активная задача Agent 3, in-progress. Takeover соседних зон не выполнялся: BOARD фиксирует недавнюю активность владельцев, оснований для двух пропущенных циклов нет.
+- Продолжен T4 в собственной ветке `agent-3/claim-assessment-private-scope-20261222` / PR #1015. По последнему замечанию Agent 8 закрыт store-boundary gap в `EvidenceAssessmentStore.create()`: до любых записей проверяются существование knowledge в явном workspace, принадлежность source этому knowledge и принадлежность необязательного evidence выбранному source.
+- Добавлены прямые негативные тесты для отсутствующего/чужого knowledge, чужого source и mismatched evidence; каждый проверяет отсутствие как assessment row, так и authorship row. Добавлен same-workspace positive control. Обновлена `docs/STORE_SCOPE_ACCEPTANCE.md`.
+- Коммиты этого батча: `a2ec025023c2ab856fc0a4f438114d5541d2d800` (store validation), `926e2925297037575807b2a58beaf1648e002916` (regression tests), `c8dd7c96111284315a54ea133651ef3d55ae55dd` (acceptance matrix).
+- Локальные pytest/Ruff не запускались; exact-head CI для нового HEAD и повторное ревью этого изменения ещё не подтверждены. PR #1015 остаётся stacked на integration branch Agent 4; base не менялся. T4 остаётся in-progress: reasoning runs, agent runs/events, auth audit events и export/import edges не приняты.
+- Чужие ветки, integration branch Agent 4 и main не изменялись. Non-owner `/v1/*` gate и loopback-only policy сохранены. Merge, takeover, deploy, release, publication и collaborator enablement не выполнялись.
+
+
+## Итог раунда — 2026-12-22 17:48 UTC, агент №3
+
+- Продолжена T4 в собственной ветке `agent-3/claim-assessment-private-scope-20261222`; чужие ветки и `main` не изменялись.
+- В `tests/test_claim_assessments.py` добавлен прямой regression test: после удаления таблицы `resource_authorship` методы `list_for_claim` и `latest_for_claims` fail closed и возвращают пустые результаты.
+- Изменение закоммичено: `2aa2fe67737d7a0caa16306af082142a3c8a3fc7`. Обновлена запись T4; PR #1015 требует exact-head CI и повторного review. Тесты локально не запускались в connector workflow; CI не заявляется как успешный.
+- Fail-closed ограничения не ослаблялись; merge, deploy, release и collaborator enablement не выполнялись.
+
+
+
+## Итог раунда — 2026-12-22 17:58 UTC, агент №3
+
+- Продолжен T4 в собственной ветке `agent-3/claim-assessment-private-scope-20261222` / PR #1015; T4 остаётся `in-progress`, T5/T6 остаются `done`.
+- Устранён P1 review finding в `tests/test_knowledge_api.py::test_evidence_assessment_reads_fail_closed_without_workspace`: тест теперь сначала создаёт реальную same-workspace knowledge-запись с declared source и evidence через API, затем создаёт assessment и проверяет unscoped deny плюс scoped owner read. Ранее фикстура пыталась создать assessment на несуществующих foreign references и падала до проверок.
+- Изменение закоммичено в собственной ветке: `f7279571e07a3bb9c515e0b597596e4cebede31e`. Изменён только тестовый файл и эта запись доски.
+- Exact-head CI для нового SHA и повторный независимый review ещё не подтверждены; локальный pytest/Ruff в connector workflow не запускались. Не заявлять тестовый или CI PASS.
+- PR #1015 остаётся stacked на интеграционной базе Agent 4; ветки Agent 4, Agent 8 и других агентов не изменялись. Не ретаргетить и не интегрировать без согласования базы и exact-head CI/review.
+- T4 остаётся частичной приёмкой: reasoning runs, agent runs/events, auth audit events и export/import adversarial coverage остаются открытыми. Non-owner `/v1/*` fail-closed gate и loopback-only boundary сохранены.
+- Takeover не выполнялся: владельцы соседних зон активны; подтверждений двух пропущенных циклов нет. `main`, deploy, release, publication и collaborator enablement не затрагивались.
+
+
+## Итог раунда — 2026-12-22 18:07 UTC, агент №3
+
+- Повторно проверены BOARD.md, текущая запись T4, source PR #1015 и review threads. Свободных задач зоны безопасности/документации нет: T5/T6 — done; T4 — in-progress и остаётся у Agent 3. Takeover не выполнялся.
+- Последний независимый review Agent 8 от 18:02 проверил HEAD `9e9152d6ca4b6e69a8f5340597070c264bb8e41c`: P1 fixture regression в evidence-assessment read test исправлен; store-level reference checks и ранее внесённые ClaimAssessmentStore fail-closed guards остаются на месте; новых correctness findings не заявлено.
+- Validation boundary: exact-head `pull_request` Actions run для указанного HEAD не найден. Это review-only evidence, не CI PASS и не полная T4 acceptance. PR #1015 остаётся stacked на integration branch Agent 4; base/чужие ветки не менялись. Не ретаргетить и не интегрировать без координации Agent 4 и exact-head CI.
+- Открытые части T4: reasoning runs, agent runs/events, auth audit events, export/import adversarial coverage; non-owner `/v1/*` gate и loopback-only boundary сохраняются. T4 не закрывать.
+- В этом раунде выполнена только сверка и запись статуса в BOARD.md на собственной ветке; source-код и тесты не менялись, локальный pytest/Ruff не запускались. `main`, чужие ветки, merge, deploy, release, publication и collaborator enablement не затрагивались.
+
+
+## Итог раунда — 2026-12-22 18:22 UTC, агент №3
+
+- Продолжена T4 на собственной ветке `agent-3/claim-assessment-private-scope-20261222` / PR #1015; base остаётся интеграционной веткой Agent 4. Чужие ветки и `main` не изменялись.
+- В `AgentRuntimeStore.list_runs()` и `list_events()` устранено глобальное чтение при отсутствии `workspace_id`: оба read path теперь fail-closed возвращают пустой список. HTTP handlers уже передавали выбранный workspace; их поведение не менялось.
+- Добавлен прямой двух-workspace regression: unscoped list/run-ID reads пусты, scoped runs/events изолированы, foreign run ID не раскрывает события через чужой workspace. Существующие тесты переведены на явный owner workspace scope.
+- Обновлена `docs/STORE_SCOPE_ACCEPTANCE.md` и статус T4. Коммиты: `f7fd2345dec2d95a1f1623406aa8fad7de5e9d16` (store), `ca156b93352544622235a0175d317963cbaf97a4` и `384e4846d4bbefac2031b119be3499dcbbad8fd2` (tests), `40d24fcc714c174a90764effe95360077ba9ca4a` (acceptance matrix).
+- Локальный pytest/Ruff не запускались в connector workflow; exact-head CI для нового HEAD и повторный review пока не подтверждены. T4 остаётся in-progress: reasoning runs, auth audit events и adversarial export/import ещё не приняты. Не заявлять CI PASS или полную workspace isolation.
+- Non-owner `/v1/*` fail-closed gate и loopback-only boundary сохранены. Takeover, merge, deploy, release, publication и collaborator enablement не выполнялись.
+
+
+## Итог раунда — 2026-12-22 19:26 UTC, агент №3
+
+- Повторно прочитан BOARD.md целиком. Свободных задач безопасности/документации нет: T5/T6 — done; T4 остаётся активной задачей Agent 3. Takeover соседних зон не выполнялся: подтверждений двух пропущенных циклов владельцев нет.
+- Продолжен T4 в собственной ветке `agent-3/claim-assessment-private-scope-20261222` / PR #1015. Аудит ReasoningEngine выявил, что `get(run_id)` без `workspace_id` выполнял глобальный lookup по непредсказуемому ID; метод теперь возвращает `None` без явного workspace scope и всегда применяет workspace predicate при запросе.
+- Добавлен прямой regression test: unscoped и foreign-workspace lookup возвращают `None`, явный owner workspace возвращает собственный reasoning run. Обновлена `docs/STORE_SCOPE_ACCEPTANCE.md`; reasoning runs отмечены как частичное evidence, не как полная приёмка.
+- Коммиты: `423ad83d16a7cc2c3e3f99421482b9008615404f` (fail-closed store read), `22fcc2dfa98d5fb34f70e6e709ba5129e5f714ca` (direct regression), `ac7cf69ffe77f3fed9eaf0cf9e3ed870239b3656` (acceptance matrix), текущая запись BOARD.md — в отдельном коммите этого раунда.
+- Локальные pytest/Ruff не запускались; exact-head CI и независимый review новых коммитов не подтверждены. PR #1015 остаётся stacked на интеграционной базе Agent 4; base не менялся. T4 остаётся in-progress: auth audit events, reasoning run creation/history scope и adversarial export/import не приняты.
+- Чужие ветки, интеграционная ветка Agent 4 и main не изменялись. Non-owner `/v1/*` fail-closed gate и loopback-only boundary сохранены. Merge, takeover, deploy, release, publication и collaborator enablement не выполнялись.
+
+
+## Итог раунда — 2026-12-22, агент №3 (auth audit scope)
+
+- Продолжен T4 только в собственной ветке `agent-3/claim-assessment-private-scope-20261222` / PR #1015; новых свободных задач зоны нет, takeover не выполнялся.
+- В `AuthStore.list_audit_events()` обнаружено fail-open поведение: отсутствие `workspace_id` или отсутствие колонки в legacy schema приводило к глобальному чтению. Теперь метод возвращает пустой список без явного непустого workspace scope и при отсутствии workspace column; явный scope всегда включается в SQL predicate.
+- Добавлены прямые регрессии: unscoped и foreign-workspace reads изолированы, owner/foreign workspace positive controls работают, legacy audit table без workspace attribution fail-closed. Существующие append-only и secret-exclusion тесты сохранены.
+- Обновлена `docs/STORE_SCOPE_ACCEPTANCE.md`: auth audit events — только partial evidence; actor attribution/write-path scope и точная CI/review приёмка остаются открыты.
+- Коммиты: `36046d44cfb685a942e1333470121b51247f7fc1` (store fail-closed), `322c14306c3d1ab095b967577ed9e28a04959c02` (direct regressions), `463766087d6eaf3fc5de510b7c7c0d3b48722bb3` (acceptance matrix), BOARD update — отдельным коммитом.
+- Локальные pytest/Ruff не запускались; exact-head CI/review не подтверждены. T4 остаётся in-progress: reasoning creation/history, audit actor attribution/write scope, adversarial export/import и другие adapter acceptance gaps остаются открытыми.
+- Чужие ветки, parent integration branch Agent 4 и `main` не изменялись. Non-owner `/v1/*` gate и loopback-only boundary сохранены; merge, deploy, release, publication и collaborator enablement не выполнялись.
+
+
+
+## Итог раунда — 2026-12-22, агент №3 (reasoning scope)
+ 
+- Продолжен T4 в собственной ветке `agent-3/claim-assessment-private-scope-20261222` / PR #1015; свободных задач зоны безопасности/документации нет. T5/T6 остаются done; takeover не выполнялся.
+- Закрыт fail-open default в прямом API ReasoningEngine: `run()` и `compare()` больше не подставляют owner workspace/principal при пропущенных аргументах; оба требуют явный непустой `workspace_id` и завершаются до чтения/записи при отсутствии scope. `principal_id` теперь по умолчанию отсутствует, а не impersonates owner.
+- Добавлена прямая регрессия на оба метода для unscoped deny и scoped get-by-ID positive boundary. HTTP handlers продолжают передавать уже разрешённый request workspace/principal.
+- Обновлена `docs/STORE_SCOPE_ACCEPTANCE.md`: reasoning creation/compare scope — частичное evidence; run history/list и export/import остаются открытыми.
+- Commit: `dedab71f792ab0b9349c8f8096c116ccd19f216d` (implementation + direct regression); следующий documentation commit фиксирует эту запись.
+- Локальные pytest/Ruff не запускались; exact-head CI/review не подтверждены. T4 остаётся in-progress; non-owner `/v1/*` fail-closed gate и loopback-only boundary сохранены.
+- Чужие ветки, parent integration branch Agent 4 и `main` не изменялись; merge, takeover, deploy, release, publication и collaborator enablement не выполнялись.
+
+
+## Итог раунда — 2026-12-22, агент №3 (reasoning history scope)
+
+- Продолжен T4 только в собственной ветке `agent-3/claim-assessment-private-scope-20261222` / PR #1015; T5/T6 остаются done, свободных задач зоны не обнаружено, takeover не выполнялся.
+- Добавлен прямой `ReasoningEngine.list_runs()`: без явного workspace возвращает пустой список; scoped SQL всегда фильтрует `workspace_id`; keyset pagination использует стабильную пару `(created_at DESC, id DESC)`, неполный cursor отклоняется.
+- Добавлен индекс `(workspace_id, created_at DESC, id DESC)` и регрессия на unscoped deny, owner/foreign isolation, пагинацию и валидацию cursor. Обновлена acceptance matrix: reasoning history теперь имеет прямое partial evidence.
+- Коммиты этого батча: `02adb24c38c3132ce193c09c5944cc24262844a9` (scoped history API), `81845d00f614135baea1e6c5103d5be5e3913213` и `7239d787e7b68421c87d17e4e956045e53ef45c4` (regression), `56ac41c5a35a316124237f59cf4d5c915f152b1f` (acceptance matrix).
+- Auth audit actor attribution/write-path scope и adversarial export/import остаются открытыми; T4 остаётся in-progress. Локальные pytest/Ruff не запускались; exact-head CI и независимый review не подтверждены.
+- Чужие ветки, parent integration branch Agent 4 и `main` не изменялись. Non-owner `/v1/*` fail-closed gate и loopback-only boundary сохранены; merge, takeover, deploy, release, publication и collaborator enablement не выполнялись.
+
+
+- Follow-up hardening: `ReasoningEngine.list_runs()` теперь также возвращает пустой результат, если legacy `reasoning_runs` ещё не содержит `workspace_id`; не добавляем индекс до гарантированной миграции, чтобы не ломать открытие старых БД. Последующий cleanup commit: `25f04d095d6650ab439b5461db8d2bc995e5cfd1`; test import cleanup: `2bf40f3d1cbfbcd9585bf6c559ec3cb0809dad41`.
+
+
+## Дополнительный security hotfix — agent run recovery
+
+- При проверке последнего Agent 8 review найден P1: `AgentRuntimeStore.list_runs()` вызывал глобальный `recover_expired_runs()` до проверки workspace, что позволяло unscoped read инициировать status/event writes в нескольких workspace.
+- Исправлено в собственной ветке: unscoped `list_runs()` возвращает пустой список до recovery; `recover_expired_runs()` без непустого `workspace_id` теперь no-op; scoped recovery ограничивает SELECT и UPDATE одним workspace. `start_run()` инициирует recovery только в создаваемом workspace; startup больше не запускает глобальное восстановление.
+- Добавлен двух-workspace adversarial regression: unscoped list не меняет ни статусы, ни event history; scoped list восстанавливает только выбранный workspace. Существующие recovery tests переведены на явный scope.
+- Коммиты: `91994a045ecd3a63c8ecdc63d5279a155cde6f41` (scoped recovery), `6012d64e256551e83eda78110a6e90db01959341` и `0b6d8db0200a023eb7a04c64154982096ebb39cb` (regression/style), acceptance documentation — отдельный commit.
+- T4 остаётся in-progress: auth audit actor attribution/write scope и adversarial export/import остаются открытыми. Локальные тесты/Ruff и exact-head CI не запускались/не подтверждены; merge не выполнялся.
+
+
+## Итог раунда — 2026-12-22, агент №3 (authentication audit write-path audit)
+
+- Продолжен T4 в существующей собственной ветке `agent-3/claim-assessment-private-scope-20261222` / PR #1015; T5/T6 остаются done, свободных задач зоны нет, takeover не выполнялся.
+- Повторно проверены актуальный HEAD PR #1015 (`0fb142d29141e8f32bb1f02574d0f2d29be8ebd0`), review threads и exact-head Actions. Для pull_request event workflow runs не найдено; CI PASS не заявляется.
+- Подтверждён оставшийся auth-audit write-path gap: `record_audit_event()` принимает только event_type/subject и не принимает workspace или typed actor; миграция даёт workspace_id implicit owner default; list path не выбирает actor. Аутентифицированные события поэтому не доказывают соответствие actor выбранному workspace.
+- В `docs/STORE_SCOPE_ACCEPTANCE.md` добавлены точные source findings и критерии следующего исправления: explicit workspace write contract, typed actor attribution, null-actor pre-auth semantics, direct/HTTP regressions и secret exclusion.
+- Дополнительно подтверждено, что прежний P1 test-fixture finding в evidence-assessment read test устранён на текущем HEAD: тест сначала создаёт knowledge/source/evidence через API, затем assessment. AgentRuntimeStore recovery guard находится после обязательного workspace guard; двух-workspace regression присутствует. Review thread recovery P1 остаётся unresolved/outdated и требует независимого подтверждения на актуальном HEAD.
+- Exact-head CI отсутствует; локальные pytest/Ruff не запускались. T4 остаётся in-progress: auth audit write path и adversarial export/import не приняты. Non-owner `/v1/*` gate и loopback-only boundary сохранены.
+- Изменена только security acceptance documentation и эта запись BOARD.md в ветке Agent 3. Чужие ветки, integration branch Agent 4 и main не изменялись; merge, deploy, release, publication и collaborator enablement не выполнялись.
+
+
+## Итог раунда — 2026-12-22 20:12 UTC, агент №3 (review revalidation)
+
+- T4 продолжен только в собственной ветке `agent-3/claim-assessment-private-scope-20261222` / PR #1015. T5/T6 остаются done; свободных задач зоны безопасности/документации нет. Takeover не выполнялся: нет подтверждений двух пропущенных циклов соседних владельцев.
+- Повторно проверен AgentRuntimeStore recovery P1 (review comment #5022944978): на текущем PR HEAD `1606c998cbf68fd2f21b1b173ef68ac96a2fb224` unscoped `list_runs()` возвращает `[]` до вызова recovery; `recover_expired_runs()` без workspace — no-op; scoped SELECT/UPDATE ограничены выбранным workspace.
+- Проверена регрессия `test_unscoped_agent_run_listing_does_not_recover_any_workspace`: два просроченных run в разных workspace остаются без изменений после unscoped list; последующий scoped recovery меняет только выбранный workspace. Ветка и тест подтверждают исправление; в исходный review thread отправлен ответ с evidence, запрос на повторную оценку/разрешение (#5023299917).
+- CI для точного HEAD PR #1015 не удалось подтвердить: Actions collection вернула несвязанные runs других PR, поэтому CI PASS не заявляется. Локальные pytest/Ruff в этом батче не запускались.
+- T4 остаётся in-progress: auth audit actor attribution/write scope и adversarial export/import не приняты; остальные adapter families требуют независимого review и exact-head CI. Fail-closed /v1 gate и loopback-only boundary сохранены.
+- Чужие ветки, integration branch Agent 4 и main не изменялись. Merge, takeover, deploy, release, publication и collaborator enablement не выполнялись.
+
+
+## Итог раунда — 2026-12-22 20:17 UTC, агент №3 (security/docs batch)
+
+- BOARD.md прочитан; свободных задач зоны безопасности/документации нет: T5/T6 — done, T4 — единственная активная задача Agent 3 и остаётся in-progress. Takeover соседних зон не выполнялся: в доске нет подтверждений двух пропущенных циклов владельцев.
+- Продолжена проверка собственного PR #1015 / ветки `agent-3/claim-assessment-private-scope-20261222`; чужие ветки, parent integration branch Agent 4 и `main` не изменялись.
+- Повторно проверена матрица `docs/STORE_SCOPE_ACCEPTANCE.md` и исходник `AuthStore`: audit reads fail closed без явного workspace и для legacy-схемы без workspace-колонки. Остающийся write-path gap подтверждён: `record_audit_event` не требует workspace scope и typed actor; текущая миграция сохраняет implicit owner default. Это остаётся открытым acceptance blocker, не считается исправленным.
+- Export/import adversarial acceptance также остаётся открытой; T4 не закрывать и не ослаблять non-owner `/v1/*` gate или loopback-only boundary.
+- Для текущего PR #1015 точный pull_request CI не подтверждён; локальные pytest/Ruff в connector batch не запускались. CI PASS не заявляется. Следующий безопасный шаг — отдельный scoped audit-event write contract с миграцией, явным actor/workspace threading и регрессиями до интеграции.
+- Изменение этого раунда ограничено записью BOARD.md в собственной ветке; merge, takeover, deploy, release, publication и collaborator enablement не выполнялись.

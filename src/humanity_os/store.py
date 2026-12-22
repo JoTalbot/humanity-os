@@ -742,6 +742,17 @@ class KnowledgeStore:
         if conflict.record_a_id >= conflict.record_b_id:
             raise ValueError("Conflict record IDs must be stored in canonical order")
         with self._connect() as connection:
+            records = connection.execute(
+                """SELECT id, workspace_id FROM knowledge
+                   WHERE id IN (?, ?)""",
+                (conflict.record_a_id, conflict.record_b_id),
+            ).fetchall()
+            if len(records) != 2 or any(
+                row["workspace_id"] != workspace_id for row in records
+            ):
+                raise ValueError(
+                    "Conflict records must belong to the requested workspace"
+                )
             connection.execute(
                 """INSERT INTO knowledge_conflicts(
                        id, record_a_id, record_b_id, status, created_at, payload, workspace_id
@@ -768,11 +779,10 @@ class KnowledgeStore:
     def get_conflict(
         self, conflict_id: str, *, workspace_id: str | None = None
     ) -> KnowledgeConflict | None:
-        sql = "SELECT payload FROM knowledge_conflicts WHERE id = ?"
-        params: list[object] = [conflict_id]
-        if workspace_id is not None:
-            sql += " AND workspace_id = ?"
-            params.append(workspace_id)
+        if workspace_id is None:
+            return None
+        sql = "SELECT payload FROM knowledge_conflicts WHERE id = ? AND workspace_id = ?"
+        params: list[object] = [conflict_id, workspace_id]
         with self._connect() as connection:
             row = connection.execute(sql, params).fetchone()
         return KnowledgeConflict.model_validate_json(row["payload"]) if row else None
@@ -781,16 +791,15 @@ class KnowledgeStore:
         self, status: str | None = None, limit: int = 50, *,
         workspace_id: str | None = None,
     ) -> list[KnowledgeConflict]:
+        if workspace_id is None:
+            return []
         if not 1 <= limit <= 100:
             raise ValueError("Conflict limit must be between 1 and 100")
-        clauses: list[str] = []
-        params: list[object] = []
+        clauses: list[str] = ["workspace_id = ?"]
+        params: list[object] = [workspace_id]
         if status is not None:
             clauses.append("status = ?")
             params.append(status)
-        if workspace_id is not None:
-            clauses.append("workspace_id = ?")
-            params.append(workspace_id)
         sql = "SELECT payload FROM knowledge_conflicts"
         if clauses:
             sql += " WHERE " + " AND ".join(clauses)
@@ -804,6 +813,8 @@ class KnowledgeStore:
         self, conflict_id: str, status: str, resolution_note: str, *,
         workspace_id: str | None = None,
     ) -> KnowledgeConflict | None:
+        if workspace_id is None:
+            return None
         existing = self.get_conflict(conflict_id, workspace_id=workspace_id)
         if existing is None or existing.status != "pending_review":
             return None
@@ -818,9 +829,8 @@ class KnowledgeStore:
                  SET status = ?, payload = ?
                  WHERE id = ? AND status = 'pending_review'"""
         params: list[object] = [updated.status, updated.model_dump_json(), conflict_id]
-        if workspace_id is not None:
-            sql += " AND workspace_id = ?"
-            params.append(workspace_id)
+        sql += " AND workspace_id = ?"
+        params.append(workspace_id)
         with self._connect() as connection:
             result = connection.execute(sql, params)
         return updated if result.rowcount else None
@@ -831,6 +841,20 @@ class KnowledgeStore:
         actor_id: str | None = OWNER_PRINCIPAL_ID,
     ) -> DecisionRecord:
         with self._connect() as connection:
+            related_ids = set(decision.related_knowledge_ids)
+            if related_ids:
+                placeholders = ",".join("?" for _ in related_ids)
+                records = connection.execute(
+                    f"""SELECT id, workspace_id FROM knowledge
+                        WHERE id IN ({placeholders})""",
+                    list(related_ids),
+                ).fetchall()
+                if len(records) != len(related_ids) or any(
+                    row["workspace_id"] != workspace_id for row in records
+                ):
+                    raise ValueError(
+                        "Decision references must belong to the requested workspace"
+                    )
             connection.execute(
                 "INSERT INTO decisions(id, created_at, payload, workspace_id) VALUES (?, ?, ?, ?)",
                 (decision.id, decision.created_at.isoformat(), decision.model_dump_json(), workspace_id),
@@ -847,11 +871,10 @@ class KnowledgeStore:
     def get_decision(
         self, decision_id: str, *, workspace_id: str | None = None
     ) -> DecisionRecord | None:
-        sql = "SELECT payload FROM decisions WHERE id = ?"
-        params: list[object] = [decision_id]
-        if workspace_id is not None:
-            sql += " AND workspace_id = ?"
-            params.append(workspace_id)
+        if workspace_id is None:
+            return None
+        sql = "SELECT payload FROM decisions WHERE id = ? AND workspace_id = ?"
+        params: list[object] = [decision_id, workspace_id]
         with self._connect() as connection:
             row = connection.execute(sql, params).fetchone()
         return DecisionRecord.model_validate_json(row["payload"]) if row else None
@@ -859,13 +882,12 @@ class KnowledgeStore:
     def list_decisions(
         self, limit: int = 50, *, workspace_id: str | None = None
     ) -> list[DecisionRecord]:
+        if workspace_id is None:
+            return []
         if not 1 <= limit <= 100:
             raise ValueError("Decision limit must be between 1 and 100")
-        sql = "SELECT payload FROM decisions"
-        params: list[object] = []
-        if workspace_id is not None:
-            sql += " WHERE workspace_id = ?"
-            params.append(workspace_id)
+        sql = "SELECT payload FROM decisions WHERE workspace_id = ?"
+        params: list[object] = [workspace_id]
         sql += " ORDER BY created_at DESC, id DESC LIMIT ?"
         params.append(limit)
         with self._connect() as connection:

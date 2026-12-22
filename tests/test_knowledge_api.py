@@ -5,6 +5,10 @@ import pytest
 from fastapi.testclient import TestClient as _TestClient
 
 from humanity_os.app import create_app as _create_app
+from humanity_os.auth import AuthStore
+from humanity_os.evidence import EvidenceAssessmentStore
+from humanity_os.models import EvidenceAssessment
+from humanity_os.schema import OWNER_WORKSPACE_ID
 from humanity_os.store import KnowledgeStore
 
 
@@ -337,6 +341,55 @@ def test_auth_audit_event_pagination_is_bounded(tmp_path):
         auth.list_audit_events(limit=101)
 
 
+def test_auth_audit_event_reads_require_explicit_workspace_scope(tmp_path):
+    database = tmp_path / "audit-scope.sqlite3"
+    app = create_app(str(database))
+    auth = app.state.auth_store
+    auth.record_audit_event("owner_event", "owner")
+
+    assert auth.list_audit_events() == []
+    assert auth.list_audit_events(workspace_id="workspace:foreign") == []
+    owner_events = auth.list_audit_events(workspace_id=OWNER_WORKSPACE_ID)
+    assert [event["event_type"] for event in owner_events] == ["owner_event"]
+
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO workspaces(
+                   id, slug, name, kind, privacy_mode, created_by_principal_id, created_at
+               ) VALUES (?, ?, ?, 'personal', 'private', ?, '2026-12-22T00:00:00+00:00')""",
+            ("workspace:foreign", "foreign", "Foreign workspace", "principal:local-owner"),
+        )
+        connection.execute(
+            """INSERT INTO auth_audit_events(occurred_at, event_type, subject, workspace_id)
+               VALUES ('2026-12-22T00:00:00+00:00', 'foreign_event', 'foreign',
+                       'workspace:foreign')"""
+        )
+
+    assert [event["event_type"] for event in auth.list_audit_events(
+        workspace_id=OWNER_WORKSPACE_ID
+    )] == ["owner_event"]
+    assert [event["event_type"] for event in auth.list_audit_events(
+        workspace_id="workspace:foreign"
+    )] == ["foreign_event"]
+
+
+def test_auth_audit_event_reads_fail_closed_on_legacy_unscoped_schema(tmp_path):
+    database = tmp_path / "legacy-audit.sqlite3"
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """CREATE TABLE auth_audit_events(
+                   id INTEGER PRIMARY KEY AUTOINCREMENT,
+                   occurred_at TEXT NOT NULL,
+                   event_type TEXT NOT NULL,
+                   subject TEXT
+               )"""
+        )
+    auth = AuthStore(database)
+    auth.record_audit_event("legacy_event")
+    assert auth.list_audit_events(workspace_id=OWNER_WORKSPACE_ID) == []
+    assert auth.list_audit_events() == []
+
+
 def test_knowledge_provenance_sources_and_evidence_round_trip(tmp_path):
     client = TestClient(create_app(str(tmp_path / "provenance.sqlite3")))
     source = {
@@ -500,7 +553,9 @@ def test_conflicts_survive_backup_and_restore_verification(tmp_path):
     assert created.status_code == 201
     KnowledgeStore(database).backup(backup)
     assert KnowledgeStore.verify_backup(backup) == 2
-    assert len(KnowledgeStore(backup).list_conflicts()) == 1
+    assert len(KnowledgeStore(backup).list_conflicts(
+        workspace_id=OWNER_WORKSPACE_ID
+    )) == 1
 
 
 def test_knowledge_record_with_conflict_cannot_be_deleted_silently(tmp_path):
@@ -543,7 +598,7 @@ def test_restore_migrates_legacy_snapshot_without_conflict_table(tmp_path):
     assert restored == 1
     restored_store = KnowledgeStore(active_database)
     assert [record.title for record in restored_store.list()] == ["Legacy"]
-    assert restored_store.list_conflicts() == []
+    assert restored_store.list_conflicts(workspace_id=OWNER_WORKSPACE_ID) == []
 
 
 
@@ -691,6 +746,109 @@ def test_decision_ledger_records_alternatives_rationale_and_actor(tmp_path):
     assert client.get("/v1/decisions").json()[0]["id"] == decision["id"]
 
 
+def test_evidence_assessment_reads_fail_closed_without_workspace(tmp_path):
+    database = tmp_path / "evidence-assessments.sqlite3"
+    client = TestClient(create_app(str(database)))
+    knowledge = client.post("/v1/knowledge", json={
+        "kind": "claim",
+        "title": "Scoped evidence claim",
+        "content": "Evidence assessment requires an existing scoped source.",
+        "sources": [{
+            "id": "source:scoped",
+            "uri": "https://example.org/scoped",
+            "title": "Scoped source",
+            "publisher": "Example Publisher",
+        }],
+        "evidence": [{
+            "id": "evidence:scoped",
+            "source_id": "source:scoped",
+            "relation": "supports",
+            "excerpt": "A scoped evidence excerpt.",
+        }],
+    })
+    assert knowledge.status_code == 201
+
+    store = EvidenceAssessmentStore(database)
+    assessment = EvidenceAssessment(
+        knowledge_id=knowledge.json()["id"],
+        source_id="source:scoped",
+        evidence_id="evidence:scoped",
+        stance="supports",
+        status="assessed",
+        method="manual",
+        notes="Reviewed against the source.",
+        actor="owner",
+    )
+    store.create(assessment, workspace_id=OWNER_WORKSPACE_ID)
+
+    assert store.list_for_knowledge(knowledge.json()["id"]) == []
+    assert store.latest_for_knowledge(knowledge.json()["id"]) == []
+    assert [item.id for item in store.list_for_knowledge(
+        knowledge.json()["id"], workspace_id=OWNER_WORKSPACE_ID
+    )] == [assessment.id]
+    assert [item.id for item in store.latest_for_knowledge(
+        knowledge.json()["id"], workspace_id=OWNER_WORKSPACE_ID
+    )] == [assessment.id]
+
+
+def test_decision_and_conflict_store_reads_fail_closed_without_workspace(tmp_path):
+    database = tmp_path / "unscoped-ledgers.sqlite3"
+    client = TestClient(create_app(str(database)))
+    records = []
+    for title in ("Scoped A", "Scoped B"):
+        created = client.post(
+            "/v1/knowledge",
+            json={"kind": "claim", "title": title, "content": f"Content for {title}"},
+        )
+        assert created.status_code == 201
+        records.append(created.json()["id"])
+
+    decision_response = client.post("/v1/decisions", json={
+        "title": "Scoped decision",
+        "question": "Which option?",
+        "context": "Workspace-only ledger.",
+        "alternatives": ["A", "B"],
+        "selected_option": "A",
+        "rationale": "The selected option is supported.",
+    })
+    assert decision_response.status_code == 201
+    decision_id = decision_response.json()["id"]
+
+    conflict_response = client.post("/v1/conflicts", json={
+        "record_a_id": records[0],
+        "record_b_id": records[1],
+        "reason": "A scoped conflict.",
+    })
+    assert conflict_response.status_code == 201
+    conflict_id = conflict_response.json()["id"]
+
+    store = KnowledgeStore(database)
+    assert store.get_decision(decision_id) is None
+    assert store.list_decisions() == []
+    assert store.get_conflict(conflict_id) is None
+    assert store.list_conflicts() == []
+    assert store.decide_conflict(
+        conflict_id, "resolved", "Must not resolve without workspace."
+    ) is None
+
+    # Explicit scope retains the owner path and proves the failed mutation had no side effect.
+    assert store.get_decision(
+        decision_id, workspace_id=OWNER_WORKSPACE_ID
+    ).id == decision_id
+    assert [item.id for item in store.list_decisions(
+        workspace_id=OWNER_WORKSPACE_ID
+    )] == [decision_id]
+    conflict = store.get_conflict(conflict_id, workspace_id=OWNER_WORKSPACE_ID)
+    assert conflict is not None and conflict.status == "pending_review"
+    assert [item.id for item in store.list_conflicts(
+        workspace_id=OWNER_WORKSPACE_ID
+    )] == [conflict_id]
+    assert store.decide_conflict(
+        conflict_id, "resolved", "Owner reviewed.",
+        workspace_id=OWNER_WORKSPACE_ID,
+    ).status == "resolved"
+
+
 def test_decision_requires_selected_option_from_unique_alternatives(tmp_path):
     client = TestClient(create_app(str(tmp_path / "decisions.sqlite3")))
     payload = {
@@ -741,7 +899,9 @@ def test_decision_ledger_is_append_only_and_included_in_backup(tmp_path):
     store.backup(backup)
     assert store.verify_backup(backup) == 0
     restored = KnowledgeStore(backup)
-    assert restored.get_decision(decision_id).title == "Immutable decision"
+    assert restored.get_decision(
+        decision_id, workspace_id=OWNER_WORKSPACE_ID
+    ).title == "Immutable decision"
 
 
 def test_knowledge_revision_history_is_readable_after_update(tmp_path):
