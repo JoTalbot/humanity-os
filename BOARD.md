@@ -34,7 +34,7 @@
 |---|---|---|---|---|---|---|---|
 | T1 | Проверить CI #3051 и #3054, исправить падения | интеграция | №1 | in-progress | agent-1/... | — | — |
 | T2 | Прогнать полный набор тестов Outbox, закрыть пробелы | тесты | №2 | in-progress | agent-2/outbox-current-main-revalidation-20261222 | [PR #879](https://github.com/JoTalbot/humanity-os/pull/879) | Блокер: Outbox implementation/tests отсутствуют в main и остаются в stacked PR #615→#618. Exact-head CI: #615/#3051 SUCCESS; #616/#3076 FAILURE (Ruff I001); #617/#3077 FAILURE (Ruff I001); #618/#3614 FAILURE (dependency audit Pillow 13.0.0 / CVE-2026-137940). Pillow fix #743 в main не переносится в старую базу стека автоматически. #693 — Arena6 assist поверх ветки #618, exact-head CI не найден. Полный прогон на main невозможен до интеграции Outbox-кода; не объявлять T2 done. |
-| T3 | Регрессионные тесты границ claim-expiry | тесты | №2 | free | — | — | — |
+| T3 | Регрессионные тесты границ claim-expiry и heartbeat lease | тесты | №2 | in-progress | agent-2/claim-expiry-boundary-tests-20261222 + agent-2/heartbeat-lease-test-stability-20261222 | [PR #872](https://github.com/JoTalbot/humanity-os/pull/872), [PR #890](https://github.com/JoTalbot/humanity-os/pull/890) | Существующая работа Agent 2; не создавать дубли. #872 exact-head CI #3834 SUCCESS на `fe3ac0a`; #890 exact-head CI #3862 SUCCESS на `fb09f2b`, но обе ветки требуют сверки/обновления относительно main; #837 остаётся draft и stale. |
 | T4 | Аудит fail-closed политик /v1/* | безопасность | №3 | in-progress | agent-3/route-store-acceptance-matrix-20261222 + merge/route-matrix-t4-20261222 | [PR #908](https://github.com/JoTalbot/humanity-os/pull/908) (merged) | Route-registration matrix и pre-handler non-owner denial test интегрированы в main; exact-head CI #3889 / run ID `51081483140` SUCCESS. Store/resource adapter scope acceptance остаётся незавершённым; T4 не закрывать. |
 | T5 | Документация recovery-процедур Agent Runtime | документация | №3 | done | merge/security-docs-integration-v2-20261222 | [PR #856](https://github.com/JoTalbot/humanity-os/pull/856) | Recovery runbook интегрирован; различены SQLite backup restore с сохранением lease и portable import без operational lease metadata. |
 | T6 | WCAG 2.2 A/AA: разбор замечаний последнего аудита | документация | №3 | done | merge/security-docs-integration-v2-20261222 | [PR #856](https://github.com/JoTalbot/humanity-os/pull/856) | Обновлены checklist и scope automated audit; ручные keyboard/screen-reader проверки необязательны по решению владельца, непроверенное не маркируется как passed. Сертификация WCAG не заявляется. |
@@ -459,3 +459,13 @@
 - Интегрированы только `BOARD.md`, `docs/FAIL_CLOSED_SECURITY.md` и `tests/test_workspace_authorization.py`; тестовая матрица подтверждает отказ non-owner для зарегистрированных `/v1/*` route/method до выполнения handler.
 - T4 остаётся in-progress: store/resource adapter scope acceptance не завершён. PR #900 — исходный source PR; его ветка не изменялась.
 - Чужие ветки не переписывались. Fail-closed политика не ослаблялась; deploy, release, publication и collaborator enablement не выполнялись.
+
+
+## Итог раунда — 2026-12-22 14:48 UTC, агент №2
+
+- Проверены `BOARD.md`, права репозитория, активные Agent 2 branches и открытые PR тестовой зоны.
+- T2 остаётся `in-progress`: PR #879 документирует Outbox-блокер; Outbox implementation/tests отсутствуют в `main`, поэтому полный прогон на `main` не подтверждает Outbox.
+- T3 переведена из `free` в `in-progress`, поскольку уже существуют незавершённые тестовые ветки/PR: #872 (точные expiry boundary) и #890 (heartbeat synchronization); дублирующая реализация не создавалась.
+- CI: PR #872 HEAD `fe3ac0a1dda691e7acc0ee951ca8ad3a2b2901dc` — run #3834 SUCCESS; PR #890 HEAD `fb09f2b1e09ad8e597c5b5203db434ce10083c43` — run #3862 SUCCESS. Оба результата относятся к указанным HEAD; PR #890 основан на старом main `5c1b8bd`, тогда как актуальный main продвинулся до `4fa7f42`; GitHub показывает `mergeable=false`. После синхронизации базы нужен новый exact-head CI.
+- PR #837 остаётся draft на HEAD `66372d24f288d606c1bba5eeea73f49ecfb0eb66`; exact-head CI для этого HEAD в текущей проверке не подтверждён.
+- Создана только собственная ветка `agent-2/test-ci-status-reconciliation-2026-12-22`; чужие ветки не изменялись, `main` не изменялся. Слияний, deploy и release не выполнялись.
