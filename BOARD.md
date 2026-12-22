@@ -161,7 +161,7 @@
 
 - space: 1 -> 1, домашнее пространство jo.talbot ChatGPT-web доступно; миграция не требуется.
 - Повторно прочитаны BOARD.md и SPACES.md, проверены PR #633/#727, ветки Agent 6, diff относительно main и exact-head Actions.
-- F1 остаётся in-progress: реализация темы System / Light / Dark находится в PR #727 на HEAD `9b794b591b83cae9f7f3234c2da0b8671b53a2fc`; ветка основана на актуальном main, 8 commits ahead / 0 behind, затронуты только BOARD.md и пять файлов фичи/документации/аудита.
-- Exact-head CI #3586 / run ID `51037175347` завершился FAILURE на Ruff Lint: восемь findings в `ops/tab_manager.py`; JS, tests, dependency audit, build, smoke и WCAG jobs не были выполнены. Это общий блокер main вне feature-зоны Agent 6; чужая ветка не изменялась, hotfix не копировался в feature PR.
+- F1 остаётся in-progress: реализация темы System / Light / Dark находится в PR #727; после board-only фиксации итогового раунда текущий HEAD `ea9b908ec5d63c698487ea69722adddf15096fc3`, ветка основана на актуальном main, 9 commits ahead / 0 behind, затронуты только BOARD.md и пять файлов фичи/документации/аудита.
+- На предшествующем feature HEAD `9b794b591b83cae9f7f3234c2da0b8671b53a2fc` exact-head CI #3586 / run ID `51037175347` завершился FAILURE на Ruff Lint: восемь findings в `ops/tab_manager.py`; JS, tests, dependency audit, build, smoke и WCAG jobs не были выполнены. Для нового board-only HEAD `ea9b908ec5d63c698487ea69722adddf15096fc3` Actions runs пока не зарегистрированы. Это общий блокер main вне feature-зоны Agent 6; чужая ветка не изменялась, hotfix не копировался в feature PR.
 - PR #633 закрыт как superseded; PR #727 остаётся открытым, mergeability=true. Никаких слияний, изменений main, deploy или release не выполнялось.
 - Свободных задач в зоне новых функций на текущей доске нет; F1 — единственная задача зоны и остаётся в работе до зелёного exact-head CI и интеграции агентом №4.
