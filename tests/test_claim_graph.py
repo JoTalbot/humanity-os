@@ -284,3 +284,49 @@ def test_claim_graph_reads_default_to_owner_workspace_and_reject_explicit_null(
         store.list_claims(workspace_id=None)
     with pytest.raises(ValueError, match="explicit workspace scope"):
         store.list_relations(workspace_id=None)
+
+
+def test_claim_graph_hides_private_knowledge_from_reads_without_principal(tmp_path):
+    from humanity_os.claim_graph import ClaimGraphStore
+    from humanity_os.schema import OWNER_PRINCIPAL_ID
+
+    database = tmp_path / "private-claim-source.sqlite3"
+    client = TestClient(create_app(str(database)))
+    record = _claim_record(client, title="Private source record")
+    first = _create_claim(client, record["id"], "Private proposition one.").json()
+    second = _create_claim(client, record["id"], "Private proposition two.").json()
+    relation = client.post("/v1/claim-relations", json={
+        "source_claim_id": first["id"],
+        "target_claim_id": second["id"],
+        "relation": "supports",
+        "rationale": "Private source relation.",
+    })
+    assert relation.status_code == 201
+
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            "UPDATE knowledge SET visibility = 'private' WHERE id = ?",
+            (record["id"],),
+        )
+        connection.execute(
+            """UPDATE resource_authorship
+               SET visibility = 'personal_private'
+               WHERE resource_type = 'knowledge' AND resource_id = ?""",
+            (record["id"],),
+        )
+
+    store = ClaimGraphStore(database)
+    # A system/anonymous caller without an initiating principal must not bypass
+    # the private-source predicate in any claim graph read path.
+    assert store.get_claim(first["id"], principal_id=None) is None
+    assert store.list_claims(principal_id=None) == []
+    assert store.list_relations(principal_id=None) == []
+
+    # The recorded human author retains access to their own private source.
+    assert store.get_claim(first["id"], principal_id=OWNER_PRINCIPAL_ID) is not None
+    assert [item.id for item in store.list_claims(principal_id=OWNER_PRINCIPAL_ID)] == [
+        second["id"], first["id"]
+    ]
+    assert [item.id for item in store.list_relations(principal_id=OWNER_PRINCIPAL_ID)] == [
+        relation.json()["id"]
+    ]
