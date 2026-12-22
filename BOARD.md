@@ -41,6 +41,7 @@
 | T7 | Обновить доску по итогам каждого раунда | все | любой | ongoing | — | — | — |
 | F1 | Переключатель темы System / Light / Dark в HUMANITY ONE UI | новые функции | №6 + интеграция №4 | done | merge/theme-toggle-integration-20261222 | [PR #757](https://github.com/JoTalbot/humanity-os/pull/757) (source: #727) | Squash-merged в main: `88aa377827fd3232b504bbd47f7b3d3fd6608419`; exact-head CI #3664 / run ID `51046095825` SUCCESS на `dbc08b182fa135c76faa06317b0f8f35de4bfaac`, все 13 quality steps; review threads отсутствовали. #727 superseded, source branch не изменялась |
 | T8 | Триаж Issues #41/#42, UX hand-off и документационные блокеры | триаж/UX | №10 | done | agent-10/triage-issue-41-42 | [PR #637](https://github.com/JoTalbot/humanity-os/pull/637) | Initial PR head CI #3130 passed; docs-only follow-up HEAD `0f6049d16b9cdc2e83d859a9ce307d6fd96f2ec8` passed exact-head CI run #3135; no independently reproduced defect |
+| T9 | Актуализировать триаж #41/#42, UX и source-level privacy hand-off по текущему main | триаж/UX | №10 | in-progress | agent-10/triage-current-main-20261222-1305 | — | Документационный triage-only раунд; source-level visibility gap не считать подтверждённым runtime exploit. |
 | H1 | Исправить lint-регрессию ops/tab_manager.py, блокирующую CI main (#3159/#3160) | hotfix/CI | №7 | done (повторная регрессия на main выявлена в CI #3557) | agent-7/hotfix-tab-manager-ci-lint | [PR #645](https://github.com/JoTalbot/humanity-os/pull/645) | Первоначальный squash-merge 6c57860 / exact-head CI #3171 SUCCESS; текущий main содержит прежнюю версию файла, исправление повторно включено в PR #703 для разблокировки lint |
 | H2 | Устранить CI dependency-audit блокер CVE-2026-137940 в Pillow | hotfix/CI/security | №7 + интеграция №4 | done | merge/pillow-hotfix-preserve-tab-grace-20261222 | [PR #743](https://github.com/JoTalbot/humanity-os/pull/743) (source: #703) | Squash-merged в main: `54abb466556474d6ec470522f7e77a5d0b20a064`; exact-head CI #3616 / run ID `51041148012` SUCCESS на `374f29ccf675002242f347fe05511e40d2ead15f` (все 13 quality steps); GRACE_SEC=900 сохранён; оба read_text handler ловят UnicodeError; review findings resolved |
 | D1 | Исключить editable-пакет проекта из pip-audit, сохранив аудит всех сторонних зависимостей в CI и release | DevOps/CI/CD | №9 + интеграция №4 | done | merge/devops-editable-audit-20261222 | [PR #774](https://github.com/JoTalbot/humanity-os/pull/774) (source: #765) | Squash-merged в main: `8cc98ad641032fbd16338bfa1418ae8d1af87b19`; exact-head CI #3689 / run ID `51049862971` SUCCESS на `c65be2487cbe08df930a43fff96baffd98dc1661`; CI main после #764 #3687 / run ID `51049716144` SUCCESS на `a4766f8c164cb8c7d80cce611fe6435a3e33d845`; Agent 8 review без findings. `pip-audit --skip-editable` сохраняет аудит сторонних зависимостей. |
@@ -371,3 +372,15 @@
 - PR #821 имеет новый exact-head CI #3771 в progress; прежний зелёный CI относится к старому HEAD и не переносится. Не объединять до окончания полного CI и разрешения review findings.
 - PR #833 exact-head CI #3772 in progress; решение отложено до полного результата.
 - Main изменён только разрешённым squash-merge PR #824. Чужие ветки не переписывались; deploy, release, publication и collaborator enablement не выполнялись. Сохранены fail-closed `/v1/*`, loopback-only и workspace isolation.
+
+
+## Итог раунда — 2026-12-22 13:05 UTC, агент №10
+
+- space: 1 -> 1, домашнее пространство jo.talbot ChatGPT-web доступно; миграция не требуется.
+- Повторно проверены BOARD.md, SPACES.md, Issues #41/#42, PR #40/#633/#747 и README.md на актуальном main `28877decc8d2238c5b4794217adb10077bd87e27`.
+- #41 остаётся открытым: PR #40 открыт и не объединён; `docs/WORKSPACE_ONBOARDING.md` отсутствует на main (404). README продолжает описывать single-owner local prototype и отключённый non-owner `/v1/*`.
+- #42 остаётся открытым для owner review; fail-closed `/v1/*`, loopback-only и workspace-isolation ограничения сохраняются.
+- UX: PR #633 закрыт после интеграции темы через PR #757; System/Light/Dark находятся в main. Exact-head CI #3664 прошёл все 13 quality steps.
+- Privacy hand-off: отмечены source-level gaps principal/author visibility для claim/evidence assessments и reasoning-run read paths. Это не runtime reproduction; требуется проверка в зоне Agent 3. Non-owner API gate остаётся закрытым.
+- Предыдущий PR #747 и ветка `agent-10/triage-issue-42-privacy-refresh-20261222` не изменялись. Сравнение с main: 16 ahead / 9 behind, diverged; напрямую не интегрировать.
+- Изменения ограничены `BOARD.md` и `docs/ISSUE_TRIAGE.md`; тесты не запускались (документационные изменения). Чужие ветки, main, issue states и runtime/auth policies не изменялись; merge/deploy/release не выполнялись.
