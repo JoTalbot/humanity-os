@@ -54,6 +54,7 @@ def test_proposal_rejection_never_creates_memory(tmp_path):
 
 def test_memory_source_must_resolve_to_exact_document_chunk(tmp_path):
     database = tmp_path / "workspace.sqlite3"
+    create_app(str(database))
     documents = DocumentStore(database)
     document = documents.create("source.md", "A source paragraph.")
     chunk = document["chunks"][0]
