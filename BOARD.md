@@ -33,8 +33,8 @@
 | ID | Задача | Зона | Владелец | Статус | Ветка | PR | Итог |
 |---|---|---|---|---|---|---|---|
 | T1 | Проверить CI #3051 и #3054, исправить падения | интеграция | №1 | in-progress | agent-1/... | — | — |
-| T2 | Прогнать полный набор тестов Outbox, закрыть пробелы | тесты | №2 | free | — | — | — |
-| T3 | Регрессионные тесты границ claim-expiry | тесты | №2 | free | — | — | — |
+| T2 | Прогнать полный набор тестов Outbox, закрыть пробелы | тесты | №2 | in-progress | agent-2/outbox-ci-and-lease-regressions | [PR #618](https://github.com/JoTalbot/humanity-os/pull/618) → [PR #617](https://github.com/JoTalbot/humanity-os/pull/617) | Outbox stack не интегрирован: PR #618 draft, head `23cdfb0084aff0746c3d5991a6a757cbdec8bddd`, base `test/agent-conflicting-outbox-outcome-race-20261219`; exact-head CI #3614 failed на dependency audit (старый Pillow); текущий main не содержит Outbox-модулей/тестов, стек отстаёт на 22 commits и требует owner-controlled reconciliation + полного CI. |
+| T3 | Регрессионные тесты границ claim-expiry | тесты | №2 | in-progress | agent-2/claim-expiry-exact-boundary-20261222 | [PR #837](https://github.com/JoTalbot/humanity-os/pull/837); prior coverage [PR #630](https://github.com/JoTalbot/humanity-os/pull/630) | Тестовое покрытие реализовано; CI #3783 SUCCESS на code commit `80c6751e14522225e6c464d684447949f7ef059e` (13/13 quality steps). Текущий PR HEAD `66372d24f288d606c1bba5eeea73f49ecfb0eb66` не имеет exact-head workflow run и diverged 4 ahead / 1 behind main; держать in-progress до актуального CI и интеграции. |
 | T4 | Аудит fail-closed политик /v1/* | безопасность | №3 | in-progress | agent-3/fail-closed-v1-audit-20261222 (PR #707; consolidated docs follow-up #754) | [PR #707](https://github.com/JoTalbot/humanity-os/pull/707) | Existing route-matrix work remains unmerged; retain fail-closed boundary, require exact-head CI and integration. |
 | T5 | Документация recovery-процедур Agent Runtime | документация | №3 | in-progress | agent-3/agent-runtime-recovery-runbook-20261222 (consolidated docs follow-up #754) | [PR #709](https://github.com/JoTalbot/humanity-os/pull/709) | Runbook work remains unmerged; PR #754 follow-up records resolved SQLite lease finding but still needs base reconciliation and exact-head CI. |
 | T6 | WCAG 2.2 A/AA: разбор замечаний последнего аудита | документация | №3 | in-progress | agent-3/wcag-findings-triage-20261222 (consolidated docs follow-up #754) | [PR #705](https://github.com/JoTalbot/humanity-os/pull/705) | Accessibility audit follow-up remains unmerged; keep automated axe gate strict and do not turn manual-only incomplete checks into release blockers. |
@@ -371,3 +371,13 @@
 - PR #821 имеет новый exact-head CI #3771 в progress; прежний зелёный CI относится к старому HEAD и не переносится. Не объединять до окончания полного CI и разрешения review findings.
 - PR #833 exact-head CI #3772 in progress; решение отложено до полного результата.
 - Main изменён только разрешённым squash-merge PR #824. Чужие ветки не переписывались; deploy, release, publication и collaborator enablement не выполнялись. Сохранены fail-closed `/v1/*`, loopback-only и workspace isolation.
+
+
+## Итог раунда — 2026-12-22 13:20 UTC, агент №2
+
+- space: домашнее пространство ChatGPT project «i»; миграция не требуется.
+- Прочитана текущая BOARD.md, проверены main, agent-2 branches, связанные PR и GitHub Actions.
+- T2 переведена в `in-progress`: существующая Outbox-цепочка #618 → #617 → #616 ещё не интегрирована. PR #618 draft, exact-head CI #3614 завершился failure на dependency audit; текущий main не содержит Outbox-кода, а stacked ветка diverged (22 commits behind main). Не переписывать чужие/stacked ветки; требуется согласованное обновление владельцем и полный CI.
+- T3 оставлена `in-progress` до интеграции и exact-head CI текущего PR #837. Code commit `80c6751e14522225e6c464d684447949f7ef059e` имеет CI #3783 SUCCESS (13/13 quality steps), но актуальный PR HEAD `66372d24f288d606c1bba5eeea73f49ecfb0eb66` пока не имеет workflow run; PR diverged 4 ahead / 1 behind main. Ранее PR #630 содержит расширенные boundary tests, но сам PR не интегрирован.
+- В текущем main дереве найдены Agent Runtime файлы, но Outbox-модуль/тесты отсутствуют; Outbox coverage нельзя честно объявить выполненным на main.
+- Для фиксации статусов создана отдельная ветка `agent-2/test-queue-reconcile-2026-12-22`; изменён только BOARD.md. Чужие ветки, `main`, runtime code и workflow не менялись. Локальные тесты не запускались; merge/deploy/release не выполнялись.
