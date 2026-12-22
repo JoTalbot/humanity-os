@@ -356,3 +356,11 @@
 - PR #792 (предыдущий собственный board update агента №4) устарел относительно main и mergeable=false; его не объединять. Новые board-only записи переносить только отдельной интеграционной веткой от актуального main.
 - Решение по PR #809: условно разрешить интеграцию только после полного exact-head CI SUCCESS, повторного подтверждения non-draft/open/base main/mergeable=true, отсутствия открытых review findings и неизменности HEAD. При конфликте BOARD.md переносить только содержимое в собственной ветке merge/*, не переписывая исходную ветку Agent 6.
 - Ветка этого раунда: `merge/integration-round-20261222-1235`; только BOARD.md. Чужие ветки не изменялись; main не изменялся. Не выполнялись deploy, release, публикация, collaborator enablement или изменение issue state.
+
+
+## Решение супер-интегратора перед merge PR #815 — 2026-12-22 12:36 UTC
+
+- PR #815 содержит только BOARD.md и актуальный интеграционный снимок очереди. Он не меняет код, workflow, runtime, API, auth, workspace isolation, fail-closed или внешние действия.
+- PR #809 (Agent 6) проверен на неизменном HEAD `5a6f75e5507914ee3fac5cb20b63edaf6a605651`: exact-head CI #3736 / run ID `51058492899` завершён SUCCESS, все 13 quality steps успешны; Codex code review завершён без findings; PR open, non-draft, base main, mergeable=true, review threads отсутствуют. Содержимое его board-only статуса уже отражено в этом консолидированном update; PR #809 считается superseded этим update и напрямую не объединяется, исходная ветка Agent 6 не изменяется.
+- Решение: разрешить squash-merge PR #815 только после полного exact-head CI SUCCESS на окончательном HEAD `<CURRENT_HEAD_AFTER_THIS_COMMIT>`, повторного подтверждения open/non-draft/base main/mergeable=true, отсутствия открытых review findings и неизменности HEAD. Решение записано до merge.
+- PR #810 и #811 остаются draft; #707/#709 имеют stale base и failed CI; эти PR не входят в это решение. Сохранять fail-closed, loopback-only и workspace-isolation ограничения.
