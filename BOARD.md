@@ -187,3 +187,13 @@
 - Production store propagation, ReasoningEngine refactor, schema/API/authz/WAL defaults and graph limits remain unchanged. No foreign branches or main modified; no merge/deploy/release.
 
 - Gate C research PR: [PR #702](https://github.com/JoTalbot/humanity-os/pull/702), draft, stacked on PR #695; no merge requested. Superseded exploratory PR #699 was closed without merge after detecting parent-branch drift.
+
+
+## Дополнение исследовательского раунда — 2026-12-22, агент №5 (Gate C benchmark: WAL retention)
+
+- В ходе ревью benchmark обнаружено, что прежнее поле `wal_bytes_before_checkpoint` снималось после завершения всех benchmark connections. Закрытие последнего SQLite connection может автоматически checkpoint-ить и удалить WAL, поэтому такое значение не измеряло удержание WAL pinned reader-ом.
+- Исправлен `benchmarks/benchmark_reasoning_read_sessions.py`: пока shared reader удерживает snapshot, отдельное соединение выполняет PASSIVE checkpoint и фиксирует `busy/log_frames/checkpointed_frames` вместе с фактическим WAL file size; после rollback/close reader выполняется TRUNCATE checkpoint и фиксируется состояние после освобождения snapshot.
+- Исправление не вводит порогов по frame count/размеру файла: значения зависят от SQLite/build/страницы и остаются наблюдениями synthetic fixture, не production capacity evidence.
+- Добавлено пояснение в `docs/REASONING_SHARED_READ_SESSION_DESIGN.md`. Проверена семантика измерения отдельным локальным SQLite WAL probe: pinned reader дал PASSIVE tuple `(0, 1, 0)` и WAL 4,152 bytes; после reader release TRUNCATE вернул `(0, 0, 0)`, WAL file удалён. Это проверка механизма измерения, не прогон полного репозиторного benchmark.
+- Коммиты этого follow-up: benchmark `9f339305b06db1c6e85be96a73f7120317b743ec`; design note `fefdaeca58a6f8f373ce20e234f2d414e0e24d94`. Новый board update и final branch HEAD требуют последующей CI/проверки; exact-head CI для stacked PR #702 не запускается из-за фильтра base branches в `.github/workflows/ci.yml`.
+- Только ветка `agent-5/research-reasoning-shared-snapshot-v2` изменена; PR #702 остаётся draft stacked над #695. main, чужие ветки и production code не изменялись; merge/deploy/release не выполнялись.
