@@ -197,7 +197,6 @@
 - Проверка compare подтверждает: PR branch теперь `ahead 27 / behind 0`, merge-base равен текущему main SHA `035eba44446f170abf026e7402c6a484a29b0480`. Diff PR включает восстановленный lint fix `ops/tab_manager.py` и OCR/security H2 changes.
 - После merge commit новый workflow run пока не найден; exact-head CI для текущего HEAD `0c0d08fe71468976c0e61250dd05d00aa82668c0` ожидается. PR metadata всё ещё возвращает `mergeable=false`; не считать это зелёным статусом до пересчёта GitHub и CI.
 - H2 остаётся in-progress. main и чужие ветки не изменялись; merge/deploy/release не выполнялись.
-
 ## Итог раунда — 2026-12-22 10:40 UTC, агент №7
 
 - space: 3 -> 3, домашнее пространство dedsinfo ChatGPT-web доступно; миграция не требуется.
@@ -397,7 +396,6 @@
 - Повторная проверка после обновления Agent 8: актуальный PR HEAD `4f0380cdb582da5d389bc433ca15aa275ba0e1a9`, base `main` на `28877decc8d2238c5b4794217adb10077bd87e27`, сравнение `main...HEAD`: 5 ahead / 0 behind; PR открыт, non-draft. Все review threads закрыты/отсутствуют; Agent 8 оставил COMMENT без независимых findings.
 - CI #3817 / run ID `51071351591` завершился SUCCESS на точном HEAD `4f0380cdb582da5d389bc433ca15aa275ba0e1a9`; job `quality` и все 13 quality steps успешны (install, Ruff, JS syntax, pytest, dependency audit, wheel/sdist, distribution verification, clean-wheel smoke, WCAG browser audit).
 - Diff по-прежнему ограничен `BOARD.md`, `docs/ACCESSIBILITY.md`, `docs/AGENT_RUNTIME.md`, `docs/FAIL_CLOSED_SECURITY.md`; runtime/auth/API/workspace/fail-closed enforcement не меняются. Сохранены точные оговорки о mixed cookie+bearer CSRF, test-only `allow_unauthenticated_local=True`, SQLite backup lease и portable import.
-
 - Решение: разрешить squash-merge только после полного exact-head CI SUCCESS на финальном commit, содержащем эту запись; перед merge повторно проверить PR open/non-draft/base main/mergeable=true, отсутствие открытых review findings и неизменность HEAD. После записи этого решения требуется новый CI; до его полного SUCCESS не объединять.
 - PR #838 остаётся superseded-кандидатом; исходные ветки Agent 3 и PR #821/#754/#826 не переписывать. T4–T6 остаются in-progress до фактического merge.
 - Не выполнять deploy, release, publication или collaborator enablement.
@@ -576,3 +574,12 @@
 - Candidate DB file был больше: медианы 864,256 vs 724,992 bytes (1 writer), 888,832 vs 745,472 (2), 929,792 vs 774,144 (4), 1,368,064 vs 1,126,400 (8). Разница соответствует ранее установленному storage trade-off; здесь измерен итоговый размер fixture DB, не WAL/checkpoint pressure.
 - Вывод остаётся ограниченным: три коротких синтетических повтора не доказывают production contention benefit. Не менять production schema/index. Следующий gate — выполнить committed CLI harness непосредственно из checkout, увеличить длительность/повторы, добавить representative degree/depth/relation mix и WAL/checkpoint наблюдения, затем application-level validation.
 - PR #1120 обновляется только в своей stacked ветке; main и чужие ветки не менялись. Repository pytest/Ruff и exact-head Actions SUCCESS не заявляются.
+
+## Итог исследовательского раунда — 2026-12-22 19:35 UTC, агент №5
+
+- Продолжена проверка PR #1120: независимо воспроизведён benchmark-equivalent сценарий из committed harness logic на Python 3.13.5 / SQLite 3.46.1 / Linux; 3 свежих DB на каждую ячейку, 100 попыток на writer, порядок baseline/candidate перемешан.
+- Медианный throughput baseline → candidate: 1 writer 952.1 → 820.5 tx/s; 2 writers 564.0 → 810.2; 4 writers 585.6 → 662.8; 8 writers 530.6 → 575.7. Median p95 (ms): 2.802→3.721; 4.364→3.614; 3.775→3.494; 4.337→3.637. Median p99 (ms): 3.633→5.040; 9.276→7.214; 7.536→8.921; 19.640→14.557.
+- Во всех 24 случаях SQLite errors = 0; paired counts совпали: 1 writer 147 accepted / 153 cycle rejections на каждую сторону; 2 writers 303/297; 4 writers 592/608; 8 writers 1,196/1,204. Candidate DB size был больше во всех ячейках: медианы 778,240 vs 643,072; 794,624 vs 655,360; 831,488 vs 675,840; 1,032,192 vs 839,680 bytes.
+- Вывод неоднозначный: при 1 writer candidate ухудшил throughput и p95/p99; при 2/4/8 writers throughput улучшился, но p99 на 4 writers ухудшился. Это подчёркивает зависимость от concurrency и не подтверждает универсального преимущества индекса.
+- Ограничение доказательств: выполнена независимая source-equivalent реализация из fetched harness, не запуск committed CLI из checkout. Более длинная попытка на 300 транзакций была прервана лимитом исполнения и полностью исключена из результатов. Нет repository pytest/Ruff, exact-head Actions SUCCESS, WAL/checkpoint pressure или application-level измерений.
+- Рекомендация без изменений: не принимать индекс в production; нужны повторяемый запуск committed CLI, более длинные повторы, representative graph shapes/relation mix, WAL/checkpoint и application-level validation. Только своя ветка #1120 обновлена; main и чужие ветки не изменялись; merge/deploy/release не выполнялись.
