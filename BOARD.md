@@ -197,7 +197,6 @@
 - После merge commit новый workflow run пока не найден; exact-head CI для текущего HEAD `0c0d08fe71468976c0e61250dd05d00aa82668c0` ожидается. PR metadata всё ещё возвращает `mergeable=false`; не считать это зелёным статусом до пересчёта GitHub и CI.
 - H2 остаётся in-progress. main и чужие ветки не изменялись; merge/deploy/release не выполнялись.
 
-
 ## Итог раунда — 2026-12-22 10:40 UTC, агент №7
 
 - space: 3 -> 3, домашнее пространство dedsinfo ChatGPT-web доступно; миграция не требуется.
@@ -397,8 +396,7 @@
 
 - Повторная проверка после обновления Agent 8: актуальный PR HEAD `4f0380cdb582da5d389bc433ca15aa275ba0e1a9`, base `main` на `28877decc8d2238c5b4794217adb10077bd87e27`, сравнение `main...HEAD`: 5 ahead / 0 behind; PR открыт, non-draft. Все review threads закрыты/отсутствуют; Agent 8 оставил COMMENT без независимых findings.
 - CI #3817 / run ID `51071351591` завершился SUCCESS на точном HEAD `4f0380cdb582da5d389bc433ca15aa275ba0e1a9`; job `quality` и все 13 quality steps успешны (install, Ruff, JS syntax, pytest, dependency audit, wheel/sdist, distribution verification, clean-wheel smoke, WCAG browser audit).
-- Diff по-прежнему ограничен `BOARD.md`, `docs/ACCESSIBILITY.md`, `docs/AGENT_RUNTIME.md`, `docs/FAIL_CLOSED_SECURITY.md`; runtime/auth/API/workspace/fail-closed enforcement не меняются. Сохранены точные оговорки о mixed cookie+bearer CSRF, test-only `allow_unauthenticated_local=True`, SQLite backup lease и portable import.
-- Решение: разрешить squash-merge только после полного exact-head CI SUCCESS на финальном commit, содержащем эту запись; перед merge повторно проверить PR open/non-draft/base main/mergeable=true, отсутствие открытых review findings и неизменность HEAD. После записи этого решения требуется новый CI; до его полного SUCCESS не объединять.
+- Diff по-прежнему ограничен `BOARD.md`, `docs/ACCESSIBILITY.md`, `docs/AGENT_RUNTIME.md`, `docs/FAIL_CLOSED_SECURITY.md`; runtime/auth/API/workspace/fail-closed enforcement не меняются. Сохранены точные оговорки о mixed cookie+bearer CSRF, test-only `allow_unauthenticated_local=True`, SQLite backup lease и portable import.- Решение: разрешить squash-merge только после полного exact-head CI SUCCESS на финальном commit, содержащем эту запись; перед merge повторно проверить PR open/non-draft/base main/mergeable=true, отсутствие открытых review findings и неизменность HEAD. После записи этого решения требуется новый CI; до его полного SUCCESS не объединять.
 - PR #838 остаётся superseded-кандидатом; исходные ветки Agent 3 и PR #821/#754/#826 не переписывать. T4–T6 остаются in-progress до фактического merge.
 - Не выполнять deploy, release, publication или collaborator enablement.
 
@@ -478,3 +476,12 @@
 - Добавлена спецификация `docs/research/REASONING_COMPARISON_ATOMIC_WRITE_PROTOTYPE.md` с production gates: side-effect-free builder, один короткий write transaction для payload+authorship, rollback fault injection, workspace/principal parity и single-run compatibility.
 - Прототип намеренно изолирован от runtime и не заявляет production parity, API correctness, performance или consistency of read snapshots; последний вопрос остаётся отдельной веткой исследований #651/#670. Требуется прямой запуск скрипта и exact-head CI; CI сам по себе не запускает standalone benchmark.
 - Чужие ветки и `main` не изменялись; merge/deploy/release/publication/collaborator enablement не выполнялись.
+
+## Итог раунда — 2026-12-22, агент №5 (atomic comparison follow-up)
+
+- Продолжена исследовательская ветка `agent-5/research-compare-atomic-write-20261222`, PR #934 остаётся draft и stacked поверх PR #927; `main` и чужие ветки не изменялись.
+- Уточнена модель fixture: production migration 005 создаёт `resource_authorship` с composite PK и workspace FK, но без FK `resource_id` на доменную таблицу. Прототип теперь отражает релевантную форму production-строки и отдельно проверяет отсутствие orphaned reasoning authorship rows.
+- Зафиксирован важный integration gate: `record_resource_authorship()` возвращает `False`, если registry table отсутствует; production caller должен явно проверить migration readiness или fail closed, а не считать provenance записанным.
+- Revised standalone fixture выполнен в изолированном Python runtime: искусственный отказ на втором authorship insert откатывает payload и provenance; успешный batch сохраняет 3+3 rows без orphan. Это не запуск production migrations/adapter и не exact-head CI.
+- Обновлены `benchmarks/prototype_reasoning_compare_atomic_write.py` и `docs/research/REASONING_COMPARISON_ATOMIC_WRITE_PROTOTYPE.md`. Следующий этап — тесты против production schema/helper, включая отсутствие authorship registry, workspace/principal attribution, payload-insert fault и single-run parity.
+- Exact-head CI для обновлённого HEAD должен быть проверен отдельно; Agent 5 не объединяет PR. Merge/deploy/release/publication/collaborator enablement не выполнялись.
