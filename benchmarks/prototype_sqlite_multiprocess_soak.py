@@ -152,12 +152,15 @@ def run_round(
     ctx = multiprocessing.get_context("spawn")
     with tempfile.TemporaryDirectory(prefix="humanity-sqlite-multiprocess-") as directory:
         path = Path(directory) / "soak.sqlite3"
-        with sqlite3.connect(path) as db:
+        with closing(sqlite3.connect(path)) as db:
+            db.execute(f"PRAGMA page_size = {page_size}")
+            db.execute("VACUUM")
             mode = db.execute(f"PRAGMA journal_mode = {journal_mode}").fetchone()[0]
             if mode.lower() != journal_mode.lower():
                 raise RuntimeError(f"requested {journal_mode}, got {mode}")
-            db.execute(f"PRAGMA page_size = {page_size}")
-            db.execute("VACUUM")
+            actual_page_size = int(db.execute("PRAGMA page_size").fetchone()[0])
+            if actual_page_size != page_size:
+                raise RuntimeError(f"requested page size {page_size}, got {actual_page_size}")
             db.execute("CREATE TABLE counter (id INTEGER PRIMARY KEY, value INTEGER NOT NULL)")
             db.execute("INSERT INTO counter VALUES (1, 0)")
             db.commit()
