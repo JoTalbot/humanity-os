@@ -1,9 +1,10 @@
 import ast
 import runpy
+from pathlib import Path
 
 
 def test_prune_workflow_paginates_open_prs_with_query_parameters(tmp_path):
-    workflow = __import__("pathlib").Path(".github/workflows/prune-branches.yml").read_text(
+    workflow = Path(".github/workflows/prune-branches.yml").read_text(
         encoding="utf-8"
     )
     script = workflow.split("          python - <<'PY'\n", 1)[1].split("\n          PY", 1)[0]
