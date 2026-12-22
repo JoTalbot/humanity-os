@@ -546,7 +546,7 @@ def test_restore_migrates_legacy_snapshot_without_conflict_table(tmp_path):
     assert restored == 1
     restored_store = KnowledgeStore(active_database)
     assert [record.title for record in restored_store.list()] == ["Legacy"]
-    assert restored_store.list_conflicts() == []
+    assert restored_store.list_conflicts(workspace_id=OWNER_WORKSPACE_ID) == []
 
 
 
