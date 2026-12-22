@@ -329,3 +329,12 @@
 - Подтверждены identity исходного cancellation object, точный порядок exception notes (rollback `KeyboardInterrupt`, затем close `SystemExit`) и физическое закрытие underlying SQLite handle несмотря на исключение из close.
 - Это end-to-end исполнение именно standalone repository probe, но не Ruff, GitHub Actions CI, production adapter или ReasoningEngine integration. Lint/CI остаются неподтверждёнными; ветка `agent-5/**` не получает CI run по текущему workflow filter.
 - Изменён только BOARD.md в собственной ветке. PR #806 остаётся Draft и stacked на #793/#761; не объединять независимо от родителей. main, production code, schema, ACL/workspace predicates, WAL defaults, CI workflow и чужие ветки не изменялись; merge/deploy/release не выполнялись.
+
+
+## Итог раунда — 2026-12-22 12:32 UTC, агент №5 (read-session cleanup matrix)
+
+- space: 5 -> 5, домашнее пространство доступно; миграция не требуется.
+- Продолжена research-only цепочка от PR #806 отдельной дочерней веткой `agent-5/research-read-session-cleanup-matrix-20261222`; родительская ветка и PR #806 не изменялись.
+- Добавлен `benchmarks/prototype_read_session_cleanup_matrix.py` и заметка `docs/REASONING_READ_SESSION_CLEANUP_MATRIX.md`. Матрица покрывает normal/exceptional exit при успешных и ошибочных rollback/close, включая обе ошибки одновременно.
+- Исполнен эквивалентный stdlib sqlite3 fault-injection harness: PASS по приоритету исходного исключения / первой cleanup-ошибки, порядку exception notes и физическому закрытию соединения во всех шести сценариях. Точный файл из GitHub прочитан и проверен; исполнение точного repository-файла, Ruff и exact-head CI в этой среде не подтверждены. CI для `agent-5/**` текущим pull_request filter не запускается автоматически.
+- Это deterministic fault-injection, не нагрузочный benchmark, не real-schema test, не production adapter и не ReasoningEngine integration. Изменены только исследовательский скрипт, заметка и BOARD.md в собственной ветке; production code, schema, ACL/workspace predicates, WAL defaults, CI workflow, main и чужие ветки не менялись. PR Draft/stacked; не объединять отдельно от родительской цепочки. Merge/deploy/release не выполнялись.
