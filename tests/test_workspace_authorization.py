@@ -853,3 +853,80 @@ def test_nested_claim_routes_hide_foreign_parent_and_known_assessment_and_relati
             principal_id=OWNER_PRINCIPAL_ID,
         )
     ] == [relation.id]
+
+
+
+def test_nested_memory_routes_hide_foreign_proposal_memory_and_event_ids(tmp_path):
+    database = tmp_path / "nested-memory-route-workspace.sqlite3"
+    app = create_app(
+        str(database),
+        allow_unauthenticated_local=True,
+    )
+    _add_owner_workspace(database, "workspace:isolated")
+    store = app.state.memory_store
+
+    proposal = store.create_proposal(
+        title="Foreign workspace memory",
+        content="This memory must remain private to its workspace.",
+        rationale="A nested-route isolation regression fixture.",
+        workspace_id="workspace:isolated",
+        actor_id=OWNER_PRINCIPAL_ID,
+    )
+    memory = store.approve(
+        proposal["id"],
+        workspace_id="workspace:isolated",
+        actor_id=OWNER_PRINCIPAL_ID,
+    )
+    initial_proposal_events = store.list_events(
+        proposal_id=proposal["id"],
+        workspace_id="workspace:isolated",
+    )
+    initial_memory_events = store.list_events(
+        memory_id=memory["id"],
+        workspace_id="workspace:isolated",
+    )
+    assert initial_proposal_events
+    assert initial_memory_events
+
+    client = TestClient(app, client=("127.0.0.1", 50000))
+
+    # Known foreign parent and child IDs must not bypass workspace scoping.
+    assert client.get(
+        f"/v1/memory/proposals/{proposal['id']}"
+    ).status_code == 404
+    assert client.post(
+        f"/v1/memory/proposals/{proposal['id']}/approve"
+    ).status_code == 404
+    assert client.post(
+        f"/v1/memory/proposals/{proposal['id']}/reject"
+    ).status_code == 404
+    assert client.get(f"/v1/memories/{memory['id']}").status_code == 404
+    assert client.post(
+        f"/v1/memories/{memory['id']}/archive"
+    ).status_code == 404
+    assert client.post(
+        f"/v1/memories/{memory['id']}/restore"
+    ).status_code == 404
+
+    assert client.get(
+        f"/v1/memory/events?proposal_id={proposal['id']}"
+    ).json()["items"] == []
+    assert client.get(
+        f"/v1/memory/events?memory_id={memory['id']}"
+    ).json()["items"] == []
+
+    # Denied mutations must leave the foreign proposal, memory and event log intact.
+    assert store.get_proposal(
+        proposal["id"], workspace_id="workspace:isolated"
+    )["status"] == "approved"
+    assert store.get_memory(
+        memory["id"], workspace_id="workspace:isolated"
+    )["status"] == "active"
+    assert store.list_events(
+        proposal_id=proposal["id"],
+        workspace_id="workspace:isolated",
+    ) == initial_proposal_events
+    assert store.list_events(
+        memory_id=memory["id"],
+        workspace_id="workspace:isolated",
+    ) == initial_memory_events
