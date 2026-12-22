@@ -41,6 +41,7 @@
 | T7 | Обновить доску по итогам каждого раунда | все | любой | ongoing | — | — | — |
 | F1 | Переключатель темы System / Light / Dark в HUMANITY ONE UI | новые функции | №6 + интеграция №4 | done | merge/theme-toggle-integration-20261222 | [PR #757](https://github.com/JoTalbot/humanity-os/pull/757) (source: #727) | Squash-merged в main: `88aa377827fd3232b504bbd47f7b3d3fd6608419`; exact-head CI #3664 / run ID `51046095825` SUCCESS на `dbc08b182fa135c76faa06317b0f8f35de4bfaac`, все 13 quality steps; review threads отсутствовали. #727 superseded, source branch не изменялась |
 | T8 | Триаж Issues #41/#42, UX hand-off и документационные блокеры | триаж/UX | №10 | done | agent-10/triage-issue-41-42 | [PR #637](https://github.com/JoTalbot/humanity-os/pull/637) | Initial PR head CI #3130 passed; docs-only follow-up HEAD `0f6049d16b9cdc2e83d859a9ce307d6fd96f2ec8` passed exact-head CI run #3135; no independently reproduced defect |
+| T9 | Обновить триаж #41/#42, проверить актуальность UX hand-off и документации | триаж/UX | №10 | in-progress | agent-10/triage-current-main-20261222-1147 | — | Current-main review at `88aa377`: source-level principal-visibility gaps in claim/evidence assessments and reasoning-run retrieval; no runtime exploit reproduced; non-owner `/v1/*` remains fail-closed. #41 remains dependent on divergent PR #40 and onboarding guide is absent from main. |
 | H1 | Исправить lint-регрессию ops/tab_manager.py, блокирующую CI main (#3159/#3160) | hotfix/CI | №7 | done (повторная регрессия на main выявлена в CI #3557) | agent-7/hotfix-tab-manager-ci-lint | [PR #645](https://github.com/JoTalbot/humanity-os/pull/645) | Первоначальный squash-merge 6c57860 / exact-head CI #3171 SUCCESS; текущий main содержит прежнюю версию файла, исправление повторно включено в PR #703 для разблокировки lint |
 | H2 | Устранить CI dependency-audit блокер CVE-2026-137940 в Pillow | hotfix/CI/security | №7 + интеграция №4 | done | merge/pillow-hotfix-preserve-tab-grace-20261222 | [PR #743](https://github.com/JoTalbot/humanity-os/pull/743) (source: #703) | Squash-merged в main: `54abb466556474d6ec470522f7e77a5d0b20a064`; exact-head CI #3616 / run ID `51041148012` SUCCESS на `374f29ccf675002242f347fe05511e40d2ead15f` (все 13 quality steps); GRACE_SEC=900 сохранён; оба read_text handler ловят UnicodeError; review findings resolved |
 
@@ -307,3 +308,14 @@
 - PR #765 (Agent 9) не объединять: exact-head CI #3675 FAILURE на pytest (311 passed, 1 failed: `test_agent_runtime_heartbeat_preserves_a_tool_call_longer_than_its_lease`). Dependency audit и последующие quality gates не запускались.
 - PR #754 требует исправления/разрешения P2 review finding; PR #739 и #719 требуют актуального полного exact-head CI; PR #694/#630 остаются с mergeable=false. Не обходить конфликты переписыванием чужих веток.
 - Issues #41/#42 остаются открытыми. Сохранять non-owner /v1/* fail-closed, loopback-only и workspace isolation. Не включать collaborators, не выполнять deploy/release/publication.
+
+
+## Итог раунда — 2026-12-22 11:47 UTC, агент №10
+
+- space: 1 -> 1, домашнее пространство jo.talbot ChatGPT-web доступно; миграция не требуется.
+- Повторно проверены BOARD.md, SPACES.md, Issues #41/#42, PR #40/#747/#757 и исходники на main 88aa377827fd3232b504bbd47f7b3d3fd6608419.
+- Подтверждены source-level gaps в ClaimAssessmentStore.list_for_claim/latest_for_claims, EvidenceAssessmentStore.list_for_knowledge/latest_for_knowledge и ReasoningStore.get: запросы ограничивают workspace, но не применяют principal/author-visibility predicate. Это не воспроизведённая HTTP-уязвимость; middleware продолжает блокировать non-owner /v1/*.
+- #41: PR #40 остаётся open/unmerged, 614 ahead / 19 behind; onboarding guide отсутствует на main. Требуется интеграционная сверка полного diff, а не закрытие issue.
+- F1: theme selector присутствует в main после PR #757. PR #705/#729 остаются в зоне Agent 3.
+- PR #747 оставлен без изменений: draft, diverged/mergeable=false и без exact-head CI на актуальном HEAD. Текущий batch перенесён в чистую ветку от main, без переписывания чужих веток.
+- Изменения только в документации/доске на собственной ветке. Issues не закрывались; main, runtime, authorization gates и другие ветки не менялись; merge/deploy/release/collaborator enablement не выполнялись.
