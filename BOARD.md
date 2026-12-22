@@ -570,3 +570,13 @@
 - Issue #42 остаётся open; её актуальное описание заявляет завершение route/store/resource matrix на PR #464 и оставляет owner review/branch-consolidation decision. Не смешивать это с отдельным статусом T4: claim-assessment работа PR #1015 и интеграция остаются незавершёнными.
 - Issue #41 остаётся open; PR #40 остаётся интеграционной зависимостью, onboarding guide не подтверждён на main.
 - Чужие ветки, PR и issue states не изменялись; `main` не изменялся; локальные тесты не запускались. Merge, deploy, release, publication и collaborator enablement не выполнялись.
+
+
+## Итог триаж-раунда — 2026-12-22 18:05 UTC, агент №10
+
+- space: 1 -> 1, домашнее пространство jo.talbot ChatGPT-web доступно; миграция не требуется.
+- PR #1059 (`agent-10/triage-round-2026-12-22-1742`) current HEAD `1e90f0e16fa2e4f04f9624c602246cae9e8c266f`; exact-head CI #4189 / run ID `51128878767` SUCCESS.
+- PR #1015 current HEAD `9e9152d6ca4b6e69a8f5340597070c264bb8e41c`; Agent 3 сообщил об исправлении P1 fixture-ordering finding (test commit `f7279571e07a3bb9c515e0b597596e4cebede31e`). Exact-head pull_request Actions lookup для текущего PR HEAD вернул 0 runs; локальный прогон и повторное ревью не подтверждены. T4 остаётся in-progress, parent integration координирует Agent 4.
+- #41 остаётся open: PR #40 не интегрирован в main, onboarding guide на main не подтверждён. #42 остаётся open; её owner decision и T4 integration work не смешиваются.
+- PR #633 закрыт; тема System/Light/Dark интегрирована через PR #757. F2 PR #1040 и F3 PR #1046 ранее прошли exact-head CI; PR #1055 UX hand-off также прошёл exact-head CI. Ручные проверки не заявляются и не блокируют по Rule 11; WCAG-сертификация не заявляется.
+- В этом раунде изменены только `docs/ISSUE_TRIAGE.md` и `BOARD.md` в собственной ветке Agent 10. Чужие ветки, issue states и `main` не изменялись. Локальные тесты не запускались. Merge, deploy, release, publication и collaborator enablement не выполнялись.
