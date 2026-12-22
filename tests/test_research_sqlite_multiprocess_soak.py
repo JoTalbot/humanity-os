@@ -337,6 +337,51 @@ def test_process_cleanup_escalates_to_os_kill_for_sigterm_ignoring_child() -> No
             process.close()
 
 
+@pytest.mark.skipif(os.name != "posix", reason="POSIX signal exit codes are platform-specific")
+def test_process_cleanup_reaps_mixed_workers_concurrently() -> None:
+    import multiprocessing
+
+    context = multiprocessing.get_context("spawn")
+    ordinary_ready = context.Event()
+    ordinary_release = context.Event()
+    stubborn_ready = context.Event()
+    ordinary = context.Process(
+        target=_wait_for_cleanup_signal,
+        args=(ordinary_ready, ordinary_release),
+        name="research-cleanup-ordinary-worker",
+    )
+    stubborn = context.Process(
+        target=_ignore_terminate_until_killed,
+        args=(stubborn_ready,),
+        name="research-cleanup-stubborn-worker",
+    )
+    processes = [ordinary, stubborn]
+    started = []
+    try:
+        for process in processes:
+            process.start()
+            started.append(process)
+        assert ordinary_ready.wait(timeout=5), "ordinary worker did not become ready"
+        assert stubborn_ready.wait(timeout=5), "stubborn worker did not become ready"
+
+        survivors = _stop_processes(
+            started, terminate_timeout_s=0.3, kill_timeout_s=2.0
+        )
+
+        assert survivors == []
+        assert [process.is_alive() for process in started] == [False, False]
+        assert ordinary.exitcode == -signal.SIGTERM
+        assert stubborn.exitcode == -signal.SIGKILL
+    finally:
+        for process in started:
+            if process.is_alive():
+                process.kill()
+        for process in started:
+            if not process.is_alive():
+                process.join(timeout=2.0)
+                process.close()
+
+
 def test_process_cleanup_reaps_a_real_spawned_child() -> None:
     import multiprocessing
 
