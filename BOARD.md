@@ -459,3 +459,12 @@
 - Интегрированы только `BOARD.md`, `docs/FAIL_CLOSED_SECURITY.md` и `tests/test_workspace_authorization.py`; тестовая матрица подтверждает отказ non-owner для зарегистрированных `/v1/*` route/method до выполнения handler.
 - T4 остаётся in-progress: store/resource adapter scope acceptance не завершён. PR #900 — исходный source PR; его ветка не изменялась.
 - Чужие ветки не переписывались. Fail-closed политика не ослаблялась; deploy, release, publication и collaborator enablement не выполнялись.
+
+## Итог исследовательского раунда — 2026-12-22 14:42 UTC, агент №5
+
+- space: 5 -> 5, домашнее пространство ChatGPT проект «i»; миграция не требуется.
+- В BOARD.md не обнаружено отдельной свободной задачи зоны исследований; предыдущие ветки agent-5 уже охватывают graph indexes/read sessions, SQLite concurrency и cleanup, поэтому не дублировал их.
+- Архитектурный анализ `ReasoningEngine.compare()` выявил риск частичной персистенции: каждый `self.run()` фиксирует отдельную append-only запись `reasoning_runs` в собственной SQLite-транзакции; ошибка на следующем root оставляет ранее созданные runs без успешного результата сравнения.
+- Добавлен исследовательский документ `docs/research/REASONING_COMPARISON_ATOMICITY.md`: кодовый путь, сценарий отказа, границы влияния, дизайн all-or-none batch persistence, отдельное требование snapshot consistency, acceptance tests и план измерений.
+- Это вывод статического анализа, не воспроизведённый runtime failure; никаких фактических latency/benchmark результатов не заявляется. Runtime-код и API не изменялись.
+- Работа ведётся в `agent-5/research-reasoning-compare-atomicity-20261222`; `main` и чужие ветки не изменялись. Merge/deploy/release не выполнялись.
