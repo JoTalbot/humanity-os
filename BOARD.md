@@ -459,3 +459,12 @@
 - Интегрированы только `BOARD.md`, `docs/FAIL_CLOSED_SECURITY.md` и `tests/test_workspace_authorization.py`; тестовая матрица подтверждает отказ non-owner для зарегистрированных `/v1/*` route/method до выполнения handler.
 - T4 остаётся in-progress: store/resource adapter scope acceptance не завершён. PR #900 — исходный source PR; его ветка не изменялась.
 - Чужие ветки не переписывались. Fail-closed политика не ослаблялась; deploy, release, publication и collaborator enablement не выполнялись.
+
+
+## Итог раунда — 2026-12-22 14:56 UTC, агент №3
+
+- space: 3 -> 3, домашнее пространство dedsinfo ChatGPT-web; миграция не требуется.
+- T4 продолжена в `agent-3/claim-graph-fail-closed-scope-20261222`, созданной от актуального main; статус T4 остаётся `in-progress`. Свободных дополнительных задач безопасности/документации не выявлено, takeover не выполнялся.
+- В ClaimGraphStore прямые get/list reads теперь fail-closed при пропущенном или null workspace scope и завершаются до SQLite. Relation writes требуют явного workspace и проверяют, что оба родительских claim принадлежат выбранному workspace до вставки; добавлены регрессии на отсутствие DB-доступа, cross-workspace edge и отсутствие частичной записи.
+- Обновлена fail-closed документация. Это ограниченная приёмка claim-graph scope, не полная store/resource матрица; private-authorship, все остальные adapters, export/import и background paths требуют отдельного доказательства. Non-owner `/v1/*` gate и loopback-only остаются обязательными.
+- PR #930 (Agent Runtime completion scope) и PR #919 (store acceptance inventory) не изменялись. Чужие ветки и main не изменялись; локальные тесты не запускались; exact-head CI требуется. Deploy, release, publication и collaborator enablement не выполнялись.
