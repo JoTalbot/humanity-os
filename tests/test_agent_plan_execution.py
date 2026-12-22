@@ -36,6 +36,28 @@ def _approved_plan(database, *, agent_id="curator"):
     )
 
 
+@pytest.mark.parametrize(
+    "workspace_id",
+    ["", " ", " workspace:local-owner", "workspace:local-owner ", "\u00a0workspace:local-owner"],
+)
+def test_execution_scope_rejects_noncanonical_workspace_identity(
+    tmp_path, workspace_id
+):
+    store = AgentPlanExecutionStore(tmp_path / "execution.sqlite3")
+    with pytest.raises(ValueError, match="workspace scope"):
+        store.get_execution(
+            "missing", workspace_id=workspace_id, principal_id=OWNER_PRINCIPAL_ID
+        )
+
+
+def test_execution_scope_accepts_canonical_workspace_identity(tmp_path):
+    store = AgentPlanExecutionStore(tmp_path / "execution.sqlite3")
+    with pytest.raises(LookupError, match="not found"):
+        store.get_execution(
+            "missing", workspace_id=WORKSPACE, principal_id=OWNER_PRINCIPAL_ID
+        )
+
+
 def test_execution_requires_owner_and_approved_plan(tmp_path):
     database = tmp_path / "execution.sqlite3"
     approved = _approved_plan(database)

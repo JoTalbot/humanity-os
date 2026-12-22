@@ -142,8 +142,10 @@ class AgentPlanExecutionStore:
 
     @staticmethod
     def _scope(workspace_id: str, principal_id: str | None) -> None:
-        if not isinstance(workspace_id, str) or not workspace_id:
+        if not isinstance(workspace_id, str) or not workspace_id.strip():
             raise ValueError("Execution workspace scope is required")
+        if workspace_id != workspace_id.strip():
+            raise ValueError("Execution workspace scope must be trimmed")
         if principal_id != OWNER_PRINCIPAL_ID:
             raise PermissionError("Only the owner may control Agent Runtime executions")
 
