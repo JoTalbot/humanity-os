@@ -121,12 +121,33 @@ def test_partial_process_start_tracks_and_cleans_started_children() -> None:
     assert not second.joined
 
 
-
 def test_repeated_round_summary_keeps_run_level_latency_samples() -> None:
     from benchmarks.prototype_sqlite_multiprocess_soak import _summarize_repeated_rounds
     reports = [
-        {"reader_latency": {"p50_ms": 1.0, "p95_ms": 2.0, "p99_ms": 3.0}, "writer_transaction_latency": {"p50_ms": 4.0, "p95_ms": 5.0, "p99_ms": 6.0}, "reader_operations": 20, "writer_commits": 10, "busy_errors": 1, "final_counter": 10},
-        {"reader_latency": {"p50_ms": 2.0, "p95_ms": 3.0, "p99_ms": 4.0}, "writer_transaction_latency": {"p50_ms": 5.0, "p95_ms": 6.0, "p99_ms": 7.0}, "reader_operations": 22, "writer_commits": 10, "busy_errors": 0, "final_counter": 10},
+        {
+            "reader_latency": {"p50_ms": 1.0, "p95_ms": 2.0, "p99_ms": 3.0},
+            "writer_transaction_latency": {
+                "p50_ms": 4.0,
+                "p95_ms": 5.0,
+                "p99_ms": 6.0,
+            },
+            "reader_operations": 20,
+            "writer_commits": 10,
+            "busy_errors": 1,
+            "final_counter": 10,
+        },
+        {
+            "reader_latency": {"p50_ms": 2.0, "p95_ms": 3.0, "p99_ms": 4.0},
+            "writer_transaction_latency": {
+                "p50_ms": 5.0,
+                "p95_ms": 6.0,
+                "p99_ms": 7.0,
+            },
+            "reader_operations": 22,
+            "writer_commits": 10,
+            "busy_errors": 0,
+            "final_counter": 10,
+        },
     ]
     summary = _summarize_repeated_rounds(reports)
     assert summary["rounds"] == 2
