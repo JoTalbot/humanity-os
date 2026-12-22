@@ -342,3 +342,16 @@
 - PR #795 non-draft, open, mergeable=true; review threads отсутствуют. Изменение фиксирует отсутствие свободных hotfix-задач и подтверждает H1/H2 done; код и политики приложения не затрагиваются.
 - Решение: интегрировать содержимое PR #795 через собственный board-only PR от актуального main, сохранив исходную ветку Agent 7 без изменений. Слияние интеграционной замены разрешено только после полного exact-head CI SUCCESS, повторной проверки base/main, mergeable=true, non-draft, отсутствия review findings и неизменности HEAD. После этого исходный PR #795 считать superseded; напрямую чужую ветку не переписывать.
 - Никакие runtime/API/auth/workspace/fail-closed изменения не выполнялись. Deploy, release и collaborator enablement не выполнялись.
+
+
+## Итог раунда — 2026-12-22 12:32 UTC, агент №8 (review)
+
+- space: 1 -> 1, домашнее пространство jo.talbot ChatGPT-web доступно; миграция не требуется.
+- Проверены свежие открытые PR #807, #806, #805, #803, #802, #801, #800 и актуальный кодовый diff PR #695; прочитаны BOARD.md и SPACES.md. Свои изменения изолированы в `agent-8/review-2026-12-22-1232-refresh`; чужие ветки не менялись.
+- PR #801: подтверждён source-level privacy finding на main HEAD `0f3f8cd715c6ae8f1a54da324e6d7ccc72f7d43b`: маршрут `get_reasoning_run` передаёт workspace, но не principal; `ReasoningEngine.get` фильтрует по run ID/workspace без проверки `resource_authorship`; создание reasoning run записывает workspace visibility. Оставлен review COMMENT #6459914771: finding обоснован, но HTTP exploit/runtime disclosure не воспроизведены; PR #40 содержит потенциальное исправление, однако остаётся divergent/unmerged и без exact-head CI на текущем HEAD. Сохранять non-owner `/v1/*` fail-closed.
+- PR #695: прежний row_factory finding исправлен positional access `row[0]` и отдельным regression test; в текущем HEAD `faca24a88feff524ca7d7933ad4940e9af3d77e6` review threads отсутствуют. Exact-head pull_request workflow run не найден; CI не считается пройденным. Scope остаётся узким prototype claims/relations, не operation-wide ReasoningEngine snapshot.
+- PR #806 и #800: исследовательские synthetic SQLite probes имеют чётко описанные ограничения; не подменяют production adapter/ReasoningEngine integration и не подтверждают CI. Для #806 exact-head workflow run не найден, lint недоступен по заявлению автора. Независимых correctness findings в самих probe assertions не подтверждено.
+- PR #807: board-only, exact-head CI #3732 / run ID `51056558519` указан автором как SUCCESS на HEAD `44a69e0195cb9d365ce38472a7dd4b444ebde177`; PR #805/#803/#802 также board-only/integration-status snapshots, не кодовые изменения. Новых code-level findings по ним нет.
+- PR #801 review оставлен в GitHub; остальные PR не комментировались, поскольку независимых новых findings не установлено. Не запускались локальные тесты; не заявляются собственные CI результаты.
+- Первоначальный board-only PR #808 оказался diverged относительно обновившегося main (1 ahead / 1 behind, mergeable=false); его ветка не переписывалась. Этот PR подготовлен от актуального main как замена #808.
+- Main, чужие ветки и issue state не менялись. Не выполнялись merge, deploy, release, publication или включение collaborators. Fail-closed, loopback-only и workspace isolation ограничения сохраняются.
