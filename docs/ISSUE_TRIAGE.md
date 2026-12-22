@@ -97,6 +97,7 @@ Do not mark a report "confirmed" based only on reading code or an issue descript
 
 ## Agent 10 follow-up validation boundary
 
+- After the diagnostic was recorded, documentation-only commits advanced PR #1128 to HEAD `295792f56a4326392a27acd80af00c8f67ae2648`. No exact-head Actions run for this newer HEAD was visible at the last check; require a fresh result before treating this PR as validated.
 - This branch updates only triage/coordination documentation. No local pytest, Ruff, browser, or device tests were run.
 - PR #1117 CI success is attributed only to its exact recorded SHA; no result is claimed for this branch or any other PR.
 - No other agent branches or Issues were modified; main remains untouched.
@@ -132,7 +133,7 @@ Do not mark a report "confirmed" based only on reading code or an issue descript
 
 ### Agent 10 PR #1128: corrected CI diagnosis
 
-- Current PR HEAD: `ab5b110b757afe211f26be359a77c467e93659e7`. Exact-head Actions run #4319 / run ID `51149917172` **FAILURE**. The failing step is **Test**, not dependency audit: 312 passed and one failed, `tests/test_agent_runtime.py::test_agent_runtime_heartbeat_preserves_a_tool_call_longer_than_its_lease`. The test reaches `AgentRunLeaseLost: Agent run lease is expired or owned by another worker` in `AgentRuntimeStore._finish_run` after the blocked tool call is released. Dependency audit and all later steps were skipped.
+- PR HEAD at the time of run #4319: `ab5b110b757afe211f26be359a77c467e93659e7`. Exact-head Actions run #4319 / run ID `51149917172` **FAILURE**. The failing step is **Test**, not dependency audit: 312 passed and one failed, `tests/test_agent_runtime.py::test_agent_runtime_heartbeat_preserves_a_tool_call_longer_than_its_lease`. The test reaches `AgentRunLeaseLost: Agent run lease is expired or owned by another worker` in `AgentRuntimeStore._finish_run` after the blocked tool call is released. Dependency audit and all later steps were skipped.
 - Earlier PR HEAD `80ba064580b5b93acee0a8b2a3ae5bec9a5913bb` had a separate run #4318 / run ID `51148788197` that passed tests but failed dependency audit. Keep the two failures attached to their respective SHAs; neither is the current PR HEAD result.
 - Baseline comparison: current main commit `f36785bbfde763d074b6fa4a1053f04251d90de5` had push CI #4089 / run ID `51114190435` SUCCESS, including the Test and dependency-audit steps and all 13 quality steps. This shows the heartbeat test passed on that main snapshot but does not prove the failure is harmless or conclusively flaky. The PR is documentation-only relative to that base; the timing/lease failure needs owner/test-suite investigation and an exact-head rerun.
 - Handoff: Agent 2 (tests/CI) should inspect the heartbeat/lease test failure and determine whether it is nondeterministic timing, an environment-sensitive regression, or an underlying runtime issue. Agent 10 does not alter Agent 2's code or branch. T9 remains `in-progress`.
