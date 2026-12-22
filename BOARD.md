@@ -562,3 +562,5 @@
 - Собственный PR #1026: exact-head CI #4091 / run ID `51114817019` SUCCESS на HEAD `0131a7da71faf621111ef34e49546671749967e0`; все 13 quality steps успешны. PR остаётся draft; review submissions/threads отсутствовали на момент проверки.
 - Обновлён docs/ISSUE_TRIAGE.md с актуальным evidence snapshot и статусами воспроизводимости. Независимый runtime/UX дефект не воспроизведён; ручной browser/device walkthrough не выполнялся.
 - Изменена только собственная ветка `agent-10/triage-round-2026-12-22-1649` (BOARD.md, docs/ISSUE_TRIAGE.md). Чужие ветки и main не изменялись; Issues не закрывались, collaborator access не включался. Merge, deploy, release и publication не выполнялись.
+
+- Validation correction: after the 16:57 evidence update, the final branch HEAD advanced to `d3dbebabf0d7b6c5d7abd5b0cb39069cd71d66b1` and then to `7d9bd595ee91223c2d47afc9c81b3b8665aded93` for the validation note. CI #4091 / run ID `51114817019` passed only on the earlier HEAD `0131a7da71faf621111ef34e49546671749967e0`; no exact-head run was found for the final HEAD. Final CI remains pending; do not claim the latest commit is green.
