@@ -290,6 +290,10 @@ def test_claim_graph_read_session_matches_owned_reads_and_preserves_caller_owner
 
 def test_claim_graph_read_session_pins_snapshot_across_claim_and_relation_reads(tmp_path):
     database = tmp_path / "claim-read-snapshot.sqlite3"
+    # Concurrent commits during a pinned reader snapshot require WAL mode.
+    # In rollback-journal mode, the reader correctly blocks the writer commit.
+    with sqlite3.connect(database) as setup_connection:
+        setup_connection.execute("PRAGMA journal_mode = WAL")
     client = TestClient(create_app(str(database)))
     record = _claim_record(client)
     first = _create_claim(client, record["id"], "First proposition.").json()
