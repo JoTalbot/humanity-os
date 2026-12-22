@@ -277,3 +277,34 @@ def test_logout_audit_event_records_session_principal(tmp_path):
     ]
     assert len(logout_events) == 1
     assert logout_events[0]["principal_id"] == OWNER_PRINCIPAL_ID
+
+
+def test_session_management_fails_closed_without_matching_principal(tmp_path):
+    database = tmp_path / "session-principal-scope.sqlite3"
+    AuthStore(database).set_owner_password(CURRENT_PASSWORD)
+    app = create_app(str(database))
+    auth = app.state.auth_store
+    now = "2026-12-15T00:00:00+00:00"
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO principals(id, kind, display_name, status, created_at)
+               VALUES ('principal:other', 'human', 'Other', 'active', ?)""",
+            (now,),
+        )
+
+    owner_token, _ = auth.create_session(OWNER_PRINCIPAL_ID)
+    other_token, _ = auth.create_session("principal:other")
+
+    assert auth.list_sessions(owner_token, principal_id=None) == []
+    assert auth.revoke_other_sessions(owner_token, principal_id=None) == 0
+    auth.revoke_session(other_token, principal_id=None)
+    auth.revoke_session(other_token, principal_id=OWNER_PRINCIPAL_ID)
+
+    assert auth.validate_session(owner_token) is True
+    assert auth.validate_session(other_token) is True
+    assert auth.list_sessions(owner_token, principal_id=OWNER_PRINCIPAL_ID)
+    assert auth.list_sessions(other_token, principal_id="principal:other")
+
+    auth.revoke_session(other_token, principal_id="principal:other")
+    assert auth.validate_session(other_token) is False
+    assert auth.validate_session(owner_token) is True
