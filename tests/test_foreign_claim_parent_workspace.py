@@ -69,8 +69,8 @@ def test_foreign_workspace_claim_parent_cannot_expose_assessments_or_relations(t
         json={
             "source_claim_id": first["id"],
             "target_claim_id": second["id"],
-            "relation": "supports",
-            "rationale": "The second proposition supports the first.",
+            "relation": "depends_on",
+            "rationale": "The second proposition depends on the first.",
         },
     )
     assert relation.status_code == 201
