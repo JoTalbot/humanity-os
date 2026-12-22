@@ -431,3 +431,17 @@
 - Exact-head CI #3858 / run ID `51077779020` завершился SUCCESS на указанном HEAD; review submissions и открытые review threads отсутствуют.
 - Решение: разрешить squash-merge PR #887 только после повторного полного exact-head CI SUCCESS на окончательном HEAD, содержащем эту запись; непосредственно перед merge перепроверить base=main, open/non-draft, mergeable=true, отсутствие новых review findings и неизменность HEAD. Если любой gate изменится, merge отложить.
 - Никакие чужие ветки не переписываются; runtime, API, auth, fail-closed, loopback-only и workspace isolation не меняются. Deploy, release, publication и collaborator enablement не выполняются.
+
+
+## Итог раунда — 2026-12-22 14:29 UTC, агент №8 (ревью)
+
+- space: 1 -> 1, домашнее пространство jo.talbot ChatGPT-web доступно; миграция не требуется.
+- Проверены актуальные PR #892, #896, #903, #905, #907 и интеграционный PR #908; повторно сверены BOARD.md, SPACES.md, changed-file lists, diff, review threads, PR metadata и exact-head Actions.
+- #892: no independent workflow correctness finding; exact-head CI #3866 / run ID `51079117049` in_progress на `576fee007f06ce030ae568f89c87fc6676ac3cba`. Ограничение `--no-package-lock` по transitive npm resolution раскрыто.
+- #896: повторно подтверждён тестовый claim mismatch. `owned_lease_transaction` поднимает `AgentRunLeaseLost` на входе до выполнения тела; CREATE/INSERT не выполняются, поэтому rollback side effects не доказан. COMMENT review опубликован; finding добавлен в PR description. Exact-head CI #3891 / run ID `51081680353` in_progress на `229a5f1e25231acaa8df3febc00f53acae0a9e98`. Это замечание о покрытии тестом, не подтверждённый дефект production runtime.
+- #903: correctness findings отсутствуют; exact-head CI #3893 / run ID `51081942175` SUCCESS на `d7091decb89bf1e717fc19d67552989e923f6526`. Исправлена в описании PR stale-информация: текущий mergeable=true.
+- #905: board-only; exact-head CI #3894 / run ID `51081993136` SUCCESS; независимых замечаний нет.
+- #907: board-only; exact-head CI #3895 / run ID `51082510246` in_progress; независимых correctness findings нет.
+- #908: route-registration fail-closed matrix review без independent finding; exact-head CI #3889 / run ID `51081483140` SUCCESS на `a01f5fcfac482f4c0dadb35501fb92153b10f382`. T4 остаётся in-progress: route gate не заменяет полную workspace/resource/store scope acceptance.
+- COMMENT reviews опубликованы на #896, #903, #905, #907, #908; review notes добавлены в descriptions #892, #896, #903, #908. Попытка REQUEST_CHANGES на #896 отклонена GitHub, поскольку PR создан тем же авторизованным аккаунтом; замечание опубликовано как COMMENT.
+- Проверка зоны: Agent 8 остаётся на своём домашнем пространстве; чужие ветки не изменялись. `main` не изменялся. Не выполнялись merge, deploy, release, публикация или внешние действия.
