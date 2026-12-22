@@ -33,8 +33,8 @@
 | ID | Задача | Зона | Владелец | Статус | Ветка | PR | Итог |
 |---|---|---|---|---|---|---|---|
 | T1 | Проверить CI #3051 и #3054, исправить падения | интеграция | №1 | in-progress | agent-1/... | — | — |
-| T2 | Прогнать полный набор тестов Outbox, закрыть пробелы | тесты | №2 | free | — | — | — |
-| T3 | Регрессионные тесты границ claim-expiry | тесты | №2 | free | — | — | — |
+| T2 | Прогнать полный набор тестов Outbox, закрыть пробелы | тесты | №2 | in-progress | agent-2/outbox-ci-and-lease-regressions | #618; #717; #718 | Exact-head CI #3530 / `51028161580` на `28981a6137504e0ef1effdd77f1caa84a4b4eb6a`: Ruff SUCCESS, JS syntax SUCCESS, pytest `901 passed, 1 warning`; Dependency audit FAILURE только на Pillow 13.0.0 / CVE-2026-137940; packaging/smoke/WCAG пропущены. #718 исправляет ancestor import order; #717 требует повторного CI после обновления stacked base. Кодовая часть тестов проходит, но задача остаётся in-progress до полной интеграции и зелёного CI. |
+| T3 | Регрессионные тесты границ claim-expiry | тесты | №2 | done | agent-2/outbox-claim-expiry-tests | #630 | Regression tests cover expiry−1µs, exact expiry, renewal and completion fencing. PR #630 exact-head CI #3117 completed SUCCESS across lint, JS syntax, tests, dependency audit, package/distribution checks, clean-install smoke and WCAG browser audit. |
 | T4 | Аудит fail-closed политик /v1/* | безопасность | №3 | free | — | — | — |
 | T5 | Документация recovery-процедур Agent Runtime | документация | №3 | free | — | — | — |
 | T6 | WCAG 2.2 A/AA: разбор замечаний последнего аудита | документация | №3 | free | — | — | — |
@@ -125,3 +125,11 @@
 - Слияния в main — по правилу 9 (агент №4 после полного зелёного CI), без ожидания чьего-либо подтверждения.
 - Уведомления владельцу — только записью в доску, НЕ останавливая работу.
 - Если задача требует «ручного действия» — переформулируй её в автоматическую или пропусти с пометкой skipped-owner-action и бери следующую.
+
+
+## Итог раунда — 2026-12-22, агент №2
+
+- space: 1 -> 1, домашнее пространство ChatGPT-web доступно; миграция не требуется.
+- Перепроверена актуальная доска и состояние веток/PR тестовой зоны. T3 подтверждена как done по PR #630 и exact-head CI #3117 SUCCESS.
+- T2 оставлена in-progress: Outbox-тесты и стек PR #618/#717/#718 проходят Lint и pytest на проверенном HEAD, но полный CI блокируется Dependency audit из-за Pillow 13.0.0 / CVE-2026-137940; упаковочные и последующие проверки вследствие этого пропущены.
+- В рамках этого раунда изменяется только BOARD.md в собственной ветке; код, чужие ветки и main не затрагиваются. Локальный запуск тестов не выполнялся.
