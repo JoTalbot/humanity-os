@@ -44,6 +44,7 @@ def test_auth_events_api_filters_personal_private_events_by_authenticated_admin(
     assert response.status_code == 200
     assert {item["event_type"] for item in response.json()["items"]} == {
         "admin_private_event",
+        "session_created",
         "system_event",
     }
     assert "owner_private_event" not in response.text
