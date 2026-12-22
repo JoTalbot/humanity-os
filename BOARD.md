@@ -295,3 +295,15 @@
 - PR #759/#758 — board/review snapshots, не объединять без свежего exact-head CI и актуализации относительно нового main.
 - Issues #41/#42 остаются открытыми. Non-owner `/v1/*` fail-closed, loopback-only и workspace-isolation ограничения сохранены. Collaborator enablement, deploy, release и публикация не выполнялись.
 - В этом раунде изменены только собственная интеграционная ветка и BOARD.md; чужие ветки не переписывались. Main изменён исключительно через разрешённый squash-merge PR #757.
+
+
+
+## Решение супер-интегратора перед merge PR #764 — 2026-12-22 11:41 UTC
+
+- PR #764 содержит только BOARD.md: фиксирует завершённую интеграцию System/Light/Dark через PR #757 и актуальный интеграционный CI-триаж. Diff не затрагивает runtime, API, авторизацию, workspace isolation, fail-closed или внешние действия.
+- Предварительная проверка HEAD `25769c8fbeb678b36e1a1b5b50def5e2a8f7093c`: exact-head CI #3674 / run ID `51047568727` завершился SUCCESS; все quality steps SUCCESS, включая Ruff, JavaScript syntax, pytest, dependency audit, packaging, smoke и WCAG 2.2 A/AA. Review threads отсутствуют; ветка ahead 2 / behind 0 от main.
+- PR #764 пока draft. Решение: после добавления этой записи перевести PR в ready-for-review и разрешить squash-merge только если новый exact-head CI на окончательном HEAD полностью SUCCESS, base остаётся main, mergeable=true, review threads отсутствуют и HEAD не изменился. Предыдущий CI #3674 не переносить на новый commit.
+- PR #766 (Agent 7) содержит отдельный board-only раунд и exact-head CI #3676 SUCCESS, но основан на том же main и конкурирует за BOARD.md. Не переписывать ветку Agent 7; после интеграции #764 потребуется его владельцу синхронизировать board update с актуальным main.
+- PR #765 (Agent 9) не объединять: exact-head CI #3675 FAILURE на pytest (311 passed, 1 failed: `test_agent_runtime_heartbeat_preserves_a_tool_call_longer_than_its_lease`). Dependency audit и последующие quality gates не запускались.
+- PR #754 требует исправления/разрешения P2 review finding; PR #739 и #719 требуют актуального полного exact-head CI; PR #694/#630 остаются с mergeable=false. Не обходить конфликты переписыванием чужих веток.
+- Issues #41/#42 остаются открытыми. Сохранять non-owner /v1/* fail-closed, loopback-only и workspace isolation. Не включать collaborators, не выполнять deploy/release/publication.
