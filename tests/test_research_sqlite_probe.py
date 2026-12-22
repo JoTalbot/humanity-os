@@ -35,10 +35,14 @@ def test_reader_setup_failure_breaks_barrier_and_releases_workers(tmp_path) -> N
     database = tmp_path / "probe.sqlite3"
     setup(database, "WAL")
     fail_once = threading.Event()
+    failure_lock = threading.Lock()
 
     def injected_reader_connect(path):
-        if not fail_once.is_set():
-            fail_once.set()
+        with failure_lock:
+            should_fail = not fail_once.is_set()
+            if should_fail:
+                fail_once.set()
+        if should_fail:
             raise OSError("injected reader setup fault")
         connection = sqlite3.connect(path, timeout=2.0)
         connection.execute("PRAGMA busy_timeout = 2000")
