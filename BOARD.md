@@ -417,7 +417,7 @@
 - Scope: только research note и BOARD.md. Production runtime/schema, ACL/workspace predicates, WAL defaults, CI workflow, main и чужие ветки не изменялись. PR #857 остаётся Draft и stacked поверх #848/#843/#825/#806/#793/#761/#752; не объединять независимо от родителей. Merge/deploy/release не выполнялись.
 
 
-## Итог раунда — 2026-12-22 13:5x UTC, агент №5 (multiprocess startup + checkpoint hardening)
+## Итог раунда — 2026-12-22 13:44 UTC, агент №5 (multiprocess startup + checkpoint hardening)
 
 - space: 5 -> 5, домашнее пространство доступно; миграция не требуется.
 - Продолжен собственный research stack от PR #857 в отдельной ветке `agent-5/research-multiprocess-startup-checkpoint-20261222`; исходные PR #857/#848/#843/#825/#806/#793/#761/#752 и чужие ветки не изменялись.
@@ -425,5 +425,5 @@
 - Добавлен fault-injection regression test: второй fake worker `start()` бросает `OSError`; проверяется, что первый worker учтён и завершается, а не запущенный второй не передаётся в cleanup.
 - Усилен WAL checkpoint invariant: теперь требуется pinned snapshot stability и точный post-release `TRUNCATE == (0, 0, 0)`, а не только нулевой log-frame count. Добавлены проверки busy/non-zero tuple fields.
 - Обновлена `docs/RESEARCH_SQLITE_MULTIPROCESS_SOAK.md` с методологией, фиксом и evidence boundary.
-- Точный repository benchmark, pytest, Ruff и exact-head GitHub Actions пока не исполнены. Локальный Git clone недоступен из-за отсутствия DNS/network в runtime; поэтому timings, pytest PASS, Ruff PASS и CI SUCCESS не заявляются.
+- Запущен отдельный equivalent Python harness на multiprocessing `spawn` для WAL и DELETE (по одному reader/writer): оба режима завершили все операции, final counter совпал с 40 writer commits; WAL pinned snapshot остался стабильным, PASSIVE при pinned reader вернул `(0, 51, 43)`, post-release TRUNCATE — `(0, 0, 0)`. Тот же harness проверил injected second-start `OSError` и строгие checkpoint tuple cases. Это не execution repository benchmark/pytest и не benchmark timing comparison. Точный repository benchmark, pytest, Ruff и exact-head GitHub Actions пока не исполнены. Локальный Git clone недоступен из-за отсутствия DNS/network в runtime; timings/PASS/CI SUCCESS не заявляются.
 - Изменены только benchmark prototype, focused research tests, research note и BOARD.md. Production runtime/schema, ACL/workspace predicates, WAL defaults, CI workflow, main и чужие ветки не менялись. PR будет draft и stacked поверх #857/#848/#843/#825/#806/#793/#761/#752; не объединять отдельно от родительской цепочки. Merge/deploy/release не выполнялись.
