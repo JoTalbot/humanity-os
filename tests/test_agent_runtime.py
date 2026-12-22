@@ -1465,8 +1465,17 @@ def test_agent_tool_result_is_discarded_when_membership_is_revoked_mid_run(tmp_p
 
     with sqlite3.connect(database) as connection:
         run = connection.execute(
-            """SELECT status, error_code FROM agent_runs
+            """SELECT id, status, error_code FROM agent_runs
                WHERE workspace_id = ? ORDER BY started_at DESC LIMIT 1""",
             (workspace_id,),
         ).fetchone()
-    assert run == ("failed", "WorkspaceAccessDenied")
+    assert run is not None
+    run_id, status, error_code = run
+    assert (status, error_code) == ("failed", "WorkspaceAccessDenied")
+
+    # The failed private run and its events must not become visible to the
+    # workspace owner merely because the initiating member was revoked.
+    assert runtime.store.list_runs(workspace_id=workspace_id) == []
+    assert runtime.store.list_events(
+        run_id=run_id, workspace_id=workspace_id
+    ) == []
