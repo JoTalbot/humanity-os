@@ -128,3 +128,10 @@ This hardens only the disposable research harness. It does not change production
 The follow-up tests now exercise the shared-budget property directly with a deterministic monotonic clock and two slow fake workers. Each phase receives one common one-second window: after the first worker consumes 0.4 seconds, the second receives only the remaining 0.6 seconds. The test checks this independently for terminate/join and kill/join, preventing accidental per-process timeout multiplication as worker counts grow.
 
 A second focused test injects failures from process liveness and join APIs to ensure cleanup remains best-effort. These are helper-level deterministic tests; they do not establish OS-level process termination guarantees. Repository pytest, Ruff, the full benchmark, and exact-head Actions remain unexecuted for this follow-up.
+
+
+## Final worker-exit verification — 2026-12-22
+
+A bounded join() call does not prove that a child exited. The cleanup helper now performs a final liveness check after the kill/join window and returns any workers that remain alive (or whose liveness cannot be established because the process API raised). The coordinator preserves the original startup/collection exception and attaches the cleanup outcome as an exception note when survivors or unknown states remain.
+
+Focused fake-process tests cover both a worker that remains alive after kill() and a worker whose liveness API fails. This is diagnostic reporting, not a guarantee that the operating system can always reap an uninterruptible process. The exact repository pytest, Ruff, benchmark and exact-head Actions remain unexecuted for this follow-up.
