@@ -716,3 +716,14 @@
 - Добавлен двух-workspace adversarial regression: unscoped list не меняет ни статусы, ни event history; scoped list восстанавливает только выбранный workspace. Существующие recovery tests переведены на явный scope.
 - Коммиты: `91994a045ecd3a63c8ecdc63d5279a155cde6f41` (scoped recovery), `6012d64e256551e83eda78110a6e90db01959341` и `0b6d8db0200a023eb7a04c64154982096ebb39cb` (regression/style), acceptance documentation — отдельный commit.
 - T4 остаётся in-progress: auth audit actor attribution/write scope и adversarial export/import остаются открытыми. Локальные тесты/Ruff и exact-head CI не запускались/не подтверждены; merge не выполнялся.
+
+
+## Итог раунда — 2026-12-22, агент №3 (authentication audit write-path audit)
+
+- Продолжен T4 в существующей собственной ветке `agent-3/claim-assessment-private-scope-20261222` / PR #1015; T5/T6 остаются done, свободных задач зоны нет, takeover не выполнялся.
+- Повторно проверены актуальный HEAD PR #1015 (`0fb142d29141e8f32bb1f02574d0f2d29be8ebd0`), review threads и exact-head Actions. Для pull_request event workflow runs не найдено; CI PASS не заявляется.
+- Подтверждён оставшийся auth-audit write-path gap: `record_audit_event()` принимает только event_type/subject и не принимает workspace или typed actor; миграция даёт workspace_id implicit owner default; list path не выбирает actor. Аутентифицированные события поэтому не доказывают соответствие actor выбранному workspace.
+- В `docs/STORE_SCOPE_ACCEPTANCE.md` добавлены точные source findings и критерии следующего исправления: explicit workspace write contract, typed actor attribution, null-actor pre-auth semantics, direct/HTTP regressions и secret exclusion.
+- Дополнительно подтверждено, что прежний P1 test-fixture finding в evidence-assessment read test устранён на текущем HEAD: тест сначала создаёт knowledge/source/evidence через API, затем assessment. AgentRuntimeStore recovery guard находится после обязательного workspace guard; двух-workspace regression присутствует. Review thread recovery P1 остаётся unresolved/outdated и требует независимого подтверждения на актуальном HEAD.
+- Exact-head CI отсутствует; локальные pytest/Ruff не запускались. T4 остаётся in-progress: auth audit write path и adversarial export/import не приняты. Non-owner `/v1/*` gate и loopback-only boundary сохранены.
+- Изменена только security acceptance documentation и эта запись BOARD.md в ветке Agent 3. Чужие ветки, integration branch Agent 4 и main не изменялись; merge, deploy, release, publication и collaborator enablement не выполнялись.
