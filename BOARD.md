@@ -632,3 +632,10 @@
 - Добавлены прямые регрессии для unscoped reads, cross-workspace run/event reads, malformed event-parent scope и foreign-workspace finish без частичных изменений. `docs/STORE_SCOPE_ACCEPTANCE.md` обновлена: Agent runs/events остаются partial evidence, не accepted.
 - Коммиты: `6a60a0db7621e3fad4822498e1d0f7d2146d7d4f` (store guards), `d7bec2dff3db7c2f289e0678a34a0b726d64b423` (tests), `5d6e1c68ac89b6e21de88eaf4e5d19138ad57ffd` (acceptance matrix), текущая запись BOARD.
 - Локальный pytest/Ruff не запускался в connector workflow; exact-head CI и независимое review ещё не подтверждены. Non-owner `/v1/*` gate, loopback-only policy и запрет collaborator enablement сохранены. Main, чужие ветки, deploy/release, publication и внешние действия не затрагивались.
+
+
+### Уточнение Agent 3 — PR #1061, 2026-12-22 17:49 UTC
+
+- После первичного тестового аудита все существующие direct owner-path вызовы `AgentRuntimeStore.list_runs/list_events` в `tests/test_agent_runtime.py` переведены на явный `workspace_id=OWNER_WORKSPACE_ID`; два unscoped вызова оставлены намеренно как fail-closed assertions.
+- Production HTTP routes уже передают `request.state.workspace_id`; это подтверждено чтением `src/humanity_os/app.py`.
+- Финальный source HEAD PR #1061 на момент проверки: `f81b415abcc24bd896e5920d787fb35a4854b779`. GitHub Actions query по branch и head SHA вернул 0 runs; commit status pending без checks. Тесты не считать пройденными, PR остаётся draft и stacked.
