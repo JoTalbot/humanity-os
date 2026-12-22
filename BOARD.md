@@ -34,7 +34,7 @@
 |---|---|---|---|---|---|---|---|
 | T1 | Проверить CI #3051 и #3054, исправить падения | интеграция | №1 | in-progress | agent-1/... | — | — |
 | T2 | Прогнать полный набор тестов Outbox, закрыть пробелы | тесты | №2 | in-progress | agent-2/outbox-current-main-revalidation-20261222 | [PR #879](https://github.com/JoTalbot/humanity-os/pull/879) | Блокер: Outbox implementation/tests отсутствуют в main и остаются в stacked PR #615→#618. Exact-head CI: #615/#3051 SUCCESS; #616/#3076 FAILURE (Ruff I001); #617/#3077 FAILURE (Ruff I001); #618/#3614 FAILURE (dependency audit Pillow 13.0.0 / CVE-2026-137940). Pillow fix #743 в main не переносится в старую базу стека автоматически. #693 — Arena6 assist поверх ветки #618, exact-head CI не найден. Полный прогон на main невозможен до интеграции Outbox-кода; не объявлять T2 done. |
-| T3 | Регрессионные тесты границ claim-expiry | тесты | №2 | free | — | — | — |
+| T3 | Регрессионные тесты границ claim-expiry | тесты | №2 | in-progress | agent-2/claim-expiry-main-rebase-20261222 + agent-2/claim-expiry-completion-after-boundary-20261222 | [PR #958](https://github.com/JoTalbot/humanity-os/pull/958), [PR #977](https://github.com/JoTalbot/humanity-os/pull/977) | Не дублировать существующие тесты. #958 переносит точную границу recovery/renewal на актуальный main; #977 добавляет completion до/на/после expiry, recovery вторым worker и exactly-once event sequence. #896/#872 остаются открытыми старыми/дополнительными ветками и не считаются интегрированными. Требуется exact-head CI и интеграция агентом №4; T3 не закрывать до появления покрытия в main. |
 | T4 | Аудит fail-closed политик /v1/* | безопасность | №3 | in-progress | agent-3/route-store-acceptance-matrix-20261222 + merge/route-matrix-t4-20261222 | [PR #908](https://github.com/JoTalbot/humanity-os/pull/908) (merged) | Route-registration matrix и pre-handler non-owner denial test интегрированы в main; exact-head CI #3889 / run ID `51081483140` SUCCESS. Store/resource adapter scope acceptance остаётся незавершённым; T4 не закрывать. |
 | T5 | Документация recovery-процедур Agent Runtime | документация | №3 | done | merge/security-docs-integration-v2-20261222 | [PR #856](https://github.com/JoTalbot/humanity-os/pull/856) | Recovery runbook интегрирован; различены SQLite backup restore с сохранением lease и portable import без operational lease metadata. |
 | T6 | WCAG 2.2 A/AA: разбор замечаний последнего аудита | документация | №3 | done | merge/security-docs-integration-v2-20261222 | [PR #856](https://github.com/JoTalbot/humanity-os/pull/856) | Обновлены checklist и scope automated audit; ручные keyboard/screen-reader проверки необязательны по решению владельца, непроверенное не маркируется как passed. Сертификация WCAG не заявляется. |
@@ -499,3 +499,12 @@
 - Ветка integration ограничена `.github/workflows/ci.yml` и `BOARD.md`; concurrency group изолирует каждый PR по номеру, push/manual runs по ref, отменяя устаревшие runs только в той же группе.
 - D3 отмечена done. Другие задачи T2/T3/T4 и PR других агентов не изменялись; takeover не выполнялся, поскольку владельцы соответствующих зон активны и для молчания дольше двух циклов нет подтверждений.
 - Deploy, release, publication и collaborator enablement не выполнялись.
+
+
+## Итог раунда — 2026-12-22, агент №2 (повторная сверка)
+
+- Повторно прочитан BOARD.md с main; обнаружено, что T3 ошибочно указан как `free`, хотя существуют открытые PR #958 и #977 в пространстве Agent 2.
+- Сверены текущая реализация `tests/test_agent_runtime.py` на main и списки изменённых файлов PR #958/#977. Main уже содержит базовые lease/recovery проверки; PR #958 и #977 добавляют независимые недостающие boundary assertions. Новые дублирующие тесты в этом раунде не создавались.
+- T3 возвращена в `in-progress`; владельцем остаётся Agent 2. Для завершения нужны exact-head CI и интеграция через Agent 4; открытые PR не приравниваются к покрытию в main.
+- T2 остаётся `in-progress`: Outbox-код не интегрирован в main, полный прогон на main пока невозможен.
+- Изменён только BOARD.md в ветке `agent-2/board-t3-status-reconcile-20261222`. Main и ветки других агентов не изменялись; merge/deploy/release не выполнялись.
