@@ -76,6 +76,11 @@ class ClaimGraphStore:
         actor_id: str | None = OWNER_PRINCIPAL_ID,
     ) -> ClaimNode:
         with self._connect() as connection:
+            parent = connection.execute(
+                "SELECT workspace_id FROM knowledge WHERE id = ?", (claim.knowledge_id,)
+            ).fetchone()
+            if parent is None or parent["workspace_id"] != workspace_id:
+                raise ValueError("Claim knowledge record is outside the requested workspace")
             connection.execute(
                 """INSERT INTO claims(id, knowledge_id, created_at, payload, workspace_id)
                    VALUES (?, ?, ?, ?, ?)""",
@@ -177,6 +182,15 @@ class ClaimGraphStore:
             # transaction. Otherwise two workers can validate opposite edges
             # against the same pre-insert graph and jointly create a cycle.
             connection.execute("BEGIN IMMEDIATE")
+            parents = connection.execute(
+                """SELECT id, workspace_id FROM claims
+                   WHERE id IN (?, ?) ORDER BY id""",
+                (relation.source_claim_id, relation.target_claim_id),
+            ).fetchall()
+            if len(parents) != 2 or any(
+                row["workspace_id"] != workspace_id for row in parents
+            ):
+                raise ValueError("Both claim relation endpoints must belong to the requested workspace")
             if relation.relation == "depends_on":
                 cycle = connection.execute(
                     """WITH RECURSIVE reachable(claim_id) AS (

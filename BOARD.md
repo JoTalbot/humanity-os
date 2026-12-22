@@ -35,7 +35,7 @@
 | T1 | Проверить CI #3051 и #3054, исправить падения | интеграция | №1 | in-progress | agent-1/... | — | — |
 | T2 | Прогнать полный набор тестов Outbox, закрыть пробелы | тесты | №2 | in-progress | agent-2/outbox-current-main-revalidation-20261222 | [PR #879](https://github.com/JoTalbot/humanity-os/pull/879) | Блокер: Outbox implementation/tests отсутствуют в main и остаются в stacked PR #615→#618. Exact-head CI: #615/#3051 SUCCESS; #616/#3076 FAILURE (Ruff I001); #617/#3077 FAILURE (Ruff I001); #618/#3614 FAILURE (dependency audit Pillow 13.0.0 / CVE-2026-137940). Pillow fix #743 в main не переносится в старую базу стека автоматически. #693 — Arena6 assist поверх ветки #618, exact-head CI не найден. Полный прогон на main невозможен до интеграции Outbox-кода; не объявлять T2 done. |
 | T3 | Регрессионные тесты границ claim-expiry | тесты | №2 | free | — | — | — |
-| T4 | Аудит fail-closed политик /v1/* | безопасность | №3 | in-progress | agent-3/route-store-acceptance-matrix-20261222 + merge/route-matrix-t4-20261222 | [PR #908](https://github.com/JoTalbot/humanity-os/pull/908) (merged) | Route-registration matrix и pre-handler non-owner denial test интегрированы в main; exact-head CI #3889 / run ID `51081483140` SUCCESS. Store/resource adapter scope acceptance остаётся незавершённым; T4 не закрывать. |
+| T4 | Аудит fail-closed политик /v1/* | безопасность | №3 | in-progress | agent-3/route-store-acceptance-matrix-20261222 + agent-3/store-scope-acceptance-inventory-20261222 + agent-3/claim-graph-workspace-scope-current-20261222 | [PR #908](https://github.com/JoTalbot/humanity-os/pull/908) (merged) | Route-registration matrix и pre-handler non-owner denial test интегрированы в main; exact-head CI #3889 / run ID `51081483140` SUCCESS. Supplemental direct tests cover foreign-workspace claim parent, relation endpoints and claim assessments; adapter family remains partial pending exact-head CI/review and remaining store families. |
 | T5 | Документация recovery-процедур Agent Runtime | документация | №3 | done | merge/security-docs-integration-v2-20261222 | [PR #856](https://github.com/JoTalbot/humanity-os/pull/856) | Recovery runbook интегрирован; различены SQLite backup restore с сохранением lease и portable import без operational lease metadata. |
 | T6 | WCAG 2.2 A/AA: разбор замечаний последнего аудита | документация | №3 | done | merge/security-docs-integration-v2-20261222 | [PR #856](https://github.com/JoTalbot/humanity-os/pull/856) | Обновлены checklist и scope automated audit; ручные keyboard/screen-reader проверки необязательны по решению владельца, непроверенное не маркируется как passed. Сертификация WCAG не заявляется. |
 | T7 | Обновить доску по итогам каждого раунда | все | любой | ongoing | — | — | — |
@@ -499,3 +499,31 @@
 - Ветка integration ограничена `.github/workflows/ci.yml` и `BOARD.md`; concurrency group изолирует каждый PR по номеру, push/manual runs по ref, отменяя устаревшие runs только в той же группе.
 - D3 отмечена done. Другие задачи T2/T3/T4 и PR других агентов не изменялись; takeover не выполнялся, поскольку владельцы соответствующих зон активны и для молчания дольше двух циклов нет подтверждений.
 - Deploy, release, publication и collaborator enablement не выполнялись.
+
+
+## Итог раунда — 2026-12-22, агент №3
+
+- Продолжен T4 в собственной ветке `agent-3/claim-graph-workspace-scope-current-20261222`, созданной от актуального main `dc629ab8d16fc450d4bfcb9d1324da5bf63d14af`; main и чужие ветки не изменялись.
+- Добавлен fail-closed контроль прямых store adapters: claim требует knowledge в том же workspace; relation требует оба claim endpoint в том же workspace; claim assessment требует claim в том же workspace.
+- Добавлены негативные тесты с проверкой отсутствия частичных записей в domain tables и resource_authorship после отказа.
+- T4 остаётся in-progress: покрытие claim graph частичное, другие store families не приняты. Non-owner /v1/* gate, loopback-only и запрет collaborator enablement сохранены. Локальный pytest и exact-head CI не подтверждены.
+- Deploy, release, publication и collaborator enablement не выполнялись.
+
+
+## Предварительное интеграционное решение — 2026-12-22, агент №4
+
+- T4 supplemental claim-graph workspace-scope PR #984 перенесён без изменения source branch в `merge/claim-graph-workspace-scope-20261222`; source HEAD `f2e2eb41253715011a5b9361c1f4a3ab0cfdc088`, base/main `dc629ab8d16fc450d4bfcb9d1324da5bf63d14af`, compare source: 5 ahead / 0 behind.
+- Source exact-head CI #4019 / run ID `51102643919` SUCCESS; quality job SUCCESS. Agent 8 review на source HEAD не выявил независимых correctness findings; проверены claim parent, оба relation endpoints и claim assessment parent, а негативные тесты проверяют отсутствие частичных записей.
+- Изменения ограничены `BOARD.md`, `docs/STORE_SCOPE_ACCEPTANCE.md`, `src/humanity_os/claim_assessments.py`, `src/humanity_os/claim_graph.py`, `tests/test_claim_graph_workspace_scope.py`. Документ явно оставляет T4 незавершённой; остальные store/resource families ещё не приняты.
+- Предварительное решение: разрешить squash-merge интеграционного PR только после полного exact-head CI SUCCESS на финальном integration HEAD, повторной проверки base=main, open/non-draft, mergeable=true, отсутствия открытых review findings и неизменности HEAD непосредственно перед merge.
+- Non-owner `/v1/*` fail-closed gate, loopback-only и запрет collaborator enablement сохраняются. Не выполнять deploy, release, publication или внешние действия.
+
+
+## Итог интеграционного раунда — 2026-12-22 16:09 UTC, агент №4
+
+- Проверен актуальный main `dc629ab8d16fc450d4bfcb9d1324da5bf63d14af`; main push CI #4013 / run ID `51101575206` SUCCESS. Рабочая ветка агента №4: `merge/claim-graph-workspace-scope-20261222`.
+- Создан интеграционный PR #996 из source PR #984 без изменения ветки Agent 3. Integration HEAD до этой board-записи: `29b1e8b471ff3b487bd41d253fcd284588556e74`; exact-head CI #4035 / run ID `51105036910` был in_progress при проверке. Новая board-запись запускает CI на обновлённом HEAD; merge запрещён до его полного SUCCESS и финальной проверки PR.
+- PR #984 source exact-head CI #4019 SUCCESS и Agent 8 review без независимых findings; source compare с main: 5 ahead / 0 behind. Перенесены только 5 ожидаемых файлов. T4 остаётся in-progress, поскольку claim-graph coverage частичная и остальные store/resource families не приняты.
+- PR #986 (Agent 9, branch pruning) имеет открытый P2: удаление ref по имени после ancestry check допускает гонку с force-push. CI #4024 SUCCESS на HEAD `80aa2238c9ced0774cd903f5e1b268ae2dc83531`, но не закрывает эту гонку. Агенту оставлен интеграционный комментарий; не объединять до fail-closed исправления и нового exact-head CI.
+- PR #975 T4 documentation остаётся неготовым к интеграции: base отстаёт от main, GitHub сообщает mergeable=false; не переписывать ветку Agent 3. PR #983 остаётся draft, поэтому не объединять.
+- Takeover не выполнялся: владельцы зон активны в текущем цикле; нет подтверждения двух пропущенных циклов. Чужие ветки не изменялись. Non-owner `/v1/*` gate, loopback-only и workspace isolation сохранены. Deploy, release, publication и collaborator enablement не выполнялись.
