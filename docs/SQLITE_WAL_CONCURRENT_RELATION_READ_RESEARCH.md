@@ -118,3 +118,11 @@ This validates the SQLite interleaving/checkpoint mechanism only. It is not
 execution of the committed benchmark CLI, does not validate its read-query
 equivalence/timing loop, and is not production throughput or latency evidence.
 Exact-head CI, repository pytest, and Ruff remain unverified.
+
+
+### Measurement definition correction
+
+Writer p50/p95 samples now time only the SQLite `COMMIT` call, excluding
+`BEGIN IMMEDIATE` and the two INSERT statements. These figures therefore
+represent commit-call latency, not full transaction duration. No benchmark
+measurement has been run for this updated definition yet.
