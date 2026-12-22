@@ -698,9 +698,29 @@ def test_decision_ledger_records_alternatives_rationale_and_actor(tmp_path):
 
 def test_evidence_assessment_reads_fail_closed_without_workspace(tmp_path):
     database = tmp_path / "evidence-assessments.sqlite3"
+    client = TestClient(create_app(str(database)))
+    knowledge = client.post("/v1/knowledge", json={
+        "kind": "claim",
+        "title": "Scoped evidence claim",
+        "content": "Evidence assessment requires an existing scoped source.",
+        "sources": [{
+            "id": "source:scoped",
+            "uri": "https://example.org/scoped",
+            "title": "Scoped source",
+            "publisher": "Example Publisher",
+        }],
+        "evidence": [{
+            "id": "evidence:scoped",
+            "source_id": "source:scoped",
+            "relation": "supports",
+            "excerpt": "A scoped evidence excerpt.",
+        }],
+    })
+    assert knowledge.status_code == 201
+
     store = EvidenceAssessmentStore(database)
     assessment = EvidenceAssessment(
-        knowledge_id="knowledge:scoped",
+        knowledge_id=knowledge.json()["id"],
         source_id="source:scoped",
         evidence_id="evidence:scoped",
         stance="supports",
@@ -711,13 +731,13 @@ def test_evidence_assessment_reads_fail_closed_without_workspace(tmp_path):
     )
     store.create(assessment, workspace_id=OWNER_WORKSPACE_ID)
 
-    assert store.list_for_knowledge("knowledge:scoped") == []
-    assert store.latest_for_knowledge("knowledge:scoped") == []
+    assert store.list_for_knowledge(knowledge.json()["id"]) == []
+    assert store.latest_for_knowledge(knowledge.json()["id"]) == []
     assert [item.id for item in store.list_for_knowledge(
-        "knowledge:scoped", workspace_id=OWNER_WORKSPACE_ID
+        knowledge.json()["id"], workspace_id=OWNER_WORKSPACE_ID
     )] == [assessment.id]
     assert [item.id for item in store.latest_for_knowledge(
-        "knowledge:scoped", workspace_id=OWNER_WORKSPACE_ID
+        knowledge.json()["id"], workspace_id=OWNER_WORKSPACE_ID
     )] == [assessment.id]
 
 
