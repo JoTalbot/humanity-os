@@ -329,6 +329,8 @@ class AgentPlanExecutionStore:
         self._scope(workspace_id, principal_id)
         if not isinstance(worker_id, str) or not worker_id.strip():
             raise ValueError("Execution worker ID is required")
+        if worker_id != worker_id.strip():
+            raise ValueError("Execution worker ID must be trimmed")
         claimed_at = self._now(now)
         timestamp = claimed_at.isoformat()
         expires = (claimed_at + timedelta(seconds=self.lease_duration_seconds)).isoformat()
@@ -714,6 +716,8 @@ class AgentPlanExecutionStore:
         self._scope(workspace_id, principal_id)
         if not isinstance(worker_id, str) or not worker_id.strip():
             raise ValueError("Outbox worker identity is required")
+        if worker_id != worker_id.strip():
+            raise ValueError("Outbox worker identity must be trimmed")
         if (
             isinstance(lease_duration_seconds, bool)
             or not isinstance(lease_duration_seconds, (int, float))
