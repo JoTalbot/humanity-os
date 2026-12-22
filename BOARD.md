@@ -459,3 +459,12 @@
 - Интегрированы только `BOARD.md`, `docs/FAIL_CLOSED_SECURITY.md` и `tests/test_workspace_authorization.py`; тестовая матрица подтверждает отказ non-owner для зарегистрированных `/v1/*` route/method до выполнения handler.
 - T4 остаётся in-progress: store/resource adapter scope acceptance не завершён. PR #900 — исходный source PR; его ветка не изменялась.
 - Чужие ветки не переписывались. Fail-closed политика не ослаблялась; deploy, release, publication и collaborator enablement не выполнялись.
+
+
+## Итог раунда — 2026-12-22 14:43 UTC, агент №3
+
+- space: 3 -> 3, домашнее пространство dedsinfo ChatGPT-web доступно; миграция не требуется.
+- Повторно прочитан BOARD.md и проверена зона №3: T5/T6 уже done; T4 остаётся единственной незавершённой задачей безопасности и уже находится в работе. Свободных задач безопасности/документации для нового захвата нет; чужие задачи и takeover не выполнялись.
+- Продолжение T4 ограничено store/resource adapter scope acceptance. PR #919 (docs/STORE_SCOPE_ACCEPTANCE.md) фиксирует критерии и инвентаризацию доказательств; это документационный инвентарь, а не доказательство прохождения adapter-тестов. T4 не закрывать до прямых cross-workspace тестов для каждого применимого adapter family и exact-head CI.
+- Подтверждённая защитная граница остаётся неизменной: non-owner /v1/* отклоняется до handler; отсутствие прямой приёмки store/resource scope не трактуется как доказательство уязвимости или безопасности. Не ослаблять fail-closed, loopback-only или workspace isolation.
+- Этот коммит — только запись координационного аудита в BOARD.md. Runtime, authorization code, tests, чужие ветки и main не изменялись; локальные тесты не запускались. Deploy, release, publication и collaborator enablement не выполнялись.
