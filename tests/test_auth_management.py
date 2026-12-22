@@ -363,3 +363,201 @@ def test_listing_sessions_does_not_clean_up_another_principals_expired_session(t
             (auth._digest(other_token),),
         ).fetchone()
     assert remaining == ("principal:other-expired", expired_at)
+
+
+
+def test_creating_session_does_not_clean_up_another_principals_expired_session(tmp_path):
+    database = tmp_path / "session-create-expiry-principal-scope.sqlite3"
+    auth = AuthStore(database)
+    auth.set_owner_password(CURRENT_PASSWORD)
+    now = "2026-12-15T00:00:00+00:00"
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO principals(id, kind, display_name, status, created_at)
+               VALUES ('principal:session-creator', 'human', 'Creator', 'active', ?)""",
+            (now,),
+        )
+
+    owner_token, _ = auth.create_session(OWNER_PRINCIPAL_ID)
+    expired_at = "2000-01-01T00:00:00+00:00"
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            "UPDATE auth_sessions SET expires_at = ? WHERE token_hash = ?",
+            (expired_at, auth._digest(owner_token)),
+        )
+
+    auth.create_session("principal:session-creator")
+
+    with sqlite3.connect(database) as connection:
+        remaining = connection.execute(
+            "SELECT principal_id, expires_at FROM auth_sessions WHERE token_hash = ?",
+            (auth._digest(owner_token),),
+        ).fetchone()
+    assert remaining == (OWNER_PRINCIPAL_ID, expired_at)
+
+
+def test_owner_password_change_does_not_revoke_another_principals_session(tmp_path):
+    database = tmp_path / "owner-password-other-session.sqlite3"
+    auth = AuthStore(database)
+    auth.set_owner_password(CURRENT_PASSWORD)
+    now = "2026-12-15T00:00:00+00:00"
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO principals(id, kind, display_name, status, created_at)
+               VALUES ('principal:password-peer', 'human', 'Peer', 'active', ?)""",
+            (now,),
+        )
+
+    owner_token, _ = auth.create_session(OWNER_PRINCIPAL_ID)
+    peer_token, _ = auth.create_session("principal:password-peer")
+
+    auth.change_owner_password(CURRENT_PASSWORD, NEW_PASSWORD)
+
+    assert auth.validate_session(owner_token) is False
+    assert auth.validate_session(peer_token) is True
+
+
+def test_setting_owner_password_does_not_revoke_another_principals_session(tmp_path):
+    database = tmp_path / "owner-password-setup-other-session.sqlite3"
+    auth = AuthStore(database)
+    auth.set_owner_password(CURRENT_PASSWORD)
+    now = "2026-12-15T00:00:00+00:00"
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO principals(id, kind, display_name, status, created_at)
+               VALUES ('principal:setup-peer', 'human', 'Peer', 'active', ?)""",
+            (now,),
+        )
+
+    peer_token, _ = auth.create_session("principal:setup-peer")
+    auth.set_owner_password(NEW_PASSWORD)
+
+    assert auth.validate_session(peer_token) is True
+    assert auth.verify_owner_password(NEW_PASSWORD) is True
+
+
+def test_revoking_other_sessions_does_not_revoke_another_principals_sessions(tmp_path):
+    database = tmp_path / "revoke-other-principal-sessions.sqlite3"
+    auth = AuthStore(database)
+    auth.set_owner_password(CURRENT_PASSWORD)
+    now = "2026-12-15T00:00:00+00:00"
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO principals(id, kind, display_name, status, created_at)
+               VALUES ('principal:session-peer', 'human', 'Peer', 'active', ?)""",
+            (now,),
+        )
+
+    owner_current, _ = auth.create_session(OWNER_PRINCIPAL_ID)
+    owner_other, _ = auth.create_session(OWNER_PRINCIPAL_ID)
+    peer_token, _ = auth.create_session("principal:session-peer")
+
+    revoked = auth.revoke_other_sessions(
+        owner_current, principal_id=OWNER_PRINCIPAL_ID
+    )
+
+    assert revoked == 1
+    assert auth.validate_session(owner_current) is True
+    assert auth.validate_session(owner_other) is False
+    assert auth.validate_session(peer_token) is True
+
+def test_issued_sessions_are_invalidated_when_principal_is_suspended_or_revoked(tmp_path):
+    database = tmp_path / "session-principal-status.sqlite3"
+    auth = AuthStore(database)
+    now = "2026-12-15T00:00:00+00:00"
+    principals = ("principal:suspended-session", "principal:revoked-session")
+    with sqlite3.connect(database) as connection:
+        for principal_id in principals:
+            connection.execute(
+                """INSERT INTO principals(id, kind, display_name, status, created_at)
+                   VALUES (?, 'human', ?, 'active', ?)""",
+                (principal_id, principal_id, now),
+            )
+
+    sessions = {
+        principal_id: auth.create_session(principal_id)[0]
+        for principal_id in principals
+    }
+
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            "UPDATE principals SET status = 'suspended' WHERE id = ?",
+            (principals[0],),
+        )
+        connection.execute(
+            "UPDATE principals SET status = 'revoked' WHERE id = ?",
+            (principals[1],),
+        )
+
+    for principal_id, token in sessions.items():
+        assert auth.resolve_session_principal(token) is None
+        assert auth.validate_session(token) is False
+
+
+def test_issued_session_rechecks_membership_when_switching_workspaces(tmp_path):
+    from fastapi import Request
+
+    from humanity_os.schema import OWNER_WORKSPACE_ID
+
+    database = tmp_path / "session-workspace-membership.sqlite3"
+    AuthStore(database).set_owner_password(CURRENT_PASSWORD)
+    app = create_app(str(database))
+
+    def workspace_context(request: Request) -> dict[str, str | None]:
+        return {"workspace_id": request.state.workspace_id}
+
+    app.add_api_route(
+        "/test/workspace-context", workspace_context, methods=["GET"]
+    )
+    principal_id = "principal:workspace-switcher"
+    workspace_id = "workspace:second-session"
+    now = "2026-12-15T00:00:00+00:00"
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO principals(id, kind, display_name, status, created_at)
+               VALUES (?, 'human', 'Workspace switcher', 'active', ?)""",
+            (principal_id, now),
+        )
+        connection.execute(
+            """INSERT INTO workspaces(
+                   id, slug, name, kind, privacy_mode, created_by_principal_id, created_at
+               ) VALUES (?, 'second-session', 'Second session', 'shared', 'workspace', ?, ?)""",
+            (workspace_id, OWNER_PRINCIPAL_ID, now),
+        )
+        for membership_id, member_workspace_id in (
+            ("membership:session-owner", OWNER_WORKSPACE_ID),
+            ("membership:session-second", workspace_id),
+        ):
+            connection.execute(
+                """INSERT INTO workspace_memberships(
+                       id, workspace_id, principal_id, role, status, created_at
+                   ) VALUES (?, ?, ?, 'editor', 'active', ?)""",
+                (membership_id, member_workspace_id, principal_id, now),
+            )
+
+    token, _ = app.state.auth_store.create_session(principal_id)
+    client = TestClient(app, client=("127.0.0.1", 50000))
+    client.cookies.set("humanity_session", token)
+    selected = client.get(
+        "/test/workspace-context", headers={"X-Humanity-Workspace": workspace_id}
+    )
+    assert selected.status_code == 200
+    assert selected.json() == {"workspace_id": workspace_id}
+
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            "UPDATE workspace_memberships SET status = 'revoked' WHERE id = ?",
+            ("membership:session-second",),
+        )
+
+    revoked_workspace = client.get(
+        "/test/workspace-context", headers={"X-Humanity-Workspace": workspace_id}
+    )
+    assert revoked_workspace.status_code == 403
+    switched_workspace = client.get(
+        "/test/workspace-context",
+        headers={"X-Humanity-Workspace": OWNER_WORKSPACE_ID},
+    )
+    assert switched_workspace.status_code == 200
+    assert switched_workspace.json() == {"workspace_id": OWNER_WORKSPACE_ID}
+    assert app.state.auth_store.validate_session(token) is True
