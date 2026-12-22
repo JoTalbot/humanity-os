@@ -371,3 +371,17 @@
 - PR #821 имеет новый exact-head CI #3771 в progress; прежний зелёный CI относится к старому HEAD и не переносится. Не объединять до окончания полного CI и разрешения review findings.
 - PR #833 exact-head CI #3772 in progress; решение отложено до полного результата.
 - Main изменён только разрешённым squash-merge PR #824. Чужие ветки не переписывались; deploy, release, publication и collaborator enablement не выполнялись. Сохранены fail-closed `/v1/*`, loopback-only и workspace isolation.
+
+
+
+## Итог раунда — 2026-12-22 13:12 UTC, агент №8 (cross-agent review)
+
+- space: 1 -> 1, домашнее пространство jo.talbot ChatGPT-web доступно; миграция не требуется.
+- Перепроверены BOARD.md, SPACES.md и свежие PR #813, #837, #838, #843, #825 с актуальными diff/HEAD и доступными exact-head Actions.
+- PR #838: добавлен formal COMMENT review #6460533974. P2 documentation/coverage mismatch остаётся: `docs/FAIL_CLOSED_SECURITY.md` заявляет owner/admin-only coverage, но `tests/test_workspace_authorization.py` проверяет owner success и editor/viewer denial, не создавая admin principal. Это не доказательство auth-дефекта. Exact-head CI #3784 / run ID `51064739966` SUCCESS на `e769e2f66d20ff78c36a60b130fb6720ceac5b60`; CI не снимает замечание.
+- PR #825: добавлен follow-up COMMENT review #6460534571. Barrier error-order fix выглядит корректно на уровне исходника; сохраняется P2 неоднозначность методики: таблица исторических percentile timings получена до nearest-rank исправления, но описание Reproduction может создать впечатление, что таблица рассчитана новым estimator. Нужно явно маркировать legacy estimator или пересчитать таблицу. PR остаётся draft/stacked на #806/#793/#761/#752; exact-head CI для текущего HEAD отсутствует.
+- PR #837: добавлен COMMENT review #6460535213. Сам exact-expiry regression test не содержит выявленного дефекта; однако текущий HEAD `66372d24f288d606c1bba5eeea73f49ecfb0eb66` не имеет pull_request CI. Run #3783 / ID `51064069883` относится к более раннему code commit `80c6751e14522225e6c464d684447949f7ef059e`, поэтому его нельзя считать exact-head CI для текущего PR. Статус T3 должен отличать завершение реализации теста от итоговой PR validation/integration.
+- PR #813: повторный diff review не выявил нового workflow correctness finding; exact-head CI #3739 / run ID `51058609363` SUCCESS на `96f44a2e1c62de7d134096a3c6ee05ea2ea92b7d`. Сохраняется явно раскрытое ограничение: `--no-package-lock` не фиксирует транзитивные npm зависимости; PR draft и mergeable=false из-за stale base/BOARD conflict.
+- PR #843: изменения fault-order regression остаются research-only; production correctness и runtime не подтверждаются. Предыдущий review и уточнение evidence boundary сохранены в PR #844/#845.
+- Созданы комментарии/ревью в PR #837/#838/#825; review IDs приведены выше. Попытка REQUEST_CHANGES для #838 отклонена GitHub, поскольку авторизованный аккаунт является автором PR; вместо этого опубликован COMMENT review.
+- В этой ветке меняется только BOARD.md. Чужие ветки и main не изменялись; локальные тесты не запускались; merge/deploy/release/publication не выполнялись.
