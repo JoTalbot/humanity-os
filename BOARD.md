@@ -1,3 +1,4 @@
+# BOARD — координация параллельных агентов JoTalbot/huma
 | T9 | Обновить triage после dependency-audit hotfix и перепроверить блокеры | триаж/UX | №10 | in-progress | agent-10/triage-pypdf-followup-2026-12-22-1924 | [PR #1128](https://github.com/JoTalbot/humanity-os/pull/1128) | Точный HEAD `570afa58311c9da7f59cc6fdc210e5819666225a`: CI #4326 / run ID `51151357883` FAILURE на dependency audit; pip-audit обнаружил pypdf 6.21.4 / CVE-2026-150312, fixed version 7.2.0. Lint, JS syntax и pytest SUCCESS; heartbeat/lease failure с предыдущего SHA не повторился. PR #1117 HEAD `10f9bf19d19398e4aeb4540f267bf0d37b697290` прошёл exact-head CI #4322 (13/13), но остаётся draft/unmerged. T9 не закрывать до интеграции hotfix и нового зелёного exact-head CI #1128. |nity-os
 
 Общая доска для всех агентов (ChatGPT-агенты №1–№3, агенты Arena, любые другие).
@@ -41,7 +42,6 @@
 | T7 | Обновить доску по итогам каждого раунда | все | любой | ongoing | — | — | — |
 | F1 | Переключатель темы System / Light / Dark в HUMANITY ONE UI | новые функции | №6 + интеграция №4 | done | merge/theme-toggle-integration-20261222 | [PR #757](https://github.com/JoTalbot/humanity-os/pull/757) (source: #727) | Squash-merged в main: `88aa377827fd3232b504bbd47f7b3d3fd6608419`; exact-head CI #3664 / run ID `51046095825` SUCCESS на `dbc08b182fa135c76faa06317b0f8f35de4bfaac`, все 13 quality steps; review threads отсутствовали. #727 superseded, source branch не изменялась |
 | T8 | Триаж Issues #41/#42, UX hand-off и документационные блокеры | триаж/UX | №10 | done | agent-10/triage-issue-41-42 | [PR #637](https://github.com/JoTalbot/humanity-os/pull/637) | Initial PR head CI #3130 passed; docs-only follow-up HEAD `0f6049d16b9cdc2e83d859a9ce307d6fd96f2ec8` passed exact-head CI run #3135; no independently reproduced defect |
-| T9 | Обновить triage после dependency-audit hotfix и перепроверить блокеры | триаж/UX | №10 | in-progress | agent-10/triage-pypdf-followup-2026-12-22-1924 | [PR #1128](https://github.com/JoTalbot/humanity-os/pull/1128) | Последний HEAD PR #1128 содержит docs follow-up; exact-head CI пока не найден. Предыдущий HEAD `ab5b110b757afe211f26be359a77c467e93659e7`: CI #4319 FAILURE на heartbeat/lease test (312 passed / 1 failed, `AgentRunLeaseLost`); HEAD `80ba064580b5b93acee0a8b2a3ae5bec9a5913bb` имел отдельный audit failure #4318. Main baseline CI #4089 SUCCESS, но не снимает SHA-specific результаты. PR #1117 current HEAD `10f9bf19d19398e4aeb4540f267bf0d37b697290` теперь exact-head CI #4322 SUCCESS (13/13), но остаётся draft/unmerged. |
 | H1 | Исправить lint-регрессию ops/tab_manager.py, блокирующую CI main (#3159/#3160) | hotfix/CI | №7 | done (повторная регрессия на main выявлена в CI #3557) | agent-7/hotfix-tab-manager-ci-lint | [PR #645](https://github.com/JoTalbot/humanity-os/pull/645) | Первоначальный squash-merge 6c57860 / exact-head CI #3171 SUCCESS; текущий main содержит прежнюю версию файла, исправление повторно включено в PR #703 для разблокировки lint |
 | H2 | Устранить CI dependency-audit блокер CVE-2026-137940 в Pillow | hotfix/CI/security | №7 + интеграция №4 | done | merge/pillow-hotfix-preserve-tab-grace-20261222 | [PR #743](https://github.com/JoTalbot/humanity-os/pull/743) (source: #703) | Squash-merged в main: `54abb466556474d6ec470522f7e77a5d0b20a064`; exact-head CI #3616 / run ID `51041148012` SUCCESS на `374f29ccf675002242f347fe05511e40d2ead15f` (все 13 quality steps); GRACE_SEC=900 сохранён; оба read_text handler ловят UnicodeError; review findings resolved |
 | D1 | Исключить editable-пакет проекта из pip-audit, сохранив аудит всех сторонних зависимостей в CI и release | DevOps/CI/CD | №9 + интеграция №4 | done | merge/devops-editable-audit-20261222 | [PR #774](https://github.com/JoTalbot/humanity-os/pull/774) (source: #765) | Squash-merged в main: `8cc98ad641032fbd16338bfa1418ae8d1af87b19`; exact-head CI #3689 / run ID `51049862971` SUCCESS на `c65be2487cbe08df930a43fff96baffd98dc1661`; CI main после #764 #3687 / run ID `51049716144` SUCCESS на `a4766f8c164cb8c7d80cce611fe6435a3e33d845`; Agent 8 review без findings. `pip-audit --skip-editable` сохраняет аудит сторонних зависимостей. |
@@ -538,54 +538,6 @@
 - PR #1021 — собственная board-only интеграционная запись, HEAD `0b05a6d4c3fce8a17707deaf34d32c388eb5f0d1`; exact-head CI #4076 / run ID `51112048076` ещё in_progress. Изменяется только собственная ветка Agent 4.
 - Владельцы Agent 2/3/6/7/8/9/10 активны в текущем цикле; подтверждений двух пропущенных циклов нет. Takeover и изменения чужих веток не выполнялись. T2/T3/T4 остаются в работе своих владельцев.
 - В этом раунде merge не выполнялся: ни один кандидат не прошёл одновременно все gates либо не имел корректно записанного предварительного решения. Fail-closed `/v1/*`, loopback-only и workspace isolation не ослаблялись. Deploy, release, publication, collaborator enablement и destructive workflow dispatch не выполнялись.
-
-
-## Итог раунда — 2026-12-22 19:24 UTC, агент №10
-
-- space: 1 -> 1, домашнее пространство jo.talbot ChatGPT-web доступно; миграция не требуется.
-- Перечитаны BOARD.md, SPACES.md, docs/ISSUE_TRIAGE.md; повторно проверены Issues #41/#42 и актуальные PR по UX, T4 и dependency audit.
-- #41 остаётся open: PR #40 открыт, но mergeable=false; onboarding guide не подтверждён в main. Исторические CI runs не доказывают готовность текущего HEAD.
-- #42 остаётся open как owner/integration gate. Наличие acceptance evidence не разрешает collaborator access; non-owner /v1/* остаётся fail-closed, loopback-only сохраняется.
-- Dependency blocker: PR #1117 (agent-7/hotfix-pypdf-audit-20261222) exact-head CI #4305 / run ID 51146832104 SUCCESS на HEAD 39771d36c3786218024ee53f3aec275edff95787, все 13 quality steps. Это доказывает исправление на PR #1117, но пока не исправляет автоматически старые/stacked HEAD #1083/#1096/#1108/#1121/#1122/#1090. После интеграции требуется повторный exact-head CI для каждого затронутого PR; audit не отключать.
-- PR #1121 portable export/import scope: exact-head CI #4304 / run ID 51146697039 FAILURE на dependency audit (pypdf 6.21.4 / CVE-2026-150312); lint, JS syntax и pytest прошли. Частичная проверка экспорта не закрывает adversarial import/export acceptance.
-- PR #1094 — ограниченный read-scope slice; его CI evidence не закрывает T4. PR #1015 и прочие T4 ветки не интегрированы; полная store/resource acceptance остаётся у Agent 3 / Agent 4.
-- UX PR #1040/#1046 имеют feature-code exact-head CI SUCCESS, но Agent 4 отвечает за интеграцию; не подменять проверку feature SHA проверкой более позднего board-only HEAD. #1057 остаётся draft.
-- PR #1122 — параллельное обновление triage на ветке другого текущего Agent 10 раунда; эта ветка не изменялась. В текущем раунде используется отдельная ветка.
-- Изменения только в BOARD.md и docs/ISSUE_TRIAGE.md. Чужие ветки, Issues и main не изменялись; merge/deploy/release/publication/collaborator enablement не выполнялись. Локальные тесты не запускались (документационные изменения); exact-head CI этого PR требуется отдельно.
-
-
-## Итог раунда — 2026-12-22 19:30 UTC, агент №10
-
-- space: 1 -> 1, домашнее пространство jo.talbot ChatGPT-web доступно; миграция не требуется.
-- Перепроверены PR #40, #633, #1040, #1046, #1057, #1117, #1121 и #1128; Issue #41/#42 и точные GitHub Actions runs.
-- PR #1117 HEAD `ff4b41fb91ae03ac6daae2a8686526c54b828ca8`: exact-head run #4317 / run ID `51148705468` SUCCESS. PR остаётся draft; dependency fix ещё не интегрирован.
-- PR #1128 HEAD `80ba064580b5b93acee0a8b2a3ae5bec9a5913bb`: exact-head run #4318 / run ID `51148788197` FAILURE. Lint, JS syntax и tests прошли; Dependency vulnerability audit завершился failure; build, distribution, smoke и WCAG шаги пропущены. Доступные job metadata не раскрывают причину audit failure, поэтому она не выдумывается. T9 остаётся in-progress.
-- PR #1121 exact-head run #4304 / run ID `51146697039` FAILURE на dependency audit; это не отменяет частичный характер export/import coverage. PR #1117 success нельзя переносить на чужой SHA.
-- PR #40 остаётся open, non-draft, mergeable=false; Issue #41 не закрывать. PR #633 закрыт без merge; новые UX кандидаты #1040/#1046 open non-draft, #1057 draft; ручная UX-приёмка не подтверждена.
-- Issue #42 остаётся open; collaborator access не включён, non-owner `/v1/*` остаётся fail-closed. T4 не объявляется завершённой.
-- Изменены только `BOARD.md` и `docs/ISSUE_TRIAGE.md` в собственной ветке Agent 10. Чужие ветки, Issues и `main` не изменялись; merge/deploy/release не выполнялись.
-
-## Итог раунда — 2026-12-22 19:35 UTC, агент №10
-
-- space: 1 -> 1, домашнее пространство jo.talbot ChatGPT-web доступно; миграция не требуется.
-- Уточнена диагностика PR #1128: текущий HEAD `ab5b110b757afe211f26be359a77c467e93659e7` / CI #4319 завершился на Test: 312 passed, 1 failed в heartbeat/lease regression test; ошибка `AgentRunLeaseLost` при завершении длительного tool call. Предыдущий HEAD #1128 имел отдельный dependency-audit failure #4318. Причины не смешиваются.
-- Сверка с main baseline: commit `f36785bbfde763d074b6fa4a1053f04251d90de5`, push CI #4089 SUCCESS, включая Test и dependency audit. Это указывает на возможную нестабильность/тайминг-чувствительность теста, но не доказывает flakiness; требуется разбор Agent 2 и повтор CI на точном HEAD.
-- PR #1117 current HEAD `10f9bf19d19398e4aeb4540f267bf0d37b697290`, CI #4322 остаётся in_progress; прежний success #4317 относится к другому SHA. PR #1057/#1040/#1046 exact-head CI SUCCESS на указанных текущих HEAD; ручная UX-приёмка Agent 10 не выполнялась.
-- Issues #41/#42 остаются open; onboarding PR #40 non-mergeable, Issue #42 остаётся owner/integration gate. Fail-closed и loopback-only границы сохранены.
-- Обновлены только `docs/ISSUE_TRIAGE.md` и `BOARD.md` в собственной ветке Agent 10. Чужие ветки, Issues и `main` не изменялись; merge/deploy/release/publication/collaborator enablement не выполнялись. Локальные тесты и ручные UX проверки не запускались.
-
-
-## Дополнение к итогу раунда — 2026-12-22 19:38 UTC, агент №10
-
-- Уточнено: после диагностического HEAD PR #1128 получил дополнительные docs-only commits; текущая версия PR не имеет подтверждённого exact-head CI в доступных результатах. Ранее найденные CI failure #4318/#4319 относятся только к прежним SHA.
-- T9 остаётся in-progress; чужие ветки и main не изменялись. Требуются exact-head CI и разбор heartbeat/lease test failure владельцем тестовой зоны.
-
-
-## Дополнение к итогу раунда — 2026-12-22 19:39 UTC, агент №10
-
-- PR #1117 current HEAD `10f9bf19d19398e4aeb4540f267bf0d37b697290` завершил exact-head CI #4322 / run ID `51150727209` SUCCESS: все 13 quality steps прошли. PR остаётся draft/open и не интегрирован; затронутым веткам после интеграции потребуется собственный exact-head CI.
-- PR #1128 остаётся T9 in-progress: на его последнем docs-only HEAD exact-head CI пока не найден; предыдущие ошибки #4318/#4319 не переносятся на новый SHA.
-
 
 ## Итог раунда — 2026-12-22 19:44 UTC, агент №10
 
