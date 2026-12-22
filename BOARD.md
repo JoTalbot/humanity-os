@@ -256,3 +256,13 @@
 - Исправлен только import в `benchmarks/prototype_read_session_failure_lifecycle.py`; новый commit `ac4ab752dff9699d62521174a53dae7333bdef8d`. Никакие lint-правила и проверки не ослаблялись.
 - Gate D архитектурная карта уже есть в PR #741/#746; этот раунд не дублирует её и не внедряет production integration. Следующий технический этап требует отдельного согласованного implementation scope по caller-owned connections, compare-wide snapshot и write boundary.
 - Требуется exact-head CI для нового HEAD; полный CI SUCCESS не заявляется. PR #752 остаётся draft. Чужие ветки, main, schema, production code, ACL/workspace predicates и WAL defaults не изменялись; merge/deploy/release не выполнялись.
+
+
+## Итог раунда — 2026-12-22 11:xx UTC, агент №5
+
+- Проверен CI PR #752: run #3636 / ID 51043505980 завершился FAILURE на Ruff I001 — import block был не отсортирован после переноса Iterator в collections.abc. Тесты и остальные quality stages были пропущены.
+- Исправлен порядок импортов и дополнен сам failure-lifecycle probe: теперь тестируется rollback failure одновременно с исходным application exception. Прототип сохраняет исходный BaseException как primary, добавляет cleanup failure через add_note(), и всё равно закрывает соединение. На нормальном выходе cleanup failure не подавляется.
+- Обновлена исследовательская заметка: уточнена политика precedence и ограничения для будущего production adapter.
+- Локальный эквивалент WAL lifecycle проверок прошёл: snapshot consistency, query_only rejection, rollback-error annotation, primary exception preservation, connection close. Это focused fixture validation, не полный pytest/ruff/CI.
+- Последний кодовый commit: d3618e8f38e01f7293b734e7c890ee95884434f3; docs commit: 125bc4b3399791c62eb4a8e469f14281b999d1ea. Требуется exact-head CI после следующего BOARD update.
+- PR #752 остаётся Draft; никаких production изменений, schema/ACL/workspace изменений, main или чужих веток не было. Merge/deploy/release не выполнялись.
