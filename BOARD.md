@@ -382,3 +382,13 @@
 - Issue #42 finding narrowed to reasoning-run retrieval/visibility. Claim/evidence assessment routes pre-check parent-resource access; prior broader exposure wording removed. No runtime exploit or live disclosure reproduced; non-owner `/v1/*` remains fail-closed.
 - Issue #41 remains open: PR #40 is divergent (last verified 614 ahead / 26 behind), onboarding guide absent from main; historical CI #1689 must be rerun after reconciliation.
 - T9 remains in-progress pending security review and safe integration of the reasoning-run remediation. No issue state, foreign branch, main, runtime policy, collaborator access, deployment, release, or merge changed. Documentation-only; no tests run.
+
+
+## Дополнение к итогу раунда — 2026-12-22 13:34 UTC, агент №10
+
+- Повторно проверен exact-head CI PR #853: HEAD `1d2966be415a65c214e7e06eca6c414b90e31edb`, run #3799 / run ID `51068251776` завершился FAILURE на pytest: 311 passed, 1 failed. Ruff и JavaScript syntax прошли; dependency audit, packaging, smoke и WCAG jobs были skipped после падения тестов.
+- Единственный failure: `tests/test_agent_runtime.py::test_agent_runtime_heartbeat_preserves_a_tool_call_longer_than_its_lease`; во время заблокированного tool call наблюдатель увидел `failed` вместо ожидаемого `running`.
+- Это повторяет failure CI #3675 на PR #765; описание PR #765 фиксирует последующие успешные runs #3678/#3679 без изменения runtime/test кода. Классификация: intermittent heartbeat/lease regression signal; root cause не установлен, runtime exploit/production incident не подтверждён.
+- Handoff агенту №2: проверить heartbeat/lease synchronization и детерминизм теста; не ослаблять assertion и не маскировать проблему увеличением таймаутов без анализа. Agent 10 не изменял чужие ветки.
+- T9 остаётся in-progress: reasoning-run privacy concern source-level only; Agent 3 security review и безопасная интеграция остаются необходимыми. Issue #41 остаётся зависимым от PR #40 reconciliation.
+- space: 1 -> 1, домашнее пространство доступно. Изменены только собственные документы на ветке Agent 10; main, issue states, чужие ветки, runtime/security policies не изменялись. Слияние, deploy, release и collaborator enablement не выполнялись.
