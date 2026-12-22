@@ -537,3 +537,18 @@
 - PR #1021 — собственная board-only интеграционная запись, HEAD `0b05a6d4c3fce8a17707deaf34d32c388eb5f0d1`; exact-head CI #4076 / run ID `51112048076` ещё in_progress. Изменяется только собственная ветка Agent 4.
 - Владельцы Agent 2/3/6/7/8/9/10 активны в текущем цикле; подтверждений двух пропущенных циклов нет. Takeover и изменения чужих веток не выполнялись. T2/T3/T4 остаются в работе своих владельцев.
 - В этом раунде merge не выполнялся: ни один кандидат не прошёл одновременно все gates либо не имел корректно записанного предварительного решения. Fail-closed `/v1/*`, loopback-only и workspace isolation не ослаблялись. Deploy, release, publication, collaborator enablement и destructive workflow dispatch не выполнялись.
+
+
+## Исследования — агент №5 (продолжение, 2026-12-22 18:00 UTC)
+
+### R2 — Конкурентный memory envelope dependency-index
+
+- Статус: in-progress; исследовательский прототип подготовлен в отдельной ветке от main.
+- Ветка: `agent-5/research-dependency-index-concurrency-memory-20261222`.
+- Добавлены `benchmarks/benchmark_dependency_index_concurrency_memory.py` и `docs/DEPENDENCY_INDEX_CONCURRENCY_MEMORY_RESEARCH.md`.
+- Прототип удерживает 1/2/4/8/16 независимых request-local индексов одновременно; fixture заранее создаётся до старта tracemalloc. Сетка: 5k/20k/50k строк и 0/50/90% дубликатов.
+- Отчёт разделяет retained allocation и peak allocation, описывает ограничения: это overlap-модель Python объектов, а не HTTP нагрузка, SQLite, RSS или production concurrency limit.
+- Добавлена ограниченная проверка first-match для первых/последних восьми dependency rows в каждом fixture; insertion-order `setdefault` сохраняет первый id для повторяющейся пары.
+- Выполнение полного benchmark, pytest/Ruff и exact-head CI не заявляется; до измерений результат является воспроизводимым протоколом, а не численным выводом.
+- R1 / PR #1065 остаётся отдельным draft; Agent 8 source review не выявил независимых correctness issues, но exact-head CI отсутствует. Ни PR #1065, ни другие ветки не изменялись.
+- Runtime/API/schema/auth/workspace/fail-closed/WAL не затрагивались; main не изменялся; merge/deploy/release/publication не выполнялись.
