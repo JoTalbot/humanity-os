@@ -78,41 +78,65 @@ class ClaimAssessmentStore:
     def list_for_claim(
         self, claim_id: str, limit: int = 100, *,
         workspace_id: str | None = OWNER_WORKSPACE_ID,
+        principal_id: str | None = OWNER_PRINCIPAL_ID,
     ) -> list[ClaimAssessment]:
         if workspace_id is None:
             raise ValueError("Claim assessment reads require an explicit workspace scope")
         if not 1 <= limit <= 100:
             raise ValueError("Assessment limit must be between 1 and 100")
-        sql = (
-            "SELECT payload FROM claim_assessments "
-            "WHERE claim_id = ? AND workspace_id = ?"
-        )
-        params: list[object] = [claim_id, workspace_id]
-        sql += " ORDER BY assessed_at DESC, id DESC LIMIT ?"
+        sql = """SELECT a.payload FROM claim_assessments a
+                 JOIN claims c ON c.id = a.claim_id AND c.workspace_id = a.workspace_id
+                 JOIN knowledge k ON k.id = c.knowledge_id AND k.workspace_id = c.workspace_id
+                 WHERE a.claim_id = ? AND a.workspace_id = ?
+                   AND (k.visibility != 'private' OR (
+                       ? IS NOT NULL AND EXISTS (
+                           SELECT 1 FROM resource_authorship author
+                           WHERE author.resource_type = 'knowledge'
+                             AND author.resource_id = k.id
+                             AND author.workspace_id = k.workspace_id
+                             AND author.actor_kind = 'human'
+                             AND author.actor_id = ?
+                       )
+                   ))"""
+        params: list[object] = [claim_id, workspace_id, principal_id, principal_id]
+        sql += " ORDER BY a.assessed_at DESC, a.id DESC LIMIT ?"
         params.append(limit)
         with self._connect() as connection:
             rows = connection.execute(sql, params).fetchall()
         return [ClaimAssessment.model_validate_json(row["payload"]) for row in rows]
 
     def latest_for_claims(
-        self, claim_ids: list[str], *, workspace_id: str | None = OWNER_WORKSPACE_ID
+        self, claim_ids: list[str], *, workspace_id: str | None = OWNER_WORKSPACE_ID,
+        principal_id: str | None = OWNER_PRINCIPAL_ID,
     ) -> list[ClaimAssessment]:
         if workspace_id is None:
             raise ValueError("Claim assessment reads require an explicit workspace scope")
         if not claim_ids:
             return []
         placeholders = ",".join("?" for _ in claim_ids)
-        params: list[object] = [*claim_ids, workspace_id]
+        params: list[object] = [*claim_ids, workspace_id, principal_id, principal_id]
         with self._connect() as connection:
             rows = connection.execute(
                 f"""SELECT payload FROM (
-                        SELECT payload, claim_id,
+                        SELECT a.payload, a.claim_id,
                                ROW_NUMBER() OVER (
-                                   PARTITION BY claim_id
-                                   ORDER BY assessed_at DESC, id DESC
+                                   PARTITION BY a.claim_id
+                                   ORDER BY a.assessed_at DESC, a.id DESC
                                ) AS position
-                        FROM claim_assessments
-                        WHERE claim_id IN ({placeholders}) AND workspace_id = ?
+                        FROM claim_assessments a
+                        JOIN claims c ON c.id = a.claim_id AND c.workspace_id = a.workspace_id
+                        JOIN knowledge k ON k.id = c.knowledge_id AND k.workspace_id = c.workspace_id
+                        WHERE a.claim_id IN ({placeholders}) AND a.workspace_id = ?
+                          AND (k.visibility != 'private' OR (
+                              ? IS NOT NULL AND EXISTS (
+                                  SELECT 1 FROM resource_authorship author
+                                  WHERE author.resource_type = 'knowledge'
+                                    AND author.resource_id = k.id
+                                    AND author.workspace_id = k.workspace_id
+                                    AND author.actor_kind = 'human'
+                                    AND author.actor_id = ?
+                              )
+                          ))
                     ) WHERE position = 1
                     ORDER BY claim_id""",
                 params,

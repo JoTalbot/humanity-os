@@ -311,7 +311,7 @@ class ReasoningEngine:
             evidence_by_id = {item.id: item for item in record.evidence}
             if record.id not in assessment_cache:
                 assessment_cache[record.id] = self.evidence_assessments.latest_for_knowledge(
-                    record.id, workspace_id=workspace_id
+                    record.id, workspace_id=workspace_id, principal_id=principal_id
                 )
             assessments_by_key = {
                 (item.source_id, item.evidence_id): item
@@ -476,7 +476,7 @@ class ReasoningEngine:
             claims=list(selected.values()),
             relations=list(selected_relations.values()),
             claim_assessments=self.assessments.latest_for_claims(
-                list(selected), workspace_id=workspace_id
+                list(selected), workspace_id=workspace_id, principal_id=principal_id
             ),
             paths=paths,
             declared_dependency_paths=declared_dependency_paths,
