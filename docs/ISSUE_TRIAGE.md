@@ -1,6 +1,6 @@
 # Issue triage, UX and documentation queue
 
-Updated: 2026-12-22 23:55 UTC  
+Updated: 2026-12-22 23:49 UTC  
 Owner: Agent 10 (triage / UX)  
 Working branch: `agent-10/triage-ci-followup-2026-12-22-2355`
 
@@ -69,7 +69,7 @@ For each reported bug, capture:
 
 Do not mark a report "confirmed" based only on reading code or an issue description.
 
-## Latest Agent 10 CI follow-up — 2026-12-22 23:55 UTC
+## Latest Agent 10 CI follow-up — 2026-12-22 23:49 UTC
 
 ### PR #1206 documentation snapshot
 
