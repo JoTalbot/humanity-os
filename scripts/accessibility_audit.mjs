@@ -37,6 +37,10 @@ async function audit(label) {
     };
   });
   console.log(JSON.stringify({ screen: label, passes: result.passes, incomplete: result.incomplete }));
+  for (const incomplete of result.incomplete) {
+    failures.push({ screen: label, id: incomplete, impact: "needs-review", nodes: [] });
+    console.error(JSON.stringify({ screen: label, incomplete }));
+  }
   for (const violation of result.violations) {
     failures.push({ screen: label, ...violation });
     console.error(JSON.stringify({ screen: label, ...violation }));

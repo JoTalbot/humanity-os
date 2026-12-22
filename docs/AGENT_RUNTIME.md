@@ -6,8 +6,8 @@ The initial Agent Runtime is a capability registry and one-tool invocation bound
 
 Built-in profiles:
 
-- \`researcher\`: \`knowledge.search\`, \`documents.search\`, \`documents.context\`.
-- \`curator\`: \`documents.search\`, \`documents.context\`, \`memory.propose\`.
+- `researcher`: `knowledge.search`, `documents.search`, `documents.context`.
+- `curator`: `documents.search`, `documents.context`, `memory.propose`.
 
 The tool catalog classifies each capability by risk and side effects. Unknown agents, unknown tools, and tools not granted to a profile are denied.
 
@@ -15,10 +15,10 @@ The tool catalog classifies each capability by risk and side effects. Unknown ag
 
 | Tool | Capability | Effect |
 |---|---|---|
-| \`knowledge.search\` | Read local owner knowledge | Read-only, bounded summaries |
-| \`documents.search\` | Search local text/Markdown chunks | Read-only, bounded source excerpts |
-| \`documents.context\` | Prepare source-cited context | Read-only, local-only |
-| \`memory.propose\` | Create a memory proposal | Writes only \`pending_review\`; owner approval remains separate |
+| `knowledge.search` | Read local owner knowledge | Read-only, bounded summaries |
+| `documents.search` | Search local text/Markdown chunks | Read-only, bounded source excerpts |
+| `documents.context` | Prepare source-cited context | Read-only, local-only |
+| `memory.propose` | Create a memory proposal | Writes only `pending_review`; owner approval remains separate |
 
 No shell, arbitrary Python, filesystem browsing/writes, network fetch, credential access, provider activation, external integration, memory approval, or permission escalation tool exists.
 
@@ -32,11 +32,11 @@ Agent runs and events are included in workspace export schema 1.5.0. Their live 
 
 ## API
 
-- \`GET /v1/agents\`
-- \`GET /v1/agents/tools?agent_id=researcher\`
-- \`POST /v1/agents/{agent_id}/invoke\` with \`tool_name\` and an \`arguments\` object
-- \`GET /v1/agents/runs\`
-- \`GET /v1/agents/events?run_id=...\`
+- `GET /v1/agents`
+- `GET /v1/agents/tools?agent_id=researcher`
+- `POST /v1/agents/{agent_id}/invoke` with `tool_name` and an `arguments` object
+- `GET /v1/agents/runs`
+- `GET /v1/agents/events?run_id=...`
 
 Every endpoint uses the existing authentication boundary. The UI exposes a manual one-tool runner. The curator can submit a pending memory proposal but cannot approve it. Proposal creation and run completion execute inside one SQLite `BEGIN IMMEDIATE` transaction that first verifies and renews the invoking worker's live lease. The proposal, its `proposal_created` audit event, the completed run state, and its terminal event commit atomically; an expired or reassigned lease cannot create the proposal. The audit actor is the initiating agent ID (for example, `curator`); direct owner API proposals remain attributed to `owner`.
 
@@ -44,6 +44,19 @@ Every endpoint uses the existing authentication boundary. The UI exposes a manua
 
 This is not yet an autonomous AI agent platform. It does not generate plans, call a model, execute multi-step workflows, run tools in an OS sandbox, or handle external side effects. Tool allowlists reduce capability but do not replace OS-level process isolation, host hardening, or deployment controls.
 
+## Operator recovery procedure
+
+This procedure covers an interrupted invocation or an expired worker lease. It does not authorize an operator to mark a run complete manually or to replay a tool call automatically.
+
+1. **Stop admission of new work.** Stop the local HUMANITY OS service using the same service manager or terminal session that started it. Do not start a second copy against the same database as a workaround.
+2. **Preserve evidence.** Before any recovery attempt, take a consistent SQLite backup using the documented `humanity-os --backup-to PATH` operation. Keep the original database and backup unchanged while investigating.
+3. **Check the supported topology.** Recovery is supported only for same-host processes sharing one local SQLite database on a filesystem with reliable SQLite locking. Do not attempt this procedure on a network filesystem or across hosts.
+4. **Restart one service instance.** Runtime initialization recovers expired and legacy lease-less running rows transactionally. It records one interrupted terminal transition; it does not resume the interrupted tool or repeat its side effects.
+5. **Verify state through the authenticated API.** Use `GET /v1/agents/runs` and, for affected run IDs, `GET /v1/agents/events?run_id=...`. Confirm the affected run is no longer `running` and that its terminal event is an interruption/recovery event. Do not expose raw database contents or event metadata publicly.
+6. **If recovery does not complete, fail closed.** Stop the service, retain the database and backup, capture the service error and run/event IDs, and investigate the SQLite lock, schema, and host-clock condition. Do not delete lease columns, edit worker IDs, extend expiry values, or directly rewrite run/event rows to force progress.
+7. **Resume deliberately.** After the database and service are healthy, an owner may submit a new invocation as a distinct run. Review the previous run's status first; the runtime intentionally does not automatically retry a tool whose completion is uncertain.
+
+A heartbeat/SQLite failure, process kill, or database-busy error can leave a run for recovery on the next initialization or run-history read. A former worker cannot renew or finish after its lease expires or ownership is reassigned. If the host clock moved substantially forward or backward, stop all workers and inspect active runs before restarting: leases use UTC wall-clock time without skew compensation. Keep host time synchronization healthy.
 
 ## Operational hardening note
 
