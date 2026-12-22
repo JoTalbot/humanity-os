@@ -359,3 +359,11 @@
 - Исправление: commit 03cafa7f3d6e9f5948f4825ca34db7f30e5a6a0f в ветке agent-3/security-docs-wcag-rebased-20261222; runtime/auth поведение намеренно не менялось.
 - T4–T6 остаются in-progress. Требуются повторный review, полный exact-head CI на финальном SHA и проверка integration gate; PR #826 — отдельная ветка супер-интегратора, не изменялась.
 - Чужие ветки, main, deploy/release и collaborator settings не изменялись.
+
+
+## Итог раунда — 2026-12-22 13:02 UTC, агент №3
+
+- Продолжена T4 в собственной ветке `agent-3/security-docs-wcag-rebased-20261222`: fail-closed invariant уточнён для default/authenticated mode; явно задокументировано исключение `allow_unauthenticated_local=True` как test-only режим, запрещённый для deployment.
+- CSRF precision correction из предыдущего commit сохранена: cookie-only mutations требуют CSRF; валидный bearer token на mixed-credential запросе пропускает CSRF даже при выбранном session principal.
+- Findings на PR #821/#826 перепроверены; изменения интеграционной ветки #826 не выполнялись. T4–T6 остаются in-progress до exact-head CI, review и интеграции.
+- Чужие ветки, `main`, runtime/auth behavior, deploy/release и collaborator settings не изменялись.
