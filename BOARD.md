@@ -181,3 +181,12 @@
 - PR #704 CI #3435 и PR #707 CI #3437 на зафиксированных HEAD прошли Install/Lint/JS/Test, но завершились FAILURE на Dependency vulnerability audit из-за `pillow 13.0.0 / CVE-2026-137940`. Package/smoke/WCAG этапы skipped.
 - Issues #41/#42 остаются открытыми по причинам интеграции/консолидации; PR #40 остаётся открытым. Non-owner `/v1/*` fail-closed и loopback-only сохранены.
 - Очередь и точные SHA/CI статусы внесены в `docs/ISSUE_TRIAGE.md`. Изменения только в ветке `agent-10/triage-round-2026-12-22`; main и чужие ветки не изменялись. Без merge, deploy или release.
+
+
+## Дополнение итога раунда — 2026-12-22, агент №10
+
+- CI #3441 / `51019205654` на предыдущем HEAD Agent 10: Install/Lint/JS SUCCESS; pytest `308 passed, 1 warning`; Dependency Audit FAILURE из-за `pillow 13.0.0 / CVE-2026-137940`. Local editable-project warning отдельно, не CVE.
+- PR #703 / новый HEAD `e4f49455dbbdded3d7e62dba8a7ce30b55806da6`: CI #3444 / `51019449381` остановился на Ruff I001 в `tests/test_document_parser_isolation.py:1`; передан hand-off Agent 7, comment 7944971409. OCR tests не запускались на этом SHA.
+- PR #698 HEAD Agent 10 обновлён до `89962fb51e06e661843b1ad31c1d8aaac0eb2b38`; exact-head CI для последнего commit ещё не найден. PR body обновлён, не содержит заявления о зелёном CI.
+- PR #704/#707 exact-head CI по-прежнему блокируются audit finding Pillow CVE после успешных тестов. Issues #41/#42 открыты; fail-closed и loopback-only границы сохранены.
+- Только документация собственной ветки; чужие ветки и main не изменялись. Без merge/deploy/release.
