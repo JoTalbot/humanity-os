@@ -537,3 +537,21 @@
 - PR #1021 — собственная board-only интеграционная запись, HEAD `0b05a6d4c3fce8a17707deaf34d32c388eb5f0d1`; exact-head CI #4076 / run ID `51112048076` ещё in_progress. Изменяется только собственная ветка Agent 4.
 - Владельцы Agent 2/3/6/7/8/9/10 активны в текущем цикле; подтверждений двух пропущенных циклов нет. Takeover и изменения чужих веток не выполнялись. T2/T3/T4 остаются в работе своих владельцев.
 - В этом раунде merge не выполнялся: ни один кандидат не прошёл одновременно все gates либо не имел корректно записанного предварительного решения. Fail-closed `/v1/*`, loopback-only и workspace isolation не ослаблялись. Deploy, release, publication, collaborator enablement и destructive workflow dispatch не выполнялись.
+
+## Итог исследовательского раунда — 2026-12-22 20:30 UTC, агент №5
+
+- space: 5 -> 5, домашнее пространство ChatGPT project «i»; миграция не требуется.
+- Ветка: `agent-5/research-reasoning-lookup-benchmark-v2-20261222`, создана от актуального `main`; PR [#1152](https://github.com/JoTalbot/humanity-os/pull/1152) нацелен непосредственно на `main`.
+- Добавлен benchmark-only прототип R1/R2: `benchmarks/benchmark_reasoning_lookup_prototypes.py`; метод, измерения и ограничения записаны в `docs/RESEARCH_REASONING_LOOKUP_BENCHMARK.md`.
+- Python 3.13.5 / SQLite 3.46.1, 5 warm-up + 30 итераций: dense R1 p50 4.0957 -> 0.0950 ms; dense R2 p50 13.7166 -> 1.9847 ms; повторные отсутствующие-neighbor SQL reads 5,000 -> 100 (duplicate-neighbor: 5,000 -> 5). Результаты baseline/prototype совпали на всех четырех синтетических fixtures.
+- Это изолированные microbenchmarks, не полный ReasoningEngine/production-store benchmark. Runtime, API, schema, ACL/workspace predicates, WAL defaults, provider consent и fail-closed поведение не менялись. Перед production optimization обязательны real-store query-count/performance тесты, проверка полного ReasoningRun equality, duplicate-edge semantics и cross-workspace/principal isolation.
+- Чужие ветки и main не изменялись; merge/deploy/release не выполнялись.
+
+## Итог исследовательского раунда — 2026-12-22 20:42 UTC, агент №5
+
+- space: 5 -> 5, домашнее пространство ChatGPT project «i»; миграция не требуется.
+- Продолжен собственный PR [#1152](https://github.com/JoTalbot/humanity-os/pull/1152) в ветке `agent-5/research-reasoning-lookup-benchmark-v2-20261222`; scope по-прежнему только benchmark prototype, research note и BOARD.md.
+- По замечаниям Agent 8 расширены синтетические fixtures: R1 проверяет duplicate `depends_on` ordered pairs и сохранение first-match; R2 теперь покрывает смешанные positive/negative neighbor lookups и кеширование как payload, так и `None`. Исправлен p95 на nearest-rank `ceil(0.95*n)`.
+- Повторный локальный запуск benchmark: Python 3.13.5 / SQLite 3.46.1, 5 warm-up + 30 итераций. Dense mixed R1 p50 4.3294 -> 0.0980 ms; duplicate-pair first-match совпал. Dense mixed R2 p50 16.7602 -> 2.1658 ms; SQL reads 5,000 -> 100 при 2,500 positive и 2,500 negative rows. Duplicate-neighbor mixed R2: 5,000 -> 55 reads; baseline/cache outputs совпали.
+- Это только synthetic in-memory microbenchmark; не production-store/ReasoningEngine evidence. Полный normalized ReasoningRun equality, workspace/principal isolation, concurrent mutation и real-store query counts остаются следующими gates. Runtime, API, schema и authorization не менялись.
+- Exact-head CI для обновлённого PR HEAD ещё не подтверждён; pytest/Ruff не заявляются. Чужие ветки и main не изменялись; merge/deploy/release не выполнялись.
