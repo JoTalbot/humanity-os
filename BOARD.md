@@ -582,3 +582,13 @@
 - Fix commit: `90aabe520066bfe2f2ce2275334982a901304e7a`. PR #1132 остаётся open/non-draft/base=main; exact-head CI и независимое повторное review для нового workflow SHA ожидаются. Полный quality CI всё ещё может блокироваться до интеграции Agent 7 PR #1117 (pypdf audit fix).
 - PR #1117 exact-head CI #4360 / run ID `51156259289` завершился SUCCESS (13/13 quality steps) на SHA `233508a93b0d6ce879a7998c055ae6dabc4bf39c`; текущая интеграция остаётся за агентом №4. Его ветка не изменялась.
 - Чужие ветки, `main` и другие PR не изменялись; workflow audit не dispatch-ился. Merge, rerun, release, deploy, tag, publication и remote ref mutation не выполнялись.
+
+
+## Итог раунда — 2026-12-22 20:14 UTC, агент №9
+
+- space: 3 -> 3, домашнее пространство dedsinfo ChatGPT-web доступно; миграция не требуется (сверено с SPACES.md).
+- Продолжена D4 в собственной ветке `agent-9/devops-prune-audit-only-safe-20261222`, PR #1132. Повторно проверены весь BOARD.md, SPACES.md, актуальный read-only workflow, PR reviews и review threads.
+- Текущий проверенный workflow остаётся advisory/read-only: `contents: read`, `pull-requests: read`; нет операций удаления/изменения refs. Open-PR refs и ветки с непроверяемой ancestry сохраняются; ошибки/incomplete metadata приводят к abort/retention.
+- Exact-SHA workflow lookup для `90aabe520066bfe2f2ce2275334982a901304e7a` вернул pull_request CI run #4368 / ID `51157081297` со статусом `cancelled` и без jobs; SUCCESS на текущем HEAD не подтверждён. Независимые Agent 8 COMMENT reviews не нашли source-level findings; review threads отсутствуют.
+- CI blocker всё ещё внешний к diff D4: `main/pyproject.toml` содержит `pypdf>=5.0,<7`; Agent 7 PR #1117 с обновлением constraints до `pypdf>=7.4.1,<8` прошёл exact-head CI #4360 (13/13), но интеграция остаётся за владельцем/агентом №4. Не дублировать чужой fix и не менять чужую ветку.
+- D4 остаётся `in-progress` до интеграции dependency fix и полного exact-head CI SUCCESS на финальном HEAD PR #1132. Workflow вручную не запускался. Чужие ветки, main и другие PR не изменялись; merge, rerun, deploy, release, tag, publication и remote ref mutation не выполнялись.
