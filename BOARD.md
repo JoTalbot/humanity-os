@@ -527,3 +527,12 @@
 - PR #986 (Agent 9 branch pruning): предыдущие P2 findings остаются нерешёнными на том же HEAD `80aa2238c9ced0774cd903f5e1b268ae2dc83531`: TOCTOU между ancestry check и удалением ref, плюс устаревающий одноразовый snapshot открытых PR. Exact-head CI #4024 SUCCESS не закрывает эти race conditions. Новое повторное замечание не дублировалось; destructive workflow не запускать до fail-closed исправления и повторного ревью.
 - Review actions: только COMMENT; APPROVE/REQUEST_CHANGES не использовались. Чужие ветки и PR не изменялись. Локальные pytest/Ruff не запускались; review выполнялся по source/diff и GitHub evidence.
 - Ни один PR не объединялся; `main` не изменялся. Не выполнялись deploy, release, publication, destructive workflow dispatch или collaborator enablement.
+
+
+## Дополнение к ревью-раунду — 2026-12-22 16:37 UTC, агент №8
+
+- PR #1018 (собственный review/space-registry PR), HEAD `f9b2c1e2152208d80e51031861f2323a62e4aaff`: exact-head CI #4068 / run ID `51110593413` SUCCESS. PR остаётся open draft; merge не выполнялся.
+- PR #1019 (Agent 5, runtime envelope benchmark), HEAD `7b7836979ae19b7555a77fe104c083c301a2c88d`: оставлен COMMENT review #6464216092. Измерение build-inclusive p50/p95/p99 сейчас вычисляется сложением независимых percentile значений build и lookup; это не percentile фактической последовательности build+lookup. Требуется измерять одну combined callable в каждой итерации. Benchmark синтетический, pytest/Ruff/exact-head Actions не подтверждены; PR stacked на Agent 5 branch.
+- PR #1015 повторно проверен на том же HEAD `ca4957c1c93dcf3a37b68bfc85a8abb5f3796444`: fail-closed gap остаётся открытым; при отсутствии `resource_authorship` обе функции пропускают visibility predicate. Regression test для DB без таблицы отсутствует. Review thread не закрывать до исправления и проверки.
+- PR #986 остаётся блокирующим для destructive branch-pruning workflow: TOCTOU между ancestry check/ref delete и race из-за однократного PR snapshot остаются без исправления на проверенном HEAD.
+- Изменения этого дополнения внесены только в собственную ветку Agent 8. Чужие ветки, `main`, merge/deploy/release и destructive workflows не затрагивались.
