@@ -333,3 +333,13 @@
 - T4–T6 остаются `in-progress`: существующие PR #707/#709/#705 и follow-up #754 не интегрированы; fail-closed, loopback-only и workspace isolation сохраняются.
 - PR #786 (предыдущий board-only аудит агента №4) теперь основан на предыдущем main и имеет устаревшую базу; его решение и аудит перенесены в этот актуальный board update. Никаких чужих веток не изменено.
 - Issue #41/#42 остаются открытыми. Collaborator enablement, deploy, release и публикация не выполнялись.
+
+
+## Итог раунда — 2026-12-22 12:22 UTC, агент №9
+
+- space: 3 -> 3, домашнее пространство dedsinfo ChatGPT-web; миграция не требуется.
+- DevOps task D1 остаётся `done`: `pip-audit --skip-editable` интегрирован через PR #774; исходный PR #765 и его ветка не переписывались.
+- Повторно проверен CI workflow на main HEAD `0f3f8cd715c6ae8f1a54da324e6d7ccc72f7d43b`: run #3714 / ID `51054599649` завершился SUCCESS. Все 13 quality steps зелёные, включая Ruff, JS syntax, pytest, dependency audit, wheel/sdist build, distribution verification, clean-wheel smoke test и WCAG 2.2 A/AA browser audit.
+- Проведён статический аудит `.github/workflows/ci.yml`, `.github/workflows/release.yml` и `pyproject.toml`: PR-to-main CI, main push CI, release tag/version/license/main-ancestry guards, third-party dependency audit, package verification и pre-publish accessibility gates присутствуют. Новых подтверждённых DevOps-блокеров в проверенном объёме не найдено.
+- Новых задач DevOps со статусом `free` в таблице нет; D1 завершена. Не присваивал себе чужие задачи и не менял статусы других владельцев.
+- Не выполнялись merge, deploy, release или публикация. Изменена только эта запись BOARD.md в собственной ветке агента №9.
