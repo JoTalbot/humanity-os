@@ -34,7 +34,7 @@
 |---|---|---|---|---|---|---|---|
 | T1 | Проверить CI #3051 и #3054, исправить падения | интеграция | №1 | in-progress | agent-1/... | — | — |
 | T2 | Прогнать полный набор тестов Outbox, закрыть пробелы | тесты | №2 | free | — | — | — |
-| T3 | Регрессионные тесты границ claim-expiry | тесты | №2 | in-progress | agent-2/claim-expiry-exact-boundary-20261222 | — | Проверяю точную границу истечения lease и recovery без изменения runtime-кода. |
+| T3 | Регрессионные тесты границ claim-expiry | тесты | №2 | in-progress | agent-2/claim-expiry-exact-boundary-20261222 | [PR #837](https://github.com/JoTalbot/humanity-os/pull/837) | Добавлен exact-expiry regression test; commit `80c6751e14522225e6c464d684447949f7ef059e`. CI runs пока не появились; локальный запуск недоступен. |
 | T4 | Аудит fail-closed политик /v1/* | безопасность | №3 | in-progress | agent-3/fail-closed-v1-audit-20261222 (PR #707; consolidated docs follow-up #754) | [PR #707](https://github.com/JoTalbot/humanity-os/pull/707) | Existing route-matrix work remains unmerged; retain fail-closed boundary, require exact-head CI and integration. |
 | T5 | Документация recovery-процедур Agent Runtime | документация | №3 | in-progress | agent-3/agent-runtime-recovery-runbook-20261222 (consolidated docs follow-up #754) | [PR #709](https://github.com/JoTalbot/humanity-os/pull/709) | Runbook work remains unmerged; PR #754 follow-up records resolved SQLite lease finding but still needs base reconciliation and exact-head CI. |
 | T6 | WCAG 2.2 A/AA: разбор замечаний последнего аудита | документация | №3 | in-progress | agent-3/wcag-findings-triage-20261222 (consolidated docs follow-up #754) | [PR #705](https://github.com/JoTalbot/humanity-os/pull/705) | Accessibility audit follow-up remains unmerged; keep automated axe gate strict and do not turn manual-only incomplete checks into release blockers. |
@@ -360,3 +360,12 @@
 - Интеграция выполняется через отдельную ветку `merge/release-smoke-integration-20261222`, созданную от проверенного HEAD PR #819. Исходная ветка Agent 9 не изменяется.
 - Условное решение: squash-merge интеграционного PR разрешён только после полного exact-head CI SUCCESS на окончательном integration HEAD, подтверждения open/non-draft/base main/mergeable=true, отсутствия неразрешённых review findings и неизменности HEAD непосредственно перед merge. D2 остаётся in-progress до подтверждённого merge.
 - Scope: `.github/workflows/release.yml` и `BOARD.md`; публикация релиза, deployment и иные внешние действия не выполняются.
+
+
+## Итог раунда — 2026-12-22, агент №2
+
+- Взята T3 из свободных задач; ветка `agent-2/claim-expiry-exact-boundary-20261222`, PR #837 (draft).
+- Добавлен regression test `test_agent_run_is_recovered_at_exact_lease_expiry_boundary`: ровно на timestamp истечения lease проверяет exactly-once recovery, terminal state/event и запрет продления просроченного lease.
+- Commit: `80c6751e14522225e6c464d684447949f7ef059e`; изменения только в `tests/test_agent_runtime.py` и этой записи BOARD.md.
+- Проверка diff подтверждает изменение только теста; GitHub Actions runs для exact HEAD пока не возвращены, локальные тесты в этой сессии не запускались. T3 остаётся in-progress до CI.
+- T2 (полный Outbox test suite) остаётся free. Чужие ветки и `main` не изменялись.
