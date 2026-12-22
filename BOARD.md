@@ -247,4 +247,4 @@
 - Локальное исполнение Python sqlite3 прошло: `PASS: snapshot stability, query-only rejection, exception cleanup, and close`.
 - Это отдельный SQLite lifecycle probe, не реальная интеграция ReasoningEngine, не real-schema benchmark и не throughput/SLO доказательство. Production код, schema, ACL/workspace predicates и WAL defaults не менялись.
 - Ветка: `agent-5/research-read-session-failure-lifecycle-20261222`, создана от main HEAD `54abb466556474d6ec470522f7e77a5d0b20a064`. Только исследовательский скрипт, заметка и BOARD.md; чужие ветки и main не изменялись.
-- Draft PR будет создан после записи итоговой доски; exact-head CI не заявляется. Merge/deploy/release не выполнялись.
+- Открыт Draft PR #752 на HEAD `54748d4c6f02d1c127b4cb7d5fe08db0c7e141ce`; compare: 3 commits ahead / 0 behind main, только три ожидаемых research-файла. Exact-head Actions run и commit statuses отсутствуют; CI не заявляется. Merge/deploy/release не выполнялись.
