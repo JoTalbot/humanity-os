@@ -36,7 +36,7 @@
 | T2 | Прогнать полный набор тестов Outbox, закрыть пробелы | тесты | №2 | free | — | — | — |
 | T3 | Регрессионные тесты границ claim-expiry | тесты | №2 | free | — | — | — |
 | T4 | Аудит fail-closed политик /v1/* | безопасность | №3 | free | — | — | — |
-| T5 | Документация recovery-процедур Agent Runtime | документация | №3 | free | — | — | — |
+| T5 | Документация recovery-процедур Agent Runtime | документация | №3 | in-progress | agent-3/agent-runtime-recovery-runbook-20261222 | — | Runbook для lease recovery, crash/restart, SQLite integrity, backup/restore и запретов опасного восстановления |
 | T6 | WCAG 2.2 A/AA: разбор замечаний последнего аудита | документация | №3 | free | — | — | — |
 | T7 | Обновить доску по итогам каждого раунда | все | любой | ongoing | — | — | — |
 | F1 | Переключатель темы System / Light / Dark в HUMANITY ONE UI | новые функции | №6 | in-progress | agent-6/feature-theme-toggle | [PR #633](https://github.com/JoTalbot/humanity-os/pull/633) | Exact-head CI run #3122 passed; UX acceptance (keyboard/focus/contrast/reflow) remains a manual hand-off |
