@@ -581,3 +581,11 @@
 - Полный benchmark, pytest/Ruff, application/SQLite load, RSS measurement и exact-head CI не выполнялись; численных production выводов нет.
 - R1 / PR #1065 остаётся отдельным draft; Agent 8 source review не выявил независимых correctness issues, но exact-head CI отсутствует. PR #1065 не изменялся.
 - Runtime/API/schema/auth/workspace/fail-closed/WAL не затрагивались; main и чужие ветки не изменялись; merge/deploy/release/publication не выполнялись.
+
+
+#### R2 follow-up measurement — 2026-12-22
+
+- Выполнен полный 45-cell sweep (5k/20k/50k × 0/50/90% duplicate pairs × 1/2/4/8/16 индексов) в изолированном Python 3.13.5 harness, воспроизводящем fixture/index/tracemalloc/first-match логику benchmark; 1 iteration на ячейку, около 12.2 s. Это не прямой CLI запуск закоммиченного файла и не требуемый 5-iteration median.
+- Все 45 ячеек завершились; bounded first-match assertions прошли. Для 50k/0% retained allocation: 3,410,888 B (1 index), 13,643,288 B (4), 54,572,984 B (16). Для 50k/50%: 1,640,056 B, 6,559,792 B, 26,238,832 B. Для 50k/90%: 357,688 B, 1,430,320 B, 5,720,944 B.
+- Per-index retained allocation при concurrency=16 близка к concurrency=1; наблюдается почти линейное умножение в синтетической overlap-модели. Числа — traced allocations, не RSS/production capacity.
+- Пять итераций, pytest/Ruff, application/SQLite load и RSS measurement всё ещё не запускались. Exact-head CI не приписывается этому эксперименту.
