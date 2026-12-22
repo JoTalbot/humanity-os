@@ -15,6 +15,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, Field
 
 from humanity_os import __version__
+from humanity_os.agent_plans import AgentPlanProposal, AgentPlanStore
 from humanity_os.agent_runtime import AgentRunLeaseLost, AgentRuntime
 from humanity_os.answer_context import (
     AnswerContextBuilder,
@@ -165,6 +166,7 @@ def create_app(
     documents = DocumentStore(path)
     memory = MemoryStore(path)
     agents = AgentRuntime(path, store, documents, memory)
+    agent_plans = AgentPlanStore(path)
     auth = AuthStore(path)
     evidence_assessments = EvidenceAssessmentStore(store.database_path)
     claim_graph = ClaimGraphStore(store.database_path)
@@ -192,6 +194,7 @@ def create_app(
     app.state.document_store = documents
     app.state.memory_store = memory
     app.state.agent_runtime = agents
+    app.state.agent_plan_store = agent_plans
     app.state.document_answer_service = answer_service
     app.state.auth_store = auth
     app.state.workspace_authorizer = workspace_authorizer
@@ -1218,6 +1221,73 @@ def create_app(
             raise HTTPException(status_code=403, detail=str(exc)) from exc
         except (TypeError, ValueError) as exc:
             raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+    @app.post("/v1/agents/plans", status_code=201)
+    def create_agent_plan(payload: AgentPlanProposal, request: Request) -> dict:
+        try:
+            return agent_plans.create_plan(
+                payload,
+                workspace_id=request.state.workspace_id or OWNER_WORKSPACE_ID,
+                principal_id=request.state.principal_id,
+            )
+        except LookupError as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
+        except PermissionError as exc:
+            raise HTTPException(status_code=403, detail=str(exc)) from exc
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+    @app.get("/v1/agents/plans")
+    def list_agent_plans(
+        request: Request,
+        limit: Annotated[int, Query(ge=1, le=100)] = 50,
+    ) -> dict[str, list[dict]]:
+        return {"items": agent_plans.list_plans(
+            workspace_id=request.state.workspace_id or OWNER_WORKSPACE_ID,
+            principal_id=request.state.principal_id,
+            limit=limit,
+        )}
+
+    @app.get("/v1/agents/plans/{plan_id}")
+    def get_agent_plan(plan_id: str, request: Request) -> dict:
+        try:
+            return agent_plans.get_plan(
+                plan_id,
+                workspace_id=request.state.workspace_id or OWNER_WORKSPACE_ID,
+                principal_id=request.state.principal_id,
+            )
+        except LookupError as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+    @app.post("/v1/agents/plans/{plan_id}/approve")
+    def approve_agent_plan(plan_id: str, request: Request) -> dict:
+        try:
+            return agent_plans.approve_plan(
+                plan_id,
+                workspace_id=request.state.workspace_id or OWNER_WORKSPACE_ID,
+                principal_id=request.state.principal_id,
+            )
+        except LookupError as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
+        except PermissionError as exc:
+            raise HTTPException(status_code=403, detail=str(exc)) from exc
+        except ValueError as exc:
+            raise HTTPException(status_code=409, detail=str(exc)) from exc
+
+    @app.post("/v1/agents/plans/{plan_id}/cancel")
+    def cancel_agent_plan(plan_id: str, request: Request) -> dict:
+        try:
+            return agent_plans.cancel_plan(
+                plan_id,
+                workspace_id=request.state.workspace_id or OWNER_WORKSPACE_ID,
+                principal_id=request.state.principal_id,
+            )
+        except LookupError as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
+        except PermissionError as exc:
+            raise HTTPException(status_code=403, detail=str(exc)) from exc
+        except ValueError as exc:
+            raise HTTPException(status_code=409, detail=str(exc)) from exc
 
     @app.get("/v1/agents/runs")
     def list_agent_runs(

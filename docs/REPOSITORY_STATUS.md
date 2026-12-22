@@ -215,3 +215,13 @@ This section is the live status for the current branch; earlier sections are his
 - Draft PR #549 centralizes the shared process cleanup helper and adds unit coverage for unstarted workers, normally completed workers, terminate escalation, and kill escalation. Exact-head CI is required before this refactor is considered validated.
 - These tests exercise same-host Linux processes and local SQLite only. They do not establish multi-host, network-filesystem, power-loss, or storage-device guarantees.
 - All candidates remain Draft. No PR is merged, main is unchanged, collaborators remain disabled, non-owner /v1/* remains fail-closed, and Issue #42 remains open for owner review.
+
+
+## 2026-12-19 — owner-gated Agent Runtime plan proposals (next stacked candidate)
+
+- PR #549 exact-head CI run #2937 passed all 13 quality steps on `9ea18c345a46c200c8d987fbc4ca3b63f0a12a76`.
+- The next stacked candidate adds persisted Agent Runtime plan proposals with one to ten explicit, profile-allowlisted tool steps, bounded arguments, a SHA-256 plan digest, workspace-scoped reads, and append-only proposal/decision audit events.
+- Plans begin in `awaiting_approval`. Owner approval and cancellation are explicit, mutually exclusive terminal decisions serialized with SQLite `BEGIN IMMEDIATE`. Only the owner principal can manage plans.
+- Approval does not execute steps. Plan execution, autonomous scheduling, resume/retry, and side-effect orchestration remain intentionally absent in this increment. Existing explicit one-tool invocation is unchanged.
+- Exact-head CI is required before this candidate is considered validated. It remains Draft and is stacked on PR #549; no merge, release, or deployment is performed.
+- `main` remains unchanged, collaborators remain disabled, non-owner `/v1/*` remains fail-closed, and Issue #42 remains open for owner review.
