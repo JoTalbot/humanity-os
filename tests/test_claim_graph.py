@@ -279,7 +279,9 @@ def test_claim_graph_read_session_matches_owned_reads_and_preserves_caller_owner
         assert connection.in_transaction
         connection.execute("ROLLBACK TO caller_owned")
         with pytest.raises(sqlite3.OperationalError, match="readonly"):
-            connection.execute("INSERT INTO claims(id, knowledge_id, created_at, payload) VALUES "
-                               "('blocked', 'missing', 'now', '{}')")
+            connection.execute(
+                "INSERT INTO claims(id, knowledge_id, created_at, payload) "
+                "VALUES ('blocked', 'missing', 'now', '{}')"
+            )
     finally:
         connection.close()
