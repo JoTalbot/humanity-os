@@ -125,6 +125,7 @@ async function loadMemory(){
   const card=itemCard(proposal.title,proposal.content,proposal.rationale);
   if(proposal.source_document_id)card.append(element("div","item-meta","Source: "+proposal.source_document_id+" · chunk "+proposal.source_chunk_id));
   const actions=element("div","item-actions");
+  if(proposal.source_document_id&&proposal.source_chunk_id)actions.append(sourceAction(proposal.source_document_id,proposal.source_chunk_id));
   if(proposal.status==="pending_review"){
    actions.append(actionButton("Approve memory",async()=>{try{await api("/v1/memory/proposals/"+encodeURIComponent(proposal.id)+"/approve",{method:"POST"});notify("Memory approved.");await loadMemory();}catch(error){notify(error.message,true);}}));
    actions.append(actionButton("Reject",async()=>{try{await api("/v1/memory/proposals/"+encodeURIComponent(proposal.id)+"/reject",{method:"POST"});notify("Proposal rejected.");await loadMemory();}catch(error){notify(error.message,true);}},true));
