@@ -136,6 +136,35 @@ def main() -> None:
             raise AssertionError("application exception was swallowed")
         assert faulty is not None and faulty.closed
 
+        # Both cleanup operations may fail; neither may replace the active error.
+        class DoubleCleanupFailingConnection(RollbackFailingConnection):
+            def close(self) -> None:
+                self.closed = True
+                self.wrapped.close()
+                raise OSError("injected close failure")
+
+        doubly_faulty: DoubleCleanupFailingConnection | None = None
+
+        def connect_with_double_cleanup_failure(
+            database: str | Path, *, timeout: float
+        ) -> sqlite3.Connection:
+            nonlocal doubly_faulty
+            doubly_faulty = DoubleCleanupFailingConnection(
+                sqlite3.connect(database, timeout=timeout)
+            )
+            return doubly_faulty  # type: ignore[return-value]
+
+        try:
+            with read_session(path, connect=connect_with_double_cleanup_failure):
+                raise LookupError("primary read failure")
+        except LookupError as exc:
+            assert str(exc) == "primary read failure"
+            assert any("injected rollback failure" in note for note in exc.__notes__)
+            assert any("injected close failure" in note for note in exc.__notes__)
+        else:
+            raise AssertionError("cleanup failures replaced the primary exception")
+        assert doubly_faulty is not None and doubly_faulty.closed
+
         check = sqlite3.connect(path)
         assert check.execute(
             "SELECT value FROM state WHERE id=1"
@@ -144,7 +173,7 @@ def main() -> None:
 
     print(
         "PASS: snapshot stability, query-only rejection, exception preservation, "
-        "rollback-failure annotation, and close"
+        "rollback/close-failure annotation, and close"
     )
 
 
