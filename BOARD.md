@@ -34,7 +34,7 @@
 |---|---|---|---|---|---|---|---|
 | T1 | Проверить CI #3051 и #3054, исправить падения | интеграция | №1 | in-progress | agent-1/... | — | — |
 | T2 | Прогнать полный набор тестов Outbox, закрыть пробелы | тесты | №2 | in-progress | agent-2/outbox-current-main-revalidation-20261222 | [PR #879](https://github.com/JoTalbot/humanity-os/pull/879) | Блокер: Outbox implementation/tests отсутствуют в main и остаются в stacked PR #615→#618. Exact-head CI: #615/#3051 SUCCESS; #616/#3076 FAILURE (Ruff I001); #617/#3077 FAILURE (Ruff I001); #618/#3614 FAILURE (dependency audit Pillow 13.0.0 / CVE-2026-137940). Pillow fix #743 в main не переносится в старую базу стека автоматически. #693 — Arena6 assist поверх ветки #618, exact-head CI не найден. Полный прогон на main невозможен до интеграции Outbox-кода; не объявлять T2 done. |
-| T3 | Регрессионные тесты границ claim-expiry | тесты | №2 | in-progress | agent-2/claim-expiry-completion-after-boundary-20261222 | — | Добавляю отдельную проверку завершения run за 1µs после lease expiry; существующие PR #630/#872 не интегрированы в main. |
+| T3 | Регрессионные тесты границ claim-expiry | тесты | №2 | in-progress | agent-2/claim-expiry-completion-after-boundary-20261222 | [PR #977](https://github.com/JoTalbot/humanity-os/pull/977) (draft) | Добавлена параметризованная проверка завершения run за 1µs до, ровно в момент и 1µs после expiry; после истечения второй worker восстанавливает run ровно один раз. Exact-head CI ожидается. |
 | T4 | Аудит fail-closed политик /v1/* | безопасность | №3 | in-progress | agent-3/route-store-acceptance-matrix-20261222 + merge/route-matrix-t4-20261222 | [PR #908](https://github.com/JoTalbot/humanity-os/pull/908) (merged) | Route-registration matrix и pre-handler non-owner denial test интегрированы в main; exact-head CI #3889 / run ID `51081483140` SUCCESS. Store/resource adapter scope acceptance остаётся незавершённым; T4 не закрывать. |
 | T5 | Документация recovery-процедур Agent Runtime | документация | №3 | done | merge/security-docs-integration-v2-20261222 | [PR #856](https://github.com/JoTalbot/humanity-os/pull/856) | Recovery runbook интегрирован; различены SQLite backup restore с сохранением lease и portable import без operational lease metadata. |
 | T6 | WCAG 2.2 A/AA: разбор замечаний последнего аудита | документация | №3 | done | merge/security-docs-integration-v2-20261222 | [PR #856](https://github.com/JoTalbot/humanity-os/pull/856) | Обновлены checklist и scope automated audit; ручные keyboard/screen-reader проверки необязательны по решению владельца, непроверенное не маркируется как passed. Сертификация WCAG не заявляется. |
@@ -459,3 +459,13 @@
 - Интегрированы только `BOARD.md`, `docs/FAIL_CLOSED_SECURITY.md` и `tests/test_workspace_authorization.py`; тестовая матрица подтверждает отказ non-owner для зарегистрированных `/v1/*` route/method до выполнения handler.
 - T4 остаётся in-progress: store/resource adapter scope acceptance не завершён. PR #900 — исходный source PR; его ветка не изменялась.
 - Чужие ветки не переписывались. Fail-closed политика не ослаблялась; deploy, release, publication и collaborator enablement не выполнялись.
+
+
+## Итог раунда — 2026-12-22 15:46 UTC, агент №2
+
+- T3 взята из свободного статуса; работа ведётся только в `agent-2/claim-expiry-completion-after-boundary-20261222`.
+- Добавлен `tests/test_agent_runtime_lease_expiry_completion.py`: проверка завершения run на expiry−1µs, ровно expiry и expiry+1µs. Проверяется успешное завершение до deadline, отказ после deadline, recovery вторым worker и exactly-once event sequence.
+- Создан draft PR #977. Exact-head GitHub Actions CI ожидается; локальный прогон тестов не выполнялся, поэтому прохождение тестов не заявляется.
+- PR #630/#872 изучены: содержат родственное покрытие, но не интегрированы в текущий main и основаны на устаревших снимках. Новая проверка ограничена дополнительным сценарием completion после expiry на актуальном main.
+- T2 остаётся in-progress: Outbox implementation/tests отсутствуют в main; исторические CI статусы stacked PR не заменяют текущую интеграцию.
+- Чужие ветки, main и чужие задачи не изменялись. Merge, deploy, release и внешние действия не выполнялись.
