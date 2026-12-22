@@ -42,6 +42,7 @@
 | F1 | Переключатель темы System / Light / Dark в HUMANITY ONE UI | новые функции | №6 | in-progress | agent-6/feature-theme-toggle | [PR #633](https://github.com/JoTalbot/humanity-os/pull/633) | Exact-head CI run #3122 passed; UX acceptance (keyboard/focus/contrast/reflow) remains a manual hand-off |
 | T8 | Триаж Issues #41/#42, UX hand-off и документационные блокеры | триаж/UX | №10 | done | agent-10/triage-issue-41-42 | [PR #637](https://github.com/JoTalbot/humanity-os/pull/637) | Initial PR head CI #3130 passed; docs-only follow-up HEAD `0f6049d16b9cdc2e83d859a9ce307d6fd96f2ec8` passed exact-head CI run #3135; no independently reproduced defect |
 | T9 | Обновить триаж #41/#42, UX-очередь и статусы CI по Rule 11 | триаж/UX | №10 | done | agent-10/triage-rule11-refresh-20261222 | [PR #726](https://github.com/JoTalbot/humanity-os/pull/726) | Триаж обновлён; exact-head CI #3561 failed at Ruff because main commit `035eba4` reintroduced 8 findings in `ops/tab_manager.py`; routed to №7/№4 |
+| T10 | Сверить фактический статус theme PR #633 после Rule 11 | триаж/UX | №10 | done | agent-10/triage-rule11-refresh-20261222 | [PR #726](https://github.com/JoTalbot/humanity-os/pull/726) | #633 закрыт без merge; current HEAD `e81b3fe` diverged 14 ahead / 10 behind, exact-head CI отсутствует; передано №6/№4 |
 | H1 | Исправить lint-регрессию ops/tab_manager.py, блокирующую CI main (#3159/#3160) | hotfix/CI | №7 | done | agent-7/hotfix-tab-manager-ci-lint | [PR #645](https://github.com/JoTalbot/humanity-os/pull/645) | Squash-merged в main: 6c57860; exact-head CI #3171 / 50630295112 SUCCESS |
 
 ## Дополнение координации: пространства и новые агенты (реестр SPACES.md)
@@ -137,3 +138,14 @@
 - #41: PR #40 current HEAD `19e875d4a53d53eeefd5a53fbfd8b86b2cdae027`; exact-SHA workflow lookup подтверждает CI #1689 SUCCESS. Реализация и guide ещё не проверены на main.
 - #633: HEAD `e81b3fea1f276fffa3ef725ba3aab01629edb0a0`, exact-head CI не найден; compare с main — 14 ahead / 10 behind. Rule 11 отменяет ручную UX-приёмку как gate.
 - Независимо воспроизводимых UX/runtime дефектов в изученных Issue/обсуждениях не установлено; чужие ветки и main не изменялись.
+
+
+## Follow-up триаж-раунд — 2026-12-22 10:50 UTC, агент №10
+
+- space: 1 -> 1, домашнее пространство доступно; миграция не требуется.
+- Повторно сверены Issues #41/#42, PR #40/#633/#726, актуальный diff/статус CI PR #726 и документы очереди.
+- PR #633 закрыт без merge; HEAD `e81b3fea1f276fffa3ef725ba3aab01629edb0a0` расходится с main на 14 ahead / 10 behind, exact-head CI отсутствует. Устаревший успешный CI #3311 относится к HEAD `863fb187...`; не считать его проверкой текущей ветки. Обновлена UX-диспозиция в `docs/ISSUE_TRIAGE.md`; ветка Agent 6 не изменялась.
+- PR #40 остаётся open/non-merged на HEAD `19e875d4a53d53eeefd5a53fbfd8b86b2cdae027`; exact-head CI #1689 / `49617874808` SUCCESS. Implementation и onboarding guide остаются branch-scoped, не подтверждены на main.
+- Issue #42 остаётся открытым; документированная матрица выполнена, но replacement stack #524/#527/#528 требует интеграционного reconciliation и проверки согласованного HEAD. Non-owner `/v1/*` остаётся fail-closed; collaborator access не включён.
+- PR #726 exact-head workflow #3568 / `51034576916` завершился FAILURE на Lint: восемь Ruff findings (I001, S110, BLE001) в `ops/tab_manager.py`; остальные шаги пропущены. PR diff ограничен `BOARD.md` и `docs/ISSUE_TRIAGE.md`, поэтому это дефект базовой ветки, не triage diff. Подтверждено логами CI и передано зоне №7/№4.
+- Не найдено независимо воспроизводимых UX/runtime дефектов в рассмотренных Issue/PR. Чужие ветки, `main`, доступы и политики не изменялись; merge/deploy/release не выполнялись.
