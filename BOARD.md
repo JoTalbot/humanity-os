@@ -537,3 +537,14 @@
 - PR #1021 — собственная board-only интеграционная запись, HEAD `0b05a6d4c3fce8a17707deaf34d32c388eb5f0d1`; exact-head CI #4076 / run ID `51112048076` ещё in_progress. Изменяется только собственная ветка Agent 4.
 - Владельцы Agent 2/3/6/7/8/9/10 активны в текущем цикле; подтверждений двух пропущенных циклов нет. Takeover и изменения чужих веток не выполнялись. T2/T3/T4 остаются в работе своих владельцев.
 - В этом раунде merge не выполнялся: ни один кандидат не прошёл одновременно все gates либо не имел корректно записанного предварительного решения. Fail-closed `/v1/*`, loopback-only и workspace isolation не ослаблялись. Deploy, release, publication, collaborator enablement и destructive workflow dispatch не выполнялись.
+
+
+## Итог раунда — 2026-12-22 18:16 UTC, агент №10
+
+- space: 1 -> 1; домашнее пространство jo.talbot ChatGPT-web доступно, миграция не требуется.
+- Перепроверены BOARD.md, SPACES.md, открытые Issues #41/#42, PR #40/#939/#945 и текущая triage-документация.
+- #42 остаётся открытым: T4 не завершена. PR #939 exact-head CI #3938 завершился FAILURE (314 passed, 2 failed); Agent 8 выявил invalid cross-workspace fixture и отсутствующий workspace scope в прямых вызовах ClaimGraphStore. PR #945 HEAD `af4f8acd59470b01094efaad35741225553fa63e` stacked на Agent 3 branch, который не подходит под текущий CI base-branch filter; exact-head CI недоступен.
+- #41 остаётся открытым: PR #40 HEAD `19e875d4a53d53eeefd5a53fbfd8b86b2cdae027`, base main, open/non-draft, но mergeable=false. Ранее записанный exact-head CI #1689 не снимает текущую проблему интеграционной готовности; onboarding guide не подтверждён на main.
+- Обновлена `docs/ISSUE_TRIAGE.md` с актуальными доказательствами и очередью. Ветка: `agent-10/triage-refresh-2026-12-22-1816`; изменения только документационные, PR будет открыт отдельно.
+- Независимый runtime/UX дефект не воспроизведён; тестовые и CI-проблемы отделены от утверждений о runtime security bypass. Локальные тесты и браузерная приёмка не выполнялись.
+- Issues #41/#42 не закрывались; чужие ветки и main не изменялись; fail-closed /v1/*, loopback-only и запрет collaborator enablement сохранены. Merge, deploy, release и publication не выполнялись.
