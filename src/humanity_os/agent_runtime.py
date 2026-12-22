@@ -272,6 +272,8 @@ class AgentRuntimeStore:
             not isinstance(principal_id, str) or not principal_id.strip()
         ):
             raise ValueError("Agent run principal scope must be a non-empty identifier")
+        if principal_id is not None and principal_id != principal_id.strip():
+            raise ValueError("Agent run principal scope must be trimmed")
         started = self._timestamp(now)
         self.recover_expired_runs(now=started, workspace_id=workspace_id)
         started_at = started.isoformat()
