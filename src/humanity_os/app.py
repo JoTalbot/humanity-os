@@ -91,6 +91,50 @@ SESSION_COOKIE = "humanity_session"
 SESSION_MAX_AGE = 12 * 60 * 60
 
 
+def _workspace_capability_for_request(path: str, method: str) -> str | None:
+    """Return the workspace capability required by an authenticated API route."""
+    method = method.upper()
+    if path == "/auth/events":
+        return "workspace:manage"
+    if not path.startswith("/v1/"):
+        return None
+    if path.endswith(("/approve", "/reject")):
+        return "memory:approve"
+    if path in {"/v1/workspace/export", "/v1/knowledge/export"}:
+        return "workspace:manage"
+    if path.endswith(("/archive", "/restore")):
+        return "resources:update"
+    if path.endswith("/decision") and path.startswith("/v1/conflicts/"):
+        return "conflicts:resolve"
+    if path.startswith("/v1/claims/") and path.endswith("/assessments") and method == "POST":
+        return "claims:assess"
+    if path == "/v1/evidence-assessments" and method == "POST":
+        return "evidence:review"
+    if path.startswith("/v1/agents/") and path.endswith("/invoke"):
+        return "agents:invoke"
+    if method in {"GET", "HEAD", "OPTIONS"}:
+        return "resources:read"
+    if method in {"PUT", "PATCH"}:
+        return "resources:update"
+    if method == "DELETE":
+        return "resources:delete"
+    if method == "POST" and path in {
+        "/v1/answers/validate",
+        "/v1/answers/context",
+        "/v1/answers",
+        "/v1/models/generate",
+        "/v1/documents/search",
+        "/v1/documents/context",
+        "/v1/documents/answer",
+        "/v1/evidence-independence/analyze",
+    }:
+        return "resources:read"
+    if method == "POST":
+        return "resources:create"
+    return None
+
+
+
 class LoginRequest(BaseModel):
     password: str = Field(min_length=1, max_length=1024)
 
@@ -295,46 +339,11 @@ def create_app(
                 },
             )
 
-        if request.url.path == "/auth/events" and workspace_context is not None:
-            capability = "workspace:manage"
-        elif request.url.path.startswith("/v1/") and workspace_context is not None:
-            path = request.url.path
-            method = request.method.upper()
-            if path.endswith(("/approve", "/reject")):
-                capability = "memory:approve"
-            elif path in {"/v1/workspace/export", "/v1/knowledge/export"}:
-                capability = "workspace:manage"
-            elif path.endswith(("/archive", "/restore")):
-                capability = "resources:update"
-            elif path.endswith("/decision") and path.startswith("/v1/conflicts/"):
-                capability = "conflicts:resolve"
-            elif path.startswith("/v1/claims/") and path.endswith("/assessments") and method == "POST":
-                capability = "claims:assess"
-            elif path == "/v1/evidence-assessments" and method == "POST":
-                capability = "evidence:review"
-            elif path.startswith("/v1/agents/") and path.endswith("/invoke"):
-                capability = "agents:invoke"
-            elif method in {"GET", "HEAD", "OPTIONS"}:
-                capability = "resources:read"
-            elif method in {"PUT", "PATCH"}:
-                capability = "resources:update"
-            elif method == "DELETE":
-                capability = "resources:delete"
-            elif method == "POST" and path in {
-                "/v1/answers/validate",
-                "/v1/answers/context",
-                "/v1/answers",
-                "/v1/models/generate",
-                "/v1/documents/search",
-                "/v1/documents/context",
-                "/v1/documents/answer",
-                "/v1/evidence-independence/analyze",
-            }:
-                capability = "resources:read"
-            else:
-                capability = "resources:create"
-        else:
-            capability = None
+        capability = (
+            _workspace_capability_for_request(request.url.path, request.method)
+            if workspace_context is not None
+            else None
+        )
 
         if capability is not None and principal_id is not None and workspace_context is not None:
             try:
