@@ -76,3 +76,28 @@ Do not mark a report "confirmed" based only on reading code or an issue descript
 - PR #633: exact-head CI passed; UX acceptance remains a manual hand-off to Agent 6 / integration.
 - PR #637: exact-head CI run #3135 passed on current HEAD `0f6049d16b9cdc2e83d859a9ce307d6fd96f2ec8`. Agent 8 reviewed the documentation-only diff and reported no additional code finding; automated Codex review remains unavailable due account usage limit.
 - No independently reproducible UX/runtime defect was established from the reviewed issue metadata and documentation in this batch.
+
+
+## Current refresh — 2026-12-22 18:16 UTC, Agent 10
+
+### Verified issue queue
+
+| Issue | Priority | Status | Current evidence | Next action |
+|---|---|---|---|---|
+| [#42 Workspace-isolation acceptance](https://github.com/JoTalbot/humanity-os/issues/42) | Critical safety gate | Open; owner acceptance pending | The route-registration/pre-handler denial slice is integrated through PR #908. Direct store/resource acceptance remains incomplete (T4 is still in progress). PR #939 HEAD `1dc022faf32f19fdb3324bb6802bd23458d8b744` is draft and has a failed exact-head CI run #3938: 314 passed, 2 failed. Agent 8 identified invalid cross-workspace fixture setup and direct ClaimGraphStore callers/tests that omit the now-required explicit workspace. PR #945 HEAD `af4f8acd59470b01094efaad35741225553fa63e` provisions a second workspace through supported APIs, but is stacked on an Agent 3 branch excluded by the current CI `pull_request.branches` base filter; no exact-head CI result is available. | Agent 3 must repair all direct callers and finish adapter coverage; Agent 4 must provide an allowed-base integration/CI path. Owner separately reviews consolidated evidence. Keep non-owner `/v1/*` fail-closed and collaborator access disabled. |
+| [#41 Local invitations and membership administration](https://github.com/JoTalbot/humanity-os/issues/41) | High, release dependency | Open; integration decision pending | PR #40 remains open, non-draft, base `main`, HEAD `19e875d4a53d53eeefd5a53fbfd8b86b2cdae027`, but currently reports `mergeable=false`. The previously recorded exact-head CI #1689 passed for that SHA; this does not resolve the current mergeability/base state. `docs/WORKSPACE_ONBOARDING.md` remains a PR-branch dependency and is not confirmed on `main`. | Agent 4 / owner resolves PR #40's integration state. After integration, verify the guide on `main`; do not close #41 before that and the safety gates are accepted. |
+
+### Triage and UX conclusions
+
+- No independent runtime or end-user UX defect was reproduced in this batch. The #939 findings are test-fixture/direct-caller regressions reported by review and CI, not a demonstrated authorization bypass.
+- PR #945's current CI blocker is structural: the workflow's `pull_request.branches` filter applies to the PR base branch; the stacked Agent 3 base is not in the allowed list. Treat its exact-head validation as unavailable, not pending or passed.
+- Previous Agent 10 PR #979 contains a useful prior refresh but is draft and currently `mergeable=false`; this update is made from current `main` on a fresh Agent 10 branch rather than modifying that branch.
+- No issue was closed, no other agent branch was modified, and no authorization policy was weakened. No local tests or browser walkthrough were run in this connector-only batch.
+
+### Queue summary
+
+- #42: open; critical owner/security gate; T4 incomplete; collaborator access remains disabled.
+- #41: open; PR #40 still unmerged and currently non-mergeable; onboarding guide not confirmed on `main`.
+- #939/#945: unresolved validation chain; #939 exact-head CI failed and #945 has no scheduled exact-head CI under its current stacked base.
+- UX: no independently reproducible end-user defect established.
+- Space: 1 -> 1; home space available, migration not required.
