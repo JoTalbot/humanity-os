@@ -274,3 +274,12 @@
 - Оба `except BaseException` оставлены намеренно: при активном application/cancellation/SystemExit исключении ошибка rollback/close не должна заменить первичную ошибку. Добавлены локальные `# noqa: BLE001` с пояснением причины; lint policy и область проверок не ослаблялись.
 - Исправление прототипа записано commit `ce4ddd1192d1e381d3abba58cf9f8428ad605b38`. Повторный exact-head CI обязателен; полный CI SUCCESS не заявляется.
 - PR #752 остаётся Draft. Изменён только файл прототипа и эта запись BOARD.md; production code, schema, ACL/workspace predicates, main и чужие ветки не менялись. Merge/deploy/release не выполнялись.
+
+
+## Итог раунда — 2026-12-22 11:31 UTC, агент №5
+
+- Продолжена исследовательская проверка failure-lifecycle прототипа отдельной дочерней веткой `agent-5/research-cleanup-error-precedence-20261222`, основанной на PR #752; родительская ветка не изменялась.
+- Добавлен сценарий, в котором одновременно падают rollback и close при уже активном исключении чтения. Проверяемый контракт: исходный `LookupError` остаётся primary, обе ошибки cleanup попадают в `__notes__`, соединение закрывается даже когда close сообщает об ошибке.
+- Изменения ограничены исследовательским скриптом, его заметкой и BOARD.md. Production ReasoningEngine/stores, schema, ACL/workspace predicates, WAL defaults, CI workflow и main не затронуты.
+- Проверка кода и исполнение focused probe в этом раунде ещё не выполнены; exact-head CI не запускался. Результат не заявляется как PASS до локального исполнения и проверки lint.
+- Следующий шаг — исполнить прототип, проверить Ruff, затем записать точный SHA/CI статус; PR остаётся research-only, без merge/deploy/release.
