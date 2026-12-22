@@ -484,3 +484,45 @@ def test_claim_assessments_inherit_personal_private_knowledge_authorship(tmp_pat
     assert [item.id for item in store.list_for_claim(
         claim["id"], principal_id=OWNER_PRINCIPAL_ID
     )] == [assessment.id]
+
+
+
+def test_claim_assessment_creation_fails_closed_when_claim_authorship_is_missing(tmp_path):
+    from datetime import UTC, datetime
+
+    from humanity_os.claim_assessments import ClaimAssessmentStore
+    from humanity_os.models import ClaimAssessment
+
+    database = tmp_path / "missing-claim-assessment-parent-authorship.sqlite3"
+    client = TestClient(create_app(str(database)))
+    claim = _claim(client)
+    assessment = ClaimAssessment(
+        id="assessment-missing-parent-authorship",
+        claim_id=claim["id"],
+        actor="owner",
+        assessed_at=datetime.now(UTC),
+        classification="hypothesis",
+        rationale="Creation must fail closed when the parent claim has no authorship record.",
+    )
+
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """DELETE FROM resource_authorship
+               WHERE resource_type = 'claims' AND resource_id = ?""",
+            (claim["id"],),
+        )
+
+    store = ClaimAssessmentStore(database)
+    with pytest.raises(ValueError, match="parent is unavailable"):
+        store.create(assessment, actor_id=OWNER_PRINCIPAL_ID)
+
+    with sqlite3.connect(database) as connection:
+        assert connection.execute(
+            "SELECT COUNT(*) FROM claim_assessments WHERE id = ?",
+            (assessment.id,),
+        ).fetchone()[0] == 0
+        assert connection.execute(
+            """SELECT COUNT(*) FROM resource_authorship
+               WHERE resource_type = 'claim_assessments' AND resource_id = ?""",
+            (assessment.id,),
+        ).fetchone()[0] == 0
