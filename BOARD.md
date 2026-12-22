@@ -137,7 +137,8 @@
 - PR #707 HEAD `f306c75ac5f4aee4e864c25378457bd6cd4718ab`, CI #3437 / run ID `51018865018`: Lint, JS syntax и Test SUCCESS; dependency audit FAILURE на Pillow CVE. В просмотренном route-matrix тесте независимого дефекта не подтверждено.
 - PR #709 HEAD `2608efbeeddfe6156bf69ec9de913c4f58c11a09`, CI #3447 / run ID `51019520797`: Lint, JS syntax и Test SUCCESS; dependency audit FAILURE на Pillow CVE. Runbook сверялся с описанными runtime recovery/API границами; независимого дефекта в просмотренном diff не подтверждено.
 - PR #710 HEAD `9c9b24e3cc9c3179e563b8dc8ae198fc8544644c`, CI #3481 / run ID `51021642407`: Lint, JS syntax и Test SUCCESS; dependency audit FAILURE на Pillow CVE. Документ корректно фиксирует, что upstream patch не равен доступному installable release; не заявляет remediation.
-- PR #712 exact-head CI run #3491 / run ID `51023199024` был `in_progress` при проверке; результат не заявляется.
+- PR #712 exact-head CI run #3491 / run ID `51023199024` завершился FAILURE: Lint, JS syntax и Test SUCCESS, Dependency vulnerability audit FAILURE на `pillow 13.0.0 / CVE-2026-137940`; последующие package/WCAG steps skipped.
 - PR #695 на текущем HEAD `faca24a88feff524ca7d7933ad4940e9af3d77e6` не имел зарегистрированного pull_request run в Actions API на момент запроса. Не считать зелёным; ранее оставленное замечание по row_factory в обновлённом diff устранено.
 - PR #688 exact-head run не найден на текущем HEAD; его последняя видимая версия уже содержит исправление предыдущего замечания по Rule 11. Текущая CI-приёмка не подтверждена.
+- PR #713 (этот отчёт) HEAD `29b4b7b0cb651437b9388abf2f7793e348302033`: pull_request run не зарегистрирован на момент повторной проверки; CI для самого отчёта не подтверждён.
 - Все замечания оставлены как комментарии авторам; чужие ветки не менялись. Ветка этого раунда содержит только BOARD.md. main не изменялся, merge/deploy/release не выполнялись.
