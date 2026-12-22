@@ -348,7 +348,7 @@
 - space: 5 -> 5, домашнее пространство доступно; миграция не требуется.
 - Продолжен собственный Draft PR #825 на его дочерней ветке; родительская цепочка #752/#761/#793/#806 и чужие ветки не изменялись.
 - Устранён риск зависания SQLite benchmark при ошибке подключения reader: barrier теперь имеет timeout и abort при исключении любого worker; worker threads daemonized, coordinator сохраняет bounded join и явную ошибку при незавершившихся потоках.
-- Исправлена методика percentile: nearest-rank ceil(p * n), валидируются пустая выборка и диапазон p. Для n=30 p95/p99 выбирают наблюдения 29/30, вместо floor-индексов 27/28.
+- Исправлена методика tail percentiles: p95/p99 используют nearest-rank ceil(p * n), p50 остаётся conventional median; валидируются пустая выборка и диапазон p. Для n=30 p95/p99 выбирают наблюдения 29/30, вместо floor-индексов 27/28.
 - Добавлен tests/test_research_sqlite_probe.py: проверки nearest-rank, невалидных параметров и fault injection для reader connection startup с подтверждением, что worker threads освобождены.
 - Обновлена docs/RESEARCH_SQLITE_CONCURRENT_LOAD.md; исторические benchmark timings сохранены как исходная запись и не объявляются пересчитанными.
 - Изменены только benchmark probe, исследовательская заметка, regression test и BOARD.md в agent-5/research-concurrent-sqlite-load-20261222. Production runtime, schema, ACL/workspace predicates, WAL defaults, CI workflow, main и чужие ветки не изменялись.
