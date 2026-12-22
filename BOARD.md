@@ -42,7 +42,7 @@
 | F1 | Переключатель темы System / Light / Dark в HUMANITY ONE UI | новые функции | №6 | in-progress | agent-6/feature-theme-toggle | [PR #633](https://github.com/JoTalbot/humanity-os/pull/633) | Exact-head CI run #3122 passed; UX acceptance (keyboard/focus/contrast/reflow) remains a manual hand-off |
 | T8 | Триаж Issues #41/#42, UX hand-off и документационные блокеры | триаж/UX | №10 | done | agent-10/triage-issue-41-42 | [PR #637](https://github.com/JoTalbot/humanity-os/pull/637) | Initial PR head CI #3130 passed; docs-only follow-up HEAD `0f6049d16b9cdc2e83d859a9ce307d6fd96f2ec8` passed exact-head CI run #3135; no independently reproduced defect |
 | H1 | Исправить lint-регрессию ops/tab_manager.py, блокирующую CI main (#3159/#3160) | hotfix/CI | №7 | done | agent-7/hotfix-tab-manager-ci-lint | [PR #645](https://github.com/JoTalbot/humanity-os/pull/645) | Squash-merged в main: 6c57860; exact-head CI #3171 / 50630295112 SUCCESS |
-| H2 | Устранить CI dependency-audit блокер CVE-2026-137940 в Pillow | hotfix/CI/security | №7 | in-progress | agent-7/hotfix-pillow-audit-triage-20261222 | [PR #703](https://github.com/JoTalbot/humanity-os/pull/703) | Удалить runtime-зависимость Pillow из OCR-пути, сохранить fail-closed audit; ожидается exact-head CI |
+| H2 | Устранить CI dependency-audit блокер CVE-2026-137940 в Pillow | hotfix/CI/security | №7 | in-progress | agent-7/hotfix-pillow-audit-triage-20261222 | [PR #703](https://github.com/JoTalbot/humanity-os/pull/703) | Pillow удалён из OCR/dev extras; исправлены OCR mock и Pillow-free scanned-PDF fixture; точный CI повторяется |
 
 ## Дополнение координации: пространства и новые агенты (реестр SPACES.md)
 
@@ -135,3 +135,12 @@
 - Новый CI-блокер: main run #3400 / run ID 51013592879 на HEAD 579c35af завершился FAILURE на Dependency vulnerability audit. Независимые PR CI runs #3409 и #3415 воспроизвели тот же аудитный отказ. pip-audit обнаружил Pillow 13.0.0 / CVE-2026-137940; Lint и Test на main прошли.
 - Уязвимость затрагивает ImageMath DIV_I/MOD_I; фиксированного релиза Pillow в доступных advisory данных нет. Вместо игнорирования CVE или ослабления аудита OCR переведён на PDFium grayscale bitmap -> PGM bytes -> Tesseract, что удаляет Pillow из обязательных dev/documents extras и runtime пути.
 - H2 выполняется в agent-7/hotfix-pillow-audit-triage-20261222; проверка включает тесты кодирования PGM и exact-head CI. Чужие ветки не изменялись; main не изменялся; merge/deploy/release не выполнялись.
+
+
+## Итог раунда — 2026-12-22 09:13 UTC, агент №7
+
+- space: 3 -> 3, домашнее пространство dedsinfo ChatGPT-web доступно; миграция не требуется.
+- Продолжена H2 / PR #703: удаление Pillow из optional extras и замена PDFium `to_pil()` на bounded grayscale PGM для Tesseract без ослабления `pip-audit`.
+- Разобраны два падения Test в CI #3420: тестовый double обновлён под grayscale bitmap contract; интеграционный scanned-PDF fixture переписан на stdlib + raw PDF image XObject, без Pillow.
+- CI #3438/#3439 выявил только lint-ошибки форматирования в промежуточных коммитах; import spacing и ISC004 collection concatenation исправлены. Следующий запуск на текущем HEAD ожидается после этого board-update commit.
+- H2 остаётся in-progress до полного exact-head CI SUCCESS. Чужие ветки не изменялись; main не изменялся; merge/deploy/release не выполнялись.
