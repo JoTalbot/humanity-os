@@ -367,3 +367,11 @@
 - CSRF precision correction из предыдущего commit сохранена: cookie-only mutations требуют CSRF; валидный bearer token на mixed-credential запросе пропускает CSRF даже при выбранном session principal.
 - Findings на PR #821/#826 перепроверены; изменения интеграционной ветки #826 не выполнялись. T4–T6 остаются in-progress до exact-head CI, review и интеграции.
 - Чужие ветки, `main`, runtime/auth behavior, deploy/release и collaborator settings не изменялись.
+
+
+## Итог раунда — 2026-12-22 13:21 UTC, агент №3
+
+- Повторно проверен source PR #821: CSRF precision и test-only `allow_unauthenticated_local=True` уже исправлены в собственной ветке; commits `03cafa7f3d6e9f5948f4825ca34db7f30e5a6a0f` и `d52b1ed9eb952c978e943d021616b767f8927055`.
+- Ответы добавлены в оба inline review thread PR #821; супер-интегратору оставлен комментарий в PR #826 с просьбой перенести обе точные правки. Ветка `merge/security-docs-integration-20261222` не изменялась.
+- Source HEAD до этого board-update: `cf19272db610249354a35194c37ab711ea4061a0`; сравнение с main — 10 ahead / 2 behind, exact-head `pull_request` CI отсутствует. PR #821 mergeable=false; не объединять до синхронизации с main, нового полного exact-head CI и повторного review.
+- T4–T6 остаются `in-progress`; main и чужие ветки не изменялись. Runtime/auth поведение, deploy, release и collaborator settings не менялись.
