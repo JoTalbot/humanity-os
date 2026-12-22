@@ -795,3 +795,63 @@ def test_existing_session_loses_workspace_access_after_membership_status_change(
     denied = client.get("/v1/knowledge")
     assert denied.status_code == 403
     assert denied.json()["detail"] == "Principal has no active workspace membership"
+
+def test_existing_session_can_switch_only_to_still_active_workspace_membership(tmp_path):
+    database = tmp_path / "workspace-session-switch.sqlite3"
+    app = create_app(str(database))
+    principal_id = "principal:session-workspace-switch"
+    _add_member(database, principal_id, "editor")
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO workspaces(
+                   id, slug, name, kind, privacy_mode, created_by_principal_id, created_at
+               ) VALUES (
+                   'workspace:alternate', 'alternate', 'Alternate', 'shared',
+                   'private', ?, '2026-12-17T00:00:00+00:00'
+               )""",
+            (OWNER_PRINCIPAL_ID,),
+        )
+        connection.execute(
+            """INSERT INTO workspace_memberships(
+                   id, workspace_id, principal_id, role, status, created_at
+               ) VALUES (
+                   'membership:session-workspace-switch:alternate',
+                   'workspace:alternate', ?, 'viewer', 'active',
+                   '2026-12-17T00:00:00+00:00'
+               )""",
+            (principal_id,),
+        )
+
+    async def workspace_context(request: Request):
+        return {"workspace_id": request.state.workspace_id}
+
+    app.add_api_route("/test/session-workspace-context", workspace_context, methods=["GET"])
+    token, _csrf = app.state.auth_store.create_session(principal_id)
+    client = TestClient(app, client=("127.0.0.1", 50000))
+    client.cookies.set("humanity_session", token)
+
+    switched = client.get(
+        "/test/session-workspace-context",
+        headers={"X-Humanity-Workspace": "workspace:alternate"},
+    )
+    assert switched.status_code == 200
+    assert switched.json()["workspace_id"] == "workspace:alternate"
+
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """UPDATE workspace_memberships SET status = 'revoked'
+               WHERE principal_id = ? AND workspace_id = ?""",
+            (principal_id, OWNER_WORKSPACE_ID),
+        )
+
+    stale = client.get(
+        "/test/session-workspace-context",
+        headers={"X-Humanity-Workspace": OWNER_WORKSPACE_ID},
+    )
+    assert stale.status_code == 403
+    still_active = client.get(
+        "/test/session-workspace-context",
+        headers={"X-Humanity-Workspace": "workspace:alternate"},
+    )
+    assert still_active.status_code == 200
+    assert still_active.json()["workspace_id"] == "workspace:alternate"
