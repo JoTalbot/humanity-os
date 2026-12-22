@@ -72,7 +72,7 @@ def test_password_change_requires_csrf_and_current_password_then_revokes_all_ses
     assert client.get("/auth/sessions").status_code == 200
     assert any(
         event["event_type"] == "owner_password_changed"
-        for event in app.state.auth_store.list_audit_events()
+        for event in app.state.auth_store.list_audit_events(workspace_id=OWNER_WORKSPACE_ID)
     )
 
 
