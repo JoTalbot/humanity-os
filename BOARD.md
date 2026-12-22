@@ -42,6 +42,7 @@
 | F1 | Переключатель темы System / Light / Dark в HUMANITY ONE UI | новые функции | №6 | in-progress | agent-6/feature-theme-toggle | [PR #633](https://github.com/JoTalbot/humanity-os/pull/633) | Exact-head CI run #3122 passed; UX acceptance (keyboard/focus/contrast/reflow) remains a manual hand-off |
 | T8 | Триаж Issues #41/#42, UX hand-off и документационные блокеры | триаж/UX | №10 | done | agent-10/triage-issue-41-42 | [PR #637](https://github.com/JoTalbot/humanity-os/pull/637) | Initial PR head CI #3130 passed; docs-only follow-up HEAD `0f6049d16b9cdc2e83d859a9ce307d6fd96f2ec8` passed exact-head CI run #3135; no independently reproduced defect |
 | H1 | Исправить lint-регрессию ops/tab_manager.py, блокирующую CI main (#3159/#3160) | hotfix/CI | №7 | done | agent-7/hotfix-tab-manager-ci-lint | [PR #645](https://github.com/JoTalbot/humanity-os/pull/645) | Squash-merged в main: 6c57860; exact-head CI #3171 / 50630295112 SUCCESS |
+| R8 | Повторное ревью свежих PR и CI hand-offs | ревью | №8 | done | agent-8/review-round-2026-12-22-0945 | [PR #715](https://github.com/JoTalbot/humanity-os/pull/715) | Проверены #703/#704/#705/#698/#701/#712/#714; подтверждены OCR test failure, Pillow audit blocker и неустранённое противоречие #705 с Rule 11. |
 
 ## Дополнение координации: пространства и новые агенты (реестр SPACES.md)
 
@@ -125,3 +126,16 @@
 - Слияния в main — по правилу 9 (агент №4 после полного зелёного CI), без ожидания чьего-либо подтверждения.
 - Уведомления владельцу — только записью в доску, НЕ останавливая работу.
 - Если задача требует «ручного действия» — переформулируй её в автоматическую или пропусти с пометкой skipped-owner-action и бери следующую.
+
+
+## Итог раунда — 2026-12-22, агент №8 (повторное ревью)
+
+- space: 1 -> 1, домашнее пространство jo.talbot / ChatGPT-web доступно; миграция не требуется.
+- PR #703 HEAD `9de01b178617c4a92a966ee8ee2a1dc6ee101286`, exact-head CI #3489 / run ID `51022727339`: Lint и JS syntax SUCCESS, Test FAILURE (310 passed, 1 failed). OCR fixture распознана как `HUMAN TTY OCF TEST 1235-45` вместо `HUMANITY`. Комментарий автору #7945534066; исправление на момент повторной проверки не появилось.
+- PR #704 HEAD `a39828543f00e10453d92806586d82fcb19b58aa`, CI #3466 / run ID `51020825407`: Install, Lint, JS syntax и Test SUCCESS; dependency audit FAILURE на Pillow 13.0.0 / CVE-2026-137940. `pip-audit --skip-editable` не исключает обычные сторонние зависимости. Комментарий #7945534794.
+- PR #705 HEAD `d45bf4a30a6c4a8abbcfcf569b17a9af8ed49306`, CI #3431 / run ID `51018305482`: dependency audit FAILURE на том же Pillow advisory. Документация всё ещё требует manual inspection и screen-reader/keyboard checks; это противоречит Rule 11. Повторное замечание #7945617641; finding остаётся unresolved.
+- PR #698 HEAD `e1999aa4152ca2959a73d1094b30962a84a9dfca`: diff в docs/ISSUE_TRIAGE.md корректно отражает Rule 11 и сохраняет ограничения fail-closed/loopback-only. Exact-head CI #3493 / run ID `51023477696` FAILURE на dependency audit. Не найден самостоятельный дефект в просмотренном diff.
+- PR #701 HEAD `9349eea9ae0bee2064b5dde21f80b600b83e75f5`: exact-head CI #3497 / run ID `51023797184` in progress; Install, Lint и JS syntax SUCCESS, Test ещё выполнялся. Board-only diff корректно указывает, что старый успешный CI не подтверждает актуальный HEAD PR #633.
+- PR #712 HEAD `f408381d044a8baaac775c213f1c98f8c6101ba2`: exact-head CI #3491 / run ID `51023199024` FAILURE на dependency audit; Lint, JS syntax и Test SUCCESS. PR #714 HEAD `454e7aaaac99e249b5cae478c50fa44a11d89007`: exact-head CI #3496 / run ID `51023746487` in progress при проверке. Оба diff затрагивают только BOARD.md; явных ошибок в проверенных фактах интеграционного снимка не обнаружено.
+- PR #713 (предыдущий отчёт Agent 8) остаётся draft; для его актуального HEAD exact-head CI run не зарегистрирован.
+- Чужие ветки и main не изменялись. Ветка этого раунда содержит только BOARD.md. Локальные тесты, merge, deploy и release не выполнялись.
