@@ -706,12 +706,21 @@ def test_document_store_fails_closed_without_workspace_scope(tmp_path, monkeypat
     assert store.get(document["id"]) is None
     assert store.get(document["id"], workspace_id=None) is None
     assert store.get_source_file(document["id"]) is None
+    assert store.get_source_file(document["id"], workspace_id=None) is None
     assert store.get_source_chunk(document["id"], source_chunk["id"]) is None
+    assert store.get_source_chunk(
+        document["id"], source_chunk["id"], workspace_id=None
+    ) is None
     assert store.verify_source(source) is False
+    assert store.verify_source(source, workspace_id=None) is False
     assert store.list() == []
     assert store.list(workspace_id=None) == []
     assert store.search("workspace scoped") == []
+    assert store.search("workspace scoped", workspace_id=None) == []
     context = store.prepare_context("workspace scoped")
     assert context["passages"] == []
+    null_context = store.prepare_context("workspace scoped", workspace_id=None)
+    assert null_context["passages"] == []
+    assert null_context["processing"]["model_called"] is False
     assert store.delete(document["id"]) is False
     assert store.delete(document["id"], workspace_id=None) is False
