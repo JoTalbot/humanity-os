@@ -933,3 +933,93 @@ def test_original_binary_source_is_private_to_its_recorded_author(tmp_path, monk
     assert store.get_source_file(
         document["id"], principal_id=None
     ) is None
+
+
+def test_document_and_binary_source_routes_do_not_resolve_foreign_workspace_parent(tmp_path):
+    import io
+    import sqlite3
+
+    from docx import Document
+
+    from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID
+
+    database = tmp_path / "document-source-route-workspaces.sqlite3"
+    app = create_app(str(database))
+    client = TestClient(app, client=("127.0.0.1", 50000))
+    session_token, csrf_token = app.state.auth_store.create_session(OWNER_PRINCIPAL_ID)
+    client.cookies.set("humanity_session", session_token)
+
+    workspace_id = "workspace:document-source-route-isolated"
+    now = "2026-12-18T00:00:00+00:00"
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO workspaces(
+                   id, slug, name, kind, privacy_mode, created_by_principal_id,
+                   created_at
+               ) VALUES (?, ?, ?, 'shared', 'workspace', ?, ?)""",
+            (
+                workspace_id,
+                workspace_id.replace(":", "-"),
+                workspace_id,
+                OWNER_PRINCIPAL_ID,
+                now,
+            ),
+        )
+        connection.execute(
+            """INSERT INTO workspace_memberships(
+                   id, workspace_id, principal_id, role, status, created_at
+               ) VALUES (?, ?, ?, 'owner', 'active', ?)""",
+            (
+                f"membership:{workspace_id}",
+                workspace_id,
+                OWNER_PRINCIPAL_ID,
+                now,
+            ),
+        )
+
+    output = io.BytesIO()
+    source_document = Document()
+    source_document.add_paragraph("Workspace-isolated original source bytes.")
+    source_document.save(output)
+    source_bytes = output.getvalue()
+
+    selected_headers = {
+        "X-Humanity-Workspace": workspace_id,
+        "X-CSRF-Token": csrf_token,
+        "Content-Type": (
+            "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+        ),
+    }
+    created = client.post(
+        "/v1/documents/file",
+        params={"filename": "workspace-source.docx"},
+        headers=selected_headers,
+        content=source_bytes,
+    )
+    assert created.status_code == 201, created.text
+    document_id = created.json()["id"]
+
+    owner_headers = {"X-Humanity-Workspace": OWNER_WORKSPACE_ID}
+    foreign_document = client.get(
+        f"/v1/documents/{document_id}", headers=owner_headers
+    )
+    assert foreign_document.status_code == 404
+
+    foreign_source = client.get(
+        f"/v1/documents/{document_id}/source", headers=owner_headers
+    )
+    assert foreign_source.status_code == 404
+
+    selected_document = client.get(
+        f"/v1/documents/{document_id}",
+        headers={"X-Humanity-Workspace": workspace_id},
+    )
+    assert selected_document.status_code == 200
+    assert selected_document.json()["id"] == document_id
+
+    selected_source = client.get(
+        f"/v1/documents/{document_id}/source",
+        headers={"X-Humanity-Workspace": workspace_id},
+    )
+    assert selected_source.status_code == 200
+    assert selected_source.content == source_bytes
