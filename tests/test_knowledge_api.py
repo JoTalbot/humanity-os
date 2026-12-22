@@ -5,6 +5,7 @@ import pytest
 from fastapi.testclient import TestClient as _TestClient
 
 from humanity_os.app import create_app as _create_app
+from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID
 from humanity_os.store import KnowledgeStore
 
 
@@ -304,6 +305,20 @@ def test_auth_audit_events_are_recorded_and_append_only(tmp_path):
     assert "login_failed" in event_types
     assert "login_succeeded" in event_types
     assert "session_created" in event_types
+    # Authenticated actions carry an explicit principal; unauthenticated login
+    # failures retain NULL rather than inventing an actor.
+    assert all(
+        event["actor_principal_id"] == OWNER_PRINCIPAL_ID
+        for event in events
+        if event["event_type"] in {
+            "owner_password_changed", "login_succeeded", "session_created"
+        }
+    )
+    assert all(
+        event["actor_principal_id"] is None
+        for event in events if event["event_type"] == "login_failed"
+    )
+    assert all(event["workspace_id"] == OWNER_WORKSPACE_ID for event in events)
     assert all("a long secure test password" not in str(event) for event in events)
 
     event_id = events[0]["id"]
@@ -319,22 +334,53 @@ def test_auth_audit_events_are_recorded_and_append_only(tmp_path):
     assert client.post("/auth/logout", headers={"X-CSRF-Token": csrf}).status_code == 204
     assert any(
         event["event_type"] == "session_revoked"
-        for event in app.state.auth_store.list_audit_events()
+        for event in app.state.auth_store.list_audit_events(workspace_id=OWNER_WORKSPACE_ID)
     )
 
 
 def test_auth_audit_event_pagination_is_bounded(tmp_path):
-    app = create_app(str(tmp_path / "owner.sqlite3"))
+    database = tmp_path / "owner.sqlite3"
+    app = create_app(str(database))
     auth = app.state.auth_store
     for index in range(5):
         auth.record_audit_event("test_event", f"item-{index}")
-    first = auth.list_audit_events(limit=2)
+    first = auth.list_audit_events(limit=2, workspace_id=OWNER_WORKSPACE_ID)
     assert len(first) == 2
-    second = auth.list_audit_events(limit=2, before_id=first[-1]["id"])
+    second = auth.list_audit_events(
+        limit=2, before_id=first[-1]["id"], workspace_id=OWNER_WORKSPACE_ID
+    )
     assert len(second) == 2
     assert first[0]["id"] > second[0]["id"]
     with pytest.raises(ValueError, match="between 1 and 100"):
-        auth.list_audit_events(limit=101)
+        auth.list_audit_events(limit=101, workspace_id=OWNER_WORKSPACE_ID)
+
+    # Missing scope must never fall back to a global audit history.
+    assert auth.list_audit_events() == []
+    assert auth.list_audit_events(workspace_id=None) == []
+
+    other_workspace = "workspace:audit-isolation"
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO workspaces(
+                   id, slug, name, kind, privacy_mode, created_by_principal_id, created_at
+               ) VALUES (?, 'audit-isolation', 'Audit isolation', 'personal', 'private',
+                         'principal:local-owner', '2026-12-17T00:00:00+00:00')""",
+            (other_workspace,),
+        )
+        connection.execute(
+            """INSERT INTO auth_audit_events(
+                   occurred_at, event_type, subject, workspace_id
+               ) VALUES (?, 'isolated_event', 'other workspace', ?)""",
+            ("2026-12-17T00:00:00+00:00", other_workspace),
+        )
+    assert all(
+        event["event_type"] != "isolated_event"
+        for event in auth.list_audit_events(workspace_id=OWNER_WORKSPACE_ID)
+    )
+    assert [
+        event["event_type"]
+        for event in auth.list_audit_events(workspace_id=other_workspace)
+    ] == ["isolated_event"]
 
 
 def test_knowledge_provenance_sources_and_evidence_round_trip(tmp_path):

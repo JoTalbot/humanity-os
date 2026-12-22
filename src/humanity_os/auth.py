@@ -10,7 +10,7 @@ from pathlib import Path
 from argon2 import PasswordHasher, Type
 from argon2.exceptions import InvalidHashError, VerifyMismatchError
 
-from humanity_os.schema import OWNER_PRINCIPAL_ID, run_schema_migrations
+from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID, run_schema_migrations
 
 SESSION_TTL = timedelta(hours=12)
 LOGIN_WINDOW = timedelta(minutes=15)
@@ -80,21 +80,58 @@ class AuthStore:
                    BEFORE DELETE ON auth_audit_events
                    BEGIN SELECT RAISE(ABORT, 'audit events are append-only'); END"""
             )
+            # AuthStore can be used before the complete domain-store catalog exists.
+            # The coordinated workspace migration (v3) intentionally waits for every
+            # domain table, but audit writes must already use the scoped schema.
             run_schema_migrations(connection)
+            audit_columns = {
+                row["name"] for row in connection.execute(
+                    "PRAGMA table_info(auth_audit_events)"
+                )
+            }
+            if "workspace_id" not in audit_columns:
+                connection.execute(
+                    "ALTER TABLE auth_audit_events ADD COLUMN workspace_id TEXT NOT NULL "
+                    "DEFAULT 'workspace:local-owner'"
+                )
+            if "actor_principal_id" not in audit_columns:
+                connection.execute(
+                    "ALTER TABLE auth_audit_events ADD COLUMN actor_principal_id TEXT "
+                    "REFERENCES principals(id)"
+                )
 
     @staticmethod
     def _digest(value: str) -> str:
         return hashlib.sha256(value.encode("utf-8")).hexdigest()
 
-    def record_audit_event(self, event_type: str, subject: str | None = None) -> None:
+    def record_audit_event(
+        self,
+        event_type: str,
+        subject: str | None = None,
+        *,
+        actor_principal_id: str | None = None,
+        workspace_id: str = OWNER_WORKSPACE_ID,
+    ) -> None:
         if not event_type or len(event_type) > 64:
             raise ValueError("Audit event type must contain 1 to 64 characters")
         if subject is not None and len(subject) > 128:
             raise ValueError("Audit subject must not exceed 128 characters")
+        if not workspace_id:
+            raise ValueError("Audit workspace ID cannot be blank")
+        if actor_principal_id is not None and not actor_principal_id:
+            raise ValueError("Audit actor principal ID cannot be blank")
         with self._connect() as connection:
             connection.execute(
-                "INSERT INTO auth_audit_events(occurred_at, event_type, subject) VALUES (?, ?, ?)",
-                (datetime.now(UTC).isoformat(), event_type, subject),
+                """INSERT INTO auth_audit_events(
+                       occurred_at, event_type, subject, workspace_id, actor_principal_id
+                   ) VALUES (?, ?, ?, ?, ?)""",
+                (
+                    datetime.now(UTC).isoformat(),
+                    event_type,
+                    subject,
+                    workspace_id,
+                    actor_principal_id,
+                ),
             )
 
     def list_audit_events(
@@ -103,23 +140,20 @@ class AuthStore:
     ) -> list[dict]:
         if not 1 <= limit <= 100:
             raise ValueError("Audit event limit must be between 1 and 100")
+        # An omitted workspace is not permission to inspect the global audit log.
+        # Callers must supply an explicit scope; fail closed when context is absent.
+        if workspace_id is None:
+            return []
         with self._connect() as connection:
-            columns = {
-                row["name"] for row in connection.execute(
-                    "PRAGMA table_info(auth_audit_events)"
-                )
-            }
-            clauses: list[str] = []
-            params: list[object] = []
+            clauses = ["workspace_id = ?"]
+            params: list[object] = [workspace_id]
             if before_id is not None:
                 clauses.append("id < ?")
                 params.append(before_id)
-            if workspace_id is not None and "workspace_id" in columns:
-                clauses.append("workspace_id = ?")
-                params.append(workspace_id)
-            sql = "SELECT id, occurred_at, event_type, subject FROM auth_audit_events"
-            if clauses:
-                sql += " WHERE " + " AND ".join(clauses)
+            sql = (
+                "SELECT id, occurred_at, event_type, subject, workspace_id, actor_principal_id "
+                "FROM auth_audit_events WHERE " + " AND ".join(clauses)
+            )
             sql += " ORDER BY id DESC LIMIT ?"
             params.append(limit)
             rows = connection.execute(sql, params).fetchall()
@@ -158,7 +192,7 @@ class AuthStore:
                 (OWNER_PRINCIPAL_ID, password_hash, now, now),
             )
             connection.execute("DELETE FROM auth_sessions")
-        self.record_audit_event("owner_password_changed")
+        self.record_audit_event("owner_password_changed", actor_principal_id=OWNER_PRINCIPAL_ID)
 
     def verify_owner_password(self, password: str) -> bool:
         with self._connect() as connection:
@@ -268,7 +302,7 @@ class AuthStore:
             connection.execute(
                 "DELETE FROM auth_sessions WHERE expires_at <= ?", (now.isoformat(),)
             )
-        self.record_audit_event("session_created", principal_id)
+        self.record_audit_event("session_created", principal_id, actor_principal_id=principal_id)
         return token, csrf
 
     def resolve_session_principal(self, token: str) -> str | None:
@@ -341,7 +375,7 @@ class AuthStore:
             cursor = connection.execute(sql, params)
             revoked = cursor.rowcount
         if revoked:
-            self.record_audit_event("other_sessions_revoked", f"count:{revoked}")
+            self.record_audit_event("other_sessions_revoked", f"count:{revoked}", actor_principal_id=principal_id)
         return revoked
 
     def change_owner_password(self, current_password: str, new_password: str) -> None:
@@ -396,4 +430,4 @@ class AuthStore:
                 "DELETE FROM auth_sessions WHERE token_hash = ?", (self._digest(token),)
             )
         if cursor.rowcount:
-            self.record_audit_event("session_revoked", "owner")
+            self.record_audit_event("session_revoked", "owner", actor_principal_id=OWNER_PRINCIPAL_ID)

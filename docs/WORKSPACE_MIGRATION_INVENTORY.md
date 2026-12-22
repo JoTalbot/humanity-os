@@ -9,7 +9,7 @@ Current implementation facts after the first 0.3a migration:
 - `src/humanity_os/auth.py` still owns the legacy `owner_identity` credential and login throttling, alongside opaque sessions and append-only authentication audit events.
 - `owner_identity` remains a singleton row (`id = 1`) with one Argon2id password hash. Its credential hash is preserved during migration; this first slice does not yet implement multiple human login accounts.
 - `auth_sessions` now has a nullable `principal_id` foreign key. Pre-migration sessions without an identity binding are revoked during the one-time migration; new browser sessions are created for an active principal.
-- The central transactional migration runner now manages five schema versions. It creates `principals`, `workspaces`, `workspace_memberships`, `service_identities`, `principal_credentials`, `workspace_capability_grants`, and the migration-5 `resource_authorship` registry.
+- The central transactional migration runner now manages six schema versions (latest: migration 6, audit-event actor attribution). It creates `principals`, `workspaces`, `workspace_memberships`, `service_identities`, `principal_credentials`, `workspace_capability_grants`, and the migration-5 `resource_authorship` registry.
 - The legacy Argon2id owner hash is copied into `principal_credentials` and remains mirrored in `owner_identity` during the transition. Password verification and rotation use the principal-scoped credential; a revoked credential cannot fall back to the legacy mirror.
 - The existing owner is backfilled as `principal:local-owner`, with one private personal workspace (`workspace:local-owner`) and an active Owner membership. A database trigger prevents removal/demotion of the last active workspace owner.
 - All 18 portable domain tables now receive a non-null `workspace_id`, backfilled to the owner's personal workspace. Database triggers validate workspace existence, prevent ownership changes and workspace deletion, and reject cross-workspace parent/child links.
@@ -17,7 +17,7 @@ Current implementation facts after the first 0.3a migration:
 - `WorkspaceAuthorizer` provides deny-by-default membership resolution and role capability checks. Reviewer approval capabilities require an explicit grant by an active Owner/Admin; grants are auditable, revocable, and can be reissued after revocation.
 - Login throttling still uses the shared `owner` bucket plus a hashed source-IP bucket; account-specific throttling will be required when multiple login identities are introduced.
 - The optional `HUMANITY_OS_API_TOKEN` remains one shared bearer credential and does not identify a distinct human. It must not become a multi-user authorization bypass.
-- Authentication audit events retain their event type and bounded subject format and are workspace-scoped to the local owner by default. The current auth flow remains owner-oriented; richer per-account audit attribution is still a later migration.
+- Authentication audit events retain their event type and bounded subject format, carry a workspace scope, and have a nullable `actor_principal_id`. Historical rows are not assigned guessed actors. The current auth flow remains owner-oriented.
 - The ASGI middleware enforces loopback-only access. This boundary remains in force; 0.3 does not enable remote access.
 
 Consequences for 0.3:
@@ -49,9 +49,9 @@ Authentication-only tables currently outside the portable domain export:
 - `auth_sessions` — opaque session and CSRF digests.
 - `auth_login_limits` — throttling buckets.
 - `principal_credentials` — principal-bound password credential hashes; never included in portable workspace export.
-- `auth_audit_events` — append-only security event history; this table is included in portable export schema 1.5.0 and is not an extra table outside that export.
+- `auth_audit_events` — append-only, installation-local security event history; excluded from portable workspace export/import.
 
-The `auth_audit_events` table is included in the portable export as security audit metadata; it is listed separately above because it is authentication-owned and must gain actor/workspace attribution without losing historical meaning. The exact set and columns above must be reconciled against the actual SQLite catalog on every supported legacy schema before a migration is released. The portable export's table list is not a substitute for catalog inspection: operational tables and newer extension tables may not be part of that export.
+The `auth_audit_events` table is deliberately excluded from portable exports. Its actor/workspace attribution is local security metadata and must not be transplanted between installations. The exact set and columns above must be reconciled against the actual SQLite catalog on every supported legacy schema before a migration is released. The portable export's table list is not a substitute for catalog inspection: operational tables and newer extension tables may not be part of that export.
 
 ## 3. API surface requiring workspace scoping
 
@@ -83,7 +83,7 @@ The migration cannot be considered complete when only `/v1/knowledge` has a `wor
 
 ## 5. Safe implementation order and current progress
 
-1. **Done:** central schema-version registry and transactional migrations, versions 1–4.
+1. **Done:** central schema-version registry and transactional migrations, versions 1–6.
 2. **Done:** principals, workspaces, memberships, service identities, principal-scoped credentials, and the legacy owner/personal-workspace backfill.
 3. **Done:** principal-bound browser sessions, revocation of unbound legacy sessions, and active-owner database protection.
 4. **Done:** non-null `workspace_id` on all 18 portable domain tables, preserving record IDs and immutable history; same-workspace relationship triggers and immutable workspace ownership.
@@ -138,6 +138,14 @@ The five governance decisions are approved and recorded in `COLLABORATIVE_WORKSP
 
 - Code commit e1e779589c2591972bc4c38fe3e33a2b5237e386 passed lint, JavaScript syntax, 300 pytest tests, dependency audit, wheel/sdist build and verification, and clean-environment package smoke test in run #47633970054. The final axe browser audit was still in progress at documentation time; no final result is claimed here.
 
+
+
+## 8. Authentication audit actor attribution — migration 6
+
+- Migration 6 adds nullable `actor_principal_id` and an index on workspace, actor, and event ID. Historical events retain a null actor because the system does not infer who performed an old action.
+- `AuthStore` may initialize before all domain stores exist. In that staged-startup case it prepares the audit table's workspace and actor columns locally so audit writes remain usable while migration 3/6 waits for the complete schema catalog. The coordinated migrations remain idempotent when the full catalog later becomes available.
+- Authentication audit history is installation-local security metadata. Workspace export emits an empty `auth_audit_events` table, and import discards any such rows supplied by older or external bundles.
+- The current test suite includes coverage for excluding audit history from new exports and rejecting imported audit history. CI validation of the latest change is tracked by PR #201; do not treat this inventory entry as a claim that the current CI run has passed.
 
 ## 0.3e — KnowledgeStore scoped query tranche
 
