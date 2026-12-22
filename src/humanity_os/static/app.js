@@ -133,6 +133,7 @@ async function loadMemory(){
  });
  renderList($("#memories-list"),memories,"No approved memories yet.",memory=>{
   const card=itemCard(memory.title,memory.content,memory.status+" · "+memory.content_hash);const actions=element("div","item-actions");const archived=memory.status==="archived";
+  if(!archived)actions.append(actionButton("Propose correction",()=>{ $("#memory-title").value=memory.title; $("#memory-content").value=memory.content; $("#memory-rationale").value="Correction to approved memory "+memory.id+". Review and edit this proposal before submitting; the approved memory will remain unchanged until a separate approval decision."; $("#memory-proposal-form").scrollIntoView({block:"start"}); $("#memory-title").focus({preventScroll:true}); notify("Correction draft prepared. The approved memory has not been changed."); }));
   actions.append(actionButton(archived?"Restore":"Archive",async()=>{try{await api("/v1/memories/"+encodeURIComponent(memory.id)+"/"+(archived?"restore":"archive"),{method:"POST"});notify(archived?"Memory restored.":"Memory archived.");await loadMemory();}catch(error){notify(error.message,true);}}));
   card.append(actions);return card;
  });
