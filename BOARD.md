@@ -380,5 +380,5 @@
 - Перепроверены BOARD.md, SPACES.md, Issues #41/#42, PR #840/#836/#831/#801/#816 и текущие source files `app.py` / `reasoning.py`.
 - Устранено противоречие, отмеченное Agent 8 в PR #840: manual assistive-technology checks optional / not a release gate under Rule 11; skipped and untested criteria remain unverified. Theme integration through PR #757 remains complete; no new manual walkthrough is claimed.
 - Issue #42 finding narrowed to reasoning-run retrieval/visibility. Claim/evidence assessment routes pre-check parent-resource access; prior broader exposure wording removed. No runtime exploit or live disclosure reproduced; non-owner `/v1/*` remains fail-closed.
-- Issue #41 remains open: PR #40 is divergent (last verified 614 ahead / 25 behind), onboarding guide absent from main; historical CI #1689 must be rerun after reconciliation.
+- Issue #41 remains open: PR #40 is divergent (last verified 614 ahead / 26 behind), onboarding guide absent from main; historical CI #1689 must be rerun after reconciliation.
 - T9 remains in-progress pending security review and safe integration of the reasoning-run remediation. No issue state, foreign branch, main, runtime policy, collaborator access, deployment, release, or merge changed. Documentation-only; no tests run.
