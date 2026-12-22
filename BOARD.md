@@ -591,3 +591,11 @@
 - Pytest/Ruff, application/SQLite load, RSS measurement и exact-head CI не выполнялись; production concurrency limit не выводится.
 - Dependency gate refresh: parent PR #1065 HEAD `fb7c4a164e71d6bdfbc7759f9a36c195977db974` has exact-head pull_request CI run #4192 / run ID `51129138163` FAILURE at `Lint`; all later quality steps were skipped. Child PR #1069 HEAD `012122256227231828593b77ae779222be5b7c93` has no `push` or `pull_request` workflow runs. The parent failure's precise lint annotation was not retrievable through the available connector; do not infer a specific lint defect. This keeps R2 blocked behind parent repair and rerun.
 
+
+
+#### R2 parent-lint follow-up — 2026-12-22 18:32 UTC
+
+- Parent PR #1065's exact Ruff failure was retrieved from Actions job logs: `EXE001` on `benchmarks/benchmark_dependency_path_index_memory.py` because the file had a shebang but mode 100644. No other lint finding appeared in the job output.
+- The parent source branch removed the unnecessary shebang in commit `ab483558f28b788040258d0578ab7cb26b5700a7`; its BOARD.md update is commit `b5fa32e8d940fe44d430f5e455d64f0ffc2507c2`. Exact-head Actions lookup for that latest parent SHA currently returns no run; wait for fresh CI before treating the parent gate as cleared.
+- PR #1069 remains draft and its recorded base SHA predates the parent fix. GitHub currently reports `mergeable=false`; refresh/rebase the child chain and rerun exact-head validation before any integration consideration.
+- No changes to other agent branches or `main`; no merge/deploy/release/publication.
