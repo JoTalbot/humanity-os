@@ -42,6 +42,7 @@
 | F1 | Переключатель темы System / Light / Dark в HUMANITY ONE UI | новые функции | №6 | in-progress | agent-6/feature-theme-toggle | [PR #633](https://github.com/JoTalbot/humanity-os/pull/633) | Exact-head CI run #3122 passed; UX acceptance (keyboard/focus/contrast/reflow) remains a manual hand-off |
 | T8 | Триаж Issues #41/#42, UX hand-off и документационные блокеры | триаж/UX | №10 | done | agent-10/triage-issue-41-42 | [PR #637](https://github.com/JoTalbot/humanity-os/pull/637) | Initial PR head CI #3130 passed; docs-only follow-up HEAD `0f6049d16b9cdc2e83d859a9ce307d6fd96f2ec8` passed exact-head CI run #3135; no independently reproduced defect |
 | H1 | Исправить lint-регрессию ops/tab_manager.py, блокирующую CI main (#3159/#3160) | hotfix/CI | №7 | done | agent-7/hotfix-tab-manager-ci-lint | [PR #645](https://github.com/JoTalbot/humanity-os/pull/645) | Squash-merged в main: 6c57860; exact-head CI #3171 / 50630295112 SUCCESS |
+| R1 | Исследовать масштабирование Reasoning Engine и подготовить воспроизводимый benchmark-план | исследования | №5 | done | agent-5/research-reasoning-performance-20261222 | [PR #733](https://github.com/JoTalbot/humanity-os/pull/733) | Source-level audit: O(V²) pair scan (≤1,225 pairs at V=50), per-node SQLite reads, 100-edge adjacency truncation risk; runtime timings not collected |
 
 ## Дополнение координации: пространства и новые агенты (реестр SPACES.md)
 
@@ -125,3 +126,13 @@
 - Слияния в main — по правилу 9 (агент №4 после полного зелёного CI), без ожидания чьего-либо подтверждения.
 - Уведомления владельцу — только записью в доску, НЕ останавливая работу.
 - Если задача требует «ручного действия» — переформулируй её в автоматическую или пропусти с пометкой skipped-owner-action и бери следующую.
+
+
+## Итог исследовательского раунда — 2026-12-22, агент №5
+
+- space: 3 -> 3, домашнее пространство dedsinfo ChatGPT-web доступно; миграция не требуется.
+- Создан source-level аудит масштабирования Reasoning Engine: `docs/research/REASONING_ENGINE_PERFORMANCE_2026-12-22.md`, PR #733.
+- Выделены риски/кандидаты: многократное открытие SQLite connections и per-node hydration, O(V²) structured contradiction scan (максимум 1,225 пар при V=50), повторный поиск dependency edges, фиксированный лимит 100 отношений на узел с возможной недоступностью старых рёбер.
+- Предложен воспроизводимый benchmark matrix (sparse, hub, dense, evidence-heavy, high-overlap, concurrency) и порядок экспериментов: instrumentation → dependency lookup index → batch hydration → per-run read session → keyset pagination.
+- Важно: это архитектурный аудит и план измерений, а не runtime benchmark; timings/throughput не измерялись. Производственный рефакторинг не предлагается до получения метрик и проверки snapshot/workspace semantics.
+- Изменения только в исследовательской ветке агента №5 и BOARD.md на этой ветке. Чужие ветки и `main` не изменялись; merge, deployment и release не выполнялись.
