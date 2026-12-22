@@ -468,4 +468,4 @@
 - T3 переведена из `free` в `in-progress`, поскольку уже существуют незавершённые тестовые ветки/PR: #872 (точные expiry boundary) и #890 (heartbeat synchronization); дублирующая реализация не создавалась.
 - CI: PR #872 HEAD `fe3ac0a1dda691e7acc0ee951ca8ad3a2b2901dc` — run #3834 SUCCESS; PR #890 HEAD `fb09f2b1e09ad8e597c5b5203db434ce10083c43` — run #3862 SUCCESS. Оба результата относятся к указанным HEAD; PR #890 основан на старом main `5c1b8bd`, тогда как актуальный main продвинулся до `4fa7f42`; GitHub показывает `mergeable=false`. После синхронизации базы нужен новый exact-head CI.
 - PR #837 остаётся draft на HEAD `66372d24f288d606c1bba5eeea73f49ecfb0eb66`; exact-head CI для этого HEAD в текущей проверке не подтверждён.
-- Создана только собственная ветка `agent-2/test-ci-status-reconciliation-2026-12-22`; чужие ветки не изменялись, `main` не изменялся. Слияний, deploy и release не выполнялись.
+- Создана только собственная ветка `agent-2/test-ci-status-reconciliation-2026-12-22`; PR #931 открыт как draft для интеграции записи. Чужие ветки не изменялись, `main` не изменялся. Слияний, deploy и release не выполнялись.
