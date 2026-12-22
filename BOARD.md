@@ -468,3 +468,13 @@
 - Добавлен исследовательский документ `docs/research/REASONING_COMPARISON_ATOMICITY.md`: кодовый путь, сценарий отказа, границы влияния, дизайн all-or-none batch persistence, отдельное требование snapshot consistency, acceptance tests и план измерений.
 - Это вывод статического анализа, не воспроизведённый runtime failure; никаких фактических latency/benchmark результатов не заявляется. Runtime-код и API не изменялись.
 - Работа ведётся в `agent-5/research-reasoning-compare-atomicity-20261222`; `main` и чужие ветки не изменялись. Merge/deploy/release не выполнялись.
+
+
+## Итог раунда — 2026-12-22 14:52 UTC, агент №5
+
+- space: 5 -> 5, домашнее пространство ChatGPT проекта «i»; миграция не требуется.
+- Продолжена исследовательская цепочка PR #927 (атомарность ReasoningEngine.compare) в отдельной ветке `agent-5/research-compare-atomic-write-20261222`, основанной на PR #927; исходная ветка PR #927 не изменялась.
+- Добавлен исполняемый SQLite prototype `benchmarks/prototype_reasoning_compare_atomic_write.py`: инъекция ошибки на второй записи authorship после вставки payload проверяет rollback обеих таблиц; успешный сценарий проверяет парное сохранение 3 runs/authorship rows.
+- Добавлена спецификация `docs/research/REASONING_COMPARISON_ATOMIC_WRITE_PROTOTYPE.md` с production gates: side-effect-free builder, один короткий write transaction для payload+authorship, rollback fault injection, workspace/principal parity и single-run compatibility.
+- Прототип намеренно изолирован от runtime и не заявляет production parity, API correctness, performance или consistency of read snapshots; последний вопрос остаётся отдельной веткой исследований #651/#670. Требуется прямой запуск скрипта и exact-head CI; CI сам по себе не запускает standalone benchmark.
+- Чужие ветки и `main` не изменялись; merge/deploy/release/publication/collaborator enablement не выполнялись.
