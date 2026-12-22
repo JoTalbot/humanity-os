@@ -653,8 +653,10 @@ def create_app(
 
     @app.post("/v1/claims", response_model=ClaimNode, status_code=201)
     def create_claim(payload: ClaimCreate, request: Request) -> ClaimNode:
-        workspace_id = request.state.workspace_id or OWNER_WORKSPACE_ID
-        principal_id = request.state.principal_id or OWNER_PRINCIPAL_ID
+        if request.state.principal_id is None or request.state.workspace_id is None:
+            raise HTTPException(status_code=401, detail="Authentication required")
+        workspace_id = request.state.workspace_id
+        principal_id = request.state.principal_id
         record = store.get(
             payload.knowledge_id, workspace_id=workspace_id, principal_id=principal_id
         )
@@ -679,8 +681,10 @@ def create_app(
         knowledge_id: Annotated[str | None, Query(min_length=1, max_length=128)] = None,
         limit: Annotated[int, Query(ge=1, le=100)] = 100,
     ) -> list[ClaimNode]:
-        workspace_id = request.state.workspace_id or OWNER_WORKSPACE_ID
-        principal_id = request.state.principal_id or OWNER_PRINCIPAL_ID
+        if request.state.principal_id is None or request.state.workspace_id is None:
+            raise HTTPException(status_code=401, detail="Authentication required")
+        workspace_id = request.state.workspace_id
+        principal_id = request.state.principal_id
         if knowledge_id is not None and store.get(
             knowledge_id, workspace_id=workspace_id, principal_id=principal_id
         ) is None:
@@ -694,10 +698,12 @@ def create_app(
 
     @app.get("/v1/claims/{claim_id}", response_model=ClaimNode)
     def get_claim(claim_id: str, request: Request) -> ClaimNode:
+        if request.state.principal_id is None or request.state.workspace_id is None:
+            raise HTTPException(status_code=401, detail="Authentication required")
         claim = claim_graph.get_claim(
             claim_id,
-            workspace_id=request.state.workspace_id or OWNER_WORKSPACE_ID,
-            principal_id=request.state.principal_id or OWNER_PRINCIPAL_ID,
+            workspace_id=request.state.workspace_id,
+            principal_id=request.state.principal_id,
         )
         if claim is None:
             raise HTTPException(status_code=404, detail="Claim not found")
@@ -711,8 +717,10 @@ def create_app(
     def create_claim_assessment(
         claim_id: str, payload: ClaimAssessmentCreate, request: Request
     ) -> ClaimAssessment:
-        workspace_id = request.state.workspace_id or OWNER_WORKSPACE_ID
-        principal_id = request.state.principal_id or OWNER_PRINCIPAL_ID
+        if request.state.principal_id is None or request.state.workspace_id is None:
+            raise HTTPException(status_code=401, detail="Authentication required")
+        workspace_id = request.state.workspace_id
+        principal_id = request.state.principal_id
         if claim_graph.get_claim(
             claim_id, workspace_id=workspace_id, principal_id=principal_id
         ) is None:
@@ -735,8 +743,10 @@ def create_app(
         request: Request,
         limit: Annotated[int, Query(ge=1, le=100)] = 100,
     ) -> list[ClaimAssessment]:
-        workspace_id = request.state.workspace_id or OWNER_WORKSPACE_ID
-        principal_id = request.state.principal_id or OWNER_PRINCIPAL_ID
+        if request.state.principal_id is None or request.state.workspace_id is None:
+            raise HTTPException(status_code=401, detail="Authentication required")
+        workspace_id = request.state.workspace_id
+        principal_id = request.state.principal_id
         if claim_graph.get_claim(
             claim_id, workspace_id=workspace_id, principal_id=principal_id
         ) is None:
@@ -749,8 +759,10 @@ def create_app(
     def create_claim_relation(
         payload: ClaimRelationCreate, request: Request
     ) -> ClaimRelation:
-        workspace_id = request.state.workspace_id or OWNER_WORKSPACE_ID
-        principal_id = request.state.principal_id or OWNER_PRINCIPAL_ID
+        if request.state.principal_id is None or request.state.workspace_id is None:
+            raise HTTPException(status_code=401, detail="Authentication required")
+        workspace_id = request.state.workspace_id
+        principal_id = request.state.principal_id
         if claim_graph.get_claim(
             payload.source_claim_id,
             workspace_id=workspace_id,
@@ -784,8 +796,10 @@ def create_app(
         claim_id: Annotated[str | None, Query(min_length=1, max_length=128)] = None,
         limit: Annotated[int, Query(ge=1, le=100)] = 100,
     ) -> list[ClaimRelation]:
-        workspace_id = request.state.workspace_id or OWNER_WORKSPACE_ID
-        principal_id = request.state.principal_id or OWNER_PRINCIPAL_ID
+        if request.state.principal_id is None or request.state.workspace_id is None:
+            raise HTTPException(status_code=401, detail="Authentication required")
+        workspace_id = request.state.workspace_id
+        principal_id = request.state.principal_id
         if claim_id is not None and claim_graph.get_claim(
             claim_id, workspace_id=workspace_id, principal_id=principal_id
         ) is None:

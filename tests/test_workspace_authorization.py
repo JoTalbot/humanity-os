@@ -1161,3 +1161,55 @@ def test_decision_and_conflict_routes_reject_missing_principal_before_store_acce
     assert app.state.knowledge_store.list_conflicts(
         workspace_id=OWNER_WORKSPACE_ID
     ) == []
+
+
+
+def test_claim_routes_reject_missing_principal_before_store_access(tmp_path):
+    database = tmp_path / "claim-routes-missing-principal.sqlite3"
+    app = create_app(
+        str(database),
+        allow_unauthenticated_local=True,
+    )
+    client = TestClient(app, client=("127.0.0.1", 50000))
+
+    claim_payload = {
+        "knowledge_id": "not-a-real-knowledge-record",
+        "statement": "This claim must not be created without a principal.",
+    }
+    assessment_payload = {
+        "classification": "hypothesis",
+        "rationale": "This assessment must not be appended.",
+    }
+    relation_payload = {
+        "source_claim_id": "missing-source-claim",
+        "target_claim_id": "missing-target-claim",
+        "relation": "supports",
+        "rationale": "This relation must not be created.",
+    }
+
+    responses = [
+        client.post("/v1/claims", json=claim_payload),
+        client.get("/v1/claims"),
+        client.get("/v1/claims/not-a-real-claim"),
+        client.post(
+            "/v1/claims/not-a-real-claim/assessments",
+            json=assessment_payload,
+        ),
+        client.get("/v1/claims/not-a-real-claim/assessments"),
+        client.post("/v1/claim-relations", json=relation_payload),
+        client.get("/v1/claim-relations"),
+    ]
+
+    assert [response.status_code for response in responses] == [401] * 7
+    assert all(
+        response.json() == {"detail": "Authentication required"}
+        for response in responses
+    )
+    assert app.state.claim_graph_store.list_claims(
+        workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=OWNER_PRINCIPAL_ID,
+    ) == []
+    assert app.state.claim_graph_store.list_relations(
+        workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=OWNER_PRINCIPAL_ID,
+    ) == []
