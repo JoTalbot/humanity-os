@@ -85,8 +85,12 @@ def test_cli_workspace_deletion_requires_backup_and_removes_active_database(
 
 def test_portable_workspace_import_round_trips_domain_history_and_resets_identity(tmp_path):
     source_db = tmp_path / "source.sqlite3"
-    source_app = create_app(str(source_db), allow_unauthenticated_local=True)
+    source_app = create_app(str(source_db))
     source_client = TestClient(source_app, client=("127.0.0.1", 50000))
+    from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID
+    token, csrf = source_app.state.auth_store.create_session(OWNER_PRINCIPAL_ID)
+    source_client.cookies.set("humanity_session", token)
+    source_client.headers.update({"X-CSRF-Token": csrf, "X-Humanity-Workspace": OWNER_WORKSPACE_ID})
     created = source_client.post(
         "/v1/knowledge",
         json={"kind": "concept", "title": "Portable", "content": "Original"},
@@ -125,8 +129,12 @@ def test_portable_workspace_import_round_trips_domain_history_and_resets_identit
 
 def test_import_preserves_private_visibility_and_source_detached_history(tmp_path):
     source_db = tmp_path / "source-detached.sqlite3"
-    source_app = create_app(str(source_db), allow_unauthenticated_local=True)
+    source_app = create_app(str(source_db))
     source_client = TestClient(source_app, client=("127.0.0.1", 50000))
+    from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID
+    token, csrf = source_app.state.auth_store.create_session(OWNER_PRINCIPAL_ID)
+    source_client.cookies.set("humanity_session", token)
+    source_client.headers.update({"X-CSRF-Token": csrf, "X-Humanity-Workspace": OWNER_WORKSPACE_ID})
     private = source_client.post(
         "/v1/knowledge",
         json={"kind": "observation", "title": "Private import", "content": "Keep private"},
@@ -318,7 +326,7 @@ def test_import_preserves_private_visibility_and_source_detached_history(tmp_pat
         ) if event["event_type"] == "source_detached"
     ]
     assert len(detached) == 1
-    assert detached[0]["actor"] == "system"
+    assert detached[0]["actor"] == "owner"
 
 
 def test_portable_workspace_import_rejects_tampering_before_replacement(tmp_path):

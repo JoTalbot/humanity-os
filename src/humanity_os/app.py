@@ -932,11 +932,12 @@ def create_app(
 
     @app.post("/v1/memory/proposals", status_code=201)
     def create_memory_proposal(payload: MemoryProposalCreate, request: Request) -> dict:
+        workspace_id, principal_id = require_request_scope(request)
         try:
             return memory.create_proposal(
                 **payload.model_dump(),
-                workspace_id=request.state.workspace_id or OWNER_WORKSPACE_ID,
-                actor_id=request.state.principal_id or OWNER_PRINCIPAL_ID,
+                workspace_id=workspace_id,
+                actor_id=principal_id,
                 actor_kind="human",
             )
         except LookupError as exc:
@@ -953,22 +954,24 @@ def create_app(
         limit: Annotated[int, Query(ge=1, le=100)] = 30,
         cursor: Annotated[str | None, Query(max_length=512)] = None,
     ) -> dict:
+        workspace_id, principal_id = require_request_scope(request)
         try:
             return memory.list_proposals_page(
                 status=status,
                 limit=limit,
                 cursor=cursor,
-                workspace_id=request.state.workspace_id or OWNER_WORKSPACE_ID,
-                principal_id=request.state.principal_id or OWNER_PRINCIPAL_ID,
+                workspace_id=workspace_id,
+                principal_id=principal_id,
             )
         except ValueError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
 
     @app.get("/v1/memory/proposals/{proposal_id}")
     def get_memory_proposal(proposal_id: str, request: Request) -> dict:
+        workspace_id, principal_id = require_request_scope(request)
         proposal = memory.get_proposal(
-            proposal_id, workspace_id=request.state.workspace_id or OWNER_WORKSPACE_ID,
-            principal_id=request.state.principal_id or OWNER_PRINCIPAL_ID,
+            proposal_id, workspace_id=workspace_id,
+            principal_id=principal_id,
         )
         if proposal is None:
             raise HTTPException(status_code=404, detail="Memory proposal not found")
@@ -976,11 +979,12 @@ def create_app(
 
     @app.post("/v1/memory/proposals/{proposal_id}/approve", status_code=201)
     def approve_memory_proposal(proposal_id: str, request: Request) -> dict:
+        workspace_id, principal_id = require_request_scope(request)
         try:
             return memory.approve(
                 proposal_id,
-                workspace_id=request.state.workspace_id or OWNER_WORKSPACE_ID,
-                actor_id=request.state.principal_id or OWNER_PRINCIPAL_ID,
+                workspace_id=workspace_id,
+                actor_id=principal_id,
             )
         except LookupError as exc:
             raise HTTPException(status_code=404, detail=str(exc)) from exc
@@ -989,11 +993,12 @@ def create_app(
 
     @app.post("/v1/memory/proposals/{proposal_id}/reject")
     def reject_memory_proposal(proposal_id: str, request: Request) -> dict:
+        workspace_id, principal_id = require_request_scope(request)
         try:
             return memory.reject(
                 proposal_id,
-                workspace_id=request.state.workspace_id or OWNER_WORKSPACE_ID,
-                actor_id=request.state.principal_id or OWNER_PRINCIPAL_ID,
+                workspace_id=workspace_id,
+                actor_id=principal_id,
             )
         except LookupError as exc:
             raise HTTPException(status_code=404, detail=str(exc)) from exc
@@ -1007,22 +1012,24 @@ def create_app(
         limit: Annotated[int, Query(ge=1, le=100)] = 30,
         cursor: Annotated[str | None, Query(max_length=512)] = None,
     ) -> dict:
+        workspace_id, principal_id = require_request_scope(request)
         try:
             return memory.list_memories_page(
                 status=status,
                 limit=limit,
                 cursor=cursor,
-                workspace_id=request.state.workspace_id or OWNER_WORKSPACE_ID,
-                principal_id=request.state.principal_id or OWNER_PRINCIPAL_ID,
+                workspace_id=workspace_id,
+                principal_id=principal_id,
             )
         except ValueError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
 
     @app.get("/v1/memories/{memory_id}")
     def get_memory(memory_id: str, request: Request) -> dict:
+        workspace_id, principal_id = require_request_scope(request)
         item = memory.get_memory(
-            memory_id, workspace_id=request.state.workspace_id or OWNER_WORKSPACE_ID,
-            principal_id=request.state.principal_id or OWNER_PRINCIPAL_ID,
+            memory_id, workspace_id=workspace_id,
+            principal_id=principal_id,
         )
         if item is None:
             raise HTTPException(status_code=404, detail="Memory item not found")
@@ -1030,11 +1037,12 @@ def create_app(
 
     @app.post("/v1/memories/{memory_id}/archive")
     def archive_memory(memory_id: str, request: Request) -> dict:
+        workspace_id, principal_id = require_request_scope(request)
         try:
             item = memory.set_archived(
                 memory_id, True,
-                workspace_id=request.state.workspace_id or OWNER_WORKSPACE_ID,
-                actor_id=request.state.principal_id or OWNER_PRINCIPAL_ID,
+                workspace_id=workspace_id,
+                actor_id=principal_id,
             )
         except ValueError as exc:
             raise HTTPException(status_code=409, detail=str(exc)) from exc
@@ -1044,11 +1052,12 @@ def create_app(
 
     @app.post("/v1/memories/{memory_id}/restore")
     def restore_memory(memory_id: str, request: Request) -> dict:
+        workspace_id, principal_id = require_request_scope(request)
         try:
             item = memory.set_archived(
                 memory_id, False,
-                workspace_id=request.state.workspace_id or OWNER_WORKSPACE_ID,
-                actor_id=request.state.principal_id or OWNER_PRINCIPAL_ID,
+                workspace_id=workspace_id,
+                actor_id=principal_id,
             )
         except ValueError as exc:
             raise HTTPException(status_code=409, detail=str(exc)) from exc
@@ -1062,12 +1071,13 @@ def create_app(
         proposal_id: Annotated[str | None, Query(max_length=128)] = None,
         memory_id: Annotated[str | None, Query(max_length=128)] = None,
     ) -> dict[str, list[dict]]:
+        workspace_id, principal_id = require_request_scope(request)
         try:
             return {"items": memory.list_events(
                 proposal_id=proposal_id,
                 memory_id=memory_id,
-                workspace_id=request.state.workspace_id or OWNER_WORKSPACE_ID,
-                principal_id=request.state.principal_id or OWNER_PRINCIPAL_ID,
+                workspace_id=workspace_id,
+                principal_id=principal_id,
             )}
         except ValueError as exc:
             raise HTTPException(status_code=422, detail=str(exc)) from exc
