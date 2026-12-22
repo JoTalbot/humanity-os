@@ -53,6 +53,12 @@ class TestClient(_TestClient):
     def __init__(self, app, **kwargs):
         kwargs.setdefault("client", ("127.0.0.1", 50000))
         super().__init__(app, **kwargs)
+        token, csrf = app.state.auth_store.create_session(OWNER_PRINCIPAL_ID)
+        self.cookies.set("humanity_session", token)
+        self.headers.update({
+            "X-CSRF-Token": csrf,
+            "X-Humanity-Workspace": OWNER_WORKSPACE_ID,
+        })
 
 
 def test_source_canonical_uri_normalizes_scheme_host_port_and_fragment(tmp_path):
@@ -130,7 +136,7 @@ def test_evidence_assessments_are_append_only_and_survive_backup(tmp_path):
     })
     assert response.status_code == 201
     assessment = response.json()
-    assert assessment["actor"] == "system"
+    assert assessment["actor"] == "owner"
     assert assessment["status"] == "review_required"
 
     listed = client.get(
@@ -259,3 +265,28 @@ def test_restore_initializes_evidence_schema_from_legacy_backup(tmp_path):
             "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'evidence_assessments'"
         ).fetchone()
     assert table is not None
+
+
+def test_evidence_assessment_api_requires_explicit_authenticated_scope(tmp_path):
+    app = create_app(str(tmp_path / "evidence-assessment-scope.sqlite3"))
+    owner = TestClient(app)
+    record = owner.post("/v1/knowledge", json=_knowledge_payload()).json()
+    payload = {
+        "knowledge_id": record["id"], "source_id": "primary",
+        "evidence_id": "evidence-1", "stance": "supports",
+        "status": "assessed", "method": "manual",
+        "notes": "Owner-authenticated assessment.",
+    }
+    created = owner.post("/v1/evidence-assessments", json=payload)
+    assert created.status_code == 201
+    anonymous = _TestClient(app, client=("127.0.0.1", 50001))
+    for method, path, body in [
+        ("GET", "/v1/evidence-assessments?knowledge_id=" + record["id"], None),
+        ("POST", "/v1/evidence-assessments", payload),
+    ]:
+        response = anonymous.request(method, path, json=body)
+        assert response.status_code == 404, (method, path, response.text)
+        assert response.json()["detail"] == "Request context not found"
+    listed = owner.get("/v1/evidence-assessments", params={"knowledge_id": record["id"]})
+    assert listed.status_code == 200
+    assert [item["id"] for item in listed.json()] == [created.json()["id"]]
