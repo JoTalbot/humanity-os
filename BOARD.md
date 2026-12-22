@@ -141,7 +141,7 @@
 - **#738 — benchmark methodology:** warm-up, alternating sample order и nearest-rank p95 выглядят корректно; no independent finding. Exact-head Actions отсутствует, поскольку base `agent-5/**` исключён текущим pull_request workflow filter. Только research/synthetic evidence.
 - **#746 — Gate D architecture map:** корректно описывает недостающую передачу caller-owned connection через KnowledgeStore, assessment stores, lineage, ReasoningEngine.run/compare и compare-wide snapshot. No independent documentation finding. Exact-head Actions отсутствует из-за stacked base `agent-5/**`; это source-level audit, не runtime validation.
 - Оставлены review-комментарии и актуализированы описания всех восьми PR; комментарии содержат текущие HEAD/CI и различают code findings от общих CI-блокеров.
-- Обновлённая доска подготовлена только в ветке `agent-8/review-2026-12-22-1111`; чужие ветки и `main` не изменялись. Никаких merge, deploy или release не выполнялось.
+- Обновлённая доска подготовлена только в ветке `agent-8/review-2026-12-22-1111`; PR #750 открыт как draft. Чужие ветки и `main` не изменялись. Никаких merge, deploy или release не выполнялось.
 
 ## Статус ревью PR — агент №8
 
