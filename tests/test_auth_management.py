@@ -107,6 +107,46 @@ def test_bearer_authentication_cannot_manage_browser_sessions(tmp_path):
 
 
 
+def test_bearer_authentication_ignores_browser_session_cookie(tmp_path):
+    import sqlite3
+    from datetime import UTC, datetime
+
+    database = tmp_path / "bearer-cookie-precedence.sqlite3"
+    AuthStore(database).set_owner_password(CURRENT_PASSWORD)
+    bearer_token = "b" * 40
+    app = create_app(str(database), api_token=bearer_token)
+    auth = app.state.auth_store
+    foreign_principal = "principal:bearer-cookie-precedence"
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO principals(id, kind, display_name, status, created_at)
+               VALUES (?, 'human', 'Foreign browser principal', 'active', ?)""",
+            (foreign_principal, datetime.now(UTC).isoformat()),
+        )
+    foreign_session, _ = auth.create_session(foreign_principal)
+    client = TestClient(app, client=("127.0.0.1", 50000))
+    client.cookies.set("humanity_session", foreign_session)
+
+    response = client.get(
+        "/auth/sessions",
+        headers={"Authorization": "Bearer " + bearer_token},
+    )
+
+    # Bearer authentication must not inherit the browser session's identity or
+    # browser-session privileges, even when the cookie is independently valid.
+    assert response.status_code == 403
+
+    logout = client.post(
+        "/auth/logout",
+        headers={"Authorization": "Bearer " + bearer_token},
+    )
+    assert logout.status_code == 204
+    # The raw cookie must not be used by a bearer-authenticated logout request.
+    assert auth.validate_session(foreign_session) is True
+    # Bearer logout must not even clear the browser cookie on the client.
+    assert client.cookies.get("humanity_session") == foreign_session
+
+
 def test_session_store_requires_explicit_principal_scope(tmp_path):
     auth = AuthStore(tmp_path / "explicit-session-scope.sqlite3")
     with pytest.raises(TypeError):

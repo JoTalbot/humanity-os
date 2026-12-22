@@ -231,7 +231,10 @@ def create_app(
             and scheme.lower() == "bearer"
             and hmac.compare_digest(supplied, token)
         )
-        session_token = request.cookies.get(SESSION_COOKIE)
+        # Bearer credentials are a separate owner-authentication mechanism. Do not
+        # combine them with a browser cookie, which could otherwise select another
+        # principal while the bearer token bypasses the session CSRF requirement.
+        session_token = None if bearer_valid else request.cookies.get(SESSION_COOKIE)
         session_csrf_valid = False
         session_result = (
             auth.resolve_session_request(
@@ -560,10 +563,13 @@ def create_app(
 
     @app.post("/auth/logout", status_code=204)
     def logout(request: Request, response: Response) -> Response:
-        session_token = request.cookies.get(SESSION_COOKIE)
+        # Use only the session selected by authentication middleware. Reading the
+        # raw cookie here would let bearer-authenticated requests revoke a session
+        # cookie that the middleware intentionally ignored.
+        session_token = request.state.auth_session_token
         if session_token:
             auth.revoke_session(session_token)
-        response.delete_cookie(SESSION_COOKIE, path="/", httponly=True, samesite="strict")
+            response.delete_cookie(SESSION_COOKIE, path="/", httponly=True, samesite="strict")
         response.status_code = 204
         return response
 
