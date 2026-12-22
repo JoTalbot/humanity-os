@@ -1802,3 +1802,34 @@ def test_outbox_enqueue_rejects_non_finite_or_non_json_payloads_before_database_
             payload=payload, lease_token="lease-token", worker_id="worker",
             workspace_id=WORKSPACE, principal_id=OWNER_PRINCIPAL_ID,
         )
+
+
+@pytest.mark.parametrize("error", [True, 0, 1.5, [], {}, b"failure", "x" * 2001])
+def test_outbox_outcome_rejects_invalid_error_text_before_database_access(
+    tmp_path, monkeypatch, error
+):
+    store = AgentPlanExecutionStore(tmp_path / "execution.sqlite3")
+    monkeypatch.setattr(
+        store, "_connect", lambda: pytest.fail("database must not be accessed")
+    )
+    with pytest.raises(ValueError, match="Outbox error"):
+        store.record_outbox_outcome(
+            "operation-1", claim_token="claim-token", worker_id="worker",
+            outcome="unknown", error=error, workspace_id=WORKSPACE,
+            principal_id=OWNER_PRINCIPAL_ID,
+        )
+
+
+@pytest.mark.parametrize("note", [None, True, 0, [], {}, "", "   ", "x" * 2001])
+def test_outbox_reconciliation_rejects_invalid_notes_before_database_access(
+    tmp_path, monkeypatch, note
+):
+    store = AgentPlanExecutionStore(tmp_path / "execution.sqlite3")
+    monkeypatch.setattr(
+        store, "_connect", lambda: pytest.fail("database must not be accessed")
+    )
+    with pytest.raises(ValueError, match="requires a note"):
+        store.resolve_outbox_unknown(
+            "operation-1", resolution="confirmed_delivered", note=note,
+            workspace_id=WORKSPACE, principal_id=OWNER_PRINCIPAL_ID,
+        )
