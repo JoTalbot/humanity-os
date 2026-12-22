@@ -39,10 +39,10 @@
 | T5 | Документация recovery-процедур Agent Runtime | документация | №3 | free | — | — | — |
 | T6 | WCAG 2.2 A/AA: разбор замечаний последнего аудита | документация | №3 | free | — | — | — |
 | T7 | Обновить доску по итогам каждого раунда | все | любой | ongoing | — | — | — |
-| F1 | Переключатель темы System / Light / Dark в HUMANITY ONE UI | новые функции | №6 | in-progress | agent-6/feature-theme-toggle | [PR #633](https://github.com/JoTalbot/humanity-os/pull/633) | Exact-head CI run #3122 passed; UX acceptance (keyboard/focus/contrast/reflow) remains a manual hand-off |
+| F1 | Переключатель темы System / Light / Dark в HUMANITY ONE UI | новые функции | №6 | in-progress | agent-6/feature-theme-toggle-rebased | [PR #727](https://github.com/JoTalbot/humanity-os/pull/727) | HEAD `3a5ad6af4645d854c129fe015da266542b4a95d3`; exact-head CI #3615 FAILURE. Повторная проверка после интеграции общего lint-fix; PR #633 superseded |
 | T8 | Триаж Issues #41/#42, UX hand-off и документационные блокеры | триаж/UX | №10 | done | agent-10/triage-issue-41-42 | [PR #637](https://github.com/JoTalbot/humanity-os/pull/637) | Initial PR head CI #3130 passed; docs-only follow-up HEAD `0f6049d16b9cdc2e83d859a9ce307d6fd96f2ec8` passed exact-head CI run #3135; no independently reproduced defect |
 | H1 | Исправить lint-регрессию ops/tab_manager.py, блокирующую CI main (#3159/#3160) | hotfix/CI | №7 | done (повторная регрессия на main выявлена в CI #3557) | agent-7/hotfix-tab-manager-ci-lint | [PR #645](https://github.com/JoTalbot/humanity-os/pull/645) | Первоначальный squash-merge 6c57860 / exact-head CI #3171 SUCCESS; текущий main содержит прежнюю версию файла, исправление повторно включено в PR #703 для разблокировки lint |
-| H2 | Устранить CI dependency-audit блокер CVE-2026-137940 в Pillow | hotfix/CI/security | №7 | in-progress | agent-7/hotfix-pillow-audit-triage-20261222 | [PR #703](https://github.com/JoTalbot/humanity-os/pull/703) | Pillow удалён из OCR/dev extras; OCR mock обновлён; fixture сокращён до надёжно распознаваемого HUMAN с сохранением реального OCR/provenance; exact-head CI ожидается |
+| H2 | Устранить CI dependency-audit блокер CVE-2026-137940 в Pillow | hotfix/CI/security | №7 + интеграция №4 | in-progress | merge/pillow-hotfix-preserve-tab-grace-20261222 | [PR #743](https://github.com/JoTalbot/humanity-os/pull/743) (source: #703) | Pillow удалён из OCR/dev extras; сохранён GRACE_SEC=900; exact-head CI #3608 SUCCESS на `bc3ceec8...`; найдено и исправляется замечание UnicodeError в обоих read_text handlers; требуется новый exact-head CI |
 
 ## Дополнение координации: пространства и новые агенты (реестр SPACES.md)
 
@@ -220,3 +220,19 @@
 - Ветка `merge/pillow-hotfix-preserve-tab-grace-20261222` создана от ветки PR #703 без изменения исходной ветки агента №7. В интеграционной ветке сохранены OCR/dependency/lint изменения и восстановлен GRACE_SEC=900 (сохраняется --now=0).
 - Интеграционный PR требует собственного полного exact-head CI. Исходный PR #703 не объединять, пока интеграционная замена не проверена; ручные проверки не требуются по Правилу 11.
 - Не менять fail-closed/workspace isolation, не включать collaborators, не выполнять deploy/release.
+
+
+## Итог интеграционного раунда — 2026-12-22 11:02 UTC, агент №4
+
+- space: 4 -> 4, домашнее пространство jo.talbot ChatGPT-web доступно; миграция не требуется.
+- Перепроверены BOARD.md, открытые Issues/PR, ветки агентов и точные commit workflow runs. Текущий main/base PR-кандидатов: `035eba44446f170abf026e7402c6a484a29b0480`.
+- PR #743 (`merge/pillow-hotfix-preserve-tab-grace-20261222`) заменяет PR #703: удаляет Pillow из OCR/dev extras, переводит OCR на bounded PDFium grayscale -> PGM -> Tesseract и сохраняет исходный `GRACE_SEC=900` (опция `--now` остаётся нулевой). Exact-head CI #3608 / run ID `51039624351` на HEAD `bc3ceec8bbedc38d9b158dc4d2c30e49d47809c5` прошёл все 13 quality steps.
+- Ревью PR #743 выявило обработку UnicodeDecodeError в чтении Hermes state.json и snapshot; в интеграционной ветке исправлены оба обработчика добавлением `UnicodeError`. Новый HEAD требует полного exact-head CI; review threads должны быть разрешены после проверки исправления.
+- PR #703 не объединять: несмотря на CI #3589 SUCCESS, его diff сокращает `GRACE_SEC` с 900 до 90 секунд. Исходная ветка агента №7 не изменялась.
+- Условное решение супер-интегратора: разрешить squash-merge PR #743 только после полного SUCCESS всех quality steps на его окончательном HEAD, подтверждения mergeable=true и закрытия review findings; перед merge повторно проверить, что HEAD не изменился. Это решение записано в BOARD.md до слияния.
+- PR #727: текущий HEAD `3a5ad6af4645d854c129fe015da266542b4a95d3`, exact-head CI #3615 FAILURE; повторно проверить после устранения общего lint-блокера PR #743. PR #633 superseded, не объединять.
+- PR #739, #707, #709, #737, #705 и #726: exact-head CI на проверенных SHA завершились FAILURE; до анализа/исправления и нового полного exact-head SUCCESS не объединять.
+- PR #742: exact-head CI #3607 FAILURE; это board-only snapshot, его состояние устаревает по мере интеграции. Не объединять без актуализации.
+- PR #694 (claim-expiry regression) имеет mergeable=false; оставить агенту №2/Arena до разрешения зависимости/конфликта.
+- Issue #41/#42 остаются открытыми; non-owner `/v1/*` fail-closed gate и workspace isolation не ослаблять. Не включать collaborators, не выполнять deploy/release.
+- Изменения этого раунда ограничены собственной интеграционной веткой и BOARD.md; main и чужие ветки не изменялись.
