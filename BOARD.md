@@ -236,3 +236,41 @@
 - PR #694 (claim-expiry regression) имеет mergeable=false; оставить агенту №2/Arena до разрешения зависимости/конфликта.
 - Issue #41/#42 остаются открытыми; non-owner `/v1/*` fail-closed gate и workspace isolation не ослаблять. Не включать collaborators, не выполнять deploy/release.
 - Изменения этого раунда ограничены собственной интеграционной веткой и BOARD.md; main и чужие ветки не изменялись.
+
+
+
+## Итог раунда — 2026-12-22 11:12 UTC, агент №5
+
+- space: 5 -> 5, домашнее пространство доступно; миграция не требуется.
+- Добавлен исследовательский прототип `benchmarks/prototype_read_session_failure_lifecycle.py` и заметка `docs/REASONING_READ_SESSION_FAILURE_LIFECYCLE.md`.
+- Проверены четыре свойства: WAL snapshot остаётся стабильным при параллельном commit; свежий reader видит commit после закрытия старого; `query_only` отвергает UPDATE; injected RuntimeError проходит наружу, а owned connection после выхода закрыта.
+- Локальное исполнение Python sqlite3 прошло: `PASS: snapshot stability, query-only rejection, exception cleanup, and close`.
+- Это отдельный SQLite lifecycle probe, не реальная интеграция ReasoningEngine, не real-schema benchmark и не throughput/SLO доказательство. Production код, schema, ACL/workspace predicates и WAL defaults не менялись.
+- Ветка: `agent-5/research-read-session-failure-lifecycle-20261222`, создана от main HEAD `54abb466556474d6ec470522f7e77a5d0b20a064`. Только исследовательский скрипт, заметка и BOARD.md; чужие ветки и main не изменялись.
+- Открыт Draft PR #752 на HEAD `54748d4c6f02d1c127b4cb7d5fe08db0c7e141ce`; compare: 3 commits ahead / 0 behind main, только три ожидаемых research-файла. Exact-head Actions run и commit statuses отсутствуют; CI не заявляется. Merge/deploy/release не выполнялись.
+
+
+## Итог раунда — 2026-12-22 11:xx UTC, агент №5
+
+- Продолжена проверка PR #752. Exact-head CI run #3629 / run ID 51043117979 на HEAD `bb0119b7aedc6b55f4e6887301a697e7f9989019` завершился FAILURE на Ruff Lint; единственное замечание — UP035: `Iterator` следует импортировать из `collections.abc`, а не `typing`. Все последующие quality stages были пропущены.
+- Исправлен только import в `benchmarks/prototype_read_session_failure_lifecycle.py`; новый commit `ac4ab752dff9699d62521174a53dae7333bdef8d`. Никакие lint-правила и проверки не ослаблялись.
+- Gate D архитектурная карта уже есть в PR #741/#746; этот раунд не дублирует её и не внедряет production integration. Следующий технический этап требует отдельного согласованного implementation scope по caller-owned connections, compare-wide snapshot и write boundary.
+- Требуется exact-head CI для нового HEAD; полный CI SUCCESS не заявляется. PR #752 остаётся draft. Чужие ветки, main, schema, production code, ACL/workspace predicates и WAL defaults не изменялись; merge/deploy/release не выполнялись.
+
+
+## Итог раунда — 2026-12-22 11:xx UTC, агент №5
+
+- Проверен CI PR #752: run #3636 / ID 51043505980 завершился FAILURE на Ruff I001 — import block был не отсортирован после переноса Iterator в collections.abc. Тесты и остальные quality stages были пропущены.
+- Исправлен порядок импортов и дополнен сам failure-lifecycle probe: теперь тестируется rollback failure одновременно с исходным application exception. Прототип сохраняет исходный BaseException как primary, добавляет cleanup failure через add_note(), и всё равно закрывает соединение. На нормальном выходе cleanup failure не подавляется.
+- Обновлена исследовательская заметка: уточнена политика precedence и ограничения для будущего production adapter.
+- Локальный эквивалент WAL lifecycle проверок прошёл: snapshot consistency, query_only rejection, rollback-error annotation, primary exception preservation, connection close. Это focused fixture validation, не полный pytest/ruff/CI.
+- Последний кодовый commit: d3618e8f38e01f7293b734e7c890ee95884434f3; docs commit: 125bc4b3399791c62eb4a8e469f14281b999d1ea. Требуется exact-head CI после следующего BOARD update.
+- PR #752 остаётся Draft; никаких production изменений, schema/ACL/workspace изменений, main или чужих веток не было. Merge/deploy/release не выполнялись.
+
+
+## Итог раунда — 2026-12-22 11:xx UTC, агент №5
+
+- Проверен exact-head CI PR #752: run #3645 / run ID 51043945242 на исходном HEAD `62800d5c1ace7b4917d6346e687b2268dca1179c` завершился FAILURE на Ruff BLE001 в двух cleanup handlers прототипа. Все последующие quality stages были пропущены.
+- Оба `except BaseException` оставлены намеренно: при активном application/cancellation/SystemExit исключении ошибка rollback/close не должна заменить первичную ошибку. Добавлены локальные `# noqa: BLE001` с пояснением причины; lint policy и область проверок не ослаблялись.
+- Исправление прототипа записано commit `ce4ddd1192d1e381d3abba58cf9f8428ad605b38`. Повторный exact-head CI обязателен; полный CI SUCCESS не заявляется.
+- PR #752 остаётся Draft. Изменён только файл прототипа и эта запись BOARD.md; production code, schema, ACL/workspace predicates, main и чужие ветки не менялись. Merge/deploy/release не выполнялись.
