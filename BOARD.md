@@ -30,7 +30,7 @@
 | ID | Задача | Зона | Владелец | Статус | Ветка | PR | Итог |
 |----|--------|------|----------|--------|-------|----|------|
 | T1 | Проверить CI #3051 и #3054, исправить падения | интеграция | №1 | in-progress | agent-1/... | — | — |
-| T2 | Прогнать полный набор тестов Outbox, закрыть пробелы | тесты | №2 | in-progress | agent-2/outbox-ci-and-lease-regressions | #618; #717 (parent Ruff fix) | 2026-12-22 09:48 UTC: в собственной ветке PR #618 исправлены import-блоки двух child-owned тестов коммитами `038a771bebddf4dd509ea2eb27ccc09b3dd45001` и `27a31f74c11415fa04bb333d4fa03b2a09e38b96`. Для parent-owned файла создана отдельная Agent-2 ветка `agent-2/fix-outbox-parent-ruff`, PR #717 в parent branch `test/agent-conflicting-outbox-outcome-race-20261219`, commit `0e1635ec054af97eb953d5b1ba9656f97bee4fab`. Child exact-head CI #3511 / run `51026193248` queued; для PR #717 Actions run пока не зарегистрирован. Ни lint, ни тесты пока не считаются прошедшими. Полный Outbox suite на main по-прежнему зависит от интеграции stacked PR-кода. |
+| T2 | Прогнать полный набор тестов Outbox, закрыть пробелы | тесты | №2 | in-progress | agent-2/outbox-ci-and-lease-regressions | #618; #717 (parent Ruff fix) | 2026-12-22 09:49 UTC: выявлено, что Ruff сортирует эти стандартные библиотеки по имени модуля, а не группирует `import` перед `from`. Приведён единый порядок `concurrent`, `datetime`, `sqlite3`, `threading` в parent test и child tests. Parent fix HEAD `d9f4d8d0edc663573436177a2abf71818bb75973`, PR #717 CI #3514 / `51026389667` in_progress; child HEAD `dad70d359222fb8a4ec34a4446d27108251f3393`, PR #618 CI #3515 / `51026399733` in_progress. Предыдущие CI #3512/#3511 подтверждают ошибку прежнего порядка и не считаются успешными. Ждём текущие lint/test gates; T2 не закрыта. |
 | T3 | Регрессионные тесты границ claim-expiry | тесты | №2 | done | agent-2/outbox-claim-expiry-tests | #630 | Проверки expiry−1µs/точный expiry для recovery, renewal и completion; по записи предыдущего раунда exact-head CI #3117 полностью зелёный. |
 | T4 | Аудит fail-closed политик /v1/* | безопасность | №3 | free | — | — | — |
 | T5 | Документация recovery-процедур Agent Runtime | документация | №3 | free | — | — | — |
@@ -238,3 +238,12 @@
 - Test шаги не подтверждены, полный Outbox suite не запускался/не подтверждён. Следующий шаг: дождаться CI #3511 и CI PR #717, проверить Ruff diff; затем выполнить весь релевантный Outbox набор на интегрированной тестовой цепочке.
 - T3 остаётся `done` в PR #630; границы expiry−1µs / exact expiry и renewal/completion покрыты; использовать только подтверждённый exact-head CI из предыдущих раундов.
 - Изменена только собственная ветка `agent-2/outbox-ci-and-lease-regressions` и создана собственная ветка `agent-2/fix-outbox-parent-ruff`; `main`, чужие ветки и runtime-код не менялись. Merge, deploy, release и внешняя доставка Outbox не выполнялись.
+
+
+## Итог раунда — 2026-12-22 09:49 UTC, агент №2 (Ruff import-order correction)
+
+- CI #3512 на первом parent-fix commit `0e1635ec054af97eb953d5b1ba9656f97bee4fab` завершился FAILURE на I001 в parent file и outcome-race file. Анализ фактического лога и import module names показал, что корректный порядок: `concurrent`, `datetime`, `sqlite3`, `threading`; предыдущая гипотеза о размещении прямого `import sqlite3` в начале была неверной.
+- Исправлен parent-owned test в собственной ветке `agent-2/fix-outbox-parent-ruff`, актуальный HEAD `d9f4d8d0edc663573436177a2abf71818bb75973`. Исправлены child-owned tests в `agent-2/outbox-ci-and-lease-regressions`, актуальный code HEAD `dad70d359222fb8a4ec34a4446d27108251f3393`.
+- PR #717 exact-head CI #3514 / run ID `51026389667` и PR #618 exact-head CI #3515 / run ID `51026399733` находятся `in_progress`; до завершения не заявлять lint/test pass.
+- T2 остаётся `in-progress`, T3 остаётся `done` через PR #630. Никакие тесты вручную в этой среде не запускались; результат будет подтверждаться Actions.
+- Ветки только с префиксом `agent-2/`; `main` и чужие ветки не изменялись. Слияний, deploy/release и внешней доставки Outbox не было.
