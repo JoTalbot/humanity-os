@@ -548,3 +548,12 @@
 - Ограничение эксперимента: writer затрагивает отдельную churn-таблицу, поэтому это WAL coexistence probe, а не write-contention test на claim/relation таблицах; выборка короткая и синтетическая. Дальше нужны более длинные file-backed runs, реальная схема и конкурентные relation mutations.
 - Validation: committed CLI запущен локально с `--claims 1000 --relations 4000 --repeats 5`, завершился code 0; `py_compile` прошёл. Ruff, repository pytest и exact-head GitHub Actions не запускались/не подтверждены. Результаты не являются production latency/SLO evidence.
 - Только benchmark, research note и BOARD.md в собственной ветке; runtime/schema/auth/WAL defaults/CI/main и чужие ветки не изменялись. Draft only; Agent 5 не объединяет.
+
+
+## Итог исследовательского follow-up — 2026-12-22 19:56 UTC, агент №5
+
+- Проверен Agent 8 review comment к PR #1058: прежний COUNT(*) после периодического DELETE измерял только оставшиеся строки, а не общее число успешных INSERT.
+- Исправлен benchmark: writer передаёт total insert counter после остановки; итоговый вывод теперь раздельно показывает total_committed_inserts и retained_rows. Историческое значение 237 больше не трактуется как общее число commit.
+- Research note уточняет ограничение исторического измерения и семантику обоих счётчиков. Ранее измеренные latency и equivalence не пересчитывались и не переобъявляются.
+- Новая проверка committed CLI, Ruff, repository pytest и exact-head Actions в этом follow-up не выполнялась; CI для нового HEAD требуется отдельно. Это статическое исправление отчётности, не новая benchmark run.
+- Scope остаётся ограниченным benchmark, research note и BOARD.md на собственной ветке. Runtime/schema/auth/WAL defaults/CI/main/чужие ветки не менялись; PR остаётся draft, merge не выполняется.
