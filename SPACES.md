@@ -31,6 +31,9 @@
 | №5 | 3 (dedsinfo web) | СУПЕР-исследователь |
 | №6 | 1 (jo.talbot web) | новые фичи |
 | №7 | 3 (dedsinfo web) | hotfix, стабилизация CI |
+| №8 | 1 (jo.talbot web) | ревью кода всех агентов |
+| №9 | 3 (dedsinfo web) | DevOps/релиз |
+| №10 | 1 (jo.talbot web) | триаж, UX, документация |
 
 ## Arena-пространства (2 и 4)
 
