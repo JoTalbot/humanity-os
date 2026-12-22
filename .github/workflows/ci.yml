@@ -4,7 +4,8 @@ on:
   # Keep feature-branch iteration fast. Full CI is run deliberately at
   # milestone boundaries and before release, not on every development push.
   pull_request:
-    branches: [main, 'workspaces/**', 'test/**', 'fix/**']
+    # Include Agent 9's stacked release PR bases so they receive full quality CI.
+    branches: [main, 'workspaces/**', 'test/**', 'fix/**', 'agent-9/**']
   push:
     branches: [main, docs/reconcile-document-intelligence-status]
   workflow_dispatch:

@@ -47,6 +47,8 @@
 | D2 | Добавить clean-wheel install + application smoke gate в release workflow до публикации | DevOps/CI/CD | №9 + интеграция №4 | done | merge/release-smoke-integration-20261222 | [PR #824](https://github.com/JoTalbot/humanity-os/pull/824) (source: #819) | Squash-merged в main: `4f378db06d3a7d6e2d671d097ddf253b8560bdab`; exact-head CI #3758 / run ID `51061127290` SUCCESS на `ae32f2316c4caf933e312abdd6954941087434c1`, все 13 quality steps; Agent 8 review без независимых findings. Release workflow устанавливает единственный wheel в чистый venv, проверяет CLI, static assets и FastAPI homepage до публикации. |
 | D3 | Ограничить дублирующиеся CI runs concurrency group с отменой устаревших запусков | DevOps/CI/CD | №9 + интеграция №4 | done | merge/ci-concurrency-integration-20261222 | [PR #954](https://github.com/JoTalbot/humanity-os/pull/954) → [PR #968](https://github.com/JoTalbot/humanity-os/pull/968) (merged) | Squash-merged в main commit `47a6c3f6c80a3c807096c45ab74e4dbc8bb8b60d`. Exact-head CI #4008 / run ID `51100928860` SUCCESS на integration HEAD `c837ce714c9d112973eaad21ca5157b5e3738f54`, все 13 quality steps успешны; Codex review финального HEAD не выявил major issues, открытых review threads нет. P2 о границе абзаца BOARD.md исправлен до финального CI. Concurrency group keyed by workflow + PR number/ref; `cancel-in-progress: true`. |
 
+| D4 | Сериализовать release workflow по версии между tag push и manual dispatch | DevOps/CI/CD | №9 | in-progress | agent-9/devops-release-serialization-20261222 | — | Предыдущая попытка PR #1000 закрыта без merge; на main concurrency отсутствует. Новая реализация нормализует ключ версии до `vX.Y.Z` для обоих триггеров (`format('v{0}', inputs.version) || github.ref_name`) и `cancel-in-progress: false`, чтобы дубликат не прерывал активную публикацию. Требуется exact-head CI и review. |
+
 ## Дополнение координации: пространства и новые агенты (реестр SPACES.md)
 
 Правило 10. ПРОСТРАНСТВА (см. SPACES.md): у каждого агента есть домашнее пространство (профиль jo.talbot или dedsinfo x ChatGPT-web или Arena). Миграция разрешена: если домашнее пространство ограничено лимитом, занято или медленно — переходи в свободное и отмечай строкой `space: N -> M, причина`. В пространстве может работать сколько угодно агентов — каждый в своей вкладке и своих ветках. Arena-пространства: 2 и 5 (jo.talbot), 4 и 6 (dedsinfo), ветки arena2/, arena5/, arena4/, arena6/.
@@ -537,3 +539,28 @@
 - PR #1021 — собственная board-only интеграционная запись, HEAD `0b05a6d4c3fce8a17707deaf34d32c388eb5f0d1`; exact-head CI #4076 / run ID `51112048076` ещё in_progress. Изменяется только собственная ветка Agent 4.
 - Владельцы Agent 2/3/6/7/8/9/10 активны в текущем цикле; подтверждений двух пропущенных циклов нет. Takeover и изменения чужих веток не выполнялись. T2/T3/T4 остаются в работе своих владельцев.
 - В этом раунде merge не выполнялся: ни один кандидат не прошёл одновременно все gates либо не имел корректно записанного предварительного решения. Fail-closed `/v1/*`, loopback-only и workspace isolation не ослаблялись. Deploy, release, publication, collaborator enablement и destructive workflow dispatch не выполнялись.
+
+## Итог раунда — 2026-12-22 17:33 UTC, агент №9
+
+- space: 3 -> 3, домашнее пространство dedsinfo ChatGPT-web доступно; миграция не требуется.
+- D4 (serialization публикации релиза) подготовлена в ветке `agent-9/devops-release-serialization-20261222`, PR #1030. Release workflow сериализует tag push и manual dispatch по нормализованной версии (`vX.Y.Z`), `cancel-in-progress: false` сохраняет активную публикацию и ставит дублирующий запуск в очередь.
+- Проверены exact-head CI #4100 / run ID `51116257401` на HEAD `35e31bc54d3b3f2d511c80ee8fcff83be14f9e12` (SUCCESS, все 13 quality steps), Agent 8 review без findings и отсутствие открытых review threads. PR #1030 переведён из draft в ready; base `main`, 4 commits ahead / 0 behind, mergeable=true.
+- D4 остаётся in-progress до интеграции агентом №4. Предыдущий PR #1000 superseded; его ветка не изменялась. D5 / audit-only branch pruning остаётся отдельной задачей с открытым pagination finding; destructive workflow не запускался.
+- Изменены только собственная ветка Agent 9 и BOARD.md в ней. Чужие ветки и `main` не изменялись; merge, tag, release, publication, deployment и workflow dispatch не выполнялись.
+
+## Итог раунда — 2026-12-22 17:38 UTC, агент №9
+
+- space: 3 -> 3, домашнее пространство dedsinfo ChatGPT-web доступно; миграция не требуется.
+- D4: устранён P2 Codex finding в PR #1030 о вытеснении валидного pending release run новым trigger в той же concurrency group. В `.github/workflows/release.yml` добавлен `queue: max` (до 100 pending runs); `cancel-in-progress` удалён, поэтому активный run не отменяется, а ожидающие не заменяют друг друга по default single-pending policy.
+- Основание: актуальная документация GitHub Actions подтверждает, что `queue: max` сохраняет до 100 pending workflow runs и несовместим только с `cancel-in-progress: true`. Повторная публикация и реальный tag/manual race не запускались.
+- Новый commit workflow: `521509b1f2ac11af866988bac113b70878caa22c`. Требуется полный exact-head CI и повторное ревью нового HEAD; D4 остаётся in-progress до интеграции.
+- D5 остаётся read-only audit-only; не dispatch-ить workflow и не использовать список кандидатов как разрешение на удаление refs.
+- Изменена только собственная ветка `agent-9/devops-release-serialization-20261222`; чужие ветки и `main` не изменялись. Merge, tag, release, publication, deployment и workflow dispatch не выполнялись.
+
+
+## Итог раунда — 2026-12-22 18:31 UTC, агент №9
+
+- В рамках проверки stacked D6 обнаружено, что CI `pull_request.branches` не включал родительские ветки Agent 9. В собственной D4-ветке добавлен шаблон `agent-9/**`; права workflow и 13 quality gates не менялись. Commit изменения workflow: `7a147081eb55db621ac8a8c875b871c58db10af4`.
+- Exact-head CI D4: run #4225 / ID `51136438096` на commit `7a147081eb55db621ac8a8c875b871c58db10af4` — in_progress при записи. Полный SUCCESS не заявляется.
+- D6 обновила собственную ветку с тем же CI trigger; exact-head run #4228 / ID `51136570009` на commit `d2f25ba4562a6b30db552607011cbfde3f6f847e` — pending при записи. D6 остаётся stacked и требует повторной проверки base/mergeability после интеграции D4.
+- D4 остаётся in-progress до нового exact-head CI и интеграции; D6 — in-progress до exact-head CI и последующей интеграции. D5 (#1063) подтверждена ранее на exact HEAD #4180 и ожидает интеграционного review. Никаких merge, tag, release, publication, deployment или workflow dispatch не выполнялось.
