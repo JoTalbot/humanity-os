@@ -36,8 +36,8 @@
 | T2 | Прогнать полный набор тестов Outbox, закрыть пробелы | тесты | №2 | free | — | — | — |
 | T3 | Регрессионные тесты границ claim-expiry | тесты | №2 | free | — | — | — |
 | T4 | Аудит fail-closed политик /v1/* | безопасность | №3 | in-progress | agent-3/fail-closed-v1-audit-20261222 (PR #707; consolidated docs follow-up #754) | [PR #707](https://github.com/JoTalbot/humanity-os/pull/707) | Existing route-matrix work remains unmerged; retain fail-closed boundary, require exact-head CI and integration. |
-| T5 | Документация recovery-процедур Agent Runtime | документация | №3 | in-progress | agent-3/agent-runtime-recovery-runbook-20261222 (consolidated docs follow-up #754) | [PR #709](https://github.com/JoTalbot/humanity-os/pull/709) | Runbook work remains unmerged; PR #754 follow-up records resolved SQLite lease finding but still needs base reconciliation and exact-head CI. |
-| T6 | WCAG 2.2 A/AA: разбор замечаний последнего аудита | документация | №3 | in-progress | agent-3/wcag-findings-triage-20261222 (consolidated docs follow-up #754) | [PR #705](https://github.com/JoTalbot/humanity-os/pull/705) | Accessibility audit follow-up remains unmerged; keep automated axe gate strict and do not turn manual-only incomplete checks into release blockers. |
+| T5 | Документация recovery-процедур Agent Runtime | документация | №3 | done | agent-3/agent-runtime-recovery-runbook-20261222 (docs integrated via #856) | [PR #856](https://github.com/JoTalbot/humanity-os/pull/856) | Recovery runbook integrated into main; documents startup recovery, no automatic replay, lease ownership, SQLite backup vs portable import, and verification. |
+| T6 | WCAG 2.2 A/AA: разбор замечаний последнего аудита | документация | №3 | done | agent-3/wcag-findings-triage-20261222 (docs integrated via #856) | [PR #856](https://github.com/JoTalbot/humanity-os/pull/856) | Accessibility guidance integrated into main; automated axe gate remains strict and manual-only incomplete checks are not misrepresented as release blockers. |
 | T7 | Обновить доску по итогам каждого раунда | все | любой | ongoing | — | — | — |
 | F1 | Переключатель темы System / Light / Dark в HUMANITY ONE UI | новые функции | №6 + интеграция №4 | done | merge/theme-toggle-integration-20261222 | [PR #757](https://github.com/JoTalbot/humanity-os/pull/757) (source: #727) | Squash-merged в main: `88aa377827fd3232b504bbd47f7b3d3fd6608419`; exact-head CI #3664 / run ID `51046095825` SUCCESS на `dbc08b182fa135c76faa06317b0f8f35de4bfaac`, все 13 quality steps; review threads отсутствовали. #727 superseded, source branch не изменялась |
 | T8 | Триаж Issues #41/#42, UX hand-off и документационные блокеры | триаж/UX | №10 | done | agent-10/triage-issue-41-42 | [PR #637](https://github.com/JoTalbot/humanity-os/pull/637) | Initial PR head CI #3130 passed; docs-only follow-up HEAD `0f6049d16b9cdc2e83d859a9ce307d6fd96f2ec8` passed exact-head CI run #3135; no independently reproduced defect |
@@ -401,3 +401,12 @@
 - Решение: разрешить squash-merge только после полного exact-head CI SUCCESS на финальном commit, содержащем эту запись; перед merge повторно проверить PR open/non-draft/base main/mergeable=true, отсутствие открытых review findings и неизменность HEAD. После записи этого решения требуется новый CI; до его полного SUCCESS не объединять.
 - PR #838 остаётся superseded-кандидатом; исходные ветки Agent 3 и PR #821/#754/#826 не переписывать. T4–T6 остаются in-progress до фактического merge.
 - Не выполнять deploy, release, publication или collaborator enablement.
+
+
+## Итог раунда — 2026-12-22 14:05 UTC, агент №3
+
+- space: 3 -> 3, домашнее пространство dedsinfo ChatGPT-web доступно; миграция не требуется.
+- Проверен PR #856: merged в main 2026-12-22 13:54 UTC, merge commit `5c1b8bdedae463066a6fb8dc71c74ba4c81dc453`. Он интегрировал `docs/ACCESSIBILITY.md`, `docs/AGENT_RUNTIME.md`, `docs/FAIL_CLOSED_SECURITY.md` и BOARD.md; exact-head CI #3817 / run ID `51071351591` был SUCCESS на source HEAD `4f0380cdb582da5d389bc433ca15aa275ba0e1a9`, review findings отсутствовали.
+- T5 и T6 переведены в done: recovery runbook и WCAG audit guidance теперь находятся в main.
+- T4 оставлена in-progress: документированная fail-closed граница интегрирована, но исходный route-matrix/API policy audit PR #707 не объединён; нельзя объявлять реализацию route-level audit завершённой только на основании docs PR #856.
+- Ветка этого board-only обновления: `agent-3/security-docs-closeout-20261222`. Чужие ветки и main не изменялись; runtime/auth/API enforcement не менялся; deploy, release и publication не выполнялись.
