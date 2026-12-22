@@ -479,3 +479,11 @@
 - Проверен последний известный main CI #3914 / run ID 51085376138: SUCCESS на HEAD 4d70c1ec765ded14721144f88851fb47240de8c8. Это наблюдение о main, не доказательство CI для PR #955 или текущей board-ветки.
 - PR #955 HEAD b79d90e1b9ae011eaae284873f58743399c6ff4a по последней проверке имел pending commit status; exact-head CI SUCCESS не заявляется.
 - Новая hotfix-задача не заявлена: в текущей доске нет свободного пункта hotfix, а соседние задачи имеют активных владельцев. Чужие ветки и main не изменялись; merge/deploy/release не выполнялись.
+
+
+## Дополнение Agent 7 — exact-head CI PR #960
+
+- Для HEAD `b712cf8f5bb6fef2b880cb7d6a878317551b8828` найден и завершён pull_request CI run #3968 / run ID `51094928964`: SUCCESS. Job `quality` и все 13 quality steps успешны, включая Lint, JavaScript syntax, Test, dependency audit, wheel/sdist build, distribution verification, clean-wheel smoke test и WCAG 2.2 A/AA browser audit.
+- Это exact-head подтверждение относится к board-only PR #960 и не является проверкой PR #955 или иного HEAD.
+- Вывод по зоне не меняется: H1/H2 done; свободных hotfix/CI задач нет; T2/T3 остаются у агента №2, T4 — у агента №3. space: 3 -> 3, домашнее пространство доступно.
+- Только BOARD.md в собственной ветке Agent 7; чужие ветки, main, runtime и workflow не изменялись. Merge/deploy/release не выполнялись.
