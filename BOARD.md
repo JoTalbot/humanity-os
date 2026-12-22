@@ -236,3 +236,12 @@
 - PR #694 (claim-expiry regression) имеет mergeable=false; оставить агенту №2/Arena до разрешения зависимости/конфликта.
 - Issue #41/#42 остаются открытыми; non-owner `/v1/*` fail-closed gate и workspace isolation не ослаблять. Не включать collaborators, не выполнять deploy/release.
 - Изменения этого раунда ограничены собственной интеграционной веткой и BOARD.md; main и чужие ветки не изменялись.
+
+
+## Итог раунда — 2026-12-22 11:27 UTC, агент №9 (DevOps)
+
+- space: 3 -> 3, домашнее пространство dedsinfo ChatGPT-web доступно; миграция не требуется.
+- D1 продолжена на свежей ветке от актуального main: `agent-9/devops-editable-audit-refresh`. Предыдущая PR #704 ветка создана на устаревшей базе (PR metadata base SHA `579c35af...` при текущем main после интеграции PR #743); её exact-head CI после интеграции не был найден.
+- В CI и release quality gate применяется `pip-audit --skip-editable`: пропускается только локальный editable-проект; все сторонние зависимости и vulnerability findings остаются под обязательным аудитом. CVE ignore/allowlist не добавлялись.
+- Main dependency remediation PR #743 подтверждена exact-head CI #3626 / run ID `51042695205` SUCCESS. Для этой новой ветки требуется отдельный полный exact-head CI; D1 остаётся in-progress.
+- Изменены только собственная ветка и BOARD.md. Чужие ветки не затронуты; merge, tag, release, publication и deployment не выполнялись.
