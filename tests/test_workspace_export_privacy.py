@@ -45,6 +45,42 @@ def _create_private_record(store, principal_id):
     return record
 
 
+def test_workspace_export_rejects_explicit_null_scope_but_preserves_legacy_omission(tmp_path):
+    database = tmp_path / "workspace-export-null-scope.sqlite3"
+    app = create_app(str(database), allow_unauthenticated_local=True)
+    store = app.state.knowledge_store
+    record = KnowledgeRecord(
+        kind="observation",
+        title="Owner workspace export marker",
+        content="SHARED-OWNER-WORKSPACE-EXPORT-MUST-NOT-LEAK-TO-UNSCOPED-CALLER",
+    )
+    store.create(
+        record,
+        workspace_id=OWNER_WORKSPACE_ID,
+        actor_id=OWNER_PRINCIPAL_ID,
+    )
+
+    outsider = "principal:workspace-export-null-scope-outsider"
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO principals(id, kind, display_name, status, created_at)
+               VALUES (?, 'human', 'Unscoped Export Caller', 'active',
+                       '2026-12-15T00:00:00+00:00')""",
+            (outsider,),
+        )
+
+    # Omission remains backward-compatible for the local owner export path.
+    legacy_export = KnowledgeStore(database).export_workspace()
+    assert record.id in {row["id"] for row in legacy_export["tables"]["knowledge"]}
+
+    # Explicit null must never be interpreted as the local owner workspace.
+    with pytest.raises(ValueError, match="explicit workspace scope"):
+        KnowledgeStore(database).export_workspace(
+            workspace_id=None,
+            principal_id=outsider,
+        )
+
+
 def test_workspace_export_denies_owner_when_another_member_has_private_records(tmp_path):
     database = tmp_path / "workspace-export-private-owner.sqlite3"
     app = create_app(str(database), allow_unauthenticated_local=True)

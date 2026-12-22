@@ -30,6 +30,8 @@ from humanity_os.schema import (
     run_schema_migrations,
 )
 
+_WORKSPACE_SCOPE_UNSET = object()
+
 
 class KnowledgeStore:
     def __init__(self, database_path: str | Path) -> None:
@@ -968,17 +970,23 @@ class KnowledgeStore:
 
     def export_workspace(
         self,
-        workspace_id: str | None = None,
+        workspace_id: str | None | object = _WORKSPACE_SCOPE_UNSET,
         *,
         principal_id: str | None = OWNER_PRINCIPAL_ID,
     ) -> dict:
-        """Return a versioned portable export of one workspace.
+        """Return a versioned portable export of one explicitly selected workspace.
 
-        Omitting ``workspace_id`` preserves the legacy owner-only export guard;
-        authenticated callers pass their resolved workspace explicitly.
+        Omitting workspace_id preserves the legacy owner-only export guard.
+        Explicit None is a missing authorization scope and fails closed.
         """
-        selected_workspace = workspace_id or OWNER_WORKSPACE_ID
-        legacy_owner_only = workspace_id is None
+        legacy_owner_only = workspace_id is _WORKSPACE_SCOPE_UNSET
+        if workspace_id is None:
+            if principal_id is None:
+                raise PermissionError("Workspace export requires an authenticated principal")
+            raise ValueError("Workspace export requires an explicit workspace scope")
+        selected_workspace = OWNER_WORKSPACE_ID if legacy_owner_only else workspace_id
+        if not isinstance(selected_workspace, str) or not selected_workspace:
+            raise ValueError("Workspace export requires a valid workspace scope")
         table_columns = {
             "knowledge": ("id", "visibility", "created_at", "payload"),
             "knowledge_revisions": ("record_id", "revision", "actor", "change_reason", "created_at", "payload"),
