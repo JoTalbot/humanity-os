@@ -546,3 +546,14 @@
 - В `AgentRuntimeStore` run/event history при явном `workspace_id=None` возвращает пустой результат. Важная side-effect граница: такой вызов `list_runs()` не запускает lease recovery и не пишет failure events; recovery при scoped list также ограничен тем же workspace, поэтому запрос из B не меняет просроченный run из A. Локальный owner default сохранён для обратной совместимости и также задаёт обязательный SQL workspace predicate.
 - T4 остаётся in-progress: reasoning/report retrieval, auth audit, export/import и оставшиеся adapter/relationship surfaces ещё требуют прямой приёмки. Изменения не снимают non-owner `/v1/*` fail-closed gate.
 - Локальные тесты и exact-head CI в этом инструментальном раунде не запускались; результаты не заявляются. Чужие ветки и `main` не изменялись; merge/deploy/release/collaborator enablement не выполнялись.
+
+
+## Дополнение к батчу Agent 3 — 2026-12-22, scoped recovery hardening
+
+- По review Agent 8 на PR #1083 исправлена P1 граница в `AgentRuntimeStore`: конструктор теперь выполняет только schema/migration setup и не запускает глобальное восстановление просроченных runs; `recover_expired_runs(workspace_id=None)` возвращает 0 без side effects; scoped recovery всегда добавляет SQL workspace predicate.
+- `start_run()` теперь вызывает recovery только для переданного workspace. Это исключает изменение чужих runs/events при создании store или старте run в другом workspace.
+- Добавлен regression: запуск store B и unscoped/B-scoped recovery не меняют истёкший run из A; явный recovery A переводит только его в failed и пишет event с workspace A. Legacy schema migration теперь отдельно проверяет, что конструктор не меняет старую запись, а явный owner-scoped recovery делает это позже.
+- Исправлено замечание CI Agent 8 в `tests/test_memory.py`: после approve scoped `list_proposals()` корректно содержит proposal A; тест теперь проверяет ожидаемый ID вместо ошибочного пустого списка.
+- Изменены только собственная ветка `agent-3/store-read-scope-fail-closed-20261222`: `src/humanity_os/agent_runtime.py`, `tests/test_agent_runtime.py`, `tests/test_memory.py`, BOARD.md. Новые commits: `cfd6caa354693294ce7e0d85127e5bb4e711aecc`, `fcb25bd47131621b791d9c46f6aec402f79a6878`, `6112d0da7e55698a464efa7f5bb33e2760f4cb28`, `9cb1d62228763998e93770e04699a78eb5ee5cec`.
+- Тесты/Ruff локально в connector batch не запускались. Exact-head CI и независимый re-review обязательны; PR #1083 остаётся draft, T4 остаётся in-progress. Не заявлять acceptance по одному source diff.
+- Другие ветки и main не изменялись. Merge/deploy/release/workflow dispatch не выполнялись.
