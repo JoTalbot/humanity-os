@@ -2609,9 +2609,83 @@ def test_concurrent_workers_cannot_claim_the_same_execution_step(tmp_path):
     leased = [step for step in history["steps"] if step["step_index"] == 0]
     assert len(leased) == 1
     assert leased[0]["status"] == "leased"
-    assert leased[0]["lease_worker_id"] == winners[0][1]
+    with sqlite3.connect(database) as connection:
+        persisted_worker = connection.execute(
+            """SELECT lease_worker_id FROM agent_plan_execution_steps
+               WHERE execution_id = ? AND step_index = 0""",
+            (execution["id"],),
+        ).fetchone()[0]
+    assert persisted_worker == winners[0][1]
     claim_events = [
         event for event in history["events"]
         if event["event_type"] == "step_leased"
     ]
     assert len(claim_events) == 1
+
+
+
+def test_concurrent_outbox_claims_compete_for_single_pending_operation(tmp_path):
+    database = tmp_path / "single-pending-outbox-claim.sqlite3"
+    plan = _approved_plan(database)
+    store = AgentPlanExecutionStore(database)
+    now = datetime(2026, 12, 19, tzinfo=UTC)
+    execution = store.create_execution(
+        plan["id"], workspace_id=WORKSPACE,
+        principal_id=OWNER_PRINCIPAL_ID, now=now,
+    )
+    step_token = store.claim_step(
+        execution["id"], 0, worker_id="step-worker",
+        workspace_id=WORKSPACE, principal_id=OWNER_PRINCIPAL_ID, now=now,
+    )
+    operation = store.enqueue_external_operation(
+        execution["id"], 0, idempotency_key="single-pending-race",
+        payload={"kind": "single-pending"}, lease_token=step_token,
+        worker_id="step-worker", workspace_id=WORKSPACE,
+        principal_id=OWNER_PRINCIPAL_ID, now=now + timedelta(seconds=1),
+    )
+    barrier = Barrier(2)
+
+    def claim(worker_id):
+        barrier.wait()
+        return store.claim_outbox_operation(
+            worker_id=worker_id, workspace_id=WORKSPACE,
+            principal_id=OWNER_PRINCIPAL_ID, now=now + timedelta(seconds=2),
+        )
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        futures = [
+            pool.submit(claim, "dispatcher-a"),
+            pool.submit(claim, "dispatcher-b"),
+        ]
+        results = [future.result(timeout=10) for future in futures]
+
+    winners = [result for result in results if result is not None]
+    losers = [result for result in results if result is None]
+    assert len(winners) == 1
+    assert len(losers) == 1
+    claimed = winners[0]
+    assert claimed["id"] == operation["id"]
+    assert claimed["status"] == "claimed"
+    assert claimed["attempt_count"] == 1
+    assert claimed["claim_worker_id"] in {"dispatcher-a", "dispatcher-b"}
+    assert claimed["claim_token"]
+
+    persisted = store.get_outbox_operation(
+        operation["id"], workspace_id=WORKSPACE,
+        principal_id=OWNER_PRINCIPAL_ID,
+    )
+    assert persisted["status"] == "claimed"
+    assert persisted["attempt_count"] == 1
+    assert persisted["claim_token"] == claimed["claim_token"]
+    assert persisted["claim_worker_id"] == claimed["claim_worker_id"]
+
+    history = store.get_execution(
+        execution["id"], workspace_id=WORKSPACE,
+        principal_id=OWNER_PRINCIPAL_ID,
+    )
+    claim_events = [
+        event for event in history["events"]
+        if event["event_type"] == "outbox_delivery_claimed"
+    ]
+    assert len(claim_events) == 1
+    assert claim_events[0]["details"]["operation_id"] == operation["id"]
