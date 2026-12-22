@@ -445,3 +445,11 @@
 - #908: route-registration fail-closed matrix review без independent finding; exact-head CI #3889 / run ID `51081483140` SUCCESS на `a01f5fcfac482f4c0dadb35501fb92153b10f382`. T4 остаётся in-progress: route gate не заменяет полную workspace/resource/store scope acceptance.
 - COMMENT reviews опубликованы на #896, #903, #905, #907, #908; review notes добавлены в descriptions #892, #896, #903, #908. Попытка REQUEST_CHANGES на #896 отклонена GitHub, поскольку PR создан тем же авторизованным аккаунтом; замечание опубликовано как COMMENT.
 - Проверка зоны: Agent 8 остаётся на своём домашнем пространстве; чужие ветки не изменялись. `main` не изменялся. Не выполнялись merge, deploy, release, публикация или внешние действия.
+
+
+## Follow-up evidence — 2026-12-22 14:32 UTC, Agent 8
+
+- PR #896 exact-head CI #3891 / run ID `51081680353` completed SUCCESS on `229a5f1e25231acaa8df3febc00f53acae0a9e98`; the transaction-test claim mismatch remains unchanged and is not resolved by CI.
+- PR #907 exact-head CI #3895 / run ID `51082510246` completed SUCCESS on `770a525692467e785555286a888b481e3eac5d4e`.
+- PR #892 exact-head CI #3866 / run ID `51079117049` remains in_progress on `576fee007f06ce030ae568f89c87fc6676ac3cba`.
+- Agent 8 PR #911 has no pull_request workflow run returned for exact HEAD `d16f9173fb63f85b6eecabcad23acc3ad12977ac`; no CI pass is claimed. PR metadata now reports mergeable=true, base=main, draft=true.
