@@ -1,0 +1,35 @@
+from humanity_os.app import create_app, workspace_capability_for_route
+
+
+def test_every_registered_workspace_api_method_has_a_capability(tmp_path):
+    app = create_app(str(tmp_path / "route-classification.sqlite3"))
+
+    classified = []
+    for route in app.routes:
+        path = getattr(route, "path", "")
+        if path != "/auth/events" and not path.startswith("/v1/"):
+            continue
+        for method in sorted(getattr(route, "methods", None) or ()):
+            capability = workspace_capability_for_route(path, method)
+            assert capability is not None, f"Unclassified workspace route: {method} {path}"
+            classified.append((method, path, capability))
+
+    assert classified
+    assert ("GET", "/auth/events", "workspace:manage") in classified
+
+
+def test_sensitive_workspace_routes_keep_dedicated_capabilities():
+    expected = {
+        ("POST", "/v1/claims/{claim_id}/assessments"): "claims:assess",
+        ("GET", "/v1/claims/{claim_id}/assessments"): "resources:read",
+        ("POST", "/v1/evidence-assessments"): "evidence:review",
+        ("POST", "/v1/conflicts/{conflict_id}/decision"): "conflicts:resolve",
+        ("POST", "/v1/agents/{agent_id}/invoke"): "agents:invoke",
+        ("POST", "/v1/workspace/export"): "workspace:manage",
+        ("POST", "/v1/knowledge/export"): "workspace:manage",
+        ("POST", "/v1/memories/{memory_id}/archive"): "resources:update",
+        ("POST", "/v1/memories/{memory_id}/restore"): "resources:update",
+    }
+
+    for (method, path), capability in expected.items():
+        assert workspace_capability_for_route(path, method) == capability
