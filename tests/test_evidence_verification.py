@@ -245,6 +245,72 @@ def test_evidence_assessment_store_enforces_parent_workspace_and_principal(tmp_p
     )) == 1
 
 
+
+def test_private_evidence_assessments_remain_author_only_within_workspace(tmp_path):
+    database = tmp_path / "private-evidence-assessment.sqlite3"
+    client = TestClient(create_app(str(database)))
+    record = client.post("/v1/knowledge", json=_knowledge_payload()).json()
+    response = client.post("/v1/evidence-assessments", json={
+        "knowledge_id": record["id"],
+        "source_id": "primary",
+        "evidence_id": "evidence-1",
+        "stance": "supports",
+        "status": "assessed",
+        "method": "manual",
+        "notes": "Owner-authored evidence assessment.",
+    })
+    assert response.status_code == 201
+    assessment = EvidenceAssessment.model_validate(response.json())
+
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            "UPDATE knowledge SET visibility = 'private' WHERE id = ?",
+            (record["id"],),
+        )
+
+    store = EvidenceAssessmentStore(database)
+    foreign_assessment = assessment.model_copy(
+        update={"id": "assessment:foreign-private-attempt"}
+    )
+    with pytest.raises(ValueError, match="Private knowledge is not authored"):
+        store.create(
+            foreign_assessment,
+            workspace_id=OWNER_WORKSPACE_ID,
+            actor_id="principal:foreign-reviewer",
+        )
+
+    private_assessment = assessment.model_copy(
+        update={"id": "assessment:owner-private"}
+    )
+    store.create(
+        private_assessment,
+        workspace_id=OWNER_WORKSPACE_ID,
+        actor_id=OWNER_PRINCIPAL_ID,
+    )
+
+    assert store.list_for_knowledge(
+        record["id"], workspace_id=OWNER_WORKSPACE_ID,
+        principal_id="principal:foreign-reviewer",
+    ) == []
+    assert store.latest_for_knowledge(
+        record["id"], workspace_id=OWNER_WORKSPACE_ID,
+        principal_id="principal:foreign-reviewer",
+    ) == []
+    owner_history = store.list_for_knowledge(
+        record["id"], workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=OWNER_PRINCIPAL_ID,
+    )
+    assert {item.id for item in owner_history} == {
+        assessment.id, private_assessment.id
+    }
+    with sqlite3.connect(database) as connection:
+        visibility = connection.execute(
+            "SELECT visibility FROM resource_authorship "
+            "WHERE resource_type = 'evidence_assessments' AND resource_id = ?",
+            (private_assessment.id,),
+        ).fetchone()
+    assert visibility == ("personal_private",)
+
 def test_restore_initializes_evidence_schema_from_legacy_backup(tmp_path):
     database = tmp_path / "active.sqlite3"
     backup = tmp_path / "legacy.sqlite3"
