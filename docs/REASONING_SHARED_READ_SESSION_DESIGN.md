@@ -97,3 +97,27 @@ Interpretation: this synthetic read shape showed about 2x lower median elapsed t
 ## WAL-retention measurement correction
 
 The benchmark records WAL state while the shared reader transaction is still pinned: a separate connection issues a PASSIVE checkpoint and captures SQLite's `busy`, `log_frames`, and `checkpointed_frames` tuple plus the WAL file size. After the reader rolls back and closes, the harness issues TRUNCATE and records the post-release state. This replaces the previous end-of-run WAL file-size observation, which could be zero after all connections closed and therefore did not measure checkpoint retention. The harness reports observations rather than asserting a platform-specific frame count or latency. This remains a synthetic SQLite lifecycle probe, not production WAL-capacity evidence.
+
+
+## Full benchmark rerun — 2026-12-22
+
+The revised repository harness was executed end-to-end with its default arguments (2,000 rows per table; 50 repetitions) on Python 3.13.5 / SQLite 3.46.1. Result-equivalence assertions, six-versus-one connection-open assertions, and the deterministic interleaving assertions all passed.
+
+| Metric | Six independent reads | One shared read session |
+|---|---:|---:|
+| Connection opens per operation | 6 | 1 |
+| Median elapsed time | 4.7368 ms | 3.7571 ms |
+| p95 elapsed time (nearest lower sample) | 9.3727 ms | 8.0005 ms |
+
+This run differs materially from the earlier recorded run (2.0866 ms / 1.0458 ms medians). The benchmark is sensitive to host/runtime noise and this sample does not establish a stable performance multiplier. In this run the shared-session median was about 20.7% lower, while p95 was about 14.6% lower. The defensible invariant is the reduction from six connection opens to one and the consistency behavior, not a production latency promise.
+
+The interleaving output was:
+
+- Independent reads: [1, 2, 2, 2, 2, 2].
+- Shared snapshot: [2, 2, 2, 2, 2, 2], despite a concurrent writer committing generation 3.
+- While the shared reader remained pinned, PASSIVE reported busy=0, log_frames=89, checkpointed_frames=88, and wal_bytes=366712.
+- After reader rollback/close, TRUNCATE reported zero busy/log/checkpointed frames and zero WAL bytes.
+
+PASSIVE checkpoint progress to 88/89 frames is not a full checkpoint: the pinned reader retained the final frame and non-zero WAL file in this fixture. After releasing the reader, TRUNCATE reclaimed the WAL. Frame and byte counts are SQLite-build, page-size, and workload dependent; they are observations, not capacity thresholds or production WAL-growth estimates.
+
+The benchmark is still synthetic: it does not include production SQL joins, authorization predicates, concurrent request distributions, writer queueing, or end-to-end ReasoningEngine orchestration. No production adoption or speedup claim follows from this run.
