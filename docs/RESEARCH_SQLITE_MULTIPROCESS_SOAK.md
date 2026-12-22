@@ -80,3 +80,9 @@ The coordinator now consumes exactly one result message per worker under the sha
 A focused test verifies that the result collector consumes the expected per-worker messages. This is a regression check for the collection helper; it does not itself reproduce OS pipe saturation. The earlier 100,000-sample spawn probe remains evidence for the underlying queue-feeder/join mechanism.
 
 The exact repository benchmark and focused pytest/Ruff have not yet been executed on this follow-up HEAD. No new benchmark timings or pass/CI claims are made.
+
+## Follow-up source review: partial process-start failure
+
+A further lifecycle gap remains in the coordinator. The loop that calls `process.start()` for each worker, followed by `start_event.set()`, currently executes before the surrounding `try/except` that terminates and joins workers. If a later `Process.start()` raises after one or more earlier children have started, those children may remain blocked on the unset start event while the parent exits through the exception path. This is distinct from the queue-feeder/join deadlock fixed in the IPC-drain follow-up.
+
+Recommended correction: make worker startup part of the same guarded lifecycle; track successfully started children, release the start gate or terminate them on partial startup failure, terminate every live child, and perform bounded joins while preserving the original startup exception. Add deterministic fault-injection coverage where the second process start raises after the first succeeds. This finding is source-inspection only; no reproduction or fix is claimed in this round.
