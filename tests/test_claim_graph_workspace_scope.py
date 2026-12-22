@@ -3,7 +3,14 @@ import sqlite3
 import pytest
 
 from humanity_os.app import create_app
-from humanity_os.models import ClaimAssessment, ClaimNode, ClaimRelation, KnowledgeRecord
+from humanity_os.models import (
+    ClaimAssessment,
+    ClaimNode,
+    ClaimRelation,
+    DecisionRecord,
+    KnowledgeConflict,
+    KnowledgeRecord,
+)
 from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID
 
 
@@ -237,3 +244,74 @@ def test_claim_assessment_reads_fail_closed_on_unknown_source_visibility(tmp_pat
         [claim.id], workspace_id=OWNER_WORKSPACE_ID,
     ) == []
 
+
+
+
+def test_knowledge_conflict_rejects_cross_workspace_records_without_partial_write(tmp_path):
+    database = tmp_path / "knowledge-conflict-cross-workspace.sqlite3"
+    app = create_app(str(database))
+    _workspace(database, "workspace:other")
+    local = _knowledge(app, OWNER_WORKSPACE_ID, "Local conflict record")
+    foreign = _knowledge(app, "workspace:other", "Foreign conflict record")
+    record_a_id, record_b_id = sorted((local.id, foreign.id))
+    conflict = KnowledgeConflict(
+        record_a_id=record_a_id,
+        record_b_id=record_b_id,
+        reason="A conflict must not connect workspaces.",
+    )
+
+    with pytest.raises(ValueError, match="Conflict records must belong"):
+        app.state.knowledge_store.create_conflict(
+            conflict, workspace_id=OWNER_WORKSPACE_ID, actor_id=OWNER_PRINCIPAL_ID
+        )
+
+    with sqlite3.connect(database) as connection:
+        assert connection.execute(
+            "SELECT COUNT(*) FROM knowledge_conflicts WHERE id = ?", (conflict.id,)
+        ).fetchone()[0] == 0
+        assert connection.execute(
+            "SELECT COUNT(*) FROM resource_authorship "
+            "WHERE resource_type = 'knowledge_conflicts' AND resource_id = ?",
+            (conflict.id,),
+        ).fetchone()[0] == 0
+
+
+def test_decision_rejects_foreign_related_knowledge_without_partial_write(tmp_path):
+    database = tmp_path / "decision-cross-workspace.sqlite3"
+    app = create_app(str(database))
+    _workspace(database, "workspace:other")
+    local = _knowledge(app, OWNER_WORKSPACE_ID, "Local decision context")
+    foreign = _knowledge(app, "workspace:other", "Foreign decision context")
+    decision = DecisionRecord(
+        title="Workspace-scoped decision",
+        question="Which context may this decision reference?",
+        context="The decision belongs to the owner workspace.",
+        alternatives=["Local only", "Cross-workspace"],
+        selected_option="Local only",
+        rationale="Foreign references must be rejected.",
+        related_knowledge_ids=[local.id, foreign.id],
+        actor="owner",
+    )
+
+    with pytest.raises(ValueError, match="Decision references must belong"):
+        app.state.knowledge_store.create_decision(
+            decision, workspace_id=OWNER_WORKSPACE_ID, actor_id=OWNER_PRINCIPAL_ID
+        )
+
+    with sqlite3.connect(database) as connection:
+        assert connection.execute(
+            "SELECT COUNT(*) FROM decisions WHERE id = ?", (decision.id,)
+        ).fetchone()[0] == 0
+        assert connection.execute(
+            "SELECT COUNT(*) FROM resource_authorship "
+            "WHERE resource_type = 'decisions' AND resource_id = ?",
+            (decision.id,),
+        ).fetchone()[0] == 0
+
+    local_only = decision.model_copy(update={"related_knowledge_ids": [local.id]})
+    created = app.state.knowledge_store.create_decision(
+        local_only, workspace_id=OWNER_WORKSPACE_ID, actor_id=OWNER_PRINCIPAL_ID
+    )
+    assert app.state.knowledge_store.get_decision(
+        created.id, workspace_id=OWNER_WORKSPACE_ID
+    ) == local_only
