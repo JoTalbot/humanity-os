@@ -332,14 +332,16 @@ def _summarize_repeated_rounds(reports: list[dict[str, object]]) -> dict[str, ob
     if not reports:
         raise ValueError("at least one completed round is required")
 
-    def summarize(metric: str) -> dict[str, float | int]:
-        values = [
-            float(report[metric][key])
-            for report in reports
-            for key in ("p50_ms", "p95_ms", "p99_ms")
-            if isinstance(report.get(metric), dict) and key in report[metric]
-        ]
-        return _summary(values)
+    def summarize(metric: str) -> dict[str, dict[str, float | int]]:
+        summaries = {}
+        for key in ("p50_ms", "p95_ms", "p99_ms"):
+            values = [
+                float(report[metric][key])
+                for report in reports
+                if isinstance(report.get(metric), dict) and key in report[metric]
+            ]
+            summaries[key] = _summary(values)
+        return summaries
 
     return {
         "rounds": len(reports),
