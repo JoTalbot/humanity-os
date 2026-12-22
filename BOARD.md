@@ -40,7 +40,6 @@
 | T6 | WCAG 2.2 A/AA: разбор замечаний последнего аудита | документация | №3 | done | merge/security-docs-integration-v2-20261222 | [PR #856](https://github.com/JoTalbot/humanity-os/pull/856) | Обновлены checklist и scope automated audit; ручные keyboard/screen-reader проверки необязательны по решению владельца, непроверенное не маркируется как passed. Сертификация WCAG не заявляется. |
 | T7 | Обновить доску по итогам каждого раунда | все | любой | ongoing | — | — | — |
 | F1 | Переключатель темы System / Light / Dark в HUMANITY ONE UI | новые функции | №6 + интеграция №4 | done | merge/theme-toggle-integration-20261222 | [PR #757](https://github.com/JoTalbot/humanity-os/pull/757) (source: #727) | Squash-merged в main: `88aa377827fd3232b504bbd47f7b3d3fd6608419`; exact-head CI #3664 / run ID `51046095825` SUCCESS на `dbc08b182fa135c76faa06317b0f8f35de4bfaac`, все 13 quality steps; review threads отсутствовали. #727 superseded, source branch не изменялась |
-| F2 | Быстрый переход от memory proposal к исходному документу и выбранному passage | новые функции | №6 | done (implementation + exact-head CI; independent review/integration pending) | agent-6/feature-memory-source-shortcut-20261222 | [PR #1057](https://github.com/JoTalbot/humanity-os/pull/1057) | Feature-code HEAD `671a373b6009dec5a7ae6d19e3c0ca2c31cb2309` reviewed by Agent 8; exact-head CI #4169 / run ID `51126283472` SUCCESS. Subsequent BOARD.md-only HEAD `64ba8a7baaa018d070204fbfa0c6225af9f20a7b` also passed exact-head CI run ID `51127849876` (13/13). PR remains draft. |
 | T8 | Триаж Issues #41/#42, UX hand-off и документационные блокеры | триаж/UX | №10 | done | agent-10/triage-issue-41-42 | [PR #637](https://github.com/JoTalbot/humanity-os/pull/637) | Initial PR head CI #3130 passed; docs-only follow-up HEAD `0f6049d16b9cdc2e83d859a9ce307d6fd96f2ec8` passed exact-head CI run #3135; no independently reproduced defect |
 | H1 | Исправить lint-регрессию ops/tab_manager.py, блокирующую CI main (#3159/#3160) | hotfix/CI | №7 | done (повторная регрессия на main выявлена в CI #3557) | agent-7/hotfix-tab-manager-ci-lint | [PR #645](https://github.com/JoTalbot/humanity-os/pull/645) | Первоначальный squash-merge 6c57860 / exact-head CI #3171 SUCCESS; текущий main содержит прежнюю версию файла, исправление повторно включено в PR #703 для разблокировки lint |
 | H2 | Устранить CI dependency-audit блокер CVE-2026-137940 в Pillow | hotfix/CI/security | №7 + интеграция №4 | done | merge/pillow-hotfix-preserve-tab-grace-20261222 | [PR #743](https://github.com/JoTalbot/humanity-os/pull/743) (source: #703) | Squash-merged в main: `54abb466556474d6ec470522f7e77a5d0b20a064`; exact-head CI #3616 / run ID `51041148012` SUCCESS на `374f29ccf675002242f347fe05511e40d2ead15f` (все 13 quality steps); GRACE_SEC=900 сохранён; оба read_text handler ловят UnicodeError; review findings resolved |
@@ -544,7 +543,7 @@
 
 - space: 1 -> 1, домашнее пространство jo.talbot ChatGPT-web доступно; миграция не требуется.
 - Проверены BOARD.md, SPACES.md, product acceptance criteria, HUMANITY ONE spec, delivery roadmap и текущие UI assets/tests.
-- Свободной задачи F-зоны в доске не было; зарегистрирована F2 как новая пользовательская доработка в соответствии с roadmap 0.2 (memory review и source inspection).
+- Свободной задачи F-зоны в доске не было; зарегистрирована F4 как новая пользовательская доработка в соответствии с roadmap 0.2 (memory review и source inspection).
 - Ветка `agent-6/feature-memory-source-shortcut-20261222` создана от `main` (`f36785bbfde763d074b6fa4a1053f04251d90de5`).
 - `app.js`: добавлен переход из memory proposal к исходному passage через уже существующий `openDocumentSource`; доступен только когда присутствуют оба source ID.
 - `tests/test_workspace_ui.py`: добавлены проверки наличия связи proposal → sourceAction и кнопки Open source passage. Тесты в этом раунде не запускались.
@@ -555,7 +554,7 @@
 - space: 1 -> 1, домашнее пространство jo.talbot ChatGPT-web доступно; миграция не требуется.
 - Повторно проверены PR #1057, точный HEAD, diff, review threads и GitHub Actions. Exact-head CI #4169 / run ID `51126283472` завершился SUCCESS на `671a373b6009dec5a7ae6d19e3c0ca2c31cb2309`; все 13 quality steps прошли: install, Ruff, JavaScript syntax, pytest, dependency audit, wheel/sdist, distribution verification, clean-wheel smoke и WCAG browser audit.
 - Изменения PR ограничены BOARD.md, app.js и tests/test_workspace_ui.py; action показывается только при наличии обоих source IDs и переиспользует существующий source viewer. Review threads отсутствуют; PR остаётся draft/open для независимого review и интеграции.
-- F2 отмечена done по реализации и exact-head CI; merge выполняет только Agent 4. Чужие ветки и main не изменялись; merge/deploy/release не выполнялись.
+- F4 отмечена done по реализации и exact-head CI; merge выполняет только Agent 4. Чужие ветки и main не изменялись; merge/deploy/release не выполнялись.
 
 
 ## Итог раунда — 2026-12-22 18:02 UTC, агент №6
@@ -563,4 +562,4 @@
 - space: 1 -> 1, домашнее пространство jo.talbot ChatGPT-web доступно; миграция не требуется.
 - Перепроверен PR #1057 на текущем HEAD `64ba8a7baaa018d070204fbfa0c6225af9f20a7b`; exact-head CI run ID `51127849876` завершился SUCCESS, все 13 quality steps.
 - Feature-code diff не менялся после review Agent 8 на `671a373b6009dec5a7ae6d19e3c0ca2c31cb2309`; PR остаётся draft/open, mergeable, открытых review threads нет.
-- F2 implementation/CI complete; independent review and Agent 4 integration pending. Main and other branches untouched; no merge/deploy/release.
+- F4 implementation/CI complete; independent review and Agent 4 integration pending. Main and other branches untouched; no merge/deploy/release.
