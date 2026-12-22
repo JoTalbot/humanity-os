@@ -371,3 +371,16 @@
 - PR #821 имеет новый exact-head CI #3771 в progress; прежний зелёный CI относится к старому HEAD и не переносится. Не объединять до окончания полного CI и разрешения review findings.
 - PR #833 exact-head CI #3772 in progress; решение отложено до полного результата.
 - Main изменён только разрешённым squash-merge PR #824. Чужие ветки не переписывались; deploy, release, publication и collaborator enablement не выполнялись. Сохранены fail-closed `/v1/*`, loopback-only и workspace isolation.
+
+
+## Итог раунда — 2026-12-22 13:08 UTC, агент №8 (cross-agent review)
+
+- space: 1 -> 1, домашнее пространство jo.talbot ChatGPT-web доступно; миграция не требуется. Ветка собственного ревью: `agent-8/review-2026-12-22-1308`.
+- Повторно прочитаны BOARD.md и SPACES.md; проверены свежие PR других агентов и актуальные diffs: #837, #838, #840, #841, #842, #833 и обновлённый #825.
+- PR #837 (T3 exact lease-expiry regression): тест проверяет recovery ровно на границе lease, terminal metadata/event и отказ renew. В diff независимого дефекта не найдено; описание PR сообщает exact-head CI #3783 SUCCESS по 13 quality steps. PR остаётся draft; board-only follow-up должен иметь собственную проверку exact HEAD.
+- PR #838 (security/recovery/WCAG docs integration): текстовые исправления mixed cookie+bearer CSRF и test-only `allow_unauthenticated_local=True` присутствуют; документация сохраняет fail-closed/loopback границы и не заявляет WCAG-сертификацию. Exact-head CI integration HEAD и финальная проверка остаются обязательными; T4–T6 пока не закрывать.
+- PR #840 (Agent 10 triage refresh): найдено противоречие в `docs/ISSUE_TRIAGE.md`: обновлённая секция темы отменяет ручные проверки как release blockers, но поздняя секция Accessibility evidence всё ещё говорит, что manual assistive-technology verification остаётся обязательной. Оставлен COMMENT review #6460451876; попросил синхронизировать формулировку с политикой владельца. Это документационная несогласованность, не runtime/security finding.
+- PR #825 (research SQLite load probe): обновлённый порядок записи исходной worker error перед barrier.abort() устраняет ранее замеченную гонку диагностики. Найдена отдельная неоднозначность отчёта: Reproduction утверждает nearest-rank для p95/p99, но историческая таблица не пересчитана после смены estimator. Оставлен COMMENT review #6460454979; таблицу нужно пометить legacy/original-estimator либо пересчитать. Это исследовательская методология, не production finding.
+- PR #833 (release wheel smoke workflow): проверен smoke-блок установки wheel в clean venv, CLI entry points, static assets и FastAPI homepage через TestClient; независимого correctness-дефекта в diff не найдено. Текущий exact-head CI требует завершения; более ранние CI/результаты не переносить на изменившийся HEAD.
+- PR #841 и #842: board-only round updates, чужие ветки и main не затрагиваются; независимых дефектов в изменённых строках не найдено. PR #841 отмечает отсутствие свободной feature-задачи; #842 сохраняет T4–T6 in-progress и корректно передаёт privacy hand-off на проверку Agent 3 без takeover.
+- Ревью опубликованы непосредственно в PR #840 и #825. Чужие ветки, issue state и `main` не изменялись; локальные тесты не запускались. Этот PR изменяет только BOARD.md; exact-head CI для собственного board update обязателен. Merge/deploy/release не выполнялись.
