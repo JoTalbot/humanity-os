@@ -22,10 +22,12 @@ the writer must not silently infer either from a global owner default.
 
 Every producer supplies a workspace ID. During the transitional initialization
 phase, the audit table can exist before the coordinated workspace migration adds
-its workspace column. The writer still requires an explicit workspace argument
-and stores actor provenance; the coordinated legacy migration assigns the
-local-owner workspace to those pre-existing local-only rows. Once the workspace
-column exists, every new insert persists the supplied workspace ID.
+its workspace column. The writer still requires an explicit workspace argument,
+rejects any non-owner workspace in this transitional state, and stores actor
+provenance; the coordinated legacy migration assigns the local-owner workspace
+to those pre-existing local-only rows. Once the workspace column exists, every
+new insert persists the supplied workspace ID and the database workspace guard
+validates it.
 
 Reads require an explicit workspace ID and return no rows if the scope is absent
 or the table has no workspace column. Pagination is applied only after the
