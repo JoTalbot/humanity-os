@@ -184,16 +184,45 @@ async function verifyStorageUnavailable() {
   }
 }
 
+async function unlockWorkspace() {
+  await page.locator("#password").fill(password);
+  await page.getByRole("button", { name: "Unlock workspace" }).click();
+  await page.locator("#workspace-view").waitFor({ state: "visible" });
+}
+
+async function verifyWorkspaceTabPersistence() {
+  await page.locator('[data-tab="notes"]').click();
+  const savedTab = await page.evaluate(() => sessionStorage.getItem("humanity-one-active-tab"));
+  if (savedTab !== "notes") {
+    failures.push({ screen: "workspace-tab", id: "selected-tab-saved", impact: "serious", savedTab });
+  }
+
+  await page.reload({ waitUntil: "networkidle" });
+  await unlockWorkspace();
+  if (!(await page.locator("#tab-notes").isVisible()) ||
+      (await page.locator('[data-tab="notes"]').getAttribute("aria-current")) !== "page") {
+    failures.push({ screen: "workspace-tab", id: "selected-tab-restored-after-reload", impact: "serious" });
+  }
+
+  await page.evaluate(() => sessionStorage.setItem("humanity-one-active-tab", "not-a-workspace-tab"));
+  await page.reload({ waitUntil: "networkidle" });
+  await unlockWorkspace();
+  if (!(await page.locator("#tab-overview").isVisible()) ||
+      (await page.locator('[data-tab="overview"]').getAttribute("aria-current")) !== "page") {
+    failures.push({ screen: "workspace-tab", id: "invalid-tab-falls-back-to-overview", impact: "serious" });
+  }
+}
 try {
   await page.goto(baseURL, { waitUntil: "networkidle" });
   await verifyThemeModes();
   await verifyStorageUnavailable();
   await page.addScriptTag({ content: axeSource });
   await audit("login");
-  await page.locator("#password").fill(password);
-  await page.getByRole("button", { name: "Unlock workspace" }).click();
-  await page.locator("#workspace-view").waitFor({ state: "visible" });
+  await unlockWorkspace();
   await audit("overview");
+  await verifyWorkspaceTabPersistence();
+  await page.addScriptTag({ content: axeSource });
+  await audit("overview-restored-fallback");
 
   for (const [tab, label] of [
     ["notes", "notes"],
