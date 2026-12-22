@@ -22,7 +22,9 @@ def _recover_run_in_process(database_path, worker_id, recovery_at, barrier, resu
         database_path, worker_id=worker_id, lease_duration_seconds=30
     )
     barrier.wait(timeout=10)
-    results.put(store.recover_expired_runs(now=datetime.fromisoformat(recovery_at), workspace_id=OWNER_WORKSPACE_ID))
+    results.put(store.recover_expired_runs(
+        now=datetime.fromisoformat(recovery_at), workspace_id=OWNER_WORKSPACE_ID
+    ))
 
 
 def _start_run_with_inherited_store(store, results):
