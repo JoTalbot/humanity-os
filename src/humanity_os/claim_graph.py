@@ -404,6 +404,7 @@ class ClaimGraphStore:
                     principal_id, principal_id,
                     principal_id, principal_id,
                     principal_id, principal_id,
+                    principal_id, principal_id,
                 ))
                 sql += (
                     " JOIN resource_authorship relation_author"

@@ -746,6 +746,19 @@ def test_claim_graph_reads_enforce_derived_resource_authorship_and_fail_closed(t
     database = tmp_path / "derived-claim-authorship-reads.sqlite3"
     client = TestClient(create_app(str(database)))
     record = _claim_record(client, title="Workspace-visible source")
+    # Establish parent visibility before deriving claims. Otherwise both
+    # claims correctly inherit the parent's initial private authorship.
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            "UPDATE knowledge SET visibility = 'shared' WHERE id = ?",
+            (record["id"],),
+        )
+        connection.execute(
+            """UPDATE resource_authorship SET visibility = 'workspace'
+               WHERE resource_type = 'knowledge' AND resource_id = ?""",
+            (record["id"],),
+        )
+
     private_claim = _create_claim(
         client, record["id"], "A claim that becomes personal-private."
     ).json()
@@ -762,17 +775,7 @@ def test_claim_graph_reads_enforce_derived_resource_authorship_and_fail_closed(t
     relation_id = relation_response.json()["id"]
 
     with sqlite3.connect(database) as connection:
-        # Keep the parent knowledge workspace-visible. Privacy is attached to
-        # the derived claim and relation themselves, not inferred only from it.
-        connection.execute(
-            "UPDATE knowledge SET visibility = 'shared' WHERE id = ?",
-            (record["id"],),
-        )
-        connection.execute(
-            """UPDATE resource_authorship SET visibility = 'workspace'
-               WHERE resource_type = 'knowledge' AND resource_id = ?""",
-            (record["id"],),
-        )
+        # Privacy is attached to the derived resources themselves.
         connection.execute(
             """UPDATE resource_authorship
                SET visibility = 'personal_private', actor_kind = 'human', actor_id = ?
@@ -815,8 +818,8 @@ def test_claim_graph_reads_enforce_derived_resource_authorship_and_fail_closed(t
         relation_id
     ]
 
-    # Missing derived-resource authorship must hide the object even from its
-    # former author, rather than falling back to the parent's workspace scope.
+    # Missing derived-resource authorship hides the object even from its
+    # former author; it must not fall back to the parent's workspace scope.
     with sqlite3.connect(database) as connection:
         connection.execute(
             """DELETE FROM resource_authorship

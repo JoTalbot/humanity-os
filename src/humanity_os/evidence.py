@@ -132,6 +132,17 @@ class EvidenceAssessmentStore:
                          )
                      ))
                      AND EXISTS (
+                         SELECT 1 FROM resource_authorship knowledge_author
+                         WHERE knowledge_author.resource_type = 'knowledge'
+                           AND knowledge_author.resource_id = k.id
+                           AND knowledge_author.workspace_id = k.workspace_id
+                           AND (knowledge_author.visibility = 'workspace' OR (
+                               knowledge_author.visibility = 'personal_private'
+                               AND knowledge_author.actor_kind = 'human'
+                               AND knowledge_author.actor_id = ?
+                           ))
+                     )
+                     AND EXISTS (
                          SELECT 1 FROM resource_authorship assessment_author
                          WHERE assessment_author.resource_type = 'evidence_assessments'
                            AND assessment_author.resource_id = e.id
@@ -142,7 +153,7 @@ class EvidenceAssessmentStore:
                                AND assessment_author.actor_id = ?
                            ))
                      )"""
-        params: list[object] = [knowledge_id, workspace_id, principal_id, principal_id, principal_id]
+        params: list[object] = [knowledge_id, workspace_id, principal_id, principal_id, principal_id, principal_id]
         sql += " ORDER BY e.assessed_at DESC, e.id DESC LIMIT ?"
         params.append(limit)
         with self._connect() as connection:
@@ -182,6 +193,17 @@ class EvidenceAssessmentStore:
                         )
                     ))
                     AND EXISTS (
+                        SELECT 1 FROM resource_authorship knowledge_author
+                        WHERE knowledge_author.resource_type = 'knowledge'
+                          AND knowledge_author.resource_id = k.id
+                          AND knowledge_author.workspace_id = k.workspace_id
+                          AND (knowledge_author.visibility = 'workspace' OR (
+                              knowledge_author.visibility = 'personal_private'
+                              AND knowledge_author.actor_kind = 'human'
+                              AND knowledge_author.actor_id = ?
+                          ))
+                    )
+                    AND EXISTS (
                         SELECT 1 FROM resource_authorship assessment_author
                         WHERE assessment_author.resource_type = 'evidence_assessments'
                           AND assessment_author.resource_id = e.id
@@ -192,7 +214,7 @@ class EvidenceAssessmentStore:
                               AND assessment_author.actor_id = ?
                           ))
                     )"""
-        params: list[object] = [knowledge_id, workspace_id, principal_id, principal_id, principal_id, limit]
+        params: list[object] = [knowledge_id, workspace_id, principal_id, principal_id, principal_id, principal_id, limit]
         with self._connect() as connection:
             registry = connection.execute(
                 "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'resource_authorship'"
