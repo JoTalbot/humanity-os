@@ -900,3 +900,64 @@ def test_conflict_and_decision_reads_fail_closed_without_workspace_scope(tmp_pat
     assert store.get_conflict(
         conflict_id, workspace_id=OWNER_WORKSPACE_ID
     ).status == "pending_review"
+
+
+
+def test_auth_audit_service_actor_requires_active_service_identity(tmp_path):
+    database = tmp_path / "service-audit.sqlite3"
+    app = create_app(str(database))
+    auth = app.state.auth_store
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO service_identities(id, name, status, created_at)
+               VALUES ('service:worker-1', 'Worker 1', 'active', '2026-12-22T00:00:00+00:00')"""
+        )
+        connection.execute(
+            """INSERT INTO service_identities(id, name, status, created_at)
+               VALUES ('service:worker-suspended', 'Suspended worker', 'suspended',
+                       '2026-12-22T00:00:00+00:00')"""
+        )
+
+    auth.record_audit_event(
+        "service_job_completed", workspace_id=OWNER_WORKSPACE_ID,
+        actor_kind="service", actor_id="service:worker-1",
+    )
+    event = next(
+        row for row in auth.list_audit_events(workspace_id=OWNER_WORKSPACE_ID)
+        if row["event_type"] == "service_job_completed"
+    )
+    assert event["actor_kind"] == "service"
+    assert event["actor_id"] == "service:worker-1"
+
+    for invalid_id in ("service:missing", "service:worker-suspended"):
+        with pytest.raises(ValueError, match="active service identity"):
+            auth.record_audit_event(
+                "service_job_rejected", workspace_id=OWNER_WORKSPACE_ID,
+                actor_kind="service", actor_id=invalid_id,
+            )
+
+
+def test_auth_audit_attribution_round_trips_through_portable_export(tmp_path):
+    database = tmp_path / "audit-export.sqlite3"
+    app = create_app(str(database))
+    auth = app.state.auth_store
+    auth.set_owner_password("a long secure test password")
+    exported = KnowledgeStore(database).export_workspace(
+        workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID
+    )
+    audit_rows = exported["tables"]["auth_audit_events"]
+    assert audit_rows
+    assert all("actor_kind" in row and "actor_id" in row for row in audit_rows)
+
+    source = tmp_path / "workspace.json"
+    source.write_text(__import__("json").dumps(exported), encoding="utf-8")
+    destination = tmp_path / "destination.sqlite3"
+    KnowledgeStore(destination)
+    safety = tmp_path / "destination-safety.sqlite3"
+    KnowledgeStore(destination).import_workspace(source, safety)
+    imported = AuthStore(destination).list_audit_events(workspace_id=OWNER_WORKSPACE_ID)
+    assert any(
+        row["event_type"] == "owner_password_changed"
+        and row["actor_kind"] is None and row["actor_id"] is None
+        for row in imported
+    )
