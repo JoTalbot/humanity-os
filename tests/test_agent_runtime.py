@@ -1164,3 +1164,40 @@ def test_agent_run_listing_rejects_explicitly_unscoped_workspace(tmp_path):
     assert store.list_events(run_id=run, workspace_id=None) == []
     assert len(store.list_runs()) == 1
     assert len(store.list_events(run_id=run)) == 1
+
+
+def test_document_agent_tools_do_not_expose_private_sources_without_principal(tmp_path):
+    app, _ = _client(tmp_path)
+    store = app.state.document_store
+    private_document = store.create(
+        "owner-private-agent-anonymous.txt",
+        "Jade private agent material requires an authenticated human author.",
+        actor_id=OWNER_PRINCIPAL_ID,
+    )
+
+    anonymous_search = app.state.agent_runtime.invoke(
+        "researcher",
+        "documents.search",
+        {"query": "jade private agent"},
+        workspace_id="workspace:local-owner",
+        principal_id=None,
+    )
+    anonymous_context = app.state.agent_runtime.invoke(
+        "researcher",
+        "documents.context",
+        {"query": "jade private agent"},
+        workspace_id="workspace:local-owner",
+        principal_id=None,
+    )
+
+    assert anonymous_search["result"] == []
+    assert anonymous_context["result"]["passages"] == []
+
+    owner_search = app.state.agent_runtime.invoke(
+        "researcher",
+        "documents.search",
+        {"query": "jade private agent"},
+        workspace_id="workspace:local-owner",
+        principal_id=OWNER_PRINCIPAL_ID,
+    )
+    assert owner_search["result"][0]["document_id"] == private_document["id"]
