@@ -234,7 +234,6 @@ def run_round(
             int(message["completed"]) for message in messages
             if str(message["worker"]).startswith("writer-")
         )
-        expected_commits = writers * operations
         if final_value != writer_commits:
             raise AssertionError(f"counter {final_value} != reported commits {writer_commits}")
 
