@@ -14,6 +14,7 @@ import sqlite3
 import statistics
 import tempfile
 import time
+from contextlib import closing
 from pathlib import Path
 
 CHECKPOINTS = ("NONE", "PASSIVE", "FULL", "RESTART", "TRUNCATE")
@@ -249,11 +250,11 @@ def run_round(
             try:
                 reader.execute("BEGIN")
                 pinned = int(reader.execute("SELECT value FROM counter WHERE id=1").fetchone()[0])
-                with _connect(str(path), busy_timeout_ms) as writer:
+                with closing(_connect(str(path), busy_timeout_ms)) as writer:
                     for _ in range(8):
                         writer.execute("UPDATE counter SET value=value+1 WHERE id=1")
                         writer.commit()
-                with _connect(str(path), busy_timeout_ms) as checkpoint:
+                with closing(_connect(str(path), busy_timeout_ms)) as checkpoint:
                     checkpoint_result = tuple(
                         int(value) for value in checkpoint.execute(
                             f"PRAGMA wal_checkpoint({checkpoint_policy})"
@@ -263,7 +264,7 @@ def run_round(
                 reader.rollback()
             finally:
                 reader.close()
-            with _connect(str(path), busy_timeout_ms) as checkpoint:
+            with closing(_connect(str(path), busy_timeout_ms)) as checkpoint:
                 truncate = tuple(
                     int(value) for value in checkpoint.execute("PRAGMA wal_checkpoint(TRUNCATE)").fetchone()
                 )
