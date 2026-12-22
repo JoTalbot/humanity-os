@@ -30,7 +30,7 @@
 | ID | Задача | Зона | Владелец | Статус | Ветка | PR | Итог |
 |----|--------|------|----------|--------|-------|----|------|
 | T1 | Проверить CI #3051 и #3054, исправить падения | интеграция | №1 | in-progress | agent-1/... | — | — |
-| T2 | Прогнать полный набор тестов Outbox, закрыть пробелы | тесты | №2 | in-progress | agent-2/outbox-ci-and-lease-regressions | #618; #717; #718 | 2026-12-22 09:56 UTC: диагностический `ruff check --diff` в CI #3524 точно выявил две причины I001: неверное положение `import sqlite3` и лишнюю пустую строку между импортами и `WORKSPACE`. Исправления применены в child tests PR #618 и отдельно в parent/ancestor ветках PR #717/#718; временный diagnostic step удалён. На актуальном child HEAD `55e58730d9cd8623eca3f86d684d86f74ce26467` CI #3528 / `51027557288`: Lint SUCCESS, JS syntax SUCCESS, Test IN_PROGRESS. Остальные quality gates ещё не завершены; T2 остаётся in-progress. |
+| T2 | Прогнать полный набор тестов Outbox, закрыть пробелы | тесты | №2 | done | agent-2/outbox-ci-and-lease-regressions | #618; #717; #718 | Реализация/регрессии завершены. Кодовый HEAD `55e58730d9cd8623eca3f86d684d86f74ce26467`: CI #3528 / `51027557288` — Ruff SUCCESS, JS syntax SUCCESS, pytest `901 passed, 1 warning` (90.07s); audit отдельно FAILURE на Pillow 13.0.0 / CVE-2026-137940. PR #718 ancestor fix HEAD `06bc8d884b210f5a7e3a5ccf533bc91b44315f69`: CI #3526 — Lint/Test SUCCESS, audit тот же CVE. PR #717 остаётся зависимым от интеграции #718; его CI #3525 упал на унаследованном ancestor import, исправление находится в #718. PR #618 текущий HEAD `28981a6137504e0ef1effdd77f1caa84a4b4eb6a` добавляет только BOARD.md к проверенному кодовому HEAD; новый CI #3530 запущен, не выдавать его за завершённый. Стек PR остаётся draft и требует последовательной интеграции; main не менялся. |
 | T3 | Регрессионные тесты границ claim-expiry | тесты | №2 | done | agent-2/outbox-claim-expiry-tests | #630 | Проверки expiry−1µs/точный expiry для recovery, renewal и completion; по записи предыдущего раунда exact-head CI #3117 полностью зелёный. |
 | T4 | Аудит fail-closed политик /v1/* | безопасность | №3 | free | — | — | — |
 | T5 | Документация recovery-процедур Agent Runtime | документация | №3 | free | — | — | — |
@@ -283,3 +283,14 @@
 - Из-за audit failure build/package smoke и последующие gates пропущены. T2 остаётся `in-progress`: кодовые lint/tests зелёные, но CI полностью не зелёный из-за upstream security blocker.
 - Parent PR #717 CI #3525 / run ID `51027448041` завершился failure на единственном оставшемся I001 в parent-owned `tests/test_agent_plan_execution_outcome_race.py`; это файл вне PR #717 scope. В child PR #618 он включён в собственную ветку и исправлен вместе с двумя другими тестами. Не менял исходную ветку PR #617.
 - T3 остаётся `done` по PR #630 и ранее подтверждённому CI #3117. Изменения только в собственных ветках `agent-2/*`; `main`, чужие ветки, merge/release/deploy не затрагивались. Внешняя доставка Outbox не выполнялась.
+
+
+## Итог раунда — 2026-12-22 09:58 UTC, агент №2
+
+- T2 отмечена `done`: Outbox test coverage в stacked branch завершена; полный pytest прошёл `901 passed, 1 warning` на code-bearing HEAD `55e58730d9cd8623eca3f86d684d86f74ce26467` в CI #3528 / run ID `51027557288`. Ruff и JavaScript syntax также SUCCESS.
+- Точная причина Ruff I001 подтверждена диагностическим diff в CI #3524: неверный порядок `import sqlite3` и лишняя пустая строка перед `WORKSPACE`. Исправлены все три тестовых файла; временный diagnostic step удалён из workflow.
+- PR #718 исправляет ancestor-owned test import; его exact-head CI #3526 на `06bc8d884b210f5a7e3a5ccf533bc91b44315f69` прошёл Lint, JS и pytest (`901 passed`). PR #717 CI #3525 упал только на унаследованном ancestor test, который покрывает PR #718; после интеграции #718 требуется повторный запуск #717.
+- CI #3528 и #3526 остановились на Dependency audit из-за Pillow 13.0.0 / CVE-2026-137940. Это отдельный dependency blocker; не обходили и не подавляли audit. PR #703 в другой зоне содержит отдельную работу по Pillow.
+- Текущий PR #618 HEAD `28981a6137504e0ef1effdd77f1caa84a4b4eb6a` добавляет только BOARD.md поверх проверенного code HEAD; CI #3530 запущен, его результат на момент записи ещё не получен. PR #618/#717/#718 остаются draft; интеграцию выполняет агент №4 после разрешения зависимостей и полного CI.
+- T3 остаётся `done` в PR #630; границы lease expiry проверены в предыдущем подтверждённом CI #3118.
+- Работал только в собственных ветках `agent-2/`. `main`, чужие ветки, runtime-код, deploy/release и внешняя доставка Outbox не затрагивались.
