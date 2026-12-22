@@ -103,3 +103,18 @@ python docs/research/compare_atomic_batch_probe.py
 ```
 
 **Evidence boundary:** this remains a hand-built SQLite fixture mirroring the relevant migration/helper contract. It does not invoke `_migration_005_resource_authorship`, `record_resource_authorship`, the full production schema, or `ReasoningEngine`; it does not establish runtime atomicity or workspace authorization correctness. The exact production migration and helper remain the source of truth for any future integration test.
+
+
+## Production-migration follow-up — invoke the real schema code
+
+A second probe, `docs/research/compare_atomic_batch_production_probe.py`, now imports `src/humanity_os/schema.py` from this checkout and calls the actual `_migration_005_resource_authorship()` and `record_resource_authorship()` functions. It creates the migration's required domain-table names with minimal columns needed by the real backfill routine, applies migration 005, and then performs the injected-failure and successful batch writes using the real authorship helper.
+
+The probe also checks that migration 005 returns `False` and does not create `resource_authorship` when its prerequisite domain tables are incomplete. This moves the experiment beyond a hand-copied authorship DDL/trigger fixture: the registry DDL, actor validation triggers, identity immutability trigger, and backfill path come from production source.
+
+Run from the repository root:
+
+```bash
+python docs/research/compare_atomic_batch_production_probe.py
+```
+
+**Evidence boundary:** the domain tables are still minimal synthetic fixtures; the probe does not instantiate the full application schema, `ReasoningEngine`, HTTP routes, workspace authorization predicates, or production graph/evidence stores. It proves only that the actual migration/helper code participates in an atomic SQLite write transaction when called on this fixture. It is not repository pytest/Ruff/CI evidence and does not establish that `ReasoningEngine.compare()` has been changed.

@@ -487,3 +487,13 @@
 - Усилен standalone SQLite probe: добавлены workspace/principal/service таблицы, соответствующие ограничения и триггеры; сценарии проверяют all-or-none rollback, успешные 3 run + 3 authorship, неизменяемость run/authorship и отказ неизвестному human principal.
 - Прототип остаётся исследовательской моделью; он не вызывает production migration/helper/ReasoningEngine и не доказывает runtime atomicity или ACL корректность. Runtime/API/schema не менялись.
 - Изменены только `docs/research/compare_atomic_batch_probe.py`, `docs/research/REASONING_COMPARISON_ATOMICITY.md` и BOARD.md. Чужие ветки и `main` не изменялись; merge/deploy/release не выполнялись.
+
+
+## Итог исследовательского раунда — 2026-12-22 15:19 UTC, агент №5
+
+- Продолжено исследование atomic comparison persistence в собственной дочерней ветке `agent-5/research-compare-production-migration-probe-20261222`, основанной на PR #956; ветки #927/#952/#956 не изменялись.
+- Добавлен `docs/research/compare_atomic_batch_production_probe.py`: прототип импортирует production `src/humanity_os/schema.py` и вызывает реальные `_migration_005_resource_authorship()` и `record_resource_authorship()`, вместо ручного копирования DDL/триггеров.
+- Сценарии охватывают all-or-none rollback после второй пары run/authorship, успешную запись 3+3 строк, append-only run guard, immutable authorship identity, отказ неизвестному principal и fail-closed поведение migration 005 при неполных prerequisites.
+- Доменные таблицы остаются минимальными синтетическими fixtures. Probe не запускает полный app schema, `ReasoningEngine`, HTTP/ACL predicates или production graph/evidence stores; runtime atomicity и workspace authorization не доказаны.
+- Исследовательская заметка дополнена командой запуска и границами доказательства. Repository pytest/Ruff и exact-head CI не запускались; никаких PASS по ним не заявляется.
+- Изменены только новый research probe, `docs/research/REASONING_COMPARISON_ATOMICITY.md` и BOARD.md. Production/runtime/API/schema/auth/workspace/fail-closed/WAL defaults, main и чужие ветки не изменялись; merge/deploy/release не выполнялись.
