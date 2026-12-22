@@ -345,23 +345,31 @@ def create_app(
                 return JSONResponse(status_code=403, content={"detail": str(exc)})
         return await call_next(request)
 
+    def require_request_scope(request: Request) -> tuple[str, str]:
+        """Require authenticated, explicitly selected identity for derived data."""
+        workspace_id = request.state.workspace_id
+        principal_id = request.state.principal_id
+        if not workspace_id or not principal_id:
+            raise HTTPException(status_code=404, detail="Request context not found")
+        return workspace_id, principal_id
+
     @app.post("/v1/answers/validate", response_model=CitationValidationResponse)
     def validate_answer_citations(
         payload: CitationValidationRequest, request: Request
     ) -> CitationValidationResponse:
+        workspace_id, principal_id = require_request_scope(request)
         return citation_validator.validate(
-            payload, workspace_id=request.state.workspace_id or OWNER_WORKSPACE_ID,
-            principal_id=request.state.principal_id or OWNER_PRINCIPAL_ID,
+            payload, workspace_id=workspace_id, principal_id=principal_id,
         )
 
     @app.post("/v1/answers/context", response_model=AnswerContextResponse)
     def prepare_answer_context(
         payload: AnswerContextRequest, request: Request
     ) -> AnswerContextResponse:
+        workspace_id, principal_id = require_request_scope(request)
         try:
             return answer_context.build(
-                payload, workspace_id=request.state.workspace_id or OWNER_WORKSPACE_ID,
-                principal_id=request.state.principal_id or OWNER_PRINCIPAL_ID,
+                payload, workspace_id=workspace_id, principal_id=principal_id,
             )
         except ValueError as exc:
             raise HTTPException(status_code=422, detail=str(exc)) from exc
@@ -370,6 +378,7 @@ def create_app(
     async def generate_source_grounded_answer(
         payload: DocumentAnswerRequest, request: Request
     ) -> dict:
+        workspace_id, principal_id = require_request_scope(request)
         reasoning_context = None
         if payload.root_claim_id is not None:
             if not payload.allow_provider_processing:
@@ -390,8 +399,8 @@ def create_app(
                         temporal_scope=payload.reasoning_temporal_scope,
                     ),
                     actor="owner" if request.state.auth_session_token else "system",
-                    workspace_id=request.state.workspace_id or OWNER_WORKSPACE_ID,
-                    principal_id=request.state.principal_id or OWNER_PRINCIPAL_ID,
+                    workspace_id=workspace_id,
+                    principal_id=principal_id,
                 )
                 reasoning_context = reasoning_run.model_dump(mode="json")
             except LookupError as exc:
@@ -406,8 +415,8 @@ def create_app(
                 max_context_chars=payload.max_context_chars,
                 max_output_tokens=payload.max_output_tokens,
                 reasoning_context=reasoning_context,
-                workspace_id=request.state.workspace_id or OWNER_WORKSPACE_ID,
-                principal_id=request.state.principal_id or OWNER_PRINCIPAL_ID,
+                workspace_id=workspace_id,
+                principal_id=principal_id,
             )
         except PermissionError as exc:
             raise HTTPException(status_code=403, detail=str(exc)) from exc
@@ -1181,13 +1190,14 @@ def create_app(
 
     @app.post("/v1/documents/context")
     def prepare_document_context(payload: DocumentContextRequest, request: Request) -> dict:
+        workspace_id, principal_id = require_request_scope(request)
         try:
             return documents.prepare_context(
                 payload.query,
                 passage_limit=payload.passage_limit,
                 max_context_chars=payload.max_context_chars,
-                workspace_id=request.state.workspace_id or OWNER_WORKSPACE_ID,
-                principal_id=request.state.principal_id or OWNER_PRINCIPAL_ID,
+                workspace_id=workspace_id,
+                principal_id=principal_id,
             )
         except ValueError as exc:
             raise HTTPException(status_code=422, detail=str(exc)) from exc
@@ -1209,13 +1219,14 @@ def create_app(
     def invoke_agent_tool(
         agent_id: str, payload: AgentInvokeRequest, request: Request
     ) -> dict:
+        workspace_id, principal_id = require_request_scope(request)
         try:
             return agents.invoke(
                 agent_id,
                 payload.tool_name,
                 payload.arguments,
-                workspace_id=request.state.workspace_id or OWNER_WORKSPACE_ID,
-                principal_id=request.state.principal_id or OWNER_PRINCIPAL_ID,
+                workspace_id=workspace_id,
+                principal_id=principal_id,
             )
         except AgentRunLeaseLost as exc:
             raise HTTPException(
@@ -1234,10 +1245,9 @@ def create_app(
         request: Request,
         limit: Annotated[int, Query(ge=1, le=100)] = 50,
     ) -> dict[str, list[dict]]:
+        workspace_id, principal_id = require_request_scope(request)
         return {"items": agents.store.list_runs(
-            limit=limit,
-            workspace_id=request.state.workspace_id or OWNER_WORKSPACE_ID,
-            principal_id=request.state.principal_id or OWNER_PRINCIPAL_ID,
+            limit=limit, workspace_id=workspace_id, principal_id=principal_id,
         )}
 
     @app.get("/v1/agents/events")
@@ -1246,11 +1256,10 @@ def create_app(
         run_id: Annotated[str | None, Query(max_length=128)] = None,
         limit: Annotated[int, Query(ge=1, le=100)] = 100,
     ) -> dict[str, list[dict]]:
+        workspace_id, principal_id = require_request_scope(request)
         return {"items": agents.store.list_events(
-            run_id=run_id,
-            limit=limit,
-            workspace_id=request.state.workspace_id or OWNER_WORKSPACE_ID,
-            principal_id=request.state.principal_id or OWNER_PRINCIPAL_ID,
+            run_id=run_id, limit=limit,
+            workspace_id=workspace_id, principal_id=principal_id,
         )}
 
     @app.get("/v1/models/capabilities")
@@ -1261,6 +1270,7 @@ def create_app(
     async def answer_from_documents(
         payload: DocumentAnswerRequest, request: Request
     ) -> dict:
+        workspace_id, principal_id = require_request_scope(request)
         try:
             return await answer_service.answer(
                 payload.query,
@@ -1268,8 +1278,8 @@ def create_app(
                 passage_limit=payload.passage_limit,
                 max_context_chars=payload.max_context_chars,
                 max_output_tokens=payload.max_output_tokens,
-                workspace_id=request.state.workspace_id or OWNER_WORKSPACE_ID,
-                principal_id=request.state.principal_id or OWNER_PRINCIPAL_ID,
+                workspace_id=workspace_id,
+                principal_id=principal_id,
             )
         except PermissionError as exc:
             raise HTTPException(status_code=403, detail=str(exc)) from exc

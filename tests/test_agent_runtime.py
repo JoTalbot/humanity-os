@@ -37,7 +37,31 @@ def _client(tmp_path, authenticated=False):
         str(tmp_path / "workspace.sqlite3"),
         allow_unauthenticated_local=not authenticated,
     )
-    return app, TestClient(app, client=("127.0.0.1", 50000))
+    client = TestClient(app, client=("127.0.0.1", 50000))
+    if not authenticated:
+        token, csrf = app.state.auth_store.create_session(OWNER_PRINCIPAL_ID)
+        client.cookies.set("humanity_session", token)
+        client.headers.update({
+            "X-CSRF-Token": csrf, "X-Humanity-Workspace": OWNER_WORKSPACE_ID,
+        })
+    return app, client
+
+
+def test_agent_derived_routes_fail_closed_without_explicit_request_scope(tmp_path):
+    app = create_app(
+        str(tmp_path / "anonymous-agent.sqlite3"), allow_unauthenticated_local=True
+    )
+    anonymous = TestClient(app, client=("127.0.0.1", 50002))
+    payload = {
+        "tool_name": "knowledge.search",
+        "arguments": {"query": "private source"},
+    }
+    assert anonymous.post("/v1/agents/researcher/invoke", json=payload).status_code == 404
+    assert anonymous.get("/v1/agents/runs").status_code == 404
+    assert anonymous.get("/v1/agents/events").status_code == 404
+    with sqlite3.connect(app.state.knowledge_store.database_path) as connection:
+        assert connection.execute("SELECT COUNT(*) FROM agent_runs").fetchone()[0] == 0
+        assert connection.execute("SELECT COUNT(*) FROM agent_events").fetchone()[0] == 0
 
 
 def test_profiles_expose_only_declared_local_capabilities(tmp_path):
@@ -402,6 +426,11 @@ def test_agent_run_events_are_included_in_portable_export(tmp_path):
     database = tmp_path / "workspace.sqlite3"
     app = create_app(str(database), allow_unauthenticated_local=True)
     client = TestClient(app, client=("127.0.0.1", 50000))
+    token, csrf = app.state.auth_store.create_session(OWNER_PRINCIPAL_ID)
+    client.cookies.set("humanity_session", token)
+    client.headers.update({
+        "X-CSRF-Token": csrf, "X-Humanity-Workspace": OWNER_WORKSPACE_ID,
+    })
     client.post(
         "/v1/knowledge",
         json={"kind": "observation", "title": "Portable", "content": "Agent history is portable."},
@@ -451,6 +480,12 @@ def test_imported_running_agent_run_is_recovered_without_a_live_owner_lease(tmp_
     app = create_app(str(target), allow_unauthenticated_local=True)
     client = TestClient(app, client=("127.0.0.1", 50000))
     KnowledgeStore(target).import_workspace(export_path, tmp_path / "safety.sqlite3")
+    # Import may replace workspace/auth records, so establish the session afterward.
+    token, csrf = app.state.auth_store.create_session(OWNER_PRINCIPAL_ID)
+    client.cookies.set("humanity_session", token)
+    client.headers.update({
+        "X-CSRF-Token": csrf, "X-Humanity-Workspace": OWNER_WORKSPACE_ID,
+    })
 
     response = client.get("/v1/agents/runs")
     imported = next(item for item in response.json()["items"] if item["id"] == run_id)
