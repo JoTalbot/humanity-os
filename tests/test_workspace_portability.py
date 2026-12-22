@@ -4,12 +4,28 @@ import sqlite3
 from pathlib import Path
 
 import pytest
-from fastapi.testclient import TestClient
+from fastapi.testclient import TestClient as _TestClient
 
 from humanity_os.app import create_app
 from humanity_os.cli import main
 from humanity_os.models import KnowledgeRecord
+from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID
 from humanity_os.store import KnowledgeStore
+
+
+class TestClient(_TestClient):
+    """Use an explicit owner session for local workspace API test operations."""
+
+    def __init__(self, app, *, authenticated=True, **kwargs):
+        kwargs.setdefault("client", ("127.0.0.1", 50000))
+        super().__init__(app, **kwargs)
+        if authenticated and not app.state.authentication_enabled:
+            token, csrf = app.state.auth_store.create_session(OWNER_PRINCIPAL_ID)
+            self.cookies.set("humanity_session", token)
+            self.headers.update({
+                "X-CSRF-Token": csrf,
+                "X-Humanity-Workspace": OWNER_WORKSPACE_ID,
+            })
 
 
 def test_full_workspace_export_covers_domain_history_and_excludes_secrets(tmp_path):
@@ -53,7 +69,7 @@ def test_full_workspace_export_covers_domain_history_and_excludes_secrets(tmp_pa
 
 def test_full_workspace_export_requires_authentication_by_default(tmp_path):
     app = create_app(str(tmp_path / "strict.sqlite3"))
-    client = TestClient(app, client=("127.0.0.1", 50000))
+    client = TestClient(app, authenticated=False, client=("127.0.0.1", 50000))
     assert client.get("/v1/workspace/export").status_code == 401
 
 
@@ -555,7 +571,7 @@ def test_authenticated_owner_journey_covers_workspace_and_portability(tmp_path):
     database = tmp_path / "owner-journey.sqlite3"
     AuthStore(database).set_owner_password("correct horse battery staple")
     app = create_app(str(database))
-    client = TestClient(app, client=("127.0.0.1", 50000))
+    client = TestClient(app, authenticated=False, client=("127.0.0.1", 50000))
 
     assert client.get("/v1/knowledge").status_code == 401
     login = client.post("/auth/login", json={"password": "correct horse battery staple"})
