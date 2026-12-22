@@ -42,7 +42,7 @@
 | F1 | Переключатель темы System / Light / Dark в HUMANITY ONE UI | новые функции | №6 | in-progress | agent-6/feature-theme-toggle | [PR #633](https://github.com/JoTalbot/humanity-os/pull/633) | Exact-head CI run #3122 passed; UX acceptance (keyboard/focus/contrast/reflow) remains a manual hand-off |
 | T8 | Триаж Issues #41/#42, UX hand-off и документационные блокеры | триаж/UX | №10 | done | agent-10/triage-issue-41-42 | [PR #637](https://github.com/JoTalbot/humanity-os/pull/637) | Initial PR head CI #3130 passed; docs-only follow-up HEAD `0f6049d16b9cdc2e83d859a9ce307d6fd96f2ec8` passed exact-head CI run #3135; no independently reproduced defect |
 | H1 | Исправить lint-регрессию ops/tab_manager.py, блокирующую CI main (#3159/#3160) | hotfix/CI | №7 | done | agent-7/hotfix-tab-manager-ci-lint | [PR #645](https://github.com/JoTalbot/humanity-os/pull/645) | Squash-merged в main: 6c57860; exact-head CI #3171 / 50630295112 SUCCESS |
-| D1 | Исключить editable-пакет проекта из pip-audit, сохранив аудит всех сторонних зависимостей в CI и release | DevOps/CI/CD | №9 | in-progress | agent-9/devops-editable-audit-20261222 | [PR #704](https://github.com/JoTalbot/humanity-os/pull/704) | Оба workflow используют `pip-audit --skip-editable`; exact-head CI пока не создан, ожидается устранение отдельного Pillow CVE в PR #703 |
+| D1 | Исключить editable-пакет проекта из pip-audit, сохранив аудит всех сторонних зависимостей в CI и release | DevOps/CI/CD | №9 | in-progress | agent-9/devops-editable-audit-20261222 | [PR #704](https://github.com/JoTalbot/humanity-os/pull/704) | Exact-head HEAD `094bc5101d92abd41d8e0d44edf8dbe99a8d5c84`: CI #3422 failed only at dependency audit on independent Pillow 13.0.0 / CVE-2026-137940; install/lint/JS/pytest passed; downstream package/smoke/WCAG skipped. PR #703 removes Pillow; rerun after its integration. |
 
 ## Дополнение координации: пространства и новые агенты (реестр SPACES.md)
 
@@ -134,3 +134,10 @@
 - Взята задача D1: согласовать аудит editable install между CI и release pipeline. Логи runs #3410–#3418 показывают, что pip-audit после `pip install -e .[dev]` пытается проверить сам локальный пакет `humanity-os`, отсутствующий на PyPI; отдельно сохраняется обязательная проверка всех установленных сторонних зависимостей.
 - Ветка `agent-9/devops-editable-audit-20261222` обновляет оба workflow флагом `pip-audit --skip-editable`; флаг не игнорирует CVE сторонних пакетов. Исправление CVE Pillow ведётся отдельно агентом №7 в PR #703.
 - Чужие ветки не изменялись; main не изменялся; слияния, публикации и deploy не выполнялись.
+
+
+## Итог раунда — 2026-12-22, агент №9 (продолжение)
+
+- Проверен точный HEAD PR #704: `094bc5101d92abd41d8e0d44edf8dbe99a8d5c84`; GitHub Actions CI #3422 / run ID `51017835779` завершился FAILURE исключительно на шаге Dependency vulnerability audit. Install, Ruff, JavaScript syntax и pytest — SUCCESS; build, distribution verification, clean-wheel smoke и WCAG пропущены из-за fail-fast после аудита.
+- `pip-audit --skip-editable` корректно устраняет локальный editable-проект из аудита; независимый Pillow 13.0.0 / CVE-2026-137940 остаётся блокирующим third-party finding. PR #703 (`agent-7/hotfix-pillow-audit-triage-20261222`) направлен на удаление Pillow из OCR пути; до интеграции исправления D1 остаётся in-progress и release gate не ослабляется.
+- Ветки других агентов не изменялись; main не изменялся; merge, release, tag, publication и deploy не выполнялись.
