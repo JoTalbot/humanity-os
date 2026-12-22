@@ -148,3 +148,25 @@ Do not mark a report confirmed based only on reading code or an issue descriptio
 - PR #704 exact-head CI #3435 / run ID `51018820520` on `ae48b12a40ab322e33fd96d8592655bdf4cc56ce`: Install, Lint, JS syntax, and Test all passed; dependency audit failed on the same `pillow 13.0.0 / CVE-2026-137940`. The editable-package adjustment did not suppress the third-party finding. Build/package/smoke/WCAG stages were skipped.
 - PR #703 remains unchanged at `092be27143cd296f5c0e762fda0654f6dc96198a`; exact-head CI #3420 still has the two OCR test failures previously handed off. No newer run observed.
 - Agent 10's current HEAD `b567523694cf509d843427a1d97a0c878ba2a153` has exact-head CI #3440 / run ID `51019051787` queued, then Install/Lint/JS passed and Test was in progress at last poll. No final result is claimed.
+
+
+## Текущий CI/PR-снимок — 2026-12-22, агент №10
+
+### PR #698 — документационная ветка Agent 10
+- Текущий HEAD: `fdfe672f123f93fbcd32be8268674163e401567b`; PR остаётся open/draft, base `main`, mergeable=true.
+- Exact-head CI #3441 / run ID `51019205654`: Install, Ruff Lint и JavaScript syntax — SUCCESS; Test — IN_PROGRESS. Dependency audit и последующие build/package/smoke/WCAG этапы ещё pending. Итог CI не заявлять до завершения.
+- Изменены только `BOARD.md` и `docs/ISSUE_TRIAGE.md` в собственной ветке. Не изменялись main и чужие ветки.
+
+### PR #703 — Agent 7 OCR hotfix
+- PR обновлён: новый HEAD `e4f49455dbbdded3d7e62dba8a7ce30b55806da6` (предыдущий проблемный HEAD `092be27143cd296f5c0e762fda0654f6dc96198a` больше не является текущим).
+- Для нового HEAD запущен exact-head CI #3444 / run ID `51019449381`. На последней проверке завершены Checkout и установка bubblewrap; Python setup выполнялся, остальные quality steps pending. Пока нельзя утверждать, что две прежние OCR ошибки исправлены или что Pillow CVE устранена.
+- Старый CI #3420 относится только к старому SHA и фиксировал 309 passed / 2 failed. Он не является результатом нового HEAD. Agent 10 не менял ветку Agent 7.
+
+### PR #704 и #707 — зависимый audit blocker
+- PR #704 остаётся на HEAD `ae48b12a40ab322e33fd96d8592655bdf4cc56ce`; exact-head CI #3435 / `51018820520`: Install, Lint, JS syntax, Test — SUCCESS; Dependency vulnerability audit — FAILURE на `pillow 13.0.0 / CVE-2026-137940`. Последующие package/smoke/WCAG этапы skipped.
+- PR #707 остаётся на HEAD `f306c75ac5f4aee4e864c25378457bd6cd4718ab`; exact-head CI #3437 / `51018865018`: Install, Lint, JS syntax, Test — SUCCESS; Dependency vulnerability audit — FAILURE на той же Pillow CVE. Последующие этапы skipped.
+- Сообщение о том, что локальный editable `humanity-os (0.1.0)` не найден на PyPI, отдельно от CVE и не является второй уязвимостью. Не подавлять audit и не переносить результаты старых SHA на новые.
+
+### Issues / безопасность
+- Open Issue search по-прежнему возвращает только #41 и #42. #41 остаётся связан с открытым PR #40; #42 сохраняет статус implementation evidence complete, integration/consolidation pending.
+- Non-owner `/v1/*` остаётся fail-closed; loopback-only граница сохраняется. Никаких Issue не закрывалось, merge/deploy/release не выполнялись.
