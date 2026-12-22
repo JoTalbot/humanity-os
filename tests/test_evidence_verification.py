@@ -344,3 +344,74 @@ def test_evidence_assessment_reads_hide_missing_knowledge_authorship(tmp_path):
     store = EvidenceAssessmentStore(database)
     assert store.list_for_knowledge(record["id"]) == []
     assert store.latest_for_knowledge(record["id"]) == []
+
+
+
+def test_evidence_assessment_creation_enforces_private_parent_authorship(tmp_path):
+    from humanity_os.evidence import EvidenceAssessmentStore
+    from humanity_os.models import EvidenceAssessment
+    from humanity_os.schema import OWNER_PRINCIPAL_ID
+
+    database = tmp_path / "evidence-assessment-private-create.sqlite3"
+    client = TestClient(create_app(str(database)))
+    record = client.post("/v1/knowledge", json=_knowledge_payload()).json()
+    outsider = "principal:evidence-create-outsider"
+
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            "UPDATE knowledge SET visibility = 'shared' WHERE id = ?",
+            (record["id"],),
+        )
+        connection.execute(
+            """UPDATE resource_authorship
+               SET visibility = 'personal_private', actor_kind = 'human', actor_id = ?
+               WHERE resource_type = 'knowledge' AND resource_id = ?""",
+            (OWNER_PRINCIPAL_ID, record["id"]),
+        )
+        connection.execute(
+            """INSERT INTO principals(id, kind, display_name, status, created_at)
+               VALUES (?, 'human', 'Evidence create outsider', 'active', 'now')""",
+            (outsider,),
+        )
+        connection.execute(
+            """INSERT INTO workspace_memberships(
+                   id, workspace_id, principal_id, role, status, created_at
+               ) VALUES (?, ?, ?, 'admin', 'active', 'now')""",
+            ("membership:evidence-create-outsider", "workspace:local-owner", outsider),
+        )
+
+    store = EvidenceAssessmentStore(database)
+    assessment_data = {
+        "knowledge_id": record["id"],
+        "source_id": "primary",
+        "evidence_id": "evidence-1",
+        "stance": "supports",
+        "status": "review_required",
+        "method": "cross_check",
+        "notes": "An outsider must not derive an assessment from private knowledge.",
+    }
+    outsider_assessment = EvidenceAssessment(**assessment_data, actor="system")
+
+    with pytest.raises(ValueError, match="parent is unavailable"):
+        store.create(outsider_assessment, actor_id=outsider)
+
+    with sqlite3.connect(database) as connection:
+        assert connection.execute(
+            "SELECT COUNT(*) FROM evidence_assessments"
+        ).fetchone()[0] == 0
+        assert connection.execute(
+            """SELECT COUNT(*) FROM resource_authorship
+               WHERE resource_type = 'evidence_assessments'"""
+        ).fetchone()[0] == 0
+
+    owner_assessment = EvidenceAssessment(**assessment_data, actor="owner")
+    store.create(owner_assessment, actor_id=OWNER_PRINCIPAL_ID)
+
+    with sqlite3.connect(database) as connection:
+        authorship = connection.execute(
+            """SELECT actor_kind, actor_id, visibility
+               FROM resource_authorship
+               WHERE resource_type = 'evidence_assessments' AND resource_id = ?""",
+            (owner_assessment.id,),
+        ).fetchone()
+    assert authorship == ("human", OWNER_PRINCIPAL_ID, "personal_private")
