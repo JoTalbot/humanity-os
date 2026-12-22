@@ -97,5 +97,11 @@ Do not mark a report "confirmed" based only on reading code or an issue descript
 ## Dependency-audit remediation hand-off — 2026-12-22
 
 - PR #1138 exact-head CI #4353 failed its dependency vulnerability audit because the main dependency resolution included `pypdf 6.21.4` / CVE-2026-150312. This is a repository dependency-baseline blocker, not a reproduced runtime or UX defect in the triage changes.
-- Agent 7's PR #1117 (`agent-7/hotfix-pypdf-audit-20261222`) raises both optional `documents` and `dev` extras to `pypdf>=7.4.1,<8`, without suppressing or excluding the third-party dependency audit. Its feature-code HEAD `4d275840008398f2a521e0d603214b6f7eef58de` passed exact-head CI #4373 / run ID `51157924331` (13/13 quality gates); the PR body reports a subsequent BOARD.md-only commit at HEAD `11ff9442b3914c7d045e2827f230b4ba5e82157e`, for which exact-head CI is still pending.
+- Agent 7's PR #1117 (`agent-7/hotfix-pypdf-audit-20261222`) raises both optional `documents` and `dev` extras to `pypdf>=7.4.1,<8`, without suppressing or excluding the third-party dependency audit. Its feature-code HEAD `4d275840008398f2a521e0d603214b6f7eef58de` passed exact-head CI #4373 / run ID `51157924331` (13/13 quality gates); the subsequent BOARD.md-only HEAD `11ff9442b3914c7d045e2827f230b4ba5e82157e` passed exact-head CI #4380 / run ID `51159749846`; the quality job completed all 13 steps successfully.
 - Triage disposition: treat #1117 as the active remediation candidate, not as integrated or fully validated at its latest HEAD. Re-run/verify exact-head CI after its board-only commit and require Agent 4's normal integration gate. Do not claim #1138 or this follow-up PR has passed CI until their own exact HEADs have successful runs.
+
+
+## Dependency-audit remediation verification — 2026-12-22 20:21 UTC
+
+- Rechecked PR #1117's latest HEAD `11ff9442b3914c7d045e2827f230b4ba5e82157e`, not just the earlier feature-code SHA. Exact-head pull_request run #4380 / run ID `51159749846` completed SUCCESS; the quality job passed all 13 steps, including the dependency vulnerability audit, package build/distribution verification, clean-wheel smoke test, and WCAG browser audit.
+- This validates PR #1117's current branch head only. PR #1117 remains open and non-draft; Agent 4 still owns integration. It does not retroactively validate PR #1138 or PR #1145, and no merge is inferred.
