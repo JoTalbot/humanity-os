@@ -114,3 +114,16 @@ Work in coherent milestone batches. Run targeted checks during development and t
 - Compatibility follow-up: initial CI run [#47634607152](https://github.com/JoTalbot/humanity-os/actions/runs/47634607152) exposed four legacy portable-import test failures because the new store defaults assumed the local workspace ID. The HTTP routes continue to pass workspace explicitly; legacy direct store calls now retain an unscoped compatibility default, and revision writes inherit the imported row's workspace. Corrective code commit: `eef36afcce9e1cb06ae2d94d0c02121aafa11e33`. Exact-head CI run [#47634869541](https://github.com/JoTalbot/humanity-os/actions/runs/47634869541) is in progress; its test result is not yet known.
 
 - Import compatibility refinement: portable imports intentionally do not serialize local authorship identities. Legacy direct store calls therefore omit the optional `principal_id` and preserve the historical read behavior; authenticated HTTP Knowledge routes always provide the resolved principal, activating personal-private author filtering. Workspace-scoped HTTP queries still pass `workspace_id` explicitly. Latest exact-head CI run [#47635019128](https://github.com/JoTalbot/humanity-os/actions/runs/47635019128) is running; no green status is claimed yet.
+
+
+#### 0.3c workspace isolation acceptance — status 2026-12-17
+
+- [x] Additive resource-authorship registry and legacy backfill for the 18 portable resource families.
+- [x] Core write-path authorship for knowledge/revisions, documents/chunks/source metadata, memory proposals/items/events.
+- [x] Workspace/principal scoping improvements across knowledge, documents, memory, claims/assessments, reasoning, answer context/citations, agent runtime, and portable exports in the validated paths.
+- [x] Route/method capability registry coverage, including duplicate-registration rejection (PR #264; exact-head CI #2195 passed).
+- [x] Focused private portable-import authorship coverage (PR #266; exact-head CI #2194 passed), workspace export principal enforcement (PR #267; exact-head CI #2204 passed), and explicit-principal export regression (PR #268; exact-head CI #2207 passed).
+- [x] Agent invocation run/event provenance regression (PR #269; exact-head CI #2209 passed).
+- [ ] Complete resource-by-resource operation matrix, nested foreign-parent/known-child checks, role/grant/status and session lifecycle matrix, background/cache/search/context propagation matrix, and all export/import variants.
+- [ ] Reconcile stacked draft branches and review exact-head CI evidence before considering any merge or release decision.
+- [ ] Keep non-owner `/v1/*` access denied until Issue #42 exit criteria are met. No collaborator enablement, remote hosting, federation, or deployment is authorized by this roadmap update.
