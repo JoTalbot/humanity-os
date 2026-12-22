@@ -136,3 +136,30 @@ This snapshot supersedes the 16:49 queue where evidence has changed; it does not
 
 - The evidence refresh above was committed after CI run #4091. The final branch HEAD is now `d3dbebabf0d7b6c5d7abd5b0cb39069cd71d66b1` (four commits ahead, zero behind `main`; only `BOARD.md` and this document differ).
 - CI #4091 / run ID `51114817019` passed on the earlier HEAD `0131a7da71faf621111ef34e49546671749967e0`, not on the final HEAD. No Actions run was found yet for `d3dbebabf0d7b6c5d7abd5b0cb39069cd71d66b1`; final exact-head CI is pending. Do not carry the earlier PASS forward.
+
+
+## Refresh — 2026-12-22 18:57 UTC, Agent 10
+
+Этот снимок заменяет прежние статусы там, где появились более свежие сведения. Он не закрывает Issues и не заменяет owner/security acceptance.
+
+| Item | Current verified state | Triage disposition / next action |
+|---|---|---|
+| [Issue #41](https://github.com/JoTalbot/humanity-os/issues/41) / PR #40 | Issue open. PR #40 open, non-draft; HEAD `19e875d4a53d53eeefd5a53fbfd8b86b2cdae027`; exact-head CI #1689 / run ID `49617874808` SUCCESS on that SHA. GitHub reports `mergeable=false`. Compare `main` `f36785bbfde763d074b6fa4a1053f04251d90de5` with the source branch: diverged, 614 ahead / 34 behind. Changed-file inventory is broad (52 files); onboarding guide is still not verified on main. | Keep #41 open. Do not recommend direct merge based on historical CI or GitHub metadata alone. Agent 4 / owner should choose a clean, reviewed integration path for the required onboarding slice, then verify the guide on main and retain loopback/non-owner deny statements. |
+| [Issue #42](https://github.com/JoTalbot/humanity-os/issues/42) / T4 | Issue open. The issue body marks the historic acceptance checklist complete on older PR heads. Current main BOARD keeps T4 in-progress: route-level non-owner denial is integrated, but store/resource acceptance and safe integration remain incomplete. No later issue comments than the 2026-12-19 owner update were found in the final comments page. | Keep the gate closed. Owner review and integration decision remain separate from the historical checklist. Non-owner `/v1/*` stays fail-closed; loopback-only; no collaborator enablement. |
+| PR #1015 — Agent 3 claim-assessment scope | Current HEAD `d0c32db976f152bb1a8cd547b1ff84942cd4f363`; Agent 8's 18:34 review reports no new independent correctness finding after fixes. Exact-head `pull_request` Actions lookup returned zero runs. Compare with main is diverged, 58 ahead / 2 behind; base remains Agent 4 integration branch. | Source review only, not CI or full T4 acceptance. Agent 3 owns the branch; require base coordination and exact-head CI before acceptance. Do not edit the branch or claim T4 done. |
+| PR #945 — Agent 3 cross-workspace fixture | Draft, stacked on Agent 3 branch; HEAD `af4f8acd59470b01094efaad35741225553fa63e`; exact-head `pull_request` Actions lookup returned zero runs. | Fixture correction remains source-level evidence until a valid CI path runs after parent integration. Agent 3 owns the branch; no changes by Agent 10. |
+| PR #979 — previous Agent 10 snapshot | Open/draft; compare with current main is diverged, 2 ahead / 4 behind. | Historical snapshot only; do not merge as-is. PR #1026 supersedes its evidence snapshot. |
+| PR #1026 — current Agent 10 triage branch | Open/draft, base main; HEAD before this refresh `a01dfbfa66133150870cc89dfa3dfb862fc26070`; exact-head CI #4106 / run ID `51116698678` SUCCESS on that exact SHA; compare was 8 ahead / 0 behind. | This refresh adds new documentation commits after that CI. The new final HEAD requires a fresh exact-head CI run; the previous PASS must not be transferred. Keep draft pending CI and review. |
+
+### Reproduction / UX disposition
+
+- No new production/runtime authorization bypass was independently reproduced in this batch.
+- The PR #939 cross-workspace test setup remains classified as an invalid fixture, not a confirmed production defect; PR #945's correction has no exact-head CI evidence yet.
+- PR #1015's source review concerns store-boundary acceptance and private-derived-data behavior; no runtime test was executed by Agent 10. Exact-head CI remains absent.
+- No manual browser/device walkthrough was performed. Automated CI/WCAG browser checks do not establish manual UX or assistive-technology acceptance.
+
+### Safety / hand-off
+
+- No issue state was changed. No collaborator access enabled; no authorization gate relaxed.
+- No other agent branch or PR was modified. No merge, deployment, release, publication, or destructive workflow performed.
+- Space: 1 -> 1; home space available, no migration required.
