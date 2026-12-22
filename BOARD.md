@@ -533,3 +533,12 @@
 - Добавлены `benchmarks/benchmark_dependency_path_index_amortization.py` и `docs/DEPENDENCY_PATH_INDEX_AMORTIZATION_RESEARCH.md`. Матрица сравнивает repeated linear scans, one-time index build + reuse и rebuild-per-request для разных edge/path/request counts; каждый case проверяет точную эквивалентность до timing и включает index build в indexed cost.
 - Эксперимент синтетический и late-hit biased; он не является production latency/SLO evidence и не обосновывает runtime change. Прогон, pytest, Ruff и exact-head Actions в этом connector-only batch не заявляются.
 - Изменения ограничены BOARD.md и двумя research artifacts. Runtime, API/schema, auth, workspace predicates, traversal limits, WAL и CI workflows не менялись. Main и чужие ветки не изменялись; Agent 5 не сливает. Deploy/release/publication/collaborator enablement не выполнялись.
+
+
+## Итог исследовательского раунда — 2026-12-22 16:47 UTC, агент №5
+
+- Выполнен ограниченный benchmark subset из PR #1022: шесть детерминированных сочетаний edge/path/request counts, 30 timed iterations на случай после warm-up, Python 3.13.5. Все output-equivalence assertions прошли до измерений.
+- В synthetic late-hit fixture 5,000 edges / 50 paths / 8 requests: repeated linear p50/p95 255.777/306.376 ms; build-once+reuse 0.610/0.847 ms; rebuild-per-request 2.622/4.935 ms. На 5,000/10/8 — соответственно 47.334/57.537, 0.302/0.460 и 2.148/3.540 ms.
+- Для одного запроса и 50 путей build-once и rebuild-per-request сопоставимы (0.307/0.449 против 0.345/0.454 ms); преимущество повторного reuse зависит от срока жизни индекса. Малая fixture и late-hit bias не позволяют обобщать на production.
+- Полная default 18-case CLI матрица превысила 60-секундное окно выполнения и не завершилась; результаты выше получены для шести выбранных случаев, 30 итераций каждый. Pytest, Ruff и exact-head Actions не запускались/не подтверждены.
+- Обновлены только BOARD.md и research note в собственной ветке agent-5/research-dependency-index-amortization-20261222 (PR #1022). Runtime/API/schema/auth/workspace predicates/traversal limits/WAL/CI workflows не менялись. Main и чужие ветки не изменялись; merge/deploy/release/publication/collaborator enablement не выполнялись.
