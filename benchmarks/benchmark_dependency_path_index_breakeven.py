@@ -121,7 +121,7 @@ def main() -> None:
         or not probes
         or any(size < 10 for size in sizes)
         or any(probe < 1 for probe in probes)
-        or any(probe > size for size in sizes for probe in probes)
+        or any(probe > max(sizes) for probe in probes)
     ):
         parser.error("iterations must be positive; require 10 <= sizes and 1 <= probes <= every size")
 
@@ -134,6 +134,8 @@ def main() -> None:
     rows: list[tuple[int, int, str, float, float]] = []
     for size in sizes:
         for probe_count in probes:
+            if probe_count > size:
+                continue
             for scenario in scenarios:
                 edges, queries = fixture(size, probe_count, scenario)
                 expected = linear(edges, queries)
