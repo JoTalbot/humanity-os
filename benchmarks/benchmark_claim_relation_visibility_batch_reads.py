@@ -110,6 +110,8 @@ def batched(db: sqlite3.Connection, roots: list[str], workspace: str,
             principal: str, per_root_limit: int) -> dict[str, list[str]]:
     if not roots:
         return {}
+    if len(set(roots)) != len(roots):
+        raise ValueError("Root claim IDs must be unique")
     if len(roots) > MAX_BATCH_ROOTS:
         raise ValueError(f"Batch root count must not exceed {MAX_BATCH_ROOTS}")
     values = ", ".join("(?, ?)" for _ in roots)
