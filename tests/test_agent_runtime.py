@@ -1291,24 +1291,56 @@ def test_owned_lease_transaction_requires_matching_workspace(tmp_path):
 def test_agent_history_hides_personal_private_runs_from_other_workspace_members(tmp_path):
     app, _ = _client(tmp_path)
     store = app.state.agent_runtime.store
+    database = tmp_path / "workspace.sqlite3"
+    workspace_id = "workspace:agent-history-private"
     author_id = "principal:agent-history-author"
-    with sqlite3.connect(tmp_path / "workspace.sqlite3") as connection:
-        connection.execute(
+    admin_id = "principal:agent-history-admin"
+    _create_agent_workspace(store, workspace_id)
+    now = datetime.now(UTC).isoformat()
+    with sqlite3.connect(database) as connection:
+        connection.executemany(
             """INSERT INTO principals(id, kind, display_name, status, created_at)
-               VALUES (?, 'human', 'Agent history author', 'active', ?)""",
-            (author_id, datetime.now(UTC).isoformat()),
+               VALUES (?, 'human', ?, 'active', ?)""",
+            [
+                (author_id, "Agent history author", now),
+                (admin_id, "Agent history admin", now),
+            ],
+        )
+        connection.executemany(
+            """INSERT INTO workspace_memberships(
+                   id, workspace_id, principal_id, role, status, created_at
+               ) VALUES (?, ?, ?, ?, 'active', ?)""",
+            [
+                ("membership:agent-history-author", workspace_id, author_id, "editor", now),
+                ("membership:agent-history-admin", workspace_id, admin_id, "admin", now),
+            ],
         )
     run_id = store.start_run(
-        "researcher", "documents.search", "a" * 64, principal_id=author_id
+        "researcher", "documents.search", "a" * 64,
+        workspace_id=workspace_id, principal_id=author_id,
     )
 
-    assert store.list_runs(principal_id=author_id)[0]["id"] == run_id
-    assert store.list_events(run_id, principal_id=author_id)
-    # Owner/Admin status does not override personal-private authorship.
-    assert store.list_runs(principal_id=OWNER_PRINCIPAL_ID) == []
-    assert store.list_events(run_id, principal_id=OWNER_PRINCIPAL_ID) == []
-    assert store.list_runs(principal_id=None) == []
-    assert store.list_events(run_id, principal_id=None) == []
+    assert store.list_runs(
+        workspace_id=workspace_id, principal_id=author_id
+    )[0]["id"] == run_id
+    assert store.list_events(
+        run_id, workspace_id=workspace_id, principal_id=author_id
+    )
+    # Neither the workspace Owner nor its Admin can override personal-private authorship.
+    assert store.list_runs(workspace_id=workspace_id) == []
+    assert store.list_events(run_id, workspace_id=workspace_id) == []
+    assert store.list_runs(
+        workspace_id=workspace_id, principal_id=admin_id
+    ) == []
+    assert store.list_events(
+        run_id, workspace_id=workspace_id, principal_id=admin_id
+    ) == []
+    assert store.list_runs(
+        workspace_id=workspace_id, principal_id=None
+    ) == []
+    assert store.list_events(
+        run_id, workspace_id=workspace_id, principal_id=None
+    ) == []
 
 
 def test_agent_lifecycle_events_retain_private_run_author_on_completion(tmp_path):
