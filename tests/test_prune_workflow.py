@@ -1,9 +1,11 @@
 import ast
-from pathlib import Path
+import runpy
 
 
-def test_prune_workflow_paginates_open_prs_with_query_parameters():
-    workflow = Path(".github/workflows/prune-branches.yml").read_text()
+def test_prune_workflow_paginates_open_prs_with_query_parameters(tmp_path):
+    workflow = __import__("pathlib").Path(".github/workflows/prune-branches.yml").read_text(
+        encoding="utf-8"
+    )
     script = workflow.split("          python - <<'PY'\n", 1)[1].split("\n          PY", 1)[0]
     module = ast.parse(script)
     function = next(
@@ -11,17 +13,19 @@ def test_prune_workflow_paginates_open_prs_with_query_parameters():
         if isinstance(node, ast.FunctionDef) and node.name == "paginated"
     )
     calls = []
-    batches = [[{"number": number} for number in range(1, 101)],
-               [{"number": 101}]]
+    batches = [[{"number": number} for number in range(1, 101)], [{"number": 101}]]
 
     def get_json(url):
         calls.append(url)
         return batches[len(calls) - 1]
 
-    namespace = {"api": "https://api.github.com/repos/example/project",
-                 "get_json": get_json}
-    exec(compile(ast.Module(body=[function], type_ignores=[]), "<workflow>", "exec"),
-         namespace)
+    namespace = {
+        "api": "https://api.github.com/repos/example/project",
+        "get_json": get_json,
+    }
+    extracted = tmp_path / "pagination_helper.py"
+    extracted.write_text(ast.unparse(function), encoding="utf-8")
+    namespace = runpy.run_path(str(extracted), init_globals=namespace)
     result = namespace["paginated"]("pulls", state="open")
 
     assert len(result) == 101
