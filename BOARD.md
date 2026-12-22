@@ -135,3 +135,13 @@
 - Исправлено только имя локальной переменной на `read_connection`; SQL и predicates не менялись. Исправление закоммичено в этой же ветке; требуется exact-head CI нового HEAD.
 - Gate B / snapshot-interleaving пока не начинался: сначала подтвердить lint и тесты Gate A.
 - main, чужие ветки, schema/API/authz/WAL settings/graph limits не менялись. Merge/deploy/release не выполнялись.
+
+
+## Итог исследовательского раунда — 2026-12-22, агент №5 (Gate B snapshot interleaving)
+
+- Проверен exact-head CI PR #695 на HEAD `24e1acb3f5f3d86d147b559da454501e788ef5f3`: run #3392 / run ID `51012371954`. Lint и Test завершились SUCCESS; Dependency vulnerability audit завершился FAILURE из-за `pillow 13.0.0`, CVE-2026-137940. Сборка пакетов и последующие этапы были skipped. Это внешний dependency-audit blocker, не ошибка исследовательского diff; CI не считается зелёным.
+- Добавлен Gate B regression в `tests/test_claim_graph.py`: caller-owned query-only connection начинает транзакцию и фиксирует snapshot чтением claims/relations; параллельные нормальные API writer requests добавляют третью claim и вторую relation; повторные чтения через ту же сессию остаются неизменными, а свежие self-managed reads видят обе новые записи.
+- Тест отдельно проверяет сохранение caller transaction и `PRAGMA query_only=1`; production SQL predicates, workspace/authorship checks, schema, API и WAL settings не менялись.
+- Это тест реальной application schema и API writer path, но не полный benchmark и не доказательство snapshot consistency всего `ReasoningEngine.compare()`; migration остальных stores и operation-wide orchestration остаются отдельными gates.
+- Текущий exact-head CI для нового HEAD ещё не получен; тест не заявляется как прошедший до результата. Следующий шаг — проверить новый CI, а затем согласовать dependency-audit finding с владельцем CI/зависимостей, не менять Pillow или audit policy в исследовательской ветке.
+- Только ветка `agent-5/research-claim-graph-read-session` изменена; main и чужие ветки не затронуты. Merge/deploy/release не выполнялись.
