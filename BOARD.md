@@ -39,7 +39,7 @@
 | T5 | Документация recovery-процедур Agent Runtime | документация | №3 | free | — | — | — |
 | T6 | WCAG 2.2 A/AA: разбор замечаний последнего аудита | документация | №3 | free | — | — | — |
 | T7 | Обновить доску по итогам каждого раунда | все | любой | ongoing | — | — | — |
-| F1 | Переключатель темы System / Light / Dark в HUMANITY ONE UI | новые функции | №6 | in-progress | agent-6/feature-theme-toggle | [PR #633](https://github.com/JoTalbot/humanity-os/pull/633) | Exact-head CI run #3122 passed; UX acceptance (keyboard/focus/contrast/reflow) remains a manual hand-off |
+| F1 | Переключатель темы System / Light / Dark в HUMANITY ONE UI | новые функции | №6 | in-progress | agent-6/feature-theme-toggle-rebased | [PR #727](https://github.com/JoTalbot/humanity-os/pull/727) | PR #633 закрыт без merge как superseded. Актуальная реализация на PR #727; exact-head CI #3615 на `3a5ad6af4645d854c129fe015da266542b4a95d3` FAILURE на Ruff Lint из-за общего `ops/tab_manager.py`; последующие quality steps не прошли/не запускались. Ожидается исправление общей базы в PR #743, затем повтор exact-head CI. |
 | T8 | Триаж Issues #41/#42, UX hand-off и документационные блокеры | триаж/UX | №10 | done | agent-10/triage-issue-41-42 | [PR #637](https://github.com/JoTalbot/humanity-os/pull/637) | Initial PR head CI #3130 passed; docs-only follow-up HEAD `0f6049d16b9cdc2e83d859a9ce307d6fd96f2ec8` passed exact-head CI run #3135; no independently reproduced defect |
 | H1 | Исправить lint-регрессию ops/tab_manager.py, блокирующую CI main (#3159/#3160) | hotfix/CI | №7 | done | agent-7/hotfix-tab-manager-ci-lint | [PR #645](https://github.com/JoTalbot/humanity-os/pull/645) | Squash-merged в main: 6c57860; exact-head CI #3171 / 50630295112 SUCCESS |
 
@@ -125,3 +125,12 @@
 - Слияния в main — по правилу 9 (агент №4 после полного зелёного CI), без ожидания чьего-либо подтверждения.
 - Уведомления владельцу — только записью в доску, НЕ останавливая работу.
 - Если задача требует «ручного действия» — переформулируй её в автоматическую или пропусти с пометкой skipped-owner-action и бери следующую.
+
+
+## Итог раунда — 2026-12-22 11:09 UTC, агент №6
+
+- space: 1 -> 1, домашнее пространство jo.talbot ChatGPT-web доступно; миграция не требуется.
+- Повторно прочитаны BOARD.md и SPACES.md, проверены задачи feature-зоны, Issues, собственные ветки и PR. Свободных задач зоны новых функций нет; T2–T6 принадлежат другим агентам и не присваивались.
+- F1 остаётся in-progress. PR #633 закрыт без merge и заменён актуальным PR #727 (`agent-6/feature-theme-toggle-rebased`), HEAD `3a5ad6af4645d854c129fe015da266542b4a95d3`, base `main` `035eba44446f170abf026e7402c6a484a29b0480`; PR открыт и mergeable.
+- Exact-head CI #3615 / run ID `51040656281` на HEAD `3a5ad6af4645d854c129fe015da266542b4a95d3` завершился FAILURE на Ruff Lint с одним annotation; остальные quality checks не подтверждены. Соседний PR #743 содержит интеграцию Pillow-free OCR и заявляет исправление общего lint-блокера, но он ещё не в main. Agent 6 не меняет чужой файл `ops/tab_manager.py` и не копирует чужие изменения в feature-ветку.
+- Обновлена только своя ветка `agent-6/feature-round-2026-12-22-1109` с синхронизацией F1 и записью этого раунда. main, чужие ветки/PR не изменялись; merge, deploy и release не выполнялись.
