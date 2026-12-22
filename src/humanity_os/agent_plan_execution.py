@@ -166,6 +166,14 @@ class AgentPlanExecutionStore:
         return token
 
     @staticmethod
+    def _require_operation_id(operation_id: str) -> str:
+        if not isinstance(operation_id, str) or not operation_id.strip():
+            raise ValueError("Outbox operation ID is required")
+        if operation_id != operation_id.strip():
+            raise ValueError("Outbox operation ID must be trimmed")
+        return operation_id
+
+    @staticmethod
     def _require_worker_id(worker_id: str) -> str:
         if not isinstance(worker_id, str) or not worker_id.strip():
             raise ValueError("Execution worker ID is required")
@@ -786,6 +794,7 @@ class AgentPlanExecutionStore:
         principal_id: str | None,
     ) -> dict:
         self._scope(workspace_id, principal_id)
+        self._require_operation_id(operation_id)
         with self._connect() as connection:
             row = connection.execute(
                 """SELECT * FROM agent_plan_execution_outbox
@@ -881,6 +890,7 @@ class AgentPlanExecutionStore:
     ) -> dict:
         """Record an explicit adapter result; ambiguous outcomes are terminal."""
         self._scope(workspace_id, principal_id)
+        self._require_operation_id(operation_id)
         self._require_worker_id(worker_id)
         self._require_token(claim_token, "Outbox claim token")
         if not isinstance(outcome, str) or outcome not in {"delivered", "failed", "unknown"}:
@@ -935,6 +945,7 @@ class AgentPlanExecutionStore:
         event so the human decision has an accountable rationale.
         """
         self._scope(workspace_id, principal_id)
+        self._require_operation_id(operation_id)
         if not isinstance(resolution, str) or resolution not in {
             "confirmed_delivered", "confirmed_not_delivered"
         }:

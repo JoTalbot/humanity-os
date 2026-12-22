@@ -1436,3 +1436,59 @@ def test_claim_outbox_rejects_invalid_lease_durations_before_database_access(
             principal_id=OWNER_PRINCIPAL_ID,
             lease_duration_seconds=duration,
         )
+
+
+@pytest.mark.parametrize("operation_id", [None, 0, [], {}, ""])
+@pytest.mark.parametrize("operation", ["get", "record", "resolve"])
+def test_outbox_operations_reject_invalid_ids_before_database_access(
+    tmp_path, monkeypatch, operation_id, operation
+):
+    store = AgentPlanExecutionStore(tmp_path / "execution.sqlite3")
+    monkeypatch.setattr(
+        store, "_connect", lambda: pytest.fail("database must not be accessed")
+    )
+    with pytest.raises(ValueError, match="Outbox operation ID"):
+        if operation == "get":
+            store.get_outbox_operation(
+                operation_id, workspace_id=WORKSPACE,
+                principal_id=OWNER_PRINCIPAL_ID,
+            )
+        elif operation == "record":
+            store.record_outbox_outcome(
+                operation_id, claim_token="claim-token", worker_id="worker",
+                outcome="unknown", workspace_id=WORKSPACE,
+                principal_id=OWNER_PRINCIPAL_ID,
+            )
+        else:
+            store.resolve_outbox_unknown(
+                operation_id, resolution="confirmed_delivered", note="reviewed",
+                workspace_id=WORKSPACE, principal_id=OWNER_PRINCIPAL_ID,
+            )
+
+
+@pytest.mark.parametrize("operation_id", [" operation-1", "operation-1 "])
+@pytest.mark.parametrize("operation", ["get", "record", "resolve"])
+def test_outbox_operations_reject_noncanonical_ids_before_database_access(
+    tmp_path, monkeypatch, operation_id, operation
+):
+    store = AgentPlanExecutionStore(tmp_path / "execution.sqlite3")
+    monkeypatch.setattr(
+        store, "_connect", lambda: pytest.fail("database must not be accessed")
+    )
+    with pytest.raises(ValueError, match="Outbox operation ID must be trimmed"):
+        if operation == "get":
+            store.get_outbox_operation(
+                operation_id, workspace_id=WORKSPACE,
+                principal_id=OWNER_PRINCIPAL_ID,
+            )
+        elif operation == "record":
+            store.record_outbox_outcome(
+                operation_id, claim_token="claim-token", worker_id="worker",
+                outcome="unknown", workspace_id=WORKSPACE,
+                principal_id=OWNER_PRINCIPAL_ID,
+            )
+        else:
+            store.resolve_outbox_unknown(
+                operation_id, resolution="confirmed_delivered", note="reviewed",
+                workspace_id=WORKSPACE, principal_id=OWNER_PRINCIPAL_ID,
+            )
