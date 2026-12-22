@@ -152,20 +152,21 @@ def test_answer_context_api_is_authenticated_and_does_not_call_model_gateway(tmp
         str(tmp_path / "local.sqlite3"), allow_unauthenticated_local=True
     )
     client = TestClient(app, client=("127.0.0.1", 50000))
-    client.post(
-        "/v1/documents",
-        json={"filename": "notes.txt", "content": "Source evidence remains local."},
-    )
-    anonymous = TestClient(app, client=("127.0.0.1", 50001))
-    assert anonymous.post(
-        "/v1/answers/context", json={"query": "source evidence"}
-    ).status_code == 404
     from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID
     token, csrf = app.state.auth_store.create_session(OWNER_PRINCIPAL_ID)
     client.cookies.set("humanity_session", token)
     client.headers.update({
         "X-CSRF-Token": csrf, "X-Humanity-Workspace": OWNER_WORKSPACE_ID,
     })
+    created = client.post(
+        "/v1/documents",
+        json={"filename": "notes.txt", "content": "Source evidence remains local."},
+    )
+    assert created.status_code == 201
+    anonymous = TestClient(app, client=("127.0.0.1", 50001))
+    assert anonymous.post(
+        "/v1/answers/context", json={"query": "source evidence"}
+    ).status_code == 404
     response = client.post(
         "/v1/answers/context",
         json={"query": "source evidence", "max_chunks": 4, "max_context_chars": 2_000},
