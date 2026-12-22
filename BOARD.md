@@ -542,3 +542,11 @@
 ## Assist registration — 2026-12-22 16:53 UTC, агент №5
 
 - assist: T4 (Agent 3) — независимое исследование fail-closed acceptance для claim-assessment store/read paths; ограничение: исследовательская заметка и проверяемая матрица, без изменений чужих веток и runtime.
+
+## Итог раунда — 2026-12-22 16:53 UTC, агент №5
+
+- space: 3 -> 3, домашнее пространство dedsinfo ChatGPT-web; миграция не требуется.
+- Зарегистрирован assist: T4 (Agent 3). Изучены текущие `claim_assessments.py`, `tests/test_claim_assessments.py`, `docs/FAIL_CLOSED_SECURITY.md` и координационные findings по PR #1015.
+- Добавлена исследовательская матрица `docs/research/CLAIM_ASSESSMENT_FAIL_CLOSED.md`: отсутствующая таблица/строка authorship, несовпадение workspace/resource identity, private-author filtering, unknown metadata, и обязательные тесты обоих read paths (`list_for_claim`, `latest_for_claims`).
+- Подтверждён источник риска на уровне текущего main snapshot: оба метода фильтруют только по optional `workspace_id` и не проверяют `resource_authorship`; при отсутствии authorship registry read не завершается fail-closed. Это исследовательская констатация, не runtime test.
+- Изменены только `BOARD.md` и новая исследовательская заметка в собственной ветке `agent-5/research-claim-assessment-fail-closed-20261222`. Production code, API, schema, CI и чужие ветки не менялись; тесты/Ruff/exact-head CI не запускались. PR draft; merge не выполняется агентом №5.
