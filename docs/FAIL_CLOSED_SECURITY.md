@@ -64,3 +64,26 @@ For any future change to authentication, workspace resolution, middleware, or ro
 ## Explicit non-claims
 
 This source review and the listed tests do not constitute a penetration test, formal independent security audit, or approval for remote deployment. Password recovery, MFA, general API rate limiting, and safe remote deployment remain separate unfinished controls. Keep the service loopback-only.
+
+
+## Store/resource adapter acceptance inventory (T4)
+
+The route-registration regression is a perimeter control, not proof that each storage adapter is safe for collaborative access. Keep the non-owner `/v1/*` denial in place until this inventory has evidence for every data-bearing path.
+
+| Boundary / adapter | Current evidence in the focused workspace-authorization suite | Acceptance still required before enabling non-owner API access |
+|---|---|---|
+| `KnowledgeStore` | Cross-workspace list/get/update/delete isolation; personal-private author visibility; revision history remains private after privatization and deletion; export path receives workspace/principal context. | Verify all cursor, conflict, revision, export/import, and relationship paths under multiple principals and mixed workspace fixtures. |
+| `DocumentStore` | Cross-workspace list/get/search/context/source-chunk verification/delete isolation. | Exercise binary source retrieval, chunk lifecycle, source detach, citations, and every search/context path with non-author principals. |
+| `MemoryStore` | Proposal/item/event workspace isolation; approval and archive operations reject cross-workspace identifiers. | Verify event filters, source-document links, lifecycle transitions, and author-private visibility for every event/item path. |
+| `ClaimGraphStore`, `ClaimAssessmentStore`, `EvidenceAssessmentStore` | These stores are instantiated by the application and participate in claim/evidence workflows. The route gate covers their current `/v1/*` entry points. | Require dedicated direct-adapter tests for cross-workspace graph nodes/edges, assessments, evidence references, list/get/update/delete, and relationship traversal. |
+| `ReasoningEngine`, answer/context and citation services | Workspace context is passed from API handlers; document-backed context/citation services depend on scoped document lookups. | Prove that graph traversal, reasoning runs, citation validation, and generated answer context cannot resolve foreign-workspace or non-author private resources. |
+| `AgentRuntime` and run/event store | API handlers pass workspace and principal context to invocation and workspace to run/event listing. | Prove run, lease, event, tool-result, and source-reference reads/writes remain workspace-scoped, including stale-lease and cross-workspace identifier cases. |
+| Export/import and background paths | Knowledge/workspace export handlers pass workspace (and principal for knowledge export); route-level non-owner gate blocks API access. | Audit portable import, background jobs, scheduled tasks, recovery, and any non-HTTP entry points for explicit workspace and author context. |
+
+### Release gate
+
+- The current route matrix proves that registered `/v1/*` methods return 403 for a non-owner before the probe handler executes. It does not prove direct adapter isolation.
+- Focused adapter tests must create at least two workspaces and distinct human principals, seed shared and personal-private resources, then assert both positive same-scope access and negative cross-scope access for reads, writes, deletes, history, relationships, and derived results.
+- Negative tests must assert no mutation or side effect (including event, revision, lease, and tool-result creation), not only an error response.
+- Missing workspace/principal context, unknown resource types, and unresolved authorship metadata must fail closed; no owner-workspace fallback may be inferred for a non-owner.
+- Do not remove the non-owner API gate or claim collaborative/multi-user readiness until every row above has passing exact-HEAD CI evidence and the deployment boundary has been explicitly reviewed.
