@@ -1172,13 +1172,15 @@ def create_app(
     def invoke_agent_tool(
         agent_id: str, payload: AgentInvokeRequest, request: Request
     ) -> dict:
+        if request.state.principal_id is None or request.state.workspace_id is None:
+            raise HTTPException(status_code=401, detail="Authentication required")
         try:
             return agents.invoke(
                 agent_id,
                 payload.tool_name,
                 payload.arguments,
-                workspace_id=request.state.workspace_id or OWNER_WORKSPACE_ID,
-                principal_id=request.state.principal_id or OWNER_PRINCIPAL_ID,
+                workspace_id=request.state.workspace_id,
+                principal_id=request.state.principal_id,
             )
         except AgentRunLeaseLost as exc:
             raise HTTPException(
