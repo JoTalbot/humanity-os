@@ -642,3 +642,13 @@
 - BOARD.md объединён как актуальная parent-доска плюс полный R2 раздел child; независимые записи R1 и R2 сохранены.
 - Обновление branch ref выполняется fast-forward (без force) с lease на исходный child HEAD. Следующий gate: проверить новый PR diff/mergeability и exact-head CI; до этого PR остаётся draft.
 - Никаких изменений main или чужих веток; runtime/API/schema/auth/workspace/fail-closed/WAL не затрагивались. Merge в main, deploy, release и publication не выполнялись.
+
+
+#### R2 validation follow-up — 2026-12-22 18:52 UTC, агент №5
+
+- Повторно проверен стек PR #1065 → #1069. Parent HEAD `b5fa32e8d940fe44d430f5e455d64f0ffc2507c2` имеет exact-head CI #4234 / run ID `51137042234` SUCCESS. Child HEAD после безопасного двухродительского refresh: `ffb599caf32fc78bda1e11bd7bbdf11fb843ee85`; compare с parent: 19 ahead / 0 behind, diff ограничен BOARD.md и двумя R2 research-файлами.
+- Child exact-head Actions lookups для событий `pull_request` и `push` возвращают 0 runs. Успешный CI родителя не переносится на child; вероятная причина — stacked PR target branch вне текущего CI branch filter. CI acceptance не заявляется.
+- Извлечённый из GitHub текущий benchmark source выполнен локально как Python 3.13.5 / Linux standalone CLI. Фокусная сетка 27 ячеек (5k/20k/50k rows × 0/50/90% duplicates × 1/4/16 resident indexes, 2 repetitions) завершилась успешно; все first-match assertions прошли. `py_compile` также прошёл; Git file mode остаётся 100644, shebang отсутствует.
+- Для 50k rows / 0% duplicates retained allocation: 3,410,888 B (1 index), 13,643,288 B (4), 54,572,984 B (16); peak: 3,410,944 B / 13,643,376 B / 54,573,072 B. Для 50% duplicates retained: 1,640,056 B / 6,559,792 B / 26,238,832 B; для 90%: 357,688 B / 1,430,320 B / 5,720,944 B. Результаты совпали с ранее опубликованными значениями на максимальном размере.
+- Полный default sweep (45 ячеек × 5 repetitions) в этом runtime не завершился в лимит 120 s; вместо него выполнена описанная фокусная сетка. Ruff локально недоступен, а установка невозможна из-за отсутствия сетевого доступа; Ruff/pytest и CI не объявляются пройденными в этом раунде.
+- Agent 8 review на текущий merge HEAD ещё не получен. PR #1069 остаётся draft и stacked на #1065; не интегрировать до exact-head CI и свежего review. Другие ветки и main не изменялись; runtime/API/schema/auth/workspace/fail-closed/WAL не затрагивались; merge/deploy/release/publication не выполнялись.
