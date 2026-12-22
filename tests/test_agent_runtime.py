@@ -1219,3 +1219,68 @@ def test_finish_run_cannot_complete_run_outside_selected_workspace(tmp_path):
         event["workspace_id"]
         for event in store.list_events(run_id, workspace_id="workspace:member")
     ] == ["workspace:member", "workspace:member"]
+
+
+def test_agent_lease_renewal_requires_matching_workspace(tmp_path):
+    store = _agent_store(
+        tmp_path / "workspace.sqlite3",
+        worker_id="shared-worker",
+        lease_duration_seconds=30,
+    )
+    _create_agent_workspace(store, "workspace:member")
+    started = datetime.now(UTC)
+    run_id = store.start_run(
+        "researcher",
+        "documents.search",
+        "a" * 64,
+        now=started,
+        workspace_id="workspace:member",
+        principal_id=None,
+    )
+
+    with pytest.raises(AgentRunLeaseLost, match="lease"):
+        store.renew_run_lease(
+            run_id,
+            now=started + timedelta(seconds=1),
+            workspace_id=OWNER_WORKSPACE_ID,
+        )
+
+    store.renew_run_lease(
+        run_id,
+        now=started + timedelta(seconds=2),
+        workspace_id="workspace:member",
+    )
+    run = store.list_runs(workspace_id="workspace:member")[0]
+    assert run["lease_expires_at"] == (
+        started + timedelta(seconds=32)
+    ).isoformat()
+
+
+def test_owned_lease_transaction_requires_matching_workspace(tmp_path):
+    store = _agent_store(
+        tmp_path / "workspace.sqlite3",
+        worker_id="shared-worker",
+        lease_duration_seconds=30,
+    )
+    _create_agent_workspace(store, "workspace:member")
+    run_id = store.start_run(
+        "researcher",
+        "memory.propose",
+        "b" * 64,
+        workspace_id="workspace:member",
+        principal_id=None,
+    )
+
+    with pytest.raises(AgentRunLeaseLost, match="lease"), store.owned_lease_transaction(
+        run_id, workspace_id=OWNER_WORKSPACE_ID
+    ):
+        pytest.fail("A mismatched workspace must not acquire the lease transaction")
+
+    with store.owned_lease_transaction(
+        run_id, workspace_id="workspace:member"
+    ) as connection:
+        row = connection.execute(
+            "SELECT workspace_id, status FROM agent_runs WHERE id = ?",
+            (run_id,),
+        ).fetchone()
+        assert tuple(row) == ("workspace:member", "running")
