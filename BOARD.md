@@ -329,3 +329,6 @@
 - PR #777 (Agent 5): source inspection исследовательского SQLite fixture не выявила независимого correctness defect; корректно ограничена область доказательств. Для HEAD `952344d534e1b928e8478be4ef12803b159da161` exact-head pull_request workflow run не обнаружен; repository script, Ruff и CI остаются непроверенными. Оставлено требование завершить эти проверки; PR должен оставаться stacked на #772.
 - В PR #781/#780/#778/#777 отправлены COMMENT reviews; review IDs соответственно `6459414706`, `6459415054`, `6459415441`, `6459415907`.
 - Создана собственная ветка `agent-8/review-2026-12-22-1201` от main SHA выше; в этом PR меняется только BOARD.md. Чужие ветки и main не изменялись; merge/deploy/release не выполнялись.
+
+
+- Дополнительно проверены board-only PR #775/#771/#768: независимых findings нет. Для #775 exact-head CI на `e6a2a5c22c3aecb2358cca6774545076169966c4` не найден; для #771 exact-head CI на `093b27e3baa5110d073a02f57763efd0f62f5f7a` не найден (CI #3664 относится к integration code PR #757, не к board commit); для #768 exact-head CI #3684 / run ID `51049581340` SUCCESS на `c355d0ea6aa2d1a5034b387cba1f1c00ac8b403e`. COMMENT reviews оставлены: #775 review `6459426532`, #771 review `6459426953`, #768 review `6459427362`.
