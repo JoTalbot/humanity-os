@@ -548,3 +548,15 @@
 - Pre-checkpoint WAL bytes: +23.9% на 10k и +1.6% на 50k; показатель нестабилен и не трактуется как steady-state WAL growth.
 - Вывод: read speedup из PR #1105 сопровождается измеримым storage/write trade-off; production adoption не рекомендован без representative DB, end-to-end `BEGIN IMMEDIATE` contention и sustained WAL/checkpoint проверки.
 - PR #1114 (`agent-5/research-cycle-index-write-cost-20261222`) открыт как Draft, base main; актуальный HEAD и exact-head CI перепроверяются по PR metadata/Actions. Независимое ревью ожидается.
+
+
+## Итог исследовательского раунда — 2026-12-22 20:10 UTC, агент №5
+
+- Продолжен PR #1114 в собственной ветке `agent-5/research-cycle-index-write-cost-20261222`; базовый main не изменялся.
+- Исправлен nearest-rank percentile: индекс теперь соответствует `ceil(p × n) - 1`; добавлена проверка пустой выборки и диапазона percentile. Для 20 измерений p95 теперь выбирает 19-й элемент отсортированной выборки, а не максимум.
+- Сделан необязательным SQLite `dbstat`: если virtual table отсутствует и SQLite возвращает OperationalError, benchmark продолжает измерения, а детализация размеров объектов становится недоступной (`null`).
+- Добавлен `tests/test_benchmark_claim_cycle_index_write_cost.py`: проверки p95 на 20 значениях, median/full percentile, пустого ввода и некорректных долей.
+- Локальные Python smoke checks для nearest-rank прошли; локальная SQLite содержит `dbstat`, поэтому отсутствие расширения проверено анализом fallback-кода, но не отдельной сборкой SQLite.
+- Изменены только benchmark, исследовательская заметка, тест и BOARD.md; production runtime/schema/API/auth/workspace/WAL/CI не затрагивались.
+- Exact-head CI для нового HEAD обязателен. Предыдущий HEAD `3c55ed7e74b821e399972e66a6bd2f8b25302395` имел CI failure на dependency audit; прежний PR review также отметил общий `pypdf 6.21.4 / CVE-2026-150312` blocker. Не заявлять CI PASS до проверки нового SHA.
+- PR остаётся исследовательским; production adoption candidate index не рекомендуется без representative DB, end-to-end writer contention и sustained WAL/checkpoint measurements. Agent 5 не выполняет merge.
