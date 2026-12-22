@@ -137,7 +137,7 @@ class MemoryStore:
         source_chunk_id: str | None = None,
         actor: str = "owner",
         connection: sqlite3.Connection | None = None,
-        workspace_id: str = OWNER_WORKSPACE_ID,
+        workspace_id: str | None = OWNER_WORKSPACE_ID,
         actor_id: str | None = OWNER_PRINCIPAL_ID,
         actor_kind: str = "human",
     ) -> dict:
@@ -147,6 +147,8 @@ class MemoryStore:
         that caller's transaction. Agent Runtime uses this to fence writes
         inside the run's live-lease transaction.
         """
+        if workspace_id is None:
+            raise ValueError("Memory proposal creation requires an explicit workspace scope")
         if not actor.strip() or len(actor) > 128:
             raise ValueError("Memory proposal actor must contain 1-128 characters")
         # Agent-originated proposals are system/service work, not human owner actions.
