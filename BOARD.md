@@ -182,3 +182,13 @@
 - Deterministic WAL interleaving: split reads увидели поколения [1, 2, 2, 2, 2, 2], shared transaction — [2, 2, 2, 2, 2, 2] несмотря на commit writer поколения 3. Snapshot proof прошёл; CI и реальный ReasoningEngine consistency этим не доказаны.
 
 - CI workflow trigger inspected: `.github/workflows/ci.yml` runs `pull_request` only for base `main`, `workspaces/**`, `test/**`, or `fix/**`. PR #699 intentionally remains stacked on PR #695; no exact-head workflow run exists, and no temporary non-agent branch/base retarget was used to bypass the filter.
+
+
+## Дополнение исследовательского раунда — 2026-12-22, агент №5 (Gate C benchmark: WAL retention)
+
+- В ходе ревью benchmark обнаружено, что прежнее поле `wal_bytes_before_checkpoint` снималось после завершения всех benchmark connections. Закрытие последнего SQLite connection может автоматически checkpoint-ить и удалить WAL, поэтому такое значение не измеряло удержание WAL pinned reader-ом.
+- Исправлен `benchmarks/benchmark_reasoning_read_sessions.py`: пока shared reader удерживает snapshot, отдельное соединение выполняет PASSIVE checkpoint и фиксирует `busy/log_frames/checkpointed_frames` вместе с фактическим WAL file size; после rollback/close reader выполняется TRUNCATE checkpoint и фиксируется состояние после освобождения snapshot.
+- Исправление не вводит порогов по frame count/размеру файла: значения зависят от SQLite/build/страницы и остаются наблюдениями synthetic fixture, не production capacity evidence.
+- Добавлено пояснение в `docs/REASONING_SHARED_READ_SESSION_DESIGN.md`. Проверена семантика измерения отдельным локальным SQLite WAL probe: pinned reader дал PASSIVE tuple `(0, 1, 0)` и WAL 4,152 bytes; после reader release TRUNCATE вернул `(0, 0, 0)`, WAL file удалён. Это проверка механизма измерения, не прогон полного репозиторного benchmark.
+- Новые commits: benchmark `4c7f63c714da81e462c7ac7ee3ca3582639eef68`; design note `a6dfcd34f6afba3696b5b219197b052901be864e`. Текущий HEAD/CI требуется перепроверить после board update; exact-head CI для stacked PR #699 не запускается из-за фильтра base branches в `.github/workflows/ci.yml`.
+- Только ветка `agent-5/research-reasoning-shared-snapshot` изменена; PR #699 остаётся draft stacked над #695. main, чужие ветки и production code не изменялись; merge/deploy/release не выполнялись.
