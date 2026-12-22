@@ -737,3 +737,100 @@ def test_private_claim_relation_creation_rejects_non_author_without_side_effects
     assert [item.id for item in store.list_relations(
         principal_id=OWNER_PRINCIPAL_ID
     )] == [author_relation.id]
+
+
+def test_claim_graph_reads_enforce_derived_resource_authorship_and_fail_closed(tmp_path):
+    from humanity_os.claim_graph import ClaimGraphStore
+    from humanity_os.schema import OWNER_PRINCIPAL_ID
+
+    database = tmp_path / "derived-claim-authorship-reads.sqlite3"
+    client = TestClient(create_app(str(database)))
+    record = _claim_record(client, title="Workspace-visible source")
+    private_claim = _create_claim(
+        client, record["id"], "A claim that becomes personal-private."
+    ).json()
+    public_claim = _create_claim(
+        client, record["id"], "A workspace-visible claim."
+    ).json()
+    relation_response = client.post("/v1/claim-relations", json={
+        "source_claim_id": private_claim["id"],
+        "target_claim_id": public_claim["id"],
+        "relation": "supports",
+        "rationale": "A relation whose source claim is personal-private.",
+    })
+    assert relation_response.status_code == 201
+    relation_id = relation_response.json()["id"]
+
+    with sqlite3.connect(database) as connection:
+        # Keep the parent knowledge workspace-visible. Privacy is attached to
+        # the derived claim and relation themselves, not inferred only from it.
+        connection.execute(
+            "UPDATE knowledge SET visibility = 'shared' WHERE id = ?",
+            (record["id"],),
+        )
+        connection.execute(
+            """UPDATE resource_authorship SET visibility = 'workspace'
+               WHERE resource_type = 'knowledge' AND resource_id = ?""",
+            (record["id"],),
+        )
+        connection.execute(
+            """UPDATE resource_authorship
+               SET visibility = 'personal_private', actor_kind = 'human', actor_id = ?
+               WHERE resource_type = 'claims' AND resource_id = ?""",
+            (OWNER_PRINCIPAL_ID, private_claim["id"]),
+        )
+        connection.execute(
+            """UPDATE resource_authorship
+               SET visibility = 'workspace'
+               WHERE resource_type = 'claims' AND resource_id = ?""",
+            (public_claim["id"],),
+        )
+        connection.execute(
+            """UPDATE resource_authorship
+               SET visibility = 'personal_private', actor_kind = 'human', actor_id = ?
+               WHERE resource_type = 'claim_relations' AND resource_id = ?""",
+            (OWNER_PRINCIPAL_ID, relation_id),
+        )
+        connection.execute(
+            """INSERT INTO principals(id, kind, display_name, status, created_at)
+               VALUES ('principal:derived-claim-outsider', 'human',
+                       'Derived claim outsider', 'active', 'now')"""
+        )
+        connection.execute(
+            """INSERT INTO workspace_memberships(
+                   id, workspace_id, principal_id, role, status, created_at
+               ) VALUES (
+                   'membership:derived-claim-outsider', 'workspace:local-owner',
+                   'principal:derived-claim-outsider', 'admin', 'active', 'now'
+               )"""
+        )
+
+    store = ClaimGraphStore(database)
+    outsider = "principal:derived-claim-outsider"
+    assert store.get_claim(private_claim["id"], principal_id=outsider) is None
+    assert [item.id for item in store.list_claims(principal_id=outsider)] == [
+        public_claim["id"]
+    ]
+    assert store.list_relations(principal_id=outsider) == []
+
+    assert store.get_claim(private_claim["id"], principal_id=OWNER_PRINCIPAL_ID) is not None
+    assert {item.id for item in store.list_claims(principal_id=OWNER_PRINCIPAL_ID)} == {
+        private_claim["id"], public_claim["id"]
+    }
+    assert [item.id for item in store.list_relations(principal_id=OWNER_PRINCIPAL_ID)] == [
+        relation_id
+    ]
+
+    # Missing derived-resource authorship must hide the object even from its
+    # former author, rather than falling back to the parent's workspace scope.
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """DELETE FROM resource_authorship
+               WHERE resource_type = 'claims' AND resource_id = ?""",
+            (private_claim["id"],),
+        )
+    assert store.get_claim(private_claim["id"], principal_id=OWNER_PRINCIPAL_ID) is None
+    assert [item.id for item in store.list_claims(principal_id=OWNER_PRINCIPAL_ID)] == [
+        public_claim["id"]
+    ]
+    assert store.list_relations(principal_id=OWNER_PRINCIPAL_ID) == []

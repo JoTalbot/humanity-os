@@ -143,6 +143,14 @@ class ClaimGraphStore:
             if not has_authorship:
                 return None
             if has_authorship:
+                clauses.append("""(
+                    claim_author.visibility != 'personal_private'
+                    OR (
+                        ? IS NOT NULL AND claim_author.actor_kind = 'human'
+                        AND claim_author.actor_id = ?
+                    )
+                )""")
+                params.extend((principal_id, principal_id))
                 clauses.append("""EXISTS (
                     SELECT 1 FROM knowledge k
                     JOIN resource_authorship ka
@@ -161,7 +169,12 @@ class ClaimGraphStore:
                 )""")
                 params.extend((principal_id, principal_id))
             row = connection.execute(
-                "SELECT c.payload FROM claims c WHERE " + " AND ".join(clauses), params
+                """SELECT c.payload FROM claims c
+                   JOIN resource_authorship claim_author
+                     ON claim_author.resource_type = 'claims'
+                    AND claim_author.resource_id = c.id
+                    AND claim_author.workspace_id = c.workspace_id
+                   WHERE """ + " AND ".join(clauses), params
             ).fetchone()
         return ClaimNode.model_validate_json(row["payload"]) if row else None
 
@@ -182,7 +195,11 @@ class ClaimGraphStore:
         if workspace_id is not None:
             clauses.append("c.workspace_id = ?")
             params.append(workspace_id)
-        sql = "SELECT c.payload FROM claims c"
+        sql = """SELECT c.payload FROM claims c
+                 JOIN resource_authorship claim_author
+                   ON claim_author.resource_type = 'claims'
+                  AND claim_author.resource_id = c.id
+                  AND claim_author.workspace_id = c.workspace_id"""
         with self._connect() as connection:
             has_authorship = connection.execute(
                 "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'resource_authorship'"
@@ -190,6 +207,14 @@ class ClaimGraphStore:
             if not has_authorship:
                 return []
             if has_authorship:
+                clauses.append("""(
+                    claim_author.visibility != 'personal_private'
+                    OR (
+                        ? IS NOT NULL AND claim_author.actor_kind = 'human'
+                        AND claim_author.actor_id = ?
+                    )
+                )""")
+                params.extend((principal_id, principal_id))
                 clauses.append("""EXISTS (
                     SELECT 1 FROM knowledge k
                     JOIN resource_authorship ka
@@ -358,16 +383,44 @@ class ClaimGraphStore:
                           )
                       )
                 )"""
+                private_author = """(
+                    {alias}.visibility != 'personal_private'
+                    OR (
+                        ? IS NOT NULL AND {alias}.actor_kind = 'human'
+                        AND {alias}.actor_id = ?
+                    )
+                )"""
                 clauses.extend((
                     "source.workspace_id = r.workspace_id",
                     "target.workspace_id = r.workspace_id",
+                    private_author.format(alias="relation_author"),
+                    private_author.format(alias="source_claim_author"),
+                    private_author.format(alias="target_claim_author"),
                     visibility.replace("c.", "source."),
                     visibility.replace("c.", "target."),
                 ))
-                params.extend((principal_id, principal_id, principal_id, principal_id))
+                params.extend((
+                    principal_id, principal_id,
+                    principal_id, principal_id,
+                    principal_id, principal_id,
+                    principal_id, principal_id,
+                    principal_id, principal_id,
+                ))
                 sql += (
+                    " JOIN resource_authorship relation_author"
+                    " ON relation_author.resource_type = 'claim_relations'"
+                    " AND relation_author.resource_id = r.id"
+                    " AND relation_author.workspace_id = r.workspace_id"
                     " JOIN claims source ON source.id = r.source_claim_id"
+                    " JOIN resource_authorship source_claim_author"
+                    " ON source_claim_author.resource_type = 'claims'"
+                    " AND source_claim_author.resource_id = source.id"
+                    " AND source_claim_author.workspace_id = source.workspace_id"
                     " JOIN claims target ON target.id = r.target_claim_id"
+                    " JOIN resource_authorship target_claim_author"
+                    " ON target_claim_author.resource_type = 'claims'"
+                    " AND target_claim_author.resource_id = target.id"
+                    " AND target_claim_author.workspace_id = target.workspace_id"
                 )
             if clauses:
                 sql += " WHERE " + " AND ".join(clauses)
