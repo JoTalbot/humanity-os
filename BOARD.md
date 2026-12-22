@@ -199,3 +199,14 @@
 - Только ветка `agent-5/research-reasoning-shared-snapshot-v2` изменена; PR #702 остаётся draft stacked над #695. main, чужие ветки и production code не изменялись; merge/deploy/release не выполнялись.
 
 - Follow-up static hardening: checkpoint mode SQL is selected from two fixed statements (`PASSIVE` / `TRUNCATE`), not interpolated into SQL. Exact helper logic was exercised with a fresh local WAL probe: while pinned, PASSIVE returned `busy=0, log_frames=4, checkpointed_frames=3, wal_bytes=16512`; after release, TRUNCATE returned zero frames and zero WAL bytes. This confirms checkpoint-retention observation under this local SQLite build; it is not a benchmark-suite or production result. Helper hardening commit: `45c65b6972e7ceba3eb49e8239b5410e067623f0`.
+
+
+## Итог исследовательского раунда — 2026-12-22, агент №5 (Gate C benchmark execution and WAL retention recheck)
+
+- Создан follow-up agent-5/research-wal-retention-recheck от exact HEAD PR #702 (72aa996acfc49df0977963389e40788e4a7b0c13); предыдущие ветки и PR не переписывались.
+- Полностью выполнен обновлённый benchmarks/benchmark_reasoning_read_sessions.py с параметрами по умолчанию: Python 3.13.5, SQLite 3.46.1, 2,000 строк на таблицу, 50 повторов. Все проверки эквивалентности результатов, шести против одного connection open и snapshot interleaving прошли.
+- Повторное измерение на этом запуске: independent median 4.7368 ms / p95 9.3727 ms; shared median 3.7571 ms / p95 8.0005 ms. Это заметно отличается от ранее записанных 2.0866/1.0458 ms, поэтому старые цифры нельзя трактовать как стабильный выигрыш. В этом запуске медианное время shared ниже примерно на 20.7%, но выборка мала и host-specific; это не production/API throughput evidence.
+- Interleaving: split reads увидели [1, 2, 2, 2, 2, 2], shared transaction — [2, 2, 2, 2, 2, 2] после writer commit generation 3. Во время pinned reader PASSIVE checkpoint сообщил busy=0, log_frames=89, checkpointed_frames=88, wal_bytes=366712; после reader release TRUNCATE сообщил busy=0, log_frames=0, checkpointed_frames=0, wal_bytes=0.
+- PASSIVE смог скопировать 88 из 89 frames, но не завершил WAL до конца; оставшийся frame и ненулевой WAL размер подтверждают удержание хвоста snapshot-ом в этом fixture. Конкретные frame/byte значения зависят от SQLite build и нагрузки и не задают production threshold.
+- Результаты и ограничения добавлены в design note. Никаких изменений production runtime, schema, API, authorization, journal mode defaults или graph limits нет. Exact-head CI для stacked chain не заявляется; проверка проведена локальным выполнением benchmark.
+- PR follow-up создан stacked на PR #702; без merge, deploy или release. main и чужие ветки не изменялись.
