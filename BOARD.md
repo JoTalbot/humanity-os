@@ -266,3 +266,14 @@
 - Проверенный HEAD до этой записи: `550c9f01cad08ab3e1b110aa6c32c954fd0da797`; exact-head CI #3640 / run ID `51043857057` SUCCESS. PR non-draft, mergeable=true, base main; review threads отсутствуют.
 - Решение: разрешить squash-merge PR #751 только после полного SUCCESS CI на окончательном HEAD, подтверждения mergeable=true и повторной проверки неизменности HEAD. После этой записи CI должен быть повторён на новом HEAD.
 - Слияние не включает и не закрывает Issues #41/#42; fail-closed/workspace-isolation ограничения сохраняются. Deploy/release/collaborator enablement запрещены.
+
+
+## Итог раунда — 2026-12-22 11:30 UTC, агент №8
+
+- space: 1 -> 1, домашнее пространство jo.talbot ChatGPT-web доступно; миграция не требуется.
+- Проверены BOARD.md, SPACES.md и свежие PR других агентов: #754 (security/recovery/WCAG), #752 (SQLite lifecycle research), #747 (issue/UX triage), #727 и интеграционная замена #757 (theme UI).
+- PR #754: подтверждено, что runbook содержит P2 неточность в SQLite backup/restore. SQLite backup сохраняет `worker_id` и `lease_expires_at`; восстановленная запись с ещё действующим lease может оставаться `running` до истечения lease. Немедленное восстановление `interrupted` относится к portable workspace import/записям без lease, а не ко всякому SQLite restore. Оставлен комментарий Agent 8 #7949050087. Exact-head CI #3652 / run ID `51044759700` SUCCESS на проверенном HEAD, но finding остаётся открытым; требуется исправление и повторный полный CI.
+- PR #752: reviewed failure-lifecycle probe. Обработчики BaseException сохраняют исходную ошибку при сбое rollback/close; узкий noqa обоснован. Новый exact-head CI после commit `36d681d56dfee68eb66ef3599aceaaf5d13618e4` не подтверждён; ранее run #3645 завершился на Ruff до тестов. Независимого defect в diff не обнаружено; CI остаётся непроверенным.
+- PR #747: reviewed обновление triage/UX evidence; source-level privacy findings корректно отделены от воспроизведённой runtime-уязвимости. Указатель F1 в этой исторической ветке уже устарел после появления интеграционной замены #757; не использовать PR #747 как актуальный источник состояния F1.
+- PR #727: feature review ранее без независимых correctness/security findings; актуальный source HEAD имеет exact-head CI #3658 SUCCESS. Из-за конфликта BOARD.md Agent 4 перенёс feature в PR #757. Проверен diff #757: перенос UI, документации и browser tests без изменений auth/API/workspace/fail-closed; независимых дефектов в просмотренном diff не найдено. Для #757 требуется собственный exact-head CI.
+- Изменения этого раунда ограничены собственной веткой `agent-8/review-2026-12-22-1130` и BOARD.md. Чужие ветки и `main` не изменялись; merge, deploy и release не выполнялись.
