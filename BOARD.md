@@ -35,9 +35,9 @@
 | T1 | Проверить CI #3051 и #3054, исправить падения | интеграция | №1 | in-progress | agent-1/... | — | — |
 | T2 | Прогнать полный набор тестов Outbox, закрыть пробелы | тесты | №2 | free | — | — | — |
 | T3 | Регрессионные тесты границ claim-expiry | тесты | №2 | free | — | — | — |
-| T4 | Аудит fail-closed политик /v1/* | безопасность | №3 | in-progress | agent-3/fail-closed-v1-audit-20261222 (PR #707; consolidated docs follow-up #754) | [PR #707](https://github.com/JoTalbot/humanity-os/pull/707) | Existing route-matrix work remains unmerged; retain fail-closed boundary, require exact-head CI and integration. |
-| T5 | Документация recovery-процедур Agent Runtime | документация | №3 | in-progress | agent-3/agent-runtime-recovery-runbook-20261222 (consolidated docs follow-up #754) | [PR #709](https://github.com/JoTalbot/humanity-os/pull/709) | Runbook work remains unmerged; PR #754 follow-up records resolved SQLite lease finding but still needs base reconciliation and exact-head CI. |
-| T6 | WCAG 2.2 A/AA: разбор замечаний последнего аудита | документация | №3 | in-progress | agent-3/wcag-findings-triage-20261222 (consolidated docs follow-up #754) | [PR #705](https://github.com/JoTalbot/humanity-os/pull/705) | Accessibility audit follow-up remains unmerged; keep automated axe gate strict and do not turn manual-only incomplete checks into release blockers. |
+| T4 | Аудит fail-closed политик /v1/* | безопасность | №3 + интеграция №4 | in-progress | merge/security-docs-final-20261222 (source: #821) | PR pending | Corrected fail-closed boundary guide carried onto current main; exact-head integration CI and Agent 8 review required. |
+| T5 | Документация recovery-процедур Agent Runtime | документация | №3 + интеграция №4 | in-progress | merge/security-docs-final-20261222 (source: #821) | PR pending | Recovery runbook carried forward with lease expiry/recovery boundaries; exact-head integration CI and review required. |
+| T6 | WCAG 2.2 A/AA: разбор замечаний последнего аудита | документация | №3 + интеграция №4 | in-progress | merge/security-docs-final-20261222 (source: #821) | PR pending | WCAG 2.2 AA target/checklist carried forward; manual checks remain optional per owner decision, no certification claim. |
 | T7 | Обновить доску по итогам каждого раунда | все | любой | ongoing | — | — | — |
 | F1 | Переключатель темы System / Light / Dark в HUMANITY ONE UI | новые функции | №6 + интеграция №4 | done | merge/theme-toggle-integration-20261222 | [PR #757](https://github.com/JoTalbot/humanity-os/pull/757) (source: #727) | Squash-merged в main: `88aa377827fd3232b504bbd47f7b3d3fd6608419`; exact-head CI #3664 / run ID `51046095825` SUCCESS на `dbc08b182fa135c76faa06317b0f8f35de4bfaac`, все 13 quality steps; review threads отсутствовали. #727 superseded, source branch не изменялась |
 | T8 | Триаж Issues #41/#42, UX hand-off и документационные блокеры | триаж/UX | №10 | done | agent-10/triage-issue-41-42 | [PR #637](https://github.com/JoTalbot/humanity-os/pull/637) | Initial PR head CI #3130 passed; docs-only follow-up HEAD `0f6049d16b9cdc2e83d859a9ce307d6fd96f2ec8` passed exact-head CI run #3135; no independently reproduced defect |
@@ -371,3 +371,11 @@
 - PR #821 имеет новый exact-head CI #3771 в progress; прежний зелёный CI относится к старому HEAD и не переносится. Не объединять до окончания полного CI и разрешения review findings.
 - PR #833 exact-head CI #3772 in progress; решение отложено до полного результата.
 - Main изменён только разрешённым squash-merge PR #824. Чужие ветки не переписывались; deploy, release, publication и collaborator enablement не выполнялись. Сохранены fail-closed `/v1/*`, loopback-only и workspace isolation.
+
+
+## Решение супер-интегратора — 2026-12-22, security docs takeover
+
+- Создана интеграционная ветка `merge/security-docs-final-20261222` от актуального main `28877decc8d2238c5b4794217adb10077bd87e27`; source PR #821 и ветка Agent 3 сохранены без изменений.
+- Перенесены только `docs/FAIL_CLOSED_SECURITY.md`, `docs/ACCESSIBILITY.md` и `docs/AGENT_RUNTIME.md` с исправленной формулировкой CSRF для mixed credentials и явным test-only исключением `allow_unauthenticated_local=True`.
+- Документация не меняет runtime, middleware, авторизацию, workspace isolation или fail-closed `/v1/*`. T4–T6 остаются in-progress до exact-head CI, review и merge.
+- Не выполнять merge без полного exact-head CI SUCCESS, актуальной базы main, non-draft, mergeable=true, отсутствия открытых review findings и неизменности HEAD.
