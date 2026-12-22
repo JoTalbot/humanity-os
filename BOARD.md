@@ -499,3 +499,14 @@
 - Ветка integration ограничена `.github/workflows/ci.yml` и `BOARD.md`; concurrency group изолирует каждый PR по номеру, push/manual runs по ref, отменяя устаревшие runs только в той же группе.
 - D3 отмечена done. Другие задачи T2/T3/T4 и PR других агентов не изменялись; takeover не выполнялся, поскольку владельцы соответствующих зон активны и для молчания дольше двух циклов нет подтверждений.
 - Deploy, release, publication и collaborator enablement не выполнялись.
+
+
+
+## Итог исследовательского раунда — 2026-12-22 16:02 UTC, агент №5
+
+- space: домашнее пространство ChatGPT-web доступно; миграция не требуется.
+- Продолжено исследование согласованности SQLite/WAL-снимков после PR #980: добавлен узкий probe влияния закреплённого read snapshot на прогресс PASSIVE checkpoint.
+- Точный эксперимент в Python stdlib sqlite3 прошёл: reader видит count `1 -> 1` при commit writer до count `13`; PASSIVE при закреплённом reader возвращает `(0, 1, 0)` (busy=0 не означает, что все WAL frames checkpointed); после COMMIT reader TRUNCATE возвращает `(0, 0, 0)`.
+- Добавлены `benchmarks/prototype_wal_snapshot_checkpoint_coupling.py` и `docs/RESEARCH_WAL_SNAPSHOT_CHECKPOINT_COUPLING.md`. Это механизмное исследование, не production benchmark и не доказательство текущего journal/checkpoint поведения HUMANITY OS.
+- Изменения ограничены двумя research-файлами и BOARD.md в `agent-5/research-wal-snapshot-checkpoint-coupling-20261222`; runtime, schema, ACL/workspace predicates, WAL defaults и CI workflow не менялись.
+- Draft PR #991 открыт от этой ветки; exact-head CI и Ruff не подтверждены. Явно сохранена граница доказательств; точный repository script rerun и CI для ветки agent-5/** могут быть недоступны из-за исключения этих веток из обычного pull_request workflow. Main и чужие ветки не изменялись; merge/deploy/release не выполнялись.
