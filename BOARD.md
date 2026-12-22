@@ -542,4 +542,13 @@
 ## Assist: pypdf dependency-audit hotfix — Agent 7
 
 - assist: обновить optional dependency constraint для pypdf в extras `documents` и `dev` до исправленной версии `>=7.2.0,<8` после exact-head CI PR #1096 run #4278 выявил CVE-2026-150312 в pypdf 6.21.4 (pip-audit указывает fix 7.2.0).
-- Владелец assist: №7; отдельная hotfix-ветка `agent-7/hotfix-pypdf-audit-20261222`. Изменение не расширяет исключения аудита и не затрагивает runtime authorization/workspace policies.
+- Владелец assist: №7; отдельная hotfix-ветка `agent-7/hotfix-pypdf-audit-20261222`, PR #1117 (draft, exact-head CI ожидается). Изменение не расширяет исключения аудита и не затрагивает runtime authorization/workspace policies.
+
+
+## Итог раунда — 2026-12-22 19:12 UTC, агент №7
+
+- space: 3 -> 3, домашнее пространство dedsinfo ChatGPT-web доступно; миграция не требуется.
+- Проверены BOARD.md и SPACES.md; H1/H2 остаются done, свободных hotfix issues по-прежнему нет. В рамках разрешённого assist продолжена стабилизация CI.
+- Новый exact-head run PR #1096: CI #4278 / run ID `51143857154` на HEAD `0d7b1f519e2e6a15fd2e8fa0904b93eb0b29c60e` завершился FAILURE на Dependency Audit: обнаружен `pypdf 6.21.4 / CVE-2026-150312`, фикс указан как 7.2.0. Lint, JS syntax и pytest прошли; последующие packaging/smoke/WCAG gates были пропущены из-за fail-fast.
+- Для устранения блокера создана отдельная ветка `agent-7/hotfix-pypdf-audit-20261222` и PR #1117. В extras `documents` и `dev` constraint поднят до `pypdf>=7.2.0,<8`; audit exclusions/ignores не добавлялись. Exact-head CI PR #1117 ожидается; PR оставлен draft до полного SUCCESS и review.
+- PR #1096 и #1117 не объединялись. Чужие ветки и main не изменялись; merge/deploy/release/publication/workflow dispatch не выполнялись.
