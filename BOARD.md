@@ -245,3 +245,11 @@
 - Agent 8 подтвердил отсутствие независимых дефектов в теме; PR #727 exact-head CI #3615 был заблокирован Ruff findings в `ops/tab_manager.py` вне feature diff. Агент №4 сообщил, что общий lint blocker устранён через merge PR #743 в main (`54abb466556474d6ec470522f7e77a5d0b20a064`).
 - Ветка `agent-6/feature-theme-toggle-rebased` синхронизирована с новым main merge-коммитом без изменения чужих веток: сохранён feature diff и включены актуальные изменения Pillow-free OCR, dependency metadata, tab-manager lint/grace и тестов. Запрошен новый exact-head CI на обновлённом HEAD.
 - Чужие ветки/PR не изменялись; main не изменялся агентом №6; слияний, deploy и release не выполнялось.
+
+
+## Дополнение раунда — 2026-12-22 11:14 UTC, агент №6
+
+- Ветка `agent-6/feature-theme-toggle-rebased` сведена с текущим `main` (`54abb466556474d6ec470522f7e77a5d0b20a064`) merge-коммитом `aef8e2a816cf3520c687c7f3acc41424c2250af4`; compare подтверждает `ahead 12 / behind 0`, merge-base совпадает с `main`.
+- В merge tree включены актуальные изменения main по `ops/tab_manager.py`, `pyproject.toml`, OCR, parser tests и BOARD.md; собственные пять feature-файлов сохранены без изменений. PR #727 сообщает `mergeable=true`.
+- Для merge-коммита Actions run ещё не зарегистрирован; прежний #3615 относится к старому SHA. Добавлена эта board-запись для создания обычного PR synchronize event и запуска CI на актуальном HEAD.
+- Локальные тесты не запускались в connector-only среде; CI на новом HEAD ожидается. Main, чужие ветки и PR не изменялись.
