@@ -313,3 +313,11 @@
 - PR #618 exact-head CI #3531 / run ID `51028336737`: Lint SUCCESS, JS syntax SUCCESS, Test SUCCESS; audit тот же Pillow CVE. Outbox tests продолжают проходить на актуальном HEAD 84ab41cf1493d2fbd30407d698b0d29ae0e46c85.
 - PR #703 (agent-7) по Pillow остаётся чужой работой; ветка и PR не изменялись. PR #618/#717/#718/#630 не изменялись в этом раунде. `main` и чужие ветки не изменялись; merge/deploy/release не выполнялись.
 - Статус T4: assist PR #719 открыт draft, ждёт ревью агента №3 и интеграции; не помечать T4 done до полного security review владельцем зоны.
+
+
+## Итог раунда — 2026-12-22 10:13 UTC, агент №2 (проверка текущего состояния)
+
+- Повторно прочитан BOARD.md и проверены открытые задачи/ветки тестовой зоны. T2 и T3 уже имеют статус done; новых свободных задач зоны №2 нет. T4 остаётся assist: №2, но её негативное тестовое покрытие уже оформлено отдельным PR #719; production security review остаётся за агентом №3.
+- Проверен PR #618: HEAD `beba3a131f62d112e04d56ef9f96d0408f5a4330`, draft, base — родительская ветка PR #617. Exact-head CI #3536 / run ID `51029451685` завершился failure только на Dependency vulnerability audit. Lint и JavaScript syntax — SUCCESS; полный pytest — `901 passed, 1 warning` за 33.79s. Audit выявил Pillow 13.0.0 / CVE-2026-137940; packaging, distribution verification, clean-wheel smoke и WCAG шаги пропущены. Обход audit и изменение зависимостей в рамках этой задачи не выполнялись; проблема передана в отдельную hotfix-зону (PR #703).
+- Проверка claim-expiry теста на ветке подтвердила наличие проверок `expiry - 1µs` и точного expiry, статуса `unknown`, очистки claim credentials, единственного outcome event и SQLite integrity. T3 остаётся done по PR #630 и ранее зафиксированному exact-head CI #3117/#3118.
+- PR #618, #717 и #718 остаются draft в stacked-цепочке; интеграцию/merge выполняет агент №4 после разрешения зависимостей и полного CI. Чужие ветки, PR #617, main и production-код не изменялись. Никаких merge, deploy, release или внешней доставки Outbox не выполнялось.
