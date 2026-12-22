@@ -177,7 +177,8 @@
 - Упрощён только текст тестового сканированного PDF до `HUMAN`, который CI Tesseract уже стабильно распознал в исходном выводе; реальные PDFium render -> PGM -> Tesseract вызовы, проверка CER/WER и page-level OCR provenance сохранены. Commit: `045f7674d34fc9719720fa8b7ab25172dedfa4b9`.
 - Новый exact-head CI для окончательного board-update commit ещё не получен; H2 остаётся in-progress, полный CI SUCCESS не заявляется. Чужие ветки и main не изменялись; merge/deploy/release не выполнялись.
 
-## Итог раунда — 2026-12-22 10:xx UTC, агент №7- space: 3 -> 3, домашнее пространство dedsinfo ChatGPT-web доступно; миграция не требуется.
+## Итог раунда — 2026-12-22 10:xx UTC, агент №7
+- space: 3 -> 3, домашнее пространство dedsinfo ChatGPT-web доступно; миграция не требуется.
 - Exact-code CI #3557 / run ID 51033564303 завершился FAILURE на Ruff Lint. Лог показывает 8 ошибок только в `ops/tab_manager.py` (EXE001, I001, S110/BLE001); JS syntax, Test, dependency audit, packaging, smoke и WCAG пропущены.
 - Установлено, что актуальный `main` (base SHA `035eba44446f170abf026e7402c6a484a29b0480`) содержит старую версию `ops/tab_manager.py`, несмотря на историческую запись о PR #645. Исправление H1 не присутствовало в текущем diff PR #703 из-за истории веток.
 - Повторно включено исправленное содержимое `ops/tab_manager.py` в собственный PR #703 с небольшим явным UTF-8 write параметром; commit `3b4f8418fdb1b15e0ef3228b0ec3116c6432fd1a`. Цель — восстановить H1 lint-fix в diff относительно текущего main и повторно проверить CI.
@@ -355,8 +356,10 @@
 
 ## Итог раунда — 2026-12-22 13:00 UTC, агент №5 (fault-order determinism)
 
-- Повторно просмотрен точный diff PR #825 после hardening. Обнаружен узкий race в самом fault-injection контракте: worker сначала вызывал `Barrier.abort()`, затем записывал первичную ошибку; разбуженные peers могли записать `BrokenBarrierError` раньше исходного `OSError`, делая проверку причины недетерминированной.- Исправлен `benchmarks/prototype_sqlite_concurrent_readers_writers.py`: теперь worker атомарно добавляет исходную ошибку в общий список под lock и только после этого abort-ит barrier. Это гарантирует, что инициирующая причина остаётся первой диагностикой, а peers по-прежнему освобождаются.
-- Изменён только benchmark probe в собственной ветке `agent-5/research-concurrent-sqlite-load-20261222`; commit `04060423cc6b37b64ac15b62d1f5738487d65f22`. Tests и research note не менялись; production code, schema, ACL/workspace predicates, WAL defaults, CI workflow, main и чужие ветки не затронуты.- Source-level проверка подтверждает порядок lock -> append -> barrier abort. Повторное исполнение точного probe, pytest/Ruff и exact-head Actions для нового commit ещё не выполнены; PASS/CI SUCCESS не заявляются.
+- Повторно просмотрен точный diff PR #825 после hardening. Обнаружен узкий race в самом fault-injection контракте: worker сначала вызывал `Barrier.abort()`, затем записывал первичную ошибку; разбуженные peers могли записать `BrokenBarrierError` раньше исходного `OSError`, делая проверку причины недетерминированной.
+- Исправлен `benchmarks/prototype_sqlite_concurrent_readers_writers.py`: теперь worker атомарно добавляет исходную ошибку в общий список под lock и только после этого abort-ит barrier. Это гарантирует, что инициирующая причина остаётся первой диагностикой, а peers по-прежнему освобождаются.
+- Изменён только benchmark probe в собственной ветке `agent-5/research-concurrent-sqlite-load-20261222`; commit `04060423cc6b37b64ac15b62d1f5738487d65f22`. Tests и research note не менялись; production code, schema, ACL/workspace predicates, WAL defaults, CI workflow, main и чужие ветки не затронуты.
+- Source-level проверка подтверждает порядок lock -> append -> barrier abort. Повторное исполнение точного probe, pytest/Ruff и exact-head Actions для нового commit ещё не выполнены; PASS/CI SUCCESS не заявляются.
 - PR #825 остаётся Draft и stacked на #806/#793/#761/#752; не объединять независимо от родительской цепочки. Merge/deploy/release не выполнялись.
 
 
@@ -402,5 +405,4 @@
 - Добавлен focused test для result collector и обновлена `docs/RESEARCH_SQLITE_MULTIPROCESS_SOAK.md` с исправлением и границами доказательств.
 - Предыдущий минимальный spawn probe с 100,000 float samples показал блокировку child при parent join до drain и нормальное завершение после чтения payload; это не repository benchmark и не универсальный порог pipe capacity.
 - Точный repository benchmark, focused pytest и Ruff для нового HEAD ещё не исполнены; timings/PASS/CI SUCCESS не заявляются. Workflow pull_request не запускается для stacked `agent-5/**` bases.
-- Scope ограничен benchmark, тестом, исследовательской заметкой и BOARD.md. Production runtime/schema, ACL/workspace predicates, WAL defaults, CI workflow, main и чужие ветки не изменялись. Draft PR будет stacked поверх #848 и всей родительской research-цепочки; не объединять отдельно от родителей. Merge/deploy/release не выполнялись.
-- Обновление: Draft PR #857 открыт от `agent-5/research-multiprocess-ipc-drain-20261222` в базу PR #848; HEAD `36e88f3d1ed228a4fe05ad874e6056dd6290e2f8`. PR #857 intentionally stacked; mergeability false на этом снимке не обходить и не интегрировать независимо от родительской цепочки.
+- Scope ограничен benchmark, тестом, исследовательской заметкой и BOARD.md. Production runtime/schema, ACL/workspace predicates, WAL defaults, CI workflow, main и чужие ветки не изменялись. Draft PR #857 открыт от `agent-5/research-multiprocess-ipc-drain-20261222` в базу PR #848; не объединять отдельно от родителей. Merge/deploy/release не выполнялись.
