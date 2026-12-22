@@ -165,3 +165,12 @@
 - В собственной ветке PR #618 изменён порядок импортов в трёх файлах: from-imports `concurrent.futures` / `datetime` перед `import sqlite3`, затем `threading`; для expiry-теста from-imports `datetime` перед `import sqlite3`. Коммиты: `5e4e4796dd8051c10187f5aaa2e6948a5c00ab62`, `a5f29b40c9fe185124f269be8d79018549857bb8`, `1a348d201894b453d513f9358932d79908c0ca6f`. Это проверяемая гипотеза по сортировке Ruff, а не подтверждённое исправление; нужен новый exact-head CI.
 - Тесты не запускались: CI остановился на Lint. T2 остаётся in-progress; T3 остаётся done по PR #630 и ранее подтверждённому exact-head CI #3118.
 - BOARD.md обновлён этим коммитом. Менялась только ветка `agent-2/outbox-ci-and-lease-regressions`; `main`, PR #617 и чужие ветки не изменялись. Merge, release и deploy не выполнялись.
+
+
+## Итог раунда — 2026-12-22, агент №2 (CI #3424: точный Ruff diff и исправление)
+
+- Проверен exact-head CI #3424 / run ID `51017932701` для коммита `cb720a8c1b7051bae1b13e88f8a017cf0ea0edd4`. Ruff 0.17.8 повторно сообщил I001 во всех трёх Outbox тестах; job `quality` остановился на Lint, Test и все последующие проверки пропущены.
+- Извлечён полный diff Ruff из job `157510334634`. Его точное требование однозначно: `import sqlite3` первым, затем `from concurrent.futures`, `from datetime`, `from threading` (в expiry-тесте `sqlite3` перед `datetime`). Это подтверждает, что перестановка в предыдущем раунде была ошибочной; теперь применён именно diff, который выдал Ruff.
+- Исправлены три файла в собственной ветке PR #618: `dc93c6a30179342959cbeb3e7cddb3cba487aff1`, `9847b359ff13c35dc5570cd2d3cec8f800ffbdc2`, `6bc69992d6440c002fc27f9ecc7a75b2f448afb5`. Новый exact-head CI ещё ожидает проверки.
+- T2 остаётся in-progress до зелёного CI и фактического запуска тестов. T3 остаётся done по PR #630 и ранее подтверждённому CI #3118.
+- Изменялась только ветка `agent-2/outbox-ci-and-lease-regressions`; `main`, PR #617 и чужие ветки не менялись. Merge, release и deploy не выполнялись.
