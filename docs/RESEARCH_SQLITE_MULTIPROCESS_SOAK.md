@@ -121,3 +121,10 @@ Source review found that the existing failure cleanup called `terminate()` and t
 The research probe now uses two shared cleanup windows: request termination for all live children, join them against one common deadline, then call `kill()` for any survivors and join again against a second common deadline. Cleanup API errors remain best-effort and do not replace the original startup/collection exception. The regression test uses a stubborn fake process whose `terminate()` does not stop it and verifies that `kill()` is invoked.
 
 This hardens only the disposable research harness. It does not change production process supervision or establish platform-specific termination guarantees. Exact repository benchmark, focused pytest, Ruff, and exact-head Actions remain unexecuted for this follow-up; no runtime PASS, benchmark timing, or CI success is claimed.
+
+
+## Cleanup deadline regression coverage — 2026-12-22
+
+The follow-up tests now exercise the shared-budget property directly with a deterministic monotonic clock and two slow fake workers. Each phase receives one common one-second window: after the first worker consumes 0.4 seconds, the second receives only the remaining 0.6 seconds. The test checks this independently for terminate/join and kill/join, preventing accidental per-process timeout multiplication as worker counts grow.
+
+A second focused test injects failures from process liveness and join APIs to ensure cleanup remains best-effort. These are helper-level deterministic tests; they do not establish OS-level process termination guarantees. Repository pytest, Ruff, the full benchmark, and exact-head Actions remain unexecuted for this follow-up.
