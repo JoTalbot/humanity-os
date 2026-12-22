@@ -183,7 +183,7 @@ def test_memory_export_import_round_trip_and_secret_exclusion(tmp_path):
     approved = client.post(f"/v1/memory/proposals/{proposal['id']}/approve").json()
     client.post(f"/v1/memories/{approved['id']}/archive")
     exported = KnowledgeStore(source).export_workspace()
-    assert exported["schema_version"] == "1.5.0"
+    assert exported["schema_version"] == "1.6.0"  # includes audit principal attribution
     assert len(exported["tables"]["memory_proposals"]) == 1
     assert len(exported["tables"]["memory_items"]) == 1
     assert len(exported["tables"]["memory_events"]) == 3
@@ -579,23 +579,22 @@ def test_memory_events_api_hides_another_principals_personal_private_history(tmp
     hidden = owner.get(
         "/v1/memory/events", params={"proposal_id": proposal["id"]}
     )
-    assert hidden.status_code == 200
-    assert hidden.json() == {"items": []}
+    assert hidden.status_code == 403
+    assert proposal["id"] not in hidden.text
     hidden_memory = owner.get(
         "/v1/memory/events", params={"memory_id": approved_memory["id"]}
     )
-    assert hidden_memory.status_code == 200
-    assert hidden_memory.json() == {"items": []}
+    assert hidden_memory.status_code == 403
+    assert approved_memory["id"] not in hidden_memory.text
 
     # The unfiltered event feed is a separate query path and must apply the
     # same personal-private authorship predicate as ID-filtered history.
     feed = owner.get("/v1/memory/events")
-    assert feed.status_code == 200
+    assert feed.status_code == 403
     private_event_ids = {
         event["id"] for event in author_events + author_memory_events
     }
-    visible_event_ids = {event["id"] for event in feed.json()["items"]}
-    assert private_event_ids.isdisjoint(visible_event_ids)
+    assert all(event_id not in feed.text for event_id in private_event_ids)
 
     # The API's empty result must not delete or mutate the author's event history.
     assert app.state.memory_store.list_events(

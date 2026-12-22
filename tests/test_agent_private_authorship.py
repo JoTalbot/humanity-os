@@ -88,21 +88,28 @@ def test_private_agent_runs_and_events_are_visible_only_to_their_author(tmp_path
     author_client = TestClient(app, client=("127.0.0.1", 50001))
     author_session, _ = app.state.auth_store.create_session(author_id)
     author_client.cookies.set("humanity_session", author_session)
-    assert [item["id"] for item in author_client.get(
-        "/v1/agents/runs"
-    ).json()["items"]] == [run_id]
-    assert {item["event_type"] for item in author_client.get(
+    # Collaborative HTTP access stays disabled until issue #42's complete
+    # resource/route acceptance matrix is approved. The store-level assertions
+    # above continue to prove author filtering without opening the API.
+    author_runs_response = author_client.get("/v1/agents/runs")
+    author_events_response = author_client.get(
         f"/v1/agents/events?run_id={run_id}"
-    ).json()["items"]} == {"tool_invocation_started", "tool_invocation_completed"}
+    )
+    assert author_runs_response.status_code == 403
+    assert author_events_response.status_code == 403
+    assert run_id not in author_runs_response.text
+    assert run_id not in author_events_response.text
 
     other_client = TestClient(app, client=("127.0.0.1", 50002))
     other_session, _ = app.state.auth_store.create_session(other_editor_id)
     other_client.cookies.set("humanity_session", other_session)
-    assert other_client.get("/v1/agents/runs").json()["items"] == []
-    assert other_client.get(
-        f"/v1/agents/events?run_id={run_id}"
-    ).json()["items"] == []
-    assert other_client.get("/v1/agents/events").json()["items"] == []
+    for response in (
+        other_client.get("/v1/agents/runs"),
+        other_client.get(f"/v1/agents/events?run_id={run_id}"),
+        other_client.get("/v1/agents/events"),
+    ):
+        assert response.status_code == 403
+        assert run_id not in response.text
 
     with sqlite3.connect(database) as connection:
         authorship = {

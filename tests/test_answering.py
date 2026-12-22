@@ -349,7 +349,9 @@ def test_reasoning_context_budget_omits_graph_when_minimum_fallback_cannot_fit()
 def test_answer_route_scopes_retrieval_and_citation_verification_to_selected_workspace(tmp_path):
     from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID
 
-    client = _client(tmp_path, CitedProvider())
+    client = _client(tmp_path, CitedProvider(), authenticated=True)
+    owner_token, owner_csrf = client.app.state.auth_store.create_session(OWNER_PRINCIPAL_ID)
+    client.cookies.set("humanity_session", owner_token)
     database = tmp_path / "workspace.sqlite3"
     second_workspace = "workspace:answer-route-second"
     with sqlite3.connect(database) as connection:
@@ -378,15 +380,25 @@ def test_answer_route_scopes_retrieval_and_citation_verification_to_selected_wor
         "query": "violet workspace answer evidence",
         "allow_provider_processing": True,
     }
-    default_workspace = client.post("/v1/answers", json=payload)
+    default_workspace = client.post(
+        "/v1/answers",
+        json=payload,
+        headers={
+            "X-Humanity-Workspace": OWNER_WORKSPACE_ID,
+            "X-CSRF-Token": owner_csrf,
+        },
+    )
     selected_workspace = client.post(
         "/v1/answers",
         json=payload,
-        headers={"X-Humanity-Workspace": second_workspace},
+        headers={
+            "X-Humanity-Workspace": second_workspace,
+            "X-CSRF-Token": owner_csrf,
+        },
     )
 
     assert default_workspace.status_code == 404
-    assert selected_workspace.status_code == 200
+    assert selected_workspace.status_code == 200, selected_workspace.text
     body = selected_workspace.json()
     assert [citation["document_id"] for citation in body["citations"]] == [
         document["id"]
@@ -397,7 +409,10 @@ def test_answer_route_scopes_retrieval_and_citation_verification_to_selected_wor
     owner_workspace_replay = client.post(
         "/v1/answers",
         json=payload,
-        headers={"X-Humanity-Workspace": OWNER_WORKSPACE_ID},
+        headers={
+            "X-Humanity-Workspace": OWNER_WORKSPACE_ID,
+            "X-CSRF-Token": owner_csrf,
+        },
     )
     assert owner_workspace_replay.status_code == 404
 
@@ -448,7 +463,7 @@ def test_answer_route_excludes_another_principals_personal_private_document(tmp_
     )
 
     assert response.status_code == 404
-    assert response.json()["detail"] == "No source context is available for this query"
+    assert response.json()["detail"] == "No matching source passages were found"
 
     author_app = create_app(str(database), model_provider=CitedProvider())
     author_token, _ = author_app.state.auth_store.create_session(private_author)
@@ -463,7 +478,5 @@ def test_answer_route_excludes_another_principals_personal_private_document(tmp_
         },
     )
 
-    assert author_response.status_code == 200
-    assert [citation["document_id"] for citation in author_response.json()["citations"]] == [
-        private_document["id"]
-    ]
+    assert author_response.status_code == 403
+    assert private_document["id"] not in author_response.text

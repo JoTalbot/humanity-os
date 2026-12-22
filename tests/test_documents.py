@@ -266,7 +266,7 @@ def test_workspace_export_and_import_round_trip_document_content(tmp_path):
     ).json()
 
     exported = KnowledgeStore(source).export_workspace()
-    assert exported["schema_version"] == "1.5.0"
+    assert exported["schema_version"] == "1.6.0"  # current portable schema
     assert len(exported["tables"]["documents"]) == 1
     assert len(exported["tables"]["document_chunks"]) == 1
     export_path = tmp_path / "workspace.json"
@@ -349,7 +349,7 @@ def test_binary_docx_upload_retains_original_and_round_trips_workspace(tmp_path)
     assert "Binary source provenance survives export." in document["chunks"][0]["content"]
 
     exported = KnowledgeStore(database).export_workspace()
-    assert exported["schema_version"] == "1.5.0"
+    assert exported["schema_version"] == "1.6.0"
     assert len(exported["tables"]["document_sources"]) == 1
     source_row = exported["tables"]["document_sources"][0]
     assert base64.b64decode(source_row["source_bytes_base64"]) == binary
@@ -1085,14 +1085,12 @@ def test_document_search_and_context_api_respect_private_authorship(tmp_path):
     author_search = author_client.post("/v1/documents/search", json=payload)
     author_context = author_client.post("/v1/documents/context", json=payload)
 
-    assert author_search.status_code == 200
-    assert [item["document_id"] for item in author_search.json()["items"]] == [
-        document["id"]
-    ]
-    assert author_context.status_code == 200
-    assert [item["document_id"] for item in author_context.json()["passages"]] == [
-        document["id"]
-    ]
+    # Non-owner HTTP access remains disabled until the complete workspace
+    # acceptance matrix in issue #42 is approved.
+    assert author_search.status_code == 403
+    assert author_context.status_code == 403
+    assert document["id"] not in author_search.text
+    assert document["id"] not in author_context.text
 
 
 
@@ -1165,9 +1163,13 @@ def test_document_id_routes_enforce_personal_private_authorship(tmp_path):
 
     author_document = author_client.get(document_url)
     author_source = author_client.get(source_url)
-    assert author_document.status_code == 200
-    assert author_document.json()["id"] == document["id"]
-    assert author_source.status_code == 200
-    assert author_source.content == original_bytes
-    assert author_client.delete(document_url).status_code == 204
-    assert author_client.get(document_url).status_code == 404
+    author_delete = author_client.delete(document_url)
+    assert author_document.status_code == 403
+    assert author_source.status_code == 403
+    assert author_delete.status_code == 403
+    assert document["id"] not in author_document.text
+    assert original_bytes not in author_source.content
+    assert owner_app.state.document_store.get(
+        document["id"], workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=private_author,
+    ) is not None

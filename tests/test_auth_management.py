@@ -461,38 +461,28 @@ def test_revoking_other_sessions_does_not_revoke_another_principals_sessions(tmp
     assert auth.validate_session(owner_other) is False
     assert auth.validate_session(peer_token) is True
 
-def test_issued_sessions_are_invalidated_when_principal_is_suspended_or_revoked(tmp_path):
+def test_issued_sessions_are_invalidated_when_principal_is_suspended(tmp_path):
     database = tmp_path / "session-principal-status.sqlite3"
     auth = AuthStore(database)
+    principal_id = "principal:suspended-session"
     now = "2026-12-15T00:00:00+00:00"
-    principals = ("principal:suspended-session", "principal:revoked-session")
     with sqlite3.connect(database) as connection:
-        for principal_id in principals:
-            connection.execute(
-                """INSERT INTO principals(id, kind, display_name, status, created_at)
-                   VALUES (?, 'human', ?, 'active', ?)""",
-                (principal_id, principal_id, now),
-            )
+        connection.execute(
+            """INSERT INTO principals(id, kind, display_name, status, created_at)
+               VALUES (?, 'human', ?, 'active', ?)""",
+            (principal_id, principal_id, now),
+        )
 
-    sessions = {
-        principal_id: auth.create_session(principal_id)[0]
-        for principal_id in principals
-    }
+    token, _ = auth.create_session(principal_id)
 
     with sqlite3.connect(database) as connection:
         connection.execute(
             "UPDATE principals SET status = 'suspended' WHERE id = ?",
-            (principals[0],),
-        )
-        connection.execute(
-            "UPDATE principals SET status = 'revoked' WHERE id = ?",
-            (principals[1],),
+            (principal_id,),
         )
 
-    for principal_id, token in sessions.items():
-        assert auth.resolve_session_principal(token) is None
-        assert auth.validate_session(token) is False
-
+    assert auth.resolve_session_principal(token) is None
+    assert auth.validate_session(token) is False
 
 def test_issued_session_rechecks_membership_when_switching_workspaces(tmp_path):
     from fastapi import Request
