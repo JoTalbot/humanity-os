@@ -2925,3 +2925,82 @@ def test_concurrent_expiry_recovery_records_one_unknown_outbox_transition(tmp_pa
     assert len(recovery_events) == 1
     assert recovery_events[0]["details"]["reason"] == "step_lease_expired"
     assert recovery_events[0]["details"]["operation_id"] == operation["id"]
+
+
+def test_step_lease_renewal_racing_expiry_recovery_has_one_winner(tmp_path):
+    database = tmp_path / "step-renewal-expiry-race.sqlite3"
+    plan = _approved_plan(database)
+    store = AgentPlanExecutionStore(database, lease_duration_seconds=2)
+    now = datetime(2026, 12, 19, tzinfo=UTC)
+    execution = store.create_execution(
+        plan["id"], workspace_id=WORKSPACE,
+        principal_id=OWNER_PRINCIPAL_ID, now=now,
+    )
+    token = store.claim_step(
+        execution["id"], 0, worker_id="lease-worker",
+        workspace_id=WORKSPACE, principal_id=OWNER_PRINCIPAL_ID, now=now,
+    )
+    barrier = Barrier(2)
+    renewal_time = now + timedelta(seconds=2, milliseconds=-1)
+    expiry_time = now + timedelta(seconds=2)
+
+    def renew():
+        barrier.wait()
+        try:
+            store.renew_step_lease(
+                execution["id"], 0, lease_token=token,
+                worker_id="lease-worker", workspace_id=WORKSPACE,
+                principal_id=OWNER_PRINCIPAL_ID, now=renewal_time,
+            )
+            return "renewed"
+        except AgentPlanExecutionLeaseLost:
+            return "lease_lost"
+
+    def recover():
+        barrier.wait()
+        return store.recover_expired_steps(
+            workspace_id=WORKSPACE, principal_id=OWNER_PRINCIPAL_ID,
+            now=expiry_time,
+        )
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        renewal_future = pool.submit(renew)
+        recovery_future = pool.submit(recover)
+        renewal_result = renewal_future.result(timeout=10)
+        recovery_result = recovery_future.result(timeout=10)
+
+    final = store.get_execution(
+        execution["id"], workspace_id=WORKSPACE,
+        principal_id=OWNER_PRINCIPAL_ID,
+    )
+    assert (renewal_result, recovery_result) in {
+        ("renewed", 0),
+        ("lease_lost", 1),
+    }
+    if renewal_result == "renewed":
+        assert final["status"] == "running"
+        assert final["steps"][0]["status"] == "leased"
+        with sqlite3.connect(database) as connection:
+            lease_expiry = connection.execute(
+                """SELECT lease_expires_at FROM agent_plan_execution_steps
+                   WHERE execution_id = ? AND step_index = 0""",
+                (execution["id"],),
+            ).fetchone()[0]
+        assert datetime.fromisoformat(lease_expiry) == (
+            renewal_time + timedelta(seconds=2)
+        )
+        assert [event["event_type"] for event in final["events"]] == [
+            "execution_prepared", "step_leased",
+        ]
+    else:
+        assert final["status"] == "failed"
+        assert final["steps"][0]["status"] == "failed"
+        with pytest.raises(AgentPlanExecutionLeaseLost):
+            store.complete_step(
+                execution["id"], 0, lease_token=token,
+                worker_id="lease-worker", workspace_id=WORKSPACE,
+                principal_id=OWNER_PRINCIPAL_ID, now=expiry_time,
+            )
+        assert [event["event_type"] for event in final["events"]] == [
+            "execution_prepared", "step_leased", "step_lease_expired",
+        ]
