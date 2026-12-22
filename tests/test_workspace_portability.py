@@ -1060,3 +1060,51 @@ def test_portable_audit_principal_and_subject_are_redacted(tmp_path):
     assert imported["principal_id"] is None
     assert imported["subject"] is None
     assert imported["principal_id"] != OWNER_PRINCIPAL_ID
+
+
+def test_legacy_portable_import_redacts_source_audit_identity(tmp_path):
+    from humanity_os.auth import AuthStore
+    from humanity_os.schema import OWNER_PRINCIPAL_ID
+
+    source_db = tmp_path / "legacy-audit-source.sqlite3"
+    create_app(str(source_db), allow_unauthenticated_local=True)
+    AuthStore(source_db).record_audit_event(
+        "legacy_principal_scoped_action",
+        "principal:legacy-source-only",
+        principal_id="principal:legacy-source-only",
+    )
+
+    # Model a valid 1.5.0 archive created before exports began redacting both
+    # local identity fields. Re-sign it so import exercises compatibility logic,
+    # not the integrity-failure path.
+    legacy = KnowledgeStore(source_db).export_workspace()
+    legacy["schema_version"] = "1.5.0"
+    legacy_event = next(
+        row for row in legacy["tables"]["auth_audit_events"]
+        if row["event_type"] == "legacy_principal_scoped_action"
+    )
+    legacy_event["principal_id"] = "principal:legacy-source-only"
+    legacy_event["subject"] = "principal:legacy-source-only"
+    unsigned = {key: value for key, value in legacy.items() if key != "integrity"}
+    canonical = json.dumps(
+        unsigned, ensure_ascii=False, sort_keys=True, separators=(",", ":")
+    ).encode("utf-8")
+    legacy["integrity"]["canonical_document_sha256"] = hashlib.sha256(
+        canonical
+    ).hexdigest()
+
+    export_path = tmp_path / "legacy-audit-export.json"
+    export_path.write_text(json.dumps(legacy), encoding="utf-8")
+    target_db = tmp_path / "legacy-audit-target.sqlite3"
+    create_app(str(target_db), allow_unauthenticated_local=True)
+    KnowledgeStore(target_db).import_workspace(
+        export_path, tmp_path / "legacy-audit-target-safety.sqlite3"
+    )
+
+    imported = next(
+        event for event in AuthStore(target_db).list_audit_events()
+        if event["event_type"] == "legacy_principal_scoped_action"
+    )
+    assert imported["principal_id"] is None
+    assert imported["subject"] is None
+    assert imported["principal_id"] != OWNER_PRINCIPAL_ID
