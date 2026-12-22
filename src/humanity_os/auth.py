@@ -125,10 +125,16 @@ class AuthStore:
         with self._connect() as connection:
             if actor_id is not None:
                 principal = connection.execute(
-                    "SELECT kind FROM principals WHERE id = ?", (actor_id,)
+                    """SELECT p.kind
+                       FROM principals AS p
+                       JOIN workspace_memberships AS m ON m.principal_id = p.id
+                       WHERE p.id = ? AND m.workspace_id = ? AND m.status = 'active'""",
+                    (actor_id, workspace_id),
                 ).fetchone()
                 if principal is None or principal["kind"] != actor_kind:
-                    raise ValueError("Audit actor must match an existing principal")
+                    raise ValueError(
+                        "Audit actor must be an active principal in the audit workspace"
+                    )
             columns = {
                 row["name"] for row in connection.execute(
                     "PRAGMA table_info(auth_audit_events)"
