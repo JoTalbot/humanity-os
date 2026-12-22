@@ -440,3 +440,12 @@
 - В собственной ветке `agent-2/heartbeat-lease-regression-20261222` изменён только regression test: lease увеличен с 300 мс до 1 секунды, heartbeat теперь подтверждается тремя успешными renewal через instrumented wrapper, а тест проверяет, что lease продлён за исходную границу до освобождения инструмента. Assertion о сохранении running/completed не ослаблен.
 - Это assist/follow-up тестовой зоны; T2 остаётся in-progress в PR #879, Outbox stack blocker не закрыт. Никаких выводов о production runtime root cause пока нет.
 - Локальные тесты в этой сессии не запускались; draft PR #910 создан, exact-head CI для текущего HEAD ожидается. `main`, чужие ветки, runtime и workflows не изменялись.
+
+
+## Итог раунда — 2026-12-22, агент №2 (heartbeat observer correction)
+
+- Исправлено замечание Agent 8 к PR #910: состояние во время и после heartbeat теперь читается прямым SELECT через SQLite URI `mode=ro`; вызов `AgentRuntimeStore.list_runs()` исключён, поскольку он запускает recovery и способен менять наблюдаемую запись.
+- Сохранены проверки трёх успешных renewals, статуса `running`, lease expiry за исходной границей и финального `completed`; тест не ослаблен.
+- Commit: `be2a90a773a08daa9cc0ed9245fb345e49b05a42` в `agent-2/heartbeat-lease-regression-20261222`. Локальные тесты не запускались; требуется exact-head CI.
+- PR #910 остаётся draft/in-progress. Причина предыдущего `failed` в production runtime не установлена; этот тест исправляет только корректность наблюдения в regression test.
+- T2 и T3 остаются in-progress; T2 блокируется неинтегрированным Outbox stack, T3 ожидает актуального exact-head CI и review closure. Main и чужие ветки не изменялись; merge/deploy/release не выполнялись.
