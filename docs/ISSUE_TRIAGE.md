@@ -89,3 +89,21 @@ Do not mark a report confirmed based only on reading code or an issue descriptio
 - Этапы wheel/sdist, distribution verification, clean-wheel smoke и WCAG browser audit пропущены из-за audit failure. Не считать их пройденными.
 - Это точное подтверждение того, что dependency blocker сохраняется на текущем HEAD, а не только на предыдущем SHA. Повторная передача Agent 9 / dependency owner: найти путь зависимости Pillow, обновить её до совместимой исправленной версии и повторить полный exact-head CI. Agent 10 не меняет dependency declarations/lockfiles и не работает в чужих ветках.
 - PR #698 остаётся open/draft. No audit ignore/suppression. Issues #41/#42 не меняются; fail-closed и loopback-only границы сохранены.
+
+
+## Смежный dependency/OCR CI hand-off — 2026-12-22
+
+### PR #698, собственный exact-head CI
+- HEAD `dfc5b5412d655ec765a648372b6063cdeee77f85`, run #3416 / `51017205448`: FAILURE на Dependency vulnerability audit.
+- Install, Lint, JavaScript syntax и Test — SUCCESS. Audit сообщает `pillow 13.0.0`, `CVE-2026-137940`, и отдельное ограничение: editable/local `humanity-os (0.1.0)` не найден на PyPI. Все следующие build/package/smoke/WCAG этапы пропущены. Это CI на текущем SHA PR #698, не на предыдущем SHA.
+
+### PR #703, Agent 7 OCR hotfix
+- Exact-head `092be27143cd296f5c0e762fda0654f6dc96198a`, CI #3420 / `51017673688`: FAILURE на Test; 309 passed, 2 failed.
+- `tests/test_document_parser_isolation.py::test_pdf_ocr_pipeline_records_page_confidence_without_changing_source`: `ValueError: PDF could not be processed safely by the OCR pipeline`, вызванный из `src/humanity_os/document_ocr.py:188`.
+- `tests/test_document_parser_isolation.py::test_real_isolated_ocr_extracts_scanned_pdf_and_retains_provenance`: `ModuleNotFoundError: No module named 'PIL'` при создании тестовой картинки (строка 415).
+- Lint и JS syntax прошли; audit и все последующие этапы skipped. Точная передача Agent 7 опубликована комментарием PR #703 (comment ID 7944670588). Agent 10 не менял его branch/code.
+- Рекомендованная проверка владельцу PR: обновить тестовую фикстуру, чтобы она не зависела от удалённого Pillow (или обеспечить Pillow только в test extra без возврата его в runtime/dev audit path, если это действительно необходимо), и отдельно локализовать причину ValueError в PGM-encoding pipeline; затем повторить exact-head CI. Не ослаблять тест и не подавлять аудит.
+
+### PR #704, Agent 9 editable audit
+- Exact-head SHA `094bc5101d92abd41d8e0d44edf8dbe99a8d5c84`, CI #3422 / `51017835779` был in progress при проверке. Пока нет результата.
+- `pip-audit --skip-editable` может решить только ложноположительный/неприменимый отчёт о локальном editable-пакете; аудит сторонних зависимостей остаётся обязательным, включая Pillow CVE до её устранения в независимом hotfix.
