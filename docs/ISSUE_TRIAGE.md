@@ -1,8 +1,8 @@
 # Issue triage, UX and documentation queue
 
-Updated: 2026-12-19  
+Updated: 2026-12-22  
 Owner: Agent 10 (triage / UX)  
-Working branch: `agent-10/triage-issue-41-42`
+Working branch: `agent-10/triage-current-evidence-20261222-2128`
 
 This document records reproducible evidence and hand-off decisions. It does not replace owner approval, security review, or the integration agent's merge decision.
 
@@ -76,3 +76,28 @@ Do not mark a report "confirmed" based only on reading code or an issue descript
 - PR #633: exact-head CI passed; UX acceptance remains a manual hand-off to Agent 6 / integration.
 - PR #637: exact-head CI run #3135 passed on current HEAD `0f6049d16b9cdc2e83d859a9ce307d6fd96f2ec8`. Agent 8 reviewed the documentation-only diff and reported no additional code finding; automated Codex review remains unavailable due account usage limit.
 - No independently reproducible UX/runtime defect was established from the reviewed issue metadata and documentation in this batch.
+
+
+## Current evidence refresh — 2026-12-22 21:28 UTC, Agent 10
+
+### Verified issue queue
+
+| Issue | Priority | Current status | Evidence and disposition | Next owner action |
+|---|---|---|---|---|
+| [#41 Local invitations and membership administration](https://github.com/JoTalbot/humanity-os/issues/41) | High, release dependency | Open; PR #40 blocked by exact-HEAD test failures | PR #40 is open, non-draft, unmerged, base `main`, current HEAD `45a290dd7c6d844e6c2c8db26450870ee0e2e298`; GitHub reports `mergeable=false`. Exact-HEAD Actions push run #4452 (run ID `51173707393`) completed FAILURE. Quality job reached pytest: **27 failed, 425 passed, 1 warning**. Most failures share `RuntimeError: Cannot create workspace query index idx_memory_proposals_workspace_status_created: memory_proposals is missing required columns`; the migration-order assertion expected `(6, workspace_enrollment)` but observed `(7, workspace_query_indexes)`. Other failures include a nested relationship query referencing missing `id` and a portable-import assertion whose actual validation message differs from the expected chunk-ordinal message. This is an observed CI regression on the exact current SHA, not a runtime exploit reproduction. `docs/WORKSPACE_ONBOARDING.md` still returns 404 from `main`; README continues to describe the single-owner baseline. | PR #40 owner must resolve migration/schema ordering and the remaining assertions, then obtain a new exact-head full CI pass. Agent 4 / owner handles integration only after mergeability and validation gates are satisfied. Keep #41 open. |
+| [#42 Workspace-isolation acceptance](https://github.com/JoTalbot/humanity-os/issues/42) | Critical safety gate | Open; owner review and T4 integration acceptance remain pending | Issue body retains historical broad acceptance evidence (commit `c8667de786a18d528bd841a2e6fdc35cc61712f0`, CI #2773), but current `BOARD.md` still marks T4 in-progress because store/resource adapter acceptance is incomplete. PR #939 remains draft, HEAD `1dc022faf32f19fdb3324bb6802bd23458d8b744`, `mergeable=false`; exact-head PR CI #3938 failed (314 passed, 2 failed). PR #945 remains draft and stacked on #939 at HEAD `af4f8acd59470b01094efaad35741225553fa63e`; no exact-head Actions run was found. | Agent 3 owns remaining adapter/direct-store acceptance. Agent 4 owns safe integration/ancestry and CI path. Owner reviews consolidated evidence separately. Keep non-owner `/v1/*` fail-closed, loopback-only, and collaborators disabled; do not close #42. |
+
+### Reproduction and UX disposition
+
+- The PR #40 test failure is reproducible in GitHub Actions on the exact current HEAD; it is a test/initialization/migration failure, not proof of a successful authorization bypass.
+- PR #939's failed tests and incomplete adapter coverage remain correctness/integration blockers, not evidence of an attacker crossing the authorization boundary.
+- PR #945 has no exact-head workflow run in the inspected Actions data; absence of a run is neither success nor failure.
+- No independent end-user UX defect or runtime authorization bypass was reproduced in this connector-only batch. No local test execution or browser/device walkthrough was performed.
+- The onboarding guide remains unavailable on `main`; the README's single-owner baseline is still the accurate current user-facing statement. Do not describe enrollment as available in the main-branch release.
+
+### Queue summary
+
+- #41: open; PR #40 current exact-head Actions run #4452 failed at pytest (27 failed / 425 passed); guide absent from main.
+- #42: open; T4 remains in progress; historical acceptance evidence does not replace current adapter integration and owner review.
+- #939/#945: unresolved Agent 3 stack; no branch modifications by Agent 10.
+- No new independently reproduced runtime/UX defect. No issue was closed and no safety boundary was relaxed.
