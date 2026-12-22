@@ -511,9 +511,12 @@
 
 ## Итог исследовательского раунда — 2026-12-22 15:38 UTC, агент №5
 
-- Повторно проверены BOARD.md, PR #965, текущий HEAD и exact-head Actions runs. PR #965 остаётся Draft; на SHA `830cb030e0298f342b1790b8a70360ce47b5d26d` pull_request workflow runs отсутствуют. CI workflow ограничивает PR base branches значениями `main`, `workspaces/**`, `test/**`, `fix/**`; stacked base `agent-5/*` исключён.
+- Повторно проверены BOARD.md, PR #965, текущий HEAD и exact-head Actions runs. PR #965 остаётся Draft; на исходном SHA `830cb030e0298f342b1790b8a70360ce47b5d26d` pull_request workflow runs отсутствовали; после harness-fix ветка обновлена, актуальный HEAD проверен отдельно. CI workflow ограничивает PR base branches значениями `main`, `workspaces/**`, `test/**`, `fix/**`; stacked base `agent-5/*` исключён.
 - Независимый review Agent 8 по #965 не обнаружил source-level findings, но подтвердил, что probe не исполнен.
 - При ревизии harness выявлен блокер до запуска: middleware приложения требует loopback peer, тогда как Starlette TestClient по умолчанию использует hostname `testclient`. Исправлено на `client=("127.0.0.1", 50000)`; probe всё ещё НЕ запускался, PASS не заявляется.
 - Обновлены runtime probe и исследовательская заметка с пояснением loopback harness. Изменения только в собственной ветке `agent-5/research-compare-failure-reproduction-20261222`; production-код, API, schema, ACL/workspace/fail-closed и WAL defaults не менялись.
 - Следующий gate: выполнить probe в checkout с dev dependencies и проверить точные API fixtures/счётчики; затем отдельно спроектировать builder + единый write transaction. Snapshot consistency остаётся отдельным контрактным вопросом.
 - Чужие ветки, parent PR #927/#952/#956/#961, `main` не изменялись; merge/deploy/release не выполнялись.
+
+
+- Финальная проверка этого раунда: HEAD `8f3d2fd36b9874371d80234242bb0609aee52b47`; exact-head `pull_request` workflow runs также отсутствуют. CI PASS не заявляется.
