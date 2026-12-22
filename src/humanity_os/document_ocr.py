@@ -105,7 +105,7 @@ def _bitmap_to_pgm(bitmap) -> bytes:
     pixels = b"".join(
         buffer[row * stride:row * stride + width] for row in range(height)
     )
-    return f"P5\\n{width} {height}\\n255\\n".encode("ascii") + pixels
+    return f"P5\n{width} {height}\n255\n".encode("ascii") + pixels
 
 
 def parse_pdf_with_ocr(filename: str, data: bytes) -> ParsedDocument:
