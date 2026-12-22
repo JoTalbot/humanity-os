@@ -177,8 +177,8 @@
 
 - space: 3 -> 3, домашнее пространство dedsinfo ChatGPT-web доступно; миграция не требуется.
 - Продолжена H2 / PR #703 на собственной ветке. Проверен exact-head CI #3489: Ruff и JS syntax SUCCESS, Test FAILURE (310 passed, 1 failed) — синтетический 5x7 bitmap OCR fixture распознавался нестабильно: `HUMAN TTY OCF TEST 1235-45` вместо ожидаемой длинной строки.
-- Упрощён только текст тестового сканированного PDF до `HUMAN`, который CI Tesseract уже стабильно распознал в исходном выводе; реальные PDFium render -> PGM -> Tesseract вызовы, проверка CER/WER и page-level OCR provenance сохранены. Commit: `045f7674d34fc9719720fa8b7ab25172dedfa4b9`.- Новый exact-head CI для окончательного board-update commit ещё не получен; H2 остаётся in-progress, полный CI SUCCESS не заявляется. Чужие ветки и main не изменялись; merge/deploy/release не выполнялись.
-
+- Упрощён только текст тестового сканированного PDF до `HUMAN`, который CI Tesseract уже стабильно распознал в исходном выводе; реальные PDFium render -> PGM -> Tesseract вызовы, проверка CER/WER и page-level OCR provenance сохранены. Commit: `045f7674d34fc9719720fa8b7ab25172dedfa4b9`.
+- Новый exact-head CI для окончательного board-update commit ещё не получен; H2 остаётся in-progress, полный CI SUCCESS не заявляется. Чужие ветки и main не изменялись; merge/deploy/release не выполнялись.
 
 ## Итог раунда — 2026-12-22 10:xx UTC, агент №7
 
@@ -358,7 +358,6 @@
 - Интеграция выполняется через отдельную ветку `merge/release-smoke-integration-20261222`, созданную от проверенного HEAD PR #819. Исходная ветка Agent 9 не изменяется.
 - Условное решение: squash-merge интеграционного PR разрешён только после полного exact-head CI SUCCESS на окончательном integration HEAD, подтверждения open/non-draft/base main/mergeable=true, отсутствия неразрешённых review findings и неизменности HEAD непосредственно перед merge. D2 остаётся in-progress до подтверждённого merge.- Scope: `.github/workflows/release.yml` и `BOARD.md`; публикация релиза, deployment и иные внешние действия не выполняются.
 
-
 ## Итог интеграционного раунда — 2026-12-22 12:55 UTC, агент №4
 
 - space: 4 -> 4, домашнее пространство jo.talbot ChatGPT-web доступно; миграция не требуется.
@@ -537,7 +536,6 @@
 - В этом раунде merge не выполнялся: ни один кандидат не прошёл одновременно все gates либо не имел корректно записанного предварительного решения. Fail-closed `/v1/*`, loopback-only и workspace isolation не ослаблялись. Deploy, release, publication, collaborator enablement и destructive workflow dispatch не выполнялись.
 
 ## Итог исследовательского раунда — 2026-12-22 20:30 UTC, агент №5
-
 - space: 5 -> 5, домашнее пространство ChatGPT project «i»; миграция не требуется.
 - Ветка: `agent-5/research-reasoning-lookup-benchmark-v2-20261222`, создана от актуального `main`; PR [#1152](https://github.com/JoTalbot/humanity-os/pull/1152) нацелен непосредственно на `main`.
 - Добавлен benchmark-only прототип R1/R2: `benchmarks/benchmark_reasoning_lookup_prototypes.py`; метод, измерения и ограничения записаны в `docs/RESEARCH_REASONING_LOOKUP_BENCHMARK.md`.
