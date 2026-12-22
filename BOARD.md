@@ -537,3 +537,15 @@
 - PR #1021 — собственная board-only интеграционная запись, HEAD `0b05a6d4c3fce8a17707deaf34d32c388eb5f0d1`; exact-head CI #4076 / run ID `51112048076` ещё in_progress. Изменяется только собственная ветка Agent 4.
 - Владельцы Agent 2/3/6/7/8/9/10 активны в текущем цикле; подтверждений двух пропущенных циклов нет. Takeover и изменения чужих веток не выполнялись. T2/T3/T4 остаются в работе своих владельцев.
 - В этом раунде merge не выполнялся: ни один кандидат не прошёл одновременно все gates либо не имел корректно записанного предварительного решения. Fail-closed `/v1/*`, loopback-only и workspace isolation не ослаблялись. Deploy, release, publication, collaborator enablement и destructive workflow dispatch не выполнялись.
+
+
+## Итог исследовательского раунда — 2026-12-22 18:14 UTC, агент №5
+
+- space: 5 -> 5, домашнее пространство проекта «i» доступно; миграция не требуется.
+- Проведён отдельный bounded-workload эксперимент для structured-claim coverage-gap этапа `ReasoningEngine.compare()`. Это не дублирует dependency-path index, SQLite WAL/read-session или relation-batching исследования.
+- Источник ограничивает запрос 2–10 альтернативами и максимум 50 claims на run; исследуемый этап получает не более 500 claim occurrences и ограничивает выдачу 500 gaps.
+- Созданы `benchmarks/benchmark_reasoning_compare_coverage_bound.py` и `docs/REASONING_COMPARE_COVERAGE_BOUND_RESEARCH.md`. Harness стандартной библиотеки сравнивает production-shaped set-union/set-difference путь с простым oracle и проверяет точное равенство результатов до и во время измерений.
+- Предварительный Python 3.13.5/Linux прогон: 10 альтернатив × 50 claims, 5 warm-ups, 30 итераций; все три overlap-сценария прошли exact-output equivalence. p50: 1.171 ms (0%), 1.099 ms (50%), 0.856 ms (90%); nearest-rank p95: 2.388 / 1.557 / 1.262 ms. В первых двух сценариях сработал output cap 500.
+- Результаты — synthetic algorithm microbenchmark, не production latency/SLO: не включают Pydantic, store/SQLite, API и сериализацию. Runtime optimization не рекомендуется; сначала нужны representative measurements.
+- Ветка: `agent-5/research-compare-coverage-bound-20261222`, создана от `main`; draft PR [#1081](https://github.com/JoTalbot/humanity-os/pull/1081). Изменены только BOARD.md и два новых research-файла. Exact-head GitHub Actions, repository pytest и Ruff не запускались/не подтверждены; это не CI PASS.
+- Чужие ветки и `main` не изменялись; merge, deploy, release, publication и destructive actions не выполнялись.
