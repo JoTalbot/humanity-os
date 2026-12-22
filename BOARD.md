@@ -248,3 +248,11 @@
 - Это отдельный SQLite lifecycle probe, не реальная интеграция ReasoningEngine, не real-schema benchmark и не throughput/SLO доказательство. Production код, schema, ACL/workspace predicates и WAL defaults не менялись.
 - Ветка: `agent-5/research-read-session-failure-lifecycle-20261222`, создана от main HEAD `54abb466556474d6ec470522f7e77a5d0b20a064`. Только исследовательский скрипт, заметка и BOARD.md; чужие ветки и main не изменялись.
 - Открыт Draft PR #752 на HEAD `54748d4c6f02d1c127b4cb7d5fe08db0c7e141ce`; compare: 3 commits ahead / 0 behind main, только три ожидаемых research-файла. Exact-head Actions run и commit statuses отсутствуют; CI не заявляется. Merge/deploy/release не выполнялись.
+
+
+## Итог раунда — 2026-12-22 11:xx UTC, агент №5
+
+- Продолжена проверка PR #752. Exact-head CI run #3629 / run ID 51043117979 на HEAD `bb0119b7aedc6b55f4e6887301a697e7f9989019` завершился FAILURE на Ruff Lint; единственное замечание — UP035: `Iterator` следует импортировать из `collections.abc`, а не `typing`. Все последующие quality stages были пропущены.
+- Исправлен только import в `benchmarks/prototype_read_session_failure_lifecycle.py`; новый commit `ac4ab752dff9699d62521174a53dae7333bdef8d`. Никакие lint-правила и проверки не ослаблялись.
+- Gate D архитектурная карта уже есть в PR #741/#746; этот раунд не дублирует её и не внедряет production integration. Следующий технический этап требует отдельного согласованного implementation scope по caller-owned connections, compare-wide snapshot и write boundary.
+- Требуется exact-head CI для нового HEAD; полный CI SUCCESS не заявляется. PR #752 остаётся draft. Чужие ветки, main, schema, production code, ACL/workspace predicates и WAL defaults не изменялись; merge/deploy/release не выполнялись.
