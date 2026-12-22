@@ -679,3 +679,32 @@ def test_document_delete_requires_explicit_memory_source_detachment_and_exports_
     ).json()["items"]
     assert any(event["event_type"] == "source_detached" for event in imported_events)
     assert imported_client.get(f"/v1/documents/{document['id']}").status_code == 404
+
+
+@pytest.mark.parametrize(
+    "read",
+    [
+        lambda store, document: store.get(document["id"]),
+        lambda store, document: store.get_source_file(document["id"]),
+        lambda store, document: store.get_source_chunk(
+            document["id"], document["chunks"][0]["id"]
+        ),
+        lambda store, document: store.verify_source({}),
+        lambda store, document: store.list(),
+        lambda store, document: store.search("private evidence"),
+        lambda store, document: store.prepare_context("private evidence"),
+    ],
+)
+def test_document_reads_fail_closed_before_database_access(tmp_path, monkeypatch, read):
+    store = DocumentStore(tmp_path / "fail-closed.sqlite3")
+    document = store.create(
+        "private.txt", "Private evidence remains workspace scoped.",
+        workspace_id="workspace:local-owner",
+    )
+
+    def forbidden_connect():
+        raise AssertionError("unscoped read reached SQLite")
+
+    monkeypatch.setattr(store, "_connect", forbidden_connect)
+    with pytest.raises(ValueError, match="explicit workspace scope"):
+        read(store, document)
