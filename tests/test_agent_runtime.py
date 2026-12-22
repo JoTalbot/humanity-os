@@ -367,14 +367,15 @@ def test_legacy_running_rows_without_lease_columns_are_migrated_and_recovered(tm
 def test_agent_runtime_heartbeat_preserves_a_tool_call_longer_than_its_lease(tmp_path):
     app, _ = _client(tmp_path)
     runtime = app.state.agent_runtime
-    runtime.store.lease_duration_seconds = 0.3
-    runtime.store.heartbeat_interval_seconds = 0.05
+    runtime.store.lease_duration_seconds = 1.0
+    runtime.store.heartbeat_interval_seconds = 0.1
     entered = threading.Event()
     release = threading.Event()
     original_search = runtime.documents.search
+
     def blocked_search(query, limit=10, **kwargs):
         entered.set()
-        if not release.wait(timeout=3):
+        if not release.wait(timeout=5):
             raise TimeoutError("test did not release the blocked tool")
         return original_search(query, limit=limit, **kwargs)
 
@@ -385,14 +386,39 @@ def test_agent_runtime_heartbeat_preserves_a_tool_call_longer_than_its_lease(tmp
             runtime.invoke, "researcher", "documents.search", {"query": "local"}
         )
         assert entered.wait(timeout=2)
-        time.sleep(0.45)
+
+        database = tmp_path / "workspace.sqlite3"
+        with sqlite3.connect(database) as connection:
+            initial_lease = connection.execute(
+                "SELECT lease_expires_at FROM agent_runs ORDER BY started_at DESC, id DESC LIMIT 1"
+            ).fetchone()[0]
+        initial_expiry = datetime.fromisoformat(initial_lease)
+
+        # Synchronize on a real lease renewal instead of assuming the heartbeat
+        # thread was scheduled within an arbitrary sleep interval.
+        renewal_deadline = time.monotonic() + 3
+        renewed_lease = initial_lease
+        while renewed_lease == initial_lease and time.monotonic() < renewal_deadline:
+            time.sleep(0.01)
+            with sqlite3.connect(database) as connection:
+                renewed_lease = connection.execute(
+                    "SELECT lease_expires_at FROM agent_runs "
+                    "ORDER BY started_at DESC, id DESC LIMIT 1"
+                ).fetchone()[0]
+        assert renewed_lease != initial_lease, "heartbeat did not renew the run lease"
+
+        # Keep the tool blocked beyond the original lease's expiry. The observer
+        # must not recover the run because the heartbeat extended its lease.
+        remaining = (initial_expiry - datetime.now(UTC)).total_seconds()
+        if remaining > 0:
+            time.sleep(remaining + 0.05)
 
         observer = AgentRuntimeStore(
-            tmp_path / "workspace.sqlite3", worker_id="observer", lease_duration_seconds=30
+            database, worker_id="observer", lease_duration_seconds=30
         )
         assert observer.list_runs()[0]["status"] == "running"
         release.set()
-        result = invocation.result(timeout=3)
+        result = invocation.result(timeout=5)
 
     assert result["run_id"] == observer.list_runs()[0]["id"]
     assert observer.list_runs()[0]["status"] == "completed"
