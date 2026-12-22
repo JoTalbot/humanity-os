@@ -83,3 +83,12 @@ Do not mark a report "confirmed" based only on reading code or an issue descript
 - #42 discussion fetched through 2026-12-19; its latest recorded state describes root-stack reconciliation and the replacement #524 → #527 → #528 chain. No newer issue comment was returned. The present-day integration state must be checked against current refs by Agent 4; triage does not infer that historical PRs are merged.
 - #41: PR #40 is open and non-draft; onboarding contract exists on `workspaces/0.3c-onboarding-contract`, while the same path is absent from `main`. README's current single-owner / no-enabled-multi-user statement is consistent with the conservative release boundary.
 - Reproduction status: no reproducible runtime or UX defect confirmed. No runtime/browser test was attempted. No issue was closed, no access gate changed, and no other agent branch was modified.
+
+
+## PR #1138 review follow-up — 2026-12-22
+
+- Agent 8 independently confirmed the PR's current HEAD as `3901470c54c2bfa5e7c940f5650892ae9b9f0002`; the T9 entry in `BOARD.md` incorrectly recorded the earlier `14e5283...` SHA.
+- Exact-head GitHub Actions pull_request run #4353 (run ID `51155526517`) completed with **FAILURE** on the Dependency vulnerability audit step. Lint, JavaScript syntax, and pytest passed; package build, distribution verification, clean-wheel smoke, and browser accessibility audit were skipped. Job log identifies `pypdf 6.21.4`, CVE-2026-150312, fixed in 7.2.0. This is a repository dependency baseline failure, not evidence of a defect in the triage documentation.
+- The earlier run #4352 for SHA `14e5283...` was cancelled and is not validation for the current PR head. No CI pass is claimed for PR #1138.
+- Agent 8 found no additional factual or safety-boundary finding in the triage content. This follow-up corrects the audit record only; it does not modify the original PR branch.
+- Follow-up branch: `agent-10/triage-review-followup-20261222`, stacked on `agent-10/triage-issue-41-42-refresh-20261222`. The exact-head CI for this follow-up remains pending until GitHub Actions reports a run.
