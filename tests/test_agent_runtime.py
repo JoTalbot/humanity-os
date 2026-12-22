@@ -22,7 +22,7 @@ def _recover_run_in_process(database_path, worker_id, recovery_at, barrier, resu
         database_path, worker_id=worker_id, lease_duration_seconds=30
     )
     barrier.wait(timeout=10)
-    results.put(store.recover_expired_runs(now=datetime.fromisoformat(recovery_at)))
+    results.put(store.recover_expired_runs(now=datetime.fromisoformat(recovery_at), workspace_id=OWNER_WORKSPACE_ID))
 
 
 def _start_run_with_inherited_store(store, results):
@@ -194,9 +194,9 @@ def test_agent_events_are_append_only_and_live_runs_survive_second_worker_startu
     assert run["status"] == "running"
     assert run["worker_id"] == "worker-a"
     assert run["lease_expires_at"] == (started_at + timedelta(seconds=30)).isoformat()
-    assert observer.recover_expired_runs(now=started_at + timedelta(seconds=29)) == 0
+    assert observer.recover_expired_runs(now=started_at + timedelta(seconds=29), workspace_id=OWNER_WORKSPACE_ID) == 0
     assert observer.list_runs(now=started_at + timedelta(seconds=31), workspace_id=OWNER_WORKSPACE_ID)[0]["status"] == "failed"
-    assert observer.recover_expired_runs(now=started_at + timedelta(seconds=32)) == 0
+    assert observer.recover_expired_runs(now=started_at + timedelta(seconds=32), workspace_id=OWNER_WORKSPACE_ID) == 0
     with pytest.raises(RuntimeError, match="lease"):
         owner.finish_run(run_id, result_digest="b" * 64, now=started_at + timedelta(seconds=32))
 
@@ -299,7 +299,7 @@ def test_agent_run_lease_can_be_renewed_before_expiry(tmp_path):
 
     run = store.list_runs(workspace_id=OWNER_WORKSPACE_ID)[0]
     assert run["lease_expires_at"] == (started_at + timedelta(seconds=50)).isoformat()
-    assert store.recover_expired_runs(now=started_at + timedelta(seconds=31)) == 0
+    assert store.recover_expired_runs(now=started_at + timedelta(seconds=31), workspace_id=OWNER_WORKSPACE_ID) == 0
 
 
 def test_expired_run_is_recovered_exactly_once_by_concurrent_workers(tmp_path):
@@ -317,7 +317,7 @@ def test_expired_run_is_recovered_exactly_once_by_concurrent_workers(tmp_path):
     with ThreadPoolExecutor(max_workers=2) as executor:
         results = list(
             executor.map(
-                lambda store: store.recover_expired_runs(now=now),
+                lambda store: store.recover_expired_runs(now=now, workspace_id=OWNER_WORKSPACE_ID),
                 (worker_a, worker_b),
             )
         )
@@ -610,7 +610,7 @@ def test_curator_proposal_and_run_completion_roll_back_together_on_lease_loss(tm
     ]
 
     recovered_at = datetime.now(UTC) + timedelta(seconds=120)
-    assert runtime.store.recover_expired_runs(now=recovered_at) == 1
+    assert runtime.store.recover_expired_runs(now=recovered_at, workspace_id=OWNER_WORKSPACE_ID) == 1
     recovered = runtime.store.list_runs(now=recovered_at, workspace_id=OWNER_WORKSPACE_ID)[0]
     assert recovered["status"] == "failed"
     assert recovered["error_code"] == "interrupted"
@@ -640,7 +640,7 @@ def test_expired_worker_cannot_renew_lease_or_resurrect_run(tmp_path):
     with pytest.raises(AgentRunLeaseLost, match="lease"):
         owner.renew_run_lease(run_id, now=expired_at)
 
-    assert observer.recover_expired_runs(now=expired_at) == 1
+    assert observer.recover_expired_runs(now=expired_at, workspace_id=OWNER_WORKSPACE_ID) == 1
     recovered = observer.list_runs(now=expired_at, workspace_id=OWNER_WORKSPACE_ID)[0]
     assert recovered["status"] == "failed"
     assert recovered["error_code"] == "interrupted"
@@ -720,6 +720,58 @@ def test_agent_document_tools_always_pass_selected_workspace(tmp_path):
         "context": "workspace:isolated",
     }
 
+
+
+def test_unscoped_agent_run_listing_does_not_recover_any_workspace(tmp_path):
+    database = tmp_path / "unscoped-agent-recovery.sqlite3"
+    store = AgentRuntimeStore(database, worker_id="worker-a", lease_duration_seconds=30)
+    now = datetime.now(UTC)
+    expired_start = now - timedelta(seconds=60)
+    owner_run = store.start_run(
+        "researcher", "documents.search", "a" * 64,
+        now=expired_start, workspace_id=OWNER_WORKSPACE_ID,
+    )
+    foreign_run = store.start_run(
+        "researcher", "documents.search", "b" * 64,
+        now=expired_start, workspace_id="workspace:foreign",
+    )
+
+    assert store.list_runs(now=now) == []
+    with store._connect() as connection:
+        states = {
+            row["id"]: row["status"]
+            for row in connection.execute(
+                "SELECT id, status FROM agent_runs WHERE id IN (?, ?)",
+                (owner_run, foreign_run),
+            )
+        }
+        event_counts = {
+            row["run_id"]: row["count"]
+            for row in connection.execute(
+                """SELECT run_id, COUNT(*) AS count FROM agent_events
+                   WHERE run_id IN (?, ?) GROUP BY run_id""",
+                (owner_run, foreign_run),
+            )
+        }
+    assert states == {owner_run: "running", foreign_run: "running"}
+    assert event_counts == {owner_run: 1, foreign_run: 1}
+
+    owner_rows = store.list_runs(now=now, workspace_id=OWNER_WORKSPACE_ID)
+    assert [row["id"] for row in owner_rows] == [owner_run]
+    assert owner_rows[0]["status"] == "failed"
+    with store._connect() as connection:
+        foreign_state = connection.execute(
+            "SELECT status FROM agent_runs WHERE id = ?", (foreign_run,)
+        ).fetchone()["status"]
+        foreign_events = connection.execute(
+            "SELECT COUNT(*) FROM agent_events WHERE run_id = ?", (foreign_run,)
+        ).fetchone()[0]
+    assert foreign_state == "running"
+    assert foreign_events == 1
+
+    foreign_rows = store.list_runs(now=now, workspace_id="workspace:foreign")
+    assert [row["id"] for row in foreign_rows] == [foreign_run]
+    assert foreign_rows[0]["status"] == "failed"
 
 
 def test_agent_run_and_event_reads_fail_closed_without_workspace_and_isolate_workspaces(tmp_path):
