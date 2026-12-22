@@ -48,3 +48,8 @@ This is not yet an autonomous AI agent platform. It does not generate plans, cal
 ## Operational hardening note
 
 Event listing is bounded to 100 records per request, and run completion is accepted only once while the run is in the `running` state. Worker IDs and lease expiry are operational metadata and are excluded from portable workspace schema 1.5.0. Runs and events are filtered by the resolved workspace on HTTP reads; additional human principals remain behind the application's fail-closed non-owner gate. Multi-worker support is limited to same-host processes sharing one local SQLite database on a filesystem with reliable locking. Multi-host deployments, network filesystems, and mixed-version rolling upgrades are unsupported. Stop all application processes before upgrading to the lease-aware version. Independent security review is not a project release gate. The worker token rotates if a preloaded app is forked after store construction. Leases use the shared host's UTC wall clock without skew compensation: forward clock steps may expire leases early and backward steps may delay recovery. Keep time synchronization healthy; after a detected clock step, stop all workers and inspect active runs before restarting.
+
+
+## Operations and recovery
+
+For crash/restart handling, expired lease recovery, SQLite integrity incidents, encrypted backup/restore, and upgrade/rollback procedures, see the [Agent Runtime recovery runbook](AGENT_RUNTIME_RECOVERY.md).
