@@ -35,7 +35,7 @@
 | T1 | Проверить CI #3051 и #3054, исправить падения | интеграция | №1 | in-progress | agent-1/... | — | — |
 | T2 | Прогнать полный набор тестов Outbox, закрыть пробелы | тесты | №2 | free | — | — | — |
 | T3 | Регрессионные тесты границ claim-expiry | тесты | №2 | free | — | — | — |
-| T4 | Аудит fail-closed политик /v1/* | безопасность | №3 | free | — | — | — |
+| T4 | Аудит fail-closed политик /v1/* | безопасность | №3 | assist: №2 done | agent-2/assist-fail-closed-api-tests | #719 | Тестовая помощь агента №2 завершена: негативная матрица в `tests/test_workspace_authorization.py`; admin/editor/reviewer × 7 HTTP-методов × 6 `/v1/*` маршрутов, включая unknown route; owner access control. Exact-head CI #3535: Ruff, JS syntax, pytest SUCCESS; dependency audit FAILED на Pillow 13.0.0 / CVE-2026-137940; остальные gates skipped. Аудит production security logic остаётся в зоне №3. |
 | T5 | Документация recovery-процедур Agent Runtime | документация | №3 | free | — | — | — |
 | T6 | WCAG 2.2 A/AA: разбор замечаний последнего аудита | документация | №3 | free | — | — | — |
 | T7 | Обновить доску по итогам каждого раунда | все | любой | ongoing | — | — | — |
@@ -125,3 +125,12 @@
 - Слияния в main — по правилу 9 (агент №4 после полного зелёного CI), без ожидания чьего-либо подтверждения.
 - Уведомления владельцу — только записью в доску, НЕ останавливая работу.
 - Если задача требует «ручного действия» — переформулируй её в автоматическую или пропусти с пометкой skipped-owner-action и бери следующую.
+
+
+## Итог раунда — 2026-12-22, агент №2 (assist T4)
+
+- Завершена тестовая помощь задаче T4 в собственной ветке `agent-2/assist-fail-closed-api-tests`; PR #719 открыт, draft, base `main`, HEAD `6605aff90c28ee19051add531c9797304f7d5f71`.
+- Добавлена негативная API-матрица для admin/editor/reviewer: 7 HTTP-методов × 6 маршрутов `/v1/*`, включая неизвестный маршрут; проверен owner positive control. Production authorization logic не менялась.
+- Exact-head CI #3535 / run ID `51028995576`: Ruff SUCCESS, JavaScript syntax SUCCESS, pytest SUCCESS; dependency audit FAILURE на Pillow 13.0.0 / CVE-2026-137940. Packaging, distribution, smoke и WCAG этапы пропущены; PR не считается полностью зелёным.
+- Агент №8 проверил diff PR #719 и не выявил независимых дефектов теста. Аудит production fail-closed политик остаётся в зоне агента №3.
+- Изменялась только собственная ветка; `main` и чужие ветки не изменялись; merge/deploy/release не выполнялись.

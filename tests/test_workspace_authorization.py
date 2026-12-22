@@ -709,3 +709,56 @@ def test_private_knowledge_hides_all_historical_revisions_even_after_deletion(tm
     assert len(store.list_revisions(
         record.id, workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID
     )) == 3
+
+
+
+def test_non_owner_v1_gate_precedes_capability_and_route_dispatch(tmp_path):
+    database = tmp_path / "non-owner-v1-matrix.sqlite3"
+    app = create_app(str(database))
+    principals = {
+        "principal:matrix-admin": "admin",
+        "principal:matrix-editor": "editor",
+        "principal:matrix-reviewer": "reviewer",
+    }
+    for principal_id, role in principals.items():
+        _add_member(database, principal_id, role)
+
+    # Even a reviewer with an explicit grant and an admin with every baseline
+    # capability must remain behind the temporary non-owner /v1/* safety gate.
+    app.state.workspace_authorizer.grant_reviewer_capability(
+        OWNER_WORKSPACE_ID,
+        "principal:matrix-reviewer",
+        "memory:approve",
+        OWNER_PRINCIPAL_ID,
+    )
+
+    paths = (
+        "/v1/knowledge",
+        "/v1/documents",
+        "/v1/memory/proposals/not-a-real-proposal/approve",
+        "/v1/agents/example/invoke",
+        "/v1/workspace/export",
+        "/v1/not-a-real-route",
+    )
+    methods = ("GET", "HEAD", "OPTIONS", "POST", "PUT", "PATCH", "DELETE")
+
+    for principal_id in principals:
+        client, csrf = _session_client(app, principal_id)
+        for path in paths:
+            for method in methods:
+                response = client.request(
+                    method,
+                    path,
+                    headers={"X-CSRF-Token": csrf},
+                    json={"probe": "must not reach a /v1 handler"},
+                )
+                assert response.status_code == 403, (
+                    f"{principal_id} {method} {path} returned {response.status_code}"
+                )
+                if method != "HEAD":
+                    assert "Collaborative data access is not enabled" in response.json()[
+                        "detail"
+                    ]
+
+    owner, _ = _session_client(app, OWNER_PRINCIPAL_ID)
+    assert owner.get("/v1/knowledge").status_code == 200
