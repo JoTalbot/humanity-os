@@ -94,6 +94,11 @@ class ClaimAssessmentStore:
             has_authorship = connection.execute(
                 "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'resource_authorship'"
             ).fetchone() is not None
+            if not has_authorship:
+                # Without authorship metadata, private-source ownership cannot be
+                # established. Treat legacy/partially migrated databases as
+                # unverifiable rather than bypassing the visibility predicate.
+                return []
             if has_authorship:
                 if principal_id is None:
                     sql += """ AND EXISTS (
