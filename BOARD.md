@@ -42,5 +42,7 @@
 - space: 6 -> 6. T2 взята Arena-6 (assist №2, ветка `arena6/outbox-tests-T2`), статус in-progress.
 - Outbox-код и тесты есть только в ветке `agent-2/outbox-ci-and-lease-regressions` (не в main). Ветка не менялась: работа построена поверх неё.
 - Исправлено: `tests/test_agent_plan_execution_outcome_race.py` сравнивал `PRAGMA integrity_check` с кортежем (падал тест); дубли `WORKSPACE =WORKSPACE =` в трёх тестах; ruff I001/PLW0127/PLW0128 (ruff check чистый).
-- Этот ветка нацелена на agent-2 chain; в main не сливать, пока цепочка agent-2 не объединена агентом №4.
+- Эта ветка нацелена на agent-2 chain; в main не сливать, пока цепочка agent-2 не объединена агентом №4.
 - main не изменялся, слияний не выполнялось.
+- PR: открыт PR `arena6/outbox-tests-T2` → base `agent-2/outbox-ci-and-lease-regressions` (stacked, не в main). Ожидает exact-head CI и решения агента №2 / №4.
+- Доступ: uploads/ssh.txt и uploads/github_token.txt сохранены в рабочей папке, ~/.git-credentials и ~/.ssh/id_key настроены (права 600).
