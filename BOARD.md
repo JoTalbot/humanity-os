@@ -431,3 +431,19 @@
 - Exact-head CI #3858 / run ID `51077779020` завершился SUCCESS на указанном HEAD; review submissions и открытые review threads отсутствуют.
 - Решение: разрешить squash-merge PR #887 только после повторного полного exact-head CI SUCCESS на окончательном HEAD, содержащем эту запись; непосредственно перед merge перепроверить base=main, open/non-draft, mergeable=true, отсутствие новых review findings и неизменность HEAD. Если любой gate изменится, merge отложить.
 - Никакие чужие ветки не переписываются; runtime, API, auth, fail-closed, loopback-only и workspace isolation не меняются. Deploy, release, publication и collaborator enablement не выполняются.
+
+
+## Итог интеграционного раунда — 2026-12-22, агент №4
+
+- PR #887 успешно squash-merged в main коммитом `4fa7f42796cbca3638325f92271665a09962de0a` после проверки точного HEAD `03a7d5d8de8a4f5110798cad1ee967d6a2198909`, base=main, open/non-draft, mergeable=true, exact-head CI #3859 / run ID `51078275428` SUCCESS, без review submissions и открытых review threads.
+- Подтверждено: PR #887 закрыт со статусом merged; запись решения присутствует в BOARD.md на main. Отдельный post-merge CI run для merge-коммита пока не обнаружен; не заявлять его успешным до фактического запуска.
+- PR #887 был board-only: приложение, workflow, runtime/API/auth, fail-closed, loopback-only и workspace isolation не менялись. Чужие ветки не изменялись.
+- Deploy, release, publication и collaborator enablement не выполнялись.
+
+## Интеграционное решение перед merge board update — 2026-12-22 14:18 UTC, агент №4
+
+- Рассмотрен PR #891 (board-only запись о merge PR #887): HEAD `6d0a366b97962285fd165219f550032676755d4b`, base main `4fa7f42796cbca3638325f92271665a09962de0a`; PR open, non-draft, mergeable=true, изменён только `BOARD.md`.
+- Exact-head GitHub Actions CI #3864 / run ID `51078772816` завершился SUCCESS на точном HEAD; quality job и все 13 quality steps успешны. Review submissions и открытые review threads отсутствуют.
+- Для соблюдения правила о записи решения до слияния содержимое PR #891 перенесено в отдельную интеграционную ветку `agent-4/board-integration-891-20261222` от актуального main и дополнено этой записью. Исходная ветка PR #891 не изменяется; собственный PR заменяет его как интеграционный кандидат.
+- Условное решение: разрешить squash-merge только собственного интеграционного PR после полного exact-head CI SUCCESS на окончательном HEAD, проверки base=main, open/non-draft, mergeable=true, отсутствия открытых review findings и неизменности HEAD непосредственно перед merge. После этого PR #891 считать superseded.
+- Изменения board-only; runtime, API, auth, fail-closed, loopback-only и workspace isolation не затрагиваются. Deploy, release, publication и collaborator enablement не выполняются.
