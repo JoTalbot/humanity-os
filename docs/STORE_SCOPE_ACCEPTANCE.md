@@ -1,0 +1,46 @@
+# Store/resource scope acceptance matrix
+
+Status: **audit in progress — not an enablement approval**.
+
+This matrix records the evidence required before the transitional non-owner `/v1/*` denial can ever be reconsidered. A route-level 403 proves the HTTP boundary; it does not prove that direct store calls, background jobs, exports, or resource relationships are tenant-safe. No collaborative access is authorized by this document.
+
+## Acceptance rules
+
+For every adapter below, acceptance requires all of the following:
+
+1. Reads, list/search/context, revisions/events, source retrieval, exports, and pagination are filtered by an explicit validated `workspace_id`.
+2. Personal-private resources additionally require the recorded human `principal_id`; service/worker identity must not impersonate a human author.
+3. Create/update/delete and state transitions reject a mismatched workspace before mutation. Negative tests must assert both the denial result and unchanged persisted state.
+4. Parent/child and relationship edges cannot cross workspace boundaries, including bulk operations and imported data.
+5. Owner-path positive controls, legacy-schema migration behavior, and immutable history are covered.
+6. Tests exercise the adapter directly as well as the HTTP route where applicable. A route-level middleware denial alone is not adapter acceptance.
+
+## Evidence matrix
+
+| Adapter / resource family | Required scope surface | Evidence visible in current regression suite | T4 disposition |
+|---|---|---|---|
+| Knowledge and revisions (`store.py`) | list/get/search, create/update/delete, private visibility, revision history after privatization/deletion | `test_knowledge_store_scopes_reads_updates_deletes_and_private_visibility`; `test_deleted_private_revision_history_keeps_author_scope`; `test_private_knowledge_hides_all_historical_revisions_even_after_deletion`; authorship migration/create tests | Partial evidence present; review all conflict/evidence/decision edges separately |
+| Documents, chunks, source blobs (`documents.py`) | list/get/search/context, source chunk lookup/verification, delete cascade, workspace-local uniqueness | `test_document_reads_search_context_and_source_verification_are_workspace_scoped`; document/chunk authorship assertions | Partial evidence present; inspect source binary and duplicate-content behavior under distinct workspaces |
+| Memory proposals, items, events (`memory.py`) | proposal CRUD/review, item lifecycle, event history, source references | `test_memory_proposals_items_and_events_are_workspace_scoped`; memory authorship assertions | Partial evidence present; inspect every event transition and source-link edge |
+| Decisions, conflicts, evidence assessments (`store.py`) | workspace-scoped list/get/create/resolve/assess; all referenced knowledge IDs must share scope | Migration inventory identifies tables and append-only constraints; no dedicated cross-workspace acceptance test identified in the current authorization suite | **Not yet accepted** |
+| Claims, claim relations, claim assessments | claim CRUD/list, relation endpoints, assessment history; reject cross-workspace edges | Migration inventory identifies append-only tables and knowledge/claim relationships; no dedicated adapter matrix test identified in the current authorization suite | **Not yet accepted** |
+| Reasoning runs and derived reports | source snapshot, run history, report retrieval and pagination scoped to workspace | Migration inventory identifies `reasoning_runs`; no dedicated direct-adapter cross-workspace test identified in the current authorization suite | **Not yet accepted** |
+| Agent runs and events | initiating principal/workspace, worker identity separation, leases/events/history, event-to-run parent integrity | Migration inventory identifies `agent_runs`/`agent_events`; runtime lease behavior is a separate concern; no complete scope matrix identified here | **Not yet accepted** |
+| Authentication audit events | actor/workspace filtering and owner/admin policy; no credential/session secret exposure | HTTP owner/admin route test exists; direct store scope and event isolation require separate acceptance | **Not yet accepted** |
+| Export/import and portable snapshots | selected workspace only; preserve authorship; reject foreign IDs/edges; never export credentials/live sessions | Migration inventory describes owner-scoped export/import behavior; dedicated adversarial cross-workspace import/export tests must be re-audited against current HEAD | **Not yet accepted by this matrix** |
+
+## Route boundary (separate control)
+
+The registered `/v1/*` route/method matrix and non-owner probe test now establish that a non-owner request receives 403 before a registered endpoint handler executes. This is a necessary defense-in-depth control, not evidence that the adapter rows above are complete.
+
+## Next acceptance batch
+
+1. Add direct cross-workspace negative tests for decisions, conflicts, evidence assessments, claims/relations/assessments, reasoning runs, agent runs/events, and authentication audit events.
+2. For each relationship, attempt a cross-workspace parent/child link and prove the database/service rejects it without partial writes.
+3. Add two-workspace export/import tests for foreign resource IDs, authorship, revisions/events, and relationship edges.
+4. Reconcile each test against the actual SQLite catalog and store public methods; do not infer coverage from the portable export table list alone.
+5. Keep the non-owner `/v1/*` gate and loopback-only boundary unchanged until all rows have direct tests, exact-head CI, independent review, and an explicit integration decision.
+
+## Non-claims
+
+This is an evidence inventory, not a security certification, penetration test, or claim that untested adapters are vulnerable or safe. "Not yet accepted" means the evidence has not been established in this batch. Do not enable collaboration, change authorization policy, or mark T4 done based on this document.
