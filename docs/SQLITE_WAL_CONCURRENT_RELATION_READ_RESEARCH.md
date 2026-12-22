@@ -15,11 +15,14 @@ compares the existing per-root query shape with a bounded VALUES/window
 function batch. Both apply the workspace predicate and independent private
 visibility checks to source and target endpoints.
 
-A separate connection continuously inserts and periodically prunes rows in a
-disjoint write-churn table. Each timed read uses an explicit transaction; the
-per-root reference executes all root queries inside one read transaction so
-its snapshot semantics match the batch statement. Exact ordered payload
-equality is asserted before timing and after each measured pair.
+The initial experiment used a disjoint write-churn table; that setup is
+retained below only as historical evidence. The current follow-up writer
+inserts append-only rows into `claim_relations` and paired rows into
+`resource_authorship` while a pinned reader and the timed read sweep run.
+Each timed read uses an explicit transaction; the per-root reference executes
+all root queries inside one read transaction so its snapshot semantics match
+the batch statement. Exact ordered payload equality is asserted before timing
+and after each measured pair.
 
 Run:
 
@@ -58,8 +61,10 @@ now reports both counters separately. Historical insert total is not inferred.
 - The writer's total_committed_inserts counter records all successful insert
   statements; retained_rows is the post-pruning table size and must not be
   interpreted as a commit total.
-- The writer modifies a disjoint table. This is a WAL coexistence probe, not
-  a contention benchmark for writes to claim/relation tables.
+- The original writer modified a disjoint table. This historical run is a WAL
+  coexistence probe, not a contention benchmark for claim/relation writes.
+  The relation-table follow-up below supersedes that writer setup but has not
+  yet produced committed CLI measurements.
 - The fixture is synthetic, local, and short-running. It does not model
   production database sizes, filesystem variability, checkpoint starvation,
   long-lived readers, application serialization, ORM/session overhead, or
@@ -96,8 +101,8 @@ the pinned reader's relation count is unchanged, releases it, and requires a
 TRUNCATE checkpoint.
 
 The previous disjoint-table experiment remains historical evidence only. The
-new fixture has not yet been executed; no relation-write contention timings,
-checkpoint tuple, or corrected total-insert count are claimed. It is still a
+relation-table fixture has not yet been executed; no relation-write contention
+timings, checkpoint tuple, or corrected total-insert count are claimed. It is still a
 synthetic schema-shaped probe: it does not run the production store, its
 recursive cycle check, append-only triggers, unique relation constraint,
 filesystem matrix, or repository test suite. No production runtime/WAL setting
