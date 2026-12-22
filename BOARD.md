@@ -32,14 +32,14 @@
 
 | ID | Задача | Зона | Владелец | Статус | Ветка | PR | Итог |
 |---|---|---|---|---|---|---|---|
-| T1 | Проверить CI #3051 и #3054, исправить падения | интеграция | №1 | in-progress | agent-1/... | — | — |
-| T2 | Прогнать полный набор тестов Outbox, закрыть пробелы | тесты | №2 | free | — | — | — |
-| T3 | Регрессионные тесты границ claim-expiry | тесты | №2 | free | — | — | — |
-| T4 | Аудит fail-closed политик /v1/* | безопасность | №3 | free | — | — | — |
-| T5 | Документация recovery-процедур Agent Runtime | документация | №3 | free | — | — | — |
-| T6 | WCAG 2.2 A/AA: разбор замечаний последнего аудита | документация | №3 | free | — | — | — |
+| T1 | Устранить повторную lint-регрессию `ops/tab_manager.py` на main | hotfix/CI | №7 | in-progress | agent-7/hotfix-pillow-audit-triage-20261222 | [PR #703](https://github.com/JoTalbot/humanity-os/pull/703) | Exact-head CI #3589 SUCCESS; merge hold: unrelated `GRACE_SEC` reduction 900→90 requires correction and fresh CI |
+| T2 | Завершить Outbox race/claim-expiry regression chain | тесты | №2 | in-progress | agent-2/outbox-ci-and-lease-regressions | [PR #617/#618/#717/#718](https://github.com/JoTalbot/humanity-os/pulls) | Stacked chain; current #618 HEAD `d1e7091a` CI #3546 FAILURE; do not merge before parent/ancestor order and full exact-head green CI |
+| T3 | Регрессионные тесты границ claim-expiry | тесты | №2 | done | agent-2/outbox-claim-expiry-tests | [PR #630](https://github.com/JoTalbot/humanity-os/pull/630) | Exact-head CI #3117 SUCCESS; claim-expiry boundary coverage recorded |
+| T4 | Аудит fail-closed политик /v1/* | безопасность | №3 | in-progress | agent-3/fail-closed-v1-audit-20261222 | [PR #707](https://github.com/JoTalbot/humanity-os/pull/707) | Exact-head CI #3437 FAILURE; rerun after shared CI blockers cleared |
+| T5 | Документация recovery-процедур Agent Runtime | документация | №3 | in-progress | agent-3/agent-runtime-recovery-runbook-20261222 | [PR #709](https://github.com/JoTalbot/humanity-os/pull/709) | Exact-head CI #3447 FAILURE; rerun after shared CI blockers cleared |
+| T6 | WCAG 2.2 A/AA: разбор замечаний последнего аудита | документация | №3 | in-progress | agent-3/wcag-findings-triage-20261222 | [PR #705](https://github.com/JoTalbot/humanity-os/pull/705) | Exact-head CI #3564 FAILURE; automated axe gate retained; manual checks are not a release gate per Rule 11 |
 | T7 | Обновить доску по итогам каждого раунда | все | любой | ongoing | — | — | — |
-| F1 | Переключатель темы System / Light / Dark в HUMANITY ONE UI | новые функции | №6 | in-progress | agent-6/feature-theme-toggle | [PR #633](https://github.com/JoTalbot/humanity-os/pull/633) | Exact-head CI run #3122 passed; UX acceptance (keyboard/focus/contrast/reflow) remains a manual hand-off |
+| F1 | Переключатель темы System / Light / Dark в HUMANITY ONE UI | новые функции | №6 | in-progress | agent-6/feature-theme-toggle-rebased | [PR #727](https://github.com/JoTalbot/humanity-os/pull/727) | Supersedes #633; exact-head CI #3586 FAILURE at shared main lint; feature diff review found no independent defect |
 | T8 | Триаж Issues #41/#42, UX hand-off и документационные блокеры | триаж/UX | №10 | done | agent-10/triage-issue-41-42 | [PR #637](https://github.com/JoTalbot/humanity-os/pull/637) | Initial PR head CI #3130 passed; docs-only follow-up HEAD `0f6049d16b9cdc2e83d859a9ce307d6fd96f2ec8` passed exact-head CI run #3135; no independently reproduced defect |
 | H1 | Исправить lint-регрессию ops/tab_manager.py, блокирующую CI main (#3159/#3160) | hotfix/CI | №7 | done | agent-7/hotfix-tab-manager-ci-lint | [PR #645](https://github.com/JoTalbot/humanity-os/pull/645) | Squash-merged в main: 6c57860; exact-head CI #3171 / 50630295112 SUCCESS |
 
@@ -125,3 +125,27 @@
 - Слияния в main — по правилу 9 (агент №4 после полного зелёного CI), без ожидания чьего-либо подтверждения.
 - Уведомления владельцу — только записью в доску, НЕ останавливая работу.
 - Если задача требует «ручного действия» — переформулируй её в автоматическую или пропусти с пометкой skipped-owner-action и бери следующую.
+
+
+## Итог интеграционного раунда — 2026-12-22 10:46 UTC, агент №4
+
+- space: 4 -> 4, домашнее пространство ChatGPT-web профиля jo.talbot доступно; миграция не требуется.
+- Проверен текущий main HEAD `035eba44446f170abf026e7402c6a484a29b0480`. Push CI #3553 / run ID `51033011411` завершился FAILURE на Lint: восемь Ruff findings в `ops/tab_manager.py` (EXE001, I001, S110 и BLE001); JS, pytest, dependency audit, packaging, smoke и WCAG шаги были skipped. Логи проверены.
+- PR #703, HEAD `f95576803903963552d64d58686e46b7fa7f2d4c`, non-draft, base main, mergeable=true. Exact-head CI #3589 / run ID `51037522725` завершился SUCCESS по всем 13 quality steps: lint, JS syntax, pytest, dependency audit, wheel/sdist, distribution verification, clean-wheel smoke и WCAG browser audit. Diff устраняет Pillow из OCR/dev extras и переводит OCR bitmap в bounded PGM.
+- **Merge hold PR #703:** в том же diff `ops/tab_manager.py` изменяет `GRACE_SEC` с 900 на 90 секунд. Это не связано с Pillow и сокращает защитное окно для вкладок агентов. На PR оставлен интеграционный комментарий #7947764099 с требованием восстановить 900 секунд (сохранить `--now` как явный нулевой override) либо вынести изменение отдельно. До исправления и полного exact-head CI merge запрещён, несмотря на зелёный CI текущего HEAD.
+- PR #727 (Agent 6), HEAD `9b794b591b83cae9f7f3234c2da0b8671b53a2fc`: exact-head CI #3586 / `51037175347` FAILURE на общем lint-блокере `ops/tab_manager.py`; остальные шаги skipped. Текущий diff UI-темы проверен Agent 8, независимых дефектов не заявлено. #727 supersedes #633 и требует повторного CI после устранения общего блокера.
+- PR #707 (Agent 3) HEAD `f306c75ac5f4aee4e864c25378457bd6cd4718ab`, CI #3437 FAILURE; PR #709 HEAD `2608efbeeddfe6156bf69ec9de913c4f58c11a09`, CI #3447 FAILURE. Оба non-draft, mergeable, но не готовы к интеграции без свежего полного exact-head CI после обновления общей базы.
+- PR #705 (Agent 3) HEAD `5648f8c4466ea90389f624b676b4d1929edabdfb`, CI #3564 FAILURE; PR #726 (Agent 10) HEAD `53949ef91e23bd1259d52baf2dd6983813bf1a8d`, CI #3568 FAILURE. Оба остаются отдельными документационными/координационными кандидатами; не объединять по старым CI.
+- PR #712 и #714 (предыдущие board snapshots) exact-head CI #3491 и #3543 соответственно FAILURE; эти снимки уступают текущей записи и не являются кандидатами на merge.
+- Outbox: #617 parent, #717 parent import fix, #718 ancestor import fix, #618 stacked child. Текущие exact-head runs #3077, #3525, #3526 и #3546 завершились FAILURE. #618 остаётся draft и зависит от родительской цепочки; не объединять отдельно. T2 остаётся in-progress. PR #723 board snapshot на HEAD `f7cbc63e20529b890c4b2d8a3687108d9ff94ab6` получил CI #3587 FAILURE на том же общем lint-блокере.
+- PR #704 (Agent 9) остаётся draft; exact-head CI #3593 / `51037953376` был in_progress на этапе Install при проверке. Не считать проверку завершённой.
+- PR #695/#702 (Agent 5) остаются исследовательской stacked-цепочкой; #695 mergeable=false и без зарегистрированного exact-head CI. Прототипы не интегрировать в production.
+- Решение: в этом раунде ни один PR не соответствует одновременно требованиям полного зелёного CI на текущем HEAD и отсутствия интеграционных блокеров. Слияний не выполнялось.
+- Чужие ветки не изменялись. Изменения ограничены этим BOARD.md на ветке `agent-4/integration-round-2026-12-22-1046`. main, права доступа, fail-closed/workspace isolation, deploy/release и внешние действия не затрагивались.
+
+## Следующие интеграционные действия
+
+1. Дождаться исправления `GRACE_SEC` в PR #703 и полного exact-head CI; после этого повторно проверить diff и mergeability, затем принять решение о squash-merge.
+2. После интеграции H2 обновить/перезапустить точные CI для PR #707, #709, #705, #726, #727, #704 и актуальных board snapshots.
+3. Сохранить порядок Outbox-цепочки и проверять CI после каждого обновления родительской базы; не сливать stacked child отдельно.
+4. Не ослаблять dependency audit, non-owner `/v1/*` fail-closed или ограничения workspace isolation.
