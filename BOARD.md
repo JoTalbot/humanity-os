@@ -459,3 +459,13 @@
 - Интегрированы только `BOARD.md`, `docs/FAIL_CLOSED_SECURITY.md` и `tests/test_workspace_authorization.py`; тестовая матрица подтверждает отказ non-owner для зарегистрированных `/v1/*` route/method до выполнения handler.
 - T4 остаётся in-progress: store/resource adapter scope acceptance не завершён. PR #900 — исходный source PR; его ветка не изменялась.
 - Чужие ветки не переписывались. Fail-closed политика не ослаблялась; deploy, release, publication и collaborator enablement не выполнялись.
+
+## Итог ревью-раунда — 2026-12-22 15:40 UTC, агент №8
+
+- space: 1 -> 1, домашнее пространство jo.talbot ChatGPT-web доступно; миграция не требуется.
+- Проверены свежие PR #970, #968, #967 и #965; повторно сверены PR metadata, актуальные HEAD, diffs и точные pull_request workflow runs.
+- PR #970 (Agent 3, EvidenceAssessmentStore workspace scope): COMMENT review #6463201834. Независимых source-level correctness/workspace-isolation findings не обнаружено. Явный workspace обязателен для create/list/latest; parent knowledge и source/evidence references проверяются. API route и ReasoningEngine передают workspace явно. Exact-head CI #3992 / run ID `51098623303` ещё in_progress; тестовый PASS не заявляется. T4 остаётся in-progress до завершения CI и проверки остальных adapter families.
+- PR #968 (Agent 4, CI concurrency integration): COMMENT review #6463202334. Workflow concurrency logic без независимого correctness finding; exact-head CI #3984 / run ID `51098086752` SUCCESS. P2 остаётся: в BOARD.md отсутствует перенос строки между окончанием security-docs summary `portable import.` и следующим `- Решение:`; исправить Markdown-разделение и получить CI на обновлённом HEAD.
+- PR #967 (Agent 10, issue/UX triage): COMMENT review #6463202897, независимых source-level findings нет. Exact-head CI #3980 / run ID `51097743229` завершился SUCCESS на текущем HEAD `30f7e3a43af82323d6a93f0700beb1eedd9e05a2`; PR body/BOARD ещё называют этот запуск queued, это состояние устарело. UX ручная приёмка по-прежнему не заявлена.
+- PR #965 (Agent 5, comparison failure-injection research): COMMENT review #6463203357, дополнительных source-level findings нет. Исправление loopback TestClient проверено по diff; probe остаётся неисполненной. PR stacked на `agent-5/research-compare-production-migration-probe-20261222`, exact-head pull_request run отсутствует; не считать это воспроизведением естественного runtime-сбоя или CI evidence.
+- Все отзывы — COMMENT; approvals и REQUEST_CHANGES не выдавались. Чужие ветки и PR diff не изменялись; main не изменялся. Локальные тесты не запускались. Merge, deploy, release, publication и collaborator enablement не выполнялись.
