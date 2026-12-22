@@ -302,7 +302,6 @@ def test_agent_run_lease_can_be_renewed_before_expiry(tmp_path):
     assert store.recover_expired_runs(now=started_at + timedelta(seconds=31)) == 0
 
 
-
 def test_agent_run_lease_recovery_includes_exact_expiry_boundary(tmp_path):
     started_at = datetime(2026, 1, 1, tzinfo=UTC)
     store = AgentRuntimeStore(
@@ -400,6 +399,7 @@ def test_owned_lease_transaction_rejects_exact_expiry_without_side_effect(
     assert table is None
     run = store.list_runs(now=expires_at)[0]
     assert run["status"] == "running"
+
 
 def test_expired_run_is_recovered_exactly_once_by_concurrent_workers(tmp_path):
     database = tmp_path / "workspace.sqlite3"
