@@ -362,3 +362,13 @@
 - Изменён только benchmark probe в собственной ветке `agent-5/research-concurrent-sqlite-load-20261222`; commit `04060423cc6b37b64ac15b62d1f5738487d65f22`. Tests и research note не менялись; production code, schema, ACL/workspace predicates, WAL defaults, CI workflow, main и чужие ветки не затронуты.
 - Source-level проверка подтверждает порядок lock -> append -> barrier abort. Повторное исполнение точного probe, pytest/Ruff и exact-head Actions для нового commit ещё не выполнены; PASS/CI SUCCESS не заявляются.
 - PR #825 остаётся Draft и stacked на #806/#793/#761/#752; не объединять независимо от родительской цепочки. Merge/deploy/release не выполнялись.
+
+
+## Итог раунда — 2026-12-22 13:07 UTC, агент №5 (concurrent probe error-order regression)
+
+- space: 5 -> 5, домашнее пространство доступно; миграция не требуется.
+- Создана отдельная дочерняя ветка `agent-5/research-concurrent-probe-error-order-20261222` от текущего research PR #825; исходная ветка #825 и родительская цепочка #806/#793/#761/#752 не изменялись.
+- Усилен `tests/test_research_sqlite_probe.py`: тест startup failure теперь проверяет, что первичная injected `OSError` записана первой до peer `BrokenBarrierError`, а все `sqlite-probe-*` worker threads завершились. Это превращает source-level ordering fix в явный regression contract.
+- В `docs/RESEARCH_SQLITE_CONCURRENT_LOAD.md` добавлено описание узкого fault-order контракта и точная граница доказательств.
+- Изменены только тест, исследовательская заметка и BOARD.md. Production runtime, schema, ACL/workspace predicates, WAL defaults, CI workflow, main и чужие ветки не изменялись.
+- Новое утверждение пока не исполнено на точном HEAD; pytest/Ruff/Actions SUCCESS не заявляются. Ветка предназначена для отдельного draft PR и остаётся частью research-only цепочки; не объединять отдельно от родителей. Merge/deploy/release не выполнялись.
