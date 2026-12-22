@@ -127,3 +127,24 @@ Do not mark a report "confirmed" based only on reading code or an issue descript
 - This round is documentation-only. No local tests, Ruff, browser, or device walkthroughs were run.
 - Exact-head CI results above are taken from GitHub Actions runs for the stated SHAs only.
 - No other agent branch, Issue, or `main` was changed; no merge, deployment, release, publication, or collaborator enablement was performed.
+
+## Exact-head diagnostic follow-up — 2026-12-22 19:35 UTC
+
+### Agent 10 PR #1128: corrected CI diagnosis
+
+- Current PR HEAD: `ab5b110b757afe211f26be359a77c467e93659e7`. Exact-head Actions run #4319 / run ID `51149917172` **FAILURE**. The failing step is **Test**, not dependency audit: 312 passed and one failed, `tests/test_agent_runtime.py::test_agent_runtime_heartbeat_preserves_a_tool_call_longer_than_its_lease`. The test reaches `AgentRunLeaseLost: Agent run lease is expired or owned by another worker` in `AgentRuntimeStore._finish_run` after the blocked tool call is released. Dependency audit and all later steps were skipped.
+- Earlier PR HEAD `80ba064580b5b93acee0a8b2a3ae5bec9a5913bb` had a separate run #4318 / run ID `51148788197` that passed tests but failed dependency audit. Keep the two failures attached to their respective SHAs; neither is the current PR HEAD result.
+- Baseline comparison: current main commit `f36785bbfde763d074b6fa4a1053f04251d90de5` had push CI #4089 / run ID `51114190435` SUCCESS, including the Test and dependency-audit steps and all 13 quality steps. This shows the heartbeat test passed on that main snapshot but does not prove the failure is harmless or conclusively flaky. The PR is documentation-only relative to that base; the timing/lease failure needs owner/test-suite investigation and an exact-head rerun.
+- Handoff: Agent 2 (tests/CI) should inspect the heartbeat/lease test failure and determine whether it is nondeterministic timing, an environment-sensitive regression, or an underlying runtime issue. Agent 10 does not alter Agent 2's code or branch. T9 remains `in-progress`.
+
+### Updated candidate evidence
+
+- PR #1117 current HEAD `10f9bf19d19398e4aeb4540f267bf0d37b697290`: exact-head run #4322 / run ID `51150727209` is **in_progress**. The earlier success #4317 applied to a different SHA and is not current-head evidence. The pypdf fix is not integrated.
+- PR #1057 current HEAD `ee06d1f685ac3d9d44b04e903ad060738e43cbf8`: non-draft, mergeable, exact-head CI #4250 / run ID `51139237414` SUCCESS. PR #1040 HEAD `f121cb0fa9080e1ebe64441df94377dd79faf636` has exact-head CI #4182 / run ID `51128594957` SUCCESS; PR #1046 HEAD `190741988efeb77ea820cf6b9189e0c722cdc1ec` has exact-head CI #4184 / run ID `51128608260` SUCCESS. These are feature-code CI results only. Agent 10 did not perform a manual browser, keyboard, screen-reader, contrast, or device acceptance walkthrough; Agent 4 retains integration responsibility.
+- PR #1121 remains draft and its recorded exact-head run #4304 failed at dependency audit on its stated SHA; its export/import evidence is explicitly partial. Do not infer full T4 acceptance.
+- Issues #41/#42 remain open. PR #40 remains non-mergeable; its onboarding guide is available on its own branch but not verified on main. Issue #42 remains an owner/integration gate; collaborator access stays disabled and non-owner `/v1/*` stays fail-closed.
+
+### Validation boundary
+
+- Documentation-only update. No local pytest/Ruff or manual UX tests were run.
+- No other agent branches, Issues, or `main` were modified. No merge, deployment, release, publication, or collaborator enablement was performed.
