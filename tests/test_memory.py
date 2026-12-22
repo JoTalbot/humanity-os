@@ -518,11 +518,23 @@ def test_memory_events_api_hides_another_principals_personal_private_history(tmp
         rationale="API-level personal-private event boundary.",
         actor_id=author_id,
         actor_kind="human",
+        principal_id=author_id,
+    )
+    approved_memory = app.state.memory_store.approve(
+        proposal["id"], actor_id=author_id, principal_id=author_id
     )
     author_events = app.state.memory_store.list_events(
         proposal_id=proposal["id"], principal_id=author_id
     )
-    assert [event["event_type"] for event in author_events] == ["proposal_created"]
+    assert [event["event_type"] for event in author_events] == [
+        "proposal_created", "proposal_approved"
+    ]
+    author_memory_events = app.state.memory_store.list_events(
+        memory_id=approved_memory["id"], principal_id=author_id
+    )
+    assert [event["event_type"] for event in author_memory_events] == [
+        "proposal_approved"
+    ]
 
     token, _ = app.state.auth_store.create_session(OWNER_PRINCIPAL_ID)
     owner = TestClient(app)
@@ -532,8 +544,16 @@ def test_memory_events_api_hides_another_principals_personal_private_history(tmp
     )
     assert hidden.status_code == 200
     assert hidden.json() == {"items": []}
+    hidden_memory = owner.get(
+        "/v1/memory/events", params={"memory_id": approved_memory["id"]}
+    )
+    assert hidden_memory.status_code == 200
+    assert hidden_memory.json() == {"items": []}
 
     # The API's empty result must not delete or mutate the author's event history.
     assert app.state.memory_store.list_events(
         proposal_id=proposal["id"], principal_id=author_id
     ) == author_events
+    assert app.state.memory_store.list_events(
+        memory_id=approved_memory["id"], principal_id=author_id
+    ) == author_memory_events
