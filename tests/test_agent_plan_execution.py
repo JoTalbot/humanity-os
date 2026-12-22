@@ -191,6 +191,94 @@ def test_expired_step_lease_fails_closed_without_automatic_retry(tmp_path):
     ) == 0
 
 
+def test_expired_step_recovery_fences_pending_and_claimed_outbox_operations(tmp_path):
+    database = tmp_path / "execution.sqlite3"
+    plan = _approved_plan(database)
+    executions = AgentPlanExecutionStore(database, lease_duration_seconds=2)
+    now = datetime(2026, 12, 19, tzinfo=UTC)
+    execution = executions.create_execution(
+        plan["id"], workspace_id=WORKSPACE, principal_id=OWNER_PRINCIPAL_ID, now=now
+    )
+    step_token = executions.claim_step(
+        execution["id"], 0, worker_id="step-worker", workspace_id=WORKSPACE,
+        principal_id=OWNER_PRINCIPAL_ID, now=now,
+    )
+    outbox_args = {
+        "execution_id": execution["id"],
+        "step_index": 0,
+        "lease_token": step_token,
+        "worker_id": "step-worker",
+        "workspace_id": WORKSPACE,
+        "principal_id": OWNER_PRINCIPAL_ID,
+        "now": now + timedelta(seconds=1),
+    }
+    first = executions.enqueue_external_operation(
+        idempotency_key="recovery-claimed",
+        payload={"sequence": 1},
+        **outbox_args,
+    )
+    pending = executions.enqueue_external_operation(
+        idempotency_key="recovery-pending",
+        payload={"sequence": 2},
+        **outbox_args,
+    )
+    claim = executions.claim_outbox_operation(
+        worker_id="dispatcher",
+        workspace_id=WORKSPACE,
+        principal_id=OWNER_PRINCIPAL_ID,
+        now=now + timedelta(seconds=2),
+    )
+    assert claim["id"] in {first["id"], pending["id"]}
+    claimed_id = claim["id"]
+    pending_id = pending["id"] if claimed_id == first["id"] else first["id"]
+
+    expired = now + timedelta(seconds=3)
+    assert executions.recover_expired_steps(
+        workspace_id=WORKSPACE, principal_id=OWNER_PRINCIPAL_ID, now=expired
+    ) == 1
+    assert executions.get_outbox_operation(
+        claimed_id, workspace_id=WORKSPACE, principal_id=OWNER_PRINCIPAL_ID
+    )["status"] == "unknown"
+    assert executions.get_outbox_operation(
+        pending_id, workspace_id=WORKSPACE, principal_id=OWNER_PRINCIPAL_ID
+    )["status"] == "cancelled"
+    assert executions.claim_outbox_operation(
+        worker_id="dispatcher-next",
+        workspace_id=WORKSPACE,
+        principal_id=OWNER_PRINCIPAL_ID,
+        now=expired + timedelta(seconds=1),
+    ) is None
+    with pytest.raises(AgentPlanExecutionLeaseLost):
+        executions.record_outbox_outcome(
+            claimed_id,
+            claim_token=claim["claim_token"],
+            worker_id="dispatcher",
+            outcome="delivered",
+            workspace_id=WORKSPACE,
+            principal_id=OWNER_PRINCIPAL_ID,
+            now=expired + timedelta(seconds=1),
+        )
+    assert executions.recover_expired_steps(
+        workspace_id=WORKSPACE, principal_id=OWNER_PRINCIPAL_ID, now=expired
+    ) == 0
+    events = executions.get_execution(
+        execution["id"], workspace_id=WORKSPACE, principal_id=OWNER_PRINCIPAL_ID
+    )["events"]
+    recovery_events = [
+        event for event in events
+        if event["event_type"] in {
+            "outbox_delivery_cancelled", "outbox_delivery_unknown"
+        }
+    ]
+    assert {event["event_type"] for event in recovery_events} == {
+        "outbox_delivery_cancelled", "outbox_delivery_unknown"
+    }
+    assert all(
+        event["details"]["reason"] == "step_lease_expired"
+        for event in recovery_events
+    )
+
+
 def test_execution_audit_events_are_append_only_and_workspace_scoped(tmp_path):
     database = tmp_path / "execution.sqlite3"
     plan = _approved_plan(database)
