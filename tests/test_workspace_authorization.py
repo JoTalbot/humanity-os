@@ -908,3 +908,83 @@ def test_workspace_switch_revalidates_membership_and_role_on_each_request(tmp_pa
         "workspace_id": OWNER_WORKSPACE_ID,
         "role": "editor",
     }
+
+
+
+def test_every_v1_route_method_is_explicitly_classified_in_the_acceptance_inventory(tmp_path):
+    """Fail when an API route or method is added without an isolation review entry."""
+    from fastapi.routing import APIRoute
+
+    expected = {
+        ("POST", "/v1/answers/validate"),
+        ("POST", "/v1/answers/context"),
+        ("POST", "/v1/answers"),
+        ("POST", "/v1/models/generate"),
+        ("POST", "/v1/decisions"),
+        ("GET", "/v1/decisions"),
+        ("GET", "/v1/decisions/{decision_id}"),
+        ("POST", "/v1/conflicts"),
+        ("GET", "/v1/conflicts"),
+        ("POST", "/v1/conflicts/{conflict_id}/decision"),
+        ("POST", "/v1/claims"),
+        ("GET", "/v1/claims"),
+        ("GET", "/v1/claims/{claim_id}"),
+        ("POST", "/v1/claims/{claim_id}/assessments"),
+        ("GET", "/v1/claims/{claim_id}/assessments"),
+        ("POST", "/v1/claim-relations"),
+        ("GET", "/v1/claim-relations"),
+        ("POST", "/v1/reasoning/runs"),
+        ("POST", "/v1/reasoning/compare"),
+        ("GET", "/v1/reasoning/runs/{run_id}"),
+        ("POST", "/v1/evidence-independence/analyze"),
+        ("POST", "/v1/evidence-assessments"),
+        ("GET", "/v1/evidence-assessments"),
+        ("POST", "/v1/memory/proposals"),
+        ("GET", "/v1/memory/proposals"),
+        ("GET", "/v1/memory/proposals/{proposal_id}"),
+        ("POST", "/v1/memory/proposals/{proposal_id}/approve"),
+        ("POST", "/v1/memory/proposals/{proposal_id}/reject"),
+        ("GET", "/v1/memories"),
+        ("GET", "/v1/memories/{memory_id}"),
+        ("POST", "/v1/memories/{memory_id}/archive"),
+        ("POST", "/v1/memories/{memory_id}/restore"),
+        ("GET", "/v1/memory/events"),
+        ("POST", "/v1/documents"),
+        ("POST", "/v1/documents/file"),
+        ("GET", "/v1/documents"),
+        ("GET", "/v1/documents/{document_id}"),
+        ("GET", "/v1/documents/{document_id}/source"),
+        ("DELETE", "/v1/documents/{document_id}"),
+        ("POST", "/v1/documents/search"),
+        ("POST", "/v1/documents/context"),
+        ("GET", "/v1/agents"),
+        ("GET", "/v1/agents/tools"),
+        ("POST", "/v1/agents/{agent_id}/invoke"),
+        ("GET", "/v1/agents/runs"),
+        ("GET", "/v1/agents/events"),
+        ("GET", "/v1/models/capabilities"),
+        ("POST", "/v1/documents/answer"),
+        ("POST", "/v1/knowledge"),
+        ("GET", "/v1/knowledge"),
+        ("GET", "/v1/workspace/export"),
+        ("GET", "/v1/knowledge/export"),
+        ("GET", "/v1/knowledge/{record_id}"),
+        ("PUT", "/v1/knowledge/{record_id}"),
+        ("GET", "/v1/knowledge/{record_id}/revisions"),
+        ("DELETE", "/v1/knowledge/{record_id}"),
+    }
+
+    app = create_app(str(tmp_path / "route-method-inventory.sqlite3"))
+    registered = {
+        (method, route.path)
+        for route in app.routes
+        if isinstance(route, APIRoute) and route.path.startswith("/v1/")
+        for method in (route.methods or set())
+        if method not in {"HEAD", "OPTIONS"}
+    }
+
+    assert registered == expected, (
+        "Update the explicit workspace-isolation route/method inventory. "
+        f"Missing entries: {sorted(registered - expected)}; "
+        f"stale entries: {sorted(expected - registered)}"
+    )
