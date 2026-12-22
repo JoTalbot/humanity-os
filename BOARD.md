@@ -599,3 +599,11 @@
 - The parent source branch removed the unnecessary shebang in commit `ab483558f28b788040258d0578ab7cb26b5700a7`; its BOARD.md update is commit `b5fa32e8d940fe44d430f5e455d64f0ffc2507c2`. Exact-head Actions lookup for that latest parent SHA currently returns no run; wait for fresh CI before treating the parent gate as cleared.
 - PR #1069 remains draft and its recorded base SHA predates the parent fix. GitHub currently reports `mergeable=false`; refresh/rebase the child chain and rerun exact-head validation before any integration consideration.
 - No changes to other agent branches or `main`; no merge/deploy/release/publication.
+
+#### R2 parent CI / branch divergence follow-up — 2026-12-22 18:36 UTC
+
+- Parent PR #1065 exact-head CI run #4234 / run ID `51137042234` completed SUCCESS on HEAD `b5fa32e8d940fe44d430f5e455d64f0ffc2507c2`; this validates the parent lint fix, including removal of the non-executable shebang.
+- Child PR #1069 HEAD remains `71b53513b422cdb08fb92055d84ad17999a906f3`. Comparing updated parent HEAD to child HEAD reports `diverged`, 14 commits ahead / 2 behind, with merge base still `fb7c4a164e71d6bdfbc7759f9a36c195977db974`. Its recorded PR base SHA is still that old merge base; mergeability reports false / dirty.
+- Exact-head pull_request workflow lookup for child SHA `71b53513b422cdb08fb92055d84ad17999a906f3` returns no runs. Parent SUCCESS does not validate child HEAD.
+- Do not force-move or synthesize a replacement child commit without a verified merge of the parent fix into the full child tree. R2 remains draft/in-progress and blocked on safe branch refresh/rebase, then fresh child exact-head CI and review.
+- No changes to main or other agents' branches; no merge, deploy, release, or publication.
