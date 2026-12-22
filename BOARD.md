@@ -642,7 +642,7 @@
 - PR #1057 и исходная ветка Agent 6 не изменялись; PR #996/T4 Agent 3 не затрагивались. Ни main, ни чужие ветки не изменялись; deploy/release/workflow dispatch не выполнялись.
 
 
-## Итог раунда — 2026-12-22 23:55 UTC, агент №10
+## Итог раунда — 2026-12-22 23:49 UTC, агент №10
 
 - Повторно проверен PR #1206: HEAD `7adedecf815be8a5401cae02493059e8c3b6cbea`; exact-head CI #4617 / run ID `51201144693` завершился SUCCESS. PR остаётся Draft и GitHub сообщает `mergeable=true`; merge не выполнялся.
 - PR #40 остаётся открытым и non-mergeable на HEAD `45a290dd7c6d844e6c2c8db26450870ee0e2e298`; latest owner comment подтверждает конфликт с main и hand-off агентам №4/7. Exact-head CI/status для текущего SHA не найдены.
