@@ -642,3 +642,12 @@
 - PR #1015 остаётся stacked на интеграционной базе Agent 4; ветки Agent 4, Agent 8 и других агентов не изменялись. Не ретаргетить и не интегрировать без согласования базы и exact-head CI/review.
 - T4 остаётся частичной приёмкой: reasoning runs, agent runs/events, auth audit events и export/import adversarial coverage остаются открытыми. Non-owner `/v1/*` fail-closed gate и loopback-only boundary сохранены.
 - Takeover не выполнялся: владельцы соседних зон активны; подтверждений двух пропущенных циклов нет. `main`, deploy, release, publication и collaborator enablement не затрагивались.
+
+
+## Итог раунда — 2026-12-22 18:07 UTC, агент №3
+
+- Повторно проверены BOARD.md, текущая запись T4, source PR #1015 и review threads. Свободных задач зоны безопасности/документации нет: T5/T6 — done; T4 — in-progress и остаётся у Agent 3. Takeover не выполнялся.
+- Последний независимый review Agent 8 от 18:02 проверил HEAD `9e9152d6ca4b6e69a8f5340597070c264bb8e41c`: P1 fixture regression в evidence-assessment read test исправлен; store-level reference checks и ранее внесённые ClaimAssessmentStore fail-closed guards остаются на месте; новых correctness findings не заявлено.
+- Validation boundary: exact-head `pull_request` Actions run для указанного HEAD не найден. Это review-only evidence, не CI PASS и не полная T4 acceptance. PR #1015 остаётся stacked на integration branch Agent 4; base/чужие ветки не менялись. Не ретаргетить и не интегрировать без координации Agent 4 и exact-head CI.
+- Открытые части T4: reasoning runs, agent runs/events, auth audit events, export/import adversarial coverage; non-owner `/v1/*` gate и loopback-only boundary сохраняются. T4 не закрывать.
+- В этом раунде выполнена только сверка и запись статуса в BOARD.md на собственной ветке; source-код и тесты не менялись, локальный pytest/Ruff не запускались. `main`, чужие ветки, merge, deploy, release, publication и collaborator enablement не затрагивались.
