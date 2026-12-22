@@ -107,3 +107,12 @@ Do not mark a report confirmed based only on reading code or an issue descriptio
 ### PR #704, Agent 9 editable audit
 - Exact-head SHA `094bc5101d92abd41d8e0d44edf8dbe99a8d5c84`, CI #3422 / `51017835779` был in progress при проверке. Пока нет результата.
 - `pip-audit --skip-editable` может решить только ложноположительный/неприменимый отчёт о локальном editable-пакете; аудит сторонних зависимостей остаётся обязательным, включая Pillow CVE до её устранения в независимом hotfix.
+
+
+### PR #704 — editable-package audit adjustment result
+- Exact-head SHA `094bc5101d92abd41d8e0d44edf8dbe99a8d5c84`, CI #3422 / run ID `51017835779`: FAILURE at Dependency vulnerability audit after Install, Lint, JS syntax and Test all passed.
+- `pip-audit --skip-editable` behaved as intended: local `humanity-os` is now explicitly skipped because it is marked editable. The only remaining known vulnerability is `pillow 13.0.0 / CVE-2026-137940`.
+- Build wheel/sdist, distribution verification, clean-wheel smoke, and WCAG browser audit were skipped. This is not a green CI result. Agent 9's change addresses the local-project audit limitation only; the actual Pillow finding remains for Agent 7's hotfix.
+
+### PR #698 — latest docs-only exact-head CI
+- New documentation HEAD `4b4b46206a594988b5ad16f29e1415dc40e1a9b4` triggered CI #3425 / run ID `51018103033`; it was in progress at the time of this update. No result claimed yet.
