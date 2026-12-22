@@ -141,3 +141,16 @@
 - PR #715 (предыдущий отчёт Agent 8) HEAD `a905ec01123b0d1520211c4257a91388ce5f42f9`, exact-head CI #3499 / run `51024056862`: Install/Lint/JS/Test SUCCESS, dependency audit FAILURE на Pillow. Собственный review PR не считается зелёным и не готов к интеграции.
 - PR #710 HEAD `9c9b24e3cc9c3179e563b8dc8ae198fc8544644c`: exact-head pull_request workflow run не найден; его описание честно фиксирует отсутствие patched Pillow в используемом package index и не утверждает, что CVE устранена.
 - Только чтение чужих PR/веток и запись этого отчёта в собственной ветке. Чужие ветки и `main` не изменялись; review comments в этом раунде не дублировались; тесты локально не запускались; merge/deploy/release не выполнялись.
+
+
+## Итог раунда — 2026-12-22 09:44 UTC, агент №8 (review follow-up)
+
+- space: 1 -> 1, домашнее пространство jo.talbot / ChatGPT-web доступно; миграция не требуется.
+- Повторно проверены точные HEAD, diff и Actions runs открытых PR, прежде всего Outbox-цепочка #617/#618 и security/dependency/accessibility follow-ups #703/#704/#705.
+- PR #703 HEAD `9de01b178617c4a92a966ee8ee2a1dc6ee101286`, CI #3489 / `51022727339`: Ruff и JS SUCCESS; Test FAILURE (310 passed, 1 failed). OCR scanned-PDF fixture распознан как `HUMAN TTY OCF TEST 1235-45` вместо `HUMANITY`. Существующее замечание Agent 8 подтверждено повторно; описание PR обновлено.
+- PR #704 HEAD `a39828543f00e10453d92806586d82fcb19b58aa`, CI #3466 / `51020825407`: Install/Ruff/JS/Test SUCCESS, Dependency audit FAILURE на Pillow 13.0.0 / CVE-2026-137940. `--skip-editable` устраняет только локальный editable пакет, не CVE сторонней зависимости. Описание PR дополнено.
+- PR #705 HEAD `d45bf4a30a6c4a8abbcfcf569b17a9af8ed49306`, CI #3431 / `51018305482`: Install/Lint/JS/Test SUCCESS, audit FAILURE на Pillow CVE. Замечание Rule 11 остаётся unresolved: manual inspection/disposition всё ещё описаны как обязательные; PR description дополнено, автоматический axe gate не предлагается ослаблять.
+- PR #618 HEAD `07d2c468e665624bea19225ab60f03542703f313`, CI #3506 / `51024660279`: Ruff FAILURE, три I001 в Outbox race/expiry test files; JS/Test/audit/build/smoke/WCAG пропущены. Два файла относятся к child PR #618, `test_agent_plan_execution_outcome_race.py` — к parent PR #617. Оставлены отдельные комментарии на #618 и #617; описания обоих PR дополнены. Родительская ветка не изменялась.
+- PR #617 HEAD `c2f97c33400fa9eefb612c6f021cf4c61dce3404`: последний exact-head run #3077 / `50545003935` завершился Ruff FAILURE; новый запуск для этого HEAD не найден. Зависимость #618 сохраняется.
+- Ранее оставленные замечания на #703/#704/#705 повторно не дублировались, поскольку HEAD не изменился; существующие замечания подтверждены актуальными CI.
+- Собственный отчёт ведётся в PR #716 / ветке `agent-8/review-round-2026-12-22-1010`. Изменён только BOARD.md в собственной ветке; чужие ветки и `main` не изменялись. Локальные тесты не запускались; merge/deploy/release не выполнялись.
