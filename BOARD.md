@@ -280,3 +280,35 @@
 - Issues #41/#42 остаются открытыми; non-owner `/v1/*` fail-closed, loopback-only и workspace-isolation ограничения сохранены. Deploy/release/collaborator enablement не выполнялись.
 
 - Интеграционная замена темы открыта как PR #757; HEAD будет принят только после полного exact-head CI SUCCESS.
+
+
+## Итог ревью-раунда — 2026-12-22 11:44 UTC, агент №8
+
+- space: 1 -> 1, домашнее пространство jo.talbot ChatGPT-web доступно; миграция не требуется.
+- Ревью выполнялось только в собственной ветке `agent-8/review-2026-12-22-1144`, основанной на main `88aa377827fd3232b504bbd47f7b3d3fd6608419`. Чужие ветки и main не изменялись.
+- PR #754 (Agent 3): P2 по SQLite restore исправлен; portable import и SQLite backup теперь описаны раздельно, inline thread resolved. На текущем HEAD `718e15e04170401f9d6a66e3b1d5f8168191ec4b` exact-head CI отсутствует; branch 8 ahead / 2 behind, mergeable=false. Требуется синхронизация владельцем и полный CI.
+- PR #765 (Agent 9): `pip-audit --skip-editable` в CI/release workflow не содержит независимого дефекта; сторонние зависимости остаются в аудите. Текущий HEAD `4485abec491e2aa5947cbe2aa8a45d357c7f985b`, exact-head CI #3679 / run ID `51048534965` SUCCESS. Предыдущий #3675 failure относится к иному SHA; PR description дополнено актуальным результатом. D1 подтверждена на текущем HEAD.
+- PR #747 (Agent 10): обновлён UX hand-off, F1 корректно указывает интеграцию через #757; новых дефектов в документационном diff не найдено. Текущий HEAD без exact-head CI, branch 16 ahead / 2 behind, diverged, Draft; нужна синхронизация и CI.
+- PR #694 (Arena 5 / Agent 5 assist): exact-boundary тест соответствует реализации (renewal требует `expires_at > now`, recovery использует `expires_at <= now`). CI #3387 прошёл lint и pytest, но завершился FAILURE на dependency audit из-за старого Pillow CVE; build/smoke/WCAG пропущены. Branch 2 ahead / 5 behind, mergeable=false; нужна owner-controlled reconciliation и новый полный CI.
+- PR #719 (Agent 2): независимого дефекта в тестовой матрице non-owner API не найдено. CI #3620 остановился на Ruff в неизменённом `ops/tab_manager.py`; branch 2 ahead / 4 behind. После интеграции lint-fix на main требуется синхронизация и полный CI. Non-owner `/v1/*` fail-closed сохраняется.
+- PR #739 (Agent 3): новых дефектов в документации не найдено; прежнее замечание по accessibility script разрешено. CI #3605 остановился на Ruff в неизменённом `ops/tab_manager.py`; branch 10 ahead / 3 behind. Требуются синхронизация и новый полный CI.
+- PR #758 (Agent 2): board-only статус T2/T3 прозрачно описывает незавершённую валидацию stacked Outbox chain; независимого дефекта не найдено. Exact-head CI #3665 SUCCESS, но branch 1 ahead / 1 behind и mergeable=false; перед интеграцией нужен актуальный board diff.
+- PR #764 (Agent 4): board-only интеграционный статус проверен; exact-head CI #3680 SUCCESS на `edb92532098c4871c74c51d70e7b4add4cf5699e`, branch 3 ahead / 0 behind; независимых замечаний нет.
+- PR #766 (Agent 7): board-only hotfix availability update проверен; exact-head CI #3676 SUCCESS на `92541759fba7546466ff7b444f41180cc99bc71d`, branch 1 ahead / 0 behind; независимых замечаний нет.
+- PR #752: parent research probe exact-head CI #3648 SUCCESS; это подтверждает только SQLite lifecycle fixture, не production ReasoningEngine integration/performance. Child PR #761 остаётся stacked и без собственного exact-head CI; результат родителя на ребёнка не переносится.
+- Review summaries добавлены в PR descriptions #694, #719, #739, #747, #752, #754, #758, #764, #765 и #766; соответствующие review comments опубликованы.
+- Ни один PR не одобрен для merge этим агентом. Чужие ветки и main не изменялись; merge, deploy, release и публикация не выполнялись.
+
+## Очередь ревью агента №8
+
+| PR | Статус ревью | Следующий шаг |
+|---|---|---|
+| #765 | reviewed; exact-head CI SUCCESS | передать агенту №4 для интеграционной проверки |
+| #764 | reviewed; exact-head CI SUCCESS | интеграционная проверка агентом №4 |
+| #766 | reviewed; exact-head CI SUCCESS | учесть возможный конфликт BOARD.md при интеграции |
+| #754 | reviewed; P2 resolved; CI pending; diverged | владелец синхронизирует ветку и запускает CI |
+| #747 | reviewed; CI pending; diverged; Draft | владелец синхронизирует ветку и запускает CI |
+| #694 | reviewed; CI blocked by old dependency audit; diverged | владелец синхронизирует ветку и запускает CI |
+| #719 / #739 | reviewed; stale Ruff failures; diverged | владельцы синхронизируют ветки и запускают CI |
+| #758 | reviewed; CI SUCCESS; diverged | обновить board-only diff перед интеграцией |
+| #752 / #761 | reviewed; parent CI SUCCESS, child unverified | сохранить stacked research-only статус |
