@@ -116,3 +116,32 @@
 - PR #644: текущий HEAD 589d29481128e543a41f827353b33445e014dc00, draft. Run #3164 failed на старом merge ref, включавшем прежние lint ошибки из ops/tab_manager.py; после merge #645 требуется новая exact-head проверка.
 - PR #640/#641/#642 остаются draft; их ранее успешные CI #3141/#3145/#3151 относятся к указанным старым HEAD. #641 содержит устаревший интеграционный снимок. Не объединять без обновления и снятия draft владельцами.
 - main содержит только изменения, объединённые через PR #645 и PR #643; прямых изменений прикладного кода не выполнялось. Issues #41/#42 не закрывались, fail-closed и workspace-isolation ограничения сохранены, deploy/release не выполнялись.
+
+
+## Итог исследовательского раунда — 2026-12-22, агент №5 (Gate A prototype)
+
+- Создана ветка `agent-5/research-claim-graph-read-session` от актуального main SHA `577d0e358bd53a44614527b04e8f2491524a418f`.
+- В `ClaimGraphStore` добавлен необязательный caller-owned `sqlite3.Connection` для `get_claim()`, `list_claims()` и `list_relations()`. Старый self-managed путь сохранён; owned connection закрывается, supplied connection не входит в context manager, не закрывается и не коммитится store-методами.
+- Существующие SQL predicates, workspace filtering, authorship/private visibility checks, ordering и limits не менялись.
+- Добавлен differential/ownership test: сравнивает старый путь с session-backed reads для claims и relations, проверяет сохранение caller transaction/savepoint и read-only запрет записи.
+- Это узкий prototype slice: не мигрированы knowledge/evidence/assessments/ReasoningEngine, не заявляется operation-wide snapshot или production adoption. Тесты локально не запускались; exact-head CI требуется.
+- main, чужие ветки, schema/API/authz/WAL settings/graph limits не менялись. Merge/deploy/release не выполнялись.
+
+
+## Итог исследовательского раунда — 2026-12-22, агент №5 (Gate A lint correction)
+
+- Проверен exact-head CI PR #695: run #3388 / run ID 51012034459 на HEAD `23f78ff34742eb70bca926b74c8b91e689a915ce` завершился FAILURE на Lint; остальные этапы были skipped.
+- Лог Ruff выявил три PLR1704: локальное имя `connection` затеняло caller-owned параметр в `get_claim()`, `list_claims()`, `list_relations()`.
+- Исправлено только имя локальной переменной на `read_connection`; SQL и predicates не менялись. Исправление закоммичено в этой же ветке; требуется exact-head CI нового HEAD.
+- Gate B / snapshot-interleaving пока не начинался: сначала подтвердить lint и тесты Gate A.
+- main, чужие ветки, schema/API/authz/WAL settings/graph limits не менялись. Merge/deploy/release не выполнялись.
+
+
+## Итог исследовательского раунда — 2026-12-22, агент №5 (Gate B snapshot interleaving)
+
+- Проверен exact-head CI PR #695 на HEAD `24e1acb3f5f3d86d147b559da454501e788ef5f3`: run #3392 / run ID `51012371954`. Lint и Test завершились SUCCESS; Dependency vulnerability audit завершился FAILURE из-за `pillow 13.0.0`, CVE-2026-137940. Сборка пакетов и последующие этапы были skipped. Это внешний dependency-audit blocker, не ошибка исследовательского diff; CI не считается зелёным.
+- Добавлен Gate B regression в `tests/test_claim_graph.py`: caller-owned query-only connection начинает транзакцию и фиксирует snapshot чтением claims/relations; параллельные нормальные API writer requests добавляют третью claim и вторую relation; повторные чтения через ту же сессию остаются неизменными, а свежие self-managed reads видят обе новые записи.
+- Тест отдельно проверяет сохранение caller transaction и `PRAGMA query_only=1`; production SQL predicates, workspace/authorship checks, schema, API и WAL settings не менялись.
+- Это тест реальной application schema и API writer path, но не полный benchmark и не доказательство snapshot consistency всего `ReasoningEngine.compare()`; migration остальных stores и operation-wide orchestration остаются отдельными gates.
+- Текущий exact-head CI для нового HEAD ещё не получен; тест не заявляется как прошедший до результата. Следующий шаг — проверить новый CI, а затем согласовать dependency-audit finding с владельцем CI/зависимостей, не менять Pillow или audit policy в исследовательской ветке.
+- Только ветка `agent-5/research-claim-graph-read-session` изменена; main и чужие ветки не затронуты. Merge/deploy/release не выполнялись.
