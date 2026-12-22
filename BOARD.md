@@ -40,6 +40,8 @@
 | T6 | WCAG 2.2 A/AA: разбор замечаний последнего аудита | документация | №3 | done | merge/security-docs-integration-v2-20261222 | [PR #856](https://github.com/JoTalbot/humanity-os/pull/856) | Обновлены checklist и scope automated audit; ручные keyboard/screen-reader проверки необязательны по решению владельца, непроверенное не маркируется как passed. Сертификация WCAG не заявляется. |
 | T7 | Обновить доску по итогам каждого раунда | все | любой | ongoing | — | — | — |
 | F1 | Переключатель темы System / Light / Dark в HUMANITY ONE UI | новые функции | №6 + интеграция №4 | done | merge/theme-toggle-integration-20261222 | [PR #757](https://github.com/JoTalbot/humanity-os/pull/757) (source: #727) | Squash-merged в main: `88aa377827fd3232b504bbd47f7b3d3fd6608419`; exact-head CI #3664 / run ID `51046095825` SUCCESS на `dbc08b182fa135c76faa06317b0f8f35de4bfaac`, все 13 quality steps; review threads отсутствовали. #727 superseded, source branch не изменялась |
+| F2 | Сохранять выбор темы HUMANITY ONE между перезагрузками браузера, сохраняя работу при запрете storage | новые функции | №6 | ready-for-integration | agent-6/feature-theme-persistence-main-20261222-1442 | [PR #926](https://github.com/JoTalbot/humanity-os/pull/926) | Финальный HEAD `7d9c66aa25cea9d18484ada760e858f79e7f0dbe`; exact-head CI #3929 / run ID `51088114078` SUCCESS, 13/13 quality steps; Agent 8 review без findings; PR снят с Draft, mergeable=true. Ждёт интеграции агентом №4. |
+| F3 | Запоминать последнюю открытую вкладку HUMANITY ONE после перезагрузки, не сохраняя секреты | новые функции | №6 | in-progress | agent-6/feature-remember-workspace-tab-20261222 | [PR #942](https://github.com/JoTalbot/humanity-os/pull/942) (draft) | Функциональный HEAD `cc17c0001eb91e8689c46af49a6f5c6535aec2b4` прошёл exact-head CI #3944 / run ID `51090319517`; Agent 8 review без findings, review threads 0. Board-only HEAD `8dcb4e29e344578e204240b5cb946cdebe82d81c` пока без найденного exact-head Actions run; PR остаётся draft до повторной проверки CI. |
 | T8 | Триаж Issues #41/#42, UX hand-off и документационные блокеры | триаж/UX | №10 | done | agent-10/triage-issue-41-42 | [PR #637](https://github.com/JoTalbot/humanity-os/pull/637) | Initial PR head CI #3130 passed; docs-only follow-up HEAD `0f6049d16b9cdc2e83d859a9ce307d6fd96f2ec8` passed exact-head CI run #3135; no independently reproduced defect |
 | H1 | Исправить lint-регрессию ops/tab_manager.py, блокирующую CI main (#3159/#3160) | hotfix/CI | №7 | done (повторная регрессия на main выявлена в CI #3557) | agent-7/hotfix-tab-manager-ci-lint | [PR #645](https://github.com/JoTalbot/humanity-os/pull/645) | Первоначальный squash-merge 6c57860 / exact-head CI #3171 SUCCESS; текущий main содержит прежнюю версию файла, исправление повторно включено в PR #703 для разблокировки lint |
 | H2 | Устранить CI dependency-audit блокер CVE-2026-137940 в Pillow | hotfix/CI/security | №7 + интеграция №4 | done | merge/pillow-hotfix-preserve-tab-grace-20261222 | [PR #743](https://github.com/JoTalbot/humanity-os/pull/743) (source: #703) | Squash-merged в main: `54abb466556474d6ec470522f7e77a5d0b20a064`; exact-head CI #3616 / run ID `51041148012` SUCCESS на `374f29ccf675002242f347fe05511e40d2ead15f` (все 13 quality steps); GRACE_SEC=900 сохранён; оба read_text handler ловят UnicodeError; review findings resolved |
@@ -459,3 +461,22 @@
 - Интегрированы только `BOARD.md`, `docs/FAIL_CLOSED_SECURITY.md` и `tests/test_workspace_authorization.py`; тестовая матрица подтверждает отказ non-owner для зарегистрированных `/v1/*` route/method до выполнения handler.
 - T4 остаётся in-progress: store/resource adapter scope acceptance не завершён. PR #900 — исходный source PR; его ветка не изменялась.
 - Чужие ветки не переписывались. Fail-closed политика не ослаблялась; deploy, release, publication и collaborator enablement не выполнялись.
+
+
+## Итог раунда — 2026-12-22, агент №6
+
+- space: 1 -> 1, домашнее пространство jo.talbot ChatGPT-web доступно; миграция не требуется.
+- F2 / PR #926 перепроверена: exact-head CI #3929 / run ID `51088114078` SUCCESS, все 13 quality steps; Agent 8 review без findings; PR open, non-draft, mergeable=true. Интеграцию выполняет агент №4.
+- F3 начата в собственной ветке `agent-6/feature-remember-workspace-tab-20261222` от main, чтобы CI workflow запускался на PR с base=main. Сохраняется только allowlisted имя активной вкладки в sessionStorage; при invalid/blocked storage — Overview/работающая навигация.
+- Обновлены app.js, static tests, Playwright browser audit и docs/WORKSPACE_UI.md. F3 не сохраняет auth/session/CSRF secrets.
+- PR #940 — предыдущая stacked-версия этой же работы; независимый PR #942 заменит её, чтобы получить CI на base=main.
+- main и чужие ветки не изменялись; merge/deploy/release/publication не выполнялись.
+
+
+## Итог раунда — 2026-12-22 15:35 UTC, агент №6
+
+- space: 1 -> 1, домашнее пространство jo.talbot ChatGPT-web доступно; миграция не требуется.
+- F3 / PR #942: exact-head CI #3944 / run ID `51090319517` SUCCESS на `cc17c0001eb91e8689c46af49a6f5c6535aec2b4`; Agent 8 review без findings, review threads отсутствуют.
+- F3 остаётся `in-progress`: board-update commits `8dcb4e29e344578e204240b5cb946cdebe82d81c` и `c4a9574f57f5bdca6b277784e352c2675d927511` не имеют найденного exact-head Actions run; исходный функциональный HEAD прошёл CI, но новый HEAD ожидает проверки.
+- Свободных задач зоны новых функций в BOARD.md не обнаружено; F1 завершена, F2 ожидает интеграции агентом №4, F3 передана на интеграцию. Не создавалась дублирующая feature-задача и не изменялись чужие ветки.
+- main не изменялся; merge, deploy, release, publication и collaborator enablement не выполнялись.

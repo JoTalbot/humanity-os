@@ -138,6 +138,49 @@ async function verifyThemeModes() {
   console.log("Browser theme acceptance passed: System follows OS preference; Light/Dark override it; keyboard focus/selection and 320px mobile reflow checked.");
 }
 
+async function verifyWorkspaceTabPersistence() {
+  await page.locator('[data-tab="notes"]').click();
+  const savedTab = await page.evaluate(() => sessionStorage.getItem("humanity-one-active-tab"));
+  if (savedTab !== "notes") failures.push({ screen: "workspace-tab", id: "selected-tab-saved", impact: "serious", savedTab });
+
+  await page.reload({ waitUntil: "networkidle" });
+  await page.locator("#password").fill(password);
+  await page.getByRole("button", { name: "Unlock workspace" }).click();
+  await page.locator("#workspace-view").waitFor({ state: "visible" });
+  if (!(await page.locator("#tab-notes").isVisible()) ||
+      (await page.locator('[data-tab="notes"]').getAttribute("aria-current")) !== "page") {
+    failures.push({ screen: "workspace-tab", id: "selected-tab-restored-after-reload", impact: "serious" });
+  }
+
+  await page.evaluate(() => sessionStorage.setItem("humanity-one-active-tab", "not-a-workspace-tab"));
+  await page.reload({ waitUntil: "networkidle" });
+  await page.locator("#password").fill(password);
+  await page.getByRole("button", { name: "Unlock workspace" }).click();
+  await page.locator("#workspace-view").waitFor({ state: "visible" });
+  if (!(await page.locator("#tab-overview").isVisible()) ||
+      (await page.locator('[data-tab="overview"]').getAttribute("aria-current")) !== "page") {
+    failures.push({ screen: "workspace-tab", id: "invalid-tab-falls-back-to-overview", impact: "serious" });
+  }
+}
+async function verifyWorkspaceNavigationWhenStorageBlocked() {
+  const storagePage = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+  const pageErrors = [];
+  storagePage.on("pageerror", error => pageErrors.push(error.message));
+  try {
+    await storagePage.addInitScript(() => {
+      Object.defineProperty(Storage.prototype, "getItem", { configurable: true, value() { throw new DOMException("Storage blocked", "SecurityError"); } });
+      Object.defineProperty(Storage.prototype, "setItem", { configurable: true, value() { throw new DOMException("Storage blocked", "SecurityError"); } });
+    });
+    await storagePage.goto(baseURL, { waitUntil: "networkidle" });
+    await storagePage.locator("#password").fill(password);
+    await storagePage.getByRole("button", { name: "Unlock workspace" }).click();
+    await storagePage.locator("#workspace-view").waitFor({ state: "visible" });
+    await storagePage.locator('[data-tab="notes"]').click();
+    if (!(await storagePage.locator("#tab-notes").isVisible()) || pageErrors.length) {
+      failures.push({ screen: "workspace-tab-storage-blocked", id: "navigation-remains-usable", impact: "serious", pageErrors });
+    }
+  } finally { await storagePage.close(); }
+}
 try {
   await page.goto(baseURL, { waitUntil: "networkidle" });
   await verifyThemeModes();
@@ -147,6 +190,10 @@ try {
   await page.getByRole("button", { name: "Unlock workspace" }).click();
   await page.locator("#workspace-view").waitFor({ state: "visible" });
   await audit("overview");
+  await verifyWorkspaceTabPersistence();
+  await verifyWorkspaceNavigationWhenStorageBlocked();
+  await page.addScriptTag({ content: axeSource });
+  await audit("overview-restored-fallback");
 
   for (const [tab, label] of [
     ["notes", "notes"],
