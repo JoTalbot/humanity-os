@@ -116,6 +116,7 @@ def run_case(root: Path, writers: int, readers: int, threshold: int,
 
     writer_results = []
     checkpoint_samples = []
+    wal_size_samples = []
     reader_initial_rows = []
     try:
         for _ in reader_procs:
@@ -124,21 +125,23 @@ def run_case(root: Path, writers: int, readers: int, threshold: int,
         start_writers.set()
         wal_path = Path(f"{path}-wal")
         while any(proc.is_alive() for proc in writer_procs):
-            began = time.perf_counter_ns()
-            busy, log_frames, checkpointed = monitor.execute(
-                "PRAGMA wal_checkpoint(PASSIVE)"
-            ).fetchone()
-            checkpoint_samples.append({
-                "busy": busy,
-                "log_frames": log_frames,
-                "checkpointed_frames": checkpointed,
-                "elapsed_ms": round((time.perf_counter_ns() - began) / 1_000_000, 4),
-                "wal_bytes": wal_path.stat().st_size if wal_path.exists() else 0,
-            })
+            # Observe the WAL sidecar only: running PASSIVE checkpoints here
+            # would change the checkpoint progress being measured.
+            wal_size_samples.append(wal_path.stat().st_size if wal_path.exists() else 0)
             time.sleep(checkpoint_interval_ms / 1000)
         for proc in writer_procs:
             proc.join(timeout=30)
         writer_results = [results.get(timeout=15) for _ in writer_procs]
+        began = time.perf_counter_ns()
+        busy, log_frames, checkpointed = monitor.execute(
+            "PRAGMA wal_checkpoint(PASSIVE)"
+        ).fetchone()
+        checkpoint_samples.append({
+            "busy": busy,
+            "log_frames": log_frames,
+            "checkpointed_frames": checkpointed,
+            "elapsed_ms": round((time.perf_counter_ns() - began) / 1_000_000, 4),
+        })
     finally:
         release_readers.set()
         for proc in reader_procs + writer_procs:
@@ -185,7 +188,7 @@ def run_case(root: Path, writers: int, readers: int, threshold: int,
             (s["log_frames"] - s["checkpointed_frames"] for s in checkpoint_samples), default=0
         ),
         "checkpoint_max_elapsed_ms": max((s["elapsed_ms"] for s in checkpoint_samples), default=0),
-        "max_wal_bytes_during_writer_phase": max((s["wal_bytes"] for s in checkpoint_samples), default=0),
+        "max_wal_bytes_during_writer_phase": max(wal_size_samples, default=0),
         "wal_bytes_before_final_truncate": wal_before_truncate,
         "final_rows": actual,
         "final_truncate_checkpoint": {
@@ -229,7 +232,8 @@ def main() -> None:
         },
         "method": (
             "file-backed SQLite WAL; independent writer processes and connections; "
-            "query-only pinned reader processes; parent PASSIVE checkpoint sampler; "
+            "query-only pinned reader processes; WAL sidecar size observation during writes; "
+            "one PASSIVE checkpoint sample after writers finish while readers remain pinned; "
             "per-writer wal_autocheckpoint threshold; synchronous=NORMAL"
         ),
         "results": results,
