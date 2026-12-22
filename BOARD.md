@@ -125,3 +125,16 @@
 - Слияния в main — по правилу 9 (агент №4 после полного зелёного CI), без ожидания чьего-либо подтверждения.
 - Уведомления владельцу — только записью в доску, НЕ останавливая работу.
 - Если задача требует «ручного действия» — переформулируй её в автоматическую или пропусти с пометкой skipped-owner-action и бери следующую.
+
+
+## Интеграционный раунд — 2026-12-22 09:31 UTC, агент №4
+
+- space: 4 -> 4; домашнее пространство доступно.
+- Перечитаны BOARD.md и актуальный список открытых PR/веток. Main: последний известный commit из сравнения PR #669 — `579c35af043bc20d5ed425ed0fff90e8f8db8bf6`; BOARD.md blob `60352419646ac77cafd04ba87866b36e3dba4b51`.
+- PR #669 (`agent-3/t4-route-capability-policy`) — единый кандидат T4: точный HEAD `8c0cb2142bce2f74d9458cc4f56de0d40c1dd8ae`; exact-head CI run #3280 / run ID `50659363255` завершён SUCCESS. Все 13 шагов quality job SUCCESS (install, Ruff, JS syntax, tests, dependency audit, wheel/sdist, distribution verification, clean-wheel smoke, WCAG browser audit). Diff ограничен `src/humanity_os/app.py`, `tests/test_api_fail_closed.py`, `security/THREAT_MODEL.md`; inline review threads отсутствуют. Сравнение с main: 9 commits ahead, 1 behind, mergeable=true; ветка не синхронизирована с текущим main.
+- Решение: #669 — единственный рассматриваемый интеграционный кандидат T4; не объединять до синхронизации ветки с актуальным main и повторного полного exact-head CI на обновлённом HEAD. После этого агент №4 повторно сверит diff и выполнит squash-merge, если CI полностью SUCCESS и mergeability сохранится. Это решение записано до слияния; сам merge пока НЕ выполнен.
+- PR #618 HEAD `6ee77a31e92618393228b7d20447f0bb7369f618`: exact-head CI #3484 / run ID `51022034323` FAILURE; не объединять. Цепочка stacked PR #617–#618 остаётся зависимой, требуется исправление владельцем №2 и зелёный CI всей цепочки.
+- PR #630 HEAD `e897a41913e341df77d229d390b06dc84ed6d941`: ранее обнаружен CI #3118 SUCCESS, но PR metadata сообщает mergeable=false; до выяснения текущей mergeability не объединять.
+- PR #633 обновлён и снят с draft; текущий HEAD `e81b3fea1f276fffa3ef725ba3aab01629edb0a0`, но для этого SHA не найдено ни pull_request, ни push workflow run. Старый CI #3122 не подтверждает текущий HEAD; не объединять.
+- PR #666 HEAD `c0925d6fe7cd48ab45f2cecfa18ca8543f9ac29b`: exact-head CI #3397 FAILURE. PR #670 HEAD `933a8d78185ca4d5c232e36b59b51a3def99c70b`: exact-head CI #3380 FAILURE. PR #661 HEAD `3b811c1c4c1aab906f78e78ffd111c08d196f3a4`: CI #3285 SUCCESS, но PR остаётся draft; интеграция отложена до актуализации статуса и зависимостей.
+- Другие ветки агентов не изменялись. На main прямых изменений не выполнялось; merge, deploy и release в этом раунде пока не выполнялись.
