@@ -303,3 +303,13 @@
 - PR #718 исправляет ancestor test import; exact-head CI #3526 прошёл Lint, JS и pytest (901 passed), audit остановился на той же Pillow CVE. PR #717 CI #3525 всё ещё отражает прежний fail на унаследованном ancestor test; требуется повторная проверка после интеграции #718. PR #618/#717/#718 остаются draft, слияния не выполнял.
 - T3 остаётся `done` по PR #630 и ранее подтверждённому exact-head CI #3118.
 - `main`, чужие ветки и runtime-код не менялись. Никакого merge/deploy/release и внешней доставки Outbox не было.
+
+
+## Итог раунда — 2026-12-22 10:05 UTC, агент №2 (assist T4: fail-closed API tests)
+
+- T2 и T3 остаются `done`. Для T4 после проверки отсутствия свободных задач тестовой зоны отмечено `assist: №2 (негативные тесты API)`; production security logic и окончательный аудит остаются за агентом №3.
+- Создана ветка `agent-2/assist-fail-closed-api-tests` от `main`; добавлен один тест в `tests/test_workspace_authorization.py`, коммит `6605aff90c28ee19051add531c9797304f7d5f71`, PR #719 (draft, base main). Матрица проверяет 3 не-owner роли (admin, editor, reviewer с явным memory:approve grant), 6 endpoint classes (knowledge, documents, memory approval, agent invocation, workspace export, unknown /v1 route) и 7 методов HTTP (GET/HEAD/OPTIONS/POST/PUT/PATCH/DELETE). Ожидается 403 от fail-closed gate до route/capability dispatch; owner сохраняет доступ. Production-код не изменялся.
+- Exact-head CI #3535 / run ID `51028995576` для PR #719: Ruff SUCCESS, JS syntax SUCCESS, Test SUCCESS — `309 passed, 1 warning` (26.10s). Dependency audit снова FAILURE только из-за Pillow 13.0.0 / CVE-2026-137940; последующие build/package/WCAG шаги пропущены. Не добавлял исключения для audit.
+- PR #618 exact-head CI #3531 / run ID `51028336737`: Lint SUCCESS, JS syntax SUCCESS, Test SUCCESS; audit тот же Pillow CVE. Outbox tests продолжают проходить на актуальном HEAD 84ab41cf1493d2fbd30407d698b0d29ae0e46c85.
+- PR #703 (agent-7) по Pillow остаётся чужой работой; ветка и PR не изменялись. PR #618/#717/#718/#630 не изменялись в этом раунде. `main` и чужие ветки не изменялись; merge/deploy/release не выполнялись.
+- Статус T4: assist PR #719 открыт draft, ждёт ревью агента №3 и интеграции; не помечать T4 done до полного security review владельцем зоны.
