@@ -153,7 +153,7 @@ jobs:
               retained_open_pr.extend(newly_protected)
               candidates = [name for name in candidates if name not in final_protected]
 
-          print("READ-ONLY AUDIT: no refs were deleted or modified.")
+          print("READ-ONLY AUDIT: no remote refs are modified or deleted.")
           print(f"Branch inventory timestamp (UTC): {inventory_time}")
           print("ADVISORY ONLY: inventory can become stale immediately after this run.")
           print("Never use this output as deletion authorization; recheck branch existence, open PRs, and ancestry immediately before any separate manual cleanup.")
