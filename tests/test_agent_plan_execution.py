@@ -1874,3 +1874,34 @@ def test_outbox_reconciliation_rejects_invalid_resolutions_before_database_acces
             "operation-1", resolution=resolution, note="reviewed",
             workspace_id=WORKSPACE, principal_id=OWNER_PRINCIPAL_ID,
         )
+
+
+@pytest.mark.parametrize(
+    "duration, error",
+    [
+        (True, TypeError),
+        (False, TypeError),
+        (None, ValueError),
+        ("not-a-number", ValueError),
+        (0, ValueError),
+        (-1, ValueError),
+        (3600.1, ValueError),
+        (float("inf"), ValueError),
+        (float("-inf"), ValueError),
+        (float("nan"), ValueError),
+        (10**1000, ValueError),
+    ],
+)
+def test_execution_store_rejects_invalid_lease_durations_before_database_access(
+    tmp_path, monkeypatch, duration, error
+):
+    monkeypatch.setattr(
+        AgentPlanExecutionStore,
+        "_connect",
+        lambda self: pytest.fail("database must not be accessed"),
+    )
+    with pytest.raises(error, match="Execution lease duration"):
+        AgentPlanExecutionStore(
+            tmp_path / "execution.sqlite3",
+            lease_duration_seconds=duration,
+        )
