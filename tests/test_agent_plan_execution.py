@@ -2026,3 +2026,79 @@ def test_outbox_claims_are_isolated_between_workspaces(tmp_path):
     assert second_claim["id"] == operations[second_workspace]["id"]
     assert second_claim["payload"] == {"workspace": "second"}
     assert second_claim["claim_worker_id"] == "dispatcher-second"
+
+
+
+def test_expired_step_recovery_does_not_mutate_other_workspace_outbox(tmp_path):
+    database = tmp_path / "workspace-recovery-isolation.sqlite3"
+    first_workspace = "workspace:first"
+    second_workspace = "workspace:second"
+    store = AgentPlanExecutionStore(database, lease_duration_seconds=2)
+    now = datetime(2026, 12, 19, tzinfo=UTC)
+    operations = {}
+    claims = {}
+    executions = {}
+
+    for workspace_id, label in (
+        (first_workspace, "first"),
+        (second_workspace, "second"),
+    ):
+        plan = _approved_plan(database, workspace_id=workspace_id)
+        execution = store.create_execution(
+            plan["id"], workspace_id=workspace_id,
+            principal_id=OWNER_PRINCIPAL_ID, now=now,
+        )
+        executions[workspace_id] = execution
+        step_token = store.claim_step(
+            execution["id"], 0, worker_id=f"step-{label}",
+            workspace_id=workspace_id, principal_id=OWNER_PRINCIPAL_ID, now=now,
+        )
+        operations[workspace_id] = store.enqueue_external_operation(
+            execution["id"], 0, idempotency_key="recovery-isolation",
+            payload={"workspace": label}, lease_token=step_token,
+            worker_id=f"step-{label}", workspace_id=workspace_id,
+            principal_id=OWNER_PRINCIPAL_ID, now=now + timedelta(seconds=1),
+        )
+        claims[workspace_id] = store.claim_outbox_operation(
+            worker_id=f"dispatcher-{label}", workspace_id=workspace_id,
+            principal_id=OWNER_PRINCIPAL_ID, lease_duration_seconds=30,
+            now=now + timedelta(seconds=1),
+        )
+
+    second_claim_before = store.get_outbox_operation(
+        operations[second_workspace]["id"], workspace_id=second_workspace,
+        principal_id=OWNER_PRINCIPAL_ID,
+    )
+    expired = now + timedelta(seconds=3)
+    assert store.recover_expired_steps(
+        workspace_id=first_workspace, principal_id=OWNER_PRINCIPAL_ID,
+        now=expired,
+    ) == 1
+
+    first_after = store.get_outbox_operation(
+        operations[first_workspace]["id"], workspace_id=first_workspace,
+        principal_id=OWNER_PRINCIPAL_ID,
+    )
+    second_after = store.get_outbox_operation(
+        operations[second_workspace]["id"], workspace_id=second_workspace,
+        principal_id=OWNER_PRINCIPAL_ID,
+    )
+    assert first_after["status"] == "unknown"
+    assert first_after["claim_token"] is None
+    assert second_after["status"] == "claimed"
+    assert second_after["claim_token"] == second_claim_before["claim_token"]
+    assert second_after["claim_worker_id"] == "dispatcher-second"
+    assert second_after["claim_expires_at"] == second_claim_before["claim_expires_at"]
+
+    first_events = store.get_execution(
+        executions[first_workspace]["id"], workspace_id=first_workspace,
+        principal_id=OWNER_PRINCIPAL_ID,
+    )["events"]
+    second_events = store.get_execution(
+        executions[second_workspace]["id"], workspace_id=second_workspace,
+        principal_id=OWNER_PRINCIPAL_ID,
+    )["events"]
+    assert "outbox_delivery_unknown" in [event["event_type"] for event in first_events]
+    assert "outbox_delivery_unknown" not in [
+        event["event_type"] for event in second_events
+    ]
