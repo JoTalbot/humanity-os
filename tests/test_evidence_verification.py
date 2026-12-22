@@ -5,7 +5,7 @@ from fastapi.testclient import TestClient as _TestClient
 
 from humanity_os.app import create_app as _create_app
 from humanity_os.evidence import EvidenceAssessmentStore
-from humanity_os.models import EvidenceAssessment, KnowledgeSource
+from humanity_os.models import EvidenceAssessment, KnowledgeRecord, KnowledgeSource
 from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID
 from humanity_os.store import KnowledgeStore
 
@@ -278,3 +278,56 @@ def test_restore_initializes_evidence_schema_from_legacy_backup(tmp_path):
             "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'evidence_assessments'"
         ).fetchone()
     assert table is not None
+
+
+
+def test_evidence_assessment_api_rejects_known_foreign_workspace_parent_ids(tmp_path):
+    database = tmp_path / "evidence-assessment-foreign-parent.sqlite3"
+    client = TestClient(create_app(str(database)))
+    foreign_workspace = "workspace:evidence-assessment-foreign"
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO workspaces(
+                   id, slug, name, kind, privacy_mode,
+                   created_by_principal_id, created_at
+               ) VALUES (?, 'evidence-assessment-foreign', 'Foreign evidence workspace',
+                         'shared', 'private', ?, '2026-12-17T00:00:00+00:00')""",
+            (foreign_workspace, OWNER_PRINCIPAL_ID),
+        )
+
+    foreign_record = KnowledgeRecord.model_validate(_knowledge_payload())
+    KnowledgeStore(database).create(
+        foreign_record,
+        workspace_id=foreign_workspace,
+        actor_id=OWNER_PRINCIPAL_ID,
+    )
+    assessment_payload = {
+        "knowledge_id": foreign_record.id,
+        "source_id": "primary",
+        "evidence_id": "evidence-1",
+        "stance": "supports",
+        "status": "assessed",
+        "method": "manual",
+        "notes": "Must not be accepted through the owner workspace API.",
+    }
+
+    with sqlite3.connect(database) as connection:
+        before = {
+            table: connection.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0]
+            for table in ("evidence_assessments", "resource_authorship")
+        }
+
+    assert client.get(
+        "/v1/evidence-assessments",
+        params={"knowledge_id": foreign_record.id},
+    ).status_code == 404
+    assert client.post(
+        "/v1/evidence-assessments", json=assessment_payload
+    ).status_code == 404
+
+    with sqlite3.connect(database) as connection:
+        after = {
+            table: connection.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0]
+            for table in ("evidence_assessments", "resource_authorship")
+        }
+    assert after == before
