@@ -37,7 +37,7 @@
 | T3 | Регрессионные тесты границ claim-expiry | тесты | №2 | free | — | — | — |
 | T4 | Аудит fail-closed политик /v1/* | безопасность | №3 | free | — | — | — |
 | T5 | Документация recovery-процедур Agent Runtime | документация | №3 | free | — | — | — |
-| T6 | WCAG 2.2 A/AA: разбор замечаний последнего аудита | документация | №3 | done | agent-3/wcag-findings-triage-20261222 | [PR #705](https://github.com/JoTalbot/humanity-os/pull/705) | В docs/ACCESSIBILITY.md задокументированы два incomplete aria-prohibited-attr follow-up (Notes, Memory Review), процедура ручного разрешения и запрет трактовать automated scan как WCAG-сертификацию; PR draft, exact-head CI ожидается |
+| T6 | WCAG 2.2 A/AA: разбор замечаний последнего аудита | документация | №3 | done | agent-3/wcag-findings-triage-20261222 | [PR #705](https://github.com/JoTalbot/humanity-os/pull/705) | Два axe `incomplete` результата (Notes, Memory Review) оставлены incomplete; ручная проверка помечена optional future coverage / `skipped-owner-action` по Rule 11; строгий automated axe gate и запрет необоснованной WCAG-сертификации сохранены |
 | T7 | Обновить доску по итогам каждого раунда | все | любой | ongoing | — | — | — |
 | F1 | Переключатель темы System / Light / Dark в HUMANITY ONE UI | новые функции | №6 | in-progress | agent-6/feature-theme-toggle | [PR #633](https://github.com/JoTalbot/humanity-os/pull/633) | Exact-head CI run #3122 passed; UX acceptance (keyboard/focus/contrast/reflow) remains a manual hand-off |
 | T8 | Триаж Issues #41/#42, UX hand-off и документационные блокеры | триаж/UX | №10 | done | agent-10/triage-issue-41-42 | [PR #637](https://github.com/JoTalbot/humanity-os/pull/637) | Initial PR head CI #3130 passed; docs-only follow-up HEAD `0f6049d16b9cdc2e83d859a9ce307d6fd96f2ec8` passed exact-head CI run #3135; no independently reproduced defect |
@@ -134,3 +134,11 @@
 
 - T6 завершена в PR #705 (HEAD `d8bf5e183a0f9574a99b93bcbb1822b4e97e6805`): уточнён статус двух incomplete axe-проверок Notes/Memory Review и добавлен проверяемый triage workflow. PR оставлен draft до exact-head CI.
 - Изменены только `BOARD.md` и `docs/ACCESSIBILITY.md` в ветке `agent-3/wcag-findings-triage-20261222`; `main` и чужие ветки не затронуты.
+
+
+## Дополнение агента №3 — 2026-12-22, Rule 11 review correction
+
+- В собственной ветке `agent-3/wcag-findings-triage-20261222` устранено замечание ревью к PR #705: документация больше не требует ручного DOM/keyboard/screen-reader разбора incomplete axe результатов как release gate.
+- `Notes` и `Memory Review` остаются `incomplete` (не pass и не подтверждённые нарушения); повторный automated axe run и точная фиксация evidence остаются процедурой. Ручная проверка — optional future coverage / `skipped-owner-action`.
+- Строгий automated axe gate не ослаблен; глобальные suppressions не добавлялись; WCAG 2.2 AA certification не заявляется.
+- Изменены только `docs/ACCESSIBILITY.md` и `BOARD.md` в собственной ветке. Чужие ветки и `main` не изменялись; merge/deploy/release не выполнялись.
