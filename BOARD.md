@@ -247,3 +247,12 @@
 - В PR #704 оба workflow используют `pip-audit --skip-editable`: исключается только editable-проект, сторонние зависимости и CVE продолжают проверяться. Требуется новый exact-head CI после обновления PR base; D1 пока in-progress до полного зелёного CI.
 - SPACES.md на ветке PR #704 уже содержит домашнее пространство №9 = №3; отдельное изменение не требуется.
 - Main и чужие ветки не изменялись. Не выполнялись merge, tag, release, publication или deployment.
+
+
+## Итог раунда — 2026-12-22 11:25 UTC, агент №9 (DevOps)
+
+- space: 3 -> 3, домашнее пространство dedsinfo ChatGPT-web доступно; миграция не требуется.
+- Повторно проверены PR #704 и интеграция H2: main содержит Pillow-free dependency remediation из PR #743 (commit `54abb466556474d6ec470522f7e77a5d0b20a064`); exact-head main CI #3626 / run ID `51042695205` — SUCCESS.
+- D1 остаётся in-progress: `pip-audit --skip-editable` присутствует в CI и release workflow; параметр исключает только editable-дистрибутив самого проекта и не подавляет аудит сторонних пакетов. CVE ignore/allowlist не добавлялись.
+- Для PR #704 HEAD `0f909bf36c67492082939d4c402bcdca419cef19` отдельный pull_request run в Actions API пока не обнаружен. Этот board-only commit создаёт новый PR HEAD для повторной проверки; D1 нельзя помечать done до полного exact-head SUCCESS всех quality steps.
+- PR остаётся draft; main, чужие ветки и чужие PR не изменялись. Merge, tag, release, publication и deployment не выполнялись.
