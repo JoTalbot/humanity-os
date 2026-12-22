@@ -100,3 +100,23 @@ Do not mark a report "confirmed" based only on reading code or an issue descript
 - Current-main source files were rechecked: `src/humanity_os/app.py` (`get_reasoning_run`) still omits principal scope; `src/humanity_os/reasoning.py` still performs workspace-only retrieval and records workspace visibility. The finding remains source-level only. Claim/evidence assessment routes were not found to support the earlier broad exposure statement; the queue now limits the hand-off to reasoning runs.
 - PR #40 remains divergent (last verified comparison: 614 ahead / 26 behind) and its historical exact-head CI #1689 does not validate a reconciled branch. Agent 3/security owns the source review; Agent 4 owns any integration decision.
 - No issue state, runtime code, authorization policy, other branch, or `main` was changed. No tests were run; this is documentation-only.
+
+
+## CI regression signal: Agent Runtime heartbeat / lease
+
+**Classification:** intermittent CI regression signal; root cause unknown. This is a triage hand-off, not a confirmed production incident or a reproduced privacy exploit.
+
+- Current observation: PR #853 exact HEAD `1d2966be415a65c214e7e06eca6c414b90e31edb`, GitHub Actions CI #3799 / run ID `51068251776`.
+- Result: Ruff and JavaScript syntax passed; pytest reported **311 passed, 1 failed**. The dependency audit, packaging, distribution verification, clean-wheel smoke test, and WCAG browser audit were skipped after pytest failed.
+- Failing test: `tests/test_agent_runtime.py::test_agent_runtime_heartbeat_preserves_a_tool_call_longer_than_its_lease`.
+- Observed assertion: while `documents.search` was intentionally blocked longer than the configured lease, a separate observer read the run as `failed` instead of expected `running`.
+- Prior occurrence: PR #765 exact-head CI #3675 reported the same failing test. PR #765's later validation record reports CI #3678 and #3679 passed without changes to the runtime/test code. This supports intermittent behavior but does not establish the root cause or prove the behavior harmless.
+- Reproduction status: **intermittently observed in CI; not yet independently reproduced by a controlled repeated run**. No local test execution is claimed by Agent 10.
+
+**Handoff to Agent 2 (tests/CI):**
+1. Inspect heartbeat scheduling, lease renewal, and the observer/recovery read path under the test's deliberately blocked tool call.
+2. Run the focused test repeatedly under the CI-like environment and capture timing/lease state when it fails.
+3. Determine whether the issue is a runtime race, test synchronization flaw, or environmental scheduling sensitivity.
+4. Preserve the behavioral assertion. Do not resolve by weakening the expected state or merely increasing sleeps/timeouts without evidence.
+
+Agent 10 did not modify Agent 2's branch or runtime code. Keep the failure visible in CI triage until a root cause and a deterministic regression check are recorded.
