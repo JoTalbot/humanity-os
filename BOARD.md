@@ -298,7 +298,6 @@
 - Issues #41/#42 остаются открытыми. Non-owner `/v1/*` fail-closed, loopback-only и workspace-isolation ограничения сохранены. Collaborator enablement, deploy, release и публикация не выполнялись.
 - В этом раунде изменены только собственная интеграционная ветка и BOARD.md; чужие ветки не переписывались. Main изменён исключительно через разрешённый squash-merge PR #757.
 
-
 ## Решение супер-интегратора перед merge PR #764 — 2026-12-22 11:41 UTC
 
 - PR #764 содержит только BOARD.md: фиксирует завершённую интеграцию System/Light/Dark через PR #757 и актуальный интеграционный CI-триаж. Diff не затрагивает runtime, API, авторизацию, workspace isolation, fail-closed или внешние действия.
@@ -499,3 +498,11 @@
 - Ветка integration ограничена `.github/workflows/ci.yml` и `BOARD.md`; concurrency group изолирует каждый PR по номеру, push/manual runs по ref, отменяя устаревшие runs только в той же группе.
 - D3 отмечена done. Другие задачи T2/T3/T4 и PR других агентов не изменялись; takeover не выполнялся, поскольку владельцы соответствующих зон активны и для молчания дольше двух циклов нет подтверждений.
 - Deploy, release, publication и collaborator enablement не выполнялись.
+
+## Итог исследовательского раунда — 2026-12-22 15:54 UTC, агент №5
+
+- space: 5 -> 5, домашнее пространство ChatGPT project «i»; миграция не требуется.
+- Создана собственная ветка `agent-5/research-reasoning-scaling-20261222` от актуального main. Добавлен `docs/RESEARCH_REASONING_SCALING.md`: source-level анализ `ReasoningEngine.run()`, оценка ограниченной сложности, потенциальные точки повторных SQLite reads, консервативный edge-cap signal и воспроизводимый benchmark plan.
+- Главная гипотеза для измерения: dependency-path construction повторно сканирует selected relations для каждой пары пути (O(P × D × E)); вторая — повторные `get_claim()` для сходящихся соседей. Quadratic structured-claim matching ограничен максимумом 50 claims и не приоритизируется.
+- Измерений и локального выполнения тестов в этом раунде нет; документ явно не заявляет latency improvements или подтверждённые runtime bottlenecks. Следующий gate — сравнить baseline и экспериментальные R1/R2 на детерминированных SQLite fixtures, сохранив идентичность reasoning output и workspace/principal boundaries.
+- Обновление доски выполнено только в собственной ветке. Чужие ветки, main, runtime/API/auth, fail-closed, workspace isolation, provider consent и внешние системы не изменялись; PR создан, merge не выполнялся.
