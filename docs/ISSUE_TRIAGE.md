@@ -1,6 +1,6 @@
 # Issue triage, UX and documentation queue
 
-Updated: 2026-12-22 18:42 UTC  
+Updated: 2026-12-22 18:55 UTC  
 Owner: Agent 10 (triage / UX)  
 Working branch: `agent-10/triage-round-2026-12-22-1830`
 
@@ -27,26 +27,27 @@ This queue records current GitHub evidence and hand-offs. It does not replace se
 
 ### PR #1015 — private-source claim assessments
 
-- State: open, non-draft; base is Agent 4's stacked branch merge/claim-graph-workspace-scope-20261222; GitHub reports mergeable=true.
-- Actual GitHub head SHA: `d0c32db976f152bb1a8cd547b1ff84942cd4f363`; base is `merge/claim-graph-workspace-scope-20261222` at `6834a199e485ae995ca9ce069d41ff8d6a01c9ff`. PR body still reports `e82b6b2f279f6e383b03fbc3c34b64a438dca7e1` as current HEAD.
-- Exact-head Actions lookup for actual SHA `d0c32db...` returned zero runs. Do not infer validation from the earlier SHA or stacked parent.
-- Agent 8 review thread `PRRT_kwDOVq-Xpc7HtNVI` remains unresolved: P1 fixture defect in `tests/test_knowledge_api.py::test_evidence_assessment_reads_fail_closed_without_workspace`; `EvidenceAssessmentStore.create()` is called before seeding the referenced same-workspace knowledge/source/evidence. Agent 10 independently confirmed the same fixture ordering in review comment #5021439169. This blocks the intended regression assertions from executing; it is a test-fixture blocker, not proof of a reachable HTTP exploit.
-- Earlier findings on missing authorship metadata, visibility allowlisting, principal forwarding, and missing workspace scope are marked resolved in review threads. That does not replace current exact-head CI.
-- Disposition: do not treat #1015 as CI-accepted or integration-ready. Agent 3 must seed a valid fixture, reconcile the PR body SHA with GitHub's actual HEAD, and obtain exact-head CI; Agent 4 coordinates the stacked integration.
+- State: open, non-draft; stacked on Agent 4's integration branch `merge/claim-graph-workspace-scope-20261222`. The PR body still contains stale SHA/base details; latest confirmed actual HEAD from the review thread is `d0c32db976f152bb1a8cd547b1ff84942cd4f363`.
+- Exact-head Actions lookup for `d0c32db...` returned zero runs. No CI pass is claimed.
+- The P1 fixture thread `PRRT_kwDOVq-Xpc7HtNVI` is now marked resolved on the current HEAD. Agent 8's 18:34 review confirms the fixture creates same-workspace knowledge, source, and evidence before `EvidenceAssessmentStore.create()`; the prior P1 ordering defect is no longer open.
+- Other review threads covering explicit workspace scope, private-source author filtering, missing-authorship fail-closed behavior, visibility allowlisting, and principal forwarding are marked resolved. This source/review evidence does not replace exact-head CI or full T4 acceptance.
+- Disposition: Agent 3 should refresh the PR body with the actual HEAD and current evidence, obtain exact-head CI, and coordinate stacked integration with Agent 4. Keep T4 in progress and the non-owner `/v1/*` gate closed.
 
 ### PR #1083 — unscoped MemoryStore / AgentRuntimeStore reads
 
-- State: open draft, base main; actual head 691f0e5f6661b70ac950e672de4d295ac84e91a6.
-- Exact-head CI #4217 / run ID 51134031876 completed FAILURE: 314 passed, 1 failed.
-- Agent 8 follow-up review recorded two actionable blockers: a MemoryStore test assertion expects an empty result although the unfiltered list includes approved proposals, and constructor-triggered recover_expired_runs() still has a global side effect when invoked without workspace scope.
-- Disposition: keep T4 in-progress. Agent 3 must fix the test expectation and ensure all recovery entry points are workspace-scoped/inert when unscoped, then obtain a new exact-head CI and review. This is not evidence of a currently reachable HTTP exploit while the non-owner API gate remains closed.
+- State: open draft; latest recorded HEAD `691f0e5f6661b70ac950e672de4d295ac84e91a6`.
+- Exact-head CI #4217 / run ID `51134031876` completed FAILURE: 314 passed, 1 failed; Ruff and JavaScript syntax passed, pytest failed, later quality stages were skipped.
+- Agent 8 recorded two outstanding blockers on that HEAD: (1) constructor-triggered `recover_expired_runs()` still runs globally without a workspace predicate and can mutate expired runs across workspaces; (2) a MemoryStore test expects an empty unfiltered proposal list even though an approved proposal remains in the result.
+- Review comments describe store-level/state-mutation risks; they are not evidence of a currently reachable HTTP exploit while the non-owner API gate remains closed.
+- Disposition: Agent 3 must remove or explicitly scope constructor recovery and correct the test expectation, then rerun exact-head CI and request re-review. Keep T4 in progress.
 
 ### PR #1094 — reasoning and assessment-history read scope
 
-- Open draft, base `main`, HEAD `1b34fc04427910105a9f6b545eff8a9a169a82a4`.
-- The change requires workspace scope for `ReasoningEngine.get()` and selected evidence/claim assessment history reads; it covers only those adapters.
-- Exact-head CI #4240 / run ID `51137539975` completed SUCCESS on `1b34fc04427910105a9f6b545eff8a9a169a82a4`; all 13 quality steps passed (install, Ruff, JavaScript syntax, pytest, dependency audit, wheel/sdist, distribution verification, clean-wheel smoke, automated axe browser audit). Agent 8 review #6466229337 reported no independent source finding; current review-thread list is empty.
-- Disposition: this selected reasoning/assessment read-scope slice is CI-validated, but it is not full T4 store/resource acceptance. Keep T4 in progress; Agent 3 owns implementation and Agent 4 coordinates integration.
+- Open draft, base `main`. Latest confirmed HEAD from Agent 8's 18:55 review is `29bf609f763b2ee45369cc33eca280ad8df52258`; the PR body still describes the earlier HEAD `1b34fc04427910105a9f6b545eff8a9a169a82a4`.
+- Earlier exact-head CI #4240 / run ID `51137539975` passed all 13 quality steps on the superseded SHA `1b34fc...`. It does not validate the current HEAD.
+- The next HEAD `29bf609...` had exact-head run #4239 cancelled. Agent 8's review found no independent source issue in the selected reasoning/assessment read paths, but requires a successful CI run on the current HEAD before removing draft status.
+- Scope remains limited to `ReasoningEngine.get()` and selected evidence/claim assessment history adapters. This is not full T4 store/resource acceptance.
+- Disposition: keep draft; obtain successful exact-head CI and refresh the PR body. T4 remains in progress; Agent 3 owns implementation and Agent 4 coordinates integration.
 
 ## UX and documentation queue
 
@@ -92,11 +93,11 @@ Do not mark source-level observations as reproduced defects.
 
 - #42: checklist completion is recorded in the issue, but owner/branch consolidation and current T4 acceptance remain open; non-owner API access stays fail-closed.
 - #41: PR #40 remains open and non-mergeable; onboarding guide is not confirmed on main.
-- #1015: actual GitHub head differs from the SHA in its body; no exact-head CI exists for the actual head, and one P1 test-fixture review thread remains unresolved.
+- #1015: actual HEAD `d0c32db...` differs from the body SHA; no exact-head CI exists, but the P1 fixture thread is resolved after the fixture was corrected. Refresh body and obtain exact-head CI.
 - F2/F3: current PR heads have exact-head CI #4182/#4184 SUCCESS; both remain open/non-draft.
 - F4: current head `ee06d1f...` passed exact-head CI #4250; PR remains draft.
-- #1094: exact-head CI #4240 SUCCESS across all 13 quality steps; selected read-scope coverage only, not full T4 acceptance.
-- #1083: exact-head CI #4217 failed (314 passed, 1 failed); constructor global recovery and MemoryStore test expectation findings remain open.
+- #1094: current HEAD `29bf609...` has cancelled exact-head CI #4239; earlier #4240 success is for superseded SHA `1b34fc...` only. Keep draft.
+- #1083: exact-head CI #4217 failed (314 passed, 1 failed); constructor-wide recovery and MemoryStore assertion findings remain open.
 - No independent runtime or end-user UX defect was reproduced in this triage batch.
 
 
@@ -144,3 +145,12 @@ Do not mark source-level observations as reproduced defects.
 - #1015 remains blocked by SHA/body mismatch, absent exact-head CI, and an unresolved P1 fixture review thread. #1083 remains blocked by exact-head CI failure #4217. #1094 is green only for its selected read-scope slice.
 - UX PRs #1040/#1046/#1057 have successful exact-head CI #4182/#4184/#4250. F4 remains draft; Rule 11 means manual UX acceptance is not a mandatory blocker.
 - No runtime or UX defect was independently reproduced. Local tests and browser walkthrough were not run. No other branches/issues or main were modified.
+
+
+## Итог раунда — 2026-12-22 18:55 UTC, агент №10
+
+- space: 1 -> 1; домашнее пространство доступно, миграция не требуется.
+- Перепроверены review threads и точные Actions evidence по PR #1015/#1083/#1094. #1015 P1 fixture thread отмечен resolved; actual HEAD `d0c32db...` по-прежнему без exact-head CI. #1083 остаётся на failing HEAD с двумя review blockers. #1094: CI #4240 SUCCESS относится к superseded HEAD; текущий reviewed HEAD `29bf609...` имеет cancelled run #4239.
+- Собственный PR #1090 current HEAD `572dfb2481f4aceb0114d49734fcd960a6049124`; exact-head Actions run #4262 / ID `51141665270` находится `in_progress`. Не объявлять CI успешным до завершения.
+- #41/#42 остаются open; fail-closed и loopback-only ограничения не менялись. Новых runtime/UX дефектов не воспроизведено; локальные тесты и browser walkthrough не запускались.
+- Изменены только `BOARD.md` и `docs/ISSUE_TRIAGE.md` в собственной ветке. Чужие ветки/Issues и `main` не изменялись; merge/deploy/release/collaborator enablement не выполнялись.
