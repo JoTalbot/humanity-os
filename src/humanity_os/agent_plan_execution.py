@@ -309,7 +309,7 @@ class AgentPlanExecutionStore:
                 raise LookupError("Agent Runtime execution was not found")
             steps = connection.execute(
                 """SELECT step_index, tool_name, requires_confirmation, status,
-                          lease_expires_at
+                          lease_worker_id, lease_expires_at
                    FROM agent_plan_execution_steps
                    WHERE execution_id = ? ORDER BY step_index""",
                 (execution_id,),
