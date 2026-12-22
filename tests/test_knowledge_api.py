@@ -5,7 +5,8 @@ import pytest
 from fastapi.testclient import TestClient as _TestClient
 
 from humanity_os.app import create_app as _create_app
-from humanity_os.schema import OWNER_WORKSPACE_ID
+from humanity_os.auth import AuthStore
+from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID
 from humanity_os.store import KnowledgeStore
 
 
@@ -307,6 +308,15 @@ def test_auth_audit_events_are_recorded_and_append_only(tmp_path):
     assert "session_created" in event_types
     assert all("a long secure test password" not in str(event) for event in events)
 
+    by_type = {event["event_type"]: event for event in events}
+    assert by_type["owner_password_changed"]["actor_kind"] is None
+    assert by_type["owner_password_changed"]["actor_id"] is None
+    assert by_type["login_failed"]["actor_kind"] == "anonymous"
+    assert by_type["login_failed"]["actor_id"] is None
+    for event_type in ("login_succeeded", "session_created"):
+        assert by_type[event_type]["actor_kind"] == "human"
+        assert by_type[event_type]["actor_id"] == OWNER_PRINCIPAL_ID
+
     event_id = events[0]["id"]
     with sqlite3.connect(database) as connection:
         with pytest.raises(sqlite3.IntegrityError, match="append-only"):
@@ -318,24 +328,55 @@ def test_auth_audit_events_are_recorded_and_append_only(tmp_path):
             connection.execute("DELETE FROM auth_audit_events WHERE id = ?", (event_id,))
 
     assert client.post("/auth/logout", headers={"X-CSRF-Token": csrf}).status_code == 204
-    assert any(
-        event["event_type"] == "session_revoked"
-        for event in app.state.auth_store.list_audit_events()
+    revoked = next(
+        event for event in app.state.auth_store.list_audit_events(
+            workspace_id=OWNER_WORKSPACE_ID
+        ) if event["event_type"] == "session_revoked"
     )
+    assert revoked["actor_kind"] == "human"
+    assert revoked["actor_id"] == OWNER_PRINCIPAL_ID
+
+
+def test_auth_audit_reads_fail_closed_without_workspace_or_workspace_column(tmp_path):
+    database = tmp_path / "auth-audit-legacy.sqlite3"
+    legacy_auth = AuthStore(database)
+    legacy_auth.record_audit_event(
+        "legacy_event", "unscoped", workspace_id=OWNER_WORKSPACE_ID,
+        actor_kind=None, actor_id=None,
+    )
+
+    # Before the coordinated workspace migration, the table has no workspace
+    # column; even an explicit requested scope cannot prove row ownership.
+    assert legacy_auth.list_audit_events() == []
+    assert legacy_auth.list_audit_events(workspace_id=OWNER_WORKSPACE_ID) == []
+
+    app = create_app(str(database))
+    auth = app.state.auth_store
+    assert auth.list_audit_events() == []
+    assert auth.list_audit_events(workspace_id="workspace:foreign") == []
+    owner_events = auth.list_audit_events(workspace_id=OWNER_WORKSPACE_ID)
+    legacy = next(event for event in owner_events if event["event_type"] == "legacy_event")
+    assert legacy["actor_kind"] is None
+    assert legacy["actor_id"] is None
 
 
 def test_auth_audit_event_pagination_is_bounded(tmp_path):
     app = create_app(str(tmp_path / "owner.sqlite3"))
     auth = app.state.auth_store
     for index in range(5):
-        auth.record_audit_event("test_event", f"item-{index}")
-    first = auth.list_audit_events(limit=2)
+        auth.record_audit_event(
+            "test_event", f"item-{index}", workspace_id=OWNER_WORKSPACE_ID,
+            actor_kind="system", actor_id=None,
+        )
+    first = auth.list_audit_events(limit=2, workspace_id=OWNER_WORKSPACE_ID)
     assert len(first) == 2
-    second = auth.list_audit_events(limit=2, before_id=first[-1]["id"])
+    second = auth.list_audit_events(
+        limit=2, before_id=first[-1]["id"], workspace_id=OWNER_WORKSPACE_ID
+    )
     assert len(second) == 2
     assert first[0]["id"] > second[0]["id"]
     with pytest.raises(ValueError, match="between 1 and 100"):
-        auth.list_audit_events(limit=101)
+        auth.list_audit_events(limit=101, workspace_id=OWNER_WORKSPACE_ID)
 
 
 def test_knowledge_provenance_sources_and_evidence_round_trip(tmp_path):
