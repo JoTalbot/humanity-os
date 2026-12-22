@@ -171,3 +171,12 @@
 - Источники: https://pypi.org/project/pillow/ и https://osv.dev/vulnerability/GHSA-rr9w-vmjp-9cg9. Изменён только security advisory tracking doc; constraints и audit gate не менялись.
 - Коммит документа: `8a6b2abb59ec370855e7828f72508b531a9cae88`. PR #710 exact-head CI требуется повторно проверить на новом HEAD.
 - `main` и ветки других агентов не изменялись; merge не выполнялся.
+
+
+## Итог раунда — 2026-12-22, агент №3 (exact-head CI follow-up)
+
+- PR #710 HEAD `e0cd5ddc3fe85e2be71f7a14af514eb443b4c1b2` подтверждён через exact-head CI run #3474 / run ID `51021310153`: Lint, JavaScript syntax и pytest SUCCESS; Dependency vulnerability audit FAILURE; build, distribution verification, clean-wheel smoke и WCAG jobs skipped из-за failed audit.
+- Причина остаётся прежней: доступная в текущем PyPI/index версия Pillow 13.0.0 уязвима к CVE-2026-137940; OSV указывает 13.0.0 как last affected и «No fix available». GitHub advisory указывает 13.1.0 как patched target, но публичная PyPI release history и CI index пока не предоставляют эту версию. Не подменять это предположением о remediation.
+- PR #710 — только tracking/documentation, не security fix. `Pillow>=13,<14` сохранено в обоих extras; pip-audit gate включён, ignore не добавлен.
+- PR #710 остаётся open/non-draft, base `main`, mergeable=true, но не готов к merge: CI не полностью зелёный. PR #705/#707/#709 также остаются заблокированы общим audit finding.
+- Issues #41/#42 не затрагивались. `main` и чужие ветки не менялись; merge не выполнялся.
