@@ -775,7 +775,9 @@ def test_portable_import_rejects_rehashed_cross_record_source_reference_tamperin
     assert existing.status_code == 201
     safety_backup = tmp_path / "pre-import.sqlite3"
 
-    with pytest.raises(ValueError, match="Memory proposal references an unknown document chunk"):
+    with pytest.raises(
+        ValueError, match="Memory proposal references an unknown document chunk"
+    ):
         KnowledgeStore(target_db).import_workspace(export_path, safety_backup)
 
     assert [record.title for record in KnowledgeStore(target_db).list()] == [
