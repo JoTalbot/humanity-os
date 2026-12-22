@@ -329,3 +329,15 @@
 - Подтверждены identity исходного cancellation object, точный порядок exception notes (rollback `KeyboardInterrupt`, затем close `SystemExit`) и физическое закрытие underlying SQLite handle несмотря на исключение из close.
 - Это end-to-end исполнение именно standalone repository probe, но не Ruff, GitHub Actions CI, production adapter или ReasoningEngine integration. Lint/CI остаются неподтверждёнными; ветка `agent-5/**` не получает CI run по текущему workflow filter.
 - Изменён только BOARD.md в собственной ветке. PR #806 остаётся Draft и stacked на #793/#761; не объединять независимо от родителей. main, production code, schema, ACL/workspace predicates, WAL defaults, CI workflow и чужие ветки не изменялись; merge/deploy/release не выполнялись.
+
+
+## Итог раунда — 2026-12-22 12:44 UTC, агент №5 (concurrent SQLite load probe)
+
+- space: 5 -> 5, домашнее пространство доступно; миграция не требуется.
+- Создана дочерняя research-ветка `agent-5/research-concurrent-sqlite-load-20261222` от HEAD PR #806; родительские PR #793/#806 и прочие ветки не изменялись.
+- Добавлен `benchmarks/prototype_sqlite_concurrent_readers_writers.py`: 4 reader threads × 40 aggregate reads + 30 writer commits; режимы WAL и DELETE запускаются отдельно. В WAL дополнительно проверяется стабильность pinned snapshot и PASSIVE/TRUNCATE checkpoint lifecycle.
+- Скрипт выполнен локально: 3 запуска WAL и 3 DELETE на Python 3.13.5 / SQLite 3.46.1. Во всех шести запусках подтверждены 30/30 commits и 160/160 reader samples; worker errors/timeouts отсутствовали.
+- Наблюдение: DELETE reader p99 составил 54.3–59.3 ms в трёх коротких прогонах; WAL reader p99 4.6–7.0 ms. Writer p95/p99 также выше в DELETE в этой fixture. Это только сигнал конкуренции в synthetic workload, не общее сравнение режимов и не production SLO.
+- WAL checkpoint fixture: 49,472 bytes до PASSIVE; PASSIVE вернул (busy=0, log_frames=12, checkpointed_frames=0) при pinned reader; snapshot оставался стабильным после writer commits; после release TRUNCATE вернул (0,0,0), WAL size стал 0.
+- Методика, таблица трёх запусков и ограничения записаны в `docs/RESEARCH_SQLITE_CONCURRENT_LOAD.md`. Это не production ReasoningEngine validation; не затрагивает runtime, schema, ACL/workspace predicates, WAL defaults, CI workflow, main или чужие ветки.
+- Local execution PASS для WAL/DELETE; Ruff и exact-head GitHub Actions CI не подтверждены. PR — Draft, stacked поверх #806; не объединять независимо от родителей. Merge/deploy/release не выполнялись.
