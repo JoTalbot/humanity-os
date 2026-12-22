@@ -813,3 +813,111 @@ def test_knowledge_read_methods_default_to_owner_workspace_not_all_workspaces(tm
     assert store.get(owner_record.id) is not None
     assert store.get(other_record.id) is None
     assert [record.id for record in store.list()] == [owner_record.id]
+
+
+def test_portable_import_resets_document_and_memory_authorship(tmp_path):
+    from humanity_os.documents import DocumentStore
+    from humanity_os.memory import MemoryStore
+    from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID
+
+    source_db = tmp_path / "authorship-source.sqlite3"
+    create_app(str(source_db), allow_unauthenticated_local=True)
+    source_author = "principal:portable-source-author"
+    with sqlite3.connect(source_db) as connection:
+        connection.execute(
+            """INSERT INTO principals(id, kind, display_name, status, created_at)
+               VALUES (?, 'human', 'Source-only author', 'active',
+                       '2026-12-17T00:00:00+00:00')""",
+            (source_author,),
+        )
+
+    documents = DocumentStore(source_db)
+    document = documents.create(
+        "source.txt",
+        "A portable source for a saved memory.",
+        workspace_id=OWNER_WORKSPACE_ID,
+        actor_id=source_author,
+    )
+    memories = MemoryStore(source_db)
+    proposal = memories.create_proposal(
+        title="Portable sourced memory",
+        content="The imported memory remains attributed locally.",
+        rationale="Verify authorship identity regeneration.",
+        source_document_id=document["id"],
+        source_chunk_id=document["chunks"][0]["id"],
+        workspace_id=OWNER_WORKSPACE_ID,
+        actor_id=source_author,
+        actor_kind="human",
+    )
+    memory = memories.approve(
+        proposal["id"],
+        workspace_id=OWNER_WORKSPACE_ID,
+        actor_id=source_author,
+    )
+
+    with sqlite3.connect(source_db) as connection:
+        memory_event_ids = [
+            row[0]
+            for row in connection.execute(
+                "SELECT id FROM memory_events ORDER BY id"
+            ).fetchall()
+        ]
+
+    export_path = tmp_path / "authorship-portable.json"
+    export_path.write_text(
+        json.dumps(KnowledgeStore(source_db).export_workspace(principal_id=source_author)), encoding="utf-8"
+    )
+
+    target_db = tmp_path / "authorship-target.sqlite3"
+    create_app(str(target_db), allow_unauthenticated_local=True)
+    KnowledgeStore(target_db).import_workspace(
+        export_path, tmp_path / "authorship-target-safety.sqlite3"
+    )
+
+    expected = {
+        "documents": document["id"],
+        "document_chunks": document["chunks"][0]["id"],
+        "memory_proposals": proposal["id"],
+        "memory_items": memory["id"],
+    }
+    with sqlite3.connect(target_db) as connection:
+        rows = connection.execute(
+            """SELECT resource_type, resource_id, workspace_id, actor_kind,
+                      actor_id, visibility
+               FROM resource_authorship
+               WHERE resource_type IN (
+                   'documents', 'document_chunks', 'memory_proposals',
+                   'memory_items'
+               )"""
+        ).fetchall()
+
+    imported = {
+        resource_type: (resource_id, workspace_id, actor_kind, actor_id, visibility)
+        for resource_type, resource_id, workspace_id, actor_kind, actor_id, visibility in rows
+    }
+    for resource_type, resource_id in expected.items():
+        assert imported[resource_type] == (
+            resource_id,
+            OWNER_WORKSPACE_ID,
+            "human",
+            OWNER_PRINCIPAL_ID,
+            "personal_private",
+        )
+    assert all(source_author not in str(row) for row in imported.values())
+
+    with sqlite3.connect(target_db) as connection:
+        imported_events = connection.execute(
+            """SELECT resource_id, workspace_id, actor_kind, actor_id, visibility
+               FROM resource_authorship
+               WHERE resource_type = 'memory_events'"""
+        ).fetchall()
+    assert {row[0] for row in imported_events} == set(memory_event_ids)
+    assert all(
+        row[1:] == (
+            OWNER_WORKSPACE_ID,
+            "human",
+            OWNER_PRINCIPAL_ID,
+            "personal_private",
+        )
+        for row in imported_events
+    )
