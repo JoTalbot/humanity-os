@@ -40,7 +40,8 @@ async function audit(label) {
   for (const incomplete of result.incomplete) {
     failures.push({ screen: label, id: incomplete, impact: "needs-review", nodes: [] });
     console.error(JSON.stringify({ screen: label, incomplete }));
-  }\n  for (const violation of result.violations) {
+  }
+  for (const violation of result.violations) {
     failures.push({ screen: label, ...violation });
     console.error(JSON.stringify({ screen: label, ...violation }));
   }
