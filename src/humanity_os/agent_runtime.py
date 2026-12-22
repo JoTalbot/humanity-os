@@ -199,6 +199,14 @@ class AgentRuntimeStore:
                 "CREATE INDEX IF NOT EXISTS idx_agent_events_run "
                 "ON agent_events(run_id, occurred_at, id)"
             )
+            connection.execute(
+                "CREATE INDEX IF NOT EXISTS idx_agent_runs_workspace_started "
+                "ON agent_runs(workspace_id, started_at DESC, id DESC)"
+            )
+            connection.execute(
+                "CREATE INDEX IF NOT EXISTS idx_agent_events_workspace_occurred "
+                "ON agent_events(workspace_id, occurred_at DESC, id DESC)"
+            )
         # Old rows have no owner or expiry and are therefore orphaned.
         self.recover_expired_runs()
 

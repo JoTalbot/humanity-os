@@ -13,7 +13,7 @@ from fastapi.testclient import TestClient
 
 from humanity_os.agent_runtime import AgentRunLeaseLost, AgentRuntimeStore
 from humanity_os.app import create_app
-from humanity_os.schema import OWNER_PRINCIPAL_ID
+from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID
 from humanity_os.store import KnowledgeStore
 
 
@@ -774,3 +774,28 @@ def test_agent_run_and_event_listing_reject_null_workspace_before_database_acces
         store.list_runs(workspace_id=None)
     with pytest.raises(ValueError, match="workspace"):
         store.list_events(workspace_id=None)
+
+
+
+def test_agent_workspace_history_queries_use_composite_indexes(tmp_path):
+    database = tmp_path / "workspace-history-indexes.sqlite3"
+    store = AgentRuntimeStore(database)
+
+    with store._connect() as connection:
+        run_plan = connection.execute(
+            "EXPLAIN QUERY PLAN SELECT id FROM agent_runs "
+            "WHERE workspace_id = ? ORDER BY started_at DESC, id DESC LIMIT 50",
+            (OWNER_WORKSPACE_ID,),
+        ).fetchall()
+        event_plan = connection.execute(
+            "EXPLAIN QUERY PLAN SELECT id FROM agent_events "
+            "WHERE workspace_id = ? ORDER BY occurred_at DESC, id DESC LIMIT 100",
+            (OWNER_WORKSPACE_ID,),
+        ).fetchall()
+
+    assert any(
+        "idx_agent_runs_workspace_started" in row["detail"] for row in run_plan
+    )
+    assert any(
+        "idx_agent_events_workspace_occurred" in row["detail"] for row in event_plan
+    )
