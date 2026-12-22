@@ -4,7 +4,7 @@ from __future__ import annotations
 import sqlite3
 from pathlib import Path
 
-from humanity_os.models import EvidenceAssessment
+from humanity_os.models import EvidenceAssessment, KnowledgeRecord
 from humanity_os.schema import (
     OWNER_PRINCIPAL_ID,
     OWNER_WORKSPACE_ID,
@@ -55,6 +55,22 @@ class EvidenceAssessmentStore:
         actor_id: str | None = OWNER_PRINCIPAL_ID,
     ) -> EvidenceAssessment:
         with self._connect() as connection:
+            knowledge_row = connection.execute(
+                "SELECT payload FROM knowledge WHERE id = ? AND workspace_id = ?",
+                (assessment.knowledge_id, workspace_id),
+            ).fetchone()
+            if knowledge_row is None:
+                raise ValueError("Assessment knowledge must belong to the requested workspace")
+            knowledge = KnowledgeRecord.model_validate_json(knowledge_row["payload"])
+            source_ids = {source.id for source in knowledge.sources}
+            if assessment.source_id not in source_ids:
+                raise ValueError("Assessment source must belong to the referenced knowledge record")
+            if assessment.evidence_id is not None and not any(
+                evidence.id == assessment.evidence_id
+                and evidence.source_id == assessment.source_id
+                for evidence in knowledge.evidence
+            ):
+                raise ValueError("Assessment evidence must belong to the referenced source")
             connection.execute(
                 """INSERT INTO evidence_assessments(
                        id, knowledge_id, source_id, assessed_at, payload, workspace_id
