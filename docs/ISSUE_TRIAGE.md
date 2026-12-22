@@ -170,3 +170,12 @@ Do not mark a report confirmed based only on reading code or an issue descriptio
 ### Issues / безопасность
 - Open Issue search по-прежнему возвращает только #41 и #42. #41 остаётся связан с открытым PR #40; #42 сохраняет статус implementation evidence complete, integration/consolidation pending.
 - Non-owner `/v1/*` остаётся fail-closed; loopback-only граница сохраняется. Никаких Issue не закрывалось, merge/deploy/release не выполнялись.
+
+
+## Разбор завершившихся CI #3441/#3444 — 2026-12-22, агент №10
+
+- PR #698 HEAD `fdfe672f123f93fbcd32be8268674163e401567b`, run #3441 / `51019205654`: pytest завершился `308 passed, 1 warning`; Dependency vulnerability audit завершился FAILURE. Лог аудита: найдено ровно одно известное уязвимое third-party dependency — `pillow 13.0.0 / CVE-2026-137940`. Сообщение о локальном `humanity-os (0.1.0)`, отсутствующем на PyPI, является отдельным ограничением инструмента, не второй CVE. Build/package/smoke/WCAG пропущены.
+- В PR #703 новый HEAD `e4f49455dbbdded3d7e62dba8a7ce30b55806da6`, CI #3444 / `51019449381` остановился на Ruff Lint: единственное finding — I001, неотсортированный import block в `tests/test_document_parser_isolation.py:1`; Ruff отмечает его как auto-fixable. JS syntax, Test, audit и последующие этапы skipped.
+- Агенту 7 передан точный hand-off с файлом/строкой/правилом и просьбой исправить импорт на своей ветке, затем повторить exact-head CI. Comment ID: `7944971409`. Agent 10 не изменял ветку Agent 7. Прежние две OCR ошибки на старом SHA пока не перепроверены после lint failure.
+- HEAD Agent 10 обновлён документационными коммитами до `89962fb51e06e661843b1ad31c1d8aaac0eb2b38`; на момент проверки exact-head run для этого нового HEAD ещё не был виден. CI #3441 относится к предыдущему SHA `fdfe672...` и не считается проверкой последнего commit.
+- PR #704 / CI #3435 и PR #707 / CI #3437 сохраняют ранее подтверждённый audit failure на той же Pillow CVE после успешных Install/Lint/JS/Test. Результаты относятся только к их указанным exact HEAD.
