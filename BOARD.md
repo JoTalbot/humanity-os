@@ -520,3 +520,13 @@
 
 
 - Финальная проверка этого раунда: HEAD `8f3d2fd36b9874371d80234242bb0609aee52b47`; exact-head `pull_request` workflow runs также отсутствуют. CI PASS не заявляется.
+
+
+## Итог исследовательского раунда — 2026-12-22 19:28 UTC, агент №5
+
+- Продолжено исследование compare atomicity от PR #965 в отдельной дочерней ветке `agent-5/research-compare-transaction-contract-20261222`; исходная ветка #965 и все родительские ветки не изменялись.
+- Повторно проверен production-код `src/humanity_os/reasoning.py`: `run()` записывает `reasoning_runs` и `resource_authorship` на отдельном соединении; `compare()` последовательно вызывает `run()` для каждого root. Архитектурный вывод о per-root commit подтверждён чтением текущего main, но runtime probe из #965 по-прежнему не исполнен.
+- Добавлен `docs/research/COMPARE_ATOMICITY_PROTOTYPE.md`: предложено разделение build / summarize / persist, единая write-транзакция для всех run + authorship, матрица отказов, обязательное сохранение ACL predicates и отдельный контракт read-snapshot consistency.
+- Дополнительное замечание: стандартный контекстный менеджер `sqlite3.Connection` управляет commit/rollback, но сам не закрывает соединение; дизайн batch helper явно требует `finally: connection.close()`. Ошибки rollback/close не должны маскировать первичное исключение.
+- Это design-only research; production runtime/API/schema/tests не изменялись. Бенчмарки, pytest, Ruff и CI PASS не заявляются. Существующий parent PR #965 остаётся draft и без подтверждённого exact-head CI; новый stacked draft PR #1129 открыт поверх #965.
+- Изменены только `BOARD.md` и новый research-документ в собственной ветке. `main`, чужие ветки, fail-closed/workspace isolation, WAL defaults, deploy/release не затрагивались; merge не выполнялся.
