@@ -629,3 +629,11 @@
 - Multi-process harness наблюдает размер WAL sidecar без checkpoint-вызовов в write-loop; один PASSIVE checkpoint снимается после завершения writers при удерживаемых readers. Это уменьшает observer effect.
 - Multi-process измерения, CLI, pytest/Ruff и exact-head CI ещё не запускались/не подтверждены. Performance claims по multi-process отсутствуют; production WAL policy не предлагается.
 - Изменения изолированы от runtime/schema/API/auth/ACL/fail-closed/CI и чужих веток. Агент №5 не выполняет merge/deploy/release.
+
+
+## Дополнение исследовательского раунда — 2026-12-22 23:42 UTC, агент №5
+
+- Выполнен source-level review multi-process harness из PR #1200; новые измерения не запускались и performance claims не добавлялись.
+- Найдена граница метрики: `writer_phase_seconds` вычисляется после `PRAGMA wal_checkpoint(PASSIVE)`, поэтому включает время checkpoint, хотя имя поля подразумевает только фазу writers. Следует сохранить elapsed сразу после join writers и до PASSIVE checkpoint.
+- `max_wal_bytes_during_writer_phase` основан на периодическом polling sidecar; это максимальное наблюдённое значение, а не гарантированный абсолютный пик. Это нужно явно сохранять в интерпретации результатов.
+- CLI/pytest/Ruff/exact-head CI и multi-process результаты по-прежнему не подтверждены. Production WAL policy не предлагается; runtime/schema/CI не изменялись.
