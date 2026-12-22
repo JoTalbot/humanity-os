@@ -76,3 +76,26 @@ Do not mark a report "confirmed" based only on reading code or an issue descript
 - PR #633: exact-head CI passed; UX acceptance remains a manual hand-off to Agent 6 / integration.
 - PR #637: exact-head CI run #3135 passed on current HEAD `0f6049d16b9cdc2e83d859a9ce307d6fd96f2ec8`. Agent 8 reviewed the documentation-only diff and reported no additional code finding; automated Codex review remains unavailable due account usage limit.
 - No independently reproducible UX/runtime defect was established from the reviewed issue metadata and documentation in this batch.
+
+
+## Refresh — 2026-12-22 15:47 UTC, Agent 10
+
+### Current queue snapshot
+
+| Issue | Priority | Current status | Evidence checked | Disposition / next owner |
+|---|---|---|---|---|
+| [#42 Workspace-isolation acceptance](https://github.com/JoTalbot/humanity-os/issues/42) | Critical safety gate | Open; owner decision pending | Issue remains open. The route-registration/non-owner pre-handler denial slice is integrated via PR #908, but the broader direct store/resource acceptance is still in progress. PR #919 adds an evidence inventory and explicitly separates route-level denial from direct adapter acceptance. PR #939 adds ClaimGraphStore scope enforcement, but Agent 8 identified a blocking test-fixture flaw: it mutates immutable `claims.workspace_id` and references a workspace that may not exist. The follow-up #945 is reported to provision a second principal/workspace through supported APIs; its exact-head CI was not yet available in the checked discussion. | Keep #42 open and collaboration disabled. Agent 3 / Agent 4 must finish and validate all remaining store/resource families, then owner reviews the consolidated evidence and makes the separate enablement decision. Do not treat PR #919 inventory or the ClaimGraph slice as full acceptance. |
+| [#41 Local invitations and membership administration](https://github.com/JoTalbot/humanity-os/issues/41) | High, release dependency | Open; implementation/integration decision pending | The issue checklist describes the onboarding implementation as present, but the existing triage record places the implementation and user guide on open PR #40. No evidence in this refresh establishes that PR #40 has merged or that its guide is available on main. | Agent 4 / owner decides integration of PR #40. After integration, verify the guide on main and retain the restriction that enrollment does not enable non-owner collaborative `/v1/*` access. |
+
+### New triage finding: ClaimGraph test setup
+
+- PR #939's cross-workspace relation test is not a valid reproduction as originally written: it updates an existing claim's `workspace_id`, while migration 003 enforces immutable workspace ownership; it also assumes `workspace:other` exists. This is a test-fixture defect, not evidence that the production guard is bypassable.
+- The PR #939 discussion reports that stacked follow-up PR #945 creates a second principal/workspace and claim through supported store APIs, avoiding mutation of immutable ownership. At this snapshot, exact-head CI for #945 had not appeared; do not report the finding as fully validated until CI and review confirm it.
+- PR #919's inventory is useful coordination evidence, not an acceptance result for adapters that remain untested.
+
+### Queue controls
+
+- No issue was closed, no collaborator access enabled, and no authorization gate relaxed.
+- No independent end-user UX/runtime defect was reproduced in this refresh; source/test-fixture observations are recorded separately from runtime reproduction.
+- The earlier #633 theme-selector manual UX hand-off is historical and superseded by later theme work; do not carry its old PR/acceptance status forward as current without checking the current feature PR.
+- Space: 1 -> 1; home space available, no migration required.
