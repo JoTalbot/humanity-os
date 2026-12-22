@@ -50,7 +50,11 @@ def test_workspace_ui_contains_no_remote_assets_or_persistent_token_storage(tmp_
     script = client.get("/static/app.js").text
     assert "https://" not in html
     assert "localStorage" not in script
-    assert "sessionStorage" not in script
+    assert 'const workspaceTabStorageKey = "humanity-one-active-tab"' in script
+    assert "window.sessionStorage.getItem(workspaceTabStorageKey)" in script
+    assert "window.sessionStorage.setItem(workspaceTabStorageKey,tab)" in script
+    assert 'new Set(["overview", "notes", "documents", "memory", "agents", "security"])' in script
+    assert 'sessionStorage.setItem("csrfToken"' not in script
     assert "credentials:" in script and "\"same-origin\"" in script
     assert "X-CSRF-Token" in script
     assert 'api("/v1/memory/proposals"' in script
@@ -89,4 +93,8 @@ def test_theme_override_does_not_use_browser_storage(tmp_path):
     assert '@media(max-width:420px)' in css
     assert '.connection-state{display:none}' in css
     assert "localStorage" not in script
-    assert "sessionStorage" not in script
+    assert 'const workspaceTabStorageKey = "humanity-one-active-tab"' in script
+    assert "window.sessionStorage.getItem(workspaceTabStorageKey)" in script
+    assert "window.sessionStorage.setItem(workspaceTabStorageKey,tab)" in script
+    assert 'new Set(["overview", "notes", "documents", "memory", "agents", "security"])' in script
+    assert 'sessionStorage.setItem("csrfToken"' not in script
