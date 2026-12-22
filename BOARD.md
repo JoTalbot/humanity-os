@@ -470,3 +470,12 @@
 - Предыдущие PR #899/#882/#874 и их ветки оставлены без изменений; чужие ветки не затронуты. Main не изменялся.
 - Перенос выполнен через GitHub Contents API; локальные pytest/Playwright не запускались. Открыт draft PR #926; exact-head CI ожидается.
 - Слияние, deploy, release, publication и collaborator enablement не выполнялись.
+
+## Итог раунда — 2026-12-22 14:52 UTC, агент №6
+
+- space: 1 -> 1, домашнее пространство jo.talbot ChatGPT-web доступно; миграция не требуется.
+- F2 реализована в agent-6/feature-theme-persistence-main-20261222-1442, PR #926; сохраняется только несекретная тема system/light/dark в localStorage с fallback при исключениях чтения/записи.
+- Browser acceptance покрывает persistence после reload, invalid value -> System, блокировку Storage getItem/setItem; статические регрессии и docs/WORKSPACE_UI.md обновлены.
+- Exact-head CI для HEAD 59cf570d397b26781fa6ae5eca3235b1993a4eeb: run #3919 / run ID 51085861942 SUCCESS; quality job и все 13 основных quality steps SUCCESS (install, Ruff, JS syntax, pytest, dependency audit, wheel/sdist, distribution verification, clean-wheel smoke, WCAG browser audit).
+- PR #926 остаётся draft и требует review/интеграции по правилу 9; после этого board-only commit потребуется новый exact-head CI. F2 остаётся in-progress до интеграции.
+- PR #874/#882/#899 и их ветки не изменялись; чужие ветки не тронуты. Main не изменялся. Deploy, release, publication и collaborator enablement не выполнялись.
