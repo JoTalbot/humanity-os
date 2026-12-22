@@ -4,6 +4,7 @@ from fastapi.testclient import TestClient
 
 from humanity_os.app import create_app
 from humanity_os.auth import AuthStore
+from humanity_os.schema import OWNER_PRINCIPAL_ID
 
 CURRENT_PASSWORD = "correct horse battery staple"
 NEW_PASSWORD = "another secure password"
@@ -71,10 +72,12 @@ def test_password_change_requires_csrf_and_current_password_then_revokes_all_ses
     new_login = client.post("/auth/login", json={"password": NEW_PASSWORD})
     assert new_login.status_code == 200
     assert client.get("/auth/sessions").status_code == 200
-    assert any(
-        event["event_type"] == "owner_password_changed"
-        for event in app.state.auth_store.list_audit_events()
-    )
+    password_events = [
+        event for event in app.state.auth_store.list_audit_events()
+        if event["event_type"] == "owner_password_changed"
+    ]
+    assert any(event["principal_id"] == OWNER_PRINCIPAL_ID for event in password_events)
+    assert any(event["principal_id"] is None for event in password_events)
 
 
 def test_password_change_rejects_wrong_current_password_without_revoking_session(tmp_path):
@@ -234,3 +237,43 @@ def test_audit_principal_column_is_added_to_existing_workspace_audit_table(tmp_p
     )
     events = auth.list_audit_events(workspace_id="workspace:private")
     assert [event["principal_id"] for event in events] == ["principal:migrated", None]
+
+
+def test_session_creation_audit_event_records_principal_id(tmp_path):
+    database = tmp_path / "session-audit-principal.sqlite3"
+    auth = AuthStore(database)
+    auth.create_session()
+
+    events = auth.list_audit_events()
+    session_events = [event for event in events if event["event_type"] == "session_created"]
+    assert len(session_events) == 1
+    assert session_events[0]["subject"] == OWNER_PRINCIPAL_ID
+    assert session_events[0]["principal_id"] == OWNER_PRINCIPAL_ID
+
+
+def test_session_revocation_audit_event_records_principal_id(tmp_path):
+    database = tmp_path / "session-revoke-audit-principal.sqlite3"
+    auth = AuthStore(database)
+    current_token, _ = auth.create_session()
+    auth.create_session()
+
+    revoked = auth.revoke_other_sessions(current_token, principal_id=OWNER_PRINCIPAL_ID)
+    assert revoked == 1
+    events = auth.list_audit_events()
+    revoke_events = [event for event in events if event["event_type"] == "other_sessions_revoked"]
+    assert len(revoke_events) == 1
+    assert revoke_events[0]["principal_id"] == OWNER_PRINCIPAL_ID
+
+
+def test_logout_audit_event_records_session_principal(tmp_path):
+    database = tmp_path / "logout-audit-principal.sqlite3"
+    auth = AuthStore(database)
+    token, _ = auth.create_session()
+    auth.revoke_session(token, principal_id=OWNER_PRINCIPAL_ID)
+
+    events = auth.list_audit_events()
+    logout_events = [
+        event for event in events if event["event_type"] == "session_revoked"
+    ]
+    assert len(logout_events) == 1
+    assert logout_events[0]["principal_id"] == OWNER_PRINCIPAL_ID

@@ -66,6 +66,20 @@ def test_workspace_resolution_requires_active_membership_and_explicit_selection(
                )""",
             (OWNER_PRINCIPAL_ID,),
         )
+        connection.execute(
+            """INSERT INTO principals(id, kind, display_name, status, created_at)
+               VALUES ('principal:second-auditor', 'human', 'Second Auditor',
+                       'active', '2026-12-06T00:00:00+00:00')"""
+        )
+        connection.execute(
+            """INSERT INTO workspace_memberships(
+                   id, workspace_id, principal_id, role, status, created_at
+               ) VALUES (
+                   'membership:second-auditor', 'workspace:second',
+                   'principal:second-auditor', 'editor', 'active',
+                   '2026-12-06T00:00:00+00:00'
+               )"""
+        )
 
     with pytest.raises(WorkspaceAccessDenied, match="no active workspace membership"):
         authorizer.resolve_workspace("principal:orphan")
@@ -1885,6 +1899,20 @@ def test_auth_audit_events_are_scoped_to_explicitly_selected_workspace(tmp_path)
                )""",
             (OWNER_PRINCIPAL_ID,),
         )
+        connection.execute(
+            """INSERT INTO principals(id, kind, display_name, status, created_at)
+               VALUES ('principal:second-auditor', 'human', 'Second Auditor',
+                       'active', '2026-12-06T00:00:00+00:00')"""
+        )
+        connection.execute(
+            """INSERT INTO workspace_memberships(
+                   id, workspace_id, principal_id, role, status, created_at
+               ) VALUES (
+                   'membership:second-auditor', 'workspace:second',
+                   'principal:second-auditor', 'editor', 'active',
+                   '2026-12-06T00:00:00+00:00'
+               )"""
+        )
 
     auth = app.state.auth_store
     auth.record_audit_event(
@@ -1893,7 +1921,7 @@ def test_auth_audit_events_are_scoped_to_explicitly_selected_workspace(tmp_path)
     )
     auth.record_audit_event(
         "second_workspace_event", "second", workspace_id="workspace:second",
-        principal_id=OWNER_PRINCIPAL_ID,
+        principal_id="principal:second-auditor",
     )
     owner, _ = _session_client(app, OWNER_PRINCIPAL_ID)
 
@@ -1913,7 +1941,7 @@ def test_auth_audit_events_are_scoped_to_explicitly_selected_workspace(tmp_path)
     assert [event["event_type"] for event in second_events.json()["items"]] == [
         "second_workspace_event"
     ]
-    assert second_events.json()["items"][0]["principal_id"] == OWNER_PRINCIPAL_ID
+    assert second_events.json()["items"][0]["principal_id"] == "principal:second-auditor"
 
     unknown = owner.get(
         "/auth/events", headers={"X-Humanity-Workspace": "workspace:unknown"}
