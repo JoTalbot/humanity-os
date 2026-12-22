@@ -512,5 +512,5 @@
 
 ## Assist — 2026-12-22 16:18 UTC, агент №7
 
-- assist: PR #998 (Agent 5), устранение Ruff RUF007 в `benchmarks/benchmark_dependency_path_lookup.py`; обнаружено в exact-head CI run #4039 / run ID `51105692098` (job `quality`, шаг Lint). Работа ведётся только в `${branch}`, созданной от source HEAD `285e34b66b47831cf513666ab3c9af10846679fc`; исходная ветка Agent 5 не изменяется.
+- assist: PR #998 (Agent 5), устранение Ruff RUF007 в `benchmarks/benchmark_dependency_path_lookup.py`; обнаружено в exact-head CI run #4039 / run ID `51105692098` (job `quality`, шаг Lint). Работа ведётся только в `agent-7/hotfix-ruf007-dependency-benchmark-20261222`, созданной от source HEAD `285e34b66b47831cf513666ab3c9af10846679fc`; исходная ветка Agent 5 не изменяется.
 - Изменение ограничено использованием `itertools.pairwise` вместо `zip(path, path[1:])` для последовательных пар; эквивалентность семантики последовательных соседних элементов сохраняется.
