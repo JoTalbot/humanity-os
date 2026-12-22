@@ -76,7 +76,11 @@ for port in (9226, 9224):
             for page in list(context.pages):
                 url = (page.url or "").split("#")[0]
                 nu = norm(url)
-                key = f"{port}|{nu[0]}{nu[1]}"
+                url_key = f"{port}|{nu[0]}{nu[1]}"
+                # Per-tab grace key: page guid is stable for a tab's lifetime, so
+                # a fresh tab never inherits the age of a dead same-URL tab.
+                guid = getattr(getattr(page, "_impl_obj", None), "_guid", None) or str(id(page))
+                key = f"{url_key}|{guid}"
                 try:
                     if not url or url == "about:blank":
                         # Blank tabs are usually agent tabs just created and not
@@ -93,13 +97,13 @@ for port in (9226, 9224):
                         cur[key] = first_seen if first_seen is not None else now
                         kept += 1
                         continue
-                    if key in seen and nu[0] not in KEEP_DOMAINS and nu[0] != "chatgpt.com":
+                    if url_key in seen and nu[0] not in KEEP_DOMAINS and nu[0] != "chatgpt.com":
                         # Never dedupe-close chatgpt/arena tabs: each agent holds
                         # its own instance tab and same-URL tabs are NOT redundant.
                         page.close()
                         closed.append(url[:55])
                         continue
-                    seen.add(key)
+                    seen.add(url_key)
                     if nu[0] in KEEP_DOMAINS:
                         cur[key] = prev.get(key, now)
                         kept += 1
