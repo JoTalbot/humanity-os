@@ -1418,8 +1418,11 @@ class KnowledgeStore:
             temporary.unlink(missing_ok=True)
 
     def export_all(
-        self, *, workspace_id: str | None = None, principal_id: str | None = None
+        self, *, workspace_id: str | None = OWNER_WORKSPACE_ID,
+        principal_id: str | None = None,
     ) -> list[KnowledgeRecord]:
+        if workspace_id is None:
+            return []
         sql = "SELECT payload FROM knowledge"
         clauses: list[str] = []
         params: list[object] = []

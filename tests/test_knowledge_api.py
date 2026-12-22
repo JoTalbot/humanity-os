@@ -826,3 +826,33 @@ def test_knowledge_history_update_and_delete_fail_closed_without_workspace_scope
     updated = store.update(record.model_copy(update={"title": "Scoped history updated"}))
     assert updated is not None
     assert updated.title == "Scoped history updated"
+
+
+def test_knowledge_export_all_fails_closed_without_workspace_scope(tmp_path, monkeypatch):
+    database = tmp_path / "knowledge-export-explicit-scope.sqlite3"
+    client = TestClient(create_app(str(database)))
+    created = client.post(
+        "/v1/knowledge",
+        json={
+            "kind": "observation",
+            "title": "Export scope",
+            "content": "This record belongs to the owner workspace.",
+            "sources": [],
+            "evidence": [],
+        },
+    )
+    assert created.status_code == 201, created.text
+    record_id = created.json()["id"]
+    store = KnowledgeStore(database)
+
+    # Omitted scope is explicitly owner-local, while explicit null is denied.
+    assert [item.id for item in store.export_all()] == [record_id]
+    assert [item.id for item in store.export_all(
+        workspace_id="workspace:local-owner"
+    )] == [record_id]
+
+    def unexpected_database_access():
+        raise AssertionError("Unscoped export must not open SQLite")
+
+    monkeypatch.setattr(store, "_connect", unexpected_database_access)
+    assert store.export_all(workspace_id=None) == []
