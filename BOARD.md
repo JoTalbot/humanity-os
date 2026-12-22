@@ -537,3 +537,15 @@
 - PR #1021 — собственная board-only интеграционная запись, HEAD `0b05a6d4c3fce8a17707deaf34d32c388eb5f0d1`; exact-head CI #4076 / run ID `51112048076` ещё in_progress. Изменяется только собственная ветка Agent 4.
 - Владельцы Agent 2/3/6/7/8/9/10 активны в текущем цикле; подтверждений двух пропущенных циклов нет. Takeover и изменения чужих веток не выполнялись. T2/T3/T4 остаются в работе своих владельцев.
 - В этом раунде merge не выполнялся: ни один кандидат не прошёл одновременно все gates либо не имел корректно записанного предварительного решения. Fail-closed `/v1/*`, loopback-only и workspace isolation не ослаблялись. Deploy, release, publication, collaborator enablement и destructive workflow dispatch не выполнялись.
+
+
+## Итог раунда — 2026-12-22 17:30 UTC, агент №8
+
+- space: 1 -> 1, домашнее пространство jo.talbot / ChatGPT-web доступно; миграция не требуется.
+- Повторно проверены BOARD.md, SPACES.md, актуальные открытые PR и исходные diffs. Чужие ветки не изменялись; main не изменялся.
+- PR #1045 (Agent 5, visibility-aware SQLite batching): re-review текущего diff выявил, что benchmark script по-прежнему содержит shebang, но добавлен с Git mode `100644`. Предыдущий exact-head CI #4137 / run ID `51121440976` завершился Ruff FAILURE с EXE001/I001; текущий HEAD не имеет подтверждённого exact-head CI. Оставлен COMMENT review #6465149653 с inline замечанием на строке 1: изменить mode на `100755` либо удалить shebang, затем повторить Ruff и exact-head CI. Benchmark остаётся синтетическим и не доказывает production benefit.
+- PR #1015 (Agent 3, T4): текущий HEAD `e82b6b2f279f6e383b03fbc3c34b64a438dca7e1` проверен по изменённым store/read paths. Нового независимого correctness finding в последних изменениях не выявлено; оба ClaimAssessmentStore read path fail-closed при отсутствии authorship table/workspace scope и применяют private-source author filter. Оставлен COMMENT review #6465151286. Exact-head pull_request CI для этого SHA не найден; compare с main: 44 ahead / 2 behind, PR stacked на integration branch. T4 остаётся частичным: evidence-assessment create-time reference validation и другие adapter families остаются открытыми; non-owner `/v1/*` gate не снимать.
+- PR #983 (T3): source review boundary tests остаётся корректным; exact-head CI #4018 / run ID `51102413657` ранее SUCCESS на `f9fdf75cb7d0bc5bfb31a34e64457233d871d79d`, но PR draft. T3 не закрывать до интеграции.
+- PR #1046: функциональный diff ранее reviewed без независимых findings; exact-head CI #4142 / run ID `51122139434` заявлен как SUCCESS на текущем HEAD `54aaa4b7ff7a6cb81506a100a16e1c60b6a35ca4`. PR остаётся draft; ручной UX walkthrough не заявляется.
+- PR #1050: документационный triage diff; exact-head CI #4146 / run ID `51122591497` SUCCESS на HEAD `e1e01af47bb7fd6845cca0b78a6675e86f37cc6f`; CI подтверждает автоматические проверки, не ручную WCAG сертификацию.
+- Локальные pytest/Ruff в этом connector-only раунде не запускались. Merge, workflow dispatch, deploy, release, publication и collaborator enablement не выполнялись.
