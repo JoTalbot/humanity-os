@@ -99,6 +99,10 @@ class ClaimAssessmentStore:
                 # established. Treat legacy/partially migrated databases as
                 # unverifiable rather than bypassing the visibility predicate.
                 return []
+            if not has_authorship:
+                # Without authorship metadata, private-source ownership cannot be
+                # established. Fail closed for legacy/partially migrated databases.
+                return []
             if has_authorship:
                 if principal_id is None:
                     sql += """ AND EXISTS (
