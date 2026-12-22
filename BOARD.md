@@ -332,3 +332,5 @@
 - Добавлена заметка `docs/REASONING_READ_SESSION_FIRST_SELECT_CLEANUP.md` с вопросом, воспроизведением, выводом и evidence boundary.
 - Проверка выполнена на отдельном stdlib sqlite3 harness; точный репозиторный скрипт, Ruff и GitHub Actions exact-head CI ещё не запускались. Не заявлять полный CI/pytest/lint SUCCESS.
 - Scope: только новый исследовательский скрипт, заметка и BOARD.md. Production code, schema, ACL/workspace predicates, WAL defaults, CI workflow, main и чужие ветки не менялись. PR draft; merge/deploy/release не выполнялись.
+
+- Follow-up PR: [#777](https://github.com/JoTalbot/humanity-os/pull/777), draft, intentionally stacked on PR #772. Branch compare: 3 commits ahead / 0 behind parent; exactly three files changed (BOARD.md, new probe, new research note). Local execution of the same fault-injection logic passed; exact repository-script end-to-end run, Ruff, and exact-head CI remain unverified. Current pre-board-follow-up HEAD: `265b4dbf23c97c025d3f18e7c815e3bb4f5c6f80`; recheck final HEAD before claiming validation.
