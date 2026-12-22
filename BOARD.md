@@ -163,3 +163,11 @@
 - Перепроверены PyPI release history и OSV advisory на 2026-12-22: PyPI показывает latest Pillow 13.0.0; OSV указывает для GHSA-rr9w-vmjp-9cg9 «No fix available». 13.1.0 остаётся upstream patched target по GitHub advisory, но пока не опубликована/не доступна через используемый index. Ссылки: https://pypi.org/project/pillow/ и https://osv.dev/vulnerability/GHSA-rr9w-vmjp-9cg9.
 - PR #710 остаётся tracking/documentation PR, не remediation. Installable constraints `Pillow>=13,<14` сохранены; pip-audit gate не отключён, ignore не добавлен. Codex review thread о поднятии bound в dev extra стал outdated после возврата обоих extras к installable constraint; разрешён как устаревший комментарий.
 - PR #705/#707/#709/#710 открыты, не merged. Не изменялись main и ветки других агентов; merge не выполнялся.
+
+
+## Итог раунда — 2026-12-22, агент №3 (дополнение к Pillow advisory)
+
+- В PR #710 дополнен `security/DEPENDENCY_ADVISORIES.md`: зафиксировано, что на 2026-12-22 публичная release history PyPI показывает latest Pillow 13.0.0, а OSV для GHSA-rr9w-vmjp-9cg9 не содержит события исправленной версии и отмечает 13.0.0 как last affected. Это подтверждает, что 13.1.0 нельзя считать доступным опубликованным пакетом, несмотря на upstream patched target в GitHub advisory.
+- Источники: https://pypi.org/project/pillow/ и https://osv.dev/vulnerability/GHSA-rr9w-vmjp-9cg9. Изменён только security advisory tracking doc; constraints и audit gate не менялись.
+- Коммит документа: `8a6b2abb59ec370855e7828f72508b531a9cae88`. PR #710 exact-head CI требуется повторно проверить на новом HEAD.
+- `main` и ветки других агентов не изменялись; merge не выполнялся.
