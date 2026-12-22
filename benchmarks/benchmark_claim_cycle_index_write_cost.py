@@ -62,7 +62,8 @@ def run_once(count: int, candidate: bool) -> dict[str, object]:
         if candidate:
             connection.execute(
                 "CREATE INDEX idx_claim_relations_cycle_cover "
-                "ON claim_relations(source_claim_id, relation, workspace_id, target_claim_id)"
+                "ON claim_relations("
+                "source_claim_id, relation, workspace_id, target_claim_id)"
             )
         connection.commit()
 
@@ -121,7 +122,9 @@ def run_size(count: int, repeats: int, seed: int) -> dict[str, object]:
             "median_insert_commit_seconds": round(statistics.median(elapsed), 6),
             "nearest_rank_p95_seconds": round(nearest_rank(elapsed, 0.95), 6),
             "median_rows_per_second": round(statistics.median(throughput)),
-            "database_bytes_after_checkpoint": samples[0]["database_bytes_after_checkpoint"],
+            "database_bytes_after_checkpoint": samples[0][
+                "database_bytes_after_checkpoint"
+            ],
             "wal_bytes_before_checkpoint": samples[0]["wal_bytes_before_checkpoint"],
             "dbstat_bytes": samples[0]["dbstat_bytes"],
             "runs": samples,
