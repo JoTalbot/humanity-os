@@ -334,6 +334,43 @@ def test_agent_run_lease_can_be_renewed_before_expiry(tmp_path):
     assert store.recover_expired_runs(now=started_at + timedelta(seconds=31)) == 0
 
 
+def test_agent_lease_mutations_fail_closed_without_run_authorship(tmp_path):
+    database = tmp_path / "missing-run-authorship.sqlite3"
+    store = _agent_store(database, worker_id="worker-a", lease_duration_seconds=30)
+    started_at = datetime.now(UTC)
+    renew_run_id = store.start_run(
+        "researcher", "documents.search", "a" * 64, now=started_at
+    )
+    transaction_run_id = store.start_run(
+        "researcher", "documents.search", "b" * 64, now=started_at
+    )
+
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            "DELETE FROM resource_authorship WHERE resource_type = 'agent_runs' AND resource_id IN (?, ?)",
+            (renew_run_id, transaction_run_id),
+        )
+
+    with pytest.raises(RuntimeError, match="authorship is required"):
+        store.renew_run_lease(
+            renew_run_id, now=started_at + timedelta(seconds=5)
+        )
+    with (
+        pytest.raises(RuntimeError, match="authorship is required"),
+        store.owned_lease_transaction(transaction_run_id),
+    ):
+        pytest.fail("A run without authorship must not acquire a lease transaction")
+
+    with sqlite3.connect(database) as connection:
+        rows = connection.execute(
+            "SELECT id, status, lease_expires_at FROM agent_runs WHERE id IN (?, ?) ORDER BY id",
+            (renew_run_id, transaction_run_id),
+        ).fetchall()
+    assert len(rows) == 2
+    assert all(row[1] == "running" for row in rows)
+    assert all(row[2] == (started_at + timedelta(seconds=30)).isoformat() for row in rows)
+
+
 def test_expired_run_is_recovered_exactly_once_by_concurrent_workers(tmp_path):
     database = tmp_path / "workspace.sqlite3"
     now = datetime.now(UTC)
