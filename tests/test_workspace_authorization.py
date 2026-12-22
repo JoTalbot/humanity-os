@@ -1109,3 +1109,55 @@ def test_agent_invoke_rejects_missing_principal_before_tool_execution(tmp_path):
     assert app.state.agent_runtime.store.list_events(
         workspace_id=OWNER_WORKSPACE_ID
     ) == []
+
+
+
+def test_decision_and_conflict_routes_reject_missing_principal_before_store_access(tmp_path):
+    database = tmp_path / "decision-conflict-missing-principal.sqlite3"
+    app = create_app(
+        str(database),
+        allow_unauthenticated_local=True,
+    )
+    client = TestClient(app, client=("127.0.0.1", 50000))
+
+    decision_payload = {
+        "title": "Unscoped decision",
+        "question": "May this request act as the owner?",
+        "context": "No principal or workspace is installed.",
+        "alternatives": ["deny", "allow"],
+        "selected_option": "deny",
+        "rationale": "Missing identity must fail closed.",
+    }
+    conflict_payload = {
+        "record_a_id": "missing-record-a",
+        "record_b_id": "missing-record-b",
+        "reason": "This request must be rejected before record lookup.",
+    }
+    conflict_decision_payload = {
+        "status": "dismissed",
+        "resolution_note": "This request must not resolve a conflict.",
+    }
+
+    requests = [
+        client.post("/v1/decisions", json=decision_payload),
+        client.get("/v1/decisions"),
+        client.get("/v1/decisions/not-a-real-decision"),
+        client.post("/v1/conflicts", json=conflict_payload),
+        client.get("/v1/conflicts"),
+        client.post(
+            "/v1/conflicts/not-a-real-conflict/decision",
+            json=conflict_decision_payload,
+        ),
+    ]
+
+    assert [response.status_code for response in requests] == [401] * 6
+    assert all(
+        response.json() == {"detail": "Authentication required"}
+        for response in requests
+    )
+    assert app.state.knowledge_store.list_decisions(
+        workspace_id=OWNER_WORKSPACE_ID
+    ) == []
+    assert app.state.knowledge_store.list_conflicts(
+        workspace_id=OWNER_WORKSPACE_ID
+    ) == []

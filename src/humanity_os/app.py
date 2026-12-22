@@ -549,8 +549,10 @@ def create_app(
 
     @app.post("/v1/decisions", response_model=DecisionRecord, status_code=201)
     def create_decision(payload: DecisionCreate, request: Request) -> DecisionRecord:
-        workspace_id = request.state.workspace_id or OWNER_WORKSPACE_ID
-        principal_id = request.state.principal_id or OWNER_PRINCIPAL_ID
+        if request.state.principal_id is None or request.state.workspace_id is None:
+            raise HTTPException(status_code=401, detail="Authentication required")
+        workspace_id = request.state.workspace_id
+        principal_id = request.state.principal_id
         for record_id in payload.related_knowledge_ids:
             if store.get(record_id, workspace_id=workspace_id, principal_id=principal_id) is None:
                 raise HTTPException(
@@ -568,14 +570,18 @@ def create_app(
         request: Request,
         limit: Annotated[int, Query(ge=1, le=100)] = 50,
     ) -> list[DecisionRecord]:
+        if request.state.principal_id is None or request.state.workspace_id is None:
+            raise HTTPException(status_code=401, detail="Authentication required")
         return store.list_decisions(
-            limit=limit, workspace_id=request.state.workspace_id or OWNER_WORKSPACE_ID
+            limit=limit, workspace_id=request.state.workspace_id
         )
 
     @app.get("/v1/decisions/{decision_id}", response_model=DecisionRecord)
     def get_decision(decision_id: str, request: Request) -> DecisionRecord:
+        if request.state.principal_id is None or request.state.workspace_id is None:
+            raise HTTPException(status_code=401, detail="Authentication required")
         decision = store.get_decision(
-            decision_id, workspace_id=request.state.workspace_id or OWNER_WORKSPACE_ID
+            decision_id, workspace_id=request.state.workspace_id
         )
         if decision is None:
             raise HTTPException(status_code=404, detail="Decision not found")
@@ -583,8 +589,10 @@ def create_app(
 
     @app.post("/v1/conflicts", response_model=KnowledgeConflict, status_code=201)
     def create_conflict(payload: ConflictCreate, request: Request) -> KnowledgeConflict:
-        workspace_id = request.state.workspace_id or OWNER_WORKSPACE_ID
-        principal_id = request.state.principal_id or OWNER_PRINCIPAL_ID
+        if request.state.principal_id is None or request.state.workspace_id is None:
+            raise HTTPException(status_code=401, detail="Authentication required")
+        workspace_id = request.state.workspace_id
+        principal_id = request.state.principal_id
         if (
             store.get(payload.record_a_id, workspace_id=workspace_id, principal_id=principal_id) is None
             or store.get(payload.record_b_id, workspace_id=workspace_id, principal_id=principal_id) is None
@@ -614,10 +622,12 @@ def create_app(
         ] = None,
         limit: Annotated[int, Query(ge=1, le=100)] = 50,
     ) -> dict[str, list[KnowledgeConflict]]:
+        if request.state.principal_id is None or request.state.workspace_id is None:
+            raise HTTPException(status_code=401, detail="Authentication required")
         return {"items": store.list_conflicts(
             status=status,
             limit=limit,
-            workspace_id=request.state.workspace_id or OWNER_WORKSPACE_ID,
+            workspace_id=request.state.workspace_id,
         )}
 
     @app.post(
@@ -627,7 +637,9 @@ def create_app(
     def decide_conflict(
         conflict_id: str, payload: ConflictDecision, request: Request
     ) -> KnowledgeConflict:
-        workspace_id = request.state.workspace_id or OWNER_WORKSPACE_ID
+        if request.state.principal_id is None or request.state.workspace_id is None:
+            raise HTTPException(status_code=401, detail="Authentication required")
+        workspace_id = request.state.workspace_id
         decided = store.decide_conflict(
             conflict_id, payload.status, payload.resolution_note,
             workspace_id=workspace_id,
