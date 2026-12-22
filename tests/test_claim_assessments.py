@@ -4,6 +4,8 @@ import pytest
 from fastapi.testclient import TestClient as _TestClient
 
 from humanity_os.app import create_app as _create_app
+from humanity_os.claim_assessments import ClaimAssessmentStore
+from humanity_os.models import ClaimAssessment
 from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID
 from humanity_os.store import KnowledgeStore
 
@@ -210,3 +212,45 @@ def test_reasoning_comparison_rejects_duplicate_or_missing_roots_without_partial
     assert missing.status_code == 404
     runs = client.get("/v1/reasoning/runs/" + "missing")
     assert runs.status_code == 404
+
+def test_claim_assessment_store_enforces_workspace_and_principal_scope(tmp_path):
+    database = tmp_path / "claim-assessment-store-scope.sqlite3"
+    client = TestClient(create_app(str(database)))
+    claim = _claim(client)
+    response = client.post(
+        f"/v1/claims/{claim['id']}/assessments",
+        json={"classification": "fact", "rationale": "Owner-reviewed source."},
+    )
+    assert response.status_code == 201
+    assessment = ClaimAssessment.model_validate(response.json())
+    store = ClaimAssessmentStore(database)
+    foreign_workspace = "workspace:foreign-reviewer"
+
+    with pytest.raises(ValueError, match="must belong to the selected workspace"):
+        store.create(
+            assessment,
+            workspace_id=foreign_workspace,
+            actor_id="principal:foreign-reviewer",
+        )
+
+    assert store.list_for_claim(claim["id"]) == []
+    assert store.list_for_claim(
+        claim["id"], workspace_id=OWNER_WORKSPACE_ID
+    ) == []
+    assert store.list_for_claim(
+        claim["id"], workspace_id=OWNER_WORKSPACE_ID,
+        principal_id="principal:foreign-reviewer",
+    ) == []
+    assert len(store.list_for_claim(
+        claim["id"], workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=OWNER_PRINCIPAL_ID,
+    )) == 1
+
+    assert store.latest_for_claims(
+        [claim["id"]], workspace_id=OWNER_WORKSPACE_ID,
+        principal_id="principal:foreign-reviewer",
+    ) == []
+    assert len(store.latest_for_claims(
+        [claim["id"]], workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=OWNER_PRINCIPAL_ID,
+    )) == 1
