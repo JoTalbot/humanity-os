@@ -293,6 +293,43 @@ def test_auth_audit_events_are_owner_or_admin_only(tmp_path):
     assert owner.get("/auth/events").status_code == 200
 
 
+
+def test_auth_audit_store_requires_explicit_workspace_and_filters_rows(tmp_path):
+    database = tmp_path / "audit-workspace-scope.sqlite3"
+    app = create_app(str(database))
+    auth = app.state.auth_store
+    auth.record_audit_event("owner_only_event")
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO auth_audit_events(
+                   occurred_at, event_type, subject, workspace_id
+               ) VALUES (
+                   '2026-12-22T00:00:00+00:00', 'isolated_event', NULL,
+                   'workspace:isolated'
+               )"""
+        )
+
+    assert auth.list_audit_events() == []
+    assert [row["event_type"] for row in auth.list_audit_events(
+        workspace_id=OWNER_WORKSPACE_ID
+    )] == ["owner_only_event"]
+    assert [row["event_type"] for row in auth.list_audit_events(
+        workspace_id="workspace:isolated"
+    )] == ["isolated_event"]
+
+
+def test_auth_audit_store_fails_closed_before_workspace_migration(tmp_path):
+    from humanity_os.auth import AuthStore
+
+    database = tmp_path / "legacy-audit-schema.sqlite3"
+    auth = AuthStore(database)
+    auth.record_audit_event("legacy_event")
+
+    # AuthStore can be initialized before the domain stores complete migration
+    # 003; a scoped read must not silently become a global legacy-table read.
+    assert auth.list_audit_events(workspace_id=OWNER_WORKSPACE_ID) == []
+
+
 def test_legacy_bearer_token_resolves_only_to_owner_workspace_context(tmp_path):
     database = tmp_path / "bearer-owner-context.sqlite3"
     app = create_app(str(database), api_token="t" * 32)
