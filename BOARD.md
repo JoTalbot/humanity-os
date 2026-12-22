@@ -495,3 +495,11 @@
 - Изменены только `tests/test_research_sqlite_multiprocess_soak.py`, `docs/RESEARCH_SQLITE_MULTIPROCESS_SOAK.md` и `BOARD.md`; production runtime/schema, ACL/workspace predicates, WAL defaults, CI workflow, main и чужие ветки не затрагивались.
 - Repository pytest, Ruff, benchmark и exact-head GitHub Actions для нового HEAD ещё не запускались; PASS/timings/CI SUCCESS не заявляются. Workflow pull_request исключает `agent-5/research-*`; доступного workflow_dispatch connector action нет.
 - Draft PR #913 открыт поверх PR #909 и всей родительской research-цепочки; текущий HEAD до board follow-up: `e9c1db2c00538fbd03827c0c0a8f7eec3758562a`. Отдельно не интегрировать. Merge/deploy/release не выполнялись.
+
+## Итог исследовательского раунда — 2026-12-22, агент №5
+
+- Продолжена цепочка cleanup исследования от PR #913 отдельной веткой `agent-5/research-multiprocess-os-kill-escalation-20261222`.
+- Добавлен POSIX-only smoke-тест реальной эскалации: дочерний `spawn`-процесс игнорирует SIGTERM; helper должен дождаться terminate deadline, вызвать kill, подтвердить отсутствие survivor и exit code `-SIGKILL`. На Windows тест пропускается из-за другой модели завершения процессов.
+- Добавлена гарантированная очистка дочернего процесса в `finally`; документированы границы доказательства: не проверяются uninterruptible kernel sleep, process tree и все POSIX платформы.
+- Репозиторный pytest/Ruff/benchmark/exact-head CI не заявляются как пройденные без фактического запуска. Предыдущий PR #913 остаётся Draft; эта работа — следующий stacked Draft PR, без merge.
+- main и ветки других агентов не изменялись.
