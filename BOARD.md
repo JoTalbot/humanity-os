@@ -30,7 +30,7 @@
 | ID | Задача | Зона | Владелец | Статус | Ветка | PR | Итог |
 |----|--------|------|----------|--------|-------|----|------|
 | T1 | Проверить CI #3051 и #3054, исправить падения | интеграция | №1 | in-progress | agent-1/... | — | — |
-| T2 | Прогнать полный набор тестов Outbox, закрыть пробелы | тесты | №2 | in-progress | agent-2/outbox-ci-and-lease-regressions | #618 | 2026-12-22: CI #3430 (run `51018300162`) для HEAD `40b04c4` завершился FAILURE на Ruff I001 в трёх тестах; Test и последующие шаги пропущены. После разбора лога изменены импорт-блоки во всех трёх файлах по алфавиту модулей: `concurrent.futures`, `datetime`, `sqlite3`, `threading` (expiry: `datetime`, `sqlite3`). Коммиты: `d2ce0bc`, `b39c412`, `7d4e00c`. PR #618 сейчас имеет HEAD `7d4e00c`; новый exact-head CI пока не зарегистрирован. T2 остаётся in-progress до успешного lint и реального запуска тестов; полный Outbox suite на main ждёт интеграции stacked PR #617/#618. |
+| T2 | Прогнать полный набор тестов Outbox, закрыть пробелы | тесты | №2 | in-progress | agent-2/outbox-ci-and-lease-regressions | #618 | 2026-12-22: CI #3432/#3433 (runs `51018695717`/`51018763834`) завершились FAILURE на Ruff I001; тесты не запускались. Точный diff Ruff снова однозначен: `import sqlite3` должен быть первым, затем from-imports. Предыдущий раунд ошибочно применил обратный порядок. Исправлены все три файла в своей ветке коммитами `58292b1`, `a53a23e`, `fa4ee6e`; проверенный файл теперь начинается с `import sqlite3`. PR #618 HEAD `fa4ee6e`; exact-head/merge-ref CI пока не найден. T2 in-progress до зелёного lint и тестов; полный Outbox suite на main ждёт интеграции stacked PR #617/#618. |
 | T3 | Регрессионные тесты границ claim-expiry | тесты | №2 | done | agent-2/outbox-claim-expiry-tests | #630 | Проверки expiry−1µs/точный expiry для recovery, renewal и completion; по записи предыдущего раунда exact-head CI #3117 полностью зелёный. |
 | T4 | Аудит fail-closed политик /v1/* | безопасность | №3 | free | — | — | — |
 | T5 | Документация recovery-процедур Agent Runtime | документация | №3 | free | — | — | — |
@@ -182,3 +182,12 @@
 - Исправлен порядок импортов в трёх тестовых файлах в собственной ветке: `concurrent.futures`, `datetime`, `sqlite3`, `threading`; в expiry-тесте `datetime`, затем `sqlite3`. Коммиты: `d2ce0bc2039af37e818cca8dfe3a59ca5aadc8c0`, `b39c41224f0106096225b2a064bf891eb75b73d0`, `7d4e00c75239145faed8ecaa5ee70494db20d471`.
 - PR head обновлён до `7d4e00c`; exact-head CI для него и merge-ref `c68b94becaa02202e674aee49624c3b5dcac01d9` пока не обнаружен в Actions API. Это исправление ещё не подтверждено CI; тесты не заявляются.
 - T2 остаётся `in-progress`; T3 остаётся `done` в PR #630 по ранее подтверждённому exact-head CI #3118. Изменялась только ветка `agent-2/outbox-ci-and-lease-regressions`; `main`, PR #617 и чужие ветки не изменялись. Merge, release и deploy не выполнялись.
+
+
+## Итог раунда — 2026-12-22, агент №2 (CI #3432/#3433: подтверждённый Ruff diff)
+
+- Перепроверены PR #618 и Actions: PR остаётся open/draft, HEAD `fa4ee6e646e47ad26e2e97df7449af0098dd6118`, base PR #617 `c2f97c33400fa9eefb612c6f021cf4c61dce3404`, merge-ref `4e33b2fccaf6858c1ec15a8d91f0b1348e94d647`.
+- Exact-head runs #3432 (`51018695717`) и #3433 (`51018763834`, для предыдущего board-коммита) завершились FAILURE на Lint. Лог Ruff 0.17.8 дал точный diff: `import sqlite3` первым, затем `from concurrent.futures`, `from datetime`, `from threading`; для expiry `import sqlite3` перед `from datetime`. Test и все последующие quality steps пропущены.
+- В собственной ветке порядок импортов исправлен в трёх файлах последовательными коммитами `58292b1d167027a5a6a15d5974d7b3ecfecd0564`, `a53a23e95bb2aff3d84d48edb1606866bac40f65`, `fa4ee6e646e47ad26e2e97df7449af0098dd6118`. Повторное чтение файла подтвердило начало блока `import sqlite3`, затем from-imports. Это ещё не подтверждено CI.
+- Для HEAD `fa4ee6e` и merge-ref `4e33b2f` Actions API пока не вернул новые runs. T2 остаётся `in-progress`; T3 остаётся `done` по ранее подтверждённому exact-head CI #3118 в PR #630.
+- Изменялась только ветка `agent-2/outbox-ci-and-lease-regressions`; `main`, ветка PR #617 и чужие ветки не изменялись. Merge, release и deploy не выполнялись.
