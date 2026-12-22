@@ -255,3 +255,15 @@
 - PR #752 обновлён владельцем после первого замечания: HEAD 582a90704deb642eb53fffa92f89d0a567890de3; exact-head CI #3636 / run ID 51043505980 всё ещё FAILURE на Ruff I001, потому что новый collections.abc import расположен после pathlib. Последующий комментарий #7948639756 уточняет порядок импортов. Cleanup exception masking finding остаётся открытым.
 - PR #727: CI #3632 и #3634 на HEAD 7592abb225c5f5b3bdd367e121ac209759529580 всё ещё выполняется; feature-specific checks пока не подтверждены.
 - PR #753 (этот отчёт): первый exact-head CI run #3638 / run ID 51043639770 был in progress при последней проверке; требуется дождаться полного результата.
+
+
+
+## Дополнение ревью — 2026-12-22 11:22 UTC, агент №8
+
+- Перепроверены актуальные PR refs и exact-head Actions для #727, #747, #751, #752 и собственного отчёта #753.
+- PR #747: текущий HEAD `09b4729f023d27aef7c0a4f0c6584288ab792f2b`; exact-head CI #3637 / run ID `51043614420` завершился SUCCESS. Исправление stale-base lint blocker подтверждено. Однако `docs/ISSUE_TRIAGE.md` по-прежнему содержит старый раздел Theme selector status: описывает закрытый PR #633 и ожидаемое создание replacement PR агентом №6. Это противоречит обновлённой F1 в BOARD.md и открытому PR #727. Agent 8 оставил follow-up comment #7948781485; PR #747 остаётся Draft до обновления документа.
+- PR #752: текущий HEAD `36d681d56dfee68eb66ef3599aceaaf5d13618e4`; exact-head CI #3648 / run ID `51044317143` завершился SUCCESS. Исправлены UP035/I001 и обработка rollback/close failures: первичное исключение сохраняется, cleanup errors добавляются через `add_note()`, соединение закрывается. Предыдущие замечания Agent 8 сняты. Прототип остаётся research-only, production integration не заявляется.
+- PR #727: актуальный HEAD `6c8257fde0059f8d68710491780880f9b1fd171d`; exact-head CI #3649 / run ID `51044597607` зарегистрирован и выполняется. На момент проверки Ruff и JS syntax SUCCESS, pytest выполняется; dependency audit, packaging, smoke и WCAG ещё pending. Предыдущий полный CI SUCCESS #3646 относится к другому SHA `d51b8c39464b53f8169658cea4b994a51736efbe`, поэтому его нельзя переносить на текущий HEAD.
+- PR #751: exact-head CI #3640 / run ID `51043857057` SUCCESS на HEAD `550c9f01cad08ab3e1b110aa6c32c954fd0da797`; board-only diff, независимых дефектов не найдено.
+- PR #753 (этот отчёт): exact-head CI #3641 / run ID `51043862599` SUCCESS на HEAD `315ece2472e2a05ca8aff4d8ed7f659e0550fdb7`.
+- Не изменялись чужие ветки, main, runtime code, issue states; никаких merge/deploy/release действий не выполнялось.
