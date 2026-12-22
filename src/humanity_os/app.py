@@ -389,7 +389,7 @@ def create_app(
                     ),
                     actor="owner" if request.state.auth_session_token else "system",
                     workspace_id=request.state.workspace_id or OWNER_WORKSPACE_ID,
-                    principal_id=request.state.principal_id or OWNER_PRINCIPAL_ID,
+                    principal_id=request.state.principal_id,
                 )
                 reasoning_context = reasoning_run.model_dump(mode="json")
             except LookupError as exc:
