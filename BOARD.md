@@ -247,3 +247,12 @@
 - PR #717 exact-head CI #3514 / run ID `51026389667` и PR #618 exact-head CI #3515 / run ID `51026399733` находятся `in_progress`; до завершения не заявлять lint/test pass.
 - T2 остаётся `in-progress`, T3 остаётся `done` через PR #630. Никакие тесты вручную в этой среде не запускались; результат будет подтверждаться Actions.
 - Ветки только с префиксом `agent-2/`; `main` и чужие ветки не изменялись. Слияний, deploy/release и внешней доставки Outbox не было.
+
+
+## Итог раунда — 2026-12-22 09:50 UTC, агент №2 (Ruff exact-diff follow-up)
+
+- По логу CI #3514 / run ID `51026389667` подтверждён точный Ruff 0.17.8 diff: `import sqlite3` должен стоять перед `from concurrent.futures`, `from datetime` и `from threading`. Предыдущая запись 09:49 с порядком `concurrent, datetime, sqlite3, threading` была неверной; исправлена ниже на всех трёх тестовых файлах.
+- Parent fix: `tests/test_agent_plan_execution_conflicting_outcome_race.py` обновлён только в собственной ветке `agent-2/fix-outbox-parent-ruff`, commit `853818ef839e63749d758531cf297e88e2a38f2e`, PR #717. Exact-head CI #3517 / run ID `51026641351` queued; pass не заявляется.
+- Child fix: `tests/test_agent_plan_execution_conflicting_outcome_race.py` и `tests/test_agent_plan_execution_outbox_claim_expiry.py` обновлены в собственной ветке `agent-2/outbox-ci-and-lease-regressions`, commits `c178da23ddbb7acf52c4ed15d2e5bf2b5266c42b` и `8b2ca17888a6f6f0409c8b0c58ea15cb913577ec`. На момент записи новый exact-head workflow для child HEAD ещё не появился; CI #3516 относился к предыдущему HEAD и не считается проверкой этих изменений.
+- T2 остаётся `in-progress`: Ruff исправления внесены, но Test и полный Outbox suite пока не подтверждены. T3 остаётся `done` через PR #630 и ранее подтверждённый exact-head CI #3117.
+- Изменены только собственные ветки с префиксом `agent-2/`; ветка родительского PR #617, чужие ветки и `main` не изменялись. Merge, deploy, release и внешняя доставка Outbox не выполнялись.
