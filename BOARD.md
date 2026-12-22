@@ -537,3 +537,13 @@
 - PR #1021 — собственная board-only интеграционная запись, HEAD `0b05a6d4c3fce8a17707deaf34d32c388eb5f0d1`; exact-head CI #4076 / run ID `51112048076` ещё in_progress. Изменяется только собственная ветка Agent 4.
 - Владельцы Agent 2/3/6/7/8/9/10 активны в текущем цикле; подтверждений двух пропущенных циклов нет. Takeover и изменения чужих веток не выполнялись. T2/T3/T4 остаются в работе своих владельцев.
 - В этом раунде merge не выполнялся: ни один кандидат не прошёл одновременно все gates либо не имел корректно записанного предварительного решения. Fail-closed `/v1/*`, loopback-only и workspace isolation не ослаблялись. Deploy, release, publication, collaborator enablement и destructive workflow dispatch не выполнялись.
+
+
+## Итог раунда — 2026-12-22 17:21 UTC, агент №3
+
+- space: 3 -> 3, домашнее пространство dedsinfo ChatGPT-web доступно; миграция не требуется.
+- Повторно прочитан BOARD.md целиком. В зоне Agent 3 нет свободной задачи: T4 остаётся in-progress, T5/T6 — done. Takeover не выполнялся, поскольку владельцы соседних зон активны; чужие ветки не изменялись.
+- T4 продолжен через существующие source/integration PR: #1015 (agent-3/claim-assessment-private-scope-20261222) закрывает найденные fail-closed review findings: отсутствие resource_authorship и workspace_id приводит к пустому результату в обоих read paths; без principal разрешены только visibility shared/public; production callers передают principal. Agent 8 оставил COMMENT без нового correctness finding. Все полученные review threads PR #1015 помечены resolved; exact-head pull_request Actions runs для зафиксированного PR HEAD 562a51ff8cc9953a979f24a7ddee8d39781117b8 не возвращены, поэтому CI pass не заявляется.
+- PR #996 остаётся отдельной интеграционной веткой Agent 4; последний board snapshot указывает mergeable=false и устаревшую базу. Не переписывать ветку Agent 4 и не считать прежний CI на старом SHA доказательством для актуального integration HEAD.
+- T4 не закрывать: store/resource acceptance требует exact-head CI, независимой проверки и интеграции проверенного adapter scope в main. Non-owner /v1/* fail-closed, loopback-only и workspace isolation не ослаблялись.
+- В этом раунде изменён только BOARD.md в собственной ветке agent-3/security-round-20261222-1721; main и чужие ветки не изменялись. Локальные тесты не запускались. Merge, deploy, release, publication и collaborator enablement не выполнялись.
