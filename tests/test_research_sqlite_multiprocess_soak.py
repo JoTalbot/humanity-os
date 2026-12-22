@@ -61,8 +61,6 @@ def test_worker_results_are_drained_before_coordinator_joins() -> None:
 
     assert collected == expected
 
-
-
 @pytest.mark.parametrize(
     ("stable", "truncate"),
     [
@@ -244,3 +242,49 @@ def test_process_cleanup_swallows_cleanup_api_errors() -> None:
 
     # Cleanup is best-effort: its own API errors must not replace the active failure.
     _stop_processes([BrokenProcess()])
+
+
+
+def test_process_cleanup_reports_worker_that_survives_kill_deadline() -> None:
+    from benchmarks.prototype_sqlite_multiprocess_soak import _stop_processes
+
+    class UnkillableProcess:
+        name = "worker-still-alive"
+
+        def __init__(self) -> None:
+            self.kill_called = False
+
+        def is_alive(self) -> bool:
+            return True
+
+        def terminate(self) -> None:
+            pass
+
+        def kill(self) -> None:
+            self.kill_called = True
+
+        def join(self, timeout: float) -> None:
+            pass
+
+    process = UnkillableProcess()
+    survivors = _stop_processes([process], terminate_timeout_s=0, kill_timeout_s=0)
+
+    assert process.kill_called
+    assert survivors == ["worker-still-alive"]
+
+
+def test_process_cleanup_reports_unknown_liveness_without_raising() -> None:
+    from benchmarks.prototype_sqlite_multiprocess_soak import _stop_processes
+
+    class UnknownLivenessProcess:
+        name = "worker-liveness-unknown"
+
+        def is_alive(self) -> bool:
+            raise OSError("injected liveness failure")
+
+        def join(self, timeout: float) -> None:
+            raise RuntimeError("injected join failure")
+
+    assert _stop_processes(
+        [UnknownLivenessProcess()], terminate_timeout_s=0, kill_timeout_s=0
+    ) == ["worker-liveness-unknown (liveness unknown: OSError)"]
