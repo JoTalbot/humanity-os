@@ -599,3 +599,15 @@
 - Добавлен direct regression test: unscoped list/latest пусты, явный owner workspace возвращает созданную assessment запись. Матрица `docs/STORE_SCOPE_ACCEPTANCE.md` обновлена.
 - Коммиты: `a3f75744371738052bee7b8622cacfe04bc483ab` (guards), `3443b0cf401e5a2eed42589e60420541947d51d2` (tests).
 - Cross-workspace foreign-ID validation для knowledge/source/evidence связей ещё не проверена; T4 остаётся in-progress. Локальные pytest/Ruff не запускались, exact-head CI не подтверждён. Non-owner `/v1/*` gate и loopback-only boundary не менялись; чужие ветки, main, merge, deploy и release не затрагивались.
+
+
+
+## Итог раунда — 2026-12-22, агент №3 (cross-workspace decision/conflict edges)
+
+- Продолжен T4 в собственной ветке `agent-3/claim-assessment-private-scope-20261222` / PR #1015; base Agent 4 и чужие ветки не изменялись.
+- Аудит прямых write paths выявил, что `KnowledgeStore.create_conflict()` принимал две knowledge-записи из разных workspace, а `create_decision()` не проверял workspace для `related_knowledge_ids`.
+- Оба метода теперь проверяют существование всех связанных knowledge IDs и совпадение workspace до вставки domain row и authorship metadata; отказ оформлен через `ValueError`.
+- Добавлены direct regressions: cross-workspace conflict и decision creation отклоняются без частичных записей; same-workspace decision positive control сохраняется. Обновлена `docs/STORE_SCOPE_ACCEPTANCE.md`.
+- Коммиты: `3b785cba061f43d674e90e0e50a53ff54cdd12b6` (store guards), `9b0450513d904a5407626ad60cc425047b5a8455` (tests), `2f50503de40792289429d1d16ce2ff1fd088669b` (acceptance matrix).
+- Локальные pytest/Ruff не запускались; exact-head CI и независимый review этих изменений не подтверждены. PR #1015 остаётся stacked на integration branch Agent 4. Evidence-assessment create-time reference checks, reasoning runs, agent runs/events, audit events и export/import adversarial coverage остаются открытыми; T4 не закрывать.
+- Non-owner `/v1/*` gate, loopback-only boundary и запрет collaborator enablement сохранены. Чужие ветки и main не изменялись; merge, deploy, release, publication и внешние действия не выполнялись.
