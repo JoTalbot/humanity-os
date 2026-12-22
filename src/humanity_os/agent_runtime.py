@@ -242,34 +242,35 @@ class AgentRuntimeStore:
             created_at=occurred_at,
         )
 
-    def _validate_principal_scope(self, principal_id: str | None) -> None:
-        """Validate a human actor before scoped recovery can mutate existing runs."""
+    def _validate_principal_scope(
+        self, connection: sqlite3.Connection, principal_id: str | None
+    ) -> None:
+        """Validate a human actor using the caller's database transaction."""
         if principal_id is None:
             return
-        with self._connect() as connection:
-            principals_table = connection.execute(
-                "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'principals'"
-            ).fetchone()
-            if principals_table is None:
-                # Preserve standalone legacy-store use before identity migrations exist.
-                return
-            principal = connection.execute(
-                "SELECT kind, status FROM principals WHERE id = ?",
+        principals_table = connection.execute(
+            "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'principals'"
+        ).fetchone()
+        if principals_table is None:
+            # Preserve standalone legacy-store use before identity migrations exist.
+            return
+        principal = connection.execute(
+            "SELECT kind, status FROM principals WHERE id = ?",
+            (principal_id,),
+        ).fetchone()
+        if principal is None or principal["kind"] != "human" or principal["status"] != "active":
+            raise ValueError("Agent run principal must identify an active human principal")
+        lifecycle_table = connection.execute(
+            "SELECT 1 FROM sqlite_master WHERE type = 'table' "
+            "AND name = 'principal_lifecycle'"
+        ).fetchone()
+        if lifecycle_table is not None:
+            lifecycle = connection.execute(
+                "SELECT status FROM principal_lifecycle WHERE principal_id = ?",
                 (principal_id,),
             ).fetchone()
-            if principal is None or principal["kind"] != "human" or principal["status"] != "active":
-                raise ValueError("Agent run principal must identify an active human principal")
-            lifecycle_table = connection.execute(
-                "SELECT 1 FROM sqlite_master WHERE type = 'table' "
-                "AND name = 'principal_lifecycle'"
-            ).fetchone()
-            if lifecycle_table is not None:
-                lifecycle = connection.execute(
-                    "SELECT status FROM principal_lifecycle WHERE principal_id = ?",
-                    (principal_id,),
-                ).fetchone()
-                if lifecycle is None or lifecycle["status"] != "active":
-                    raise ValueError("Agent run principal must have an active lifecycle")
+            if lifecycle is None or lifecycle["status"] != "active":
+                raise ValueError("Agent run principal must have an active lifecycle")
 
     def start_run(
         self,
@@ -287,7 +288,9 @@ class AgentRuntimeStore:
             not isinstance(principal_id, str) or not principal_id.strip()
         ):
             raise ValueError("Agent run principal scope must be a non-empty identifier")
-        self._validate_principal_scope(principal_id)
+        # Preflight before recovery so an invalid actor cannot mutate unrelated runs.
+        with self._connect() as connection:
+            self._validate_principal_scope(connection, principal_id)
         started = self._timestamp(now)
         self.recover_expired_runs(now=started, workspace_id=workspace_id)
         started_at = started.isoformat()
@@ -296,6 +299,9 @@ class AgentRuntimeStore:
         ).isoformat()
         run_id = str(uuid4())
         with self._connect() as connection:
+            # Serialize lifecycle revalidation and run creation against revocation.
+            connection.execute("BEGIN IMMEDIATE")
+            self._validate_principal_scope(connection, principal_id)
             connection.execute(
                 """INSERT INTO agent_runs(
                     id, agent_id, tool_name, status, started_at, input_digest,

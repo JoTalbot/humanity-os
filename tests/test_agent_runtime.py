@@ -1306,3 +1306,46 @@ def test_start_run_rejects_unknown_or_inactive_principal_before_recovery(tmp_pat
             "SELECT status FROM agent_runs WHERE id = 'expired-before-principal-check'"
         ).fetchone()[0]
     assert status == "running"
+
+
+def test_start_run_revalidates_principal_after_scoped_recovery(tmp_path, monkeypatch):
+    database = tmp_path / "agent-principal-atomic-start.sqlite3"
+    app = create_app(str(database), api_token="owner-test-token-" + ("x" * 40))
+    store = app.state.agent_runtime.store
+    now = datetime.now(UTC)
+
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO principals(id, kind, display_name, status, created_at)
+               VALUES ('principal:revoked-during-recovery', 'human', 'Revoked', 'active', ?)""",
+            (now.isoformat(),),
+        )
+
+    recover = store.recover_expired_runs
+
+    def revoke_after_recovery(*, now=None, workspace_id):
+        recovered = recover(now=now, workspace_id=workspace_id)
+        with sqlite3.connect(database) as connection:
+            connection.execute(
+                "UPDATE principals SET status = 'suspended' "
+                "WHERE id = 'principal:revoked-during-recovery'"
+            )
+        return recovered
+
+    monkeypatch.setattr(store, "recover_expired_runs", revoke_after_recovery)
+
+    with pytest.raises(ValueError, match="active human principal"):
+        store.start_run(
+            "researcher",
+            "documents.search",
+            "b" * 64,
+            workspace_id=OWNER_WORKSPACE_ID,
+            principal_id="principal:revoked-during-recovery",
+            now=now,
+        )
+
+    with sqlite3.connect(database) as connection:
+        created = connection.execute(
+            "SELECT COUNT(*) FROM agent_runs WHERE input_digest = ?", ("b" * 64,)
+        ).fetchone()[0]
+    assert created == 0
