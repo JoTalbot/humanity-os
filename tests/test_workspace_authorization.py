@@ -941,8 +941,10 @@ def test_nested_memory_routes_hide_foreign_proposal_memory_and_event_ids(tmp_pat
 
 def test_agent_run_and_events_routes_hide_foreign_workspace_run_and_known_event_ids(tmp_path):
     database = tmp_path / "nested-agent-route-workspace.sqlite3"
+    api_token = "a" * 43
     app = create_app(
         str(database),
+        api_token=api_token,
         allow_unauthenticated_local=True,
     )
     _add_owner_workspace(database, "workspace:isolated")
@@ -969,15 +971,16 @@ def test_agent_run_and_events_routes_hide_foreign_workspace_run_and_known_event_
     known_event_ids = {event["id"] for event in foreign_events}
 
     client = TestClient(app, client=("127.0.0.1", 50000))
+    headers = {"Authorization": f"Bearer {api_token}"}
 
     # The owner-scoped API must not reveal the foreign run or its event history.
-    assert client.get("/v1/agents/runs").json()["items"] == []
+    assert client.get("/v1/agents/runs", headers=headers).json()["items"] == []
     assert client.get(
-        f"/v1/agents/events?run_id={foreign_run_id}"
+        f"/v1/agents/events?run_id={foreign_run_id}", headers=headers
     ).json()["items"] == []
     visible_event_ids = {
         event["id"]
-        for event in client.get("/v1/agents/events").json()["items"]
+        for event in client.get("/v1/agents/events", headers=headers).json()["items"]
     }
     assert known_event_ids.isdisjoint(visible_event_ids)
 
@@ -1049,3 +1052,31 @@ def test_evidence_assessment_routes_hide_foreign_knowledge_and_assessment_ids(tm
         knowledge.id,
         workspace_id="workspace:isolated",
     ) == initial_assessments
+
+
+def test_agent_audit_routes_reject_requests_without_principal_or_workspace(tmp_path):
+    database = tmp_path / "agent-audit-missing-principal.sqlite3"
+    app = create_app(
+        str(database),
+        allow_unauthenticated_local=True,
+    )
+    result = app.state.agent_runtime.invoke(
+        "researcher",
+        "documents.search",
+        {"query": "owner workspace audit fixture", "limit": 1},
+        workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=OWNER_PRINCIPAL_ID,
+    )
+    assert result["run_id"]
+    assert app.state.agent_runtime.store.list_runs(
+        workspace_id=OWNER_WORKSPACE_ID
+    )
+
+    client = TestClient(app, client=("127.0.0.1", 50000))
+    runs_response = client.get("/v1/agents/runs")
+    events_response = client.get("/v1/agents/events")
+
+    assert runs_response.status_code == 401
+    assert events_response.status_code == 401
+    assert runs_response.json() == {"detail": "Authentication required"}
+    assert events_response.json() == {"detail": "Authentication required"}
