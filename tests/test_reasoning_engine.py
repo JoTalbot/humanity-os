@@ -763,9 +763,7 @@ def test_reasoning_run_history_requires_workspace_and_uses_stable_scoped_cursor(
                 "workspace:foreign",
             ),
         )
-    assert [item.id for item in engine.list_runs(
-        workspace_id="workspace:local-owner", limit=100
-    )] == run_ids or set(item.id for item in engine.list_runs(
+    assert set(item.id for item in engine.list_runs(
         workspace_id="workspace:local-owner", limit=100
     )) == set(run_ids)
     assert [item.id for item in engine.list_runs(
