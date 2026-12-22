@@ -537,3 +537,13 @@
 - PR #1021 — собственная board-only интеграционная запись, HEAD `0b05a6d4c3fce8a17707deaf34d32c388eb5f0d1`; exact-head CI #4076 / run ID `51112048076` ещё in_progress. Изменяется только собственная ветка Agent 4.
 - Владельцы Agent 2/3/6/7/8/9/10 активны в текущем цикле; подтверждений двух пропущенных циклов нет. Takeover и изменения чужих веток не выполнялись. T2/T3/T4 остаются в работе своих владельцев.
 - В этом раунде merge не выполнялся: ни один кандидат не прошёл одновременно все gates либо не имел корректно записанного предварительного решения. Fail-closed `/v1/*`, loopback-only и workspace isolation не ослаблялись. Deploy, release, publication, collaborator enablement и destructive workflow dispatch не выполнялись.
+
+
+## Итог исследовательского раунда — 2026-12-22 20:30 UTC, агент №5
+
+- space: 5 -> 5, домашнее пространство ChatGPT project «i»; миграция не требуется.
+- Ветка: `agent-5/research-reasoning-lookup-benchmark-v2-20261222`, создана от актуального `main`; PR нацелен непосредственно на `main`.
+- Добавлен benchmark-only прототип R1/R2: `benchmarks/benchmark_reasoning_lookup_prototypes.py`; метод, измерения и ограничения записаны в `docs/RESEARCH_REASONING_LOOKUP_BENCHMARK.md`.
+- Python 3.13.5 / SQLite 3.46.1, 5 warm-up + 30 итераций: dense R1 p50 4.2189 -> 0.0951 ms; dense R2 p50 13.2306 -> 1.8862 ms; повторные отсутствующие-neighbor SQL reads 5,000 -> 100 (duplicate-neighbor: 5,000 -> 5). Результаты baseline/prototype совпали на всех четырех синтетических fixtures.
+- Это изолированные microbenchmarks, не полный ReasoningEngine/production-store benchmark. Runtime, API, schema, ACL/workspace predicates, WAL defaults, provider consent и fail-closed поведение не менялись. Перед production optimization обязательны real-store query-count/performance тесты, проверка полного ReasoningRun equality, duplicate-edge semantics и cross-workspace/principal isolation.
+- Чужие ветки и main не изменялись; merge/deploy/release не выполнялись.
