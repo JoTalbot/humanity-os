@@ -351,7 +351,7 @@ def test_legacy_workspace_exports_remain_importable_after_memory_schema_upgrade(
     KnowledgeStore(target).import_workspace(
         export_path, tmp_path / f"safety-{legacy_version}.sqlite3"
     )
-    assert KnowledgeStore(target).list()[0].content == "Keep this record."
+    assert KnowledgeStore(target).list(workspace_id=OWNER_WORKSPACE_ID)[0].content == "Keep this record."
     assert MemoryStore(target).list_memories(workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID) == []
 
 

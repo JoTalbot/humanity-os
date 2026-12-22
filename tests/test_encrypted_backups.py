@@ -111,7 +111,7 @@ def test_encrypted_restore_preserves_encrypted_pre_restore_backup(tmp_path):
     )
 
     assert restored_count == 1
-    assert [record.title for record in KnowledgeStore(database).list()] == ["Before"]
+    assert [record.title for record in KnowledgeStore(database).list(workspace_id=OWNER_WORKSPACE_ID)] == ["Before"]
     decrypt_backup_file(encrypted_safety, safety_plaintext, "correct horse battery staple")
     assert KnowledgeStore.verify_backup(safety_plaintext) == 2
 
@@ -139,6 +139,6 @@ def test_encrypted_restore_rejects_invalid_snapshot_without_replacing_active_sta
             "correct horse battery staple",
         )
 
-    assert [record.title for record in KnowledgeStore(database).list()] == ["Keep"]
+    assert [record.title for record in KnowledgeStore(database).list(workspace_id=OWNER_WORKSPACE_ID)] == ["Keep"]
     decrypt_backup_file(encrypted_safety, safety_plaintext, "correct horse battery staple")
     assert KnowledgeStore.verify_backup(safety_plaintext) == 1

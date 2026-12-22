@@ -207,7 +207,7 @@ def test_sqlite_backup_is_consistent_and_verifiable(tmp_path):
     assert created == backup
     assert backup.stat().st_mode & 0o777 == 0o600
     assert KnowledgeStore.verify_backup(backup) == 2
-    assert len(KnowledgeStore(backup).list()) == 2
+    assert len(KnowledgeStore(backup).list(workspace_id=OWNER_WORKSPACE_ID)) == 2
 
 
 def test_backup_never_overwrites_existing_destination(tmp_path):
@@ -239,9 +239,9 @@ def test_restore_validates_backup_and_preserves_pre_restore_snapshot(tmp_path):
         "/v1/knowledge",
         json={"kind": "concept", "title": "newer-local", "content": "preserve me"},
     ).status_code == 201
-    assert len(store.list()) == 3
+    assert len(store.list(workspace_id=OWNER_WORKSPACE_ID)) == 3
     assert store.restore(backup, safety) == 2
-    assert {record.title for record in store.list()} == {"original-a", "original-b"}
+    assert {record.title for record in store.list(workspace_id=OWNER_WORKSPACE_ID)} == {"original-a", "original-b"}
     assert KnowledgeStore.verify_backup(safety) == 3
 
 
@@ -253,7 +253,7 @@ def test_restore_rejects_invalid_backup_without_touching_active_database(tmp_pat
     invalid_backup.write_text("not a sqlite database", encoding="utf-8")
     with pytest.raises(sqlite3.DatabaseError):
         store.restore(invalid_backup, safety)
-    assert [record.title for record in store.list()] == ["keep"]
+    assert [record.title for record in store.list(workspace_id=OWNER_WORKSPACE_ID)] == ["keep"]
     assert not safety.exists()
 
 
@@ -549,7 +549,7 @@ def test_restore_migrates_legacy_snapshot_without_conflict_table(tmp_path):
     restored = KnowledgeStore(active_database).restore(legacy_backup, safety_backup)
     assert restored == 1
     restored_store = KnowledgeStore(active_database)
-    assert [record.title for record in restored_store.list()] == ["Legacy"]
+    assert [record.title for record in restored_store.list(workspace_id=OWNER_WORKSPACE_ID)] == ["Legacy"]
     assert restored_store.list_conflicts(workspace_id=OWNER_WORKSPACE_ID) == []
 
 
