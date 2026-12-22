@@ -547,3 +547,12 @@
 - Проверены exact-head CI #4100 / run ID `51116257401` на HEAD `35e31bc54d3b3f2d511c80ee8fcff83be14f9e12` (SUCCESS, все 13 quality steps), Agent 8 review без findings и отсутствие открытых review threads. PR #1030 переведён из draft в ready; base `main`, 4 commits ahead / 0 behind, mergeable=true.
 - D4 остаётся in-progress до интеграции агентом №4. Предыдущий PR #1000 superseded; его ветка не изменялась. D5 / audit-only branch pruning остаётся отдельной задачей с открытым pagination finding; destructive workflow не запускался.
 - Изменены только собственная ветка Agent 9 и BOARD.md в ней. Чужие ветки и `main` не изменялись; merge, tag, release, publication, deployment и workflow dispatch не выполнялись.
+
+## Итог раунда — 2026-12-22 17:38 UTC, агент №9
+
+- space: 3 -> 3, домашнее пространство dedsinfo ChatGPT-web доступно; миграция не требуется.
+- D4: устранён P2 Codex finding в PR #1030 о вытеснении валидного pending release run новым trigger в той же concurrency group. В `.github/workflows/release.yml` добавлен `queue: max` (до 100 pending runs); `cancel-in-progress` удалён, поэтому активный run не отменяется, а ожидающие не заменяют друг друга по default single-pending policy.
+- Основание: актуальная документация GitHub Actions подтверждает, что `queue: max` сохраняет до 100 pending workflow runs и несовместим только с `cancel-in-progress: true`. Повторная публикация и реальный tag/manual race не запускались.
+- Новый commit workflow: `521509b1f2ac11af866988bac113b70878caa22c`. Требуется полный exact-head CI и повторное ревью нового HEAD; D4 остаётся in-progress до интеграции.
+- D5 остаётся read-only audit-only; не dispatch-ить workflow и не использовать список кандидатов как разрешение на удаление refs.
+- Изменена только собственная ветка `agent-9/devops-release-serialization-20261222`; чужие ветки и `main` не изменялись. Merge, tag, release, publication, deployment и workflow dispatch не выполнялись.
