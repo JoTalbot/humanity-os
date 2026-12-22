@@ -1,21 +1,28 @@
-name: Keep main as the only branch
+name: Audit merged branch candidates (read-only)
 
 on:
   workflow_dispatch:
     inputs:
       confirm:
-        description: Type DELETE_NON_MAIN_BRANCHES to delete every branch except main
+        description: Type AUDIT_ONLY to list eligible merged branches; this workflow never deletes refs
         required: true
         type: string
 
 permissions:
-  contents: write
+  contents: read
+  pull-requests: read
 
 jobs:
-  prune:
+  audit:
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
-      - name: Verify explicit confirmation and delete all non-main branches
+      - name: Check out repository history
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: List merged branch candidates without changing refs
         env:
           GH_TOKEN: ${{ github.token }}
           CONFIRM: ${{ inputs.confirm }}
@@ -24,69 +31,109 @@ jobs:
           python - <<'PY'
           import json
           import os
-          import sys
-          import time
-          from urllib.error import HTTPError
-          from urllib.parse import quote
+          import subprocess
+          from urllib.parse import urlencode
           from urllib.request import Request, urlopen
 
           repository = os.environ["REPOSITORY"]
-          token = os.environ["GH_TOKEN"]
-          if os.environ["CONFIRM"] != "DELETE_NON_MAIN_BRANCHES":
-              raise SystemExit("Confirmation mismatch; no branches were deleted.")
+          if os.environ["CONFIRM"] != "AUDIT_ONLY":
+              raise SystemExit("Confirmation mismatch; no audit performed.")
 
           api = f"https://api.github.com/repos/{repository}"
           headers = {
               "Accept": "application/vnd.github+json",
-              "Authorization": f"Bearer {token}",
+              "Authorization": f"Bearer {os.environ['GH_TOKEN']}",
               "X-GitHub-Api-Version": "2022-11-28",
           }
 
-          def request(url, method="GET"):
-              req = Request(url, headers=headers, method=method)
-              with urlopen(req, timeout=30) as response:
-                  body = response.read()
-                  return response.status, json.loads(body) if body else None
+          def get_json(url):
+              request = Request(url, headers=headers)
+              with urlopen(request, timeout=20) as response:
+                  return json.loads(response.read())
 
-          _, repo_info = request(api)
+          def paginated(path, **query):
+              items = []
+              page = 1
+              while True:
+                  params = {"per_page": 100, "page": page, **query}
+                  batch = get_json(f"{api}/{path}?{urlencode(params)}")
+                  if not isinstance(batch, list):
+                      raise SystemExit(f"Unexpected API response for {path}; aborting audit.")
+                  items.extend(batch)
+                  if len(batch) < 100:
+                      return items
+                  page += 1
+
+          repo_info = get_json(api)
           if repo_info.get("default_branch") != "main":
-              raise SystemExit(
-                  f"Refusing cleanup: default branch is {repo_info.get('default_branch')!r}, not 'main'."
-              )
+              raise SystemExit("Default branch is not main; aborting audit.")
 
-          branches = []
-          page = 1
-          while True:
-              _, batch = request(f"{api}/branches?per_page=100&page={page}")
-              branches.extend(batch)
-              if len(batch) < 100:
-                  break
-              page += 1
-
-          names = sorted({item["name"] for item in branches})
+          branches = paginated("branches")
+          names = sorted({item.get("name") for item in branches if item.get("name")})
           if "main" not in names:
-              raise SystemExit("Refusing cleanup: main branch was not found.")
+              raise SystemExit("main branch is missing; aborting audit.")
 
-          targets = [name for name in names if name != "main"]
-          print(f"Preserving main. Non-main branches to delete: {len(targets)}")
-          failures = []
-          for name in targets:
-              ref = quote(f"heads/{name}", safe="")
-              try:
-                  status, _ = request(f"{api}/git/refs/{ref}", method="DELETE")
-                  print(f"Deleted {name}: HTTP {status}")
-              except HTTPError as exc:
-                  failures.append((name, exc.code, exc.read().decode("utf-8", "replace")))
-                  print(f"FAILED {name}: HTTP {exc.code}", file=sys.stderr)
+          open_prs = paginated("pulls", state="open")
+          protected_by_pr = set()
+          for pr in open_prs:
+              head = pr.get("head") or {}
+              head_repo = head.get("repo") or {}
+              head_repo_name = head_repo.get("full_name")
+              if head_repo_name is None:
+                  raise SystemExit("Open PR has incomplete head repository metadata; aborting audit.")
+              if head_repo_name.lower() == repository.lower():
+                  ref = head.get("ref")
+                  if not ref:
+                      raise SystemExit("Open PR has incomplete head ref metadata; aborting audit.")
+                  protected_by_pr.add(ref)
 
-          if failures:
-              for name, code, detail in failures:
-                  print(f"{name}: {code} {detail}", file=sys.stderr)
-              raise SystemExit(f"{len(failures)} branch deletion(s) failed.")
+          fetched = subprocess.run(
+              ["git", "fetch", "origin", "main", "--no-tags"],
+              check=False, capture_output=True, text=True,
+          )
+          if fetched.returncode:
+              raise SystemExit(f"Cannot fetch main; aborting audit: {fetched.stderr}")
 
-          _, remaining = request(f"{api}/branches?per_page=100&page=1")
-          remaining_names = sorted(item["name"] for item in remaining)
-          if remaining_names != ["main"]:
-              raise SystemExit(f"Cleanup incomplete; remaining branches: {remaining_names}")
-          print("Verified: main is the only remaining branch.")
+          candidates = []
+          retained_open_pr = []
+          retained_unmerged = []
+          retained_unverifiable = []
+
+          for name in names:
+              if name == "main":
+                  continue
+              if name in protected_by_pr:
+                  retained_open_pr.append(name)
+                  continue
+
+              remote_ref = f"refs/prune-audit/{name}"
+              result = subprocess.run(
+                  ["git", "fetch", "origin", f"+refs/heads/{name}:{remote_ref}", "--no-tags"],
+                  check=False, capture_output=True, text=True,
+              )
+              if result.returncode:
+                  retained_unverifiable.append(name)
+                  continue
+
+              ancestry = subprocess.run(
+                  ["git", "merge-base", "--is-ancestor", remote_ref, "origin/main"],
+                  check=False, capture_output=True, text=True,
+              )
+              if ancestry.returncode == 0:
+                  candidates.append(name)
+              elif ancestry.returncode == 1:
+                  retained_unmerged.append(name)
+              else:
+                  retained_unverifiable.append(name)
+
+          print("READ-ONLY AUDIT: no refs were deleted or modified.")
+          print("Merged branch candidates (advisory only; no deletion is available):")
+          for name in candidates:
+              print(f"  CANDIDATE: {name}")
+          print(
+              f"Summary: {len(candidates)} candidates; "
+              f"{len(retained_open_pr)} retained with open PRs; "
+              f"{len(retained_unmerged)} retained as unmerged; "
+              f"{len(retained_unverifiable)} retained as unverifiable."
+          )
           PY
