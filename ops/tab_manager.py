@@ -90,5 +90,5 @@ for port in (9226, 9224):
     except (PlaywrightError, OSError, IndexError) as error:
         print(f"port {port}: ERR {type(error).__name__}")
 
-SNAP.write_text(json.dumps(cur))
+SNAP.write_text(json.dumps(cur), encoding="utf-8")
 print(f"closed {len(closed)}: {closed[:10]}")
