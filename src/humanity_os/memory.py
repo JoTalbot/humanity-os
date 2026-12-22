@@ -303,7 +303,7 @@ class MemoryStore:
 
     def list_proposals(
         self, status: str | None = None, limit: int = 50, *,
-        workspace_id: str | None = None,
+        workspace_id: str | None = OWNER_WORKSPACE_ID,
     ) -> list[dict]:
         return self.list_proposals_page(
             status=status, limit=limit, workspace_id=workspace_id
@@ -447,7 +447,7 @@ class MemoryStore:
 
     def list_memories(
         self, status: str | None = None, limit: int = 50, *,
-        workspace_id: str | None = None,
+        workspace_id: str | None = OWNER_WORKSPACE_ID,
     ) -> list[dict]:
         return self.list_memories_page(
             status=status, limit=limit, workspace_id=workspace_id
