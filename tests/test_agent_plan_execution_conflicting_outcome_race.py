@@ -1,7 +1,7 @@
 """Concurrency regression for conflicting Agent Runtime Outbox outcomes."""
 
-from concurrent.futures import ThreadPoolExecutor
 import sqlite3
+from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime, timedelta
 from threading import Barrier
 
