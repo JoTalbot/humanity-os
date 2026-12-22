@@ -1860,3 +1860,38 @@ def test_every_registered_v1_route_method_has_explicit_workspace_capability(tmp_
         "unclassified routes are denied by middleware: "
         f"{unclassified}"
     )
+
+
+
+def test_existing_session_rechecks_membership_role_after_role_change(tmp_path):
+    database = tmp_path / "issued-session-role-change.sqlite3"
+    app = create_app(str(database))
+    principal_id = "principal:issued-session-role-change"
+    _add_member(database, principal_id, "admin")
+    client, _ = _session_client(app, principal_id)
+
+    # Admin membership grants access to the owner/admin-only audit endpoint.
+    assert client.get("/auth/events").status_code == 200
+
+    # The same unexpired browser session must lose the capability immediately
+    # when the membership is demoted; no cookie rotation is required.
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            "UPDATE workspace_memberships SET role = 'editor' "
+            "WHERE principal_id = ? AND workspace_id = ?",
+            (principal_id, OWNER_WORKSPACE_ID),
+        )
+
+    demoted = client.get("/auth/events")
+    assert demoted.status_code == 403
+
+    # Promotion is also live: the same session regains the capability only
+    # after the authoritative membership role is restored.
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            "UPDATE workspace_memberships SET role = 'admin' "
+            "WHERE principal_id = ? AND workspace_id = ?",
+            (principal_id, OWNER_WORKSPACE_ID),
+        )
+    promoted = client.get("/auth/events")
+    assert promoted.status_code == 200
