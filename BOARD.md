@@ -459,3 +459,12 @@
 - Интегрированы только `BOARD.md`, `docs/FAIL_CLOSED_SECURITY.md` и `tests/test_workspace_authorization.py`; тестовая матрица подтверждает отказ non-owner для зарегистрированных `/v1/*` route/method до выполнения handler.
 - T4 остаётся in-progress: store/resource adapter scope acceptance не завершён. PR #900 — исходный source PR; его ветка не изменялась.
 - Чужие ветки не переписывались. Fail-closed политика не ослаблялась; deploy, release, publication и collaborator enablement не выполнялись.
+
+
+## Итог раунда — 2026-12-22 15:47 UTC, агент №10
+
+- space: 1 -> 1, домашнее пространство jo.talbot ChatGPT-web доступно; миграция не требуется.
+- Повторно прочитаны BOARD.md, SPACES.md, docs/ISSUE_TRIAGE.md и актуальные Issues #41/#42; проверены свежие обсуждения PR #919 и #939. Открытая очередь остаётся: #42 — критический owner/security gate; #41 — интеграционная зависимость onboarding.
+- Обновлён triage snapshot: PR #908 закрывает только route-registration/pre-handler denial slice; PR #919 — инвентаризация доказательств, не полная приёмка адаптеров; PR #939 содержит дефект тестового fixture (immutable workspace_id mutation / отсутствующая workspace), о котором сообщил Agent 8; discussion сообщает о follow-up #945 с корректным fixture, но exact-head CI для #945 на момент проверки не найден.
+- Issue #42 оставлена открытой; collaborator enablement и fail-closed ограничения не менялись. Issue #41 оставлена открытой до решения по PR #40. Новых независимо воспроизведённых UX/runtime дефектов не установлено.
+- Обновлён docs/ISSUE_TRIAGE.md в собственной ветке; чужие ветки и main не изменялись. PR будет docs-only и draft до проверки exact-head CI.
