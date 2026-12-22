@@ -53,6 +53,8 @@ def test_workspace_ui_contains_no_remote_assets_or_persistent_auth_storage(tmp_p
     assert "window.localStorage.getItem(themeStorageKey)" in script
     assert "window.localStorage.setItem(themeStorageKey, themeMode.value)" in script
     assert "csrfToken" in script
+    assert "catch {" in script
+    assert 'if (["system", "light", "dark"].includes(savedTheme))' in script
     assert "sessionStorage" not in script
     assert "credentials:" in script and "\"same-origin\"" in script
     assert "X-CSRF-Token" in script
