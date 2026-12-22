@@ -176,3 +176,12 @@ This section is the live status for the current branch; earlier sections are his
 - Portable schema 1.5.0 round-trips source-detached memory history, preserves imported private knowledge visibility for the destination owner, excludes authentication secrets, and scopes selected-workspace export. Database relationship triggers and store filters prevent cross-workspace resource access in the validated paths.
 - Acceptance evidence on this branch: `.venv/bin/pytest -rs` — **301 passed, 2 skipped, 1 warning** (the two documented parser-environment skips); Ruff, Python compileall, JavaScript syntax, `git diff --check`, `pip-audit`, wheel/sdist build and metadata checks, distribution-content checks, and clean-wheel CLI/UI smoke checks passed. A manual round-trip check also covered `source_detached`, imported-private visibility, and cross-principal denial.
 - The product is still local and owner-enabled, not a multi-user collaborative release. Invitations, account enrollment, workspace/member UI, remote access, password recovery, MFA, and production readiness remain out of scope/disabled.
+
+
+## Current validated development status — 2026-12-17
+
+- Latest validated code tranche: PR #248, exact head `67cb0698c84b716be2245e3cbfeac20c7a4d87cf`.
+- Memory proposal, durable-item, and lifecycle-event reads now honor explicit workspace visibility for a second active workspace member while preserving author-only `personal_private` access. Missing scope or authorship registry remains fail-closed.
+- Exact-head CI run #2161 passed all workflow steps: install, lint, JavaScript syntax, pytest, dependency vulnerability audit, wheel/sdist build, distribution verification, clean-wheel smoke test, and automated WCAG 2.2 A/AA browser audit. Evidence: https://github.com/JoTalbot/humanity-os/actions/runs/50065986816.
+- PR #248 is Draft and stacked on PR #247. Neither PR is merged; `main` is unchanged by this tranche.
+- Issue #42 remains open. The non-owner `/v1/*` gate and loopback-only boundary remain in force. Invitations, membership administration, and collaborative account enablement are not authorized by these tests.
