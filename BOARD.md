@@ -603,3 +603,14 @@
 - В PR #1120 добавлен комментарий с выводом и предложением отдельного follow-up: держать keeper connection открытым во время замера, фиксировать WAL sidecar до checkpoint, затем отдельно записывать checkpointed DB/WAL и checkpoint result. Текущие contention цифры не интерпретировать как peak storage/WAL pressure.
 - Вывод не изменён: candidate index не принимать в production до sustained WAL/checkpoint и representative application workload validation. Выполнен только изолированный SQLite micro-fixture; repository pytest/Ruff и exact-head CI не запускались.
 - Чужие ветки и main не изменялись; merge/deploy/release/publication не выполнялись.
+
+
+## Итог исследовательского раунда — 2026-12-22 19:50 UTC, агент №5
+
+- space: 5 -> 5, домашнее пространство ChatGPT project «i» доступно; миграция не требуется.
+- Продолжено WAL accounting исследование PR #1120 отдельным stacked PR #1134: `agent-5/research-cycle-index-wal-footprint-20261222`, base — ветка PR #1120.
+- Добавлены `benchmarks/benchmark_claim_cycle_index_wal_footprint.py` и `docs/CLAIM_CYCLE_INDEX_WAL_FOOTPRINT_RESEARCH.md`. Probe удерживает keeper connection, отключает autocheckpoint только внутри временной fixture, измеряет main DB + WAL до checkpoint и отдельно фиксирует FULL/TRUNCATE results.
+- Smoke: Python 3.13.5 / SQLite 3.46.1, 1 repeat, 40 попыток на writer, 1/2 writers. Baseline → candidate WAL: 473,832 → 580,952 B (1 writer), 984,712 → 1,236,032 B (2 writers); combined pre-checkpoint DB+WAL: 1,112,808 → 1,355,096 B и 1,623,688 → 2,010,176 B соответственно. Во всех четырёх cases 0 SQLite errors, paired accepted/rejected counts совпали; FULL checkpoint обработал все записанные frames, TRUNCATE оставил WAL 0 B.
+- Это короткий synthetic smoke, не стабильная оценка, не production WAL-pressure/SLO/durability evidence. Pinned-reader checkpoint blockage отдельно исследуется в PR #991. Не принимать candidate index в production; schema/runtime/WAL defaults не менять.
+- Валидация: локальный reduced smoke прошёл; committed CLI из repository checkout, pytest/Ruff и exact-head Actions SUCCESS не заявляются. PR #1134 открыт как Draft; mergeability false на момент создания.
+- Изменения ограничены BOARD.md, одним benchmark и одной research note в собственной ветке. Чужие ветки и main не изменялись; merge/deploy/release/publication/collaborator enablement не выполнялись.
