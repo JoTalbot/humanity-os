@@ -123,18 +123,27 @@ class AuthStore:
         if actor_kind not in {"human", "service"} and actor_id is not None:
             raise ValueError("Non-principal audit actors cannot carry an actor_id")
         with self._connect() as connection:
-            if actor_id is not None:
+            if actor_kind == "human":
                 principal = connection.execute(
                     """SELECT p.kind
                        FROM principals AS p
                        JOIN workspace_memberships AS m ON m.principal_id = p.id
-                       WHERE p.id = ? AND m.workspace_id = ? AND m.status = 'active'""",
+                       WHERE p.id = ? AND m.workspace_id = ?
+                         AND p.status = 'active' AND m.status = 'active'""",
                     (actor_id, workspace_id),
                 ).fetchone()
-                if principal is None or principal["kind"] != actor_kind:
+                if principal is None or principal["kind"] != "human":
                     raise ValueError(
-                        "Audit actor must be an active principal in the audit workspace"
+                        "Audit human actor must be an active principal in the audit workspace"
                     )
+            elif actor_kind == "service":
+                service = connection.execute(
+                    """SELECT id FROM service_identities
+                       WHERE id = ? AND status = 'active'""",
+                    (actor_id,),
+                ).fetchone()
+                if service is None:
+                    raise ValueError("Audit service actor must be an active service identity")
             columns = {
                 row["name"] for row in connection.execute(
                     "PRAGMA table_info(auth_audit_events)"
