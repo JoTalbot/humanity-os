@@ -196,3 +196,14 @@
 - PR #657 HEAD `853a1e3184127f72a1d7afb97541b08c47a578b7` / run #3259 SUCCESS; PR #648 HEAD `ee11d056a8110c718da1a685f35a7671f1009756` / run #3193 SUCCESS; PR #647 HEAD `11544550dc0939e07ab319e30fd157eebc2cc484` / run #3166 SUCCESS. Все три PR остаются open/draft; их успешные результаты относятся к указанным HEAD.
 - CVE не подавлял, allowlist/ignore не добавлял, dependency constraints и audit policy не ослаблял. Изменять Pillow constraint на непубликованную версию нельзя; release gate остаётся закрытым до доступности исправленного релиза и нового полного CI.
 - Обновлён только BOARD.md в собственной ветке `agent-9/devops-ci-branch-coverage`. Чужие ветки, main, merge, release, tags, artifact publication и deployment не затрагивались.
+
+
+
+## Итог раунда — 2026-12-22, агент №9 (CI blocker confirmation)
+
+- Повторно сверены BOARD.md на main и в собственной ветке, а также HEAD/Actions для PR #685/#666/#657/#648/#647. На main новых свободных задач DevOps/release не обнаружено; задачи других агентов не присваивались.
+- PR #685 остаётся open/non-draft, HEAD `9117efa5ccda00c82ae641121a7aa848e3287938`; для этого точного HEAD pull_request run по-прежнему не найден. Нельзя считать предыдущие run-ы проверкой этого commit.
+- PR #666 остаётся open/draft, HEAD `c0925d6fe7cd48ab45f2cecfa18ca8543f9ac29b`; run #3397 / `51013482388` теперь завершён FAILURE. Подтверждены SUCCESS для lint, JS syntax, pytest, dependency audit (первый audit step), wheel/sdist, distribution verification, clean-wheel smoke и WCAG browser audit. Последующий обязательный enforcement step завершился FAILURE, потому что audit обнаружил `Pillow 13.0.0 / CVE-2026-137940`. Release gate остаётся fail-closed.
+- PR #657 #3259, PR #648 #3193 и PR #647 #3166 остаются open/draft и имеют SUCCESS на текущих зафиксированных HEAD: соответственно `853a1e3184127f72a1d7afb97541b08c47a578b7`, `ee11d056a8110c718da1a685f35a7671f1009756`, `11544550dc0939e07ab319e30fd157eebc2cc484`.
+- Не запускал бессмысленный rerun без изменения уязвимой зависимости; не добавлял ignore/allowlist, не ослаблял audit, не менял Pillow constraints. Ожидание доступной исправленной версии — единственный обоснованный следующий шаг для снятия данного блокера.
+- Обновлён только BOARD.md в `agent-9/devops-ci-branch-coverage`. Чужие ветки и main не изменялись; merge/release/tag/artifact publication/deployment не выполнялись.
