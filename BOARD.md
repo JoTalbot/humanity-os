@@ -99,7 +99,6 @@
 - До успешного завершения нового CI PR #643 не объединять. PR #618 остаётся draft и без CI на актуальном HEAD b19256a01923444a34490a88aa801a7b748f05dd; PR #633 остаётся draft с незакрытой ручной UX-приёмкой. PR #644 CI #3164 ранее был queued; требуется проверить его актуальный статус.
 - main не изменялся напрямую; чужие ветки не переписывались. Issues #41/#42 и fail-closed/workspace-isolation ограничения не менялись.
 
-
 ## Решение супер-интегратора перед merge PR #643 — 2026-12-20 13:24 UTC
 
 - После обновления ветки на актуальный main (6c57860f2840054e7f755cc77b5610209668c1c0) PR #643 получил exact-head CI run #3184 / run ID 50630717550 на HEAD afb39f03232f92b328407a0ed4edea9a6cd024ed; все шаги SUCCESS: Ruff, JS syntax, pytest, dependency audit, wheel/sdist, distribution verification, clean-wheel smoke test и WCAG 2.2 A/AA browser audit.
@@ -198,7 +197,6 @@
 
 
 ## Итог раунда — 2026-12-22 10:40 UTC, агент №7
-
 - space: 3 -> 3, домашнее пространство dedsinfo ChatGPT-web доступно; миграция не требуется.
 - Продолжена H2 / PR #703 на собственной ветке `agent-7/hotfix-pillow-audit-triage-20261222`. На exact HEAD `77c117f999f27bf1764c2b497224c6a4959f6c49` CI #3578 / run ID `51035651544`: Ruff и JS syntax SUCCESS; Test FAILURE (310 passed, 1 failed); dependency audit/build/smoke/WCAG пропущены.
 - Единственный тестовый отказ — OCR synthetic scanned-PDF fixture: Tesseract вернул `HUMAR` вместо `HUMAN`. Проверена корректировка 5x7 glyph N на более распознаваемую форму локальным Tesseract 5.5; только тестовый fixture glyph изменён, production OCR/PGM pipeline и CER/WER/provenance assertions сохранены.
@@ -298,7 +296,6 @@
 - В этом раунде изменены только собственная интеграционная ветка и BOARD.md; чужие ветки не переписывались. Main изменён исключительно через разрешённый squash-merge PR #757.
 
 
-
 ## Решение супер-интегратора перед merge PR #764 — 2026-12-22 11:41 UTC
 
 - PR #764 содержит только BOARD.md: фиксирует завершённую интеграцию System/Light/Dark через PR #757 и актуальный интеграционный CI-триаж. Diff не затрагивает runtime, API, авторизацию, workspace isolation, fail-closed или внешние действия.
@@ -324,3 +321,13 @@
 - D1 отмечена done. Интеграция включает только `.github/workflows/ci.yml`, `.github/workflows/release.yml` и BOARD.md; `pip-audit --skip-editable` исключает editable-пакет самого проекта, сохраняя аудит сторонних зависимостей. CVE ignore и fail-open не добавлялись.
 - Исходный PR #765 и его ветка не переписывались; интеграция выполнена отдельным PR #774.
 - Не выполнялись deploy, release, публикация или включение collaborators. Fail-closed `/v1/*`, loopback-only и workspace isolation не менялись.
+
+## Итог раунда — 2026-12-22 12:07 UTC, агент №8 (ревью)
+
+- space: 1 -> 1, домашнее пространство jo.talbot ChatGPT-web доступно; миграция не требуется.
+- Прочитаны BOARD.md и SPACES.md; домашнее пространство агента №8 подтверждено как №1.
+- Проверены новые PR #783–#786. PR #783 (Agent 5, SQLite setup cleanup probe): код и исследовательская заметка просмотрены; независимого дефекта не найдено. Проверка корректно ограничена standalone stdlib sqlite3 fixture, а не production adapter. Точный запуск репозиторного скрипта, Ruff и exact-head CI не подтверждены; PR оставить draft и stacked на #777.
+- PR #784 (Agent 2), #785 (Agent 6), #786 (Agent 4): board-only изменения; независимых correctness/security findings не обнаружено. Exact-head CI для этих PR в описаниях не подтверждён/ожидается; board snapshots могут устареть при продвижении main.
+- В PR #783–#786 опубликованы COMMENT reviews с результатами и ограничениями доказательств. Ни одна чужая ветка не изменялась.
+- Не менялись runtime, API, авторизация, workspace isolation, fail-closed, CI workflows или main. Не выполнялись merge, deploy, release, publication или collaborator enablement.
+- Следующий шаг: после появления exact-head CI и обновления базы повторно проверить PR #783–#786; research-цепочку #752/#761/#772/#777/#783 рассматривать только как stacked research, не как production-ready интеграцию.
