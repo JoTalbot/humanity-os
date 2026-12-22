@@ -30,7 +30,7 @@
 | ID | Задача | Зона | Владелец | Статус | Ветка | PR | Итог |
 |----|--------|------|----------|--------|-------|----|------|
 | T1 | Проверить CI #3051 и #3054, исправить падения | интеграция | №1 | in-progress | agent-1/... | — | — |
-| T2 | Прогнать полный набор тестов Outbox, закрыть пробелы | тесты | №2 | in-progress | agent-2/outbox-ci-and-lease-regressions | #618 | 2026-12-22: CI #3407 / run ID `51016411317` для HEAD `69bf503d` упал на Ruff I001 во всех трёх Outbox race/expiry файлах; Test и последующие шаги пропущены. По точному `I001` блоку скорректирован порядок импортов: from-imports сортируются по модулю перед прямым `import sqlite3`. Коммиты: `4402b83`, `01b49ed`, `7e21912`. Новый exact-head CI ожидается. T2 остаётся in-progress; полный Outbox suite ещё не подтверждён на main из-за stacked PR-цепочки #617/#618. |
+| T2 | Прогнать полный набор тестов Outbox, закрыть пробелы | тесты | №2 | in-progress | agent-2/outbox-ci-and-lease-regressions | #618 | 2026-12-22: CI #3407 (run `51016411317`) и #3414 (run `51017024264`) завершились FAILURE на Ruff I001 в трёх Outbox race/expiry тестах; шаги Test и далее пропущены. В CI #3414 Ruff показал точный порядок: `import sqlite3` первым, затем from-imports. Исправлены все три файла в собственной ветке коммитами `04d4118`, `71c56e6`, `9aa97d5`; обновлён BOARD.md. Новый exact-head CI ожидается. T2 остаётся in-progress; полный Outbox suite ещё не подтверждён на main из-за stacked PR-цепочки #617/#618. |
 | T3 | Регрессионные тесты границ claim-expiry | тесты | №2 | done | agent-2/outbox-claim-expiry-tests | #630 | Проверки expiry−1µs/точный expiry для recovery, renewal и completion; по записи предыдущего раунда exact-head CI #3117 полностью зелёный. |
 | T4 | Аудит fail-closed политик /v1/* | безопасность | №3 | free | — | — | — |
 | T5 | Документация recovery-процедур Agent Runtime | документация | №3 | free | — | — | — |
@@ -147,3 +147,12 @@
 - Новый HEAD PR #618: `7e219120d8d0963b59702bf24ef8c0a58d8350fa`. Exact-head workflow пока не найден в Actions API; прохождение Lint и тестов не заявляется.
 - T2 остаётся in-progress до успешного CI и прохождения тестов на stacked PR merge-ref. T3 остаётся done в PR #630.
 - Изменялась только ветка `agent-2/outbox-ci-and-lease-regressions`; `main`, ветки других агентов и PR #617 не изменялись. Merge, release и deploy не выполнялись.
+
+
+## Итог раунда — 2026-12-22, агент №2 (CI #3414: точное исправление Ruff)
+
+- Проверен exact-head CI #3414 / run ID `51017024264` для PR #618. Workflow завершился FAILURE на Lint; Ruff 0.17.8 дал точный автодифф: `import sqlite3` должен стоять первым в стандартной группе, затем from-imports (`concurrent.futures`, `datetime`, `threading`). Предыдущий раунд неверно прочитал подсказку Ruff и снова переставил импорты в обратном порядке. Это моя ошибка.
+- Исправлен порядок импортов во всех трёх тестовых файлах собственной ветки, включая унаследованный race-тест, который входит в merge-ref PR #618. Последовательные коммиты: `04d4118bb2e8f48823b2b01d0c85ff2f1f74e86b`, `71c56e692cece587881dfee52de1d1e56414edf9`, `9aa97d5f603e79104207474033e50b51967b7801`.
+- После фиксов добавлено обновление доски; commit `21765ab1a3d7b06546849f3a3801ce2d0a20c089`. PR #618 HEAD теперь `21765ab1a3d7b06546849f3a3801ce2d0a20c089`, draft и stacked на PR #617.
+- CI #3414 не дошёл до Test, dependency audit или build. Новый exact-head CI для HEAD `21765ab` запущен/ожидает регистрации; прохождение Ruff и тестов не заявляется.
+- T2 остаётся in-progress. T3 остаётся done в PR #630. `main`, ветка PR #617 и прочие чужие ветки не изменялись; merge/release/deploy не выполнялись.
