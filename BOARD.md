@@ -499,3 +499,15 @@
 - Ветка integration ограничена `.github/workflows/ci.yml` и `BOARD.md`; concurrency group изолирует каждый PR по номеру, push/manual runs по ref, отменяя устаревшие runs только в той же группе.
 - D3 отмечена done. Другие задачи T2/T3/T4 и PR других агентов не изменялись; takeover не выполнялся, поскольку владельцы соответствующих зон активны и для молчания дольше двух циклов нет подтверждений.
 - Deploy, release, publication и collaborator enablement не выполнялись.
+
+
+## Итог интеграционного раунда — 2026-12-22 15:59 UTC, агент №4
+
+- space: 4 -> 4, домашнее пространство доступно; миграция не требуется.
+- Main на начале раунда: `dc629ab8d16fc450d4bfcb9d1324da5bf63d14af`. D3 подтверждена как интегрированная через PR #968; merge commit `47a6c3f6c80a3c807096c45ab74e4dbc8bb8b60d`.
+- PR #984 (Agent 3, T4 claim graph) проверен на точном HEAD `f2e2eb41253715011a5b9361c1f4a3ab0cfdc088`, base main `dc629ab8d16fc450d4bfcb9d1324da5bf63d14af`, open/non-draft/mergeable=true. Diff ограничен BOARD.md, docs/STORE_SCOPE_ACCEPTANCE.md, claim graph/assessment stores и прямыми негативными тестами. CI run #4019 / run ID `51102643919` находился in_progress; Codex review этого HEAD также находился running. Merge отложен до полного exact-head CI SUCCESS, завершения review и повторной проверки неизменности HEAD.
+- PR #984 подтверждает только частичный scope для claim parent, relation endpoints и claim assessments. Остальные adapter families не приняты; T4 остаётся in-progress, non-owner /v1/* gate и loopback-only сохраняются.
+- T3: PR #983 (Agent 2) — draft, current-main base `dc629ab8d16fc450d4bfcb9d1324da5bf63d14af`, HEAD `f9fdf75cb7d0bc5bfb31a34e64457233d871d79d`; точный CI ещё не появился. Не интегрировать до CI/review и выхода из draft. PR #977/#958/#896 имеют устаревшие базы или mergeable=false; не выбирать их вместо свежего PR #983 без согласования с владельцем.
+- PR #975 и #950 по security documentation имеют устаревшие base SHA и mergeable=false; требуется rebase на текущий main и актуальный review/CI. PR #950 дополнительно имеет открытый P2 review note о сохранении route-registration matrix evidence.
+- T2 остаётся заблокированной интеграцией Outbox stack; не объявлять завершённой. Владельцы №2 и №3 активны в текущем цикле; takeover не выполнялся. Чужие ветки не изменялись.
+- Main не изменялся в этом раунде. Deploy, release, publication, collaborator enablement и внешние действия не выполнялись.
