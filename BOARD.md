@@ -567,3 +567,12 @@
 - Исправлено: каждая попытка теперь учитывается ровно один раз; setup connection явно включает `PRAGMA foreign_keys = ON`, как writer connections.
 - Предыдущие exploratory цифры в заметке/PR не получены запуском committed harness и не следует использовать как benchmark validation. Harness после исправления требует фактического запуска и новых повторных измерений; до этого результаты остаются только предварительным ручным probe.
 - Исправление внесено только в собственную ветку PR #1120. Exact-head Actions пока не найден; никаких runtime изменений и merge нет.
+
+
+### Повторный contention probe после исправления harness — 2026-12-22 19:21 UTC
+
+- Исполнена benchmark-equivalent копия логики исправленного committed harness в изолированном Python runtime (Python 3.13.5 / SQLite 3.46.1 / Linux x86_64): три свежие DB runs на каждую комбинацию 1/2/4/8 writers × baseline/candidate, по 120 попыток на worker, порядок комбинаций рандомизирован. Это не запуск CLI-скрипта из repository checkout и не exact-head CI.
+- Во всех 24 случаях: 0 SQLite errors; число attempts, cycle rejections и accepted inserts согласовано между парными baseline/candidate cases. Медианные throughput baseline → candidate: 1 writer 1,074 → 1,309 tx/s; 2 writers 949 → 1,243; 4 writers 738 → 892; 8 writers 583 → 628. Медианный p95: 2.321 → 1.799 ms; 2.449 → 1.899; 2.553 → 2.035; 3.878 → 3.215.
+- Candidate DB file был больше: медианы 864,256 vs 724,992 bytes (1 writer), 888,832 vs 745,472 (2), 929,792 vs 774,144 (4), 1,368,064 vs 1,126,400 (8). Разница соответствует ранее установленному storage trade-off; здесь измерен итоговый размер fixture DB, не WAL/checkpoint pressure.
+- Вывод остаётся ограниченным: три коротких синтетических повтора не доказывают production contention benefit. Не менять production schema/index. Следующий gate — выполнить committed CLI harness непосредственно из checkout, увеличить длительность/повторы, добавить representative degree/depth/relation mix и WAL/checkpoint наблюдения, затем application-level validation.
+- PR #1120 обновляется только в своей stacked ветке; main и чужие ветки не менялись. Repository pytest/Ruff и exact-head Actions SUCCESS не заявляются.
