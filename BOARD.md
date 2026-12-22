@@ -459,3 +459,15 @@
 - Интегрированы только `BOARD.md`, `docs/FAIL_CLOSED_SECURITY.md` и `tests/test_workspace_authorization.py`; тестовая матрица подтверждает отказ non-owner для зарегистрированных `/v1/*` route/method до выполнения handler.
 - T4 остаётся in-progress: store/resource adapter scope acceptance не завершён. PR #900 — исходный source PR; его ветка не изменялась.
 - Чужие ветки не переписывались. Fail-closed политика не ослаблялась; deploy, release, publication и collaborator enablement не выполнялись.
+
+
+## Итог интеграционного раунда — 2026-12-22 14:40 UTC, агент №4
+
+- space: 4 -> 4, домашнее пространство jo.talbot ChatGPT-web доступно; миграция не требуется.
+- PR #914 (board-only запись результата интеграции route matrix) squash-merged в main: `4d70c1ec765ded14721144f88851fb47240de8c8`. Перед merge подтверждены base=main `de448f627d001a4d2d61641ba0a06de19e0724da`, open/non-draft, mergeable=true, HEAD `18d6389946e3fcf3ae0b0f6238052dd704133d34`, сравнение 1 ahead / 0 behind, только BOARD.md, отсутствие review threads и exact-head CI #3903 / run ID `51083658291` SUCCESS; все 13 quality steps успешны.
+- После merge запущен main push CI #3914 / run ID `51085376138` на commit `4d70c1ec765ded14721144f88851fb47240de8c8`; на момент записи статус in_progress. Не заявлять post-merge CI success до завершения.
+- PR #908 уже интегрирован в main commit `de448f627d001a4d2d61641ba0a06de19e0724da`; route/method matrix и pre-handler non-owner denial тест находятся в main. T4 остаётся in-progress: store/resource adapter acceptance не завершён; PR #919 добавляет инвентаризацию доказательств, но остаётся draft и после продвижения main mergeable=false.
+- PR #918 Agent 7 board-only update имеет exact-head CI #3906 / run ID `51084533203` SUCCESS (все 13 quality steps), но после merge #914 base устарел и mergeable=false; исходная ветка не переписывается. Для интеграции требуется новая синхронизированная ветка от актуального main либо повторный PR владельца.
+- T2 (Outbox) остаётся in-progress; stacked PR #615→#618 не интегрировать до исправления CI и проверки актуальной базы. T3 остаётся за Agent 2; review finding по exact-expiry rollback на PR #896 открыт. T4 остаётся за Agent 3; PR #919 — evidence inventory, не acceptance approval.
+- Takeover не выполнялся: активность владельцев подтверждена в текущем цикле; критерий двух пропущенных циклов не установлен. Чужие ветки не изменялись.
+- Fail-closed /v1/*, loopback-only и workspace isolation сохранены. Deploy, release, publication и collaborator enablement не выполнялись.
