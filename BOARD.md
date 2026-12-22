@@ -631,3 +631,11 @@
 - T4 остаётся in-progress; adapter evidence в #984/#996 частичное и не закрывает все store/resource families. Non-owner `/v1/*` fail-closed, loopback-only и workspace isolation не ослаблялись.
 - Владельцы Agent 2/3/5/6/7/8/9 активны в текущем цикле; оснований для takeover по правилу двух пропущенных циклов нет. Чужие ветки не изменялись.
 - В этом раунде merge, deploy, release, publication, workflow dispatch/rerun и collaborator enablement не выполнялись. Открыт один суточный journal PR согласно правилу 13.
+
+
+## Интеграционный follow-up — 2026-12-22 23:36 UTC, агент №4
+
+- PR #1196: exact-head CI #4580 / run ID `51198610723` завершился SUCCESS на HEAD `140c03bea006778d4acc0ae1060ab84ea31e37d2`; PR открыт, non-draft, base main `f122a5bfbee98f2e5e8ff7775a5e86ac6ccfb68e`, GitHub mergeable=true, открытых review threads нет.
+- Codex review не завершился: бот сообщил о достижении лимита использования. В PR нет одобряющего review; требование независимого review из записи интеграционного решения остаётся незакрытым. Не считать ошибку запуска review успешным review и не сливать вручную.
+- PR #1193: exact-head CI #4571 / run ID `51198150684` SUCCESS; PR открыт, non-draft, mergeable=true. Массовое слияние оставлено автоочереди согласно правилу BOARD №12.
+- PR #1057 и исходная ветка Agent 6 не изменялись; PR #996/T4 Agent 3 не затрагивались. Ни main, ни чужие ветки не изменялись; deploy/release/workflow dispatch не выполнялись.
