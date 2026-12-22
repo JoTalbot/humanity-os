@@ -1164,3 +1164,35 @@ def test_agent_run_listing_rejects_explicitly_unscoped_workspace(tmp_path):
     assert store.list_events(run_id=run, workspace_id=None) == []
     assert len(store.list_runs()) == 1
     assert len(store.list_events(run_id=run)) == 1
+
+def test_start_run_rejects_null_workspace_before_recovering_owner_runs(tmp_path):
+    database = tmp_path / "null-workspace-start.sqlite3"
+    store = AgentRuntimeStore(database, lease_duration_seconds=1)
+    started_at = datetime.now(UTC) - timedelta(seconds=10)
+    run_id = store.start_run(
+        "researcher",
+        "documents.search",
+        "d" * 64,
+        now=started_at,
+    )
+    expired_at = started_at + timedelta(seconds=2)
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            "UPDATE agent_runs SET lease_expires_at = ? WHERE id = ?",
+            (expired_at.isoformat(), run_id),
+        )
+
+    with pytest.raises(PermissionError, match="explicit workspace"):
+        store.start_run(
+            "researcher",
+            "documents.search",
+            "e" * 64,
+            workspace_id=None,
+        )
+
+    runs = store.list_runs()
+    assert len(runs) == 1
+    assert runs[0]["id"] == run_id
+    assert runs[0]["status"] == "running"
+    events = store.list_events(run_id)
+    assert [event["event_type"] for event in events] == ["tool_invocation_started"]
