@@ -674,3 +674,73 @@ def test_set_owner_password_timestamps_update_after_lock_wait(tmp_path, monkeypa
             blocker.rollback()
         blocker.close()
         worker.join(timeout=5)
+
+
+def test_session_request_resolves_expiry_principal_and_csrf_together(tmp_path, monkeypatch):
+    import sqlite3
+    from datetime import UTC, datetime, timedelta
+
+    import humanity_os.auth as auth_module
+
+    database = tmp_path / "atomic-session-request.sqlite3"
+    auth = AuthStore(database)
+    token, csrf = auth.create_session(OWNER_PRINCIPAL_ID)
+    fixed_now = datetime(2026, 12, 19, 12, 0, tzinfo=UTC)
+
+    class TestDateTime(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return fixed_now
+
+    monkeypatch.setattr(auth_module, "datetime", TestDateTime)
+
+    assert auth.resolve_session_request(token, csrf) == (OWNER_PRINCIPAL_ID, True)
+    assert auth.resolve_session_request(token, "wrong-csrf") == (OWNER_PRINCIPAL_ID, False)
+    assert auth.resolve_session_request(token) == (OWNER_PRINCIPAL_ID, False)
+
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            "UPDATE auth_sessions SET expires_at = ? WHERE token_hash = ?",
+            ((fixed_now - timedelta(microseconds=1)).isoformat(), auth._digest(token)),
+        )
+    assert auth.resolve_session_request(token, csrf) is None
+
+    # A valid CSRF hash cannot authenticate a session for a disabled principal.
+    second_principal = "principal:atomic-session-disabled"
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO principals(id, kind, display_name, status, created_at)
+               VALUES (?, 'human', 'Disabled principal', 'active', ?)""",
+            (second_principal, fixed_now.isoformat()),
+        )
+    second_token, second_csrf = auth.create_session(second_principal)
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            "UPDATE principals SET status = 'suspended' WHERE id = ?", (second_principal,)
+        )
+    assert auth.resolve_session_request(second_token, second_csrf) is None
+
+
+def test_unsafe_session_request_uses_atomic_csrf_resolution(tmp_path, monkeypatch):
+    app, client, csrf = _signed_in(tmp_path)
+    auth = app.state.auth_store
+    calls = []
+    original = auth.resolve_session_request
+
+    def traced(token, supplied_csrf=None):
+        calls.append((token, supplied_csrf))
+        return original(token, supplied_csrf)
+
+    monkeypatch.setattr(auth, "resolve_session_request", traced)
+    denied = client.post("/auth/sessions/others")
+    assert denied.status_code in {403, 405}
+    assert len(calls) == 1
+    assert calls[0][1] is None
+
+    calls.clear()
+    response = client.delete(
+        "/auth/sessions/others", headers={"X-CSRF-Token": csrf}
+    )
+    assert response.status_code == 200
+    assert len(calls) == 1
+    assert calls[0][1] == csrf
