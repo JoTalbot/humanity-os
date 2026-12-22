@@ -298,6 +298,7 @@
 - Issues #41/#42 остаются открытыми. Non-owner `/v1/*` fail-closed, loopback-only и workspace-isolation ограничения сохранены. Collaborator enablement, deploy, release и публикация не выполнялись.
 - В этом раунде изменены только собственная интеграционная ветка и BOARD.md; чужие ветки не переписывались. Main изменён исключительно через разрешённый squash-merge PR #757.
 
+
 ## Решение супер-интегратора перед merge PR #764 — 2026-12-22 11:41 UTC
 
 - PR #764 содержит только BOARD.md: фиксирует завершённую интеграцию System/Light/Dark через PR #757 и актуальный интеграционный CI-триаж. Diff не затрагивает runtime, API, авторизацию, workspace isolation, fail-closed или внешние действия.
