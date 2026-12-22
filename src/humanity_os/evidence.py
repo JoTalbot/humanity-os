@@ -4,12 +4,8 @@ from __future__ import annotations
 import sqlite3
 from pathlib import Path
 
-from humanity_os.models import EvidenceAssessment
-from humanity_os.schema import (
-    OWNER_PRINCIPAL_ID,
-    OWNER_WORKSPACE_ID,
-    record_resource_authorship,
-)
+from humanity_os.models import EvidenceAssessment, KnowledgeRecord
+from humanity_os.schema import record_resource_authorship
 
 
 class EvidenceAssessmentStore:
@@ -49,12 +45,40 @@ class EvidenceAssessmentStore:
         connection.execute("PRAGMA foreign_keys = ON")
         return connection
 
+    @staticmethod
+    def _require_workspace(workspace_id: str | None) -> str:
+        if not isinstance(workspace_id, str) or not workspace_id.strip():
+            raise ValueError("An explicit workspace_id is required")
+        return workspace_id
+
     def create(
-        self, assessment: EvidenceAssessment, *,
-        workspace_id: str = OWNER_WORKSPACE_ID,
-        actor_id: str | None = OWNER_PRINCIPAL_ID,
+        self,
+        assessment: EvidenceAssessment,
+        *,
+        workspace_id: str | None = None,
+        actor_id: str | None = None,
     ) -> EvidenceAssessment:
+        workspace_id = self._require_workspace(workspace_id)
         with self._connect() as connection:
+            parent = connection.execute(
+                """SELECT payload FROM knowledge
+                   WHERE id = ? AND workspace_id = ?""",
+                (assessment.knowledge_id, workspace_id),
+            ).fetchone()
+            if parent is None:
+                raise LookupError("Knowledge record not found in the requested workspace")
+
+            record = KnowledgeRecord.model_validate_json(parent["payload"])
+            source_by_id = {source.id: source for source in record.sources}
+            source = source_by_id.get(assessment.source_id)
+            if source is None:
+                raise ValueError("Evidence assessment source is not declared by its knowledge record")
+            if assessment.evidence_id is not None and not any(
+                link.id == assessment.evidence_id and link.source_id == assessment.source_id
+                for link in record.evidence
+            ):
+                raise ValueError("Evidence assessment link is not declared by its knowledge record")
+
             connection.execute(
                 """INSERT INTO evidence_assessments(
                        id, knowledge_id, source_id, assessed_at, payload, workspace_id
@@ -69,30 +93,34 @@ class EvidenceAssessmentStore:
                 ),
             )
             record_resource_authorship(
-                connection, resource_type="evidence_assessments", resource_id=assessment.id,
+                connection,
+                resource_type="evidence_assessments",
+                resource_id=assessment.id,
                 workspace_id=workspace_id,
                 actor_kind="human" if actor_id is not None else "system",
                 actor_id=actor_id,
-                visibility="workspace", created_at=assessment.assessed_at.isoformat(),
+                visibility="workspace",
+                created_at=assessment.assessed_at.isoformat(),
             )
         return assessment
 
     def list_for_knowledge(
-        self, knowledge_id: str, limit: int = 100, *,
+        self,
+        knowledge_id: str,
+        limit: int = 100,
+        *,
         workspace_id: str | None = None,
     ) -> list[EvidenceAssessment]:
+        workspace_id = self._require_workspace(workspace_id)
         if not 1 <= limit <= 100:
             raise ValueError("Assessment limit must be between 1 and 100")
-        sql = """SELECT payload FROM evidence_assessments
-                   WHERE knowledge_id = ?"""
-        params: list[object] = [knowledge_id]
-        if workspace_id is not None:
-            sql += " AND workspace_id = ?"
-            params.append(workspace_id)
-        sql += " ORDER BY assessed_at DESC, id DESC LIMIT ?"
-        params.append(limit)
         with self._connect() as connection:
-            rows = connection.execute(sql, params).fetchall()
+            rows = connection.execute(
+                """SELECT payload FROM evidence_assessments
+                   WHERE knowledge_id = ? AND workspace_id = ?
+                   ORDER BY assessed_at DESC, id DESC LIMIT ?""",
+                (knowledge_id, workspace_id, limit),
+            ).fetchall()
         return [EvidenceAssessment.model_validate_json(row["payload"]) for row in rows]
 
     @staticmethod
@@ -100,23 +128,20 @@ class EvidenceAssessmentStore:
         for (payload,) in rows:
             EvidenceAssessment.model_validate_json(payload)
 
-
     def latest_for_knowledge(
-        self, knowledge_id: str, limit: int = 500, *,
+        self,
+        knowledge_id: str,
+        limit: int = 500,
+        *,
         workspace_id: str | None = None,
     ) -> list[EvidenceAssessment]:
         """Return the latest assessment event per source/evidence pair."""
+        workspace_id = self._require_workspace(workspace_id)
         if not 1 <= limit <= 500:
             raise ValueError("Assessment limit must be between 1 and 500")
-        scope = ""
-        params: list[object] = [knowledge_id]
-        if workspace_id is not None:
-            scope = " AND workspace_id = ?"
-            params.append(workspace_id)
-        params.append(limit)
         with self._connect() as connection:
             rows = connection.execute(
-                f"""SELECT payload FROM (
+                """SELECT payload FROM (
                        SELECT payload, assessed_at,
                               ROW_NUMBER() OVER (
                                   PARTITION BY source_id,
@@ -124,9 +149,9 @@ class EvidenceAssessmentStore:
                                   ORDER BY assessed_at DESC, id DESC
                               ) AS position
                        FROM evidence_assessments
-                       WHERE knowledge_id = ?{scope}
+                       WHERE knowledge_id = ? AND workspace_id = ?
                    ) WHERE position = 1
                    ORDER BY assessed_at DESC LIMIT ?""",
-                params,
+                (knowledge_id, workspace_id, limit),
             ).fetchall()
         return [EvidenceAssessment.model_validate_json(row["payload"]) for row in rows]
