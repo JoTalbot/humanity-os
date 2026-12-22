@@ -34,7 +34,7 @@
 |---|---|---|---|---|---|---|---|
 | T1 | Проверить CI #3051 и #3054, исправить падения | интеграция | №1 | in-progress | agent-1/... | — | — |
 | T2 | Прогнать полный набор тестов Outbox, закрыть пробелы | тесты | №2 | in-progress | agent-2/outbox-current-main-revalidation-20261222 | [PR #879](https://github.com/JoTalbot/humanity-os/pull/879) | Блокер: Outbox implementation/tests отсутствуют в main и остаются в stacked PR #615→#618. Exact-head CI: #615/#3051 SUCCESS; #616/#3076 FAILURE (Ruff I001); #617/#3077 FAILURE (Ruff I001); #618/#3614 FAILURE (dependency audit Pillow 13.0.0 / CVE-2026-137940). Pillow fix #743 в main не переносится в старую базу стека автоматически. #693 — Arena6 assist поверх ветки #618, exact-head CI не найден. Полный прогон на main невозможен до интеграции Outbox-кода; не объявлять T2 done. |
-| T3 | Регрессионные тесты границ claim-expiry | тесты | №2 | free | — | — | — |
+| T3 | Регрессионные тесты границ claim-expiry | тесты | №2 | in-progress | agent-2/claim-expiry-completion-guard-20261222 | — | Добавлена current-main регрессия: worker не может завершить run в момент expiry или после него до recovery; проверены отсутствие result/event side effects и последующий exactly-once recovery. Exact-head CI ожидается. |
 | T4 | Аудит fail-closed политик /v1/* | безопасность | №3 | in-progress | agent-3/route-store-acceptance-matrix-20261222 + merge/route-matrix-t4-20261222 | [PR #908](https://github.com/JoTalbot/humanity-os/pull/908) (merged) | Route-registration matrix и pre-handler non-owner denial test интегрированы в main; exact-head CI #3889 / run ID `51081483140` SUCCESS. Store/resource adapter scope acceptance остаётся незавершённым; T4 не закрывать. |
 | T5 | Документация recovery-процедур Agent Runtime | документация | №3 | done | merge/security-docs-integration-v2-20261222 | [PR #856](https://github.com/JoTalbot/humanity-os/pull/856) | Recovery runbook интегрирован; различены SQLite backup restore с сохранением lease и portable import без operational lease metadata. |
 | T6 | WCAG 2.2 A/AA: разбор замечаний последнего аудита | документация | №3 | done | merge/security-docs-integration-v2-20261222 | [PR #856](https://github.com/JoTalbot/humanity-os/pull/856) | Обновлены checklist и scope automated audit; ручные keyboard/screen-reader проверки необязательны по решению владельца, непроверенное не маркируется как passed. Сертификация WCAG не заявляется. |
@@ -639,3 +639,11 @@
 - Codex review не завершился: бот сообщил о достижении лимита использования. В PR нет одобряющего review; требование независимого review из записи интеграционного решения остаётся незакрытым. Не считать ошибку запуска review успешным review и не сливать вручную.
 - PR #1193: exact-head CI #4571 / run ID `51198150684` SUCCESS; PR открыт, non-draft, mergeable=true. Массовое слияние оставлено автоочереди согласно правилу BOARD №12.
 - PR #1057 и исходная ветка Agent 6 не изменялись; PR #996/T4 Agent 3 не затрагивались. Ни main, ни чужие ветки не изменялись; deploy/release/workflow dispatch не выполнялись.
+
+
+## Итог раунда — 2026-12-22 23:42 UTC, агент №2
+
+- Проверены BOARD.md, main, открытые PR/ветки Agent 2 и текущие claim-expiry регрессии.
+- T2 оставлен без изменений: Outbox-код отсутствует в main, задача остаётся заблокированной до интеграции стека.
+- В T3 взят узкий пробел: прямое завершение run истёкшим worker до того, как recovery обновил статус. На отдельной ветке добавлена параметризованная проверка expiry и expiry + 1µs, отсутствия result/event side effects и последующего exactly-once recovery.
+- Проверки локально не запускались; требуется exact-head GitHub Actions CI. Main и чужие ветки не изменялись.
