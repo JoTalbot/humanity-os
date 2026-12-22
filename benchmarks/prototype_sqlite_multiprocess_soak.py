@@ -133,17 +133,37 @@ def _start_processes(processes, started_processes) -> None:
         started_processes.append(process)
 
 
-def _stop_processes(processes) -> None:
-    """Best-effort bounded cleanup that does not mask the initiating failure."""
+def _stop_processes(
+    processes,
+    terminate_timeout_s: float = 1.0,
+    kill_timeout_s: float = 1.0,
+) -> None:
+    """Escalate child cleanup under shared deadlines without masking the original error."""
     for process in processes:
         try:
             if process.is_alive():
                 process.terminate()
-        except (OSError, AssertionError, ValueError):
+        except Exception:
             pass
+
+    terminate_deadline = time.monotonic() + terminate_timeout_s
     for process in processes:
         try:
-            process.join(2)
+            process.join(max(0.0, terminate_deadline - time.monotonic()))
+        except Exception:
+            pass
+
+    for process in processes:
+        try:
+            if process.is_alive():
+                process.kill()
+        except Exception:
+            pass
+
+    kill_deadline = time.monotonic() + kill_timeout_s
+    for process in processes:
+        try:
+            process.join(max(0.0, kill_deadline - time.monotonic()))
         except Exception:
             pass
 

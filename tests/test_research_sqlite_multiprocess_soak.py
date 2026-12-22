@@ -163,3 +163,35 @@ def test_repeated_round_summary_rejects_empty_input() -> None:
     from benchmarks.prototype_sqlite_multiprocess_soak import _summarize_repeated_rounds
     with pytest.raises(ValueError, match="at least one"):
         _summarize_repeated_rounds([])
+
+
+def test_process_cleanup_escalates_to_kill_when_terminate_is_insufficient() -> None:
+    from benchmarks.prototype_sqlite_multiprocess_soak import _stop_processes
+
+    class StubbornProcess:
+        def __init__(self) -> None:
+            self.alive = True
+            self.terminate_called = False
+            self.kill_called = False
+            self.join_timeouts = []
+
+        def is_alive(self) -> bool:
+            return self.alive
+
+        def terminate(self) -> None:
+            self.terminate_called = True
+
+        def kill(self) -> None:
+            self.kill_called = True
+            self.alive = False
+
+        def join(self, timeout: float) -> None:
+            self.join_timeouts.append(timeout)
+
+    process = StubbornProcess()
+    _stop_processes([process], terminate_timeout_s=0, kill_timeout_s=0)
+
+    assert process.terminate_called
+    assert process.kill_called
+    assert not process.alive
+    assert len(process.join_timeouts) == 2
