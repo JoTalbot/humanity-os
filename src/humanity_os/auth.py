@@ -342,7 +342,9 @@ class AuthStore:
         now = datetime.now(UTC)
         with self._connect() as connection:
             principal = connection.execute(
-                "SELECT 1 FROM principals WHERE id = ? AND status = 'active'",
+                """SELECT 1 FROM principals AS p
+                   JOIN principal_lifecycle AS lifecycle ON lifecycle.principal_id = p.id
+                   WHERE p.id = ? AND lifecycle.status = 'active'""",
                 (principal_id,),
             ).fetchone()
             if principal is None:
@@ -377,9 +379,9 @@ class AuthStore:
         digest = self._digest(token)
         with self._connect() as connection:
             row = connection.execute(
-                """SELECT s.expires_at, s.principal_id, p.status
+                """SELECT s.expires_at, s.principal_id, lifecycle.status
                    FROM auth_sessions AS s
-                   JOIN principals AS p ON p.id = s.principal_id
+                   JOIN principal_lifecycle AS lifecycle ON lifecycle.principal_id = s.principal_id
                    WHERE s.token_hash = ?""",
                 (digest,),
             ).fetchone()
@@ -408,9 +410,9 @@ class AuthStore:
         digest = self._digest(token)
         with self._connect() as connection:
             row = connection.execute(
-                """SELECT s.csrf_hash, s.principal_id, s.expires_at, p.status
+                """SELECT s.csrf_hash, s.principal_id, s.expires_at, lifecycle.status
                    FROM auth_sessions AS s
-                   JOIN principals AS p ON p.id = s.principal_id
+                   JOIN principal_lifecycle AS lifecycle ON lifecycle.principal_id = s.principal_id
                    WHERE s.token_hash = ?""",
                 (digest,),
             ).fetchone()

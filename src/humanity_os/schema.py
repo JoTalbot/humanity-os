@@ -550,12 +550,59 @@ def _migration_005_resource_authorship(connection: sqlite3.Connection) -> bool |
     return True
 
 
+
+def _migration_006_principal_lifecycle(connection: sqlite3.Connection) -> None:
+    """Add an authoritative lifecycle state without rewriting legacy principal rows."""
+    connection.execute(
+        """CREATE TABLE IF NOT EXISTS principal_lifecycle (
+            principal_id TEXT PRIMARY KEY REFERENCES principals(id) ON DELETE CASCADE,
+            status TEXT NOT NULL CHECK (status IN ('active', 'suspended', 'inactive')),
+            updated_at TEXT NOT NULL
+        )"""
+    )
+    now = datetime.now(UTC).isoformat()
+    connection.execute(
+        """INSERT OR IGNORE INTO principal_lifecycle(principal_id, status, updated_at)
+           SELECT id, status, ? FROM principals""",
+        (now,),
+    )
+    connection.execute(
+        """CREATE TRIGGER IF NOT EXISTS principals_lifecycle_insert
+           AFTER INSERT ON principals
+           BEGIN
+             INSERT INTO principal_lifecycle(principal_id, status, updated_at)
+             VALUES (NEW.id, NEW.status, NEW.created_at)
+             ON CONFLICT(principal_id) DO UPDATE SET
+               status = excluded.status, updated_at = excluded.updated_at;
+           END"""
+    )
+    connection.execute(
+        """CREATE TRIGGER IF NOT EXISTS principals_lifecycle_status_update
+           AFTER UPDATE OF status ON principals
+           WHEN NEW.status != OLD.status
+           BEGIN
+             UPDATE principal_lifecycle
+             SET status = NEW.status, updated_at = CURRENT_TIMESTAMP
+             WHERE principal_id = NEW.id;
+           END"""
+    )
+    connection.execute(
+        """CREATE TRIGGER IF NOT EXISTS principal_lifecycle_revoke_sessions
+           AFTER UPDATE OF status ON principal_lifecycle
+           WHEN NEW.status != 'active' AND NEW.status != OLD.status
+           BEGIN
+             DELETE FROM auth_sessions WHERE principal_id = NEW.principal_id;
+           END"""
+    )
+
+
 _MIGRATIONS = (
     (1, "identity_and_workspace_primitives", _migration_001_identity_workspaces),
     (2, "principal_scoped_credentials", _migration_002_principal_credentials),
     (3, "domain_workspace_ownership", _migration_003_domain_workspace_ownership),
     (4, "workspace_capability_grants", _migration_004_workspace_capability_grants),
     (5, "resource_authorship_registry", _migration_005_resource_authorship),
+    (6, "principal_lifecycle_states", _migration_006_principal_lifecycle),
 )
 
 
@@ -582,7 +629,10 @@ def run_schema_migrations(connection: sqlite3.Connection) -> int:
             applied_now = migration(connection)
             if applied_now is False:
                 connection.rollback()
-                break
+                # Some migrations are intentionally deferred until domain stores
+                # have created their tables. Later migrations may be independent
+                # of that deferred work (for example principal lifecycle/auth).
+                continue
             connection.execute(
                 "INSERT INTO schema_migrations(version, name, applied_at) VALUES (?, ?, ?)",
                 (version, name, datetime.now(UTC).isoformat()),

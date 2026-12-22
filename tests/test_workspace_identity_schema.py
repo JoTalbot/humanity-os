@@ -49,6 +49,8 @@ def test_identity_workspace_migration_bootstraps_local_owner_and_is_idempotent(t
     assert [(row["version"], row["name"]) for row in migrations] == [
         (1, "identity_and_workspace_primitives"),
         (2, "principal_scoped_credentials"),
+        (4, "workspace_capability_grants"),
+        (6, "principal_lifecycle_states"),
     ]
 
     token, _ = auth.create_session(OWNER_PRINCIPAL_ID)
@@ -58,7 +60,7 @@ def test_identity_workspace_migration_bootstraps_local_owner_and_is_idempotent(t
     with sqlite3.connect(database) as connection:
         assert connection.execute(
             "SELECT COUNT(*) FROM schema_migrations"
-        ).fetchone()[0] == 2
+        ).fetchone()[0] == 4
 
 
 def test_migration_preserves_owner_credential_and_revokes_unbound_legacy_sessions(tmp_path):
@@ -325,7 +327,7 @@ def test_workspace_migration_backfills_all_domain_tables_and_preserves_legacy_ro
         OWNER_WORKSPACE_ID,
     )
     assert revision == (legacy_record.id, 1, OWNER_WORKSPACE_ID)
-    assert versions == 5
+    assert versions == 6
 
 
 def test_domain_relationships_cannot_cross_workspace_boundaries(tmp_path):

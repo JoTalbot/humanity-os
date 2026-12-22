@@ -1979,3 +1979,55 @@ def test_knowledge_pagination_cursor_is_bound_to_workspace_principal_and_query(t
         )
 
 
+
+
+def test_inactive_principal_is_distinct_and_cannot_resolve_workspace(tmp_path):
+    database = tmp_path / "inactive-principal.sqlite3"
+    app = create_app(str(database))
+    principal_id = "principal:inactive"
+    _add_member(database, principal_id, "editor")
+    authorizer = WorkspaceAuthorizer(database)
+
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """UPDATE principal_lifecycle
+               SET status = 'inactive', updated_at = '2026-12-19T00:00:00+00:00'
+               WHERE principal_id = ?""",
+            (principal_id,),
+        )
+
+    with pytest.raises(WorkspaceAccessDenied, match="missing or inactive"):
+        authorizer.resolve_workspace(principal_id, OWNER_WORKSPACE_ID)
+    with pytest.raises(PermissionError, match="active principal"):
+        app.state.auth_store.create_session(principal_id)
+
+
+def test_inactive_transition_revokes_all_existing_sessions_permanently(tmp_path):
+    database = tmp_path / "inactive-session-revocation.sqlite3"
+    app = create_app(str(database))
+    principal_id = "principal:inactive-session"
+    _add_member(database, principal_id, "editor")
+    token, _ = app.state.auth_store.create_session(principal_id)
+    assert app.state.auth_store.validate_session(token)
+
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """UPDATE principal_lifecycle
+               SET status = 'inactive', updated_at = '2026-12-19T00:00:00+00:00'
+               WHERE principal_id = ?""",
+            (principal_id,),
+        )
+        remaining = connection.execute(
+            "SELECT COUNT(*) FROM auth_sessions WHERE principal_id = ?",
+            (principal_id,),
+        ).fetchone()[0]
+        assert remaining == 0
+        connection.execute(
+            """UPDATE principal_lifecycle SET status = 'active',
+               updated_at = '2026-12-19T00:01:00+00:00' WHERE principal_id = ?""",
+            (principal_id,),
+        )
+
+    assert not app.state.auth_store.validate_session(token)
+    authorizer = WorkspaceAuthorizer(database)
+    assert authorizer.resolve_workspace(principal_id, OWNER_WORKSPACE_ID).role == "editor"
