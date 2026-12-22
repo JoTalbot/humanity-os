@@ -72,3 +72,9 @@ def test_reasoning_run_derived_from_private_knowledge_is_author_only(tmp_path):
         workspace_id=OWNER_WORKSPACE_ID,
         principal_id=None,
     ) is None
+
+    assert app.state.reasoning_engine.get(
+        run.id,
+        workspace_id=None,
+        principal_id=OWNER_PRINCIPAL_ID,
+    ) is None
