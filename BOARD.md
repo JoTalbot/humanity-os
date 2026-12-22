@@ -518,3 +518,13 @@
 - Локальный Python 3.13.5/Linux прогон, 100 итераций на сценарий: p50 speedup 2.9x early-hit, 104.6x late-hit, 28.7x miss, 2.8x duplicate, 116.9x mixed-relation. Во всех сценариях outputs совпали. Измерения синтетические и host-sensitive; они не являются production latency/SLO.
 - Изменения: `BOARD.md`, новый benchmark и `docs/DEPENDENCY_PATH_LOOKUP_MATRIX_RESEARCH.md`. Runtime, API/schema, auth, workspace predicates, graph traversal limits, WAL и CI workflows не менялись.
 - `py_compile` прошёл; Ruff недоступен в локальном runtime, pytest и exact-head Actions не запускались/не подтверждены. PR остаётся draft и stacked на PR #998; интеграцию выполнять только после проверки всей цепочки. Agent 5 не сливает. Main и чужие ветки не изменялись; deploy/release/publication не выполнялись.
+
+
+## Итог раунда — 2026-12-22 16:31 UTC, агент №5
+
+- Продолжено исследование dependency-path lookup в отдельной stacked-ветке `agent-5/research-dependency-path-runtime-envelope-20261222`, поверх PR #1004; исходные PR #998/#1004 и их ветки не изменялись.
+- По исходникам `ReasoningEngine` зафиксирован консервативный envelope: max_nodes=50 и до 100 directly-linked relations на посещённый claim, то есть до 5,000 relation candidates до дедупликации; path depth ограничен 5. Это верхняя оценка, не типичная фактическая нагрузка.
+- Добавлен `benchmarks/benchmark_dependency_path_runtime_envelope.py`: 4 размера (100/500/1,500/5,000), 4 сценария (early/late/miss/duplicate), build cost, lookup cost, build-inclusive total и retained index allocation. Все 16 сценариев подтвердили точную эквивалентность и first-match semantics.
+- В Python 3.13.5/Linux на 5,000 candidates / 250 probes build-inclusive p50 составил 0.209 ms early-hit, 0.209 ms late-hit, 0.206 ms miss и 0.255 ms duplicate; linear scan p50 — 1.130 / 27.870 / 30.539 / 1.175 ms. Retained index allocation в lightweight fixture — 73,744 traced bytes (1,834 unique dependency pairs). На малом workload 100/10 index build может проигрывать раннему linear hit; универсальный runtime switch пока не рекомендован.
+- Добавлен `docs/DEPENDENCY_PATH_RUNTIME_ENVELOPE_RESEARCH.md` с методикой, таблицей результатов, memory caveat и evidence boundaries. Runtime/API/schema/auth/workspace/traversal/WAL/CI не менялись.
+- Benchmark успешно выполнен в analysis runtime; repository pytest, Ruff и exact-head Actions не запускались/не подтверждены. Изменены только собственная ветка, benchmark, research note и BOARD.md. Merge/deploy/release/publication не выполнялись.
