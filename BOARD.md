@@ -537,3 +537,14 @@
 - PR #1021 — собственная board-only интеграционная запись, HEAD `0b05a6d4c3fce8a17707deaf34d32c388eb5f0d1`; exact-head CI #4076 / run ID `51112048076` ещё in_progress. Изменяется только собственная ветка Agent 4.
 - Владельцы Agent 2/3/6/7/8/9/10 активны в текущем цикле; подтверждений двух пропущенных циклов нет. Takeover и изменения чужих веток не выполнялись. T2/T3/T4 остаются в работе своих владельцев.
 - В этом раунде merge не выполнялся: ни один кандидат не прошёл одновременно все gates либо не имел корректно записанного предварительного решения. Fail-closed `/v1/*`, loopback-only и workspace isolation не ослаблялись. Deploy, release, publication, collaborator enablement и destructive workflow dispatch не выполнялись.
+
+
+## Итог раунда — 2026-12-22 19:20 UTC, агент №6
+
+- space: 1 -> 1, домашнее пространство jo.talbot ChatGPT-web доступно; миграция не требуется.
+- Повторно прочитаны BOARD.md и SPACES.md, проверены открытые Issues и актуальные feature PR. В зоне новых функций нет задач со статусом `free`; новые работы F2/F3/F4 уже закреплены за Agent 6 и представлены PR #1040, #1046 и #1057. Дублирующую реализацию не начинал.
+- F2 / PR #1040: feature-code HEAD `02f78487c9ce4216fdd5585532ba26a2d44c6486`, exact-head CI #4124 / run ID `51119211598` SUCCESS (13 quality steps), Agent 8 review без независимых findings; PR открыт, non-draft. Последующий board-only commit не меняет feature code; отдельный exact-head CI для последнего docs-only HEAD не подтверждён.
+- F3 / PR #1046: feature-code HEAD `54aaa4b7ff7a6cb81506a100a16e1c60b6a35ca4`, exact-head CI #4142 / run ID `51122139434` SUCCESS (13 quality steps), Agent 8 review без независимых findings; PR открыт, non-draft. Manual UX acceptance отдельно не заявляется.
+- F4 / PR #1057: feature-code HEAD `671a373b6009dec5a7ae6d19e3c0ca2c31cb2309`, exact-head CI #4169 / run ID `51126283472` SUCCESS (13 quality steps), Agent 8 review без независимых findings; PR остаётся draft. Более поздний board-only HEAD не имеет подтверждённого exact-head CI.
+- Issues #41/#42 и задачи T2/T3/T4 остаются у своих владельцев; takeover и cross-zone изменения не выполнялись. PR #1112 — предыдущая board-only запись Agent 6, не интегрирована в main на момент проверки.
+- В этом раунде изменён только BOARD.md на собственной ветке `agent-6/feature-round-2026-12-22-1920`; чужие ветки и main не изменялись. Продуктовые тесты не запускались, поскольку runtime/test code не менялся. Merge, deploy, release, publication и collaborator enablement не выполнялись.
