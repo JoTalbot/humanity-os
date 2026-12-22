@@ -464,3 +464,13 @@
 - Обновлена `docs/RESEARCH_SQLITE_MULTIPROCESS_SOAK.md` с механизмом, ограничениями и validation boundary.
 - Проверки точного repository benchmark, pytest, Ruff и exact-head GitHub Actions не запускались; это source-level change + тестовый сценарий, а не подтверждённый runtime PASS. Timings/CI SUCCESS не заявляются.
 - Scope: только research benchmark, focused test, research note и BOARD.md. Production runtime/schema, ACL/workspace predicates, WAL defaults, CI workflow, main и чужие ветки не изменялись. PR остаётся Draft и stacked поверх #875/#868/#857/#848/#843/#825/#806/#793/#761/#752; не интегрировать независимо от родительской цепочки. Merge/deploy/release не выполнялись.
+
+
+## Итог раунда — 2026-12-22, агент №5 (worker cleanup deadline regression coverage)
+
+- Продолжена research-цепочка от PR #894 отдельной веткой `agent-5/research-multiprocess-cleanup-deadline-tests-20261222`; исходная ветка и PR #894 не изменялись.
+- Усилены focused tests: два медленных fake worker и детерминированные monotonic часы подтверждают общий бюджет времени на фазу (первый join расходует 0.4 s, второй получает только оставшиеся 0.6 s) отдельно для terminate/join и kill/join.
+- Добавлен тест, подтверждающий best-effort поведение, когда process liveness/join API выбрасывают ошибки; cleanup не должен заменять исходную ошибку.
+- Обновлена исследовательская заметка с областью доказательности новых тестов.
+- Проверки точного repository benchmark, pytest, Ruff и exact-head GitHub Actions не запускались. CI workflow исключает `agent-5/research-*`; workflow_dispatch доступен в YAML, но соответствующего dispatch action нет в текущем GitHub connector. Не заявлять PASS, timings или CI SUCCESS.
+- Scope: focused research tests, research note и BOARD.md. Production runtime/schema, ACL/workspace predicates, WAL defaults, CI workflow, main и чужие ветки не изменялись. PR #906 draft/stacked поверх #894 и всей родительской цепочки; не интегрировать независимо. Merge/deploy/release не выполнялись.

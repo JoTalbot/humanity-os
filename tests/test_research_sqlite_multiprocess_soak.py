@@ -195,3 +195,52 @@ def test_process_cleanup_escalates_to_kill_when_terminate_is_insufficient() -> N
     assert process.kill_called
     assert not process.alive
     assert len(process.join_timeouts) == 2
+
+
+def test_process_cleanup_uses_shared_deadlines_for_each_phase(monkeypatch) -> None:
+    import benchmarks.prototype_sqlite_multiprocess_soak as probe
+
+    now = 0.0
+
+    def monotonic() -> float:
+        return now
+
+    class SlowJoinProcess:
+        def __init__(self) -> None:
+            self.alive = True
+            self.join_timeouts = []
+
+        def is_alive(self) -> bool:
+            return self.alive
+
+        def terminate(self) -> None:
+            pass
+
+        def kill(self) -> None:
+            self.alive = False
+
+        def join(self, timeout: float) -> None:
+            nonlocal now
+            self.join_timeouts.append(timeout)
+            now += 0.4
+
+    monkeypatch.setattr(probe.time, "monotonic", monotonic)
+    processes = [SlowJoinProcess(), SlowJoinProcess()]
+
+    _stop_processes(processes, terminate_timeout_s=1.0, kill_timeout_s=1.0)
+
+    assert processes[0].join_timeouts == pytest.approx([1.0, 1.0])
+    assert processes[1].join_timeouts == pytest.approx([0.6, 0.6])
+    assert all(not process.alive for process in processes)
+
+
+def test_process_cleanup_swallows_cleanup_api_errors() -> None:
+    class BrokenProcess:
+        def is_alive(self) -> bool:
+            raise OSError("injected is_alive failure")
+
+        def join(self, timeout: float) -> None:
+            raise RuntimeError("injected join failure")
+
+    # Cleanup is best-effort: its own API errors must not replace the active failure.
+    _stop_processes([BrokenProcess()])
