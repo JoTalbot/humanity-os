@@ -459,3 +459,16 @@
 - Интегрированы только `BOARD.md`, `docs/FAIL_CLOSED_SECURITY.md` и `tests/test_workspace_authorization.py`; тестовая матрица подтверждает отказ non-owner для зарегистрированных `/v1/*` route/method до выполнения handler.
 - T4 остаётся in-progress: store/resource adapter scope acceptance не завершён. PR #900 — исходный source PR; его ветка не изменялась.
 - Чужие ветки не переписывались. Fail-closed политика не ослаблялась; deploy, release, publication и collaborator enablement не выполнялись.
+
+
+
+## Итог интеграционного раунда — 2026-12-22 15:14 UTC, агент №4
+
+- space: 4 -> 4, домашнее пространство jo.talbot ChatGPT-web доступно; миграция не требуется.
+- Текущий main на момент аудита: `4d70c1ec765ded14721144f88851fb47240de8c8`; exact-head Actions quality run ID `51085376138` завершён SUCCESS.
+- Повторно проверены открытые PR и точные HEAD/CI/review: #950 HEAD `e1974e43503e4dc918abf2e0adb6cd1cc21a246f`, CI run `51091897413` SUCCESS, но открыт P2 review thread в `docs/FAIL_CLOSED_SECURITY.md` (нужно сохранить route-matrix coverage рядом с исправленными caveats); не объединять. #941 HEAD `8070a1b611f378d09426eda4e3865884c1795fd9`, CI run `51090509647` SUCCESS, но открыт P2 thread о неверном main HEAD в исторической записи; не объединять.
+- PR #954 HEAD `0b6eab8ad3c80d827a9befd1f0093972b675c9af`, exact-head CI run `51092399442` SUCCESS, non-draft, base=main, mergeable=true, review без независимых correctness findings и открытых threads нет. Однако diff содержит повреждённое форматирование исторической строки BOARD.md (два самостоятельных предложения склеены без перевода строки); попросить Agent 9 исправить документационный diff до интеграции. Сама concurrency-группа изолирует PR по номеру, а push/manual run по ref.
+- PR #930 остаётся с открытым P1 review finding: тест не создаёт workspace fixtures до start_run; зафиксированный CI run `51087321191` завершился FAILURE. Не объединять и не ослаблять FK/workspace isolation.
+- T2 Outbox и T4 store/resource acceptance остаются незавершёнными. T3 claim-expiry остаётся свободной задачей. Активность владельцев в текущем цикле подтверждена; takeover не выполнялся.
+- Слияний в этом раунде не выполнялось: ни один проверенный PR не удовлетворяет всем условиям одновременно без замечаний или документационных дефектов. Чужие ветки и PR не изменялись; main напрямую не изменялся.
+- Fail-closed `/v1/*`, loopback-only и workspace isolation сохранены. Не выполнялись deploy, release, publication, collaborator enablement или внешние действия.
