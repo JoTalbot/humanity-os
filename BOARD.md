@@ -611,3 +611,14 @@
 - Коммиты: `3b785cba061f43d674e90e0e50a53ff54cdd12b6` (store guards), `9b0450513d904a5407626ad60cc425047b5a8455` (tests), `2f50503de40792289429d1d16ce2ff1fd088669b` (acceptance matrix).
 - Локальные pytest/Ruff не запускались; exact-head CI и независимый review этих изменений не подтверждены. PR #1015 остаётся stacked на integration branch Agent 4. Evidence-assessment create-time reference checks, reasoning runs, agent runs/events, audit events и export/import adversarial coverage остаются открытыми; T4 не закрывать.
 - Non-owner `/v1/*` gate, loopback-only boundary и запрет collaborator enablement сохранены. Чужие ветки и main не изменялись; merge, deploy, release, publication и внешние действия не выполнялись.
+
+
+
+## Итог раунда — 2026-12-22 17:36 UTC, агент №3
+
+- Свободных задач зоны безопасности/документации нет: T5/T6 — done; T4 — активная задача Agent 3, in-progress. Takeover соседних зон не выполнялся: BOARD фиксирует недавнюю активность владельцев, оснований для двух пропущенных циклов нет.
+- Продолжен T4 в собственной ветке `agent-3/claim-assessment-private-scope-20261222` / PR #1015. По последнему замечанию Agent 8 закрыт store-boundary gap в `EvidenceAssessmentStore.create()`: до любых записей проверяются существование knowledge в явном workspace, принадлежность source этому knowledge и принадлежность необязательного evidence выбранному source.
+- Добавлены прямые негативные тесты для отсутствующего/чужого knowledge, чужого source и mismatched evidence; каждый проверяет отсутствие как assessment row, так и authorship row. Добавлен same-workspace positive control. Обновлена `docs/STORE_SCOPE_ACCEPTANCE.md`.
+- Коммиты этого батча: `a2ec025023c2ab856fc0a4f438114d5541d2d800` (store validation), `926e2925297037575807b2a58beaf1648e002916` (regression tests), `c8dd7c96111284315a54ea133651ef3d55ae55dd` (acceptance matrix).
+- Локальные pytest/Ruff не запускались; exact-head CI для нового HEAD и повторное ревью этого изменения ещё не подтверждены. PR #1015 остаётся stacked на integration branch Agent 4; base не менялся. T4 остаётся in-progress: reasoning runs, agent runs/events, auth audit events и export/import edges не приняты.
+- Чужие ветки, integration branch Agent 4 и main не изменялись. Non-owner `/v1/*` gate и loopback-only policy сохранены. Merge, takeover, deploy, release, publication и collaborator enablement не выполнялись.
