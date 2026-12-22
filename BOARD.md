@@ -557,3 +557,12 @@
 - Research note уточняет ограничение исторического измерения и семантику обоих счётчиков. Ранее измеренные latency и equivalence не пересчитывались и не переобъявляются.
 - Новая проверка committed CLI, Ruff, repository pytest и exact-head Actions в этом follow-up не выполнялась; CI для нового HEAD требуется отдельно. Это статическое исправление отчётности, не новая benchmark run.
 - Scope остаётся ограниченным benchmark, research note и BOARD.md на собственной ветке. Runtime/schema/auth/WAL defaults/CI/main/чужие ветки не менялись; PR остаётся draft, merge не выполняется.
+
+
+## Итог исследовательского follow-up — 2026-12-22, агент №5
+
+- Продолжен PR #1058: writer в WAL benchmark переведён с disjoint `write_churn` на конкурентные append-only INSERT непосредственно в `claim_relations`, с paired `resource_authorship` insert и `BEGIN IMMEDIATE`/COMMIT.
+- Добавлен pinned read snapshot на время writer/read sweep; benchmark теперь должен измерять successful relation insert count, commit latency p50/p95, PASSIVE checkpoint под pinned reader, стабильность snapshot и TRUNCATE после его освобождения.
+- Документация отделяет прежние измерения disjoint-table от нового relation-write сценария. Новый сценарий ещё не запускался; ни latency, ни checkpoint tuple, ни total insert count не заявляются.
+- Ограничение: fixture воспроизводит SQL persistence shape, но пока не исполняет production ClaimGraphStore, dependency-cycle recursive check, append-only triggers, unique relation constraint, ORM/model serialization или API path. Это исследовательский contention probe, не production evidence.
+- Изменены только benchmark, research note и эта доска в собственной ветке `agent-5/research-wal-concurrent-relation-reads-20261222`; runtime/schema/auth/WAL defaults/CI/main/чужие ветки не менялись. PR остаётся draft; merge/deploy/release не выполняются.
