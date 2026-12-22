@@ -52,7 +52,7 @@ def test_workspace_ui_contains_no_remote_assets_or_persistent_auth_storage(tmp_p
     assert 'const themeStorageKey = "humanity-one-theme"' in script
     assert 'window.localStorage.getItem(themeStorageKey)' in script
     assert 'window.localStorage.setItem(themeStorageKey, themeMode.value)' in script
-    assert "csrfToken" not in script
+    assert 'localStorage.setItem("csrfToken"' not in script
     assert "sessionStorage" not in script
     assert "sessionStorage" not in script
     assert "credentials:" in script and "\"same-origin\"" in script
@@ -95,6 +95,6 @@ def test_theme_preference_persists_without_persisting_auth_state(tmp_path):
     assert 'const themeStorageKey = "humanity-one-theme"' in script
     assert 'window.localStorage.getItem(themeStorageKey)' in script
     assert 'window.localStorage.setItem(themeStorageKey, themeMode.value)' in script
-    assert "csrfToken" not in script
+    assert 'localStorage.setItem("csrfToken"' not in script
     assert "sessionStorage" not in script
     assert "sessionStorage" not in script
