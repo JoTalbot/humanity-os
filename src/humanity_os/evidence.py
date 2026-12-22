@@ -80,16 +80,25 @@ class EvidenceAssessmentStore:
     def list_for_knowledge(
         self, knowledge_id: str, limit: int = 100, *,
         workspace_id: str | None = None,
+        principal_id: str | None = None,
     ) -> list[EvidenceAssessment]:
         if not 1 <= limit <= 100:
             raise ValueError("Assessment limit must be between 1 and 100")
-        sql = """SELECT payload FROM evidence_assessments
-                   WHERE knowledge_id = ?"""
+        sql = """SELECT e.payload FROM evidence_assessments e
+                   JOIN knowledge k ON k.id = e.knowledge_id AND k.workspace_id = e.workspace_id
+                   WHERE e.knowledge_id = ?"""
         params: list[object] = [knowledge_id]
         if workspace_id is not None:
-            sql += " AND workspace_id = ?"
+            sql += " AND e.workspace_id = ?"
             params.append(workspace_id)
-        sql += " ORDER BY assessed_at DESC, id DESC LIMIT ?"
+        sql += """ AND (k.visibility != 'private' OR EXISTS (
+            SELECT 1 FROM resource_authorship ka
+            WHERE ka.resource_type = 'knowledge' AND ka.resource_id = k.id
+              AND ka.workspace_id = k.workspace_id
+              AND ka.actor_kind = 'human' AND ka.actor_id = ?
+        ))"""
+        params.append(principal_id)
+        sql += " ORDER BY e.assessed_at DESC, e.id DESC LIMIT ?"
         params.append(limit)
         with self._connect() as connection:
             rows = connection.execute(sql, params).fetchall()
@@ -104,27 +113,36 @@ class EvidenceAssessmentStore:
     def latest_for_knowledge(
         self, knowledge_id: str, limit: int = 500, *,
         workspace_id: str | None = None,
+        principal_id: str | None = None,
     ) -> list[EvidenceAssessment]:
-        """Return the latest assessment event per source/evidence pair."""
+        """Return the latest visible assessment event per source/evidence pair."""
         if not 1 <= limit <= 500:
             raise ValueError("Assessment limit must be between 1 and 500")
         scope = ""
         params: list[object] = [knowledge_id]
         if workspace_id is not None:
-            scope = " AND workspace_id = ?"
+            scope += " AND e.workspace_id = ?"
             params.append(workspace_id)
+        scope += """ AND (k.visibility != 'private' OR EXISTS (
+            SELECT 1 FROM resource_authorship ka
+            WHERE ka.resource_type = 'knowledge' AND ka.resource_id = k.id
+              AND ka.workspace_id = k.workspace_id
+              AND ka.actor_kind = 'human' AND ka.actor_id = ?
+        ))"""
+        params.append(principal_id)
         params.append(limit)
         with self._connect() as connection:
             rows = connection.execute(
-                f"""SELECT payload FROM (
-                       SELECT payload, assessed_at,
+                f"""SELECT e_payload AS payload FROM (
+                       SELECT e.payload AS e_payload, e.assessed_at,
                               ROW_NUMBER() OVER (
-                                  PARTITION BY source_id,
-                                      COALESCE(json_extract(payload, '$.evidence_id'), '')
-                                  ORDER BY assessed_at DESC, id DESC
+                                  PARTITION BY e.source_id,
+                                      COALESCE(json_extract(e.payload, '$.evidence_id'), '')
+                                  ORDER BY e.assessed_at DESC, e.id DESC
                               ) AS position
-                       FROM evidence_assessments
-                       WHERE knowledge_id = ?{scope}
+                       FROM evidence_assessments e
+                       JOIN knowledge k ON k.id = e.knowledge_id AND k.workspace_id = e.workspace_id
+                       WHERE e.knowledge_id = ?{scope}
                    ) WHERE position = 1
                    ORDER BY assessed_at DESC LIMIT ?""",
                 params,
