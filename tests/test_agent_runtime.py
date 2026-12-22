@@ -499,6 +499,63 @@ def test_legacy_running_rows_without_lease_columns_are_migrated_and_recovered(tm
     assert run["error_code"] == "interrupted"
 
 
+def test_agent_runtime_cancellation_rolls_back_proposal_and_recovers_run(tmp_path):
+    database = tmp_path / "workspace.sqlite3"
+    app, _ = _client(tmp_path)
+    runtime = app.state.agent_runtime
+    runtime.store.lease_duration_seconds = 0.3
+    runtime.store.heartbeat_interval_seconds = 0.05
+    original_create_proposal = runtime.memory.create_proposal
+    proposal_ids = []
+
+    def interrupt_after_proposal_insert(*args, **kwargs):
+        proposal = original_create_proposal(*args, **kwargs)
+        proposal_ids.append(proposal["id"])
+        raise KeyboardInterrupt("simulated request cancellation")
+
+    runtime.memory.create_proposal = interrupt_after_proposal_insert
+
+    with pytest.raises(KeyboardInterrupt, match="simulated request cancellation"):
+        runtime.invoke(
+            "curator",
+            "memory.propose",
+            {
+                "title": "Must roll back on cancellation",
+                "content": "A cancellation must not leave a partial side effect.",
+                "rationale": "The run is interrupted before its transaction commits.",
+            },
+            workspace_id=OWNER_WORKSPACE_ID,
+            principal_id=OWNER_PRINCIPAL_ID,
+            authorization_check=lambda: None,
+        )
+
+    assert len(proposal_ids) == 1
+    with sqlite3.connect(database) as connection:
+        persisted = connection.execute(
+            "SELECT COUNT(*) FROM memory_proposals WHERE id = ?",
+            (proposal_ids[0],),
+        ).fetchone()[0]
+    assert persisted == 0
+
+    run = runtime.store.list_runs(workspace_id=OWNER_WORKSPACE_ID)[0]
+    assert run["status"] == "running"
+    assert [event["event_type"] for event in runtime.store.list_events(
+        run_id=run["id"], workspace_id=OWNER_WORKSPACE_ID
+    )] == ["tool_invocation_started"]
+
+    recovered = runtime.store.recover_expired_runs(
+        workspace_id=OWNER_WORKSPACE_ID,
+        now=datetime.now(UTC) + timedelta(minutes=1),
+    )
+    assert recovered == 1
+    run = runtime.store.list_runs(workspace_id=OWNER_WORKSPACE_ID)[0]
+    assert run["status"] == "failed"
+    assert run["error_code"] == "interrupted"
+    assert [event["event_type"] for event in runtime.store.list_events(
+        run_id=run["id"], workspace_id=OWNER_WORKSPACE_ID
+    )] == ["tool_invocation_started", "tool_invocation_failed"]
+
+
 def test_agent_runtime_heartbeat_preserves_a_tool_call_longer_than_its_lease(tmp_path):
     app, _ = _client(tmp_path)
     runtime = app.state.agent_runtime
