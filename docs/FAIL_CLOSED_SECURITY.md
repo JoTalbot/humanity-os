@@ -39,7 +39,8 @@ The order is security-significant. Do not move route execution, body parsing wit
 - owner access remaining available;
 - non-owner owner-password change denial;
 - owner/admin-only authentication event access; and
-- legacy bearer-token resolution to the owner principal/workspace only.
+- legacy bearer-token resolution to the owner principal/workspace only; and
+- a route-registration matrix that exercises every registered `/v1/*` method and proves the non-owner gate returns 403 before a probe handler executes.
 
 Run the focused security suite from the repository root:
 
