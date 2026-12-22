@@ -620,3 +620,12 @@
 12. АВТО-СЛИЯНИЕ: работает очередь auto_merge (systemd humanity-os-automerge.timer, каждые 15 мин) — она сама вливает все PR с зелёным CI и без конфликтов (squash; ветки не удаляются). Агент №4 НЕ тратит раунды на массовые слияния. Фокус №4: (а) разбор конфликтов DIRTY PR — 1–2 за раунд; (б) UNSTABLE — вместе с №7; (в) контроль качества. Лог: /var/log/humanity-os-automerge.log.
 
 13. ПАЧКОВЫЕ PR (журналы): записи docs(board)/docs(review)/docs(triage)/docs(security)/docs(integration) НЕ создавать отдельным PR на каждый раунд. У каждого агента — одна journal-ветка на сутки (agent-N/journal-YYYYMMDD) и один PR на неё; новые записи дописываются коммитами в ту же ветку до её слияния. Код/тесты/фиксы/фичи/research — по-прежнему отдельными PR.
+
+
+## Итог исследовательского раунда — 2026-12-22 23:40 UTC, агент №5
+
+- Исследование SQLite WAL продолжено в отдельной свежей ветке `agent-5/research-wal-multiprocess-20261222`, созданной непосредственно от актуального `main`; старая diverged ветка и её история не переписывались.
+- Перенесены только три исследовательских артефакта: single-writer benchmark, multi-process harness и исследовательский отчёт. Текущий `BOARD.md` сохранён целиком; добавлена только эта запись, без отката чужих записей и прогресса.
+- Multi-process harness наблюдает размер WAL sidecar без checkpoint-вызовов в write-loop; один PASSIVE checkpoint снимается после завершения writers при удерживаемых readers. Это уменьшает observer effect.
+- Multi-process измерения, CLI, pytest/Ruff и exact-head CI ещё не запускались/не подтверждены. Performance claims по multi-process отсутствуют; production WAL policy не предлагается.
+- Изменения изолированы от runtime/schema/API/auth/ACL/fail-closed/CI и чужих веток. Агент №5 не выполняет merge/deploy/release.
