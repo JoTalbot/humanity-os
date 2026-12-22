@@ -246,6 +246,64 @@ class AuthStore:
                 "DELETE FROM auth_login_limits WHERE bucket_key = ?", (bucket_key,)
             )
 
+    def authenticate_owner_and_create_session(
+        self, password: str
+    ) -> tuple[str, str] | None:
+        """Verify the owner credential and issue its session in one write transaction.
+
+        Serializing this operation with password rotation prevents a login that
+        verified an old password from issuing a fresh session after rotation.
+        """
+        token = secrets.token_urlsafe(32)
+        csrf = secrets.token_urlsafe(32)
+        with self._connect() as connection:
+            connection.execute("BEGIN IMMEDIATE")
+            row = connection.execute(
+                """SELECT credential_hash AS password_hash, revoked_at
+                   FROM principal_credentials
+                   WHERE principal_id = ? AND credential_type = 'password'""",
+                (OWNER_PRINCIPAL_ID,),
+            ).fetchone()
+            if row is None:
+                row = connection.execute(
+                    "SELECT password_hash FROM owner_identity WHERE id = 1"
+                ).fetchone()
+            elif row["revoked_at"] is not None:
+                return None
+            if row is None:
+                return None
+            try:
+                valid = _password_hasher.verify(row["password_hash"], password)
+            except (VerifyMismatchError, InvalidHashError):
+                valid = False
+            if not valid:
+                return None
+
+            now = datetime.now(UTC)
+            principal = connection.execute(
+                "SELECT 1 FROM principals WHERE id = ? AND status = 'active'",
+                (OWNER_PRINCIPAL_ID,),
+            ).fetchone()
+            if principal is None:
+                return None
+            connection.execute(
+                """INSERT INTO auth_sessions(
+                       token_hash, csrf_hash, created_at, expires_at, principal_id
+                   ) VALUES (?, ?, ?, ?, ?)""",
+                (
+                    self._digest(token), self._digest(csrf), now.isoformat(),
+                    (now + SESSION_TTL).isoformat(), OWNER_PRINCIPAL_ID,
+                ),
+            )
+            connection.execute(
+                """DELETE FROM auth_sessions
+                   WHERE principal_id = ? AND expires_at <= ?""",
+                (OWNER_PRINCIPAL_ID, now.isoformat()),
+            )
+            self._insert_audit_event(connection, "session_created", OWNER_PRINCIPAL_ID)
+            self._insert_audit_event(connection, "login_succeeded", "owner")
+        return token, csrf
+
     def create_session(self, principal_id: str) -> tuple[str, str]:
         if not isinstance(principal_id, str) or not principal_id.strip():
             raise ValueError("Session principal ID must be a non-empty string")

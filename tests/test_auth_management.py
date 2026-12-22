@@ -394,3 +394,61 @@ def test_session_inventory_revalidates_current_session_after_lock_wait(tmp_path,
         if blocker.in_transaction:
             blocker.rollback()
         blocker.close()
+
+
+
+def test_login_cannot_issue_session_with_password_rotated_after_verification_wait(tmp_path, monkeypatch):
+    import sqlite3
+    import threading
+
+    from argon2 import PasswordHasher
+
+    database = tmp_path / "login-password-rotation-race.sqlite3"
+    auth = AuthStore(database)
+    auth.set_owner_password(CURRENT_PASSWORD)
+    worker_started = threading.Event()
+    original_connect = auth._connect
+
+    def traced_connect():
+        connection = original_connect()
+        connection.set_trace_callback(
+            lambda statement: worker_started.set()
+            if statement.lstrip().upper().startswith("BEGIN IMMEDIATE")
+            else None
+        )
+        return connection
+
+    monkeypatch.setattr(auth, "_connect", traced_connect)
+    blocker = sqlite3.connect(database, timeout=5)
+    outcome = []
+
+    try:
+        blocker.execute("BEGIN IMMEDIATE")
+
+        def login_with_old_password():
+            outcome.append(auth.authenticate_owner_and_create_session(CURRENT_PASSWORD))
+
+        worker = threading.Thread(target=login_with_old_password)
+        worker.start()
+        assert worker_started.wait(5)
+        new_hash = PasswordHasher().hash(NEW_PASSWORD)
+        blocker.execute(
+            "UPDATE principal_credentials SET credential_hash = ?, updated_at = ? "
+            "WHERE principal_id = ? AND credential_type = 'password'",
+            (new_hash, "2026-12-19T00:00:01+00:00", OWNER_PRINCIPAL_ID),
+        )
+        blocker.execute(
+            "UPDATE owner_identity SET password_hash = ? WHERE id = 1", (new_hash,)
+        )
+        blocker.execute("DELETE FROM auth_sessions")
+        blocker.commit()
+        worker.join(timeout=5)
+
+        assert not worker.is_alive()
+        assert outcome == [None]
+        with sqlite3.connect(database) as connection:
+            assert connection.execute("SELECT COUNT(*) FROM auth_sessions").fetchone()[0] == 0
+    finally:
+        if blocker.in_transaction:
+            blocker.rollback()
+        blocker.close()
