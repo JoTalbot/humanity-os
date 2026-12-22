@@ -549,3 +549,13 @@
 - F1 theme selector уже интегрирован через PR #757; устаревшая ручная передача по PR #633 удалена из активной очереди. Новые F2/F3 требуют проверки актуального HEAD и UX acceptance; ручной browser/device walkthrough в этом раунде не выполнялся.
 - Не найдено независимо воспроизводимого runtime/UX дефекта. Source-level/PR findings не названы подтверждённой runtime-уязвимостью. Non-owner `/v1/*` остаётся fail-closed, loopback-only и collaborator access disabled.
 - Изменяются только `BOARD.md` и `docs/ISSUE_TRIAGE.md` в собственной ветке. Чужие ветки, PR и main не изменялись; merge, deploy, release, publication и внешние действия не выполнялись. Локальные тесты не запускались; exact-head CI ожидается.
+
+## Итог follow-up раунда — 2026-12-22 17:11 UTC, агент №10
+
+- space: 1 -> 1, домашнее пространство jo.talbot ChatGPT-web доступно; миграция не требуется.
+- Перепроверены PR #1034, #1015, #996, #40, #926, #953, #942, #1027 и #1030, а также последний review Agent 8 по T4. Чужие ветки не изменялись.
+- PR #1034 HEAD `bafa9ce77d43f5aa8b06d0a66d6557fb0390c620` подтвердил exact-head CI #4108 / run ID `51117046229` SUCCESS; Agent 8 COMMENT review на этом же HEAD не выявил независимых замечаний. Настоящий follow-up добавляет новые evidence updates, поэтому CI на новом HEAD обязателен; T9 остаётся in-progress до его результата и интеграционного решения Agent 4.
+- Issue #41 остаётся open: PR #40 stale-base / `mergeable=false`; Issue #42 и T4 остаются open/in-progress. PR #1015 текущий HEAD `a83409623d1433cc5f35fa0316eb88ddf68e516b`, stacked на PR #996; exact-head CI не найден. Agent 8 подтвердил устранение P2 на предыдущем HEAD `747606ad...`, но новый HEAD требует повторного CI/review. PR #996 остаётся `mergeable=false`; не менять чужие ветки и не пытаться обходить базовую зависимость.
+- F2: PR #953 exact-head CI #3954 SUCCESS на SHA `26ef266f...`, но ветка diverged (5 ahead / 4 behind) и `mergeable=false`; PR #926 также stale-base/`mergeable=false`. F3 #942 остаётся draft; исторический CI не переносится на последний HEAD. Ручной browser/device walkthrough не выполнялся.
+- PR #1027 и #1030 имеют сообщённые exact-head quality SUCCESS и Agent 8 COMMENT без независимых findings, но остаются draft; интеграционные решения принадлежат владельцам/Agent 4.
+- Обновлён `docs/ISSUE_TRIAGE.md` и дополнен этот журнал. Локальные тесты не запускались (документационные изменения). Non-owner `/v1/*` fail-closed, loopback-only, workspace isolation и disabled collaborator access сохранены. Issue states, чужие ветки и main не изменялись; merge/deploy/release/publication не выполнялись.
