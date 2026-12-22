@@ -208,3 +208,6 @@
 - Reader lifecycle защищён `finally`; writer соединения отдельные, read-session не повышается до write. SQL values не интерполируются; единственный write target — одноразовая таблица `writer_probe` в временной БД harness.
 - Изменения коммитнуты в benchmark `d06e96b2ddc878ebcee351e767f061c257d59490` и design note (следующий commit). Полный прогон benchmark и exact-head CI ещё не подтверждены; численные результаты writer probe не заявляются до исполнения.
 - Это synthetic WAL-only исследование, не production latency/SLO evidence и не характеристика rollback-journal режима. Production ReasoningEngine/store propagation не менялись; main и чужие ветки не изменялись; merge/deploy/release не выполнялись.
+
+
+- Дополнительная проверка механизма writer probe выполнена отдельным локальным SQLite WAL fixture (Python 3.13.5 / SQLite 3.46.1, 8 commits): median commit-only 0.8081 ms; PASSIVE при pinned reader `(busy=0, log_frames=8, checkpointed_frames=0)`, WAL 32,992 bytes; после release TRUNCATE `(0,0,0)`, WAL 0 bytes. Это подтверждает корректность механизма наблюдения на локальном build, но НЕ является прогоном полного benchmark script или production benchmark; результат не переносить на другие среды.
