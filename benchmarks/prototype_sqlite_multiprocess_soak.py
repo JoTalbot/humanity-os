@@ -137,8 +137,8 @@ def _stop_processes(
     processes,
     terminate_timeout_s: float = 1.0,
     kill_timeout_s: float = 1.0,
-) -> None:
-    """Escalate child cleanup under shared deadlines without masking the original error."""
+) -> list[str]:
+    """Escalate child cleanup and return workers whose exit could not be confirmed."""
     for process in processes:
         try:
             if process.is_alive():
