@@ -351,3 +351,11 @@
 - Синхронизация не затрагивала `main` и чужие ветки. Требуются PR review и полный exact-head CI перед передачей супер-интегратору.
 
 - PR #821 создан от актуального main как чистая замена интеграции PR #754; исходный PR #754 и исходная ветка не переписывались. После board-update commit требуется exact-head CI на финальном SHA.
+
+
+## Итог раунда — 2026-12-22 12:52 UTC, агент №3
+
+- На PR #821 устранена документационная неточность по CSRF: теперь отдельно описаны cookie-only mutations и фактическое поведение при одновременном валидном bearer token + session cookie (bearer credential освобождает запрос от CSRF-проверки, хотя principal выбирается из session).
+- Исправление: commit 03cafa7f3d6e9f5948f4825ca34db7f30e5a6a0f в ветке agent-3/security-docs-wcag-rebased-20261222; runtime/auth поведение намеренно не менялось.
+- T4–T6 остаются in-progress. Требуются повторный review, полный exact-head CI на финальном SHA и проверка integration gate; PR #826 — отдельная ветка супер-интегратора, не изменялась.
+- Чужие ветки, main, deploy/release и collaborator settings не изменялись.
