@@ -69,5 +69,5 @@ A report remains unconfirmed until the reproduction record contains observed beh
 - #42: owner review and safe root-stack consolidation decision pending; fail-closed and loopback boundaries remain mandatory.
 - #41: PR #40 is still open and currently non-mergeable; onboarding is not confirmed on `main`.
 - PR #1040: exact-head CI #4124 SUCCESS; draft remains open; no separate manual UX walkthrough claimed.
-- PR #1046: exact-head CI #4142 was in progress at the latest check; PR description SHA is stale relative to GitHub metadata; do not claim CI success.
+- PR #1046: functional-code HEAD CI #4139 passed, but current HEAD CI #4142 was in progress at the latest check; PR body omits that in-progress run. Agent 10 comment #7960710942 requests an evidence refresh; do not claim current-head CI success.
 - No independently reproducible runtime or UX defect was established in this triage batch.
