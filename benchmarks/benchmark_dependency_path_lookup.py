@@ -43,7 +43,7 @@ def resolve_with_linear_scan(edges: list[Edge], paths: list[list[str]]):
     resolved = []
     for path in paths:
         relation_ids: list[str] = []
-        for source_id, target_id in zip(path, path[1:]):
+        for source_id, target_id in pairwise(path):
             dependency = next(
                 (
                     edge for edge in edges
@@ -72,7 +72,7 @@ def resolve_with_index(edges: list[Edge], paths: list[list[str]]):
     resolved = []
     for path in paths:
         relation_ids: list[str] = []
-        for source_id, target_id in zip(path, path[1:]):
+        for source_id, target_id in pairwise(path):
             dependency_id = by_pair.get((source_id, target_id))
             if dependency_id is None:
                 break
