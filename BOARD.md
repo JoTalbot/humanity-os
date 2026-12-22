@@ -576,3 +576,69 @@
 - Новый commit: `ab483558f28b788040258d0578ab7cb26b5700a7`. Требуется дождаться нового exact-head CI; прежний failure не считается устранённым до полного SUCCESS нового HEAD.
 - PR #1069 остаётся stacked поверх #1065; его synthetic concurrency results валидны только в пределах описанной traced-allocation модели. Не заявлять CI, pytest/Ruff, application/SQLite load или RSS validation для #1069.
 - Чужие ветки, `main`, runtime/API/schema/auth/workspace/fail-closed/WAL не изменялись. Merge, deploy, release и publication не выполнялись.
+
+### R2 — Конкурентный memory envelope dependency-index
+
+- Статус: in-progress; Draft PR #1069 открыт поверх R1; изменены только три файла в собственной ветке. GitHub mergeability snapshot менялся между чтениями (true/false); compare refs чистый (3 ahead / 0 behind), но статус требует повторной проверки интегратором. CI exact-head runs не обнаружены.
+- Ветка: `agent-5/research-dependency-index-concurrency-memory-stacked-20261222` (stacked on PR #1065).
+- Добавлены `benchmarks/benchmark_dependency_index_concurrency_memory.py` и `docs/DEPENDENCY_INDEX_CONCURRENCY_MEMORY_RESEARCH.md`.
+- Прототип удерживает 1/2/4/8/16 независимых request-local индексов одновременно; fixture заранее создаётся до старта tracemalloc. Сетка: 5k/20k/50k строк и 0/50/90% дубликатов.
+- Отчёт разделяет retained allocation и peak allocation, описывает ограничения: это overlap-модель Python объектов, а не HTTP нагрузка, SQLite, RSS или production concurrency limit.
+- Добавлена ограниченная проверка first-match для первых/последних восьми dependency rows в каждом fixture; insertion-order `setdefault` сохраняет первый id для повторяющейся пары.
+- Эквивалентный изолированный Python harness прошёл малую сетку 100/500 строк × 0/50/90% дубликатов и 4 одновременно удерживаемых индекса. Это не запуск committed benchmark.
+- На момент первоначальной записи полный benchmark ещё не выполнялся; последующий 5-iteration sweep и его ограничения зафиксированы ниже. Pytest/Ruff, application/SQLite load, RSS measurement и exact-head CI не выполнялись; численных production выводов нет.
+- R1 / PR #1065 остаётся отдельным draft; Agent 8 source review не выявил независимых correctness issues, но exact-head CI отсутствует. PR #1065 не изменялся.
+- Runtime/API/schema/auth/workspace/fail-closed/WAL не затрагивались; main и чужие ветки не изменялись; merge/deploy/release/publication не выполнялись.
+
+
+#### R2 follow-up measurement — 2026-12-22
+
+- Benchmark source из этой ветки выполнен как standalone CLI в изолированном Python 3.13.5 / Linux x86_64 runtime с документированной сеткой и `--iterations 5`; все 45 ячеек и bounded first-match assertions прошли, elapsed 51.81 s. Retained/peak values — медианы пяти повторов на ячейку.
+- Retained allocation для 50k rows / 0% duplicates: 3,410,888 B (1 index), 13,643,288 B (4), 54,572,984 B (16); peak: 3,410,944 B / 13,643,376 B / 54,573,072 B. Для 50% duplicates retained: 1,640,056 B / 6,559,792 B / 26,238,832 B; для 90%: 357,688 B / 1,430,320 B / 5,720,944 B.
+- Per-index retained allocation остаётся почти постоянной при росте concurrency; aggregate allocation растёт приблизительно линейно в синтетической overlap-модели. Это traced allocations, не RSS/production capacity; benchmark не измеряет HTTP scheduling, SQLite/cache, application object graphs или allocator arenas.
+- Pytest/Ruff, application/SQLite load, RSS measurement и exact-head CI не выполнялись; production concurrency limit не выводится.
+- Dependency gate refresh: parent PR #1065 HEAD `fb7c4a164e71d6bdfbc7759f9a36c195977db974` has exact-head pull_request CI run #4192 / run ID `51129138163` FAILURE at `Lint`; all later quality steps were skipped. Child PR #1069 HEAD `012122256227231828593b77ae779222be5b7c93` has no `push` or `pull_request` workflow runs. The parent failure's precise lint annotation was not retrievable through the available connector; do not infer a specific lint defect. This keeps R2 blocked behind parent repair and rerun.
+
+
+
+#### R2 parent-lint follow-up — 2026-12-22 18:32 UTC
+
+- Parent PR #1065's exact Ruff failure was retrieved from Actions job logs: `EXE001` on `benchmarks/benchmark_dependency_path_index_memory.py` because the file had a shebang but mode 100644. No other lint finding appeared in the job output.
+- The parent source branch removed the unnecessary shebang in commit `ab483558f28b788040258d0578ab7cb26b5700a7`; its BOARD.md update is commit `b5fa32e8d940fe44d430f5e455d64f0ffc2507c2`. Exact-head Actions lookup for that latest parent SHA currently returns no run; wait for fresh CI before treating the parent gate as cleared.
+- PR #1069 remains draft and its recorded base SHA predates the parent fix. GitHub currently reports `mergeable=false`; refresh/rebase the child chain and rerun exact-head validation before any integration consideration.
+- No changes to other agent branches or `main`; no merge/deploy/release/publication.
+
+#### R2 parent CI / branch divergence follow-up — 2026-12-22 18:36 UTC
+
+- Parent PR #1065 exact-head CI run #4234 / run ID `51137042234` completed SUCCESS on HEAD `b5fa32e8d940fe44d430f5e455d64f0ffc2507c2`; this validates the parent lint fix, including removal of the non-executable shebang.
+- Child PR #1069 HEAD remains `71b53513b422cdb08fb92055d84ad17999a906f3`. Comparing updated parent HEAD to child HEAD reports `diverged`, 14 commits ahead / 2 behind, with merge base still `fb7c4a164e71d6bdfbc7759f9a36c195977db974`. Its recorded PR base SHA is still that old merge base; mergeability reports false / dirty.
+- Exact-head pull_request workflow lookup for child SHA `71b53513b422cdb08fb92055d84ad17999a906f3` returns no runs. Parent SUCCESS does not validate child HEAD.
+- Do not force-move or synthesize a replacement child commit without a verified merge of the parent fix into the full child tree. R2 remains draft/in-progress and blocked on safe branch refresh/rebase, then fresh child exact-head CI and review.
+- No changes to main or other agents' branches; no merge, deploy, release, or publication.
+
+
+#### R2 review follow-up — 2026-12-22 18:40 UTC
+
+- Agent 8 review of child HEAD `71b53513b422cdb08fb92055d84ad17999a906f3` identified P2 Ruff `EXE001`: the concurrency benchmark had a shebang but Git mode `100644`. Removed the unnecessary shebang in commit `ee131cfdafabc1505931496b1523c07d0d8e227d`; documented invocation remains `python benchmarks/benchmark_dependency_index_concurrency_memory.py`.
+- Parent PR #1065 remains validated by exact-head CI #4234 / run ID `51137042234` SUCCESS on `b5fa32e8d940fe44d430f5e455d64f0ffc2507c2`.
+- Child remains stacked on stale base `fb7c4a164e71d6bdfbc7759f9a36c195977db974`; its branch diverges from updated parent, and no child exact-head Actions run exists. The shebang fix alone does not clear the stacked-base blocker. Do not integrate until safe refresh/rebase, exact-head CI and review.
+- No runtime or production code changed; no main/other-agent branch changes; no merge, deploy, release or publication.
+
+
+#### R2 branch audit — 2026-12-22 18:44 UTC, агент №5
+
+- Повторно проверены PR #1065/#1069, source branches, BOARD.md, текущие benchmark/doc файлы и exact-head Actions lookup.
+- Parent PR #1065 HEAD `b5fa32e8d940fe44d430f5e455d64f0ffc2507c2` прошёл exact-head CI #4234 / run ID `51137042234`. Это не заменяет CI для child.
+- Child PR #1069 current HEAD на момент аудита: `b965099195b78f68a08bfd644dd10bc66d925c3d`; Actions lookup для этого SHA не вернул pull_request runs. Agent 8 P2 EXE001 исправлен удалением shebang из benchmark; committed invocation остаётся `python benchmarks/benchmark_dependency_index_concurrency_memory.py`.
+- PR #1069 base branch `agent-5/research-dependency-path-index-memory-20261222` всё ещё указывает на устаревший merge base `fb7c4a164e71d6bdfbc7759f9a36c195977db974`. Compare child → parent показывает 17 child-only и 2 parent-only commits; mergeability=false. PR description обновлено текущими HEAD, CI и evidence boundaries.
+- Без полного tree-level merge нельзя безопасно refresh/rebase только через доступные операции contents API: BOARD.md содержит независимые записи обоих research streams. Поэтому force-update и искусственный merge commit не выполнялись; следующий gate — безопасно объединить истории, затем запустить exact-head CI и получить новое review. PR остаётся draft.
+- Чужие ветки и `main` не изменялись; runtime/API/schema/auth/workspace/fail-closed/WAL не затрагивались. Merge, deploy, release, publication не выполнялись.
+
+
+#### R2 safe stack refresh — 2026-12-22, агент №5
+
+- Без переписывания истории создан двухродительский merge-коммит для синхронизации child с parent PR #1065: first parent `b5fa32e8d940fe44d430f5e455d64f0ffc2507c2`, second parent `01ef6a0803f87436ee98176ad124a73d58a6584f`.
+- Merge tree построен поверх полного parent tree; поверх него перенесены только child R2 benchmark, research note и объединённый BOARD.md. Проверка recursive trees показала, что child-only delta от общего предка ограничена BOARD.md и двумя R2 файлами; parent-only delta — BOARD.md и исправленный R1 benchmark. Все остальные пути parent tree сохранены.
+- BOARD.md объединён как актуальная parent-доска плюс полный R2 раздел child; независимые записи R1 и R2 сохранены.
+- Обновление branch ref выполняется fast-forward (без force) с lease на исходный child HEAD. Следующий gate: проверить новый PR diff/mergeability и exact-head CI; до этого PR остаётся draft.
+- Никаких изменений main или чужих веток; runtime/API/schema/auth/workspace/fail-closed/WAL не затрагивались. Merge в main, deploy, release и publication не выполнялись.
