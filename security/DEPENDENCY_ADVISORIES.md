@@ -5,8 +5,10 @@
 The GitHub advisory [GHSA-rr9w-vmjp-9cg9](https://github.com/python-pillow/Pillow/security/advisories/GHSA-rr9w-vmjp-9cg9)
 lists Pillow 13.1.0 as patched for CVE-2026-137940. The upstream fix is present in
 [python-pillow/Pillow commit f1d7ae17507a9131ee5f7599dd045a6ef4d40e08](https://github.com/python-pillow/Pillow/commit/f1d7ae17507a9131ee5f7599dd045a6ef4d40e08).
-However, the configured package index used by CI currently offers Pillow only through
-13.0.0. A strict `Pillow>=13.1.0` constraint therefore makes both `.[documents]`
+As of 2026-12-22, the public [PyPI release history](https://pypi.org/project/pillow/) also
+shows 13.0.0 as the latest published release, and the [OSV record](https://osv.dev/vulnerability/GHSA-rr9w-vmjp-9cg9)
+marks 13.0.0 as the last affected version without a fixed-version event. The configured
+package index used by CI likewise offers Pillow only through 13.0.0. A strict `Pillow>=13.1.0` constraint therefore makes both `.[documents]`
 and `.[dev]` impossible to install. Do not claim the advisory is remediated by that
 constraint until a patched distribution is actually available and CI can install it.
 
