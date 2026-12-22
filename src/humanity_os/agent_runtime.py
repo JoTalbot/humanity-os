@@ -113,9 +113,15 @@ class AgentRuntimeStore:
             ) from exc
         if not math.isfinite(lease_duration) or lease_duration <= 0:
             raise ValueError("Agent run lease duration must be a finite positive number")
+        if worker_id is None:
+            worker_id = str(uuid4())
+        elif not isinstance(worker_id, str) or not worker_id.strip():
+            raise ValueError("Agent worker identity is required")
+        elif worker_id != worker_id.strip():
+            raise ValueError("Agent worker identity must be trimmed")
         self.database_path = str(database_path)
         self._process_id = os.getpid()
-        self.worker_id = worker_id or str(uuid4())
+        self.worker_id = worker_id
         self.lease_duration_seconds = lease_duration
         self.heartbeat_interval_seconds = max(0.01, self.lease_duration_seconds / 3)
         with self._connect() as connection:

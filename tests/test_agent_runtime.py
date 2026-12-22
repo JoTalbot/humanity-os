@@ -1114,3 +1114,26 @@ def test_agent_recovery_rejects_blank_or_non_string_workspace_before_sqlite(
 
     with pytest.raises(ValueError, match="workspace"):
         store.recover_expired_runs(workspace_id=invalid_workspace)
+
+
+@pytest.mark.parametrize(
+    "invalid_worker_id",
+    ["", "   ", "\t", " worker-a", "worker-a ", 123, True],
+)
+def test_agent_runtime_rejects_noncanonical_worker_identity_before_sqlite(
+    tmp_path, invalid_worker_id
+):
+    database = tmp_path / "invalid-worker.sqlite3"
+
+    with pytest.raises(ValueError, match="worker identity"):
+        AgentRuntimeStore(database, worker_id=invalid_worker_id)
+
+    assert not database.exists()
+
+
+def test_agent_runtime_generates_worker_identity_when_not_supplied(tmp_path):
+    store = AgentRuntimeStore(tmp_path / "generated-worker.sqlite3")
+
+    assert isinstance(store.worker_id, str)
+    assert store.worker_id
+    assert store.worker_id == store.worker_id.strip()
