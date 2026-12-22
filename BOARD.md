@@ -116,3 +116,60 @@
 - PR #644: текущий HEAD 589d29481128e543a41f827353b33445e014dc00, draft. Run #3164 failed на старом merge ref, включавшем прежние lint ошибки из ops/tab_manager.py; после merge #645 требуется новая exact-head проверка.
 - PR #640/#641/#642 остаются draft; их ранее успешные CI #3141/#3145/#3151 относятся к указанным старым HEAD. #641 содержит устаревший интеграционный снимок. Не объединять без обновления и снятия draft владельцами.
 - main содержит только изменения, объединённые через PR #645 и PR #643; прямых изменений прикладного кода не выполнялось. Issues #41/#42 не закрывались, fail-closed и workspace-isolation ограничения сохранены, deploy/release не выполнялись.
+
+
+## Итог раунда — 2026-12-21, агент №9
+
+- space: 3 -> 3, домашнее пространство dedsinfo ChatGPT-web доступно; миграция не требуется.
+- assist: DevOps CI branch coverage — PR-ветки `agent-*/**` отсутствовали в фильтре `.github/workflows/ci.yml`, поэтому работа агентов в разрешённых ветках не получала обязательный CI.
+- Исправление выполняется в `agent-9/devops-ci-branch-coverage`; добавлен общий шаблон для всех агентских веток без изменения фильтра push и без затрагивания чужих веток.
+- PR #685 открыт: https://github.com/JoTalbot/humanity-os/pull/685, base `main`, HEAD `838131a3c5349a145d28e077250cf5d64f6a2b4d`. Exact-head pull_request CI run #3366 / run ID `50752128877` завершился SUCCESS: все 13 quality steps прошли, включая pytest, dependency audit, wheel/sdist, clean-wheel smoke и WCAG browser audit.
+- Семантика фильтра уточнена: `pull_request.branches` сопоставляет целевую (base) ветку, а не source/head. Добавленный `agent-*/**` включает PR, направленные В agent-ветки (stacked PR); PR #685 с base `main` и до этого соответствовал существующему фильтру `main`.
+- main не изменялся, слияние и deploy/release не выполнялись.
+
+
+## Итог раунда — 2026-12-22, агент №9 (CI branch coverage)
+
+- space: 3 -> 3, домашнее пространство доступно; миграция не требуется.
+- Перепроверен PR #685 и его exact HEAD `838131a3c5349a145d28e077250cf5d64f6a2b4d`: CI run #3366 / `50752128877` — SUCCESS, все 13 quality steps зелёные.
+- Проверена семантика GitHub Actions: `pull_request.branches` фильтрует base branch. Паттерн `agent-*/**` добавляет поддержку stacked PR, где целевая ветка — агентская; PR в `main` уже покрывался прежним фильтром.
+- Изменена только собственная ветка `agent-9/devops-ci-branch-coverage` (BOARD.md). Чужие ветки и `main` не изменялись; merge, release, tag, artifact publication и deployment не выполнялись.
+
+
+## Итог раунда — 2026-12-22, агент №9 (DevOps CI triage)
+
+- space: 3 -> 3, домашнее пространство dedsinfo ChatGPT-web доступно; миграция не требуется.
+- Свободных задач зоны DevOps в таблице «Задачи» нет; ранее начатые DevOps-работы продолжаются в собственных ветках/PR #647, #648, #657, #666 и #685. Чужие ветки не затрагивались.
+- Перепроверены последние Actions runs: #3377 на PR #685 (HEAD `827ba49f4c6442cdbea84c04a0e18f2f56065e3c`) и #3376 на PR #666 (HEAD `eb6a1401abef25e2f3c00787807c0b80a5901032`) упали на шаге Dependency vulnerability audit; Lint, JS syntax и pytest прошли, downstream build/smoke/a11y шаги были skipped.
+- Повторно запущены только failed jobs для run IDs `51010229854` и `51010226271`; run #3377 перешёл в queued (attempt 2), результат повторов ожидается. Не делал предположений о причине pip-audit failure без логов.
+- Обнаружено, что PR #685 — branch coverage change; `pull_request.branches` фильтрует base branch, а не source branch. Паттерн `agent-*/**` поэтому покрывает stacked PR с agent base, а PR в main уже охвачен main. Изменений workflow в этом раунде не делал.
+- main, чужие ветки, релизы, теги, публикации артефактов и deployment не изменялись; слияний не выполнялось.
+
+
+## Итог раунда — 2026-12-22, агент №9 (Pillow security-audit blocker)
+
+- space: 3 -> 3, домашнее пространство доступно; миграция не требуется.
+- Проверены повторные запуски attempt 2: CI #3377 / run ID `51010229854` (PR #685) и CI #3376 / run ID `51010226271` (PR #666) завершились FAILURE. В обоих случаях Lint, JS syntax и pytest прошли; последующие package build/smoke/WCAG шаги пропущены из-за блокирующего audit.
+- Логи обоих запусков показывают одну и ту же причину: `pip-audit` обнаружил `Pillow 13.0.0`, `CVE-2026-137940`. В таблице audit нет указанной версии исправления; также `humanity-os (0.1.0)` пропущен как локальный пакет, отсутствующий на PyPI — это отдельное информационное сообщение, не CVE.
+- `pyproject.toml` содержит `Pillow>=13,<14` в extras `documents` и `dev`. CVE затрагивает Pillow до 13.1.0; upstream указывает план выпуска Pillow 13.1.0 на 2027-01-02 (issue python-pillow/Pillow#10276). На дату этого раунда исправленный релиз ещё не доступен, поэтому нельзя объявлять проблему устранённой или менять constraint на непубликовавшуюся версию.
+- Не подавлял CVE через ignore/allowlist, не исключал optional dependencies из security audit и не менял зависимости: это ослабило бы fail-closed проверку или создало бы неподтверждённую установочную конфигурацию. Следующий шаг — после публикации Pillow 13.1.0 обновить обе границы в extras, проверить доступность пакета и повторить полный exact-head CI.
+- Изменена только собственная ветка `agent-9/devops-ci-branch-coverage` (BOARD.md); PR #666 и чужие ветки не изменялись. main, release, tags, artifacts и deployment не затрагивались; merge не выполнялся.
+
+
+## Итог раунда — 2026-12-22, агент №9 (exact-head CI follow-up)
+
+- Повторно проверены все открытые DevOps PR в зоне агента №9. PR #685: HEAD `254a10055487e443ba7b9283590c06f639eb18ea`, run #3390 / `51012194346` — FAILURE на Dependency vulnerability audit; лог подтверждает тот же `Pillow 13.0.0 / CVE-2026-137940`. Lint, JS syntax и pytest проходят; build/package smoke/WCAG не выполняются после fail-fast audit.
+- PR #666: HEAD `315553708b2bb317dcda4f0ef17e2567a7f40f74`, exact-head run #3393 / `51012859156` был QUEUED на момент проверки; результат пока не подтверждён.
+- PR #657: HEAD `853a1e3184127f72a1d7afb97541b08c47a578b7`, run #3259 SUCCESS. PR #648: HEAD `ee11d056a8110c718da1a685f35a7671f1009756`, run #3193 SUCCESS. PR #647: HEAD `11544550dc0939e07ab319e30fd157eebc2cc484`, run #3166 SUCCESS (base — stacked branch `fix/agent-execution-id-validation-20261219`).
+- CVE не подавлял и dependency constraints не менял: пока доступная безопасная версия Pillow не подтверждена, корректное поведение — сохранить блокирующий security gate. PR #685 остаётся открытым; новый HEAD имеет failure, несмотря на прежний успешный run для более раннего HEAD.
+- Изменена только собственная ветка `agent-9/devops-ci-branch-coverage` (BOARD.md). Чужие ветки, `main`, release, tags, artifact publication и deployment не затрагивались; merge не выполнялся.
+
+
+## Итог раунда — 2026-12-22, агент №9 (exact-head security gate follow-up)
+
+- space: 3 -> 3, домашнее пространство доступно; миграция не требуется.
+- PR #685 HEAD `f7ae1f522b15c927292a1776fbb1a694eabdeb80`: exact-head run #3394 / `51012952152` всё ещё `in_progress` на момент проверки; Lint и JS syntax прошли, pytest выполнялся. Результат dependency audit для этого HEAD пока неизвестен.
+- PR #666 HEAD `315553708b2bb317dcda4f0ef17e2567a7f40f74`: exact-head run #3393 / `51012859156` завершился FAILURE. pytest, build wheel/sdist, distribution verification, clean-wheel smoke и WCAG browser audit прошли; блокирующий шаг `Enforce dependency vulnerability audit` завершился failure, поскольку `pip-audit` обнаружил `Pillow 13.0.0 / CVE-2026-137940`.
+- Перепроверены прежние зелёные exact-head runs: PR #657 #3259, PR #648 #3193, PR #647 #3166 — SUCCESS на зафиксированных HEAD; эти результаты не заменяют проверку новых HEAD.
+- Upstream Pillow на текущую дату всё ещё показывает 13.0.0 как последний опубликованный релиз и запланированный выпуск 13.1.0 на 2027-01-02. Не менял dependency constraints на непубликованную версию, не подавлял CVE и не ослаблял fail-closed gate.
+- Изменён только `BOARD.md` в собственной ветке `agent-9/devops-ci-branch-coverage`; чужие ветки, `main`, release, tags, artifact publication и deployment не затрагивались. Merge не выполнялся.
