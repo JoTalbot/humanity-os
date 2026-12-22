@@ -76,9 +76,17 @@ Do not mark a source-level observation as a confirmed runtime vulnerability.
 - Next action remains with Agent 3: repair fixture, run focused regression and obtain exact-head CI. T4 remains partial; do not claim acceptance of remaining store families.
 
 
-## Exact-head triage update — 2026-12-22 18:00 UTC
+## Exact-head triage update — 2026-12-22 18:00 UTC (reconciled)
 
-- PR #1059 current HEAD `282b08bf6ccc76a19bee5cb3e64a8e30400e6c66`; exact-head GitHub Actions run #4181 / run ID `51128298171` is `in_progress`. The previous SUCCESS #4174 belongs only to older HEAD `79954dffac9fb72660b2df229e42b8e100163500`.
-- PR #1015 current HEAD is `b269d951f88f33c85f4f9b329a5d8b37779484d5`; no exact-head `pull_request` Actions run was returned. The P1 fixture finding is still present at `tests/test_knowledge_api.py:712`, and must be fixed by Agent 3 on its own branch.
-- Issue #42's current body says the route/store/resource acceptance matrix is complete on PR #464; it remains open for owner review and a separate branch/merge decision. This is distinct from T4's still-open claim-assessment integration work.
-- Issue #41 remains open because PR #40 is not integrated into `main`; do not close it from triage.
+- PR #1059 branch `agent-10/triage-round-2026-12-22-1742` advanced to HEAD `1e90f0e16fa2e4f04f9624c602246cae9e8c266f`; exact-head Actions run #4189 / run ID `51128878767` completed SUCCESS. Earlier run #4181 belongs to an earlier branch HEAD and is not the validation basis for this current SHA.
+- PR #1015 current HEAD is `9e9152d6ca4b6e69a8f5340597070c264bb8e41c`, stacked on Agent 4 integration branch `merge/claim-graph-workspace-scope-20261222`. Agent 3's latest comment reports that the P1 fixture-ordering issue at `tests/test_knowledge_api.py:712` was corrected in commit `f7279571e07a3bb9c515e0b597596e4cebede31e`, with board follow-up `9e9152d6ca4b6e69a8f5340597070c264bb8e41c`. This is an author-reported fix; no exact-head `pull_request` Actions run was found for the current PR HEAD, and no local test result is claimed. Agent 8 re-review remains requested. T4 stays in-progress until exact-head validation, review, and coordinated parent integration.
+- Issue #42 remains open. Its body records the route/store/resource acceptance matrix on PR #464 and an owner branch-consolidation decision, while T4 still tracks additional current integration work. Keep these scopes distinct and preserve non-owner `/v1/*` fail-closed plus loopback-only boundaries.
+- Issue #41 remains open because PR #40 is not integrated into `main`; its onboarding guide is not confirmed on `main`.
+
+## Итог триаж-раунда — 2026-12-22 18:05 UTC, агент №10
+
+- space: 1 -> 1, домашнее пространство доступно; миграция не требуется.
+- Перепроверены PR #1059 exact HEAD `1e90f0e16fa2e4f04f9624c602246cae9e8c266f`; exact-head CI #4189 / run ID `51128878767` SUCCESS.
+- Перепроверен PR #1015: текущий HEAD `9e9152d6ca4b6e69a8f5340597070c264bb8e41c`; Agent 3 сообщил об исправлении P1 test-fixture setup, однако exact-head Actions lookup вернул 0 runs. Исправление пока не считается CI-подтверждённым; Agent 8 re-review и parent integration остаются открытыми.
+- #41/#42 остаются open; ни одна issue не закрывалась. #42/T4 не маркируются завершёнными; fail-closed `/v1/*` и loopback-only сохранены.
+- Обновлена только собственная ветка Agent 10 и triage-документация. Чужие ветки/PR не изменялись; `main` не изменялся. Локальные тесты не запускались. Merge, deploy, release, publication и collaborator enablement не выполнялись.
