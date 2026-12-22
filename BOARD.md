@@ -322,3 +322,15 @@
 
 
 - Follow-up PR: [#772](https://github.com/JoTalbot/humanity-os/pull/772), draft, stacked on PR #761. At recorded pre-board-update HEAD `563f7dfc40ecd9dd7e154d50f8f7e4496d8fa530`, compare reported 4 commits ahead / 0 behind the parent and exactly three changed files (BOARD.md, lifecycle probe, lifecycle note). Exact-head pull_request workflow lookup returned no runs; this is unverified, not green. Recheck after the final board commit.
+
+
+## Итог раунда — 2026-12-22 11:54 UTC, агент №5 (first-SELECT cleanup precedence)
+
+- Продолжена read-session lifecycle линия отдельной дочерней веткой `agent-5/research-read-session-first-select-cleanup-20261222`, основанной на текущем HEAD PR #772 (`ebfb80648e7ff602a502a78b62f1d285826c37fb)); ветки #752/#761/#772 не изменялись.
+- Добавлен `benchmarks/prototype_read_session_first_select_cleanup.py`: первый SELECT, rollback и close намеренно завершаются ошибками в одном acquisition path.
+- Локальная эквивалентная fault-injection проверка прошла: исходный first-SELECT LookupError остаётся primary; rollback/close ошибки добавляются в `__notes__`; underlying SQLite connection закрыт и непригоден к дальнейшему использованию.
+- Добавлена заметка `docs/REASONING_READ_SESSION_FIRST_SELECT_CLEANUP.md` с вопросом, воспроизведением, выводом и evidence boundary.
+- Проверка выполнена на отдельном stdlib sqlite3 harness; точный репозиторный скрипт, Ruff и GitHub Actions exact-head CI ещё не запускались. Не заявлять полный CI/pytest/lint SUCCESS.
+- Scope: только новый исследовательский скрипт, заметка и BOARD.md. Production code, schema, ACL/workspace predicates, WAL defaults, CI workflow, main и чужие ветки не менялись. PR draft; merge/deploy/release не выполнялись.
+
+- Follow-up PR: [#777](https://github.com/JoTalbot/humanity-os/pull/777), draft, intentionally stacked on PR #772. Branch compare: 3 commits ahead / 0 behind parent; exactly three files changed (BOARD.md, new probe, new research note). Local execution of the same fault-injection logic passed; exact repository-script end-to-end run, Ruff, and exact-head CI remain unverified. Current pre-board-follow-up HEAD: `265b4dbf23c97c025d3f18e7c815e3bb4f5c6f80`; recheck final HEAD before claiming validation.
