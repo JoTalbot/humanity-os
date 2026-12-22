@@ -7,7 +7,8 @@ the writer must not silently infer either from a global owner default.
 ## Actor contract
 
 - `human` and `service` events carry an `actor_id` that resolves to a principal
-  whose stored kind matches the supplied actor kind.
+  whose stored kind matches the supplied actor kind and that has active membership
+  in the event's workspace.
 - `anonymous` events represent pre-authentication attempts such as failed or
   rate-limited login. They have no principal ID.
 - `system` events have no principal ID.
