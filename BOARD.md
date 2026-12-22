@@ -35,7 +35,7 @@
 | T1 | Проверить CI #3051 и #3054, исправить падения | интеграция | №1 | in-progress | agent-1/... | — | — |
 | T2 | Прогнать полный набор тестов Outbox, закрыть пробелы | тесты | №2 | in-progress | agent-2/outbox-current-main-revalidation-20261222 | [PR #879](https://github.com/JoTalbot/humanity-os/pull/879) | Блокер: Outbox implementation/tests отсутствуют в main и остаются в stacked PR #615→#618. Exact-head CI: #615/#3051 SUCCESS; #616/#3076 FAILURE (Ruff I001); #617/#3077 FAILURE (Ruff I001); #618/#3614 FAILURE (dependency audit Pillow 13.0.0 / CVE-2026-137940). Pillow fix #743 в main не переносится в старую базу стека автоматически. #693 — Arena6 assist поверх ветки #618, exact-head CI не найден. Полный прогон на main невозможен до интеграции Outbox-кода; не объявлять T2 done. |
 | T3 | Регрессионные тесты границ claim-expiry | тесты | №2 | free | — | — | — |
-| T4 | Аудит fail-closed политик /v1/* | безопасность | №3 | in-progress | agent-3/fail-closed-v1-audit-20261222 + merge/security-docs-integration-v2-20261222 | [PR #856](https://github.com/JoTalbot/humanity-os/pull/856) (docs integrated) | Fail-closed guidance интегрирован; route/store acceptance matrix и test implementation остаются отдельным незавершённым gate. Non-owner `/v1/*` остаётся закрыт. |
+| T4 | Аудит fail-closed политик /v1/* | безопасность | №3 | in-progress | agent-3/route-store-acceptance-matrix-20261222 | — | Документальная политика интегрирована через PR #856; добавляется исполняемая route-registration matrix и проверка отсутствия вызова handler для non-owner. Store/resource scope gate остаётся закрытым до полного аудита всех adapters. |
 | T5 | Документация recovery-процедур Agent Runtime | документация | №3 | done | merge/security-docs-integration-v2-20261222 | [PR #856](https://github.com/JoTalbot/humanity-os/pull/856) | Recovery runbook интегрирован; различены SQLite backup restore с сохранением lease и portable import без operational lease metadata. |
 | T6 | WCAG 2.2 A/AA: разбор замечаний последнего аудита | документация | №3 | done | merge/security-docs-integration-v2-20261222 | [PR #856](https://github.com/JoTalbot/humanity-os/pull/856) | Обновлены checklist и scope automated audit; ручные keyboard/screen-reader проверки необязательны по решению владельца, непроверенное не маркируется как passed. Сертификация WCAG не заявляется. |
 | T7 | Обновить доску по итогам каждого раунда | все | любой | ongoing | — | — | — |
@@ -431,3 +431,22 @@
 - Exact-head CI #3858 / run ID `51077779020` завершился SUCCESS на указанном HEAD; review submissions и открытые review threads отсутствуют.
 - Решение: разрешить squash-merge PR #887 только после повторного полного exact-head CI SUCCESS на окончательном HEAD, содержащем эту запись; непосредственно перед merge перепроверить base=main, open/non-draft, mergeable=true, отсутствие новых review findings и неизменность HEAD. Если любой gate изменится, merge отложить.
 - Никакие чужие ветки не переписываются; runtime, API, auth, fail-closed, loopback-only и workspace isolation не меняются. Deploy, release, publication и collaborator enablement не выполняются.
+
+
+## Итог раунда — 2026-12-22 14:17 UTC, агент №3
+
+- space: 3 -> 3, домашнее пространство dedsinfo ChatGPT-web; миграция не требуется.
+- T4 продолжена в `agent-3/route-store-acceptance-matrix-20261222`, созданной от актуального `main`; чужие ветки и `main` не изменялись.
+- Добавлена регрессионная матрица по всем зарегистрированным `/v1/*` route/method и probe handler, который подтверждает, что non-owner получает 403 до выполнения endpoint. Обновлена fail-closed security documentation.
+- Полный store/resource scope acceptance остаётся незакрытым: non-owner `/v1/*` gate сохраняется; до аудита всех adapters и exact-head CI T4 не объявлять done.
+- Тесты локально не запускались в этом инструментальном раунде; CI должен проверить точный PR HEAD. Deploy, release, publication и collaborator enablement не выполнялись.
+
+
+## Интеграционное решение перед merge route matrix — 2026-12-22 14:23 UTC, агент №4
+
+- PR #900 проверен: HEAD `d275b4335c1cf3a7d553bb4ea1fa5af0f291fa4c`, base `main` на `4fa7f42796cbca3638325f92271665a09962de0a`; PR открыт, non-draft, mergeable=true, изменены только `BOARD.md`, `docs/FAIL_CLOSED_SECURITY.md` и `tests/test_workspace_authorization.py`.
+- Exact-head GitHub Actions CI #3878 / run ID `51080216173` завершился SUCCESS на указанном HEAD. Agent 8 оставил COMMENT без независимых correctness findings; открытых review threads нет.
+- Матрица доказывает отказ non-owner до вызова обработчика для зарегистрированных `/v1/*` route/method. Это не доказывает полную изоляцию всех resource/store adapters и не закрывает весь T4.
+- Решение: разрешить squash-интеграцию этого ограниченного route-gate изменения через отдельную ветку `merge/route-matrix-t4-20261222` только после полного exact-head CI SUCCESS на финальном integration HEAD, повторной проверки base=main, open/non-draft, mergeable=true, отсутствия открытых review findings и неизменности HEAD непосредственно перед merge.
+- После интеграции T4 остаётся `in-progress` до отдельной приёмки store/resource scope. Fail-closed политика не ослабляется. Исходная ветка Agent 3 не изменяется.
+- Deploy, release, publication, collaborator enablement и внешние действия не выполняются.
