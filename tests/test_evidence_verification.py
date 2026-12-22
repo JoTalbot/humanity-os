@@ -190,6 +190,10 @@ def test_evidence_assessment_route_does_not_resolve_foreign_workspace_parent_id(
     client = TestClient(app)
     session_token, csrf_token = app.state.auth_store.create_session(OWNER_PRINCIPAL_ID)
     client.cookies.set("humanity_session", session_token)
+    client.headers.update({
+        "X-Humanity-Workspace": OWNER_WORKSPACE_ID,
+        "X-CSRF-Token": csrf_token,
+    })
     workspace_id = "workspace:evidence-assessment-route-isolated"
     now = "2026-12-18T00:00:00+00:00"
 
@@ -417,14 +421,17 @@ def test_evidence_assessment_creation_enforces_private_parent_authorship(tmp_pat
     assert authorship == ("human", OWNER_PRINCIPAL_ID, "personal_private")
 
 def test_evidence_assessment_routes_reject_known_foreign_workspace_knowledge_id(tmp_path):
-    from humanity_os.schema import OWNER_PRINCIPAL_ID
+    from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID
 
     database = tmp_path / "evidence-assessment-foreign-parent.sqlite3"
     app = _create_app(str(database))
     client = TestClient(app)
     session_token, csrf_token = app.state.auth_store.create_session(OWNER_PRINCIPAL_ID)
     client.cookies.set("humanity_session", session_token)
-    client.headers.update({"X-CSRF-Token": csrf_token})
+    client.headers.update({
+        "X-Humanity-Workspace": OWNER_WORKSPACE_ID,
+        "X-CSRF-Token": csrf_token,
+    })
 
     owner_record_response = client.post(
         "/v1/knowledge",
