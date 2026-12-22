@@ -3168,3 +3168,107 @@ def test_outbox_enqueue_racing_execution_cancellation_is_fenced(tmp_path):
         event["event_type"] == "outbox_delivery_claimed"
         for event in final["events"]
     )
+
+
+
+def test_outbox_claim_racing_execution_cancellation_is_fenced(tmp_path):
+    database = tmp_path / "outbox-claim-cancel-race.sqlite3"
+    plan = _approved_plan(database)
+    store = AgentPlanExecutionStore(database, lease_duration_seconds=10)
+    now = datetime(2026, 12, 19, tzinfo=UTC)
+    execution = store.create_execution(
+        plan["id"], workspace_id=WORKSPACE,
+        principal_id=OWNER_PRINCIPAL_ID, now=now,
+    )
+    step_token = store.claim_step(
+        execution["id"], 0, worker_id="step-worker",
+        workspace_id=WORKSPACE, principal_id=OWNER_PRINCIPAL_ID, now=now,
+    )
+    operation = store.enqueue_external_operation(
+        execution["id"], 0, idempotency_key="claim-cancel-race",
+        payload={"kind": "must-not-be-dispatched"},
+        lease_token=step_token, worker_id="step-worker",
+        workspace_id=WORKSPACE, principal_id=OWNER_PRINCIPAL_ID,
+        now=now + timedelta(seconds=1),
+    )
+    barrier = Barrier(2)
+    action_time = now + timedelta(seconds=2)
+
+    def claim():
+        barrier.wait()
+        return store.claim_outbox_operation(
+            worker_id="dispatcher", workspace_id=WORKSPACE,
+            principal_id=OWNER_PRINCIPAL_ID, now=action_time,
+        )
+
+    def cancel():
+        barrier.wait()
+        return store.cancel_execution(
+            execution["id"], workspace_id=WORKSPACE,
+            principal_id=OWNER_PRINCIPAL_ID, now=action_time,
+        )
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        claim_future = pool.submit(claim)
+        cancel_future = pool.submit(cancel)
+        claim_result = claim_future.result(timeout=10)
+        cancelled = cancel_future.result(timeout=10)
+
+    final_execution = store.get_execution(
+        execution["id"], workspace_id=WORKSPACE,
+        principal_id=OWNER_PRINCIPAL_ID,
+    )
+    final_operation = store.get_outbox_operation(
+        operation["id"], workspace_id=WORKSPACE,
+        principal_id=OWNER_PRINCIPAL_ID,
+    )
+    assert cancelled["status"] == "cancelled"
+    assert final_execution["status"] == "cancelled"
+    assert final_execution["steps"][0]["status"] == "cancelled"
+    assert final_operation["claim_token"] is None
+    assert final_operation["claim_worker_id"] is None
+    assert final_operation["claim_expires_at"] is None
+    assert store.claim_outbox_operation(
+        worker_id="dispatcher-next", workspace_id=WORKSPACE,
+        principal_id=OWNER_PRINCIPAL_ID, now=action_time + timedelta(seconds=1),
+    ) is None
+
+    event_types = [event["event_type"] for event in final_execution["events"]]
+    assert event_types.count("execution_cancelled") == 1
+    assert event_types.count("outbox_delivery_claimed") == (
+        1 if claim_result is not None else 0
+    )
+    if claim_result is None:
+        assert final_operation["status"] == "cancelled"
+        assert final_operation["attempt_count"] == 0
+        assert event_types == [
+            "execution_prepared", "step_leased", "outbox_operation_enqueued",
+            "outbox_delivery_cancelled", "execution_cancelled",
+        ]
+        cancellation_event = next(
+            event for event in final_execution["events"]
+            if event["event_type"] == "outbox_delivery_cancelled"
+        )
+        assert cancellation_event["details"]["reason"] == "execution_cancelled"
+    else:
+        assert claim_result["id"] == operation["id"]
+        assert final_operation["status"] == "unknown"
+        assert final_operation["attempt_count"] == 1
+        assert event_types == [
+            "execution_prepared", "step_leased", "outbox_operation_enqueued",
+            "outbox_delivery_claimed", "outbox_delivery_unknown",
+            "execution_cancelled",
+        ]
+        unknown_event = next(
+            event for event in final_execution["events"]
+            if event["event_type"] == "outbox_delivery_unknown"
+        )
+        assert unknown_event["details"]["reason"] == "execution_cancelled"
+        assert unknown_event["details"]["operation_id"] == operation["id"]
+        with pytest.raises(AgentPlanExecutionLeaseLost):
+            store.record_outbox_outcome(
+                operation["id"], claim_token=claim_result["claim_token"],
+                worker_id="dispatcher", outcome="delivered",
+                workspace_id=WORKSPACE, principal_id=OWNER_PRINCIPAL_ID,
+                now=action_time + timedelta(milliseconds=1),
+            )
