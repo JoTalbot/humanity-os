@@ -468,12 +468,13 @@ class AgentRuntimeStore:
     ) -> list[dict]:
         if not 1 <= limit <= 100:
             raise ValueError("Agent run limit must be between 1 and 100")
+        # A scope-less history read must be inert as well as empty: do not
+        # trigger lease recovery or append failure events on an unscoped call.
+        if workspace_id is None:
+            return []
         self.recover_expired_runs(now=now)
-        sql = "SELECT * FROM agent_runs"
-        params: list[object] = []
-        if workspace_id is not None:
-            sql += " WHERE workspace_id = ?"
-            params.append(workspace_id)
+        sql = "SELECT * FROM agent_runs WHERE workspace_id = ?"
+        params: list[object] = [workspace_id]
         sql += " ORDER BY started_at DESC, id DESC LIMIT ?"
         params.append(limit)
         with self._connect() as connection:
@@ -486,14 +487,13 @@ class AgentRuntimeStore:
     ) -> list[dict]:
         if not 1 <= limit <= 100:
             raise ValueError("Agent event limit must be between 1 and 100")
-        clauses: list[str] = []
-        params: list[object] = []
+        if workspace_id is None:
+            return []
+        clauses: list[str] = ["workspace_id = ?"]
+        params: list[object] = [workspace_id]
         if run_id is not None:
             clauses.append("run_id = ?")
             params.append(run_id)
-        if workspace_id is not None:
-            clauses.append("workspace_id = ?")
-            params.append(workspace_id)
         sql = "SELECT * FROM agent_events"
         if clauses:
             sql += " WHERE " + " AND ".join(clauses)
