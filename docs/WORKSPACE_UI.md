@@ -59,6 +59,11 @@ Memory proposals and the approved memory library use server-side keyset paginati
 
 ## Color theme
 
-The top-bar theme selector offers System, Light, and Dark modes. System follows the operating system preference; Light and Dark override it immediately for the current page. The selection is intentionally not persisted, and the control does not access browser storage or interact with authentication/CSRF state.
+The top-bar theme selector offers System, Light, and Dark modes. System follows the operating system preference; Light and Dark override it immediately for the current page. Theme selection is currently page-local and does not interact with authentication/CSRF state.
 
 The CI Playwright browser audit verifies computed page colors for System under both operating-system color preferences, verifies that explicit Light and Dark choices override the operating-system preference in both directions, and exercises the native selector with keyboard navigation and visible focus. This is a functional regression check for the theme control, not a complete manual accessibility assessment.
+
+
+## Active workspace tab
+
+The interface remembers the last selected workspace section in the current browser tab using only an allowlisted tab identifier in `sessionStorage`. After a reload, the owner signs in again and the saved section is restored. Invalid values or blocked browser storage fall back to Overview; navigation continues to work. No authentication, session, bearer, or CSRF material is stored.
