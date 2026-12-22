@@ -1605,3 +1605,31 @@ def test_execution_step_operations_reject_invalid_indexes_before_database_access
                 **common, step_index=step_index,
                 lease_token="lease-token", worker_id="worker",
             )
+
+
+@pytest.mark.parametrize(
+    "timestamp, error, message",
+    [
+        ("not-a-datetime", TypeError, "Execution timestamp must be a datetime"),
+        (datetime(2026, 12, 19), ValueError, "Execution timestamps must include a timezone"),
+    ],
+)
+@pytest.mark.parametrize("operation", ["create", "confirm"])
+def test_execution_mutations_reject_invalid_timestamps_before_database_access(
+    tmp_path, monkeypatch, timestamp, error, message, operation
+):
+    store = AgentPlanExecutionStore(tmp_path / "execution.sqlite3")
+    monkeypatch.setattr(
+        store, "_connect", lambda: pytest.fail("database must not be accessed")
+    )
+    with pytest.raises(error, match=message):
+        if operation == "create":
+            store.create_execution(
+                "plan-1", workspace_id=WORKSPACE,
+                principal_id=OWNER_PRINCIPAL_ID, now=timestamp,
+            )
+        else:
+            store.confirm_step(
+                "execution-1", 0, workspace_id=WORKSPACE,
+                principal_id=OWNER_PRINCIPAL_ID, now=timestamp,
+            )
