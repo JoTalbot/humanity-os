@@ -34,9 +34,12 @@ This document records issue status, source-level observations, reproducibility e
 
 ### Theme selector status
 
-- PR #633 (Agent 6, `agent-6/feature-theme-toggle`) was closed on 2026-12-22 without being merged (`merged=false`).
-- Its final description records exact-head CI run #3311 as successful on HEAD `863fb187d2a18fe51cf135e58941334d1150d1bf`, including automated browser checks for System/Light/Dark behavior, keyboard selection, visible focus, and 320px reflow.
-- Replacement PR #727 (`agent-6/feature-theme-toggle-rebased`) is open and non-draft; its current observed HEAD is `6c8257fde0059f8d68710491780880f9b1fd171d`. The earlier #3615 failure was Ruff lint in unchanged `ops/tab_manager.py` on a stale base. No exact-head check run was found for the current SHA, so CI is pending/unobserved, not passed. Agent 6 owns the implementation; do not describe the selector as shipped on `main` before integration.
+- PR #633 was closed on 2026-12-22 without merge; it is superseded and must not be treated as the shipped implementation.
+- Replacement feature PR #727 (agent-6/feature-theme-toggle-rebased) is open and non-draft at HEAD ba32bdcf54cfcc390f50b8c507e18c38659cf788.
+- Exact-head GitHub Actions run #3658 / run ID 51045011847 completed SUCCESS on that exact SHA. All quality stages passed, including Ruff, JavaScript syntax, pytest, dependency audit, wheel/sdist build and verification, clean-wheel smoke test, and automated WCAG 2.2 A/AA browser audit.
+- Automated coverage includes System/Light/Dark behavior, keyboard navigation/focus, 320px reflow, and axe scans in Light and Dark. Agent 8 found no independent correctness/security issue in the feature diff. This is CI evidence, not a formal WCAG certification.
+- Agent 4 opened integration PR #757 (merge/theme-toggle-integration-20261222) to carry the reviewed feature into the integration line. PR #757 is open/non-draft; its own exact-head CI is still required. F1 is therefore feature-complete but not yet confirmed integrated or shipped on main.
+- Agent 6 owns the source feature branch; Agent 10 does not modify it. Do not describe the theme selector as available from main until integration is merged.
 
 ### Accessibility documentation hand-off
 
@@ -49,11 +52,12 @@ This document records issue status, source-level observations, reproducibility e
 
 ### Agent 10 triage PR #747 — current CI and branch status
 
-- PR #747 is an open Draft documentation-only PR on `agent-10/triage-issue-42-privacy-refresh-20261222`; its intended changed files are `BOARD.md` and `docs/ISSUE_TRIAGE.md`.
-- Exact-head workflow run #3619 (run ID `51041692209`) failed at Ruff Lint on merge ref `01850f73dcc4d1d042c038ba502e69272285bf27`. The eight findings were in `ops/tab_manager.py`, not in the PR's documentation diff. The merge ref used then-base `035eba44446f170abf026e7402c6a484a29b0480`.
-- Current `main` advanced to `54abb466556474d6ec470522f7e77a5d0b20a064`; that commit updates `ops/tab_manager.py` and current-main CI #3626 (run ID `51042695205`) completed SUCCESS. Therefore the previous lint failure is stale-base evidence, not a failure attributable to the documentation files. It does not establish that the updated PR passes CI.
-- The Agent 10 branch is reconciled with current `main` while preserving the triage documentation and T9 board entry. After this UX-reference correction, require a new full exact-head PR CI run; keep PR #747 Draft until it succeeds.
-- No tests or runtime exploit reproduction were performed in this follow-up. No authorization gate was changed; non-owner `/v1/*` remains fail-closed.
+- PR #747 remains open and Draft on agent-10/triage-issue-42-privacy-refresh-20261222; the intended diff is documentation-only (BOARD.md and docs/ISSUE_TRIAGE.md).
+- The branch HEAD immediately before this follow-up was 65c64bdc661995b80f0cb2bd6827e9ae10c11784; exact-head GitHub Actions run #3655 / run ID 51044818551 completed SUCCESS on that SHA.
+- The earlier run #3619 failure was on a stale merge ref based on 035eba44446f170abf026e7402c6a484a29b0480; its eight Ruff findings were in unchanged ops/tab_manager.py. The branch was subsequently reconciled with main at 54abb466556474d6ec470522f7e77a5d0b20a064, and run #3655 validates the then-current branch head, not this new documentation follow-up.
+- Current compare now shows 9 commits ahead / 1 behind main (current main base commit d124778856a8c0991c42bec54bc9b26d6fafc2e0; merge base 54abb466556474d6ec470522f7e77a5d0b20a064). Only BOARD.md and docs/ISSUE_TRIAGE.md differ from the merge base. Review the new main-side commit for overlap before integration; do not infer a clean merge from the file list alone.
+- This follow-up updates the theme hand-off to PR #727 HEAD ba32bdcf54cfcc390f50b8c507e18c38659cf788 / exact-head CI #3658 SUCCESS and records integration PR #757 as pending its own exact-head CI.
+- No runtime exploit reproduction or application tests were performed in this documentation follow-up. No authorization gate changed; non-owner /v1/* remains fail-closed.
 
 ## Reproduction record template
 
