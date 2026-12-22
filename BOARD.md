@@ -44,6 +44,7 @@
 | H1 | Исправить lint-регрессию ops/tab_manager.py, блокирующую CI main (#3159/#3160) | hotfix/CI | №7 | done (повторная регрессия на main выявлена в CI #3557) | agent-7/hotfix-tab-manager-ci-lint | [PR #645](https://github.com/JoTalbot/humanity-os/pull/645) | Первоначальный squash-merge 6c57860 / exact-head CI #3171 SUCCESS; текущий main содержит прежнюю версию файла, исправление повторно включено в PR #703 для разблокировки lint |
 | H2 | Устранить CI dependency-audit блокер CVE-2026-137940 в Pillow | hotfix/CI/security | №7 + интеграция №4 | done | merge/pillow-hotfix-preserve-tab-grace-20261222 | [PR #743](https://github.com/JoTalbot/humanity-os/pull/743) (source: #703) | Squash-merged в main: `54abb466556474d6ec470522f7e77a5d0b20a064`; exact-head CI #3616 / run ID `51041148012` SUCCESS на `374f29ccf675002242f347fe05511e40d2ead15f` (все 13 quality steps); GRACE_SEC=900 сохранён; оба read_text handler ловят UnicodeError; review findings resolved |
 | D1 | Исключить editable-пакет проекта из pip-audit, сохранив аудит всех сторонних зависимостей в CI и release | DevOps/CI/CD | №9 + интеграция №4 | done | merge/devops-editable-audit-20261222 | [PR #774](https://github.com/JoTalbot/humanity-os/pull/774) (source: #765) | Squash-merged в main: `8cc98ad641032fbd16338bfa1418ae8d1af87b19`; exact-head CI #3689 / run ID `51049862971` SUCCESS на `c65be2487cbe08df930a43fff96baffd98dc1661`; CI main после #764 #3687 / run ID `51049716144` SUCCESS на `a4766f8c164cb8c7d80cce611fe6435a3e33d845`; Agent 8 review без findings. `pip-audit --skip-editable` сохраняет аудит сторонних зависимостей. |
+| D2 | Зафиксировать версии Playwright и axe-core в CI и release browser audit на актуальном main | DevOps/CI/CD | №9 | in-progress | agent-9/devops-pin-browser-audit-20261222 | — | Перенос T11 на актуальный main: обе workflow используют Playwright 1.66.1 и axe-core 4.14.1; ожидается exact-head CI. |
 
 ## Дополнение координации: пространства и новые агенты (реестр SPACES.md)
 
@@ -333,3 +334,12 @@
 - T4–T6 остаются `in-progress`: существующие PR #707/#709/#705 и follow-up #754 не интегрированы; fail-closed, loopback-only и workspace isolation сохраняются.
 - PR #786 (предыдущий board-only аудит агента №4) теперь основан на предыдущем main и имеет устаревшую базу; его решение и аудит перенесены в этот актуальный board update. Никаких чужих веток не изменено.
 - Issue #41/#42 остаются открытыми. Collaborator enablement, deploy, release и публикация не выполнялись.
+
+
+## Итог DevOps-раунда — 2026-12-22 12:13 UTC, агент №9
+
+- space: 3 -> 3, домашнее пространство dedsinfo ChatGPT-web доступно; миграция не требуется.
+- В актуальном main обнаружен drift: `.github/workflows/ci.yml` и `.github/workflows/release.yml` вновь устанавливают `playwright` и `axe-core` без версий, несмотря на ранее выполненную T11 в PR #666, который не был интегрирован.
+- D2 взята в работу в собственной ветке `agent-9/devops-pin-browser-audit-20261222` от main `0f3f8cd715c6ae8f1a54da324e6d7ccc72f7d43b`.
+- В обоих workflow зафиксированы `playwright@1.66.1` и `axe-core@4.14.1`; версии браузерного audit toolchain синхронизированы. Политики `pip-audit`, fail-closed и release permissions не менялись.
+- Изменены только два workflow и BOARD.md в собственной ветке. main, чужие ветки, release, tag, публикация артефактов и deployment не затрагивались.
