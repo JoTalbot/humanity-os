@@ -13,6 +13,7 @@ from fastapi import FastAPI, HTTPException, Query, Request, Response
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, Field
+from starlette.routing import Match
 
 from humanity_os import __version__
 from humanity_os.agent_runtime import AgentRunLeaseLost, AgentRuntime
@@ -89,6 +90,78 @@ from humanity_os.workspaces import (
 
 SESSION_COOKIE = "humanity_session"
 SESSION_MAX_AGE = 12 * 60 * 60
+
+
+API_ROUTE_CAPABILITIES = {
+    # Read-only answer, model, document-query, and analysis operations.
+    **{(path, "POST"): "resources:read" for path in (
+        "/v1/answers/validate",
+        "/v1/answers/context",
+        "/v1/answers",
+        "/v1/models/generate",
+        "/v1/documents/search",
+        "/v1/documents/context",
+        "/v1/documents/answer",
+        "/v1/evidence-independence/analyze",
+    )},
+    # Resource creation operations.
+    **{(path, "POST"): "resources:create" for path in (
+        "/v1/decisions",
+        "/v1/conflicts",
+        "/v1/claims",
+        "/v1/claim-relations",
+        "/v1/reasoning/runs",
+        "/v1/reasoning/compare",
+        "/v1/memory/proposals",
+        "/v1/documents",
+        "/v1/documents/file",
+        "/v1/knowledge",
+    )},
+    # Explicit review, approval, resolution, and agent invocation capabilities.
+    ("/v1/claims/{claim_id}/assessments", "POST"): "claims:assess",
+    ("/v1/evidence-assessments", "POST"): "evidence:review",
+    ("/v1/conflicts/{conflict_id}/decision", "POST"): "conflicts:resolve",
+    ("/v1/memory/proposals/{proposal_id}/approve", "POST"): "memory:approve",
+    ("/v1/memory/proposals/{proposal_id}/reject", "POST"): "memory:approve",
+    ("/v1/agents/{agent_id}/invoke", "POST"): "agents:invoke",
+    ("/v1/memories/{memory_id}/archive", "POST"): "resources:update",
+    ("/v1/memories/{memory_id}/restore", "POST"): "resources:update",
+    # Workspace export is more privileged than an ordinary resource read.
+    ("/v1/workspace/export", "GET"): "workspace:manage",
+    ("/v1/knowledge/export", "GET"): "workspace:manage",
+    # All remaining registered GET endpoints are individually enumerated reads.
+    **{(path, "GET"): "resources:read" for path in (
+        "/v1/decisions",
+        "/v1/decisions/{decision_id}",
+        "/v1/conflicts",
+        "/v1/claims",
+        "/v1/claims/{claim_id}",
+        "/v1/claims/{claim_id}/assessments",
+        "/v1/claim-relations",
+        "/v1/reasoning/runs/{run_id}",
+        "/v1/evidence-assessments",
+        "/v1/memory/proposals",
+        "/v1/memory/proposals/{proposal_id}",
+        "/v1/memories",
+        "/v1/memories/{memory_id}",
+        "/v1/memory/events",
+        "/v1/documents",
+        "/v1/documents/{document_id}",
+        "/v1/documents/{document_id}/source",
+        "/v1/agents",
+        "/v1/agents/tools",
+        "/v1/agents/runs",
+        "/v1/agents/events",
+        "/v1/models/capabilities",
+        "/v1/knowledge",
+        "/v1/knowledge/{record_id}",
+        "/v1/knowledge/{record_id}/revisions",
+    )},
+    ("/v1/knowledge/{record_id}", "PUT"): "resources:update",
+    ("/v1/knowledge/{record_id}", "DELETE"): "resources:delete",
+    ("/v1/documents/{document_id}", "DELETE"): "resources:delete",
+}
+
 
 
 class LoginRequest(BaseModel):
@@ -295,44 +368,53 @@ def create_app(
                 },
             )
 
+        matched_route = None
+        if request.url.path.startswith("/v1/") and workspace_context is not None:
+            # Resolve the path before capability lookup. A known path with an
+            # unsupported method is a 405 (never endpoint dispatch); an
+            # unknown path remains denied as an unregistered API operation.
+            partial_routes = []
+            for route in app.router.routes:
+                match, _ = route.matches(request.scope)
+                if match == Match.FULL:
+                    matched_route = route
+                    break
+                if match == Match.PARTIAL:
+                    partial_routes.append(route)
+
+            if matched_route is None:
+                if partial_routes:
+                    allowed_methods = sorted(
+                        {
+                            method
+                            for route in partial_routes
+                            for method in (route.methods or ())
+                        }
+                    )
+                    headers = (
+                        {"Allow": ", ".join(allowed_methods)}
+                        if allowed_methods
+                        else None
+                    )
+                    return JSONResponse(
+                        status_code=405,
+                        content={
+                            "detail": "HTTP method is not allowed for the versioned API"
+                        },
+                        headers=headers,
+                    )
+                return JSONResponse(
+                    status_code=403, content={"detail": "Unknown API route"}
+                )
+
         if request.url.path == "/auth/events" and workspace_context is not None:
             capability = "workspace:manage"
         elif request.url.path.startswith("/v1/") and workspace_context is not None:
-            path = request.url.path
-            method = request.method.upper()
-            if path.endswith(("/approve", "/reject")):
-                capability = "memory:approve"
-            elif path in {"/v1/workspace/export", "/v1/knowledge/export"}:
-                capability = "workspace:manage"
-            elif path.endswith(("/archive", "/restore")):
-                capability = "resources:update"
-            elif path.endswith("/decision") and path.startswith("/v1/conflicts/"):
-                capability = "conflicts:resolve"
-            elif path.startswith("/v1/claims/") and path.endswith("/assessments") and method == "POST":
-                capability = "claims:assess"
-            elif path == "/v1/evidence-assessments" and method == "POST":
-                capability = "evidence:review"
-            elif path.startswith("/v1/agents/") and path.endswith("/invoke"):
-                capability = "agents:invoke"
-            elif method in {"GET", "HEAD", "OPTIONS"}:
-                capability = "resources:read"
-            elif method in {"PUT", "PATCH"}:
-                capability = "resources:update"
-            elif method == "DELETE":
-                capability = "resources:delete"
-            elif method == "POST" and path in {
-                "/v1/answers/validate",
-                "/v1/answers/context",
-                "/v1/answers",
-                "/v1/models/generate",
-                "/v1/documents/search",
-                "/v1/documents/context",
-                "/v1/documents/answer",
-                "/v1/evidence-independence/analyze",
-            }:
-                capability = "resources:read"
-            else:
-                capability = "resources:create"
+            # Exact route-template/method entries only; missing entries fail closed.
+            capability = API_ROUTE_CAPABILITIES.get(
+                (matched_route.path, request.method.upper()),
+                "unclassified:deny",
+            )
         else:
             capability = None
 
