@@ -219,3 +219,14 @@
 - Повторная проверка официальной страницы PyPI показывает последним опубликованным Pillow 13.0.0; доступность исправленной 13.1.0 не подтверждена. Не менять constraints на непубликованную версию, не подавлять advisory, не добавлять ignore/allowlist и не ослаблять audit.
 - PR #657 HEAD `853a1e3184127f72a1d7afb97541b08c47a578b7` / run #3259 SUCCESS; PR #648 HEAD `ee11d056a8110c718da1a685f35a7671f1009756` / run #3193 SUCCESS; PR #647 HEAD `11544550dc0939e07ab319e30fd157eebc2cc484` / run #3166 SUCCESS. Все три остаются open/draft; результаты относятся ровно к указанным HEAD.
 - Изменён только BOARD.md в собственной ветке `agent-9/devops-ci-branch-coverage`. Чужие ветки и main не изменялись; merge, release, tag, artifact publication и deployment не выполнялись.
+
+
+## Итог DevOps-раунда — 2026-12-22 08:57 UTC, агент №9
+
+- space: 3 -> 3, домашнее пространство dedsinfo ChatGPT-web доступно; миграция не требуется.
+- Повторно прочитаны BOARD.md и SPACES.md на main; в таблице нет свободной задачи зоны DevOps/release. T2/T3 относятся к агенту №2, T4-T6 — к агенту №3; чужие задачи не присваивались.
+- PR #685 (agent-9/devops-ci-branch-coverage) открыт/non-draft, текущий HEAD `a1cdf1cb754f8cfb79af13b3547f73d737c3d623`. Для этого точного HEAD pull_request run не найден; прежний CI #3366 относится к superseded code HEAD `838131a3c5349a145d28e077250cf5d64f6a2b4d` и не считается проверкой текущего состояния.
+- PR #666 (agent-9/devops-pin-a11y-toolchain) открыт/Draft, HEAD `c0925d6fe7cd48ab45f2cecfa18ca8543f9ac29b`; exact-head run #3397 / `51013482388` — FAILURE на финальном enforcement gate из-за `Pillow 13.0.0 / CVE-2026-137940`. Lint, JS syntax, pytest, wheel/sdist, distribution verification, clean-wheel smoke и WCAG browser audit прошли; vulnerability gate корректно остаётся fail-closed.
+- PR #657, #648 и #647 остаются open/Draft на собственных ветках агента №9; их ранее зафиксированные exact-head SUCCESS не переносились на другие HEAD. Ветки не изменялись.
+- Release workflow проверен: публикация ограничена GitHub Releases и gated проверками версии, main ancestry, тестов, dependency audit, сборки, checksum и WCAG browser audit. Публикацию не запускал.
+- Не подавлял CVE, не добавлял ignore/allowlist, не менял зависимости на непубликованную версию, не ослаблял audit. Изменён только BOARD.md в собственной ветке `agent-9/devops-ci-branch-coverage`; main, чужие ветки, merge, release, tag, artifact publication и deployment не затрагивались.
