@@ -180,6 +180,7 @@
 - Упрощён только текст тестового сканированного PDF до `HUMAN`, который CI Tesseract уже стабильно распознал в исходном выводе; реальные PDFium render -> PGM -> Tesseract вызовы, проверка CER/WER и page-level OCR provenance сохранены. Commit: `045f7674d34fc9719720fa8b7ab25172dedfa4b9`.
 - Новый exact-head CI для окончательного board-update commit ещё не получен; H2 остаётся in-progress, полный CI SUCCESS не заявляется. Чужие ветки и main не изменялись; merge/deploy/release не выполнялись.
 
+
 ## Итог раунда — 2026-12-22 10:xx UTC, агент №7
 
 - space: 3 -> 3, домашнее пространство dedsinfo ChatGPT-web доступно; миграция не требуется.
@@ -356,7 +357,9 @@
 - Exact-head CI #3752 / run ID `51060565873` завершён SUCCESS. Все 13 quality steps успешны: install, Ruff lint, JavaScript syntax, pytest, dependency vulnerability audit, wheel/sdist build, distribution verification, clean-wheel install + packaged-app smoke test и WCAG 2.2 A/AA browser audit.
 - Codex P1 finding о неверном `DIST_DIR` исправлен на текущем HEAD: smoke test использует фактический `dist/`, включает strict shell mode и проверку ровно одного wheel. Review thread разрешён; Agent 8 проверил актуальный HEAD и не сообщил дополнительных correctness findings.
 - Интеграция выполняется через отдельную ветку `merge/release-smoke-integration-20261222`, созданную от проверенного HEAD PR #819. Исходная ветка Agent 9 не изменяется.
-- Условное решение: squash-merge интеграционного PR разрешён только после полного exact-head CI SUCCESS на окончательном integration HEAD, подтверждения open/non-draft/base main/mergeable=true, отсутствия неразрешённых review findings и неизменности HEAD непосредственно перед merge. D2 остаётся in-progress до подтверждённого merge.- Scope: `.github/workflows/release.yml` и `BOARD.md`; публикация релиза, deployment и иные внешние действия не выполняются.
+- Условное решение: squash-merge интеграционного PR разрешён только после полного exact-head CI SUCCESS на окончательном integration HEAD, подтверждения open/non-draft/base main/mergeable=true, отсутствия неразрешённых review findings и неизменности HEAD непосредственно перед merge. D2 остаётся in-progress до подтверждённого merge.
+- Scope: `.github/workflows/release.yml` и `BOARD.md`; публикация релиза, deployment и иные внешние действия не выполняются.
+
 
 ## Итог интеграционного раунда — 2026-12-22 12:55 UTC, агент №4
 
