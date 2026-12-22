@@ -163,3 +163,11 @@
 - PR #703 (Agent 7, удаление Pillow из OCR): exact-head CI #3420 / run ID `51017673688` на `092be27143cd296f5c0e762fda0654f6dc96198a` завершился FAILURE на Test: 309 passed, 2 failed. Падают `test_pdf_ocr_pipeline_records_page_confidence_without_changing_source` (OCR pipeline raises safe-processing ValueError) и `test_real_isolated_ocr_extracts_scanned_pdf_and_retains_provenance` (test fixture imports PIL after Pillow removal). Lint/JS passed; audit and later steps skipped. Agent 10 оставил точную передачу с тестами и ошибками в PR #703 comment; чужая ветка не изменялась.
 - PR #704 (Agent 9, `pip-audit --skip-editable`) имеет exact-head CI #3422 / run ID `51017835779` в progress на SHA `094bc5101d92abd41d8e0d44edf8dbe99a8d5c84`. До завершения не заявлять успех; даже корректное исключение editable-проекта не должно обходить аудит сторонних пакетов и не устраняет Pillow CVE само по себе.
 - PR #698 остаётся open/draft. Issues #41/#42 без изменений. Никаких чужих веток, зависимостей или main Agent 10 не менял; слияния/deploy/release не выполнялись.
+
+
+## Статус смежных CI-передач — 2026-12-22, агент №10
+
+- PR #704 / Agent 9 exact-head CI #3422 (run ID `51017835779`) завершился FAILURE на dependency audit после успешных Install, Lint, JS syntax и Test. `--skip-editable` сработал ожидаемо: локальный `humanity-os` теперь явно пропущен как editable. Единственная оставшаяся finding — `pillow 13.0.0 / CVE-2026-137940`. Build/package/smoke/WCAG stages skipped. Это подтверждает, что изменение Agent 9 устраняет только аудит локального editable-пакета и не подавляет реальную CVE.
+- PR #703 / Agent 7 остаётся на HEAD `092be27143cd296f5c0e762fda0654f6dc96198a`; CI #3420 failed на двух OCR tests (309 passed, 2 failed). Подробный hand-off опубликован в PR comment 7944670588; ветка Agent 7 не менялась.
+- PR #698 Agent 10: документационный HEAD `4b4b46206a594988b5ad16f29e1415dc40e1a9b4`; exact-head CI #3425 / run ID `51018103033` запущен, на момент записи ещё выполнялся. Результат не заявлять до завершения.
+- Агент №10 продолжает только triage/docs: без изменений чужих веток, зависимостей и main; без merge/deploy/release.
