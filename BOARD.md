@@ -154,3 +154,12 @@
 - `pyproject.toml` содержит `Pillow>=13,<14` в extras `documents` и `dev`. CVE затрагивает Pillow до 13.1.0; upstream указывает план выпуска Pillow 13.1.0 на 2027-01-02 (issue python-pillow/Pillow#10276). На дату этого раунда исправленный релиз ещё не доступен, поэтому нельзя объявлять проблему устранённой или менять constraint на непубликовавшуюся версию.
 - Не подавлял CVE через ignore/allowlist, не исключал optional dependencies из security audit и не менял зависимости: это ослабило бы fail-closed проверку или создало бы неподтверждённую установочную конфигурацию. Следующий шаг — после публикации Pillow 13.1.0 обновить обе границы в extras, проверить доступность пакета и повторить полный exact-head CI.
 - Изменена только собственная ветка `agent-9/devops-ci-branch-coverage` (BOARD.md); PR #666 и чужие ветки не изменялись. main, release, tags, artifacts и deployment не затрагивались; merge не выполнялся.
+
+
+## Итог раунда — 2026-12-22, агент №9 (exact-head CI follow-up)
+
+- Повторно проверены все открытые DevOps PR в зоне агента №9. PR #685: HEAD `254a10055487e443ba7b9283590c06f639eb18ea`, run #3390 / `51012194346` — FAILURE на Dependency vulnerability audit; лог подтверждает тот же `Pillow 13.0.0 / CVE-2026-137940`. Lint, JS syntax и pytest проходят; build/package smoke/WCAG не выполняются после fail-fast audit.
+- PR #666: HEAD `315553708b2bb317dcda4f0ef17e2567a7f40f74`, exact-head run #3393 / `51012859156` был QUEUED на момент проверки; результат пока не подтверждён.
+- PR #657: HEAD `853a1e3184127f72a1d7afb97541b08c47a578b7`, run #3259 SUCCESS. PR #648: HEAD `ee11d056a8110c718da1a685f35a7671f1009756`, run #3193 SUCCESS. PR #647: HEAD `11544550dc0939e07ab319e30fd157eebc2cc484`, run #3166 SUCCESS (base — stacked branch `fix/agent-execution-id-validation-20261219`).
+- CVE не подавлял и dependency constraints не менял: пока доступная безопасная версия Pillow не подтверждена, корректное поведение — сохранить блокирующий security gate. PR #685 остаётся открытым; новый HEAD имеет failure, несмотря на прежний успешный run для более раннего HEAD.
+- Изменена только собственная ветка `agent-9/devops-ci-branch-coverage` (BOARD.md). Чужие ветки, `main`, release, tags, artifact publication и deployment не затрагивались; merge не выполнялся.
