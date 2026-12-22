@@ -22,12 +22,12 @@ This target applies to all first-party screens, states, dialogs, forms, navigati
 ## Verification plan
 
 1. Automated axe-core or equivalent scan on all primary routes and important states.
-2. Keyboard-only walkthrough of login, knowledge, document upload/search/source navigation, memory approval, and security/session management.
-3. Screen-reader spot checks with NVDA + Firefox and VoiceOver + Safari where available.
-4. Contrast, reflow/zoom, focus visibility, target-size, and error-identification checks.
-5. Record each finding, severity, reproduction steps, owner, and fix commit; rerun targeted checks after fixes.
+2. Optional future coverage: keyboard-only walkthroughs of login, knowledge, document upload/search/source navigation, memory approval, and security/session management. If not performed in the current automated batch, record `skipped-owner-action`; this is not a release gate.
+3. Optional future coverage: screen-reader spot checks with NVDA + Firefox and VoiceOver + Safari where available. If not performed, record `skipped-owner-action`; do not imply the checks passed.
+4. Automated contrast, reflow/zoom, focus visibility, target-size, and error-identification checks where supported by the existing CI tooling; manual-only extensions are optional future coverage and may be marked `skipped-owner-action`.
+5. Record each automated finding, severity, reproduction steps, and fix commit; rerun targeted automated checks after fixes. Keep incomplete results distinct from both passes and confirmed violations.
 
-Automated checks alone do not prove WCAG conformance. A formal assistive-technology audit remains a release validation task; the target itself is adopted and must not be described as a completed conformance certification until evidence exists.
+Automated checks alone do not prove WCAG conformance. Manual assistive-technology checks are optional future coverage, not a release gate under BOARD Rule 11. The target is adopted and must not be described as a completed conformance certification unless the available evidence supports that claim.
 
 ## Latest automated audit triage — 2026-12-22
 
@@ -36,22 +36,22 @@ The latest recorded axe browser audit evidence in the repository's workspace-iso
 | Surface | Audit result | Disposition | Required follow-up |
 |---|---|---|---|
 | Login and primary workspace tabs | Automated axe scan passed in the recorded audit | Recorded automated result only; not WCAG certification | Preserve the scan output and rerun against the exact release candidate |
-| Notes | `aria-prohibited-attr` incomplete check | Open; manual inspection required | Inspect each flagged element's native element, computed role, and ARIA attributes; confirm the attribute is permitted for that role and state |
-| Memory Review | `aria-prohibited-attr` incomplete check | Open; manual inspection required | Apply the same element/role/attribute review and verify the accessible name, state, and keyboard interaction |
+| Notes | `aria-prohibited-attr` incomplete check | Incomplete; no confirmed violation and no pass | Automated rerun on the exact candidate; optional manual review is future coverage (`skipped-owner-action` if not performed) |
+| Memory Review | `aria-prohibited-attr` incomplete check | Incomplete; no confirmed violation and no pass | Automated rerun on the exact candidate; optional manual review is future coverage (`skipped-owner-action` if not performed) |
 
 ### Resolution procedure for the two incomplete checks
 
-1. Run the browser audit on the exact commit under review and retain the axe version, browser version, route/state, and raw result.
-2. For each incomplete item, inspect the flagged element in the rendered DOM. Record its selector or stable component identifier, native HTML element, computed accessibility role, relevant ARIA attributes, and the user-visible state that produced the result.
-3. Check each attribute against the WAI-ARIA role's permitted attributes and the element's actual state. Prefer native HTML semantics; remove unsupported or redundant ARIA rather than suppressing the rule.
-4. Verify the affected control with keyboard-only interaction and a screen reader. Confirm its name, role, value/state, focus order, and state changes are conveyed correctly.
-5. If a real defect is found, fix the component and add a focused regression test. If the check is a false positive or not applicable, document the evidence and rationale in the audit record; do not add a blanket rule suppression.
-6. Rerun axe on both affected surfaces and the full primary-route set. Record the exact commit, tool versions, result, and disposition for each incomplete item.
+1. Rerun the automated browser audit on the exact commit under review and retain the axe version, browser version, route/state, and raw result.
+2. Preserve each `incomplete` result as `incomplete`: it is neither a pass nor a confirmed WCAG violation. Do not infer a DOM defect when the captured result does not identify the element/attribute evidence.
+3. Keep the automated axe gate strict: confirmed violations remain failures and must be fixed with focused regression coverage; do not suppress `aria-prohibited-attr` globally or weaken the CI threshold.
+4. If the automated result itself provides sufficient evidence for a deterministic fix, correct the component and add a focused automated regression test. Otherwise leave the item unresolved rather than guessing.
+5. Manual DOM inspection, keyboard interaction, and screen-reader review are optional future coverage, not a required release step. If not carried out in this batch, record `skipped-owner-action`; do not represent the item as manually resolved.
+6. Rerun axe on both affected surfaces and the full primary-route set. Record the exact commit, tool versions, raw result, and automated disposition for each item.
 
 ### Evidence and release wording
 
 - The recorded audit evidence is an automated scan result, not a manual assistive-technology assessment.
-- Until both incomplete checks have evidence-backed dispositions, track Notes and Memory Review as **audit follow-up open**.
-- Do not describe the application as WCAG 2.2 AA conformant or certified based solely on automated results. The keyboard, screen-reader, contrast, zoom/reflow, focus, and target-size checks in the verification plan remain distinct evidence requirements.
+- Track Notes and Memory Review as **automated audit follow-up: incomplete** until a later automated run changes the result. Optional manual-only follow-up may be recorded as `skipped-owner-action`; it does not block the batch.
+- Do not describe the application as WCAG 2.2 AA conformant or certified based solely on automated results. The verification plan distinguishes automated evidence from optional future manual coverage.
 - The referenced acceptance record is [Issue #42](https://github.com/JoTalbot/humanity-os/issues/42), which records the automated result and explicitly does not claim manual WCAG 2.2 AA certification.
 
