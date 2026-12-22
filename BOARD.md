@@ -648,6 +648,8 @@
 - Усилен `AuthStore.list_audit_events()`: отсутствие workspace_id у вызывающего кода или отсутствие workspace_id-колонки в legacy-схеме теперь возвращает пустой список вместо глобальной выдачи.
 - Добавлены direct regressions: unscoped audit reads пусты; события разных workspace изолированы; legacy auth-only schema без завершённой workspace migration не раскрывает глобальные события.
 - Существующий прямой тест чтения audit events переведён на явный `OWNER_WORKSPACE_ID`. Матрица `docs/STORE_SCOPE_ACCEPTANCE.md` обновлена; actor attribution остаётся не реализованной и не принятой частью T4.
-- Коммиты follow-up: `bd910e21b355d27aae57789462618ec88c6c0710` (AuthStore guard), `d022a83ea9eb8063d122abc4db405cca9dbb91f9` (регрессии), `26cf87b55b7364b65515955e8c585591ff25c949` (обновление прямого теста), документационные коммиты — после этой записи.
+- Коммиты follow-up: `bd910e21b355d27aae57789462618ec88c6c0710` (AuthStore guard), `d022a83ea9eb8063d122abc4db405cca9dbb91f9` (регрессии), `26cf87b55b7364b65515955e8c585591ff25c949` и `eeec44af6ff14754200eebd92f4e2f42c8aef868` (прямые auth audit assertions используют явный workspace scope); acceptance matrix обновлена отдельным commit.
 - Локальные pytest/Ruff не запускались; exact-head CI и независимый review не заявляются. PR #1061 остаётся draft и stacked на PR #1015. T4 остаётся in-progress.
 - Non-owner `/v1/*` fail-closed gate, loopback-only boundary и запрет collaborator enablement сохранены. Takeover, merge, deploy, release и publication не выполнялись.
+
+- После follow-up проверен поиск Actions по ветке: `total_count=0`; новый HEAD `eeec44af6ff14754200eebd92f4e2f42c8aef868` не имеет подтверждённого exact-head CI. Локальные pytest/Ruff не запускались.
