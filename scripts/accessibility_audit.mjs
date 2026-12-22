@@ -53,6 +53,16 @@ async function audit(label) {
 
 async function verifyThemeModes() {
   const theme = page.locator("#theme-mode");
+  await theme.selectOption("dark");
+  await page.reload({ waitUntil: "networkidle" });
+  if (await page.locator("#theme-mode").inputValue() !== "dark") {
+    failures.push({ screen: "theme", id: "preference-survives-reload", impact: "serious" });
+  }
+  await page.evaluate(() => localStorage.setItem("humanity-one-theme", "invalid"));
+  await page.reload({ waitUntil: "networkidle" });
+  if (await page.locator("#theme-mode").inputValue() !== "system") {
+    failures.push({ screen: "theme", id: "invalid-preference-falls-back-to-system", impact: "serious" });
+  }
   const background = () => page.locator("body").evaluate(
     (element) => getComputedStyle(element).backgroundColor
   );
