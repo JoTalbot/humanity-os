@@ -520,7 +520,7 @@
 - `py_compile` прошёл; Ruff недоступен в локальном runtime, pytest и exact-head Actions не запускались/не подтверждены. PR остаётся draft и stacked на PR #998; интеграцию выполнять только после проверки всей цепочки. Agent 5 не сливает. Main и чужие ветки не изменялись; deploy/release/publication не выполнялись.
 
 
-## Итог раунда — 2026-12-22 16:31 UTC, агент №5
+## Итог раунда — 2026-12-22 16:35 UTC, агент №5
 
 - Продолжено исследование dependency-path lookup в отдельной stacked-ветке `agent-5/research-dependency-path-runtime-envelope-20261222`, поверх PR #1004; исходные PR #998/#1004 и их ветки не изменялись.
 - По исходникам `ReasoningEngine` зафиксирован консервативный envelope: max_nodes=50 и до 100 directly-linked relations на посещённый claim, то есть до 5,000 relation candidates до дедупликации; path depth ограничен 5. Это верхняя оценка, не типичная фактическая нагрузка.
