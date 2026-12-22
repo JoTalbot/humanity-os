@@ -48,3 +48,17 @@ The default is deliberately small: two reader processes, two writer processes, 4
 This is a synthetic single-host SQLite fixture. It does not model Humanity OS production schemas, ReasoningEngine query shapes, workspace/principal/authorship predicates, API concurrency, network calls, deployment topology, disk saturation, or production retry policy. It is not evidence for changing WAL defaults, busy timeouts, request limits, or transaction architecture.
 
 The prior thread-based experiment remains the only executed contention evidence in this branch's ancestry. This multi-process prototype and its focused configuration tests have not yet been executed or linted on this branch HEAD. No timings, benchmark pass, pytest pass, Ruff pass, or GitHub Actions success are claimed.
+
+
+## Source review follow-up — 2026-12-22
+
+A source-level review of the exact prototype identified a scalability hazard in result collection:
+
+- Each worker places its complete latency list in a `multiprocessing.Queue` message.
+- The coordinator joins every process before it begins draining that queue.
+- At the supported upper bound (up to 5,000 operations per worker), a serialized result can exceed the operating-system pipe buffer. A child queue feeder may then block flushing its payload while the parent blocks in `join()`, creating a coordinator/feeder deadlock or an apparent timeout.
+- The default 40-operation workload is small and may not expose this issue; the configurable maximum makes it a real boundary condition.
+
+Recommended correction before relying on large configurations: consume one result per worker while workers are running (using the existing shared deadline), then join/reap processes; alternatively use per-worker pipes with bounded streaming aggregation so latency samples do not accumulate into one large queue message. Preserve explicit worker error reporting and the final-counter invariant.
+
+This is a source inspection finding, not an executed reproduction. The prototype, focused pytest, Ruff, and GitHub Actions have not been run on the exact branch HEAD in this review. No timings or pass claims are added.
