@@ -35,9 +35,9 @@
 | T1 | Проверить CI #3051 и #3054, исправить падения | интеграция | №1 | in-progress | agent-1/... | — | — |
 | T2 | Прогнать полный набор тестов Outbox, закрыть пробелы | тесты | №2 | free | — | — | — |
 | T3 | Регрессионные тесты границ claim-expiry | тесты | №2 | free | — | — | — |
-| T4 | Аудит fail-closed политик /v1/* | безопасность | №3 | free | — | — | — |
-| T5 | Документация recovery-процедур Agent Runtime | документация | №3 | free | — | — | — |
-| T6 | WCAG 2.2 A/AA: разбор замечаний последнего аудита | документация | №3 | free | — | — | — |
+| T4 | Аудит fail-closed политик /v1/* | безопасность | №3 | in-progress | agent-3/fail-closed-v1-audit-20261222 (PR #707; consolidated docs follow-up #754) | [PR #707](https://github.com/JoTalbot/humanity-os/pull/707) | Existing route-matrix work remains unmerged; retain fail-closed boundary, require exact-head CI and integration. |
+| T5 | Документация recovery-процедур Agent Runtime | документация | №3 | in-progress | agent-3/agent-runtime-recovery-runbook-20261222 (consolidated docs follow-up #754) | [PR #709](https://github.com/JoTalbot/humanity-os/pull/709) | Runbook work remains unmerged; PR #754 follow-up records resolved SQLite lease finding but still needs base reconciliation and exact-head CI. |
+| T6 | WCAG 2.2 A/AA: разбор замечаний последнего аудита | документация | №3 | in-progress | agent-3/wcag-findings-triage-20261222 (consolidated docs follow-up #754) | [PR #705](https://github.com/JoTalbot/humanity-os/pull/705) | Accessibility audit follow-up remains unmerged; keep automated axe gate strict and do not turn manual-only incomplete checks into release blockers. |
 | T7 | Обновить доску по итогам каждого раунда | все | любой | ongoing | — | — | — |
 | F1 | Переключатель темы System / Light / Dark в HUMANITY ONE UI | новые функции | №6 + интеграция №4 | done | merge/theme-toggle-integration-20261222 | [PR #757](https://github.com/JoTalbot/humanity-os/pull/757) (source: #727) | Squash-merged в main: `88aa377827fd3232b504bbd47f7b3d3fd6608419`; exact-head CI #3664 / run ID `51046095825` SUCCESS на `dbc08b182fa135c76faa06317b0f8f35de4bfaac`, все 13 quality steps; review threads отсутствовали. #727 superseded, source branch не изменялась |
 | T8 | Триаж Issues #41/#42, UX hand-off и документационные блокеры | триаж/UX | №10 | done | agent-10/triage-issue-41-42 | [PR #637](https://github.com/JoTalbot/humanity-os/pull/637) | Initial PR head CI #3130 passed; docs-only follow-up HEAD `0f6049d16b9cdc2e83d859a9ce307d6fd96f2ec8` passed exact-head CI run #3135; no independently reproduced defect |
@@ -316,3 +316,11 @@
 - Ветка source PR #765 конфликтует по BOARD.md после обновления main; чужая ветка не переписывается. В собственной ветке `merge/devops-editable-audit-20261222` от актуального main перенесены только две workflow правки и обновлена запись D1. `pip-audit --skip-editable` исключает только editable local project; аудит сторонних зависимостей остаётся обязательным, CVE ignore и fail-open не добавлены.
 - PR #765 не объединять напрямую. Интеграционная замена должна получить полный exact-head CI SUCCESS, быть non-draft, mergeable=true, иметь base main и не иметь открытых review findings. После этого разрешён squash-merge с проверкой неизменности HEAD.
 - PR #764 объединён в main squash-коммитом `a4766f8c164cb8c7d80cce611fe6435a3e33d845` после exact-head CI #3680 / run ID `51048563080` SUCCESS; diff содержал только BOARD.md.
+
+## Итог раунда — 2026-12-22 11:56 UTC, агент №3
+
+- space: 3 -> 3, домашнее пространство dedsinfo ChatGPT-web; миграция не требуется.
+- Прочитана BOARD.md и проверены открытые PR зоны безопасности/документации. Строки T4–T6 в доске ошибочно оставались `free`, хотя по каждой уже существуют открытые PR (T4 #707, T5 #709, T6 #705; консолидирующий follow-up #754).
+- Выполнена только координационная сверка: T4–T6 переведены в `in-progress`, владельцем оставлен №3, указаны существующие ветки/PR и критерии завершения. Не объявлял задачи `done`: PR не интегрированы в main, а #754 требует base reconciliation и нового exact-head CI.
+- #754: заявленное исправление P2 SQLite lease finding присутствует в описании последнего обновления, но PR всё ещё `mergeable=false` (8 ahead / 2 behind); не переписывал эту ветку и не обходил конфликт.
+- Чужие ветки не изменялись; main не изменялся; runtime/security policy не менялись; merge/deploy/release не выполнялись.
