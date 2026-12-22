@@ -78,3 +78,17 @@ The script uses a disposable synthetic SQLite database with six store-shaped tab
 - No increase to graph, root, evidence, or source limits.
 - No schema migration, API contract change, deployment, or release.
 - No claim that the full ReasoningEngine is snapshot-consistent until all Gate C propagation and tests are implemented.
+
+## Executed synthetic observation
+
+Executed the equivalent six-table benchmark with Python 3.13.5 / SQLite 3.46.1, 2,000 rows per table and 50 repetitions:
+
+| Metric | Six independent reads | One shared read session |
+|---|---:|---:|
+| Connection opens per operation | 6 | 1 |
+| Median elapsed time | 2.0866 ms | 1.0458 ms |
+| p95 elapsed time (nearest lower sample) | 2.9159 ms | 1.4332 ms |
+
+The deterministic interleaving check also passed: independent connections observed generations [1, 2, 2, 2, 2, 2], while the shared transaction observed [2, 2, 2, 2, 2, 2] after a concurrent writer committed generation 3.
+
+Interpretation: this synthetic read shape showed about 2x lower median elapsed time and six-to-one connection-open reduction, while proving the snapshot-consistency difference in a controlled WAL fixture. These figures are not production throughput, API latency, or a prediction of end-to-end ReasoningEngine speed. The repository benchmark script is the reproducible artifact; host-specific numbers should be regenerated on the target environment.
