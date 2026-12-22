@@ -19,13 +19,13 @@ The disposable fixture creates a WAL database and exercises:
 3. **Injected application exception.** A RuntimeError raised after the first SELECT remains the primary exception; the session is closed.
 4. **Connection closure.** Each completed/failed context is checked by attempting to use its connection and requiring sqlite3.ProgrammingError.
 
-The context manager catches BaseException only to guarantee cleanup, then re-raises the same primary exception. If rollback or close also fails while another exception is active, the cleanup failure is attached with BaseException.add_note() rather than masking the original. On a normal exit, a rollback/close failure remains visible as a cleanup error. The fixture injects rollback failure and verifies that the original application exception remains primary and the connection is still closed. A second case injects both rollback and close failures and verifies that both are attached as notes while the original read exception remains primary. It does not retry reads on a second connection.
+The context manager catches BaseException only to guarantee cleanup, then re-raises the same primary exception. If rollback or close also fails while another exception is active, the cleanup failure is attached with BaseException.add_note() rather than masking the original. On a normal exit, a rollback/close failure remains visible as a cleanup error. The fixture injects rollback failure and verifies that the original application exception remains primary and the connection is still closed. A second case injects both rollback and close failures while an application exception is active and verifies that both are attached as notes. A third case injects both failures on normal exit: rollback remains the primary cleanup error and the close failure is attached as a note. It does not retry reads on a second connection.
 
 ## Executed validation
 
 Executed with the Python sqlite3 module against a temporary file-backed WAL database:
 
-    PASS: snapshot stability, query-only rejection, exception preservation, dual cleanup-error annotation, and close
+    PASS: snapshot stability, query-only rejection, application-exception preservation, dual cleanup precedence on error and normal exit, and close
 
 The assertions passed for snapshot stability, visibility to a fresh reader, query_only rejection, exception propagation, and connection closure.
 
@@ -34,7 +34,7 @@ The assertions passed for snapshot stability, visibility to a fresh reader, quer
 - Put session ownership in the orchestration layer, not individual stores.
 - Start the deferred transaction and perform a real first SELECT before relying on snapshot pinning; BEGIN alone does not pin a WAL snapshot.
 - Keep writes on a separate connection. A query-only session is not a write transaction and must not be upgraded to persist reasoning output.
-- Use finally-based rollback/close on every exit path. Store methods receiving a caller-owned connection must not close or roll it back.
+- Attempt rollback and close on every exit path. When an application exception is active, keep it primary and annotate cleanup errors; on normal exit, preserve the first cleanup failure and annotate a later close failure. Store methods receiving a caller-owned connection must not close or roll it back.
 - Keep provider/network calls outside the read transaction; this probe does not model cancellation latency, request deadlines, busy contention, or production workload.
 - A real integration must add tests for open failure, read failure, cancellation, rollback failure, and write-phase failure, and must exercise open/read/cancellation/write failures and define the production adapter's cleanup-error policy, including close failures and cancellation semantics.
 
