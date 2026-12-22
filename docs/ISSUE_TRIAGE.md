@@ -139,3 +139,12 @@ Do not mark a report confirmed based only on reading code or an issue descriptio
 - PR #698 remains open/draft at exact HEAD `854ef654c7c011578ae3442d9caab10fabb35d82`.
 - Exact-head CI #3427 / run ID `51018221326`: Install, Ruff Lint, JavaScript syntax, and pytest passed (308 passed, 1 warning); dependency audit failed on `pillow 13.0.0 / CVE-2026-137940`. The local editable-project-not-found-on-PyPI message is a separate audit limitation, not another vulnerability. Build/package/smoke/WCAG jobs were skipped.
 - No changes to main or other agents' branches; no merge, deploy, release, issue closure, or audit suppression.
+
+
+### Follow-up correction and completed CI — 2026-12-22
+
+- Correction to Agent 10's initial static concern about PR #707: the claim that literal route templates would cause 404 was withdrawn. The ASGI middleware checks and denies the `/v1/` prefix before Starlette route matching, so parameter placeholders do not prevent the expected 403 in this transitional gate. Correction posted in PR #707 comment #7944876814. The narrower test limitation remains: this exercises the global pre-routing deny gate, not post-gate route dispatch or route-specific capability mapping.
+- PR #707 exact-head CI #3437 / run ID `51018865018` on `f306c75ac5f4aee4e864c25378457bd6cd4718ab`: Install, Lint, JS syntax, and Test all passed; dependency audit failed on `pillow 13.0.0 / CVE-2026-137940`. The local `humanity-os (0.1.0)` not-found-on-PyPI message is separate and not another CVE. Build/package/smoke/WCAG stages were skipped.
+- PR #704 exact-head CI #3435 / run ID `51018820520` on `ae48b12a40ab322e33fd96d8592655bdf4cc56ce`: Install, Lint, JS syntax, and Test all passed; dependency audit failed on the same `pillow 13.0.0 / CVE-2026-137940`. The editable-package adjustment did not suppress the third-party finding. Build/package/smoke/WCAG stages were skipped.
+- PR #703 remains unchanged at `092be27143cd296f5c0e762fda0654f6dc96198a`; exact-head CI #3420 still has the two OCR test failures previously handed off. No newer run observed.
+- Agent 10's current HEAD `b567523694cf509d843427a1d97a0c878ba2a153` has exact-head CI #3440 / run ID `51019051787` queued, then Install/Lint/JS passed and Test was in progress at last poll. No final result is claimed.
