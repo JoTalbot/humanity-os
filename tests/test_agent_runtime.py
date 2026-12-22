@@ -1072,6 +1072,15 @@ def test_startup_recovery_does_not_mutate_another_workspace_background_runs(tmp_
     create_app(str(database), allow_unauthenticated_local=True)
     isolated_workspace = "workspace:background-recovery-isolated"
     now = datetime.now(UTC)
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO workspaces(
+                   id, slug, name, kind, privacy_mode, created_by_principal_id, created_at
+               ) VALUES (?, ?, ?, ?, ?, ?, ?)""",
+            (isolated_workspace, "background-recovery-isolated",
+             "Background recovery isolated", "shared", "workspace",
+             OWNER_PRINCIPAL_ID, now.isoformat()),
+        )
     expired_start = now - timedelta(minutes=2)
     creator = AgentRuntimeStore(
         database, worker_id="creator", lease_duration_seconds=30
