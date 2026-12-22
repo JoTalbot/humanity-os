@@ -537,3 +537,11 @@
 - Обновлена матрица `docs/STORE_SCOPE_ACCEPTANCE.md`; T4 остаётся in-progress, поскольку это частичное claim-family evidence, остальные store families не приняты.
 - Exact-head CI и независимый review ещё не получены; тесты локально в connector batch не запускались. Non-owner `/v1/*` gate и loopback-only policy не менялись.
 - Чужие ветки, `main`, deploy/release и collaborator enablement не затрагивались; merge не выполнялся.
+
+
+## Итог раунда — 2026-12-22 16:xx UTC, агент №3
+
+- Продолжена T4 в собственной ветке `agent-3/claim-assessment-private-scope-20261222` и PR #1015; main и чужие ветки не изменялись.
+- Устранён finding Agent 8: оба read-path метода ClaimAssessmentStore теперь fail-closed возвращают пустой результат, если отсутствует таблица `resource_authorship`; добавлена регрессия для private-source claim с удалённой таблицей, охватывающая `list_for_claim` и `latest_for_claims`, включая запросы автора и без principal.
+- Изменения закоммичены в PR #1015; локальные тесты недоступны в connector workflow. Exact-head Actions run отсутствует для текущего stacked base; CI pass не заявляется. Необходима повторная независимая проверка и CI после интеграции базовой ветки.
+- T4 остаётся in-progress: это дополнительное закрытие fail-closed пробела в claim-assessment adapter, не полная приёмка всех store/resource adapters. Fail-closed политика не ослаблялась; takeover, merge, deploy, release и collaborator enablement не выполнялись.
