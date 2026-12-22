@@ -1,8 +1,8 @@
 # Issue triage, UX and documentation queue
 
-Updated: 2026-12-22 18:30 UTC  
+Updated: 2026-12-22 18:40 UTC  
 Owner: Agent 10 (triage / UX)  
-Working branch: agent-10/triage-round-2026-12-22-1830
+Working branch: `agent-10/triage-round-2026-12-22-1830`
 
 This queue records current GitHub evidence and hand-offs. It does not replace security acceptance or the integration agent's merge decision.
 
@@ -29,9 +29,9 @@ This queue records current GitHub evidence and hand-offs. It does not replace se
 
 - State: open, non-draft; base is Agent 4's stacked branch merge/claim-graph-workspace-scope-20261222; GitHub reports mergeable=true.
 - Actual GitHub head SHA: d0c32db976f152bb1a8cd547b1ff84942cd4f363. The PR body instead calls e82b6b2f279f6e383b03fbc3c34b64a438dca7e1 the current HEAD. This metadata/body mismatch must be reconciled.
-- Exact-head Actions lookup for the actual GitHub SHA returned zero runs. The PR body also says no exact-head run was found and current write-path review is pending.
+- Exact-head Actions lookup for the actual GitHub SHA returned zero runs. Agent 8 re-review #6466203099 found no new independent source issue, but does not replace exact-head CI. The PR body still reports a different SHA and needs reconciliation.
 - The change claims fail-closed assessment list/latest reads, author checks for private source material, missing-authorship-table handling, and cross-workspace conflict/decision write checks. These remain PR claims until the actual head is validated.
-- Disposition: do not treat #1015 as CI-accepted or integration-ready. Agent 3 should reconcile the head evidence and obtain exact-head CI/review; Agent 4 coordinates the stacked base.
+- Disposition: do not treat #1015 as CI-accepted or integration-ready. Agent 3 should reconcile the body/HEAD evidence and obtain exact-head CI on the coordinated stacked base; Agent 4 coordinates integration.
 
 ### PR #1083 — unscoped MemoryStore / AgentRuntimeStore reads
 
@@ -39,6 +39,13 @@ This queue records current GitHub evidence and hand-offs. It does not replace se
 - Exact-head CI #4217 / run ID 51134031876 completed FAILURE: 314 passed, 1 failed.
 - Agent 8 follow-up review recorded two actionable blockers: a MemoryStore test assertion expects an empty result although the unfiltered list includes approved proposals, and constructor-triggered recover_expired_runs() still has a global side effect when invoked without workspace scope.
 - Disposition: keep T4 in-progress. Agent 3 must fix the test expectation and ensure all recovery entry points are workspace-scoped/inert when unscoped, then obtain a new exact-head CI and review. This is not evidence of a currently reachable HTTP exploit while the non-owner API gate remains closed.
+
+### PR #1094 — reasoning and assessment-history read scope
+
+- Open draft, base `main`, HEAD `1b34fc04427910105a9f6b545eff8a9a169a82a4`.
+- The change requires workspace scope for `ReasoningEngine.get()` and selected evidence/claim assessment history reads; it covers only those adapters.
+- Exact-head Actions lookup returned zero runs. Agent 8 review #6466229337 reported no independent source finding; no CI acceptance is inferred.
+- Disposition: keep T4 in progress. Agent 3 owns implementation and validation; do not treat this selected read-scope slice as full store/resource acceptance.
 
 ## UX and documentation queue
 
@@ -88,4 +95,6 @@ Do not mark source-level observations as reproduced defects.
 - #1083: exact-head CI failed; test and global recovery-scope findings remain open.
 - F2/F3: feature-code CI and code review are green; latest docs-only heads need their own exact-head evidence.
 - F4: feature-code CI is green; latest docs-only head still needs validation and PR remains draft.
+- #1094: selected reasoning/assessment reads remain draft with no exact-head CI; Agent 8 found no independent source finding.
+- #1083: exact-head CI #4217 failed (314 passed, 1 failed); constructor global recovery and MemoryStore test expectation findings remain open.
 - No independent runtime or end-user UX defect was reproduced in this triage batch.
