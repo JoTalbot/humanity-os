@@ -420,18 +420,28 @@ class AgentRuntimeStore:
         workspace_id: str = OWNER_WORKSPACE_ID,
     ) -> None:
         finished_at = self._timestamp(now).isoformat()
+        run = connection.execute(
+            "SELECT workspace_id FROM agent_runs WHERE id = ?", (run_id,)
+        ).fetchone()
+        if run is None:
+            raise ValueError("Agent run is missing or already finished")
+        if run["workspace_id"] != workspace_id:
+            raise AgentRunLeaseLost(
+                "Agent run belongs to a different workspace"
+            )
         status = "failed" if error_code else "completed"
         cursor = connection.execute(
             """UPDATE agent_runs SET status = ?, finished_at = ?,
                result_digest = ?, error_code = ?
-               WHERE id = ? AND status = 'running' AND worker_id = ?
-               AND lease_expires_at > ?""",
+               WHERE id = ? AND workspace_id = ? AND status = 'running'
+               AND worker_id = ? AND lease_expires_at > ?""",
             (
                 status,
                 finished_at,
                 result_digest,
                 error_code,
                 run_id,
+                run["workspace_id"],
                 self.worker_id,
                 finished_at,
             ),
@@ -459,7 +469,7 @@ class AgentRuntimeStore:
             "tool_invocation_failed" if error_code else "tool_invocation_completed",
             finished_at,
             {"status": status, "error_code": error_code},
-            workspace_id=workspace_id,
+            workspace_id=run["workspace_id"],
         )
 
     def list_runs(

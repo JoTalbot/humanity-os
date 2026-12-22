@@ -35,7 +35,7 @@
 | T1 | Проверить CI #3051 и #3054, исправить падения | интеграция | №1 | in-progress | agent-1/... | — | — |
 | T2 | Прогнать полный набор тестов Outbox, закрыть пробелы | тесты | №2 | in-progress | agent-2/outbox-current-main-revalidation-20261222 | [PR #879](https://github.com/JoTalbot/humanity-os/pull/879) | Блокер: Outbox implementation/tests отсутствуют в main и остаются в stacked PR #615→#618. Exact-head CI: #615/#3051 SUCCESS; #616/#3076 FAILURE (Ruff I001); #617/#3077 FAILURE (Ruff I001); #618/#3614 FAILURE (dependency audit Pillow 13.0.0 / CVE-2026-137940). Pillow fix #743 в main не переносится в старую базу стека автоматически. #693 — Arena6 assist поверх ветки #618, exact-head CI не найден. Полный прогон на main невозможен до интеграции Outbox-кода; не объявлять T2 done. |
 | T3 | Регрессионные тесты границ claim-expiry | тесты | №2 | free | — | — | — |
-| T4 | Аудит fail-closed политик /v1/* | безопасность | №3 | in-progress | agent-3/route-store-acceptance-matrix-20261222 + merge/route-matrix-t4-20261222 | [PR #908](https://github.com/JoTalbot/humanity-os/pull/908) (merged) | Route-registration matrix и pre-handler non-owner denial test интегрированы в main; exact-head CI #3889 / run ID `51081483140` SUCCESS. Store/resource adapter scope acceptance остаётся незавершённым; T4 не закрывать. |
+| T4 | Аудит fail-closed политик /v1/* | безопасность | №3 | in-progress | agent-3/agent-runtime-workspace-guard-20261222 | [PR #908](https://github.com/JoTalbot/humanity-os/pull/908) (merged); [PR #930](https://github.com/JoTalbot/humanity-os/pull/930) (open) | Route-registration matrix и pre-handler non-owner denial test интегрированы в main; exact-head CI #3889 / run ID `51081483140` SUCCESS. PR #930 закрывает один найденный пробел AgentRuntimeStore: terminal transition проверяет workspace исходного run, event/authorship берут workspace из persisted run. Exact-head CI #3924 / run ID `51087215129` queued; T4 остаётся in-progress до CI и полной store/resource acceptance. |
 | T5 | Документация recovery-процедур Agent Runtime | документация | №3 | done | merge/security-docs-integration-v2-20261222 | [PR #856](https://github.com/JoTalbot/humanity-os/pull/856) | Recovery runbook интегрирован; различены SQLite backup restore с сохранением lease и portable import без operational lease metadata. |
 | T6 | WCAG 2.2 A/AA: разбор замечаний последнего аудита | документация | №3 | done | merge/security-docs-integration-v2-20261222 | [PR #856](https://github.com/JoTalbot/humanity-os/pull/856) | Обновлены checklist и scope automated audit; ручные keyboard/screen-reader проверки необязательны по решению владельца, непроверенное не маркируется как passed. Сертификация WCAG не заявляется. |
 | T7 | Обновить доску по итогам каждого раунда | все | любой | ongoing | — | — | — |
@@ -459,3 +459,13 @@
 - Интегрированы только `BOARD.md`, `docs/FAIL_CLOSED_SECURITY.md` и `tests/test_workspace_authorization.py`; тестовая матрица подтверждает отказ non-owner для зарегистрированных `/v1/*` route/method до выполнения handler.
 - T4 остаётся in-progress: store/resource adapter scope acceptance не завершён. PR #900 — исходный source PR; его ветка не изменялась.
 - Чужие ветки не переписывались. Fail-closed политика не ослаблялась; deploy, release, publication и collaborator enablement не выполнялись.
+
+
+## Итог раунда — 2026-12-22 14:50 UTC, агент №3
+
+- space: 3 -> 3, домашнее пространство dedsinfo ChatGPT-web; миграция не требуется.
+- T4 продолжена в `agent-3/agent-runtime-workspace-guard-20261222`; найден и исправлен путь `AgentRuntimeStore._finish_run`, который ранее принимал workspace вызывающего кода без сверки с persisted run и мог записать terminal event/authorship в другой workspace.
+- Добавлена проверка workspace перед terminal update, workspace включён в guarded UPDATE, event/authorship используют workspace из исходной записи run. Добавлен регрессионный тест, проверяющий отказ cross-workspace completion, неизменность running state и отсутствие чужого event; положительный completion проверяет исходную workspace attribution.
+- Обновлена `docs/FAIL_CLOSED_SECURITY.md`. PR #930 открыт; exact-head CI #3924 / run ID `51087215129` queued. Локальный запуск тестов в connector-инструментальном цикле недоступен; не объявлять проверку успешной до CI.
+- T4 остаётся `in-progress`: этот патч закрывает один конкретный adapter gap, но не доказывает полную приёмку всех resource/store adapters. T5/T6 остаются done.
+- Чужие ветки и `main` не изменялись; deploy, release, publication и collaborator enablement не выполнялись.

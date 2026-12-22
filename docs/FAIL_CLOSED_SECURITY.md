@@ -41,6 +41,9 @@ The order is security-significant. Do not move route execution, body parsing wit
 - owner/admin-only authentication event access; and
 - legacy bearer-token resolution to the owner principal/workspace only; and
 - a route-registration matrix that exercises every registered `/v1/*` method and proves the non-owner gate returns 403 before a probe handler executes.
+- agent-run terminal transitions that reject a mismatched workspace and derive terminal-event workspace/authorship from the persisted run.
+
+Agent runtime completion is workspace-bound: `_finish_run` verifies the supplied workspace against the persisted run before changing status, includes workspace in the guarded update, and records the terminal event using the run's authoritative workspace. A mismatched workspace must leave the run running and append no event.
 
 Run the focused security suite from the repository root:
 
