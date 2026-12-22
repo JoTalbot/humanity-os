@@ -153,6 +153,46 @@ def test_curator_can_create_pending_memory_but_never_approve_it(tmp_path):
     }
 
 
+def test_curator_rechecks_workspace_access_inside_proposal_transaction(tmp_path):
+    app, _ = _client(tmp_path)
+    runtime = app.state.agent_runtime
+    authorization_checks = 0
+    proposal_calls = 0
+
+    def authorization_check():
+        nonlocal authorization_checks
+        authorization_checks += 1
+        if authorization_checks == 2:
+            raise PermissionError("Agent invocation capability was revoked")
+
+    def create_proposal(*args, **kwargs):
+        nonlocal proposal_calls
+        proposal_calls += 1
+        raise AssertionError("Proposal must not be created after access revocation")
+
+    runtime.memory.create_proposal = create_proposal
+
+    with pytest.raises(PermissionError, match="capability was revoked"):
+        runtime.invoke(
+            "curator",
+            "memory.propose",
+            {
+                "title": "Must not persist",
+                "content": "Revoked before the write.",
+                "rationale": "Access changed during invocation.",
+            },
+            workspace_id=OWNER_WORKSPACE_ID,
+            principal_id=OWNER_PRINCIPAL_ID,
+            authorization_check=authorization_check,
+        )
+
+    assert authorization_checks == 2
+    assert proposal_calls == 0
+    run = runtime.store.list_runs(workspace_id=OWNER_WORKSPACE_ID)[0]
+    assert run["status"] == "failed"
+    assert run["error_code"] == "PermissionError"
+
+
 def test_invalid_agent_tool_arguments_are_bounded_and_audited(tmp_path):
     app, client = _client(tmp_path)
     response = client.post(

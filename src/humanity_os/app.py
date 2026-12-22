@@ -1182,6 +1182,11 @@ def create_app(
                 payload.arguments,
                 workspace_id=workspace_id,
                 principal_id=request.state.principal_id,
+                authorization_check=lambda: workspace_authorizer.require_capability(
+                    request.state.principal_id,
+                    workspace_id,
+                    "agents:invoke",
+                ),
             )
         except AgentRunLeaseLost as exc:
             raise HTTPException(

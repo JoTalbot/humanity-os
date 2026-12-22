@@ -7,6 +7,7 @@ import math
 import os
 import sqlite3
 import threading
+from collections.abc import Callable
 from contextlib import contextmanager
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -595,6 +596,7 @@ class AgentRuntime:
         self, agent_id: str, tool_name: str, arguments: dict, *,
         workspace_id: str,
         principal_id: str | None,
+        authorization_check: Callable[[], None] | None = None,
     ) -> dict:
         profile = AGENT_PROFILES.get(agent_id)
         if profile is None:
@@ -641,6 +643,10 @@ class AgentRuntime:
 
         run_finished = False
         try:
+            # Re-check the caller's current workspace grant immediately before
+            # executing a tool; the request middleware check may now be stale.
+            if authorization_check is not None:
+                authorization_check()
             if tool_name == "knowledge.search":
                 payload = SearchToolInput.model_validate(arguments)
                 records = self.knowledge.list(
@@ -683,6 +689,10 @@ class AgentRuntime:
                 with self.store.owned_lease_transaction(
                     run_id, workspace_id=workspace_id
                 ) as connection:
+                    # The write lock serializes this authorization check with
+                    # membership/grant revocation before the proposal is stored.
+                    if authorization_check is not None:
+                        authorization_check()
                     proposal = self.memory.create_proposal(
                         **payload.model_dump(),
                         actor=agent_id,
