@@ -593,3 +593,5 @@
 - Триаж не подтверждает независимый runtime bypass или воспроизведённый end-user UX дефект. CI/test fixture/direct-store scope failures отделены от доказательства эксплуатации. Non-owner /v1/* остаётся fail-closed, loopback-only и collaborator-disabled границы сохранены.
 - Обновляется только документация в собственной ветке: BOARD.md и docs/ISSUE_TRIAGE.md. Issues не закрывались; main, чужие ветки и PR не изменялись; merge, deploy, release, publication, collaborator enablement и workflow dispatch не выполнялись. Локальные тесты и браузерная приёмка не запускались.
 - Exact-head CI для этой документационной ветки ещё не запускался/не подтверждён; PR будет draft до CI и независимого review.
+
+- PR #1174 создан как draft: `agent-10/triage-refresh-2026-12-22-2123`; начальный HEAD `483f4457d789ecfb65ec561187abb64bb92b7872`. Compare с main: 2 commits ahead / 0 behind, только BOARD.md и docs/ISSUE_TRIAGE.md. Exact-head CI lookup на этот HEAD вернул пустой список; CI не заявляется. PR #1174 не объединять до exact-head CI и review.
