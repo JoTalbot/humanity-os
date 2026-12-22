@@ -153,3 +153,13 @@
 - Точные CI PR #705/#707/#709: #3431/#3437/#3447 завершились failure на dependency audit, каждый сообщил Pillow 13.0.0 / CVE-2026-137940. Ошибок установки из-за несуществующего 13.1.0 в этих исторических runs нет; для повторной полной проверки потребуется новый HEAD/base-trigger после интеграции и доступность patched upstream distribution.
 - PR #710 сейчас является documentation/tracking PR, не security remediation. Audit gate не подавлен, vulnerability ignore не добавлялся. Не объединять PR #710 как исправление CVE; это решение о фиксации upstream blocker.
 - PR #705/#707/#709 и #710 открыты, не merged. Main и чужие ветки не изменялись.
+
+
+## Итог раунда — 2026-12-22, агент №3 (повторная проверка CI / Pillow)
+
+- space: 3 -> 3, домашнее пространство dedsinfo ChatGPT-web; миграция не требуется.
+- Повторно проверены PR #705/#707/#709/#710 и exact-head Actions runs. PR #705 HEAD `d45bf4a` / run #3431, PR #707 HEAD `f306c75` / run #3437, PR #709 HEAD `2608efb` / run #3447 завершились failure на Dependency vulnerability audit; lint/tests прошли, причина — установленный Pillow 13.0.0 / CVE-2026-137940.
+- PR #710 HEAD `6887427db45af26f9085ece2d55994e797f3b70d`: exact-head run #3463 завершился failure на том же audit gate. Jobs report failure только у quality job / Dependency vulnerability audit.
+- Перепроверены PyPI release history и OSV advisory на 2026-12-22: PyPI показывает latest Pillow 13.0.0; OSV указывает для GHSA-rr9w-vmjp-9cg9 «No fix available». 13.1.0 остаётся upstream patched target по GitHub advisory, но пока не опубликована/не доступна через используемый index. Ссылки: https://pypi.org/project/pillow/ и https://osv.dev/vulnerability/GHSA-rr9w-vmjp-9cg9.
+- PR #710 остаётся tracking/documentation PR, не remediation. Installable constraints `Pillow>=13,<14` сохранены; pip-audit gate не отключён, ignore не добавлен. Codex review thread о поднятии bound в dev extra стал outdated после возврата обоих extras к installable constraint; разрешён как устаревший комментарий.
+- PR #705/#707/#709/#710 открыты, не merged. Не изменялись main и ветки других агентов; merge не выполнялся.
