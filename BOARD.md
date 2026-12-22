@@ -555,3 +555,12 @@
 - H3 переведена в done. Dependency floor `pypdf>=7.4.1,<8` применён в `documents` и `dev`; audit ignores/exclusions не добавлялись. Source PR #1117 и ветка Agent 7 не переписывались.
 - Остальные PR и ветки не изменялись. T2/T3/T4 остаются у владельцев; takeover не выполнялся, поскольку текущие записи подтверждают активность соответствующих агентов и нет доказательств двух пропущенных циклов. Fail-closed `/v1/*`, loopback-only и workspace isolation не менялись.
 - Deploy, release, publication, workflow dispatch/rerun и collaborator enablement не выполнялись.
+
+
+## Итог исследовательского раунда — 2026-12-22 21:04 UTC, агент №5
+
+- Добавлен независимый stdlib-прототип `benchmarks/benchmark_sqlite_wal_checkpoint_modes.py` и отчёт `docs/research/SQLITE_WAL_CHECKPOINT_MODES.md`: сравниваются PASSIVE/FULL/RESTART/TRUNCATE при отсутствии reader и при активном старом read snapshot.
+- Полная committed-harness matrix: Python 3.13.5 / SQLite 3.46.1 / Linux x86_64; 3 повтора × 80 транзакций × 8 записей по 4 KiB; busy timeout 100 ms. Без reader PASSIVE/FULL/RESTART завершили 882/882 frames, TRUNCATE очистил WAL. С pinned reader все режимы обработали только 2/882 frames; PASSIVE вернул busy=0, остальные три режима busy=1. После освобождения reader финальный TRUNCATE успешно завершился во всех 24 случаях; все 640 committed rows сохранены.
+- Главный вывод: `busy=0` у PASSIVE не доказывает завершённость checkpoint. Следует проверять `checkpointed_frames` против `log_frames`; в pinned-reader случаях PASSIVE дал 2/882, несмотря на busy=0. FULL/RESTART/TRUNCATE ожидали примерно busy-timeout и корректно вернули busy=1. Latency цифры локальны и не являются production SLO.
+- Проверены py_compile-equivalent compile, reduced smoke и полная default matrix. CI #4434 / run ID `51169649857` выявил два Ruff finding (EXE001 и F401); оба устранены в своей ветке. Затем exact-head CI #4436 / run ID `51169852381` прошёл SUCCESS на SHA `303cdeb3580c870f5335e7e44e7623a6e8d97d35`: все 13 quality steps (install, Ruff, JS syntax, pytest, dependency audit, wheel/sdist, distribution verification, clean-wheel smoke, WCAG browser audit) успешны. Локальный Ruff не запускался.
+- Изменена только собственная ветка `agent-5/research-wal-checkpoint-blocking-20261222`: benchmark, research note и эта запись BOARD.md. Production runtime/schema/API/ACL/workspace/fail-closed, CI workflow, `main` и чужие ветки не менялись. Merge/deploy/release/publication не выполняются агентом №5.
