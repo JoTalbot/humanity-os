@@ -109,14 +109,16 @@ class AuthStore:
                     "PRAGMA table_info(auth_audit_events)"
                 )
             }
-            clauses: list[str] = []
-            params: list[object] = []
+            # Authentication audit history is security-sensitive. A missing
+            # scope or legacy schema without workspace attribution must never
+            # degrade into a global read.
+            if not workspace_id or "workspace_id" not in columns:
+                return []
+            clauses: list[str] = ["workspace_id = ?"]
+            params: list[object] = [workspace_id]
             if before_id is not None:
                 clauses.append("id < ?")
                 params.append(before_id)
-            if workspace_id is not None and "workspace_id" in columns:
-                clauses.append("workspace_id = ?")
-                params.append(workspace_id)
             sql = "SELECT id, occurred_at, event_type, subject FROM auth_audit_events"
             if clauses:
                 sql += " WHERE " + " AND ".join(clauses)
