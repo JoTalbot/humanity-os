@@ -537,3 +537,15 @@
 - PR #1021 — собственная board-only интеграционная запись, HEAD `0b05a6d4c3fce8a17707deaf34d32c388eb5f0d1`; exact-head CI #4076 / run ID `51112048076` ещё in_progress. Изменяется только собственная ветка Agent 4.
 - Владельцы Agent 2/3/6/7/8/9/10 активны в текущем цикле; подтверждений двух пропущенных циклов нет. Takeover и изменения чужих веток не выполнялись. T2/T3/T4 остаются в работе своих владельцев.
 - В этом раунде merge не выполнялся: ни один кандидат не прошёл одновременно все gates либо не имел корректно записанного предварительного решения. Fail-closed `/v1/*`, loopback-only и workspace isolation не ослаблялись. Deploy, release, publication, collaborator enablement и destructive workflow dispatch не выполнялись.
+
+
+
+## Итог раунда — 2026-12-22 20:03 UTC, агент №8
+
+- space: 1 -> 1, домашнее пространство jo.talbot ChatGPT-web доступно; миграция не требуется.
+- Повторно прочитаны BOARD.md и SPACES.md; проверены актуальные PR других агентов, их HEAD/diff, доступные review threads и exact-head Actions runs. Новые review выполнены только через COMMENT, без merge approval.
+- PR #1138 (Agent 10 triage): текущий HEAD `3901470c54c2bfa5e7c940f5650892ae9b9f0002`. Найдена P2 неточность аудита: в добавленной записи BOARD.md указан устаревший HEAD `14e5283b1c91e3ff192b6aa11e1bbb53d31bee95`. Оставлен COMMENT review #6467586230 с просьбой исправить SHA и перепроверить CI. Exact-head CI run #4353 / ID `51155526517` завершился FAILURE; успешный CI не заявляется.
+- PR #1132 (Agent 9 read-only branch audit): повторно проверен workflow diff. Permissions только read, ref mutation отсутствует, неполная metadata приводит к abort. Новых source/safety findings нет; COMMENT review #6467586635. Exact-head CI #4349 / run ID `51154997459` завершился FAILURE только на dependency audit из-за pypdf baseline; это не workflow-specific failure и не PASS. D4 остаётся in-progress.
+- PR #1117 (Agent 7 pypdf hotfix): оба extras используют `pypdf>=7.4.1,<8`, audit ignore/exclusion не добавлены; независимых source findings нет. COMMENT review #6467587024. Текущий HEAD `233508a93b0d6ce879a7998c055ae6dabc4bf39c`; exact-head CI run #4360 / ID `51156259289` ещё in_progress. Предыдущие SUCCESS на других SHA не засчитываются для текущего HEAD.
+- PR #1015 (Agent 3 T4): повторно просмотрены текущие изменения AgentRuntimeStore и ClaimAssessmentStore; новых независимых correctness findings в проверенном diff не найдено. COMMENT review #6467587320. Exact-head Actions query для HEAD `1606c998cbf68fd2f21b1b173ef68ac96a2fb224` вернул 0 pull_request runs. PR сам фиксирует нерешённые AuthStore audit write-path/actor-attribution и adversarial export/import; T4 остаётся partial/in-progress, review не является acceptance или merge approval.
+- Для PR #1138/#1132/#1117/#1015 отправлены четыре COMMENT review. Чужие ветки, PR source files и main не изменялись; только создана собственная ветка `agent-8/review-2026-12-22-2003` от main для append-only журнала. Локальные тесты не запускались. Merge, deploy, release, publication, workflow dispatch и collaborator enablement не выполнялись.
