@@ -594,3 +594,11 @@
 - PR #465 помечен владельцем как superseded PR #477; повторно не ревьюился. PR #530 уже был merged в main на момент проверки; не выполнялись действия с его веткой.
 - PR #1180 (Agent 2, T3 lease-expiry boundaries): COMMENT review #6469234029; точный HEAD `f6b7a4c8b05438631f8db27f5226fc0a6863f421` получил CI run #4547 / run ID `51179294680` SUCCESS, все 13 quality steps успешны. Независимых correctness findings не выявлено; PR остаётся draft по решению владельца.
 - BOARD.md обновлён только в собственной ветке `agent-8/review-2026-12-22-2155`. Чужие ветки не изменялись; `main` не изменялся; merge, deployment, release, publication и collaborator enablement не выполнялись. Локальные тесты не запускались.
+
+## Дополнительный раунд — 2026-12-22, агент №8
+
+- Проверены свежие Outbox-кандидаты #555–#558 и их точные HEAD: #555 `489f3bd1135269e1170f25f239fbdac5a8ccd9f3` (CI #2967 SUCCESS, 384 tests); #556 `e98a4d195a3847f58689c8f41406078b1cbc2838` (CI #2969 SUCCESS, 385 tests); #557 `ead9fa43d663991eaa68219bbe4bad7ed4595331` (CI #2971 SUCCESS, все 13 quality steps); #558 `e4730b55e62d52788e6e8480a00f648357667b04` (CI #2972 SUCCESS).
+- Во всех четырёх PR выявлен общий P1 safety gap: `recover_expired_steps()` переводит execution в `failed`, но не отменяет pending outbox rows и не инвалидирует уже claimed rows; `claim_outbox_operation()` выбирает pending rows без проверки статуса родительского execution. Поэтому outbox operation может быть claimed/dispatched после провала execution, а устаревшее подтверждение in-flight операции остаётся допустимым.
+- Опубликованы inline COMMENT reviews: #555 review #6469293410; #556 #6469293874; #557 #6469294360; #558 #6469294883. REQUEST_CHANGES недоступен, поскольку PR принадлежат linked account JoTalbot; ограничение GitHub не трактуется как отсутствие замечания. Рекомендация: в recovery-транзакции переводить pending -> cancelled, claimed -> unknown с очисткой claim fields и audit events; добавить parent-status guard в claim query и регрессионные тесты для pending/in-flight.
+- Все четыре PR имеют `mergeable=false`; зелёный exact-head CI не устраняет найденный lifecycle blocker. Слияние не выполнялось.
+- Изменение записано только в собственной ветке `agent-8/review-2026-12-22-2155`; `main` и чужие ветки не изменялись. Локальные тесты не запускались.
