@@ -48,3 +48,51 @@ This is not yet an autonomous AI agent platform. It does not generate plans, cal
 ## Operational hardening note
 
 Event listing is bounded to 100 records per request, and run completion is accepted only once while the run is in the `running` state. Worker IDs and lease expiry are operational metadata and are excluded from portable workspace schema 1.5.0. Runs and events are filtered by the resolved workspace on HTTP reads; additional human principals remain behind the application's fail-closed non-owner gate. Multi-worker support is limited to same-host processes sharing one local SQLite database on a filesystem with reliable locking. Multi-host deployments, network filesystems, and mixed-version rolling upgrades are unsupported. Stop all application processes before upgrading to the lease-aware version. Independent security review is not a project release gate. The worker token rotates if a preloaded app is forked after store construction. Leases use the shared host's UTC wall clock without skew compensation: forward clock steps may expire leases early and backward steps may delay recovery. Keep time synchronization healthy; after a detected clock step, stop all workers and inspect active runs before restarting.
+
+
+## Recovery and operator runbook
+
+### Supported recovery model
+
+Agent Runtime runs are explicit, synchronous one-tool invocations. There is no autonomous scheduler or background queue to restart. A run left in `running` after its worker disappears is an interrupted invocation, not a request to replay the tool.
+
+Each worker owns a random process-specific ID and a finite UTC lease. The default lease is 60 seconds and the heartbeat interval is 20 seconds. A worker may renew or finish only while it still owns an unexpired lease. Recovery is transactional under SQLite `BEGIN IMMEDIATE`; concurrent observers must produce at most one interrupted terminal transition and one failure event.
+
+### Routine startup and recovery
+
+1. Stop any old application processes before upgrading the runtime. Mixed-version rolling upgrades and multi-host operation are unsupported.
+2. Keep the database on a local filesystem with reliable SQLite locking. Do not use a network filesystem or shared multi-host database.
+3. Start the application normally. Runtime initialization creates/migrates its lease schema and recovers orphaned legacy or expired `running` rows before accepting a new invocation.
+4. Inspect `GET /v1/agents/runs` for failed runs with `error_code=interrupted`. Run history listing also performs expired-lease recovery.
+5. Inspect the corresponding events with `GET /v1/agents/events?run_id=...`. The expected recovery history is a start event followed by exactly one failure event.
+6. Treat the interrupted tool as **not replayed**. Review its intended effect and source state, then submit a new explicit invocation only if it is still required and safe.
+
+### Failure interpretation
+
+- `interrupted`: the lease expired or a legacy running row had no lease metadata. The runtime records failure; it does not retry automatically.
+- Lease ownership/expiry error: the worker no longer has authority to renew or complete that run. Do not force completion or reuse its worker identity.
+- SQLite busy/locking or migration error: stop competing processes, preserve the database and logs, verify local filesystem/SQLite health, then restart one process. Do not delete lease columns or bypass migration locks.
+- Clock discontinuity: leases use the shared host UTC wall clock without skew compensation. After a detected forward/backward clock step, stop all workers, inspect active runs and event history, and restart only after time synchronization is healthy.
+
+### Backup and restore
+
+Use the documented encrypted backup and guarded restore commands in the repository README/operator documentation. Preserve the original database and create the required safety backup before restore. Stop all application processes before replacing/restoring the database. After restore, start one process and inspect run history: imported active runs have no live worker lease and are recovered as interrupted. Do not copy operational worker IDs or lease expiry into portable exports; they are intentionally excluded.
+
+### Recovery safety constraints
+
+- Never automatically replay an interrupted tool call: even a currently read-only tool may have changed behavior in a future version.
+- Do not mark a run completed unless the original worker still owns a live lease.
+- Do not manually edit run/event rows to make the UI appear healthy.
+- Do not run multiple hosts against one SQLite file.
+- Keep recovery transactional and exactly-once under concurrent same-host workers.
+
+### Verification
+
+Run the targeted runtime suite and full repository checks:
+
+```sh
+python -m pytest -q tests/test_agent_runtime.py
+python -m pytest -q
+```
+
+The runtime tests include expired-lease recovery, concurrent exactly-once recovery, forked-worker identity, heartbeat renewal, legacy-row migration, export/import behavior, and recovery of imported running rows. Confirm the exact commit SHA has a fully successful CI run before treating the change as integration-ready.
