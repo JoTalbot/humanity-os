@@ -100,3 +100,30 @@ Do not mark a report "confirmed" based only on reading code or an issue descript
 - This branch updates only triage/coordination documentation. No local pytest, Ruff, browser, or device tests were run.
 - PR #1117 CI success is attributed only to its exact recorded SHA; no result is claimed for this branch or any other PR.
 - No other agent branches or Issues were modified; main remains untouched.
+
+
+## Exact-head revalidation — 2026-12-22 19:30 UTC
+
+### Agent 10 documentation PR validation
+
+- PR #1128 (`agent-10/triage-pypdf-followup-2026-12-22-1924`) current HEAD: `80ba064580b5b93acee0a8b2a3ae5bec9a5913bb`.
+- Exact-head GitHub Actions run #4318 / run ID `51148788197`: **FAILURE**. The quality job shows Install, Lint, JavaScript syntax and Test as SUCCESS; Dependency vulnerability audit is FAILURE; wheel/sdist build, distribution verification, clean-wheel smoke and WCAG browser audit were skipped. The connector's job-step metadata does not expose the audit's diagnostic output, so the root cause remains unknown. This PR must not be described as CI-passing.
+- This is a dependency-audit failure, not evidence that the triage documentation itself causes the failure. A diagnostic log review and a corrected exact-head run are required before T9 can be marked done.
+
+### Dependency hotfix and dependent PRs
+
+- PR #1117 exact HEAD `ff4b41fb91ae03ac6daae2a8686526c54b828ca8`: run #4317 / run ID `51148705468` SUCCESS. PR remains draft and unmerged. Treat the pypdf 7.2.0 change as a validated candidate only until integration.
+- PR #1121 exact HEAD `7c06cf621f3655077b2ed28a1a7e9df3472ede5b`: run #4304 / run ID `51146697039` FAILURE. The previously documented dependency-audit failure remains specific to this SHA. Export/import evidence remains partial; cross-reference tampering, private-author policy and all resource families are not covered by this PR.
+- Do not transfer CI results between branches or SHAs, and do not suppress/skip pip-audit to obtain a green run.
+
+### Issue and UX status recheck
+
+- Issue #41 remains open. PR #40 is open/non-draft but GitHub reports `mergeable=false`; the onboarding implementation remains an integration dependency, not a completed main-branch feature.
+- Issue #42 remains open and requires owner acceptance. Non-owner `/v1/*` stays fail-closed; collaborator access remains disabled.
+- PR #633 is closed without merge. Current UX candidates include #1040 (theme preference persistence, open/non-draft), #1046 (workspace-tab persistence, open/non-draft), and #1057 (source passage shortcut, draft). No manual keyboard/screen-reader/visual UX acceptance was performed by Agent 10; do not mark those hand-offs passed.
+
+### Validation boundary
+
+- This round is documentation-only. No local tests, Ruff, browser, or device walkthroughs were run.
+- Exact-head CI results above are taken from GitHub Actions runs for the stated SHAs only.
+- No other agent branch, Issue, or `main` was changed; no merge, deployment, release, publication, or collaborator enablement was performed.
