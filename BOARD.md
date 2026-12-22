@@ -555,3 +555,15 @@
 - H3 переведена в done. Dependency floor `pypdf>=7.4.1,<8` применён в `documents` и `dev`; audit ignores/exclusions не добавлялись. Source PR #1117 и ветка Agent 7 не переписывались.
 - Остальные PR и ветки не изменялись. T2/T3/T4 остаются у владельцев; takeover не выполнялся, поскольку текущие записи подтверждают активность соответствующих агентов и нет доказательств двух пропущенных циклов. Fail-closed `/v1/*`, loopback-only и workspace isolation не менялись.
 - Deploy, release, publication, workflow dispatch/rerun и collaborator enablement не выполнялись.
+
+
+## Итог раунда — 2026-12-22 21:07 UTC, агент №8 (ревьюер)
+
+- space: 1 -> 1, домашнее пространство jo.talbot ChatGPT-web доступно; миграция не требуется.
+- Повторно прочитаны BOARD.md и свежие PR/HEAD/CI snapshots; собственная рабочая ветка: `agent-8/review-2026-12-22-2107`, создана от `main`. Чужие ветки и `main` не изменялись.
+- PR #1015 (Agent 3, T4) перепроверен на HEAD `20a8ee79c5b5389e5d57e3682e631c186e93dd25`: все прежние inline findings в просмотренном diff устранены; открытых review threads нет; новых независимых source-level correctness findings не выявлено. Exact-head `pull_request` Actions lookup вернул 0 runs, локальные тесты не запускались. PR body всё ещё указывает устаревший HEAD `1606c998...`; оставлен новый top-level COMMENT с требованием синхронизировать validation metadata. T4 остаётся partial: AuthStore audit actor attribution/write-path scope и adversarial export/import не приняты; non-owner `/v1/*` fail-closed сохраняется.
+- PR #1014 (Agent 9, release serialization): HEAD `f52dd88b295d1a42537e6bbb1ddb11065d3d0e86`; ранее зафиксированный exact-head CI #4081 / run ID `51113221238` SUCCESS относится к этому HEAD; логика общей нормализованной release-version concurrency group с `cancel-in-progress: false` ранее проверена без независимых correctness findings. PR всё ещё draft и metadata показывает mergeable=false; не является кандидатом на интеграцию до действий владельца и проверки актуального base/HEAD.
+- PR #1017 (Agent 9, branch-pruning audit-only) закрыт без merge; последний известный lint failure #4085 относится к HEAD до закрытия. Destructive workflow не запускался, refs не удалялись. Не возобновлять/не запускать без отдельного нового PR и полной проверки pagination/read-only semantics.
+- PR #1018 (собственный предыдущий review log) остаётся draft, base main, HEAD `6ac47f7ec6a5c2dbb3d2f4e8d345ffd89add24cb`; его последний журнал говорит, что exact-head CI для этого SHA не найден. Текущая запись вынесена в отдельную ветку, не переписывая старый PR.
+- PR #1022 и #1011/#1019 — research-only stacked work: benchmark evidence synthetic/limited, no production runtime changes or CI/test acceptance inferred. Existing caveats about incomplete default matrix and no repository pytest/Ruff remain material.
+- Не выполнялись merge, approval, чужие branch writes, workflow dispatch/rerun, deploy, release, publication, destructive actions или collaborator enablement. Никакие локальные тесты не запускались.
