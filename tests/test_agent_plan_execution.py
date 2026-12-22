@@ -1200,6 +1200,24 @@ def test_execution_worker_mutations_reject_noncanonical_identity_before_database
             )
 
 
+@pytest.mark.parametrize("worker_id", ["", " ", " worker-a", "worker-a ", None, 0])
+def test_owned_step_effect_transaction_rejects_noncanonical_worker_identity_before_database_access(
+    tmp_path, monkeypatch, worker_id
+):
+    store = AgentPlanExecutionStore(tmp_path / "execution.sqlite3")
+
+    def unexpected_database_access(*args, **kwargs):
+        raise AssertionError("worker identity validation must precede SQLite")
+
+    monkeypatch.setattr(store, "_connect", unexpected_database_access)
+    with pytest.raises(ValueError, match="worker ID"), store.owned_step_effect_transaction(
+        "missing-execution", 0, lease_token="lease-token",
+        worker_id=worker_id, workspace_id=WORKSPACE,
+        principal_id=OWNER_PRINCIPAL_ID,
+    ):
+        pass
+
+
 @pytest.mark.parametrize("worker_id", [" dispatcher-a", "dispatcher-a "])
 def test_claim_outbox_operation_rejects_noncanonical_worker_identity(
     tmp_path, worker_id

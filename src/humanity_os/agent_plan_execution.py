@@ -426,6 +426,7 @@ class AgentPlanExecutionStore:
         idempotency protocol instead.
         """
         self._scope(workspace_id, principal_id)
+        self._require_worker_id(worker_id)
         started_at = self._now(now)
         with self._connect() as connection:
             connection.execute("BEGIN IMMEDIATE")
