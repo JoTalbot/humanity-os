@@ -719,3 +719,72 @@ def test_agent_document_tools_always_pass_selected_workspace(tmp_path):
         "search": "workspace:isolated",
         "context": "workspace:isolated",
     }
+
+
+
+def test_agent_run_and_event_reads_require_workspace_and_keep_parent_scope(tmp_path):
+    database = tmp_path / "agent-workspaces.sqlite3"
+    store = AgentRuntimeStore(database, worker_id="shared-worker")
+    owner_run = store.start_run(
+        "researcher", "knowledge.search", "a" * 64,
+        workspace_id="workspace:owner", principal_id="principal:owner",
+    )
+    member_run = store.start_run(
+        "researcher", "documents.search", "b" * 64,
+        workspace_id="workspace:member", principal_id="principal:member",
+    )
+
+    assert store.list_runs() == []
+    assert store.list_events() == []
+    assert store.list_runs(workspace_id="workspace:owner")[0]["id"] == owner_run
+    assert [event["run_id"] for event in store.list_events(
+        workspace_id="workspace:owner"
+    )] == [owner_run]
+    assert store.list_runs(workspace_id="workspace:other") == []
+    assert store.list_events(
+        run_id=member_run, workspace_id="workspace:owner"
+    ) == []
+
+    # Even a malformed legacy/imported event whose workspace disagrees with its
+    # parent run must not become visible through the event adapter.
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO agent_events(
+                   id, run_id, event_type, occurred_at, details, workspace_id
+               ) VALUES ('cross-scope-event', ?, 'forged', ?, '{}', ?)""",
+            (owner_run, datetime.now(UTC).isoformat(), "workspace:member"),
+        )
+    assert all(
+        event["id"] != "cross-scope-event"
+        for event in store.list_events(workspace_id="workspace:member")
+    )
+    assert all(
+        event["id"] != "cross-scope-event"
+        for event in store.list_events(workspace_id="workspace:owner")
+    )
+
+
+def test_agent_run_finish_rejects_foreign_workspace_without_partial_event(tmp_path):
+    store = AgentRuntimeStore(tmp_path / "agent-finish-scope.sqlite3", worker_id="worker")
+    run_id = store.start_run(
+        "researcher", "knowledge.search", "a" * 64,
+        workspace_id="workspace:owner", principal_id="principal:owner",
+    )
+
+    with pytest.raises(PermissionError, match="different workspace"):
+        store.finish_run(
+            run_id, result_digest="b" * 64, workspace_id="workspace:other"
+        )
+
+    run = store.list_runs(workspace_id="workspace:owner")[0]
+    assert run["status"] == "running"
+    assert run["result_digest"] is None
+    assert [event["event_type"] for event in store.list_events(
+        run_id, workspace_id="workspace:owner"
+    )] == ["tool_invocation_started"]
+
+    store.finish_run(
+        run_id, result_digest="c" * 64, workspace_id="workspace:owner"
+    )
+    assert store.list_runs(workspace_id="workspace:owner")[0]["status"] == "completed"
+    assert len(store.list_events(run_id, workspace_id="workspace:owner")) == 2
