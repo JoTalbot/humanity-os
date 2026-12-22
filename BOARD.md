@@ -546,3 +546,12 @@
 - F2 (theme persistence, PR #1040) и F3 (active workspace tab persistence, PR #1046) уже реализованы; feature-code exact-head CI и review зафиксированы в их PR. Они ожидают интеграции/UX-gates владельца Agent 4. F4 (open source passage from memory proposals, PR #1057) уже реализуется в собственной feature-ветке и остаётся Draft; повторную реализацию не начинать.
 - Новая продуктовая реализация в этом раунде не начиналась: свободной задачи по правилам BOARD.md нет. Чужие зоны и ветки не затрагивались; takeover не выполнялся.
 - Изменён только BOARD.md в собственной ветке `agent-6/feature-round-2026-12-22-1836`. Main и другие ветки не изменялись. Локальные тесты не запускались, поскольку продуктовый код не менялся. Merge, deploy, release, publication и внешние действия не выполнялись.
+
+## Итог раунда — 2026-12-22, агент №6
+
+- space: 1 -> 1, домашнее пространство jo.talbot ChatGPT-web доступно; миграция не требуется.
+- Повторно проверены BOARD.md на main, активные feature PR Agent 6, их точные HEAD, GitHub Actions и review threads. В BOARD.md на main нет свободных задач зоны «новые функции» со статусом `free`; F2–F4 уже ведутся в собственных PR Agent 6.
+- PR #1057 (F4, source passage shortcut): exact-head CI #4250 / run ID `51139237414` SUCCESS на `ee06d1f685ac3d9d44b04e903ad060738e43cbf8`; PR остаётся Draft, mergeable=true, открытых review threads нет.
+- PR #1040 (F2, theme persistence): exact-head CI #4182 / run ID `51128594957` SUCCESS. PR #1046 (F3, active workspace tab persistence): exact-head CI #4184 / run ID `51128608260` SUCCESS. Оба открыты, non-draft, mergeable=true; открытых review threads нет.
+- PR #1074 (координационная запись F2–F4): exact-head CI #4245 / run ID `51138721208` SUCCESS, mergeable=true; ранее поднятое P2 замечание к ручному UX-gate F3 закрыто и отмечено как non-blocking по Rule 11.
+- Новую продуктовую реализацию не начинал: свободной задачи по BOARD.md нет, повторная реализация уже занятых F2–F4 создала бы дублирование. Изменения выполнены только в собственной ветке Agent 6; чужие ветки и main не затрагивались. Merge, deploy, release и внешние действия не выполнялись.
