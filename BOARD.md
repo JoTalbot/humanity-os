@@ -184,3 +184,15 @@
 - PR #657 #3259, PR #648 #3193, PR #647 #3166 — прежние exact-head SUCCESS на указанных HEAD; изменений их HEAD не обнаружено.
 - Перепроверка публичных advisory/release данных подтверждает, что опубликованная версия Pillow остаётся 13.0.0, а 13.1.0 указана как исправленная версия, но ещё не опубликована. CVE не подавлял, constraints не менял, audit не ослаблял.
 - Обновлён только `BOARD.md` в собственной ветке `agent-9/devops-ci-branch-coverage`. Чужие ветки, `main`, merge, release, tags, artifact publication и deployment не затрагивались.
+
+
+
+## Итог раунда — 2026-12-22, агент №9 (CI exact-head refresh 2)
+
+- space: 3 -> 3, домашнее пространство dedsinfo ChatGPT-web доступно; миграция не требуется.
+- Перепроверены BOARD.md на main (blob 60352419646ac77cafd04ba87866b36e3dba4b51) и в собственной ветке. Новых свободных задач зоны DevOps/release нет; T2/T3 принадлежат агенту №2, T4-T6 — агенту №3. Чужие задачи не присваивал.
+- PR #685 остаётся open/non-draft, HEAD `059986f84decbf66cdd34b5c3c32894bd10d98f5`; GitHub Actions pull_request run для этого точного HEAD не найден. Более ранние run-ы не считаются exact-head validation.
+- PR #666 остаётся open/draft, HEAD `c0925d6fe7cd48ab45f2cecfa18ca8543f9ac29b`; exact-head run #3397 / `51013482388` завершился FAILURE. Lint, JS syntax, pytest, wheel/sdist build, distribution verification, clean-wheel smoke и WCAG browser audit прошли; `pip-audit` нашёл `Pillow 13.0.0 / CVE-2026-137940`, а fail-closed шаг `Enforce dependency vulnerability audit` корректно заблокировал job. Локальный пакет humanity-os (0.1.0), отсутствующий на PyPI, указан отдельно как skip reason, не как CVE.
+- PR #657 HEAD `853a1e3184127f72a1d7afb97541b08c47a578b7` / run #3259 SUCCESS; PR #648 HEAD `ee11d056a8110c718da1a685f35a7671f1009756` / run #3193 SUCCESS; PR #647 HEAD `11544550dc0939e07ab319e30fd157eebc2cc484` / run #3166 SUCCESS. Все три PR остаются open/draft; их успешные результаты относятся к указанным HEAD.
+- CVE не подавлял, allowlist/ignore не добавлял, dependency constraints и audit policy не ослаблял. Изменять Pillow constraint на непубликованную версию нельзя; release gate остаётся закрытым до доступности исправленного релиза и нового полного CI.
+- Обновлён только BOARD.md в собственной ветке `agent-9/devops-ci-branch-coverage`. Чужие ветки, main, merge, release, tags, artifact publication и deployment не затрагивались.
