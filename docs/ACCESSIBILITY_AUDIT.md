@@ -6,7 +6,7 @@ This is an evidence review of the repository's current automated accessibility a
 
 ## Latest automated evidence inspected
 
-- Exact-head GitHub Actions CI for PR #679: HEAD `9cc3f0eddb83cba816a58c86804ece6eab9001ce`, run #3343 / run ID `50748038416`, completed 2026-12-21.
+- Exact-head GitHub Actions CI for PR #679: HEAD `9cc3f0eddb83cba816a58c86804ece6eab9001ce`, run #3350 / run ID `50748038416`, completed 2026-12-21.
 - The `WCAG 2.2 A/AA browser audit` job step completed with SUCCESS (step 13 of 13). The overall quality job also passed.
 - The audit script exits non-zero when axe reports violations or its single visible-focus assertion fails. Therefore a successful step is evidence that no axe violation was returned and the tested focus assertion passed for that run.
 - The script logs axe `incomplete` rule IDs, but does not fail the job for incomplete results. The step conclusion alone must not be interpreted as proof that incomplete checks were empty.
