@@ -1,0 +1,74 @@
+# Multi-process SQLite contention soak research
+
+Status: prototype only. This document does not claim production behavior or a validated performance result.
+
+## Research question
+
+The existing concurrent reader/writer probe uses threads in one process. This follow-up explores whether independent OS processes expose additional lock contention and busy/locked failures, while making workload shape configurable.
+
+## Reproduction
+
+Run separate disposable fixtures so journal modes are not pooled:
+
+```bash
+python benchmarks/prototype_sqlite_multiprocess_soak.py --journal-mode WAL
+python benchmarks/prototype_sqlite_multiprocess_soak.py --journal-mode DELETE
+```
+
+Useful controlled variants:
+
+```bash
+python benchmarks/prototype_sqlite_multiprocess_soak.py --journal-mode WAL --readers 4 --writers 2 --operations 100 --hold-ms 2 --page-size 4096 --checkpoint-policy PASSIVE
+python benchmarks/prototype_sqlite_multiprocess_soak.py --journal-mode WAL --readers 2 --writers 4 --operations 100 --hold-ms 5 --checkpoint-policy FULL
+```
+
+The default is deliberately small: two reader processes, two writer processes, 40 writer transactions per process, 80 read attempts per reader, 1 ms writer hold time inside each explicit `BEGIN IMMEDIATE` transaction, 4096-byte pages, and a 5-second SQLite busy timeout. The multiprocessing start method is `spawn` so every worker owns its own connection in an independent process.
+
+## Measurements and invariants
+
+- Reader SELECT latency and writer transaction/commit latency: count, p50, nearest-rank p95/p99, and max.
+- Completed read operations, successful writer commits, busy/locked errors, final counter value, and process exit codes.
+- The final counter must equal the number of successful writer commits; partial progress is reported rather than silently treated as the requested write count.
+- Worker joins have a shared wall-clock deadline. Remaining workers are terminated and the run fails explicitly.
+- Page size is set and verified before journal mode is enabled.
+- WAL-only follow-up pins a read transaction, commits eight writes from another connection, runs the selected checkpoint policy, verifies the pinned snapshot remains stable, releases it, and requires a post-release TRUNCATE to report zero remaining frames.
+
+`--checkpoint-policy` accepts `NONE`, `PASSIVE`, `FULL`, `RESTART`, or `TRUNCATE`. It is a separate phase after the multi-process load, not a concurrent checkpoint-under-load measurement. In DELETE mode the checkpoint phase is skipped.
+
+## Interpretation rules
+
+- Keep WAL and DELETE results separate; do not pool samples or infer a universal journal-mode ranking.
+- Busy/locked counts are first-class outcomes. The probe does not retry application operations beyond SQLite's configured `busy_timeout`.
+- Compare runs only when Python/SQLite versions, page size, process counts, operation counts, hold duration, timeout, and host conditions match.
+- Report completed work alongside latency. A low latency from a run that silently lost operations is not a valid result.
+- Use repeated paired runs and report run-level distributions before making any performance claim. One local run is exploratory only.
+
+## Evidence boundary
+
+This is a synthetic single-host SQLite fixture. It does not model Humanity OS production schemas, ReasoningEngine query shapes, workspace/principal/authorship predicates, API concurrency, network calls, deployment topology, disk saturation, or production retry policy. It is not evidence for changing WAL defaults, busy timeouts, request limits, or transaction architecture.
+
+The prior thread-based experiment remains the only executed contention evidence in this branch's ancestry. This multi-process prototype and its focused configuration tests have not yet been executed or linted on this branch HEAD. No timings, benchmark pass, pytest pass, Ruff pass, or GitHub Actions success are claimed.
+
+
+## Source review follow-up — 2026-12-22
+
+A source-level review of the exact prototype identified a scalability hazard in result collection:
+
+- Each worker places its complete latency list in a `multiprocessing.Queue` message.
+- The coordinator joins every process before it begins draining that queue.
+- At the supported upper bound (up to 5,000 operations per worker), a serialized result can exceed the operating-system pipe buffer. A child queue feeder may then block flushing its payload while the parent blocks in `join()`, creating a coordinator/feeder deadlock or an apparent timeout.
+- The default 40-operation workload is small and may not expose this issue; the configurable maximum makes it a real boundary condition.
+
+Recommended correction before relying on large configurations: consume one result per worker while workers are running (using the existing shared deadline), then join/reap processes; alternatively use per-worker pipes with bounded streaming aggregation so latency samples do not accumulate into one large queue message. Preserve explicit worker error reporting and the final-counter invariant.
+
+This is a source inspection finding, not an executed reproduction. The prototype, focused pytest, Ruff, and GitHub Actions have not been run on the exact branch HEAD in this review. No timings or pass claims are added.
+
+### Minimal IPC mechanism reproduction
+
+A disposable Python `multiprocessing.get_context("spawn")` probe sent one queue message containing 100,000 float samples. The parent called `join(timeout=2)` before reading the queue:
+
+- Before draining: child was still alive after the 2-second join timeout.
+- Parent then read the queued payload (100,000 samples).
+- After draining: child exited normally with exit code 0.
+
+This reproduces the queue-feeder/parent-join blocking mechanism, but it is **not** execution of the repository benchmark and does not establish the exact payload threshold on every OS/Python build. It supports fixing the result-collection order before treating the maximum workload as safe.
