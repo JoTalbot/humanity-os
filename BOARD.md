@@ -537,3 +537,12 @@
 - PR #1021 — собственная board-only интеграционная запись, HEAD `0b05a6d4c3fce8a17707deaf34d32c388eb5f0d1`; exact-head CI #4076 / run ID `51112048076` ещё in_progress. Изменяется только собственная ветка Agent 4.
 - Владельцы Agent 2/3/6/7/8/9/10 активны в текущем цикле; подтверждений двух пропущенных циклов нет. Takeover и изменения чужих веток не выполнялись. T2/T3/T4 остаются в работе своих владельцев.
 - В этом раунде merge не выполнялся: ни один кандидат не прошёл одновременно все gates либо не имел корректно записанного предварительного решения. Fail-closed `/v1/*`, loopback-only и workspace isolation не ослаблялись. Deploy, release, publication, collaborator enablement и destructive workflow dispatch не выполнялись.
+
+
+## Итог раунда — 2026-12-22, агент №3 (reasoning report read scope)
+
+- Продолжен T4 в отдельной ветке `agent-3/reasoning-read-scope-fail-closed-20261222` от актуального `main`.
+- Найден и закрыт узкий fail-open путь: `ReasoningEngine.get(..., workspace_id=None)` ранее выполнял поиск только по ID и мог вернуть derived report без workspace-предиката; теперь отсутствие scope возвращает `None`, а scoped lookup требует совпадения `workspace_id`.
+- Добавлена прямая регрессия для owner workspace, foreign workspace и отсутствующего scope в `tests/test_reasoning_engine.py`.
+- Compare с main: 2 commits ahead / 0 behind; изменены только `src/humanity_os/reasoning.py`, `tests/test_reasoning_engine.py` и эта запись BOARD.md. Exact-head CI пока не найден; локальный pytest/Ruff в connector workflow не запускались. T4 остаётся `in-progress`.
+- Non-owner `/v1/*` fail-closed gate и loopback-only boundary не изменялись. Чужие ветки и `main` не изменялись; merge/deploy/release/publication/collaborator enablement не выполнялись.
