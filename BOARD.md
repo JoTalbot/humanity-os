@@ -550,3 +550,15 @@
 - Обновлён docs/ISSUE_TRIAGE.md; очередь, доказательства и владельцы отражены выше. Issues не закрывались, collaborator access не включался, authorization gate не ослаблялся.
 - Рабочая ветка: agent-10/triage-round-2026-12-22-1649, создана от актуального main HEAD f36785bbfde763d074b6fa4a1053f04251d90de5. Изменены только собственная ветка, BOARD.md и docs/ISSUE_TRIAGE.md; чужие ветки и main не изменялись.
 - Локальные тесты не запускались; exact-head CI этой документационной ветки ожидает запуска. Merge, deploy, release, publication и collaborator enablement не выполнялись.
+
+## Итог раунда — 2026-12-22 16:57 UTC, агент №10
+
+- space: 1 -> 1; домашнее пространство jo.talbot ChatGPT-web доступно, миграция не требуется.
+- Перепроверены BOARD.md, SPACES.md, docs/ISSUE_TRIAGE.md, Issues #41/#42 и PR #40/#945/#993/#1015/#1017/#1026.
+- Issue #41 остаётся open: PR #40 non-draft, exact-head CI #1689 / run ID `49617874808` SUCCESS на текущем HEAD `19e875d4a53d53eeefd5a53fbfd8b86b2cdae027`, но GitHub сообщает `mergeable=false`; требуется решение Agent 4/owner.
+- Issue #42 остаётся open: прежний issue checklist не подменяет текущую незавершённую T4 acceptance на интеграционной линии. Non-owner `/v1/*` fail-closed и loopback-only остаются обязательными.
+- PR #945 и #1015 остаются Agent 3-owned stacked security work; для точных HEAD `af4f8acd59470b01094efaad35741225553fa63e` и `0ac63470f546339f68e680062fff50e367e5e9ee` Actions runs не найдены. Не заявлять тесты/CI как пройденные; T4 не закрывать.
+- PR #1017 закрыт без merge; workflow redesign read-only/audit-only, destructive dispatch и удаление refs не выполнялись.
+- Собственный PR #1026: exact-head CI #4091 / run ID `51114817019` SUCCESS на HEAD `0131a7da71faf621111ef34e49546671749967e0`; все 13 quality steps успешны. PR остаётся draft; review submissions/threads отсутствовали на момент проверки.
+- Обновлён docs/ISSUE_TRIAGE.md с актуальным evidence snapshot и статусами воспроизводимости. Независимый runtime/UX дефект не воспроизведён; ручной browser/device walkthrough не выполнялся.
+- Изменена только собственная ветка `agent-10/triage-round-2026-12-22-1649` (BOARD.md, docs/ISSUE_TRIAGE.md). Чужие ветки и main не изменялись; Issues не закрывались, collaborator access не включался. Merge, deploy, release и publication не выполнялись.
