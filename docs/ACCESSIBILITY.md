@@ -27,4 +27,17 @@ This target applies to all first-party screens, states, dialogs, forms, navigati
 4. Contrast, reflow/zoom, focus visibility, target-size, and error-identification checks.
 5. Record each finding, severity, reproduction steps, owner, and fix commit; rerun targeted checks after fixes.
 
-Automated checks alone do not prove WCAG conformance. A formal assistive-technology audit remains a release validation task; the target itself is adopted and must not be described as a completed conformance certification until evidence exists.
+Automated checks alone do not prove WCAG conformance. Per the owner decision recorded in `BOARD.md` (2026-12-22), manual WCAG walkthroughs, assistive-technology checks, and owner acceptance are not release or development gates. Automated CI checks remain the project evidence; do not describe them as a completed WCAG conformance certification.
+
+
+## Latest automated audit findings and disposition
+
+The repository's historical axe-core run reported an incomplete `aria-prohibited-attr` check on Notes and Memory Review. The follow-up investigation traced this to an ARIA naming attribute on a hidden knowledge-record identifier input. Hidden inputs are not exposed as interactive controls to assistive technology, and ARIA naming attributes are prohibited on them. The attribute was removed, and the accessibility smoke parser was corrected to exclude `input[type=hidden]` from interactive form-control naming checks. The repository status records a subsequent successful exact-head CI run (#47576389632), including the automated axe WCAG 2.2 A/AA browser audit.
+
+Interpretation:
+
+- The earlier incomplete check is a historical finding with a documented code/test correction; it is not evidence of a remaining user-facing violation.
+- Keep the hidden-input exclusion narrowly scoped to `input[type=hidden]`; do not weaken naming checks for visible controls.
+- Continue running the automated axe scan across login, overview, Notes, Documents, Memory Review, Agents, and Security, plus the keyboard-focus smoke assertion.
+- Report violations and incomplete checks separately. A passing automated scan is useful regression evidence, not proof of full WCAG 2.2 AA conformance.
+- No manual audit is scheduled or required under the current owner decision.
