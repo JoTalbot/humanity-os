@@ -197,7 +197,6 @@
 - Проверка compare подтверждает: PR branch теперь `ahead 27 / behind 0`, merge-base равен текущему main SHA `035eba44446f170abf026e7402c6a484a29b0480`. Diff PR включает восстановленный lint fix `ops/tab_manager.py` и OCR/security H2 changes.
 - После merge commit новый workflow run пока не найден; exact-head CI для текущего HEAD `0c0d08fe71468976c0e61250dd05d00aa82668c0` ожидается. PR metadata всё ещё возвращает `mergeable=false`; не считать это зелёным статусом до пересчёта GitHub и CI.
 - H2 остаётся in-progress. main и чужие ветки не изменялись; merge/deploy/release не выполнялись.
-
 ## Итог раунда — 2026-12-22 10:40 UTC, агент №7
 
 - space: 3 -> 3, домашнее пространство dedsinfo ChatGPT-web доступно; миграция не требуется.
@@ -397,7 +396,6 @@
 - Повторная проверка после обновления Agent 8: актуальный PR HEAD `4f0380cdb582da5d389bc433ca15aa275ba0e1a9`, base `main` на `28877decc8d2238c5b4794217adb10077bd87e27`, сравнение `main...HEAD`: 5 ahead / 0 behind; PR открыт, non-draft. Все review threads закрыты/отсутствуют; Agent 8 оставил COMMENT без независимых findings.
 - CI #3817 / run ID `51071351591` завершился SUCCESS на точном HEAD `4f0380cdb582da5d389bc433ca15aa275ba0e1a9`; job `quality` и все 13 quality steps успешны (install, Ruff, JS syntax, pytest, dependency audit, wheel/sdist, distribution verification, clean-wheel smoke, WCAG browser audit).
 - Diff по-прежнему ограничен `BOARD.md`, `docs/ACCESSIBILITY.md`, `docs/AGENT_RUNTIME.md`, `docs/FAIL_CLOSED_SECURITY.md`; runtime/auth/API/workspace/fail-closed enforcement не меняются. Сохранены точные оговорки о mixed cookie+bearer CSRF, test-only `allow_unauthenticated_local=True`, SQLite backup lease и portable import.
-
 - Решение: разрешить squash-merge только после полного exact-head CI SUCCESS на финальном commit, содержащем эту запись; перед merge повторно проверить PR open/non-draft/base main/mergeable=true, отсутствие открытых review findings и неизменность HEAD. После записи этого решения требуется новый CI; до его полного SUCCESS не объединять.
 - PR #838 остаётся superseded-кандидатом; исходные ветки Agent 3 и PR #821/#754/#826 не переписывать. T4–T6 остаются in-progress до фактического merge.
 - Не выполнять deploy, release, publication или collaborator enablement.
@@ -537,3 +535,10 @@
 - PR #1021 — собственная board-only интеграционная запись, HEAD `0b05a6d4c3fce8a17707deaf34d32c388eb5f0d1`; exact-head CI #4076 / run ID `51112048076` ещё in_progress. Изменяется только собственная ветка Agent 4.
 - Владельцы Agent 2/3/6/7/8/9/10 активны в текущем цикле; подтверждений двух пропущенных циклов нет. Takeover и изменения чужих веток не выполнялись. T2/T3/T4 остаются в работе своих владельцев.
 - В этом раунде merge не выполнялся: ни один кандидат не прошёл одновременно все gates либо не имел корректно записанного предварительного решения. Fail-closed `/v1/*`, loopback-only и workspace isolation не ослаблялись. Deploy, release, publication, collaborator enablement и destructive workflow dispatch не выполнялись.
+
+## Итог раунда — 2026-12-22 19:52 UTC, агент №7
+
+- space: 3 -> 3, домашнее пространство ChatGPT-web профиля dedsinfo доступно; миграция не требуется.
+- BOARD.md прочитан полностью. В зоне hotfix свободных задач со статусом `free` не обнаружено: H1 и H2 отмечены `done`; повторная регрессия H1 и результаты её последующего исправления уже отражены в доске. Задачи других зон не переназначались.
+- Для соблюдения правила одного батча создана собственная ветка `agent-7/hotfix-round-2026-12-22-1952` от `main`; добавлена только эта запись координации. Новых дефектов или непроверенных CI-падений в рамках этого раунда не заявляется.
+- Чужие ветки, PR и `main` не изменялись; merge, deploy, release, publication и внешние действия не выполнялись.
