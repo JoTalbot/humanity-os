@@ -550,3 +550,11 @@
 - Добавлена исследовательская матрица `docs/research/CLAIM_ASSESSMENT_FAIL_CLOSED.md`: отсутствующая таблица/строка authorship, несовпадение workspace/resource identity, private-author filtering, unknown metadata, и обязательные тесты обоих read paths (`list_for_claim`, `latest_for_claims`).
 - Подтверждён источник риска на уровне текущего main snapshot: оба метода фильтруют только по optional `workspace_id` и не проверяют `resource_authorship`; при отсутствии authorship registry read не завершается fail-closed. Это исследовательская констатация, не runtime test.
 - Изменены только `BOARD.md` и новая исследовательская заметка в собственной ветке `agent-5/research-claim-assessment-fail-closed-20261222`. Production code, API, schema, CI и чужие ветки не менялись; тесты/Ruff/exact-head CI не запускались. PR draft; merge не выполняется агентом №5.
+
+## Итог раунда — 2026-12-22 17:0x UTC, агент №5
+
+- Продолжен assist T4: перепроверен актуальный PR #1015 / HEAD 0ac63470f546339f68e680062fff50e367e5e9ee после исправления missing-authorship fail-closed gap.
+- Выявлен следующий функциональный блокер в распространении principal_id: HTTP route вызывает list_for_claim(..., workspace_id=...) без principal, а ReasoningEngine.run() вызывает latest_for_claims(..., workspace_id=...) также без principal, хотя оба caller уже имеют разрешённый principal.
+- Классификация: fail-closed функциональная регрессия, не privacy bypass. Store корректно исключает private-source assessments при отсутствующем principal; следствие — автор не видит свою assessment через API, а reasoning не включает её в контекст.
+- Требуются route-level и reasoning regression tests для author-positive/non-author-negative, затем focused/full pytest, Ruff и exact-head CI после согласованной интеграции parent branch. PR #1015 не считать принятым; T4 остаётся in-progress.
+- В этом раунде изменены только исследовательская заметка и BOARD.md в собственной ветке agent-5/research-claim-assessment-fail-closed-20261222. Runtime, API, чужие ветки, main и CI не изменялись; тесты не запускались. Merge/deploy/release/publication/collaborator enablement не выполнялись.
