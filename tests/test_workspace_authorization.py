@@ -709,3 +709,63 @@ def test_private_knowledge_hides_all_historical_revisions_even_after_deletion(tm
     assert len(store.list_revisions(
         record.id, workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID
     )) == 3
+
+
+
+def test_every_v1_route_fails_closed_for_non_owner_without_side_effects(tmp_path):
+    """Every registered data route must hit the non-owner gate before handlers."""
+    import re
+
+    from fastapi.routing import APIRoute
+
+    database = tmp_path / "route-denial-matrix.sqlite3"
+    app = create_app(str(database))
+    principal_id = "principal:route-matrix-editor"
+    _add_member(database, principal_id, "editor")
+    client, csrf = _session_client(app, principal_id)
+
+    def table_counts():
+        with sqlite3.connect(database) as connection:
+            names = [
+                row[0]
+                for row in connection.execute(
+                    "SELECT name FROM sqlite_master "
+                    "WHERE type = 'table' AND name NOT LIKE 'sqlite_%' "
+                    "ORDER BY name"
+                )
+            ]
+            return {
+                name: connection.execute(
+                    f'SELECT COUNT(*) FROM "{name.replace(chr(34), chr(34) * 2)}"'
+                ).fetchone()[0]
+                for name in names
+            }
+
+    before = table_counts()
+    exercised = set()
+    for route in app.routes:
+        if not isinstance(route, APIRoute) or not route.path.startswith("/v1/"):
+            continue
+        path = re.sub(r"\{[^}]+\}", "route-matrix-resource-id", route.path)
+        for method in sorted(route.methods or set()):
+            if method not in {"GET", "HEAD", "POST", "PUT", "PATCH", "DELETE"}:
+                continue
+            headers = (
+                {"X-CSRF-Token": csrf}
+                if method in {"POST", "PUT", "PATCH", "DELETE"}
+                else {}
+            )
+            response = client.request(
+                method,
+                path,
+                json={} if method in {"POST", "PUT", "PATCH"} else None,
+                headers=headers,
+            )
+            assert response.status_code == 403, (
+                f"{method} {route.path} escaped the non-owner data gate: "
+                f"{response.status_code} {response.text}"
+            )
+            exercised.add((method, route.path))
+
+    assert exercised, "The route registry contained no /v1/ routes to validate"
+    assert table_counts() == before
