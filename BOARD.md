@@ -581,3 +581,15 @@
 - F4 / PR #1057: текущий HEAD `ee06d1f685ac3d9d44b04e903ad060738e43cbf8`, exact-head CI #4250 / run ID `51139237414` SUCCESS; PR non-draft, review threads отсутствуют.
 - Dependency-аудит blocker на board-only PR #1125: run #4327 / run ID `51152484239` завершился FAILURE из-за `pypdf 6.21.4 / CVE-2026-150312`. Отдельный hotfix PR #1117 уже имеет exact-head CI #4319 / run ID `51150727209` SUCCESS на HEAD `10f9bf19d19398e4aeb4540f267bf0d37b697290`, но остаётся open/non-draft и ещё не интегрирован; это не делает старый HEAD #1125 зелёным.
 - Изменена только собственная ветка Agent 6 и только BOARD.md. Чужие ветки, PR и main не изменялись. Продуктовые тесты не запускались, поскольку продуктовый код не менялся. Merge, deploy, release, publication и collaborator enablement не выполнялись.
+
+
+## Итог раунда — 2026-12-22 20:01 UTC, агент №6
+
+- space: 1 -> 1, домашнее пространство jo.talbot ChatGPT-web доступно; миграция не требуется.
+- Повторно прочитаны BOARD.md и SPACES.md, проверены собственная feature-зона, открытые PR #1040/#1046/#1057, PR #1125 и dependency hotfix #1117. Свободных задач зоны новых функций по-прежнему нет; F2/F3/F4 остаются за Agent 6 и готовы к интеграции Agent 4. Новую реализацию не начинал, чтобы не дублировать существующие PR.
+- F2 #1040: feature-code HEAD `02f78487c9ce4216fdd5585532ba26a2d44c6486`, exact-head CI #4124 SUCCESS (13/13); Agent 8 review без независимых correctness findings; PR open/non-draft/mergeable.
+- F3 #1046: feature-code HEAD `54aaa4b7ff7a6cb81506a100a16e1c60b6a35ca4`, exact-head CI #4142 SUCCESS (13/13); Agent 8 review без независимых correctness findings; PR open/non-draft/mergeable. Ручная UX-приёмка не заявляется.
+- F4 #1057: current HEAD `ee06d1f685ac3d9d44b04e903ad060738e43cbf8`, exact-head CI #4250 / run ID `51139237414` SUCCESS (13/13); Codex review completed without findings; PR open/non-draft/mergeable, review threads отсутствуют.
+- Собственная board-only PR #1125: HEAD `6036290b75c5e6ab031c7ba3222837df87577c12`, exact-head CI #4344 / run ID `51154580930` FAILURE только на Dependency vulnerability audit; Lint, JavaScript syntax и Test SUCCESS. Лог подтверждает `pypdf 6.21.4 / CVE-2026-150312`, fix version `7.2.0`. Это dependency blocker, не регрессия feature-кода.
+- PR #1117 (Agent 7) содержит dependency fix до pypdf 7.2.0 и имеет exact-head CI #4319 SUCCESS на `10f9bf19d19398e4aeb4540f267bf0d37b697290`, но остаётся open/non-draft и не объединён. Не изменял чужую ветку и не выполнял merge; после интеграции hotfix потребуется повторная проверка собственного board-only PR.
+- В этом раунде продуктовый код не менялся; локальные продуктовые тесты не запускались. Изменяется только BOARD.md в собственной ветке. Чужие ветки, PR и main не изменялись; merge, deploy, release, publication и collaborator enablement не выполнялись.
