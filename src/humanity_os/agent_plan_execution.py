@@ -9,6 +9,7 @@ import hashlib
 import json
 import math
 import sqlite3
+from contextlib import contextmanager
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from uuid import uuid4
@@ -370,6 +371,49 @@ class AgentPlanExecutionStore:
                 raise AgentPlanExecutionLeaseLost(
                     "Step lease is expired, revoked, or owned by another worker"
                 )
+
+    @contextmanager
+    def owned_step_effect_transaction(
+        self, execution_id: str, step_index: int, *, lease_token: str,
+        worker_id: str, workspace_id: str, principal_id: str | None,
+        now: datetime | None = None,
+    ):
+        """Fence same-database effects behind a live worker-owned step lease.
+
+        The write lock serializes this transaction against cancellation,
+        recovery, and lease replacement. Callers must keep effects in this
+        SQLite database transaction; remote effects require an outbox and
+        idempotency protocol instead.
+        """
+        self._scope(workspace_id, principal_id)
+        started_at = self._now(now)
+        with self._connect() as connection:
+            connection.execute("BEGIN IMMEDIATE")
+            lease = connection.execute(
+                """SELECT s.lease_expires_at
+                   FROM agent_plan_execution_steps s
+                   JOIN agent_plan_executions e ON e.id = s.execution_id
+                   WHERE s.execution_id = ? AND s.step_index = ?
+                   AND s.status = 'leased' AND s.lease_token = ?
+                   AND s.lease_worker_id = ? AND s.lease_expires_at > ?
+                   AND e.workspace_id = ? AND e.status = 'running'""",
+                (execution_id, step_index, lease_token, worker_id,
+                 started_at.isoformat(), workspace_id),
+            ).fetchone()
+            if lease is None:
+                raise AgentPlanExecutionLeaseLost(
+                    "Step effect requires a live lease owned by this worker"
+                )
+            yield connection
+            committed_at = self._now().isoformat()
+            if lease["lease_expires_at"] <= committed_at:
+                raise AgentPlanExecutionLeaseLost(
+                    "Step lease expired before the effect transaction could commit"
+                )
+            self._event(
+                connection, execution_id, workspace_id, "step_effect_committed",
+                principal_id, committed_at, f'{{"step_index": {step_index}}}',
+            )
 
     def complete_step(
         self, execution_id: str, step_index: int, *, lease_token: str,
