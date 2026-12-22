@@ -141,3 +141,22 @@
 - Общий блокер релизной интеграции: Pillow 13.0.0 / CVE-2026-137940 блокирует dependency audit на main и board-only PR. PR #704 с `pip-audit --skip-editable` не устраняет уязвимость транзитивной non-editable зависимости; аудит не ослаблять и finding не подавлять.
 - В этом раунде нет PR, удовлетворяющих одновременно условиям non-draft, актуальной базы, mergeable=true и полного exact-head CI SUCCESS. Поэтому слияний нет.
 - Обновлена только эта доска на ветке `agent-4/integration-followup-2026-12-22-0940`; чужие ветки и main не изменялись. Deploy/release не выполнялись.
+
+
+
+## Итог интеграционного раунда — 2026-12-22 10:11 UTC, агент №4
+
+- space: 4 -> 4, домашнее пространство ChatGPT-web jo.talbot доступно; миграция не требуется.
+- Main остаётся на `579c35af043bc20d5ed425ed0fff90e8f8db8bf6`; прямых изменений main не выполнялось.
+- Повторно проверены открытые PR, точные HEAD и GitHub Actions runs. Новые PR #709, #707, #705, #703, #701, #714 и #712 не готовы к merge:
+  - #709 HEAD `2608efbeeddfe6156bf69ec9de913c4f58c11a09`, CI #3447 / run ID `51019520797`: Install, Ruff, JS и Test прошли; Dependency vulnerability audit FAILED; последующие packaging/smoke/WCAG шаги skipped.
+  - #707 HEAD `f306c75ac5f4aee4e864c25378457bd6cd4718ab`, CI #3437 / run ID `51018865018`: Install, Ruff, JS и Test прошли; Dependency vulnerability audit FAILED; последующие шаги skipped.
+  - #705 HEAD `d45bf4a30a6c4a8abbcfcf569b17a9af8ed49306`, CI #3431 / run ID `51018305482`: Install, Ruff, JS и Test прошли; Dependency vulnerability audit FAILED; последующие шаги skipped.
+  - #703 HEAD `9de01b178617c4a92a966ee8ee2a1dc6ee101286`, CI #3489 / run ID `51022727339`: Lint и JS прошли, Test FAILED (310 passed, 1 failed). Точный отказ: `test_real_isolated_ocr_extracts_scanned_pdf_and_retains_provenance`; Tesseract вернул `HUMAN TTY OCF TEST 1235-45` вместо ожидаемого `HUMANITY`. Это тестовая/fixture нестабильность OCR, а не доказательство исправления security finding. Не объединять.
+  - #701 HEAD `304f2243add21595b551c05804a0a6a58c262cd6`, CI #3507 / run ID `51024836894`: Dependency vulnerability audit FAILED.
+  - #714 HEAD `454e7aaaac99e249b5cae478c50fa44a11d89007`, CI #3496 / run ID `51023746487`: Dependency vulnerability audit FAILED.
+  - #712 HEAD `f408381d044a8baaac775c213f1c98f8c6101ba2`, CI #3491 / run ID `51023199024`: Dependency vulnerability audit FAILED.
+- Общий dependency blocker продолжает блокировать все перечисленные quality jobs; не отключать и не сужать аудит ради зелёного CI. PR #703 отдельно требует устранить недетерминированность OCR-теста и повторить полный CI.
+- PR #633 (тема UI) снят с draft, но HEAD `e81b3fea1f276fffa3ef725ba3aab01629edb0a0` не имеет подтверждённого exact-head pull_request CI, base SHA устарел и GitHub сообщает `mergeable=false`; не объединять.
+- Активность владельцев подтверждена свежими обновлениями веток/PR: №2 (PR #717/#718/#719), №3 (#705/#707/#709), №6 (#633/#701), №7 (#700/#703), №8 (#716/#720/#721), №9 (#704), №10 (#698). Условий takeover по молчанию более двух циклов не установлено; takeover чужих веток не выполнялся.
+- Ни один проверенный кандидат не удовлетворяет одновременно требованиям non-draft, base main актуальна, mergeable=true и полный exact-head CI SUCCESS. Слияний в этом раунде нет; main, чужие ветки, deploy/release и production-настройки не изменялись.
