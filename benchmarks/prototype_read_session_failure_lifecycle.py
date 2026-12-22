@@ -6,22 +6,36 @@ from __future__ import annotations
 
 import sqlite3
 import tempfile
+from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from pathlib import Path
-from collections.abc import Iterator
 
 
 @contextmanager
-def read_session(path: Path) -> Iterator[sqlite3.Connection]:
-    """Own one query-only snapshot and always roll it back and close it."""
-    connection = sqlite3.connect(path, timeout=2)
+def read_session(
+    path: Path,
+    connect: Callable[..., sqlite3.Connection] = sqlite3.connect,
+) -> Iterator[sqlite3.Connection]:
+    """Own one query-only snapshot and preserve primary failures on cleanup."""
+    connection = connect(path, timeout=2)
     try:
         connection.execute("PRAGMA query_only = ON")
         connection.execute("BEGIN")
         # BEGIN is deferred; this SELECT, not BEGIN, pins the WAL snapshot.
         connection.execute("SELECT value FROM state WHERE id = 1").fetchone()
         yield connection
-    finally:
+    except BaseException as primary:
+        try:
+            if connection.in_transaction:
+                connection.rollback()
+        except BaseException as cleanup_error:
+            primary.add_note(f"read-session rollback failed: {cleanup_error!r}")
+        try:
+            connection.close()
+        except BaseException as cleanup_error:
+            primary.add_note(f"read-session close failed: {cleanup_error!r}")
+        raise
+    else:
         try:
             if connection.in_transaction:
                 connection.rollback()
@@ -81,16 +95,46 @@ def main() -> None:
             raise AssertionError("query_only accepted a write")
         expect_closed(held)
 
-        # Any application exception propagates after rollback and close.
+        # An application exception stays primary even if rollback also fails.
+        class RollbackFailingConnection:
+            def __init__(self, wrapped: sqlite3.Connection) -> None:
+                self.wrapped = wrapped
+                self.closed = False
+
+            @property
+            def in_transaction(self) -> bool:
+                return self.wrapped.in_transaction
+
+            def execute(self, *args: object, **kwargs: object) -> sqlite3.Cursor:
+                return self.wrapped.execute(*args, **kwargs)
+
+            def rollback(self) -> None:
+                raise OSError("injected rollback failure")
+
+            def close(self) -> None:
+                self.closed = True
+                self.wrapped.close()
+
+        faulty: RollbackFailingConnection | None = None
+
+        def connect_with_rollback_failure(
+            database: str | Path, *, timeout: float
+        ) -> sqlite3.Connection:
+            nonlocal faulty
+            faulty = RollbackFailingConnection(
+                sqlite3.connect(database, timeout=timeout)
+            )
+            return faulty  # type: ignore[return-value]
+
         try:
-            with read_session(path) as reader:
-                held = reader
+            with read_session(path, connect=connect_with_rollback_failure):
                 raise RuntimeError("injected read-phase failure")
         except RuntimeError as exc:
             assert str(exc) == "injected read-phase failure"
+            assert any("injected rollback failure" in note for note in exc.__notes__)
         else:
-            raise AssertionError("injected exception was swallowed")
-        expect_closed(held)
+            raise AssertionError("application exception was swallowed")
+        assert faulty is not None and faulty.closed
 
         check = sqlite3.connect(path)
         assert check.execute(
@@ -98,7 +142,10 @@ def main() -> None:
         ).fetchone()[0] == 2
         check.close()
 
-    print("PASS: snapshot stability, query-only rejection, exception cleanup, and close")
+    print(
+        "PASS: snapshot stability, query-only rejection, exception preservation, "
+        "rollback-failure annotation, and close"
+    )
 
 
 if __name__ == "__main__":
