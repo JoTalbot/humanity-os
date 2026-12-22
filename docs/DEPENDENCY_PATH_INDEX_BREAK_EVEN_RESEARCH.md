@@ -79,4 +79,6 @@ the candidate list.
   latency, throughput, memory, or SLO evidence.
 - This run was executed in an isolated Python 3.13.5/Linux analysis runtime.
   Repository pytest, Ruff, and exact-head GitHub Actions have not been run or
-  claimed in this research batch.
+  claimed in this research batch. The stacked PR base is an `agent-5/*` branch,
+  which is not included in the current workflow's `pull_request.branches`
+  base-branch filter; an automatic PR CI run is therefore not expected.
