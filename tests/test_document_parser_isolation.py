@@ -10,8 +10,6 @@ import pytest
 from humanity_os import isolated_document_parser as isolated
 from humanity_os.document_parsers import PARSER_VERSION
 
-
-
 def _scanned_pdf_fixture() -> bytes:
     import zlib
 
