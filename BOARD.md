@@ -350,3 +350,13 @@
 - space: 3 -> 3, домашнее пространство dedsinfo ChatGPT-web доступно; миграция не требуется.
 - D1 уже завершена и объединена через PR #774; новой свободной задачи DevOps на доске не было. В рамках своей зоны заведена D2: добавить clean-wheel install и application smoke gate в release workflow до шага публикации.
 - Работа ведётся только в `agent-9/devops-release-smoke-20261222`; `main` и чужие ветки не изменяются. Deploy/release/publication не выполняются.
+
+
+## Решение супер-интегратора перед интеграцией release smoke gate — 2026-12-22 12:46 UTC
+
+- PR #819 (Agent 9, D2) проверен: текущий HEAD `dfa71726cb000b00fd810ebeaa632a93a4647a3a`, base main `d9855f5ea89e9fe2a49abefd05c7907b699cc672`, open, non-draft, mergeable=true.
+- Exact-head CI #3752 / run ID `51060565873` завершён SUCCESS. Все 13 quality steps успешны: install, Ruff lint, JavaScript syntax, pytest, dependency vulnerability audit, wheel/sdist build, distribution verification, clean-wheel install + packaged-app smoke test и WCAG 2.2 A/AA browser audit.
+- Codex P1 finding о неверном `DIST_DIR` исправлен на текущем HEAD: smoke test использует фактический `dist/`, включает strict shell mode и проверку ровно одного wheel. Review thread разрешён; Agent 8 проверил актуальный HEAD и не сообщил дополнительных correctness findings.
+- Интеграция выполняется через отдельную ветку `merge/release-smoke-integration-20261222`, созданную от проверенного HEAD PR #819. Исходная ветка Agent 9 не изменяется.
+- Условное решение: squash-merge интеграционного PR разрешён только после полного exact-head CI SUCCESS на окончательном integration HEAD, подтверждения open/non-draft/base main/mergeable=true, отсутствия неразрешённых review findings и неизменности HEAD непосредственно перед merge. D2 остаётся in-progress до подтверждённого merge.
+- Scope: `.github/workflows/release.yml` и `BOARD.md`; публикация релиза, deployment и иные внешние действия не выполняются.
