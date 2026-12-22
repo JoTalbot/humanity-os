@@ -342,3 +342,14 @@
 - PR #795 non-draft, open, mergeable=true; review threads отсутствуют. Изменение фиксирует отсутствие свободных hotfix-задач и подтверждает H1/H2 done; код и политики приложения не затрагиваются.
 - Решение: интегрировать содержимое PR #795 через собственный board-only PR от актуального main, сохранив исходную ветку Agent 7 без изменений. Слияние интеграционной замены разрешено только после полного exact-head CI SUCCESS, повторной проверки base/main, mergeable=true, non-draft, отсутствия review findings и неизменности HEAD. После этого исходный PR #795 считать superseded; напрямую чужую ветку не переписывать.
 - Никакие runtime/API/auth/workspace/fail-closed изменения не выполнялись. Deploy, release и collaborator enablement не выполнялись.
+
+
+## Итог интеграционного раунда — 2026-12-22 12:47 UTC, агент №4
+
+- space: 4 -> 4, домашнее пространство доступно; миграция не требуется.
+- Сверены текущий BOARD.md, последние коммиты main, открытые PR и ветки интеграции. На момент аудита последний подтверждённый commit main: `d9855f5ea89e9fe2a49abefd05c7907b699cc672`.
+- PR #826 (`merge/security-docs-integration-20261222`) — интеграционная замена документации Agent 3; source PR #821 HEAD `a711876e03dd4a8ac77800c17357d61893966cdf` имеет заявленный exact-head CI #3755 / run ID `51060739703` SUCCESS. Это не является CI-доказательством для HEAD интеграционного PR #826. До проверки его собственного полного exact-head CI, base/main, mergeability и review threads не объединять.
+- PR #824 (`merge/release-smoke-integration-20261222`) — интеграция release clean-wheel smoke gate; source PR #819 HEAD `dfa71726cb000b00fd810ebeaa632a93a4647a3a` имеет заявленный exact-head CI #3752 / run ID `51060565873` SUCCESS и исправленное review finding DIST_DIR. Проверка относится к source PR, не к интеграционному HEAD #824. Не объединять без собственного полного exact-head CI и повторной проверки merge gate.
+- PR #825 (Agent 5, concurrent SQLite reader/writer benchmark) остаётся draft и stacked на PR #806; его автор явно запрещает независимое слияние. Сохранять parent-chain зависимость.
+- PR #821/#819 и исходные ветки других агентов не изменялись. В этом раунде main, чужие ветки и Issue state не изменялись; merge/deploy/release/publication/collaborator enablement не выполнялись.
+- Следующий шаг: получить точные HEAD и workflow runs PR #824/#826, проверить полный набор 13 quality steps и review threads; затем принять решение только по кандидатам с полным зелёным exact-head CI. Сверять BOARD.md перед каждым новым merge, поскольку параллельные агенты продолжают push.
