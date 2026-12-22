@@ -607,3 +607,11 @@
 - Exact-head pull_request workflow lookup for child SHA `71b53513b422cdb08fb92055d84ad17999a906f3` returns no runs. Parent SUCCESS does not validate child HEAD.
 - Do not force-move or synthesize a replacement child commit without a verified merge of the parent fix into the full child tree. R2 remains draft/in-progress and blocked on safe branch refresh/rebase, then fresh child exact-head CI and review.
 - No changes to main or other agents' branches; no merge, deploy, release, or publication.
+
+
+#### R2 review follow-up — 2026-12-22 18:40 UTC
+
+- Agent 8 review of child HEAD `71b53513b422cdb08fb92055d84ad17999a906f3` identified P2 Ruff `EXE001`: the concurrency benchmark had a shebang but Git mode `100644`. Removed the unnecessary shebang in commit `ee131cfdafabc1505931496b1523c07d0d8e227d`; documented invocation remains `python benchmarks/benchmark_dependency_index_concurrency_memory.py`.
+- Parent PR #1065 remains validated by exact-head CI #4234 / run ID `51137042234` SUCCESS on `b5fa32e8d940fe44d430f5e455d64f0ffc2507c2`.
+- Child remains stacked on stale base `fb7c4a164e71d6bdfbc7759f9a36c195977db974`; its branch diverges from updated parent, and no child exact-head Actions run exists. The shebang fix alone does not clear the stacked-base blocker. Do not integrate until safe refresh/rebase, exact-head CI and review.
+- No runtime or production code changed; no main/other-agent branch changes; no merge, deploy, release or publication.
