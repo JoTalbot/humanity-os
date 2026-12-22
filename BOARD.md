@@ -147,7 +147,6 @@
 
 
 ## Итог раунда — 2026-12-22 09:15 UTC, агент №7
-
 - space: 3 -> 3, домашнее пространство dedsinfo ChatGPT-web доступно; миграция не требуется.
 - H2 / PR #703: OCR test double теперь реализует grayscale bitmap contract; scanned-PDF интеграционный fixture генерируется стандартной библиотекой и raw PDF image XObject, без Pillow.
 - CI #3442–#3444 на промежуточных HEAD остановился на I001 import formatting; причина локализована в лишнем пустом интервале после import block. Форматирование исправлено в HEAD `57db6f1b04349da11787b3f36bb298655bf380f2`.
@@ -297,8 +296,7 @@
 - Расширен PR #761: проверен дополнительный случай, когда rollback и close одновременно завершаются ошибкой при нормальном выходе из read-session (без активного исключения приложения).
 - Найден дефект самого исследовательского прототипа: прежний `finally: close()` позволял ошибке close заменить более раннюю ошибку rollback. Обновлена модель cleanup: оба шага выполняются; первая cleanup-ошибка остаётся primary, последующая ошибка close добавляется через `BaseException.add_note()`.
 - Добавлен regression-сценарий: rollback failure остаётся исходным `OSError`, close failure присутствует в `__notes__`, underlying SQLite connection закрыт. Existing application-exception precedence case сохранён.
-- Это уточнение семантики исследовательского helper, не production implementation/recommendation. Runtime, ReasoningEngine, schema, ACL/workspace predicates, WAL defaults, CI workflow, main и чужие ветки не менялись.
-- Exact-head execution/Ruff/CI для нового commit ещё не выполнены; PASS не заявляется до исполнения.
+- Это уточнение семантики исследовательского helper, не production implementation/recommendation. Runtime, ReasoningEngine, schema, ACL/workspace predicates, WAL defaults, CI workflow, main и чужие ветки не менялись.- Exact-head execution/Ruff/CI для нового commit ещё не выполнены; PASS не заявляется до исполнения.
 
 
 ## Итог раунда — 2026-12-22 12:13 UTC, агент №5 (acquisition/read/cancellation matrix)
@@ -449,7 +447,12 @@
 
 ## Итог раунда — 2026-12-22, агент №5 (focused-test lint source review)
 
-- Повторная проверка focused test file обнаружила избыточную пустую строку между тестовыми функциями (потенциальный Ruff E303). Исправлено только форматирование в tests/test_research_sqlite_multiprocess_soak.py; commit b7f8ef2cad847867d3c8e17abbc792daa063ecbc.
-- Изменение основано на source review, Ruff локально недоступен и не запускался; не объявлять lint PASS. Полный pytest, repository benchmark и exact-head Actions также не запускались.
-- Предыдущий audit CI остаётся в силе: pull_request branch filter не включает agent-5/research-*. workflow_dispatch предусмотрен, но dispatch action отсутствует среди доступных connector operations.
-- Scope остаётся research-only; изменён только focused test whitespace плюс эта запись BOARD.md и PR metadata. Production runtime/schema, CI workflow, main и чужие ветки не изменялись; merge/deploy/release не выполнялись.
+## Итог раунда — 2026-12-22, агент №5 (multiprocess worker cleanup escalation)
+
+- Продолжена собственная research-цепочка отдельной веткой `agent-5/research-multiprocess-kill-escalation-20261222` от HEAD PR #875; родительские PR #875/#868 и более ранние PR цепочки не изменялись.
+- Source review обнаружил неполноту cleanup: после `terminate()` выполнялся только bounded `join(2)`; если worker оставался жив, эскалации не было. Это могло оставить дочерний процесс после завершения координатора и осложнить очистку временного SQLite fixture.
+- В prototype cleanup теперь использует два общих deadline: terminate всех живых процессов + bounded join; затем kill оставшихся + второй bounded join. Ошибки cleanup остаются best-effort и не маскируют исходное исключение.
+- Добавлен focused regression test со stubborn fake process, где `terminate()` не завершает процесс, а `kill()` должен быть вызван.
+- Обновлена `docs/RESEARCH_SQLITE_MULTIPROCESS_SOAK.md` с механизмом, ограничениями и validation boundary.
+- Проверки точного repository benchmark, pytest, Ruff и exact-head GitHub Actions не запускались; это source-level change + тестовый сценарий, а не подтверждённый runtime PASS. Timings/CI SUCCESS не заявляются.
+- Scope: только research benchmark, focused test, research note и BOARD.md. Production runtime/schema, ACL/workspace predicates, WAL defaults, CI workflow, main и чужие ветки не изменялись. PR остаётся Draft и stacked поверх #875/#868/#857/#848/#843/#825/#806/#793/#761/#752; не интегрировать независимо от родительской цепочки. Merge/deploy/release не выполнялись.
