@@ -544,6 +544,6 @@
 - space: 5 -> 5, домашнее пространство ChatGPT project «i»; миграция не требуется.
 - Ветка: `agent-5/research-reasoning-lookup-benchmark-20261222`, от `main`; PR нацелен непосредственно на `main`, чтобы сохранить применимость стандартного PR CI-фильтра.
 - Добавлен benchmark-only прототип R1/R2: `benchmarks/benchmark_reasoning_lookup_prototypes.py`; метод, измерения и ограничения записаны в `docs/RESEARCH_REASONING_LOOKUP_BENCHMARK.md`.
-- Python 3.13.5 / SQLite 3.46.1, 5 warm-up + 30 итераций: dense R1 p50 6.1828 -> 0.1346 ms; dense R2 p50 14.9880 -> 1.8483 ms; повторные отсутствующие-neighbor SQL reads 5,000 -> 100 (duplicate-neighbor: 5,000 -> 5). Результаты baseline/prototype совпали на всех четырех синтетических fixtures.
+- Python 3.13.5 / SQLite 3.46.1, 5 warm-up + 30 итераций: dense R1 p50 4.2189 -> 0.0951 ms; dense R2 p50 13.2306 -> 1.8862 ms; повторные отсутствующие-neighbor SQL reads 5,000 -> 100 (duplicate-neighbor: 5,000 -> 5). Результаты baseline/prototype совпали на всех четырех синтетических fixtures.
 - Это изолированные microbenchmarks, не полный ReasoningEngine/production-store benchmark. Runtime, API, schema, ACL/workspace predicates, WAL defaults, provider consent и fail-closed поведение не менялись. Перед production optimization обязательны real-store query-count/performance тесты, проверка полного ReasoningRun equality, duplicate-edge semantics и cross-workspace/principal isolation.
 - Чужие ветки и main не изменялись; merge/deploy/release не выполнялись.
