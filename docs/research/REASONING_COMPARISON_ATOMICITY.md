@@ -1,0 +1,75 @@
+# Research: atomic persistence for reasoning comparisons
+
+**Date:** 2026-12-22  
+**Owner:** Agent 5 (research)  
+**Status:** architecture finding; implementation not included
+
+## Executive summary
+
+ReasoningEngine.compare() validates all requested roots before starting work, but then calls run() once per root. Each run() persists its ReasoningRun in its own SQLite connection/transaction. A failure while building or persisting a later run can therefore leave earlier runs committed even though the comparison request fails and no ReasoningComparison response is returned.
+
+This is a partial-write failure mode, not evidence that stored rows are corrupt. Earlier immutable runs remain in the ledger without a durable comparison parent/manifest explaining the partial batch.
+
+## Code-path evidence
+
+1. compare() first resolves every root and validates the scope/temporal filters.
+2. It then builds runs with a list comprehension that calls self.run(...) sequentially.
+3. run() writes one row to reasoning_runs and its resource-authorship row using its own connection context.
+4. reasoning_runs is append-only, so a later failure cannot roll back an earlier call's committed row.
+
+The validation-before-write ordering is valuable: missing roots and invalid filters are rejected before any run is created. It does not protect against failures during traversal, evidence assembly, serialization, SQLite writes, disk I/O, or concurrent database contention.
+
+## Failure scenario
+
+For a comparison with roots A, B, and C:
+- A is traversed, serialized, and committed by run(A).
+- B is traversed, serialized, and committed by run(B).
+- C fails during traversal or persistence (for example, a transient SQLite operational error).
+- The API returns an error; rows for A and B remain in reasoning_runs.
+
+The exact error response depends on the exception path. This scenario has not been reproduced by a runtime test in this research pass; it is a control-flow and transaction-boundary finding from the current implementation.
+
+## Impact and boundaries
+
+- A failed comparison can have side effects despite returning no comparison result.
+- Retrying the request can create a second set of immutable runs for the same logical request.
+- Run history can contain orphaned component runs that were never delivered as part of a successful comparison.
+- The issue does not imply cross-workspace disclosure; existing workspace scoping and authorization checks remain separate and must not be weakened.
+- This does not establish that every comparison failure produces partial rows; failures before the first persistence do not.
+
+## Recommended prototype direction
+
+Separate construction from persistence:
+1. Extract a side-effect-free builder that returns a ReasoningRun without inserting it.
+2. Build every component run and the comparison summary before writing any rows.
+3. Persist all component runs and corresponding authorship records inside one explicit SQLite transaction on one connection.
+4. Commit once; on any insert/authorship error, roll back the entire batch.
+5. Keep the single-run API by using the same builder and a one-row persistence helper.
+
+The transaction must include both reasoning_runs and resource_authorship; atomicity across only payload rows would leave inconsistent provenance metadata.
+
+### Snapshot consistency is a separate guarantee
+
+Atomic writes alone do not guarantee that all component runs were computed from one graph snapshot. The current implementation opens separate connections for each run(), so concurrent graph additions may be visible to later roots but not earlier ones.
+
+If comparison semantics require a consistent snapshot, add a read-only snapshot phase that loads bounded graph/evidence inputs for every root under one SQLite read transaction, then build in memory and close the read transaction before opening the short write transaction. This avoids holding a reserved writer lock while traversal and report assembly execute. Preserve all workspace/principal filters in every snapshot query.
+
+Do not solve this by disabling append-only triggers, weakening workspace predicates, or exposing partially committed rows.
+
+## Acceptance tests for a future implementation
+
+1. **All-or-none persistence:** inject a failure on the second component-run insert; assert the endpoint fails and counts of reasoning_runs and comparison authorship rows are unchanged.
+2. **Build failure:** make the second root's traversal raise; assert no component run is persisted.
+3. **Success:** compare 2–10 roots; assert all component runs and authorship rows appear together after success.
+4. **Single-run parity:** ordinary POST /v1/reasoning/runs behavior and response remain unchanged.
+5. **Workspace isolation:** run failure/success tests with distinct workspaces and principals; no cross-workspace rows or authorship records are visible.
+6. **Snapshot consistency (if adopted):** coordinate a concurrent graph insert between root traversals and prove all component runs use the same pre-insert or post-insert snapshot, never a mixture.
+7. **Append-only invariants:** update/delete triggers remain active and backup verification still validates each persisted run.
+
+## Measurement plan
+
+Before optimizing, benchmark existing and prototype paths with 2, 5, and 10 roots; graph sizes of 100, 1,000, and 10,000 claims; sparse and dense neighborhoods; and warm/cold SQLite caches. Record p50/p95 latency, SQL statement count, rows read/written, database busy/locked errors, and peak memory. Keep graph generation deterministic and report SQLite version, journal mode, page/cache settings, hardware, and exact commit SHA. Do not publish synthetic timings as production performance claims.
+
+## Recommendation
+
+Treat all-or-none persistence as the first correctness gate. Treat consistent-snapshot semantics as an explicit product/contract decision. Prototype the builder plus batch persistence behind tests before changing the API contract or claiming the comparison operation is atomic.
