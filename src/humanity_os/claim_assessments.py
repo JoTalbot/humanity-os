@@ -81,22 +81,41 @@ class ClaimAssessmentStore:
     def list_for_claim(
         self, claim_id: str, limit: int = 100, *,
         workspace_id: str | None = None,
+        principal_id: str | None = None,
     ) -> list[ClaimAssessment]:
         if not 1 <= limit <= 100:
             raise ValueError("Assessment limit must be between 1 and 100")
-        sql = "SELECT payload FROM claim_assessments WHERE claim_id = ?"
+        sql = "SELECT ca.payload FROM claim_assessments ca WHERE ca.claim_id = ?"
         params: list[object] = [claim_id]
         if workspace_id is not None:
-            sql += " AND workspace_id = ?"
+            sql += " AND ca.workspace_id = ?"
             params.append(workspace_id)
-        sql += " ORDER BY assessed_at DESC, id DESC LIMIT ?"
-        params.append(limit)
         with self._connect() as connection:
+            has_authorship = connection.execute(
+                "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'resource_authorship'"
+            ).fetchone() is not None
+            if has_authorship and principal_id is not None:
+                sql += """ AND EXISTS (
+                    SELECT 1 FROM claims c
+                    JOIN knowledge k ON k.id = c.knowledge_id
+                    WHERE c.id = ca.claim_id AND c.workspace_id = ca.workspace_id
+                      AND (k.visibility != 'private' OR EXISTS (
+                          SELECT 1 FROM resource_authorship a
+                          WHERE a.resource_type = 'knowledge'
+                            AND a.resource_id = k.id
+                            AND a.actor_kind = 'human'
+                            AND a.actor_id = ?
+                      ))
+                )"""
+                params.append(principal_id)
+            sql += " ORDER BY ca.assessed_at DESC, ca.id DESC LIMIT ?"
+            params.append(limit)
             rows = connection.execute(sql, params).fetchall()
         return [ClaimAssessment.model_validate_json(row["payload"]) for row in rows]
 
     def latest_for_claims(
-        self, claim_ids: list[str], *, workspace_id: str | None = None
+        self, claim_ids: list[str], *, workspace_id: str | None = None,
+        principal_id: str | None = None,
     ) -> list[ClaimAssessment]:
         if not claim_ids:
             return []
@@ -104,18 +123,35 @@ class ClaimAssessmentStore:
         scope = ""
         params: list[object] = [*claim_ids]
         if workspace_id is not None:
-            scope = " AND workspace_id = ?"
+            scope += " AND ca.workspace_id = ?"
             params.append(workspace_id)
         with self._connect() as connection:
+            has_authorship = connection.execute(
+                "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'resource_authorship'"
+            ).fetchone() is not None
+            if has_authorship and principal_id is not None:
+                scope += """ AND EXISTS (
+                    SELECT 1 FROM claims c
+                    JOIN knowledge k ON k.id = c.knowledge_id
+                    WHERE c.id = ca.claim_id AND c.workspace_id = ca.workspace_id
+                      AND (k.visibility != 'private' OR EXISTS (
+                          SELECT 1 FROM resource_authorship a
+                          WHERE a.resource_type = 'knowledge'
+                            AND a.resource_id = k.id
+                            AND a.actor_kind = 'human'
+                            AND a.actor_id = ?
+                      ))
+                )"""
+                params.append(principal_id)
             rows = connection.execute(
                 f"""SELECT payload FROM (
-                        SELECT payload, claim_id,
+                        SELECT ca.payload, ca.claim_id,
                                ROW_NUMBER() OVER (
-                                   PARTITION BY claim_id
-                                   ORDER BY assessed_at DESC, id DESC
+                                   PARTITION BY ca.claim_id
+                                   ORDER BY ca.assessed_at DESC, ca.id DESC
                                ) AS position
-                        FROM claim_assessments
-                        WHERE claim_id IN ({placeholders}){scope}
+                        FROM claim_assessments ca
+                        WHERE ca.claim_id IN ({placeholders}){scope}
                     ) WHERE position = 1
                     ORDER BY claim_id""",
                 params,
