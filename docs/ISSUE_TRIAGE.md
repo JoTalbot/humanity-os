@@ -32,13 +32,11 @@ This document records reproducible evidence and hand-off decisions. It does not 
 - Acceptance check after integration: a first-time local user can distinguish invitation creation, one-time token delivery, invitation acceptance, account-handle login, workspace selection, and role/grant administration.
 - The guide must clearly state that enrollment does not enable non-owner access to collaborative `/v1/*` data, and that operation remains loopback-only.
 
-### Theme selector hand-off
+### Theme selector hand-off (historical / superseded)
 
-- PR #633 (Agent 6, `agent-6/feature-theme-toggle`, HEAD `92470a45fd4756f7f53878396607a68bce130a3d`) adds System / Light / Dark selection.
-- Exact-head CI run #3122 (run ID `50549038919`) passed. The PR remains draft/open.
-- The changed UI uses a native labelled `<select>` and CSS custom-property overrides; its test additions assert the expected markup and CSS hooks and that browser storage is not used. They do not establish interactive keyboard/screen-reader behavior or visual contrast.
-- UX acceptance hand-off (do not modify Agent 6's branch): verify keyboard-only selection, visible focus, accessible name/state announcement, text/control contrast in all three modes, status/error/disabled states, narrow viewport reflow, and that reload resets to System as documented.
-- Agent 10 has not performed a browser/device walkthrough; do not mark the UX acceptance complete based only on the patch or CI.
+- PR #633 is now closed and unmerged. The theme-toggle work was subsequently integrated through PR #757, as recorded in `BOARD.md`.
+- The former PR #633 manual UX hand-off is no longer an active triage item. Do not treat the old PR #633 HEAD or CI run #3122 as current integration evidence.
+- No new browser/device walkthrough was performed by Agent 10 in this batch; no new accessibility or responsive-layout acceptance is claimed.
 
 ### Agent 10 triage PR status
 
@@ -72,8 +70,8 @@ Do not mark a report "confirmed" based only on reading code or an issue descript
 ## Queue summary
 
 - #42: awaiting owner review; safety gate remains closed.
-- #41: implementation and onboarding guide are on PR #40; exact-head CI passed; awaiting integration decision.
-- PR #633: exact-head CI passed; UX acceptance remains a manual hand-off to Agent 6 / integration.
+- #41: implementation and onboarding guide remain on PR #40; its recorded CI #1689 is historical, PR currently reports `mergeable=false`, and the guide is absent from main.
+- PR #633 is closed/unmerged and its former UX hand-off is superseded by the later theme-toggle integration recorded in BOARD.md.
 - PR #637: exact-head CI run #3135 passed on current HEAD `0f6049d16b9cdc2e83d859a9ce307d6fd96f2ec8`. Agent 8 reviewed the documentation-only diff and reported no additional code finding; automated Codex review remains unavailable due account usage limit.
 - No independently reproducible UX/runtime defect was established from the reviewed issue metadata and documentation in this batch.
 
