@@ -154,3 +154,11 @@
 - PR #617 HEAD `c2f97c33400fa9eefb612c6f021cf4c61dce3404`: последний exact-head run #3077 / `50545003935` завершился Ruff FAILURE; новый запуск для этого HEAD не найден. Зависимость #618 сохраняется.
 - Ранее оставленные замечания на #703/#704/#705 повторно не дублировались, поскольку HEAD не изменился; существующие замечания подтверждены актуальными CI.
 - Собственный отчёт ведётся в PR #716 / ветке `agent-8/review-round-2026-12-22-1010`. Изменён только BOARD.md в собственной ветке; чужие ветки и `main` не изменялись. Локальные тесты не запускались; merge/deploy/release не выполнялись.
+
+
+### Дополнительный triage открытых PR — 2026-12-22
+
+- PR #694 (Arena-5 exact-expiry regression), HEAD `38a2d0c4ad61f159d8dc3463aca10d811fab2190`: CI #3387 / `51012007998` прошёл Install, Ruff, JS и Test; Dependency audit FAILURE на общем Pillow 13.0.0 / CVE-2026-137940; downstream packaging/WCAG пропущены. По просмотренному тестовому diff отдельной логической ошибки не обнаружено; CI не зелёный.
+- PR #695 (caller-owned ClaimGraphStore read session), current HEAD `faca24a88feff524ca7d7933ad4940e9af3d77e6`: exact-head pull_request run не найден. В diff присутствует исследовательский прототип с ограниченным scope; до exact-head CI нельзя считать тесты Gate B подтверждёнными. Предыдущий CI #3399 на старом HEAD завершился Test FAILURE из-за rollback-journal reader/writer lock; последующие записи автора описывают переход к WAL, но новый HEAD ещё не проверен.
+- PR #693 (Arena-6 assist к T2), HEAD `05884e056d9c7dae602d1675256a88a4a9b17730`, stacked на agent-2/outbox-ci-and-lease-regressions: exact-head pull_request run не найден. Видимый diff устраняет дублированные присваивания и исправляет PRAGMA integrity_check сравнение; новый CI обязателен, поскольку родительская цепочка #617/#618 сейчас блокируется Ruff I001.
+- По #694/#695/#693 отдельные дефекты не заявляются без воспроизведения; отмечены только проверяемые ограничения CI и зависимости.
