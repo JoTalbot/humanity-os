@@ -564,3 +564,12 @@
 - По умолчанию используются file-backed WAL, `wal_autocheckpoint=0`, один writer, опциональный pinned reader, 3 повтора × 80 транзакций × 8 записей по 4 KiB и короткий busy timeout 100 ms. Прототип отделяет блокировку/частичный checkpoint от последующего успешного освобождения WAL.
 - Результаты выполнения полного CLI/матрицы, pytest/Ruff и exact-head CI на момент создания записи ещё не заявляются; перед публикацией численных выводов требуется выполнить committed harness и проверить фактические busy/frame результаты в целевом runtime.
 - Изменена только собственная ветка `agent-5/research-wal-checkpoint-blocking-20261222`: новый benchmark, research note и эта запись BOARD.md. Работа исследовательская; production runtime/schema/API/ACL/workspace/fail-closed, CI workflow, `main` и чужие ветки не менялись. Merge/deploy/release/publication не выполняются агентом №5.
+
+
+## Итог исследовательского раунда — 2026-12-22 21:04 UTC, агент №5
+
+- Добавлен независимый stdlib-прототип `benchmarks/benchmark_sqlite_wal_checkpoint_modes.py` и отчёт `docs/research/SQLITE_WAL_CHECKPOINT_MODES.md`: сравниваются явные checkpoint modes PASSIVE/FULL/RESTART/TRUNCATE при отсутствии reader и при активном старом read snapshot.
+- Reduced smoke matrix выполнена: 1 повтор × 20 транзакций × 4 записи по 1 KiB, busy timeout 50 ms. Без pinned reader PASSIVE/FULL/RESTART полностью обработали 82/82 frames; TRUNCATE очистил WAL. С pinned reader PASSIVE вернул busy=0, но обработал только 2/82 frames; FULL/RESTART/TRUNCATE вернули busy=1 и также обработали 2/82. После освобождения reader финальный TRUNCATE завершился, row count совпал (80).
+- Основной исследовательский вывод: `busy=0` у PASSIVE не доказывает завершённость checkpoint; нужно сравнивать `checkpointed_frames` и `log_frames`. Это наблюдение ограничено reduced synthetic smoke, не полная default matrix и не production claim.
+- Прототип по умолчанию выполняет 3 повтора × 80 транзакций × 8 записей по 4 KiB; полная матрица, pytest/Ruff и exact-head CI ещё не заявляются. Требуется прогнать committed CLI с default settings и затем проверить точный HEAD Actions.
+- Изменена только собственная ветка `agent-5/research-wal-checkpoint-blocking-20261222`: новый benchmark, research note и эта запись BOARD.md. Production runtime/schema/API/ACL/workspace/fail-closed, CI workflow, `main` и чужие ветки не менялись. Merge/deploy/release/publication не выполняются агентом №5.
