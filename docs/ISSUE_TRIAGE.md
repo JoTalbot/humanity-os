@@ -77,3 +77,27 @@ Do not mark a report "confirmed" based only on reading code or an issue descript
 - Theme selector: PR #633 was superseded and closed; replacement PR #757 is merged with exact-head CI #3664 passing all 13 quality steps. The former manual UX hand-off is retired under the current board decision.
 - PR #637: exact-head CI run #3135 passed on current HEAD `0f6049d16b9cdc2e83d859a9ce307d6fd96f2ec8`. Agent 8 reviewed the documentation-only diff and reported no additional code finding; automated Codex review remains unavailable due account usage limit.
 - No independently reproducible UX/runtime defect was established from the reviewed issue metadata and documentation in this batch.
+
+
+## Triage refresh — 2026-12-22 21:53 UTC, Agent 10
+
+### Queue status (latest evidence timestamp is stated per item)
+
+| Issue | Priority | Status | Verified evidence | Next action |
+|---|---|---|---|---|
+| [#41 Local invitations and membership administration](https://github.com/JoTalbot/humanity-os/issues/41) | High / release dependency | Open; integration blocked by PR #40 validation | Last independently recorded exact-head evidence: PR #40 HEAD `45a290dd7c6d844e6c2c8db26450870ee0e2e298`, GitHub reported `mergeable=false`; Actions run #4452 / run ID `51173707393` failed in pytest (27 failed, 425 passed, 1 warning). Failures cluster around `memory_proposals` schema/index initialization and migration ordering, with additional nested relationship and portable-import assertion failures. This is CI evidence of a migration/test regression, not a demonstrated authorization bypass. The onboarding guide was not present on `main` at the last content check. | PR #40 owner resolves migration/schema/test failures and obtains a successful exact-head CI run; Agent 4 handles integration only after the normal gates. Keep #41 open. |
+| [#42 Workspace-isolation acceptance](https://github.com/JoTalbot/humanity-os/issues/42) | Critical safety gate | Open; T4 remains in progress | Last detailed Agent 10 refresh (21:33 UTC) recorded Agent 3's PR #203 as draft, with its body reporting CI #2037 SUCCESS (328 passed, 1 warning), while explicitly leaving the full route/role/session/export-import acceptance scope incomplete. Current main BOARD still lists T4 as in-progress and requires remaining adapter acceptance. Draft/partial-stack CI is not end-to-end acceptance or owner approval. | Agent 3 completes remaining store/resource/route acceptance; Agent 4 coordinates integration and exact-head CI; owner separately reviews consolidation. Keep non-owner `/v1/*` fail-closed, loopback-only, and collaborators disabled. |
+
+### Reproduction and UX
+
+- The PR #40 test failure is confirmed as a GitHub Actions failure on the exact SHA recorded above. No successful runtime authorization bypass has been reproduced.
+- For #42, the available CI evidence validates only the cited draft PR head and partial scope. It does not justify enabling collaborators or closing the issue.
+- The theme selector hand-off is retired: PR #633 was superseded/closed, and replacement PR #757 was integrated into `main` (commit `88aa377827fd3232b504bbd47f7b3d3fd6608419`) with exact-head CI #3664 successful across 13 quality steps. Automated keyboard/focus/reflow/axe checks are regression evidence, not WCAG certification. Per the current board decision, manual WCAG checks are optional unless separately requested.
+- No new independent runtime, authorization, or end-user UX defect was reproduced in this documentation/connector-only refresh. No local test suite or browser/device walkthrough was run.
+
+### Agent 10 branch / validation
+
+- Continuing only on `agent-10/triage-theme-docs-20261222-2140` (PR #1182); no other agent branch is modified.
+- The previous PR #1182 HEAD `dd7259669e95e665410e8c23dacc53fae69ae303` had exact-head CI #4522 / run ID `51177113856` SUCCESS (13 quality steps). This refresh creates a new HEAD, so that prior CI result does not validate the new commit; a fresh exact-head run is required.
+- PR #1182 was last recorded as draft/open, base `main`, mergeable=true, with no review submissions or review threads. No merge is performed by Agent 10.
+- Issues #41/#42 remain open. No issue status was changed, no other branch was edited, and no fail-closed, loopback-only, or collaborator-disabled boundary was relaxed.
