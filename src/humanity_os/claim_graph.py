@@ -72,9 +72,11 @@ class ClaimGraphStore:
 
     def create_claim(
         self, claim: ClaimNode, *,
-        workspace_id: str = OWNER_WORKSPACE_ID,
+        workspace_id: str | None = OWNER_WORKSPACE_ID,
         actor_id: str | None = OWNER_PRINCIPAL_ID,
     ) -> ClaimNode:
+        if workspace_id is None:
+            raise ValueError("Claim creation requires an explicit workspace scope")
         with self._connect() as connection:
             connection.execute(
                 """INSERT INTO claims(id, knowledge_id, created_at, payload, workspace_id)
@@ -167,6 +169,8 @@ class ClaimGraphStore:
         workspace_id: str = OWNER_WORKSPACE_ID,
         actor_id: str | None = OWNER_PRINCIPAL_ID,
     ) -> ClaimRelation:
+        if workspace_id is None:
+            raise ValueError("Claim relation creation requires an explicit workspace scope")
         source_id, target_id = relation.source_claim_id, relation.target_claim_id
         if relation.relation in {"contradicts", "duplicates"} and target_id < source_id:
             relation = relation.model_copy(

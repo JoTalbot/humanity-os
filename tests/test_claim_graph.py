@@ -228,3 +228,30 @@ def test_claim_dependency_cycles_are_rejected(tmp_path):
         "rationale": "Would create a dependency cycle.",
     })
     assert cycle.status_code == 422
+
+
+def test_claim_graph_writes_require_explicit_workspace_before_database_access(tmp_path, monkeypatch):
+    from datetime import UTC, datetime
+
+    from humanity_os.claim_graph import ClaimGraphStore
+    from humanity_os.models import ClaimNode, ClaimRelation
+
+    store = ClaimGraphStore(tmp_path / "unscoped-claim-graph.sqlite3")
+
+    def unexpected_database_access():
+        raise AssertionError("Unscoped claim graph writes must not open SQLite")
+
+    monkeypatch.setattr(store, "_connect", unexpected_database_access)
+    now = datetime.now(UTC)
+    claim = ClaimNode.model_construct(
+        id="claim-test", knowledge_id="knowledge-test", created_at=now
+    )
+    relation = ClaimRelation.model_construct(
+        id="relation-test", source_claim_id="claim-a", target_claim_id="claim-b",
+        relation="supports", created_at=now,
+    )
+
+    with pytest.raises(ValueError, match="explicit workspace scope"):
+        store.create_claim(claim, workspace_id=None)
+    with pytest.raises(ValueError, match="explicit workspace scope"):
+        store.create_relation(relation, workspace_id=None)
