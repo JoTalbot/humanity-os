@@ -204,3 +204,14 @@ This section is the live status for the current branch; earlier sections are his
 - Exact-head CI run [#2928](https://github.com/JoTalbot/humanity-os/actions/runs/50519066862) completed successfully on `231ebe91f14b7500935a3e33e8a97c327382485a`. All 13 quality steps passed, including pytest, dependency audit, wheel/sdist build and verification, clean-wheel smoke test, and automated axe browser audit.
 - Automated axe results are engineering evidence only; they are not manual WCAG 2.2 AA certification. The process-kill regression covers abrupt worker termination on the Linux CI host, not multi-host or network-filesystem recovery.
 - PR #544 remains Draft. PRs #542–#544 remain unmerged; `main` is unchanged, collaborators remain disabled, and non-owner `/v1/*` remains fail-closed. Issue #42 remains open for the separate owner review and branch-consolidation decision.
+
+
+## 2026-12-19 — Agent Runtime process and race hardening (PRs #545–#549)
+
+- Draft PR #545 verifies that abruptly killing a Linux worker while a lease-fenced memory-proposal transaction is open rolls back both the uncommitted proposal and its memory audit event; exact-head CI run #2931 passed.
+- Draft PR #546 verifies completion versus expired-lease recovery as a single-winner process race across five independent local SQLite databases; exact-head CI run #2932 passed.
+- Draft PR #547 verifies lease renewal versus expiry recovery as a single-winner process race across five independent local SQLite databases; exact-head CI run #2933 passed.
+- Draft PR #548 adds bounded cleanup to both race regressions: normal join, then terminate, then kill, while skipping process objects that were never started. Exact-head CI run #2934 passed all 13 quality steps, including pytest, dependency audit, package build/verification, clean-wheel smoke test, and automated axe browser audit.
+- Draft PR #549 centralizes the shared process cleanup helper and adds unit coverage for unstarted workers, normally completed workers, terminate escalation, and kill escalation. Exact-head CI is required before this refactor is considered validated.
+- These tests exercise same-host Linux processes and local SQLite only. They do not establish multi-host, network-filesystem, power-loss, or storage-device guarantees.
+- All candidates remain Draft. No PR is merged, main is unchanged, collaborators remain disabled, non-owner /v1/* remains fail-closed, and Issue #42 remains open for owner review.
