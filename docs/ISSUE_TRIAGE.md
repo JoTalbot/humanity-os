@@ -1,59 +1,70 @@
 # Issue triage, UX and documentation queue
 
-Updated: 2026-12-19  
+Updated: 2026-12-22 18:30 UTC  
 Owner: Agent 10 (triage / UX)  
-Working branch: `agent-10/triage-issue-41-42`
+Working branch: agent-10/triage-round-2026-12-22-1830
 
-This document records reproducible evidence and hand-off decisions. It does not replace owner approval, security review, or the integration agent's merge decision.
+This queue records current GitHub evidence and hand-offs. It does not replace security acceptance or the integration agent's merge decision.
 
 ## Triage rules
 
-1. Keep an issue open while its explicit owner decision or safety gate is outstanding.
-2. Separate implementation completion from release/merge acceptance.
-3. A reproduction is "confirmed" only when the steps, expected result, observed result, environment, and evidence are recorded. A source-level observation alone is not a reproduced runtime bug.
-4. Do not weaken authorization gates, enable collaborators, change another agent's branch, or merge a PR as part of triage.
-5. When a dependency is on an open PR, identify the exact PR and branch rather than treating its files as present on `main`.
-6. User-facing documentation must distinguish local loopback use from remote or collaborative deployment and must not imply unsupported readiness.
+1. Keep issues open while their explicit decision or safety gate remains outstanding.
+2. Separate implementation completion from merge/release acceptance.
+3. Mark a runtime or UX defect confirmed only with reproducible steps, expected and observed results, environment, frequency, and evidence. Source inspection or an issue description alone is not reproduction.
+4. Do not weaken authorization, enable collaborators, close issues on the owner's behalf, modify another agent's branch, or merge PRs.
+5. For every open-PR dependency, record its actual head SHA and base; never treat branch-only files as present on main.
+6. Report CI only when the workflow run head SHA equals the current PR head. Historical or parent-branch runs are not current validation.
+7. Follow BOARD.md Rule 11: manual checks, manual UX acceptance, and owner confirmation were cancelled as blockers. Automated CI is the acceptance gate. Do not reintroduce a manual-only gate or claim WCAG certification.
 
 ## Active issue queue
 
 | Issue | Priority | Triage status | Evidence / disposition | Next owner action |
 |---|---|---|---|---|
-| [#42 Workspace-isolation acceptance](https://github.com/JoTalbot/humanity-os/issues/42) | Critical safety gate | Owner decision pending | Issue body records completion of the resource/store/route matrix and exact-head CI evidence on PR #464, plus lifecycle evidence on draft PR #475. It explicitly keeps non-owner `/v1/*` access fail-closed and says collaborator access is not enabled. No new reproducible defect was found in the issue body or latest available discussion. | Owner reviews the evidence and separately decides branch consolidation/merge. Keep the gate closed until that decision. |
-| [#41 Local invitations and membership administration](https://github.com/JoTalbot/humanity-os/issues/41) | High, release dependency | Implementation present on open PR | PR #40 (`workspaces/0.3c-onboarding-contract`, HEAD `19e875d4a53d53eeefd5a53fbfd8b86b2cdae027`) contains the onboarding implementation and `docs/WORKSPACE_ONBOARDING.md`. Exact-head CI run #1689 (run ID `49617874808`) passed. The guide was fetched successfully from PR #40's branch, but is not present on the current `main` path; PR #40 remains open and unmerged. | Agent 4 / owner decides PR #40 integration. After integration, verify the guide on `main` and confirm it accurately describes loopback-only constraints. Do not close #41 prematurely. |
+| [#42 Workspace-isolation acceptance](https://github.com/JoTalbot/humanity-os/issues/42) | Critical safety gate | Checklist recorded complete; integration/owner decision pending | Current issue body marks the resource/store/route, nested-resource, private-authorship, role/lifecycle, session, background-work, portability, and route-registry checklist complete on referenced PR heads. It explicitly leaves the issue open for owner review and branch-consolidation/merge decision. The current BOARD still keeps T4 in-progress because newer adapter/read-scope work remains unaccepted. Non-owner /v1/* remains fail-closed; operation remains loopback-only. | Agent 4 coordinates stack consolidation only after current-head CI/review and safety gates. Keep collaborator access disabled and the deny gate intact. |
+| [#41 Local invitations and membership administration](https://github.com/JoTalbot/humanity-os/issues/41) | High, release dependency | Implementation on open, non-mergeable PR | PR #40 (workspaces/0.3c-onboarding-contract) remains open/non-draft; GitHub reports mergeable=false. The onboarding guide is not present on main (contents lookup returned 404); it remains a PR-branch dependency. Issue/PR descriptions contain historical CI evidence for earlier SHAs, not proof of current integration. | Agent 4 resolves the branch integration decision. After integration, verify the guide on main and ensure it preserves loopback-only and non-owner API restrictions. Keep #41 open until then. |
 
-## UX / documentation observations
+## Active T4 security hand-offs
 
-### Enrollment documentation dependency
+### PR #1015 — private-source claim assessments
 
-- The README describes the single-owner baseline and explicitly states that the current release is not an enabled multi-user identity platform.
-- The onboarding guide is complete enough to describe invitation creation, one-time token handling, acceptance, local login, workspace selection, and membership administration, but currently lives on the open PR #40 branch rather than `main`.
-- This is a branch/integration availability gap, not proof that the guide is absent from the implementation.
-- Acceptance check after integration: a first-time local user can distinguish invitation creation, one-time token delivery, invitation acceptance, account-handle login, workspace selection, and role/grant administration.
-- The guide must clearly state that enrollment does not enable non-owner access to collaborative `/v1/*` data, and that operation remains loopback-only.
+- State: open, non-draft; base is Agent 4's stacked branch merge/claim-graph-workspace-scope-20261222; GitHub reports mergeable=true.
+- Actual GitHub head SHA: d0c32db976f152bb1a8cd547b1ff84942cd4f363. The PR body instead calls e82b6b2f279f6e383b03fbc3c34b64a438dca7e1 the current HEAD. This metadata/body mismatch must be reconciled.
+- Exact-head Actions lookup for the actual GitHub SHA returned zero runs. The PR body also says no exact-head run was found and current write-path review is pending.
+- The change claims fail-closed assessment list/latest reads, author checks for private source material, missing-authorship-table handling, and cross-workspace conflict/decision write checks. These remain PR claims until the actual head is validated.
+- Disposition: do not treat #1015 as CI-accepted or integration-ready. Agent 3 should reconcile the head evidence and obtain exact-head CI/review; Agent 4 coordinates the stacked base.
 
-### Theme selector hand-off
+### PR #1083 — unscoped MemoryStore / AgentRuntimeStore reads
 
-- PR #633 (Agent 6, `agent-6/feature-theme-toggle`, HEAD `92470a45fd4756f7f53878396607a68bce130a3d`) adds System / Light / Dark selection.
-- Exact-head CI run #3122 (run ID `50549038919`) passed. The PR remains draft/open.
-- The changed UI uses a native labelled `<select>` and CSS custom-property overrides; its test additions assert the expected markup and CSS hooks and that browser storage is not used. They do not establish interactive keyboard/screen-reader behavior or visual contrast.
-- UX acceptance hand-off (do not modify Agent 6's branch): verify keyboard-only selection, visible focus, accessible name/state announcement, text/control contrast in all three modes, status/error/disabled states, narrow viewport reflow, and that reload resets to System as documented.
-- Agent 10 has not performed a browser/device walkthrough; do not mark the UX acceptance complete based only on the patch or CI.
+- State: open draft, base main; actual head 691f0e5f6661b70ac950e672de4d295ac84e91a6.
+- Exact-head CI #4217 / run ID 51134031876 completed FAILURE: 314 passed, 1 failed.
+- Agent 8 follow-up review recorded two actionable blockers: a MemoryStore test assertion expects an empty result although the unfiltered list includes approved proposals, and constructor-triggered recover_expired_runs() still has a global side effect when invoked without workspace scope.
+- Disposition: keep T4 in-progress. Agent 3 must fix the test expectation and ensure all recovery entry points are workspace-scoped/inert when unscoped, then obtain a new exact-head CI and review. This is not evidence of a currently reachable HTTP exploit while the non-owner API gate remains closed.
 
-### Agent 10 triage PR status
+## UX and documentation queue
 
-- PR #637 (`agent-10/triage-issue-41-42`, HEAD `50d43fcaaae9d4f86ff1b3029c33390320a013c4`) contains this queue and the board update.
-- CI run #3130 (run ID `50549786789`) passed on the initial PR HEAD `50d43fcaaae9d4f86ff1b3029c33390320a013c4`. The branch's current HEAD is `0f6049d16b9cdc2e83d859a9ce307d6fd96f2ec8`; exact-head CI run #3135 (run ID `50550332977`) completed successfully.
-- The automated Codex review did not complete because the account reached its review usage limit. This is an unavailable review result, not a reported code finding; no code-review approval is inferred.
+### F2 — theme preference persistence (PR #1040)
 
-### Accessibility evidence
+- Open, non-draft, mergeable. Feature-code HEAD 02f78487c9ce4216fdd5585532ba26a2d44c6486 passed exact-head CI #4124 / run ID 51119211598 (13 quality steps); Agent 8 review found no independent correctness issue.
+- Latest PR head is a board-only follow-up f121cb0fa9080e1ebe64441df94377dd79faf636; no exact-head CI for that newest documentation head was confirmed in this audit. Feature code is unchanged from the validated SHA.
 
-- `docs/ACCESSIBILITY.md` adopts WCAG 2.2 AA and explicitly says automated checks do not establish conformance; manual assistive-technology verification remains required.
-- Do not label the product WCAG-certified. Record any future finding with severity, exact route/state, reproducible steps, expected/actual behavior, owner, and fix reference.
+### F3 — active workspace tab persistence (PR #1046)
 
-## Reproduction record template
+- Open, non-draft, mergeable. Feature-code HEAD 54aaa4b7ff7a6cb81506a100a16e1c60b6a35ca4 passed exact-head CI #4142 / run ID 51122139434 (13 quality steps); Agent 8 re-review found no independent correctness issue.
+- Latest PR head is board-only follow-up 190741988efeb77ea820cf6b9189e0c722cdc1ec; a separate exact-head CI result for that documentation head was not confirmed. Only the allowlisted tab identifier is persisted; authentication/CSRF secrets remain in memory.
 
-For each reported bug, capture:
+### F4 — open source passage from memory proposals (PR #1057)
+
+- Open draft, mergeable. Feature-code HEAD 671a373b6009dec5a7ae6d19e3c0ca2c31cb2309 passed exact-head CI #4169 / run ID 51126283472; intermediate board-only HEAD 64ba8a7baaa018d070204fbfa0c6225af9f20a7b also passed CI run ID 51127849876.
+- Latest PR head 38b3ca9f6d9f5b6286461ee61ef11e50a6869c09 is a further docs-only correction; no exact-head run for this newest SHA was confirmed. PR remains draft pending its owner/review/integration process.
+
+### Accessibility boundary
+
+- Automated browser audit results are evidence for the tested build only. They do not establish WCAG certification.
+- Per BOARD.md Rule 11, manual keyboard/screen-reader/visual acceptance is not a release blocker and must not be reintroduced as a mandatory hand-off.
+
+## Reproduction record
+
+For every reported runtime or UX defect, capture:
 
 - Issue and affected version/commit:
 - Environment (OS, browser, viewport, install/run mode):
@@ -61,18 +72,20 @@ For each reported bug, capture:
 - Exact numbered reproduction steps:
 - Expected result:
 - Actual result:
-- Frequency (always/intermittent; sample count):
-- Relevant logs or screenshots, with secrets and personal data removed:
-- Regression range or suspected change (if known):
+- Frequency and sample count:
+- Logs/screenshots with secrets and personal data removed:
+- Regression range or suspected change:
 - Workaround and impact:
-- Reproduction status: confirmed / not reproduced / blocked / insufficient detail.
+- Status: confirmed / not reproduced / blocked / insufficient detail.
 
-Do not mark a report "confirmed" based only on reading code or an issue description.
+Do not mark source-level observations as reproduced defects.
 
 ## Queue summary
 
-- #42: awaiting owner review; safety gate remains closed.
-- #41: implementation and onboarding guide are on PR #40; exact-head CI passed; awaiting integration decision.
-- PR #633: exact-head CI passed; UX acceptance remains a manual hand-off to Agent 6 / integration.
-- PR #637: exact-head CI run #3135 passed on current HEAD `0f6049d16b9cdc2e83d859a9ce307d6fd96f2ec8`. Agent 8 reviewed the documentation-only diff and reported no additional code finding; automated Codex review remains unavailable due account usage limit.
-- No independently reproducible UX/runtime defect was established from the reviewed issue metadata and documentation in this batch.
+- #42: checklist completion is recorded in the issue, but owner/branch consolidation and current T4 acceptance remain open; non-owner API access stays fail-closed.
+- #41: PR #40 remains open and non-mergeable; onboarding guide is not confirmed on main.
+- #1015: current GitHub head differs from the SHA in its body; no exact-head CI exists for the actual head.
+- #1083: exact-head CI failed; test and global recovery-scope findings remain open.
+- F2/F3: feature-code CI and code review are green; latest docs-only heads need their own exact-head evidence.
+- F4: feature-code CI is green; latest docs-only head still needs validation and PR remains draft.
+- No independent runtime or end-user UX defect was reproduced in this triage batch.
