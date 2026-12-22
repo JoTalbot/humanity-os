@@ -606,3 +606,6 @@
 - PR #1045: HEAD `f55fbe6780ab4eac682616f3916ff44e2a52eab3`; exact-head CI #4161 остаётся FAILURE на Ruff I001. Это отдельный benchmark от PR #1058; результаты WAL follow-up не снимают lint blocker и не доказывают production performance.
 - PR #1057: ранее завершённый exact-head CI #4169 SUCCESS и review #6465365034 без независимых correctness findings сохраняются.
 - Собственная ветка Agent 8: `agent-8/review-2026-12-22-1730`; в этом раунде меняется только BOARD.md. No local tests. Main и чужие ветки не изменялись; merge, dispatch/rerun, deploy, release, publication, collaborator enablement и destructive actions не выполнялись. Non-owner `/v1/*` fail-closed, loopback-only и workspace isolation не ослаблялись.
+
+
+- CI follow-up at 17:55 UTC: own PR #1054 latest board commit `26dd101e9302409f98c834410b4f3ba769e762a4` has exact-head run #4175 / run ID `51127315543` in_progress (runner setup stage; quality checks pending). PR #1054 currently reports open/draft and mergeable=true. PR #1059 run #4174 remains in_progress at WCAG browser audit; all preceding quality steps have passed.
