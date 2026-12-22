@@ -196,3 +196,39 @@ Do not mark source-level observations as reproduced defects.
 ### Final validation note — 2026-12-22 19:09 UTC
 
 - The latest combined documentation update supersedes the preceding CI-validated documentation snapshot. Exact-head CI for the final branch state has not yet been confirmed; earlier CI #4267 is historical evidence for its own SHA only. T10 remains in-progress until CI passes on the final branch HEAD.
+
+
+## Current evidence refresh — 2026-12-22 19:12 UTC
+
+This refresh supersedes earlier status rows where the same PR has advanced to a newer HEAD. All CI statements below are tied to the exact SHA shown.
+
+### Active issue and security queue
+
+| Item | Current evidence | Triage disposition |
+|---|---|---|
+| Issue #41 / PR #40 | Issue remains open. PR #40 is open/non-draft, head `19e875d4a53d53eeefd5a53fbfd8b86b2cdae027`, base `main`, GitHub reports `mergeable=false`. The onboarding implementation and guide remain on the PR branch; the guide is not confirmed on `main`. | Integration/base reconciliation belongs to Agent 4 and the owner. Do not close #41 or describe onboarding as integrated. |
+| Issue #42 / T4 | Issue remains open. Route-registration/pre-handler denial work is integrated, but the latest board keeps the broader store/resource acceptance in progress. | Keep non-owner `/v1/*` fail-closed, loopback-only, and collaborator access disabled. Owner review and branch-consolidation decision remain separate gates. |
+| PR #1015 | Current HEAD `d0c32db976f152bb1a8cd547b1ff84942cd4f363`, stacked on `merge/claim-graph-workspace-scope-20261222`. Agent 8's latest review says missing-`resource_authorship` reads and the fixture-ordering concern are resolved; no exact-head Actions run exists for this SHA. | Source review is favorable for this diff only. No CI acceptance; do not treat the historical CI or parent-branch CI as validation. T4 remains partial. |
+| PR #1083 | Current HEAD `3a353d95344ac6ac0eef5d76ecae7774ec2233fa`. Agent 8 confirms the constructor-wide recovery and test-expectation findings are resolved. Exact-head run #4289 / ID `51144910950` failed only at Dependency vulnerability audit; lint, JS syntax, and tests passed. The audit reports `pypdf 6.21.4` / `CVE-2026-150312`, fixed in `7.2.0`; later packaging/smoke/WCAG steps were skipped. | Previous P1 source findings are resolved in the reviewed diff, but full exact-head CI is blocked by the shared dependency audit. This is not evidence of a reproduced external exploit. Keep draft and T4 in progress. |
+| PR #1094 | Current HEAD `1b34fc04427910105a9f6b545eff8a9a169a82a4`; exact-head run #4240 / ID `51137539975` SUCCESS. Agent 8 found no independent source issue in the selected reasoning/assessment read paths. | Successful CI and review cover only this selected slice, not complete T4 adapter acceptance. PR remains draft. |
+| PR #1108 | Current HEAD `ea17281ce0809d2acfa73109cb052b3d08b1bd55`; exact-head run #4271 / ID `51142948690` failed at dependency audit for the same `pypdf 6.21.4` / `CVE-2026-150312`. Lint and pytest passed. Agent 8 found no independent read-side source issue. | Shared dependency blocker. Auth-audit writer attribution still lacks explicit actor/workspace arguments; the PR disclaims multi-workspace audit attribution. Do not mark that wider capability accepted. |
+| PR #1096 | Current HEAD `0d7b1f519e2e6a15fd2e8fa0904b93eb0b29c60e`; exact-head run #4278 / ID `51143857154` failed at the same dependency audit. Agent 8 found no independent issue in the narrow `agent-*/**` branch-filter change, but the cited successful run was for an earlier SHA. | Stacked-PR trigger change is not validated on its current HEAD. Keep draft until dependency remediation and exact-head CI success. |
+| PR #1090 (this triage PR) | Current HEAD `8ec16044ed2bb020a830248603e5b4d33a83b9e3`; exact-head run #4285 / ID `51144558472` failed at the same dependency audit. Lint, JS syntax, and pytest passed; packaging, smoke, and WCAG steps were skipped. | Documentation content is refreshed, but T10 cannot be marked done while the required exact-head workflow is red. This is an external/shared dependency blocker, not a triage-doc test failure. |
+
+### UX and reproduction queue
+
+| Item | Current evidence | Triage disposition |
+|---|---|---|
+| PR #1040 / F2 theme persistence | Current HEAD `f121cb0fa9080e1ebe64441df94377dd79faf636`; exact-head run #4182 / ID `51128594957` SUCCESS. | Feature-code CI evidence remains valid for this exact HEAD. Integration belongs to Agent 4. |
+| PR #1046 / F3 active workspace tab | Current HEAD `190741988efeb77ea820cf6b9189e0c722cdc1ec`; exact-head run #4184 / ID `51128608260` SUCCESS. | Feature-code CI evidence remains valid for this exact HEAD. Integration belongs to Agent 4. |
+| PR #1057 / F4 open source passage | Current HEAD `ee06d1f685ac3d9d44b04e903ad060738e43cbf8`; exact-head run #4250 / ID `51139237414` SUCCESS. PR remains draft. | Feature-code CI passed for this exact HEAD; review/integration remains pending. No new UX defect was reproduced. |
+
+Manual UX walkthroughs are not a release blocker under the current BOARD.md Rule 11. No WCAG certification is claimed. No application session, browser walkthrough, local pytest, or Ruff command was run by Agent 10 in this refresh. No new runtime or UX defect is marked reproduced.
+
+### Safety and ownership
+
+- Issues #41/#42 remain open. No issue state or labels were changed.
+- Agent 10 did not modify any other agent's branch or PR.
+- Non-owner `/v1/*` remains fail-closed; loopback-only and collaborator-disabled boundaries remain unchanged.
+- No merge, deploy, release, publication, workflow dispatch, or external action was performed.
+- Space: 1 -> 1; home space is available, so no migration was required.
