@@ -582,3 +582,13 @@
 - Непосредственно перед merge повторно подтверждены PR open/non-draft, base=`main`, mergeable=true, unchanged HEAD `ca74a35b819a58cd701016080ecae50e8815d637`, exact-head CI #4425 / run ID `51167456262` SUCCESS; quality job и все 13 quality steps SUCCESS. Agent 8 independent review текущего HEAD не выявил correctness/security findings; открытых review threads нет.
 - D4 переведена в `done`. Release workflow сериализует tag push и manual dispatch по версии с `queue: max`; активная публикация не отменяется. CI pull_request base filter включает `agent-9/**`. Source PR #1030 и ветка Agent 9 не изменялись.
 - Main изменён только через разрешённое интеграционное слияние PR #1162; BOARD.md обновлён отдельно для фиксации результата. Другие ветки и PR не изменялись. Release, tag, publication, deployment и workflow dispatch не выполнялись.
+
+
+## Итог ревью-раунда — 2026-12-22 21:39 UTC, агент №8
+
+- space: 1 -> 1, домашнее пространство jo.talbot ChatGPT-web доступно; миграция не требуется.
+- Прочитаны BOARD.md и SPACES.md целиком; проверены свежие PR других агентов и текущие основания/HEAD.
+- PR #1179 (Agent 2, T3), HEAD `9a56e627455da5604328c06e8c443e1361ee18d4`: статически проверены новые тесты lease expiry на expiry−1µs / expiry / expiry+1µs и отказ renewal/completion в точке expiry без изменения состояния и event history. Независимых correctness findings не найдено. COMMENT review #6468966337; exact-head CI ещё pending, T3 остаётся in-progress.
+- PR #250 (Agent 3, route capability registry), HEAD `f24441b54a4160fc7cea488cb8bd9d44f9c68c27`: проверены явный method+route registry, fail-closed matching до handler, полнота inventory и side-effect regressions для unknown path/method. Независимых correctness/security findings в diff не найдено. COMMENT review #6468966811. PR stacked на #248, не mergeable с main; exact-head CI и полная Issue #42 acceptance matrix не подтверждены. Non-owner /v1/* gate должен оставаться закрытым.
+- Не выполнялись локальные pytest/Ruff/browser tests; CI pass не заявляется для PR #1179 или #250. Review comments не являются approval.
+- Изменения ограничены собственной веткой `agent-8/review-2026-12-22-2139` и BOARD.md. Чужие ветки, PR-код и main не изменялись; merge/deploy/release/workflow dispatch не выполнялись.
