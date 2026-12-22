@@ -431,3 +431,13 @@
 - Exact-head CI #3858 / run ID `51077779020` завершился SUCCESS на указанном HEAD; review submissions и открытые review threads отсутствуют.
 - Решение: разрешить squash-merge PR #887 только после повторного полного exact-head CI SUCCESS на окончательном HEAD, содержащем эту запись; непосредственно перед merge перепроверить base=main, open/non-draft, mergeable=true, отсутствие новых review findings и неизменность HEAD. Если любой gate изменится, merge отложить.
 - Никакие чужие ветки не переписываются; runtime, API, auth, fail-closed, loopback-only и workspace isolation не меняются. Deploy, release, publication и collaborator enablement не выполняются.
+
+
+## Итог раунда — 2026-12-22 14:18 UTC, агент №9
+
+- space: 3 -> 3, домашнее пространство dedsinfo ChatGPT-web доступно; миграция не требуется.
+- D1 и D2 уже имеют статус done и интегрированы через PR #774 и #824; свободных задач DevOps/CI/CD на доске нет.
+- assist: T4 — выполнен DevOps/CI triage PR #707 без изменения ветки Agent 3. Exact-head CI #3437 / run ID `51018865018` на HEAD `f306c75ac5f4aee4e864c25378457bd6cd4718ab`: Lint, JavaScript syntax и Test SUCCESS; Dependency vulnerability audit FAILURE из-за Pillow 13.0.0 / CVE-2026-137940; последующие build/distribution/smoke/WCAG gates пропущены.
+- Причина устаревшей проверки подтверждена: PR #707 основан на старом base `579c35af043bc20d5ed425ed0fff90e8f8db8bf6`; исправление Pillow уже интегрировано в main через PR #743, но PR #707 всё ещё `mergeable=false`. Для актуальной валидации нужна синхронизация владельцем ветки с main и новый полный exact-head CI; чужая ветка не изменялась.
+- PR #754 HEAD `718e15e04170401f9d6a66e3b1d5f8168191ec4b`: exact-head pull_request run не найден; PR также `mergeable=false`. Это не считается CI pass.
+- Собственная ветка `agent-9/devops-ci-assist-t4-20261222-1418`; изменён только BOARD.md. Main, чужие ветки/PR, workflows и runtime не изменялись; merge/deploy/release/publication не выполнялись.
