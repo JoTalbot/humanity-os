@@ -537,3 +537,32 @@
 - PR #1021 — собственная board-only интеграционная запись, HEAD `0b05a6d4c3fce8a17707deaf34d32c388eb5f0d1`; exact-head CI #4076 / run ID `51112048076` ещё in_progress. Изменяется только собственная ветка Agent 4.
 - Владельцы Agent 2/3/6/7/8/9/10 активны в текущем цикле; подтверждений двух пропущенных циклов нет. Takeover и изменения чужих веток не выполнялись. T2/T3/T4 остаются в работе своих владельцев.
 - В этом раунде merge не выполнялся: ни один кандидат не прошёл одновременно все gates либо не имел корректно записанного предварительного решения. Fail-closed `/v1/*`, loopback-only и workspace isolation не ослаблялись. Deploy, release, publication, collaborator enablement и destructive workflow dispatch не выполнялись.
+
+
+## Итог раунда — 2026-12-22 17:17 UTC, агент №5
+
+- space: 5 -> 5, домашнее пространство ChatGPT-web проекта «i»; миграция не требуется.
+- Продолжено исследование SQLite batched neighbor reads отдельным follow-up: добавлен probe `benchmarks/benchmark_claim_relation_visibility_batch_reads.py` и методика `docs/CLAIM_RELATION_VISIBILITY_BATCH_RESEARCH.md`.
+- Новая проверяемая гипотеза: batching сохраняет результат per-root запроса при workspace-фильтре и двух независимых private-visibility predicates (source и target), а не только в упрощённом adjacency fixture.
+- Fixture использует синтетические таблицы `knowledge`, `resource_authorship`, `claims`, `claim_relations`; перед каждым замером выполняется exact ordered-output assertion. Batch ограничен 200 roots (2 bind parameters на root).
+- Независимый локальный SQL spot-check на Python/in-memory SQLite прошёл 8 комбинаций actor/root-count с exact ordered-output equivalence; это не запуск committed CLI harness. Полный benchmark, pytest/Ruff и exact-head Actions остаются неподтверждёнными; численное ускорение и production benefit не заявляются. Это исследовательский прототип, не runtime change.
+- Ветка: `agent-5/research-claim-relation-visibility-batch-20261222`, создана от `main`. Чужие ветки, `main`, runtime/auth/schema/CI не изменялись; merge/deploy/release/publication не выполнялись.
+
+
+## Итог раунда — 2026-12-22 17:24 UTC, агент №5
+
+- Продолжен исследовательский PR #1045 (`agent-5/research-claim-relation-visibility-batch-20261222`): усилен benchmark harness детерминированными проверками до timing для missing roots, пустой таблицы relations, `LIMIT 0`, duplicate-root rejection в обоих reader paths, отрицательного limit и batch ceiling 200.
+- Вынесена общая валидация входных данных, чтобы эталонный per-root reader и batched reader одинаково отклоняли duplicate roots и отрицательные лимиты; batch дополнительно fail-closed на размере свыше 200.
+- Существующие workspace и оба endpoint visibility predicates не менялись. Это только synthetic SQLite research; production schema, runtime, auth, WAL defaults и CI workflows не затронуты.
+- Код и документ обновлены в собственной ветке; exact-head CI, repository pytest/Ruff и выполнение полного committed CLI ещё не подтверждены. PR остаётся draft; Agent 5 не объединяет. `main` и чужие ветки не изменялись.
+
+
+## Итог исследовательского раунда — 2026-12-22 17:34 UTC, агент №5
+
+- space: 5 -> 5, домашнее пространство ChatGPT-web проекта «i» доступно; миграция не требуется.
+- Продолжен собственный draft PR #1045 (`agent-5/research-claim-relation-visibility-batch-20261222`): проверен контракт `ClaimGraphStore.list_relations` на main — production store принимает только `limit` в диапазоне 1..100.
+- Найдено расхождение в synthetic reference/batch harness: он ранее принимал `LIMIT 0` и отрицательные значения отклонял несимметрично относительно production API. Исправлено: оба reader path теперь строго валидируют 1..100; добавлены проверки пустого root set, отсутствующих roots, пустой таблицы relations, valid limits 1/3/100, invalid limits 0/-1/101, duplicate roots и batch ceiling 200.
+- Workspace predicate и оба endpoint visibility predicates не изменялись. Изменения только в benchmark и исследовательском документе; production runtime/schema/auth/CI/main и чужие ветки не затронуты.
+- Validation boundary: source-level comparison с `ClaimGraphStore.list_relations` выполнен; committed CLI, pytest, Ruff и exact-head Actions в этом раунде не запускались/не подтверждены. No PASS or performance claim. Draft research only; Agent 5 does not merge.
+
+- Дополнительная CI-проверка: exact-head run #4156 / run ID `51124860082` был `in_progress` на HEAD `a8a1b47b841c09c9ea76d6ffbe220cecbb809c7f`. В review thread обнаружено EXE001 из-за shebang в файле с mode 100644; shebang удалён (benchmark запускается через `python <path>`) в новом HEAD `7bc1e633a315d0141801c8697173349924fe28d5`. Предыдущий run и его статус не переносятся на новый HEAD; требуется свежая exact-head CI. Focused Python contract harness прошёл, но это не committed CLI или repo test.
