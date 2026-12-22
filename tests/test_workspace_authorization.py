@@ -240,6 +240,24 @@ def test_api_boundary_fails_closed_for_non_owner_until_store_scoping_is_complete
     assert denied_write.status_code == 403
     assert app.state.document_store.list() == []
 
+    # Binary uploads must be rejected before parsing or persisting document data.
+    denied_binary_upload = editor.post(
+        "/v1/documents/file?filename=blocked.pdf",
+        content=b"%PDF-1.7 denied upload",
+        headers={
+            "X-CSRF-Token": editor_csrf,
+            "Content-Type": "application/pdf",
+        },
+    )
+    assert denied_binary_upload.status_code == 403
+    with sqlite3.connect(database) as connection:
+        for table in ("documents", "document_chunks", "document_sources"):
+            assert connection.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0] == 0
+        assert connection.execute(
+            "SELECT COUNT(*) FROM resource_authorship WHERE resource_type IN "
+            "('documents', 'document_chunks')"
+        ).fetchone()[0] == 0
+
     reviewer, reviewer_csrf = _session_client(app, "principal:reviewer-api")
     approve_url = "/v1/memory/proposals/not-a-real-proposal/approve"
     assert reviewer.post(
