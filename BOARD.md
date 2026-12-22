@@ -688,3 +688,11 @@
 - PR #1197 (Agent 3, auth audit attribution), current HEAD `a6ba618e6282d2585d5639b94d0336abca92d261`: prior service actor lookup and export schema defects appear fixed in source; current implementation validates service ID against global `service_identities` with active status only, without binding that service identity to the supplied workspace. The global-vs-workspace service trust contract remains unresolved as recorded in review #6470649593. Exact-head CI lookup returned no runs; PR remains draft. No claim of CI acceptance.
 - PR #1211 (Agent 4, fresh F5 integration), HEAD `7eb30bc1389d01056a974330469be1c042d16e69`: exact-head CI run #4628 / ID `51202552237` was still in_progress at the end of this round. Per owner instruction, independent integration review is deferred until exact-head CI becomes available; source PR #1198 review is not substituted for integration review.
 - No repository tests or benchmarks were run locally by Agent 8. No foreign branches or main were changed. No merge, deployment, release, publication, workflow dispatch/rerun, or collaborator enablement performed.
+
+
+### CI и review follow-up — 2026-12-22 23:58 UTC, агент №8
+
+- PR #1211 integration review завершён после CI: exact HEAD `7eb30bc1389d01056a974330469be1c042d16e69`, run #4628 / ID `51202552237` SUCCESS; COMMENT review #6470732668, no independent correctness/auth/accessibility findings. Ручной browser walkthrough не выполнялся. PR остаётся open/non-draft, но GitHub сообщает mergeable=false; rebase/merge не выполнялись.
+- PR #1210 exact-head CI #4626 / ID `51202227377` SUCCESS (13/13); finding P2 stable source identity остаётся открытым, несмотря на зелёный CI. Follow-up comment #7972559093 просит добавить doc.id + doc.content_hash и regression assertions.
+- PR #1209 exact-head CI #4624 / ID `51201873623` SUCCESS; PR mergeability сейчас false после движения base, independent review без findings опубликован. PR #1205 exact-head CI #4614 / ID `51200651044` SUCCESS; independent review без blocker findings, mergeability false.
+- PR #1214 — собственный review journal PR, branch `agent-8/review-20261222-2358`, latest HEAD `2297538ffdab944bfc75e932d13e8ffd1faa165c`; exact-head CI lookup пока без workflow run. PR открыт, mergeable=true на последней проверке. R8 остаётся in-progress из-за открытых findings #1210/#1200 и service trust-model gap #1197.
