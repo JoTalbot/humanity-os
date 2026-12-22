@@ -167,3 +167,63 @@ def test_issued_session_is_denied_immediately_when_principal_is_suspended(tmp_pa
         )
     reactivated = client.get("/test/session-principal-status")
     assert reactivated.status_code == 200
+
+
+def test_issued_session_is_denied_immediately_after_membership_deletion(tmp_path):
+    database = tmp_path / "issued-session-membership-deletion.sqlite3"
+    app = create_app(str(database))
+    principal_id = "principal:session-membership-deletion"
+    workspace_id = "workspace:session-membership-deletion"
+
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO principals(id, kind, display_name, status, created_at)
+               VALUES (?, 'human', 'Deleted Membership Session', 'active',
+                       '2026-12-15T00:00:00+00:00')""",
+            (principal_id,),
+        )
+        connection.execute(
+            """INSERT INTO workspaces(
+                   id, slug, name, kind, privacy_mode, created_by_principal_id, created_at
+               ) VALUES (?, 'session-membership-deletion', 'Membership Deletion',
+                         'personal', 'private', ?, '2026-12-15T00:00:00+00:00')""",
+            (workspace_id, OWNER_PRINCIPAL_ID),
+        )
+        connection.execute(
+            """INSERT INTO workspace_memberships(
+                   id, workspace_id, principal_id, role, status, created_at
+               ) VALUES ('membership:session-membership-deletion', ?, ?, 'editor',
+                         'active', '2026-12-15T00:00:00+00:00')""",
+            (workspace_id, principal_id),
+        )
+
+    async def workspace_context(request: Request):
+        return {
+            "principal_id": request.state.principal_id,
+            "workspace_id": request.state.workspace_id,
+        }
+
+    app.add_api_route(
+        "/test/session-membership-deletion", workspace_context, methods=["GET"]
+    )
+    client = TestClient(app, client=("127.0.0.1", 50000))
+    token, _ = app.state.auth_store.create_session(principal_id)
+    client.cookies.set("humanity_session", token)
+
+    allowed = client.get("/test/session-membership-deletion")
+    assert allowed.status_code == 200
+    assert allowed.json() == {
+        "principal_id": principal_id,
+        "workspace_id": workspace_id,
+    }
+
+    # Removing the membership must revoke workspace access for the existing
+    # unexpired session; no token rotation or session expiry is required.
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            "DELETE FROM workspace_memberships WHERE id = ?",
+            ("membership:session-membership-deletion",),
+        )
+
+    denied = client.get("/test/session-membership-deletion")
+    assert denied.status_code == 403
