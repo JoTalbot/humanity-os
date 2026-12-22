@@ -7,6 +7,7 @@ latency or authorize a production query change.
 from __future__ import annotations
 
 import argparse
+import math
 import random
 import sqlite3
 import statistics
@@ -61,7 +62,6 @@ def build(path: Path, claims: int, relations: int) -> None:
           CREATE TABLE claim_relations(id TEXT PRIMARY KEY, source_claim_id TEXT,
             target_claim_id TEXT, relation TEXT, created_at TEXT, payload TEXT,
             workspace_id TEXT);
-          CREATE TABLE write_churn(id INTEGER PRIMARY KEY, value TEXT);
           CREATE INDEX rel_source_order ON claim_relations(source_claim_id, created_at DESC, id DESC);
           CREATE INDEX rel_target_order ON claim_relations(target_claim_id, created_at DESC, id DESC);
         """)
@@ -172,19 +172,46 @@ def run(path: Path, roots: list[str], principal: str, limit: int, repeats: int) 
 
 def writer(
     path: Path,
+    claims: list[str],
     stop: threading.Event,
     started: threading.Event,
     total_inserts: list[int],
+    commit_latencies: list[float],
+    errors: list[str],
 ) -> None:
     db = connect(path)
     n = 0
     try:
         started.set()
         while not stop.is_set():
-            db.execute("INSERT INTO write_churn(value) VALUES(?)", (f"v{n}",))
-            n += 1
-            if n % 50 == 0:
-                db.execute("DELETE FROM write_churn WHERE id < ?", (n - 200,))
+            source = claims[n % len(claims)]
+            target = claims[(n + 1) % len(claims)]
+            started_at = time.perf_counter()
+            try:
+                db.execute("BEGIN IMMEDIATE")
+                relation_id = f"writer-{n}"
+                created_at = f"w{n:011d}"
+                db.execute(
+                    """INSERT INTO claim_relations
+                       (id, source_claim_id, target_claim_id, relation,
+                        created_at, payload, workspace_id)
+                       VALUES (?, ?, ?, 'supports', ?, ?, 'w0')""",
+                    (relation_id, source, target, created_at, relation_id),
+                )
+                db.execute(
+                    """INSERT INTO resource_authorship
+                       (resource_type, resource_id, workspace_id, actor_kind, actor_id)
+                       VALUES ('claim_relations', ?, 'w0', 'human', 'alice')""",
+                    (relation_id,),
+                )
+                db.execute("COMMIT")
+                n += 1
+                commit_latencies.append((time.perf_counter() - started_at) * 1000)
+            except sqlite3.Error as exc:
+                if db.in_transaction:
+                    db.execute("ROLLBACK")
+                errors.append(f"{type(exc).__name__}: {exc}")
+                break
             time.sleep(0.001)
     finally:
         total_inserts[0] = n
@@ -204,13 +231,26 @@ def main() -> None:
         build(path, args.claims, args.relations)
         roots = [f"c{i}" for i in range(0, min(args.claims, 400), 2)]
         verify(path, roots)
+        writer_claims = [f"c{i}" for i in range(0, args.claims, 2)]
+        pinned = connect(path)
+        pinned.execute("BEGIN")
+        pinned_before = pinned.execute(
+            "SELECT COUNT(*) FROM claim_relations WHERE workspace_id='w0'"
+        ).fetchone()[0]
         stop, started = threading.Event(), threading.Event()
-        total_inserts = [0]
+        total_inserts, commit_latencies, errors = [0], [], []
         thread = threading.Thread(
-            target=writer, args=(path, stop, started, total_inserts), daemon=True
+            target=writer,
+            args=(path, writer_claims, stop, started, total_inserts, commit_latencies, errors),
+            daemon=True,
         )
         thread.start()
-        started.wait(timeout=5)
+        if not started.wait(timeout=5):
+            stop.set()
+            thread.join(timeout=5)
+            pinned.execute("ROLLBACK")
+            pinned.close()
+            raise RuntimeError("relation writer did not start")
         try:
             for count in (10, 50, 100, 200):
                 selected = roots[:count]
@@ -222,17 +262,41 @@ def main() -> None:
                           f"batch_p50_ms={batch_ms:.3f} queries={count}/1")
         finally:
             stop.set()
-            thread.join(timeout=5)
-        db = connect(path)
+            thread.join(timeout=10)
+            if thread.is_alive():
+                raise RuntimeError("relation writer did not stop within 10 seconds")
+        if errors:
+            raise RuntimeError(f"relation writer failed: {errors[0]}")
+        passive_db = connect(path)
         try:
-            mode = db.execute("PRAGMA journal_mode").fetchone()[0]
-            retained_rows = db.execute("SELECT COUNT(*) FROM write_churn").fetchone()[0]
+            passive = passive_db.execute("PRAGMA wal_checkpoint(PASSIVE)").fetchone()
+            pinned_after = pinned.execute(
+                "SELECT COUNT(*) FROM claim_relations WHERE workspace_id='w0'"
+            ).fetchone()[0]
+        finally:
+            passive_db.close()
+        pinned.execute("ROLLBACK")
+        pinned.close()
+        checkpoint_db = connect(path)
+        try:
+            truncate = checkpoint_db.execute("PRAGMA wal_checkpoint(TRUNCATE)").fetchone()
+            mode = checkpoint_db.execute("PRAGMA journal_mode").fetchone()[0]
+            final_relations = checkpoint_db.execute(
+                "SELECT COUNT(*) FROM claim_relations WHERE workspace_id='w0'"
+            ).fetchone()[0]
+            ordered = sorted(commit_latencies)
+            p95 = ordered[max(0, math.ceil(0.95 * len(ordered)) - 1)]
             print(
-                f"journal_mode={mode} total_committed_inserts={total_inserts[0]} "
-                f"retained_rows={retained_rows} snapshot_equivalence=PASS"
+                f"journal_mode={mode} total_committed_relation_inserts={total_inserts[0]} "
+                f"writer_commit_p50_ms={statistics.median(commit_latencies):.3f} "
+                f"writer_commit_p95_ms={p95:.3f} "
+                f"pinned_rows_before={pinned_before} pinned_rows_after={pinned_after} "
+                f"passive_checkpoint={tuple(passive)} truncate_checkpoint={tuple(truncate)} "
+                f"final_w0_relations={final_relations} writer_errors={len(errors)} "
+                f"snapshot_equivalence=PASS"
             )
         finally:
-            db.close()
+            checkpoint_db.close()
 
 
 if __name__ == "__main__":
