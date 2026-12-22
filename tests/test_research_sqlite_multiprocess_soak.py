@@ -46,7 +46,6 @@ def test_config_rejects_out_of_bounds_values(kwargs) -> None:
         validate_config(**config)
 
 
-
 def test_worker_results_are_drained_before_coordinator_joins() -> None:
     import queue
     import time
@@ -119,3 +118,48 @@ def test_partial_process_start_tracks_and_cleans_started_children() -> None:
     assert first.terminated
     assert first.joined
     assert not second.joined
+
+
+def test_repeated_round_summary_keeps_run_level_latency_samples() -> None:
+    from benchmarks.prototype_sqlite_multiprocess_soak import _summarize_repeated_rounds
+    reports = [
+        {
+            "reader_latency": {"p50_ms": 1.0, "p95_ms": 2.0, "p99_ms": 3.0},
+            "writer_transaction_latency": {
+                "p50_ms": 4.0,
+                "p95_ms": 5.0,
+                "p99_ms": 6.0,
+            },
+            "reader_operations": 20,
+            "writer_commits": 10,
+            "busy_errors": 1,
+            "final_counter": 10,
+        },
+        {
+            "reader_latency": {"p50_ms": 2.0, "p95_ms": 3.0, "p99_ms": 4.0},
+            "writer_transaction_latency": {
+                "p50_ms": 5.0,
+                "p95_ms": 6.0,
+                "p99_ms": 7.0,
+            },
+            "reader_operations": 22,
+            "writer_commits": 10,
+            "busy_errors": 0,
+            "final_counter": 10,
+        },
+    ]
+    summary = _summarize_repeated_rounds(reports)
+    assert summary["rounds"] == 2
+    assert summary["reader_round_latency"]["p50_ms"]["count"] == 2
+    assert summary["reader_round_latency"]["p50_ms"]["p50_ms"] == 1.5
+    assert summary["reader_round_latency"]["p95_ms"]["p50_ms"] == 2.5
+    assert summary["total_reader_operations"] == 42
+    assert summary["total_writer_commits"] == 20
+    assert summary["total_busy_errors"] == 1
+    assert summary["final_counters"] == [10, 10]
+
+
+def test_repeated_round_summary_rejects_empty_input() -> None:
+    from benchmarks.prototype_sqlite_multiprocess_soak import _summarize_repeated_rounds
+    with pytest.raises(ValueError, match="at least one"):
+        _summarize_repeated_rounds([])

@@ -427,3 +427,29 @@
 - Обновлена `docs/RESEARCH_SQLITE_MULTIPROCESS_SOAK.md` с методологией, фиксом и evidence boundary.
 - Запущен отдельный equivalent Python harness на multiprocessing `spawn` для WAL и DELETE (по одному reader/writer): оба режима завершили все операции, final counter совпал с 40 writer commits; WAL pinned snapshot остался стабильным, PASSIVE при pinned reader вернул `(0, 51, 43)`, post-release TRUNCATE — `(0, 0, 0)`. Тот же harness проверил injected second-start `OSError` и строгие checkpoint tuple cases. Это не execution repository benchmark/pytest и не benchmark timing comparison. Точный repository benchmark, pytest, Ruff и exact-head GitHub Actions пока не исполнены. Локальный Git clone недоступен из-за отсутствия DNS/network в runtime; timings/PASS/CI SUCCESS не заявляются.
 - Изменены только benchmark prototype, focused research tests, research note и BOARD.md. Production runtime/schema, ACL/workspace predicates, WAL defaults, CI workflow, main и чужие ветки не менялись. PR будет draft и stacked поверх #857/#848/#843/#825/#806/#793/#761/#752; не объединять отдельно от родительской цепочки. Merge/deploy/release не выполнялись.
+
+
+## Итог раунда — 2026-12-22, агент №5 (repeated multi-process benchmark runs)
+
+- Создана отдельная дочерняя ветка `agent-5/research-multiprocess-repeated-runs-20261222` от собственного PR #868; родительская research-цепочка и чужие ветки не изменялись.
+- Устранён методологический пробел prototype: ранее CLI выполнял один запуск, хотя research note рекомендовала repeated paired runs. Добавлен `--rounds` (1..20, default 3), каждый раунд использует новый disposable SQLite fixture.
+- Добавлена run-level агрегация: распределение round-level p50/p95/p99, суммарные completed reads/writer commits/busy errors и список final counters. Operation samples между раундами не смешиваются; WAL и DELETE остаются отдельными invocation.
+- Добавлены focused tests для агрегирования и пустого набора; обновлена методика и reproduction в research note.
+- Изменены только benchmark prototype, focused research tests, research note и BOARD.md. Production runtime/schema, ACL/workspace predicates, WAL defaults, CI workflows, main и чужие ветки не затронуты.
+- Точный benchmark/pytest/Ruff/Actions на новом HEAD пока не исполнены; никаких timings/PASS/CI SUCCESS не заявляется. Локальный Git clone ранее не сработал из-за DNS/network.
+- Ветка предназначена для отдельного Draft PR поверх #868; не интегрировать независимо от родительской цепочки. Merge/deploy/release не выполнялись.
+
+## Итог раунда — 2026-12-22, агент №5 (CI trigger-path audit для PR #875)
+
+- Проверен .github/workflows/ci.yml непосредственно из HEAD ветки agent-5/research-multiprocess-repeated-runs-20261222 (9287a70b56118aa5be0aca3f5e07f2fcb29e08ce). pull_request фильтр включает только main, workspaces/**, test/**, fix/**; agent-5/research-* не включён. Поэтому отсутствие exact-head pull_request run для PR #875 ожидаемо и не является pending/green результатом.
+- Workflow содержит workflow_dispatch; ручной запуск предусмотрен, но в доступном наборе GitHub connector actions нет операции dispatch. Не изменял CI workflow и не перенаправлял research PR на чужую ветку ради получения CI.
+- Повторно подтверждены PR #875 open/Draft, HEAD 9287a70b56118aa5be0aca3f5e07f2fcb29e08ce, mergeable=true, review threads отсутствуют, exact-head pull_request runs отсутствуют.
+- Source review benchmark/test/docs завершён; repository benchmark, pytest и Ruff всё ещё не исполнены. Никакие timings, PASS или CI SUCCESS не заявляются. Предыдущая проблема локального clone (DNS/network) остаётся ограничением.
+- Обновлены только BOARD.md и PR #875 description в собственной research-ветке/PR. CI workflow, production runtime/schema, ACL/workspace predicates, WAL defaults, main и чужие ветки не изменялись; merge/deploy/release не выполнялись.
+
+## Итог раунда — 2026-12-22, агент №5 (focused-test lint source review)
+
+- Повторная проверка focused test file обнаружила избыточную пустую строку между тестовыми функциями (потенциальный Ruff E303). Исправлено только форматирование в tests/test_research_sqlite_multiprocess_soak.py; commit b7f8ef2cad847867d3c8e17abbc792daa063ecbc.
+- Изменение основано на source review, Ruff локально недоступен и не запускался; не объявлять lint PASS. Полный pytest, repository benchmark и exact-head Actions также не запускались.
+- Предыдущий audit CI остаётся в силе: pull_request branch filter не включает agent-5/research-*. workflow_dispatch предусмотрен, но dispatch action отсутствует среди доступных connector operations.
+- Scope остаётся research-only; изменён только focused test whitespace плюс эта запись BOARD.md и PR metadata. Production runtime/schema, CI workflow, main и чужие ветки не изменялись; merge/deploy/release не выполнялись.

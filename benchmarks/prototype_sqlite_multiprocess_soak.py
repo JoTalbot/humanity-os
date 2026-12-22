@@ -326,9 +326,74 @@ def run_round(
         return report
 
 
+def _summarize_repeated_rounds(reports: list[dict[str, object]]) -> dict[str, object]:
+    """Summarize run-level latency distributions without pooling operation samples."""
+    if not reports:
+        raise ValueError("at least one completed round is required")
+
+    def summarize(metric: str) -> dict[str, dict[str, float | int]]:
+        summaries = {}
+        for key in ("p50_ms", "p95_ms", "p99_ms"):
+            values = [
+                float(report[metric][key])
+                for report in reports
+                if isinstance(report.get(metric), dict) and key in report[metric]
+            ]
+            summaries[key] = _summary(values)
+        return summaries
+
+    return {
+        "rounds": len(reports),
+        "reader_round_latency": summarize("reader_latency"),
+        "writer_round_latency": summarize("writer_transaction_latency"),
+        "total_reader_operations": sum(int(report["reader_operations"]) for report in reports),
+        "total_writer_commits": sum(int(report["writer_commits"]) for report in reports),
+        "total_busy_errors": sum(int(report["busy_errors"]) for report in reports),
+        "final_counters": [int(report["final_counter"]) for report in reports],
+    }
+
+
+def run_repeated(
+    journal_mode: str,
+    rounds: int,
+    readers: int,
+    writers: int,
+    operations: int,
+    hold_ms: float,
+    page_size: int,
+    busy_timeout_ms: int,
+    timeout_s: float,
+    checkpoint_policy: str,
+) -> tuple[list[dict[str, object]], dict[str, object]]:
+    """Run isolated fixtures repeatedly and summarize run-level, not pooled, latency."""
+    if not 1 <= rounds <= 20:
+        raise ValueError("rounds must be 1..20")
+    reports = [
+        run_round(
+            journal_mode,
+            readers,
+            writers,
+            operations,
+            hold_ms,
+            page_size,
+            busy_timeout_ms,
+            timeout_s,
+            checkpoint_policy,
+        )
+        for _ in range(rounds)
+    ]
+    return reports, _summarize_repeated_rounds(reports)
+
+
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--journal-mode", choices=("WAL", "DELETE"), default="WAL")
+    parser.add_argument(
+        "--rounds",
+        type=int,
+        default=3,
+        help="independent disposable-fixture repetitions (1..20)",
+    )
     parser.add_argument("--readers", type=int, default=2)
     parser.add_argument("--writers", type=int, default=2)
     parser.add_argument("--operations", type=int, default=40)
@@ -338,9 +403,16 @@ def main() -> None:
     parser.add_argument("--timeout-s", type=float, default=45.0)
     parser.add_argument("--checkpoint-policy", choices=CHECKPOINTS, default="PASSIVE")
     args = parser.parse_args()
+    if not 1 <= args.rounds <= 20:
+        parser.error("--rounds must be 1..20")
     validate_config(
         args.readers, args.writers, args.operations, args.hold_ms, args.page_size,
         args.busy_timeout_ms, args.timeout_s, args.checkpoint_policy,
+    )
+    round_results, aggregate = run_repeated(
+        args.journal_mode, args.rounds, args.readers, args.writers, args.operations,
+        args.hold_ms, args.page_size, args.busy_timeout_ms, args.timeout_s,
+        args.checkpoint_policy,
     )
     report = {
         "environment": {
@@ -349,11 +421,8 @@ def main() -> None:
             "platform": platform.platform(),
             "multiprocessing_start_method": "spawn",
         },
-        "result": run_round(
-            args.journal_mode, args.readers, args.writers, args.operations,
-            args.hold_ms, args.page_size, args.busy_timeout_ms, args.timeout_s,
-            args.checkpoint_policy,
-        ),
+        "round_results": round_results,
+        "aggregate": aggregate,
         "limitations": [
             "Disposable single-host SQLite fixture; not production ReasoningEngine or API traffic.",
             "Process scheduling, filesystem cache, SQLite build, and host load affect timings.",
