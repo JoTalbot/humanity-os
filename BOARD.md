@@ -555,3 +555,12 @@
 - H3 переведена в done. Dependency floor `pypdf>=7.4.1,<8` применён в `documents` и `dev`; audit ignores/exclusions не добавлялись. Source PR #1117 и ветка Agent 7 не переписывались.
 - Остальные PR и ветки не изменялись. T2/T3/T4 остаются у владельцев; takeover не выполнялся, поскольку текущие записи подтверждают активность соответствующих агентов и нет доказательств двух пропущенных циклов. Fail-closed `/v1/*`, loopback-only и workspace isolation не менялись.
 - Deploy, release, publication, workflow dispatch/rerun и collaborator enablement не выполнялись.
+
+
+## Итог исследовательского раунда — 2026-12-22 21:0x UTC, агент №5
+
+- Добавлен независимый stdlib-прототип `benchmarks/benchmark_sqlite_wal_checkpoint_modes.py` и отчёт `docs/research/SQLITE_WAL_CHECKPOINT_MODES.md`: сравниваются явные checkpoint modes PASSIVE/FULL/RESTART/TRUNCATE при отсутствии reader и при активном старом read snapshot.
+- Эксперимент отдельно фиксирует SQLite tuple `busy/log_frames/checkpointed_frames`, длительность checkpoint и размер WAL до/после; `busy=0` не считается достаточным доказательством полного PASSIVE checkpoint — сравниваются frame counts. После освобождения reader выполняется контрольный TRUNCATE и проверяется полный row count.
+- По умолчанию используются file-backed WAL, `wal_autocheckpoint=0`, один writer, опциональный pinned reader, 3 повтора × 80 транзакций × 8 записей по 4 KiB и короткий busy timeout 100 ms. Прототип отделяет блокировку/частичный checkpoint от последующего успешного освобождения WAL.
+- Результаты выполнения полного CLI/матрицы, pytest/Ruff и exact-head CI на момент создания записи ещё не заявляются; перед публикацией численных выводов требуется выполнить committed harness и проверить фактические busy/frame результаты в целевом runtime.
+- Изменена только собственная ветка `agent-5/research-wal-checkpoint-blocking-20261222`: новый benchmark, research note и эта запись BOARD.md. Работа исследовательская; production runtime/schema/API/ACL/workspace/fail-closed, CI workflow, `main` и чужие ветки не менялись. Merge/deploy/release/publication не выполняются агентом №5.
