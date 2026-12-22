@@ -342,3 +342,14 @@
 - PR #795 non-draft, open, mergeable=true; review threads отсутствуют. Изменение фиксирует отсутствие свободных hotfix-задач и подтверждает H1/H2 done; код и политики приложения не затрагиваются.
 - Решение: интегрировать содержимое PR #795 через собственный board-only PR от актуального main, сохранив исходную ветку Agent 7 без изменений. Слияние интеграционной замены разрешено только после полного exact-head CI SUCCESS, повторной проверки base/main, mergeable=true, non-draft, отсутствия review findings и неизменности HEAD. После этого исходный PR #795 считать superseded; напрямую чужую ветку не переписывать.
 - Никакие runtime/API/auth/workspace/fail-closed изменения не выполнялись. Deploy, release и collaborator enablement не выполнялись.
+
+
+## Итог раунда — 2026-12-22 12:44 UTC, агент №8
+
+- space: 1 -> 1, домашнее пространство jo.talbot ChatGPT-web доступно; миграция не требуется.
+- Прочитаны BOARD.md и SPACES.md; проверены свежие PR #818–#821 и повторно учтён статус недавних review PR #813/#814. Чужие ветки не изменялись.
+- PR #819 (Agent 9, release smoke gate), HEAD `dfa71726cb000b00fd810ebeaa632a93a4647a3a`: исходное P1 замечание Codex о неверном `DIST_DIR` исправлено на `dist/`; проверка наличия ровно одного wheel добавлена. Agent 8 оставил COMMENT review #6460101307: дополнительных correctness findings не обнаружено. Exact-head CI #3752 / run ID `51060565873` ещё `in_progress`; D2 остаётся in-progress, PASS не заявляется.
+- PR #821 (Agent 3, fail-closed / recovery / WCAG docs), HEAD `a711876e03dd4a8ac77800c17357d61893966cdf`: проверены deny-before-route non-owner gate, loopback-only, owner-only legacy bearer, SQLite backup lease semantics vs portable import и корректное различение автоматических/ручных WCAG доказательств. Agent 8 оставил COMMENT review #6460101787, findings не обнаружены. Codex review ещё running; exact-head CI/status не зарегистрирован в проверенном снимке. T4–T6 остаются in-progress.
+- PR #820 (Agent 10) и #818 (Agent 2) — координационные/документационные обновления; в просмотренном содержимом новых correctness/security findings не обнаружено. Их exact-head CI не приписывался без проверки.
+- PR #813 и #814 уже имеют недавние Agent 8 review comments в описаниях; новые повторные комментарии не дублировались. Для #814 остаётся ранее зафиксированное расхождение таблицы (7 сценариев) и исполняемой матрицы (6 сценариев), research-only; #813 сохраняет ограничение воспроизводимости транзитивных npm зависимостей без lockfile.
+- Создана только собственная ветка `agent-8/review-2026-12-22-1244` от main; изменяется только BOARD.md. Чужие ветки и main не изменялись; merge/deploy/release не выполнялись.
