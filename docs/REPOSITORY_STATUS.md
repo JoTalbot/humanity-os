@@ -185,3 +185,22 @@ This section is the live status for the current branch; earlier sections are his
 - Draft child PR #541 ports the snapshot-consistent workspace capability decision from PR #513 onto the validated #540 base. It checks active principal, membership, role capability, and delegated Reviewer grant within one read snapshot without a write reservation for every authorization check.
 - Source PR #513 exact HEAD `ddb4743f35616a45d96709aad082c4be7e528bb1` passed CI #2853. PR #541's combined exact-head CI is still required; no combined pass is claimed here.
 - These Draft candidates do not alter `main`, merge PRs, enable collaborators, or change the fail-closed non-owner `/v1/*` boundary. Issue #42 remains open for the separate owner review and consolidation decision.
+
+
+## 2026-12-19 — Agent Runtime recovery validation (PRs #542–#544)
+
+- Draft PR #542 combines the auth/session hardening candidate with snapshot-consistent workspace capability authorization. Exact HEAD `5be66ba6511884dd28fd76015cf47cc80d85d534` passed CI run #2922, including Ruff, JavaScript syntax, pytest, dependency audit, wheel/sdist build and verification, clean-wheel packaged-app smoke test, and automated axe browser audit.
+- Draft PR #543 extends that exact validated base with cancellation rollback and lease recovery. Exact HEAD `757729067b3524e6969e85d5b7949cca569fd99e` passed CI run #2925 across all quality steps. Cancellation simulation does not itself prove recovery from an OS process kill.
+- Draft PR #544 adds a Linux worker-process termination regression. It starts a workspace-scoped run in a separate process, terminates the process before terminal commit, waits for lease expiry, then creates a fresh store and asserts an interrupted failure plus exactly one terminal failure event.
+- PR #544 targets the integration branch `test/agent-runtime-integration-base-20261219`, whose exact base is PR #543 HEAD `757729067b3524e6969e85d5b7949cca569fd99e`. After the documentation synchronization, PR #544 exact HEAD is `08536095cd335882aa37cea965cb38fa7bb2186e`.
+- Exact-head CI run [#2927](https://github.com/JoTalbot/humanity-os/actions/runs/50518885210) passed on `08536095cd335882aa37cea965cb38fa7bb2186e`. Its single `quality` job completed all 13 quality steps successfully: environment setup, bubblewrap, install, Ruff, JavaScript syntax, pytest, dependency audit, wheel/sdist build, distribution verification, clean-wheel smoke test, and automated axe browser audit. This is automated accessibility evidence, not manual WCAG certification. Earlier run #2926 passed on the prior PR #544 HEAD.
+- The process-kill regression covers abrupt worker termination on the Linux CI host; it is not a multi-host or network-filesystem recovery test.
+- All three PRs remain Draft candidates. No PR was merged, `main` was not changed, collaborators remain disabled, and non-owner `/v1/*` remains fail-closed. Issue #42 remains open for owner review and branch-consolidation decision.
+
+
+## 2026-12-19 — PR #544 exact-head validation update
+
+- PR #544 documentation synchronization commit `231ebe91f14b7500935a3e33e8a97c327382485a` is the current exact HEAD; its base remains PR #543 HEAD `757729067b3524e6969e85d5b7949cca569fd99e`.
+- Exact-head CI run [#2928](https://github.com/JoTalbot/humanity-os/actions/runs/50519066862) completed successfully on `231ebe91f14b7500935a3e33e8a97c327382485a`. All 13 quality steps passed, including pytest, dependency audit, wheel/sdist build and verification, clean-wheel smoke test, and automated axe browser audit.
+- Automated axe results are engineering evidence only; they are not manual WCAG 2.2 AA certification. The process-kill regression covers abrupt worker termination on the Linux CI host, not multi-host or network-filesystem recovery.
+- PR #544 remains Draft. PRs #542–#544 remain unmerged; `main` is unchanged, collaborators remain disabled, and non-owner `/v1/*` remains fail-closed. Issue #42 remains open for the separate owner review and branch-consolidation decision.

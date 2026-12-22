@@ -34,6 +34,20 @@ def _start_run_with_inherited_store(store, results):
     results.put((store.worker_id, run_id))
 
 
+def _start_run_until_process_kill(database_path, results):
+    store = AgentRuntimeStore(database_path, lease_duration_seconds=0.25)
+    run_id = store.start_run(
+        "researcher",
+        "documents.search",
+        "d" * 64,
+        workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=OWNER_PRINCIPAL_ID,
+    )
+    results.put(run_id)
+    while True:
+        time.sleep(1)
+
+
 def _client(tmp_path, authenticated=False):
     app = create_app(
         str(tmp_path / "workspace.sqlite3"),
@@ -437,6 +451,45 @@ def test_agent_runtime_cancellation_rolls_back_proposal_and_recovers_run(tmp_pat
     assert [event["event_type"] for event in runtime.store.list_events(
         run_id=run["id"], workspace_id=OWNER_WORKSPACE_ID
     )] == ["tool_invocation_started", "tool_invocation_failed"]
+
+
+def test_agent_runtime_recovers_after_os_process_is_killed(tmp_path):
+    database = tmp_path / "killed-worker.sqlite3"
+    context = multiprocessing.get_context("fork")
+    results = context.Queue()
+    worker = context.Process(
+        target=_start_run_until_process_kill,
+        args=(str(database), results),
+    )
+    worker.start()
+    try:
+        run_id = results.get(timeout=10)
+        worker.kill()
+        worker.join(timeout=10)
+        assert worker.exitcode is not None
+        assert worker.exitcode < 0
+
+        # Let the lease expire, then use a fresh store to perform the same
+        # scoped recovery that happens after an application restart.
+        time.sleep(0.4)
+        observer = AgentRuntimeStore(database, lease_duration_seconds=0.25)
+        recovered = observer.list_runs(workspace_id=OWNER_WORKSPACE_ID)
+        run = next(item for item in recovered if item["id"] == run_id)
+
+        assert run["status"] == "failed"
+        assert run["error_code"] == "interrupted"
+        assert [
+            event["event_type"]
+            for event in observer.list_events(
+                run_id=run_id, workspace_id=OWNER_WORKSPACE_ID
+            )
+        ] == ["tool_invocation_started", "tool_invocation_failed"]
+    finally:
+        if worker.is_alive():
+            worker.kill()
+        worker.join(timeout=10)
+        results.close()
+        results.join_thread()
 
 
 def test_agent_runtime_heartbeat_preserves_a_tool_call_longer_than_its_lease(tmp_path):
