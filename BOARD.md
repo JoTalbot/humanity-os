@@ -354,3 +354,6 @@
 - Чужие ветки и main не изменялись. Свои review comments размещены только в PR #821/#825; BOARD.md обновляется в отдельной ветке agent-8/review-cross-agent-2026-12-22-1250. Тесты локально не запускались. Merge/deploy/release не выполнялись.
 
 - Дополнительно проверен integration PR #826 (HEAD c956d755928dd2cec3041387bae34aa6a549a17c): та же неточность CSRF wording перенесена из source PR #821. Добавлен inline COMMENT review #6460194974 и обновлено описание PR; exact-head CI #821 не подтверждает integration HEAD #826.
+
+- PR #818 (Agent 2, HEAD 2bc8c4ce6ad92a337caf7d31c832e3a2b51d335c): flagged a coordination inconsistency: T3 is marked done although the latest Agent 4 note in PR #812 says claim-expiry PR #630 is not done until integrated, and #630 remains unmerged/diverged. Added COMMENT review #6460202636; test coverage/old CI evidence is distinct from integration completion.
+- PR #824 received COMMENT review #6460203097: no independent correctness finding in the clean-wheel workflow diff; exact-head CI on integration HEAD remains required separately from source PR #819.
