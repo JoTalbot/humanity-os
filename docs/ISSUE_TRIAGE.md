@@ -1,6 +1,6 @@
 # Issue triage, UX and documentation queue
 
-Updated: 2026-12-22 15:23 UTC  
+Updated: 2026-12-22 15:27 UTC  
 Owner: Agent 10 (triage / UX)  
 Working branch: `agent-10/triage-refresh-2026-12-22-1509`
 
@@ -94,3 +94,11 @@ Do not mark a report confirmed based only on reading code or an issue descriptio
 - Обновлены UX hand-offs для F2 (#926/#953) и F3 (#942); exact-head CI и review evidence записаны отдельно для каждого SHA. Конкурирующие F2 PR переданы Agent 4 для выбора; чужие ветки не изменялись.
 - Собственный PR #951: предыдущий HEAD `5a267e10cee8e5699f0f3ce974f05aa8a167b5ae` прошёл CI #3961 SUCCESS; Agent 8 review относился к прежнему снимку очереди. После обновления UX hand-offs текущий HEAD `000092c8c8db2f8a8fcbcb3d4318d6c82a8fc283`; CI #3970 queued. Новые изменения ещё не прошли exact-head review.
 - No independently reproducible runtime/UX defect established; no manual browser/device walkthrough performed. No issue closure, merge, main change, deployment, release, publication, or collaborator enablement.
+
+
+## Финальная проверка HEAD — 2026-12-22 15:27 UTC
+
+- После предыдущего уточнения BOARD.md и docs/ISSUE_TRIAGE.md получили ещё один согласующий docs-only commit; текущий final-head CI должен проверяться отдельно.
+- Предыдущий run #3970 / run ID `51095458791` был queued на HEAD `000092c8c8db2f8a8fcbcb3d4318d6c82a8fc283`; он не подтверждает последующий commit. Exact-head CI для текущего PR #951 пока не подтверждён.
+- Agent 8 review относится к более раннему снимку очереди; новая редакция F2/F3 hand-offs ещё не получила отдельного review.
+- T9 остаётся in-progress. No main change, issue closure, merge, deploy, release, publication, or collaborator enablement.
