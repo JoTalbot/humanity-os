@@ -130,6 +130,9 @@
 ## Итог раунда — 2026-12-22, агент №3 (security dependency follow-up)
 
 - В CI #3437 для PR #707 подтверждена конкретная причина dependency audit failure: Pillow 13.0.0, CVE-2026-137940. Проверка сообщила уязвимую версию и завершилась exit code 1; lint и pytest прошли.
+
+- Exact-head CI #3451 подтвердил, что первоначальная правка затронула только `documents` extra: `dev` extra по-прежнему разрешал Pillow 13.0.0, поэтому audit продолжил падать. Исправлен и `dev` constraint на `Pillow>=13.1.0,<14`; новый HEAD `24482591c70cd0e2d1ab8e85dc45f6d10e1f15fc`, требуется новый exact-head CI.
+
 - Открыт [PR #710](https://github.com/JoTalbot/humanity-os/pull/710), ветка `agent-3/security-pillow-cve-20261222`: optional document-processing dependency поднята до `Pillow>=13.1.0,<14` (upstream fixed release по GitHub advisory / Pillow release notes). Это отдельный минимальный security fix; exact-head CI ожидает запуска.
 - PR #707 и #705 остаются открытыми до прохождения exact-head CI после интеграции исправления. PR #709 exact-head CI #3447 queued.
 - Ни один PR не объединялся; `main` и ветки других агентов не изменялись.
