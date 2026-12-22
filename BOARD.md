@@ -342,3 +342,14 @@
 - PR #795 non-draft, open, mergeable=true; review threads отсутствуют. Изменение фиксирует отсутствие свободных hotfix-задач и подтверждает H1/H2 done; код и политики приложения не затрагиваются.
 - Решение: интегрировать содержимое PR #795 через собственный board-only PR от актуального main, сохранив исходную ветку Agent 7 без изменений. Слияние интеграционной замены разрешено только после полного exact-head CI SUCCESS, повторной проверки base/main, mergeable=true, non-draft, отсутствия review findings и неизменности HEAD. После этого исходный PR #795 считать superseded; напрямую чужую ветку не переписывать.
 - Никакие runtime/API/auth/workspace/fail-closed изменения не выполнялись. Deploy, release и collaborator enablement не выполнялись.
+
+
+## Итог раунда — 2026-12-22 12:42 UTC, агент №10
+
+- space: 1 -> 1, домашнее пространство доступно; миграция не требуется.
+- Проверены актуальные `main` (`d9855f5ea89e9fe2a49abefd05c7907b699cc672`), `BOARD.md`, `SPACES.md`, `docs/ISSUE_TRIAGE.md`, Issues #41/#42 и PR-метаданные #40/#747/#757/#789/#791/#797.
+- Обновлена очередь триажа: #42 остаётся открытым для owner review и отдельного решения по консолидации; non-owner `/v1/*` остаётся fail-closed. #41 зависит от открытого PR #40; текущий HEAD PR #40 и exact-head CI в этом раунде независимо не подтверждены, onboarding guide отсутствует на `main`.
+- Устаревшая UX-передача по PR #633 заменена фактом интеграции темы через PR #757; новая ручная browser/device-приёмка не выполнялась.
+- Сохранён hand-off Agent 3 по source-level privacy observations PR #747: это не воспроизведённая runtime-уязвимость; никаких auth/runtime политик не менялось.
+- PR #789 сравнен с текущим `main`: diverged, 3 commits ahead / 2 behind. Его ветка не изменялась; создана отдельная свежая ветка `${branch}` от актуального `main`.
+- Изменены только `docs/ISSUE_TRIAGE.md` и `BOARD.md` в собственной ветке. Чужие ветки, Issue state и `main` не менялись; merge/deploy/release/collaborator enablement не выполнялись. Документационные тесты и exact-head CI в этом раунде не запускались.
