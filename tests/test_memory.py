@@ -360,3 +360,37 @@ def test_memory_pagination_rejects_invalid_cursor(tmp_path):
     )
     assert client.get("/v1/memory/proposals", params={"cursor": "invalid"}).status_code == 400
     assert client.get("/v1/memories", params={"cursor": "invalid"}).status_code == 400
+
+
+def test_memory_store_reads_fail_closed_without_workspace_scope(tmp_path):
+    store = MemoryStore(tmp_path / "memory-scope.sqlite3")
+    proposal_a = store.create_proposal(
+        title="Workspace A", content="Private A", rationale="A",
+        workspace_id="workspace:a", actor_id="principal:a",
+    )
+    proposal_b = store.create_proposal(
+        title="Workspace B", content="Private B", rationale="B",
+        workspace_id="workspace:b", actor_id="principal:b",
+    )
+    memory_a = store.approve(
+        proposal_a["id"], workspace_id="workspace:a", actor_id="principal:a"
+    )
+    memory_b = store.approve(
+        proposal_b["id"], workspace_id="workspace:b", actor_id="principal:b"
+    )
+
+    assert store.get_proposal(proposal_a["id"]) is None
+    assert store.list_proposals() == []
+    assert store.list_proposals_page()["pending_count"] == 0
+    assert store.get_memory(memory_a["id"]) is None
+    assert store.list_memories() == []
+    assert store.list_memories_page()["items"] == []
+    assert store.list_events(proposal_id=proposal_a["id"]) == []
+    assert store.list_events() == []
+
+    assert store.get_proposal(proposal_a["id"], workspace_id="workspace:a")["id"] == proposal_a["id"]
+    assert store.list_proposals(workspace_id="workspace:a") == []
+    assert store.get_memory(memory_a["id"], workspace_id="workspace:a")["id"] == memory_a["id"]
+    assert [item["id"] for item in store.list_memories(workspace_id="workspace:a")] == [memory_a["id"]]
+    assert all(event["workspace_id"] == "workspace:a" for event in store.list_events(workspace_id="workspace:a"))
+    assert store.get_memory(memory_b["id"], workspace_id="workspace:a") is None
