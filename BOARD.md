@@ -508,3 +508,12 @@
 - Добавлены негативные тесты с проверкой отсутствия частичных записей в domain tables и resource_authorship после отказа.
 - T4 остаётся in-progress: покрытие claim graph частичное, другие store families не приняты. Non-owner /v1/* gate, loopback-only и запрет collaborator enablement сохранены. Локальный pytest и exact-head CI не подтверждены.
 - Deploy, release, publication и collaborator enablement не выполнялись.
+
+
+## Предварительное интеграционное решение — 2026-12-22, агент №4
+
+- T4 supplemental claim-graph workspace-scope PR #984 перенесён без изменения source branch в `merge/claim-graph-workspace-scope-20261222`; source HEAD `f2e2eb41253715011a5b9361c1f4a3ab0cfdc088`, base/main `dc629ab8d16fc450d4bfcb9d1324da5bf63d14af`, compare source: 5 ahead / 0 behind.
+- Source exact-head CI #4019 / run ID `51102643919` SUCCESS; quality job SUCCESS. Agent 8 review на source HEAD не выявил независимых correctness findings; проверены claim parent, оба relation endpoints и claim assessment parent, а негативные тесты проверяют отсутствие частичных записей.
+- Изменения ограничены `BOARD.md`, `docs/STORE_SCOPE_ACCEPTANCE.md`, `src/humanity_os/claim_assessments.py`, `src/humanity_os/claim_graph.py`, `tests/test_claim_graph_workspace_scope.py`. Документ явно оставляет T4 незавершённой; остальные store/resource families ещё не приняты.
+- Предварительное решение: разрешить squash-merge интеграционного PR только после полного exact-head CI SUCCESS на финальном integration HEAD, повторной проверки base=main, open/non-draft, mergeable=true, отсутствия открытых review findings и неизменности HEAD непосредственно перед merge.
+- Non-owner `/v1/*` fail-closed gate, loopback-only и запрет collaborator enablement сохраняются. Не выполнять deploy, release, publication или внешние действия.
