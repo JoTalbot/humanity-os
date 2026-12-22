@@ -64,3 +64,15 @@ For any future change to authentication, workspace resolution, middleware, or ro
 ## Explicit non-claims
 
 This source review and the listed tests do not constitute a penetration test, formal independent security audit, or approval for remote deployment. Password recovery, MFA, general API rate limiting, and safe remote deployment remain separate unfinished controls. Keep the service loopback-only.
+
+
+## Direct evidence-assessment adapter boundary
+
+The `EvidenceAssessmentStore` is workspace-scoped independently of the HTTP route gate:
+
+- `create` requires an explicit workspace and verifies that the parent knowledge record exists in that workspace before writing.
+- The assessed source must be declared by that parent record; when an evidence-link ID is supplied, it must identify a link to the same source on that record.
+- `list_for_knowledge` and `latest_for_knowledge` require an explicit workspace and always include it in the SQL predicate. Omitting scope is an error, never an unfiltered read.
+- Direct cross-workspace and undeclared-reference regressions are covered in `tests/test_evidence_workspace_scope.py`.
+
+This is one accepted-by-tests candidate slice, not complete store/resource acceptance. Keep the non-owner `/v1/*` gate and loopback-only boundary until every adapter family has equivalent direct evidence and exact-head CI/review.
