@@ -203,7 +203,7 @@ def main():
     )
     cases = (
         ("tiny", 10, 4, 4, 0, 0),
-        ("typical-mixed", 30, 20, 20, 8, 0),
+        ("typical-duplicate-pairs", 30, 20, 20, 8, 0),
         ("dense-mixed-duplicates", 50, 100, 100, 25, 50),
         ("duplicate-neighbor", 50, 100, 5, 25, 50),
     )
