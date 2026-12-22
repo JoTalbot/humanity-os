@@ -1164,3 +1164,38 @@ def test_agent_run_listing_rejects_explicitly_unscoped_workspace(tmp_path):
     assert store.list_events(run_id=run, workspace_id=None) == []
     assert len(store.list_runs()) == 1
     assert len(store.list_events(run_id=run)) == 1
+
+def test_agent_run_mutations_reject_null_workspace_without_side_effects(tmp_path):
+    database = tmp_path / "null-workspace-agent-mutations.sqlite3"
+    store = AgentRuntimeStore(database)
+    started_at = datetime.now(UTC)
+    run_id = store.start_run(
+        "researcher",
+        "documents.search",
+        "f" * 64,
+        now=started_at,
+    )
+    with sqlite3.connect(database) as connection:
+        before = connection.execute(
+            "SELECT status, lease_expires_at, finished_at FROM agent_runs WHERE id = ?",
+            (run_id,),
+        ).fetchone()
+
+    with pytest.raises(PermissionError, match="explicit workspace"):
+        store.renew_run_lease(run_id, workspace_id=None)
+    with pytest.raises(PermissionError, match="explicit workspace"), store.owned_lease_transaction(
+        run_id, workspace_id=None
+    ):
+        pytest.fail("unscoped lease transaction must not yield a connection")
+    with pytest.raises(PermissionError, match="explicit workspace"):
+        store.finish_run(run_id, result_digest="1" * 64, workspace_id=None)
+
+    with sqlite3.connect(database) as connection:
+        after = connection.execute(
+            "SELECT status, lease_expires_at, finished_at FROM agent_runs WHERE id = ?",
+            (run_id,),
+        ).fetchone()
+    assert after == before
+    assert [event["event_type"] for event in store.list_events(run_id)] == [
+        "tool_invocation_started"
+    ]
