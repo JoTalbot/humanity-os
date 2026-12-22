@@ -121,3 +121,25 @@ An additional independent source-equivalent execution was performed from the fet
 All 24 cases had zero SQLite errors. Paired baseline/candidate counts matched exactly: accepted inserts / cycle rejections were 147/153 (1 writer), 303/297 (2), 592/608 (4), and 1,196/1,204 (8). Candidate DB files were larger in every cell. The single-writer candidate arm was slower and had worse p95/p99; at four writers p99 was also worse despite higher median throughput. The results therefore remain workload- and concurrency-sensitive and do not establish a general benefit.
 
 A longer 300-attempt/worker attempt was interrupted by the execution environment's time limit; it is excluded from all reported measurements. The repeat above is a separate source-equivalent execution, not committed-CLI, repository pytest/Ruff, exact-head CI, WAL/checkpoint, or application-level validation. Keep the no-production-adoption decision. Required follow-up remains direct committed-CLI execution, longer repeatable trials, representative graph degree/depth/relation mix, WAL/checkpoint observations, and application-level validation.
+
+
+## Additional controlled rerun (2026-12-22 19:44 UTC)
+
+A fresh 3-repeat rerun was executed in the analysis runtime using a source-equivalent transcription of the corrected committed harness, Python 3.13.5 / SQLite 3.46.1, 120 attempts per worker, randomized baseline/candidate case order, and fresh file-backed databases. This is **not** a direct invocation of the committed CLI from a repository checkout. The rerun also recorded nearest-rank p99 so the tail comparison is explicit.
+
+| Writers | Median throughput tx/s (baseline → candidate) | Median p95 ms (baseline → candidate) | Median p99 ms (baseline → candidate) | Median DB bytes (baseline → candidate) |
+|---:|---:|---:|---:|---:|
+| 1 | 559.2 → 557.2 | 5.060 → 4.378 | 6.183 → 5.649 | 724,992 → 864,256 |
+| 2 | 518.2 → 574.6 | 4.873 → 4.931 | 7.326 → 7.294 | 741,376 → 888,832 |
+| 4 | 516.6 → 603.4 | 4.803 → 3.951 | 6.893 → 6.492 | 774,144 → 933,888 |
+| 8 | 364.5 → 391.1 | 7.020 → 5.600 | 11.516 → 11.710 | 1,122,304 → 1,359,872 |
+
+All 24 cases reported zero SQLite errors. The paired median accepted/rejected counts matched for each writer count: 1 writer 61/59, 2 writers 122/118, 4 writers 233/247, and 8 writers 478/482. Candidate fixture DB size remained larger in every cell (about 19–22% in this run). Throughput improved at 2/4/8 writers, was effectively flat at 1 writer, and p99 was slightly worse at 8 writers. This supports only a workload-sensitive synthetic observation, not production adoption.
+
+The committed benchmark now emits p99 alongside p50/p95. This makes the recorded tail-latency decision auditable from future CLI output. The direct committed-CLI checkout run, longer-duration trials, representative graph topologies/relation mixes, WAL/checkpoint pressure, and application-level validation remain open gates. Keep the no-production-adoption decision.
+
+## Validation boundary
+
+- Source-equivalent harness execution in analysis runtime; no direct committed-CLI invocation from checkout is claimed.
+- No repository pytest/Ruff or exact-head GitHub Actions SUCCESS is claimed. The stacked PR's exact-head Actions query returned no runs; the repository's current workflow branch allowlist does not include this agent-5/** base.
+- No production database, WAL/checkpoint, or application/SLO measurement is claimed.
