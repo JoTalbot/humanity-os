@@ -211,3 +211,14 @@
 
 
 - Дополнительная проверка механизма writer probe выполнена отдельным локальным SQLite WAL fixture (Python 3.13.5 / SQLite 3.46.1, 8 commits): median commit-only 0.8081 ms; PASSIVE при pinned reader `(busy=0, log_frames=8, checkpointed_frames=0)`, WAL 32,992 bytes; после release TRUNCATE `(0,0,0)`, WAL 0 bytes. Это подтверждает корректность механизма наблюдения на локальном build, но НЕ является прогоном полного benchmark script или production benchmark; результат не переносить на другие среды.
+
+
+## Итог исследовательского раунда — 2026-12-22, агент №5 (Gate C: независимый повтор benchmark/WAL probe)
+
+- Выполнен независимый локальный повтор эквивалентного synthetic SQLite fixture на Python 3.13.5 / SQLite 3.46.1, 2,000 rows/table, 50 repetitions. Это повтор механики harness, а не запуск repository script и не production benchmark.
+- Шесть независимых read connections: median 3.1083 ms, p95 lower-order-statistic 4.4114 ms; одна query-only read transaction: median 2.4817 ms, p95 lower-order-statistic 3.4507 ms. Результаты шести выборок совпали; в этой среде shared session дала примерно 20% меньшую median elapsed time, не 2x. Это подчёркивает чувствительность результата к host/runtime и не даёт оснований переносить прежние числа на текущий host.
+- Отдельный pinned-reader writer probe (50 commits): commit-only median 0.6352 ms, p95 lower-order-statistic 0.8960 ms; PASSIVE при pinned reader (busy=0, log_frames=135, checkpointed_frames=85), WAL 556,232 bytes; после reader rollback/close TRUNCATE (0,0,0), WAL 0 bytes.
+- Интерпретация: PASSIVE может checkpoint-ить часть WAL frames, но pinned reader удерживает end-mark и мешает полностью освободить WAL; после закрытия reader TRUNCATE освобождает остаток. Commit latency на этом локальном fixture остаётся малой, но не является оценкой под нагрузкой/production.
+- Сравнение с ранее записанным результатом (2.0866/1.0458 ms) показывает, что микробенчмарк сильно зависит от среды и состояния SQLite page cache. В PR/документации оба результата маркируются как раздельные host-specific observations; не усреднять и не заявлять гарантированный speedup.
+- Repository benchmark script и полный pytest/Ruff/CI не запускались в этом раунде. PR #702 stacked на #695; workflow pull_request не включает base agent-5/**, поэтому exact-head CI остаётся unverified. Не менять CI filters ради исследовательской ветки.
+- Изменялась только ветка agent-5/research-reasoning-shared-snapshot-v2 (BOARD.md и research design note); main, production code и чужие ветки не изменялись. PR остаётся draft; merge/deploy/release не выполнялись.
