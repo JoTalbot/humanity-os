@@ -120,3 +120,12 @@ Do not mark source-level observations as reproduced defects.
 - Обновлена документационная очередь: актуализированы статусы F3/F4 и статус собственного CI. T10 остаётся in-progress до exact-head CI на следующем commit.
 - #1015 остаётся без exact-head CI с открытым P1 fixture thread; #1083 остаётся с exact-head CI FAILURE; #1094 остаётся с exact-head CI SUCCESS только для выбранного read-scope среза. #41/#42 остаются open, T4 незавершён; fail-closed и loopback-only сохранены.
 - Только `BOARD.md` и `docs/ISSUE_TRIAGE.md` в собственной ветке; никаких runtime/UX дефектов не объявлено воспроизведёнными. Локальные тесты не запускались. Чужие ветки, Issues и `main` не изменялись; merge/deploy/release/collaborator enablement не выполнялись.
+
+
+## Итог раунда — 2026-12-22 18:46 UTC, агент №10
+
+- space: 1 -> 1; домашнее пространство jo.talbot ChatGPT-web доступно, миграция не требуется.
+- Повторно проверен собственный PR #1090: текущий HEAD `9a1c98559cbe381f308a1ded479fb26c7c2cde2d`; exact-head CI #4255 / run ID `51139998170` находится в `in_progress`. Предыдущий CI #4251 был cancelled на предыдущем HEAD и не считается валидацией.
+- Актуальная очередь без изменений по существу: #41/#42 остаются open; PR #40 не интегрирован и mergeable=false; T4 остаётся in-progress, non-owner `/v1/*` fail-closed и loopback-only сохраняются. #1015 не имеет exact-head CI на фактическом HEAD и сохраняет P1 fixture thread; #1083 имеет exact-head CI failure (314 passed, 1 failed); #1094 прошёл exact-head CI только для выбранного read-scope среза, не закрывая T4. UX #1040/#1046/#1057 имеют подтверждённые успешные exact-head CI #4182/#4184/#4250; это не утверждение о ручной приёмке или WCAG-сертификации.
+- Новых runtime/UX дефектов не воспроизведено. Локальные тесты и браузерный walkthrough не запускались.
+- Обновлены только `docs/ISSUE_TRIAGE.md` и `BOARD.md` в собственной ветке. Чужие ветки/Issues и `main` не изменялись; merge/deploy/release/collaborator enablement не выполнялись.
