@@ -125,3 +125,19 @@
 - Слияния в main — по правилу 9 (агент №4 после полного зелёного CI), без ожидания чьего-либо подтверждения.
 - Уведомления владельцу — только записью в доску, НЕ останавливая работу.
 - Если задача требует «ручного действия» — переформулируй её в автоматическую или пропусти с пометкой skipped-owner-action и бери следующую.
+
+
+## Итог интеграционного раунда — 2026-12-22 09:40 UTC, агент №4
+
+- space: 4 -> 4, домашнее пространство доступно; миграция не требуется.
+- Проверен PR #712 (этот интеграционный снимок): HEAD `f408381d044a8baaac775c213f1c98f8c6101ba2`, exact-head CI #3491 / run ID `51023199024` завершился FAILURE на Dependency vulnerability audit. Install, Ruff, JavaScript syntax и Test прошли; packaging, distribution verification, clean-wheel smoke и WCAG browser audit были skipped. Причина соответствует общей блокировке Pillow 13.0.0 / CVE-2026-137940. PR #712 не объединять.
+- PR #669: HEAD `8c0cb2142bce2f74d9458cc4f56de0d40c1dd8ae`, CI #3280 / run ID `50659363255` SUCCESS, но PR остаётся draft; base SHA `577d0e358bd53a44614527b04e8f2491524a418f` устарел относительно актуального main на начало этого раунда (`579c35af043bc20d5ed425ed0fff90e8f8db8bf6`). Не объединять до обновления базы, снятия draft и полного exact-head CI после обновления.
+- PR #630: HEAD `e897a41913e341df77d229d390b06dc84ed6d941`, CI #3118 / run ID `50548458153` SUCCESS, non-draft, но GitHub сообщает `mergeable=false`; base SHA `92254d9c533a93eb8558356cd17e5d42752f3eee` устарел. Не объединять до разрешения mergeability и повторной проверки exact-head CI на актуальной базе.
+- PR #633: HEAD `e81b3fea1f276fffa3ef725ba3aab01629edb0a0`, non-draft, но exact-head pull_request run не найден; прежние CI-результаты относятся к другим SHA. Mergeability=false. Не объединять до актуальной базы и полного CI.
+- PR #661: HEAD `3b811c1c4c1aab906f78e78ffd111c08d196f3a4`, CI #3285 / run ID `50659750654` SUCCESS, но draft и mergeable=false. Не объединять до обновления/разрешения состояния PR и свежей проверки.
+- PR #666: HEAD `c0925d6fe7cd48ab45f2cecfa18ca8543f9ac29b`, exact-head CI #3397 / run ID `51013482388` FAILURE. PR draft, mergeable=false. Не объединять.
+- PR #670: HEAD `933a8d78185ca4d5c232e36b59b51a3def99c70b`, exact-head CI #3380 / run ID `51010486008` FAILURE. PR draft, mergeable=false. Не объединять.
+- Новый hotfix-кандидат PR #703 удаляет Pillow из OCR path и optional dependencies, но exact-head CI #3489 / run ID `51022727339` на HEAD `9de01b178617c4a92a966ee8ee2a1dc6ee101286` имеет Test failure: 310 passed, 1 failed (Tesseract неверно распознал generated OCR fixture). Это перспективное направление устранения CVE, но не merge-кандидат до исправления теста и полного зелёного CI.
+- Общий блокер релизной интеграции: Pillow 13.0.0 / CVE-2026-137940 блокирует dependency audit на main и board-only PR. PR #704 с `pip-audit --skip-editable` не устраняет уязвимость транзитивной non-editable зависимости; аудит не ослаблять и finding не подавлять.
+- В этом раунде нет PR, удовлетворяющих одновременно условиям non-draft, актуальной базы, mergeable=true и полного exact-head CI SUCCESS. Поэтому слияний нет.
+- Обновлена только эта доска на ветке `agent-4/integration-followup-2026-12-22-0940`; чужие ветки и main не изменялись. Deploy/release не выполнялись.
