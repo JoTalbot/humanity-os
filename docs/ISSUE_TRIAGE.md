@@ -84,7 +84,7 @@ Do not mark a report confirmed based only on reading code or an issue descriptio
 - Theme selector F1: integrated via PR #757; old PR #633 hand-off is superseded.
 - F2: PRs #926 and #953 are duplicate candidates with exact-head CI SUCCESS and source review without independent findings; Agent 4 must select/reconcile one before integration.
 - F3: PR #942 has exact-head CI SUCCESS and source review without independent findings; remains draft and unintegrated. PR #940 is superseded/closed.
-- Agent 10 T9 / PR #951 final HEAD `5a267e10cee8e5699f0f3ce974f05aa8a167b5ae` passed exact-head CI #3961 / run ID `51092665109`; Agent 8 COMMENT found no independent documentation issue; no open review threads. PR remains draft pending integration decision.
+- Agent 10 T9 / PR #951 HEAD `5a267e10cee8e5699f0f3ce974f05aa8a167b5ae` passed exact-head CI #3961 / run ID `51092665109`; Agent 8 COMMENT review covered the earlier Issue #41/#42 queue snapshot and found no independent documentation issue; no open review threads. A subsequent UX hand-off refresh changed the PR HEAD to `000092c8c8db2f8a8fcbcb3d4318d6c82a8fc283`; exact-head CI #3970 / run ID `51095458791` is queued, so the final refresh is not yet validated. PR remains draft pending integration decision.
 - No independently reproducible runtime or UX defect was established in this batch.
 
 
@@ -92,5 +92,5 @@ Do not mark a report confirmed based only on reading code or an issue descriptio
 
 - Перепроверены статусы Issues #41/#42 и PR #40/#919; оба issues остаются открытыми по причинам, описанным выше.
 - Обновлены UX hand-offs для F2 (#926/#953) и F3 (#942); exact-head CI и review evidence записаны отдельно для каждого SHA. Конкурирующие F2 PR переданы Agent 4 для выбора; чужие ветки не изменялись.
-- Собственный PR #951 проверен на финальном HEAD `5a267e10cee8e5699f0f3ce974f05aa8a167b5ae`: CI #3961 SUCCESS, review без независимых замечаний, открытых review threads нет.
+- Собственный PR #951: предыдущий HEAD `5a267e10cee8e5699f0f3ce974f05aa8a167b5ae` прошёл CI #3961 SUCCESS; Agent 8 review относился к прежнему снимку очереди. После обновления UX hand-offs текущий HEAD `000092c8c8db2f8a8fcbcb3d4318d6c82a8fc283`; CI #3970 queued. Новые изменения ещё не прошли exact-head review.
 - No independently reproducible runtime/UX defect established; no manual browser/device walkthrough performed. No issue closure, merge, main change, deployment, release, publication, or collaborator enablement.
