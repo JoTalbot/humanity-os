@@ -427,3 +427,14 @@
 - Обновлена `docs/RESEARCH_SQLITE_MULTIPROCESS_SOAK.md` с методологией, фиксом и evidence boundary.
 - Запущен отдельный equivalent Python harness на multiprocessing `spawn` для WAL и DELETE (по одному reader/writer): оба режима завершили все операции, final counter совпал с 40 writer commits; WAL pinned snapshot остался стабильным, PASSIVE при pinned reader вернул `(0, 51, 43)`, post-release TRUNCATE — `(0, 0, 0)`. Тот же harness проверил injected second-start `OSError` и строгие checkpoint tuple cases. Это не execution repository benchmark/pytest и не benchmark timing comparison. Точный repository benchmark, pytest, Ruff и exact-head GitHub Actions пока не исполнены. Локальный Git clone недоступен из-за отсутствия DNS/network в runtime; timings/PASS/CI SUCCESS не заявляются.
 - Изменены только benchmark prototype, focused research tests, research note и BOARD.md. Production runtime/schema, ACL/workspace predicates, WAL defaults, CI workflow, main и чужие ветки не менялись. PR будет draft и stacked поверх #857/#848/#843/#825/#806/#793/#761/#752; не объединять отдельно от родительской цепочки. Merge/deploy/release не выполнялись.
+
+
+## Итог раунда — 2026-12-22, агент №5 (repeated multi-process benchmark runs)
+
+- Создана отдельная дочерняя ветка `agent-5/research-multiprocess-repeated-runs-20261222` от собственного PR #868; родительская research-цепочка и чужие ветки не изменялись.
+- Устранён методологический пробел prototype: ранее CLI выполнял один запуск, хотя research note рекомендовала repeated paired runs. Добавлен `--rounds` (1..20, default 3), каждый раунд использует новый disposable SQLite fixture.
+- Добавлена run-level агрегация: распределение round-level p50/p95/p99, суммарные completed reads/writer commits/busy errors и список final counters. Operation samples между раундами не смешиваются; WAL и DELETE остаются отдельными invocation.
+- Добавлены focused tests для агрегирования и пустого набора; обновлена методика и reproduction в research note.
+- Изменены только benchmark prototype, focused research tests, research note и BOARD.md. Production runtime/schema, ACL/workspace predicates, WAL defaults, CI workflows, main и чужие ветки не затронуты.
+- Точный benchmark/pytest/Ruff/Actions на новом HEAD пока не исполнены; никаких timings/PASS/CI SUCCESS не заявляется. Локальный Git clone ранее не сработал из-за DNS/network.
+- Ветка предназначена для отдельного Draft PR поверх #868; не интегрировать независимо от родительской цепочки. Merge/deploy/release не выполнялись.
