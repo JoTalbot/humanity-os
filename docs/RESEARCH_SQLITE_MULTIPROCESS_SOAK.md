@@ -148,3 +148,9 @@ This closes part of the evidence gap between fake-process helper tests and actua
 A POSIX-only spawned-process test now installs SIG_IGN for SIGTERM in the child, signals readiness, and waits in signal.pause(). The parent invokes the real bounded cleanup helper with a short terminate window; the test requires the child to exit specifically via SIGKILL, with no survivor reported. The test is skipped on non-POSIX platforms because Windows process termination does not expose the same signal contract.
 
 The test includes a finally fallback to kill and join a child if an assertion fails. This is stronger OS-level evidence for the escalation path than a fake process, but it still does not model uninterruptible kernel sleep, process-tree cleanup, or every POSIX runtime. The repository test, Ruff, full benchmark, and exact-head CI remain unexecuted for this change unless separately reported.
+
+## Mixed-worker concurrent cleanup — 2026-12-22
+
+A POSIX-only integration test starts two real spawned children before invoking cleanup once: an ordinary child waiting on an event and a stubborn child that ignores SIGTERM. The expected outcomes are SIGTERM for the ordinary worker and SIGKILL for the stubborn worker, with both reaped and no survivors reported. This covers mixed outcomes within one cleanup pass, complementing the fake partial-start test and shared-deadline unit test.
+
+The test does not prove process-tree termination, cleanup under kernel-uninterruptible sleep, or behavior on non-POSIX systems. Repository pytest, Ruff, full benchmark, and exact-head CI must be run separately before treating the change as validated.
