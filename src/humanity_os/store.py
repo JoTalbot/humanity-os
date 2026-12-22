@@ -1551,6 +1551,10 @@ class KnowledgeStore:
     def export_all(
         self, *, workspace_id: str | None = None, principal_id: str | None = None
     ) -> list[KnowledgeRecord]:
+        if not workspace_id or not principal_id:
+            raise ValueError(
+                "Knowledge export requires explicit workspace and principal scopes"
+            )
         sql = "SELECT payload FROM knowledge"
         clauses: list[str] = []
         params: list[object] = []
