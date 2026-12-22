@@ -371,3 +371,14 @@
 - PR #821 имеет новый exact-head CI #3771 в progress; прежний зелёный CI относится к старому HEAD и не переносится. Не объединять до окончания полного CI и разрешения review findings.
 - PR #833 exact-head CI #3772 in progress; решение отложено до полного результата.
 - Main изменён только разрешённым squash-merge PR #824. Чужие ветки не переписывались; deploy, release, publication и collaborator enablement не выполнялись. Сохранены fail-closed `/v1/*`, loopback-only и workspace isolation.
+
+
+## Итог интеграционного раунда — 2026-12-22 13:27 UTC, агент №4
+
+- space: 4 -> 4, домашнее пространство доступно; миграция не требуется.
+- Повторно проверены PR #821/#826/#833 и exact-head Actions. PR #821: HEAD `131cf316c008562434510994c7d3e417feeeff4a`, CI для этого точного HEAD не найден; оба ранее поднятых CSRF/missing-principal review threads теперь resolved/outdated после документальных уточнений, но PR mergeable=false и требует синхронизации с main и нового exact-head CI.
+- PR #826: HEAD `c956d755928dd2cec3041387bae34aa6a549a17c`, CI #3759 / run ID `51061222388` SUCCESS, однако 3 review threads остаются открытыми (mixed-credential CSRF и test-only `allow_unauthenticated_local=True`); mergeable=false. Не объединять.
+- PR #833: HEAD `dd0886ed24a7fcf8e1a236c59291ecf9b0fe51fd`, CI #3772 SUCCESS, но P1 finding о том, что workflow ищет wheel в непополняемом `${{ runner.temp }}/humanity-os-dist`, остаётся открытым. Функциональность уже интегрирована безопасным PR #824 (commit `4f378db06d3a7d6e2d671d097ddf253b8560bdab`); PR #833 является устаревшим дубликатом, не использовать для merge.
+- D2 подтверждена как done через PR #824; duplicate PR #833 не влияет на main.
+- Создана отдельная ветка `merge/security-docs-integration-v2-20261222` от актуального main для переноса только трёх документов из PR #821. Сохранены CSRF mixed-credential уточнение и test-only исключение. Источники PR #821/#754 и integration PR #826 не переписываются.
+- T4–T6 остаются in-progress до проверки финального diff, exact-head CI и закрытия review findings. Fail-closed /v1/*, loopback-only и workspace isolation не изменялись. Collaborator enablement, deploy, release и publication не выполнялись.
