@@ -346,18 +346,22 @@ class AgentRuntimeStore:
                 )
             yield connection
 
-    def recover_expired_runs(self, *, now: datetime | None = None) -> int:
+    def recover_expired_runs(
+        self, *, now: datetime | None = None, workspace_id: str | None = None
+    ) -> int:
         recovered_at = self._timestamp(now).isoformat()
         recovered = 0
         with self._connect() as connection:
             connection.execute("BEGIN IMMEDIATE")
-            candidates = connection.execute(
-                """SELECT id, workspace_id FROM agent_runs
-                   WHERE status = 'running'
-                   AND (lease_expires_at IS NULL OR lease_expires_at <= ?)
-                   ORDER BY started_at, id""",
-                (recovered_at,),
-            ).fetchall()
+            sql = """SELECT id, workspace_id FROM agent_runs
+                     WHERE status = 'running'
+                     AND (lease_expires_at IS NULL OR lease_expires_at <= ?)"""
+            params: list[object] = [recovered_at]
+            if workspace_id is not None:
+                sql += " AND workspace_id = ?"
+                params.append(workspace_id)
+            sql += " ORDER BY started_at, id"
+            candidates = connection.execute(sql, params).fetchall()
             for row in candidates:
                 cursor = connection.execute(
                     """UPDATE agent_runs SET status = 'failed', finished_at = ?,
@@ -472,7 +476,7 @@ class AgentRuntimeStore:
         # trigger lease recovery or append failure events on an unscoped call.
         if workspace_id is None:
             return []
-        self.recover_expired_runs(now=now)
+        self.recover_expired_runs(now=now, workspace_id=workspace_id)
         sql = "SELECT * FROM agent_runs WHERE workspace_id = ?"
         params: list[object] = [workspace_id]
         sql += " ORDER BY started_at DESC, id DESC LIMIT ?"
