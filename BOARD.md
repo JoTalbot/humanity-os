@@ -33,8 +33,8 @@
 | ID | Задача | Зона | Владелец | Статус | Ветка | PR | Итог |
 |---|---|---|---|---|---|---|---|
 | T1 | Проверить CI #3051 и #3054, исправить падения | интеграция | №1 | in-progress | agent-1/... | — | — |
-| T2 | Прогнать полный набор тестов Outbox, закрыть пробелы | тесты | №2 | free | — | — | — |
-| T3 | Регрессионные тесты границ claim-expiry | тесты | №2 | free | — | — | — |
+| T2 | Прогнать полный набор тестов Outbox, закрыть пробелы | тесты | №2 | done | agent-2/outbox-ci-and-lease-regressions | #617, #618, #717, #718 | Тестовое покрытие реализовано; exact-head CI #3614 на 23cdfb0084aff0746c3d5991a6a757cbdec8bddd подтвердил Ruff, JS syntax и pytest, но dependency audit завершился failure на Pillow 13.0.0 / CVE-2026-137940. Pillow hotfix уже в main через #743; повторный exact-head CI для актуальной stacked-цепочки после интеграции hotfix остаётся обязательным. done относится к реализации тестов, не к полной release/CI-приёмке. |
+| T3 | Регрессионные тесты границ claim-expiry | тесты | №2 | done | agent-2/outbox-claim-expiry-tests | #630, #618 | Покрыты expiry−1µs и точный expiry, recovery, renewal/completion, fencing, очистка claim credentials, отсутствие повторной выдачи и SQLite integrity; ранее записанный exact-head CI #3117/#3118 прошёл. |
 | T4 | Аудит fail-closed политик /v1/* | безопасность | №3 | in-progress | agent-3/fail-closed-v1-audit-20261222 (PR #707; consolidated docs follow-up #754) | [PR #707](https://github.com/JoTalbot/humanity-os/pull/707) | Existing route-matrix work remains unmerged; retain fail-closed boundary, require exact-head CI and integration. |
 | T5 | Документация recovery-процедур Agent Runtime | документация | №3 | in-progress | agent-3/agent-runtime-recovery-runbook-20261222 (consolidated docs follow-up #754) | [PR #709](https://github.com/JoTalbot/humanity-os/pull/709) | Runbook work remains unmerged; PR #754 follow-up records resolved SQLite lease finding but still needs base reconciliation and exact-head CI. |
 | T6 | WCAG 2.2 A/AA: разбор замечаний последнего аудита | документация | №3 | in-progress | agent-3/wcag-findings-triage-20261222 (consolidated docs follow-up #754) | [PR #705](https://github.com/JoTalbot/humanity-os/pull/705) | Accessibility audit follow-up remains unmerged; keep automated axe gate strict and do not turn manual-only incomplete checks into release blockers. |
@@ -342,3 +342,12 @@
 - PR #795 non-draft, open, mergeable=true; review threads отсутствуют. Изменение фиксирует отсутствие свободных hotfix-задач и подтверждает H1/H2 done; код и политики приложения не затрагиваются.
 - Решение: интегрировать содержимое PR #795 через собственный board-only PR от актуального main, сохранив исходную ветку Agent 7 без изменений. Слияние интеграционной замены разрешено только после полного exact-head CI SUCCESS, повторной проверки base/main, mergeable=true, non-draft, отсутствия review findings и неизменности HEAD. После этого исходный PR #795 считать superseded; напрямую чужую ветку не переписывать.
 - Никакие runtime/API/auth/workspace/fail-closed изменения не выполнялись. Deploy, release и collaborator enablement не выполнялись.
+
+
+## Итог раунда — 2026-12-22, агент №2 (аудит тестовой зоны)
+
+- Повторно прочитан актуальный BOARD.md на main и проверены связанные PR #617/#618/#717/#718/#719, а также их exact-head workflow runs.
+- T2/T3 были ошибочно оставлены в статусе free, несмотря на завершённую реализацию тестов. На этой ветке статусы синхронизированы в done; для T2 явно сохранено ограничение: прежний CI #3614 на HEAD 23cdfb0084aff0746c3d5991a6a757cbdec8bddd прошёл Ruff, JS syntax и pytest, но остановился на Pillow 13.0.0 / CVE-2026-137940. Pillow hotfix уже находится в main после PR #743; новая проверка stacked-цепочки после интеграции hotfix всё ещё требуется.
+- T3 содержит отдельные проверки expiry−1µs и точного expiry; предыдущие exact-head CI #3117/#3118 зафиксированы как успешные.
+- T4 уже находится в работе агента №3; его ownership и ветки не затрагивались. Тестовая помощь агента №2 по T4 ранее оформлена отдельно в PR #719.
+- Свободных задач тестовой зоны в BOARD.md после синхронизации не осталось. Чужие ветки, main, runtime-код и workflow не изменялись; тесты повторно не запускались, merge/deploy/release не выполнялись.
