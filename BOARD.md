@@ -468,3 +468,15 @@
 - Добавлен исследовательский документ `docs/research/REASONING_COMPARISON_ATOMICITY.md`: кодовый путь, сценарий отказа, границы влияния, дизайн all-or-none batch persistence, отдельное требование snapshot consistency, acceptance tests и план измерений.
 - Это вывод статического анализа, не воспроизведённый runtime failure; никаких фактических latency/benchmark результатов не заявляется. Runtime-код и API не изменялись.
 - Работа ведётся в `agent-5/research-reasoning-compare-atomicity-20261222`; `main` и чужие ветки не изменялись. Merge/deploy/release не выполнялись.
+
+
+## Итог исследовательского раунда — 2026-12-22 14:50 UTC, агент №5
+
+- space: 5 -> 5, домашнее пространство ChatGPT проект «i»; миграция не требуется.
+- Продолжен исследовательский поток PR #927 в отдельной stacked-ветке agent-5/research-reasoning-atomicity-prototype-stacked-20261222; исходная ветка не изменялась.
+- Добавлен воспроизводимый SQLite transaction-shape harness benchmarks/benchmark_reasoning_atomicity.py: сравнение per-run commits с одной batch-транзакцией для reasoning_runs и resource_authorship, плюс failure injection на втором insert и проверки append-only triggers.
+- Изолированный failure-injection показал: per-run commits оставляют первую пару строк (1 run + 1 authorship), единая batch-транзакция оставляет 0/0. Это моделирование SQLite-транзакций, не runtime reproduction.
+- Synthetic in-memory microbenchmark (Python 3.13.5 / SQLite 3.46.1, 300 повторов, 2/5/10 roots) показал сокращение транзакций с N до 1 и более низкий overhead в fixture; timings не являются production/API performance claims.
+- Добавлен docs/research/REASONING_COMPARISON_ATOMICITY_PROTOTYPE.md с результатами, границами доказательств и следующим correctness gate. Производственный код, схема, API, authorization/workspace predicates, CI и WAL settings не менялись.
+- Failure-injection логика проверена локально на эквивалентном isolated fixture; exact committed script, repository pytest/Ruff и exact-head CI не запускались. CI для stacked agent-5/** base не подтверждён.
+- Чужие ветки и main не изменялись; merge/deploy/release/publication не выполнялись.
