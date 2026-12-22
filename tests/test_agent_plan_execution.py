@@ -3073,3 +3073,98 @@ def test_step_lease_renewal_racing_cancellation_is_fenced(tmp_path):
             worker_id="lease-worker", workspace_id=WORKSPACE,
             principal_id=OWNER_PRINCIPAL_ID, now=action_time,
         )
+
+
+
+def test_outbox_enqueue_racing_execution_cancellation_is_fenced(tmp_path):
+    database = tmp_path / "cancel-outbox-enqueue-race.sqlite3"
+    plan = _approved_plan(database)
+    store = AgentPlanExecutionStore(database, lease_duration_seconds=10)
+    now = datetime(2026, 12, 19, tzinfo=UTC)
+    execution = store.create_execution(
+        plan["id"], workspace_id=WORKSPACE,
+        principal_id=OWNER_PRINCIPAL_ID, now=now,
+    )
+    step_token = store.claim_step(
+        execution["id"], 0, worker_id="step-worker",
+        workspace_id=WORKSPACE, principal_id=OWNER_PRINCIPAL_ID, now=now,
+    )
+    barrier = Barrier(2)
+    action_time = now + timedelta(seconds=1)
+
+    def enqueue():
+        barrier.wait()
+        try:
+            return store.enqueue_external_operation(
+                execution["id"], 0, idempotency_key="cancel-enqueue-race",
+                payload={"kind": "must-not-dispatch-after-cancel"},
+                lease_token=step_token, worker_id="step-worker",
+                workspace_id=WORKSPACE, principal_id=OWNER_PRINCIPAL_ID,
+                now=action_time,
+            )
+        except AgentPlanExecutionLeaseLost as exc:
+            return exc
+
+    def cancel():
+        barrier.wait()
+        return store.cancel_execution(
+            execution["id"], workspace_id=WORKSPACE,
+            principal_id=OWNER_PRINCIPAL_ID, now=action_time,
+        )
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        enqueue_future = pool.submit(enqueue)
+        cancel_future = pool.submit(cancel)
+        enqueue_result = enqueue_future.result(timeout=10)
+        cancelled = cancel_future.result(timeout=10)
+
+    final = store.get_execution(
+        execution["id"], workspace_id=WORKSPACE,
+        principal_id=OWNER_PRINCIPAL_ID,
+    )
+    assert cancelled["status"] == "cancelled"
+    assert final["status"] == "cancelled"
+    assert final["steps"][0]["status"] == "cancelled"
+    assert [event["event_type"] for event in final["events"]].count(
+        "execution_cancelled"
+    ) == 1
+
+    if isinstance(enqueue_result, dict):
+        operation = store.get_outbox_operation(
+            enqueue_result["id"], workspace_id=WORKSPACE,
+            principal_id=OWNER_PRINCIPAL_ID,
+        )
+        assert operation["status"] == "cancelled"
+        assert operation["claim_token"] is None
+        assert operation["claim_worker_id"] is None
+        assert operation["claim_expires_at"] is None
+        assert [
+            event["event_type"] for event in final["events"]
+        ] == [
+            "execution_prepared", "step_leased", "outbox_operation_enqueued",
+            "outbox_delivery_cancelled", "execution_cancelled",
+        ]
+        cancellation_event = next(
+            event for event in final["events"]
+            if event["event_type"] == "outbox_delivery_cancelled"
+        )
+        assert cancellation_event["details"]["operation_id"] == operation["id"]
+        assert cancellation_event["details"]["reason"] == "execution_cancelled"
+    else:
+        assert isinstance(enqueue_result, AgentPlanExecutionLeaseLost)
+        assert [
+            event["event_type"] for event in final["events"]
+        ] == [
+            "execution_prepared", "step_leased", "execution_cancelled",
+        ]
+        with sqlite3.connect(database) as connection:
+            outbox_count = connection.execute(
+                "SELECT COUNT(*) FROM agent_plan_execution_outbox "
+                "WHERE execution_id = ?", (execution["id"],),
+            ).fetchone()[0]
+        assert outbox_count == 0
+
+    assert not any(
+        event["event_type"] == "outbox_delivery_claimed"
+        for event in final["events"]
+    )
