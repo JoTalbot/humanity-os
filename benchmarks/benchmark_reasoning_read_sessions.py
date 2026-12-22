@@ -180,11 +180,11 @@ def main() -> None:
             "limitations": [
                 "Synthetic table shapes; no production joins, predicates, or API stack.",
                 "Does not model authorization, concurrent load distribution, or writer queueing.",
-                "Timing results are host-specific and must not be presented as production throughput.",
+                "Timing is host-specific; do not present it as production throughput.",
             ],
         }
         if not report["interleaving"]["split_is_mixed"]:
-            raise AssertionError("Split-connection interleaving did not demonstrate mixed generations")
+            raise AssertionError("Split reads did not demonstrate mixed generations")
         if not report["interleaving"]["shared_is_consistent"]:
             raise AssertionError("Shared snapshot interleaving was not consistent")
         print(json.dumps(report, indent=2, sort_keys=True))
