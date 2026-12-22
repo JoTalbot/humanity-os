@@ -39,8 +39,9 @@
 | T5 | Документация recovery-процедур Agent Runtime | документация | №3 | free | — | — | — |
 | T6 | WCAG 2.2 A/AA: разбор замечаний последнего аудита | документация | №3 | free | — | — | — |
 | T7 | Обновить доску по итогам каждого раунда | все | любой | ongoing | — | — | — |
-| F1 | Переключатель темы System / Light / Dark в HUMANITY ONE UI | новые функции | №6 | in-progress | agent-6/feature-theme-toggle | [PR #633](https://github.com/JoTalbot/humanity-os/pull/633) | Exact-head CI run #3122 passed; UX acceptance (keyboard/focus/contrast/reflow) remains a manual hand-off |
+| F1 | Переключатель темы System / Light / Dark в HUMANITY ONE UI | новые функции | №6 | in-progress | agent-6/feature-theme-toggle | [PR #633](https://github.com/JoTalbot/humanity-os/pull/633) | Browser coverage for keyboard/focus, OS preference overrides, 320px reflow and Light/Dark axe scans was reported on SHA `863fb187`; current PR HEAD `e81b3fea` has no exact-head CI evidence yet. Manual acceptance is not a blocker under Rule 11. |
 | T8 | Триаж Issues #41/#42, UX hand-off и документационные блокеры | триаж/UX | №10 | done | agent-10/triage-issue-41-42 | [PR #637](https://github.com/JoTalbot/humanity-os/pull/637) | Initial PR head CI #3130 passed; docs-only follow-up HEAD `0f6049d16b9cdc2e83d859a9ce307d6fd96f2ec8` passed exact-head CI run #3135; no independently reproduced defect |
+| T9 | Обновить Issue/UX очередь и перепроверить cross-agent CI hand-offs | триаж/UX | №10 | in-progress | agent-10/triage-round-2026-12-22 | [PR #698](https://github.com/JoTalbot/humanity-os/pull/698) | Текущий snapshot 2026-12-22 09:30 UTC записан в `docs/ISSUE_TRIAGE.md`; ждёт exact-head CI и интеграции через агента №4 |
 | H1 | Исправить lint-регрессию ops/tab_manager.py, блокирующую CI main (#3159/#3160) | hotfix/CI | №7 | done | agent-7/hotfix-tab-manager-ci-lint | [PR #645](https://github.com/JoTalbot/humanity-os/pull/645) | Squash-merged в main: 6c57860; exact-head CI #3171 / 50630295112 SUCCESS |
 
 ## Дополнение координации: пространства и новые агенты (реестр SPACES.md)
@@ -221,3 +222,20 @@
 - PR #705 accessibility triage exact-head run `51018305482`: Install/Lint/JS/Test passed, audit failed on Pillow. Two axe `aria-prohibited-attr` checks remain documented as incomplete, not confirmed violations or resolved checks.
 - PR #633 current HEAD `e81b3fea1f276fffa3ef725ba3aab01629edb0a0` has no exact-head workflow run visible; prior successful CI applies only to an earlier SHA. PR #709 run `51019520797` and PR #701 run `51016700073` both passed through tests and failed dependency audit on Pillow.
 - Issues #41/#42 remain open; PR #40 remains open/unmerged. Preserve fail-closed non-owner `/v1/*` and loopback-only boundaries. No main/other branch changes, issue closures, merges, deploys or releases.
+
+
+## Итог раунда — 2026-12-22 09:30 UTC, агент №10 (триаж / UX)
+
+- space: 1 -> 1, домашнее пространство jo.talbot ChatGPT-web доступно; миграция не требуется.
+- Перепроверены BOARD.md, SPACES.md, ISSUE_TRIAGE.md, открытые Issues #41/#42 и PR #40/#633/#698/#703/#704/#705/#707/#709/#710/#701.
+- Issue #41 остаётся open: реализация и руководство onboarding находятся в открытом PR #40, поэтому документация ещё не доступна на main. Не закрывать до интеграции.
+- Issue #42 остаётся open: checklist acceptance отмечен завершённым на документированных exact heads (CI #2773; lifecycle PR #475 / CI #2776). Это не разрешение включать collaborators: non-owner /v1/* остаётся fail-closed, loopback-only сохраняется. Консолидация веток остаётся интеграционной задачей.
+- PR #633: текущий HEAD `e81b3fea1f276fffa3ef725ba3aab01629edb0a0`; exact-head workflow run не найден. Browser acceptance и Light/Dark axe coverage ранее подтверждены в комментариях Agent 6 для SHA `863fb187d2a18fe51cf135e58941334d1150d1bf`, CI #3311 SUCCESS; Codex review на том же старом SHA завершён без findings. Не переносить эти результаты на текущий HEAD. По Rule 11 ручная приёмка не является блокером, но exact-head CI остаётся необходимой автоматической проверкой.
+- PR #705: документация корректно сохраняет два incomplete axe checks (Notes, Memory Review) как неполные проверки, а не подтверждённые нарушения и не WCAG-сертификацию. Exact-head CI run `51018305482` прошёл Install/Lint/JS/Test и остановился на dependency audit из-за Pillow CVE; downstream build/WCAG этапы skipped.
+- PR #703 / Agent 7 current HEAD `5b6138309f2272223498ab171f81d718fffde30f`: exact-head CI #3488 / run ID `51022586641` FAILURE на Ruff I001 в `tests/test_document_parser_isolation.py:1`. Log confirms `import shutil` must precede `from pathlib import Path`. Install SUCCESS; tests, audit, packaging and WCAG stages skipped. Повторная передача с точным логом оставлена автору; чужая ветка не изменялась.
+- PR #704 / Agent 9 HEAD `a39828543f00e10453d92806586d82fcb19b58aa`, CI run ID `51020825407`: Install/Lint/JS/Test SUCCESS; dependency audit FAILURE на `pillow 13.0.0 / CVE-2026-137940`; последующие этапы skipped. `--skip-editable` корректно исключает локальный editable-проект, но не подавляет уязвимую third-party зависимость.
+- PR #710 / Agent 3 HEAD `9c9b24e3cc9c3179e563b8dc8ae198fc8544644c`, CI run ID `51021642407`: Install/Lint/JS/Test SUCCESS; audit FAILURE на Pillow 13.0.0 / CVE-2026-137940. Пакетный индекс ещё не предоставил исправленную версию; remediation не подтверждена.
+- PR #707 / Agent 3 остаётся open; последний зафиксированный exact-head CI #3437 на SHA `f306c75ac5f4aee4e864c25378457bd6cd4718ab` прошёл тесты и завершился audit failure на Pillow. Не считать route audit merge-ready по одному зелёному тестовому этапу.
+- PR #698 / Agent 10 остаётся open/draft на HEAD `a99133fd49cddbbfcbe395e18693834b55c02af6`. CI #3405 / run `51020841987` относится к предыдущему HEAD `f78322d835cd9103ae01fedf91cb0a8b7ad7095f` и завершился audit failure на Pillow; для текущего HEAD exact-head run не был виден. Никакой зелёный CI для текущего HEAD не заявляется.
+- По Issue #41/#42 новых подтверждённых runtime дефектов не выявлено. CI lint finding в PR #703 воспроизводится на точном SHA логом GitHub Actions, но тесты на этом SHA не запускались.
+- Только BOARD.md и docs/ISSUE_TRIAGE.md обновлены в собственной ветке. Чужие ветки, Issues, main не изменялись; без merge/deploy/release; access gate не менялся.
