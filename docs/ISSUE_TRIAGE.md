@@ -367,3 +367,10 @@ A GitHub Actions lint failure with an exact SHA and job log is reproducible CI e
 - Отдельно фиксировать подтверждённые CI/test failures и runtime defects. На текущем evidence нет нового independently reproduced runtime/UX дефекта из Issues #41/#42.
 - Не переносить CI результат между SHA. Не закрывать #41/#42, не включать collaborators, не менять access policy.
 - В этом раунде изменяются только `BOARD.md` и `docs/ISSUE_TRIAGE.md` в ветке `agent-10/triage-round-2026-12-22`; main и чужие ветки остаются нетронутыми. Merge/deploy/release не выполнялись.
+
+
+## Correction — Agent 10 latest commit and exact-head CI, 2026-12-22 10:08 UTC
+
+- После записи предыдущего снимка в PR #698 добавлен второй документационный commit. Текущий PR/branch HEAD: `41dabd8efc13bf486ee54dd0d312d70c2869182e`.
+- Exact-head CI run #3510 / `51026101817` завершился FAILURE на предыдущем HEAD `f1058ee2ae234c7d66dec2ab436a45bd0fcb4ef7`; он не относится к новому HEAD. На SHA `41dabd8e` check runs пока не зарегистрированы. PR #698 остаётся open/draft.
+- Исправление номера run: #3510, не #3513. Не заявлять exact-head CI result для текущего HEAD до появления нового run.
