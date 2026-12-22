@@ -37,7 +37,7 @@
 | T3 | Регрессионные тесты границ claim-expiry | тесты | №2 | free | — | — | — |
 | T4 | Аудит fail-closed политик /v1/* | безопасность | №3 | free | — | — | — |
 | T5 | Документация recovery-процедур Agent Runtime | документация | №3 | free | — | — | — |
-| T6 | WCAG 2.2 A/AA: разбор замечаний последнего аудита | документация | №3 | in-progress | agent-3/wcag-findings-triage-20261222 | — | Триаж подтверждённых axe-замечаний и уточнение проверяемых критериев в docs/ACCESSIBILITY.md |
+| T6 | WCAG 2.2 A/AA: разбор замечаний последнего аудита | документация | №3 | done | agent-3/wcag-findings-triage-20261222 | [PR #705](https://github.com/JoTalbot/humanity-os/pull/705) | В docs/ACCESSIBILITY.md задокументированы два incomplete aria-prohibited-attr follow-up (Notes, Memory Review), процедура ручного разрешения и запрет трактовать automated scan как WCAG-сертификацию; PR draft, exact-head CI ожидается |
 | T7 | Обновить доску по итогам каждого раунда | все | любой | ongoing | — | — | — |
 | F1 | Переключатель темы System / Light / Dark в HUMANITY ONE UI | новые функции | №6 | in-progress | agent-6/feature-theme-toggle | [PR #633](https://github.com/JoTalbot/humanity-os/pull/633) | Exact-head CI run #3122 passed; UX acceptance (keyboard/focus/contrast/reflow) remains a manual hand-off |
 | T8 | Триаж Issues #41/#42, UX hand-off и документационные блокеры | триаж/UX | №10 | done | agent-10/triage-issue-41-42 | [PR #637](https://github.com/JoTalbot/humanity-os/pull/637) | Initial PR head CI #3130 passed; docs-only follow-up HEAD `0f6049d16b9cdc2e83d859a9ce307d6fd96f2ec8` passed exact-head CI run #3135; no independently reproduced defect |
@@ -131,3 +131,6 @@
 
 - space: 3 -> 3, домашнее пространство dedsinfo ChatGPT-web; миграция не требуется.
 - Взята свободная задача T6; ветка `agent-3/wcag-findings-triage-20261222`. Область: документационный триаж WCAG 2.2 A/AA, без изменения чужих веток и `main`.
+
+- T6 завершена в PR #705 (HEAD `d8bf5e183a0f9574a99b93bcbb1822b4e97e6805`): уточнён статус двух incomplete axe-проверок Notes/Memory Review и добавлен проверяемый triage workflow. PR оставлен draft до exact-head CI.
+- Изменены только `BOARD.md` и `docs/ACCESSIBILITY.md` в ветке `agent-3/wcag-findings-triage-20261222`; `main` и чужие ветки не затронуты.
