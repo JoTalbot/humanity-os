@@ -175,6 +175,9 @@ def create_app(
     with sqlite3.connect(store.database_path, timeout=10) as migration_connection:
         migration_connection.row_factory = sqlite3.Row
         run_schema_migrations(migration_connection)
+    # Agent Runtime may only recover interrupted runs after the canonical
+    # authorship registry and its legacy backfill have been installed.
+    agents.store.recover_expired_runs()
     workspace_authorizer = WorkspaceAuthorizer(store.database_path)
     independence = EvidenceIndependenceEngine(store)
     model_gateway = ModelGateway(model_provider)

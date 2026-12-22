@@ -40,6 +40,19 @@ def _client(tmp_path, authenticated=False):
     return app, TestClient(app, client=("127.0.0.1", 50000))
 
 
+_DATABASES_WITH_CANONICAL_SCHEMA = set()
+
+
+def _agent_store(database_path, **kwargs):
+    # Direct-store tests must use the same canonical schema migrations as the app.
+    # AgentRuntimeStore deliberately fails closed when resource_authorship is absent.
+    database_key = str(database_path)
+    if database_key not in _DATABASES_WITH_CANONICAL_SCHEMA:
+        create_app(database_key, allow_unauthenticated_local=True)
+        _DATABASES_WITH_CANONICAL_SCHEMA.add(database_key)
+    return AgentRuntimeStore(database_path, **kwargs)
+
+
 def test_profiles_expose_only_declared_local_capabilities(tmp_path):
     app, client = _client(tmp_path)
     profiles = {item["id"]: item for item in client.get("/v1/agents").json()["items"]}
@@ -177,7 +190,7 @@ def test_agent_runtime_requires_authentication(tmp_path):
 def test_agent_events_are_append_only_and_live_runs_survive_second_worker_startup(tmp_path):
     database = tmp_path / "workspace.sqlite3"
     started_at = datetime.now(UTC)
-    owner = AgentRuntimeStore(database, worker_id="worker-a", lease_duration_seconds=30)
+    owner = _agent_store(database, worker_id="worker-a", lease_duration_seconds=30)
     run_id = owner.start_run(
         "researcher", "documents.search", "a" * 64, now=started_at
     )
@@ -189,7 +202,7 @@ def test_agent_events_are_append_only_and_live_runs_survive_second_worker_startu
             (run_id,),
         )
 
-    observer = AgentRuntimeStore(database, worker_id="worker-b", lease_duration_seconds=30)
+    observer = _agent_store(database, worker_id="worker-b", lease_duration_seconds=30)
     run = observer.list_runs()[0]
     assert run["status"] == "running"
     assert run["worker_id"] == "worker-a"
@@ -210,7 +223,7 @@ def test_agent_events_are_append_only_and_live_runs_survive_second_worker_startu
 
 
 def test_worker_identity_is_regenerated_after_process_fork(tmp_path, monkeypatch):
-    store = AgentRuntimeStore(
+    store = _agent_store(
         tmp_path / "workspace.sqlite3", worker_id="parent-worker", lease_duration_seconds=30
     )
     parent_pid = store._process_id
@@ -231,7 +244,7 @@ def test_expired_run_recovery_is_exactly_once_across_processes(tmp_path):
         pytest.skip("fork-based SQLite concurrency test requires a POSIX process model")
     context = multiprocessing.get_context("fork")
     database = tmp_path / "workspace.sqlite3"
-    owner = AgentRuntimeStore(
+    owner = _agent_store(
         database, worker_id="owner", lease_duration_seconds=30
     )
     started_at = datetime.now(UTC) + timedelta(seconds=60)
@@ -266,7 +279,7 @@ def test_forked_process_does_not_reuse_parent_worker_identity(tmp_path):
         pytest.skip("fork identity test requires a POSIX process model")
     context = multiprocessing.get_context("fork")
     database = tmp_path / "workspace.sqlite3"
-    parent = AgentRuntimeStore(
+    parent = _agent_store(
         database, worker_id="parent-worker", lease_duration_seconds=30
     )
     results = context.Queue()
@@ -288,7 +301,7 @@ def test_forked_process_does_not_reuse_parent_worker_identity(tmp_path):
 
 def test_agent_run_lease_can_be_renewed_before_expiry(tmp_path):
     started_at = datetime.now(UTC)
-    store = AgentRuntimeStore(
+    store = _agent_store(
         tmp_path / "workspace.sqlite3", worker_id="worker-a", lease_duration_seconds=30
     )
     run_id = store.start_run(
@@ -305,8 +318,8 @@ def test_agent_run_lease_can_be_renewed_before_expiry(tmp_path):
 def test_expired_run_is_recovered_exactly_once_by_concurrent_workers(tmp_path):
     database = tmp_path / "workspace.sqlite3"
     now = datetime.now(UTC)
-    worker_a = AgentRuntimeStore(database, worker_id="worker-a", lease_duration_seconds=30)
-    worker_b = AgentRuntimeStore(database, worker_id="worker-b", lease_duration_seconds=30)
+    worker_a = _agent_store(database, worker_id="worker-a", lease_duration_seconds=30)
+    worker_b = _agent_store(database, worker_id="worker-b", lease_duration_seconds=30)
     run_id = worker_a.start_run(
         "researcher",
         "documents.search",
@@ -356,7 +369,7 @@ def test_legacy_running_rows_without_lease_columns_are_migrated_and_recovered(tm
             (started_at, json.dumps({"agent_id": "researcher", "tool_name": "documents.search"})),
         )
 
-    migrated = AgentRuntimeStore(database, worker_id="worker-new")
+    migrated = _agent_store(database, worker_id="worker-new")
     run = migrated.list_runs()[0]
     assert "worker_id" in run
     assert "lease_expires_at" in run
@@ -387,7 +400,7 @@ def test_agent_runtime_heartbeat_preserves_a_tool_call_longer_than_its_lease(tmp
         assert entered.wait(timeout=2)
         time.sleep(0.45)
 
-        observer = AgentRuntimeStore(
+        observer = _agent_store(
             tmp_path / "workspace.sqlite3", worker_id="observer", lease_duration_seconds=30
         )
         assert observer.list_runs()[0]["status"] == "running"
@@ -426,14 +439,14 @@ def test_agent_run_events_are_included_in_portable_export(tmp_path):
         client=("127.0.0.1", 50000),
     )
     KnowledgeStore(target).import_workspace(export_path, tmp_path / "safety.sqlite3")
-    restored = AgentRuntimeStore(target)
+    restored = _agent_store(target)
     assert restored.list_runs()[0]["id"] == invocation.json()["run_id"]
     assert len(restored.list_events(invocation.json()["run_id"])) == 2
 
 
 def test_imported_running_agent_run_is_recovered_without_a_live_owner_lease(tmp_path):
     source = tmp_path / "source.sqlite3"
-    source_store = AgentRuntimeStore(
+    source_store = _agent_store(
         source, worker_id="source-worker", lease_duration_seconds=30
     )
     run_id = source_store.start_run(
@@ -463,7 +476,7 @@ def test_imported_running_agent_run_is_recovered_without_a_live_owner_lease(tmp_
 
 
 def test_agent_events_are_bounded_and_run_completion_is_single_use(tmp_path):
-    store = AgentRuntimeStore(tmp_path / "agent-audit.sqlite3")
+    store = _agent_store(tmp_path / "agent-audit.sqlite3")
     run_id = store.start_run("researcher", "knowledge.search", "a" * 64)
     store.finish_run(run_id, result_digest="b" * 64)
 
@@ -623,10 +636,10 @@ def test_curator_proposal_and_run_completion_roll_back_together_on_lease_loss(tm
 def test_expired_worker_cannot_renew_lease_or_resurrect_run(tmp_path):
     database = tmp_path / "expired-lease.sqlite3"
     started_at = datetime.now(UTC)
-    owner = AgentRuntimeStore(
+    owner = _agent_store(
         database, worker_id="worker-owner", lease_duration_seconds=30
     )
-    observer = AgentRuntimeStore(
+    observer = _agent_store(
         database, worker_id="worker-observer", lease_duration_seconds=30
     )
     run_id = owner.start_run(
@@ -654,7 +667,7 @@ def test_agent_runtime_rejects_non_finite_or_non_positive_lease_duration(
     tmp_path, lease_duration
 ):
     with pytest.raises(ValueError, match="finite positive"):
-        AgentRuntimeStore(
+        _agent_store(
             tmp_path / "invalid-lease.sqlite3",
             lease_duration_seconds=lease_duration,
         )
@@ -834,3 +847,61 @@ def test_agent_run_and_event_reads_are_workspace_scoped_and_reject_null(
         store.list_runs(workspace_id=None)
     with pytest.raises(ValueError, match="explicit workspace scope"):
         store.list_events(workspace_id=None)
+
+
+def test_agent_run_creation_rolls_back_when_event_authorship_is_missing(
+    tmp_path, monkeypatch
+):
+    from humanity_os import agent_runtime
+
+    store = _agent_store(tmp_path / "agent-audit.sqlite3")
+    monkeypatch.setattr(
+        agent_runtime, "record_resource_authorship", lambda *args, **kwargs: False
+    )
+
+    with pytest.raises(RuntimeError, match="event authorship registry"):
+        store.start_run("researcher", "documents.search", "a" * 64)
+
+    assert store.list_runs() == []
+
+
+def test_agent_run_creation_rolls_back_when_run_authorship_is_missing(
+    tmp_path, monkeypatch
+):
+    from humanity_os import agent_runtime
+
+    store = _agent_store(tmp_path / "agent-audit.sqlite3")
+    original = agent_runtime.record_resource_authorship
+
+    def reject_run_authorship(connection, *, resource_type, **kwargs):
+        if resource_type == "agent_runs":
+            return False
+        return original(connection, resource_type=resource_type, **kwargs)
+
+    monkeypatch.setattr(agent_runtime, "record_resource_authorship", reject_run_authorship)
+
+    with pytest.raises(RuntimeError, match="run authorship registry"):
+        store.start_run("researcher", "documents.search", "a" * 64)
+
+    assert store.list_runs() == []
+    assert store.list_events() == []
+
+
+def test_agent_run_completion_rolls_back_when_event_authorship_is_missing(
+    tmp_path, monkeypatch
+):
+    from humanity_os import agent_runtime
+
+    store = _agent_store(tmp_path / "agent-audit.sqlite3")
+    run_id = store.start_run("researcher", "documents.search", "a" * 64)
+    monkeypatch.setattr(agent_runtime, "record_resource_authorship", lambda *args, **kwargs: False)
+
+    with pytest.raises(RuntimeError, match="event authorship registry"):
+        store.finish_run(run_id, result_digest="b" * 64)
+
+    run = store.list_runs()[0]
+    assert run["id"] == run_id
+    assert run["status"] == "running"
+    assert [event["event_type"] for event in store.list_events(run_id)] == [
+        "tool_invocation_started"
+    ]
