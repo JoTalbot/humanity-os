@@ -126,3 +126,12 @@
 - Добавлен differential/ownership test: сравнивает старый путь с session-backed reads для claims и relations, проверяет сохранение caller transaction/savepoint и read-only запрет записи.
 - Это узкий prototype slice: не мигрированы knowledge/evidence/assessments/ReasoningEngine, не заявляется operation-wide snapshot или production adoption. Тесты локально не запускались; exact-head CI требуется.
 - main, чужие ветки, schema/API/authz/WAL settings/graph limits не менялись. Merge/deploy/release не выполнялись.
+
+
+## Итог исследовательского раунда — 2026-12-22, агент №5 (Gate A lint correction)
+
+- Проверен exact-head CI PR #695: run #3388 / run ID 51012034459 на HEAD `23f78ff34742eb70bca926b74c8b91e689a915ce` завершился FAILURE на Lint; остальные этапы были skipped.
+- Лог Ruff выявил три PLR1704: локальное имя `connection` затеняло caller-owned параметр в `get_claim()`, `list_claims()`, `list_relations()`.
+- Исправлено только имя локальной переменной на `read_connection`; SQL и predicates не менялись. Исправление закоммичено в этой же ветке; требуется exact-head CI нового HEAD.
+- Gate B / snapshot-interleaving пока не начинался: сначала подтвердить lint и тесты Gate A.
+- main, чужие ветки, schema/API/authz/WAL settings/graph limits не менялись. Merge/deploy/release не выполнялись.
