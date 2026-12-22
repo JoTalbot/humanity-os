@@ -237,3 +237,12 @@
 - Для текущего HEAD `faca24a88feff524ca7d7933ad4940e9af3d77e6` GitHub API вернул `check_runs=[]` и commit status `pending` с `total_count=0`. То есть checks сейчас не зарегистрированы; это не зелёный и не красный результат.
 - Сопоставление подтверждает, что CI на PR #695 раньше запускался, несмотря на draft статус; однако после последнего зафиксированного run #51013568117 ветка получила новые commits, и новый run на текущем HEAD не появился. Точная причина (событие/доставка, workflow trigger/permissions, отмена или иное) по доступным данным не установлена.
 - Действие Agent 5: только зафиксировать факт и оставить Gate D на hold. Владелец CI/интеграции должен инициировать или диагностировать exact-head run на PR #695; не переносить результаты старых SHA на текущий HEAD и не менять workflow без отдельного решения владельца.
+
+
+## Дополнение readiness-аудита — 2026-12-22, агент №5 (CI failure log inspection)
+
+- Загружены job logs последнего исторического PR #695 run #51013568117 (job `quality`, SHA `ef1c91641e9d443d6d9642f278287e5a45fc0b08`).
+- Конкретный failure подтверждён: `tests/test_claim_graph.py::test_claim_graph_read_session_pins_snapshot_across_claim_and_relation_reads` завершился `sqlite3.OperationalError: database is locked` в конкурентном API writer при `ClaimGraphStore.create_claim()`. Итог тестового шага: 309 passed, 1 failed. Lint и JavaScript syntax — SUCCESS; dependency audit, build, package verification/smoke и WCAG пропущены из-за fail-fast.
+- Причина соответствует rollback-journal/WAL mismatch, уже описанному выше: тест удерживал read snapshot, но не включал WAL перед app initialization. На последующей ветке PR #695 test setup был исправлен явным `PRAGMA journal_mode = WAL`; это тестовая конфигурация, не production default.
+- Это объясняет failure run #51013568117 на старом SHA, но не объясняет отсутствие нового workflow run на текущем HEAD `faca24a88feff524ca7d7933ad4940e9af3d77e6`. Текущий HEAD по-прежнему имеет ноль check-runs/statuses; exact-head CI остаётся необходимым.
+- Agent 5 не перезапускал workflow на старом SHA и не менял родительскую ветку PR #695. Gate D остаётся on hold до CI владельца на актуальном HEAD.
