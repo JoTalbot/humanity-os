@@ -1,5 +1,6 @@
 import pytest
 
+from humanity_os.claim_assessments import ClaimAssessmentStore
 from humanity_os.evidence import EvidenceAssessmentStore
 
 
@@ -17,3 +18,14 @@ def test_evidence_reads_reject_explicit_null_scope_before_database_access(
 
     with pytest.raises(ValueError, match="explicit workspace scope"):
         method("knowledge-1", workspace_id=None)
+
+
+def test_derived_assessment_reads_fail_closed_without_authorship_registry(tmp_path):
+    database = tmp_path / "missing-authorship.sqlite3"
+    claims = ClaimAssessmentStore(database)
+    evidence = EvidenceAssessmentStore(database)
+
+    assert claims.list_for_claim("claim:missing") == []
+    assert claims.latest_for_claims(["claim:missing"]) == []
+    assert evidence.list_for_knowledge("knowledge:missing") == []
+    assert evidence.latest_for_knowledge("knowledge:missing") == []

@@ -2,22 +2,27 @@ from __future__ import annotations
 
 import hashlib
 import json
+import sqlite3
 
 import pytest
 from fastapi.testclient import TestClient
 
 from humanity_os.app import create_app
 from humanity_os.documents import CHUNK_SIZE, DocumentStore
+from humanity_os.schema import OWNER_PRINCIPAL_ID
 from humanity_os.store import KnowledgeStore
 
 
 @pytest.fixture(autouse=True)
-def use_in_process_parser_for_document_store_contract_tests(monkeypatch):
+def use_in_process_parser_for_document_store_contract_tests(monkeypatch, tmp_path):
     """Keep persistence tests independent of host bubblewrap availability.
 
     The worker boundary and fail-closed behavior are covered in
     test_document_parser_isolation.py; these tests focus on storage semantics.
     """
+    # Search now requires canonical authorship metadata. Initialize the coordinated
+    # application schema before direct DocumentStore contract tests use this DB.
+    create_app(str(tmp_path / "workspace.sqlite3"))
     from humanity_os import document_parsers, documents
 
     monkeypatch.setattr(
@@ -409,7 +414,9 @@ def test_binary_duplicate_failure_is_atomic(tmp_path):
     source.add_paragraph("Atomic binary ingestion duplicate.")
     source.save(output)
     binary = output.getvalue()
-    store = DocumentStore(tmp_path / "atomic.sqlite3")
+    database = tmp_path / "atomic.sqlite3"
+    create_app(str(database))
+    store = DocumentStore(database)
     media_type = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
     store.create_binary("first.docx", binary, media_type)
     with pytest.raises(ValueError, match="identical content"):
@@ -465,6 +472,7 @@ def test_schema_1_4_binary_export_import_defaults_missing_locators(tmp_path):
     source_doc.save(output)
     binary = output.getvalue()
     source_db = tmp_path / "legacy-source.sqlite3"
+    create_app(str(source_db))
     store = DocumentStore(source_db)
     media_type = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
     created = store.create_binary("legacy.docx", binary, media_type)
@@ -481,7 +489,7 @@ def test_schema_1_4_binary_export_import_defaults_missing_locators(tmp_path):
     export_path.write_text(json.dumps(exported), encoding="utf-8")
 
     target = tmp_path / "legacy-target.sqlite3"
-    DocumentStore(target)
+    create_app(str(target))
     KnowledgeStore(target).import_workspace(export_path, tmp_path / "legacy-safety.sqlite3")
     imported = DocumentStore(target).get(created["id"])
     assert imported["source"]["source_locators"] == []
@@ -533,6 +541,7 @@ def test_original_binary_source_is_verified_and_served_with_safe_disposition(tmp
     from docx import Document
 
     database = tmp_path / "originals.sqlite3"
+    create_app(str(database))
     store = DocumentStore(database)
     pdf_bytes = b"%PDF-1.7\\nsource fixture"
     pdf = store.create("source.txt", "PDF source fixture")
@@ -548,6 +557,17 @@ def test_original_binary_source_is_verified_and_served_with_safe_disposition(tmp
                 hashlib.sha256(pdf_bytes).hexdigest(),
                 base64.b64encode(pdf_bytes).decode("ascii"),
             ),
+        )
+        from humanity_os.schema import OWNER_WORKSPACE_ID, record_resource_authorship
+
+        record_resource_authorship(
+            connection,
+            resource_type="document_sources",
+            resource_id=pdf["id"],
+            workspace_id=OWNER_WORKSPACE_ID,
+            actor_kind="human",
+            actor_id=OWNER_PRINCIPAL_ID,
+            created_at="now",
         )
 
     docx_output = io.BytesIO()
@@ -594,6 +614,7 @@ def test_document_delete_removes_text_chunks_and_original_binary(tmp_path):
     from docx import Document
 
     database = tmp_path / "delete-document.sqlite3"
+    create_app(str(database))
     store = DocumentStore(database)
     output = io.BytesIO()
     word = Document()
@@ -679,3 +700,150 @@ def test_document_delete_requires_explicit_memory_source_detachment_and_exports_
     ).json()["items"]
     assert any(event["event_type"] == "source_detached" for event in imported_events)
     assert imported_client.get(f"/v1/documents/{document['id']}").status_code == 404
+
+
+
+def test_document_search_and_context_enforce_personal_private_authorship(tmp_path):
+    database = tmp_path / "workspace.sqlite3"
+    create_app(str(database))
+    store = DocumentStore(database)
+    author_id = "principal:document-author"
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO principals(id, kind, display_name, status, created_at)
+               VALUES (?, 'human', 'Document author', 'active', 'now')""",
+            (author_id,),
+        )
+
+    owner_document = store.create(
+        "owner-private.txt", "owneronlytoken source material"
+    )
+    author_document = store.create(
+        "author-private.txt",
+        "authoronlytoken source material",
+        actor_id=author_id,
+    )
+
+    assert [
+        item["document_id"] for item in store.search("owneronlytoken")
+    ] == [owner_document["id"]]
+    assert [
+        item["document_id"]
+        for item in store.search("authoronlytoken", principal_id=author_id)
+    ] == [author_document["id"]]
+    assert store.search("owneronlytoken", principal_id=author_id) == []
+    assert store.search("authoronlytoken", principal_id=OWNER_PRINCIPAL_ID) == []
+    assert store.search("authoronlytoken", principal_id=None) == []
+
+    assert store.prepare_context(
+        "authoronlytoken", principal_id=author_id
+    )["passages"][0]["document_id"] == author_document["id"]
+    assert store.prepare_context(
+        "authoronlytoken", principal_id=OWNER_PRINCIPAL_ID
+    )["passages"] == []
+
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """DELETE FROM resource_authorship
+               WHERE resource_type = 'document_chunks' AND resource_id = ?""",
+            (author_document["chunks"][0]["id"],),
+        )
+
+    # Missing chunk authorship is fail-closed even when document authorship matches.
+    assert store.search("authoronlytoken", principal_id=author_id) == []
+
+
+
+def test_document_read_apis_hide_personal_private_documents_and_sources(tmp_path):
+    import io
+    import sqlite3
+
+    from docx import Document
+    from fastapi.testclient import TestClient
+
+    from humanity_os.schema import OWNER_PRINCIPAL_ID
+
+    database = tmp_path / "private-document-read.sqlite3"
+    app = create_app(str(database), allow_unauthenticated_local=True)
+    author_id = "principal:private-document-reader-test"
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO principals(id, kind, display_name, status, created_at)
+               VALUES (?, 'human', 'Private document author', 'active', 'now')""",
+            (author_id,),
+        )
+
+    output = io.BytesIO()
+    source_doc = Document()
+    source_doc.add_paragraph("private source bytes")
+    source_doc.save(output)
+    private_document = app.state.document_store.create_binary(
+        "private-source.docx",
+        output.getvalue(),
+        "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        actor_id=author_id,
+    )
+    client = TestClient(app, client=("127.0.0.1", 50000))
+
+    assert app.state.document_store.list(principal_id=author_id)[0]["id"] == private_document["id"]
+    assert app.state.document_store.get(
+        private_document["id"], principal_id=author_id
+    ) is not None
+    assert app.state.document_store.get_source_file(
+        private_document["id"], principal_id=author_id
+    ) is not None
+
+    assert app.state.document_store.list(principal_id=OWNER_PRINCIPAL_ID) == []
+    assert app.state.document_store.get(
+        private_document["id"], principal_id=OWNER_PRINCIPAL_ID
+    ) is None
+    assert app.state.document_store.get_source_file(
+        private_document["id"], principal_id=OWNER_PRINCIPAL_ID
+    ) is None
+    assert app.state.document_store.get(
+        private_document["id"], principal_id=None
+    ) is None
+
+    assert client.get("/v1/documents").json()["items"] == []
+    assert client.get(f"/v1/documents/{private_document['id']}").status_code == 404
+    assert client.get(
+        f"/v1/documents/{private_document['id']}/source"
+    ).status_code == 404
+
+def test_get_source_file_fails_closed_when_authorship_registry_is_missing(tmp_path):
+    import base64
+    import hashlib
+    import sqlite3
+
+    from humanity_os.documents import DocumentStore
+    from humanity_os.schema import OWNER_WORKSPACE_ID
+
+    database = tmp_path / "missing-source-authorship.sqlite3"
+    create_app(str(database))
+    source_bytes = b"private source payload"
+    source_hash = hashlib.sha256(source_bytes).hexdigest()
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO documents(
+                   id, filename, media_type, content_hash, character_count,
+                   chunk_count, status, created_at, content, workspace_id
+               ) VALUES (?, ?, ?, ?, 0, 0, 'ready', 'now', '', ?)""",
+            (
+                "doc:missing-authorship", "private.pdf", "application/pdf",
+                source_hash, OWNER_WORKSPACE_ID,
+            ),
+        )
+        connection.execute(
+            """INSERT INTO document_sources(
+                   document_id, source_sha256, media_type, parser, parser_version,
+                   page_count, source_bytes_base64, source_locators_json, workspace_id
+               ) VALUES (?, ?, ?, 'test', '1', 1, ?, '[]', ?)""",
+            (
+                "doc:missing-authorship", source_hash, "application/pdf",
+                base64.b64encode(source_bytes).decode("ascii"), OWNER_WORKSPACE_ID,
+            ),
+        )
+        connection.execute("DROP TABLE resource_authorship")
+
+    store = DocumentStore(database)
+    assert store.get_source_file("doc:missing-authorship") is None

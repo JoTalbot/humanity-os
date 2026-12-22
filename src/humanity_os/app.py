@@ -91,6 +91,53 @@ SESSION_COOKIE = "humanity_session"
 SESSION_MAX_AGE = 12 * 60 * 60
 
 
+def workspace_capability_for_route(path: str, method: str) -> str | None:
+    """Classify every workspace API method before authorization is evaluated."""
+    method = method.upper()
+    if path == "/auth/events":
+        return "workspace:manage"
+    if not path.startswith("/v1/"):
+        return None
+    if path.endswith(("/approve", "/reject")):
+        return "memory:approve"
+    if path in {"/v1/workspace/export", "/v1/knowledge/export"}:
+        return "workspace:manage"
+    if path.endswith(("/archive", "/restore")):
+        return "resources:update"
+    if path.startswith("/v1/conflicts/") and path.endswith("/decision"):
+        return "conflicts:resolve"
+    if (
+        path.startswith("/v1/claims/")
+        and path.endswith("/assessments")
+        and method == "POST"
+    ):
+        return "claims:assess"
+    if path == "/v1/evidence-assessments" and method == "POST":
+        return "evidence:review"
+    if path.startswith("/v1/agents/") and path.endswith("/invoke"):
+        return "agents:invoke"
+    if method == "POST" and path in {
+        "/v1/answers/validate",
+        "/v1/answers/context",
+        "/v1/answers",
+        "/v1/models/generate",
+        "/v1/documents/search",
+        "/v1/documents/context",
+        "/v1/documents/answer",
+        "/v1/evidence-independence/analyze",
+    }:
+        return "resources:read"
+    return {
+        "GET": "resources:read",
+        "HEAD": "resources:read",
+        "OPTIONS": "resources:read",
+        "POST": "resources:create",
+        "PUT": "resources:update",
+        "PATCH": "resources:update",
+        "DELETE": "resources:delete",
+    }.get(method)
+
+
 class LoginRequest(BaseModel):
     password: str = Field(min_length=1, max_length=1024)
 
@@ -298,46 +345,11 @@ def create_app(
                 },
             )
 
-        if request.url.path == "/auth/events" and workspace_context is not None:
-            capability = "workspace:manage"
-        elif request.url.path.startswith("/v1/") and workspace_context is not None:
-            path = request.url.path
-            method = request.method.upper()
-            if path.endswith(("/approve", "/reject")):
-                capability = "memory:approve"
-            elif path in {"/v1/workspace/export", "/v1/knowledge/export"}:
-                capability = "workspace:manage"
-            elif path.endswith(("/archive", "/restore")):
-                capability = "resources:update"
-            elif path.endswith("/decision") and path.startswith("/v1/conflicts/"):
-                capability = "conflicts:resolve"
-            elif path.startswith("/v1/claims/") and path.endswith("/assessments") and method == "POST":
-                capability = "claims:assess"
-            elif path == "/v1/evidence-assessments" and method == "POST":
-                capability = "evidence:review"
-            elif path.startswith("/v1/agents/") and path.endswith("/invoke"):
-                capability = "agents:invoke"
-            elif method in {"GET", "HEAD", "OPTIONS"}:
-                capability = "resources:read"
-            elif method in {"PUT", "PATCH"}:
-                capability = "resources:update"
-            elif method == "DELETE":
-                capability = "resources:delete"
-            elif method == "POST" and path in {
-                "/v1/answers/validate",
-                "/v1/answers/context",
-                "/v1/answers",
-                "/v1/models/generate",
-                "/v1/documents/search",
-                "/v1/documents/context",
-                "/v1/documents/answer",
-                "/v1/evidence-independence/analyze",
-            }:
-                capability = "resources:read"
-            else:
-                capability = "resources:create"
-        else:
-            capability = None
+        capability = (
+            workspace_capability_for_route(request.url.path, request.method)
+            if workspace_context is not None
+            else None
+        )
 
         if capability is not None and principal_id is not None and workspace_context is not None:
             try:
@@ -362,7 +374,9 @@ def create_app(
     ) -> AnswerContextResponse:
         try:
             return answer_context.build(
-                payload, workspace_id=request.state.workspace_id or OWNER_WORKSPACE_ID
+                payload,
+                workspace_id=request.state.workspace_id or OWNER_WORKSPACE_ID,
+                principal_id=request.state.principal_id or OWNER_PRINCIPAL_ID,
             )
         except ValueError as exc:
             raise HTTPException(status_code=422, detail=str(exc)) from exc
@@ -408,6 +422,7 @@ def create_app(
                 max_output_tokens=payload.max_output_tokens,
                 reasoning_context=reasoning_context,
                 workspace_id=request.state.workspace_id or OWNER_WORKSPACE_ID,
+                principal_id=request.state.principal_id or OWNER_PRINCIPAL_ID,
             )
         except PermissionError as exc:
             raise HTTPException(status_code=403, detail=str(exc)) from exc
@@ -733,7 +748,7 @@ def create_app(
         ) is None:
             raise HTTPException(status_code=404, detail="Claim not found")
         return claim_assessments.list_for_claim(
-            claim_id, limit=limit, workspace_id=workspace_id
+            claim_id, limit=limit, workspace_id=workspace_id, principal_id=principal_id
         )
 
     @app.post("/v1/claim-relations", response_model=ClaimRelation, status_code=201)
@@ -902,7 +917,7 @@ def create_app(
         ) is None:
             raise HTTPException(status_code=404, detail="Knowledge record not found")
         return evidence_assessments.list_for_knowledge(
-            knowledge_id, limit=limit, workspace_id=workspace_id
+            knowledge_id, limit=limit, workspace_id=workspace_id, principal_id=principal_id
         )
 
     @app.post("/v1/memory/proposals", status_code=201)
@@ -934,6 +949,7 @@ def create_app(
                 limit=limit,
                 cursor=cursor,
                 workspace_id=request.state.workspace_id or OWNER_WORKSPACE_ID,
+                principal_id=request.state.principal_id or OWNER_PRINCIPAL_ID,
             )
         except ValueError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
@@ -941,7 +957,8 @@ def create_app(
     @app.get("/v1/memory/proposals/{proposal_id}")
     def get_memory_proposal(proposal_id: str, request: Request) -> dict:
         proposal = memory.get_proposal(
-            proposal_id, workspace_id=request.state.workspace_id or OWNER_WORKSPACE_ID
+            proposal_id, workspace_id=request.state.workspace_id or OWNER_WORKSPACE_ID,
+            principal_id=request.state.principal_id or OWNER_PRINCIPAL_ID,
         )
         if proposal is None:
             raise HTTPException(status_code=404, detail="Memory proposal not found")
@@ -986,6 +1003,7 @@ def create_app(
                 limit=limit,
                 cursor=cursor,
                 workspace_id=request.state.workspace_id or OWNER_WORKSPACE_ID,
+                principal_id=request.state.principal_id or OWNER_PRINCIPAL_ID,
             )
         except ValueError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
@@ -993,7 +1011,8 @@ def create_app(
     @app.get("/v1/memories/{memory_id}")
     def get_memory(memory_id: str, request: Request) -> dict:
         item = memory.get_memory(
-            memory_id, workspace_id=request.state.workspace_id or OWNER_WORKSPACE_ID
+            memory_id, workspace_id=request.state.workspace_id or OWNER_WORKSPACE_ID,
+            principal_id=request.state.principal_id or OWNER_PRINCIPAL_ID,
         )
         if item is None:
             raise HTTPException(status_code=404, detail="Memory item not found")
@@ -1038,6 +1057,7 @@ def create_app(
                 proposal_id=proposal_id,
                 memory_id=memory_id,
                 workspace_id=request.state.workspace_id or OWNER_WORKSPACE_ID,
+                principal_id=request.state.principal_id or OWNER_PRINCIPAL_ID,
             )}
         except ValueError as exc:
             raise HTTPException(status_code=422, detail=str(exc)) from exc
@@ -1084,13 +1104,17 @@ def create_app(
         limit: Annotated[int, Query(ge=1, le=100)] = 50,
     ) -> dict[str, list[dict]]:
         return {"items": documents.list(
-            limit=limit, workspace_id=request.state.workspace_id or OWNER_WORKSPACE_ID,
+            limit=limit,
+            workspace_id=request.state.workspace_id or OWNER_WORKSPACE_ID,
+            principal_id=request.state.principal_id or OWNER_PRINCIPAL_ID,
         )}
 
     @app.get("/v1/documents/{document_id}")
     def get_document(document_id: str, request: Request) -> dict:
         result = documents.get(
-            document_id, workspace_id=request.state.workspace_id or OWNER_WORKSPACE_ID,
+            document_id,
+            workspace_id=request.state.workspace_id or OWNER_WORKSPACE_ID,
+            principal_id=request.state.principal_id or OWNER_PRINCIPAL_ID,
         )
         if result is None:
             raise HTTPException(status_code=404, detail="Document not found")
@@ -1100,7 +1124,9 @@ def create_app(
     def get_document_source(document_id: str, request: Request) -> Response:
         try:
             source = documents.get_source_file(
-                document_id, workspace_id=request.state.workspace_id or OWNER_WORKSPACE_ID,
+                document_id,
+                workspace_id=request.state.workspace_id or OWNER_WORKSPACE_ID,
+                principal_id=request.state.principal_id or OWNER_PRINCIPAL_ID,
             )
         except RuntimeError as exc:
             raise HTTPException(status_code=500, detail="Stored document source failed integrity validation") from exc
@@ -1144,6 +1170,7 @@ def create_app(
             return {"items": documents.search(
                 payload.query, limit=payload.limit,
                 workspace_id=request.state.workspace_id or OWNER_WORKSPACE_ID,
+                principal_id=request.state.principal_id or OWNER_PRINCIPAL_ID,
             )}
         except ValueError as exc:
             raise HTTPException(status_code=422, detail=str(exc)) from exc
@@ -1156,6 +1183,7 @@ def create_app(
                 passage_limit=payload.passage_limit,
                 max_context_chars=payload.max_context_chars,
                 workspace_id=request.state.workspace_id or OWNER_WORKSPACE_ID,
+                principal_id=request.state.principal_id or OWNER_PRINCIPAL_ID,
             )
         except ValueError as exc:
             raise HTTPException(status_code=422, detail=str(exc)) from exc
@@ -1205,6 +1233,7 @@ def create_app(
         return {"items": agents.store.list_runs(
             limit=limit,
             workspace_id=request.state.workspace_id or OWNER_WORKSPACE_ID,
+            principal_id=request.state.principal_id or OWNER_PRINCIPAL_ID,
         )}
 
     @app.get("/v1/agents/events")
@@ -1217,6 +1246,7 @@ def create_app(
             run_id=run_id,
             limit=limit,
             workspace_id=request.state.workspace_id or OWNER_WORKSPACE_ID,
+            principal_id=request.state.principal_id or OWNER_PRINCIPAL_ID,
         )}
 
     @app.get("/v1/models/capabilities")
@@ -1235,6 +1265,7 @@ def create_app(
                 max_context_chars=payload.max_context_chars,
                 max_output_tokens=payload.max_output_tokens,
                 workspace_id=request.state.workspace_id or OWNER_WORKSPACE_ID,
+                principal_id=request.state.principal_id or OWNER_PRINCIPAL_ID,
             )
         except PermissionError as exc:
             raise HTTPException(status_code=403, detail=str(exc)) from exc

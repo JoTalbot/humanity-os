@@ -6,7 +6,7 @@ import pytest
 from fastapi import Request
 from fastapi.testclient import TestClient
 
-from humanity_os.app import create_app
+from humanity_os.app import create_app, workspace_capability_for_route
 from humanity_os.models import KnowledgeRecord
 from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID
 from humanity_os.workspaces import (
@@ -221,6 +221,75 @@ def _session_client(app, principal_id):
     token, csrf = app.state.auth_store.create_session(principal_id)
     client.cookies.set("humanity_session", token)
     return client, csrf
+
+
+def test_issued_session_revalidates_membership_on_workspace_switch_and_revocation(tmp_path):
+    database = tmp_path / "issued-session-membership-revalidation.sqlite3"
+    app = create_app(str(database))
+    principal_id = "principal:session-revalidation"
+    _add_member(database, principal_id, "editor")
+
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO workspaces(
+                   id, slug, name, kind, privacy_mode, created_by_principal_id, created_at
+               ) VALUES (
+                   'workspace:session-second', 'session-second', 'Session second',
+                   'personal', 'private', ?, '2026-12-18T00:00:00+00:00'
+               )""",
+            (principal_id,),
+        )
+        connection.execute(
+            """INSERT INTO workspace_memberships(
+                   id, workspace_id, principal_id, role, status, created_at
+               ) VALUES (
+                   'membership:session-second', 'workspace:session-second', ?,
+                   'editor', 'active', '2026-12-18T00:00:00+00:00'
+               )""",
+            (principal_id,),
+        )
+
+    async def workspace_context(request: Request):
+        return {"workspace_id": request.state.workspace_id}
+
+    app.add_api_route("/test/session-workspace", workspace_context, methods=["GET"])
+    client, _ = _session_client(app, principal_id)
+
+    owner_workspace = client.get(
+        "/test/session-workspace",
+        headers={"X-Humanity-Workspace": OWNER_WORKSPACE_ID},
+    )
+    assert owner_workspace.status_code == 200
+    assert owner_workspace.json() == {"workspace_id": OWNER_WORKSPACE_ID}
+
+    second_workspace = client.get(
+        "/test/session-workspace",
+        headers={"X-Humanity-Workspace": "workspace:session-second"},
+    )
+    assert second_workspace.status_code == 200
+    assert second_workspace.json() == {"workspace_id": "workspace:session-second"}
+
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """UPDATE workspace_memberships SET status = 'revoked'
+               WHERE id = 'membership:session-second'"""
+        )
+    revoked_workspace = client.get(
+        "/test/session-workspace",
+        headers={"X-Humanity-Workspace": "workspace:session-second"},
+    )
+    assert revoked_workspace.status_code == 403
+
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            "UPDATE principals SET status = 'suspended' WHERE id = ?",
+            (principal_id,),
+        )
+    suspended_principal = client.get(
+        "/test/session-workspace",
+        headers={"X-Humanity-Workspace": OWNER_WORKSPACE_ID},
+    )
+    assert suspended_principal.status_code in {401, 403}
 
 
 def test_api_boundary_fails_closed_for_non_owner_until_store_scoping_is_complete(tmp_path):
@@ -1137,3 +1206,42 @@ def test_workspace_role_and_status_acceptance_matrix(tmp_path):
             authorizer.require_capability(
                 principal_id, OWNER_WORKSPACE_ID, "workspace:read"
             )
+
+def test_every_registered_workspace_api_method_has_an_explicit_capability(tmp_path):
+    app = create_app(str(tmp_path / "route-capabilities.sqlite3"))
+    allowed = {
+        "workspace:manage",
+        "memory:approve",
+        "resources:update",
+        "conflicts:resolve",
+        "claims:assess",
+        "evidence:review",
+        "agents:invoke",
+        "resources:read",
+        "resources:create",
+        "resources:delete",
+    }
+    registered = {
+        (route.path, method)
+        for route in app.routes
+        if getattr(route, "path", "").startswith("/v1/")
+        for method in (getattr(route, "methods", None) or set())
+    }
+    assert registered
+    for path, method in sorted(registered):
+        capability = workspace_capability_for_route(path, method)
+        assert capability in allowed, f"Unclassified workspace route: {method} {path}"
+
+    assert workspace_capability_for_route(
+        "/v1/memory/proposals/{proposal_id}/approve", "POST"
+    ) == "memory:approve"
+    assert workspace_capability_for_route(
+        "/v1/claims/{claim_id}/assessments", "POST"
+    ) == "claims:assess"
+    assert workspace_capability_for_route(
+        "/v1/evidence-assessments", "POST"
+    ) == "evidence:review"
+    assert workspace_capability_for_route("/v1/knowledge/{record_id}", "DELETE") == (
+        "resources:delete"
+    )
+

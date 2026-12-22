@@ -207,14 +207,33 @@ class ClaimGraphStore:
             # transaction. Otherwise two workers can validate opposite edges
             # against the same pre-insert graph and jointly create a cycle.
             connection.execute("BEGIN IMMEDIATE")
+            registry = connection.execute(
+                "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'resource_authorship'"
+            ).fetchone()
+            if registry is None:
+                raise RuntimeError("Claim authorship registry is required for relation writes")
             endpoints = connection.execute(
-                """SELECT COUNT(*) FROM claims
-                   WHERE id IN (?, ?) AND workspace_id = ?""",
-                (source_id, target_id, workspace_id),
+                """SELECT COUNT(DISTINCT c.id) FROM claims c
+                   JOIN knowledge k
+                     ON k.id = c.knowledge_id AND k.workspace_id = c.workspace_id
+                   JOIN resource_authorship author
+                     ON author.resource_type = 'knowledge'
+                    AND author.resource_id = k.id
+                    AND author.workspace_id = k.workspace_id
+                   WHERE c.id IN (?, ?) AND c.workspace_id = ?
+                     AND (
+                         (k.visibility != 'private' AND author.visibility != 'personal_private')
+                         OR (
+                             ? IS NOT NULL
+                             AND author.actor_kind = 'human'
+                             AND author.actor_id = ?
+                         )
+                     )""",
+                (source_id, target_id, workspace_id, actor_id, actor_id),
             ).fetchone()[0]
             if endpoints != 2:
                 raise ValueError(
-                    "Claim relation endpoints must belong to the selected workspace"
+                    "Claim relation endpoints must belong to the selected workspace and be visible to the principal"
                 )
             if relation.relation == "depends_on":
                 cycle = connection.execute(
