@@ -448,3 +448,114 @@ def test_memory_pagination_rejects_invalid_cursor(tmp_path):
     )
     assert client.get("/v1/memory/proposals", params={"cursor": "invalid"}).status_code == 400
     assert client.get("/v1/memories", params={"cursor": "invalid"}).status_code == 400
+
+def test_memory_nested_api_routes_reject_foreign_parents_with_authenticated_workspace_scope(tmp_path):
+    database = tmp_path / "memory-nested-api-foreign-parent.sqlite3"
+    app = create_app(str(database))
+    foreign_workspace = "workspace:memory-nested-api-foreign"
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO workspaces(
+                   id, slug, name, kind, privacy_mode,
+                   created_by_principal_id, created_at
+               ) VALUES (?, 'memory-nested-api-foreign', 'Foreign memory workspace',
+                         'shared', 'private', ?, '2026-12-17T00:00:00+00:00')""",
+            (foreign_workspace, OWNER_PRINCIPAL_ID),
+        )
+        connection.execute(
+            """INSERT INTO workspace_memberships(
+                   id, workspace_id, principal_id, role, status, created_at
+               ) VALUES (?, ?, ?, 'owner', 'active', '2026-12-17T00:00:00+00:00')""",
+            ("membership:owner:memory-nested-api-foreign", foreign_workspace, OWNER_PRINCIPAL_ID),
+        )
+
+    token, csrf = app.state.auth_store.create_session(OWNER_PRINCIPAL_ID)
+    client = TestClient(app, client=("127.0.0.1", 50000))
+    client.cookies.set("humanity_session", token)
+    owner_headers = {"X-Humanity-Workspace": OWNER_WORKSPACE_ID}
+    foreign_headers = {"X-Humanity-Workspace": foreign_workspace}
+    owner_write_headers = {**owner_headers, "X-CSRF-Token": csrf}
+
+    memory_store = MemoryStore(database)
+    foreign_proposal = memory_store.create_proposal(
+        title="Foreign workspace proposal",
+        content="This proposal must remain outside the owner API scope.",
+        rationale="Nested memory route isolation regression.",
+        workspace_id=foreign_workspace,
+        actor_id=OWNER_PRINCIPAL_ID,
+    )
+    foreign_memory = memory_store.approve(
+        foreign_proposal["id"],
+        workspace_id=foreign_workspace,
+        actor_id=OWNER_PRINCIPAL_ID,
+    )
+
+    with sqlite3.connect(database) as connection:
+        before = {
+            table: connection.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0]
+            for table in ("memory_proposals", "memory_items", "memory_events")
+        }
+
+    assert client.get(
+        f"/v1/memory/proposals/{foreign_proposal['id']}", headers=owner_headers
+    ).status_code == 404
+    assert client.post(
+        f"/v1/memory/proposals/{foreign_proposal['id']}/approve",
+        headers=owner_write_headers,
+    ).status_code == 404
+    assert client.post(
+        f"/v1/memory/proposals/{foreign_proposal['id']}/reject",
+        headers=owner_write_headers,
+    ).status_code == 404
+    assert client.get(
+        f"/v1/memories/{foreign_memory['id']}", headers=owner_headers
+    ).status_code == 404
+    assert client.post(
+        f"/v1/memories/{foreign_memory['id']}/archive",
+        headers=owner_write_headers,
+    ).status_code == 404
+    assert client.post(
+        f"/v1/memories/{foreign_memory['id']}/restore",
+        headers=owner_write_headers,
+    ).status_code == 404
+    assert client.get(
+        "/v1/memory/events",
+        params={"proposal_id": foreign_proposal["id"]},
+        headers=owner_headers,
+    ).json() == {"items": []}
+    assert client.get(
+        "/v1/memory/events",
+        params={"memory_id": foreign_memory["id"]},
+        headers=owner_headers,
+    ).json() == {"items": []}
+
+    with sqlite3.connect(database) as connection:
+        after = {
+            table: connection.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0]
+            for table in ("memory_proposals", "memory_items", "memory_events")
+        }
+    assert after == before
+
+    # Selecting the original workspace restores access for its authorized member.
+    assert client.get(
+        f"/v1/memory/proposals/{foreign_proposal['id']}", headers=foreign_headers
+    ).status_code == 200
+    assert client.get(
+        f"/v1/memories/{foreign_memory['id']}", headers=foreign_headers
+    ).status_code == 200
+    proposal_events = client.get(
+        "/v1/memory/events",
+        params={"proposal_id": foreign_proposal["id"]},
+        headers=foreign_headers,
+    )
+    assert proposal_events.status_code == 200
+    assert {event["event_type"] for event in proposal_events.json()["items"]} == {
+        "proposal_created", "proposal_approved"
+    }
+    memory_events = client.get(
+        "/v1/memory/events",
+        params={"memory_id": foreign_memory["id"]},
+        headers=foreign_headers,
+    )
+    assert memory_events.status_code == 200
+    assert memory_events.json()["items"]
