@@ -367,35 +367,71 @@ def test_legacy_running_rows_without_lease_columns_are_migrated_and_recovered(tm
 def test_agent_runtime_heartbeat_preserves_a_tool_call_longer_than_its_lease(tmp_path):
     app, _ = _client(tmp_path)
     runtime = app.state.agent_runtime
-    runtime.store.lease_duration_seconds = 0.3
+    runtime.store.lease_duration_seconds = 0.5
     runtime.store.heartbeat_interval_seconds = 0.05
     entered = threading.Event()
     release = threading.Event()
+    renewal_condition = threading.Condition()
+    renewal_count = 0
     original_search = runtime.documents.search
+    original_renew = runtime.store.renew_run_lease
+
     def blocked_search(query, limit=10, **kwargs):
         entered.set()
-        if not release.wait(timeout=3):
+        if not release.wait(timeout=5):
             raise TimeoutError("test did not release the blocked tool")
         return original_search(query, limit=limit, **kwargs)
 
+    def tracked_renew(run_id, *, now=None):
+        nonlocal renewal_count
+        original_renew(run_id, now=now)
+        with renewal_condition:
+            renewal_count += 1
+            renewal_condition.notify_all()
+
     runtime.documents.search = blocked_search
+    runtime.store.renew_run_lease = tracked_renew
 
     with ThreadPoolExecutor(max_workers=1) as executor:
         invocation = executor.submit(
             runtime.invoke, "researcher", "documents.search", {"query": "local"}
         )
         assert entered.wait(timeout=2)
-        time.sleep(0.45)
+        try:
+            # Wait for renewals rather than sleeping a fixed interval. Twelve
+            # successful heartbeats prove the tool call outlived its original
+            # lease while avoiding an observer store that could itself recover
+            # the run if the scheduler is briefly delayed.
+            deadline = time.monotonic() + 3
+            with renewal_condition:
+                while renewal_count < 12:
+                    remaining = deadline - time.monotonic()
+                    if remaining <= 0:
+                        break
+                    renewal_condition.wait(timeout=remaining)
+                assert renewal_count >= 12
 
-        observer = AgentRuntimeStore(
-            tmp_path / "workspace.sqlite3", worker_id="observer", lease_duration_seconds=30
-        )
-        assert observer.list_runs()[0]["status"] == "running"
-        release.set()
+            # Read without AgentRuntimeStore.list_runs(): that API performs
+            # expiry recovery as a side effect and would mask the heartbeat
+            # state this regression is intended to observe.
+            with sqlite3.connect(tmp_path / "workspace.sqlite3") as connection:
+                row = connection.execute(
+                    "SELECT id, status, lease_expires_at FROM agent_runs "
+                    "ORDER BY started_at DESC, id DESC LIMIT 1"
+                ).fetchone()
+            assert row is not None
+            assert row[1] == "running"
+            assert datetime.fromisoformat(row[2]) > datetime.now(UTC)
+        finally:
+            release.set()
+
         result = invocation.result(timeout=3)
 
-    assert result["run_id"] == observer.list_runs()[0]["id"]
-    assert observer.list_runs()[0]["status"] == "completed"
+    with sqlite3.connect(tmp_path / "workspace.sqlite3") as connection:
+        final_status = connection.execute(
+            "SELECT status FROM agent_runs WHERE id = ?", (result["run_id"],)
+        ).fetchone()
+    assert final_status == ("completed",)
 
 
 def test_agent_run_events_are_included_in_portable_export(tmp_path):
