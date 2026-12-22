@@ -1,9 +1,7 @@
 """Focused checks for the multi-process SQLite research probe."""
 from __future__ import annotations
 
-
 import pytest
-
 
 from benchmarks.prototype_sqlite_multiprocess_soak import (
     _start_processes,
@@ -52,18 +50,14 @@ def test_worker_results_are_drained_before_coordinator_joins() -> None:
     import queue
     import time
 
-
     from benchmarks.prototype_sqlite_multiprocess_soak import _collect_worker_results
-
 
     results = queue.Queue()
     expected = [{"worker": "reader-0"}, {"worker": "writer-0"}]
     for item in expected:
         results.put(item)
 
-
     collected = _collect_worker_results(results, 2, time.monotonic() + 1)
-
 
     assert collected == expected
 
@@ -95,33 +89,26 @@ def test_partial_process_start_tracks_and_cleans_started_children() -> None:
             self.terminated = False
             self.joined = False
 
-
         def start(self) -> None:
             if self.fail_start:
                 raise OSError("injected second process start failure")
             self.started = True
 
-
         def is_alive(self) -> bool:
             return self.started and not self.terminated
-
 
         def terminate(self) -> None:
             self.terminated = True
 
-
         def join(self, timeout: float) -> None:
             self.joined = True
-
 
     first = FakeProcess("worker-0")
     second = FakeProcess("worker-1", fail_start=True)
     started = []
 
-
     with pytest.raises(OSError, match="injected second process start failure"):
         _start_processes([first, second], started)
-
 
     assert started == [first]
     assert first.is_alive()
@@ -180,7 +167,6 @@ def test_repeated_round_summary_rejects_empty_input() -> None:
 def test_process_cleanup_escalates_to_kill_when_terminate_is_insufficient() -> None:
     from benchmarks.prototype_sqlite_multiprocess_soak import _stop_processes
 
-
     class StubbornProcess:
         def __init__(self) -> None:
             self.alive = True
@@ -188,27 +174,21 @@ def test_process_cleanup_escalates_to_kill_when_terminate_is_insufficient() -> N
             self.kill_called = False
             self.join_timeouts = []
 
-
         def is_alive(self) -> bool:
             return self.alive
 
-
         def terminate(self) -> None:
             self.terminate_called = True
-
 
         def kill(self) -> None:
             self.kill_called = True
             self.alive = False
 
-
         def join(self, timeout: float) -> None:
             self.join_timeouts.append(timeout)
 
-
     process = StubbornProcess()
     _stop_processes([process], terminate_timeout_s=0, kill_timeout_s=0)
-
 
     assert process.terminate_called
     assert process.kill_called
@@ -219,44 +199,34 @@ def test_process_cleanup_escalates_to_kill_when_terminate_is_insufficient() -> N
 def test_process_cleanup_uses_shared_deadlines_for_each_phase(monkeypatch) -> None:
     import benchmarks.prototype_sqlite_multiprocess_soak as probe
 
-
     now = 0.0
-
 
     def monotonic() -> float:
         return now
-
 
     class SlowJoinProcess:
         def __init__(self) -> None:
             self.alive = True
             self.join_timeouts = []
 
-
         def is_alive(self) -> bool:
             return self.alive
-
 
         def terminate(self) -> None:
             pass
 
-
         def kill(self) -> None:
             self.alive = False
-
 
         def join(self, timeout: float) -> None:
             nonlocal now
             self.join_timeouts.append(timeout)
             now += 0.4
 
-
     monkeypatch.setattr(probe.time, "monotonic", monotonic)
     processes = [SlowJoinProcess(), SlowJoinProcess()]
 
-
     _stop_processes(processes, terminate_timeout_s=1.0, kill_timeout_s=1.0)
-
 
     assert processes[0].join_timeouts == pytest.approx([1.0, 1.0])
     assert processes[1].join_timeouts == pytest.approx([0.6, 0.6])
@@ -268,46 +238,37 @@ def test_process_cleanup_swallows_cleanup_api_errors() -> None:
         def is_alive(self) -> bool:
             raise OSError("injected is_alive failure")
 
-
         def join(self, timeout: float) -> None:
             raise RuntimeError("injected join failure")
-
 
     # Cleanup is best-effort: its own API errors must not replace the active failure.
     _stop_processes([BrokenProcess()])
 
 
+
 def test_process_cleanup_reports_worker_that_survives_kill_deadline() -> None:
     from benchmarks.prototype_sqlite_multiprocess_soak import _stop_processes
-
 
     class UnkillableProcess:
         name = "worker-still-alive"
 
-
         def __init__(self) -> None:
             self.kill_called = False
-
 
         def is_alive(self) -> bool:
             return True
 
-
         def terminate(self) -> None:
             pass
-
 
         def kill(self) -> None:
             self.kill_called = True
 
-
         def join(self, timeout: float) -> None:
             pass
 
-
     process = UnkillableProcess()
     survivors = _stop_processes([process], terminate_timeout_s=0, kill_timeout_s=0)
-
 
     assert process.kill_called
     assert survivors == ["worker-still-alive"]
@@ -316,18 +277,14 @@ def test_process_cleanup_reports_worker_that_survives_kill_deadline() -> None:
 def test_process_cleanup_reports_unknown_liveness_without_raising() -> None:
     from benchmarks.prototype_sqlite_multiprocess_soak import _stop_processes
 
-
     class UnknownLivenessProcess:
         name = "worker-liveness-unknown"
-
 
         def is_alive(self) -> bool:
             raise OSError("injected liveness failure")
 
-
         def join(self, timeout: float) -> None:
             raise RuntimeError("injected join failure")
-
 
     assert _stop_processes(
         [UnknownLivenessProcess()], terminate_timeout_s=0, kill_timeout_s=0
