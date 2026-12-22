@@ -236,6 +236,8 @@ class MemoryStore:
     def get_proposal(
         self, proposal_id: str, *, workspace_id: str | None = None
     ) -> dict | None:
+        if not workspace_id:
+            raise ValueError("Memory reads require an explicit workspace scope")
         sql = "SELECT * FROM memory_proposals WHERE id = ?"
         params: list[object] = [proposal_id]
         if workspace_id is not None:
@@ -268,6 +270,8 @@ class MemoryStore:
         self, status: str | None = None, limit: int = 30, cursor: str | None = None,
         *, workspace_id: str | None = None,
     ) -> dict:
+        if not workspace_id:
+            raise ValueError("Memory reads require an explicit workspace scope")
         if not 1 <= limit <= 100:
             raise ValueError("Proposal limit must be between 1 and 100")
         clauses: list[str] = []
@@ -407,6 +411,8 @@ class MemoryStore:
     def get_memory(
         self, memory_id: str, *, workspace_id: str | None = None
     ) -> dict | None:
+        if not workspace_id:
+            raise ValueError("Memory reads require an explicit workspace scope")
         sql = "SELECT * FROM memory_items WHERE id = ?"
         params: list[object] = [memory_id]
         if workspace_id is not None:
@@ -420,6 +426,8 @@ class MemoryStore:
         self, status: str | None = None, limit: int = 30, cursor: str | None = None,
         *, workspace_id: str | None = None,
     ) -> dict:
+        if not workspace_id:
+            raise ValueError("Memory reads require an explicit workspace scope")
         if not 1 <= limit <= 100:
             raise ValueError("Memory limit must be between 1 and 100")
         clauses: list[str] = []
@@ -496,6 +504,8 @@ class MemoryStore:
         self, proposal_id: str | None = None, memory_id: str | None = None, *,
         workspace_id: str | None = None,
     ) -> list[dict]:
+        if not workspace_id:
+            raise ValueError("Memory reads require an explicit workspace scope")
         if proposal_id is not None and memory_id is not None:
             raise ValueError("Filter by proposal or memory, not both")
         clauses: list[str] = []

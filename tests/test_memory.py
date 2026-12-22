@@ -10,6 +10,7 @@ from fastapi.testclient import TestClient
 from humanity_os.app import create_app
 from humanity_os.documents import DocumentStore
 from humanity_os.memory import MemoryStore
+from humanity_os.schema import OWNER_WORKSPACE_ID
 from humanity_os.store import KnowledgeStore
 
 
@@ -23,14 +24,14 @@ def test_proposal_is_not_memory_until_explicit_approval(tmp_path):
     )
 
     assert proposal["status"] == "pending_review"
-    assert store.list_memories() == []
-    assert store.get_memory(proposal["id"]) is None
+    assert store.list_memories(workspace_id=OWNER_WORKSPACE_ID) == []
+    assert store.get_memory(proposal["id"], workspace_id=OWNER_WORKSPACE_ID) is None
 
     memory = store.approve(proposal["id"])
     assert memory["status"] == "active"
     assert memory["proposal_id"] == proposal["id"]
-    assert store.get_proposal(proposal["id"])["approved_memory_id"] == memory["id"]
-    assert [event["event_type"] for event in store.list_events(proposal_id=proposal["id"])] == [
+    assert store.get_proposal(proposal["id"], workspace_id=OWNER_WORKSPACE_ID)["approved_memory_id"] == memory["id"]
+    assert [event["event_type"] for event in store.list_events(proposal_id=proposal["id"], workspace_id=OWNER_WORKSPACE_ID)] == [
         "proposal_created",
         "proposal_approved",
     ]
@@ -47,7 +48,7 @@ def test_proposal_rejection_never_creates_memory(tmp_path):
     )
     rejected = store.reject(proposal["id"])
     assert rejected["status"] == "rejected"
-    assert store.list_memories() == []
+    assert store.list_memories(workspace_id=OWNER_WORKSPACE_ID) == []
     with pytest.raises(ValueError, match="Only pending"):
         store.approve(proposal["id"])
 
@@ -99,7 +100,7 @@ def test_memory_archive_restore_is_explicit_and_audited(tmp_path):
     assert archived["status"] == "archived"
     restored = store.set_archived(item["id"], False)
     assert restored["status"] == "active"
-    events = store.list_events(memory_id=item["id"])
+    events = store.list_events(memory_id=item["id"], workspace_id=OWNER_WORKSPACE_ID)
     assert [event["event_type"] for event in events] == [
         "proposal_approved",
         "memory_archived",
@@ -197,13 +198,13 @@ def test_memory_export_import_round_trip_and_secret_exclusion(tmp_path):
         client=("127.0.0.1", 50000),
     )
     KnowledgeStore(target).import_workspace(export_path, tmp_path / "safety.sqlite3")
-    restored = MemoryStore(target).list_memories()
+    restored = MemoryStore(target).list_memories(workspace_id=OWNER_WORKSPACE_ID)
     assert len(restored) == 1
     assert restored[0]["content"] == "Export this selected memory."
     assert restored[0]["status"] == "archived"
     assert [
         event["event_type"]
-        for event in MemoryStore(target).list_events(memory_id=restored[0]["id"])
+        for event in MemoryStore(target).list_events(memory_id=restored[0]["id"], workspace_id=OWNER_WORKSPACE_ID)
     ] == ["proposal_approved", "memory_archived"]
 
 
@@ -246,7 +247,7 @@ def test_memory_events_are_append_only(tmp_path):
         content="The event must not be rewritten.",
         rationale="Audit test.",
     )
-    event = store.list_events(proposal_id=proposal["id"])[0]
+    event = store.list_events(proposal_id=proposal["id"], workspace_id=OWNER_WORKSPACE_ID)[0]
     with sqlite3.connect(database) as connection, pytest.raises(
         sqlite3.IntegrityError, match="append-only"
     ):
@@ -302,7 +303,7 @@ def test_legacy_workspace_exports_remain_importable_after_memory_schema_upgrade(
         export_path, tmp_path / f"safety-{legacy_version}.sqlite3"
     )
     assert KnowledgeStore(target).list()[0].content == "Keep this record."
-    assert MemoryStore(target).list_memories() == []
+    assert MemoryStore(target).list_memories(workspace_id=OWNER_WORKSPACE_ID) == []
 
 
 
@@ -360,3 +361,24 @@ def test_memory_pagination_rejects_invalid_cursor(tmp_path):
     )
     assert client.get("/v1/memory/proposals", params={"cursor": "invalid"}).status_code == 400
     assert client.get("/v1/memories", params={"cursor": "invalid"}).status_code == 400
+
+
+@pytest.mark.parametrize(
+    "read",
+    [
+        lambda store: store.get_proposal("missing"),
+        lambda store: store.list_proposals_page(),
+        lambda store: store.get_memory("missing"),
+        lambda store: store.list_memories_page(),
+        lambda store: store.list_events(),
+    ],
+)
+def test_memory_reads_fail_closed_before_database_access(tmp_path, monkeypatch, read):
+    store = MemoryStore(tmp_path / "workspace.sqlite3")
+
+    def unexpected_connect():
+        raise AssertionError("unscoped memory read reached SQLite")
+
+    monkeypatch.setattr(store, "_connect", unexpected_connect)
+    with pytest.raises(ValueError, match="explicit workspace scope"):
+        read(store)

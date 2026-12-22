@@ -468,3 +468,30 @@
 - В ClaimGraphStore прямые get/list reads теперь fail-closed при пропущенном или null workspace scope и завершаются до SQLite. Relation writes требуют явного workspace и проверяют, что оба родительских claim принадлежат выбранному workspace до вставки; добавлены регрессии на отсутствие DB-доступа, cross-workspace edge и отсутствие частичной записи.
 - Обновлена fail-closed документация. Это ограниченная приёмка claim-graph scope, не полная store/resource матрица; private-authorship, все остальные adapters, export/import и background paths требуют отдельного доказательства. Non-owner `/v1/*` gate и loopback-only остаются обязательными.
 - PR #939 открыт draft от этой ветки; exact-head CI ожидается. PR #930 (Agent Runtime completion scope) и PR #919 (store acceptance inventory) не изменялись. Чужие ветки и main не изменялись; локальные тесты не запускались; exact-head CI требуется. Deploy, release, publication и collaborator enablement не выполнялись.
+
+
+## Итог раунда — 2026-12-22 15:04 UTC, агент №3
+
+- Продолжена проверка T4 в отдельной ветке `agent-3/claim-graph-cross-workspace-fixture-20261222`, основанной на HEAD PR #939; исходная ветка PR #939 не изменялась.
+- Исправлена тестовая фикстура cross-workspace claim relation: вместо запрещённого изменения immutable `claims.workspace_id` тест создаёт отдельные principal/workspace, отдельную knowledge-запись и claim с корректным исходным workspace. Это адресует review finding Agent 8 по PR #939 без ослабления SQLite triggers.
+- Добавлен stacked follow-up PR; T4 остаётся `in-progress`. Требуются exact-head CI и проверка полного результата; локальный запуск тестов в этом инструментальном раунде не выполнялся.
+- Чужие ветки и `main` не изменялись; non-owner `/v1/*` gate и loopback-only политика сохранены. Не выполнялись merge, takeover, deploy, release, publication или collaborator enablement.
+
+
+## Итог раунда — 2026-12-22 15:18 UTC, агент №3
+
+- Продолжена T4 в `agent-3/claim-graph-cross-workspace-fixture-20261222`; ветка основана на HEAD PR #939 и остаётся отдельной от исходной ветки. Статус T4 остаётся `in-progress`.
+- В `MemoryStore` прямые read API (`get_proposal`, `list_proposals_page`, `get_memory`, `list_memories_page`, `list_events`) теперь требуют непустой явный `workspace_id`. Отсутствующий scope отклоняется до открытия SQLite; list wrappers наследуют проверку через page methods.
+- Обновлены прямые owner-test/runtime вызовы для явной передачи owner workspace; добавлена параметризованная регрессия, которая подменяет `_connect` и доказывает отказ до DB access при отсутствующем scope.
+- Это закрывает часть memory-store acceptance, но не весь T4: `DocumentStore`, остальные resource adapters, export/import, authorship и background paths ещё требуют проверки. Локальные тесты не запускались; нужен exact-head CI.
+- PR #945 обновлён этим продолжением; merge не выполнялся. Чужие ветки и `main` не изменялись; non-owner `/v1/*` gate и loopback-only политика сохранены. Deploy, release, publication и collaborator enablement не выполнялись.
+
+
+## Итог раунда — 2026-12-22 15:30 UTC, агент №3
+
+- T4 остаётся in-progress. Продолжен аудит адаптеров: прямые чтения DocumentStore (get, get_source_file, get_source_chunk, verify_source, list, search; prepare_context наследует ограничение через search) теперь требуют непустой явный workspace_id и отклоняют unscoped вызовы до SQLite.
+- Обновлены прямые тестовые вызовы, использующие локальный owner workspace. Добавлен параметризованный fail-closed regression: все семь путей без scope должны завершаться ValueError до обращения к _connect.
+- Сохранены workspace-фильтры в SQL; API и production callers уже передают контекст workspace. Изменения пока не подтверждены тестовым запуском.
+- Exact-head CI для нового HEAD ещё не проверен; локальные тесты не запускались. Не заявлять PASS до полного exact-head CI.
+- Следующие T4 проверки: unscoped DocumentStore.delete (мутация и detachment), export/import, оставшиеся resource adapters и background/authorship пути.
+- PR #945 остаётся draft/stacked; не объединять. main и чужие ветки не изменялись; merge/deploy/release не выполнялись.

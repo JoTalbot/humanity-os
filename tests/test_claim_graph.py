@@ -250,35 +250,64 @@ def test_claim_graph_reads_fail_closed_without_explicit_workspace(tmp_path, monk
 
 
 def test_claim_relation_rejects_parent_from_another_workspace_without_write(tmp_path):
-    from humanity_os.models import ClaimRelation
+    from datetime import UTC, datetime
+
+    from humanity_os.models import ClaimNode, ClaimRelation, KnowledgeRecord
+    from humanity_os.schema import OWNER_WORKSPACE_ID
+    from humanity_os.store import KnowledgeStore
 
     database = tmp_path / "claim-relation-workspace.sqlite3"
     client = TestClient(create_app(str(database)))
     record = _claim_record(client)
     first = _create_claim(client, record["id"], "Workspace A proposition.").json()
-    second = _create_claim(client, record["id"], "Workspace B proposition.").json()
 
-    # Model a known foreign-workspace parent without relying on HTTP middleware,
-    # which intentionally blocks non-owner /v1 access before the store is reached.
+    # Provision a real second workspace and its own knowledge/claim rows. Never
+    # rewrite workspace_id on an existing immutable domain row to fake isolation.
+    other_principal = "principal:test-other-workspace"
+    other_workspace = "workspace:test-other"
+    now = datetime.now(UTC).isoformat()
     with sqlite3.connect(database) as connection:
+        connection.execute("PRAGMA foreign_keys = ON")
         connection.execute(
-            "UPDATE claims SET workspace_id = ? WHERE id = ?",
-            ("workspace:other", second["id"]),
+            """INSERT INTO principals(id, kind, display_name, status, created_at)
+               VALUES (?, 'human', 'Other workspace owner', 'active', ?)""",
+            (other_principal, now),
         )
+        connection.execute(
+            """INSERT INTO workspaces(
+                   id, slug, name, kind, privacy_mode, created_by_principal_id, created_at
+               ) VALUES (?, 'test-other', 'Other workspace', 'personal', 'private', ?, ?)""",
+            (other_workspace, other_principal, now),
+        )
+
+    foreign_record = KnowledgeRecord.model_validate(record).model_copy(
+        update={"id": "knowledge:other-workspace", "visibility": "workspace"}
+    )
+    KnowledgeStore(database).create(
+        foreign_record,
+        workspace_id=other_workspace,
+        actor_id=other_principal,
+        actor_kind="human",
+    )
+    owner_claim = ClaimNode.model_validate(first)
+    foreign_claim = owner_claim.model_copy(
+        update={"id": "claim:other-workspace", "knowledge_id": foreign_record.id}
+    )
+    store = client.app.state.claim_graph_store
+    store.create_claim(foreign_claim, workspace_id=other_workspace, actor_id=other_principal)
 
     relation = ClaimRelation.model_validate({
         "source_claim_id": first["id"],
-        "target_claim_id": second["id"],
+        "target_claim_id": foreign_claim.id,
         "relation": "supports",
         "rationale": "Attempted cross-workspace edge.",
         "actor": "system",
     })
-    store = client.app.state.claim_graph_store
     with pytest.raises(ValueError, match="selected workspace"):
-        store.create_relation(relation, workspace_id="workspace:local-owner")
+        store.create_relation(relation, workspace_id=OWNER_WORKSPACE_ID)
 
-    assert store.list_relations(workspace_id="workspace:local-owner") == []
-    assert store.list_relations(workspace_id="workspace:other") == []
+    assert store.list_relations(workspace_id=OWNER_WORKSPACE_ID) == []
+    assert store.list_relations(workspace_id=other_workspace) == []
 
 
 def test_claim_relation_rejects_missing_workspace_before_database_access(tmp_path, monkeypatch):
