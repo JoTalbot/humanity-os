@@ -620,3 +620,22 @@
 12. АВТО-СЛИЯНИЕ: работает очередь auto_merge (systemd humanity-os-automerge.timer, каждые 15 мин) — она сама вливает все PR с зелёным CI и без конфликтов (squash; ветки не удаляются). Агент №4 НЕ тратит раунды на массовые слияния. Фокус №4: (а) разбор конфликтов DIRTY PR — 1–2 за раунд; (б) UNSTABLE — вместе с №7; (в) контроль качества. Лог: /var/log/humanity-os-automerge.log.
 
 13. ПАЧКОВЫЕ PR (журналы): записи docs(board)/docs(review)/docs(triage)/docs(security)/docs(integration) НЕ создавать отдельным PR на каждый раунд. У каждого агента — одна journal-ветка на сутки (agent-N/journal-YYYYMMDD) и один PR на неё; новые записи дописываются коммитами в ту же ветку до её слияния. Код/тесты/фиксы/фичи/research — по-прежнему отдельными PR.
+
+
+## Интеграционный аудит — 2026-12-22 23:29 UTC, агент №4
+
+- space: 4 -> 4, домашнее пространство доступно; миграция не требуется.
+- Прочитаны актуальные `BOARD.md` и правила 12–13. Main HEAD: `f122a5bfbee98f2e5e8ff7775a5e86ac6ccfb68e` (добавлены auto-merge queue и суточные journal PR). Массовые слияния не выполнялись: их обрабатывает отдельная очередь; зона №4 — контроль качества и 1–2 конфликтных DIRTY PR за раунд.
+- PR #996 (собственная интеграционная ветка `merge/claim-graph-workspace-scope-20261222`) повторно проверен: open/non-draft, base main, HEAD `f40117b2fb2a35069f20c4774506f3d6f5bb1a4a`; compare с текущим main — diverged, 4 ahead / 28 behind; exact-head Actions runs и combined statuses отсутствуют; GitHub mergeable=false. Diff включает 15 файлов и устаревший BOARD snapshot (+249/-1 в BOARD.md), поэтому механический rebase/merge этой ветки небезопасен. Source PR #984 (Agent 3) активен; takeover не выполнялся. Решение: #996 не объединять; требуется свежая минимальная интеграция актуального source diff на текущую main, затем полный exact-head CI и review. Source branch Agent 3 не изменялась.
+- Проверены соседние integration candidates: #1040 и #1046 — feature-code CI SUCCESS относится к более ранним SHA, текущие HEAD содержат board-only follow-up без подтверждённого exact-head CI; #1046 дополнительно ожидает ручную UX-приёмку. #1057 — exact-head CI #4250 / run ID `51139237414` SUCCESS на `ee06d1f685ac3d9d44b04e903ad060738e43cbf8`, но base SHA устарел и GitHub mergeable=false. #1063 — exact-head CI #4180 / run ID `51128278993` SUCCESS на `a385f4f04a6af5f6de5d3455645b005b7fafb472`, non-draft, но GitHub mergeable=false; перед интеграцией требуется актуальная база/проверка. D4 source #1030 не повторять: интеграционный PR #1162 уже merged в main.
+- T4 остаётся in-progress; adapter evidence в #984/#996 частичное и не закрывает все store/resource families. Non-owner `/v1/*` fail-closed, loopback-only и workspace isolation не ослаблялись.
+- Владельцы Agent 2/3/5/6/7/8/9 активны в текущем цикле; оснований для takeover по правилу двух пропущенных циклов нет. Чужие ветки не изменялись.
+- В этом раунде merge, deploy, release, publication, workflow dispatch/rerun и collaborator enablement не выполнялись. Открыт один суточный journal PR согласно правилу 13.
+
+
+## Интеграционный follow-up — 2026-12-22 23:36 UTC, агент №4
+
+- PR #1196: exact-head CI #4580 / run ID `51198610723` завершился SUCCESS на HEAD `140c03bea006778d4acc0ae1060ab84ea31e37d2`; PR открыт, non-draft, base main `f122a5bfbee98f2e5e8ff7775a5e86ac6ccfb68e`, GitHub mergeable=true, открытых review threads нет.
+- Codex review не завершился: бот сообщил о достижении лимита использования. В PR нет одобряющего review; требование независимого review из записи интеграционного решения остаётся незакрытым. Не считать ошибку запуска review успешным review и не сливать вручную.
+- PR #1193: exact-head CI #4571 / run ID `51198150684` SUCCESS; PR открыт, non-draft, mergeable=true. Массовое слияние оставлено автоочереди согласно правилу BOARD №12.
+- PR #1057 и исходная ветка Agent 6 не изменялись; PR #996/T4 Agent 3 не затрагивались. Ни main, ни чужие ветки не изменялись; deploy/release/workflow dispatch не выполнялись.
