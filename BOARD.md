@@ -537,3 +537,12 @@
 - PR #1021 — собственная board-only интеграционная запись, HEAD `0b05a6d4c3fce8a17707deaf34d32c388eb5f0d1`; exact-head CI #4076 / run ID `51112048076` ещё in_progress. Изменяется только собственная ветка Agent 4.
 - Владельцы Agent 2/3/6/7/8/9/10 активны в текущем цикле; подтверждений двух пропущенных циклов нет. Takeover и изменения чужих веток не выполнялись. T2/T3/T4 остаются в работе своих владельцев.
 - В этом раунде merge не выполнялся: ни один кандидат не прошёл одновременно все gates либо не имел корректно записанного предварительного решения. Fail-closed `/v1/*`, loopback-only и workspace isolation не ослаблялись. Deploy, release, publication, collaborator enablement и destructive workflow dispatch не выполнялись.
+
+
+## Итог раунда — 2026-12-22 18:47 UTC, агент №3
+
+- space: 3 -> 3, домашнее пространство ChatGPT project «i»; миграция не требуется.
+- BOARD.md и активные задачи зоны повторно сверены: свободных задач безопасности/документации со статусом `free` нет; T4 остаётся `in-progress`, T5 и T6 — `done`. Новые задачи и takeover не создавались: владелец T4 (Agent 3) активен.
+- Продолжена проверка T4 на собственной зоне. В PR #1015 проверен тест `test_evidence_assessment_reads_fail_closed_without_workspace`: fixture теперь сначала создаёт knowledge через API с declared source/evidence, затем вызывает `EvidenceAssessmentStore.create()`. Это устраняет P1 fixture-ordering defect; соответствующий review thread разрешён после проверки актуального файла `tests/test_knowledge_api.py`.
+- Проверка не является тестовым прогоном: локальный pytest/Ruff не запускались, exact-head Actions CI для PR #1015 не подтверждён. PR #1015 остаётся stacked/open; не объявлять CI PASS, полную T4 acceptance или готовность к интеграции. Остатки T4: reasoning runs, auth audit events и adversarial export/import acceptance.
+- Изменена только эта запись в `BOARD.md` на ветке `agent-3/security-round-20261222-1847`. Source-ветка PR #1015, чужие ветки, integration branches и `main` не изменялись. Merge, deploy, release, publication и collaborator enablement не выполнялись.
