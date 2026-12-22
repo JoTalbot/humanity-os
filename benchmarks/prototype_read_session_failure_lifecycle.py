@@ -36,11 +36,20 @@ def read_session(
             primary.add_note(f"read-session close failed: {cleanup_error!r}")
         raise
     else:
+        cleanup_error: BaseException | None = None
         try:
             if connection.in_transaction:
                 connection.rollback()
-        finally:
+        except BaseException as error:  # noqa: BLE001 -- still close on cancellation/SystemExit.
+            cleanup_error = error
+        try:
             connection.close()
+        except BaseException as error:  # noqa: BLE001 -- preserve the first cleanup failure.
+            if cleanup_error is None:
+                raise
+            cleanup_error.add_note(f"read-session close failed: {error!r}")
+        if cleanup_error is not None:
+            raise cleanup_error
 
 
 def expect_closed(connection: sqlite3.Connection) -> None:
@@ -165,6 +174,28 @@ def main() -> None:
             raise AssertionError("cleanup failures replaced the primary exception")
         assert doubly_faulty is not None and doubly_faulty.closed
 
+        # On normal exit, preserve rollback as primary and annotate close failure.
+        normal_exit_faulty: DoubleCleanupFailingConnection | None = None
+
+        def connect_for_normal_exit_failure(
+            database: str | Path, *, timeout: float
+        ) -> sqlite3.Connection:
+            nonlocal normal_exit_faulty
+            normal_exit_faulty = DoubleCleanupFailingConnection(
+                sqlite3.connect(database, timeout=timeout)
+            )
+            return normal_exit_faulty  # type: ignore[return-value]
+
+        try:
+            with read_session(path, connect=connect_for_normal_exit_failure):
+                pass
+        except OSError as exc:
+            assert str(exc) == "injected rollback failure"
+            assert any("injected close failure" in note for note in exc.__notes__)
+        else:
+            raise AssertionError("normal-exit cleanup failures were swallowed")
+        assert normal_exit_faulty is not None and normal_exit_faulty.closed
+
         check = sqlite3.connect(path)
         assert check.execute(
             "SELECT value FROM state WHERE id=1"
@@ -173,7 +204,7 @@ def main() -> None:
 
     print(
         "PASS: snapshot stability, query-only rejection, exception preservation, "
-        "rollback/close-failure annotation, and close"
+        "primary-exception and normal-exit cleanup precedence, and close"
     )
 
 
