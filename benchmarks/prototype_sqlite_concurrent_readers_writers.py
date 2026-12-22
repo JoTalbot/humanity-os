@@ -61,6 +61,14 @@ def concurrent_round(path: Path, reader_connect=connect) -> dict[str, object]:
     observed: list[int] = []
     lock = threading.Lock()
 
+    def record_worker_error(worker: str, exc: BaseException) -> None:
+        # Record the triggering failure before abort wakes peers. This keeps
+        # the actionable setup/SQL error first instead of a racing
+        # BrokenBarrierError from another worker.
+        with lock:
+            errors.append(f"{worker}: {type(exc).__name__}: {exc}")
+        start.abort()
+
     def reader() -> None:
         local_latencies: list[float] = []
         local_observed: list[int] = []
@@ -79,9 +87,7 @@ def concurrent_round(path: Path, reader_connect=connect) -> dict[str, object]:
                 read_latencies.extend(local_latencies)
                 observed.extend(local_observed)
         except BaseException as exc:
-            start.abort()
-            with lock:
-                errors.append(f"reader: {type(exc).__name__}: {exc}")
+            record_worker_error("reader", exc)
 
     def writer() -> None:
         try:
@@ -93,9 +99,7 @@ def concurrent_round(path: Path, reader_connect=connect) -> dict[str, object]:
                     db.commit()
                     write_latencies.append((time.perf_counter_ns() - tick) / 1e6)
         except BaseException as exc:
-            start.abort()
-            with lock:
-                errors.append(f"writer: {type(exc).__name__}: {exc}")
+            record_worker_error("writer", exc)
 
     threads = [
         threading.Thread(target=reader, name=f"sqlite-probe-reader-{i}", daemon=True)
@@ -155,7 +159,8 @@ def checkpoint_probe(path: Path) -> dict[str, object]:
         reader.close()
     with closing(connect(path)) as checkpoint:
         truncate = tuple(int(v) for v in checkpoint.execute("PRAGMA wal_checkpoint(TRUNCATE)").fetchone())
-    wal_bytes_after = Path(f"{path}-wal").stat().st_size if Path(f"{path}-wal").exists() else 0
+    wal_path = Path(f"{path}-wal")
+    wal_bytes_after = wal_path.stat().st_size if wal_path.exists() else 0
     if not pinned_still_same:
         raise AssertionError("pinned WAL reader changed snapshot after writer commits")
     if truncate[1] != 0 or wal_bytes_after != 0:
