@@ -323,10 +323,17 @@ class AuthStore:
         return self.resolve_session_principal(token) is not None
 
     def validate_csrf(self, token: str, csrf: str) -> bool:
+        """Validate CSRF only for a live session owned by an active principal."""
+        now = datetime.now(UTC).isoformat()
         with self._connect() as connection:
             row = connection.execute(
-                "SELECT csrf_hash FROM auth_sessions WHERE token_hash = ?",
-                (self._digest(token),),
+                """SELECT s.csrf_hash
+                   FROM auth_sessions AS s
+                   JOIN principals AS p ON p.id = s.principal_id
+                   WHERE s.token_hash = ?
+                     AND s.expires_at > ?
+                     AND p.status = 'active'""",
+                (self._digest(token), now),
             ).fetchone()
         return row is not None and secrets.compare_digest(row["csrf_hash"], self._digest(csrf))
 
