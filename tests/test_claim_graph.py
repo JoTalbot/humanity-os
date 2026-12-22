@@ -258,7 +258,7 @@ def test_claim_graph_read_session_matches_owned_reads_and_preserves_caller_owner
     )
 
     connection = sqlite3.connect(database)
-    connection.row_factory = sqlite3.Row
+    # Default tuple row_factory is a valid caller-owned connection contract.
     try:
         connection.execute("PRAGMA query_only = ON")
         connection.execute("BEGIN")
