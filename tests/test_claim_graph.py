@@ -663,3 +663,77 @@ def test_claim_relation_inherits_personal_private_endpoint_authorship(tmp_path):
     assert [item.id for item in store.list_relations(
         principal_id=OWNER_PRINCIPAL_ID
     )] == [relation.json()["id"]]
+
+
+
+def test_private_claim_relation_creation_rejects_non_author_without_side_effects(tmp_path):
+    from humanity_os.claim_graph import ClaimGraphStore
+    from humanity_os.models import ClaimRelation
+    from humanity_os.schema import OWNER_PRINCIPAL_ID
+
+    database = tmp_path / "private-relation-outsider.sqlite3"
+    client = TestClient(create_app(str(database)))
+    record = _claim_record(client, title="Private relation source")
+    first = _create_claim(client, record["id"], "First private proposition.").json()
+    second = _create_claim(client, record["id"], "Second private proposition.").json()
+
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """UPDATE knowledge SET visibility = 'shared' WHERE id = ?""",
+            (record["id"],),
+        )
+        connection.execute(
+            """UPDATE resource_authorship SET visibility = 'personal_private'
+               WHERE resource_type = 'knowledge' AND resource_id = ?""",
+            (record["id"],),
+        )
+        connection.execute(
+            """INSERT INTO principals(id, kind, display_name, status, created_at)
+               VALUES ('principal:relation-outsider', 'human', 'Relation outsider', 'active', 'now')"""
+        )
+        connection.execute(
+            """INSERT INTO workspace_memberships(
+                   id, workspace_id, principal_id, role, status, created_at
+               ) VALUES (
+                   'membership:relation-outsider', 'workspace:local-owner',
+                   'principal:relation-outsider', 'admin', 'active', 'now'
+               )"""
+        )
+
+    store = ClaimGraphStore(database)
+    relation = ClaimRelation.model_validate({
+        "id": "relation:private-outsider",
+        "source_claim_id": first["id"],
+        "target_claim_id": second["id"],
+        "relation": "supports",
+        "actor": "owner",
+        "created_at": first["created_at"],
+        "rationale": "A non-author must not connect private claims.",
+    })
+
+    with pytest.raises(ValueError, match="visible to the principal"):
+        store.create_relation(relation, actor_id="principal:relation-outsider")
+
+    with sqlite3.connect(database) as connection:
+        assert connection.execute(
+            "SELECT COUNT(*) FROM claim_relations WHERE id = ?",
+            (relation.id,),
+        ).fetchone()[0] == 0
+        assert connection.execute(
+            "SELECT COUNT(*) FROM resource_authorship WHERE resource_type = 'claim_relations' AND resource_id = ?",
+            (relation.id,),
+        ).fetchone()[0] == 0
+
+    author_relation = relation.model_copy(update={"id": "relation:private-author"})
+    store.create_relation(author_relation, actor_id=OWNER_PRINCIPAL_ID)
+    with sqlite3.connect(database) as connection:
+        authorship = connection.execute(
+            """SELECT visibility, actor_kind, actor_id FROM resource_authorship
+               WHERE resource_type = 'claim_relations' AND resource_id = ?""",
+            (author_relation.id,),
+        ).fetchone()
+    assert authorship == ("personal_private", "human", OWNER_PRINCIPAL_ID)
+    assert store.list_relations(principal_id=None) == []
+    assert [item.id for item in store.list_relations(
+        principal_id=OWNER_PRINCIPAL_ID
+    )] == [author_relation.id]
