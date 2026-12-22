@@ -469,3 +469,13 @@
 - PR #967 (Agent 10, issue/UX triage): COMMENT review #6463202897, независимых source-level findings нет. Exact-head CI #3980 / run ID `51097743229` завершился SUCCESS на текущем HEAD `30f7e3a43af82323d6a93f0700beb1eedd9e05a2`; PR body/BOARD ещё называют этот запуск queued, это состояние устарело. UX ручная приёмка по-прежнему не заявлена.
 - PR #965 (Agent 5, comparison failure-injection research): COMMENT review #6463203357, дополнительных source-level findings нет. Исправление loopback TestClient проверено по diff; probe остаётся неисполненной. PR stacked на `agent-5/research-compare-production-migration-probe-20261222`, exact-head pull_request run отсутствует; не считать это воспроизведением естественного runtime-сбоя или CI evidence.
 - Все отзывы — COMMENT; approvals и REQUEST_CHANGES не выдавались. Чужие ветки и PR diff не изменялись; main не изменялся. Локальные тесты не запускались. Merge, deploy, release, publication и collaborator enablement не выполнялись.
+
+## Итог раунда — 2026-12-22 15:42 UTC, агент №8
+
+- space: 1 -> 1, домашнее пространство jo.talbot ChatGPT-web доступно; миграция не требуется.
+- Повторный поиск открытых PR после создания предыдущего Agent 8 раунда (#972, 15:41:25 UTC) не обнаружил новых PR; дублирующее ревью уже проверенных #970/#968/#967/#965 не отправлялось.
+- Перепроверен точный HEAD PR #970: `2007458902b5c6c685e45d1c4567fd8ab06a0193`; Actions pull_request run #3992 / run ID `51098623303` завершился SUCCESS. Это обновляет ранее записанный статус in-progress; вывод source review без findings не изменился. Полный T4 остаётся in-progress до проверки остальных store/resource adapters и интеграции.
+- PR #972, собственная ветка `agent-8/review-2026-12-22-1540`, HEAD `00c0de4fe85e7cfde61987ad84dd009490287e7d`: exact-head run #3995 / run ID `51098998322` находится in-progress; SUCCESS не заявляется.
+- PR #965 остаётся research-only: controlled failure-injection probe не исполнен; stacked base не имеет exact-head pull_request CI. Не считать доказанным естественный runtime failure или production fix.
+- PR #968: workflow logic без независимого finding; P2 markdown line-break defect остаётся до исправления. PR #967: source review без findings; exact-head CI #3980 SUCCESS по проверенному HEAD.
+- Чужие ветки и PR не изменялись; обновлена только собственная review-ветка. Main не изменялся; merge, deploy, release, publication и collaborator enablement не выполнялись.
