@@ -876,3 +876,60 @@ def test_document_search_and_context_api_respect_private_authorship(tmp_path):
     # fail-closed until the full workspace acceptance matrix is approved.
     assert author_search.status_code == 403
     assert author_context.status_code == 403
+
+
+def test_original_document_source_route_enforces_private_authorship(tmp_path):
+    import io
+    import sqlite3
+
+    from docx import Document
+
+    from humanity_os.schema import OWNER_WORKSPACE_ID
+
+    database = tmp_path / "private-original-source-route.sqlite3"
+    app = create_app(str(database), allow_unauthenticated_local=True)
+    client = TestClient(app, client=("127.0.0.1", 50611))
+    private_author = "principal:private-original-source-route-author"
+
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO principals(id, kind, display_name, status, created_at)
+               VALUES (?, 'human', 'Private Source Author', 'active',
+                       '2026-12-15T00:00:00+00:00')""",
+            (private_author,),
+        )
+        connection.execute(
+            """INSERT INTO workspace_memberships(
+                   id, workspace_id, principal_id, role, status, created_at
+               ) VALUES (?, ?, ?, 'editor', 'active', '2026-12-15T00:00:00+00:00')""",
+            ("membership:private-original-source-route-author", OWNER_WORKSPACE_ID, private_author),
+        )
+
+    output = io.BytesIO()
+    word = Document()
+    word.add_paragraph("Violet private original source must not be disclosed.")
+    word.save(output)
+    original_bytes = output.getvalue()
+    document = app.state.document_store.create_binary(
+        "private-original.docx",
+        original_bytes,
+        "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        workspace_id=OWNER_WORKSPACE_ID,
+        actor_id=private_author,
+    )
+
+    # The workspace owner is not implicitly the author of another member's
+    # private source material, even when the document ID is known.
+    response = client.get(f"/v1/documents/{document['id']}/source")
+    assert response.status_code == 404
+    assert response.content != original_bytes
+    assert b"Violet private original source" not in response.content
+    assert document["id"] not in response.text
+
+    author_app = create_app(str(database))
+    author_token, _author_csrf = author_app.state.auth_store.create_session(private_author)
+    author_client = TestClient(author_app, client=("127.0.0.1", 50612))
+    author_client.cookies.set("humanity_session", author_token)
+    author_response = author_client.get(f"/v1/documents/{document['id']}/source")
+    assert author_response.status_code == 403
+    assert author_response.content != original_bytes
