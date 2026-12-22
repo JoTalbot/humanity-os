@@ -416,3 +416,166 @@ def test_legacy_export_refuses_to_mix_other_workspaces(tmp_path):
 
     with pytest.raises(ValueError, match="only the local owner workspace"):
         app.state.knowledge_store.export_workspace()
+
+
+def test_domain_relationship_triggers_cover_document_memory_and_claim_edges(tmp_path):
+    from humanity_os.claim_graph import ClaimGraphStore
+    from humanity_os.documents import DocumentStore
+    from humanity_os.memory import MemoryStore
+
+    database = tmp_path / "workspace-relationship-edges.sqlite3"
+    create_app(str(database))
+    knowledge = KnowledgeRecord(
+        kind="claim",
+        title="Relationship trigger parent",
+        content="A workspace-scoped parent record.",
+        visibility="private",
+    )
+    KnowledgeStore(database).create(knowledge)
+    DocumentStore(database)
+    memory = MemoryStore(database)
+    ClaimGraphStore(database)
+    now = knowledge.created_at.isoformat()
+    other_workspace = "workspace:relationship-other"
+
+    with sqlite3.connect(database) as connection:
+        connection.execute("PRAGMA foreign_keys = ON")
+        connection.execute(
+            """INSERT INTO workspaces(
+                   id, slug, name, kind, privacy_mode, created_by_principal_id, created_at
+               ) VALUES (?, 'relationship-other', 'Relationship Other', 'shared',
+                         'workspace', ?, ?)""",
+            (other_workspace, OWNER_PRINCIPAL_ID, now),
+        )
+
+    owner_document = DocumentStore(database).create(
+        "owner.md", "Owner workspace source document."
+    )
+    with sqlite3.connect(database) as connection:
+        connection.execute("PRAGMA foreign_keys = ON")
+        owner_chunk = connection.execute(
+            "SELECT id FROM document_chunks WHERE document_id = ?",
+            (owner_document["id"],),
+        ).fetchone()[0]
+        with pytest.raises(
+            sqlite3.IntegrityError, match="cross-workspace relationship denied"
+        ):
+            connection.execute(
+                """INSERT INTO document_chunks(
+                       id, document_id, ordinal, start_offset, end_offset,
+                       content_hash, content, workspace_id
+                   ) VALUES ('foreign-child-chunk', ?, 99, 0, 1, 'hash', 'x', ?)""",
+                (owner_document["id"], other_workspace),
+            )
+        with pytest.raises(
+            sqlite3.IntegrityError, match="cross-workspace relationship denied"
+        ):
+            connection.execute(
+                """INSERT INTO document_sources(
+                       document_id, source_sha256, media_type, parser,
+                       parser_version, source_bytes_base64, workspace_id
+                   ) VALUES (?, 'sha', 'text/plain', 'test', '1', 'eA==', ?)""",
+                (owner_document["id"], other_workspace),
+            )
+
+    owner_proposal = memory.create_proposal(
+        title="Owner proposal",
+        content="Owner proposal content",
+        rationale="Used to test workspace edge constraints.",
+    )
+    with sqlite3.connect(database) as connection:
+        connection.execute("PRAGMA foreign_keys = ON")
+        with pytest.raises(
+            sqlite3.IntegrityError, match="cross-workspace relationship denied"
+        ):
+            connection.execute(
+                """INSERT INTO memory_proposals(
+                       id, title, content, rationale, source_document_id,
+                       status, created_at, workspace_id
+                   ) VALUES ('foreign-document-proposal', 'x', 'x', 'x', ?,
+                             'pending_review', ?, ?)""",
+                (owner_document["id"], now, other_workspace),
+            )
+        with pytest.raises(
+            sqlite3.IntegrityError, match="cross-workspace relationship denied"
+        ):
+            connection.execute(
+                """INSERT INTO memory_proposals(
+                       id, title, content, rationale, source_chunk_id,
+                       status, created_at, workspace_id
+                   ) VALUES ('foreign-chunk-proposal', 'x', 'x', 'x', ?,
+                             'pending_review', ?, ?)""",
+                (owner_chunk, now, other_workspace),
+            )
+        with pytest.raises(
+            sqlite3.IntegrityError, match="cross-workspace relationship denied"
+        ):
+            connection.execute(
+                """INSERT INTO memory_items(
+                       id, proposal_id, title, content, content_hash, rationale,
+                       status, created_at, updated_at, workspace_id
+                   ) VALUES ('foreign-memory-item', ?, 'x', 'x', 'unique-hash',
+                             'x', 'active', ?, ?, ?)""",
+                (owner_proposal["id"], now, now, other_workspace),
+            )
+        with pytest.raises(
+            sqlite3.IntegrityError, match="cross-workspace relationship denied"
+        ):
+            connection.execute(
+                """INSERT INTO memory_events(
+                       id, proposal_id, event_type, actor, occurred_at, details,
+                       workspace_id
+                   ) VALUES ('foreign-memory-event', ?, 'test', 'system', ?, '{}', ?)""",
+                (owner_proposal["id"], now, other_workspace),
+            )
+
+    with sqlite3.connect(database) as connection:
+        connection.execute("PRAGMA foreign_keys = ON")
+        connection.execute(
+            """INSERT INTO claims(id, knowledge_id, created_at, payload, workspace_id)
+               VALUES ('owner-claim', ?, ?, '{}', ?)""",
+            (knowledge.id, now, OWNER_WORKSPACE_ID),
+        )
+        with pytest.raises(
+            sqlite3.IntegrityError, match="cross-workspace relationship denied"
+        ):
+            connection.execute(
+                """INSERT INTO claims(id, knowledge_id, created_at, payload, workspace_id)
+                   VALUES ('foreign-knowledge-claim', ?, ?, '{}', ?)""",
+                (knowledge.id, now, other_workspace),
+            )
+        other_knowledge = KnowledgeRecord(
+            kind="claim",
+            title="Other workspace relationship parent",
+            content="A valid parent for the foreign claim endpoint.",
+            visibility="private",
+        )
+        connection.execute(
+            """INSERT INTO knowledge(
+                   id, visibility, created_at, payload, workspace_id
+               ) VALUES (?, ?, ?, ?, ?)""",
+            (
+                other_knowledge.id,
+                other_knowledge.visibility,
+                now,
+                other_knowledge.model_dump_json(),
+                other_workspace,
+            ),
+        )
+        connection.execute(
+            """INSERT INTO claims(
+                   id, knowledge_id, created_at, payload, workspace_id
+               ) VALUES ('other-claim', ?, ?, '{}', ?)""",
+            (other_knowledge.id, now, other_workspace),
+        )
+        with pytest.raises(
+            sqlite3.IntegrityError, match="cross-workspace relationship denied"
+        ):
+            connection.execute(
+                """INSERT INTO claim_relations(
+                       id, source_claim_id, target_claim_id, relation, created_at,
+                       payload, workspace_id
+                   ) VALUES ('foreign-claim-edge', 'owner-claim', 'other-claim',
+                             'supports', ?, '{}', ?)""",
+                (now, OWNER_WORKSPACE_ID),
+            )
