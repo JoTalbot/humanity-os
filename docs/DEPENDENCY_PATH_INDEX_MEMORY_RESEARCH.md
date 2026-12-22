@@ -25,9 +25,10 @@ edge fixture is allocated, so the measurements isolate index construction
 rather than counting the existing relation objects. Both retained allocation
 and peak allocation during construction are reported.
 
-Before timing/allocation reporting, each dependency pair is checked against a
-linear first-match lookup. This validates duplicate identity preservation for
-the sampled fixture.
+Before allocation reporting, up to 32 dependency rows (first and last 16) are
+checked against a linear first-match lookup. This bounded check validates
+insertion-order duplicate identity without turning the largest fixture into a
+quadratic validation run.
 
 ## Observed measurements
 
@@ -36,13 +37,14 @@ peak traced allocations. Representative output:
 
 | Relation rows | Duplicate pairs | Index entries | Retained bytes | Peak bytes |
 |---:|---:|---:|---:|---:|
-| 100 | 0% | 75 | 2,200 | 3,352 |
-| 500 | 0% | 375 | 18,448 | 27,736 |
-| 1,500 | 0% | 1,125 | 36,888 | 55,384 |
-| 5,000 | 0% | 3,750 | 245,480 | 262,208 |
-| 20,000 | 0% | 15,000 | 1,317,848 | 1,384,512 |
-| 50,000 | 0% | 37,500 | 3,298,736 | 3,298,784 |
-| 50,000 | 50% | 18,750 | 1,527,904 | 1,527,952 |
+| 100 | 0% | 75 | 6,464 | 6,512 |
+| 500 | 0% | 375 | 39,456 | 46,896 |
+| 1,500 | 0% | 1,125 | 99,896 | 99,944 |
+| 5,000 | 0% | 3,750 | 357,488 | 374,216 |
+| 20,000 | 0% | 15,000 | 1,429,912 | 1,496,576 |
+| 50,000 | 0% | 37,500 | 3,410,800 | 3,410,848 |
+| 50,000 | 50% | 18,750 | 1,639,968 | 1,640,016 |
+| 50,000 | 90% | 3,750 | 357,600 | 374,272 |
 
 The full duplicate-rate sweep is reproducible with the committed script; the
 table is a selected sample, not a universal bytes-per-edge constant.
@@ -70,6 +72,6 @@ synthetic probe alone.
 ## Evidence boundary
 
 - Python 3.13.5/Linux synthetic fixture; no production database or app startup.
-- Exact first-match output equivalence is asserted for every dependency pair.
+- A bounded first/last sample of up to 32 dependency rows is checked against the linear first-match implementation.
 - No pytest, Ruff, application integration, load test, or exact-head CI result
   is claimed by this research note.
