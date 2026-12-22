@@ -102,3 +102,12 @@ The benchmark records WAL state while the shared reader transaction is still pin
 ## Writer-commit observation extension
 
 The synthetic harness additionally holds a query-only WAL reader after its first SELECT, then performs repeated `BEGIN IMMEDIATE` writer updates on a separate connection. It reports commit-only median/p95 plus PASSIVE checkpoint frame counts and WAL bytes while the reader is pinned, followed by TRUNCATE/WAL bytes after release. This isolates the WAL-mode writer-commit behavior from reader query timing. Results remain host- and SQLite-build-specific; they are not a production SLO or a claim about rollback-journal mode. The reader is deliberately short-lived and is always rolled back/closed in a `finally` block.
+
+
+## Independent local rerun (2026-12-22)
+
+An independent local execution of an equivalent six-table SQLite fixture (not the repository benchmark script) used Python 3.13.5 / SQLite 3.46.1, 2,000 rows per table and 50 repetitions. Result parity held. Six independent connections measured median 3.1083 ms and lower-order-statistic p95 4.4114 ms; one query-only read transaction measured median 2.4817 ms and lower-order-statistic p95 3.4507 ms. This host showed about 20% lower median elapsed time for the shared session, not the roughly 2x difference in the earlier recorded run. Keep these observations separate: SQLite page-cache state and host/runtime conditions materially affect tiny synthetic timings, so do not average them or claim a guaranteed speedup.
+
+A separate pinned-reader writer probe (50 commits) measured commit-only median 0.6352 ms and lower-order-statistic p95 0.8960 ms. While the reader remained pinned, PASSIVE returned (busy=0, log_frames=135, checkpointed_frames=85) and the WAL file was 556,232 bytes. After reader rollback/close, TRUNCATE returned (0, 0, 0) and the WAL file was 0 bytes. This illustrates partial checkpoint progress with retained frames under a pinned snapshot and reclamation after release; it is not production capacity, load, or SLO evidence.
+
+This was an independent equivalent fixture, not an execution of benchmarks/benchmark_reasoning_read_sessions.py; no repository pytest, Ruff, or exact-head CI result is claimed by this rerun.
