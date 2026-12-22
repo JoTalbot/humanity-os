@@ -62,3 +62,13 @@ A source-level review of the exact prototype identified a scalability hazard in 
 Recommended correction before relying on large configurations: consume one result per worker while workers are running (using the existing shared deadline), then join/reap processes; alternatively use per-worker pipes with bounded streaming aggregation so latency samples do not accumulate into one large queue message. Preserve explicit worker error reporting and the final-counter invariant.
 
 This is a source inspection finding, not an executed reproduction. The prototype, focused pytest, Ruff, and GitHub Actions have not been run on the exact branch HEAD in this review. No timings or pass claims are added.
+
+### Minimal IPC mechanism reproduction
+
+A disposable Python `multiprocessing.get_context("spawn")` probe sent one queue message containing 100,000 float samples. The parent called `join(timeout=2)` before reading the queue:
+
+- Before draining: child was still alive after the 2-second join timeout.
+- Parent then read the queued payload (100,000 samples).
+- After draining: child exited normally with exit code 0.
+
+This reproduces the queue-feeder/parent-join blocking mechanism, but it is **not** execution of the repository benchmark and does not establish the exact payload threshold on every OS/Python build. It supports fixing the result-collection order before treating the maximum workload as safe.
