@@ -553,7 +553,7 @@ class AgentRuntime:
     def invoke(
         self, agent_id: str, tool_name: str, arguments: dict, *,
         workspace_id: str,
-        principal_id: str | None = OWNER_PRINCIPAL_ID,
+        principal_id: str | None,
     ) -> dict:
         profile = AGENT_PROFILES.get(agent_id)
         if profile is None:

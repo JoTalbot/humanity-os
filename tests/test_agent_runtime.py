@@ -399,7 +399,7 @@ def test_agent_runtime_heartbeat_preserves_a_tool_call_longer_than_its_lease(tmp
     with ThreadPoolExecutor(max_workers=1) as executor:
         invocation = executor.submit(
             runtime.invoke, "researcher", "documents.search", {"query": "local"},
-            workspace_id=OWNER_WORKSPACE_ID
+            workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID
         )
         assert entered.wait(timeout=2)
         time.sleep(0.45)
@@ -702,6 +702,7 @@ def test_curator_does_not_create_proposal_after_lease_expiry(tmp_path):
                 "rationale": "Side-effect fencing regression.",
             },
             workspace_id=OWNER_WORKSPACE_ID,
+            principal_id=OWNER_PRINCIPAL_ID,
         )
 
     assert runtime.memory.list_proposals() == []
@@ -761,6 +762,7 @@ def test_curator_proposal_and_run_completion_roll_back_together_on_lease_loss(tm
                 "rationale": "Verify one-transaction side-effect fencing.",
             },
             workspace_id=OWNER_WORKSPACE_ID,
+            principal_id=OWNER_PRINCIPAL_ID,
         )
 
     assert runtime.memory.list_proposals() == []
