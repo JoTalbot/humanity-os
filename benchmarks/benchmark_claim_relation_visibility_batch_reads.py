@@ -83,8 +83,18 @@ def build_database(claim_count: int, relation_count: int, seed: int) -> sqlite3.
     return db
 
 
+def validate_request(roots: list[str], per_root_limit: int, *, batched_read: bool) -> None:
+    if per_root_limit < 0:
+        raise ValueError("per-root limit must be non-negative")
+    if len(set(roots)) != len(roots):
+        raise ValueError("Root claim IDs must be unique")
+    if batched_read and len(roots) > MAX_BATCH_ROOTS:
+        raise ValueError(f"Batch root count must not exceed {MAX_BATCH_ROOTS}")
+
+
 def per_root(db: sqlite3.Connection, roots: list[str], workspace: str,
              principal: str, per_root_limit: int) -> dict[str, list[str]]:
+    validate_request(roots, per_root_limit, batched_read=False)
     output: dict[str, list[str]] = {}
     sql = f"""
         SELECT r.payload
@@ -108,12 +118,9 @@ def per_root(db: sqlite3.Connection, roots: list[str], workspace: str,
 
 def batched(db: sqlite3.Connection, roots: list[str], workspace: str,
             principal: str, per_root_limit: int) -> dict[str, list[str]]:
+    validate_request(roots, per_root_limit, batched_read=True)
     if not roots:
         return {}
-    if len(set(roots)) != len(roots):
-        raise ValueError("Root claim IDs must be unique")
-    if len(roots) > MAX_BATCH_ROOTS:
-        raise ValueError(f"Batch root count must not exceed {MAX_BATCH_ROOTS}")
     values = ", ".join("(?, ?)" for _ in roots)
     params: list[object] = []
     for ordinal, root in enumerate(roots):
@@ -163,6 +170,44 @@ def run_case(db: sqlite3.Connection, roots: list[str], workspace: str,
     return statistics.median(per_times), statistics.median(batch_times)
 
 
+def verify_edge_cases(db: sqlite3.Connection) -> None:
+    """Check empty/missing roots and boundary inputs before timing."""
+    roots = ["c0", "c2", "missing-root"]
+    for principal in ("alice", "bob"):
+        for limit in (0, 3):
+            assert per_root(db, roots, "w0", principal, limit) == batched(
+                db, roots, "w0", principal, limit
+            )
+    empty_db = build_database(4, 0, seed=7)
+    try:
+        roots_without_relations = ["c0", "c2"]
+        for principal in ("alice", "bob"):
+            assert per_root(empty_db, roots_without_relations, "w0", principal, 5) == batched(
+                empty_db, roots_without_relations, "w0", principal, 5
+            )
+    finally:
+        empty_db.close()
+    for reader in (per_root, batched):
+        try:
+            reader(db, ["c0", "c0"], "w0", "alice", 5)
+        except ValueError:
+            pass
+        else:
+            raise AssertionError("duplicate roots must be rejected by both readers")
+    try:
+        batched(db, [f"c{i}" for i in range(MAX_BATCH_ROOTS + 1)], "w0", "alice", 5)
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("oversized batches must be rejected")
+    try:
+        batched(db, ["c0"], "w0", "alice", -1)
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("negative per-root limits must be rejected")
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--claims", type=int, default=2000)
@@ -172,6 +217,7 @@ def main() -> None:
     if args.claims < 4 or args.relations < 0 or args.repeats < 1:
         parser.error("--claims must be >= 4, --relations >= 0, and --repeats >= 1")
     db = build_database(args.claims, args.relations, seed=20261222)
+    verify_edge_cases(db)
     roots = [f"c{index}" for index in range(0, args.claims, 2)]
     for principal in ("alice", "bob"):
         for count in (10, 50, 100, 200):
