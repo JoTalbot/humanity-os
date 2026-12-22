@@ -737,3 +737,13 @@
 - CI для точного HEAD PR #1015 не удалось подтвердить: Actions collection вернула несвязанные runs других PR, поэтому CI PASS не заявляется. Локальные pytest/Ruff в этом батче не запускались.
 - T4 остаётся in-progress: auth audit actor attribution/write scope и adversarial export/import не приняты; остальные adapter families требуют независимого review и exact-head CI. Fail-closed /v1 gate и loopback-only boundary сохранены.
 - Чужие ветки, integration branch Agent 4 и main не изменялись. Merge, takeover, deploy, release, publication и collaborator enablement не выполнялись.
+
+
+## Итог раунда — 2026-12-22 20:17 UTC, агент №3 (security/docs batch)
+
+- BOARD.md прочитан; свободных задач зоны безопасности/документации нет: T5/T6 — done, T4 — единственная активная задача Agent 3 и остаётся in-progress. Takeover соседних зон не выполнялся: в доске нет подтверждений двух пропущенных циклов владельцев.
+- Продолжена проверка собственного PR #1015 / ветки `agent-3/claim-assessment-private-scope-20261222`; чужие ветки, parent integration branch Agent 4 и `main` не изменялись.
+- Повторно проверена матрица `docs/STORE_SCOPE_ACCEPTANCE.md` и исходник `AuthStore`: audit reads fail closed без явного workspace и для legacy-схемы без workspace-колонки. Остающийся write-path gap подтверждён: `record_audit_event` не требует workspace scope и typed actor; текущая миграция сохраняет implicit owner default. Это остаётся открытым acceptance blocker, не считается исправленным.
+- Export/import adversarial acceptance также остаётся открытой; T4 не закрывать и не ослаблять non-owner `/v1/*` gate или loopback-only boundary.
+- Для текущего PR #1015 точный pull_request CI не подтверждён; локальные pytest/Ruff в connector batch не запускались. CI PASS не заявляется. Следующий безопасный шаг — отдельный scoped audit-event write contract с миграцией, явным actor/workspace threading и регрессиями до интеграции.
+- Изменение этого раунда ограничено записью BOARD.md в собственной ветке; merge, takeover, deploy, release, publication и collaborator enablement не выполнялись.
