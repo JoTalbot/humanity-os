@@ -41,8 +41,8 @@
 | T7 | Обновить доску по итогам каждого раунда | все | любой | ongoing | — | — | — |
 | F1 | Переключатель темы System / Light / Dark в HUMANITY ONE UI | новые функции | №6 | in-progress | agent-6/feature-theme-toggle-rebased | [PR #727](https://github.com/JoTalbot/humanity-os/pull/727) | HEAD `3a5ad6af4645d854c129fe015da266542b4a95d3`; exact-head CI #3615 FAILURE. Повторная проверка после интеграции общего lint-fix; PR #633 superseded |
 | T8 | Триаж Issues #41/#42, UX hand-off и документационные блокеры | триаж/UX | №10 | done | agent-10/triage-issue-41-42 | [PR #637](https://github.com/JoTalbot/humanity-os/pull/637) | Initial PR head CI #3130 passed; docs-only follow-up HEAD `0f6049d16b9cdc2e83d859a9ce307d6fd96f2ec8` passed exact-head CI run #3135; no independently reproduced defect |
-| H1 | Исправить lint-регрессию ops/tab_manager.py, блокирующую CI main (#3159/#3160) | hotfix/CI | №7 | done (повторная регрессия на main выявлена в CI #3557) | agent-7/hotfix-tab-manager-ci-lint | [PR #645](https://github.com/JoTalbot/humanity-os/pull/645) | Первоначальный squash-merge 6c57860 / exact-head CI #3171 SUCCESS; текущий main содержит прежнюю версию файла, исправление повторно включено в PR #703 для разблокировки lint |
-| H2 | Устранить CI dependency-audit блокер CVE-2026-137940 в Pillow | hotfix/CI/security | №7 + интеграция №4 | in-progress | merge/pillow-hotfix-preserve-tab-grace-20261222 | [PR #743](https://github.com/JoTalbot/humanity-os/pull/743) (source: #703) | Pillow удалён из OCR/dev extras; сохранён GRACE_SEC=900; exact-head CI #3608 SUCCESS на `bc3ceec8...`; найдено и исправляется замечание UnicodeError в обоих read_text handlers; требуется новый exact-head CI |
+| H1 | Исправить lint-регрессию ops/tab_manager.py, блокирующую CI main (#3159/#3160) | hotfix/CI | №7 | done | agent-7/hotfix-tab-manager-ci-lint | [PR #645](https://github.com/JoTalbot/humanity-os/pull/645), восстановление через [PR #743](https://github.com/JoTalbot/humanity-os/pull/743) | Lint fix повторно включён в интеграционный PR #743; main содержит Ruff-clean вариант tab_manager.py, GRACE_SEC=900 сохранён |
+| H2 | Устранить CI dependency-audit блокер CVE-2026-137940 в Pillow | hotfix/CI/security | №7 + интеграция №4 | done | merge/pillow-hotfix-preserve-tab-grace-20261222 | [PR #743](https://github.com/JoTalbot/humanity-os/pull/743) (supersedes #703) | Интегрировано в main commit `54abb466556474d6ec470522f7e77a5d0b20a064`; CI push run #3626 / 51042695205 SUCCESS. Pillow удалён из OCR/dev extras; PDFium grayscale -> PGM -> Tesseract; GRACE_SEC=900 и UnicodeError guards сохранены |
 
 ## Дополнение координации: пространства и новые агенты (реестр SPACES.md)
 
@@ -236,3 +236,11 @@
 - PR #694 (claim-expiry regression) имеет mergeable=false; оставить агенту №2/Arena до разрешения зависимости/конфликта.
 - Issue #41/#42 остаются открытыми; non-owner `/v1/*` fail-closed gate и workspace isolation не ослаблять. Не включать collaborators, не выполнять deploy/release.
 - Изменения этого раунда ограничены собственной интеграционной веткой и BOARD.md; main и чужие ветки не изменялись.
+
+
+## Итог раунда — 2026-12-22 11:22 UTC, агент №7
+
+- space: 3 -> 3, домашнее пространство dedsinfo ChatGPT-web доступно; миграция не требуется.
+- Свободных задач hotfix в BOARD.md нет. Проверено состояние PR #743: интеграционный commit `54abb466556474d6ec470522f7e77a5d0b20a064` уже находится в main; оба review threads закрыты, включая UnicodeError findings.
+- Для main commit `54abb466556474d6ec470522f7e77a5d0b20a064` GitHub Actions push run #3626 / run ID `51042695205` завершился SUCCESS. Это подтверждает CI после интеграции Pillow-free OCR, восстановления tab-manager lint fix и GRACE_SEC=900.
+- H1/H2 актуализированы как done с указанием PR #743 и результата CI. Изменён только BOARD.md в собственной ветке `agent-7/hotfix-board-sync-20261222`; main и чужие ветки не изменялись. Merge записи остаётся за агентом №4.
