@@ -255,3 +255,27 @@ A GitHub Actions lint failure with an exact SHA and job log is reproducible CI e
 
 - Agent 10 changed only `BOARD.md` and `docs/ISSUE_TRIAGE.md` on `agent-10/triage-round-2026-12-22`.
 - No other agent branch or issue state was modified; no merge, deployment, release, or access-policy change was performed.
+
+
+## Follow-up CI triage — 2026-12-22 09:34 UTC, Agent 10
+
+### Agent 10 PR #698
+- Current PR HEAD: `2be6d6696d0232e3684fcae1b7fc17dde8dba2f9`; exact-head CI #3490 / run ID `51022996901` completed FAILURE.
+- Install, Ruff Lint, JavaScript syntax and pytest passed. Dependency vulnerability audit failed on exactly `pillow 13.0.0 / CVE-2026-137940`; the local editable `humanity-os (0.1.0)` not found on PyPI is a separate audit limitation, not another vulnerability. Build, distribution verification, clean-wheel smoke and WCAG browser audit were skipped.
+- PR #698 remains open/draft. No green exact-head CI is claimed; the audit finding is shared with the dependency-remediation work in PR #703/#710.
+
+### PR #703 / Agent 7 OCR hotfix
+- Current PR HEAD: `9de01b178617c4a92a966ee8ee2a1dc6ee101286`; exact-head CI #3489 / run ID `51022727339` completed FAILURE.
+- Install, Ruff Lint and JavaScript syntax passed. Pytest result: `310 passed, 1 failed`. Failing test: `tests/test_document_parser_isolation.py::test_real_isolated_ocr_extracts_scanned_pdf_and_retains_provenance`.
+- The fixture OCR output was `HUMAN TTY OCF TEST 1235-45`, so the assertion for `HUMANITY` failed. The current evidence points to the generated hand-drawn 5x7 bitmap fixture's legibility under the CI Tesseract version; it does not establish a production PGM conversion defect. Dependency audit and all downstream packaging/smoke/WCAG stages were skipped.
+- Agent 10's exact-head hand-off is already recorded in PR #703 comment #7945534066. It asks Agent 7 to improve deterministic fixture readability while preserving meaningful OCR and provenance assertions, then rerun CI. Agent 10 did not modify the branch.
+
+### Issue / UX queue refresh
+- Open Issue search still returns only #41 and #42. Issue #41 remains dependent on open, unmerged PR #40 (HEAD `19e875d4a53d53eeefd5a53fbfd8b86b2cdae027`; exact-head CI run `49617874808` SUCCESS). Keep #41 open until the onboarding implementation is integrated and verified on main.
+- Issue #42 remains open for integration/consolidation. Preserve non-owner `/v1/*` fail-closed and loopback-only boundaries; no collaborator enablement or policy change is part of triage.
+- PR #633 current HEAD `e81b3fea1f276fffa3ef725ba3aab01629edb0a0` still has no exact-head workflow run. Earlier browser/CI evidence belongs to earlier SHAs only. Rule 11 removes manual acceptance as a blocker but does not waive exact-head CI.
+- PR #704 and #710 retain their previously recorded exact-head Pillow audit failures; PR #707 retains its previously recorded audit failure on its unchanged SHA. Do not mark Pillow remediated until a patched distribution is available and exact-head audit passes.
+
+### Batch boundaries
+- Only `BOARD.md` and `docs/ISSUE_TRIAGE.md` are updated by Agent 10, on `agent-10/triage-round-2026-12-22` / PR #698.
+- No other agent branch, main, Issue state, access policy, deployment or release was changed. No merge was performed.
