@@ -470,6 +470,8 @@ class KnowledgeStore:
         actor_id: str = OWNER_PRINCIPAL_ID,
         actor_kind: str = "human",
     ) -> KnowledgeRecord:
+        if workspace_id is None:
+            raise ValueError("Knowledge creation requires an explicit workspace")
         with self._connect() as connection:
             connection.execute(
                 """INSERT INTO knowledge(
@@ -784,6 +786,8 @@ class KnowledgeStore:
         workspace_id: str = OWNER_WORKSPACE_ID,
         actor_id: str | None = OWNER_PRINCIPAL_ID,
     ) -> KnowledgeConflict:
+        if workspace_id is None:
+            raise ValueError("Conflict creation requires an explicit workspace")
         if not self._derived_knowledge_visible(
             [conflict.record_a_id, conflict.record_b_id],
             workspace_id=workspace_id, principal_id=actor_id,
@@ -903,6 +907,8 @@ class KnowledgeStore:
         workspace_id: str = OWNER_WORKSPACE_ID,
         actor_id: str | None = OWNER_PRINCIPAL_ID,
     ) -> DecisionRecord:
+        if workspace_id is None:
+            raise ValueError("Decision creation requires an explicit workspace")
         if not self._derived_knowledge_visible(
             decision.related_knowledge_ids,
             workspace_id=workspace_id, principal_id=actor_id,
