@@ -968,3 +968,364 @@ def test_claim_graph_hides_private_knowledge_from_non_author_within_workspace(tm
     assert graph.list_relations(
         principal_id="principal:other-human"
     ) == []
+
+
+
+def test_nested_relationship_updates_cannot_retarget_foreign_workspace_objects(tmp_path):
+    database = tmp_path / "workspace-nested-update-guards.sqlite3"
+    app = create_app(str(database))
+    now = "2026-12-15T00:00:00+00:00"
+
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO workspaces(
+                   id, slug, name, kind, privacy_mode, created_by_principal_id, created_at
+               ) VALUES (
+                   'workspace:nested-other', 'nested-other', 'Nested other',
+                   'shared', 'workspace', ?, ?
+               )""",
+            (OWNER_PRINCIPAL_ID, now),
+        )
+
+    knowledge = app.state.knowledge_store
+    owner_source = KnowledgeRecord(
+        kind="claim", title="Owner source", content="Owner source for nested update test"
+    )
+    owner_target = KnowledgeRecord(
+        kind="claim", title="Owner target", content="Owner target for nested update test"
+    )
+    foreign_source = KnowledgeRecord(
+        kind="claim", title="Foreign source", content="Foreign source for nested update test"
+    )
+    foreign_target = KnowledgeRecord(
+        kind="claim", title="Foreign target", content="Foreign target for nested update test"
+    )
+    knowledge.create(owner_source)
+    knowledge.create(owner_target)
+    knowledge.create(foreign_source, workspace_id="workspace:nested-other")
+    knowledge.create(foreign_target, workspace_id="workspace:nested-other")
+
+    updated_owner_source = knowledge.update(
+        owner_source.model_copy(update={"title": "Owner source revised"})
+    )
+    assert updated_owner_source is not None
+    with sqlite3.connect(database) as connection:
+        revision_id = connection.execute(
+            "SELECT id FROM knowledge_revisions WHERE record_id = ? ORDER BY created_at DESC, id DESC LIMIT 1",
+            (owner_source.id,),
+        ).fetchone()[0]
+
+    owner_conflict = KnowledgeConflict(
+        record_a_id=min(owner_source.id, owner_target.id),
+        record_b_id=max(owner_source.id, owner_target.id),
+        reason="Owner conflict before attempted retarget",
+    )
+    knowledge.create_conflict(owner_conflict)
+
+    graph = app.state.claim_graph_store
+    owner_claim = graph.create_claim(
+        ClaimNode(
+            knowledge_id=owner_source.id,
+            statement="Owner claim",
+            actor="owner",
+        )
+    )
+    owner_target_claim = graph.create_claim(
+        ClaimNode(
+            knowledge_id=owner_target.id,
+            statement="Owner target claim",
+            actor="owner",
+        )
+    )
+    foreign_claim = graph.create_claim(
+        ClaimNode(
+            knowledge_id=foreign_source.id,
+            statement="Foreign claim",
+            actor="owner",
+        ),
+        workspace_id="workspace:nested-other",
+    )
+    foreign_target_claim = graph.create_claim(
+        ClaimNode(
+            knowledge_id=foreign_target.id,
+            statement="Foreign target claim",
+            actor="owner",
+        ),
+        workspace_id="workspace:nested-other",
+    )
+    relation = graph.create_relation(
+        ClaimRelation(
+            source_claim_id=owner_claim.id,
+            target_claim_id=owner_target_claim.id,
+            relation="supports",
+            rationale="Same-workspace relation before attempted retarget",
+            actor="owner",
+        )
+    )
+
+    documents = app.state.document_store
+    owner_document = documents.create("owner-nested.txt", "owner document")
+    foreign_document = documents.create(
+        "foreign-nested.txt",
+        "foreign document",
+        workspace_id="workspace:nested-other",
+    )
+    owner_chunk_id = owner_document["chunks"][0]["id"]
+
+    claim_assessment = ClaimAssessmentStore(database).create(
+        ClaimAssessment(
+            claim_id=owner_claim.id,
+            classification="fact",
+            rationale="Owner claim assessment before attempted retarget",
+            actor="owner",
+        )
+    )
+    evidence_assessment = EvidenceAssessmentStore(database).create(
+        EvidenceAssessment(
+            knowledge_id=owner_source.id,
+            source_id="source:owner-nested",
+            stance="supports",
+            status="assessed",
+            method="manual",
+            notes="Owner evidence assessment before attempted retarget",
+            actor="owner",
+        )
+    )
+
+    with sqlite3.connect(database) as connection:
+        with pytest.raises(
+            sqlite3.IntegrityError, match="cross-workspace relationship denied"
+        ):
+            connection.execute(
+                "UPDATE claim_relations SET target_claim_id = ? WHERE id = ?",
+                (foreign_claim.id, relation.id),
+            )
+        with pytest.raises(
+            sqlite3.IntegrityError, match="cross-workspace relationship denied"
+        ):
+            connection.execute(
+                "UPDATE claim_relations SET source_claim_id = ? WHERE id = ?",
+                (foreign_claim.id, relation.id),
+            )
+        with pytest.raises(
+            sqlite3.IntegrityError, match="cross-workspace relationship denied"
+        ):
+            connection.execute(
+                "UPDATE document_chunks SET document_id = ? WHERE id = ?",
+                (foreign_document["id"], owner_chunk_id),
+            )
+
+        persisted_relation = connection.execute(
+            "SELECT target_claim_id FROM claim_relations WHERE id = ?",
+            (relation.id,),
+        ).fetchone()[0]
+        persisted_document_id = connection.execute(
+            "SELECT document_id FROM document_chunks WHERE id = ?",
+            (owner_chunk_id,),
+        ).fetchone()[0]
+        with pytest.raises(
+            sqlite3.IntegrityError, match="cross-workspace relationship denied"
+        ):
+            connection.execute(
+                "UPDATE claim_assessments SET claim_id = ? WHERE id = ?",
+                (foreign_claim.id, claim_assessment.id),
+            )
+        with pytest.raises(
+            sqlite3.IntegrityError, match="cross-workspace relationship denied"
+        ):
+            connection.execute(
+                "UPDATE evidence_assessments SET knowledge_id = ? WHERE id = ?",
+                (foreign_source.id, evidence_assessment.id),
+            )
+        with pytest.raises(
+            sqlite3.IntegrityError, match="cross-workspace relationship denied"
+        ):
+            connection.execute(
+                "UPDATE knowledge_revisions SET record_id = ? WHERE id = ?",
+                (foreign_source.id, revision_id),
+            )
+        with pytest.raises(
+            sqlite3.IntegrityError, match="cross-workspace relationship denied"
+        ):
+            connection.execute(
+                "UPDATE knowledge_conflicts SET record_a_id = ? WHERE id = ?",
+                (foreign_source.id, owner_conflict.id),
+            )
+        with pytest.raises(
+            sqlite3.IntegrityError, match="cross-workspace relationship denied"
+        ):
+            connection.execute(
+                "UPDATE knowledge_conflicts SET record_b_id = ? WHERE id = ?",
+                (foreign_source.id, owner_conflict.id),
+            )
+
+        persisted_claim_assessment_id = connection.execute(
+            "SELECT claim_id FROM claim_assessments WHERE id = ?",
+            (claim_assessment.id,),
+        ).fetchone()[0]
+        persisted_evidence_knowledge_id = connection.execute(
+            "SELECT knowledge_id FROM evidence_assessments WHERE id = ?",
+            (evidence_assessment.id,),
+        ).fetchone()[0]
+        persisted_revision_record_id = connection.execute(
+            "SELECT record_id FROM knowledge_revisions WHERE id = ?",
+            (revision_id,),
+        ).fetchone()[0]
+        persisted_conflict_record_a_id = connection.execute(
+            "SELECT record_a_id FROM knowledge_conflicts WHERE id = ?",
+            (owner_conflict.id,),
+        ).fetchone()[0]
+
+    assert persisted_relation == owner_target_claim.id
+    assert persisted_document_id == owner_document["id"]
+    assert persisted_claim_assessment_id == owner_claim.id
+    assert persisted_evidence_knowledge_id == owner_source.id
+    assert persisted_revision_record_id == owner_source.id
+    assert persisted_conflict_record_a_id == min(owner_source.id, owner_target.id)
+    assert foreign_target_claim.id != owner_target_claim.id
+
+def test_memory_and_agent_event_updates_cannot_retarget_foreign_workspace_parents(tmp_path):
+    database = tmp_path / "workspace-memory-agent-update-guards.sqlite3"
+    app = create_app(str(database))
+    foreign_workspace = "workspace:nested-memory-agent-other"
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO workspaces(
+                   id, slug, name, kind, privacy_mode, created_by_principal_id, created_at
+               ) VALUES (?, 'nested-memory-agent-other', 'Nested memory agent other',
+                         'shared', 'workspace', ?, '2026-12-15T00:00:00+00:00')""",
+            (foreign_workspace, OWNER_PRINCIPAL_ID),
+        )
+        connection.execute(
+            """INSERT INTO workspace_memberships(
+                   id, workspace_id, principal_id, role, status, created_at
+               ) VALUES ('membership:nested-memory-agent-other', ?, ?, 'owner',
+                         'active', '2026-12-15T00:00:00+00:00')""",
+            (foreign_workspace, OWNER_PRINCIPAL_ID),
+        )
+
+    documents = app.state.document_store
+    owner_document = documents.create(
+        "owner-memory-source.txt", "Owner memory source document."
+    )
+    foreign_document = documents.create(
+        "foreign-memory-source.txt",
+        "Foreign memory source document.",
+        workspace_id=foreign_workspace,
+    )
+    memory = app.state.memory_store
+    owner_proposal = memory.create_proposal(
+        title="Owner proposal",
+        content="Owner memory content",
+        rationale="Exercise owner memory relationship guards.",
+        source_document_id=owner_document["id"],
+        source_chunk_id=owner_document["chunks"][0]["id"],
+    )
+    foreign_proposal = memory.create_proposal(
+        title="Foreign proposal",
+        content="Foreign memory content",
+        rationale="Exercise foreign memory relationship guards.",
+        source_document_id=foreign_document["id"],
+        source_chunk_id=foreign_document["chunks"][0]["id"],
+        workspace_id=foreign_workspace,
+    )
+    owner_memory = memory.approve(owner_proposal["id"])
+    foreign_memory = memory.approve(
+        foreign_proposal["id"], workspace_id=foreign_workspace
+    )
+    with sqlite3.connect(database) as connection:
+        owner_event_id = connection.execute(
+            "SELECT id FROM memory_events WHERE proposal_id = ? ORDER BY occurred_at, id LIMIT 1",
+            (owner_proposal["id"],),
+        ).fetchone()[0]
+        owner_item_proposal_id = connection.execute(
+            "SELECT proposal_id FROM memory_items WHERE id = ?",
+            (owner_memory["id"],),
+        ).fetchone()[0]
+        owner_event_memory_id = connection.execute(
+            "SELECT memory_id FROM memory_events WHERE id = ?",
+            (owner_event_id,),
+        ).fetchone()[0]
+
+    agent_store = app.state.agent_runtime.store
+    owner_run_id = agent_store.start_run(
+        "researcher", "documents.search", "a" * 64
+    )
+    foreign_run_id = agent_store.start_run(
+        "researcher", "documents.search", "b" * 64,
+        workspace_id=foreign_workspace,
+    )
+    with sqlite3.connect(database) as connection:
+        owner_agent_event_id = connection.execute(
+            "SELECT id FROM agent_events WHERE run_id = ? ORDER BY occurred_at, id LIMIT 1",
+            (owner_run_id,),
+        ).fetchone()[0]
+
+        for sql, parameters in (
+            (
+                "UPDATE memory_proposals SET source_document_id = ? WHERE id = ?",
+                (foreign_document["id"], owner_proposal["id"]),
+            ),
+            (
+                "UPDATE memory_proposals SET source_chunk_id = ? WHERE id = ?",
+                (foreign_document["chunks"][0]["id"], owner_proposal["id"]),
+            ),
+            (
+                "UPDATE memory_items SET proposal_id = ? WHERE id = ?",
+                (foreign_proposal["id"], owner_memory["id"]),
+            ),
+            (
+                "UPDATE memory_items SET source_document_id = ? WHERE id = ?",
+                (foreign_document["id"], owner_memory["id"]),
+            ),
+            (
+                "UPDATE memory_items SET source_chunk_id = ? WHERE id = ?",
+                (foreign_document["chunks"][0]["id"], owner_memory["id"]),
+            ),
+            (
+                "UPDATE memory_events SET proposal_id = ? WHERE id = ?",
+                (foreign_proposal["id"], owner_event_id),
+            ),
+            (
+                "UPDATE memory_events SET memory_id = ? WHERE id = ?",
+                (foreign_memory["id"], owner_event_id),
+            ),
+            (
+                "UPDATE agent_events SET run_id = ? WHERE id = ?",
+                (foreign_run_id, owner_agent_event_id),
+            ),
+        ):
+            with pytest.raises(
+                sqlite3.IntegrityError, match="cross-workspace relationship denied"
+            ):
+                connection.execute(sql, parameters)
+
+        assert connection.execute(
+            "SELECT source_document_id FROM memory_proposals WHERE id = ?",
+            (owner_proposal["id"],),
+        ).fetchone()[0] == owner_document["id"]
+        assert connection.execute(
+            "SELECT source_chunk_id FROM memory_proposals WHERE id = ?",
+            (owner_proposal["id"],),
+        ).fetchone()[0] == owner_document["chunks"][0]["id"]
+        assert connection.execute(
+            "SELECT proposal_id FROM memory_items WHERE id = ?",
+            (owner_memory["id"],),
+        ).fetchone()[0] == owner_item_proposal_id
+        assert connection.execute(
+            "SELECT source_document_id FROM memory_items WHERE id = ?",
+            (owner_memory["id"],),
+        ).fetchone()[0] == owner_document["id"]
+        assert connection.execute(
+            "SELECT source_chunk_id FROM memory_items WHERE id = ?",
+            (owner_memory["id"],),
+        ).fetchone()[0] == owner_document["chunks"][0]["id"]
+        assert connection.execute(
+            "SELECT proposal_id, memory_id FROM memory_events WHERE id = ?",
+            (owner_event_id,),
+        ).fetchone() == (owner_proposal["id"], owner_event_memory_id)
+        assert connection.execute(
+            "SELECT run_id FROM agent_events WHERE id = ?",
+            (owner_agent_event_id,),
+        ).fetchone()[0] == owner_run_id
+
