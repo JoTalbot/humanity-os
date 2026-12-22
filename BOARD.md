@@ -478,3 +478,12 @@
 - Следующий implementation gate: builder без побочных эффектов + одна общая write-транзакция для payload и authorship; read snapshot consistency проверять отдельно.
 - Изменены только исследовательский probe, исследовательская заметка и BOARD.md. Production/runtime/API/schema/auth/workspace/fail-closed/WAL defaults не менялись.
 - Чужие ветки и `main` не изменялись; merge/deploy/release не выполнялись.
+
+
+## Итог исследовательского раунда — 2026-12-22 15:11 UTC, агент №5
+
+- Продолжено исследование atomic comparison persistence в отдельной дочерней ветке `agent-5/research-compare-authorship-schema-20261222`, основанной на PR #952; родительские ветки #927/#952 не изменялись.
+- Перепроверены production `record_resource_authorship()` и migration 005 в `src/humanity_os/schema.py`. Уточнены реальные ограничения: workspace FK, actor_kind/visibility CHECK, проверка существования principal/service identity и immutable authorship identity.
+- Усилен standalone SQLite probe: добавлены workspace/principal/service таблицы, соответствующие ограничения и триггеры; сценарии проверяют all-or-none rollback, успешные 3 run + 3 authorship, неизменяемость run/authorship и отказ неизвестному human principal.
+- Прототип остаётся исследовательской моделью; он не вызывает production migration/helper/ReasoningEngine и не доказывает runtime atomicity или ACL корректность. Runtime/API/schema не менялись.
+- Изменены только `docs/research/compare_atomic_batch_probe.py`, `docs/research/REASONING_COMPARISON_ATOMICITY.md` и BOARD.md. Чужие ветки и `main` не изменялись; merge/deploy/release не выполнялись.
