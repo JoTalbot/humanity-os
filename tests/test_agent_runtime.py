@@ -1175,6 +1175,12 @@ def test_agent_event_cannot_be_relabelled_into_parent_run_workspace(tmp_path):
     # Simulate a malformed imported/corrupted child row whose workspace label
     # disagrees with its parent run. The event ID and parent run ID are known.
     with sqlite3.connect(database) as connection:
+        # Bypass the insert-time integrity guard only to model a row left by
+        # corruption/import. The read-path assertion below must independently
+        # enforce the parent run's workspace even for malformed stored data.
+        connection.execute(
+            "DROP TRIGGER validate_agent_events_run_id_insert_workspace"
+        )
         connection.execute(
             """INSERT INTO agent_events(
                    id, run_id, event_type, occurred_at, details, workspace_id
