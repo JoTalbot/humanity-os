@@ -21,12 +21,22 @@ and `contradicts` relations. Each indexed result is compared exactly with the
 linear-scan result. The script also checks nearest-rank percentile boundary
 values and rejects empty samples and invalid percentile inputs.
 
+## Validation update — 2026-12-22
+
+An independent Python analysis-runtime reproduction of the committed
+generator/resolver logic passed all 500 deterministic differential cases and
+the percentile boundary/error checks. This validates the algorithm and
+fixture logic, but it is **not** an execution of the committed repository
+script: the connector-only runtime did not provide a checkout to invoke it
+directly. Repository pytest, Ruff, and exact-head GitHub Actions remain
+unverified.
+
 ## Evidence boundary
 
 - The probe is deterministic and dependency-free.
-- It is a new verification artifact; it has **not** been executed in this
-  connector-only batch. No PASS, pytest, Ruff, or Actions result is claimed.
 - Randomized differential coverage complements, but does not replace,
   application-level tests against real `ReasoningEngine.run()` data.
+- The result establishes output equivalence for the generated fixtures only;
+  it does not establish production latency or justify changing runtime code.
 - No production runtime, API/schema, auth, workspace predicates, traversal
   limits, WAL settings, or CI workflows are changed.
