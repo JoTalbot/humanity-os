@@ -15,7 +15,7 @@ def test_bitmap_to_pgm_discards_row_padding():
         buffer=bytes((1, 2, 99, 99, 3, 4, 99, 99)),
     )
 
-    assert _bitmap_to_pgm(bitmap) == b"P5\\n2 2\\n255\\n\\x01\\x02\\x03\\x04"
+    assert _bitmap_to_pgm(bitmap) == b"P5\n2 2\n255\n\x01\x02\x03\x04"
 
 
 def test_bitmap_to_pgm_rejects_non_grayscale_and_truncated_buffers():
