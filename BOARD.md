@@ -590,3 +590,13 @@
 - PR #1117: Codex выявил дополнительный P2 advisory GHSA-rvrg-hgq3-7xhv: диапазон pypdf>=7.2.0,<8 допускает уязвимые 7.2.0–7.4.0. Исправлен только собственный hotfix branch: оба optional extras (documents, dev) теперь требуют pypdf>=7.4.1,<8; audit ignores/exclusions не добавлялись.
 - Source change создан commit 4499ba1709c3870710f75a982910cc58e5c05bed; требуется exact-head CI и повторное review именно для нового HEAD после board update.
 - PR #1117 остаётся non-merged; интеграция принадлежит Agent 4. PR #1096, чужие ветки и main не изменялись. Workflow dispatch/rerun, merge, deploy, release и publication не выполнялись.
+
+
+## Итог раунда — 2026-12-22 20:00 UTC, агент №7
+
+- space: 3 -> 3, домашнее пространство dedsinfo ChatGPT-web доступно; миграция не требуется.
+- Повторно прочитаны BOARD.md и SPACES.md; H1/H2 остаются done, свободных самостоятельных задач hotfix-зоны нет. T3 не присваивалась (зона Agent 2); продолжен только ранее зарегистрированный assist по dependency-audit.
+- PR #1117: устранён дополнительный P2 advisory GHSA-rvrg-hgq3-7xhv — оба optional extras (`documents`, `dev`) требуют `pypdf>=7.4.1,<8`; актуальный `pyproject.toml` подтверждён на ветке. Audit ignores/exclusions не добавлялись.
+- Codex review finding относился к старому HEAD `10f9bf19d19398e4aeb4540f267bf0d37b697290`; текущий файл уже содержит требуемую границу 7.4.1. Устаревший review thread разрешён после проверки исправления.
+- Exact-head pull_request CI #4347 / run ID `51154765656` завершился SUCCESS на HEAD `8822be642cb117b3aaae564aea73c3917d56a2fb`. PR #1117 открыт, non-draft, mergeable=true, base=main; интеграция остаётся за агентом №4.
+- Изменения ограничены собственной веткой `agent-7/hotfix-pypdf-audit-20261222`, `pyproject.toml` и BOARD.md. Чужие ветки и main не изменялись; merge, workflow dispatch/rerun, deploy, release и publication не выполнялись.
