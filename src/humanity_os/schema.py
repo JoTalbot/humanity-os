@@ -469,7 +469,14 @@ def backfill_resource_authorship(
         # Preserve shared knowledge on import. Revisions and derived claim/evidence
         # records inherit the visibility of their parent knowledge, rather than
         # being silently converted to owner-private data.
-        if table in {"knowledge", "knowledge_revisions"}:
+        if table == "knowledge":
+            # The row already contains its visibility. Avoid a self-subquery
+            # with an ambiguous id = id predicate, which can read another row.
+            visibility_expression = (
+                "CASE WHEN visibility = 'shared' THEN 'workspace' "
+                "WHEN workspace_id = ? THEN 'personal_private' ELSE 'workspace' END"
+            )
+        elif table == "knowledge_revisions":
             visibility_expression = (
                 f"CASE WHEN (SELECT parent_knowledge.visibility FROM knowledge AS parent_knowledge "
                 f"WHERE parent_knowledge.id = {parent_resource_id}) = 'shared' "
