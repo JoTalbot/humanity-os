@@ -709,3 +709,33 @@ def test_private_knowledge_hides_all_historical_revisions_even_after_deletion(tm
     assert len(store.list_revisions(
         record.id, workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID
     )) == 3
+
+
+
+def test_loopback_boundary_uses_asgi_peer_not_forwarded_headers(tmp_path):
+    database = tmp_path / "loopback-peer-boundary.sqlite3"
+    app = create_app(str(database))
+
+    remote_client = TestClient(app, client=("198.51.100.25", 50000))
+    spoofed_loopback = remote_client.get(
+        "/health",
+        headers={
+            "X-Forwarded-For": "127.0.0.1",
+            "X-Real-IP": "127.0.0.1",
+            "Forwarded": 'for=127.0.0.1;host="localhost";proto=https',
+            "Host": "localhost",
+        },
+    )
+    assert spoofed_loopback.status_code == 403
+    assert spoofed_loopback.json() == {"detail": "Loopback clients only"}
+
+    loopback_client = TestClient(app, client=("127.0.0.1", 50001))
+    untrusted_forwarding_metadata = loopback_client.get(
+        "/health",
+        headers={
+            "X-Forwarded-For": "198.51.100.25",
+            "X-Real-IP": "198.51.100.25",
+            "Forwarded": "for=198.51.100.25;proto=http",
+        },
+    )
+    assert untrusted_forwarding_metadata.status_code == 200
