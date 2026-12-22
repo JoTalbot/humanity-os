@@ -1164,3 +1164,15 @@ def test_agent_run_listing_rejects_explicitly_unscoped_workspace(tmp_path):
     assert store.list_events(run_id=run, workspace_id=None) == []
     assert len(store.list_runs()) == 1
     assert len(store.list_events(run_id=run)) == 1
+
+
+def test_agent_recovery_explicit_null_scope_is_a_noop(
+    tmp_path, monkeypatch
+):
+    store = AgentRuntimeStore(tmp_path / "agent-recovery-null-scope.sqlite3")
+
+    def unexpected_database_access():
+        raise AssertionError("explicit null workspace scope must not access SQLite")
+
+    monkeypatch.setattr(store, "_connect", unexpected_database_access)
+    assert store.recover_expired_runs(workspace_id=None) == 0

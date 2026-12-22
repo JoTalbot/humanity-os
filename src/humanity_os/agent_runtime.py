@@ -90,6 +90,13 @@ TOOL_CATALOG = {
 }
 
 
+class _DefaultWorkspaceScope:
+    """Sentinel distinguishing an omitted workspace from an explicit null scope."""
+
+
+_DEFAULT_WORKSPACE_SCOPE = _DefaultWorkspaceScope()
+
+
 class AgentRunLeaseLost(RuntimeError):
     """Raised when a worker no longer owns a live agent run lease."""
 
@@ -371,12 +378,19 @@ class AgentRuntimeStore:
             yield connection
 
     def recover_expired_runs(
-        self, *, now: datetime | None = None, workspace_id: str | None = None
+        self,
+        *,
+        now: datetime | None = None,
+        workspace_id: str | None | _DefaultWorkspaceScope = _DEFAULT_WORKSPACE_SCOPE,
     ) -> int:
+        # Preserve the legacy owner scope only when callers omit the argument.
+        # An explicit null scope must be a no-op, never an implicit owner query.
+        if workspace_id is None:
+            return 0
+        if isinstance(workspace_id, _DefaultWorkspaceScope):
+            workspace_id = OWNER_WORKSPACE_ID
         recovered_at = self._timestamp(now).isoformat()
         recovered = 0
-        # A missing scope means the legacy owner workspace, never every tenant.
-        workspace_id = OWNER_WORKSPACE_ID if workspace_id is None else workspace_id
         with self._connect() as connection:
             connection.execute("BEGIN IMMEDIATE")
             candidates = connection.execute(

@@ -160,7 +160,7 @@ def test_store_startup_recovery_is_limited_to_legacy_owner_workspace(tmp_path):
 
 
 
-def test_explicit_none_recovery_scope_defaults_to_owner_workspace(tmp_path):
+def test_explicit_none_recovery_scope_is_a_noop(tmp_path):
     database = tmp_path / "none-agent-recovery-scope.sqlite3"
     app = create_app(str(database))
     _add_workspace_member(database, "workspace:none-foreign", "principal:none-foreign-owner")
@@ -197,8 +197,8 @@ def test_explicit_none_recovery_scope_defaults_to_owner_workspace(tmp_path):
             (foreign_run,),
         ).fetchone()[0]
 
-    assert recovered == 1
-    assert statuses[owner_run] == "failed"
+    assert recovered == 0
+    assert statuses[owner_run] == "running"
     assert statuses[foreign_run] == "running"
     assert foreign_events == 0
 
