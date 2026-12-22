@@ -97,3 +97,10 @@ The post-release WAL checkpoint check now requires the complete SQLite result tu
 The process-start loop is now inside the guarded coordinator lifecycle. Successfully started children are tracked immediately; on a later startup failure, only tracked children are terminated and joined. A deterministic second-start failure test verifies tracking and cleanup while preserving the injected startup exception.
 
 Validation boundary: these are focused helper-level regression tests and source changes. The exact repository benchmark, full pytest, Ruff, and exact-head GitHub Actions have not yet been executed on this branch. No throughput timings or benchmark pass are claimed.
+
+
+## Equivalent mechanism harness — 2026-12-22
+
+A standalone harness (not the repository prototype) was executed with Python multiprocessing `spawn`, one reader and one writer, for each journal mode. WAL and DELETE both completed; each writer run committed 40 operations and the final counter was 40. In WAL mode the pinned reader snapshot remained stable while another connection committed eight writes; PASSIVE returned `(0, 51, 43)` with the snapshot pinned, and post-release TRUNCATE returned exactly `(0, 0, 0)`. The harness also exercised a synthetic second-start `OSError` and the strict checkpoint tuple acceptance/rejection cases.
+
+This validates the equivalent lifecycle/checkpoint mechanisms only. It is not execution of `benchmarks/prototype_sqlite_multiprocess_soak.py` or the repository pytest suite, and it does not provide comparable benchmark timings. Exact prototype execution, pytest, Ruff, and GitHub Actions remain outstanding.
