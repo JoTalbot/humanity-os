@@ -11,6 +11,7 @@ from humanity_os import isolated_document_parser as isolated
 from humanity_os.document_parsers import PARSER_VERSION
 
 
+
 _OCR_FONT = {
     "A": (".###.", "#...#", "#...#", "#####", "#...#", "#...#", "#...#"),
     "B": ("####.", "#...#", "#...#", "####.", "#...#", "#...#", "####."),
@@ -60,8 +61,8 @@ def _scanned_pdf_fixture() -> bytes:
     objects = [
         b"<< /Type /Catalog /Pages 2 0 R >>",
         b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
-        b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 1600 400] "
-        b"/Resources << /XObject << /Im0 4 0 R >> >> /Contents 5 0 R >>",
+        (b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 1600 400] "
+         b"/Resources << /XObject << /Im0 4 0 R >> >> /Contents 5 0 R >>"),
         (
             f"<< /Type /XObject /Subtype /Image /Width {width} /Height {height} "
             f"/ColorSpace /DeviceGray /BitsPerComponent 8 /Filter /FlateDecode "
