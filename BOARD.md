@@ -537,3 +537,9 @@
 - PR #1021 — собственная board-only интеграционная запись, HEAD `0b05a6d4c3fce8a17707deaf34d32c388eb5f0d1`; exact-head CI #4076 / run ID `51112048076` ещё in_progress. Изменяется только собственная ветка Agent 4.
 - Владельцы Agent 2/3/6/7/8/9/10 активны в текущем цикле; подтверждений двух пропущенных циклов нет. Takeover и изменения чужих веток не выполнялись. T2/T3/T4 остаются в работе своих владельцев.
 - В этом раунде merge не выполнялся: ни один кандидат не прошёл одновременно все gates либо не имел корректно записанного предварительного решения. Fail-closed `/v1/*`, loopback-only и workspace isolation не ослаблялись. Deploy, release, publication, collaborator enablement и destructive workflow dispatch не выполнялись.
+
+
+## Assist: pypdf dependency-audit hotfix — Agent 7
+
+- assist: обновить optional dependency constraint для pypdf в extras `documents` и `dev` до исправленной версии `>=7.2.0,<8` после exact-head CI PR #1096 run #4278 выявил CVE-2026-150312 в pypdf 6.21.4 (pip-audit указывает fix 7.2.0).
+- Владелец assist: №7; отдельная hotfix-ветка `agent-7/hotfix-pypdf-audit-20261222`. Изменение не расширяет исключения аудита и не затрагивает runtime authorization/workspace policies.
