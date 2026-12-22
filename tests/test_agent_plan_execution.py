@@ -1492,3 +1492,63 @@ def test_outbox_operations_reject_noncanonical_ids_before_database_access(
                 operation_id, resolution="confirmed_delivered", note="reviewed",
                 workspace_id=WORKSPACE, principal_id=OWNER_PRINCIPAL_ID,
             )
+
+
+@pytest.mark.parametrize("record_id", [None, 0, [], {}, "", " execution-1", "execution-1 "])
+@pytest.mark.parametrize(
+    "operation",
+    ["get", "confirm", "claim", "renew", "effect", "complete", "cancel", "enqueue"],
+)
+def test_execution_mutations_reject_invalid_ids_before_database_access(
+    tmp_path, monkeypatch, record_id, operation
+):
+    store = AgentPlanExecutionStore(tmp_path / "execution.sqlite3")
+    monkeypatch.setattr(
+        store, "_connect", lambda: pytest.fail("database must not be accessed")
+    )
+    common = {
+        "execution_id": record_id,
+        "workspace_id": WORKSPACE,
+        "principal_id": OWNER_PRINCIPAL_ID,
+    }
+    with pytest.raises(ValueError, match="Execution ID"):
+        if operation == "get":
+            store.get_execution(**common)
+        elif operation == "confirm":
+            store.confirm_step(**common, step_index=0)
+        elif operation == "claim":
+            store.claim_step(**common, step_index=0, worker_id="worker")
+        elif operation == "renew":
+            store.renew_step_lease(
+                **common, step_index=0, lease_token="lease-token", worker_id="worker"
+            )
+        elif operation == "effect":
+            with store.owned_step_effect_transaction(
+                **common, step_index=0, lease_token="lease-token", worker_id="worker"
+            ):
+                pytest.fail("invalid execution ID must not enter the transaction")
+        elif operation == "complete":
+            store.complete_step(
+                **common, step_index=0, lease_token="lease-token", worker_id="worker"
+            )
+        elif operation == "cancel":
+            store.cancel_execution(**common)
+        else:
+            store.enqueue_external_operation(
+                **common, step_index=0, idempotency_key="request-1",
+                payload={"kind": "test"}, lease_token="lease-token", worker_id="worker",
+            )
+
+
+@pytest.mark.parametrize("plan_id", [None, 0, [], {}, "", " plan-1", "plan-1 "])
+def test_execution_creation_rejects_invalid_plan_ids_before_database_access(
+    tmp_path, monkeypatch, plan_id
+):
+    store = AgentPlanExecutionStore(tmp_path / "execution.sqlite3")
+    monkeypatch.setattr(
+        store, "_connect", lambda: pytest.fail("database must not be accessed")
+    )
+    with pytest.raises(ValueError, match="Plan ID"):
+        store.create_execution(
+            plan_id, workspace_id=WORKSPACE, principal_id=OWNER_PRINCIPAL_ID
+        )
