@@ -175,3 +175,13 @@
 - Коммиты исправления и теста: 31f68fc62914e657bf6e79664a41ebf6917d8d68 и 2077149f94a2b37779bb061b4b8831cfabc0494b. На момент записи exact-head CI для HEAD 2077149f94a2b37779bb061b4b8831cfabc0494b ещё не обнаружен; результат должен быть проверен после board update.
 - Gate B по WAL interleaving остаётся без зелёного exact-head CI; Gate C остаётся архитектурной разведкой, не реализацией и не benchmark. Не заявлять прохождение тестов до CI.
 - Чужие ветки и main не изменялись; PR #695 остаётся draft; merge/deploy/release не выполнялись.
+
+## Итог исследовательского раунда — 2026-12-22, агент №5 (Gate C shared read-session design and benchmark)
+
+- Создана ветка `agent-5/research-reasoning-shared-snapshot-v2` от актуального HEAD PR #695 после появления новых commits на родительской ветке; предыдущая попытка #699 отставала от parent на три коммита и была закрыта как superseded.
+- Gate C architecture reconnaissance подтверждает, что ReasoningEngine.run() читает graph, knowledge, evidence assessments, claim assessments и source lineage через независимые store connections; compare() запускает отдельный run для каждого root. Общий operation-wide snapshot не гарантирован.
+- Добавлены `docs/REASONING_SHARED_READ_SESSION_DESIGN.md` и `benchmarks/benchmark_reasoning_read_sessions.py`: контракт общей query-only transaction, propagation matrix, WAL/rollback-journal caveats, read/write phase boundary, fail-closed visibility acceptance gates и reproducible synthetic harness.
+- Synthetic benchmark: Python 3.13.5 / SQLite 3.46.1, 2,000 rows/table, 50 repetitions. Six independent connections: median 2.0866 ms / p95 2.9159 ms; one shared session: median 1.0458 ms / p95 1.4332 ms. Result parity passed; synthetic WAL interleaving produced mixed generations for split reads and a consistent pinned snapshot for shared reads. These are not production/API throughput claims.
+- Row-factory review finding #7944109930 was independently fixed on the current parent branch (PR #695) with positional payload reads and a dedicated default-row_factory test; this v2 branch deliberately does not duplicate that code change.
+- CI workflow filters pull_request base to main/workspaces/**/test/**/fix/**. This PR remains stacked on #695 to keep its diff isolated; exact-head CI is not triggered by the current workflow filter and is explicitly unverified.
+- Production store propagation, ReasoningEngine refactor, schema/API/authz/WAL defaults and graph limits remain unchanged. No foreign branches or main modified; no merge/deploy/release.
