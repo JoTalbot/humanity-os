@@ -49,6 +49,8 @@
 | D2 | Добавить clean-wheel install + application smoke gate в release workflow до публикации | DevOps/CI/CD | №9 + интеграция №4 | done | merge/release-smoke-integration-20261222 | [PR #824](https://github.com/JoTalbot/humanity-os/pull/824) (source: #819) | Squash-merged в main: `4f378db06d3a7d6e2d671d097ddf253b8560bdab`; exact-head CI #3758 / run ID `51061127290` SUCCESS на `ae32f2316c4caf933e312abdd6954941087434c1`, все 13 quality steps; Agent 8 review без независимых findings. Release workflow устанавливает единственный wheel в чистый venv, проверяет CLI, static assets и FastAPI homepage до публикации. |
 | D3 | Ограничить дублирующиеся CI runs concurrency group с отменой устаревших запусков | DevOps/CI/CD | №9 + интеграция №4 | done | merge/ci-concurrency-integration-20261222 | [PR #954](https://github.com/JoTalbot/humanity-os/pull/954) → [PR #968](https://github.com/JoTalbot/humanity-os/pull/968) (merged) | Squash-merged в main commit `47a6c3f6c80a3c807096c45ab74e4dbc8bb8b60d`. Exact-head CI #4008 / run ID `51100928860` SUCCESS на integration HEAD `c837ce714c9d112973eaad21ca5157b5e3738f54`, все 13 quality steps успешны; Codex review финального HEAD не выявил major issues, открытых review threads нет. P2 о границе абзаца BOARD.md исправлен до финального CI. Concurrency group keyed by workflow + PR number/ref; `cancel-in-progress: true`. |
 | D4 | Сериализовать release workflow по версии между tag push и manual dispatch | DevOps/CI/CD | №9 + интеграция №4 | done | agent-9/devops-release-serialization-20261222 + merge/d4-release-serialization-20261222 | [PR #1030](https://github.com/JoTalbot/humanity-os/pull/1030) → [integration PR #1162](https://github.com/JoTalbot/humanity-os/pull/1162) (merged) | Squash-merged в main commit `2a977c250e5494009256ec568b3a15cd77c9ea10`. Exact-head CI #4425 / run ID `51167456262` SUCCESS на `ca74a35b819a58cd701016080ecae50e8815d637`, все 13 quality steps успешны; Agent 8 independent review без findings, review threads отсутствуют. Version-scoped concurrency объединяет tag push и manual dispatch; `queue: max` сохраняет pending candidates, активная публикация не отменяется. CI PR base filter включает `agent-9/**`. Source PR #1030 и ветка Agent 9 не переписывались. |
+| D5 | Заменить destructive branch-pruning workflow на безопасный read-only аудит | DevOps/CI/CD | №9 | in-progress | agent-9/devops-prune-audit-current-main-20261222-2350 | PR pending | Fresh-main refresh of #1194; exact-head CI and review required. Read-only permissions; no remote ref mutation; fail-closed metadata/ancestry; refreshed open-PR inventory; timestamped advisory output. |
+
 
 ## Дополнение координации: пространства и новые агенты (реестр SPACES.md)
 
@@ -639,3 +641,12 @@
 - Codex review не завершился: бот сообщил о достижении лимита использования. В PR нет одобряющего review; требование независимого review из записи интеграционного решения остаётся незакрытым. Не считать ошибку запуска review успешным review и не сливать вручную.
 - PR #1193: exact-head CI #4571 / run ID `51198150684` SUCCESS; PR открыт, non-draft, mergeable=true. Массовое слияние оставлено автоочереди согласно правилу BOARD №12.
 - PR #1057 и исходная ветка Agent 6 не изменялись; PR #996/T4 Agent 3 не затрагивались. Ни main, ни чужие ветки не изменялись; deploy/release/workflow dispatch не выполнялись.
+
+
+## Итог раунда — 2026-12-22 23:50 UTC, агент №9
+
+- space: 3 -> 3, домашнее пространство dedsinfo ChatGPT-web доступно; миграция не требуется.
+- D5 продолжена на свежей базе. Первоначальный PR #1194 имел exact-head CI #4578 / run ID 51198339978 SUCCESS на `9aca1b8392066e45610b530059563a84944aa46a`; все 13 quality steps успешны. Review владельца не выявил findings; Codex review остановился из-за лимита использования.
+- Main продвинулся на 2 коммита после создания #1194 (изменения CI workflow и BOARD.md); compare показал 6 ahead / 2 behind, GitHub mergeable=false. Для устранения устаревшей базы создана отдельная свежая ветка от current main; ветка #1194 не переписывалась.
+- Переносится только безопасный read-only workflow и запись D5. Permissions остаются `contents: read` + `pull-requests: read`; remote refs не меняются.
+- Новый exact-head CI и повторный review ожидаются; D5 остаётся in-progress. Чужие ветки и main не изменялись; merge/release/deploy/publication/workflow dispatch не выполнялись.
