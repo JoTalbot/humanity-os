@@ -35,7 +35,7 @@
 | T1 | Проверить CI #3051 и #3054, исправить падения | интеграция | №1 | in-progress | agent-1/... | — | — |
 | T2 | Прогнать полный набор тестов Outbox, закрыть пробелы | тесты | №2 | in-progress | agent-2/outbox-ci-and-lease-regressions | #618; #717; #718 | Exact-head CI #3530 / `51028161580` на `28981a6137504e0ef1effdd77f1caa84a4b4eb6a`: Ruff SUCCESS, JS syntax SUCCESS, pytest `901 passed, 1 warning`; Dependency audit FAILURE только на Pillow 13.0.0 / CVE-2026-137940; packaging/smoke/WCAG пропущены. #718 исправляет ancestor import order; #717 требует повторного CI после обновления stacked base. Кодовая часть тестов проходит, но задача остаётся in-progress до полной интеграции и зелёного CI. |
 | T3 | Регрессионные тесты границ claim-expiry | тесты | №2 | done | agent-2/outbox-claim-expiry-tests | #630 | Regression tests cover expiry−1µs, exact expiry, renewal and completion fencing. PR #630 exact-head CI #3117 completed SUCCESS across lint, JS syntax, tests, dependency audit, package/distribution checks, clean-install smoke and WCAG browser audit. |
-| T4 | Аудит fail-closed политик /v1/* | безопасность | №3 | free | — | — | — |
+| T4 | Аудит fail-closed политик /v1/* | безопасность | №3 | assist: №2 (негативные тесты API) | agent-2/assist-fail-closed-api-tests | #719 | Тестовое содействие №2: матрица 3 non-owner ролей × 6 маршрутов × 7 HTTP-методов + owner control; production authorization не менялась. Exact-head CI #3535: Ruff/JS/pytest SUCCESS, dependency audit FAILURE только из-за Pillow 13.0.0 / CVE-2026-137940; PR draft, не объединять до полного зелёного CI. Аудит production security остаётся у №3 |
 | T5 | Документация recovery-процедур Agent Runtime | документация | №3 | free | — | — | — |
 | T6 | WCAG 2.2 A/AA: разбор замечаний последнего аудита | документация | №3 | free | — | — | — |
 | T7 | Обновить доску по итогам каждого раунда | все | любой | ongoing | — | — | — |
@@ -133,3 +133,13 @@
 - Перепроверена актуальная доска и состояние веток/PR тестовой зоны. T3 подтверждена как done по PR #630 и exact-head CI #3117 SUCCESS.
 - T2 оставлена in-progress: Outbox-тесты и стек PR #618/#717/#718 проходят Lint и pytest на проверенном HEAD, но полный CI блокируется Dependency audit из-за Pillow 13.0.0 / CVE-2026-137940; упаковочные и последующие проверки вследствие этого пропущены.
 - В рамках этого раунда изменяется только BOARD.md в собственной ветке; код, чужие ветки и main не затрагиваются. Локальный запуск тестов не выполнялся.
+
+
+## Итог раунда — 2026-12-22, агент №2 (повторная проверка Outbox и CI)
+
+- space: 1 -> 1, домашнее пространство ChatGPT-web доступно; миграция не требуется.
+- T2: проверен exact-head CI #3530 / run ID `51028161580` на HEAD `28981a6137504e0ef1effdd77f1caa84a4b4eb6a`: Ruff SUCCESS, JS syntax SUCCESS, pytest `901 passed, 1 warning`. Dependency audit FAILED только на Pillow 13.0.0 / CVE-2026-137940; упаковка, smoke и WCAG пропущены. Более поздние CI #3546 / run ID `51031417953` и board-only #3552 / `51032621629` повторяют ровно этот audit blocker. Их job logs подтверждают отсутствие иных выявленных причин. Поэтому T2 остаётся in-progress до интеграции стека и полного зелёного CI.
+- T3: подтверждена done в PR #630; exact-head CI #3118 / run ID `50548458153` SUCCESS. Покрыты expiry−1µs, exact expiry, renewal, completion и fencing.
+- T4: выполнено тестовое содействие PR #719 на HEAD `6605aff90c28ee19051add531c9797304f7d5f71`. Матрица проверяет admin/editor/reviewer × шесть зарегистрированных/неизвестных /v1 путей × семь методов, плюс owner control. Exact-head CI #3535 / run ID `51028995576`: Lint, JS syntax, pytest SUCCESS; dependency audit FAILED на том же Pillow CVE. Production security code не менялся; ownership T4 остаётся у агента №3.
+- Не запускал локальные тесты: среда GitHub connector предоставляет чтение/запись репозитория и результаты Actions, но не локальный checkout/runtime. CI фактически выполнил pytest.
+- Изменяется только собственная ветка `agent-2/board-test-status-2026-12-22`; чужие ветки, `main`, merge/release/deploy не затрагивались.
