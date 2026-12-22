@@ -170,11 +170,16 @@ def run(path: Path, roots: list[str], principal: str, limit: int, repeats: int) 
     return statistics.median(a), statistics.median(b)
 
 
-def writer(path: Path, stop: threading.Event, started: threading.Event) -> None:
+def writer(
+    path: Path,
+    stop: threading.Event,
+    started: threading.Event,
+    total_inserts: list[int],
+) -> None:
     db = connect(path)
+    n = 0
     try:
         started.set()
-        n = 0
         while not stop.is_set():
             db.execute("INSERT INTO write_churn(value) VALUES(?)", (f"v{n}",))
             n += 1
@@ -182,6 +187,7 @@ def writer(path: Path, stop: threading.Event, started: threading.Event) -> None:
                 db.execute("DELETE FROM write_churn WHERE id < ?", (n - 200,))
             time.sleep(0.001)
     finally:
+        total_inserts[0] = n
         db.close()
 
 
@@ -199,7 +205,10 @@ def main() -> None:
         roots = [f"c{i}" for i in range(0, min(args.claims, 400), 2)]
         verify(path, roots)
         stop, started = threading.Event(), threading.Event()
-        thread = threading.Thread(target=writer, args=(path, stop, started), daemon=True)
+        total_inserts = [0]
+        thread = threading.Thread(
+            target=writer, args=(path, stop, started, total_inserts), daemon=True
+        )
         thread.start()
         started.wait(timeout=5)
         try:
@@ -217,8 +226,11 @@ def main() -> None:
         db = connect(path)
         try:
             mode = db.execute("PRAGMA journal_mode").fetchone()[0]
-            churn = db.execute("SELECT COUNT(*) FROM write_churn").fetchone()[0]
-            print(f"journal_mode={mode} concurrent_writer_rows={churn} snapshot_equivalence=PASS")
+            retained_rows = db.execute("SELECT COUNT(*) FROM write_churn").fetchone()[0]
+            print(
+                f"journal_mode={mode} total_committed_inserts={total_inserts[0]} "
+                f"retained_rows={retained_rows} snapshot_equivalence=PASS"
+            )
         finally:
             db.close()
 
