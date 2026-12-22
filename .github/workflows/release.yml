@@ -83,7 +83,7 @@ jobs:
         run: |
           python -m build
           python -m twine check dist/*
-          sha256sum dist/* > SHA256SUMS
+          (cd dist && sha256sum * > SHA256SUMS)
       - name: WCAG 2.2 A/AA browser audit
         env:
           HUMANITY_OS_DB: ${{ runner.temp }}/humanity-os-a11y.sqlite3
@@ -142,8 +142,7 @@ jobs:
         with:
           name: release-${{ github.run_id }}-${{ github.run_attempt }}
           path: |
-            dist/*
-            SHA256SUMS
+            dist/
           if-no-files-found: error
           retention-days: 7
 
