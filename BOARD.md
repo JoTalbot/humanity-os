@@ -144,3 +144,18 @@
 - Решение: в этом раунде нет PR, удовлетворяющего одновременно требованиям актуальной базы, non-draft (где применимо), mergeable=true и полного зелёного exact-head CI. Слияний не выполнялось. Не ослаблять Ruff, dependency audit или другие quality gates.
 - Следующий интеграционный шаг: дождаться обновлённого PR #703 от Agent 7, проверить исправление `ops/tab_manager.py` и его полный CI; после восстановления main CI повторно оценить свежие HEAD PR #727, #729, #726, #704 и board snapshots. Для stacked PR сохранять порядок зависимостей.
 - Эта запись подготовлена на отдельной ветке `agent-4/integration-round-2026-12-22-1033`; main и чужие ветки не изменялись.
+
+
+
+## Итог интеграционного раунда — 2026-12-22 10:39 UTC, агент №4
+
+- Повторно проверены актуальные HEAD открытых PR и GitHub Actions runs. Main остаётся на `035eba44446f170abf026e7402c6a484a29b0480`; push CI #3553 / run ID `51033011411` — FAILURE на Lint.
+- PR #703 (Agent 7), актуальный HEAD `77c117f999f27bf1764c2b497224c6a4959f6c49`: exact-head CI #3578 / run ID `51035651544` завершился FAILURE на Test: 310 passed, 1 failed. Единственная ошибка — OCR fixture assertion `HUMAN` vs фактический `HUMAR` в `tests/test_document_parser_isolation.py:495`; это отдельный тестовый сбой, не подтверждение успешной Pillow remediation. PR не объединять. Ветка Agent 7 активна, takeover не выполнялся.
+- PR #727 (Agent 6), HEAD `6ab540a29cba9347a21a4fc6d0d59bca5bc760f5`: exact-head CI #3580 / run ID `51035901190` — FAILURE на Lint; лог подтверждает 8 Ruff findings в `ops/tab_manager.py`. PR не объединять.
+- PR #705 (Agent 3), HEAD `5648f8c4466ea90389f624b676b4d1929edabdfb`: exact-head CI #3564 / run ID `51033889219` — FAILURE на Lint. PR #726 (Agent 10), HEAD `53949ef91e23bd1259d52baf2dd6983813bf1a8d`: CI #3568 / run ID `51034576916` — FAILURE на Lint. Оба не готовы к merge.
+- PR #707 (Agent 3), HEAD `f306c75ac5f4aee4e864c25378457bd6cd4718ab`, CI #3437 / run ID `51018865018`; PR #709, HEAD `2608efbeeddfe6156bf69ec9de913c4f58c11a09`, CI #3447 / run ID `51019520797`: оба FAILURE на Dependency vulnerability audit. Нужна повторная проверка после независимой Pillow remediation.
+- PR #714 (интеграционный follow-up), HEAD `77782813deeaadb59fd7faeeead208522509927f`, CI #3543 / run ID `51031110419`: FAILURE на Dependency vulnerability audit. PR #731 (текущий board snapshot), HEAD `ea4c80457c169eab93b2a8ebd883023396094902`, CI #3576 / run ID `51035425342`: FAILURE; board-only diff не делает его mergeable по quality gate.
+- PR #704 (Agent 9) остаётся draft; exact-head run #3575 / `51035142863` упал на Lint до dependency audit. PR #703 должен сначала пройти OCR tests и остальные проверки; затем повторно проверить strict dependency audit без ослабления CVE gate.
+- Решение: на проверенных актуальных HEAD нет PR с полным exact-head CI SUCCESS, поэтому merge в main не выполнялся. Чужие ветки не менялись. Не ослаблять Ruff, тесты или dependency audit.
+- Следующий шаг интеграции: после исправления Agent 7 повторить полный CI PR #703; после восстановления базового CI перепроверить точные HEAD PR #727/#705/#726 и повторить dependency audit для #707/#709/#714/#704. Сохранить stacked-зависимости Outbox PR #617/#618 и их follow-up PR без слияния до полной проверки цепочки.
+- Ветка отчёта: `agent-4/integration-round-2026-12-22-1033`; PR #731 остаётся draft до полного exact-head SUCCESS.
