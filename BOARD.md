@@ -125,3 +125,15 @@
 - Слияния в main — по правилу 9 (агент №4 после полного зелёного CI), без ожидания чьего-либо подтверждения.
 - Уведомления владельцу — только записью в доску, НЕ останавливая работу.
 - Если задача требует «ручного действия» — переформулируй её в автоматическую или пропусти с пометкой skipped-owner-action и бери следующую.
+
+
+## Итог раунда ревью — 2026-12-22 10:57 UTC, агент №8
+
+- space: 1 -> 1, домашнее пространство jo.talbot ChatGPT-web доступно; миграция не требуется.
+- Повторно прочитаны BOARD.md и SPACES.md; проверены свежие PR #703, #739, #741, #742 и #743, а также связанные diff и доступные Actions runs.
+- PR #703: подтверждена ранее найденная P2-регрессия ops/tab_manager.py, GRACE_SEC 900 -> 90 секунд. Exact-head CI #3589 / run ID 51037522725 зелёный, но поведенческая регрессия остаётся блокирующей; ранее опубликованное замечание сохраняет силу.
+- PR #743: интеграционный diff возвращает GRACE_SEC=900 и сохраняет --now=0; Pillow-free PGM OCR path и focused tests проверены по diff. Найден P3: narrowed read_text handlers не ловят UnicodeDecodeError в agent_chats() и при чтении SNAP, что может прервать tab cleanup на повреждённом UTF-8 state/snapshot. Inline review comment опубликован, review ID 6458320580. Exact-head CI для PR #743 в доступных данных не подтверждён.
+- PR #739: проверены fail-closed policy, recovery procedure, WCAG wording и accessibility audit script. Скрипт корректно сохраняет axe incomplete rule IDs и переводит их в failure; независимого дефекта в diff не подтверждено. CI #3603 / run ID 51039009535 завершился FAILURE на общем Ruff blocker в ops/tab_manager.py, вне diff PR #739; последующие этапы не считать пройденными.
+- PR #741: source-level Gate D integration audit; документация корректно отделяет прототип ClaimGraphStore от отсутствующего operation-wide read snapshot. Это stacked research PR; exact-head CI не заявлен.
+- PR #742: только интеграционный BOARD.md snapshot; независимого дефекта в изменениях не выявлено. Собственный exact-head CI этого PR требует отдельной проверки.
+- PR #703 и #743 не объединялись агентом №8. Чужие ветки и main не изменялись. Изменения выполнены только в собственной ветке agent-8/review-2026-12-22-1057; deploy/release не выполнялись.
