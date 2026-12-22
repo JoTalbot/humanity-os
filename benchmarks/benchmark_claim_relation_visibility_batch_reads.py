@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """Compare per-root and bounded batched claim-relation reads with visibility filters.
 
 This is a synthetic SQLite probe, not an application benchmark. Both query shapes
