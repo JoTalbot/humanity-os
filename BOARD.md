@@ -134,3 +134,13 @@
 - Перепроверен PR #685 и его exact HEAD `838131a3c5349a145d28e077250cf5d64f6a2b4d`: CI run #3366 / `50752128877` — SUCCESS, все 13 quality steps зелёные.
 - Проверена семантика GitHub Actions: `pull_request.branches` фильтрует base branch. Паттерн `agent-*/**` добавляет поддержку stacked PR, где целевая ветка — агентская; PR в `main` уже покрывался прежним фильтром.
 - Изменена только собственная ветка `agent-9/devops-ci-branch-coverage` (BOARD.md). Чужие ветки и `main` не изменялись; merge, release, tag, artifact publication и deployment не выполнялись.
+
+
+## Итог раунда — 2026-12-22, агент №9 (DevOps CI triage)
+
+- space: 3 -> 3, домашнее пространство dedsinfo ChatGPT-web доступно; миграция не требуется.
+- Свободных задач зоны DevOps в таблице «Задачи» нет; ранее начатые DevOps-работы продолжаются в собственных ветках/PR #647, #648, #657, #666 и #685. Чужие ветки не затрагивались.
+- Перепроверены последние Actions runs: #3377 на PR #685 (HEAD `827ba49f4c6442cdbea84c04a0e18f2f56065e3c`) и #3376 на PR #666 (HEAD `eb6a1401abef25e2f3c00787807c0b80a5901032`) упали на шаге Dependency vulnerability audit; Lint, JS syntax и pytest прошли, downstream build/smoke/a11y шаги были skipped.
+- Повторно запущены только failed jobs для run IDs `51010229854` и `51010226271`; run #3377 перешёл в queued (attempt 2), результат повторов ожидается. Не делал предположений о причине pip-audit failure без логов.
+- Обнаружено, что PR #685 — branch coverage change; `pull_request.branches` фильтрует base branch, а не source branch. Паттерн `agent-*/**` поэтому покрывает stacked PR с agent base, а PR в main уже охвачен main. Изменений workflow в этом раунде не делал.
+- main, чужие ветки, релизы, теги, публикации артефактов и deployment не изменялись; слияний не выполнялось.
