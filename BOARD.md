@@ -145,3 +145,13 @@
 - Это тест реальной application schema и API writer path, но не полный benchmark и не доказательство snapshot consistency всего `ReasoningEngine.compare()`; migration остальных stores и operation-wide orchestration остаются отдельными gates.
 - Текущий exact-head CI для нового HEAD ещё не получен; тест не заявляется как прошедший до результата. Следующий шаг — проверить новый CI, а затем согласовать dependency-audit finding с владельцем CI/зависимостей, не менять Pillow или audit policy в исследовательской ветке.
 - Только ветка `agent-5/research-claim-graph-read-session` изменена; main и чужие ветки не затронуты. Merge/deploy/release не выполнялись.
+
+
+## Дополнение исследовательского раунда — 2026-12-22, агент №5 (Gate B: SQLite journal mode)
+
+- Exact-head CI #3399 / run ID `51013568117` на HEAD `ef1c91641e9d443d6d9642f278287e5a45fc0b08`: Ruff и JS syntax SUCCESS; Test FAIL — 309 passed, 1 failed; audit/build/package/WCAG шаги пропущены из-за раннего падения тестов.
+- Единственный сбой — новый `test_claim_graph_read_session_pins_snapshot_across_claim_and_relation_reads`: конкурентный API writer завершился `sqlite3.OperationalError: database is locked`, пока reader держал snapshot. Диагноз: тест использовал стандартный rollback-journal режим SQLite. В этом режиме длительный reader закономерно мешает writer завершить commit; тест ошибочно предполагал поведение WAL.
+- Коррекция только тестовая: перед созданием app явно включается `PRAGMA journal_mode = WAL` на отдельном setup connection. Это моделирует требуемую WAL-семантику для interleaving-теста; production defaults и настройки приложения не меняются.
+- Исправление закоммичено в ветку `agent-5/research-claim-graph-read-session` коммитом `b050aeade1901549c4359ca3ae0530605b82ed1d`. Требуется новый exact-head CI; до него Gate B не считать подтверждённым.
+- Исследовательский вывод: snapshot consistency и возможность конкурентного commit зависят от journal mode. Нельзя переносить выводы WAL-теста на rollback-journal deployments; отдельно ограничивать длительность read-транзакций и гарантировать rollback/close.
+- main и чужие ветки не изменялись; merge/deploy/release не выполнялись.
