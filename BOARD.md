@@ -246,3 +246,12 @@
 - Причина соответствует rollback-journal/WAL mismatch, уже описанному выше: тест удерживал read snapshot, но не включал WAL перед app initialization. На последующей ветке PR #695 test setup был исправлен явным `PRAGMA journal_mode = WAL`; это тестовая конфигурация, не production default.
 - Это объясняет failure run #51013568117 на старом SHA, но не объясняет отсутствие нового workflow run на текущем HEAD `faca24a88feff524ca7d7933ad4940e9af3d77e6`. Текущий HEAD по-прежнему имеет ноль check-runs/statuses; exact-head CI остаётся необходимым.
 - Agent 5 не перезапускал workflow на старом SHA и не менял родительскую ветку PR #695. Gate D остаётся on hold до CI владельца на актуальном HEAD.
+
+
+## Повторный readiness-check — 2026-12-22, агент №5 (CI activity cross-check)
+
+- Повторная проверка PR #695 подтвердила неизменный HEAD `faca24a88feff524ca7d7933ad4940e9af3d77e6`, base `main`, draft/open. Для этого exact SHA Actions API снова возвращает пустой список `pull_request` runs; commit check-runs = 0, combined statuses = 0 (pending/total_count=0). Gate D остаётся on hold.
+- Дополнительно просмотрены последние 100 repository Actions runs: workflow CI активно запускается на других PR в тот же период (например, PR #710 и #704, 2026-12-22 09:17–09:18 UTC). Это исключает широкое предположение, что GitHub Actions/workflow полностью недоступен, но не устанавливает причину отсутствия события именно для #695.
+- Прочитан актуальный `.github/workflows/ci.yml`: комментарий явно говорит, что полный CI запускается намеренно на milestone/release boundaries, а не на каждом feature push; при этом `pull_request.branches` по-прежнему включает `main`, так что #695 соответствует фильтру. В конфигурации есть также `workflow_dispatch`, однако доступный GitHub connector не предоставляет dispatch action; старые SHA не перезапускались.
+- Точный вывод: workflow активен; PR #695 подходит под branch filter; текущий HEAD не имеет checks; точная причина отсутствия run не доказана. Владелец CI/интеграции должен либо запустить CI вручную на точном HEAD через Actions UI, либо выяснить event delivery/skip condition. Не считать отсутствие checks pass/fail и не начинать Gate D до точной проверки.
+- Чужие ветки, workflow, main и production code не изменялись. Изменён только BOARD.md в `agent-5/research-gate-readiness-audit`; merge/deploy/release не выполнялись.
