@@ -92,7 +92,6 @@ Do not mark source-level observations as reproduced defects.
 - #42: checklist completion is recorded in the issue, but owner/branch consolidation and current T4 acceptance remain open; non-owner API access stays fail-closed.
 - #41: PR #40 remains open and non-mergeable; onboarding guide is not confirmed on main.
 - #1015: current GitHub head differs from the SHA in its body; no exact-head CI exists for the actual head.
-- #1083: exact-head CI failed; test and global recovery-scope findings remain open.
 - F2/F3: feature-code CI and code review are green; latest docs-only heads need their own exact-head evidence.
 - F4: feature-code CI is green; latest docs-only head still needs validation and PR remains draft.
 - #1094: selected reasoning/assessment reads remain draft with no exact-head CI; Agent 8 found no independent source finding.
