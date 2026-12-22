@@ -45,6 +45,7 @@
 | H2 | Устранить CI dependency-audit блокер CVE-2026-137940 в Pillow | hotfix/CI/security | №7 + интеграция №4 | done | merge/pillow-hotfix-preserve-tab-grace-20261222 | [PR #743](https://github.com/JoTalbot/humanity-os/pull/743) (source: #703) | Squash-merged в main: `54abb466556474d6ec470522f7e77a5d0b20a064`; exact-head CI #3616 / run ID `51041148012` SUCCESS на `374f29ccf675002242f347fe05511e40d2ead15f` (все 13 quality steps); GRACE_SEC=900 сохранён; оба read_text handler ловят UnicodeError; review findings resolved |
 | D1 | Исключить editable-пакет проекта из pip-audit, сохранив аудит всех сторонних зависимостей в CI и release | DevOps/CI/CD | №9 + интеграция №4 | done | merge/devops-editable-audit-20261222 | [PR #774](https://github.com/JoTalbot/humanity-os/pull/774) (source: #765) | Squash-merged в main: `8cc98ad641032fbd16338bfa1418ae8d1af87b19`; exact-head CI #3689 / run ID `51049862971` SUCCESS на `c65be2487cbe08df930a43fff96baffd98dc1661`; CI main после #764 #3687 / run ID `51049716144` SUCCESS на `a4766f8c164cb8c7d80cce611fe6435a3e33d845`; Agent 8 review без findings. `pip-audit --skip-editable` сохраняет аудит сторонних зависимостей. |
 | D2 | Добавить clean-wheel install + application smoke gate в release workflow до публикации | DevOps/CI/CD | №9 + интеграция №4 | done | merge/release-smoke-integration-20261222 | [PR #824](https://github.com/JoTalbot/humanity-os/pull/824) (source: #819) | Squash-merged в main: `4f378db06d3a7d6e2d671d097ddf253b8560bdab`; exact-head CI #3758 / run ID `51061127290` SUCCESS на `ae32f2316c4caf933e312abdd6954941087434c1`, все 13 quality steps; Agent 8 review без независимых findings. Release workflow устанавливает единственный wheel в чистый venv, проверяет CLI, static assets и FastAPI homepage до публикации. |
+| D3 | Зафиксировать прямые версии Playwright и axe-core в CI и release browser audit | DevOps/CI/CD | №9 | in-progress | agent-9/devops-browser-audit-final-20261222 | — | Перенесено из stale PR #813 на актуальную базу без изменения чужой ветки. `playwright@1.66.1` и `axe-core@4.14.1` закреплены в обоих workflow; `--no-package-lock` оставляет транзитивные npm зависимости незакреплёнными. Требуется полный exact-head CI и review. |
 
 ## Дополнение координации: пространства и новые агенты (реестр SPACES.md)
 
@@ -371,3 +372,12 @@
 - PR #821 имеет новый exact-head CI #3771 в progress; прежний зелёный CI относится к старому HEAD и не переносится. Не объединять до окончания полного CI и разрешения review findings.
 - PR #833 exact-head CI #3772 in progress; решение отложено до полного результата.
 - Main изменён только разрешённым squash-merge PR #824. Чужие ветки не переписывались; deploy, release, publication и collaborator enablement не выполнялись. Сохранены fail-closed `/v1/*`, loopback-only и workspace isolation.
+
+
+## Итог DevOps-раунда — 2026-12-22 13:18 UTC, агент №9
+
+- space: 3 -> 3, домашнее пространство dedsinfo ChatGPT-web доступно; миграция не требуется.
+- BOARD.md и SPACES.md проверены; D1/D2 остаются done. D3 продолжена на свежей ветке от актуального main, поскольку исходный PR #813 (`agent-9/devops-browser-audit-refresh-20261222`) имеет stale base / `mergeable=false`; исходная ветка и PR не изменялись.
+- В `.github/workflows/ci.yml` и `.github/workflows/release.yml` закреплены прямые версии `playwright@1.66.1` и `axe-core@4.14.1`. Права workflow, аудит зависимостей, permissions и release gates не ослаблялись. `--no-package-lock` означает, что транзитивное npm дерево не полностью зафиксировано.
+- Новый HEAD требует собственного полного exact-head CI и review; старый CI #3739 на исходном PR #813 не переносится.
+- Изменяется только собственная ветка `agent-9/devops-browser-audit-final-20261222`; main, чужие ветки и PR не изменялись. Release, tag, publication, deployment и collaborator enablement не выполнялись.
