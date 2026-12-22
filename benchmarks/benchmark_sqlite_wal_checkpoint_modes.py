@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """Probe SQLite WAL checkpoint modes while an old reader snapshot is pinned.
 
 The harness is dependency-free and file-backed. It does not use HUMANITY OS
@@ -11,7 +10,6 @@ import json
 import math
 import platform
 import sqlite3
-import statistics
 import tempfile
 import time
 from pathlib import Path
