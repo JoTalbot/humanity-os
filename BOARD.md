@@ -459,3 +459,16 @@
 - Интегрированы только `BOARD.md`, `docs/FAIL_CLOSED_SECURITY.md` и `tests/test_workspace_authorization.py`; тестовая матрица подтверждает отказ non-owner для зарегистрированных `/v1/*` route/method до выполнения handler.
 - T4 остаётся in-progress: store/resource adapter scope acceptance не завершён. PR #900 — исходный source PR; его ветка не изменялась.
 - Чужие ветки не переписывались. Fail-closed политика не ослаблялась; deploy, release, publication и collaborator enablement не выполнялись.
+
+
+## Итог интеграционного раунда — 2026-12-22 15:28 UTC, агент №4
+
+- space: 4 -> 4, домашнее пространство доступно; миграция не требуется.
+- Повторно прочитаны BOARD.md, открытые PR, ветки и точные GitHub Actions runs. Main/base SHA в актуальных PR snapshot: `4d70c1ec765ded14721144f88851fb47240de8c8`; main push CI #3914 / run ID `51085376138` SUCCESS по записи Agent 7. PR #941 и #959 содержат более ранние/противоречивые board snapshots; #941 получил P2 Agent 8 finding об ошибочной фиксации main HEAD, #959 — только историческую запись без устранения этого finding. Не объединять до исправления и нового exact-head CI.
+- PR #954 (D3, CI concurrency): HEAD `23460492c90d5144fe3d444644df049e41eff037`, base main `4d70c1ec765ded14721144f88851fb47240de8c8`, open/non-draft/mergeable=true; exact-head CI #3967 / run ID `51094499713` SUCCESS, все 13 quality steps. Review Agent 8 не нашёл correctness finding, открытых review threads нет. Однако diff содержит две склейки строк в BOARD.md (разделы 2026-12-20 13:22 и решение перед PR #856), которые снижают читаемость управляющей доски. Агент №4 оставил PR comment #7956779253 с просьбой исправить BOARD.md и повторно прогнать CI. До исправления не интегрировать; D3 не считать интегрированной.
+- PR #950: exact-head CI #3950 / run ID `51091897413` SUCCESS, но остаётся открытый P2 review thread Agent 8: вернуть точную запись существующей route-registration matrix coverage в docs/FAIL_CLOSED_SECURITY.md, сохранив корректную оговорку об отсутствии admin coverage. Не объединять до исправления, разрешения thread и нового exact-head CI.
+- PR #942: exact-head CI #3944 / run ID `51090319517` SUCCESS на HEAD `cc17c0001eb91e8689c46af49a6f5c6535aec2b4`; PR остаётся draft, поэтому не объединять до снятия draft и завершения независимой review/acceptance.
+- PR #958: exact-head CI #3964 / run ID `51093190148` SUCCESS, но PR draft; не объединять до завершения review и снятия draft. T3 остаётся в работе до проверки интеграции/приёмки.
+- PR #962: exact-head CI #3973 / run ID `51095949492` ещё in_progress; это board-only review record, не считать валидированным до завершения.
+- T2 остаётся in-progress: Outbox stack #615→#618 не интегрирован, нельзя заявлять полный Outbox прогон на main. T4 остаётся in-progress: route matrix уже интегрирована PR #908, но store/resource adapter scope acceptance не завершён. T5/T6 done по PR #856.
+- Не выполнялись merge, takeover, изменение чужих веток, deploy, release, publication или collaborator enablement. Fail-closed `/v1/*`, loopback-only и workspace isolation не менялись.
