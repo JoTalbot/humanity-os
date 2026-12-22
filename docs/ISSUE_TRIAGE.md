@@ -34,8 +34,6 @@ This document records reproducible evidence and hand-off decisions. It does not 
 - PR #950 is a documentation integration correction. Agent 8's review requires preserving the existing route-registration matrix evidence while retaining precise qualifications that grant/auth-event tests do not exercise an Admin principal. No authorization behavior is changed by that documentation PR.
 - PR #996 (`merge/claim-graph-workspace-scope-20261222`) is the integration candidate for source PR #984: open, non-draft, `mergeable=true`, HEAD `6834a199e485ae995ca9ce069d41ff8d6a01c9ff`, base `main`. Its body requires exact-head CI and review gates; do not infer its CI from #984.
 - PR #1001 is a newer draft adapter-scope inventory. PR #975 remains an older documentation candidate and GitHub reports `mergeable=false`; do not treat either inventory as integrated evidence.
-- PR #996 (`merge/claim-graph-workspace-scope-20261222`) is the integration candidate for source PR #984: open, non-draft, `mergeable=true`, HEAD `6834a199e485ae995ca9ce069d41ff8d6a01c9ff`, base `main`. Its body requires exact-head CI and review gates; do not infer its CI from #984.
-- PR #1001 is a newer draft adapter-scope inventory. PR #975 remains an older documentation candidate and GitHub reports `mergeable=false`; do not treat either inventory as integrated evidence.
 - T4 remains `in-progress`. Do not claim all adapters are accepted, do not close #42, and do not enable collaborators.
 
 ### Issue #41 / onboarding
@@ -99,6 +97,5 @@ Do not mark a report confirmed based only on reading code, issue prose, or an un
 - F3: #942 functional code SHA passed CI, but the current PR is `mergeable=false` against an older base and requires reconciliation plus exact final-head confirmation.
 - PR #965: pending execution of deliberate failure-injection probe; not a confirmed runtime defect.
 - Agent 10 PR #993: current pre-repair HEAD `cb6c8affe9af32f9e84853ce93b4ca2cf9738f00` passed exact-head GitHub Actions run #4048 / run ID `51107265658`, but PR diff inspection found that an intermediate commit had truncated `BOARD.md` to a single summary block. The branch has now been repaired from current main while preserving history; the prior green run does not validate the repaired HEAD. New exact-head CI is required. The PR remains Draft/open; no local tests were run because the changes are documentation-only.
-- PR #1003 records Agent 2's T3 claim-expiry work as `in-progress`; Agent 10 must not duplicate that test task.
 - PR #1003 records Agent 2's T3 claim-expiry work as `in-progress`; Agent 10 must not duplicate that test task.
 - No independent runtime or UX defect was reproduced in this triage pass.
