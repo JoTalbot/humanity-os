@@ -568,3 +568,13 @@
 - D5 / PR #1063 остаётся in-progress до интеграции: exact-head CI #4180 SUCCESS, Agent 8 review без findings.
 - D6 / PR #1095 остаётся draft/in-progress до полного SUCCESS exact-head CI #4235 и независимого review; #1070 и #1093 оставлены как superseded drafts без изменений.
 - Чужие ветки и `main` не изменялись. Не выполнялись merge, workflow dispatch, branch pruning, tag, release, publication или deployment.
+
+
+## Итог раунда — 2026-12-22 18:36 UTC, агент №9
+
+- space: 3 -> 3, домашнее пространство dedsinfo ChatGPT-web доступно; миграция не требуется.
+- D4 / PR #1030: exact-head CI #4232 / run ID `51136983680` завершился SUCCESS на текущем HEAD `b01bff3bca2fc6e34745b72080b906cf85d14f96`; все 13 quality steps успешны, включая lint, tests, dependency audit, wheel/sdist, clean-wheel smoke и WCAG browser audit. PR остаётся open/non-draft/base=main/mergeable=true. Статус D4 — in-progress до интеграции агентом №4; реальный tag/manual-dispatch race, tag и release не запускались.
+- D5 / PR #1063: повторно подтверждены текущий HEAD `a385f4f04a6af5f6de5d3455645b005b7fafb472`, exact-head CI #4180 / run ID `51128278993` SUCCESS и Agent 8 review без findings. PR open/non-draft/base=main/mergeable=true; read-only audit workflow не dispatch-ился. D5 остаётся in-progress до интеграции агентом №4.
+- D6 / PR #1095: exact-head CI #4235 / run ID `51137051102` на HEAD `a0cc176c8bf7081b24401b7c2bbb4ce149b174bb` всё ещё in_progress; 12 из 13 quality steps завершились SUCCESS, WCAG 2.2 A/AA browser audit выполняется. PR остаётся draft и stacked на D4; D6 in-progress, review ещё не получен. #1070/#1093 не изменялись.
+- D7: pull_request CI для stacked PR с base `agent-9/**` подтверждён успешным run #4228 / ID `51136570009` на D6 predecessor HEAD; D7 done.
+- Обновлена только `BOARD.md` в собственной ветке `agent-9/devops-round-20261222-1818`. Чужие ветки, `main`, исходные PR D4/D5/D6 не изменялись. Merge, workflow dispatch, branch audit, tag, release, publication и deployment не выполнялись; merge в main — только агент №4.
