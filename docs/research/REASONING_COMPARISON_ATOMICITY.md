@@ -118,3 +118,18 @@ python docs/research/compare_atomic_batch_production_probe.py
 ```
 
 **Evidence boundary:** the domain tables are still minimal synthetic fixtures; the probe does not instantiate the full application schema, `ReasoningEngine`, HTTP routes, workspace authorization predicates, or production graph/evidence stores. It proves only that the actual migration/helper code participates in an atomic SQLite write transaction when called on this fixture. It is not repository pytest/Ruff/CI evidence and does not establish that `ReasoningEngine.compare()` has been changed.
+
+
+## Production application failure-injection follow-up — compare route
+
+A third probe, `docs/research/compare_atomic_batch_runtime_probe.py`, now exercises the actual application initialization, production SQLite migrations, API route, and `ReasoningEngine` instance. It creates two roots through the normal knowledge/claim routes, then injects a failure at entry to the second `ReasoningEngine.run()` call while the first call is left unmodified.
+
+The expected observation is a failed HTTP comparison response with exactly one committed `reasoning_runs` row and its matching `resource_authorship` row. This closes the earlier evidence gap between static control-flow inspection and the real application persistence path: the first run's side effect survives a later component failure.
+
+Run from the repository root:
+
+```bash
+python docs/research/compare_atomic_batch_runtime_probe.py
+```
+
+**Evidence boundary:** the probe uses the real application schema, route, and first component-run implementation, but the second-root failure is deliberately injected at the `run()` call boundary. It characterizes the existing partial-commit behavior; it does not simulate disk failure, SQLite contention, or a naturally occurring traversal defect. It does not implement atomic comparison persistence, alter workspace authorization, or establish compare-wide read-snapshot consistency. Run under the repository's normal test dependencies; no execution result is claimed until run.
