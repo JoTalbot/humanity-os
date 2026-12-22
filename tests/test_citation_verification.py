@@ -28,7 +28,8 @@ def _context(database):
         "ukrainian.txt", "КИЇВ зберігає перевірене джерело для HUMANITY OS."
     )
     context = AnswerContextBuilder(documents).build(
-        AnswerContextRequest(query="київ джерело")
+        AnswerContextRequest(query="київ джерело"),
+        workspace_id="workspace:local-owner",
     )
     return documents, document, context
 
@@ -43,12 +44,16 @@ def test_valid_citation_is_verified_against_exact_local_source(tmp_path):
         sources=context.sources,
     )
 
-    result = CitationValidator(documents).validate(request)
+    result = CitationValidator(documents).validate(
+        request, workspace_id="workspace:local-owner"
+    )
     assert result.status == "verified"
     assert result.verification_scope == "provenance_only"
     assert result.semantic_support_verified is False
     assert result.checks[0].status == "verified"
-    stored = documents.get(document["id"])
+    stored = documents.get(
+        document["id"], workspace_id="workspace:local-owner"
+    )
     chunk = stored["chunks"][source.ordinal]
     assert chunk["content"][source.start_offset - chunk["start_offset"]:] == source.excerpt
 

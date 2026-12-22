@@ -91,6 +91,26 @@ class DocumentStore:
         connection.execute("PRAGMA foreign_keys = ON")
         return connection
 
+    def _validate_workspace_id(self, workspace_id: str | None) -> None:
+        """Reject absent or unknown workspace scopes before processing input."""
+        if not isinstance(workspace_id, str) or not workspace_id.strip():
+            raise ValueError("A valid workspace_id is required")
+        with self._connect() as connection:
+            has_workspace_registry = connection.execute(
+                "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'workspaces'"
+            ).fetchone()
+            if has_workspace_registry is None:
+                # Standalone legacy DocumentStore databases have no workspace
+                # registry; retain only the historical personal-owner scope.
+                if workspace_id != OWNER_WORKSPACE_ID:
+                    raise ValueError("Unknown workspace_id")
+                return
+            exists = connection.execute(
+                "SELECT 1 FROM workspaces WHERE id = ?", (workspace_id,)
+            ).fetchone()
+        if exists is None:
+            raise ValueError("Unknown workspace_id")
+
     @staticmethod
     def _normalize(filename: str, content: str) -> tuple[str, str, str]:
         safe_name = Path(filename.replace("\\", "/")).name.strip()
@@ -129,6 +149,7 @@ class DocumentStore:
         workspace_id: str = OWNER_WORKSPACE_ID,
         actor_id: str = OWNER_PRINCIPAL_ID,
     ) -> dict:
+        self._validate_workspace_id(workspace_id)
         safe_name, normalized, media_type = self._normalize(filename, content)
         content_hash = hashlib.sha256(normalized.encode("utf-8")).hexdigest()
         document_id = str(uuid4())
@@ -203,6 +224,7 @@ class DocumentStore:
         actor_id: str = OWNER_PRINCIPAL_ID,
     ) -> dict:
         """Atomically parse, persist, and retain a bounded original PDF/DOCX."""
+        self._validate_workspace_id(workspace_id)
         if not isinstance(data, bytes) or not data or len(data) > MAX_SOURCE_BYTES:
             raise ValueError("Source file must contain 1 byte to 10 MiB")
         parsed = parse_document_isolated(filename, data, ocr_enabled=ocr_enabled)
