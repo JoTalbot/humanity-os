@@ -789,3 +789,40 @@ def test_knowledge_store_reads_fail_closed_without_workspace_scope(tmp_path, mon
     monkeypatch.setattr(store, "_connect", unexpected_database_access)
     assert store.get(record_id, workspace_id=None) is None
     assert store.list(workspace_id=None) == []
+
+
+
+def test_knowledge_history_update_and_delete_fail_closed_without_workspace_scope(tmp_path, monkeypatch):
+    database = tmp_path / "knowledge-history-explicit-scope.sqlite3"
+    client = TestClient(create_app(str(database)))
+    created = client.post(
+        "/v1/knowledge",
+        json={
+            "kind": "observation",
+            "title": "Scoped history",
+            "content": "Only the selected workspace may mutate this record.",
+            "sources": [],
+            "evidence": [],
+        },
+    )
+    assert created.status_code == 201, created.text
+    record_id = created.json()["id"]
+    store = KnowledgeStore(database)
+    record = store.get(record_id, workspace_id="workspace:local-owner")
+    assert record is not None
+
+    # Explicitly null scope must not even open SQLite for history or mutation.
+    def unexpected_database_access():
+        raise AssertionError("Unscoped Knowledge operation must not open SQLite")
+
+    monkeypatch.setattr(store, "_connect", unexpected_database_access)
+    assert store.list_revisions(record_id, workspace_id=None) == []
+    assert store.update(record, workspace_id=None) is None
+    assert store.delete(record_id, workspace_id=None) is False
+
+    # The normal owner-local default remains available to legacy local callers.
+    monkeypatch.undo()
+    assert store.list_revisions(record_id)
+    updated = store.update(record.model_copy(update={"title": "Scoped history updated"}))
+    assert updated is not None
+    assert updated.title == "Scoped history updated"
