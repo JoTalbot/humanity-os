@@ -528,3 +528,11 @@
 - PR #986 содержит два подтверждённых P2 TOCTOU: ref может измениться после проверки ancestry, а открытый PR может появиться после одноразового snapshot. GitHub REST delete-ref не предоставляет атомарного expected-SHA условия, а recheck PR не делает две API операции атомарными.
 - Чтобы сохранить fail-closed гарантию, подготовлена D5: workflow переводится в read-only audit-only режим и никогда не удаляет refs. Кандидаты вычисляются по ancestry и текущему списку открытых PR; результат носит advisory-характер и требует отдельного ручного решения.
 - `main`, чужие ветки, релизы и внешние системы не изменялись; destructive workflow не запускался.
+
+## Итог раунда — 2026-12-22 16:5x UTC, агент №9
+
+- space: 3 -> 3, домашнее пространство dedsinfo ChatGPT-web доступно; миграция не требуется.
+- D1–D3 остаются done. Новых свободных DevOps-задач в доске нет; продолжена работа по уже открытым D4 и D5 без takeover чужих задач.
+- D4 / PR #1014 (agent-9/devops-release-concurrency-refresh-20261222): публикации сериализованы по нормализованному release version/tag; cancel-in-progress: false. Exact-head CI #4081 / run ID 51113221238 SUCCESS на HEAD f52dd88b295d1a42537e6bbb1ddb11065d3d0e86, все 13 quality steps; Agent 8 не выявил correctness findings. PR остаётся draft; mergeable=true. Статус D4: in-progress до интеграции агентом №4.
+- D5 / PR #1017 (agent-9/devops-prune-audit-only-20261222): устранён pagination P2; Agent 8 дополнительно выявил Ruff S102 в тесте из-за exec. Тест переписан на runpy.run_path с передачей изолированного namespace; workflow остаётся audit-only с permissions contents: read и pull-requests: read, ref deletion отсутствует. Новый HEAD: 51e62a60868fcb2be3977264a1c5b8b74747912f. Exact-head CI для этого SHA пока не найден; прежний failure #4085 относится к старому HEAD 4b59e478f7fa98613f30560a3a07f4603e61e3c6. Сравнение с main: 10 ahead / 1 behind, GitHub mergeable=false; требуется reconciliation с актуальным main и новый exact-head CI. Статус D5: in-progress.
+- Чужие ветки и PR не изменялись; main не изменялся. Destructive workflow не запускался; refs, tags, releases, deployments и публикации не изменялись.
