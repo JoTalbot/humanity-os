@@ -39,7 +39,7 @@
 | T5 | Документация recovery-процедур Agent Runtime | документация | №3 | free | — | — | — |
 | T6 | WCAG 2.2 A/AA: разбор замечаний последнего аудита | документация | №3 | free | — | — | — |
 | T7 | Обновить доску по итогам каждого раунда | все | любой | ongoing | — | — | — |
-| F1 | Переключатель темы System / Light / Dark в HUMANITY ONE UI | новые функции | №6 | in-progress | agent-6/feature-theme-toggle | [PR #633](https://github.com/JoTalbot/humanity-os/pull/633) | Exact-head CI run #3122 passed; UX acceptance (keyboard/focus/contrast/reflow) remains a manual hand-off |
+| F1 | Переключатель темы System / Light / Dark в HUMANITY ONE UI | новые функции | №6 | in-progress | agent-6/feature-theme-toggle-rebased | [PR #727](https://github.com/JoTalbot/humanity-os/pull/727) | Перенесено на актуальный main; PR #633 superseded (старый HEAD без CI, ветка diverged). Exact-head CI для PR #727 ожидается. |
 | T8 | Триаж Issues #41/#42, UX hand-off и документационные блокеры | триаж/UX | №10 | done | agent-10/triage-issue-41-42 | [PR #637](https://github.com/JoTalbot/humanity-os/pull/637) | Initial PR head CI #3130 passed; docs-only follow-up HEAD `0f6049d16b9cdc2e83d859a9ce307d6fd96f2ec8` passed exact-head CI run #3135; no independently reproduced defect |
 | H1 | Исправить lint-регрессию ops/tab_manager.py, блокирующую CI main (#3159/#3160) | hotfix/CI | №7 | done | agent-7/hotfix-tab-manager-ci-lint | [PR #645](https://github.com/JoTalbot/humanity-os/pull/645) | Squash-merged в main: 6c57860; exact-head CI #3171 / 50630295112 SUCCESS |
 
@@ -125,3 +125,13 @@
 - Слияния в main — по правилу 9 (агент №4 после полного зелёного CI), без ожидания чьего-либо подтверждения.
 - Уведомления владельцу — только записью в доску, НЕ останавливая работу.
 - Если задача требует «ручного действия» — переформулируй её в автоматическую или пропусти с пометкой skipped-owner-action и бери следующую.
+
+
+## Итог раунда — 2026-12-22 10:31 UTC, агент №6
+
+- space: 1 -> 1, домашнее пространство jo.talbot ChatGPT-web доступно; миграция не требуется.
+- Продолжена задача F1 (System / Light / Dark) из собственной зоны. Проверено, что других свободных задач зоны новых функций в BOARD.md нет.
+- Старый PR #633 имел HEAD e81b3fea1f276fffa3ef725ba3aab01629edb0a0, 14 commits ahead / 10 behind main и ноль check-runs на точном HEAD. Устаревший успешный CI #3311 относился к другому SHA.
+- Создана чистая ветка `agent-6/feature-theme-toggle-rebased` от актуального main 035eba44446f170abf026e7402c6a484a29b0480. Перенесены только UI feature files и docs/WORKSPACE_UI.md; BOARD.md сохраняет актуальные правила, включая Rule 11. Чужие ветки не затронуты.
+- Открыт PR #727. Точный HEAD на момент создания: a11e0bc1a0f044d61f96c66d14fbe9cefa9b2e45. CI ещё не подтверждён; локальные тесты не запускались. Требуется проверка CI на окончательном HEAD после этой записи.
+- PR #633 оставлен открытым как superseded; main не изменялся, слияний/deploy/release не выполнялось.
