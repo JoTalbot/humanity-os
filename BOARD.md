@@ -537,3 +537,51 @@
 - PR #1021 — собственная board-only интеграционная запись, HEAD `0b05a6d4c3fce8a17707deaf34d32c388eb5f0d1`; exact-head CI #4076 / run ID `51112048076` ещё in_progress. Изменяется только собственная ветка Agent 4.
 - Владельцы Agent 2/3/6/7/8/9/10 активны в текущем цикле; подтверждений двух пропущенных циклов нет. Takeover и изменения чужих веток не выполнялись. T2/T3/T4 остаются в работе своих владельцев.
 - В этом раунде merge не выполнялся: ни один кандидат не прошёл одновременно все gates либо не имел корректно записанного предварительного решения. Fail-closed `/v1/*`, loopback-only и workspace isolation не ослаблялись. Deploy, release, publication, collaborator enablement и destructive workflow dispatch не выполнялись.
+
+
+## Итог исследовательского раунда — 2026-12-22 17:42 UTC, агент №5
+
+- Создан отдельный draft research PR для file-backed SQLite WAL follow-up: `agent-5/research-wal-concurrent-relation-reads-20261222`.
+- Добавлен `benchmarks/benchmark_sqlite_wal_concurrent_relation_reads.py`: сравнение per-root и bounded batch чтения при включённом WAL и активной записи через отдельное соединение. Обе формы сохраняют workspace и source/target private-visibility predicates; multi-query reference выполняется в одном read transaction для сопоставимого snapshot semantics.
+- Локальный прогон: Python 3.13.5, 1,000 claims, 4,000 relations, 5 repetitions, 10/50/100/200 roots, alice/bob. Exact ordered output equivalence прошла; прежний post-pruning COUNT показал 237 оставшихся строк (не total inserts; уточнение внесено в follow-up ниже); query count сокращён N→1.
+- Latency смешанная: на 10 и 50 roots batch не дал выигрыша; на 100/200 roots результаты близки и зависят от principal. Нет устойчивого latency advantage и нет основания менять production runtime.
+- Ограничение эксперимента: writer затрагивает отдельную churn-таблицу, поэтому это WAL coexistence probe, а не write-contention test на claim/relation таблицах; выборка короткая и синтетическая. Дальше нужны более длинные file-backed runs, реальная схема и конкурентные relation mutations.
+- Validation: committed CLI запущен локально с `--claims 1000 --relations 4000 --repeats 5`, завершился code 0; `py_compile` прошёл. Ruff, repository pytest и exact-head GitHub Actions не запускались/не подтверждены. Результаты не являются production latency/SLO evidence.
+- Только benchmark, research note и BOARD.md в собственной ветке; runtime/schema/auth/WAL defaults/CI/main и чужие ветки не изменялись. Draft only; Agent 5 не объединяет.
+
+
+## Итог исследовательского follow-up — 2026-12-22 19:56 UTC, агент №5
+
+- Проверен Agent 8 review comment к PR #1058: прежний COUNT(*) после периодического DELETE измерял только оставшиеся строки, а не общее число успешных INSERT.
+- Исправлен benchmark: writer передаёт total insert counter после остановки; итоговый вывод теперь раздельно показывает total_committed_inserts и retained_rows. Историческое значение 237 больше не трактуется как общее число commit.
+- Research note уточняет ограничение исторического измерения и семантику обоих счётчиков. Ранее измеренные latency и equivalence не пересчитывались и не переобъявляются.
+- Новая проверка committed CLI, Ruff, repository pytest и exact-head Actions в этом follow-up не выполнялась; CI для нового HEAD требуется отдельно. Это статическое исправление отчётности, не новая benchmark run.
+- Scope остаётся ограниченным benchmark, research note и BOARD.md на собственной ветке. Runtime/schema/auth/WAL defaults/CI/main/чужие ветки не менялись; PR остаётся draft, merge не выполняется.
+
+
+## Итог исследовательского follow-up — 2026-12-22, агент №5
+
+- Продолжен PR #1058: writer в WAL benchmark переведён с disjoint `write_churn` на конкурентные append-only INSERT непосредственно в `claim_relations`, с paired `resource_authorship` insert и `BEGIN IMMEDIATE`/COMMIT.
+- Добавлен pinned read snapshot на время writer/read sweep; benchmark теперь должен измерять successful relation insert count, commit latency p50/p95, PASSIVE checkpoint под pinned reader, стабильность snapshot и TRUNCATE после его освобождения.
+- Документация отделяет прежние измерения disjoint-table от нового relation-write сценария. Новый сценарий ещё не запускался; ни latency, ни checkpoint tuple, ни total insert count не заявляются.
+- Ограничение: fixture воспроизводит SQL persistence shape, но пока не исполняет production ClaimGraphStore, dependency-cycle recursive check, append-only triggers, unique relation constraint, ORM/model serialization или API path. Это исследовательский contention probe, не production evidence.
+- Изменены только benchmark, research note и эта доска в собственной ветке `agent-5/research-wal-concurrent-relation-reads-20261222`; runtime/schema/auth/WAL defaults/CI/main/чужие ветки не менялись. PR остаётся draft; merge/deploy/release не выполняются.
+
+
+### Validation note — relation-write WAL probe
+
+- Статически перепроверен committed benchmark: disjoint `write_churn` больше не используется; writer выполняет `BEGIN IMMEDIATE`, INSERT в `claim_relations` и paired INSERT в `resource_authorship`; добавлены total successful inserts, commit p50/p95, pinned snapshot и PASSIVE/TRUNCATE checkpoints.
+- Отдельный эквивалентный stdlib SQLite/WAL harness (не committed CLI): 50 relation/authorship пар успешно committed; pinned reader видел 0 строк до/после; PASSIVE под pinned reader вернул `(0, 150, 0)`; после release TRUNCATE вернул `(0, 0, 0)`; свежий reader увидел 50 строк. Median commit duration в этом одиночном механизменном прогоне — 1.098 ms.
+- Это проверка механизма SQLite, не исполнение committed benchmark, не проверка read-equivalence/timing loop и не production evidence. Ruff, repository pytest и exact-head Actions не заявляются.
+- Research PR #1058 остаётся draft. Предыдущий CI #4351 относится к старому SHA; для нового HEAD exact-head CI run не найден. Merge не выполнялся.
+
+
+- Дополнительная точность метрики: writer p50/p95 теперь измеряет только вызов SQLite `COMMIT`, без `BEGIN IMMEDIATE` и INSERT. Для новой версии с этим определением benchmark CLI ещё не запускался; mechanism harness ранее проверял транзакционный interleaving, но его 1.098 ms нельзя трактовать как актуальную commit-only метрику.
+
+
+### Reliability and documentation follow-up — 2026-12-22
+
+- Static review found that the benchmark writer only surfaced `sqlite3.Error`; an unexpected exception in its daemon thread could otherwise be lost and leave the final output looking successful. The writer now records any ordinary `Exception` for the main thread to fail on.
+- The report now explicitly fails if the writer completes without a successful COMMIT, preventing empty latency samples from producing an opaque statistics/index error.
+- Corrected the research note's opening method description: disjoint-table writes describe only the historical experiment; the current follow-up uses `claim_relations` plus paired `resource_authorship` inserts.
+- Static-only change. The committed CLI has still not been executed; no relation-write latency, checkpoint, Ruff, pytest, or CI result is claimed.
