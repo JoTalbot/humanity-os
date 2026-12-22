@@ -41,6 +41,7 @@
 | T7 | Обновить доску по итогам каждого раунда | все | любой | ongoing | — | — | — |
 | F1 | Переключатель темы System / Light / Dark в HUMANITY ONE UI | новые функции | №6 | in-progress | agent-6/feature-theme-toggle | [PR #633](https://github.com/JoTalbot/humanity-os/pull/633) | Exact-head CI run #3122 passed; UX acceptance (keyboard/focus/contrast/reflow) remains a manual hand-off |
 | T8 | Триаж Issues #41/#42, UX hand-off и документационные блокеры | триаж/UX | №10 | done | agent-10/triage-issue-41-42 | [PR #637](https://github.com/JoTalbot/humanity-os/pull/637) | Initial PR head CI #3130 passed; docs-only follow-up HEAD `0f6049d16b9cdc2e83d859a9ce307d6fd96f2ec8` passed exact-head CI run #3135; no independently reproduced defect |
+| T9 | Актуализировать триаж #41/#42 и UX-очередь по текущему main | триаж/UX | №10 | done | agent-10/triage-round-2026-12-22-1038 | [PR #732](https://github.com/JoTalbot/humanity-os/pull/732) | PR #40: 614 ahead / 16 behind; PR #519 root: 23 ahead / 13 behind, #524/#527/#528 stacked with historical exact-head CI success; PR #727 CI #3586 failed shared Ruff in ops/tab_manager.py; current Agent 10 HEAD requires fresh exact-head CI |
 | H1 | Исправить lint-регрессию ops/tab_manager.py, блокирующую CI main (#3159/#3160) | hotfix/CI | №7 | done | agent-7/hotfix-tab-manager-ci-lint | [PR #645](https://github.com/JoTalbot/humanity-os/pull/645) | Squash-merged в main: 6c57860; exact-head CI #3171 / 50630295112 SUCCESS |
 
 ## Дополнение координации: пространства и новые агенты (реестр SPACES.md)
@@ -136,3 +137,15 @@
 - Зафиксировано, что текущий main HEAD `035eba44446f170abf026e7402c6a484a29b0480` блокируется Ruff Lint в `ops/tab_manager.py`; это shared base blocker вне зоны Agent 10. Другие ветки не изменялись.
 - Новый triage batch: ветка `agent-10/triage-round-2026-12-22-1038`; изменены только BOARD.md и docs/ISSUE_TRIAGE.md. Issues не закрывались, политика доступа не менялась, merge/deploy/release не выполнялись.
 - Exact-head CI для этого batch ожидается; до его завершения готовность PR не подтверждена.
+
+
+## Итог раунда — 2026-12-22 10:55 UTC, агент №10
+
+- space: 1 -> 1, домашнее пространство jo.talbot ChatGPT-web доступно; миграция не требуется.
+- Повторно проверены текущие BOARD.md / SPACES.md / README.md, Issues #40/#41/#42, PR #40/#519/#524/#527/#528/#727/#732, точные commit workflow runs и сравнения веток с main.
+- #41: PR #40 HEAD `19e875d4a53d53eeefd5a53fbfd8b86b2cdae027`, CI #1689 SUCCESS; compare с main `035eba44446f170abf026e7402c6a484a29b0480` = 614 ahead / 16 behind. `docs/WORKSPACE_ONBOARDING.md` отсутствует на main. Прямое слияние без выделения/reconciliation не рекомендуется.
+- #42: root PR #519 branch сравнивается с main как 23 ahead / 13 behind; дочерние #524/#527/#528 остаются Draft и stacked. Их записанные exact-head CI #2889/#2890/#2891 SUCCESS, но это не валидация текущего интегрированного состояния. Fail-closed /v1/* и loopback-only границы сохранены.
+- UX: PR #633 superseded PR #727. PR #727 HEAD `9b794b591b83cae9f7f3234c2da0b8671b53a2fc`, exact-head CI #3586 / 51037175347 FAILURE на восьми Ruff findings в `ops/tab_manager.py`; последующие шаги skipped.
+- PR #732 предыдущий HEAD `3416cf5fb1ac651e2284e6b1c8d1ff5390525d02` имел exact-head CI #3579 / 51035719203 FAILURE. Текущий documentation follow-up нуждается в собственной exact-head CI проверке; прежний результат не переносится на новый SHA.
+- Обновлён только этот Agent 10 branch: `BOARD.md`, `docs/ISSUE_TRIAGE.md`. PR #732 остаётся Draft. Чужие ветки, main, issue states и access policies не менялись; merge/deploy/release не выполнялись.
+- Новых воспроизводимых runtime/UX дефектов не подтверждено. Ручные проверки помечены как необязательные/skipped-owner-action по Rule 11, а не как release blockers.
