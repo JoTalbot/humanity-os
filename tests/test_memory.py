@@ -530,3 +530,30 @@ def test_memory_proposal_items_and_events_keep_private_authorship_scope(tmp_path
         store.list_memories_page(
             cursor=owner_memories["next_cursor"], principal_id=other_principal
         )
+
+
+def test_memory_lifecycle_null_scope_is_rejected_before_database_access(tmp_path, monkeypatch):
+    database = tmp_path / "memory-lifecycle-null-scope.sqlite3"
+    create_app(str(database))
+    store = MemoryStore(database)
+    approve_target = store.create_proposal(
+        title="Approve target", content="Pending approval", rationale="Scope test"
+    )
+    reject_target = store.create_proposal(
+        title="Reject target", content="Pending rejection", rationale="Scope test"
+    )
+    archive_target = store.create_proposal(
+        title="Archive target", content="Existing memory", rationale="Scope test"
+    )
+    memory = store.approve(archive_target["id"])
+
+    def unexpected_database_access():
+        raise AssertionError("null workspace must be rejected before opening the database")
+
+    monkeypatch.setattr(store, "_connect", unexpected_database_access)
+
+    with pytest.raises(LookupError, match="not found"):
+        store.approve(approve_target["id"], workspace_id=None)
+    with pytest.raises(LookupError, match="not found"):
+        store.reject(reject_target["id"], workspace_id=None)
+    assert store.set_archived(memory["id"], True, workspace_id=None) is None
