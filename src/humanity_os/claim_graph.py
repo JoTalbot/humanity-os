@@ -2,6 +2,8 @@
 from __future__ import annotations
 
 import sqlite3
+from contextlib import contextmanager
+from collections.abc import Iterator
 from pathlib import Path
 
 from humanity_os.models import ClaimNode, ClaimRelation
@@ -70,6 +72,25 @@ class ClaimGraphStore:
         connection.execute("PRAGMA foreign_keys = ON")
         return connection
 
+    @contextmanager
+    def _read_connection(
+        self, connection: sqlite3.Connection | None = None
+    ) -> Iterator[sqlite3.Connection]:
+        """Yield a caller-owned read connection or a short-lived owned one.
+
+        A supplied connection is deliberately not entered as a context manager:
+        sqlite3.Connection.__exit__ may commit/rollback the caller's transaction.
+        The caller retains full ownership of its transaction and connection.
+        """
+        if connection is not None:
+            yield connection
+            return
+        owned_connection = self._connect()
+        try:
+            yield owned_connection
+        finally:
+            owned_connection.close()
+
     def create_claim(
         self, claim: ClaimNode, *,
         workspace_id: str = OWNER_WORKSPACE_ID,
@@ -94,13 +115,14 @@ class ClaimGraphStore:
     def get_claim(
         self, claim_id: str, *, workspace_id: str | None = None,
         principal_id: str | None = None,
+        connection: sqlite3.Connection | None = None,
     ) -> ClaimNode | None:
         clauses = ["c.id = ?"]
         params: list[object] = [claim_id]
         if workspace_id is not None:
             clauses.append("c.workspace_id = ?")
             params.append(workspace_id)
-        with self._connect() as connection:
+        with self._read_connection(connection) as connection:
             has_authorship = connection.execute(
                 "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'resource_authorship'"
             ).fetchone() is not None
@@ -126,6 +148,7 @@ class ClaimGraphStore:
         self, knowledge_id: str | None = None, limit: int = 100, *,
         workspace_id: str | None = None,
         principal_id: str | None = None,
+        connection: sqlite3.Connection | None = None,
     ) -> list[ClaimNode]:
         if not 1 <= limit <= 100:
             raise ValueError("Claim limit must be between 1 and 100")
@@ -138,7 +161,7 @@ class ClaimGraphStore:
             clauses.append("c.workspace_id = ?")
             params.append(workspace_id)
         sql = "SELECT c.payload FROM claims c"
-        with self._connect() as connection:
+        with self._read_connection(connection) as connection:
             has_authorship = connection.execute(
                 "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'resource_authorship'"
             ).fetchone() is not None
@@ -222,6 +245,7 @@ class ClaimGraphStore:
         self, claim_id: str | None = None, limit: int = 100, *,
         workspace_id: str | None = None,
         principal_id: str | None = None,
+        connection: sqlite3.Connection | None = None,
     ) -> list[ClaimRelation]:
         if not 1 <= limit <= 100:
             raise ValueError("Claim relation limit must be between 1 and 100")
@@ -234,7 +258,7 @@ class ClaimGraphStore:
             clauses.append("r.workspace_id = ?")
             params.append(workspace_id)
         sql = "SELECT r.payload FROM claim_relations r"
-        with self._connect() as connection:
+        with self._read_connection(connection) as connection:
             has_authorship = connection.execute(
                 "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'resource_authorship'"
             ).fetchone() is not None
