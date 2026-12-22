@@ -31,14 +31,14 @@ The order is security-significant. Do not move route execution, body parsing wit
 `tests/test_workspace_authorization.py` covers:
 
 - active membership and explicit workspace selection;
-- reviewer grant creation, revocation, and owner/admin-only grant administration;
+- reviewer grant creation and revocation; the cited cases verify owner success and editor denial, but do not exercise an admin principal;
 - role baseline capabilities;
 - non-member rejection and workspace context propagation;
 - non-owner `/v1/knowledge` reads and document writes returning 403 without creating data;
 - reviewer approval denial both before and after a valid explicit grant;
 - owner access remaining available;
 - non-owner owner-password change denial;
-- owner/admin-only authentication event access; and
+- authentication-event access; the cited cases verify owner success and viewer denial, but do not exercise an admin principal; and
 - legacy bearer-token resolution to the owner principal/workspace only.
 
 Run the focused security suite from the repository root:
