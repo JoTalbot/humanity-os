@@ -7,6 +7,7 @@ throughput benchmark.
 from __future__ import annotations
 
 import argparse
+from contextlib import closing
 import json
 import sqlite3
 import statistics
@@ -31,7 +32,7 @@ def connect(path: Path) -> sqlite3.Connection:
 
 
 def setup(path: Path, rows: int) -> None:
-    with connect(path) as connection:
+    with closing(connect(path)) as connection, connection:
         connection.execute("PRAGMA journal_mode = WAL")
         for table in TABLES:
             connection.execute(
@@ -54,7 +55,7 @@ def independent_reads(path: Path) -> tuple[list[tuple[int, int]], int]:
     results = []
     opens = 0
     for table in TABLES:
-        with connect(path) as connection:
+        with closing(connect(path)) as connection, connection:
             opens += 1
             results.append(read_table(connection, table))
     return results, opens
@@ -80,7 +81,7 @@ def percentile(values: list[float], fraction: float) -> float:
 
 def interleaving_demo(path: Path) -> dict[str, object]:
     """Show a split read mixing generations while a shared snapshot does not."""
-    with connect(path) as setup_connection:
+    with closing(connect(path)) as setup_connection, setup_connection:
         setup_connection.execute("CREATE TABLE generations (name TEXT PRIMARY KEY, value INTEGER)")
         setup_connection.executemany(
             "INSERT INTO generations(name, value) VALUES (?, 1)",
@@ -89,12 +90,12 @@ def interleaving_demo(path: Path) -> dict[str, object]:
 
     split_values: dict[str, int] = {}
     for index, table in enumerate(TABLES):
-        with connect(path) as reader:
+        with closing(connect(path)) as reader, reader:
             split_values[table] = int(
                 reader.execute("SELECT value FROM generations WHERE name = ?", (table,)).fetchone()[0]
             )
         if index == 0:
-            with connect(path) as writer:
+            with closing(connect(path)) as writer, writer:
                 writer.execute("UPDATE generations SET value = 2")
 
     shared_values: dict[str, int] = {}
@@ -106,7 +107,7 @@ def interleaving_demo(path: Path) -> dict[str, object]:
         shared_values[TABLES[0]] = int(
             reader.execute("SELECT value FROM generations WHERE name = ?", (TABLES[0],)).fetchone()[0]
         )
-        with connect(path) as writer:
+        with closing(connect(path)) as writer, writer:
             writer.execute("UPDATE generations SET value = 3")
         for table in TABLES[1:]:
             shared_values[table] = int(
