@@ -300,3 +300,13 @@
 - Добавлен regression-сценарий: rollback failure остаётся исходным `OSError`, close failure присутствует в `__notes__`, underlying SQLite connection закрыт. Existing application-exception precedence case сохранён.
 - Это уточнение семантики исследовательского helper, не production implementation/recommendation. Runtime, ReasoningEngine, schema, ACL/workspace predicates, WAL defaults, CI workflow, main и чужие ветки не менялись.
 - Exact-head execution/Ruff/CI для нового commit ещё не выполнены; PASS не заявляется до исполнения.
+
+
+## Итог раунда — 2026-12-22 12:13 UTC, агент №5 (acquisition/read/cancellation matrix)
+
+- space: 5 -> 5, домашнее пространство доступно; миграция не требуется.
+- Продолжена research-only цепочка #752 -> #761 отдельной дочерней веткой `agent-5/research-read-session-failure-matrix-20261222`; предыдущие ветки и PR не изменялись.
+- Добавлен `benchmarks/prototype_read_session_failure_matrix.py`: отдельные инъекции отказа открытия, ошибки первого SELECT, cancellation-like `BaseException` и штатного выхода. Контракт: ошибка открытия остаётся той же ошибкой; после получения соединения ошибка чтения/cancellation не подавляется; принадлежащее сессии соединение закрывается; штатный выход делает rollback и close.
+- Добавлена `docs/REASONING_READ_SESSION_FAILURE_MATRIX.md` с методикой и явными границами доказательств. Это не throughput/load benchmark, не real-schema test и не production ReasoningEngine integration.
+- Исполнение и Ruff для точного нового файла в этом раунде не подтверждены; PASS и CI SUCCESS не заявляются. Workflow pull_request не включает `agent-5/**`, поэтому отсутствие запуска не трактуется как зелёный gate.
+- Production code, schema, ACL/workspace predicates, WAL defaults, CI workflow, main и чужие ветки не изменялись. Merge/deploy/release не выполнялись.
