@@ -26,13 +26,15 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           CONFIRM: ${{ inputs.confirm }}
           REPOSITORY: ${{ github.repository }}
+          PYTHONPATH: src
         run: |
           python - <<'PY'
           import json
           import os
           import subprocess
-          from urllib.parse import urlencode
           from urllib.request import Request, urlopen
+
+          from humanity_os.prune_api import paginated
 
           repository = os.environ["REPOSITORY"]
           if os.environ["CONFIRM"] != "AUDIT_ONLY":
@@ -50,30 +52,16 @@ jobs:
               with urlopen(request, timeout=30) as response:
                   return json.loads(response.read())
 
-          def paginated(path, **query):
-              items = []
-              page = 1
-              while True:
-                  params = {"per_page": 100, "page": page, **query}
-                  query_string = urlencode(params)
-                  batch = get_json(f"{api}/{path}?{query_string}")
-                  if not isinstance(batch, list):
-                      raise SystemExit(f"Unexpected API response for {path}; aborting audit.")
-                  items.extend(batch)
-                  if len(batch) < 100:
-                      return items
-                  page += 1
-
           repo_info = get_json(api)
           if repo_info.get("default_branch") != "main":
               raise SystemExit("Default branch is not main; aborting audit.")
 
-          branches = paginated("branches")
+          branches = paginated(api, "branches", get_json)
           names = sorted({item["name"] for item in branches})
           if "main" not in names:
               raise SystemExit("main branch is missing; aborting audit.")
 
-          open_prs = paginated("pulls", state="open")
+          open_prs = paginated(api, "pulls", get_json, state="open")
           protected_by_pr = set()
           for pr in open_prs:
               head = pr.get("head") or {}
