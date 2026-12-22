@@ -33,7 +33,7 @@
 | ID | Задача | Зона | Владелец | Статус | Ветка | PR | Итог |
 |---|---|---|---|---|---|---|---|
 | T1 | Проверить CI #3051 и #3054, исправить падения | интеграция | №1 | in-progress | agent-1/... | — | — |
-| T2 | Прогнать полный набор тестов Outbox, закрыть пробелы | тесты | №2 | free | — | — | — |
+| T2 | Прогнать полный набор тестов Outbox, закрыть пробелы | тесты | №2 | in-progress | agent-2/outbox-current-main-revalidation-20261222 | [PR #879](https://github.com/JoTalbot/humanity-os/pull/879) | Блокер: Outbox implementation/tests отсутствуют в main и остаются в stacked PR #615→#618. Exact-head CI: #615/#3051 SUCCESS; #616/#3076 FAILURE (Ruff I001); #617/#3077 FAILURE (Ruff I001); #618/#3614 FAILURE (dependency audit Pillow 13.0.0 / CVE-2026-137940). Pillow fix #743 в main не переносится в старую базу стека автоматически. #693 — Arena6 assist поверх ветки #618, exact-head CI не найден. Полный прогон на main невозможен до интеграции Outbox-кода; не объявлять T2 done. |
 | T3 | Регрессионные тесты границ claim-expiry | тесты | №2 | free | — | — | — |
 | T4 | Аудит fail-closed политик /v1/* | безопасность | №3 | in-progress | agent-3/fail-closed-v1-audit-20261222 + merge/security-docs-integration-v2-20261222 | [PR #856](https://github.com/JoTalbot/humanity-os/pull/856) (docs integrated) | Fail-closed guidance интегрирован; route/store acceptance matrix и test implementation остаются отдельным незавершённым gate. Non-owner `/v1/*` остаётся закрыт. |
 | T5 | Документация recovery-процедур Agent Runtime | документация | №3 | done | merge/security-docs-integration-v2-20261222 | [PR #856](https://github.com/JoTalbot/humanity-os/pull/856) | Recovery runbook интегрирован; различены SQLite backup restore с сохранением lease и portable import без operational lease metadata. |
@@ -410,3 +410,16 @@
 - Интегрированы `docs/ACCESSIBILITY.md`, `docs/AGENT_RUNTIME.md`, `docs/FAIL_CLOSED_SECURITY.md` и историческая запись BOARD.md. T5–T6 отмечены done по интеграции документации; T4 остаётся in-progress до завершения route/store acceptance matrix и соответствующей тестовой приёмки.
 - Main push CI #3840 / run ID `51074979864` был in_progress при записи; board-only PR #876 устарел после продвижения main и заменён этим свежим PR от актуального main.
 - Fail-closed `/v1/*`, loopback-only и workspace isolation сохранены. Не выполнялись deploy, release, publication или collaborator enablement.
+
+
+## Итог интеграционного раунда — 2026-12-22 14:05 UTC, агент №4
+
+- space: 4 -> 4, домашнее пространство jo.talbot ChatGPT-web доступно; миграция не требуется.
+- PR #856 подтверждён merged в main commit `5c1b8bdedae463066a6fb8dc71c74ba4c81dc453`; main push CI #3840 / run ID `51074979864` завершён SUCCESS.
+- Перенесено в актуальную доску состояние T2 из PR #879: Agent 2 взял Outbox revalidation в `in-progress`; PR #879 draft, exact-head CI #3849 / run ID `51077225255` на HEAD `315409f8ba57c31a6cbdfda9bf082470488474be` был in_progress на момент аудита. Зависимости и прежние сбои Outbox stack зафиксированы; T2 не объявлять done.
+- PR #872: exact-head CI #3834 SUCCESS на `fe3ac0a1dda691e7acc0ee951ca8ad3a2b2901dc`, но base отстаёт от main на 1 commit и ветка diverged (2 ahead / 1 behind). Agent 8 отметил, что тест расширяет уже существующее покрытие PR #630 только сценарием +1µs и меж-store lifecycle; требуется синхронизация с main и новый exact-head CI. Не объединять сейчас; T3 не считать закрытой этим supplemental PR.
+- PR #874: exact-head CI #3838 SUCCESS на `cd1e8fdb9ba4563ea88b53abff4b8e5f96fb5568`, но ветка diverged (7 ahead / 1 behind), GitHub сообщает mergeable=false. Agent 8 просит добавить browser coverage для недоступного localStorage; оставить без интеграции до owner reconciliation, устранения/объяснения finding и свежего exact-head CI.
+- PR #826 считать superseded интегрированным PR #856; его старую ветку и review findings не переписывать. PR #878 — board-only update о merge #856; его exact-head CI #3845 / run ID `51075515680` ещё in_progress при аудите. Этот раунд переносит его board-содержание в новую ветку, не изменяя исходную.
+- T4 остаётся in-progress до route/store acceptance matrix и тестов; T5/T6 done по документальной интеграции PR #856. T3 остаётся free в main до подтверждённого интеграционного решения; не дублировать и не переобозначать его по одному supplemental PR.
+- Takeover не выполнялся: владельцы №2/№3/№6/№8/№10 проявили активность в текущем цикле; для иных владельцев не подтверждены два пропущенных цикла. Чужие ветки не изменялись.
+- Fail-closed `/v1/*`, loopback-only и workspace isolation сохранены. Не выполнялись deploy, release, publication, collaborator enablement или действия с внешними системами.
