@@ -1676,3 +1676,86 @@ def test_memory_proposal_idempotency_receipts_are_isolated_by_principal(tmp_path
     runs = runtime.store.list_runs(workspace_id=OWNER_WORKSPACE_ID)
     assert len(runs) == 3
     assert [run["status"] for run in runs] == ["completed", "completed", "completed"]
+
+
+def test_memory_proposal_idempotency_receipts_are_isolated_by_workspace(tmp_path):
+    database = tmp_path / "workspace-idempotency.sqlite3"
+    app = create_app(
+        str(database),
+        api_token="test-owner-token-" + ("x" * 32),
+        allow_unauthenticated_local=True,
+    )
+    runtime = app.state.agent_runtime
+    second_workspace_id = "workspace:idempotency-second"
+    now = datetime.now(UTC).isoformat()
+
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO workspaces(
+                   id, slug, name, kind, privacy_mode, created_by_principal_id, created_at
+               ) VALUES (?, 'idempotency-second', 'Idempotency Second', 'personal',
+                         'private', ?, ?)""",
+            (second_workspace_id, OWNER_PRINCIPAL_ID, now),
+        )
+        connection.execute(
+            """INSERT INTO workspace_memberships(
+                   id, workspace_id, principal_id, role, status, created_at
+               ) VALUES ('membership:idempotency-second', ?, ?, 'owner', 'active', ?)""",
+            (second_workspace_id, OWNER_PRINCIPAL_ID, now),
+        )
+
+    arguments = {
+        "title": "Workspace-scoped proposal",
+        "content": "An idempotency key must not cross workspace boundaries.",
+        "rationale": "Receipts are scoped to the selected workspace.",
+    }
+    owner_workspace_response = runtime.invoke(
+        "curator",
+        "memory.propose",
+        arguments,
+        workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=OWNER_PRINCIPAL_ID,
+        authorization_check=lambda: None,
+        idempotency_key="same-workspace-client-key",
+    )
+    second_workspace_response = runtime.invoke(
+        "curator",
+        "memory.propose",
+        arguments,
+        workspace_id=second_workspace_id,
+        principal_id=OWNER_PRINCIPAL_ID,
+        authorization_check=lambda: None,
+        idempotency_key="same-workspace-client-key",
+    )
+    second_workspace_retry = runtime.invoke(
+        "curator",
+        "memory.propose",
+        arguments,
+        workspace_id=second_workspace_id,
+        principal_id=OWNER_PRINCIPAL_ID,
+        authorization_check=lambda: None,
+        idempotency_key="same-workspace-client-key",
+    )
+
+    assert owner_workspace_response != second_workspace_response
+    assert second_workspace_retry == second_workspace_response
+    with sqlite3.connect(database) as connection:
+        proposals = connection.execute(
+            "SELECT workspace_id, id FROM memory_proposals ORDER BY workspace_id, id"
+        ).fetchall()
+        receipts = connection.execute(
+            """SELECT workspace_id, principal_scope, idempotency_key
+               FROM agent_tool_idempotency
+               ORDER BY workspace_id"""
+        ).fetchall()
+
+    assert len(proposals) == 2
+    assert {row[0] for row in proposals} == {OWNER_WORKSPACE_ID, second_workspace_id}
+    assert len(receipts) == 2
+    assert {row[0] for row in receipts} == {OWNER_WORKSPACE_ID, second_workspace_id}
+    assert all(row[1] == f"principal:{OWNER_PRINCIPAL_ID}" for row in receipts)
+    assert all(row[2] == "same-workspace-client-key" for row in receipts)
+    assert len(runtime.store.list_runs(workspace_id=OWNER_WORKSPACE_ID)) == 1
+    second_workspace_runs = runtime.store.list_runs(workspace_id=second_workspace_id)
+    assert len(second_workspace_runs) == 2
+    assert all(run["status"] == "completed" for run in second_workspace_runs)
