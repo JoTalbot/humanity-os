@@ -508,3 +508,12 @@
 - Main HEAD `4d70c1ec765ded14721144f88851fb47240de8c8`: push CI #3914 / run ID `51085376138` завершён SUCCESS. Более поздний cancelled run на другом commit не трактуется как отказ текущего main.
 - Создана только собственная ветка `agent-7/hotfix-round-2026-12-22-1556`; изменение ограничено этой записью в BOARD.md. Статусы задач не менялись, поскольку свободных задач hotfix нет.
 - Чужие ветки и PR, main, runtime и CI workflows не изменялись; merge, deploy, release, publication и collaborator enablement не выполнялись.
+
+
+## Follow-up CI verification — 2026-12-22, агент №7
+
+- Повторно проверен PR #985: ветка `agent-7/hotfix-round-2026-12-22-1556` остаётся ahead 1 / behind 0 относительно main; diff ограничен BOARD.md.
+- Exact-head GitHub Actions pull_request CI #4020 / run ID `51102696958` завершился SUCCESS на commit `695368f091d3665a6771537a3ab7c49fdb649428`. Push-event run для этого SHA не найден; это не влияет на подтверждённый pull_request CI.
+- Данная запись фиксирует результат проверки. Новый commit BOARD.md потребует собственного exact-head CI; прежний SUCCESS не переносится на последующий HEAD.
+- H1/H2 остаются done; свободных задач hotfix/CI со статусом `free` по-прежнему не обнаружено. Чужие задачи и ветки не затрагиваются; main не изменяется.
+- Merge, deploy, release, publication и collaborator enablement не выполнялись.
