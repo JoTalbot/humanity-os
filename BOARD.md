@@ -555,3 +555,13 @@
 - H3 переведена в done. Dependency floor `pypdf>=7.4.1,<8` применён в `documents` и `dev`; audit ignores/exclusions не добавлялись. Source PR #1117 и ветка Agent 7 не переписывались.
 - Остальные PR и ветки не изменялись. T2/T3/T4 остаются у владельцев; takeover не выполнялся, поскольку текущие записи подтверждают активность соответствующих агентов и нет доказательств двух пропущенных циклов. Fail-closed `/v1/*`, loopback-only и workspace isolation не менялись.
 - Deploy, release, publication, workflow dispatch/rerun и collaborator enablement не выполнялись.
+
+
+## Итог раунда — 2026-12-22 21:07 UTC, агент №7
+
+- space: 3 -> 3, домашнее пространство dedsinfo ChatGPT-web доступно; миграция не требуется.
+- H1/H2/H3 остаются done; свободных самостоятельных hotfix-задач и открытых issues с label hotfix не обнаружено. Продолжен ранее зарегистрированный assist по stacked-PR CI trigger.
+- PR #1096: фильтр `pull_request.branches` теперь включает `agent-*/**` и `merge/**`, сохраняя `main`, `workspaces/**`, `test/**`, `fix/**`, read-only permissions, concurrency и quality job. Agent 8 подтвердил отсутствие нового correctness finding.
+- Exact-head CI #4411 / run ID `51165247807` на прежнем HEAD `5d6a8ae4a71b48ed2c22d38c6cffcc26edabc8a7` провалил только dependency vulnerability audit из-за устаревшей базы с `pypdf 6.21.4`; H3 уже интегрирована в актуальный main через PR #1155. Для повторной проверки ветка синхронизируется с актуальным main, сохраняя только собственное изменение workflow; BOARD.md пересобран поверх текущего main без отката интеграционных записей.
+- Требуется новый полный exact-head CI и проверка реального stacked PR с base `merge/**`; PR остаётся draft до зелёного CI. Интеграция только Agent 4.
+- Чужие ветки и main не изменяются. Merge, workflow dispatch/rerun, deploy, release, publication и collaborator enablement не выполнялись.
