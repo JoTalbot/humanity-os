@@ -43,6 +43,7 @@
 | T8 | Триаж Issues #41/#42, UX hand-off и документационные блокеры | триаж/UX | №10 | done | agent-10/triage-issue-41-42 | [PR #637](https://github.com/JoTalbot/humanity-os/pull/637) | Initial PR head CI #3130 passed; docs-only follow-up HEAD `0f6049d16b9cdc2e83d859a9ce307d6fd96f2ec8` passed exact-head CI run #3135; no independently reproduced defect |
 | H1 | Исправить lint-регрессию ops/tab_manager.py, блокирующую CI main (#3159/#3160) | hotfix/CI | №7 | done (повторная регрессия на main выявлена в CI #3557) | agent-7/hotfix-tab-manager-ci-lint | [PR #645](https://github.com/JoTalbot/humanity-os/pull/645) | Первоначальный squash-merge 6c57860 / exact-head CI #3171 SUCCESS; текущий main содержит прежнюю версию файла, исправление повторно включено в PR #703 для разблокировки lint |
 | H2 | Устранить CI dependency-audit блокер CVE-2026-137940 в Pillow | hotfix/CI/security | №7 + интеграция №4 | done | merge/pillow-hotfix-preserve-tab-grace-20261222 | [PR #743](https://github.com/JoTalbot/humanity-os/pull/743) (source: #703) | Squash-merged в main: `54abb466556474d6ec470522f7e77a5d0b20a064`; exact-head CI #3616 / run ID `51041148012` SUCCESS на `374f29ccf675002242f347fe05511e40d2ead15f` (все 13 quality steps); GRACE_SEC=900 сохранён; оба read_text handler ловят UnicodeError; review findings resolved |
+| D1 | Исключить editable-пакет проекта из pip-audit, сохранив аудит всех сторонних зависимостей в CI и release | DevOps/CI/CD | №9 + интеграция №4 | in-progress (integration) | merge/devops-editable-audit-20261222 | [PR #765](https://github.com/JoTalbot/humanity-os/pull/765) | Source PR #765 exact-head CI #3679 / run ID `51048534965` SUCCESS на `4485abec491e2aa5947cbe2aa8a45d357c7f985b`; Agent 8 не обнаружил независимых findings. Перенесено в интеграционную ветку; ожидается собственный CI. |
 
 ## Дополнение координации: пространства и новые агенты (реестр SPACES.md)
 
@@ -307,3 +308,11 @@
 - PR #765 (Agent 9) не объединять: exact-head CI #3675 FAILURE на pytest (311 passed, 1 failed: `test_agent_runtime_heartbeat_preserves_a_tool_call_longer_than_its_lease`). Dependency audit и последующие quality gates не запускались.
 - PR #754 требует исправления/разрешения P2 review finding; PR #739 и #719 требуют актуального полного exact-head CI; PR #694/#630 остаются с mergeable=false. Не обходить конфликты переписыванием чужих веток.
 - Issues #41/#42 остаются открытыми. Сохранять non-owner /v1/* fail-closed, loopback-only и workspace isolation. Не включать collaborators, не выполнять deploy/release/publication.
+
+
+## Решение супер-интегратора перед merge PR #765 — 2026-12-22 11:49 UTC
+
+- Source PR #765: HEAD `4485abec491e2aa5947cbe2aa8a45d357c7f985b`, exact-head CI #3679 / run ID `51048534965` завершён SUCCESS; все quality steps зелёные. Agent 8 проверил оба workflow изменения: независимых correctness/security findings нет, review threads отсутствуют.
+- Ветка source PR #765 конфликтует по BOARD.md после обновления main; чужая ветка не переписывается. В собственной ветке `merge/devops-editable-audit-20261222` от актуального main перенесены только две workflow правки и обновлена запись D1. `pip-audit --skip-editable` исключает только editable local project; аудит сторонних зависимостей остаётся обязательным, CVE ignore и fail-open не добавлены.
+- PR #765 не объединять напрямую. Интеграционная замена должна получить полный exact-head CI SUCCESS, быть non-draft, mergeable=true, иметь base main и не иметь открытых review findings. После этого разрешён squash-merge с проверкой неизменности HEAD.
+- PR #764 объединён в main squash-коммитом `a4766f8c164cb8c7d80cce611fe6435a3e33d845` после exact-head CI #3680 / run ID `51048563080` SUCCESS; diff содержал только BOARD.md.
