@@ -1328,10 +1328,13 @@ def create_app(
 
     @app.get("/v1/knowledge/export")
     def export_knowledge(request: Request) -> JSONResponse:
-        records = store.export_all(
-            workspace_id=request.state.workspace_id or OWNER_WORKSPACE_ID,
-            principal_id=request.state.principal_id or OWNER_PRINCIPAL_ID,
-        )
+        try:
+            records = store.export_all(
+                workspace_id=request.state.workspace_id or OWNER_WORKSPACE_ID,
+                principal_id=request.state.principal_id or OWNER_PRINCIPAL_ID,
+            )
+        except PermissionError as exc:
+            raise HTTPException(status_code=403, detail=str(exc)) from exc
         return JSONResponse(
             content={
                 "schema_version": "0.1",
