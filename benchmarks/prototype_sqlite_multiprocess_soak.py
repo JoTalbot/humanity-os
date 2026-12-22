@@ -126,6 +126,34 @@ def _worker(
         })
 
 
+def _start_processes(processes, started_processes) -> None:
+    """Track each child immediately after a successful start for partial-start cleanup."""
+    for process in processes:
+        process.start()
+        started_processes.append(process)
+
+
+def _stop_processes(processes) -> None:
+    """Best-effort bounded cleanup that does not mask the initiating failure."""
+    for process in processes:
+        try:
+            if process.is_alive():
+                process.terminate()
+        except Exception:
+            pass
+    for process in processes:
+        try:
+            process.join(2)
+        except Exception:
+            pass
+
+
+def _validate_checkpoint_invariants(stable: bool, truncate: tuple[int, ...]) -> None:
+    """Require a stable pinned snapshot and a fully successful zero-frame truncate."""
+    if not stable or tuple(truncate) != (0, 0, 0):
+        raise AssertionError("pinned snapshot or post-release checkpoint invariant failed")
+
+
 def _collect_worker_results(results, worker_count: int, deadline: float) -> list[dict[str, object]]:
     """Drain large queue messages before joining workers, avoiding feeder/join deadlock."""
     messages: list[dict[str, object]] = []
@@ -193,33 +221,32 @@ def run_round(
                     name=f"sqlite-soak-{role}-{worker_id}",
                 )
                 processes.append(process)
-        for process in processes:
-            process.start()
-        start_event.set()
-
         deadline = time.monotonic() + timeout_s
+        started_processes = []
         try:
+            # Keep startup inside the guarded lifecycle: a later start() can fail after earlier
+            # children exist. Track each successful start so cleanup never touches unstarted
+            # Process objects and cannot leave children blocked on the start gate.
+            _start_processes(processes, started_processes)
+            start_event.set()
+
             # Drain each potentially large payload while children are alive. Joining first can
             # deadlock when a child queue feeder blocks flushing a message into a full pipe.
-            messages = _collect_worker_results(results, len(processes), deadline)
-            for process in processes:
+            messages = _collect_worker_results(results, len(started_processes), deadline)
+            for process in started_processes:
                 process.join(max(0.0, deadline - time.monotonic()))
-            alive = [process.name for process in processes if process.is_alive()]
+            alive = [process.name for process in started_processes if process.is_alive()]
             if alive:
                 raise RuntimeError(f"worker processes exceeded {timeout_s}s: {alive}")
             failed = [
                 (process.name, process.exitcode)
-                for process in processes
+                for process in started_processes
                 if process.exitcode != 0
             ]
             if failed:
                 raise RuntimeError(f"worker processes exited abnormally: {failed}")
         except BaseException:
-            for process in processes:
-                if process.is_alive():
-                    process.terminate()
-            for process in processes:
-                process.join(2)
+            _stop_processes(started_processes)
             raise
         finally:
             results.close()
@@ -295,8 +322,7 @@ def run_round(
                 "checkpoint_result": checkpoint_result,
                 "post_release_truncate": truncate,
             }
-            if not stable or truncate[1] != 0:
-                raise AssertionError("pinned snapshot or post-release checkpoint invariant failed")
+            _validate_checkpoint_invariants(stable, truncate)
         return report
 
 
