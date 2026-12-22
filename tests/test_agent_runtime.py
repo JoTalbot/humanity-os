@@ -738,3 +738,104 @@ def test_start_run_rejects_explicit_null_workspace_before_side_effects(tmp_path,
             "a" * 64,
             workspace_id=None,
         )
+
+def test_list_runs_rejects_explicit_null_workspace_before_recovery_or_sqlite(tmp_path, monkeypatch):
+    store = AgentRuntimeStore(tmp_path / "workspace.sqlite3")
+
+    def unexpected_side_effect(*args, **kwargs):
+        raise AssertionError("workspace validation must happen before recovery or SQLite")
+
+    monkeypatch.setattr(store, "recover_expired_runs", unexpected_side_effect)
+    monkeypatch.setattr(store, "_connect", unexpected_side_effect)
+
+    with pytest.raises(ValueError, match="workspace"):
+        store.list_runs(workspace_id=None)
+
+
+def test_list_events_rejects_explicit_null_workspace_before_sqlite(tmp_path, monkeypatch):
+    store = AgentRuntimeStore(tmp_path / "workspace.sqlite3")
+
+    def unexpected_side_effect(*args, **kwargs):
+        raise AssertionError("workspace validation must happen before SQLite")
+
+    monkeypatch.setattr(store, "_connect", unexpected_side_effect)
+
+    with pytest.raises(ValueError, match="workspace"):
+        store.list_events(workspace_id=None)
+
+def test_finish_run_rejects_mismatched_workspace_without_writing_event(tmp_path):
+    store = AgentRuntimeStore(tmp_path / "workspace.sqlite3")
+    run_id = store.start_run(
+        "researcher",
+        "documents.search",
+        "a" * 64,
+        workspace_id="workspace:actual",
+        principal_id=None,
+    )
+
+    with pytest.raises(AgentRunLeaseLost, match="lease"):
+        store.finish_run(
+            run_id,
+            result_digest="b" * 64,
+            workspace_id="workspace:other",
+        )
+
+    with store._connect() as connection:
+        run = connection.execute(
+            "SELECT status, workspace_id FROM agent_runs WHERE id = ?",
+            (run_id,),
+        ).fetchone()
+        events = connection.execute(
+            "SELECT workspace_id, event_type FROM agent_events WHERE run_id = ?",
+            (run_id,),
+        ).fetchall()
+
+    assert run["status"] == "running"
+    assert run["workspace_id"] == "workspace:actual"
+    assert [(event["workspace_id"], event["event_type"]) for event in events] == [
+        ("workspace:actual", "tool_invocation_started")
+    ]
+
+    store.finish_run(
+        run_id,
+        result_digest="c" * 64,
+        workspace_id="workspace:actual",
+    )
+
+
+
+def test_renew_run_lease_rejects_mismatched_workspace(tmp_path):
+    store = AgentRuntimeStore(tmp_path / "workspace.sqlite3")
+    run_id = store.start_run(
+        "researcher",
+        "documents.search",
+        "a" * 64,
+        workspace_id="workspace:actual",
+        principal_id=None,
+    )
+
+    with pytest.raises(AgentRunLeaseLost, match="lease"):
+        store.renew_run_lease(run_id, workspace_id="workspace:other")
+
+    store.renew_run_lease(run_id, workspace_id="workspace:actual")
+
+
+def test_owned_lease_transaction_rejects_mismatched_workspace(tmp_path):
+    store = AgentRuntimeStore(tmp_path / "workspace.sqlite3")
+    run_id = store.start_run(
+        "curator",
+        "memory.propose",
+        "a" * 64,
+        workspace_id="workspace:actual",
+        principal_id=None,
+    )
+
+    with pytest.raises(AgentRunLeaseLost, match="lease"), store.owned_lease_transaction(
+        run_id, workspace_id="workspace:other"
+    ):
+        pytest.fail("a mismatched workspace must not acquire the lease")
+
+    with store.owned_lease_transaction(
+        run_id, workspace_id="workspace:actual"
+    ):
+        pass
