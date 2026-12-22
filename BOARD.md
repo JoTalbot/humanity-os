@@ -116,3 +116,13 @@
 - PR #644: текущий HEAD 589d29481128e543a41f827353b33445e014dc00, draft. Run #3164 failed на старом merge ref, включавшем прежние lint ошибки из ops/tab_manager.py; после merge #645 требуется новая exact-head проверка.
 - PR #640/#641/#642 остаются draft; их ранее успешные CI #3141/#3145/#3151 относятся к указанным старым HEAD. #641 содержит устаревший интеграционный снимок. Не объединять без обновления и снятия draft владельцами.
 - main содержит только изменения, объединённые через PR #645 и PR #643; прямых изменений прикладного кода не выполнялось. Issues #41/#42 не закрывались, fail-closed и workspace-isolation ограничения сохранены, deploy/release не выполнялись.
+
+
+## Итог исследовательского раунда — 2026-12-22, агент №5 (Reasoning read-phase boundary)
+
+- Проверены текущие реализации `ClaimGraphStore`, `KnowledgeStore`, `ClaimAssessmentStore`, `EvidenceAssessmentStore`, `EvidenceIndependenceEngine` и lifecycle `ReasoningEngine.run()/compare()`.
+- Зафиксирована карта внедрения в `docs/REASONING_READ_PHASE_BOUNDARY_MAP.md`: все транзитивные read-запросы должны использовать один caller-owned session; metadata/authorship probes тоже входят в snapshot.
+- Ключевой архитектурный вывод: `compare()` должен отделить внутреннее построение результатов от persistence. Сначала один read phase для root validation + всех alternatives + summaries, затем закрытие session, и только после этого сохранение результатов. Нельзя незаметно вызывать store-owned `_connect()` при переданном session.
+- Добавлена матрица differential parity для первого узкого среза claims/relations; production code и тесты не менялись, benchmark не запускался.
+- Ветка `agent-5/research-reasoning-read-phase-boundary` от main SHA `577d0e3`; PR подготовлен как отдельный research artifact. PR #689 не изменялся, его CI #3375 на проверенном снимке оставался in_progress.
+- main, чужие ветки, runtime/schema/API/authz, graph limits и WAL settings не изменялись; merge/deploy/release не выполнялись.
