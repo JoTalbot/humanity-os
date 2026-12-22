@@ -341,7 +341,10 @@ class AuthStore:
         now = datetime.now(UTC).isoformat()
         current_digest = self._digest(current_token)
         with self._connect() as connection:
-            connection.execute("DELETE FROM auth_sessions WHERE expires_at <= ?", (now,))
+            connection.execute(
+                "DELETE FROM auth_sessions WHERE expires_at <= ? AND principal_id = ?",
+                (now, principal_id),
+            )
             sql = """SELECT token_hash, created_at, expires_at
                      FROM auth_sessions"""
             params: list[object] = []

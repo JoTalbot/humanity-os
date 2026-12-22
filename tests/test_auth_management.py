@@ -331,3 +331,35 @@ def test_session_revocation_audit_subject_matches_non_owner_principal(tmp_path):
     assert len(events) == 1
     assert events[0]["subject"] == "principal:auditor"
     assert events[0]["principal_id"] == "principal:auditor"
+
+
+def test_listing_sessions_does_not_clean_up_another_principals_expired_session(tmp_path):
+    database = tmp_path / "session-list-expiry-principal-scope.sqlite3"
+    AuthStore(database).set_owner_password(CURRENT_PASSWORD)
+    app = create_app(str(database))
+    auth = app.state.auth_store
+    now = "2026-12-15T00:00:00+00:00"
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO principals(id, kind, display_name, status, created_at)
+               VALUES ('principal:other-expired', 'human', 'Other', 'active', ?)""",
+            (now,),
+        )
+
+    owner_token, _ = auth.create_session(OWNER_PRINCIPAL_ID)
+    other_token, _ = auth.create_session("principal:other-expired")
+    expired_at = "2000-01-01T00:00:00+00:00"
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            "UPDATE auth_sessions SET expires_at = ? WHERE token_hash = ?",
+            (expired_at, auth._digest(other_token)),
+        )
+
+    auth.list_sessions(owner_token, principal_id=OWNER_PRINCIPAL_ID)
+
+    with sqlite3.connect(database) as connection:
+        remaining = connection.execute(
+            "SELECT principal_id, expires_at FROM auth_sessions WHERE token_hash = ?",
+            (auth._digest(other_token),),
+        ).fetchone()
+    assert remaining == ("principal:other-expired", expired_at)
