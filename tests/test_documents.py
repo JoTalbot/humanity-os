@@ -938,3 +938,93 @@ def test_document_api_requires_explicit_authenticated_scope_for_reads_and_writes
     assert owner.post(
         "/v1/documents/search", json={"query": "owner scoped"}
     ).json()["items"][0]["document_id"] == document_id
+
+
+def test_document_chunk_and_citation_reads_cannot_cross_parent_workspace(tmp_path):
+    import sqlite3
+
+    database = tmp_path / "document-nested-workspace.sqlite3"
+    create_app(str(database))
+    store = DocumentStore(database)
+    from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID
+
+    second_workspace = "workspace:document-nested-second"
+    now = "2026-12-17T00:00:00+00:00"
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO workspaces(
+                   id, slug, name, kind, privacy_mode,
+                   created_by_principal_id, created_at
+               ) VALUES (?, 'document-nested-second', 'Document Nested Second',
+                         'shared', 'workspace', ?, ?)""",
+            (second_workspace, OWNER_PRINCIPAL_ID, now),
+        )
+        connection.execute(
+            """INSERT INTO workspace_memberships(
+                   id, workspace_id, principal_id, role, status, created_at
+               ) VALUES (?, ?, ?, 'owner', 'active', ?)""",
+            (
+                "membership:document-nested-second",
+                second_workspace,
+                OWNER_PRINCIPAL_ID,
+                now,
+            ),
+        )
+
+    document = store.create(
+        "foreign-parent.txt",
+        "Nebula evidence belongs to the second workspace only.",
+        workspace_id=second_workspace,
+        actor_id=OWNER_PRINCIPAL_ID,
+    )
+    chunk_id = document["chunks"][0]["id"]
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """UPDATE resource_authorship SET visibility = 'workspace'
+               WHERE resource_type = 'documents' AND resource_id = ?""",
+            (document["id"],),
+        )
+
+    # The authorized workspace can resolve the parent and its child citation.
+    source = store.get_source_chunk(
+        document["id"],
+        chunk_id,
+        workspace_id=second_workspace,
+        principal_id=OWNER_PRINCIPAL_ID,
+    )
+    assert source is not None
+    assert source["document_id"] == document["id"]
+    assert source["chunk_id"] == chunk_id
+    assert store.verify_source(
+        source,
+        workspace_id=second_workspace,
+        principal_id=OWNER_PRINCIPAL_ID,
+    ) is True
+
+    # Knowing both foreign IDs must not bypass the selected parent workspace.
+    assert store.get(
+        document["id"],
+        workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=OWNER_PRINCIPAL_ID,
+    ) is None
+    assert store.get_source_chunk(
+        document["id"],
+        chunk_id,
+        workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=OWNER_PRINCIPAL_ID,
+    ) is None
+    assert store.verify_source(
+        source,
+        workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=OWNER_PRINCIPAL_ID,
+    ) is False
+    assert store.search(
+        "nebula evidence",
+        workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=OWNER_PRINCIPAL_ID,
+    ) == []
+    assert store.prepare_context(
+        "nebula evidence",
+        workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=OWNER_PRINCIPAL_ID,
+    )["passages"] == []
