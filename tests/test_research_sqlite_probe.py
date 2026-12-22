@@ -1,6 +1,7 @@
 """Deterministic regression checks for the standalone SQLite research probe."""
 from __future__ import annotations
 
+import sqlite3
 import threading
 
 import pytest
@@ -39,8 +40,6 @@ def test_reader_setup_failure_breaks_barrier_and_releases_workers(tmp_path) -> N
         if not fail_once.is_set():
             fail_once.set()
             raise OSError("injected reader setup fault")
-        import sqlite3
-
         connection = sqlite3.connect(path, timeout=2.0)
         connection.execute("PRAGMA busy_timeout = 2000")
         return connection
