@@ -60,6 +60,9 @@ def test_workspace_ui_contains_no_remote_assets_or_persistent_token_storage(tmp_
     assert 'api("/v1/models/capabilities")' in script
     assert 'api("/v1/agents/"+encodeURIComponent' in script
     assert "/approve" in script and "/reject" in script
+    assert 'actionButton("Propose correction"' in script
+    assert "Correction to approved memory " in script
+    assert "approved memory has not been changed" in script
 
 
 def test_notes_ui_uses_server_cursor_pagination_without_client_side_record_accumulation(tmp_path):
