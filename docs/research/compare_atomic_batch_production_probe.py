@@ -9,6 +9,7 @@ from __future__ import annotations
 import sqlite3
 import sys
 import tempfile
+from contextlib import closing
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -109,7 +110,8 @@ def counts(db: sqlite3.Connection) -> tuple[int, int]:
     return (
         db.execute("SELECT count(*) FROM reasoning_runs").fetchone()[0],
         db.execute(
-            "SELECT count(*) FROM resource_authorship WHERE resource_type = 'reasoning_runs'"
+            "SELECT count(*) FROM resource_authorship "
+            "WHERE resource_type = 'reasoning_runs'"
         ).fetchone()[0],
     )
 
@@ -122,7 +124,7 @@ def main() -> None:
     ]
     with tempfile.TemporaryDirectory() as directory:
         path = Path(directory) / "probe.sqlite"
-        with connect(path) as db:
+        with closing(connect(path)) as db:
             initialize_domain_tables(db)
             apply_real_authorship_migration(db)
 
@@ -169,21 +171,21 @@ def main() -> None:
             except sqlite3.IntegrityError:
                 pass
             else:
-                raise AssertionError("production actor-existence trigger accepted unknown principal")
+                raise AssertionError(
+                    "production actor-existence trigger accepted unknown principal"
+                )
             assert counts(db) == (3, 3)
 
         # The production migration must fail closed when its required legacy
         # domain tables are incomplete; it must not install a partial registry.
-        incomplete = sqlite3.connect(":memory:")
-        try:
+        with closing(sqlite3.connect(":memory:")) as incomplete:
             incomplete.execute("CREATE TABLE workspaces (id TEXT PRIMARY KEY)")
             assert schema._migration_005_resource_authorship(incomplete) is False
             exists = incomplete.execute(
-                "SELECT 1 FROM sqlite_master WHERE type='table' AND name='resource_authorship'"
+                "SELECT 1 FROM sqlite_master "
+                "WHERE type='table' AND name='resource_authorship'"
             ).fetchone()
             assert exists is None
-        finally:
-            incomplete.close()
 
     print("PASS: actual migration 005 installed the authorship registry")
     print("PASS: actual record_resource_authorship helper participated in the batch")
