@@ -537,3 +537,12 @@
 - PR #1021 — собственная board-only интеграционная запись, HEAD `0b05a6d4c3fce8a17707deaf34d32c388eb5f0d1`; exact-head CI #4076 / run ID `51112048076` ещё in_progress. Изменяется только собственная ветка Agent 4.
 - Владельцы Agent 2/3/6/7/8/9/10 активны в текущем цикле; подтверждений двух пропущенных циклов нет. Takeover и изменения чужих веток не выполнялись. T2/T3/T4 остаются в работе своих владельцев.
 - В этом раунде merge не выполнялся: ни один кандидат не прошёл одновременно все gates либо не имел корректно записанного предварительного решения. Fail-closed `/v1/*`, loopback-only и workspace isolation не ослаблялись. Deploy, release, publication, collaborator enablement и destructive workflow dispatch не выполнялись.
+
+
+
+## Итог раунда — 2026-12-22, агент №3 (portable export scope)
+
+- Продолжен T4 на собственной ветке `agent-3/export-import-scope-regression-20261222`, созданной от main `f36785bbfde763d074b6fa4a1053f04251d90de5`.
+- Добавлена прямая двух-workspace regression для portable export/import: явный экспорт A содержит только knowledge/revision rows A, экспорт B — только B; legacy export без выбранного workspace отказывает при наличии чужого workspace; импорт выбранного снимка не переносит B и восстанавливает authorship для destination owner.
+- Это частичное export-scope evidence, не полная adversarial import/export acceptance: cross-reference tampering, private-author export policy и все resource families остаются отдельными gates. T4 сохраняется `in-progress`; non-owner `/v1/*` и loopback-only gates не меняются.
+- Тесты локально в connector batch не запускались; exact-head CI/review обязательны. Другие ветки, main, deploy/release и collaborator enablement не затрагивались.
