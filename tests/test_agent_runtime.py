@@ -719,3 +719,71 @@ def test_agent_document_tools_always_pass_selected_workspace(tmp_path):
         "search": "workspace:isolated",
         "context": "workspace:isolated",
     }
+
+
+def test_agent_run_and_lifecycle_events_preserve_initiating_workspace_provenance(tmp_path):
+    app, _ = _client(tmp_path)
+    database = tmp_path / "workspace.sqlite3"
+    now = datetime.now(UTC).isoformat()
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO principals(id, kind, display_name, status, created_at)
+               VALUES ('principal:worker-requester', 'human', 'Worker requester', 'active', ?)""",
+            (now,),
+        )
+        connection.execute(
+            """INSERT INTO workspaces(
+                   id, slug, name, kind, privacy_mode, created_by_principal_id, created_at
+               ) VALUES ('workspace:worker-isolated', 'worker-isolated', 'Worker isolated',
+                         'shared', 'workspace', ?, ?)""",
+            (OWNER_PRINCIPAL_ID, now),
+        )
+        connection.execute(
+            """INSERT INTO workspace_memberships(
+                   id, workspace_id, principal_id, role, status, created_at
+               ) VALUES ('membership:worker-requester', 'workspace:worker-isolated',
+                         'principal:worker-requester', 'editor', 'active', ?)""",
+            (now,),
+        )
+
+    runtime = app.state.agent_runtime
+    runtime.documents.search = lambda query, limit=10, **kwargs: []
+    result = runtime.invoke(
+        "researcher",
+        "documents.search",
+        {"query": "workspace"},
+        workspace_id="workspace:worker-isolated",
+        principal_id="principal:worker-requester",
+    )
+    run_id = result["run_id"]
+
+    with sqlite3.connect(database) as connection:
+        run_author = connection.execute(
+            """SELECT workspace_id, actor_kind, actor_id
+               FROM resource_authorship
+               WHERE resource_type = 'agent_runs' AND resource_id = ?""",
+            (run_id,),
+        ).fetchone()
+        event_rows = connection.execute(
+            """SELECT e.event_type, e.workspace_id, a.actor_kind, a.actor_id
+               FROM agent_events AS e
+               JOIN resource_authorship AS a
+                 ON a.resource_type = 'agent_events' AND a.resource_id = e.id
+               WHERE e.run_id = ? ORDER BY e.occurred_at, e.id""",
+            (run_id,),
+        ).fetchall()
+
+    assert run_author == (
+        "workspace:worker-isolated",
+        "human",
+        "principal:worker-requester",
+    )
+    assert [row[0] for row in event_rows] == [
+        "tool_invocation_started",
+        "tool_invocation_completed",
+    ]
+    assert all(row[1] == "workspace:worker-isolated" for row in event_rows)
+    assert event_rows[0][2:] == ("human", "principal:worker-requester")
+    # Terminal events are system-authored, but remain linked to the initiating
+    # run and its selected workspace rather than becoming owner-workspace data.
+    assert event_rows[1][2:] == ("system", None)
