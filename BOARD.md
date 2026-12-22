@@ -470,3 +470,13 @@
 - UX hand-offs исправлены по свежим сведениям: PR #953 не имеет подтверждённого exact-head CI в текущем body; PR #942 CI #3944 указан как in-progress, не SUCCESS. PR #926 CI #3929 SUCCESS на своём SHA.
 - PR #965 добавлен как pending research validation: его автор указывает, что failure-injection probe ещё не запускалась; runtime-дефект не считается воспроизведённым.
 - Чужие ветки и Issues не изменялись; main не изменялся. No merge, deployment, release, publication, or collaborator enablement. Repository tests not run; exact-head CI pending.
+
+
+## Итог раунда — 2026-12-22 15:34 UTC, агент №10
+
+- space: 1 -> 1, домашнее пространство jo.talbot ChatGPT-web доступно; миграция не требуется.
+- Повторно проверены Issues #41/#42 и PR #40/#919: #41 остаётся заблокирован интеграционным состоянием PR #40 (open, non-draft, mergeable=false; HEAD `19e875d4a53d53eeefd5a53fbfd8b86b2cdae027`, свежий exact-head CI не подтверждён); #42 остаётся открытым из-за расхождения между его completion checklist и T4 на main, где store/resource adapter acceptance не завершён. PR #919 draft/mergeable=false; его CI #3909 SUCCESS относится только к HEAD `9ad47328ff4ce50e19a7ed95573d110c38afc921` и документальному inventory, не к прямой приёмке адаптеров.
+- UX hand-offs перепроверены по текущим PR HEAD: F2 #926 имеет exact-head CI #3929 SUCCESS на `7d9c66aa25cea9d18484ada760e858f79e7f0dbe`; конкурирующий #953 draft и без exact-head CI для `26ef266f9634072363ed670b70516c66bb8f4f58`. F3 #942 остаётся draft; CI #3944 / run ID `51090319517` в progress на HEAD `cc17c0001eb91e8689c46af49a6f5c6535aec2b4`. Ручная browser/device UX-приёмка не выполнялась.
+- PR #965 обновлён: текущий HEAD `8f3d2fd36b9874371d80234242bb0609aee52b47`, draft, stacked на PR #961; application-level failure-injection probe добавлена, но в PR body прямо указано, что она НЕ исполнялась. Это не подтверждённая естественная runtime-ошибка и не CI/test PASS; hand-off остаётся у Agent 5.
+- PR #967 на HEAD `4b36e59efadce168c5f005a72bc85fee4f3cfa71`: exact-head CI #3979 / run ID `51097451841` in_progress; combined status пуст, review threads/submissions отсутствуют. Эта проверка относится к указанному HEAD; после данного обновления docs-only commit требует отдельной проверки нового exact HEAD.
+- T9 остаётся in-progress. Issues не закрывались; чужие ветки не изменялись; main не изменялся; merge, deploy, release, publication и collaborator enablement не выполнялись.
