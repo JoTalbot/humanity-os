@@ -535,7 +535,9 @@ def test_authenticated_owner_journey_covers_workspace_and_portability(tmp_path):
 
 
 
-def test_explicit_workspace_export_excludes_foreign_workspace_and_imports_only_selected_rows(tmp_path):
+def test_explicit_workspace_export_excludes_foreign_workspace_and_imports_only_selected_rows(
+    tmp_path,
+):
     from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID
 
     database = tmp_path / "multi-workspace-export.sqlite3"
@@ -580,15 +582,17 @@ def test_explicit_workspace_export_excludes_foreign_workspace_and_imports_only_s
     assert [row["id"] for row in owner_export["tables"]["knowledge"]] == [
         owner_record.id
     ]
-    assert [row["record_id"] for row in owner_export["tables"]["knowledge_revisions"]] == [
-        owner_record.id
+    owner_revision_ids = [
+        row["record_id"] for row in owner_export["tables"]["knowledge_revisions"]
     ]
+    assert owner_revision_ids == [owner_record.id]
     assert [row["id"] for row in other_export["tables"]["knowledge"]] == [
         other_record.id
     ]
-    assert [row["record_id"] for row in other_export["tables"]["knowledge_revisions"]] == [
-        other_record.id
+    other_revision_ids = [
+        row["record_id"] for row in other_export["tables"]["knowledge_revisions"]
     ]
+    assert other_revision_ids == [other_record.id]
 
     # The compatibility export must not silently combine multiple workspaces.
     with pytest.raises(ValueError, match="only the local owner workspace"):
