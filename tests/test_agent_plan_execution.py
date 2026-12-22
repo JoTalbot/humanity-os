@@ -2186,3 +2186,106 @@ def test_outbox_claim_expiry_recovery_is_workspace_scoped(tmp_path):
     assert "outbox_delivery_unknown" not in [
         event["event_type"] for event in second_events
     ]
+
+
+
+def test_unknown_outbox_reconciliation_isolated_between_workspaces(tmp_path):
+    database = tmp_path / "workspace-reconciliation-isolation.sqlite3"
+    first_workspace = "workspace:first"
+    second_workspace = "workspace:second"
+    store = AgentPlanExecutionStore(database)
+    now = datetime(2026, 12, 19, tzinfo=UTC)
+    operations = {}
+    executions = {}
+
+    for workspace_id, label in (
+        (first_workspace, "first"),
+        (second_workspace, "second"),
+    ):
+        plan = _approved_plan(database, workspace_id=workspace_id)
+        execution = store.create_execution(
+            plan["id"], workspace_id=workspace_id,
+            principal_id=OWNER_PRINCIPAL_ID, now=now,
+        )
+        executions[workspace_id] = execution
+        step_token = store.claim_step(
+            execution["id"], 0, worker_id=f"step-{label}",
+            workspace_id=workspace_id, principal_id=OWNER_PRINCIPAL_ID, now=now,
+        )
+        operation = store.enqueue_external_operation(
+            execution["id"], 0, idempotency_key="reconciliation-isolation",
+            payload={"workspace": label}, lease_token=step_token,
+            worker_id=f"step-{label}", workspace_id=workspace_id,
+            principal_id=OWNER_PRINCIPAL_ID, now=now + timedelta(seconds=1),
+        )
+        claim = store.claim_outbox_operation(
+            worker_id=f"dispatcher-{label}", workspace_id=workspace_id,
+            principal_id=OWNER_PRINCIPAL_ID, now=now + timedelta(seconds=2),
+        )
+        assert claim["id"] == operation["id"]
+        operations[workspace_id] = store.record_outbox_outcome(
+            operation["id"], claim_token=claim["claim_token"],
+            worker_id=f"dispatcher-{label}", outcome="unknown",
+            error=f"{label} outcome needs review",
+            workspace_id=workspace_id, principal_id=OWNER_PRINCIPAL_ID,
+            now=now + timedelta(seconds=3),
+        )
+
+    second_before = store.get_outbox_operation(
+        operations[second_workspace]["id"], workspace_id=second_workspace,
+        principal_id=OWNER_PRINCIPAL_ID,
+    )
+    with pytest.raises(LookupError, match="not found"):
+        store.resolve_outbox_unknown(
+            operations[first_workspace]["id"],
+            resolution="confirmed_not_delivered", note="wrong workspace attempt",
+            workspace_id=second_workspace, principal_id=OWNER_PRINCIPAL_ID,
+            now=now + timedelta(seconds=4),
+        )
+
+    second_after_wrong_scope = store.get_outbox_operation(
+        operations[second_workspace]["id"], workspace_id=second_workspace,
+        principal_id=OWNER_PRINCIPAL_ID,
+    )
+    assert second_after_wrong_scope["status"] == "unknown"
+    assert second_after_wrong_scope["last_error"] == second_before["last_error"]
+    assert second_after_wrong_scope["updated_at"] == second_before["updated_at"]
+
+    reconciled = store.resolve_outbox_unknown(
+        operations[first_workspace]["id"],
+        resolution="confirmed_delivered", note="Receiver evidence confirms delivery",
+        workspace_id=first_workspace, principal_id=OWNER_PRINCIPAL_ID,
+        now=now + timedelta(seconds=5),
+    )
+    assert reconciled["status"] == "delivered"
+    assert reconciled["last_error"] is None
+    second_after = store.get_outbox_operation(
+        operations[second_workspace]["id"], workspace_id=second_workspace,
+        principal_id=OWNER_PRINCIPAL_ID,
+    )
+    assert second_after["status"] == "unknown"
+    assert second_after["last_error"] == second_before["last_error"]
+    assert second_after["updated_at"] == second_before["updated_at"]
+
+    first_events = store.get_execution(
+        executions[first_workspace]["id"], workspace_id=first_workspace,
+        principal_id=OWNER_PRINCIPAL_ID,
+    )["events"]
+    second_events = store.get_execution(
+        executions[second_workspace]["id"], workspace_id=second_workspace,
+        principal_id=OWNER_PRINCIPAL_ID,
+    )["events"]
+    first_reconciliations = [
+        event for event in first_events
+        if event["event_type"] == "outbox_delivery_reconciled"
+    ]
+    second_reconciliations = [
+        event for event in second_events
+        if event["event_type"] == "outbox_delivery_reconciled"
+    ]
+    assert len(first_reconciliations) == 1
+    assert first_reconciliations[0]["details"]["operation_id"] == (
+        operations[first_workspace]["id"]
+    )
+    assert first_reconciliations[0]["details"]["status"] == "delivered"
+    assert second_reconciliations == []
