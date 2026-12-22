@@ -71,9 +71,83 @@ jobs:
           node --check src/humanity_os/static/app.js
           pytest
           pip-audit
-      - name: Build and verify distributions
+      - name: Build distributions
+        run: python -m build --wheel --sdist
+      - name: Verify wheel and source distribution contents
         run: |
-          python -m build
+          python - <<'PY'
+          import tarfile
+          from pathlib import Path
+          from zipfile import ZipFile
+
+          output = Path("dist")
+          wheels = list(output.glob("*.whl"))
+          sdists = list(output.glob("*.tar.gz"))
+          assert len(wheels) == 1, f"expected one wheel, found {wheels}"
+          assert len(sdists) == 1, f"expected one sdist, found {sdists}"
+
+          package_files = (
+              "humanity_os/cli.py",
+              "humanity_os/ocr_evaluation.py",
+              "humanity_os/app.py",
+              "humanity_os/static/index.html",
+              "humanity_os/static/app.js",
+              "humanity_os/static/styles.css",
+              "humanity_os/static/LICENSE",
+          )
+          with ZipFile(wheels[0]) as wheel:
+              names = set(wheel.namelist())
+              missing = set(package_files) - names
+              assert not missing, f"wheel is missing required files: {sorted(missing)}"
+              entry_points = [
+                  name for name in names if name.endswith(".dist-info/entry_points.txt")
+              ]
+              assert len(entry_points) == 1, "wheel must contain one entry_points.txt"
+              metadata = wheel.read(entry_points[0]).decode("utf-8")
+              assert "humanity-os = humanity_os.cli:main" in metadata, metadata
+              assert "humanity-os-ocr-eval = humanity_os.ocr_evaluation:main" in metadata, metadata
+
+          with tarfile.open(sdists[0], "r:gz") as sdist:
+              names = set(sdist.getnames())
+              missing = {
+                  path
+                  for path in (f"src/{item}" for item in package_files)
+                  if not any(name == path or name.endswith(f"/{path}") for name in names)
+              }
+              assert not missing, f"sdist is missing required files: {sorted(missing)}"
+          PY
+      - name: Clean-install wheel and smoke-test packaged application
+        env:
+          VENV_DIR: ${{ runner.temp }}/humanity-os-release-wheel-venv
+        run: |
+          python -m venv "$VENV_DIR"
+          "$VENV_DIR/bin/python" -m pip install dist/*.whl
+          "$VENV_DIR/bin/python" -m pip install "httpx>=0.27,<1"
+          "$VENV_DIR/bin/humanity-os" --help
+          "$VENV_DIR/bin/humanity-os-ocr-eval" --help
+          "$VENV_DIR/bin/python" - <<'PY'
+          from pathlib import Path
+          from tempfile import TemporaryDirectory
+
+          from fastapi.testclient import TestClient
+          from humanity_os.app import create_app
+
+          package = Path(__import__("humanity_os").__file__).parent
+          for asset in ("index.html", "app.js", "styles.css"):
+              assert (package / "static" / asset).is_file(), asset
+
+          with TemporaryDirectory() as directory:
+              app = create_app(str(Path(directory) / "release-smoke.sqlite3"))
+              with TestClient(app, client=("127.0.0.1", 50000)) as client:
+                  page = client.get("/")
+                  assert page.status_code == 200, page.text
+                  assert "HUMANITY" in page.text
+                  for asset in ("app.js", "styles.css"):
+                      response = client.get(f"/static/{asset}")
+                      assert response.status_code == 200, asset
+          PY
+      - name: Validate distribution metadata and checksums
+        run: |
           python -m twine check dist/*
           sha256sum dist/* > SHA256SUMS
       - name: WCAG 2.2 A/AA browser audit
