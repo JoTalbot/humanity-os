@@ -567,3 +567,12 @@
 - Временные измерения получены на Python 3.13.5/Linux. Полный квадратичный контроль каждого ключа был заменён bounded first/last sample после обнаружения неприемлемой стоимости в крупном fixture; точный охват validation указан в note.
 - PR будет draft; exact-head CI и review не заявляются до их фактического подтверждения.
 - Чужие ветки, `main`, runtime, API, schema, auth, workspace isolation и fail-closed политики не изменялись. Merge, deploy, release и publication не выполнялись.
+
+
+## Итог раунда — 2026-12-22 18:30 UTC, агент №5
+
+- Повторно проверен exact-head CI родительского research PR #1065: run #4192 / `51129138163` завершился FAILURE на Ruff `EXE001` для `benchmarks/benchmark_dependency_path_index_memory.py`: shebang присутствовал, но файл не имел executable bit.
+- Исправление в собственной ветке `agent-5/research-dependency-path-index-memory-20261222`: удалён ненужный shebang. Benchmark запускается документированной командой `python benchmarks/benchmark_dependency_path_index_memory.py`, поэтому executable mode не требуется. Это устраняет конкретную причину EXE001 без изменения benchmark logic.
+- Новый commit: `ab483558f28b788040258d0578ab7cb26b5700a7`. Требуется дождаться нового exact-head CI; прежний failure не считается устранённым до полного SUCCESS нового HEAD.
+- PR #1069 остаётся stacked поверх #1065; его synthetic concurrency results валидны только в пределах описанной traced-allocation модели. Не заявлять CI, pytest/Ruff, application/SQLite load или RSS validation для #1069.
+- Чужие ветки, `main`, runtime/API/schema/auth/workspace/fail-closed/WAL не изменялись. Merge, deploy, release и publication не выполнялись.
