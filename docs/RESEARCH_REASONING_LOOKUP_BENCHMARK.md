@@ -4,33 +4,31 @@
 
 This measures two isolated kernels from `docs/RESEARCH_REASONING_SCALING.md`: R1, repeated linear search for a `depends_on` relation by ordered claim-ID pair versus a request-local dictionary; and R2, repeated SQLite lookups for missing neighbor claims versus a request-local cache storing hits and misses.
 
-Run from repository root: `python benchmarks/benchmark_reasoning_lookup_prototypes.py --iterations 30`.
+Run: `python benchmarks/benchmark_reasoning_lookup_prototypes.py --iterations 30`.
 
-The script uses deterministic synthetic fixtures, five warm-up calls, 30 timed iterations, median/p95/max, and asserts baseline/prototype output equality. SQLite fixture setup is outside the timed region.
+The script uses deterministic synthetic fixtures, five warm-up calls, 30 timed iterations, median/p95/max, and peak traced Python allocation. SQLite fixture setup is outside the timed region.
 
 Environment: Python 3.13.5; SQLite 3.46.1; Linux x86_64/glibc 2.41; in-memory SQLite.
 
-## Results
-
-### R1 — dependency relation lookup
+## Results — R1 dependency relation lookup
 
 | Fixture | Relations | Baseline p50 | Indexed p50 | Baseline p95 | Indexed p95 |
 |---|---:|---:|---:|---:|---:|
-| tiny (10 nodes, fanout 4) | 49 | 0.0248 ms | 0.0074 ms | 0.0270 ms | 0.0080 ms |
-| typical (30 nodes, fanout 20) | 629 | 0.4715 ms | 0.0268 ms | 0.6010 ms | 0.0491 ms |
-| dense (50 nodes, fanout 100) | 5,049 | 6.1828 ms | 0.1346 ms | 7.1021 ms | 0.1546 ms |
-| duplicate-neighbor (50 nodes, fanout 100) | 5,049 | 6.2044 ms | 0.1350 ms | 8.5355 ms | 0.1535 ms |
+| tiny | 49 | 0.0187 ms | 0.0066 ms | 0.0281 ms | 0.0083 ms |
+| typical | 629 | 0.3234 ms | 0.0212 ms | 0.5310 ms | 0.0240 ms |
+| dense | 5,049 | 4.2189 ms | 0.0951 ms | 4.9874 ms | 0.1272 ms |
+| duplicate-neighbor | 5,049 | 4.1215 ms | 0.0948 ms | 4.5174 ms | 0.1213 ms |
 
 The fixture deliberately puts non-dependency edges before dependency edges, a pessimistic lookup order. The index uses `setdefault` to preserve first-match behavior for duplicate ordered pairs. Outputs matched.
 
-### R2 — missing-neighbor lookup
+## Results — R2 missing-neighbor lookup
 
 | Fixture | Edges | Unique missing IDs | Baseline SQL reads | Cached SQL reads | Baseline p50 | Cached p50 |
-|---|---:|---:|---:|---:|---:|---:|
-| tiny | 40 | 4 | 40 | 4 | 0.0922 ms | 0.0150 ms |
-| typical | 600 | 20 | 600 | 20 | 1.5091 ms | 0.1120 ms |
-| dense | 5,000 | 100 | 5,000 | 100 | 14.9880 ms | 1.8483 ms |
-| duplicate-neighbor | 5,000 | 5 | 5,000 | 5 | 14.7865 ms | 1.5203 ms |
+|---|---:|---:|---:|---:|---:|
+| tiny | 40 | 4 | 40 | 4 | 0.0878 ms | 0.0147 ms |
+| typical | 600 | 20 | 600 | 20 | 1.4369 ms | 0.1081 ms |
+| dense | 5,000 | 100 | 5,000 | 100 | 13.2306 ms | 1.8862 ms |
+| duplicate-neighbor | 5,000 | 5 | 5,000 | 5 | 13.3204 ms | 1.5509 ms |
 
 All `(source, payload-or-None)` sequences matched. Explicit cached `None` values prevent repeated queries for missing rows.
 
