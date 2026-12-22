@@ -12,6 +12,13 @@ on:
         default: "0.1.0"
         type: string
 
+# Serialize tag pushes and manual dispatches for the same normalized release version.
+# Preserve all pending candidates (up to GitHub's 100-run limit) so a newer trigger
+# cannot replace a valid pending publication; never cancel an active publication.
+concurrency:
+  group: ${{ github.workflow }}-${{ inputs.version && format('v{0}', inputs.version) || github.ref_name }}
+  queue: max
+
 permissions:
   contents: read
 
