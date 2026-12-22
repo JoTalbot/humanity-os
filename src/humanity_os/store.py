@@ -883,13 +883,18 @@ class KnowledgeStore:
         return [DecisionRecord.model_validate_json(row["payload"]) for row in rows]
 
 
-    def export_workspace(self, workspace_id: str | None = None) -> dict:
+    def export_workspace(
+        self,
+        workspace_id: str | None = None,
+        principal_id: str | None = None,
+    ) -> dict:
         """Return a versioned portable export of one workspace.
 
         Omitting ``workspace_id`` preserves the legacy owner-only export guard;
         authenticated callers pass their resolved workspace explicitly.
         """
         selected_workspace = workspace_id or OWNER_WORKSPACE_ID
+        selected_principal = principal_id or OWNER_PRINCIPAL_ID
         legacy_owner_only = workspace_id is None
         table_columns = {
             "knowledge": ("id", "visibility", "created_at", "payload"),
@@ -921,6 +926,94 @@ class KnowledgeStore:
                     "SELECT name FROM sqlite_master WHERE type = 'table'"
                 ).fetchall()
             }
+            # A workspace export is an aggregate read. Do not let an Owner/Admin
+            # export another human's personal-private material merely because
+            # they can manage the workspace itself. Until per-resource export
+            # filtering is implemented, reject the whole export fail-closed.
+            if "resource_authorship" in available:
+                foreign_private = connection.execute(
+                    """SELECT 1
+                       FROM resource_authorship AS resource
+                       WHERE resource.workspace_id = ?
+                         AND resource.visibility = 'personal_private'
+                         AND NOT (
+                             (resource.actor_kind = 'human'
+                              AND resource.actor_id = ?)
+                             OR (
+                                 resource.actor_kind = 'system'
+                                 AND resource.resource_type = 'knowledge_revisions'
+                                 AND EXISTS (
+                                     SELECT 1
+                                     FROM knowledge_revisions AS revision
+                                     JOIN resource_authorship AS parent
+                                       ON parent.resource_type = 'knowledge'
+                                      AND parent.resource_id = revision.record_id
+                                      AND parent.workspace_id = resource.workspace_id
+                                     WHERE resource.resource_id =
+                                           revision.record_id || ':' ||
+                                           CAST(revision.revision AS TEXT)
+                                       AND parent.actor_kind = 'human'
+                                       AND parent.actor_id = ?
+                                       AND parent.visibility = 'personal_private'
+                                 )
+                             )
+                             OR (
+                                 resource.actor_kind = 'system'
+                                 AND resource.resource_type = 'agent_events'
+                                 AND EXISTS (
+                                     SELECT 1
+                                     FROM agent_events AS event
+                                     JOIN agent_runs AS run
+                                       ON run.id = event.run_id
+                                      AND run.workspace_id = event.workspace_id
+                                     JOIN resource_authorship AS parent
+                                       ON parent.resource_type = 'agent_runs'
+                                      AND parent.resource_id = run.id
+                                      AND parent.workspace_id = run.workspace_id
+                                     WHERE event.id = resource.resource_id
+                                       AND event.workspace_id = resource.workspace_id
+                                       AND parent.actor_kind = 'human'
+                                       AND parent.actor_id = ?
+                                       AND parent.visibility = 'personal_private'
+                                 )
+                             )
+                             OR (
+                                 resource.actor_kind = 'system'
+                                 AND resource.resource_type = 'memory_events'
+                                 AND EXISTS (
+                                     SELECT 1
+                                     FROM memory_events AS event
+                                     JOIN resource_authorship AS parent
+                                       ON parent.workspace_id = event.workspace_id
+                                      AND parent.actor_kind = 'human'
+                                      AND parent.actor_id = ?
+                                      AND parent.visibility = 'personal_private'
+                                      AND (
+                                          (parent.resource_type = 'memory_items'
+                                           AND parent.resource_id = event.memory_id)
+                                          OR
+                                          (parent.resource_type = 'memory_proposals'
+                                           AND parent.resource_id = event.proposal_id)
+                                      )
+                                     WHERE event.id = resource.resource_id
+                                       AND event.workspace_id = resource.workspace_id
+                                 )
+                             )
+                         )
+                       LIMIT 1""",
+                    (
+                        selected_workspace,
+                        selected_principal,
+                        selected_principal,
+                        selected_principal,
+                        selected_principal,
+                    ),
+                ).fetchone()
+                if foreign_private is not None:
+                    raise PermissionError(
+                        "Workspace export contains personal-private resources "
+                        "authored by another principal"
+                    )
             for table, columns in table_columns.items():
                 if table not in available:
                     exported[table] = []

@@ -51,6 +51,184 @@ def test_full_workspace_export_covers_domain_history_and_excludes_secrets(tmp_pa
     assert integrity["canonical_document_sha256"] == hashlib.sha256(canonical).hexdigest()
 
 
+def test_workspace_export_denies_another_principals_personal_private_resources(tmp_path):
+    from humanity_os.schema import OWNER_WORKSPACE_ID
+
+    database = tmp_path / "private-export.sqlite3"
+    app = create_app(str(database), allow_unauthenticated_local=True)
+    client = TestClient(app, client=("127.0.0.1", 50000))
+    created = client.post(
+        "/v1/knowledge",
+        json={
+            "kind": "observation",
+            "title": "Another author's private record",
+            "content": "This must not appear in a workspace-wide export.",
+            "visibility": "private",
+        },
+    )
+    assert created.status_code == 201
+    record_id = created.json()["id"]
+
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO principals(id, kind, display_name, status, created_at)
+               VALUES (?, 'human', 'Second author', 'active', '2026-12-17T00:00:00Z')""",
+            ("principal:second-author",),
+        )
+        connection.execute(
+            "DELETE FROM resource_authorship WHERE resource_type = 'knowledge' AND resource_id = ?",
+            (record_id,),
+        )
+        connection.execute(
+            """INSERT INTO resource_authorship(
+                   resource_type, resource_id, workspace_id, actor_kind,
+                   actor_id, visibility, created_at
+               ) VALUES ('knowledge', ?, ?, 'human', ?, 'personal_private',
+                         '2026-12-17T00:00:00Z')""",
+            (record_id, OWNER_WORKSPACE_ID, "principal:second-author"),
+        )
+
+    response = client.get("/v1/workspace/export")
+    assert response.status_code == 403
+    assert "personal-private resources authored by another principal" in response.json()["detail"]
+
+
+def test_workspace_export_allows_system_authored_private_revisions_of_own_record(tmp_path):
+    database = tmp_path / "system-revision-export.sqlite3"
+    app = create_app(str(database), allow_unauthenticated_local=True)
+    client = TestClient(app, client=("127.0.0.1", 50000))
+    created = client.post(
+        "/v1/knowledge",
+        json={
+            "kind": "observation",
+            "title": "Owner's private history",
+            "content": "The owner-authored record has system-attributed immutable revisions.",
+            "visibility": "private",
+        },
+    )
+    assert created.status_code == 201
+    record_id = created.json()["id"]
+    updated = client.put(
+        f"/v1/knowledge/{record_id}",
+        json={
+            "kind": "observation",
+            "title": "Owner's private history updated",
+            "content": "The second immutable revision remains portable.",
+            "visibility": "private",
+        },
+    )
+    assert updated.status_code == 200
+
+    response = client.get("/v1/workspace/export")
+    assert response.status_code == 200
+    exported = response.json()["tables"]
+    assert len(exported["knowledge"]) == 1
+    revisions = [row for row in exported["knowledge_revisions"] if row["record_id"] == record_id]
+    assert len(revisions) == 2
+
+
+def test_workspace_export_denies_system_authored_private_root_resource(tmp_path):
+    from humanity_os.schema import OWNER_WORKSPACE_ID
+
+    database = tmp_path / "system-root-export.sqlite3"
+    app = create_app(str(database), allow_unauthenticated_local=True)
+    client = TestClient(app, client=("127.0.0.1", 50000))
+    created = client.post(
+        "/v1/knowledge",
+        json={
+            "kind": "observation",
+            "title": "Unattributed private root",
+            "content": "System attribution alone must not authorize export.",
+            "visibility": "private",
+        },
+    )
+    assert created.status_code == 201
+    record_id = created.json()["id"]
+
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            "DELETE FROM resource_authorship WHERE resource_type = 'knowledge' AND resource_id = ?",
+            (record_id,),
+        )
+        connection.execute(
+            """INSERT INTO resource_authorship(
+                   resource_type, resource_id, workspace_id, actor_kind,
+                   actor_id, visibility, created_at
+               ) VALUES ('knowledge', ?, ?, 'system', NULL, 'personal_private',
+                         '2026-12-17T00:00:00Z')""",
+            (record_id, OWNER_WORKSPACE_ID),
+        )
+
+    response = client.get("/v1/workspace/export")
+    assert response.status_code == 403
+    assert "personal-private resources authored by another principal" in response.json()["detail"]
+
+
+
+def test_workspace_export_denies_system_event_linked_to_unowned_private_proposal(tmp_path):
+    database = tmp_path / "system-event-unowned-proposal.sqlite3"
+    app = create_app(str(database), allow_unauthenticated_local=True)
+    client = TestClient(app, client=("127.0.0.1", 50000))
+
+    from humanity_os.memory import MemoryStore
+
+    proposal = MemoryStore(database).create_proposal(
+        title="Agent-originated private proposal",
+        content="This system-authored proposal is not owned by the exporting human.",
+        rationale="Regression fixture for event export authorization.",
+        actor="agent",
+        actor_id=None,
+        actor_kind="system",
+    )
+    assert proposal["status"] == "pending_review"
+
+    response = client.get("/v1/workspace/export")
+    assert response.status_code == 403
+    assert "personal-private resources authored by another principal" in response.json()["detail"]
+
+
+def test_workspace_export_denies_service_authored_personal_private_resources(tmp_path):
+    from humanity_os.schema import OWNER_WORKSPACE_ID
+
+    database = tmp_path / "service-private-export.sqlite3"
+    app = create_app(str(database), allow_unauthenticated_local=True)
+    client = TestClient(app, client=("127.0.0.1", 50000))
+    created = client.post(
+        "/v1/knowledge",
+        json={
+            "kind": "observation",
+            "title": "Service-owned private record",
+            "content": "A service-private record must not be exported to a human.",
+            "visibility": "private",
+        },
+    )
+    assert created.status_code == 201
+    record_id = created.json()["id"]
+
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO service_identities(id, name, status, created_at)
+               VALUES ('service:private-worker', 'Private worker', 'active',
+                       '2026-12-17T00:00:00Z')"""
+        )
+        connection.execute(
+            "DELETE FROM resource_authorship WHERE resource_type = 'knowledge' AND resource_id = ?",
+            (record_id,),
+        )
+        connection.execute(
+            """INSERT INTO resource_authorship(
+                   resource_type, resource_id, workspace_id, actor_kind,
+                   actor_id, visibility, created_at
+               ) VALUES ('knowledge', ?, ?, 'service', 'service:private-worker',
+                         'personal_private', '2026-12-17T00:00:00Z')""",
+            (record_id, OWNER_WORKSPACE_ID),
+        )
+
+    response = client.get("/v1/workspace/export")
+    assert response.status_code == 403
+    assert "personal-private resources authored by another principal" in response.json()["detail"]
+
+
 def test_full_workspace_export_requires_authentication_by_default(tmp_path):
     app = create_app(str(tmp_path / "strict.sqlite3"))
     client = TestClient(app, client=("127.0.0.1", 50000))
