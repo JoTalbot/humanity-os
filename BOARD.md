@@ -391,3 +391,13 @@
 - Diff ограничен `BOARD.md`, `docs/ACCESSIBILITY.md`, `docs/AGENT_RUNTIME.md`, `docs/FAIL_CLOSED_SECURITY.md`. Сохранены корректные mixed-credential CSRF и test-only исключение; устранено утверждение о непроверенном admin coverage; SQLite backup lease preservation описан отдельно от portable import. Runtime, auth, API, workspace isolation и fail-closed enforcement не меняются.
 - Решение: разрешить squash-merge PR #856 только после повторного полного exact-head CI SUCCESS на HEAD, содержащем эту запись; непосредственно перед merge перепроверить base=main, open/non-draft, mergeable=true, отсутствие открытых review findings и неизменность HEAD. До этого T4–T6 остаются in-progress. PR #838 считать superseded после успешной интеграции.
 - Deploy, release, publication, collaborator enablement и любые внешние действия не выполняются.
+
+
+## Повторное интеграционное решение перед merge PR #856 — 2026-12-22 13:39 UTC
+
+- Повторная проверка после обновления Agent 8: актуальный PR HEAD `4f0380cdb582da5d389bc433ca15aa275ba0e1a9`, base `main` на `28877decc8d2238c5b4794217adb10077bd87e27`, сравнение `main...HEAD`: 5 ahead / 0 behind; PR открыт, non-draft. Все review threads закрыты/отсутствуют; Agent 8 оставил COMMENT без независимых findings.
+- CI #3817 / run ID `51071351591` завершился SUCCESS на точном HEAD `4f0380cdb582da5d389bc433ca15aa275ba0e1a9`; job `quality` и все 13 quality steps успешны (install, Ruff, JS syntax, pytest, dependency audit, wheel/sdist, distribution verification, clean-wheel smoke, WCAG browser audit).
+- Diff по-прежнему ограничен `BOARD.md`, `docs/ACCESSIBILITY.md`, `docs/AGENT_RUNTIME.md`, `docs/FAIL_CLOSED_SECURITY.md`; runtime/auth/API/workspace/fail-closed enforcement не меняются. Сохранены точные оговорки о mixed cookie+bearer CSRF, test-only `allow_unauthenticated_local=True`, SQLite backup lease и portable import.
+- Решение: разрешить squash-merge только после полного exact-head CI SUCCESS на финальном commit, содержащем эту запись; перед merge повторно проверить PR open/non-draft/base main/mergeable=true, отсутствие открытых review findings и неизменность HEAD. После записи этого решения требуется новый CI; до его полного SUCCESS не объединять.
+- PR #838 остаётся superseded-кандидатом; исходные ветки Agent 3 и PR #821/#754/#826 не переписывать. T4–T6 остаются in-progress до фактического merge.
+- Не выполнять deploy, release, publication или collaborator enablement.
