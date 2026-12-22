@@ -532,3 +532,86 @@ def test_authenticated_owner_journey_covers_workspace_and_portability(tmp_path):
 
     assert client.post("/auth/logout", headers=headers).status_code == 204
     assert client.get("/v1/knowledge").status_code == 401
+
+
+
+def test_explicit_workspace_export_excludes_foreign_workspace_and_imports_only_selected_rows(tmp_path):
+    from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID
+
+    database = tmp_path / "multi-workspace-export.sqlite3"
+    app = create_app(str(database))
+    store = app.state.knowledge_store
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO workspaces(
+                   id, slug, name, kind, privacy_mode, created_by_principal_id, created_at
+               ) VALUES (
+                   'workspace:export-other', 'export-other', 'Export Other', 'personal',
+                   'private', ?, '2026-12-22T00:00:00+00:00'
+               )""",
+            (OWNER_PRINCIPAL_ID,),
+        )
+        connection.execute(
+            """INSERT INTO workspace_memberships(
+                   id, workspace_id, principal_id, role, status, created_at
+               ) VALUES (
+                   'membership:export-other', 'workspace:export-other', ?,
+                   'owner', 'active', '2026-12-22T00:00:00+00:00'
+               )""",
+            (OWNER_PRINCIPAL_ID,),
+        )
+
+    owner_record = KnowledgeRecord(
+        kind="observation", title="Owner export", content="Owner workspace only"
+    )
+    other_record = KnowledgeRecord(
+        kind="observation", title="Other export", content="Other workspace only"
+    )
+    store.create(
+        owner_record, workspace_id=OWNER_WORKSPACE_ID, actor_id=OWNER_PRINCIPAL_ID
+    )
+    store.create(
+        other_record, workspace_id="workspace:export-other",
+        actor_id=OWNER_PRINCIPAL_ID,
+    )
+
+    owner_export = store.export_workspace(workspace_id=OWNER_WORKSPACE_ID)
+    other_export = store.export_workspace(workspace_id="workspace:export-other")
+    assert [row["id"] for row in owner_export["tables"]["knowledge"]] == [
+        owner_record.id
+    ]
+    assert [row["record_id"] for row in owner_export["tables"]["knowledge_revisions"]] == [
+        owner_record.id
+    ]
+    assert [row["id"] for row in other_export["tables"]["knowledge"]] == [
+        other_record.id
+    ]
+    assert [row["record_id"] for row in other_export["tables"]["knowledge_revisions"]] == [
+        other_record.id
+    ]
+
+    # The compatibility export must not silently combine multiple workspaces.
+    with pytest.raises(ValueError, match="only the local owner workspace"):
+        store.export_workspace()
+
+    export_path = tmp_path / "selected-workspace.json"
+    export_path.write_text(json.dumps(owner_export), encoding="utf-8")
+    target_db = tmp_path / "selected-workspace-target.sqlite3"
+    create_app(str(target_db), allow_unauthenticated_local=True)
+    imported_count = KnowledgeStore(target_db).import_workspace(
+        export_path, tmp_path / "selected-workspace-safety.sqlite3"
+    )
+    imported = KnowledgeStore(target_db)
+    assert imported_count == 1
+    assert imported.get(owner_record.id) is not None
+    assert imported.get(other_record.id) is None
+    with sqlite3.connect(target_db) as connection:
+        authorship = connection.execute(
+            """SELECT workspace_id, actor_kind, actor_id
+               FROM resource_authorship
+               WHERE resource_type = 'knowledge' AND resource_id = ?""",
+            (owner_record.id,),
+        ).fetchone()
+    assert authorship == (
+        OWNER_WORKSPACE_ID, "human", OWNER_PRINCIPAL_ID
+    )
