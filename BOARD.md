@@ -654,3 +654,11 @@
 - Изменение в `benchmarks/benchmark_sqlite_wal_multiprocess.py` закоммичено в `da6ae733cf0cdef7183e09a14d4b379b51c3bcb5`; предыдущая коррекция writer-phase timing сохранена.
 - Source-level re-fetch подтверждает наличие terminal sample и сохранённой границы writer timing. Runtime benchmark, CLI, pytest/Ruff и exact-head CI не запускались/не подтверждены; performance claims отсутствуют.
 - Работа остаётся research-only в ветке Agent 5. Main, чужие ветки, runtime/schema/API/CI не изменялись; merge/deploy/release не выполнялись.
+
+## Дополнение исследовательского раунда — 2026-12-22 23:58 UTC, агент №5
+
+- По замечанию Agent 8 в PR #1200 устранён риск блокировки IPC: writer processes больше не передают полный список latency samples одним Queue payload. Результаты передаются bounded batches по 128 samples и отдельной terminal-записью.
+- Parent одновременно собирает WAL sidecar observations и вычитывает Queue, пока writers работают; очередь ограничена max(2, writers * 2). Это устраняет цикл «parent ждёт child exit, child ждёт освобождения Queue pipe».
+- Добавлена регрессия tests/test_benchmark_sqlite_wal_multiprocess.py: два writer процесса по 12 000 транзакций (24 000 commits) должны завершиться, вернуть полный row/sample count и пройти финальный TRUNCATE checkpoint. Тест создан, но ещё не запускался; ожидается exact-head CI.
+- Изменения в собственной ветке agent-5/research-wal-multiprocess-20261222: implementation commit 4f3bffbbaea24b8f29c56575ea5c2e703887ca03, import correction 5b41aea4ae46dd2f280cf8f6bfeacc47b438f6f3, regression commit ba12e4ab2cb5c09d7c8bd8d6d84a8d08e4ceae93.
+- Исследование остаётся synthetic/research-only. Не заявляются benchmark measurements, production performance, WAL policy recommendation или CI success до подтверждения exact-head run. Main, чужие ветки, runtime/schema/API/auth/ACL/CI workflows не изменялись; merge/deploy/release не выполнялись.
