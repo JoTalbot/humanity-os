@@ -215,10 +215,6 @@ class ReasoningEngine:
                 "ON reasoning_runs(created_at DESC, id DESC)"
             )
             connection.execute(
-                "CREATE INDEX IF NOT EXISTS idx_reasoning_runs_workspace_created "
-                "ON reasoning_runs(workspace_id, created_at DESC, id DESC)"
-            )
-            connection.execute(
                 """CREATE TRIGGER IF NOT EXISTS reasoning_runs_no_update
                    BEFORE UPDATE ON reasoning_runs
                    BEGIN SELECT RAISE(ABORT, 'reasoning runs are append-only'); END"""
@@ -765,10 +761,18 @@ class ReasoningEngine:
             raise ValueError("Both reasoning run pagination cursor fields are required")
         if not workspace_id:
             return []
-        sql = (
-            "SELECT payload FROM reasoning_runs "
-            "WHERE workspace_id = ?"
-        )
+        with self._connect() as connection:
+            columns = {
+                row["name"] for row in connection.execute(
+                    "PRAGMA table_info(reasoning_runs)"
+                )
+            }
+            if "workspace_id" not in columns:
+                return []
+            sql = (
+                "SELECT payload FROM reasoning_runs "
+                "WHERE workspace_id = ?"
+            )
         params: list[object] = [workspace_id]
         if before_created_at is not None and before_id is not None:
             sql += " AND (created_at < ? OR (created_at = ? AND id < ?))"
