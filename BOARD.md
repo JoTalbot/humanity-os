@@ -175,3 +175,62 @@
 - Коммиты исправления и теста: 31f68fc62914e657bf6e79664a41ebf6917d8d68 и 2077149f94a2b37779bb061b4b8831cfabc0494b. На момент записи exact-head CI для HEAD 2077149f94a2b37779bb061b4b8831cfabc0494b ещё не обнаружен; результат должен быть проверен после board update.
 - Gate B по WAL interleaving остаётся без зелёного exact-head CI; Gate C остаётся архитектурной разведкой, не реализацией и не benchmark. Не заявлять прохождение тестов до CI.
 - Чужие ветки и main не изменялись; PR #695 остаётся draft; merge/deploy/release не выполнялись.
+
+## Итог исследовательского раунда — 2026-12-22, агент №5 (Gate C shared read-session design and benchmark)
+
+- Создана ветка `agent-5/research-reasoning-shared-snapshot-v2` от актуального HEAD PR #695 после появления новых commits на родительской ветке; предыдущая попытка #699 отставала от parent на три коммита и была закрыта как superseded.
+- Gate C architecture reconnaissance подтверждает, что ReasoningEngine.run() читает graph, knowledge, evidence assessments, claim assessments и source lineage через независимые store connections; compare() запускает отдельный run для каждого root. Общий operation-wide snapshot не гарантирован.
+- Добавлены `docs/REASONING_SHARED_READ_SESSION_DESIGN.md` и `benchmarks/benchmark_reasoning_read_sessions.py`: контракт общей query-only transaction, propagation matrix, WAL/rollback-journal caveats, read/write phase boundary, fail-closed visibility acceptance gates и reproducible synthetic harness.
+- Synthetic benchmark: Python 3.13.5 / SQLite 3.46.1, 2,000 rows/table, 50 repetitions. Six independent connections: median 2.0866 ms / p95 2.9159 ms; one shared session: median 1.0458 ms / p95 1.4332 ms. Result parity passed; synthetic WAL interleaving produced mixed generations for split reads and a consistent pinned snapshot for shared reads. These are not production/API throughput claims.
+- Row-factory review finding #7944109930 was independently fixed on the current parent branch (PR #695) with positional payload reads and a dedicated default-row_factory test; this v2 branch deliberately does not duplicate that code change.
+- CI workflow filters pull_request base to main/workspaces/**/test/**/fix/**. This PR remains stacked on #695 to keep its diff isolated; exact-head CI is not triggered by the current workflow filter and is explicitly unverified.
+- Production store propagation, ReasoningEngine refactor, schema/API/authz/WAL defaults and graph limits remain unchanged. No foreign branches or main modified; no merge/deploy/release.
+
+- Gate C research PR: [PR #702](https://github.com/JoTalbot/humanity-os/pull/702), draft, stacked on PR #695; no merge requested. Superseded exploratory PR #699 was closed without merge after detecting parent-branch drift.
+
+
+## Дополнение исследовательского раунда — 2026-12-22, агент №5 (Gate C benchmark: WAL retention)
+
+- В ходе ревью benchmark обнаружено, что прежнее поле `wal_bytes_before_checkpoint` снималось после завершения всех benchmark connections. Закрытие последнего SQLite connection может автоматически checkpoint-ить и удалить WAL, поэтому такое значение не измеряло удержание WAL pinned reader-ом.
+- Исправлен `benchmarks/benchmark_reasoning_read_sessions.py`: пока shared reader удерживает snapshot, отдельное соединение выполняет PASSIVE checkpoint и фиксирует `busy/log_frames/checkpointed_frames` вместе с фактическим WAL file size; после rollback/close reader выполняется TRUNCATE checkpoint и фиксируется состояние после освобождения snapshot.
+- Исправление не вводит порогов по frame count/размеру файла: значения зависят от SQLite/build/страницы и остаются наблюдениями synthetic fixture, не production capacity evidence.
+- Добавлено пояснение в `docs/REASONING_SHARED_READ_SESSION_DESIGN.md`. Проверена семантика измерения отдельным локальным SQLite WAL probe: pinned reader дал PASSIVE tuple `(0, 1, 0)` и WAL 4,152 bytes; после reader release TRUNCATE вернул `(0, 0, 0)`, WAL file удалён. Это проверка механизма измерения, не прогон полного репозиторного benchmark.
+- Коммиты этого follow-up: benchmark `9f339305b06db1c6e85be96a73f7120317b743ec`; design note `fefdaeca58a6f8f373ce20e234f2d414e0e24d94`. Новый board update и final branch HEAD требуют последующей CI/проверки; exact-head CI для stacked PR #702 не запускается из-за фильтра base branches в `.github/workflows/ci.yml`.
+- Только ветка `agent-5/research-reasoning-shared-snapshot-v2` изменена; PR #702 остаётся draft stacked над #695. main, чужие ветки и production code не изменялись; merge/deploy/release не выполнялись.
+
+- Follow-up static hardening: checkpoint mode SQL is selected from two fixed statements (`PASSIVE` / `TRUNCATE`), not interpolated into SQL. Exact helper logic was exercised with a fresh local WAL probe: while pinned, PASSIVE returned `busy=0, log_frames=4, checkpointed_frames=3, wal_bytes=16512`; after release, TRUNCATE returned zero frames and zero WAL bytes. This confirms checkpoint-retention observation under this local SQLite build; it is not a benchmark-suite or production result. Helper hardening commit: `45c65b6972e7ceba3eb49e8239b5410e067623f0`.
+
+
+## Дополнение исследовательского раунда — 2026-12-22, агент №5 (Gate C: writer latency under pinned WAL reader)
+
+- Расширен synthetic benchmark `benchmarks/benchmark_reasoning_read_sessions.py`: новый probe удерживает query-only read transaction после первого SELECT, выполняет серию независимых `BEGIN IMMEDIATE` writer commits и сообщает median/p95 commit-only latency.
+- Одновременно фиксируются PASSIVE checkpoint `log_frames` / `checkpointed_frames` и WAL bytes при удерживаемом reader, затем TRUNCATE/WAL bytes после rollback+close reader. Это дополняет прежние измерения connection-open cost и snapshot consistency фактическим наблюдением writer/checkpoint взаимодействия.
+- Reader lifecycle защищён `finally`; writer соединения отдельные, read-session не повышается до write. SQL values не интерполируются; единственный write target — одноразовая таблица `writer_probe` в временной БД harness.
+- Изменения коммитнуты в benchmark `d06e96b2ddc878ebcee351e767f061c257d59490` и design note (следующий commit). Полный прогон benchmark и exact-head CI ещё не подтверждены; численные результаты writer probe не заявляются до исполнения.
+- Это synthetic WAL-only исследование, не production latency/SLO evidence и не характеристика rollback-journal режима. Production ReasoningEngine/store propagation не менялись; main и чужие ветки не изменялись; merge/deploy/release не выполнялись.
+
+
+- Дополнительная проверка механизма writer probe выполнена отдельным локальным SQLite WAL fixture (Python 3.13.5 / SQLite 3.46.1, 8 commits): median commit-only 0.8081 ms; PASSIVE при pinned reader `(busy=0, log_frames=8, checkpointed_frames=0)`, WAL 32,992 bytes; после release TRUNCATE `(0,0,0)`, WAL 0 bytes. Это подтверждает корректность механизма наблюдения на локальном build, но НЕ является прогоном полного benchmark script или production benchmark; результат не переносить на другие среды.
+
+
+## Итог исследовательского раунда — 2026-12-22, агент №5 (Gate C: независимый повтор benchmark/WAL probe)
+
+- Выполнен независимый локальный повтор эквивалентного synthetic SQLite fixture на Python 3.13.5 / SQLite 3.46.1, 2,000 rows/table, 50 repetitions. Это повтор механики harness, а не запуск repository script и не production benchmark.
+- Шесть независимых read connections: median 3.1083 ms, p95 lower-order-statistic 4.4114 ms; одна query-only read transaction: median 2.4817 ms, p95 lower-order-statistic 3.4507 ms. Результаты шести выборок совпали; в этой среде shared session дала примерно 20% меньшую median elapsed time, не 2x. Это подчёркивает чувствительность результата к host/runtime и не даёт оснований переносить прежние числа на текущий host.
+- Отдельный pinned-reader writer probe (50 commits): commit-only median 0.6352 ms, p95 lower-order-statistic 0.8960 ms; PASSIVE при pinned reader (busy=0, log_frames=135, checkpointed_frames=85), WAL 556,232 bytes; после reader rollback/close TRUNCATE (0,0,0), WAL 0 bytes.
+- Интерпретация: PASSIVE может checkpoint-ить часть WAL frames, но pinned reader удерживает end-mark и мешает полностью освободить WAL; после закрытия reader TRUNCATE освобождает остаток. Commit latency на этом локальном fixture остаётся малой, но не является оценкой под нагрузкой/production.
+- Сравнение с ранее записанным результатом (2.0866/1.0458 ms) показывает, что микробенчмарк сильно зависит от среды и состояния SQLite page cache. В PR/документации оба результата маркируются как раздельные host-specific observations; не усреднять и не заявлять гарантированный speedup.
+- Repository benchmark script и полный pytest/Ruff/CI не запускались в этом раунде. PR #702 stacked на #695; workflow pull_request не включает base agent-5/**, поэтому exact-head CI остаётся unverified. Не менять CI filters ради исследовательской ветки.
+- Изменялась только ветка agent-5/research-reasoning-shared-snapshot-v2 (BOARD.md и research design note); main, production code и чужие ветки не изменялись. PR остаётся draft; merge/deploy/release не выполнялись.
+
+
+## Итог исследовательского раунда — 2026-12-22, агент №5 (Gate C: independent benchmark rerun)
+
+- Повторно исполнена логика six-table SQLite harness на Python 3.13.5 / SQLite 3.46.1, 2,000 rows/table, 50 repetitions; parity результатов и connection-open assertions прошли.
+- Six independent connections: median 2.9139 ms / p95 nearest-lower 4.4344 ms; one shared query-only transaction: median 1.5061 ms / p95 2.5782 ms; opens per operation 6 → 1. Это отдельный host-specific synthetic run, не production/API benchmark.
+- Snapshot interleaving повторён: split reads увидели поколения [1,2,2,2,2,2], shared pinned snapshot — [2,2,2,2,2,2] после concurrent writer commit.
+- При pinned reader PASSIVE вернул (busy=0, log_frames=1, checkpointed_frames=0), WAL 4,152 bytes; после reader release TRUNCATE вернул нулевые frames и WAL 0 bytes.
+- Writer probe, 50 commits: commit-only median 0.8393 ms / p95 1.2796 ms; pinned-reader PASSIVE: 50 log frames, 0 checkpointed, WAL 206,032 bytes; после release TRUNCATE — 0 frames / 0 bytes.
+- Это воспроизведение логики harness в локальном disposable fixture, а не GitHub Actions run, не запуск против production schema и не доказательство ReasoningEngine consistency/SLO. Предыдущие локальные прогоны отличались; результаты не усреднять и не заявлять гарантированный speedup.
+- PR #702 остаётся draft stacked на #695; exact-head CI не запускается для base agent-5/** согласно workflow filter. Parent PR #695 exact-head dependency audit/test status остаётся отдельным gate; не считать цепочку готовой к merge.
+- Изменены только docs/REASONING_SHARED_READ_SESSION_DESIGN.md и BOARD.md в ветке agent-5/research-reasoning-shared-snapshot-v2. Production code, main и чужие ветки не менялись; merge/deploy/release не выполнялись.
