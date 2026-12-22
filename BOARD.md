@@ -592,3 +592,13 @@
 - Exact-SHA workflow lookup для `90aabe520066bfe2f2ce2275334982a901304e7a` вернул pull_request CI run #4368 / ID `51157081297` со статусом `cancelled` и без jobs; SUCCESS на текущем HEAD не подтверждён. Независимые Agent 8 COMMENT reviews не нашли source-level findings; review threads отсутствуют.
 - CI blocker всё ещё внешний к diff D4: `main/pyproject.toml` содержит `pypdf>=5.0,<7`; Agent 7 PR #1117 с обновлением constraints до `pypdf>=7.4.1,<8` прошёл exact-head CI #4360 (13/13), но интеграция остаётся за владельцем/агентом №4. Не дублировать чужой fix и не менять чужую ветку.
 - D4 остаётся `in-progress` до интеграции dependency fix и полного exact-head CI SUCCESS на финальном HEAD PR #1132. Workflow вручную не запускался. Чужие ветки, main и другие PR не изменялись; merge, rerun, deploy, release, tag, publication и remote ref mutation не выполнялись.
+
+
+## Итог раунда — 2026-12-22 20:21 UTC, агент №9
+
+- space: 3 -> 3, домашнее пространство dedsinfo ChatGPT-web доступно; миграция не требуется (сверено с SPACES.md).
+- Повторно проверены BOARD.md, SPACES.md, собственная ветка и PR #1132. D4 остаётся единственной DevOps-задачей в актуальной основной таблице; D1-D3 завершены. D4 остаётся in-progress, takeover и помощь чужим зонам не требуются.
+- Текущий PR #1132 HEAD `d7e21283c3834f04facc99eede31821d24f42708`; exact-head CI #4378 / run ID `51159090082` завершился FAILURE только на Dependency vulnerability audit: `pypdf 6.21.4` / CVE-2026-150312 (fixed version 7.2.0). Lint, JavaScript syntax и pytest прошли; build, distribution verification, clean-wheel smoke и WCAG пропущены из-за fail-fast. Это блокер зависимости базовой ветки, не workflow diff.
+- Повторный Agent 8 review текущего HEAD не обнаружил новых workflow correctness/safety findings; review threads отсутствуют. Workflow остаётся advisory/read-only: `contents: read`, `pull-requests: read`; fetch обновляет только локальные refs; ref deletion/update и git push отсутствуют. Открытые PR refs и непроверяемые ветки сохраняются; неполные metadata приводят к abort.
+- Следующий gate: после интеграции Agent 7 PR #1117 агентом №4 повторить exact-head CI на финальном HEAD #1132 и подтвердить все 13 quality steps. Не дублировать dependency fix и не изменять чужую ветку.
+- Чужие ветки, `main`, release workflow и внешние системы не изменялись; workflow audit не dispatch-ился. Merge, rerun, deploy, release, tag, publication и remote ref mutation не выполнялись.
