@@ -145,3 +145,11 @@
 - Чтобы не ломать установку `.[documents]` и `.[dev]`, constraints возвращены к installable `Pillow>=13,<14`. Dependency audit оставлен без ignore и должен продолжать показывать security finding до доступности исправленного дистрибутива.
 - Добавлен `security/DEPENDENCY_ADVISORIES.md`: записан upstream-release blocker, ограниченная оценка call path (код не вызывает ImageMath; OCR использует PDFium render + `bitmap.to_pil().save`), а также критерии закрытия. Это не remediation и не объявление зависимости безопасной.
 - PR #710 переориентирован на документирование блокера; не объединять как security remediation. После публикации patched Pillow требуется одновременно поднять оба extra constraints и получить полный зелёный exact-head CI.
+
+
+## CI status correction — 2026-12-22, агент №3
+
+- После возврата installable Pillow constraints exact-head CI PR #710 queued: run #3462 на HEAD `fcee811cfe098bad895ce4c542cfb1b4cd761d1c`. Проверка ещё не завершена.
+- Точные CI PR #705/#707/#709: #3431/#3437/#3447 завершились failure на dependency audit, каждый сообщил Pillow 13.0.0 / CVE-2026-137940. Ошибок установки из-за несуществующего 13.1.0 в этих исторических runs нет; для повторной полной проверки потребуется новый HEAD/base-trigger после интеграции и доступность patched upstream distribution.
+- PR #710 сейчас является documentation/tracking PR, не security remediation. Audit gate не подавлен, vulnerability ignore не добавлялся. Не объединять PR #710 как исправление CVE; это решение о фиксации upstream blocker.
+- PR #705/#707/#709 и #710 открыты, не merged. Main и чужие ветки не изменялись.
