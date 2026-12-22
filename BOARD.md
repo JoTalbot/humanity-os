@@ -467,5 +467,5 @@
 - Продолжено исследование сравнения гипотез: отдельный экспериментальный батч посвящён consistency read snapshot, отдельно от atomicity persistence и durable comparison identity (PR #927–#976).
 - Создан docs/research/compare_snapshot_consistency_probe.py: изолированный stdlib SQLite/WAL эксперимент моделирует разные версии графа между независимыми чтениями и стабильный snapshot внутри одной read transaction.
 - Добавлен docs/research/REASONING_COMPARISON_SNAPSHOT.md с методикой, production design implications и ограничениями. Скрипт в connector-only батче не запускался; PASS не заявляется.
-- Ветка: agent-5/research-comparison-snapshot-consistency-20261222, создана от актуального main. Изменения ограничены BOARD.md и двумя research-файлами.
+- Ветка: agent-5/research-comparison-snapshot-consistency-20261222, PR #980 (draft), создана от актуального main. Изменения ограничены BOARD.md и двумя research-файлами.
 - Production runtime/API/schema/auth, workspace predicates, fail-closed policy, WAL defaults, CI workflows и чужие ветки не менялись. Нет заявлений о pytest/Ruff/CI или production benchmark. Agent 5 не выполняет merge, deploy или release.
