@@ -1700,3 +1700,56 @@ def test_remaining_execution_mutations_reject_invalid_timestamps_before_database
                 "operation-1", resolution="confirmed_not_delivered",
                 note="reviewed", **common,
             )
+
+
+@pytest.mark.parametrize(
+    "worker_id",
+    [None, True, 1, 1.5, b"worker", [], {}, ""],
+)
+@pytest.mark.parametrize(
+    "operation",
+    [
+        "claim_step", "renew_step", "complete_step", "effect_transaction",
+        "enqueue_outbox", "record_outcome", "claim_outbox",
+    ],
+)
+def test_execution_worker_identity_rejects_non_string_values_before_database_access(
+    tmp_path, monkeypatch, worker_id, operation
+):
+    store = AgentPlanExecutionStore(tmp_path / "execution.sqlite3")
+    monkeypatch.setattr(
+        store, "_connect", lambda: pytest.fail("database must not be accessed")
+    )
+    common = {
+        "workspace_id": WORKSPACE,
+        "principal_id": OWNER_PRINCIPAL_ID,
+        "worker_id": worker_id,
+    }
+    with pytest.raises(ValueError, match="worker ID"):
+        if operation == "claim_step":
+            store.claim_step("execution-1", 0, **common)
+        elif operation == "renew_step":
+            store.renew_step_lease(
+                "execution-1", 0, lease_token="lease-token", **common
+            )
+        elif operation == "complete_step":
+            store.complete_step(
+                "execution-1", 0, lease_token="lease-token", **common
+            )
+        elif operation == "effect_transaction":
+            with store.owned_step_effect_transaction(
+                "execution-1", 0, lease_token="lease-token", **common
+            ):
+                pytest.fail("invalid worker ID must not enter the transaction")
+        elif operation == "enqueue_outbox":
+            store.enqueue_external_operation(
+                "execution-1", 0, idempotency_key="request-1",
+                payload={"kind": "test"}, lease_token="lease-token", **common,
+            )
+        elif operation == "record_outcome":
+            store.record_outbox_outcome(
+                "operation-1", claim_token="claim-token",
+                outcome="unknown", **common,
+            )
+        else:
+            store.claim_outbox_operation(**common)
