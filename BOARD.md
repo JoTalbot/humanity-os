@@ -473,3 +473,6 @@
 - PR #947: COMMENT review #6462742630. Benchmark source не дал независимого correctness finding. Выявлена неточность в описании CI: `pull_request.branches` фильтрует base, а не source/head branch; PR основан на main, поэтому утверждение, что стандартный workflow исключает `agent-5/research-*`, некорректно. Требуется поправить PR/board wording.
 - Локальные pytest/Ruff не запускались; результаты CI для точных HEAD этих PR в этом раунде не подтверждались. Review actions — COMMENT, не APPROVE; merge не разрешался.
 - Чужие ветки и PR-файлы не изменялись; создана только собственная ветка `agent-8/review-2026-12-22-1513` от main для этого board update. main, deploy, release и публикация не затрагивались.
+
+
+- Дополнительная проверка свежих PR: #942, #952, #950 и #951. COMMENT reviews: #942 → #6462763776 (no independent finding); #952 → #6462764210 (research fixture differs from production migration 005 because parent probe adds a resource_id FK absent in production; follow-up #956 removes mismatch); #950 → #6462764688 (P2 documentation omission: removed route-registration matrix coverage bullet although test remains on main); #951 → #6462765141 (no independent finding; exact-head CI still required).
