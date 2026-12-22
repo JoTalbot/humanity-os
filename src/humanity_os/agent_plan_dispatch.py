@@ -86,9 +86,9 @@ def prepare_outbox_dispatch(
         raise OutboxDispatchClaimInvalid("Claim payload digest does not match")
     operation_id = operation.get("id")
     idempotency_key = operation.get("idempotency_key")
-    if not isinstance(operation_id, str) or not operation_id:
+    if not isinstance(operation_id, str) or not operation_id.strip():
         raise OutboxDispatchClaimInvalid("Operation identity is missing")
-    if not isinstance(idempotency_key, str) or not idempotency_key:
+    if not isinstance(idempotency_key, str) or not idempotency_key.strip():
         raise OutboxDispatchClaimInvalid("Idempotency key is missing")
     return OutboxDispatchEnvelope(
         operation_id=operation_id,

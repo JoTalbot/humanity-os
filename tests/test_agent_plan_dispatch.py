@@ -85,3 +85,27 @@ def test_prepare_dispatch_rejects_naive_validation_time():
             _claimed_operation(), worker_id="dispatcher-a",
             claim_token="claim-secret", now=datetime(2026, 12, 19, 12, 0),
         )
+
+
+@pytest.mark.parametrize(
+    ("field", "value"),
+    [
+        ("id", " "),
+        ("id", "\t\n"),
+        ("id", "\v\f"),
+        ("id", "\u00a0"),
+        ("idempotency_key", " "),
+        ("idempotency_key", "\t\n"),
+        ("idempotency_key", "\v\f"),
+        ("idempotency_key", "\u00a0"),
+    ],
+)
+def test_prepare_dispatch_rejects_whitespace_only_operation_identity(field, value):
+    operation = _claimed_operation()
+    operation[field] = value
+
+    with pytest.raises(OutboxDispatchClaimInvalid, match="missing"):
+        prepare_outbox_dispatch(
+            operation, worker_id="dispatcher-a", claim_token="claim-secret",
+            now=datetime(2026, 12, 19, 12, 0, tzinfo=UTC),
+        )
