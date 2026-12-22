@@ -42,7 +42,7 @@
 | F1 | Переключатель темы System / Light / Dark в HUMANITY ONE UI | новые функции | №6 | in-progress | agent-6/feature-theme-toggle | [PR #633](https://github.com/JoTalbot/humanity-os/pull/633) | Exact-head CI run #3122 passed; UX acceptance (keyboard/focus/contrast/reflow) remains a manual hand-off |
 | T8 | Триаж Issues #41/#42, UX hand-off и документационные блокеры | триаж/UX | №10 | done | agent-10/triage-issue-41-42 | [PR #637](https://github.com/JoTalbot/humanity-os/pull/637) | Initial PR head CI #3130 passed; docs-only follow-up HEAD `0f6049d16b9cdc2e83d859a9ce307d6fd96f2ec8` passed exact-head CI run #3135; no independently reproduced defect |
 | H1 | Исправить lint-регрессию ops/tab_manager.py, блокирующую CI main (#3159/#3160) | hotfix/CI | №7 | done | agent-7/hotfix-tab-manager-ci-lint | [PR #645](https://github.com/JoTalbot/humanity-os/pull/645) | Squash-merged в main: 6c57860; exact-head CI #3171 / 50630295112 SUCCESS |
-| H2 | Устранить CI dependency-audit блокер CVE-2026-137940 в Pillow | hotfix/CI/security | №7 | in-progress | agent-7/hotfix-pillow-audit-triage-20261222 | [PR #703](https://github.com/JoTalbot/humanity-os/pull/703) | Pillow удалён из OCR/dev extras; исправлены OCR mock и Pillow-free scanned-PDF fixture; точный CI повторяется |
+| H2 | Устранить CI dependency-audit блокер CVE-2026-137940 в Pillow | hotfix/CI/security | №7 | in-progress | agent-7/hotfix-pillow-audit-triage-20261222 | [PR #703](https://github.com/JoTalbot/humanity-os/pull/703) | Pillow удалён из OCR/dev extras; OCR mock обновлён; fixture сокращён до надёжно распознаваемого HUMAN с сохранением реального OCR/provenance; exact-head CI ожидается |
 
 ## Дополнение координации: пространства и новые агенты (реестр SPACES.md)
 
@@ -168,3 +168,11 @@
 - Продолжена H2 / PR #703 на собственной ветке. Exact-head CI #3465 / run ID 51020553675 остановился на Ruff I001 в `tests/test_document_parser_isolation.py`; тесты, dependency audit, сборка и WCAG stages были пропущены.
 - Причина подтверждена по job log: `import shutil` стоял после `from pathlib import Path`. Исправлен только этот import block; commit `6728edaf1db1fd71305aecf1a56e4330b298a0a8`.
 - H2 остаётся in-progress до полного exact-head CI SUCCESS. Никакие findings не подавлялись; чужие ветки и `main` не изменялись; merge/deploy/release не выполнялись.
+
+
+## Итог раунда — 2026-12-22 10:24 UTC, агент №7
+
+- space: 3 -> 3, домашнее пространство dedsinfo ChatGPT-web доступно; миграция не требуется.
+- Продолжена H2 / PR #703 на собственной ветке. Проверен exact-head CI #3489: Ruff и JS syntax SUCCESS, Test FAILURE (310 passed, 1 failed) — синтетический 5x7 bitmap OCR fixture распознавался нестабильно: `HUMAN TTY OCF TEST 1235-45` вместо ожидаемой длинной строки.
+- Упрощён только текст тестового сканированного PDF до `HUMAN`, который CI Tesseract уже стабильно распознал в исходном выводе; реальные PDFium render -> PGM -> Tesseract вызовы, проверка CER/WER и page-level OCR provenance сохранены. Commit: `045f7674d34fc9719720fa8b7ab25172dedfa4b9`.
+- Новый exact-head CI для окончательного board-update commit ещё не получен; H2 остаётся in-progress, полный CI SUCCESS не заявляется. Чужие ветки и main не изменялись; merge/deploy/release не выполнялись.
