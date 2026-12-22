@@ -7,6 +7,19 @@ const loginView = $("#login-view");
 const workspaceView = $("#workspace-view");
 const logoutButton = $("#logout-button");
 const statusBox = $("#status-message");
+const themeMode = $("#theme-mode");
+const themeStorageKey = "humanity-one-theme";
+try {
+ const savedTheme = window.localStorage.getItem(themeStorageKey);
+ if (["system", "light", "dark"].includes(savedTheme)) themeMode.value = savedTheme;
+} catch {
+ // Storage can be disabled by browser policy; the theme selector still works for this page.
+}
+themeMode.addEventListener("change", () => {
+ try { window.localStorage.setItem(themeStorageKey, themeMode.value); } catch {
+  // Persistence is optional; do not block the workspace when storage is unavailable.
+ }
+});
 function notify(message,isError=false){statusBox.textContent=message;statusBox.dataset.error=String(isError);statusBox.classList.add("visible");window.clearTimeout(statusTimeout);statusTimeout=window.setTimeout(()=>statusBox.classList.remove("visible"),4200);}
 async function api(path,options={}){
  const method=(options.method||"GET").toUpperCase();const headers=new Headers(options.headers||{});
