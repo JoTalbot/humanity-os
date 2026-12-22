@@ -35,7 +35,7 @@
 | T1 | Проверить CI #3051 и #3054, исправить падения | интеграция | №1 | in-progress | agent-1/... | — | — |
 | T2 | Прогнать полный набор тестов Outbox, закрыть пробелы | тесты | №2 | free | — | — | — |
 | T3 | Регрессионные тесты границ claim-expiry | тесты | №2 | free | — | — | — |
-| T4 | Аудит fail-closed политик /v1/* | безопасность | №3 | assist: №2 in-progress | agent-2/assist-fail-closed-api-tests-rebased-20261222 | #719, #770 | Тестовая помощь №2: негативная матрица admin/editor/reviewer × 7 HTTP-методов × 6 маршрутов, включая unknown route, плюс owner positive control. #719 унаследовал старую базу и Ruff failure; replacement #770 перенёс тест на актуальный main. Exact-head CI для #770 пока не появился; production security audit остаётся у №3. |
+| T4 | Аудит fail-closed политик /v1/* | безопасность | №3 | free | — | — | — |
 | T5 | Документация recovery-процедур Agent Runtime | документация | №3 | free | — | — | — |
 | T6 | WCAG 2.2 A/AA: разбор замечаний последнего аудита | документация | №3 | free | — | — | — |
 | T7 | Обновить доску по итогам каждого раунда | все | любой | ongoing | — | — | — |
