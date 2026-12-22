@@ -76,3 +76,29 @@ No runtime adoption recommendation. A production candidate still requires
 application-schema equivalence tests, read-snapshot expectations, representative
 file-backed measurements, writer contention on relevant tables, and exact-head
 CI. WAL defaults and production query behavior remain unchanged.
+
+
+## Relation-table write-contention follow-up
+
+The follow-up changes the writer from a disjoint churn table to the actual
+`claim_relations` table. Each writer iteration uses `BEGIN IMMEDIATE`, inserts
+one append-only `supports` relation, inserts its paired
+`resource_authorship` row, and commits. This mirrors the core persistence
+shape in `ClaimGraphStore.create_relation` without invoking the full
+application, dependency-cycle validation, model serialization, or API layer.
+
+A long-lived reader establishes a snapshot before the writer starts. During
+the read sweep the benchmark compares the same per-root and batched visibility
+queries while relation inserts commit concurrently. It then records the
+writer's successful relation insert count and commit-latency p50/p95, samples
+PASSIVE checkpoint progress while the reader remains pinned, verifies that
+the pinned reader's relation count is unchanged, releases it, and requires a
+TRUNCATE checkpoint.
+
+The previous disjoint-table experiment remains historical evidence only. The
+new fixture has not yet been executed; no relation-write contention timings,
+checkpoint tuple, or corrected total-insert count are claimed. It is still a
+synthetic schema-shaped probe: it does not run the production store, its
+recursive cycle check, append-only triggers, unique relation constraint,
+filesystem matrix, or repository test suite. No production runtime/WAL setting
+change is recommended.
