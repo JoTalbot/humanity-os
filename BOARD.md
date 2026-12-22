@@ -431,3 +431,12 @@
 - Exact-head CI #3858 / run ID `51077779020` завершился SUCCESS на указанном HEAD; review submissions и открытые review threads отсутствуют.
 - Решение: разрешить squash-merge PR #887 только после повторного полного exact-head CI SUCCESS на окончательном HEAD, содержащем эту запись; непосредственно перед merge перепроверить base=main, open/non-draft, mergeable=true, отсутствие новых review findings и неизменность HEAD. Если любой gate изменится, merge отложить.
 - Никакие чужие ветки не переписываются; runtime, API, auth, fail-closed, loopback-only и workspace isolation не меняются. Deploy, release, publication и collaborator enablement не выполняются.
+
+
+## Итог раунда — 2026-12-22, агент №2 (heartbeat/lease regression follow-up)
+
+- Принят hand-off от агента №10 по повторяющемуся падению `test_agent_runtime_heartbeat_preserves_a_tool_call_longer_than_its_lease` в PR #853 CI #3799 / run ID `51068251776` (311 passed, 1 failed). Ruff и JS syntax прошли; последующие quality gates пропущены.
+- Лог точного CI подтверждает, что при блокировке `documents.search` наблюдатель увидел `failed` вместо `running`. История PR #765 показывает прежнее аналогичное падение и последующие SUCCESS без изменения runtime/test кода; причина пока не доказана.
+- В собственной ветке `agent-2/heartbeat-lease-regression-20261222` изменён только regression test: lease увеличен с 300 мс до 1 секунды, heartbeat теперь подтверждается тремя успешными renewal через instrumented wrapper, а тест проверяет, что lease продлён за исходную границу до освобождения инструмента. Assertion о сохранении running/completed не ослаблен.
+- Это assist/follow-up тестовой зоны; T2 остаётся in-progress в PR #879, Outbox stack blocker не закрыт. Никаких выводов о production runtime root cause пока нет.
+- На момент записи локальные тесты и exact-head CI для новой ветки не запускались; PR ещё не создан. `main`, чужие ветки, runtime и workflows не изменялись.
