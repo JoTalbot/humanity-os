@@ -263,27 +263,43 @@ class ClaimGraphStore:
                 raise RuntimeError("Claim authorship registry is required for relation writes")
             endpoints = connection.execute(
                 """SELECT c.id, k.visibility AS knowledge_visibility,
-                          author.visibility AS authorship_visibility,
-                          author.actor_kind, author.actor_id
+                          knowledge_author.visibility AS knowledge_authorship_visibility,
+                          knowledge_author.actor_kind AS knowledge_actor_kind,
+                          knowledge_author.actor_id AS knowledge_actor_id,
+                          claim_author.visibility AS claim_authorship_visibility,
+                          claim_author.actor_kind AS claim_actor_kind,
+                          claim_author.actor_id AS claim_actor_id
                    FROM claims c
                    JOIN knowledge k
                      ON k.id = c.knowledge_id AND k.workspace_id = c.workspace_id
-                   JOIN resource_authorship author
-                     ON author.resource_type = 'knowledge'
-                    AND author.resource_id = k.id
-                    AND author.workspace_id = k.workspace_id
+                   JOIN resource_authorship knowledge_author
+                     ON knowledge_author.resource_type = 'knowledge'
+                    AND knowledge_author.resource_id = k.id
+                    AND knowledge_author.workspace_id = k.workspace_id
+                   JOIN resource_authorship claim_author
+                     ON claim_author.resource_type = 'claims'
+                    AND claim_author.resource_id = c.id
+                    AND claim_author.workspace_id = c.workspace_id
                    WHERE c.id IN (?, ?) AND c.workspace_id = ?""",
                 (source_id, target_id, workspace_id),
             ).fetchall()
             if len(endpoints) != 2 or any(
                 (
                     endpoint["knowledge_visibility"] == "private"
-                    or endpoint["authorship_visibility"] == "personal_private"
+                    or endpoint["knowledge_authorship_visibility"] == "personal_private"
                 )
                 and not (
                     actor_id is not None
-                    and endpoint["actor_kind"] == "human"
-                    and endpoint["actor_id"] == actor_id
+                    and endpoint["knowledge_actor_kind"] == "human"
+                    and endpoint["knowledge_actor_id"] == actor_id
+                )
+                or (
+                    endpoint["claim_authorship_visibility"] == "personal_private"
+                    and not (
+                        actor_id is not None
+                        and endpoint["claim_actor_kind"] == "human"
+                        and endpoint["claim_actor_id"] == actor_id
+                    )
                 )
                 for endpoint in endpoints
             ):
@@ -294,7 +310,8 @@ class ClaimGraphStore:
                 "personal_private"
                 if any(
                     endpoint["knowledge_visibility"] == "private"
-                    or endpoint["authorship_visibility"] == "personal_private"
+                    or endpoint["knowledge_authorship_visibility"] == "personal_private"
+                    or endpoint["claim_authorship_visibility"] == "personal_private"
                     for endpoint in endpoints
                 )
                 else "workspace"
