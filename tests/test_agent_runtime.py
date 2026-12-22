@@ -85,6 +85,13 @@ def test_researcher_invokes_bounded_local_search_and_records_minimal_audit(tmp_p
     assert run["status"] == "completed"
     assert run["input_digest"]
     assert run["result_digest"]
+    with sqlite3.connect(tmp_path / "workspace.sqlite3") as connection:
+        authorship = connection.execute(
+            """SELECT actor_kind, actor_id FROM resource_authorship
+               WHERE resource_type = 'agent_runs' AND resource_id = ?""",
+            (run_id,),
+        ).fetchone()
+    assert authorship == ("system", None)
     events = app.state.agent_runtime.store.list_events(run_id, workspace_id=OWNER_WORKSPACE_ID)
     assert [event["event_type"] for event in events] == [
         "tool_invocation_started",
