@@ -51,7 +51,7 @@ def prepare_outbox_dispatch(
         raise TypeError("Outbox operation must be an object")
     if not isinstance(worker_id, str) or not worker_id.strip():
         raise OutboxDispatchClaimInvalid("A worker identity is required")
-    if not isinstance(claim_token, str) or not claim_token:
+    if not isinstance(claim_token, str) or not claim_token.strip():
         raise OutboxDispatchClaimInvalid("A claim token is required")
     if operation.get("status") != "claimed":
         raise OutboxDispatchClaimInvalid("Only claimed operations can be prepared")
