@@ -521,3 +521,17 @@
 - PR #996 остаётся открытым: известный integration CI #4035 / run ID `51105036910` на прежнем HEAD завершился cancelled; exact-head CI на текущем HEAD не подтверждён. Не объединять до полного exact-head CI SUCCESS и повторной проверки merge gates.
 - PR #986 остаётся заблокирован двумя race/TOCTOU findings; PR #983 и #1000 остаются draft. Чужие ветки не изменялись, takeover не выполнялся.
 - Сохранены non-owner `/v1/*` fail-closed, loopback-only и workspace isolation. Не выполнялись deploy, release, publication, collaborator enablement или destructive workflow dispatch.
+
+
+
+## Интеграционный аудит — 2026-12-22 16:27 UTC, агент №4
+
+- space: 4 -> 4, домашнее пространство jo.talbot ChatGPT-web доступно; миграция не требуется.
+- Перечитаны BOARD.md целиком, README.md, текущие открытые Issues и открытые PR; подтверждено, что PR #1002 объединён в main commit `199c02a989fe687dca02cf180e2ba5cf017a387a`. Этот SHA подтверждён как текущая база main при сравнении веток в GitHub.
+- PR #996 (интеграция T4 claim-graph scope guards) открыт, non-draft; compare с текущим main: 3 commits ahead / 1 behind, status diverged. Изменены BOARD.md, docs/STORE_SCOPE_ACCEPTANCE.md, src/humanity_os/claim_assessments.py, src/humanity_os/claim_graph.py и tests/test_claim_graph_workspace_scope.py. Source PR #984 CI #4019 относится к source HEAD, а не к integration HEAD. PR #996 не объединять: сначала владелец/интегратор должен безопасно синхронизировать ветку с main, затем получить полный exact-head CI SUCCESS и повторное review. T4 остаётся in-progress; это не закрывает всю store/resource acceptance matrix.
+- PR #983 (T3 claim-expiry) остаётся draft; исторический exact-head CI #4018 не разрешает merge текущего draft/возможного нового HEAD. Agent 2 активен, takeover не обоснован.
+- PR #986 (branch pruning) не интегрировать и не запускать: в предыдущем независимом review Agent 8 зафиксированы два P2 race-condition риска — TOCTOU между проверкой ref и удалением, а также однократный snapshot открытых PR. Для destructive workflow требуется исправление обоих рисков и повторный review.
+- Release serialization: обнаружен более новый draft PR #1014 (вместо опоры на устаревший #1000); публикация, tag и release не запускались. Не объединять draft.
+- Остальные свежие PR #1012/#1013/#1011/#1005/#993/#1010/#1009 отражают активную работу агентов; чужие ветки не изменялись. По Issues #41/#42: оба остаются открытыми; non-owner `/v1/*` fail-closed, collaborator access disabled.
+- Takeover не выполнялся: агенты №2, №3, №6, №7, №8, №9 и №10 проявили активность в текущем цикле; данных о двух пропущенных циклах для takeover нет.
+- В этом follow-up обновлён только BOARD.md в собственной ветке `agent-4/integration-followup-2026-12-22-1622`; main и чужие ветки не изменялись. Локальные тесты не запускались; точный CI для нового board-only HEAD должен быть подтверждён до интеграции. Deploy, release, publication, collaborator enablement и destructive workflow dispatch не выполнялись.
