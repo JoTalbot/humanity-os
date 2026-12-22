@@ -633,3 +633,54 @@ def test_evidence_assessment_creation_accepts_declared_source_and_evidence_pair(
                WHERE resource_type = 'evidence_assessments' AND resource_id = ?""",
             (assessment.id,),
         ).fetchone()[0] == 1
+
+
+def test_evidence_assessment_creation_fails_closed_when_knowledge_authorship_is_missing(tmp_path):
+    from datetime import UTC, datetime
+
+    from humanity_os.evidence import EvidenceAssessmentStore
+    from humanity_os.models import EvidenceAssessment
+
+    database = tmp_path / "missing-evidence-assessment-parent-authorship.sqlite3"
+    client = TestClient(create_app(str(database)))
+    response = client.post("/v1/knowledge", json={
+        "kind": "claim",
+        "title": "Evidence assessment parent",
+        "content": "A source-backed knowledge record.",
+        "sources": [{"id": "declared-source", "uri": "https://example.org/source"}],
+    })
+    assert response.status_code == 201
+    knowledge = response.json()
+    assessment = EvidenceAssessment(
+        id="assessment-missing-knowledge-author",
+        knowledge_id=knowledge["id"],
+        source_id="declared-source",
+        actor="owner",
+        assessed_at=datetime.now(UTC),
+        stance="supports",
+        status="assessed",
+        method="manual",
+        notes="Creation must fail closed when parent authorship is missing.",
+    )
+
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """DELETE FROM resource_authorship
+               WHERE resource_type = 'knowledge' AND resource_id = ?""",
+            (knowledge["id"],),
+        )
+
+    store = EvidenceAssessmentStore(database)
+    with pytest.raises(ValueError, match="parent is unavailable"):
+        store.create(assessment, actor_id=OWNER_PRINCIPAL_ID)
+
+    with sqlite3.connect(database) as connection:
+        assert connection.execute(
+            "SELECT COUNT(*) FROM evidence_assessments WHERE id = ?",
+            (assessment.id,),
+        ).fetchone()[0] == 0
+        assert connection.execute(
+            """SELECT COUNT(*) FROM resource_authorship
+               WHERE resource_type = 'evidence_assessments' AND resource_id = ?""",
+            (assessment.id,),
+        ).fetchone()[0] == 0
