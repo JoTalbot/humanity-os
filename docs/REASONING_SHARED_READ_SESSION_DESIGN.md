@@ -92,3 +92,8 @@ Executed the equivalent six-table benchmark with Python 3.13.5 / SQLite 3.46.1, 
 The deterministic interleaving check also passed: independent connections observed generations [1, 2, 2, 2, 2, 2], while the shared transaction observed [2, 2, 2, 2, 2, 2] after a concurrent writer committed generation 3.
 
 Interpretation: this synthetic read shape showed about 2x lower median elapsed time and six-to-one connection-open reduction, while proving the snapshot-consistency difference in a controlled WAL fixture. These figures are not production throughput, API latency, or a prediction of end-to-end ReasoningEngine speed. The repository benchmark script is the reproducible artifact; host-specific numbers should be regenerated on the target environment.
+
+
+## WAL-retention measurement correction
+
+The benchmark records WAL state while the shared reader transaction is still pinned: a separate connection issues a PASSIVE checkpoint and captures SQLite's `busy`, `log_frames`, and `checkpointed_frames` tuple plus the WAL file size. After the reader rolls back and closes, the harness issues TRUNCATE and records the post-release state. This replaces the previous end-of-run WAL file-size observation, which could be zero after all connections closed and therefore did not measure checkpoint retention. The harness reports observations rather than asserting a platform-specific frame count or latency. This remains a synthetic SQLite lifecycle probe, not production WAL-capacity evidence.
