@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import os
 import signal
+
 import pytest
 
 from benchmarks.prototype_sqlite_multiprocess_soak import (
@@ -377,8 +378,8 @@ def test_process_cleanup_reaps_mixed_workers_concurrently() -> None:
             if process.is_alive():
                 process.kill()
         for process in started:
+            process.join(timeout=2.0)
             if not process.is_alive():
-                process.join(timeout=2.0)
                 process.close()
 
 
