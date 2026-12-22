@@ -574,3 +574,6 @@
 - Отдельный эквивалентный stdlib SQLite/WAL harness (не committed CLI): 50 relation/authorship пар успешно committed; pinned reader видел 0 строк до/после; PASSIVE под pinned reader вернул `(0, 150, 0)`; после release TRUNCATE вернул `(0, 0, 0)`; свежий reader увидел 50 строк. Median commit duration в этом одиночном механизменном прогоне — 1.098 ms.
 - Это проверка механизма SQLite, не исполнение committed benchmark, не проверка read-equivalence/timing loop и не production evidence. Ruff, repository pytest и exact-head Actions не заявляются.
 - Research PR #1058 остаётся draft. Предыдущий CI #4351 относится к старому SHA; для нового HEAD exact-head CI run не найден. Merge не выполнялся.
+
+
+- Дополнительная точность метрики: writer p50/p95 теперь измеряет только вызов SQLite `COMMIT`, без `BEGIN IMMEDIATE` и INSERT. Для новой версии с этим определением benchmark CLI ещё не запускался; mechanism harness ранее проверял транзакционный interleaving, но его 1.098 ms нельзя трактовать как актуальную commit-only метрику.
