@@ -719,3 +719,59 @@ def test_agent_document_tools_always_pass_selected_workspace(tmp_path):
         "search": "workspace:isolated",
         "context": "workspace:isolated",
     }
+
+
+def test_agent_run_completion_cannot_cross_workspace_or_misattribute_events(tmp_path):
+    store = AgentRuntimeStore(tmp_path / "agent-workspace-guard.sqlite3")
+    run_id = store.start_run(
+        "researcher",
+        "knowledge.search",
+        "a" * 64,
+        workspace_id="workspace:source",
+        principal_id=None,
+    )
+
+    with pytest.raises(AgentRunLeaseLost, match="different workspace"):
+        store.finish_run(
+            run_id,
+            result_digest="b" * 64,
+            workspace_id="workspace:attacker",
+        )
+
+    run = store.list_runs(workspace_id="workspace:source")[0]
+    assert run["id"] == run_id
+    assert run["status"] == "running"
+    assert store.list_runs(workspace_id="workspace:attacker") == []
+    assert [
+        event["event_type"]
+        for event in store.list_events(run_id=run_id, workspace_id="workspace:source")
+    ] == ["tool_invocation_started"]
+    assert store.list_events(run_id=run_id, workspace_id="workspace:attacker") == []
+
+    store.finish_run(
+        run_id,
+        result_digest="c" * 64,
+        workspace_id="workspace:source",
+    )
+    events = store.list_events(run_id=run_id, workspace_id="workspace:source")
+    assert [event["event_type"] for event in events] == [
+        "tool_invocation_started",
+        "tool_invocation_completed",
+    ]
+    with sqlite3.connect(tmp_path / "agent-workspace-guard.sqlite3") as connection:
+        terminal_event = connection.execute(
+            """SELECT workspace_id FROM agent_events
+               WHERE run_id = ? AND event_type = 'tool_invocation_completed'""",
+            (run_id,),
+        ).fetchone()
+        authorship = connection.execute(
+            """SELECT workspace_id FROM resource_authorship
+               WHERE resource_type = 'agent_events'
+                 AND resource_id = (
+                     SELECT id FROM agent_events
+                     WHERE run_id = ? AND event_type = 'tool_invocation_completed'
+                 )""",
+            (run_id,),
+        ).fetchone()
+    assert terminal_event[0] == "workspace:source"
+    assert authorship[0] == "workspace:source"
