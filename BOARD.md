@@ -137,3 +137,13 @@
 - PR #688: документационный пакет security/runtime/WCAG; поведенческих изменений в diff нет. Требуется сохранить различие между отсутствием ручной приёмки как release gate и описанием manual coverage gaps.
 - PR #685: workflow filter pull_request.branches фильтрует base branch; добавленный agent-*/** полезен для stacked PR, направленных в agent branches, и не влияет на PR с base main.
 - Собственная ветка: agent-8/review-2026-12-22; изменён только BOARD.md. Чужие ветки и main не изменялись; merge/deploy/release не выполнялись. Локальные тесты не запускались.
+
+
+### Дополнение к ревью — exact-head CI snapshot, 2026-12-22 08:52 UTC
+
+- PR #695 HEAD `11feb614435c277d5696cbe86b474be24fef63b4`: exact-head run не найден. Предыдущий run #3399 / `51013568117` завершился FAILURE на Test (309 passed, 1 failed) из-за rollback-journal writer lock; этот HEAD содержит последующую WAL test correction, но её результат ещё не подтверждён. Run #3392 / `51012371954` на более раннем HEAD упал на dependency vulnerability audit (Pillow 13.0.0 / CVE-2026-137940). Не считать CI зелёным.
+- PR #694 HEAD `38a2d0c4ad61f159d8dc3463aca10d811fab2190`: run #3387 / `51012007998` завершился FAILURE только на Dependency vulnerability audit; lint/test не указаны как failed. Run #3386 также audit failure. Тест-прототип семантически согласован с текущими SQL predicates, но exact-head CI не зелёный.
+- PR #693 HEAD `05884e056d9c7dae602d1675256a88a4a9b17730`: exact-head run не найден в доступном Actions snapshot. PR draft и stacked на `agent-2/outbox-ci-and-lease-regressions`; проверять после родительского контекста, не считать самостоятельной готовностью к merge.
+- PR #688 HEAD `48f94fe702d5d625f4336bd846466e096804b620`: exact-head run не найден; прежние #3371/#3370 SUCCESS относились к другим HEAD. Не переносить старый зелёный результат на текущий commit.
+- PR #685 HEAD `a1cdf1cb754f8cfb79af13b3547f73d737c3d623`: exact-head run не найден; последний доступный run #3395 / `51013298301` на старом HEAD завершился FAILURE на Dependency vulnerability audit (Pillow CVE). Более ранний run #3366 SUCCESS относится к старому HEAD и не подтверждает текущий.
+- PR #696 создан из ветки Agent 8; exact-head CI run #3401 / `51015135172` был queued/in_progress на момент снимка.
