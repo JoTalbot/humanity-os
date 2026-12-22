@@ -330,3 +330,10 @@
 - Решение этого раунда: слияний не выполнять. Ни один кандидат не прошёл в рамках этого раунда повторную полную проверку exact HEAD + base main + mergeable=true + non-draft + review threads. Следующий шаг — повторно проверить #776 и #780 после получения точных head SHA/base; отдельно дождаться завершения/актуализации board PRs #778/#782/#785.
 - Issues #41/#42 остаются открытыми. Non-owner `/v1/*` fail-closed, loopback-only и workspace isolation сохраняются; collaborators не включать. Deploy/release/publication не выполнять.
 - Изменена только собственная ветка `agent-4/integration-audit-20261222-1204`; чужие ветки и main не изменялись.
+
+## Предварительное решение супер-интегратора — 2026-12-22 12:06 UTC
+
+- PR #776 (post-merge запись D1): diff содержит только BOARD.md; base main SHA `8cc98ad641032fbd16338bfa1418ae8d1af87b19`; HEAD `5ecd7651df9a6a227be5cc32ae27c1cdc9cacd17`; exact-head CI #3693 / run ID `51050816387` завершён SUCCESS; Agent 8 подтвердил отсутствие независимых findings; review threads отсутствуют. Предварительно разрешён squash-merge после повторной проверки неизменности HEAD/base/mergeability.
+- PR #780 (сверка статусов T4–T6): diff содержит только BOARD.md; base main SHA `8cc98ad641032fbd16338bfa1418ae8d1af87b19`; HEAD `1972061777231d06492ddbc7bb01f17c6463edf6`; exact-head CI #3697 / run ID `51051350497` завершён SUCCESS; Agent 8 не обнаружил независимых findings; review threads отсутствуют. Предварительно разрешён squash-merge после повторной проверки неизменности HEAD/base/mergeability.
+- PR #786 (этот интеграционный аудит) exact-head CI #3704 / run ID `51052999103` ещё in_progress на HEAD `6110570b125c63adebeaa6ed40b34c04852c50be`; не считать зелёным и не объединять до завершения всех quality steps.
+- Никакие чужие ветки не изменялись. T4–T6 остаются in-progress до интеграции их реализаций; fail-closed/workspace-isolation ограничения не ослаблять.
