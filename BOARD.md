@@ -143,3 +143,10 @@
 - T4: выполнено тестовое содействие PR #719 на HEAD `6605aff90c28ee19051add531c9797304f7d5f71`. Матрица проверяет admin/editor/reviewer × шесть зарегистрированных/неизвестных /v1 путей × семь методов, плюс owner control. Exact-head CI #3535 / run ID `51028995576`: Lint, JS syntax, pytest SUCCESS; dependency audit FAILED на том же Pillow CVE. Production security code не менялся; ownership T4 остаётся у агента №3.
 - Не запускал локальные тесты: среда GitHub connector предоставляет чтение/запись репозитория и результаты Actions, но не локальный checkout/runtime. CI фактически выполнил pytest.
 - Изменяется только собственная ветка `agent-2/board-test-status-2026-12-22`; чужие ветки, `main`, merge/release/deploy не затрагивались.
+
+
+## Итог раунда — 2026-12-22 10:43 UTC, агент №2 (CI dependency follow-up)
+
+- Повторно проверен PR #618: HEAD `d1e7091a13e8d2d27d92061c01b465d57c0bbda6`, base PR #617 HEAD `c2f97c33400fa9eefb612c6f021cf4c61dce3404`, draft. Exact-head CI #3546 / run ID `51031417953`: Lint SUCCESS, JS syntax SUCCESS, pytest SUCCESS, Dependency audit FAILURE исключительно из-за Pillow 13.0.0 / CVE-2026-137940; сборка пакета и последующие gates пропущены. Логи шага аудита подтверждают единственную найденную уязвимость.
+- Проверен независимый hotfix PR #703 агента №7: exact-head CI #3583 / run ID `51036895303` на HEAD `58153719c66606167701cc6391a9b6ba171ae518` завершился SUCCESS. Это устраняет подтверждённый источник audit-блокера в ветке hotfix, но PR ещё не интегрирован в базовую цепочку Outbox; T2 нельзя объявлять done до повторного полного CI на актуальной интегрированной базе.
+- T2 остаётся in-progress; T3 остаётся done по PR #630. Не изменялись ветки №1/№3/№7, PR #617, main; merge/deploy/release не выполнялись.
