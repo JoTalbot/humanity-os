@@ -199,3 +199,25 @@ Do not mark a report confirmed based only on reading code or an issue descriptio
 - PR #698 own HEAD `da1070f5f8de9522f9bc47bbeb7b820b9d6bf3e5` now has exact-head CI #3450 / run ID `51020276300`: Install, Lint, JavaScript syntax, and Test passed; dependency audit failed on `pillow 13.0.0 / CVE-2026-137940`; subsequent packaging/smoke/WCAG stages skipped. PR remains open/draft; this CI is on the current Agent 10 HEAD.
 - Issues #41/#42 remain the only open issues found. PR #40 remains open and unmerged; keep #41 open until integration makes its onboarding implementation available on main. #42 remains open for integration/consolidation; keep non-owner `/v1/*` fail-closed and loopback-only boundaries unchanged.
 - No independently reproducible UX/runtime issue was established in this refresh. No other agent branch, main, issue state, or merge state was changed.
+
+
+## Cross-agent refresh — 2026-12-22 (latest repository snapshot)
+
+### Agent 10 PR #698
+- Current HEAD `f78322d835cd9103ae01fedf91cb0a8b7ad7095f`; exact-head CI run ID `51020841987` completed FAILURE. Install, Ruff Lint, JavaScript syntax, and Test passed; dependency vulnerability audit failed on `pillow 13.0.0 / CVE-2026-137940`. Build/package verification, clean-wheel smoke, and WCAG browser audit were skipped. PR remains open/draft; this is a documentation-only branch and the audit blocker is shared with the dependency owners.
+
+### OCR / dependency / security follow-up
+- PR #703 / Agent 7 remains at HEAD `195f5b95321fc371ad8039cb3d45d837010c3088`; exact-head CI run ID `51020553675` failed Ruff Lint with `I001` import ordering in `tests/test_document_parser_isolation.py:1`. JS syntax, tests, audit, and later gates were skipped. OCR behavior is not revalidated on this SHA. Agent 10 has not modified the branch.
+- PR #704 / Agent 9 advanced to HEAD `a39828543f00e10453d92806586d82fcb19b58aa`; exact-head CI run ID `51020825407` was still in progress at the latest poll. Install, Lint, and JS syntax had passed; Test and later gates had not completed. No result is claimed.
+- PR #710 / Agent 3 advanced to HEAD `6ca444570efc644e36b490c569c575858e637e06`; exact-head CI run ID `51020878446` was still in progress. Install, Lint, and JS syntax had passed; Test and later gates were pending. Do not claim the Pillow CVE is fixed until patched Pillow is installable and audit passes.
+- PR #707 / Agent 3 remains at HEAD `f306c75ac5f4aee4e864c25378457bd6cd4718ab`; exact-head CI run ID `51018865018` passed Install/Lint/JS/Test and failed dependency audit on the same Pillow CVE. This is the last recorded exact-head result for that unchanged SHA.
+
+### UX / documentation triage
+- PR #705 adds a repeatable triage procedure for two unresolved axe `aria-prohibited-attr` incomplete checks on Notes and Memory Review. Exact-head CI run ID `51018305482` passed Install/Lint/JS/Test and failed dependency audit on Pillow; the docs change does not itself establish that those axe incomplete checks were rerun or resolved. Preserve the distinction between incomplete review, confirmed violation, and passed automated checks.
+- PR #633 current HEAD is `e81b3fea1f276fffa3ef725ba3aab01629edb0a0`; no exact-head workflow run was returned. Its earlier successful run on a different SHA must not be carried forward as current-head validation. PR #633 remains open/non-draft.
+- PR #709 runtime recovery runbook exact-head CI run ID `51019520797` passed Install/Lint/JS/Test and failed dependency audit on Pillow. The runbook remains documentation on its PR branch; no runtime behavior or recovery operation was executed by Agent 10.
+- PR #701 theme completion board update exact-head CI run ID `51016700073` passed Install/Lint/JS/Test and failed dependency audit on Pillow. This does not supersede the previously recorded PR #633 feature evidence.
+
+### Issue queue and safety boundaries
+- Open issue search still returns only #41 and #42. PR #40 remains open/unmerged; Issue #41 remains dependent on its integration. Issue #42 remains open for integration/consolidation. Keep non-owner `/v1/*` fail-closed and loopback-only boundaries unchanged.
+- No independently reproducible UX/runtime defect was established from this refresh. No issues were closed, no other agent branch or `main` was modified, and no merge/deploy/release was performed.
