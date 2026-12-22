@@ -135,6 +135,10 @@ class AuthStore:
                 )
             }
             timestamp = datetime.now(UTC).isoformat()
+            if "workspace_id" not in columns and workspace_id != OWNER_WORKSPACE_ID:
+                raise RuntimeError(
+                    "Only the local-owner workspace can be audited before workspace migration"
+                )
             if "workspace_id" in columns:
                 connection.execute(
                     """INSERT INTO auth_audit_events(
