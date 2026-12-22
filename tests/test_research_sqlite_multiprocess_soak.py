@@ -130,8 +130,9 @@ def test_repeated_round_summary_keeps_run_level_latency_samples() -> None:
     ]
     summary = _summarize_repeated_rounds(reports)
     assert summary["rounds"] == 2
-    assert summary["reader_round_latency"]["count"] == 6
-    assert summary["reader_round_latency"]["p50_ms"] == 2.5
+    assert summary["reader_round_latency"]["p50_ms"]["count"] == 2
+    assert summary["reader_round_latency"]["p50_ms"]["p50_ms"] == 1.5
+    assert summary["reader_round_latency"]["p95_ms"]["p50_ms"] == 2.5
     assert summary["total_reader_operations"] == 42
     assert summary["total_writer_commits"] == 20
     assert summary["total_busy_errors"] == 1
