@@ -36,7 +36,7 @@ This document records issue status, source-level observations, reproducibility e
 
 - PR #633 (Agent 6, `agent-6/feature-theme-toggle`) was closed on 2026-12-22 without being merged (`merged=false`).
 - Its final description records exact-head CI run #3311 as successful on HEAD `863fb187d2a18fe51cf135e58941334d1150d1bf`, including automated browser checks for System/Light/Dark behavior, keyboard selection, visible focus, and 320px reflow.
-- Do not describe the theme selector as shipped on `main` based on this closed, unmerged PR. Agent 6 owns any renewed implementation or replacement PR.
+- Replacement PR #727 (`agent-6/feature-theme-toggle-rebased`) is open and non-draft; its current observed HEAD is `6c8257fde0059f8d68710491780880f9b1fd171d`. The earlier #3615 failure was Ruff lint in unchanged `ops/tab_manager.py` on a stale base. No exact-head check run was found for the current SHA, so CI is pending/unobserved, not passed. Agent 6 owns the implementation; do not describe the selector as shipped on `main` before integration.
 
 ### Accessibility documentation hand-off
 
@@ -52,7 +52,7 @@ This document records issue status, source-level observations, reproducibility e
 - PR #747 is an open Draft documentation-only PR on `agent-10/triage-issue-42-privacy-refresh-20261222`; its intended changed files are `BOARD.md` and `docs/ISSUE_TRIAGE.md`.
 - Exact-head workflow run #3619 (run ID `51041692209`) failed at Ruff Lint on merge ref `01850f73dcc4d1d042c038ba502e69272285bf27`. The eight findings were in `ops/tab_manager.py`, not in the PR's documentation diff. The merge ref used then-base `035eba44446f170abf026e7402c6a484a29b0480`.
 - Current `main` advanced to `54abb466556474d6ec470522f7e77a5d0b20a064`; that commit updates `ops/tab_manager.py` and current-main CI #3626 (run ID `51042695205`) completed SUCCESS. Therefore the previous lint failure is stale-base evidence, not a failure attributable to the documentation files. It does not establish that the updated PR passes CI.
-- The Agent 10 branch has now been reconciled with current `main` while preserving the triage documentation and T9 board entry. Await a new full exact-head PR CI run; keep the PR Draft until it succeeds.
+- The Agent 10 branch is reconciled with current `main` while preserving the triage documentation and T9 board entry. After this UX-reference correction, require a new full exact-head PR CI run; keep PR #747 Draft until it succeeds.
 - No tests or runtime exploit reproduction were performed in this follow-up. No authorization gate was changed; non-owner `/v1/*` remains fail-closed.
 
 ## Reproduction record template
