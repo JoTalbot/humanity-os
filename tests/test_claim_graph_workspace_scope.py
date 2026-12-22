@@ -161,6 +161,9 @@ def test_claim_assessment_reads_respect_private_source_author(tmp_path):
         claim.id, workspace_id=OWNER_WORKSPACE_ID,
         principal_id="principal:other",
     ) == []
+    assert store.list_for_claim(
+        claim.id, workspace_id=OWNER_WORKSPACE_ID,
+    ) == []
     assert store.latest_for_claims(
         [claim.id], workspace_id=OWNER_WORKSPACE_ID,
         principal_id=OWNER_PRINCIPAL_ID,
@@ -168,4 +171,7 @@ def test_claim_assessment_reads_respect_private_source_author(tmp_path):
     assert store.latest_for_claims(
         [claim.id], workspace_id=OWNER_WORKSPACE_ID,
         principal_id="principal:other",
+    ) == []
+    assert store.latest_for_claims(
+        [claim.id], workspace_id=OWNER_WORKSPACE_ID,
     ) == []
