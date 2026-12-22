@@ -300,3 +300,13 @@
 - Добавлен regression-сценарий: rollback failure остаётся исходным `OSError`, close failure присутствует в `__notes__`, underlying SQLite connection закрыт. Existing application-exception precedence case сохранён.
 - Это уточнение семантики исследовательского helper, не production implementation/recommendation. Runtime, ReasoningEngine, schema, ACL/workspace predicates, WAL defaults, CI workflow, main и чужие ветки не менялись.
 - Exact-head execution/Ruff/CI для нового commit ещё не выполнены; PASS не заявляется до исполнения.
+
+
+## Итог раунда — 2026-12-22 11:xx UTC, агент №5 (read-session acquisition failures)
+
+- Продолжено исследование failure-lifecycle отдельной дочерней веткой `agent-5/research-read-session-open-failures-20261222`, основанной на `agent-5/research-cleanup-error-precedence-20261222`; родительские ветки не изменялись.
+- В `benchmarks/prototype_read_session_failure_lifecycle.py` добавлены fault-injection сценарии: factory/open failure, `PRAGMA query_only` failure, `BEGIN` failure и failure первого SELECT.
+- Для open failure проверяется сохранение того же объекта исключения и ровно один вызов factory. Для setup failures проверяются точная последовательность SQL, отсутствие продолжения после ошибки, отсутствие retry/fallback и закрытие уже созданного соединения.
+- В `docs/REASONING_READ_SESSION_FAILURE_LIFECYCLE.md` зафиксированы сценарии и границы доказательств. Это stdlib sqlite3 fixture, не production adapter/integration и не performance benchmark.
+- На момент записи локальное исполнение полного обновлённого скрипта, Ruff и exact-head CI ещё не выполнены; PASS/CI SUCCESS не заявляются. Следующий шаг — запустить точный файл из этой ветки, устранить только подтверждённые дефекты/линт, затем обновить точный HEAD и PR.
+- Изменения ограничены research script, research note и BOARD.md. Production code, schema, ACL/workspace predicates, WAL defaults, CI workflow, main и чужие ветки не изменялись. Merge/deploy/release не выполнялись.
