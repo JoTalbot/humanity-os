@@ -744,9 +744,10 @@ class ReasoningEngine:
         self, run_id: str, *, workspace_id: str = OWNER_WORKSPACE_ID,
         principal_id: str | None = OWNER_PRINCIPAL_ID,
     ) -> ReasoningRun | None:
+        if workspace_id is None:
+            return None
         sql = "SELECT payload FROM reasoning_runs WHERE id = ?"
         params: list[object] = [run_id]
-        workspace_id = OWNER_WORKSPACE_ID if workspace_id is None else workspace_id
         sql += " AND workspace_id = ?"
         params.append(workspace_id)
         with self._connect() as connection:
