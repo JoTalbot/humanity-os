@@ -82,9 +82,13 @@ def percentile(values: list[float], fraction: float) -> float:
 def checkpoint_state(path: Path, mode: str) -> dict[str, int]:
     if mode not in {"PASSIVE", "TRUNCATE"}:
         raise ValueError("Unsupported checkpoint mode")
+    checkpoint_sql = {
+        "PASSIVE": "PRAGMA wal_checkpoint(PASSIVE)",
+        "TRUNCATE": "PRAGMA wal_checkpoint(TRUNCATE)",
+    }[mode]
     wal_path = Path(f"{path}-wal")
     with closing(connect(path)) as connection:
-        row = connection.execute(f"PRAGMA wal_checkpoint({mode})").fetchone()
+        row = connection.execute(checkpoint_sql).fetchone()
         return {
             "busy": int(row[0]),
             "log_frames": int(row[1]),
