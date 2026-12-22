@@ -789,6 +789,12 @@ class DocumentStore:
             raise ValueError("Search query must contain at least one word")
         results = []
         with self._connect() as connection:
+            registry_ready = connection.execute(
+                "SELECT 1 FROM sqlite_master WHERE type = 'table' "
+                "AND name = 'resource_authorship'"
+            ).fetchone()
+            if registry_ready is None:
+                return []
             sql = """SELECT d.id AS document_id, d.filename, d.media_type,
                              d.content_hash AS document_hash, d.created_at, c.id AS chunk_id,
                              c.ordinal, c.start_offset, c.end_offset, c.content_hash AS chunk_hash,

@@ -830,7 +830,6 @@ def test_get_source_file_fails_closed_when_authorship_registry_is_missing(tmp_pa
     import hashlib
     import sqlite3
 
-    from humanity_os.documents import DocumentStore
     from humanity_os.schema import OWNER_WORKSPACE_ID
 
     database = tmp_path / "missing-source-authorship.sqlite3"
@@ -862,6 +861,26 @@ def test_get_source_file_fails_closed_when_authorship_registry_is_missing(tmp_pa
 
     store = DocumentStore(database)
     assert store.get_source_file("doc:missing-authorship") is None
+
+
+def test_document_search_fails_closed_when_authorship_registry_is_missing(tmp_path):
+    import sqlite3
+
+    from humanity_os.answer_context import AnswerContextBuilder, AnswerContextRequest
+
+    database = tmp_path / "missing-search-authorship.sqlite3"
+    app = create_app(str(database))
+    store = app.state.document_store
+    store.create("private.txt", "searchable private source text")
+
+    with sqlite3.connect(database) as connection:
+        connection.execute("DROP TABLE resource_authorship")
+
+    assert store.search("private source") == []
+    context = AnswerContextBuilder(store).build(
+        AnswerContextRequest(query="private source")
+    )
+    assert context.sources == []
 
 
 def test_original_binary_source_is_private_to_its_recorded_author(tmp_path, monkeypatch):
