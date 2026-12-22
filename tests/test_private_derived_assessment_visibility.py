@@ -51,6 +51,11 @@ def test_private_source_assessments_are_visible_only_to_the_source_author(tmp_pa
         evidence_assessment, workspace_id=OWNER_WORKSPACE_ID, actor_id=author_id
     )
 
+    # The parent may later be shared, but the assessment's original private
+    # authorship must remain personal-private.
+    with app.state.knowledge_store._connect() as connection:
+        connection.execute("UPDATE knowledge SET visibility = 'shared' WHERE id = ?", (knowledge.id,))
+
     assert claim_store.list_for_claim(
         claim.id, workspace_id=OWNER_WORKSPACE_ID, principal_id=author_id
     ) == [claim_assessment]
@@ -79,3 +84,18 @@ def test_private_source_assessments_are_visible_only_to_the_source_author(tmp_pa
     assert evidence_store.list_for_knowledge(
         knowledge.id, workspace_id=OWNER_WORKSPACE_ID, principal_id=None
     ) == []
+    assert claim_store.list_for_claim(
+        claim.id, workspace_id=OWNER_WORKSPACE_ID, principal_id=None
+    ) == []
+    with app.state.knowledge_store._connect() as connection:
+        for resource_type, resource_id in (
+            ("claim_assessments", claim_assessment.id),
+            ("evidence_assessments", evidence_assessment.id),
+        ):
+            row = connection.execute(
+                "SELECT visibility, actor_id FROM resource_authorship "
+                "WHERE resource_type = ? AND resource_id = ?",
+                (resource_type, resource_id),
+            ).fetchone()
+            assert row["visibility"] == "personal_private"
+            assert row["actor_id"] == author_id

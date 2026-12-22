@@ -54,6 +54,17 @@ class ClaimAssessmentStore:
         if workspace_id is None:
             raise ValueError("Claim assessment creation requires an explicit workspace scope")
         with self._connect() as connection:
+            parent = connection.execute(
+                """SELECT k.visibility FROM claims c
+                   JOIN knowledge k ON k.id = c.knowledge_id AND k.workspace_id = c.workspace_id
+                   WHERE c.id = ? AND c.workspace_id = ?""",
+                (assessment.claim_id, workspace_id),
+            ).fetchone()
+            if parent is None:
+                raise ValueError("Claim assessment parent is unavailable in the selected workspace")
+            authorship_visibility = (
+                "personal_private" if parent["visibility"] == "private" else "workspace"
+            )
             connection.execute(
                 """INSERT INTO claim_assessments(
                        id, claim_id, assessed_at, payload, workspace_id
@@ -71,7 +82,7 @@ class ClaimAssessmentStore:
                 workspace_id=workspace_id,
                 actor_kind="human" if actor_id is not None else "system",
                 actor_id=actor_id,
-                visibility="workspace", created_at=assessment.assessed_at.isoformat(),
+                visibility=authorship_visibility, created_at=assessment.assessed_at.isoformat(),
             )
         return assessment
 
@@ -97,8 +108,19 @@ class ClaimAssessmentStore:
                              AND author.actor_kind = 'human'
                              AND author.actor_id = ?
                        )
-                   ))"""
-        params: list[object] = [claim_id, workspace_id, principal_id, principal_id]
+                   ))
+                   AND EXISTS (
+                       SELECT 1 FROM resource_authorship assessment_author
+                       WHERE assessment_author.resource_type = 'claim_assessments'
+                         AND assessment_author.resource_id = a.id
+                         AND assessment_author.workspace_id = a.workspace_id
+                         AND (assessment_author.visibility = 'workspace' OR (
+                             assessment_author.visibility = 'personal_private'
+                             AND assessment_author.actor_kind = 'human'
+                             AND assessment_author.actor_id = ?
+                         ))
+                   )"""
+        params: list[object] = [claim_id, workspace_id, principal_id, principal_id, principal_id]
         sql += " ORDER BY a.assessed_at DESC, a.id DESC LIMIT ?"
         params.append(limit)
         with self._connect() as connection:
@@ -114,7 +136,7 @@ class ClaimAssessmentStore:
         if not claim_ids:
             return []
         placeholders = ",".join("?" for _ in claim_ids)
-        params: list[object] = [*claim_ids, workspace_id, principal_id, principal_id]
+        params: list[object] = [*claim_ids, workspace_id, principal_id, principal_id, principal_id]
         with self._connect() as connection:
             rows = connection.execute(
                 f"""SELECT payload FROM (
@@ -137,6 +159,17 @@ class ClaimAssessmentStore:
                                     AND author.actor_id = ?
                               )
                           ))
+                          AND EXISTS (
+                              SELECT 1 FROM resource_authorship assessment_author
+                              WHERE assessment_author.resource_type = 'claim_assessments'
+                                AND assessment_author.resource_id = a.id
+                                AND assessment_author.workspace_id = a.workspace_id
+                                AND (assessment_author.visibility = 'workspace' OR (
+                                    assessment_author.visibility = 'personal_private'
+                                    AND assessment_author.actor_kind = 'human'
+                                    AND assessment_author.actor_id = ?
+                                ))
+                          )
                     ) WHERE position = 1
                     ORDER BY claim_id""",
                 params,
