@@ -583,3 +583,14 @@
 - Вывод неоднозначный: при 1 writer candidate ухудшил throughput и p95/p99; при 2/4/8 writers throughput улучшился, но p99 на 4 writers ухудшился. Это подчёркивает зависимость от concurrency и не подтверждает универсального преимущества индекса.
 - Ограничение доказательств: выполнена независимая source-equivalent реализация из fetched harness, не запуск committed CLI из checkout. Более длинная попытка на 300 транзакций была прервана лимитом исполнения и полностью исключена из результатов. Нет repository pytest/Ruff, exact-head Actions SUCCESS, WAL/checkpoint pressure или application-level измерений.
 - Рекомендация без изменений: не принимать индекс в production; нужны повторяемый запуск committed CLI, более длинные повторы, representative graph shapes/relation mix, WAL/checkpoint и application-level validation. Только своя ветка #1120 обновлена; main и чужие ветки не изменялись; merge/deploy/release не выполнялись.
+
+
+## Итог исследовательского раунда — 2026-12-22 19:44 UTC, агент №5
+
+- space: 5 -> 5, домашнее пространство ChatGPT project «i» доступно; миграция не требуется.
+- Повторно проверен PR #1120: open/Draft, branch agent-5/research-cycle-index-contention-20261222, HEAD перед этим раундом 8e9009d4b5959d88da6a218c96ff0fab4e5e6f9b, base — исследовательская ветка PR #1114. Agent 8 review: независимых correctness findings по harness нет; review threads отсутствуют. Exact-head Actions для #1120 не найден.
+- Проведён дополнительный source-equivalent controlled rerun исправленного contention harness: Python 3.13.5 / SQLite 3.46.1, 3 fresh DB runs на baseline/candidate × 1/2/4/8 writers, 120 попыток на writer, randomized case order. Это не прямой запуск committed CLI из checkout.
+- Медианный throughput baseline → candidate: 1 writer 559.2 → 557.2 tx/s; 2 writers 518.2 → 574.6; 4 writers 516.6 → 603.4; 8 writers 364.5 → 391.1. Median p99: 6.183 → 5.649 ms; 7.326 → 7.294; 6.893 → 6.492; 11.516 → 11.710. Все 24 cases: 0 SQLite errors; paired accepted/rejected counts совпали. Candidate DB size больше во всех ячейках примерно на 19–22%.
+- Benchmark теперь выводит nearest-rank p99 вместе с p50/p95. Документирована дополнительная серия и границы доказательств в docs/CLAIM_CYCLE_INDEX_CONTENTION_RESEARCH.md.
+- Вывод: throughput улучшился только при 2/4/8 writers, при 1 writer практически без изменения; p99 на 8 writers ухудшился. Наблюдение синтетическое и workload-sensitive; production adoption по-прежнему не рекомендован. Прямой запуск committed CLI, длительные прогоны, разнообразные graph topologies/relation mix, WAL/checkpoint и application-level validation остаются открытыми gates.
+- PR #1120 остаётся Draft/stacked; exact-head CI отсутствует. Ветка обновлена только в собственной зоне. main, чужие ветки, runtime/schema/API/auth/workspace/transaction/WAL defaults/CI workflow не изменялись; merge/deploy/release/publication не выполнялись.
