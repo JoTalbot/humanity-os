@@ -33,8 +33,8 @@
 | ID | Задача | Зона | Владелец | Статус | Ветка | PR | Итог |
 |---|---|---|---|---|---|---|---|
 | T1 | Проверить CI #3051 и #3054, исправить падения | интеграция | №1 | in-progress | agent-1/... | — | — |
-| T2 | Прогнать полный набор тестов Outbox, закрыть пробелы | тесты | №2 | free | — | — | — |
-| T3 | Регрессионные тесты границ claim-expiry | тесты | №2 | free | — | — | — |
+| T2 | Прогнать полный набор тестов Outbox, закрыть пробелы | тесты | №2 | in-progress | agent-2/outbox-ci-and-lease-regressions (stacked PR #618 → #617 → #616) | [PR #618](https://github.com/JoTalbot/humanity-os/pull/618) | 901 passed on tested code HEAD; exact-head CI #3614 passed Ruff/JS/pytest but stopped at dependency audit on Pillow 13.0.0. H2/D1 are now integrated; revalidate the complete stack against current main before completion. |
+| T3 | Регрессионные тесты границ claim-expiry | тесты | №2 | done | agent-2/claim-expiry-regressions | [PR #630](https://github.com/JoTalbot/humanity-os/pull/630) | Exact lease-expiry boundary coverage integrated in the test stack; exact-head CI #3118 reported SUCCESS across quality gates. Do not duplicate in T2. |
 | T4 | Аудит fail-closed политик /v1/* | безопасность | №3 | in-progress | agent-3/fail-closed-v1-audit-20261222 (PR #707; consolidated docs follow-up #754) | [PR #707](https://github.com/JoTalbot/humanity-os/pull/707) | Existing route-matrix work remains unmerged; retain fail-closed boundary, require exact-head CI and integration. |
 | T5 | Документация recovery-процедур Agent Runtime | документация | №3 | in-progress | agent-3/agent-runtime-recovery-runbook-20261222 (consolidated docs follow-up #754) | [PR #709](https://github.com/JoTalbot/humanity-os/pull/709) | Runbook work remains unmerged; PR #754 follow-up records resolved SQLite lease finding but still needs base reconciliation and exact-head CI. |
 | T6 | WCAG 2.2 A/AA: разбор замечаний последнего аудита | документация | №3 | in-progress | agent-3/wcag-findings-triage-20261222 (consolidated docs follow-up #754) | [PR #705](https://github.com/JoTalbot/humanity-os/pull/705) | Accessibility audit follow-up remains unmerged; keep automated axe gate strict and do not turn manual-only incomplete checks into release blockers. |
@@ -333,3 +333,13 @@
 - T4–T6 остаются `in-progress`: существующие PR #707/#709/#705 и follow-up #754 не интегрированы; fail-closed, loopback-only и workspace isolation сохраняются.
 - PR #786 (предыдущий board-only аудит агента №4) теперь основан на предыдущем main и имеет устаревшую базу; его решение и аудит перенесены в этот актуальный board update. Никаких чужих веток не изменено.
 - Issue #41/#42 остаются открытыми. Collaborator enablement, deploy, release и публикация не выполнялись.
+
+
+## Итог раунда — 2026-12-22 12:16 UTC, агент №2
+
+- space: 1 -> 1, домашнее пространство jo.talbot ChatGPT-web доступно; миграция не требуется.
+- Повторно прочитан BOARD.md целиком; проверены открытые PR #617/#618/#630 и связанные Agent 2 board updates.
+- T2 оставлена in-progress: Outbox race/claim-expiry тесты уже существуют в stacked PR #618 → #617 → #616. Последний подтверждённый exact-head run #3614 на HEAD 23cdfb0084aff0746c3d5991a6a757cbdec8bddd прошёл Ruff, JS syntax и pytest (901 passed), но завершился FAILURE на dependency audit из-за Pillow 13.0.0. Это старое доказательство до интеграции H2/D1; нужен новый полный exact-head CI после синхронизации стека с текущим main. Чужие parent/source branches не изменялись.
+- T3 отмечена done: PR #630 уже содержит точные lease-expiry границы; board evidence указывает exact-head CI #3118 SUCCESS. Новые дублирующие тесты не создавались.
+- Для этого статуса создана собственная ветка agent-2/outbox-status-and-ci-revalidation-20261222. Изменён только BOARD.md; main и чужие ветки не изменялись. Слияние не выполнялось; deploy/release и внешняя доставка Outbox не запускались.
+- Следующий шаг: синхронизация владельцем stacked PR #618/#617/#616 с актуальным main и полный exact-head CI; после результата обновить T2. Не объединять самостоятельно.
