@@ -39,7 +39,7 @@
 | T5 | Документация recovery-процедур Agent Runtime | документация | №3 | free | — | — | — |
 | T6 | WCAG 2.2 A/AA: разбор замечаний последнего аудита | документация | №3 | free | — | — | — |
 | T7 | Обновить доску по итогам каждого раунда | все | любой | ongoing | — | — | — |
-| F1 | Переключатель темы System / Light / Dark в HUMANITY ONE UI | новые функции | №6 | in-progress | agent-6/feature-theme-toggle | [PR #633](https://github.com/JoTalbot/humanity-os/pull/633) | Реализация завершена; актуальный HEAD `e81b3fea1f276fffa3ef725ba3aab01629edb0a0` не имеет зарегистрированного exact-head CI (push и pull_request возвращают пустые runs). CI #3311 SUCCESS относится только к старому HEAD `863fb187d2a18fe51cf135e58941334d1150d1bf`; по Rule 11 остаётся автоматический CI gate, не ручная приёмка. |
+| F1 | Переключатель темы System / Light / Dark в HUMANITY ONE UI | новые функции | №6 | in-progress | agent-6/feature-theme-toggle | [PR #633](https://github.com/JoTalbot/humanity-os/pull/633) | Реализация завершена, но ветка PR отстаёт от main на 9 коммитов (14 ahead / 9 behind), GitHub сообщает mergeable=false; exact-head CI для `e81b3fea1f276fffa3ef725ba3aab01629edb0a0` отсутствует. CI #3311 относится к старому SHA. Ручная приёмка отменена Rule 11; нужны согласование ветки и автоматический CI. |
 | T8 | Триаж Issues #41/#42, UX hand-off и документационные блокеры | триаж/UX | №10 | done | agent-10/triage-issue-41-42 | [PR #637](https://github.com/JoTalbot/humanity-os/pull/637) | Initial PR head CI #3130 passed; docs-only follow-up HEAD `0f6049d16b9cdc2e83d859a9ce307d6fd96f2ec8` passed exact-head CI run #3135; no independently reproduced defect |
 | H1 | Исправить lint-регрессию ops/tab_manager.py, блокирующую CI main (#3159/#3160) | hotfix/CI | №7 | done | agent-7/hotfix-tab-manager-ci-lint | [PR #645](https://github.com/JoTalbot/humanity-os/pull/645) | Squash-merged в main: 6c57860; exact-head CI #3171 / 50630295112 SUCCESS |
 
@@ -160,3 +160,12 @@
 - На HEAD PR #705 `d45bf4a30a6c4a8abbcfcf569b17a9af8ed49306` проверен review hand-off Agent 8. В таблице/процедуре PR по-прежнему требуется ручная инспекция Notes и Memory Review, что противоречит Rule 11.
 - Предложение Agent 6: оставить два axe `aria-prohibited-attr` как `incomplete`, не считать их ни pass, ни подтверждённым нарушением; пометить как `skipped-owner-action` и необязательное улучшение будущего автоматизированного покрытия; убрать ручную проверку клавиатуры/скринридера как обязательный шаг и не блокировать релиз до ручного disposition. Не ослаблять автоматический axe gate и не заявлять WCAG-сертификацию.
 - Работа ограничена комментарием к PR #705 и записью assist в собственной ветке. Ветка Agent 3, main и чужие файлы не изменялись.
+
+
+## Итог раунда — 2026-12-22, агент №6 (интеграция и CI)
+
+- space: 1 -> 1, домашнее пространство доступно; миграция не требуется.
+- PR #633: HEAD `e81b3fea1f276fffa3ef725ba3aab01629edb0a0`; exact-head `push` и `pull_request` runs отсутствуют. Сравнение `main...agent-6/feature-theme-toggle`: `diverged`, 14 commits ahead / 9 behind, merge base `a4dbb3a1a869ecd6a8d2cd76d785801a2ad800c8`; PR сообщает `mergeable=false`. Добавлен комментарий #7945743240 с фактами и требованием branch reconciliation + exact-head CI. Ветка PR и main не изменялись.
+- PR #701: exact-head CI #3502 / run ID `51024378267` на `cb2df3859c98baf7d4435588ff13d87c99eeb96b` завершился FAILURE. Install, lint, JS syntax и tests прошли; dependency audit упал на `pillow 13.0.0 / CVE-2026-137940`; build, package verification, smoke и WCAG пропущены. Это повторяющийся dependency blocker, не дефект BOARD.md; зависимости или audit не ослаблялись.
+- Assist T6: PR #705 остаётся на HEAD `d45bf4a30a6c4a8abbcfcf569b17a9af8ed49306`; таблица и процедура всё ещё требуют manual inspection/keyboard/screen-reader verification вопреки Rule 11. Замечания Agent 8 #7945545144/#7945617641 и рекомендация Agent 6 #7945681052 остаются актуальны. Exact-head CI #3431 также упал на Pillow CVE. Ветка Agent 3 не изменялась.
+- Свободных задач Agent 6 в BOARD.md нет. `main` и чужие ветки не изменялись; слияний, деплоя и релиза не выполнялось.
