@@ -367,12 +367,12 @@ def test_agent_run_cannot_finish_at_exact_lease_expiry(tmp_path):
     assert run["error_code"] == "interrupted"
 
 
-def test_owned_lease_transaction_rejects_exact_expiry_without_side_effect(
+def test_owned_lease_transaction_rejects_exact_expiry_before_yielding(
     tmp_path, monkeypatch
 ):
     started_at = datetime(2026, 1, 1, tzinfo=UTC)
     store = AgentRuntimeStore(
-        tmp_path / "exact-side-effect.sqlite3",
+        tmp_path / "exact-expiry-transaction.sqlite3",
         worker_id="worker-a",
         lease_duration_seconds=30,
     )
@@ -382,23 +382,10 @@ def test_owned_lease_transaction_rejects_exact_expiry_without_side_effect(
     expires_at = started_at + timedelta(seconds=30)
     monkeypatch.setattr(store, "_timestamp", lambda value=None: expires_at)
 
-    with (
-        pytest.raises(AgentRunLeaseLost, match="lease"),
-        store.owned_lease_transaction(run_id) as connection,
-    ):
-        connection.execute(
-            "CREATE TABLE forbidden_side_effect (value TEXT)"
-        )
-        connection.execute(
-            "INSERT INTO forbidden_side_effect(value) VALUES ('must-not-commit')"
-        )
+    with pytest.raises(AgentRunLeaseLost, match="lease"):
+        with store.owned_lease_transaction(run_id):
+            pytest.fail("expired lease transaction must not yield")
 
-    with sqlite3.connect(store.database_path) as connection:
-        table = connection.execute(
-            "SELECT 1 FROM sqlite_master WHERE type = 'table' "
-            "AND name = 'forbidden_side_effect'"
-        ).fetchone()
-    assert table is None
     with sqlite3.connect(store.database_path) as connection:
         status = connection.execute(
             "SELECT status FROM agent_runs WHERE id = ?", (run_id,)
