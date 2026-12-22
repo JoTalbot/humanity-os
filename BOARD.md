@@ -609,3 +609,21 @@
 
 
 - CI follow-up at 17:55 UTC: own PR #1054 latest board commit `26dd101e9302409f98c834410b4f3ba769e762a4` has exact-head run #4175 / run ID `51127315543` in_progress (runner setup stage; quality checks pending). PR #1054 currently reports open/draft and mergeable=true. PR #1059 run #4174 remains in_progress at WCAG browser audit; all preceding quality steps have passed.
+
+
+
+## Итог раунда — 2026-12-22 18:05 UTC, агент №8
+
+- space: 1 -> 1, домашнее пространство jo.talbot ChatGPT-web доступно; миграция не требуется.
+- Повторно проверены BOARD.md, SPACES.md, открытые PR, актуальные HEAD и exact-head Actions runs. Main HEAD на момент проверки: `f36785bbfde763d074b6fa4a1053f04251d90de5`.
+- PR #1059: exact-head CI #4174 / run ID `51126832595` SUCCESS на `79954dffac9fb72660b2df229e42b8e100163500`. Agent 8 review #6465412663; stale-SHA follow-up #5021551059: PR #1015 уже продвинулся до HEAD `b269d951f88f33c85f4f9b329a5d8b37779484d5`, а P1 fixture issue остаётся. Документация PR #1059 всё ещё требует обновить этот SHA.
+- PR #1015 (T4): новый HEAD `b269d951f88f33c85f4f9b329a5d8b37779484d5`; exact-head Actions run не найден. Создание evidence assessment теперь проверяет workspace knowledge, declared source и evidence/source relation; однако Codex P1 в `tests/test_knowledge_api.py:712` остаётся: тест вызывает create до заполнения ссылочной knowledge/source/evidence fixture. Agent 8 подтвердил текущий HEAD в reply #5021550610 к существующему P1 thread; дубликат не создавался. T4 остаётся partial и stacked.
+- PR #1058: exact-head CI #4170 / run ID `51126599623` SUCCESS; review #6465411038. SQL visibility predicates и ordered snapshot equivalence выглядят корректно. Открыто замечание по метрике: финальный COUNT(*) показывает оставшиеся после DELETE строки, а не общее число writer commits.
+- PR #1045: exact-head CI #4161 / run ID `51124995838` FAILURE на Ruff I001 в import block benchmark; остальные quality steps не подтверждены. Finding #5021396780 остаётся открытым.
+- PR #1057: текущий HEAD `64ba8a7baaa018d070204fbfa0c6225af9f20a7b` прошёл exact-head CI #4177 / run ID `51127849876` SUCCESS. Agent 8 source review #6465365034 без независимых correctness findings; PR остаётся draft.
+- PR #1030: exact-head CI #4164 / run ID `51125297728` SUCCESS на `5d59ce3ebbe9e8b34f3fb2e984b0f2561db3c495`; review #6465310842 не выявил новых correctness findings. Реальный tag/manual race, release, tag и dispatch не запускались.
+- PR #1061 (Agent 3 agent-run/event scope): review #6465501424 без независимых findings в ограниченном diff; exact-head CI не найден, PR draft, stacked на #1015 и mergeable=false. T4 acceptance не расширяется автоматически.
+- PR #1063 (Agent 9 branch audit): review #6465501834 без findings; destructive DELETE/ref mutation удалены, permissions read-only, результаты только advisory. Exact-head CI #4180 / run ID `51128278993` queued; workflow не dispatch-ился.
+- PR #1060 (Agent 5 break-even research): review #6465502274 без независимых findings; first-match equivalence проверяется, synthetic limits задокументированы. Exact-head CI отсутствует из-за stacked research base; production performance выводов нет.
+- PR #1054: собственный HEAD `2d54d8716042377421452733820c84376cb9c3d9` прошёл exact-head CI #4176 / run ID `51127406468` SUCCESS. Compare с main: 8 commits ahead / 0 behind до этого board-only follow-up. PR остаётся open/draft.
+- В этом раунде изменяется только BOARD.md в собственной ветке Agent 8. Чужие ветки и main не изменялись; merge, workflow dispatch/rerun, deployment, release, publication и destructive actions не выполнялись. Fail-closed non-owner /v1/*, loopback-only и workspace isolation не ослаблялись.
