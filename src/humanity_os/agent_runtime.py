@@ -400,6 +400,7 @@ class AgentRuntimeStore:
         now: datetime | None = None,
         connection: sqlite3.Connection | None = None,
         workspace_id: str = OWNER_WORKSPACE_ID,
+        principal_id: str | None = None,
     ) -> None:
         if connection is not None:
             self._finish_run(
@@ -409,6 +410,7 @@ class AgentRuntimeStore:
                 error_code=error_code,
                 now=now,
                 workspace_id=workspace_id,
+                principal_id=principal_id,
             )
             return
         with self._connect() as active_connection:
@@ -419,6 +421,7 @@ class AgentRuntimeStore:
                 error_code=error_code,
                 now=now,
                 workspace_id=workspace_id,
+                principal_id=principal_id,
             )
 
     def _finish_run(
@@ -430,6 +433,7 @@ class AgentRuntimeStore:
         error_code: str | None = None,
         now: datetime | None = None,
         workspace_id: str = OWNER_WORKSPACE_ID,
+        principal_id: str | None = None,
     ) -> None:
         finished_at = self._timestamp(now).isoformat()
         status = "failed" if error_code else "completed"
@@ -472,6 +476,8 @@ class AgentRuntimeStore:
             finished_at,
             {"status": status, "error_code": error_code},
             workspace_id=workspace_id,
+            actor_kind="human" if principal_id is not None else "system",
+            actor_id=principal_id,
         )
 
     def list_runs(
@@ -682,7 +688,10 @@ class AgentRuntime:
             elif tool_name == "documents.search":
                 payload = SearchToolInput.model_validate(arguments)
                 result = self.documents.search(
-                    payload.query, limit=payload.limit, workspace_id=workspace_id
+                    payload.query,
+                    limit=payload.limit,
+                    workspace_id=workspace_id,
+                    principal_id=principal_id,
                 )
             elif tool_name == "documents.context":
                 payload = ContextToolInput.model_validate(arguments)
@@ -691,6 +700,7 @@ class AgentRuntime:
                     passage_limit=payload.passage_limit,
                     max_context_chars=payload.max_context_chars,
                     workspace_id=workspace_id,
+                    principal_id=principal_id,
                 )
             elif tool_name == "memory.propose":
                 payload = MemoryProposalToolInput.model_validate(arguments)
@@ -729,6 +739,7 @@ class AgentRuntime:
                         result_digest=result_digest,
                         connection=connection,
                         workspace_id=workspace_id,
+                        principal_id=principal_id,
                     )
                 run_finished = True
             else:
@@ -746,7 +757,8 @@ class AgentRuntime:
                 )
             if not run_finished:
                 self.store.finish_run(
-                    run_id, result_digest=result_digest, workspace_id=workspace_id
+                    run_id, result_digest=result_digest, workspace_id=workspace_id,
+                    principal_id=principal_id,
                 )
             return {
                 "run_id": run_id,
@@ -764,6 +776,7 @@ class AgentRuntime:
                     run_id,
                     error_code=type(exc).__name__,
                     workspace_id=workspace_id,
+                    principal_id=principal_id,
                 )
             except AgentRunLeaseLost as lease_error:
                 raise lease_error from exc

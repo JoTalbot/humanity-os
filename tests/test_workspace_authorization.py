@@ -806,7 +806,7 @@ def test_existing_session_can_switch_only_to_still_active_workspace_membership(t
             """INSERT INTO workspaces(
                    id, slug, name, kind, privacy_mode, created_by_principal_id, created_at
                ) VALUES (
-                   'workspace:alternate', 'alternate', 'Alternate', 'team',
+                   'workspace:alternate', 'alternate', 'Alternate', 'shared',
                    'private', ?, '2026-12-17T00:00:00+00:00'
                )""",
             (OWNER_PRINCIPAL_ID,),
