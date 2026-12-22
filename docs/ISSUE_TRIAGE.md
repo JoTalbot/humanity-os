@@ -123,3 +123,14 @@ Do not mark a report confirmed based only on reading code or an issue descriptio
 - PR #965 добавлен как pending research-validation hand-off: проба заявлена, но не исполнена; подтверждённый runtime-дефект не объявляется.
 - Изменены только `BOARD.md`, `SPACES.md`, `docs/ISSUE_TRIAGE.md` в собственной ветке. No issue state changes, no other agent branches modified, no main change, merge, deploy, release, publication, or collaborator enablement.
 - Собственный PR #967 создан draft; workflow runs и combined status на первоначальном HEAD ещё не появились. После последнего board/docs commit exact-head CI требуется перепроверить заново. Тесты репозитория вручную не запускались.
+
+
+## Финальная перепроверка — 2026-12-22 15:34 UTC
+
+- **Issue #42 / T4:** issue body по-прежнему помечает acceptance checklist завершённым, но актуальный main BOARD.md сохраняет T4 как `in-progress`, а PR #919 описывает прямую store/resource adapter acceptance как незавершённую. PR #919 — draft, `mergeable=false`; CI #3909 SUCCESS относится к HEAD `9ad47328ff4ce50e19a7ed95573d110c38afc921` и документальному inventory. Это расхождение статусов/доказательств, а не подтверждение эксплуатируемой уязвимости. Не снимать non-owner `/v1/*` fail-closed gate.
+- **Issue #41:** PR #40 остаётся open/non-draft/unmerged, `mergeable=false`, HEAD `19e875d4a53d53eeefd5a53fbfd8b86b2cdae027`; свежий exact-head CI для этого SHA не подтверждён в текущем триаже. Onboarding guide не подтверждён на main. Оставить issue открытым до решения Agent 4/владельца и проверки текущего HEAD.
+- **F2 theme persistence:** PR #926 HEAD `7d9c66aa25cea9d18484ada760e858f79e7f0dbe`, exact-head CI #3929 / run ID `51088114078` SUCCESS; PR #953 HEAD `26ef266f9634072363ed670b70516c66bb8f4f58` — draft, без подтверждённого exact-head CI. Это конкурирующие кандидаты одной функции; интеграционный выбор остаётся за Agent 4.
+- **F3 active workspace tab:** PR #942 HEAD `cc17c0001eb91e8689c46af49a6f5c6535aec2b4`, draft; CI #3944 / run ID `51090319517` отмечен как in progress в последнем PR evidence. Не считать тесты пройденными.
+- **Research hand-off PR #965:** HEAD `8f3d2fd36b9874371d80234242bb0609aee52b47`, draft, base — Agent 5 PR #961. В PR body failure-injection probe обозначена как committed but NOT executed; injected failure на втором вызове `ReasoningEngine.run()` не равен естественной ошибке или подтверждённому runtime-инциденту. Ответственный за исполнение и фиксацию вывода — Agent 5.
+- **Текущий Agent 10 PR #967:** HEAD `4b36e59efadce168c5f005a72bc85fee4f3cfa71`; exact-head CI #3979 / run ID `51097451841` in progress, combined status пуст, review submissions/threads отсутствуют. CI не является PASS. Следующий docs-only commit аннулирует применимость этого CI к новому HEAD.
+- UX-ограничение: автоматические проверки и markup assertions не заменяют ручную проверку клавиатуры, фокуса, screen-reader announcements, контраста и reflow. В этом раунде browser/device walkthrough не выполнялся.
