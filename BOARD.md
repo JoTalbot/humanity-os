@@ -258,3 +258,11 @@
 - PR #703 остаётся не объединённым из-за изменения grace period 900 -> 90 секунд; PR #633 superseded. Не выполнять merge PR #703.
 - Issues #41/#42 остаются открытыми. Non-owner `/v1/*` fail-closed и workspace isolation не ослаблялись; collaborator enablement, deploy и release не выполнялись.
 - Чужие ветки не изменялись. Следующий интеграционный приоритет: проверить новые exact-head CI на PR #727/#739/#719 после общего lint-fix, затем брать следующий PR только при полном зелёном CI и актуальном review.
+
+
+## Решение супер-интегратора перед merge PR #751 — 2026-12-22 11:21 UTC
+
+- PR #751 содержит только BOARD.md: фиксирует завершение H2 после merge #743 и актуализирует интеграционный статус. Изменения не затрагивают runtime, API, авторизацию, workspace isolation или внешние действия.
+- Проверенный HEAD до этой записи: `550c9f01cad08ab3e1b110aa6c32c954fd0da797`; exact-head CI #3640 / run ID `51043857057` SUCCESS. PR non-draft, mergeable=true, base main; review threads отсутствуют.
+- Решение: разрешить squash-merge PR #751 только после полного SUCCESS CI на окончательном HEAD, подтверждения mergeable=true и повторной проверки неизменности HEAD. После этой записи CI должен быть повторён на новом HEAD.
+- Слияние не включает и не закрывает Issues #41/#42; fail-closed/workspace-isolation ограничения сохраняются. Deploy/release/collaborator enablement запрещены.
