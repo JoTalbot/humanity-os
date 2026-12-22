@@ -286,6 +286,31 @@ def test_forked_process_does_not_reuse_parent_worker_identity(tmp_path):
         parent.finish_run(run_id, result_digest="d" * 64)
 
 
+def test_agent_run_lease_expiry_exact_boundary_rejects_renewal_and_recovers(tmp_path):
+    started_at = datetime(2026, 12, 20, 12, 0, 0, tzinfo=UTC)
+    store = AgentRuntimeStore(
+        tmp_path / "workspace.sqlite3", worker_id="worker-a", lease_duration_seconds=30
+    )
+    run_id = store.start_run(
+        "researcher", "documents.search", "a" * 64, now=started_at
+    )
+    expires_at = started_at + timedelta(seconds=30)
+
+    # Expiry is exclusive for lease ownership (renewal requires expiry > now)
+    # and inclusive for recovery (expired lease <= now).
+    with pytest.raises(AgentRunLeaseLost, match="lease"):
+        store.renew_run_lease(run_id, now=expires_at)
+
+    assert store.recover_expired_runs(now=expires_at) == 1
+    recovered = store.list_runs(now=expires_at)[0]
+    assert recovered["status"] == "failed"
+    assert recovered["error_code"] == "interrupted"
+    assert [event["event_type"] for event in store.list_events(run_id)] == [
+        "tool_invocation_started",
+        "tool_invocation_failed",
+    ]
+
+
 def test_agent_run_lease_can_be_renewed_before_expiry(tmp_path):
     started_at = datetime.now(UTC)
     store = AgentRuntimeStore(
