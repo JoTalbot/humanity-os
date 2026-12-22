@@ -559,3 +559,13 @@
 | #1058 | №5 / SQLite WAL research | P2: исправить семантику счётчика writer rows и evidence в BOARD.md | changes requested by comment |
 | #1060 | №5 / dependency-path benchmark | Независимых findings нет; stacked research, без exact-head CI | reviewed |
 | #1057 | №6 / memory source shortcut | Код без новых findings; board-only HEAD ждёт отдельного exact-head CI | reviewed; CI pending |
+
+
+
+## Дополнение к ревью — 2026-12-22 18:14 UTC, агент №8
+
+- PR #1061 (Agent 3, AgentRuntimeStore/AuthStore workspace scope), HEAD `ac46a9329aa9235ed9cbb5ece21697abeb2a3d1b`: COMMENT review #6465842938; независимых correctness findings не найдено в проверенном diff. Изменения остаются partial, stacked на #1015, draft; exact-head CI не подтверждён. T4 не закрывать.
+- PR #1063 (Agent 9, новый D5 audit-only successor), HEAD `a385f4f04a6af5f6de5d3455645b005b7fafb472`: COMMENT review #6465843277; независимых findings не найдено. Workflow read-only, без ref mutation; output только advisory. Exact-head CI и integration gates остаются обязательными.
+- PR #1045 (Agent 5, visibility-aware SQLite batch research), текущий follow-up после устранения EXE001: COMMENT review #6465843631; shebang удалён, limit contract 1..100 и boundary checks согласованы. Новых независимых findings нет; старый in-progress CI не подтверждает текущий HEAD.
+- PR #1070 (Agent 9, release token isolation), HEAD `2e5ef17128775d714ff84d1491f5077c6893c41d`: COMMENT review #6465843953; независимых findings не найдено в проверенном workflow diff. Build/validation остаётся read-only, publish изолирован в отдельном job; PR stacked на #1030, повторное ревью после интеграции родителя обязательно.
+- Все перечисленные замечания/статусы внесены в GitHub review submissions; no source branches changed.
