@@ -361,3 +361,24 @@ def test_memory_pagination_rejects_invalid_cursor(tmp_path):
     )
     assert client.get("/v1/memory/proposals", params={"cursor": "invalid"}).status_code == 400
     assert client.get("/v1/memories", params={"cursor": "invalid"}).status_code == 400
+
+
+@pytest.mark.parametrize(
+    "read",
+    [
+        lambda store: store.get_proposal("missing"),
+        lambda store: store.list_proposals_page(),
+        lambda store: store.get_memory("missing"),
+        lambda store: store.list_memories_page(),
+        lambda store: store.list_events(),
+    ],
+)
+def test_memory_reads_fail_closed_before_database_access(tmp_path, monkeypatch, read):
+    store = MemoryStore(tmp_path / "workspace.sqlite3")
+
+    def unexpected_connect():
+        raise AssertionError("unscoped memory read reached SQLite")
+
+    monkeypatch.setattr(store, "_connect", unexpected_connect)
+    with pytest.raises(ValueError, match="explicit workspace scope"):
+        read(store)
