@@ -547,3 +547,62 @@ def test_memory_api_requires_explicit_scope_for_all_operations(tmp_path):
     events = owner.get("/v1/memory/events").json()["items"]
     assert [event["event_type"] for event in events].count("proposal_created") == 2
     assert [event["event_type"] for event in events].count("proposal_approved") == 1
+
+def test_rejecting_private_proposal_preserves_authorship_and_hides_payload(tmp_path):
+    database = tmp_path / "private-memory-rejection.sqlite3"
+    create_app(str(database))
+    store = MemoryStore(database)
+    private_author = "principal:private-rejection-author"
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO principals(id, kind, display_name, status, created_at)
+               VALUES (?, 'human', 'Private rejection author', 'active', ?)""",
+            (private_author, "2026-12-17T00:00:00+00:00"),
+        )
+        connection.execute(
+            """INSERT INTO workspace_memberships(
+                   id, workspace_id, principal_id, role, status, created_at
+               ) VALUES (?, ?, ?, 'editor', 'active', ?)""",
+            (
+                "membership:private-rejection-author",
+                OWNER_WORKSPACE_ID,
+                private_author,
+                "2026-12-17T00:00:00+00:00",
+            ),
+        )
+
+    proposal = store.create_proposal(
+        title="Private proposal to reject",
+        content="The reviewer must not gain access by rejecting this proposal.",
+        rationale="Regression for private proposal review provenance.",
+        actor="workspace-member",
+        workspace_id=OWNER_WORKSPACE_ID,
+        actor_id=private_author,
+        actor_kind="human",
+    )
+
+    # Owner review may change the workflow state, but must not transfer
+    # authorship or make the private payload visible to the reviewer.
+    rejected = store.reject(
+        proposal["id"],
+        workspace_id=OWNER_WORKSPACE_ID,
+        actor_id=OWNER_PRINCIPAL_ID,
+    )
+    assert rejected is None
+    assert store.get_proposal(
+        proposal["id"],
+        workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=OWNER_PRINCIPAL_ID,
+    ) is None
+    author_view = store.get_proposal(
+        proposal["id"],
+        workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=private_author,
+    )
+    assert author_view is not None
+    assert author_view["status"] == "rejected"
+    assert author_view["content"] == proposal["content"]
+    assert store.list_memories(
+        workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=private_author,
+    ) == []
