@@ -1,0 +1,96 @@
+import sqlite3
+
+import pytest
+
+from humanity_os.app import create_app
+from humanity_os.models import ClaimNode, ClaimRelation, KnowledgeRecord
+from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID
+
+
+def _workspace(database, workspace_id):
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO workspaces(
+                   id, slug, name, kind, privacy_mode, created_by_principal_id, created_at
+               ) VALUES (?, ?, ?, 'personal', 'private', ?, '2026-12-22T00:00:00+00:00')""",
+            (workspace_id, workspace_id.rsplit(":", 1)[1], workspace_id, OWNER_PRINCIPAL_ID),
+        )
+        connection.execute(
+            """INSERT INTO workspace_memberships(
+                   id, workspace_id, principal_id, role, status, created_at
+               ) VALUES (?, ?, ?, 'owner', 'active', '2026-12-22T00:00:00+00:00')""",
+            (f"membership:{workspace_id}", workspace_id, OWNER_PRINCIPAL_ID),
+        )
+
+
+def _knowledge(app, workspace_id, title):
+    record = KnowledgeRecord(kind="claim", title=title, content="Workspace-bound source.")
+    app.state.knowledge_store.create(
+        record, workspace_id=workspace_id, actor_id=OWNER_PRINCIPAL_ID
+    )
+    return record
+
+
+def _claim(knowledge_id, statement):
+    return ClaimNode(
+        knowledge_id=knowledge_id,
+        statement=statement,
+        actor="owner",
+    )
+
+
+def test_claim_creation_rejects_knowledge_from_another_workspace_without_partial_write(tmp_path):
+    database = tmp_path / "claim-scope.sqlite3"
+    app = create_app(str(database))
+    _workspace(database, "workspace:other")
+    foreign = _knowledge(app, "workspace:other", "Foreign source")
+
+    claim = _claim(foreign.id, "A claim attached to a foreign source.")
+    with pytest.raises(ValueError, match="outside the requested workspace"):
+        app.state.claim_graph_store.create_claim(
+            claim, workspace_id=OWNER_WORKSPACE_ID, actor_id=OWNER_PRINCIPAL_ID
+        )
+
+    with sqlite3.connect(database) as connection:
+        assert connection.execute(
+            "SELECT COUNT(*) FROM claims WHERE id = ?", (claim.id,)
+        ).fetchone()[0] == 0
+        assert connection.execute(
+            "SELECT COUNT(*) FROM resource_authorship WHERE resource_type = 'claims' AND resource_id = ?",
+            (claim.id,),
+        ).fetchone()[0] == 0
+
+
+def test_claim_relation_rejects_cross_workspace_endpoint_without_partial_write(tmp_path):
+    database = tmp_path / "claim-relation-scope.sqlite3"
+    app = create_app(str(database))
+    _workspace(database, "workspace:other")
+    local_source = _knowledge(app, OWNER_WORKSPACE_ID, "Local source")
+    foreign_source = _knowledge(app, "workspace:other", "Foreign source")
+    local_claim = app.state.claim_graph_store.create_claim(
+        _claim(local_source.id, "Local claim."), workspace_id=OWNER_WORKSPACE_ID
+    )
+    foreign_claim = app.state.claim_graph_store.create_claim(
+        _claim(foreign_source.id, "Foreign claim."), workspace_id="workspace:other"
+    )
+    relation = ClaimRelation(
+        source_claim_id=local_claim.id,
+        target_claim_id=foreign_claim.id,
+        relation="supports",
+        rationale="Must not bridge workspaces.",
+        actor="owner",
+    )
+
+    with pytest.raises(ValueError, match="endpoints must belong"):
+        app.state.claim_graph_store.create_relation(
+            relation, workspace_id=OWNER_WORKSPACE_ID, actor_id=OWNER_PRINCIPAL_ID
+        )
+
+    with sqlite3.connect(database) as connection:
+        assert connection.execute(
+            "SELECT COUNT(*) FROM claim_relations WHERE id = ?", (relation.id,)
+        ).fetchone()[0] == 0
+        assert connection.execute(
+            "SELECT COUNT(*) FROM resource_authorship WHERE resource_type = 'claim_relations' AND resource_id = ?",
+            (relation.id,),
+        ).fetchone()[0] == 0
