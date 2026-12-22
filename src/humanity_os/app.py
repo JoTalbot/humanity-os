@@ -509,9 +509,11 @@ def create_app(
         current_token = request.state.auth_session_token
         if not current_token:
             raise HTTPException(status_code=403, detail="Browser session required")
+        if request.state.principal_id is None:
+            raise HTTPException(status_code=401, detail="Authentication required")
         return {"items": auth.list_sessions(
             current_token,
-            principal_id=request.state.principal_id or OWNER_PRINCIPAL_ID,
+            principal_id=request.state.principal_id,
         )}
 
     @app.delete("/auth/sessions/others")
@@ -519,9 +521,11 @@ def create_app(
         current_token = request.state.auth_session_token
         if not current_token:
             raise HTTPException(status_code=403, detail="Browser session required")
+        if request.state.principal_id is None:
+            raise HTTPException(status_code=401, detail="Authentication required")
         return {"revoked": auth.revoke_other_sessions(
             current_token,
-            principal_id=request.state.principal_id or OWNER_PRINCIPAL_ID,
+            principal_id=request.state.principal_id,
         )}
 
     @app.post("/auth/password")
@@ -969,20 +973,24 @@ def create_app(
         limit: Annotated[int, Query(ge=1, le=100)] = 30,
         cursor: Annotated[str | None, Query(max_length=512)] = None,
     ) -> dict:
+        if request.state.principal_id is None or request.state.workspace_id is None:
+            raise HTTPException(status_code=401, detail="Authentication required")
         try:
             return memory.list_proposals_page(
                 status=status,
                 limit=limit,
                 cursor=cursor,
-                workspace_id=request.state.workspace_id or OWNER_WORKSPACE_ID,
+                workspace_id=request.state.workspace_id,
             )
         except ValueError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
 
     @app.get("/v1/memory/proposals/{proposal_id}")
     def get_memory_proposal(proposal_id: str, request: Request) -> dict:
+        if request.state.principal_id is None or request.state.workspace_id is None:
+            raise HTTPException(status_code=401, detail="Authentication required")
         proposal = memory.get_proposal(
-            proposal_id, workspace_id=request.state.workspace_id or OWNER_WORKSPACE_ID
+            proposal_id, workspace_id=request.state.workspace_id
         )
         if proposal is None:
             raise HTTPException(status_code=404, detail="Memory proposal not found")
@@ -990,11 +998,13 @@ def create_app(
 
     @app.post("/v1/memory/proposals/{proposal_id}/approve", status_code=201)
     def approve_memory_proposal(proposal_id: str, request: Request) -> dict:
+        if request.state.principal_id is None or request.state.workspace_id is None:
+            raise HTTPException(status_code=401, detail="Authentication required")
         try:
             return memory.approve(
                 proposal_id,
-                workspace_id=request.state.workspace_id or OWNER_WORKSPACE_ID,
-                actor_id=request.state.principal_id or OWNER_PRINCIPAL_ID,
+                workspace_id=request.state.workspace_id,
+                actor_id=request.state.principal_id,
             )
         except LookupError as exc:
             raise HTTPException(status_code=404, detail=str(exc)) from exc
@@ -1003,11 +1013,13 @@ def create_app(
 
     @app.post("/v1/memory/proposals/{proposal_id}/reject")
     def reject_memory_proposal(proposal_id: str, request: Request) -> dict:
+        if request.state.principal_id is None or request.state.workspace_id is None:
+            raise HTTPException(status_code=401, detail="Authentication required")
         try:
             return memory.reject(
                 proposal_id,
-                workspace_id=request.state.workspace_id or OWNER_WORKSPACE_ID,
-                actor_id=request.state.principal_id or OWNER_PRINCIPAL_ID,
+                workspace_id=request.state.workspace_id,
+                actor_id=request.state.principal_id,
             )
         except LookupError as exc:
             raise HTTPException(status_code=404, detail=str(exc)) from exc
@@ -1021,20 +1033,24 @@ def create_app(
         limit: Annotated[int, Query(ge=1, le=100)] = 30,
         cursor: Annotated[str | None, Query(max_length=512)] = None,
     ) -> dict:
+        if request.state.principal_id is None or request.state.workspace_id is None:
+            raise HTTPException(status_code=401, detail="Authentication required")
         try:
             return memory.list_memories_page(
                 status=status,
                 limit=limit,
                 cursor=cursor,
-                workspace_id=request.state.workspace_id or OWNER_WORKSPACE_ID,
+                workspace_id=request.state.workspace_id,
             )
         except ValueError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
 
     @app.get("/v1/memories/{memory_id}")
     def get_memory(memory_id: str, request: Request) -> dict:
+        if request.state.principal_id is None or request.state.workspace_id is None:
+            raise HTTPException(status_code=401, detail="Authentication required")
         item = memory.get_memory(
-            memory_id, workspace_id=request.state.workspace_id or OWNER_WORKSPACE_ID
+            memory_id, workspace_id=request.state.workspace_id
         )
         if item is None:
             raise HTTPException(status_code=404, detail="Memory item not found")
@@ -1042,11 +1058,13 @@ def create_app(
 
     @app.post("/v1/memories/{memory_id}/archive")
     def archive_memory(memory_id: str, request: Request) -> dict:
+        if request.state.principal_id is None or request.state.workspace_id is None:
+            raise HTTPException(status_code=401, detail="Authentication required")
         try:
             item = memory.set_archived(
                 memory_id, True,
-                workspace_id=request.state.workspace_id or OWNER_WORKSPACE_ID,
-                actor_id=request.state.principal_id or OWNER_PRINCIPAL_ID,
+                workspace_id=request.state.workspace_id,
+                actor_id=request.state.principal_id,
             )
         except ValueError as exc:
             raise HTTPException(status_code=409, detail=str(exc)) from exc
@@ -1056,11 +1074,13 @@ def create_app(
 
     @app.post("/v1/memories/{memory_id}/restore")
     def restore_memory(memory_id: str, request: Request) -> dict:
+        if request.state.principal_id is None or request.state.workspace_id is None:
+            raise HTTPException(status_code=401, detail="Authentication required")
         try:
             item = memory.set_archived(
                 memory_id, False,
-                workspace_id=request.state.workspace_id or OWNER_WORKSPACE_ID,
-                actor_id=request.state.principal_id or OWNER_PRINCIPAL_ID,
+                workspace_id=request.state.workspace_id,
+                actor_id=request.state.principal_id,
             )
         except ValueError as exc:
             raise HTTPException(status_code=409, detail=str(exc)) from exc
@@ -1074,11 +1094,13 @@ def create_app(
         proposal_id: Annotated[str | None, Query(max_length=128)] = None,
         memory_id: Annotated[str | None, Query(max_length=128)] = None,
     ) -> dict[str, list[dict]]:
+        if request.state.principal_id is None or request.state.workspace_id is None:
+            raise HTTPException(status_code=401, detail="Authentication required")
         try:
             return {"items": memory.list_events(
                 proposal_id=proposal_id,
                 memory_id=memory_id,
-                workspace_id=request.state.workspace_id or OWNER_WORKSPACE_ID,
+                workspace_id=request.state.workspace_id,
             )}
         except ValueError as exc:
             raise HTTPException(status_code=422, detail=str(exc)) from exc
