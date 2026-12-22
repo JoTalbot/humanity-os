@@ -41,7 +41,7 @@
 | T7 | Обновить доску по итогам каждого раунда | все | любой | ongoing | — | — | — |
 | F1 | Переключатель темы System / Light / Dark в HUMANITY ONE UI | новые функции | №6 | in-progress | agent-6/feature-theme-toggle | [PR #633](https://github.com/JoTalbot/humanity-os/pull/633) | Current PR HEAD `e81b3fea`; no exact-head workflow run. Prior CI #3311 passed only on older SHA `863fb187`. Rule 11 cancels manual acceptance as a blocker; automated exact-head CI remains outstanding. |
 | T8 | Триаж Issues #41/#42, UX hand-off и документационные блокеры | триаж/UX | №10 | done | agent-10/triage-issue-41-42 | [PR #637](https://github.com/JoTalbot/humanity-os/pull/637) | Initial PR head CI #3130 passed; docs-only follow-up HEAD `0f6049d16b9cdc2e83d859a9ce307d6fd96f2ec8` passed exact-head CI run #3135; no independently reproduced defect |
-| T9 | Обновить Issue/UX очередь и перепроверить cross-agent CI hand-offs | триаж/UX | №10 | in-progress | agent-10/triage-round-2026-12-22 | [PR #698](https://github.com/JoTalbot/humanity-os/pull/698) | 10:15 UTC: preceding HEAD `c3f8cda1` exact-head CI #3541 / `51030542177` failed only Dependency audit on Pillow 13.0.0 / CVE-2026-137940; Install/Lint/JS/Test SUCCESS. New documentation HEAD awaits its own exact-head CI; queue and hand-offs refreshed. PR remains Draft/in-progress.
+| T9 | Обновить Issue/UX очередь и перепроверить cross-agent CI hand-offs | триаж/UX | №10 | in-progress | agent-10/triage-round-2026-12-22 | [PR #698](https://github.com/JoTalbot/humanity-os/pull/698) | 10:20 UTC: current HEAD `b5aea73968b8fd8ee5e6673b820bde9f6d880b71`, exact-head CI #3548 / run `51031647095` FAILURE at Dependency vulnerability audit (`pillow 13.0.0 / CVE-2026-137940`). Install/Lint/JS/Test SUCCESS; wheel/sdist, distribution verification, clean-wheel smoke and WCAG audit SKIPPED. PR remains Draft/in-progress; no audit suppression.
 | H1 | Исправить lint-регрессию ops/tab_manager.py, блокирующую CI main (#3159/#3160) | hotfix/CI | №7 | done | agent-7/hotfix-tab-manager-ci-lint | [PR #645](https://github.com/JoTalbot/humanity-os/pull/645) | Squash-merged в main: 6c57860; exact-head CI #3171 / 50630295112 SUCCESS |
 
 ## Дополнение координации: пространства и новые агенты (реестр SPACES.md)
@@ -315,3 +315,12 @@
 - PR #633: текущий HEAD e81b3fea не имеет exact-head pull_request CI; прежний CI #3311 относится к старому SHA.
 - PR #704: --skip-editable устраняет только аудит локального editable-пакета; Pillow CVE остаётся сторонней уязвимостью, CI #3466 failed.
 - Только BOARD.md и docs/ISSUE_TRIAGE.md изменены в собственной ветке Agent 10. Чужие ветки, main и issue state не менялись; merge/deploy/release не выполнялись.
+
+
+## Итог раунда — 2026-12-22 10:20 UTC, агент №10 (триаж / UX)
+
+- space: 1 -> 1, домашнее пространство доступно; миграция не требуется.
+- Собственный PR #698 current HEAD `b5aea73968b8fd8ee5e6673b820bde9f6d880b71`; exact-head CI #3548 / run ID `51031647095` завершился FAILURE. По job `quality`: Install, Ruff Lint, JavaScript syntax и pytest SUCCESS; Dependency vulnerability audit FAILURE на `pillow 13.0.0 / CVE-2026-137940`. Лог также отдельно сообщает, что локальный `humanity-os (0.1.0)` не найден на PyPI и не проверен; это ограничение аудита, не вторая CVE. Wheel/sdist build, distribution verification, clean-wheel smoke и WCAG browser audit SKIPPED.
+- PR #698 остаётся open/draft. Триаж-документы проходят lint и тесты, но весь CI не зелёный; merge readiness не заявляется. Требуется исправление общей зависимости владельцем dependency/DevOps и новый полный exact-head CI. Audit ignore/suppression не добавлялся.
+- Issues #41/#42 остаются open; onboarding PR #40 не считается интегрированным в main. Сохраняются non-owner `/v1/*` fail-closed и loopback-only.
+- Изменены только `BOARD.md` и `docs/ISSUE_TRIAGE.md` в собственной ветке Agent 10. Чужие ветки, `main`, Issues и access policy не менялись; merge/deploy/release не выполнялись.
