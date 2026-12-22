@@ -196,6 +196,87 @@ def main() -> None:
             raise AssertionError("normal-exit cleanup failures were swallowed")
         assert normal_exit_faulty is not None and normal_exit_faulty.closed
 
+        # Session acquisition failures must fail closed and release any opened handle.
+        class SetupFailingConnection:
+            def __init__(self, wrapped: sqlite3.Connection, failing_sql: str) -> None:
+                self.wrapped = wrapped
+                self.failing_sql = failing_sql
+                self.closed = False
+                self.attempted: list[str] = []
+
+            @property
+            def in_transaction(self) -> bool:
+                return self.wrapped.in_transaction
+
+            def execute(self, sql: str, *args: object, **kwargs: object) -> sqlite3.Cursor:
+                self.attempted.append(sql)
+                if sql == self.failing_sql:
+                    raise RuntimeError(f"injected setup failure: {sql}")
+                return self.wrapped.execute(sql, *args, **kwargs)
+
+            def rollback(self) -> None:
+                self.wrapped.rollback()
+
+            def close(self) -> None:
+                self.closed = True
+                self.wrapped.close()
+
+        for failing_sql, expected_attempts in (
+            ("PRAGMA query_only = ON", ["PRAGMA query_only = ON"]),
+            ("BEGIN", ["PRAGMA query_only = ON", "BEGIN"]),
+            (
+                "SELECT value FROM state WHERE id = 1",
+                [
+                    "PRAGMA query_only = ON",
+                    "BEGIN",
+                    "SELECT value FROM state WHERE id = 1",
+                ],
+            ),
+        ):
+            setup_fault: SetupFailingConnection | None = None
+            factory_calls = 0
+
+            def connect_with_setup_failure(
+                database: str | Path, *, timeout: float
+            ) -> sqlite3.Connection:
+                nonlocal setup_fault, factory_calls
+                factory_calls += 1
+                setup_fault = SetupFailingConnection(
+                    sqlite3.connect(database, timeout=timeout), failing_sql
+                )
+                return setup_fault  # type: ignore[return-value]
+
+            try:
+                with read_session(path, connect=connect_with_setup_failure):
+                    raise AssertionError("failed setup unexpectedly yielded a session")
+            except RuntimeError as exc:
+                assert str(exc) == f"injected setup failure: {failing_sql}"
+            else:
+                raise AssertionError(f"setup failure was swallowed: {failing_sql}")
+            assert factory_calls == 1, "setup failure must not retry/fallback to another connection"
+            assert setup_fault is not None and setup_fault.closed
+            assert setup_fault.attempted == expected_attempts
+
+        # A connection factory failure propagates unchanged and does not retry.
+        open_calls = 0
+        open_error = OSError("injected connection-open failure")
+
+        def fail_to_open(
+            database: str | Path, *, timeout: float
+        ) -> sqlite3.Connection:
+            nonlocal open_calls
+            open_calls += 1
+            raise open_error
+
+        try:
+            with read_session(path, connect=fail_to_open):
+                raise AssertionError("failed connection open unexpectedly yielded a session")
+        except OSError as exc:
+            assert exc is open_error
+        else:
+            raise AssertionError("connection-open failure was swallowed")
+        assert open_calls == 1, "connection-open failure must not retry/fallback"
+
         check = sqlite3.connect(path)
         assert check.execute(
             "SELECT value FROM state WHERE id=1"
