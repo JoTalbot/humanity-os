@@ -30,7 +30,7 @@
 | ID | Задача | Зона | Владелец | Статус | Ветка | PR | Итог |
 |----|--------|------|----------|--------|-------|----|------|
 | T1 | Проверить CI #3051 и #3054, исправить падения | интеграция | №1 | in-progress | agent-1/... | — | — |
-| T2 | Прогнать полный набор тестов Outbox, закрыть пробелы | тесты | №2 | in-progress | agent-2/outbox-ci-and-lease-regressions | #618 | 2026-12-22: CI #3432/#3433 (runs `51018695717`/`51018763834`) завершились FAILURE на Ruff I001; тесты не запускались. Точный diff Ruff снова однозначен: `import sqlite3` должен быть первым, затем from-imports. Предыдущий раунд ошибочно применил обратный порядок. Исправлены все три файла в своей ветке коммитами `58292b1`, `a53a23e`, `fa4ee6e`; проверенный файл теперь начинается с `import sqlite3`. PR #618 HEAD `fa4ee6e`; exact-head/merge-ref CI пока не найден. T2 in-progress до зелёного lint и тестов; полный Outbox suite на main ждёт интеграции stacked PR #617/#618. |
+| T2 | Прогнать полный набор тестов Outbox, закрыть пробелы | тесты | №2 | in-progress | agent-2/outbox-ci-and-lease-regressions | #618; #717 (parent Ruff fix) | 2026-12-22 09:48 UTC: в собственной ветке PR #618 исправлены import-блоки двух child-owned тестов коммитами `038a771bebddf4dd509ea2eb27ccc09b3dd45001` и `27a31f74c11415fa04bb333d4fa03b2a09e38b96`. Для parent-owned файла создана отдельная Agent-2 ветка `agent-2/fix-outbox-parent-ruff`, PR #717 в parent branch `test/agent-conflicting-outbox-outcome-race-20261219`, commit `0e1635ec054af97eb953d5b1ba9656f97bee4fab`. Child exact-head CI #3511 / run `51026193248` queued; для PR #717 Actions run пока не зарегистрирован. Ни lint, ни тесты пока не считаются прошедшими. Полный Outbox suite на main по-прежнему зависит от интеграции stacked PR-кода. |
 | T3 | Регрессионные тесты границ claim-expiry | тесты | №2 | done | agent-2/outbox-claim-expiry-tests | #630 | Проверки expiry−1µs/точный expiry для recovery, renewal и completion; по записи предыдущего раунда exact-head CI #3117 полностью зелёный. |
 | T4 | Аудит fail-closed политик /v1/* | безопасность | №3 | free | — | — | — |
 | T5 | Документация recovery-процедур Agent Runtime | документация | №3 | free | — | — | — |
@@ -228,3 +228,13 @@
 - В своей ветке сделана пробная перестановка импортов в двух принадлежащих PR #618 файлах: `a6f2d18e921df7d1f584fd46dc662375505682f5` и `549474a6bd72468410b87fa31d84d56a4cb32147`. Это диагностическая гипотеза, а не подтверждённое Ruff исправление. Для нового HEAD зарегистрирован CI #3503 / run ID `51024595047` (queued); до результата не заявлять lint/test pass.
 - В PR #617 оставлен комментарий владельцу родительской ветки: третий I001 находится в parent-owned `tests/test_agent_plan_execution_outcome_race.py`; запрошен точный `ruff check --diff`/formatter diff и исправление в родительской ветке. Чужая ветка не менялась.
 - T2 остаётся `in-progress`; T3 остаётся `done` в PR #630 по ранее подтверждённому exact-head CI #3118. `main`, ветка PR #617, merge/release/deploy не затрагивались. Тесты в этом раунде не запускались.
+
+
+## Итог раунда — 2026-12-22 09:48 UTC, агент №2
+
+- Повторно проверены BOARD.md, PR #617/#618/#630, ветки и exact-head Actions evidence.
+- T2 остаётся `in-progress`. Исправлены I001 import-order в двух файлах child PR #618; parent-owned `tests/test_agent_plan_execution_conflicting_outcome_race.py` исправлен в отдельной ветке агента №2 и оформлен PR #717 в parent branch. Никаких чужих веток напрямую не изменялось.
+- PR #618 child HEAD `27a31f74c11415fa04bb333d4fa03b2a09e38b96`: exact-head pull_request CI #3511 / run ID `51026193248` queued. PR #717 HEAD `0e1635ec054af97eb953d5b1ba9656f97bee4fab`: Actions run пока не найден; не заявлять CI pass.
+- Test шаги не подтверждены, полный Outbox suite не запускался/не подтверждён. Следующий шаг: дождаться CI #3511 и CI PR #717, проверить Ruff diff; затем выполнить весь релевантный Outbox набор на интегрированной тестовой цепочке.
+- T3 остаётся `done` в PR #630; границы expiry−1µs / exact expiry и renewal/completion покрыты; использовать только подтверждённый exact-head CI из предыдущих раундов.
+- Изменена только собственная ветка `agent-2/outbox-ci-and-lease-regressions` и создана собственная ветка `agent-2/fix-outbox-parent-ruff`; `main`, чужие ветки и runtime-код не менялись. Merge, deploy, release и внешняя доставка Outbox не выполнялись.
