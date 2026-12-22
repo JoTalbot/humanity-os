@@ -30,21 +30,20 @@ structural: `N` for per-root reads and `ceil(N / chunk_size)` for batches.
 
 ## Preliminary observations
 
-An equivalent local Python 3.13 / SQLite harness (8 edges per root, 40 timed
-repetitions) produced the following illustrative medians:
+The committed script was syntax-compiled and executed locally with Python 3.13 / SQLite (8 edges per root, 40 timed repetitions). It produced the following illustrative medians:
 
 | Roots | Per-root SELECTs | Batched SELECTs | Per-root p50 ms | Batched p50 ms |
 |---:|---:|---:|---:|---:|
-| 10 | 10 | 1 | 0.0552 | 0.0579 |
-| 50 | 50 | 1 | 0.3057 | 0.3026 |
-| 100 | 100 | 1 | 0.6059 | 0.5738 |
-| 500 | 500 | 2 | 3.7761 | 3.3356 |
+| 10 | 10 | 1 | 0.0544 | 0.0579 |
+| 50 | 50 | 1 | 0.2929 | 0.2860 |
+| 100 | 100 | 1 | 0.6018 | 0.5859 |
+| 500 | 500 | 2 | 3.6325 | 3.6972 |
 
 The candidate preserved exact adjacency output in all four sizes. The query
-count reduction is deterministic; the timing differences are small and host-
-specific. At 10 roots, batching was slightly slower; at 500 roots, the observed
-median was about 12% lower. The noisy p95 values are not suitable for an SLO or
-production performance claim.
+count reduction is deterministic, but timing did not improve consistently:
+batching was slightly slower at 10 and 500 roots and modestly faster at 50 and
+100 roots. The noisy p95 values are not suitable for an SLO or production
+performance claim.
 
 ## Interpretation and guardrails
 
@@ -70,7 +69,7 @@ production performance claim.
 
 ## Evidence boundary
 
-The timing table comes from an equivalent local harness execution, not a run of
-the committed repository script. The committed script itself is intended to be
-run by CI/researchers. No repository pytest, Ruff, full application benchmark,
-load test, or exact-head GitHub Actions result is claimed.
+The committed script was syntax-compiled and executed locally; exact adjacency
+equivalence assertions passed for all four root counts. No repository pytest,
+Ruff, full application benchmark, load test, or exact-head GitHub Actions result
+is claimed.
