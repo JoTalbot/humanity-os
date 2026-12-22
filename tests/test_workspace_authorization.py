@@ -1222,18 +1222,26 @@ def test_auth_audit_events_are_workspace_scoped_and_reject_null(
                )""",
             (OWNER_PRINCIPAL_ID,),
         )
-    store.record_audit_event("owner_only")
     store.record_audit_event(
-        "other_workspace_only", workspace_id="workspace:audit-isolated"
+        "owner_only",
+        workspace_id=OWNER_WORKSPACE_ID,
+        actor_id=OWNER_PRINCIPAL_ID,
+        actor_kind="human",
+    )
+    store.record_audit_event(
+        "other_workspace_only",
+        workspace_id="workspace:audit-isolated",
+        actor_id=OWNER_PRINCIPAL_ID,
+        actor_kind="human"
     )
 
-    assert [event["event_type"] for event in store.list_audit_events()] == [
+    assert [event["event_type"] for event in store.list_audit_events(workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID)] == [
         "owner_only"
     ]
     assert [
         event["event_type"]
         for event in store.list_audit_events(
-            workspace_id="workspace:audit-isolated"
+            workspace_id="workspace:audit-isolated", principal_id=OWNER_PRINCIPAL_ID
         )
     ] == ["other_workspace_only"]
 
@@ -1242,9 +1250,14 @@ def test_auth_audit_events_are_workspace_scoped_and_reject_null(
 
     monkeypatch.setattr(store, "_connect", unexpected_database_access)
     with pytest.raises(ValueError, match="explicit workspace scope"):
-        store.list_audit_events(workspace_id=None)
+        store.list_audit_events(workspace_id=None, principal_id=OWNER_PRINCIPAL_ID)
     with pytest.raises(ValueError, match="explicit workspace scope"):
-        store.record_audit_event("invalid_scope", workspace_id=None)
+        store.record_audit_event(
+            "invalid_scope",
+            workspace_id=None,
+            actor_id=OWNER_PRINCIPAL_ID,
+            actor_kind="human",
+        )
 
 
 def test_legacy_auth_audit_rows_are_migrated_into_owner_workspace(tmp_path):
@@ -1264,7 +1277,10 @@ def test_legacy_auth_audit_rows_are_migrated_into_owner_workspace(tmp_path):
         )
 
     store = create_app(str(database)).state.auth_store
-    events = store.list_audit_events()
+    events = store.list_audit_events(
+        workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=OWNER_PRINCIPAL_ID,
+    )
     assert [event["event_type"] for event in events] == ["legacy_event"]
     assert events[0]["subject"] == "owner"
 

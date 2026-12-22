@@ -487,7 +487,11 @@ def create_app(
         retry_after = auth.consume_login_attempts(buckets)
         if retry_after:
             auth.record_audit_event(
-                "login_rate_limited", "owner", actor_id=None, actor_kind="system"
+                "login_rate_limited",
+                "owner",
+                workspace_id=OWNER_WORKSPACE_ID,
+                actor_id=None,
+                actor_kind="system",
             )
             raise HTTPException(
                 status_code=429,
@@ -497,13 +501,23 @@ def create_app(
 
         if not auth.verify_owner_password(payload.password):
             auth.record_audit_event(
-                "login_failed", ip_bucket, actor_id=None, actor_kind="system"
+                "login_failed",
+                ip_bucket,
+                workspace_id=OWNER_WORKSPACE_ID,
+                actor_id=None,
+                actor_kind="system",
             )
             raise HTTPException(status_code=401, detail="Invalid credentials")
 
         for bucket in buckets:
             auth.clear_login_failures(bucket)
-        auth.record_audit_event("login_succeeded", "owner")
+        auth.record_audit_event(
+            "login_succeeded",
+            "owner",
+            workspace_id=OWNER_WORKSPACE_ID,
+            actor_id=OWNER_PRINCIPAL_ID,
+            actor_kind="human",
+        )
         session_token, csrf_token = auth.create_session(OWNER_PRINCIPAL_ID)
         response.set_cookie(
             SESSION_COOKIE,
