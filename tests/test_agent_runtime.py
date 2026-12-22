@@ -378,6 +378,63 @@ def test_agent_run_lease_can_be_renewed_before_expiry(tmp_path):
     assert store.recover_expired_runs(workspace_id=OWNER_WORKSPACE_ID, now=started_at + timedelta(seconds=31)) == 0
 
 
+def test_lease_clock_is_sampled_after_sqlite_write_lock(tmp_path, monkeypatch):
+    database = tmp_path / "lease-clock-lock.sqlite3"
+    store = AgentRuntimeStore(
+        database, worker_id="worker-a", lease_duration_seconds=30
+    )
+    now = datetime.now(UTC)
+    run_id = store.start_run(
+        "researcher", "documents.search", "a" * 64,
+        workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID,
+    )
+    finish_id = store.start_run(
+        "researcher", "documents.search", "b" * 64,
+        workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID,
+    )
+    expired_id = store.start_run(
+        "researcher", "documents.search", "c" * 64,
+        workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID,
+        now=now - timedelta(minutes=2),
+    )
+
+    original_timestamp = store._timestamp
+    observed_lock_states = []
+
+    def timestamp_after_lock(value=None):
+        with sqlite3.connect(database, timeout=0) as contender:
+            try:
+                contender.execute("BEGIN IMMEDIATE")
+            except sqlite3.OperationalError as exc:
+                assert "locked" in str(exc).lower()
+                observed_lock_states.append(True)
+            else:
+                observed_lock_states.append(False)
+        return original_timestamp(value)
+
+    monkeypatch.setattr(store, "_timestamp", timestamp_after_lock)
+
+    # Recovery and creation each sample the clock only after their write lock.
+    store.start_run(
+        "researcher", "documents.search", "d" * 64,
+        workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID,
+    )
+    assert observed_lock_states[:2] == [True, True]
+
+    store.renew_run_lease(run_id, workspace_id=OWNER_WORKSPACE_ID)
+    with store.owned_lease_transaction(run_id, workspace_id=OWNER_WORKSPACE_ID):
+        pass
+    store.finish_run(
+        finish_id, result_digest="e" * 64, workspace_id=OWNER_WORKSPACE_ID
+    )
+    store.recover_expired_runs(
+        workspace_id=OWNER_WORKSPACE_ID, now=now + timedelta(minutes=1)
+    )
+
+    assert all(observed_lock_states[2:])
+    assert store.list_runs(workspace_id=OWNER_WORKSPACE_ID)[0]["id"] != expired_id
+
+
 def test_expired_run_is_recovered_exactly_once_by_concurrent_workers(tmp_path):
     database = tmp_path / "workspace.sqlite3"
     now = datetime.now(UTC)

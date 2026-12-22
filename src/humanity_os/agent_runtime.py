@@ -292,16 +292,18 @@ class AgentRuntimeStore:
         # Preflight before recovery so an invalid actor cannot mutate unrelated runs.
         with self._connect() as connection:
             self._validate_principal_scope(connection, principal_id)
-        started = self._timestamp(now)
-        self.recover_expired_runs(now=started, workspace_id=workspace_id)
-        started_at = started.isoformat()
-        lease_expires_at = (
-            started + timedelta(seconds=self.lease_duration_seconds)
-        ).isoformat()
+        self.recover_expired_runs(now=now, workspace_id=workspace_id)
         run_id = str(uuid4())
         with self._connect() as connection:
-            # Serialize lifecycle revalidation and run creation against revocation.
+            # Acquire the write lock before sampling lease time. A lock wait must
+            # not consume the new run's lease before it is even created.
             connection.execute("BEGIN IMMEDIATE")
+            started = self._timestamp(now)
+            started_at = started.isoformat()
+            lease_expires_at = (
+                started + timedelta(seconds=self.lease_duration_seconds)
+            ).isoformat()
+            # Serialize lifecycle revalidation and run creation against revocation.
             self._validate_principal_scope(connection, principal_id)
             connection.execute(
                 """INSERT INTO agent_runs(
@@ -343,12 +345,15 @@ class AgentRuntimeStore:
     ) -> None:
         if not isinstance(workspace_id, str) or not workspace_id.strip():
             raise ValueError("Agent run lease workspace scope is required")
-        renewed_at = self._timestamp(now)
-        timestamp = renewed_at.isoformat()
-        lease_expires_at = (
-            renewed_at + timedelta(seconds=self.lease_duration_seconds)
-        ).isoformat()
         with self._connect() as connection:
+            # Sample the clock only after SQLite grants the write lock. Otherwise
+            # a long lock wait could make an already-expired lease look live.
+            connection.execute("BEGIN IMMEDIATE")
+            renewed_at = self._timestamp(now)
+            timestamp = renewed_at.isoformat()
+            lease_expires_at = (
+                renewed_at + timedelta(seconds=self.lease_duration_seconds)
+            ).isoformat()
             cursor = connection.execute(
                 """UPDATE agent_runs SET lease_expires_at = ?
                    WHERE id = ? AND workspace_id = ? AND status = 'running'
@@ -370,13 +375,15 @@ class AgentRuntimeStore:
         """
         if not isinstance(workspace_id, str) or not workspace_id.strip():
             raise ValueError("Agent run lease workspace scope is required")
-        renewed_at = self._timestamp()
-        timestamp = renewed_at.isoformat()
-        lease_expires_at = (
-            renewed_at + timedelta(seconds=self.lease_duration_seconds)
-        ).isoformat()
         with self._connect() as connection:
             connection.execute("BEGIN IMMEDIATE")
+            # The timestamp must follow lock acquisition, not precede a possible
+            # SQLite busy-timeout wait.
+            renewed_at = self._timestamp()
+            timestamp = renewed_at.isoformat()
+            lease_expires_at = (
+                renewed_at + timedelta(seconds=self.lease_duration_seconds)
+            ).isoformat()
             cursor = connection.execute(
                 """UPDATE agent_runs SET lease_expires_at = ?
                    WHERE id = ? AND workspace_id = ? AND status = 'running'
@@ -394,16 +401,18 @@ class AgentRuntimeStore:
     ) -> int:
         if not isinstance(workspace_id, str) or not workspace_id.strip():
             raise ValueError("Agent run recovery requires an explicit workspace scope")
-        recovered_at = self._timestamp(now).isoformat()
         recovered = 0
         query = """SELECT id, workspace_id FROM agent_runs
                    WHERE status = 'running'
                    AND (lease_expires_at IS NULL OR lease_expires_at <= ?)
                    AND workspace_id = ?
                    ORDER BY started_at, id"""
-        parameters: list[object] = [recovered_at, workspace_id]
         with self._connect() as connection:
             connection.execute("BEGIN IMMEDIATE")
+            # Evaluate expiry against the time at which this worker actually
+            # acquired the write lock.
+            recovered_at = self._timestamp(now).isoformat()
+            parameters = [recovered_at, workspace_id]
             candidates = connection.execute(query, parameters).fetchall()
             for row in candidates:
                 cursor = connection.execute(
@@ -472,6 +481,11 @@ class AgentRuntimeStore:
     ) -> None:
         if not isinstance(workspace_id, str) or not workspace_id.strip():
             raise ValueError("Agent run completion workspace scope is required")
+        # A standalone completion must serialize against recovery and lease
+        # renewal before it samples the expiry clock. Callers already holding an
+        # explicit write transaction (for example memory.propose) keep that lock.
+        if not connection.in_transaction:
+            connection.execute("BEGIN IMMEDIATE")
         finished_at = self._timestamp(now).isoformat()
         status = "failed" if error_code else "completed"
         cursor = connection.execute(
