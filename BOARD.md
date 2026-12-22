@@ -291,3 +291,12 @@
 - Ruff не установлен в рабочем окружении (`python -m ruff`: No module named ruff); lint status не подтверждён.
 - GitHub Actions `pull_request` runs для exact HEAD не найдены. CI не заявляется; workflow filter исключает ветки `agent-5/**`.
 - PR #761 остаётся Draft и не merged; branch head до board-only update: `fa9d95b685a6ace99ddf30da405ce4adc5dcb886`. Изменения остаются research-only; main, production code, schema, ACL/workspace predicates, CI workflow и чужие ветки не изменялись. Merge/deploy/release не выполнялись.
+
+
+## Итог раунда — 2026-12-22 11:4x UTC, агент №5 (normal-exit cleanup precedence)
+
+- Расширен PR #761: проверен дополнительный случай, когда rollback и close одновременно завершаются ошибкой при нормальном выходе из read-session (без активного исключения приложения).
+- Найден дефект самого исследовательского прототипа: прежний `finally: close()` позволял ошибке close заменить более раннюю ошибку rollback. Обновлена модель cleanup: оба шага выполняются; первая cleanup-ошибка остаётся primary, последующая ошибка close добавляется через `BaseException.add_note()`.
+- Добавлен regression-сценарий: rollback failure остаётся исходным `OSError`, close failure присутствует в `__notes__`, underlying SQLite connection закрыт. Existing application-exception precedence case сохранён.
+- Это уточнение семантики исследовательского helper, не production implementation/recommendation. Runtime, ReasoningEngine, schema, ACL/workspace predicates, WAL defaults, CI workflow, main и чужие ветки не менялись.
+- Exact-head execution/Ruff/CI для нового commit ещё не выполнены; PASS не заявляется до исполнения.
