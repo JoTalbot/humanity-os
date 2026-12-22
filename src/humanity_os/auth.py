@@ -154,6 +154,98 @@ class AuthStore:
                     "Audit event authorship registry is required for writes"
                 )
 
+
+    def list_workspace_principals(self, workspace_id: str) -> list[dict]:
+        """List principals with an active membership in one explicit workspace."""
+        if not workspace_id:
+            raise ValueError("Principal listing requires an explicit workspace")
+        with self._connect() as connection:
+            rows = connection.execute(
+                """SELECT p.id, p.kind, p.display_name, m.role, m.status AS membership_status,
+                          lifecycle.status AS lifecycle_status, lifecycle.updated_at
+                   FROM workspace_memberships AS m
+                   JOIN principals AS p ON p.id = m.principal_id
+                   JOIN principal_lifecycle AS lifecycle ON lifecycle.principal_id = p.id
+                   WHERE m.workspace_id = ? AND m.status = 'active'
+                   ORDER BY CASE m.role WHEN 'owner' THEN 0 WHEN 'admin' THEN 1 ELSE 2 END,
+                            p.display_name COLLATE NOCASE, p.id""",
+                (workspace_id,),
+            ).fetchall()
+        return [dict(row) for row in rows]
+
+    def set_principal_lifecycle(
+        self, principal_id: str, status: str, *, workspace_id: str, actor_id: str
+    ) -> dict:
+        """Change a member's global lifecycle only when the identity is workspace-local."""
+        if status not in {"active", "suspended", "inactive"}:
+            raise ValueError("Lifecycle status must be active, suspended, or inactive")
+        if not principal_id or not workspace_id or not actor_id:
+            raise ValueError("Principal, workspace, and actor are required")
+        if principal_id == OWNER_PRINCIPAL_ID or principal_id == actor_id:
+            raise PermissionError("The workspace owner and the acting principal cannot be changed here")
+        now = datetime.now(UTC).isoformat()
+        with self._connect() as connection:
+            connection.execute("BEGIN IMMEDIATE")
+            member = connection.execute(
+                """SELECT p.id, p.status AS legacy_status, lifecycle.status,
+                          m.role, m.status AS membership_status
+                   FROM principals AS p
+                   JOIN principal_lifecycle AS lifecycle ON lifecycle.principal_id = p.id
+                   JOIN workspace_memberships AS m ON m.principal_id = p.id
+                   WHERE p.id = ? AND m.workspace_id = ? AND m.status = 'active'""",
+                (principal_id, workspace_id),
+            ).fetchone()
+            if member is None:
+                raise LookupError("Active workspace member not found")
+            if member["role"] == "owner":
+                raise PermissionError("A workspace owner cannot be deactivated")
+            other_memberships = connection.execute(
+                """SELECT COUNT(*) AS count FROM workspace_memberships
+                   WHERE principal_id = ? AND status = 'active' AND workspace_id != ?""",
+                (principal_id, workspace_id),
+            ).fetchone()["count"]
+            if other_memberships:
+                raise PermissionError(
+                    "This principal belongs to another active workspace; global lifecycle changes are blocked"
+                )
+            previous = member["status"]
+            if previous == status:
+                return {"principal_id": principal_id, "status": status, "changed": False}
+            # Keep the legacy constrained status in sync. For inactive, the legacy
+            # schema only supports active/suspended, so lifecycle remains authoritative.
+            connection.execute(
+                "UPDATE principals SET status = ? WHERE id = ?",
+                ("active" if status == "active" else "suspended", principal_id),
+            )
+            connection.execute(
+                """UPDATE principal_lifecycle SET status = ?, updated_at = ?
+                   WHERE principal_id = ?""",
+                (status, now, principal_id),
+            )
+            # Lifecycle state and its actor-attributed audit record commit together.
+            cursor = connection.execute(
+                """INSERT INTO auth_audit_events(
+                       occurred_at, event_type, subject, workspace_id
+                   ) VALUES (?, ?, ?, ?)""",
+                (now, "principal_lifecycle_" + status, principal_id, workspace_id),
+            )
+            registry = connection.execute(
+                "SELECT 1 FROM sqlite_master WHERE type = 'table' "
+                "AND name = 'resource_authorship'"
+            ).fetchone()
+            if registry is None or not record_resource_authorship(
+                connection,
+                resource_type="auth_audit_events",
+                resource_id=str(cursor.lastrowid),
+                workspace_id=workspace_id,
+                actor_kind="human",
+                actor_id=actor_id,
+                visibility="personal_private",
+                created_at=now,
+            ):
+                raise RuntimeError("Lifecycle audit authorship registry is required")
+        return {"principal_id": principal_id, "status": status, "previous_status": previous, "changed": True}
+
     def list_audit_events(
         self, limit: int = 50, before_id: int | None = None,
         *, workspace_id: str | None, principal_id: str | None,
