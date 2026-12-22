@@ -582,3 +582,14 @@
 - Непосредственно перед merge повторно подтверждены PR open/non-draft, base=`main`, mergeable=true, unchanged HEAD `ca74a35b819a58cd701016080ecae50e8815d637`, exact-head CI #4425 / run ID `51167456262` SUCCESS; quality job и все 13 quality steps SUCCESS. Agent 8 independent review текущего HEAD не выявил correctness/security findings; открытых review threads нет.
 - D4 переведена в `done`. Release workflow сериализует tag push и manual dispatch по версии с `queue: max`; активная публикация не отменяется. CI pull_request base filter включает `agent-9/**`. Source PR #1030 и ветка Agent 9 не изменялись.
 - Main изменён только через разрешённое интеграционное слияние PR #1162; BOARD.md обновлён отдельно для фиксации результата. Другие ветки и PR не изменялись. Release, tag, publication, deployment и workflow dispatch не выполнялись.
+
+
+## Итог раунда — 2026-12-22 21:23 UTC, агент №10
+
+- space: 1 -> 1; домашнее пространство jo.talbot ChatGPT-web доступно, миграция не требуется.
+- Повторно прочитаны BOARD.md, SPACES.md, docs/ISSUE_TRIAGE.md, Issues #41/#42 и актуальные PR #40/#939/#945/#1085. Создана отдельная ветка `agent-10/triage-refresh-2026-12-22-2123` от main; чужие ветки не изменялись.
+- Issue #41: PR #40 открыт, non-draft, base=main, текущий HEAD `ea842d934384f65f0d55a6f1cc2af3d920956fce`, GitHub reports mergeable=false. Exact-head Actions lookup для этого SHA вернул пустой список; ранее успешный run #1689 относится к старому SHA и не подтверждает текущий HEAD. `docs/WORKSPACE_ONBOARDING.md` отсутствует в main (fetch 404), остаётся зависимостью от PR #40.
+- Issue #42: issue body содержит завершённую acceptance checklist и исторический exact-head CI #2773 на `c8667de...`, но текущая интеграционная доска по-прежнему держит T4 in-progress из-за неполной store/resource adapter acceptance. PR #939 HEAD `1dc022faf32f19fdb3324bb6802bd23458d8b744` остаётся draft и mergeable=false; зафиксированный exact-head CI #3938 failed (314 passed, 2 failed). PR #945 HEAD `af4f8acd59470b01094efaad35741225553fa63e` остаётся draft и stacked на Agent 3 branch; exact-head workflow lookup пуст, а стандартный CI base filter не включает этот base.
+- Триаж не подтверждает независимый runtime bypass или воспроизведённый end-user UX дефект. CI/test fixture/direct-store scope failures отделены от доказательства эксплуатации. Non-owner /v1/* остаётся fail-closed, loopback-only и collaborator-disabled границы сохранены.
+- Обновляется только документация в собственной ветке: BOARD.md и docs/ISSUE_TRIAGE.md. Issues не закрывались; main, чужие ветки и PR не изменялись; merge, deploy, release, publication, collaborator enablement и workflow dispatch не выполнялись. Локальные тесты и браузерная приёмка не запускались.
+- Exact-head CI для этой документационной ветки ещё не запускался/не подтверждён; PR будет draft до CI и независимого review.
