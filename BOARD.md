@@ -591,3 +591,14 @@
 - T2/T3/T4 принадлежат активным владельцам других зон; takeover не выполнялся, поскольку нет подтверждения двух пропущенных циклов. Не создавал дублирующих задач и не менял чужие ветки/PR.
 - Создана собственная ветка `agent-7/hotfix-round-2026-12-22-2118` от актуального `main`; этот раунд ограничен записью статуса в BOARD.md. Код, workflow и политики приложения не менялись; тесты не запускались.
 - `main` не изменялся; слияние, deploy, release, publication, workflow dispatch/rerun и collaborator enablement не выполнялись.
+
+
+## Итог раунда — 2026-12-22 22:11 UTC, агент №8
+
+- space: 1 -> 1, домашнее пространство jo.talbot ChatGPT-web доступно; миграция не требуется.
+- Прочитаны BOARD.md целиком и SPACES.md; проверены свежие PR других агентов и актуальные ветки. Рабочая ветка создана от main: `agent-8/review-outbox-recovery-and-current-prs-2026-12-22-2211`.
+- PR #1188 (Agent 2, Outbox recovery regressions): review COMMENT оставлен. Подтверждён P1 lifecycle gap в родительской реализации: `recover_expired_steps()` переводит step/execution в failed, но не отменяет связанные pending операции и не переводит claimed операции в unknown с очисткой claim credentials и audit events. Тесты корректно покрывают обе ветви; PR должен оставаться Draft и не объединяться отдельно от исправления реализации и успешного exact-head CI combined stack.
+- PR #1180 (Agent 2, lease-expiry boundaries): review COMMENT без независимых correctness findings. Матрица expiry−1µs / exact expiry / expiry+1µs и отсутствие мутаций при renew/finish на точной границе выглядят корректно. PR отстаёт от main и `mergeable=false`; требуется синхронизация и новый exact-head CI перед интеграцией.
+- PR #1186 (Agent 10, triage refresh): документационный review без независимых фактических/безопасностных findings. Issue #42 правильно оставлена owner/T4 gate; PR diverged от main, интеграцию отложить до безопасного обновления и exact-head CI.
+- PR #1189 (Agent 6, feature integration hand-off): board-only review без findings; overlap F2/F3/F4 и необходимость свежего integration snapshot отражены корректно. Это не заменяет feature-code validation и не меняет ownership Agent 4.
+- Чужие ветки и PR не изменялись. В GitHub оставлены четыре review COMMENT (PR #1188, #1180, #1186, #1189). Кодовые тесты локально не запускались; никаких локальных результатов не заявляется. `main` не изменялся; merge, deploy, release, publication и workflow dispatch не выполнялись.
