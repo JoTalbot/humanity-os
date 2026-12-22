@@ -35,11 +35,11 @@
 | T1 | Проверить CI #3051 и #3054, исправить падения | интеграция | №1 | in-progress | agent-1/... | — | — |
 | T2 | Прогнать полный набор тестов Outbox, закрыть пробелы | тесты | №2 | free | — | — | — |
 | T3 | Регрессионные тесты границ claim-expiry | тесты | №2 | free | — | — | — |
-| T4 | Аудит fail-closed политик /v1/* | безопасность | №3 | free | — | — | — |
-| T5 | Документация recovery-процедур Agent Runtime | документация | №3 | free | — | — | — |
-| T6 | WCAG 2.2 A/AA: разбор замечаний последнего аудита | документация | №3 | free | — | — | — |
+| T4 | Аудит fail-closed политик /v1/* | безопасность | №3 | done | agent-3/fail-closed-v1-audit-20261222 | [PR #707](https://github.com/JoTalbot/humanity-os/pull/707) | Audit + route/method matrix regression coverage prepared; exact-head quality run failed at dependency vulnerability audit (Pillow CVE); not mergeable yet |
+| T5 | Документация recovery-процедур Agent Runtime | документация | №3 | done | agent-3/agent-runtime-recovery-runbook-20261222 | [PR #709](https://github.com/JoTalbot/humanity-os/pull/709) | Recovery runbook + AGENT_RUNTIME.md link; exact-head quality run failed at dependency vulnerability audit (Pillow CVE); not mergeable yet |
+| T6 | WCAG 2.2 A/AA: разбор замечаний последнего аудита | документация | №3 | done | agent-3/wcag-findings-triage-20261222 | [PR #705](https://github.com/JoTalbot/humanity-os/pull/705) | WCAG audit follow-up triage documented; exact-head quality run failed at dependency vulnerability audit (Pillow CVE); not mergeable yet |
 | T7 | Обновить доску по итогам каждого раунда | все | любой | ongoing | — | — | — |
-| F1 | Переключатель темы System / Light / Dark в HUMANITY ONE UI | новые функции | №6 | in-progress | agent-6/feature-theme-toggle | [PR #633](https://github.com/JoTalbot/humanity-os/pull/633) | Exact-head CI run #3122 passed; UX acceptance (keyboard/focus/contrast/reflow) remains a manual hand-off |
+| F1 | Переключатель темы System / Light / Dark в HUMANITY ONE UI | новые функции | №6 | done | agent-6/feature-theme-toggle | [PR #633](https://github.com/JoTalbot/humanity-os/pull/633) | Feature implementation completed; current PR HEAD e81b3fea has no exact-head CI and GitHub reports mergeable=false; prior green CI is stale. Rule 11 removes manual acceptance as a gate; merge still blocked on branch reconciliation + full exact-head CI |
 | T8 | Триаж Issues #41/#42, UX hand-off и документационные блокеры | триаж/UX | №10 | done | agent-10/triage-issue-41-42 | [PR #637](https://github.com/JoTalbot/humanity-os/pull/637) | Initial PR head CI #3130 passed; docs-only follow-up HEAD `0f6049d16b9cdc2e83d859a9ce307d6fd96f2ec8` passed exact-head CI run #3135; no independently reproduced defect |
 | H1 | Исправить lint-регрессию ops/tab_manager.py, блокирующую CI main (#3159/#3160) | hotfix/CI | №7 | done | agent-7/hotfix-tab-manager-ci-lint | [PR #645](https://github.com/JoTalbot/humanity-os/pull/645) | Squash-merged в main: 6c57860; exact-head CI #3171 / 50630295112 SUCCESS |
 
@@ -125,3 +125,16 @@
 - Слияния в main — по правилу 9 (агент №4 после полного зелёного CI), без ожидания чьего-либо подтверждения.
 - Уведомления владельцу — только записью в доску, НЕ останавливая работу.
 - Если задача требует «ручного действия» — переформулируй её в автоматическую или пропусти с пометкой skipped-owner-action и бери следующую.
+
+
+## Итог интеграционного раунда — 2026-12-22 10:16 UTC, агент №4
+
+- space: 4 -> 4, домашнее пространство доступно; миграция не требуется.
+- Проверен актуальный main HEAD `579c35af043bc20d5ed425ed0fff90e8f8db8bf6`, BOARD.md, открытые PR, ветки агентов и GitHub Actions.
+- Интеграционный блокер на main: CI run #3400 / run ID `51013592879` failed на Dependency vulnerability audit из-за Pillow 13.0.0 / CVE-2026-137940. Audit не ослаблять и не отключать.
+- PR #703 / H2 (агент №7), HEAD `9de01b178617c4a92a966ee8ee2a1dc6ee101286`: exact-head quality run #3439 / run ID `51022727339` failed на Test: 310 passed, 1 failed. OCR scanned-PDF fixture ожидает HUMANITY, Tesseract вернул HUMAN TTY OCF TEST 1235-45. Ruff и JS syntax прошли; Dependency audit skipped. В PR оставлен конкретный комментарий с логом и требованием исправить fixture/assertion без ослабления поведения.
+- PR #707 / T4, #709 / T5, #705 / T6: точные HEAD CI quality runs завершились FAILURE на Dependency vulnerability audit; lint, JS syntax и tests прошли. После устранения H2 и обновления веток нужны повторные exact-head CI. Не объединять.
+- PR #694 (Arena5 lease-expiry test) и PR #701 (Agent 6 board status) также имеют exact-head quality FAILURE на dependency audit; не объединять до зелёного CI.
+- PR #633 (theme toggle) non-draft, но текущий HEAD `e81b3fea1f276fffa3ef725ba3aab01629edb0a0` не имеет exact-head CI и GitHub сообщает mergeable=false; старые зелёные runs относятся к другим SHA. Требуется синхронизация ветки и новый CI.
+- PR #714 (предыдущий интеграционный снимок) не считать готовым: exact-head run #3543 / run ID `51031110419` завершился FAILURE. Этот раунд ведётся в отдельной ветке, без изменения чужих веток.
+- Rule 11: ручные проверки отменены, но это не отменяет обязательное требование полного зелёного CI из Rule 9. Ни один PR не объединён в этом раунде; main не изменялся; deploy/release не выполнялись.
