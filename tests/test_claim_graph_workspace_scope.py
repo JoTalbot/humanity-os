@@ -229,4 +229,11 @@ def test_claim_assessment_reads_fail_closed_on_unknown_source_visibility(tmp_pat
         [claim.id], workspace_id=OWNER_WORKSPACE_ID,
         principal_id=OWNER_PRINCIPAL_ID,
     ) == []
+    # Omitting the principal must not turn an unknown visibility into public data.
+    assert store.list_for_claim(
+        claim.id, workspace_id=OWNER_WORKSPACE_ID,
+    ) == []
+    assert store.latest_for_claims(
+        [claim.id], workspace_id=OWNER_WORKSPACE_ID,
+    ) == []
 
