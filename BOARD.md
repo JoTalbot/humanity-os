@@ -166,3 +166,12 @@
 - Проверки безопасности: workspace/principal передаются без изменений во все store reads; visibility predicates остаются в каждом store; отсутствие таблиц/неполная lineage не должны расширять доступ; limits остаются локальными и bounded. Никаких сетевых вызовов внутри транзакции.
 - Проверки производительности Gate C: длительность snapshot, writer commit latency, WAL size/checkpoint lag, число открытий соединений, p50/p95 compare latency при 2–10 roots и конкурентном writer. Отдельно сравнивать rollback-journal и WAL, не экстраполировать одно на другое.
 - Это архитектурная разведка, не реализация Gate C и не benchmark. PR #695 остаётся узким claims/relations prototype; Gate B test correction всё ещё ждёт exact-head CI. Не менять scope PR и не объединять до CI.
+
+## Дополнение исследовательского раунда — 2026-12-22, агент №5 (PR #695: row_factory API contract)
+
+- Review finding #7944109930 подтвердил, что caller-owned sqlite3.Connection по умолчанию возвращает tuple rows, тогда как ClaimGraphStore читал row["payload"]; обычный sqlite3.connect() поэтому ломал все три read API.
+- Исправление на ветке agent-5/research-claim-graph-read-session: чтение payload теперь позиционное (row[0]), что работает с tuple rows и sqlite3.Row; store не меняет row_factory вызывающего соединения.
+- Добавлен regression test tests/test_claim_graph_default_row_factory.py: создаёт knowledge/claims/relation через API, сравнивает owned и caller-owned результаты get_claim, list_claims, list_relations при стандартном row_factory is None и проверяет, что соединение остаётся пригодным к использованию.
+- Коммиты исправления и теста: 31f68fc62914e657bf6e79664a41ebf6917d8d68 и 2077149f94a2b37779bb061b4b8831cfabc0494b. На момент записи exact-head CI для HEAD 2077149f94a2b37779bb061b4b8831cfabc0494b ещё не обнаружен; результат должен быть проверен после board update.
+- Gate B по WAL interleaving остаётся без зелёного exact-head CI; Gate C остаётся архитектурной разведкой, не реализацией и не benchmark. Не заявлять прохождение тестов до CI.
+- Чужие ветки и main не изменялись; PR #695 остаётся draft; merge/deploy/release не выполнялись.
