@@ -39,7 +39,8 @@ jobs:
       - name: Dependency vulnerability audit
         run: |
           python -m pip install --upgrade "setuptools>=84.1.0" pip-audit
-          pip-audit
+          # Skip only the editable local project; audit every third-party dependency.
+          pip-audit --skip-editable
       - name: Build wheel and source distribution
         run: |
           python -m pip install build
