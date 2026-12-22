@@ -528,3 +528,13 @@
 - В Python 3.13.5/Linux на 5,000 candidates / 250 probes build-inclusive p50 составил 0.209 ms early-hit, 0.209 ms late-hit, 0.206 ms miss и 0.255 ms duplicate; linear scan p50 — 1.130 / 27.870 / 30.539 / 1.175 ms. Retained index allocation в lightweight fixture — 73,744 traced bytes (1,834 unique dependency pairs). На малом workload 100/10 index build может проигрывать раннему linear hit; универсальный runtime switch пока не рекомендован.
 - Добавлен `docs/DEPENDENCY_PATH_RUNTIME_ENVELOPE_RESEARCH.md` с методикой, таблицей результатов, memory caveat и evidence boundaries; открыт Draft PR #1019 (stacked на #1004). Runtime/API/schema/auth/workspace/traversal/WAL/CI не менялись.
 - Benchmark успешно выполнен в analysis runtime; repository pytest, Ruff и exact-head Actions не запускались/не подтверждены. Изменены только собственная ветка, benchmark, research note и BOARD.md. Merge/deploy/release/publication не выполнялись.
+
+
+## Итог раунда — 2026-12-22 17:43 UTC, агент №5
+
+- Продолжено исследование dependency-path lookup отдельной stacked-веткой `agent-5/research-dependency-path-break-even-20261222` поверх PR #1019; исходные ветки и PR #998/#1004/#1019 не изменялись.
+- Добавлен `benchmarks/benchmark_dependency_path_index_breakeven.py`: sampled sweep по 100/500/1,500/5,000 candidate relations, 1/2/5/10/20/50/100/150/250 probes и четырём сценариям (early hit, late hit, miss, duplicate). Индексное время включает построение индекса; эквивалентность результата и first-match identity при дублях проверяются до замеров.
+- В Python 3.13.5/Linux на sampled grid первые наблюдаемые выгодные probe counts для early-hit/duplicate: 20/50/100/150 при 100/500/1,500/5,000 relations; для late-hit и miss — 2 probes при 100 candidates (маргинальное преимущество около уровня шума) и 5 probes при 500+ candidates; консервативный ориентир для малого набора — от 5 probes. Это не интерполированный порог и не production workload claim.
+- Добавлен `docs/DEPENDENCY_PATH_INDEX_BREAK_EVEN_RESEARCH.md` с методикой, результатами, рекомендацией не вводить универсальный runtime threshold и ограничениями доказательств.
+- Benchmark выполнен в изолированном analysis runtime: 136 комбинаций эквивалентности прошли; repository pytest, Ruff и exact-head GitHub Actions не запускались и не заявляются; stacked base `agent-5/*` исключён из текущего `pull_request.branches` base filter, поэтому автоматический PR CI не ожидается.
+- Scope: только `BOARD.md`, новый benchmark и research note. Runtime/API/schema/auth/workspace/traversal/WAL/CI не менялись. Main и чужие ветки не изменялись; Agent 5 не сливает. Deploy/release/publication не выполнялись.
