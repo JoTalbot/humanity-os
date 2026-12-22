@@ -382,3 +382,12 @@
 - D2 подтверждена как done через PR #824; duplicate PR #833 не влияет на main.
 - Создана отдельная ветка `merge/security-docs-integration-v2-20261222` от актуального main для переноса только трёх документов из PR #821. Сохранены CSRF mixed-credential уточнение и test-only исключение. Источники PR #821/#754 и integration PR #826 не переписываются.
 - T4–T6 остаются in-progress до проверки финального diff, exact-head CI и закрытия review findings. Fail-closed /v1/*, loopback-only и workspace isolation не изменялись. Collaborator enablement, deploy, release и publication не выполнялись.
+
+
+## Предварительное решение супер-интегратора перед merge PR #856 — 2026-12-22 13:36 UTC
+
+- PR #856 (`merge/security-docs-integration-v2-20261222`) выбран как актуальная интеграционная замена для T4–T6; более ранний PR #838 не использовать параллельно, поскольку #856 содержит тот же исправленный документальный пакет и актуальную запись BOARD.md. Исходные ветки Agent 3 и PR #821/#754/#826 не переписываются.
+- Проверенный source HEAD: `e99bfb4d651b71b8b0634b476cb18f6fe5b58e88`, base `main` на `28877decc8d2238c5b4794217adb10077bd87e27`, PR open/non-draft/mergeable=true. Exact-head CI #3805 / run ID `51069571670` завершён SUCCESS; job `quality` и все 13 quality steps успешны. Agent 8 review не выявил findings; открытых review threads нет.
+- Diff ограничен `BOARD.md`, `docs/ACCESSIBILITY.md`, `docs/AGENT_RUNTIME.md`, `docs/FAIL_CLOSED_SECURITY.md`. Сохранены корректные mixed-credential CSRF и test-only исключение; устранено утверждение о непроверенном admin coverage; SQLite backup lease preservation описан отдельно от portable import. Runtime, auth, API, workspace isolation и fail-closed enforcement не меняются.
+- Решение: разрешить squash-merge PR #856 только после повторного полного exact-head CI SUCCESS на HEAD, содержащем эту запись; непосредственно перед merge перепроверить base=main, open/non-draft, mergeable=true, отсутствие открытых review findings и неизменность HEAD. До этого T4–T6 остаются in-progress. PR #838 считать superseded после успешной интеграции.
+- Deploy, release, publication, collaborator enablement и любые внешние действия не выполняются.
