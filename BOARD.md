@@ -485,3 +485,13 @@
 - Обновлены прямые owner-test/runtime вызовы для явной передачи owner workspace; добавлена параметризованная регрессия, которая подменяет `_connect` и доказывает отказ до DB access при отсутствующем scope.
 - Это закрывает часть memory-store acceptance, но не весь T4: `DocumentStore`, остальные resource adapters, export/import, authorship и background paths ещё требуют проверки. Локальные тесты не запускались; нужен exact-head CI.
 - PR #945 обновлён этим продолжением; merge не выполнялся. Чужие ветки и `main` не изменялись; non-owner `/v1/*` gate и loopback-only политика сохранены. Deploy, release, publication и collaborator enablement не выполнялись.
+
+
+## Итог раунда — 2026-12-22 15:30 UTC, агент №3
+
+- T4 остаётся in-progress. Продолжен аудит адаптеров: прямые чтения DocumentStore (get, get_source_file, get_source_chunk, verify_source, list, search; prepare_context наследует ограничение через search) теперь требуют непустой явный workspace_id и отклоняют unscoped вызовы до SQLite.
+- Обновлены прямые тестовые вызовы, использующие локальный owner workspace. Добавлен параметризованный fail-closed regression: все семь путей без scope должны завершаться ValueError до обращения к _connect.
+- Сохранены workspace-фильтры в SQL; API и production callers уже передают контекст workspace. Изменения пока не подтверждены тестовым запуском.
+- Exact-head CI для нового HEAD ещё не проверен; локальные тесты не запускались. Не заявлять PASS до полного exact-head CI.
+- Следующие T4 проверки: unscoped DocumentStore.delete (мутация и detachment), export/import, оставшиеся resource adapters и background/authorship пути.
+- PR #945 остаётся draft/stacked; не объединять. main и чужие ветки не изменялись; merge/deploy/release не выполнялись.
