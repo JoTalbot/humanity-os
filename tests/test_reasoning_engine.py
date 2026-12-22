@@ -7,15 +7,19 @@ import pytest
 from fastapi.testclient import TestClient as _TestClient
 
 from humanity_os.app import create_app as _create_app
-from humanity_os.models import ClaimNode, ClaimRelation
+from humanity_os.claim_graph import ClaimGraphStore
+from humanity_os.models import ClaimNode, ClaimRelation, KnowledgeRecord
+from humanity_os.reasoning import ReasoningQuery
+from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID
 from humanity_os.store import KnowledgeStore
 
 
-def _record(client, title, scope="test-scope", temporal_scope="2026"):
+def _record(client, title, scope="test-scope", temporal_scope="2026", visibility="private"):
     created = client.post("/v1/knowledge", json={
         "kind": "claim",
         "title": title,
         "content": "A source-backed proposition.",
+        "visibility": visibility,
         "sources": [{
             "id": "source-1",
             "uri": "https://example.org/" + title.lower().replace(" ", "-"),
@@ -62,8 +66,8 @@ class TestClient(_TestClient):
 
 def test_reasoning_run_traverses_typed_edges_and_returns_evidence_paths(tmp_path):
     client = TestClient(create_app(str(tmp_path / "reasoning.sqlite3")))
-    first_record = _record(client, "First")
-    second_record = _record(client, "Second")
+    first_record = _record(client, "First", visibility="shared")
+    second_record = _record(client, "Second", visibility="shared")
     first = _claim(client, first_record, "First proposition")
     second = _claim(client, second_record, "Second proposition")
     edge = client.post("/v1/claim-relations", json={
@@ -170,7 +174,7 @@ def test_reasoning_runs_are_append_only_and_backup_verified(tmp_path):
     database = tmp_path / "reasoning.sqlite3"
     backup = tmp_path / "reasoning-backup.sqlite3"
     client = TestClient(create_app(str(database)))
-    record = _record(client, "Immutable run")
+    record = _record(client, "Immutable run", visibility="shared")
     claim = _claim(client, record, "A proposition")
     run = client.post("/v1/reasoning/runs", json={
         "query": "Record an explanation",
@@ -700,3 +704,39 @@ def test_reasoning_omits_incoming_directed_relations_without_their_source_claim(
         and edge["target_claim_id"] in included_claim_ids
         for edge in body["relations"]
     )
+
+
+def test_anonymous_local_caller_cannot_read_owner_private_reasoning_run(tmp_path):
+    application = create_app(str(tmp_path / "anonymous-private-reasoning.sqlite3"))
+    client = TestClient(application)
+    record = KnowledgeRecord(
+        kind="claim",
+        title="Owner private reasoning source",
+        content="Private source material for an owner-only reasoning run.",
+        visibility="private",
+    )
+    application.state.knowledge_store.create(
+        record, workspace_id=OWNER_WORKSPACE_ID, actor_id=OWNER_PRINCIPAL_ID
+    )
+    claim = ClaimNode(
+        knowledge_id=record.id,
+        statement="Owner-only private proposition",
+        actor="owner",
+    )
+    ClaimGraphStore(application.state.knowledge_store.database_path).create_claim(
+        claim, workspace_id=OWNER_WORKSPACE_ID, actor_id=OWNER_PRINCIPAL_ID
+    )
+    run = application.state.reasoning_engine.run(
+        ReasoningQuery(
+            query="Retrieve private owner reasoning",
+            root_claim_id=claim.id,
+            max_depth=0,
+        ),
+        actor="owner",
+        workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=OWNER_PRINCIPAL_ID,
+    )
+
+    response = client.get(f"/v1/reasoning/runs/{run.id}")
+
+    assert response.status_code == 404
