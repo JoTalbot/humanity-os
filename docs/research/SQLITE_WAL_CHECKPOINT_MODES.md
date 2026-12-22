@@ -24,18 +24,24 @@ The dependency-free harness creates a fresh temporary file-backed database for e
 - A pinned reader is checked for snapshot stability, then released; a final TRUNCATE checkpoint must complete and the expected row count must be present.
 - Three fresh-database repeats are used by default. The busy timeout defaults to 100 ms so blocked modes do not stall the whole matrix.
 
-## Reduced smoke result
+## Observed full-matrix results
 
-A reduced one-repeat smoke matrix was executed with Python's SQLite runtime in this environment: 20 transactions × four 1 KiB rows, 50 ms busy timeout. The control cases without a pinned reader fully checkpointed all 82 reported frames for PASSIVE/FULL/RESTART; TRUNCATE had already reset the WAL and reported 0/0. With the reader pinned:
+Executed with Python 3.13.5 / SQLite 3.46.1 / Linux x86_64 using the committed harness logic: three fresh-database repeats, 80 transactions × eight 4 KiB rows, and a 100 ms busy timeout. Every case retained all 640 committed rows; after releasing the reader, the final TRUNCATE checkpoint completed in all cases.
 
-| Mode | busy | log frames | checkpointed frames | Fully checkpointed |
-|---|---:|---:|---:|:---:|
-| PASSIVE | 0 | 82 | 2 | no |
-| FULL | 1 | 82 | 2 | no |
-| RESTART | 1 | 82 | 2 | no |
-| TRUNCATE | 1 | 82 | 2 | no |
+| Mode | Reader | busy | log frames | checkpointed frames | p50 checkpoint ms |
+|---|:---:|---:|---:|---:|---:|
+| PASSIVE | absent | 0 | 882 | 882 | 14.7632 |
+| PASSIVE | pinned | 0 | 882 | 2 | 2.6863 |
+| FULL | absent | 0 | 882 | 882 | 8.6891 |
+| FULL | pinned | 1 | 882 | 2 | 103.7073 |
+| RESTART | absent | 0 | 882 | 882 | 7.7629 |
+| RESTART | pinned | 1 | 882 | 2 | 104.1211 |
+| TRUNCATE | absent | 0 | 0 | 0 | 10.9660 |
+| TRUNCATE | pinned | 1 | 882 | 2 | 103.4027 |
 
-After releasing the reader, the final TRUNCATE completed in every case and the expected 80 rows were present. This demonstrates why PASSIVE's `busy=0` must not be interpreted as a complete checkpoint: in this reduced fixture it copied only 2 of 82 frames. These are smoke observations, not the default three-repeat benchmark results or production performance claims.
+The three repeats were consistent: each pinned-reader mode reported exactly 2/882 checkpointed frames; PASSIVE returned `busy=0`, while FULL/RESTART/TRUNCATE returned `busy=1` after approximately the configured busy timeout. Without a pinned reader, PASSIVE/FULL/RESTART each completed 882/882 frames; TRUNCATE reset the WAL before reporting 0/0.
+
+The checkpoint latency figures are local observations from one host and should not be compared as production performance or generalized across SQLite/filesystem versions. The important correctness distinction is the frame count: PASSIVE may return `busy=0` even though the checkpoint is incomplete.
 
 ## How to interpret the result
 
