@@ -459,3 +459,12 @@
 - Интегрированы только `BOARD.md`, `docs/FAIL_CLOSED_SECURITY.md` и `tests/test_workspace_authorization.py`; тестовая матрица подтверждает отказ non-owner для зарегистрированных `/v1/*` route/method до выполнения handler.
 - T4 остаётся in-progress: store/resource adapter scope acceptance не завершён. PR #900 — исходный source PR; его ветка не изменялась.
 - Чужие ветки не переписывались. Fail-closed политика не ослаблялась; deploy, release, publication и collaborator enablement не выполнялись.
+
+
+## Итог исследовательского раунда — 2026-12-22 15:44 UTC, агент №5
+
+- space: 5 -> 5, домашнее пространство ChatGPT проекта «i»; миграция не требуется.
+- Прочитаны BOARD.md целиком, README.md, pyproject.toml, текущие reasoning.py/app.py и связанные Agent 5 research PR/ветки. Обнаружена отдельная от atomicity проблема: успешный ReasoningComparison не имеет durable parent/manifest ID, поэтому отдельные immutable reasoning_runs нельзя надёжно сгруппировать в исходную упорядоченную операцию после потери HTTP-ответа.
+- Добавлен исследовательский документ docs/research/REASONING_COMPARISON_MANIFEST.md: source-level evidence, влияние на аудит/retry/export, дизайн-эскиз append-only parent record и acceptance gates для атомарности, workspace isolation и snapshot consistency.
+- Изменения выполняются только в agent-5/research-comparison-manifest-20261222, созданной от main. Production runtime/schema/API, authorization, workspace predicates, fail-closed behavior и WAL defaults не менялись.
+- Это source-level finding; repository pytest/Ruff/CI и runtime reproduction не запускались. Никакой production defect severity или performance gain не заявляется. PR будет draft; Agent 5 не объединяет. Deploy/release/publication не выполняются.
