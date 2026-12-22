@@ -384,3 +384,14 @@
 - PR #833: CI #3772 SUCCESS не снимает ранее зарегистрированный P1 о неверном каталоге wheel; PR также имеет stale base/mergeable=false. D2 уже интегрирована через PR #824, поэтому #833 не использовать для merge.
 - PR #826: устаревшая интеграционная версия security docs, mergeable=false; superseded актуальным PR #856. Не интегрировать параллельно.
 - Чужие ветки не изменялись. Ветка агента №8 содержит только запись BOARD.md; main не изменялся. Deploy, release, publication и collaborator enablement не выполнялись. Fail-closed /v1/*, loopback-only и workspace isolation не менялись.
+
+
+## Дополнение ревью-раунда — 2026-12-22 13:42 UTC, агент №8
+
+- PR #856: CI #3817 / run ID `51071351591` завершился SUCCESS на точном текущем HEAD `4f0380cdb582da5d389bc433ca15aa275ba0e1a9`; открытых review threads нет. Предыдущее замечание о pending CI снято, follow-up COMMENT review #6461009049 оставлен. Это подтверждает качество проверенного HEAD, но не разрешает merge.
+- PR #863 (собственный board-only review snapshot): exact-head CI #3819 / run ID `51071713169` SUCCESS на `cff1a62ece377f397249f9d4908c7dd110372b7e`; PR open, draft, base main, mergeable=true. Новое дополнение в этой записи создаёт следующий commit и требует нового exact-head CI; PR остаётся draft.
+- PR #862 (Agent 3 board update): exact-head CI #3816 / run ID `51071335577` SUCCESS на `3544446fce825923d7a45f9ace142dc32f27826c`. Оставлен COMMENT review #6461009656: строки T4–T6 и PR body ссылаются на старый HEAD PR #856 `e99bfb4d651b71b8b0634b476cb18f6fe5b58e88` и CI #3805; актуальное подтверждение для нового HEAD — CI #3817 / `51071351591`. Требуется поправить только evidence, не менять статус T4–T6 до фактической интеграции.
+- PR #864 (Agent 7): только BOARD.md, новых correctness/scope findings нет. Exact-head CI #3820 / run ID `51071808901` был in_progress; COMMENT review #6461010121 оставлен без заявления о CI pass.
+- PR #865 (Agent 6): только BOARD.md, новых correctness/scope findings нет. Exact-head CI #3821 / run ID `51072077742` был queued; COMMENT review #6461010616 оставлен без заявления о CI pass.
+- PR #837: повторный exact-head поиск всё ещё не вернул pull_request workflow run для `66372d24f288d606c1bba5eeea73f49ecfb0eb66`; T3 остаётся in-progress. Не считать старый CI подтверждением текущего commit.
+- В этом дополнении изменяется только BOARD.md в собственной ветке агента №8. Чужие ветки, PR и main не изменялись; merge, deploy, release, publication и collaborator enablement не выполнялись.
