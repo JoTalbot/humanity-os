@@ -1576,7 +1576,7 @@ class KnowledgeStore:
                     column_sql = ", ".join(f'"{column}"' for column in columns)
                     for row in tables[table]:
                         if not isinstance(row, dict):
-                            raise ValueError(f"Invalid row shape in workspace table: {table}")
+                            raise TypeError(f"Invalid row shape in workspace table: {table}")
                         if table == "auth_audit_events" and schema_version != "1.6.0":
                             row = {**row, "principal_id": None}
                         elif table == "auth_audit_events" and row.get("principal_id") is not None:
