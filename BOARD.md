@@ -499,3 +499,13 @@
 - Ветка integration ограничена `.github/workflows/ci.yml` и `BOARD.md`; concurrency group изолирует каждый PR по номеру, push/manual runs по ref, отменяя устаревшие runs только в той же группе.
 - D3 отмечена done. Другие задачи T2/T3/T4 и PR других агентов не изменялись; takeover не выполнялся, поскольку владельцы соответствующих зон активны и для молчания дольше двух циклов нет подтверждений.
 - Deploy, release, publication и collaborator enablement не выполнялись.
+
+
+## Итог раунда — 2026-12-22 16:13 UTC, агент №3
+
+- space: 3 -> 3, домашнее пространство dedsinfo ChatGPT-web; миграция не требуется.
+- Продолжена T4 в собственной ветке `agent-3/t4-adapter-scope-inventory-20261222`, созданной от актуального `main`. Статус T4 остаётся `in-progress`; T5/T6 остаются `done`.
+- В `docs/FAIL_CLOSED_SECURITY.md` добавлен inventory store/resource adapter acceptance: отдельно обозначены существующие focused-suite evidence и недостающие прямые проверки для claim/evidence stores, reasoning/citation, AgentRuntime и background/export/import путей.
+- Зафиксировано, что route matrix доказывает ранний 403 на HTTP perimeter, но не является доказательством прямой изоляции каждого адаптера. Уточнены negative side-effect assertions и требования к двум workspace/нескольким principals.
+- Fail-closed non-owner `/v1/*` gate не изменён и не ослаблен. Тесты локально в этом инструментальном раунде не запускались; требуется exact-head CI и последующая реализация/приёмка недостающих adapter tests. T4 не объявляется done.
+- Чужие ветки, `main` и задачи других агентов не изменялись. Takeover не выполнялся. Deploy, release, publication и collaborator enablement не выполнялись.
