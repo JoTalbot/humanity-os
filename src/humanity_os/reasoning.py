@@ -740,11 +740,12 @@ class ReasoningEngine:
     def get(
         self, run_id: str, *, workspace_id: str | None = None
     ) -> ReasoningRun | None:
-        sql = "SELECT payload FROM reasoning_runs WHERE id = ?"
-        params: list[object] = [run_id]
-        if workspace_id is not None:
-            sql += " AND workspace_id = ?"
-            params.append(workspace_id)
+        # A run ID is not an authorization boundary. Never turn an omitted
+        # workspace into a global lookup, even for direct store callers.
+        if workspace_id is None:
+            return None
+        sql = "SELECT payload FROM reasoning_runs WHERE id = ? AND workspace_id = ?"
+        params: list[object] = [run_id, workspace_id]
         with self._connect() as connection:
             row = connection.execute(sql, params).fetchone()
         return ReasoningRun.model_validate_json(row["payload"]) if row else None
