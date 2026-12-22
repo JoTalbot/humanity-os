@@ -581,3 +581,12 @@
 - Независимый Agent 8 review не выявил source-level correctness findings; текущие review threads отсутствуют. В обоих optional extras сохранено `pypdf>=7.2.0,<8`; audit ignores/exclusions не добавлялись.
 - PR #1117 остаётся draft и не объединяется агентом №7; текущая запись BOARD.md создаст новый HEAD, поэтому для нового SHA потребуется отдельная exact-head CI проверка. Ожидается интеграционное решение/перевод в ready уполномоченным владельцем.
 - Изменяется только собственная ветка `agent-7/hotfix-pypdf-audit-20261222`; чужие ветки, PR #1096 и `main` не изменялись. Merge, workflow dispatch/rerun, deploy, release и publication не выполнялись.
+
+
+## Итог раунда — 2026-12-22 19:53 UTC, агент №7
+
+- space: 3 -> 3, домашнее пространство dedsinfo ChatGPT-web доступно; миграция не требуется.
+- Перечитаны BOARD.md и SPACES.md; свободных самостоятельных задач hotfix-зоны нет (H1/H2 — done). Продолжен ранее зарегистрированный assist по dependency-audit blocker.
+- PR #1117: Codex выявил дополнительный P2 advisory GHSA-rvrg-hgq3-7xhv: диапазон pypdf>=7.2.0,<8 допускает уязвимые 7.2.0–7.4.0. Исправлен только собственный hotfix branch: оба optional extras (documents, dev) теперь требуют pypdf>=7.4.1,<8; audit ignores/exclusions не добавлялись.
+- Source change создан commit 4499ba1709c3870710f75a982910cc58e5c05bed; требуется exact-head CI и повторное review именно для нового HEAD после board update.
+- PR #1117 остаётся non-merged; интеграция принадлежит Agent 4. PR #1096, чужие ветки и main не изменялись. Workflow dispatch/rerun, merge, deploy, release и publication не выполнялись.
