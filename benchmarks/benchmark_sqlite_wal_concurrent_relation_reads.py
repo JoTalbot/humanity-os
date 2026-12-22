@@ -186,7 +186,6 @@ def writer(
         while not stop.is_set():
             source = claims[n % len(claims)]
             target = claims[(n + 1) % len(claims)]
-            started_at = time.perf_counter()
             try:
                 db.execute("BEGIN IMMEDIATE")
                 relation_id = f"writer-{n}"
@@ -204,9 +203,10 @@ def writer(
                        VALUES ('claim_relations', ?, 'w0', 'human', 'alice')""",
                     (relation_id,),
                 )
+                commit_started = time.perf_counter()
                 db.execute("COMMIT")
+                commit_latencies.append((time.perf_counter() - commit_started) * 1000)
                 n += 1
-                commit_latencies.append((time.perf_counter() - started_at) * 1000)
             except sqlite3.Error as exc:
                 if db.in_transaction:
                     db.execute("ROLLBACK")
