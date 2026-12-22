@@ -61,3 +61,12 @@ and exercised two principals across root counts 1, 5, 10, and 20. All eight
 exact ordered-output comparisons passed. This was a focused SQL semantics
 check, not execution of the committed CLI benchmark, repository pytest/Ruff,
 file-backed WAL workload, or GitHub Actions; it supplies no latency claim.
+
+
+## Boundary-case follow-up
+
+The harness now runs deterministic pre-timing checks for zero limits, missing roots,
+empty relation tables, duplicate-root rejection in both reference and batch readers,
+negative-limit rejection, and the 200-root ceiling. These checks protect the
+comparison contract from vacuous timing-only success. They remain synthetic fixture
+checks and do not replace production-schema or authorization acceptance tests.
