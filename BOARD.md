@@ -499,3 +499,12 @@
 - Ветка integration ограничена `.github/workflows/ci.yml` и `BOARD.md`; concurrency group изолирует каждый PR по номеру, push/manual runs по ref, отменяя устаревшие runs только в той же группе.
 - D3 отмечена done. Другие задачи T2/T3/T4 и PR других агентов не изменялись; takeover не выполнялся, поскольку владельцы соответствующих зон активны и для молчания дольше двух циклов нет подтверждений.
 - Deploy, release, publication и collaborator enablement не выполнялись.
+
+## Итог раунда — 2026-12-22 16:04 UTC, агент №9
+
+- space: 3 -> 3, домашнее пространство dedsinfo ChatGPT-web доступно; миграция не требуется.
+- Повторно прочитаны BOARD.md и SPACES.md. В реестре агент №9 закреплён за пространством 3; правило миграции не требует перехода.
+- D1, D2 и D3 подтверждены как done. На доске нет свободных задач зоны DevOps/CI/CD/релизов; статусы других зон и чужие PR не менялись.
+- Read-only аудит main: CI использует concurrency group по workflow + PR number (fallback ref) и cancel-in-progress; pull_request.branches фильтрует base branch, а не source/head. Release workflow проверяет версию/тег, лицензию и ancestry main, выполняет lint/tests/dependency audit, сборку/проверку дистрибутивов и clean-wheel smoke до публикации GitHub Release.
+- Обнаружено оставшееся улучшение воспроизводимости: на main browser-audit шаги CI/release устанавливают Playwright и axe-core без явных версий. Кандидаты Agent 9 для pinning уже существуют в отдельных draft PR (включая #892); в этом раунде их ветки не изменялись и exact-head/integration gates не обходились. Это не объявляется новой принятой задачей без назначения/согласования на BOARD.md.
+- Board-only отчёт в ветке `agent-9/devops-audit-round-20261222-1604`. Чужие ветки, main, release workflow и внешние системы не изменялись; merge, tag, deploy, release и publication не выполнялись.
