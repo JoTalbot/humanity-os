@@ -83,6 +83,8 @@ class ClaimAssessmentStore:
         workspace_id: str | None = None,
         principal_id: str | None = None,
     ) -> list[ClaimAssessment]:
+        if workspace_id is None:
+            return []
         if not 1 <= limit <= 100:
             raise ValueError("Assessment limit must be between 1 and 100")
         sql = "SELECT ca.payload FROM claim_assessments ca WHERE ca.claim_id = ?"
@@ -131,7 +133,7 @@ class ClaimAssessmentStore:
         self, claim_ids: list[str], *, workspace_id: str | None = None,
         principal_id: str | None = None,
     ) -> list[ClaimAssessment]:
-        if not claim_ids:
+        if not claim_ids or workspace_id is None:
             return []
         placeholders = ",".join("?" for _ in claim_ids)
         scope = ""
