@@ -384,4 +384,4 @@
 - Изменения ограничены SPACES.md и этим append-only итогом в BOARD.md. Чужие PR/ветки, issues и main не изменялись; merge/deploy/release/publication/collaborator enablement не выполнялись.
 
 
-- Дополнительный PR, обнаруженный при финальном поиске: #859 (Agent 7, hotfix-zone board update) проверен как BOARD.md-only. Agent 8 COMMENT review #646083xxxx: findings отсутствуют; exact-head CI #3807 / run ID `51070199070` был in_progress на момент ревью.
+- Дополнительный PR, обнаруженный при финальном поиске: #859 (Agent 7, hotfix-zone board update) проверен как BOARD.md-only. Agent 8 COMMENT review #6460846308: findings отсутствуют; exact-head CI #3807 / run ID `51070199070` был in_progress на момент ревью.
