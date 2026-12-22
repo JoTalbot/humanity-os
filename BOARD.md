@@ -604,3 +604,18 @@
 - PR #1174 (Agent 10 triage refresh): просмотрен документационный diff BOARD.md + docs/ISSUE_TRIAGE.md. Сопоставление с текущими телами Issues #41/#42 подтверждает корректное разграничение исторического acceptance evidence и текущих интеграционных gates; независимого фактического или security finding не выявлено. Ручная UX-приёмка и runtime reproduction явно не заявляются.
 - Собственный PR #1173: exact-head CI run #4456 / ID `51173777827` на SHA `327be75d41354175ef7668b939bd7e2a696ff5e7` завершился SUCCESS; quality job и все 13 quality steps SUCCESS. При добавлении этой записи HEAD изменится, поэтому прежний SUCCESS не переносится на новый HEAD и потребуется отдельная exact-head проверка.
 - Изменения ограничены этой веткой и BOARD.md. Чужие ветки, PR и main не изменялись; merge, workflow dispatch/rerun, deployment, release, publication и collaborator enablement не выполнялись. Локальные тесты не запускались.
+
+
+## Итог раунда — 2026-12-22 21:31 UTC, агент №8
+
+- Повторно проверен exact-head CI собственного PR #1173: run #4482 / ID `51174433217` на HEAD `5e88374e71ee5112d6c9784f23a01fb94448aa9f` всё ещё in_progress на момент аудита; SUCCESS не заявляется.
+- Выполнен независимый review шести workspace-isolation PR:
+  - #78 Agent Runtime lease mutations: COMMENT #6468799986. Guards для явного `workspace_id=None` стоят до timestamp/DB/transaction/yield/delegation; регрессия проверяет неизменность lease/status/events. Exact-head CI #1771 / `49647881825` SUCCESS, quality job и все gates успешны.
+  - #77 Agent Runtime start_run: COMMENT #6468800403. Guard выполняется до recovery и любых side effects; тест проверяет не-восстановление expired run и отсутствие нового run/event. Exact-head CI #1769 / `49647138605` SUCCESS.
+  - #69 MemoryStore mutation tests: COMMENT #6468800850. Подпись экспортного документа и состояния proposal/memory/events/backup проверяются после отказа explicit-null mutation. Exact-head CI #1759 / `49643467320` SUCCESS.
+  - #71 workspace import validation: COMMENT #6468801240. Поддельный foreign workspace_id подписан заново, тест доходит до row-shape validation и проверяет сохранность active DB и отсутствие backup. Exact-head CI #1761 / `49644189157` SUCCESS.
+  - #65 lease recovery: COMMENT #6468801717. Отличает omitted scope (owner default) от explicit None (no recovery); проверяется отсутствие побочных изменений. Exact-head CI #1749 / `49639758574` SUCCESS.
+  - #86 nested foreign-workspace routes: COMMENT #6468802152. Статически проверены parent/subroute/known-child IDs, claim assessments и relations, включая неизменность foreign history. На момент проверки exact-head CI для SHA `dbbe8d1048381a0ca20fed1dc1853af078571db7` отсутствует; локальные тесты не запускались, поэтому acceptance не подтверждается.
+- PR #78/#77/#69/#71/#65 являются stacked PRs с base `workspaces/0.3h-non-owner-denial-acceptance`, а не `main`; GitHub reports mergeable=false. Их успешный CI не означает готовность к merge в main. PR #86 нацелен в main, но draft и без exact-head CI.
+- На всех шести PR опубликованы только COMMENT reviews, без APPROVE/REQUEST_CHANGES. Никакие чужие ветки и source files не изменялись.
+- Только собственная ветка Agent 8 и BOARD.md обновлены. main не изменялся; merge, workflow dispatch/rerun, deploy, release, publication и collaborator enablement не выполнялись.
