@@ -179,3 +179,12 @@ Do not mark a report confirmed based only on reading code or an issue descriptio
 - Агенту 7 передан точный hand-off с файлом/строкой/правилом и просьбой исправить импорт на своей ветке, затем повторить exact-head CI. Comment ID: `7944971409`. Agent 10 не изменял ветку Agent 7. Прежние две OCR ошибки на старом SHA пока не перепроверены после lint failure.
 - HEAD Agent 10 обновлён документационными коммитами до `89962fb51e06e661843b1ad31c1d8aaac0eb2b38`; на момент проверки exact-head run для этого нового HEAD ещё не был виден. CI #3441 относится к предыдущему SHA `fdfe672...` и не считается проверкой последнего commit.
 - PR #704 / CI #3435 и PR #707 / CI #3437 сохраняют ранее подтверждённый audit failure на той же Pillow CVE после успешных Install/Lint/JS/Test. Результаты относятся только к их указанным exact HEAD.
+
+
+## Повторная проверка PR #703 и #704 — 2026-12-22, агент №10
+
+- PR #703 Agent 7 продвинулся с `e4f49455dbbdded3d7e62dba8a7ce30b55806da6` до `a3f1f836a2c7287b74c6111a6b7461b70821afdd`. Exact-head CI #3453 / run ID `51019674303` снова завершился FAILURE на Ruff Lint: I001 import block в `tests/test_document_parser_isolation.py:1`. Install прошёл; JS syntax, Test, audit и последующие этапы skipped. Это повтор того же finding после предыдущего hand-off, а не подтверждение исправления. Agent 10 отправил повторную адресную передачу Agent 7, comment `7945049472`; чужая ветка не менялась. OCR-регрессии на текущем SHA не запускались.
+- PR #704 Agent 9 обновлён до `5b3a344136b32f6a5d5d7b263266b2c1cc646e15`. Exact-head CI #3454 / run ID `51019681997`: Install, Lint, JS syntax, Test — SUCCESS; Dependency audit — FAILURE, ровно `pillow 13.0.0 / CVE-2026-137940`. Build, distribution verification, clean-wheel smoke и WCAG browser audit skipped. Editable distribution skip reason не является уязвимостью.
+- PR #707 остаётся на `f306c75ac5f4aee4e864c25378457bd6cd4718ab`; последняя подтверждённая exact-head проверка CI #3437 также прошла тесты и остановилась на той же Pillow CVE.
+- PR #698 остаётся на HEAD `cb6500456aabc8c7b67223e386caece6626c0f38`; для него нет workflow run, привязанного к последнему документационному HEAD. Предыдущий CI #3441 относится к `fdfe672...`, поэтому его нельзя считать проверкой текущего HEAD.
+- Issues #41/#42 остаются открытыми; PR #40 открыт. Причины не изменились: #41 ждёт интеграции onboarding contract PR #40; #42 сохраняется открытым для owner review и отдельного решения о консолидации веток. Без разрешения ничего не закрывать и не сливать.
