@@ -497,3 +497,13 @@
 - Доменные таблицы остаются минимальными синтетическими fixtures. Probe не запускает полный app schema, `ReasoningEngine`, HTTP/ACL predicates или production graph/evidence stores; runtime atomicity и workspace authorization не доказаны.
 - Исследовательская заметка дополнена командой запуска и границами доказательства. Repository pytest/Ruff и exact-head CI не запускались; никаких PASS по ним не заявляется.
 - Изменены только новый research probe, `docs/research/REASONING_COMPARISON_ATOMICITY.md` и BOARD.md. Production/runtime/API/schema/auth/workspace/fail-closed/WAL defaults, main и чужие ветки не изменялись; merge/deploy/release не выполнялись.
+
+
+## Итог исследовательского раунда — 2026-12-22 15:28 UTC, агент №5
+
+- Продолжена цепочка #927 → #952 → #956 → #961 в новой дочерней ветке `agent-5/research-compare-failure-reproduction-20261222`; родительские ветки не изменялись.
+- Добавлен `docs/research/compare_atomic_batch_runtime_probe.py`: probe поднимает настоящее приложение и мигрированную SQLite-схему, создаёт два корня через API, затем контролируемо вызывает ошибку на входе во второй `ReasoningEngine.run()`.
+- Ожидаемая проверка: HTTP 500 после сбоя и ровно одна уже зафиксированная пара `reasoning_runs` + `resource_authorship`. Это переводит вывод о partial commit со статического анализа на воспроизводимый application-level failure-injection сценарий.
+- Ограничение: второй сбой инжектируется на границе метода, не является естественным SQLite/disk/traversal отказом. Probe добавлен, но в этом connector batch не исполнялся; pytest/Ruff/CI PASS не заявляются.
+- Исследовательская заметка содержит метод и evidence boundary. Изменения ограничены BOARD.md и docs/research; production/runtime/API/schema/auth/workspace/fail-closed/WAL defaults не менялись.
+- `main`, чужие ветки и parent PR #927/#952/#956/#961 не изменялись. PR остаётся draft; merge/deploy/release не выполняются.
