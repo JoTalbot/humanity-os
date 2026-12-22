@@ -75,6 +75,8 @@ class ClaimGraphStore:
         workspace_id: str = OWNER_WORKSPACE_ID,
         actor_id: str | None = OWNER_PRINCIPAL_ID,
     ) -> ClaimNode:
+        if workspace_id is None:
+            raise PermissionError("An explicit workspace is required to create claims")
         with self._connect() as connection:
             registry = connection.execute(
                 "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'resource_authorship'"
