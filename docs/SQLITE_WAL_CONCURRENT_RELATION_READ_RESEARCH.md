@@ -34,7 +34,9 @@ Optional fixture controls: `--claims`, `--relations`, and `--repeats`.
 Environment: Python 3.13.5, SQLite via the standard-library sqlite3 module,
 1,000 claims, 4,000 relations, 5 timed repetitions per case, file-backed WAL,
 one concurrent writer. Snapshot-equivalence assertions passed; the writer
-committed rows during the read sweep.
+committed rows during the read sweep. The original output reported the
+post-pruning retained-row count (237), not total committed inserts; the probe
+now reports both counters separately. Historical insert total is not inferred.
 
 | Roots | Principal | Per-root p50 (ms) | Batch p50 (ms) | SELECT count |
 |---:|---|---:|---:|---:|
@@ -53,6 +55,9 @@ committed rows during the read sweep.
 - Small batches were slower in this run; larger batches were mixed, with no
   consistent latency win across principals. The result does not justify a
   production runtime change.
+- The writer's total_committed_inserts counter records all successful insert
+  statements; retained_rows is the post-pruning table size and must not be
+  interpreted as a commit total.
 - The writer modifies a disjoint table. This is a WAL coexistence probe, not
   a contention benchmark for writes to claim/relation tables.
 - The fixture is synthetic, local, and short-running. It does not model
