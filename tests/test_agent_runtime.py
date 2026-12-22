@@ -13,7 +13,7 @@ from fastapi.testclient import TestClient
 
 from humanity_os.agent_runtime import AgentRunLeaseLost, AgentRuntimeStore
 from humanity_os.app import create_app
-from humanity_os.schema import OWNER_PRINCIPAL_ID
+from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID
 from humanity_os.store import KnowledgeStore
 
 
@@ -22,7 +22,9 @@ def _recover_run_in_process(database_path, worker_id, recovery_at, barrier, resu
         database_path, worker_id=worker_id, lease_duration_seconds=30
     )
     barrier.wait(timeout=10)
-    results.put(store.recover_expired_runs(now=datetime.fromisoformat(recovery_at)))
+    results.put(store.recover_expired_runs(
+        now=datetime.fromisoformat(recovery_at), workspace_id=OWNER_WORKSPACE_ID
+    ))
 
 
 def _start_run_with_inherited_store(store, results):
@@ -194,9 +196,13 @@ def test_agent_events_are_append_only_and_live_runs_survive_second_worker_startu
     assert run["status"] == "running"
     assert run["worker_id"] == "worker-a"
     assert run["lease_expires_at"] == (started_at + timedelta(seconds=30)).isoformat()
-    assert observer.recover_expired_runs(now=started_at + timedelta(seconds=29)) == 0
+    assert observer.recover_expired_runs(
+        now=started_at + timedelta(seconds=29), workspace_id=OWNER_WORKSPACE_ID
+    ) == 0
     assert observer.list_runs(now=started_at + timedelta(seconds=31))[0]["status"] == "failed"
-    assert observer.recover_expired_runs(now=started_at + timedelta(seconds=32)) == 0
+    assert observer.recover_expired_runs(
+        now=started_at + timedelta(seconds=32), workspace_id=OWNER_WORKSPACE_ID
+    ) == 0
     with pytest.raises(RuntimeError, match="lease"):
         owner.finish_run(run_id, result_digest="b" * 64, now=started_at + timedelta(seconds=32))
 
@@ -299,7 +305,9 @@ def test_agent_run_lease_can_be_renewed_before_expiry(tmp_path):
 
     run = store.list_runs()[0]
     assert run["lease_expires_at"] == (started_at + timedelta(seconds=50)).isoformat()
-    assert store.recover_expired_runs(now=started_at + timedelta(seconds=31)) == 0
+    assert store.recover_expired_runs(
+        now=started_at + timedelta(seconds=31), workspace_id=OWNER_WORKSPACE_ID
+    ) == 0
 
 
 def test_expired_run_is_recovered_exactly_once_by_concurrent_workers(tmp_path):
@@ -317,7 +325,9 @@ def test_expired_run_is_recovered_exactly_once_by_concurrent_workers(tmp_path):
     with ThreadPoolExecutor(max_workers=2) as executor:
         results = list(
             executor.map(
-                lambda store: store.recover_expired_runs(now=now),
+                lambda store: store.recover_expired_runs(
+                    now=now, workspace_id=OWNER_WORKSPACE_ID
+                ),
                 (worker_a, worker_b),
             )
         )
@@ -325,6 +335,49 @@ def test_expired_run_is_recovered_exactly_once_by_concurrent_workers(tmp_path):
     assert sum(results) == 1
     assert worker_a.list_runs()[0]["status"] == "failed"
     assert len(worker_a.list_events(run_id)) == 2
+
+
+
+def test_agent_runtime_recovery_requires_workspace_and_never_runs_on_construction(tmp_path):
+    database = tmp_path / "recovery-workspace-scope.sqlite3"
+    now = datetime.now(UTC)
+    workspace_a = "workspace:a"
+    workspace_b = "workspace:b"
+    owner = AgentRuntimeStore(database, worker_id="owner-a", lease_duration_seconds=30)
+    run_id = owner.start_run(
+        "researcher", "documents.search", "a" * 64,
+        now=now + timedelta(seconds=60),
+        workspace_id=workspace_a,
+        principal_id="principal:a",
+    )
+    recovery_at = now + timedelta(seconds=100)
+
+    observer_b = AgentRuntimeStore(database, worker_id="observer-b", lease_duration_seconds=30)
+    with sqlite3.connect(database) as connection:
+        assert connection.execute(
+            "SELECT status FROM agent_runs WHERE id = ?", (run_id,)
+        ).fetchone()[0] == "running"
+
+    assert observer_b.recover_expired_runs(now=recovery_at) == 0
+    assert observer_b.recover_expired_runs(
+        now=recovery_at, workspace_id=workspace_b
+    ) == 0
+    with sqlite3.connect(database) as connection:
+        assert connection.execute(
+            "SELECT status FROM agent_runs WHERE id = ?", (run_id,)
+        ).fetchone()[0] == "running"
+
+    assert observer_b.recover_expired_runs(
+        now=recovery_at, workspace_id=workspace_a
+    ) == 1
+    with sqlite3.connect(database) as connection:
+        assert connection.execute(
+            "SELECT status FROM agent_runs WHERE id = ?", (run_id,)
+        ).fetchone()[0] == "failed"
+        event_workspaces = connection.execute(
+            "SELECT DISTINCT workspace_id FROM agent_events WHERE run_id = ?", (run_id,)
+        ).fetchall()
+    assert event_workspaces == [(workspace_a,)]
 
 
 def test_legacy_running_rows_without_lease_columns_are_migrated_and_recovered(tmp_path):
@@ -357,6 +410,13 @@ def test_legacy_running_rows_without_lease_columns_are_migrated_and_recovered(tm
         )
 
     migrated = AgentRuntimeStore(database, worker_id="worker-new")
+    with sqlite3.connect(database) as connection:
+        assert connection.execute(
+            "SELECT status FROM agent_runs WHERE id = 'legacy-run'"
+        ).fetchone()[0] == "running"
+    assert migrated.recover_expired_runs(
+        workspace_id=OWNER_WORKSPACE_ID
+    ) == 1
     run = migrated.list_runs()[0]
     assert "worker_id" in run
     assert "lease_expires_at" in run
@@ -610,7 +670,9 @@ def test_curator_proposal_and_run_completion_roll_back_together_on_lease_loss(tm
     ]
 
     recovered_at = datetime.now(UTC) + timedelta(seconds=120)
-    assert runtime.store.recover_expired_runs(now=recovered_at) == 1
+    assert runtime.store.recover_expired_runs(
+        now=recovered_at, workspace_id=OWNER_WORKSPACE_ID
+    ) == 1
     recovered = runtime.store.list_runs(now=recovered_at)[0]
     assert recovered["status"] == "failed"
     assert recovered["error_code"] == "interrupted"
@@ -640,7 +702,9 @@ def test_expired_worker_cannot_renew_lease_or_resurrect_run(tmp_path):
     with pytest.raises(AgentRunLeaseLost, match="lease"):
         owner.renew_run_lease(run_id, now=expired_at)
 
-    assert observer.recover_expired_runs(now=expired_at) == 1
+    assert observer.recover_expired_runs(
+        now=expired_at, workspace_id=OWNER_WORKSPACE_ID
+    ) == 1
     recovered = observer.list_runs(now=expired_at)[0]
     assert recovered["status"] == "failed"
     assert recovered["error_code"] == "interrupted"
@@ -719,3 +783,38 @@ def test_agent_document_tools_always_pass_selected_workspace(tmp_path):
         "search": "workspace:isolated",
         "context": "workspace:isolated",
     }
+
+
+def test_agent_runtime_history_reads_require_scope_and_do_not_recover_runs(tmp_path):
+    database = tmp_path / "agent-history-scope.sqlite3"
+    now = datetime.now(UTC)
+    store = AgentRuntimeStore(database, worker_id="scope-worker", lease_duration_seconds=30)
+    run_id = store.start_run(
+        "researcher", "documents.search", "a" * 64,
+        now=now - timedelta(seconds=60),
+        workspace_id="workspace:a",
+        principal_id="principal:a",
+    )
+
+    assert store.list_runs(now=now, workspace_id=None) == []
+    assert store.list_events(run_id=run_id, workspace_id=None) == []
+    with sqlite3.connect(database) as connection:
+        assert connection.execute(
+            "SELECT status FROM agent_runs WHERE id = ?", (run_id,)
+        ).fetchone()[0] == "running"
+
+    assert store.list_runs(workspace_id="workspace:b", now=now) == []
+    with sqlite3.connect(database) as connection:
+        assert connection.execute(
+            "SELECT status FROM agent_runs WHERE id = ?", (run_id,)
+        ).fetchone()[0] == "running"
+    scoped_runs = store.list_runs(workspace_id="workspace:a", now=now)
+    assert len(scoped_runs) == 1
+    assert scoped_runs[0]["status"] == "failed"
+    assert store.list_events(run_id=run_id, workspace_id="workspace:b") == []
+    scoped_events = store.list_events(run_id=run_id, workspace_id="workspace:a")
+    assert [event["event_type"] for event in scoped_events] == [
+        "tool_invocation_started",
+        "tool_invocation_failed",
+    ]
+    assert all(event["workspace_id"] == "workspace:a" for event in scoped_events)

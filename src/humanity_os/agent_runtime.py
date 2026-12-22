@@ -192,8 +192,8 @@ class AgentRuntimeStore:
                 "CREATE INDEX IF NOT EXISTS idx_agent_events_run "
                 "ON agent_events(run_id, occurred_at, id)"
             )
-        # Old rows have no owner or expiry and are therefore orphaned.
-        self.recover_expired_runs()
+        # Store construction is schema-only. Recovery mutates run state and
+        # must happen only from an explicitly workspace-scoped operation.
 
     def _connect(self) -> sqlite3.Connection:
         current_process_id = os.getpid()
@@ -257,7 +257,7 @@ class AgentRuntimeStore:
         principal_id: str | None = OWNER_PRINCIPAL_ID,
     ) -> str:
         started = self._timestamp(now)
-        self.recover_expired_runs(now=started)
+        self.recover_expired_runs(now=started, workspace_id=workspace_id)
         started_at = started.isoformat()
         lease_expires_at = (
             started + timedelta(seconds=self.lease_duration_seconds)
@@ -346,18 +346,25 @@ class AgentRuntimeStore:
                 )
             yield connection
 
-    def recover_expired_runs(self, *, now: datetime | None = None) -> int:
+    def recover_expired_runs(
+        self, *, now: datetime | None = None, workspace_id: str | None = None
+    ) -> int:
+        # Recovery appends failure events and changes run state, so an omitted
+        # workspace must never become a global maintenance operation.
+        if workspace_id is None:
+            return 0
         recovered_at = self._timestamp(now).isoformat()
         recovered = 0
         with self._connect() as connection:
             connection.execute("BEGIN IMMEDIATE")
-            candidates = connection.execute(
-                """SELECT id, workspace_id FROM agent_runs
-                   WHERE status = 'running'
-                   AND (lease_expires_at IS NULL OR lease_expires_at <= ?)
-                   ORDER BY started_at, id""",
-                (recovered_at,),
-            ).fetchall()
+            sql = """SELECT id, workspace_id FROM agent_runs
+                     WHERE status = 'running'
+                     AND (lease_expires_at IS NULL OR lease_expires_at <= ?)"""
+            params: list[object] = [recovered_at]
+            sql += " AND workspace_id = ?"
+            params.append(workspace_id)
+            sql += " ORDER BY started_at, id"
+            candidates = connection.execute(sql, params).fetchall()
             for row in candidates:
                 cursor = connection.execute(
                     """UPDATE agent_runs SET status = 'failed', finished_at = ?,
@@ -464,16 +471,17 @@ class AgentRuntimeStore:
 
     def list_runs(
         self, limit: int = 50, *, now: datetime | None = None,
-        workspace_id: str | None = None,
+        workspace_id: str | None = OWNER_WORKSPACE_ID,
     ) -> list[dict]:
         if not 1 <= limit <= 100:
             raise ValueError("Agent run limit must be between 1 and 100")
-        self.recover_expired_runs(now=now)
-        sql = "SELECT * FROM agent_runs"
-        params: list[object] = []
-        if workspace_id is not None:
-            sql += " WHERE workspace_id = ?"
-            params.append(workspace_id)
+        # A scope-less history read must be inert as well as empty: do not
+        # trigger lease recovery or append failure events on an unscoped call.
+        if workspace_id is None:
+            return []
+        self.recover_expired_runs(now=now, workspace_id=workspace_id)
+        sql = "SELECT * FROM agent_runs WHERE workspace_id = ?"
+        params: list[object] = [workspace_id]
         sql += " ORDER BY started_at DESC, id DESC LIMIT ?"
         params.append(limit)
         with self._connect() as connection:
@@ -482,18 +490,17 @@ class AgentRuntimeStore:
 
     def list_events(
         self, run_id: str | None = None, limit: int = 100, *,
-        workspace_id: str | None = None,
+        workspace_id: str | None = OWNER_WORKSPACE_ID,
     ) -> list[dict]:
         if not 1 <= limit <= 100:
             raise ValueError("Agent event limit must be between 1 and 100")
-        clauses: list[str] = []
-        params: list[object] = []
+        if workspace_id is None:
+            return []
+        clauses: list[str] = ["workspace_id = ?"]
+        params: list[object] = [workspace_id]
         if run_id is not None:
             clauses.append("run_id = ?")
             params.append(run_id)
-        if workspace_id is not None:
-            clauses.append("workspace_id = ?")
-            params.append(workspace_id)
         sql = "SELECT * FROM agent_events"
         if clauses:
             sql += " WHERE " + " AND ".join(clauses)
