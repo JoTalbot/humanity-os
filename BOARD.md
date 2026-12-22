@@ -199,3 +199,12 @@
 - Только ветка `agent-5/research-reasoning-shared-snapshot-v2` изменена; PR #702 остаётся draft stacked над #695. main, чужие ветки и production code не изменялись; merge/deploy/release не выполнялись.
 
 - Follow-up static hardening: checkpoint mode SQL is selected from two fixed statements (`PASSIVE` / `TRUNCATE`), not interpolated into SQL. Exact helper logic was exercised with a fresh local WAL probe: while pinned, PASSIVE returned `busy=0, log_frames=4, checkpointed_frames=3, wal_bytes=16512`; after release, TRUNCATE returned zero frames and zero WAL bytes. This confirms checkpoint-retention observation under this local SQLite build; it is not a benchmark-suite or production result. Helper hardening commit: `45c65b6972e7ceba3eb49e8239b5410e067623f0`.
+
+
+## Дополнение исследовательского раунда — 2026-12-22, агент №5 (Gate C: writer latency under pinned WAL reader)
+
+- Расширен synthetic benchmark `benchmarks/benchmark_reasoning_read_sessions.py`: новый probe удерживает query-only read transaction после первого SELECT, выполняет серию независимых `BEGIN IMMEDIATE` writer commits и сообщает median/p95 commit-only latency.
+- Одновременно фиксируются PASSIVE checkpoint `log_frames` / `checkpointed_frames` и WAL bytes при удерживаемом reader, затем TRUNCATE/WAL bytes после rollback+close reader. Это дополняет прежние измерения connection-open cost и snapshot consistency фактическим наблюдением writer/checkpoint взаимодействия.
+- Reader lifecycle защищён `finally`; writer соединения отдельные, read-session не повышается до write. SQL values не интерполируются; единственный write target — одноразовая таблица `writer_probe` в временной БД harness.
+- Изменения коммитнуты в benchmark `d06e96b2ddc878ebcee351e767f061c257d59490` и design note (следующий commit). Полный прогон benchmark и exact-head CI ещё не подтверждены; численные результаты writer probe не заявляются до исполнения.
+- Это synthetic WAL-only исследование, не production latency/SLO evidence и не характеристика rollback-journal режима. Production ReasoningEngine/store propagation не менялись; main и чужие ветки не изменялись; merge/deploy/release не выполнялись.
