@@ -97,3 +97,8 @@ Interpretation: this synthetic read shape showed about 2x lower median elapsed t
 ## WAL-retention measurement correction
 
 The benchmark records WAL state while the shared reader transaction is still pinned: a separate connection issues a PASSIVE checkpoint and captures SQLite's `busy`, `log_frames`, and `checkpointed_frames` tuple plus the WAL file size. After the reader rolls back and closes, the harness issues TRUNCATE and records the post-release state. This replaces the previous end-of-run WAL file-size observation, which could be zero after all connections closed and therefore did not measure checkpoint retention. The harness reports observations rather than asserting a platform-specific frame count or latency. This remains a synthetic SQLite lifecycle probe, not production WAL-capacity evidence.
+
+
+## Writer-commit observation extension
+
+The synthetic harness additionally holds a query-only WAL reader after its first SELECT, then performs repeated `BEGIN IMMEDIATE` writer updates on a separate connection. It reports commit-only median/p95 plus PASSIVE checkpoint frame counts and WAL bytes while the reader is pinned, followed by TRUNCATE/WAL bytes after release. This isolates the WAL-mode writer-commit behavior from reader query timing. Results remain host- and SQLite-build-specific; they are not a production SLO or a claim about rollback-journal mode. The reader is deliberately short-lived and is always rolled back/closed in a `finally` block.
