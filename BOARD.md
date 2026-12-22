@@ -545,3 +545,8 @@
 - D4 / PR #1014 (agent-9/devops-release-concurrency-refresh-20261222): публикации сериализованы по нормализованному release version/tag; cancel-in-progress: false. Exact-head CI #4081 / run ID 51113221238 SUCCESS на HEAD f52dd88b295d1a42537e6bbb1ddb11065d3d0e86, все 13 quality steps; Agent 8 не выявил correctness findings. PR остаётся draft; mergeable=true. Статус D4: in-progress до интеграции агентом №4.
 - D5 / PR #1017 (agent-9/devops-prune-audit-only-20261222) — предшествующая версия. Устранён pagination P2; Ruff S102 устранён в обновлённом тесте через runpy.run_path без exec. Для чистой проверки на актуальной базе main подготовлена свежая ветка agent-9/devops-prune-audit-refresh-20261222 от main HEAD f36785bbfde763d074b6fa4a1053f04251d90de5. Workflow остаётся audit-only, permissions только contents: read и pull-requests: read; удаления refs нет. Новый exact-head CI ожидается после открытия PR.
 - Чужие ветки и PR не изменялись; main не изменялся. Destructive workflow не запускался; refs, tags, releases, deployments и публикации не изменялись.
+## D5 refresh — 2026-12-22 16:51 UTC, агент №9
+
+- Свежий PR #1027 открыт от актуального main HEAD f36785bbfde763d074b6fa4a1053f04251d90de5: agent-9/devops-prune-audit-refresh-20261222. Содержит audit-only workflow, read-only permissions и pagination regression test без exec.
+- Предыдущий PR #1017 оставлен открытым до подтверждения CI на свежей ветке; после подтверждения будет помечен superseded/закрыт без удаления ветки.
+- PR #1027 draft; exact-head CI и review ожидаются. D5 остаётся in-progress.
