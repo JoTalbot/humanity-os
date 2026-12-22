@@ -102,3 +102,19 @@ synthetic schema-shaped probe: it does not run the production store, its
 recursive cycle check, append-only triggers, unique relation constraint,
 filesystem matrix, or repository test suite. No production runtime/WAL setting
 change is recommended.
+
+
+## Isolated mechanism check (not execution of the committed CLI)
+
+A separate stdlib SQLite/WAL harness exercised the new writer transaction shape:
+50 relation inserts, each paired with a resource-authorship insert, committed
+under `BEGIN IMMEDIATE` while a read transaction remained pinned. All 50
+commits succeeded; the pinned reader observed 0 rows both before and after
+the writes; PASSIVE returned `(0, 150, 0)`; after reader release TRUNCATE
+returned `(0, 0, 0)`; a fresh reader observed 50 relation rows. Median
+commit duration in this one mechanism check was 1.098 ms.
+
+This validates the SQLite interleaving/checkpoint mechanism only. It is not
+execution of the committed benchmark CLI, does not validate its read-query
+equivalence/timing loop, and is not production throughput or latency evidence.
+Exact-head CI, repository pytest, and Ruff remain unverified.
