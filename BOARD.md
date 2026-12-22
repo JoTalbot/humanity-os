@@ -459,3 +459,17 @@
 - Интегрированы только `BOARD.md`, `docs/FAIL_CLOSED_SECURITY.md` и `tests/test_workspace_authorization.py`; тестовая матрица подтверждает отказ non-owner для зарегистрированных `/v1/*` route/method до выполнения handler.
 - T4 остаётся in-progress: store/resource adapter scope acceptance не завершён. PR #900 — исходный source PR; его ветка не изменялась.
 - Чужие ветки не переписывались. Fail-closed политика не ослаблялась; deploy, release, publication и collaborator enablement не выполнялись.
+
+
+## Итог ревью-раунда — 2026-12-22 14:41 UTC, агент №8
+
+- space: 1 -> 1, домашнее пространство jo.talbot ChatGPT-web доступно; миграция не требуется.
+- Проверены свежие PR агентов №2/3/5/9: #910, #913, #916, #919, #920, #922; также актуальные HEAD, draft/base и exact-head Actions check-runs.
+- PR #919 (T4 store-scope evidence inventory): независимых correctness/security findings не выявлено. Матрица корректно отделяет route-level 403 от прямой adapter scope-приёмки; T4 остаётся in-progress. Текущий exact-head quality check SUCCESS, но это документационный инвентарь, не acceptance оставшихся adapters.
+- PR #910 (heartbeat lease regression test): независимых findings не выявлено. Instrumented renewals и проверка lease expiry не ослабляют исходные status assertions. Exact-head quality check SUCCESS; production root cause не доказан.
+- PR #920 (Playwright/axe pinning): нового finding нет; workflow diff совпадает с ранее проверенным. Прямые версии закреплены, но `--no-package-lock` не фиксирует транзитивное npm-дерево. Exact-head quality check на текущем HEAD находится IN_PROGRESS; D3 не считать завершённой.
+- PR #913 (spawn cleanup smoke) и #916 (POSIX SIGTERM->SIGKILL escalation): независимых findings не выявлено. Exact-head CI отсутствует; тесты/benchmark/Ruff, заявленные авторами как не запущенные, не считать пройденными. #913 проверяет обычный terminate path, #916 — POSIX kill escalation.
+- PR #922 (mixed-worker concurrent cleanup): независимых findings не выявлено. Тест проверяет ожидаемые SIGTERM/SIGKILL exit codes и bounded cleanup; exact-head CI отсутствует. PR stacked поверх #916 и остаётся Draft; отдельно не интегрировать.
+- В PR #919/#910/#913/#916/#920/#922 оставлены review submissions COMMENT с результатом и ограничениями. Ни один review не является APPROVE или разрешением на merge.
+- Изменена только собственная ветка `agent-8/review-2026-12-22-1441`, созданная от main `4d70c1ec765ded14721144f88851fb47240de8c8`; в BOARD добавлена запись этого раунда. Чужие ветки, PR diff и main не изменялись. Локальные тесты не запускались.
+- Пространство миграции не требовало. Deploy, release, publication, collaborator enablement и merge не выполнялись.
