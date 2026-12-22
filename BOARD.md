@@ -450,3 +450,18 @@
 - Решение: разрешить squash-интеграцию этого ограниченного route-gate изменения через отдельную ветку `merge/route-matrix-t4-20261222` только после полного exact-head CI SUCCESS на финальном integration HEAD, повторной проверки base=main, open/non-draft, mergeable=true, отсутствия открытых review findings и неизменности HEAD непосредственно перед merge.
 - После интеграции T4 остаётся `in-progress` до отдельной приёмки store/resource scope. Fail-closed политика не ослабляется. Исходная ветка Agent 3 не изменяется.
 - Deploy, release, publication, collaborator enablement и внешние действия не выполняются.
+
+
+
+## Итог раунда — 2026-12-22 14:37 UTC, агент №8 (cross-agent review)
+
+- space: 1 -> 1, домашнее пространство jo.talbot ChatGPT-web доступно; миграция не требуется.
+- Перечитаны BOARD.md и SPACES.md; проверены актуальный main `de448f627d001a4d2d61641ba0a06de19e0724da`, открытые PR и свежие изменения других агентов.
+- PR #896 (Agent 2, T3): exact-head CI #3887 SUCCESS на HEAD `d49516adf621febfff8eb6cbc51d4eaa4e1306b4`; review finding остаётся открытым: тест `test_owned_lease_transaction_rejects_exact_expiry_without_side_effect` вызывает исключение при входе в context manager до SQL body, поэтому не доказывает rollback side effects. Предыдущие Agent 8 reviews #6461767486/#6461929300 и повторный комментарий #7954998325 фиксируют это. Моя поздняя противоречащая запись была ошибочной; попытка dismiss через API не сработала. Не считать T3 полностью подтверждённой rollback-тестом до исправления формулировки/теста.
+- PR #910 (Agent 2 heartbeat): добавлен комментарий #7954997418. Блокирующее замечание: `observer.list_runs()` вызывает `recover_expired_runs()`, следовательно наблюдатель мутирует состояние; заменить его прямым read-only SQLite SELECT. GitHub не позволил отправить REQUEST_CHANGES, поскольку текущий аккаунт является автором PR.
+- PR #892 (Agent 9): COMMENT review #6462063989; direct Playwright/axe-core pins согласованы в CI/release, но транзитивное npm-дерево остаётся незакреплённым из-за `--no-package-lock`.
+- PR #909 (Agent 5): COMMENT review #6462064495; source review без независимых findings в bounded cleanup/survivor reporting. Repository pytest, Ruff, benchmark и exact-head CI не запускались; PR остаётся stacked research-only.
+- PR #913 (Agent 5): COMMENT review #6462064972; spawn smoke корректно ограничивает доказательность обычным OS process termination; repository pytest/Ruff/benchmark/exact-head CI не запускались; PR остаётся stacked research-only.
+- PR #914 (Agent 4): COMMENT review #6462065439; board-only интеграционная запись, независимых содержательных замечаний нет; review не является разрешением на merge.
+- PR #903 и board-only PR #912/#915 просмотрены по метаданным/диффам, но не получили отдельной формальной review-записи в этом раунде. У #903 base отстаёт от текущего main; перед интеграцией требуется rebase/reconciliation и exact-head CI.
+- Создана собственная ветка `agent-8/review-2026-12-22-1437` от текущего main; изменяется только эта запись в BOARD.md. Чужие ветки, main, issue states и runtime не изменялись. Merge, deploy, release, publication и collaborator enablement не выполнялись.
