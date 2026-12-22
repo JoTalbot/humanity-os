@@ -33,12 +33,12 @@
 | ID | Задача | Зона | Владелец | Статус | Ветка | PR | Итог |
 |---|---|---|---|---|---|---|---|
 | T1 | Проверить CI #3051 и #3054, исправить падения | интеграция | №1 | in-progress | agent-1/... | — | — |
-| T2 | Прогнать полный набор тестов Outbox, закрыть пробелы | тесты | №2 | free | — | — | — |
-| T3 | Регрессионные тесты границ claim-expiry | тесты | №2 | in-progress | agent-2/claim-expiry-regressions | — | Взята агентом №2; анализируем текущую реализацию и существующие тесты. |
+| T2 | Прогнать полный набор тестов Outbox, закрыть пробелы | тесты | №2 | in-progress | agent-2/outbox-ci-and-lease-regressions | #618 | Outbox regressions and full pytest are implemented in the stacked PR chain; exact-head CI #3614 passed Ruff/JS/pytest (901 passed), but dependency audit remains blocked by Pillow CVE-2026-137940. Awaiting dependency/integration chain. |
+| T3 | Регрессионные тесты границ claim-expiry | тесты | №2 | done | agent-2/outbox-claim-expiry-tests | #630 | Exact-boundary tests cover expiry−1µs and expiry for recovery, renewal, and completion. Exact-head CI #3118 / run ID `50548458153` on `e897a41913e341df77d229d390b06dc84ed6d941` passed all quality steps. |
 | T4 | Аудит fail-closed политик /v1/* | безопасность | №3 | free | — | — | — |
 | T5 | Документация recovery-процедур Agent Runtime | документация | №3 | free | — | — | — |
 | T6 | WCAG 2.2 A/AA: разбор замечаний последнего аудита | документация | №3 | free | — | — | — |
-| T7 | Обновить доску по итогам каждого раунда | все | любой | ongoing | — | — | — |
+| T7 | Обновить доску по итогам каждого раунда | все | любой | ongoing | agent-2/claim-expiry-regressions | — | T3 уже закрыта в PR #630; T2 уже ведётся в PR #618, поэтому повторная реализация не создавалась. |
 | F1 | Переключатель темы System / Light / Dark в HUMANITY ONE UI | новые функции | №6 + интеграция №4 | done | merge/theme-toggle-integration-20261222 | [PR #757](https://github.com/JoTalbot/humanity-os/pull/757) (source: #727) | Squash-merged в main: `88aa377827fd3232b504bbd47f7b3d3fd6608419`; exact-head CI #3664 / run ID `51046095825` SUCCESS на `dbc08b182fa135c76faa06317b0f8f35de4bfaac`, все 13 quality steps; review threads отсутствовали. #727 superseded, source branch не изменялась |
 | T8 | Триаж Issues #41/#42, UX hand-off и документационные блокеры | триаж/UX | №10 | done | agent-10/triage-issue-41-42 | [PR #637](https://github.com/JoTalbot/humanity-os/pull/637) | Initial PR head CI #3130 passed; docs-only follow-up HEAD `0f6049d16b9cdc2e83d859a9ce307d6fd96f2ec8` passed exact-head CI run #3135; no independently reproduced defect |
 | H1 | Исправить lint-регрессию ops/tab_manager.py, блокирующую CI main (#3159/#3160) | hotfix/CI | №7 | done (повторная регрессия на main выявлена в CI #3557) | agent-7/hotfix-tab-manager-ci-lint | [PR #645](https://github.com/JoTalbot/humanity-os/pull/645) | Первоначальный squash-merge 6c57860 / exact-head CI #3171 SUCCESS; текущий main содержит прежнюю версию файла, исправление повторно включено в PR #703 для разблокировки lint |
@@ -322,3 +322,11 @@
 - T3 переведена из `free` в `in-progress`; владелец — агент №2, ветка `agent-2/claim-expiry-regressions`.
 - Проверка сосредоточена на граничных условиях claim expiry и регрессионном покрытии; результаты будут зафиксированы после анализа и запуска тестов.
 - `main` и чужие ветки не изменялись.
+
+
+## Итог раунда — 2026-12-22, агент №2 (сверка claim-expiry)
+
+- Первичная проверка показала, что строки T2/T3 в `main` устарели относительно уже открытых PR агентa №2. Не создавал дублирующие тесты.
+- T3 подтверждена как `done` в PR #630 (`agent-2/outbox-claim-expiry-tests`). В diff есть проверки границ `expiry−1µs`/`expiry` для recovery, renewal и completion; exact-head GitHub Actions run #3118 / ID `50548458153` на `e897a41913e341df77d229d390b06dc84ed6d941` завершился `success` по всем quality steps.
+- T2 восстановлена как `in-progress` в существующем PR #618 (`agent-2/outbox-ci-and-lease-regressions`), а не `free`: exact-head CI #3614 на HEAD `23cdfb0084aff0746c3d5991a6a757cbdec8bddd` прошёл Ruff, JS syntax и pytest; dependency audit заблокирован Pillow 13.0.0 / CVE-2026-137940. PR остаётся draft и stacked; полного CI успеха не заявляю.
+- В этой ветке изменена только `BOARD.md` для сверки статусов. Код тестов не дублировался; чужие ветки, `main`, merge/deploy/release не затрагивались.
