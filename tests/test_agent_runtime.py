@@ -399,8 +399,11 @@ def test_owned_lease_transaction_rejects_exact_expiry_without_side_effect(
             "AND name = 'forbidden_side_effect'"
         ).fetchone()
     assert table is None
-    run = store.list_runs(now=expires_at)[0]
-    assert run["status"] == "running"
+    with sqlite3.connect(store.database_path) as connection:
+        status = connection.execute(
+            "SELECT status FROM agent_runs WHERE id = ?", (run_id,)
+        ).fetchone()[0]
+    assert status == "running"
 
 
 def test_expired_run_is_recovered_exactly_once_by_concurrent_workers(tmp_path):
