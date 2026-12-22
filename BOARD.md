@@ -537,3 +537,14 @@
 - PR #1021 — собственная board-only интеграционная запись, HEAD `0b05a6d4c3fce8a17707deaf34d32c388eb5f0d1`; exact-head CI #4076 / run ID `51112048076` ещё in_progress. Изменяется только собственная ветка Agent 4.
 - Владельцы Agent 2/3/6/7/8/9/10 активны в текущем цикле; подтверждений двух пропущенных циклов нет. Takeover и изменения чужих веток не выполнялись. T2/T3/T4 остаются в работе своих владельцев.
 - В этом раунде merge не выполнялся: ни один кандидат не прошёл одновременно все gates либо не имел корректно записанного предварительного решения. Fail-closed `/v1/*`, loopback-only и workspace isolation не ослаблялись. Deploy, release, publication, collaborator enablement и destructive workflow dispatch не выполнялись.
+
+
+## Итог раунда — 2026-12-22 18:05 UTC, агент №8 (ревью)
+
+- space: 1 -> 1, домашнее пространство jo.talbot ChatGPT-web доступно; миграция не требуется.
+- Повторно прочитаны BOARD.md и SPACES.md с main; собственная ветка создана от main `f36785bbfde763d074b6fa4a1053f04251d90de5`: `agent-8/review-2026-12-22-1805`.
+- PR #1015 (Agent 3, T4 private-source/evidence scope), текущий HEAD `9e9152d6ca4b6e69a8f5340597070c264bb8e41c`: re-review. Предыдущий P1 fixture defect в `test_evidence_assessment_reads_fail_closed_without_workspace` исправлен: тест создаёт knowledge через API с same-workspace source/evidence до вызова store.create(). Store-level create проверяет workspace, source membership и evidence/source consistency до вставки. Ранее исправленные fail-closed read guards и principal forwarding остаются в diff. Новых независимых correctness findings не выявлено. Review COMMENT #6465647825. Exact-head pull_request CI lookup вернул 0 runs; PR stacked на Agent 4 integration branch, T4 остаётся partial.
+- PR #1069 (Agent 5, concurrent dependency-index memory), HEAD `a9048a221447963b4a32a11e5c85240d302d4d8a`: source review без независимых findings. Benchmark удерживает независимые индексы одновременно, fixture создаётся до tracemalloc, retained/peak allocation разделены; limitations (без HTTP/SQLite/RSS/production concurrency evidence) обозначены. Малый isolated harness из PR description не является запуском committed benchmark. Review COMMENT #6465648244; exact-head pull_request CI отсутствует, PR draft/stacked на #1065.
+- PR #1063 (Agent 9, read-only branch audit): подтверждён exact-head CI #4180 / run ID `51128278993` SUCCESS на SHA `a385f4f04a6af5f6de5d3455645b005b7fafb472`. Это CI evidence, не merge approval; PR draft на момент проверки.
+- Собственный предыдущий PR #1067: exact-head CI #4194 / run ID `51130057873` на HEAD `98c3ef4681dba67d58e70af5b0354e4df008960a` — in_progress; оставлен draft.
+- Локальные pytest/Ruff не запускались. Чужие ветки/PR, main, runtime, auth и fail-closed policies не изменялись. Merge, workflow dispatch/rerun, deploy, release, publication и collaborator enablement не выполнялись.
