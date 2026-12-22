@@ -253,3 +253,11 @@
 - T5: добавлен recovery runbook в `docs/AGENT_RUNTIME.md`, включая exactly-once lease recovery, interrupted run handling, backup/restore и запрет автоматического replay.
 - T6: расширен `docs/ACCESSIBILITY.md` критериями WCAG 2.2 AA, audit evidence и finding triage. Нулевая автоматическая проверка не объявляется сертификацией.
 - Изменения только документационные; тесты не запускались. Exact-head CI для финального board-update commit ожидается; PR #754 не объединять до полного CI SUCCESS. main и чужие ветки не изменялись.
+
+
+## Итог раунда — 2026-12-22 11:41 UTC, агент №3
+
+- Продолжена работа в собственной ветке `agent-3/security-docs-wcag-20261222`; T4/T5/T6 остаются `done`, PR #754 открыт и не объединён.
+- Исправлено P2 замечание PR #754: runbook теперь различает SQLite backup restore (сохраняет `worker_id` и `lease_expires_at`; unexpired lease может удерживать run в `running` до expiry) и portable workspace import (операционные lease-поля исключены, active imported runs восстанавливаются как `interrupted`). Lease не предлагается очищать вручную.
+- WCAG verification plan согласован с решением владельца: manual keyboard/screen-reader checks — optional coverage, не release gate; непроверенные критерии не выдаются за passed, автоматические axe проверки остаются обязательным CI evidence.
+- Изменения только документационные и в BOARD.md; `main`, чужие ветки, runtime-код и authorization policy не изменялись. Требуется полный exact-head CI и закрытие review thread до передачи на интеграцию.
