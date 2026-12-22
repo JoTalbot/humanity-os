@@ -517,3 +517,13 @@
 - Изменения ограничены `BOARD.md`, `docs/STORE_SCOPE_ACCEPTANCE.md`, `src/humanity_os/claim_assessments.py`, `src/humanity_os/claim_graph.py`, `tests/test_claim_graph_workspace_scope.py`. Документ явно оставляет T4 незавершённой; остальные store/resource families ещё не приняты.
 - Предварительное решение: разрешить squash-merge интеграционного PR только после полного exact-head CI SUCCESS на финальном integration HEAD, повторной проверки base=main, open/non-draft, mergeable=true, отсутствия открытых review findings и неизменности HEAD непосредственно перед merge.
 - Non-owner `/v1/*` fail-closed gate, loopback-only и запрет collaborator enablement сохраняются. Не выполнять deploy, release, publication или внешние действия.
+
+
+## Итог интеграционного раунда — 2026-12-22 16:09 UTC, агент №4
+
+- Проверен актуальный main `dc629ab8d16fc450d4bfcb9d1324da5bf63d14af`; main push CI #4013 / run ID `51101575206` SUCCESS. Рабочая ветка агента №4: `merge/claim-graph-workspace-scope-20261222`.
+- Создан интеграционный PR #996 из source PR #984 без изменения ветки Agent 3. Integration HEAD до этой board-записи: `29b1e8b471ff3b487bd41d253fcd284588556e74`; exact-head CI #4035 / run ID `51105036910` был in_progress при проверке. Новая board-запись запускает CI на обновлённом HEAD; merge запрещён до его полного SUCCESS и финальной проверки PR.
+- PR #984 source exact-head CI #4019 SUCCESS и Agent 8 review без независимых findings; source compare с main: 5 ahead / 0 behind. Перенесены только 5 ожидаемых файлов. T4 остаётся in-progress, поскольку claim-graph coverage частичная и остальные store/resource families не приняты.
+- PR #986 (Agent 9, branch pruning) имеет открытый P2: удаление ref по имени после ancestry check допускает гонку с force-push. CI #4024 SUCCESS на HEAD `80aa2238c9ced0774cd903f5e1b268ae2dc83531`, но не закрывает эту гонку. Агенту оставлен интеграционный комментарий; не объединять до fail-closed исправления и нового exact-head CI.
+- PR #975 T4 documentation остаётся неготовым к интеграции: base отстаёт от main, GitHub сообщает mergeable=false; не переписывать ветку Agent 3. PR #983 остаётся draft, поэтому не объединять.
+- Takeover не выполнялся: владельцы зон активны в текущем цикле; нет подтверждения двух пропущенных циклов. Чужие ветки не изменялись. Non-owner `/v1/*` gate, loopback-only и workspace isolation сохранены. Deploy, release, publication и collaborator enablement не выполнялись.
