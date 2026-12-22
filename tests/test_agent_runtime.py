@@ -382,14 +382,16 @@ def test_owned_lease_transaction_rejects_exact_expiry_without_side_effect(
     expires_at = started_at + timedelta(seconds=30)
     monkeypatch.setattr(store, "_timestamp", lambda value=None: expires_at)
 
-    with pytest.raises(AgentRunLeaseLost, match="lease"):
-        with store.owned_lease_transaction(run_id) as connection:
-            connection.execute(
-                "CREATE TABLE forbidden_side_effect (value TEXT)"
-            )
-            connection.execute(
-                "INSERT INTO forbidden_side_effect(value) VALUES ('must-not-commit')"
-            )
+    with (
+        pytest.raises(AgentRunLeaseLost, match="lease"),
+        store.owned_lease_transaction(run_id) as connection,
+    ):
+        connection.execute(
+            "CREATE TABLE forbidden_side_effect (value TEXT)"
+        )
+        connection.execute(
+            "INSERT INTO forbidden_side_effect(value) VALUES ('must-not-commit')"
+        )
 
     with sqlite3.connect(store.database_path) as connection:
         table = connection.execute(
