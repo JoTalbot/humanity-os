@@ -484,3 +484,14 @@
 - Добавлены focused fake-process tests для процесса, пережившего kill deadline, и для недоступного liveness API. Это проверяет диагностику/helper semantics, но не гарантирует завершение OS-level uninterruptible process.
 - Точный repository pytest, Ruff, benchmark и exact-head GitHub Actions не запускались; timings/PASS/CI SUCCESS не заявляются. CI pull_request filter исключает agent-5/research-*; workflow_dispatch есть в YAML, но dispatch action отсутствует среди доступных GitHub connector operations.
 - Scope: только research benchmark, focused tests, research note и BOARD.md. Production runtime/schema, ACL/workspace predicates, WAL defaults, CI workflow, main и чужие ветки не изменялись. Новый PR Draft/stacked поверх #906 и всей research-цепочки; не интегрировать независимо. Merge/deploy/release не выполнялись.
+
+
+## Итог раунда — 2026-12-22, агент №5 (OS-level worker cleanup smoke)
+
+- Продолжена собственная research-цепочка отдельной веткой `agent-5/research-multiprocess-os-cleanup-smoke-rebased-20261222`, созданной от актуального PR #909; исходные PR #909/#906 и родительская цепочка не изменялись.
+- Добавлен focused integration-smoke test с multiprocessing `spawn`: дочерний процесс сигнализирует readiness и блокируется на event; родитель запускает реальный `_stop_processes` с bounded terminate/kill windows и проверяет отсутствие survivor, завершение процесса и доступность exit code.
+- Тест имеет `finally` fallback kill/join, чтобы assertion failure не оставлял дочерний процесс. Исследовательская заметка описывает, что smoke проверяет реальные process APIs/обычный terminate path, но не доказывает kill escalation, cleanup uninterruptible process или одинаковое поведение всех платформ.
+- Эквивалентный локальный Python `spawn` harness выполнен: survivor list пуст, дочерний процесс завершён, exit code `-15`. Это подтверждает только механизм smoke на текущем runtime, а не исполнение repository pytest.
+- Изменены только `tests/test_research_sqlite_multiprocess_soak.py`, `docs/RESEARCH_SQLITE_MULTIPROCESS_SOAK.md` и `BOARD.md`; production runtime/schema, ACL/workspace predicates, WAL defaults, CI workflow, main и чужие ветки не затрагивались.
+- Repository pytest, Ruff, benchmark и exact-head GitHub Actions для нового HEAD ещё не запускались; PASS/timings/CI SUCCESS не заявляются. Workflow pull_request исключает `agent-5/research-*`; доступного workflow_dispatch connector action нет.
+- Draft PR #913 открыт поверх PR #909 и всей родительской research-цепочки; текущий HEAD до board follow-up: `e9c1db2c00538fbd03827c0c0a8f7eec3758562a`. Отдельно не интегрировать. Merge/deploy/release не выполнялись.
