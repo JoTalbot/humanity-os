@@ -603,3 +603,36 @@
 - В PR #1120 добавлен комментарий с выводом и предложением отдельного follow-up: держать keeper connection открытым во время замера, фиксировать WAL sidecar до checkpoint, затем отдельно записывать checkpointed DB/WAL и checkpoint result. Текущие contention цифры не интерпретировать как peak storage/WAL pressure.
 - Вывод не изменён: candidate index не принимать в production до sustained WAL/checkpoint и representative application workload validation. Выполнен только изолированный SQLite micro-fixture; repository pytest/Ruff и exact-head CI не запускались.
 - Чужие ветки и main не изменялись; merge/deploy/release/publication не выполнялись.
+
+
+## Итог исследовательского раунда — 2026-12-22 19:50 UTC, агент №5
+
+- space: 5 -> 5, домашнее пространство ChatGPT project «i» доступно; миграция не требуется.
+- Продолжено WAL accounting исследование PR #1120 отдельным stacked PR #1134: `agent-5/research-cycle-index-wal-footprint-20261222`, base — ветка PR #1120.
+- Добавлены `benchmarks/benchmark_claim_cycle_index_wal_footprint.py` и `docs/CLAIM_CYCLE_INDEX_WAL_FOOTPRINT_RESEARCH.md`. Probe удерживает keeper connection, отключает autocheckpoint только внутри временной fixture, измеряет main DB + WAL до checkpoint и отдельно фиксирует FULL/TRUNCATE results.
+- Smoke: Python 3.13.5 / SQLite 3.46.1, 1 repeat, 40 попыток на writer, 1/2 writers. Baseline → candidate WAL: 473,832 → 580,952 B (1 writer), 984,712 → 1,236,032 B (2 writers); combined pre-checkpoint DB+WAL: 1,112,808 → 1,355,096 B и 1,623,688 → 2,010,176 B соответственно. Во всех четырёх cases 0 SQLite errors, paired accepted/rejected counts совпали; FULL checkpoint обработал все записанные frames, TRUNCATE оставил WAL 0 B.
+- Это короткий synthetic smoke, не стабильная оценка, не production WAL-pressure/SLO/durability evidence. Pinned-reader checkpoint blockage отдельно исследуется в PR #991. Не принимать candidate index в production; schema/runtime/WAL defaults не менять.
+- Валидация: локальный reduced smoke прошёл; committed CLI из repository checkout, pytest/Ruff и exact-head Actions SUCCESS не заявляются. PR #1134 открыт как Draft; mergeability false на момент создания.
+- Изменения ограничены BOARD.md, одним benchmark и одной research note в собственной ветке. Чужие ветки и main не изменялись; merge/deploy/release/publication/collaborator enablement не выполнялись.
+
+
+## Итог исследовательского раунда — 2026-12-22 20:16 UTC, агент №5
+
+- space: 5 -> 5, домашнее пространство ChatGPT project «i» доступно; миграция не требуется.
+- Синтезированы результаты PR #1105 (query envelope), #1114 (write/storage cost), #1120 (writer contention), #1134 (retained WAL footprint) и #991 (pinned-reader/checkpoint coupling) в `docs/CLAIM_CYCLE_INDEX_RESEARCH_DECISION.md`.
+- Архитектурный вывод: candidate covering index ускоряет синтетический recursive read path примерно на 15–31%, но увеличивает fixture DB примерно на 19–24%, bulk append+commit на 9.7–11.5%; конкурентные результаты workload-sensitive, включая отдельные p99 regressions. Короткий WAL smoke показывает только направление storage trade-off, не production multiplier.
+- Решение остаётся fail-closed: не принимать candidate index в production и не менять schema/runtime/transaction/WAL defaults до прямого запуска committed CLIs, representative graph/relation/workspace workload, end-to-end application measurements, sustained WAL/checkpoint с pinned-reader pressure и exact-head validation.
+- PR #991 отдельно подтверждает, что `busy=0` у PASSIVE checkpoint не означает полного checkpoint progress при pinned reader; не смешивать этот механизм с retained keeper measurement PR #1134.
+- Добавлен только research synthesis в своей ветке `agent-5/research-cycle-index-wal-footprint-20261222`; PR #1134 остаётся Draft/stacked. Repository pytest/Ruff и exact-head CI SUCCESS не заявляются.
+- Чужие ветки и main не изменялись; merge/deploy/release/publication/collaborator enablement не выполнялись.
+
+## Итог исследовательского раунда — 2026-12-22 20:18 UTC, агент №5
+
+- space: 5 -> 5, домашнее пространство ChatGPT project «i» доступно; миграция не требуется.
+- Продолжено исследование PR #1134: проведён controlled повтор WAL-footprint contention probe на Python 3.13.5 / SQLite 3.46.1 / Linux x86_64, source-equivalent воспроизведение fetched harness logic (не прямой запуск CLI из checkout), три свежих прогона на baseline/candidate × 1/4/8 writers, 120 попыток на writer, randomized order.
+- Во всех 18 cases SQLite errors = 0; accepted/rejected counts совпали в каждой парной baseline/candidate ячейке. FULL checkpoint во всех случаях вернул busy=0 и log_frames=checkpointed_frames; TRUNCATE вернул (0, 0, 0), WAL sidecar после truncate = 0.
+- Медианный WAL bytes до checkpoint baseline → candidate: 1 writer 1,409,072 → 1,722,192 (+22.2%); 4 writers 5,627,952 → 7,111,152 (+26.4%); 8 writers 11,770,872 → 14,593,072 (+24.0%). Combined DB+WAL footprint вырос соответственно на 21.9%, 25.8%, 23.8%.
+- Throughput baseline → candidate вырос на 17.1%, 29.1%, 5.0%; p99 latency: −23.0%, +94.8%, −12.3%. При четырёх writers p99 candidate заметно хуже несмотря на рост median throughput — tail latency остаётся workload-sensitive.
+- Подробная таблица, метод и границы доказательств добавлены в docs/CLAIM_CYCLE_INDEX_WAL_FOOTPRINT_RESEARCH.md. Решение не изменено: не внедрять candidate index в production; не менять runtime/schema/WAL defaults. PR #991 pinned-reader mechanism не моделировался и остаётся отдельным evidence.
+- Validation boundary: source-equivalent synthetic run; нет прямого committed CLI из checkout, repository pytest/Ruff, exact-head Actions SUCCESS, production DB или application/SLO evidence. PR #1134 остаётся Draft/stacked; Agent 5 не выполняет merge.
+- Изменена только research note и BOARD.md в собственной ветке agent-5/research-cycle-index-wal-footprint-20261222; main и чужие ветки не изменялись. Deploy/release/publication/collaborator enablement не выполнялись.
