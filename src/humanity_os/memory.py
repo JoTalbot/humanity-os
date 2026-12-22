@@ -236,11 +236,10 @@ class MemoryStore:
     def get_proposal(
         self, proposal_id: str, *, workspace_id: str | None = None
     ) -> dict | None:
-        sql = "SELECT * FROM memory_proposals WHERE id = ?"
-        params: list[object] = [proposal_id]
-        if workspace_id is not None:
-            sql += " AND workspace_id = ?"
-            params.append(workspace_id)
+        if workspace_id is None:
+            return None
+        sql = "SELECT * FROM memory_proposals WHERE id = ? AND workspace_id = ?"
+        params: list[object] = [proposal_id, workspace_id]
         with self._connect() as connection:
             row = connection.execute(sql, params).fetchone()
         return dict(row) if row else None
@@ -270,14 +269,13 @@ class MemoryStore:
     ) -> dict:
         if not 1 <= limit <= 100:
             raise ValueError("Proposal limit must be between 1 and 100")
-        clauses: list[str] = []
-        params: list[object] = []
+        if workspace_id is None:
+            return {"items": [], "next_cursor": None, "pending_count": 0}
+        clauses: list[str] = ["workspace_id = ?"]
+        params: list[object] = [workspace_id]
         if status is not None:
             clauses.append("status = ?")
             params.append(status)
-        if workspace_id is not None:
-            clauses.append("workspace_id = ?")
-            params.append(workspace_id)
         if cursor:
             created_at, record_id = self._decode_cursor(cursor)
             clauses.append("(created_at < ? OR (created_at = ? AND id < ?))")
@@ -407,11 +405,10 @@ class MemoryStore:
     def get_memory(
         self, memory_id: str, *, workspace_id: str | None = None
     ) -> dict | None:
-        sql = "SELECT * FROM memory_items WHERE id = ?"
-        params: list[object] = [memory_id]
-        if workspace_id is not None:
-            sql += " AND workspace_id = ?"
-            params.append(workspace_id)
+        if workspace_id is None:
+            return None
+        sql = "SELECT * FROM memory_items WHERE id = ? AND workspace_id = ?"
+        params: list[object] = [memory_id, workspace_id]
         with self._connect() as connection:
             row = connection.execute(sql, params).fetchone()
         return dict(row) if row else None
@@ -422,14 +419,13 @@ class MemoryStore:
     ) -> dict:
         if not 1 <= limit <= 100:
             raise ValueError("Memory limit must be between 1 and 100")
-        clauses: list[str] = []
-        params: list[object] = []
+        if workspace_id is None:
+            return {"items": [], "next_cursor": None}
+        clauses: list[str] = ["workspace_id = ?"]
+        params: list[object] = [workspace_id]
         if status is not None:
             clauses.append("status = ?")
             params.append(status)
-        if workspace_id is not None:
-            clauses.append("workspace_id = ?")
-            params.append(workspace_id)
         if cursor:
             updated_at, record_id = self._decode_cursor(cursor)
             clauses.append("(updated_at < ? OR (updated_at = ? AND id < ?))")
@@ -498,17 +494,16 @@ class MemoryStore:
     ) -> list[dict]:
         if proposal_id is not None and memory_id is not None:
             raise ValueError("Filter by proposal or memory, not both")
-        clauses: list[str] = []
-        params: list[object] = []
+        if workspace_id is None:
+            return []
+        clauses: list[str] = ["workspace_id = ?"]
+        params: list[object] = [workspace_id]
         if proposal_id is not None:
             clauses.append("proposal_id = ?")
             params.append(proposal_id)
         elif memory_id is not None:
             clauses.append("memory_id = ?")
             params.append(memory_id)
-        if workspace_id is not None:
-            clauses.append("workspace_id = ?")
-            params.append(workspace_id)
         sql = "SELECT * FROM memory_events"
         if clauses:
             sql += " WHERE " + " AND ".join(clauses)
