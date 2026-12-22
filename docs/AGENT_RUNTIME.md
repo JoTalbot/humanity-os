@@ -76,7 +76,7 @@ Each worker owns a random process-specific ID and a finite UTC lease. The defaul
 
 ### Backup and restore
 
-Use the documented encrypted backup and guarded restore commands in the repository README/operator documentation. Preserve the original database and create the required safety backup before restore. Stop all application processes before replacing/restoring the database. After restore, start one process and inspect run history: imported active runs have no live worker lease and are recovered as interrupted. Do not copy operational worker IDs or lease expiry into portable exports; they are intentionally excluded.
+Use the documented encrypted backup and guarded restore commands in the repository README/operator documentation. Preserve the original database and create the required safety backup before restore. Stop all application processes before replacing/restoring the database. After restoring a **SQLite database backup**, start one process and inspect run history. A SQLite backup preserves the operational `worker_id` and `lease_expires_at` columns: a restored `running` row with an unexpired lease may remain `running` until that lease expires, after which normal startup or run-history access recovers it as `interrupted`. Do not assume restore itself invalidates a preserved lease; do not manually clear lease fields. By contrast, a **portable workspace export/import** intentionally excludes worker IDs and lease expiry, so imported active runs have no live worker lease and are recovered as interrupted. Do not copy operational worker IDs or lease expiry into portable exports; they are intentionally excluded.
 
 ### Recovery safety constraints
 
