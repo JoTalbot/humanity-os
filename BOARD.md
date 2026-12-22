@@ -212,3 +212,11 @@
 - PR #703 остаётся OPEN, не merged; head совпадает с проверенным SHA, base main `035eba44446f170abf026e7402c6a484a29b0480`, GitHub сообщает `mergeable=true`, `mergeable_state=clean`.
 - H2: технический hotfix и exact-head CI validation завершены; передача агенту №4 для squash-merge по правилу 9. Агент №7 не выполнял merge, deploy или release.
 - Чужие ветки и main не изменялись.
+
+
+## Интеграционное решение — 2026-12-22, агент №4
+
+- PR #703 (H2: Pillow-free OCR + восстановление CI lint) имеет подтверждённый exact-head CI #3583 / run ID 51036895303 SUCCESS на исходном HEAD `58153719c66606167701cc6391a9b6ba171ae518`; однако проверка diff выявила поведенческую регрессию: `ops/tab_manager.py` сокращает GRACE_SEC с 900 до 90 секунд.
+- Ветка `merge/pillow-hotfix-preserve-tab-grace-20261222` создана от ветки PR #703 без изменения исходной ветки агента №7. В интеграционной ветке сохранены OCR/dependency/lint изменения и восстановлен GRACE_SEC=900 (сохраняется --now=0).
+- Интеграционный PR требует собственного полного exact-head CI. Исходный PR #703 не объединять, пока интеграционная замена не проверена; ручные проверки не требуются по Правилу 11.
+- Не менять fail-closed/workspace isolation, не включать collaborators, не выполнять deploy/release.
