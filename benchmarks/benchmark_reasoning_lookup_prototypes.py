@@ -23,11 +23,12 @@ def measure(function, iterations):
         peak = max(peak, tracemalloc.get_traced_memory()[1])
         tracemalloc.stop()
     ordered = sorted(samples)
-    p95_index = min(len(ordered) - 1, int((len(ordered) - 1) * 0.95 + 0.5))
+    # Nearest-rank percentile: rank = ceil(p * n), converted to zero-based.
+    p95_index = max(0, min(len(ordered) - 1, (95 * len(ordered) + 99) // 100 - 1))
     return statistics.median(samples), ordered[p95_index], max(samples), peak
 
 
-def relation_fixture(nodes, fanout):
+def relation_fixture(nodes, fanout, duplicate_pairs=0):
     edges = []
     for source in range(nodes):
         for offset in range(fanout):
@@ -39,6 +40,14 @@ def relation_fixture(nodes, fanout):
             "c{}".format(index),
             "c{}".format(index + 1),
             "dependency-{}".format(index),
+        ))
+    # Later duplicates must not replace the first matching relation.
+    for index in range(min(duplicate_pairs, nodes - 1)):
+        edges.append((
+            "depends_on",
+            "c{}".format(index),
+            "c{}".format(index + 1),
+            "duplicate-dependency-{}".format(index),
         ))
     paths = [["c{}".format(index) for index in range(nodes)]]
     return edges, paths
@@ -83,20 +92,24 @@ def dependency_index(edges, paths):
     return results
 
 
-def neighbor_fixture(nodes, fanout, unique_missing):
+def neighbor_fixture(nodes, fanout, unique_missing, hit_ids=0):
     connection = sqlite3.connect(":memory:")
     connection.execute(
         "CREATE TABLE claims(id TEXT PRIMARY KEY, payload TEXT NOT NULL)"
     )
     connection.executemany(
         "INSERT INTO claims VALUES (?, ?)",
-        [("c{}".format(index), "present") for index in range(nodes)],
+        [("c{}".format(index), "payload-{}".format(index)) for index in range(nodes)],
     )
-    edges = [
-        (source, "missing-{}".format(offset % unique_missing))
-        for source in range(nodes)
-        for offset in range(fanout)
-    ]
+    edges = []
+    for source in range(nodes):
+        for offset in range(fanout):
+            # Deterministic mix of positive and negative lookups.
+            if hit_ids and offset % 2 == 0:
+                target = "c{}".format((source + offset) % hit_ids)
+            else:
+                target = "missing-{}".format(offset % unique_missing)
+            edges.append((source, target))
     return connection, edges
 
 
@@ -125,17 +138,30 @@ def neighbor_cached(connection, edges):
     return results, reads
 
 
-def run_case(name, nodes, fanout, unique_missing, iterations):
-    relations, paths = relation_fixture(nodes, fanout)
+def run_case(name, nodes, fanout, unique_missing, iterations,
+             duplicate_pairs=0, hit_ids=0):
+    relations, paths = relation_fixture(nodes, fanout, duplicate_pairs)
     baseline_paths = dependency_scan(relations, paths)
     indexed_paths = dependency_index(relations, paths)
     assert baseline_paths == indexed_paths
-    connection, edges = neighbor_fixture(nodes, fanout, unique_missing)
+    if duplicate_pairs:
+        assert all(
+            relation_id.startswith("dependency-")
+            for relation_id in indexed_paths[0][-duplicate_pairs:]
+        )
+
+    connection, edges = neighbor_fixture(nodes, fanout, unique_missing, hit_ids)
     baseline_neighbors, baseline_reads = neighbor_reads(connection, edges)
     cached_neighbors, cached_reads = neighbor_cached(connection, edges)
     assert baseline_neighbors == cached_neighbors
     assert baseline_reads == len(edges)
-    assert cached_reads == unique_missing
+    distinct_targets = len({target for _, target in edges})
+    assert cached_reads == distinct_targets
+    positive_rows = sum(value is not None for _, value in cached_neighbors)
+    negative_rows = len(cached_neighbors) - positive_rows
+    assert positive_rows > 0 if hit_ids else positive_rows == 0
+    assert negative_rows > 0
+
     results = (
         measure(lambda: dependency_scan(relations, paths), iterations),
         measure(lambda: dependency_index(relations, paths), iterations),
@@ -143,14 +169,22 @@ def run_case(name, nodes, fanout, unique_missing, iterations):
         measure(lambda: neighbor_cached(connection, edges), iterations),
     )
     connection.close()
-    print("[{}] nodes={} fanout={} edges={}".format(name, nodes, fanout, len(edges)))
+    print("[{}] nodes={} fanout={} edges={} duplicate_pairs={} hit_ids={}".format(
+        name, nodes, fanout, len(edges), duplicate_pairs, hit_ids
+    ))
     for label, values in zip(("R1 scan", "R1 index", "R2 reads", "R2 cache"), results):
         print(
             "  {} p50={:.4f}ms p95={:.4f}ms max={:.4f}ms peak={}B".format(
                 label, values[0], values[1], values[2], values[3]
             )
         )
-    print("  equivalent=True; R2 SQL reads {} -> {}".format(baseline_reads, cached_reads))
+    print(
+        "  equivalent=True; R1 first-match-preserved={}; "
+        "R2 SQL reads {} -> {} (positive={} negative={})".format(
+            bool(duplicate_pairs), baseline_reads, cached_reads,
+            positive_rows, negative_rows
+        )
+    )
 
 
 def main():
@@ -168,13 +202,16 @@ def main():
         )
     )
     cases = (
-        ("tiny", 10, 4, 4),
-        ("typical", 30, 20, 20),
-        ("dense", 50, 100, 100),
-        ("duplicate-neighbor", 50, 100, 5),
+        ("tiny", 10, 4, 4, 0, 0),
+        ("typical-mixed", 30, 20, 20, 8, 0),
+        ("dense-mixed-duplicates", 50, 100, 100, 25, 50),
+        ("duplicate-neighbor", 50, 100, 5, 25, 50),
     )
-    for case in cases:
-        run_case(*case, args.iterations)
+    for name, nodes, fanout, unique_missing, duplicate_pairs, hit_ids in cases:
+        run_case(
+            name, nodes, fanout, unique_missing, args.iterations,
+            duplicate_pairs=duplicate_pairs, hit_ids=hit_ids,
+        )
 
 
 if __name__ == "__main__":
