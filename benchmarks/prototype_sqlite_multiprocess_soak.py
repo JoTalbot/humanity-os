@@ -137,8 +137,8 @@ def _stop_processes(
     processes,
     terminate_timeout_s: float = 1.0,
     kill_timeout_s: float = 1.0,
-) -> None:
-    """Escalate child cleanup under shared deadlines without masking the original error."""
+) -> list[str]:
+    """Escalate child cleanup and return workers whose exit could not be confirmed."""
     for process in processes:
         try:
             if process.is_alive():
@@ -166,6 +166,17 @@ def _stop_processes(
             process.join(max(0.0, kill_deadline - time.monotonic()))
         except Exception:
             pass
+
+    # A bounded join is only a wait attempt; verify that every child actually exited.
+    survivors: list[str] = []
+    for process in processes:
+        label = str(getattr(process, "name", type(process).__name__))
+        try:
+            if process.is_alive():
+                survivors.append(label)
+        except Exception as exc:
+            survivors.append(f"{label} (liveness unknown: {type(exc).__name__})")
+    return survivors
 
 
 def _validate_checkpoint_invariants(stable: bool, truncate: tuple[int, ...]) -> None:
@@ -265,8 +276,12 @@ def run_round(
             ]
             if failed:
                 raise RuntimeError(f"worker processes exited abnormally: {failed}")
-        except BaseException:
-            _stop_processes(started_processes)
+        except BaseException as exc:
+            survivors = _stop_processes(started_processes)
+            if survivors:
+                exc.add_note(
+                    "Worker cleanup could not confirm exit for: " + ", ".join(survivors)
+                )
             raise
         finally:
             results.close()
