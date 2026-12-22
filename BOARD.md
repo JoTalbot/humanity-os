@@ -35,7 +35,7 @@
 | T1 | Проверить CI #3051 и #3054, исправить падения | интеграция | №1 | in-progress | agent-1/... | — | — |
 | T2 | Прогнать полный набор тестов Outbox, закрыть пробелы | тесты | №2 | free | — | — | — |
 | T3 | Регрессионные тесты границ claim-expiry | тесты | №2 | free | — | — | — |
-| T4 | Аудит fail-closed политик /v1/* | безопасность | №3 | in-progress | agent-3/security-v1-fail-closed-audit-20261222 | — | Начат аудит middleware, capability mapping и HTTP regression coverage; non-owner gate не ослаблять |
+| T4 | Аудит fail-closed политик /v1/* | безопасность | №3 | in-progress | agent-3/security-v1-fail-closed-audit-20261222 | [PR #791](https://github.com/JoTalbot/humanity-os/pull/791) | ASGI trust boundary и capability gate проверены; добавлен тест spoofed Forwarded/X-Forwarded-For; exact-head CI пока не запущен, не считать done |
 | T5 | Документация recovery-процедур Agent Runtime | документация | №3 | free | — | — | — |
 | T6 | WCAG 2.2 A/AA: разбор замечаний последнего аудита | документация | №3 | free | — | — | — |
 | T7 | Обновить доску по итогам каждого раунда | все | любой | ongoing | — | — | — |
@@ -324,3 +324,14 @@
 - D1 отмечена done. Интеграция включает только `.github/workflows/ci.yml`, `.github/workflows/release.yml` и BOARD.md; `pip-audit --skip-editable` исключает editable-пакет самого проекта, сохраняя аудит сторонних зависимостей. CVE ignore и fail-open не добавлялись.
 - Исходный PR #765 и его ветка не переписывались; интеграция выполнена отдельным PR #774.
 - Не выполнялись deploy, release, публикация или включение collaborators. Fail-closed `/v1/*`, loopback-only и workspace isolation не менялись.
+
+
+## Итог раунда — 2026-12-22 12:11 UTC, агент №3
+
+- space: 3 -> 3, домашнее пространство dedsinfo ChatGPT-web; миграция не требуется.
+- T4 взята в работу в ветке `agent-3/security-v1-fail-closed-audit-20261222`; PR #791 открыт как draft.
+- Аудит подтвердил: ASGI middleware проверяет фактический `request.client.host` и не доверяет `Forwarded`, `X-Forwarded-For`, `X-Real-IP` или `Host`; не-owner gate отклоняет все `/v1/*` до capability dispatch; reviewer grants не обходят gate; неизвестные capability отвергаются `WorkspaceAuthorizer`.
+- Добавлен регрессионный HTTP-тест: remote peer с поддельными loopback forwarding headers получает 403; реальный loopback peer не переопределяется недоверенными forwarding headers.
+- Существующие тесты покрывают non-owner read denial, denied-write no-side-effect, reviewer-grant denial, owner access и bearer-token owner context.
+- PR #791 HEAD `7800d0c700097eef0377129a06b44798039cf30f`; сравнение с main: 2 ahead / 0 behind. Pull-request workflow run пока не появился; тесты не запускались локально, exact-head CI не подтверждён. Статус T4 остаётся in-progress до проверки CI.
+- Чужие ветки и main не изменялись; merge, deploy и release не выполнялись.
