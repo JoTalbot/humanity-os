@@ -5,6 +5,7 @@ import pytest
 from fastapi.testclient import TestClient as _TestClient
 
 from humanity_os.app import create_app as _create_app
+from humanity_os.auth import AuthStore
 from humanity_os.evidence import EvidenceAssessmentStore
 from humanity_os.models import EvidenceAssessment
 from humanity_os.schema import OWNER_WORKSPACE_ID
@@ -338,6 +339,55 @@ def test_auth_audit_event_pagination_is_bounded(tmp_path):
     assert first[0]["id"] > second[0]["id"]
     with pytest.raises(ValueError, match="between 1 and 100"):
         auth.list_audit_events(limit=101)
+
+
+def test_auth_audit_event_reads_require_explicit_workspace_scope(tmp_path):
+    database = tmp_path / "audit-scope.sqlite3"
+    app = create_app(str(database))
+    auth = app.state.auth_store
+    auth.record_audit_event("owner_event", "owner")
+
+    assert auth.list_audit_events() == []
+    assert auth.list_audit_events(workspace_id="workspace:foreign") == []
+    owner_events = auth.list_audit_events(workspace_id=OWNER_WORKSPACE_ID)
+    assert [event["event_type"] for event in owner_events] == ["owner_event"]
+
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO workspaces(
+                   id, slug, name, kind, privacy_mode, created_by_principal_id, created_at
+               ) VALUES (?, ?, ?, 'personal', 'private', ?, '2026-12-22T00:00:00+00:00')""",
+            ("workspace:foreign", "foreign", "Foreign workspace", "principal:local-owner"),
+        )
+        connection.execute(
+            """INSERT INTO auth_audit_events(occurred_at, event_type, subject, workspace_id)
+               VALUES ('2026-12-22T00:00:00+00:00', 'foreign_event', 'foreign',
+                       'workspace:foreign')"""
+        )
+
+    assert [event["event_type"] for event in auth.list_audit_events(
+        workspace_id=OWNER_WORKSPACE_ID
+    )] == ["owner_event"]
+    assert [event["event_type"] for event in auth.list_audit_events(
+        workspace_id="workspace:foreign"
+    )] == ["foreign_event"]
+
+
+def test_auth_audit_event_reads_fail_closed_on_legacy_unscoped_schema(tmp_path):
+    database = tmp_path / "legacy-audit.sqlite3"
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """CREATE TABLE auth_audit_events(
+                   id INTEGER PRIMARY KEY AUTOINCREMENT,
+                   occurred_at TEXT NOT NULL,
+                   event_type TEXT NOT NULL,
+                   subject TEXT
+               )"""
+        )
+    auth = AuthStore(database)
+    auth.record_audit_event("legacy_event")
+    assert auth.list_audit_events(workspace_id=OWNER_WORKSPACE_ID) == []
+    assert auth.list_audit_events() == []
 
 
 def test_knowledge_provenance_sources_and_evidence_round_trip(tmp_path):
