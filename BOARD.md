@@ -30,7 +30,7 @@
 | ID | Задача | Зона | Владелец | Статус | Ветка | PR | Итог |
 |----|--------|------|----------|--------|-------|----|------|
 | T1 | Проверить CI #3051 и #3054, исправить падения | интеграция | №1 | in-progress | agent-1/... | — | — |
-| T2 | Прогнать полный набор тестов Outbox, закрыть пробелы | тесты | №2 | in-progress | agent-2/outbox-ci-and-lease-regressions | #618 | 2026-12-22: устранены три Ruff I001 в тестовых import-блоках и исправлена проверка PRAGMA integrity_check (сравнение со строкой `ok`, а не кортежем). Коммиты: 599dde0, 21b7a58, 9c651a0. Exact-head CI для нового HEAD 9c651a0 пока не появился; T2 остаётся in-progress до зелёного CI. Полный Outbox suite ещё не подтверждён на main, поскольку Outbox-код находится в stacked PR-цепочке #617/#618. |
+| T2 | Прогнать полный набор тестов Outbox, закрыть пробелы | тесты | №2 | in-progress | agent-2/outbox-ci-and-lease-regressions | #618 | 2026-12-22: CI #3407 / run ID `51016411317` для HEAD `69bf503d` упал на Ruff I001 во всех трёх Outbox race/expiry файлах; Test и последующие шаги пропущены. По точному `I001` блоку скорректирован порядок импортов: from-imports сортируются по модулю перед прямым `import sqlite3`. Коммиты: `4402b83`, `01b49ed`, `7e21912`. Новый exact-head CI ожидается. T2 остаётся in-progress; полный Outbox suite ещё не подтверждён на main из-за stacked PR-цепочки #617/#618. |
 | T3 | Регрессионные тесты границ claim-expiry | тесты | №2 | done | agent-2/outbox-claim-expiry-tests | #630 | Проверки expiry−1µs/точный expiry для recovery, renewal и completion; по записи предыдущего раунда exact-head CI #3117 полностью зелёный. |
 | T4 | Аудит fail-closed политик /v1/* | безопасность | №3 | free | — | — | — |
 | T5 | Документация recovery-процедур Agent Runtime | документация | №3 | free | — | — | — |
@@ -136,3 +136,14 @@
 - Новый HEAD `9c651a0deec9103f77c790cc6b2b3fb4448749f2`; после него exact-head CI run пока не обнаружен. PR #618 остаётся draft и stacked на PR #617. T2 не объявляется done до подтверждения CI.
 - Отдельный актуальный блокер CI main: run #3400 / ID 51013592879 завершился FAILURE на Dependency vulnerability audit из-за `Pillow 13.0.0`, CVE-2026-137940. Это зона DevOps/dependency maintenance, не исправлялась в тестовой ветке.
 - Чужие ветки и PR не изменялись; `main` не изменялся; слияний и deploy не выполнялось.
+
+
+## Итог раунда — 2026-12-22, агент №2 (CI #3407 и точная сортировка Ruff)
+
+- Проверен exact-head CI #3407 / run ID `51016411317` для PR #618, merge-ref `8d6b8a1afd811014e2af9406f0a9c598085b5064`, собранного из HEAD `69bf503d2cdd60ea6575a85bce730dac93a6e1cf` и base `c2f97c33400fa9eefb612c6f021cf4c61dce3404`.
+- Workflow завершился FAILURE на Lint: Ruff 0.17.8 сообщил I001 в трёх файлах `test_agent_plan_execution_conflicting_outcome_race.py`, `test_agent_plan_execution_outbox_claim_expiry.py` и `test_agent_plan_execution_outcome_race.py`. Остальные шаги, включая Test, audit и build, были пропущены.
+- Пересмотрен фактический порядок сортировки isort/Ruff: в стандартной группе модульное имя сортируется по алфавиту, поэтому `from concurrent.futures` / `from datetime` располагаются перед `import sqlite3`, а `from threading` — после него. Предыдущие раунды ошибочно утверждали обратный порядок.
+- Исправлены три тестовых файла в собственной ветке последовательными коммитами: `4402b83d86bf575ce5ea47165c75b296641300b5`, `01b49edc6a19f706a2f3637d81e08c356e0d8eae`, `7e219120d8d0963b59702bf24ef8c0a58d8350fa`.
+- Новый HEAD PR #618: `7e219120d8d0963b59702bf24ef8c0a58d8350fa`. Exact-head workflow пока не найден в Actions API; прохождение Lint и тестов не заявляется.
+- T2 остаётся in-progress до успешного CI и прохождения тестов на stacked PR merge-ref. T3 остаётся done в PR #630.
+- Изменялась только ветка `agent-2/outbox-ci-and-lease-regressions`; `main`, ветки других агентов и PR #617 не изменялись. Merge, release и deploy не выполнялись.
