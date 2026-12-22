@@ -224,3 +224,87 @@ def test_answer_context_hides_another_principals_personal_private_document(tmp_p
     assert author_context.sources[0].excerpt == (
         "Needle evidence belongs only to its author."
     )
+
+
+
+def test_answer_context_citations_never_cross_selected_workspace(tmp_path):
+    import sqlite3
+
+    from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID
+
+    database = tmp_path / "workspace-answer-context.sqlite3"
+    create_app(str(database))
+    store = DocumentStore(database)
+    second_workspace = "workspace:answer-context-second"
+    now = "2026-12-17T00:00:00+00:00"
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO workspaces(
+                   id, slug, name, kind, privacy_mode,
+                   created_by_principal_id, created_at
+               ) VALUES (?, 'answer-context-second', 'Answer Context Second',
+                         'shared', 'workspace', ?, ?)""",
+            (second_workspace, OWNER_PRINCIPAL_ID, now),
+        )
+        connection.execute(
+            """INSERT INTO workspace_memberships(
+                   id, workspace_id, principal_id, role, status, created_at
+               ) VALUES (?, ?, ?, 'owner', 'active', ?)""",
+            (
+                "membership:answer-context-second",
+                second_workspace,
+                OWNER_PRINCIPAL_ID,
+                now,
+            ),
+        )
+
+    document = store.create(
+        "second-workspace-evidence.txt",
+        "Quasar evidence exists only in the selected second workspace.",
+        workspace_id=second_workspace,
+        actor_id=OWNER_PRINCIPAL_ID,
+    )
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """UPDATE resource_authorship SET visibility = 'workspace'
+               WHERE resource_type = 'documents' AND resource_id = ?""",
+            (document["id"],),
+        )
+
+    builder = AnswerContextBuilder(store)
+    request = AnswerContextRequest(query="quasar evidence")
+
+    owner_context = builder.build(
+        request,
+        workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=OWNER_PRINCIPAL_ID,
+    )
+    assert owner_context.sources == []
+    assert owner_context.manifest_sha256 == hashlib.sha256(b"[]").hexdigest()
+
+    second_workspace_context = builder.build(
+        request,
+        workspace_id=second_workspace,
+        principal_id=OWNER_PRINCIPAL_ID,
+    )
+    assert [source.document_id for source in second_workspace_context.sources] == [
+        document["id"]
+    ]
+    assert second_workspace_context.sources[0].chunk_id == document["chunks"][0]["id"]
+    assert second_workspace_context.sources[0].excerpt == (
+        "Quasar evidence exists only in the selected second workspace."
+    )
+
+    # Missing, explicit-null, and unknown scopes must not silently fall back
+    # to the owner's workspace or produce a citation for the foreign source.
+    for result in (
+        builder.build(request),
+        builder.build(request, workspace_id=None, principal_id=OWNER_PRINCIPAL_ID),
+        builder.build(
+            request,
+            workspace_id="workspace:answer-context-unknown",
+            principal_id=OWNER_PRINCIPAL_ID,
+        ),
+    ):
+        assert result.sources == []
+        assert result.manifest_sha256 == hashlib.sha256(b"[]").hexdigest()
