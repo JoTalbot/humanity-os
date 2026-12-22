@@ -1980,3 +1980,49 @@ def test_outbox_idempotency_keys_are_isolated_between_workspaces(tmp_path):
             second_operation["id"], workspace_id=first_workspace,
             principal_id=OWNER_PRINCIPAL_ID,
         )
+
+
+
+def test_outbox_claims_are_isolated_between_workspaces(tmp_path):
+    database = tmp_path / "workspace-claims.sqlite3"
+    first_workspace = "workspace:first"
+    second_workspace = "workspace:second"
+    store = AgentPlanExecutionStore(database)
+    now = datetime(2026, 12, 19, tzinfo=UTC)
+    operations = {}
+
+    for workspace_id, label in (
+        (first_workspace, "first"),
+        (second_workspace, "second"),
+    ):
+        plan = _approved_plan(database, workspace_id=workspace_id)
+        execution = store.create_execution(
+            plan["id"], workspace_id=workspace_id,
+            principal_id=OWNER_PRINCIPAL_ID, now=now,
+        )
+        token = store.claim_step(
+            execution["id"], 0, worker_id=f"step-{label}",
+            workspace_id=workspace_id, principal_id=OWNER_PRINCIPAL_ID, now=now,
+        )
+        operations[workspace_id] = store.enqueue_external_operation(
+            execution["id"], 0, idempotency_key="claim-isolation",
+            payload={"workspace": label}, lease_token=token,
+            worker_id=f"step-{label}", workspace_id=workspace_id,
+            principal_id=OWNER_PRINCIPAL_ID, now=now + timedelta(seconds=1),
+        )
+
+    first_claim = store.claim_outbox_operation(
+        worker_id="dispatcher-first", workspace_id=first_workspace,
+        principal_id=OWNER_PRINCIPAL_ID, now=now + timedelta(seconds=2),
+    )
+    second_claim = store.claim_outbox_operation(
+        worker_id="dispatcher-second", workspace_id=second_workspace,
+        principal_id=OWNER_PRINCIPAL_ID, now=now + timedelta(seconds=2),
+    )
+
+    assert first_claim["id"] == operations[first_workspace]["id"]
+    assert first_claim["payload"] == {"workspace": "first"}
+    assert first_claim["claim_worker_id"] == "dispatcher-first"
+    assert second_claim["id"] == operations[second_workspace]["id"]
+    assert second_claim["payload"] == {"workspace": "second"}
+    assert second_claim["claim_worker_id"] == "dispatcher-second"
