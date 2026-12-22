@@ -322,7 +322,7 @@ def test_auth_audit_events_are_recorded_and_append_only(tmp_path):
     assert client.post("/auth/logout", headers={"X-CSRF-Token": csrf}).status_code == 204
     assert any(
         event["event_type"] == "session_revoked"
-        for event in app.state.auth_store.list_audit_events()
+        for event in app.state.auth_store.list_audit_events(workspace_id=OWNER_WORKSPACE_ID)
     )
 
 
