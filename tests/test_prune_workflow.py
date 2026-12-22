@@ -1,6 +1,7 @@
 import ast
 import runpy
 from pathlib import Path
+from urllib.parse import urlencode
 
 
 def test_prune_workflow_paginates_open_prs_with_query_parameters(tmp_path):
@@ -23,6 +24,7 @@ def test_prune_workflow_paginates_open_prs_with_query_parameters(tmp_path):
     namespace = {
         "api": "https://api.github.com/repos/example/project",
         "get_json": get_json,
+        "urlencode": urlencode,
     }
     extracted = tmp_path / "pagination_helper.py"
     extracted.write_text(ast.unparse(function), encoding="utf-8")
