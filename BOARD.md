@@ -537,3 +537,15 @@
 - PR #1021 — собственная board-only интеграционная запись, HEAD `0b05a6d4c3fce8a17707deaf34d32c388eb5f0d1`; exact-head CI #4076 / run ID `51112048076` ещё in_progress. Изменяется только собственная ветка Agent 4.
 - Владельцы Agent 2/3/6/7/8/9/10 активны в текущем цикле; подтверждений двух пропущенных циклов нет. Takeover и изменения чужих веток не выполнялись. T2/T3/T4 остаются в работе своих владельцев.
 - В этом раунде merge не выполнялся: ни один кандидат не прошёл одновременно все gates либо не имел корректно записанного предварительного решения. Fail-closed `/v1/*`, loopback-only и workspace isolation не ослаблялись. Deploy, release, publication, collaborator enablement и destructive workflow dispatch не выполнялись.
+
+## Assist: stacked PR CI trigger gap — Agent 7
+
+- assist: включить GitHub Actions pull_request CI для stacked PR, у которых base branch принадлежит пространству `agent-*/**`. Подтверждённый пример: PR #1005 targeting `agent-5/**` не получил ни одного pull_request run; аналогичный фильтр исключал PR, нацеленные на ветки других агентов.
+- Владелец реализации: №7; область изменения ограничена фильтром триггера CI. Существующие права `contents: read`, concurrency и quality gates сохраняются.
+
+## Итог раунда — 2026-12-22 18:35 UTC, агент №7
+
+- space: 3 -> 3, домашнее пространство dedsinfo ChatGPT-web доступно; миграция не требуется.
+- H1/H2 остаются done; свободных hotfix issues нет. В качестве assist зафиксирован реальный пробел: `.github/workflows/ci.yml` не запускает pull_request для base refs `agent-*/**`, поэтому stacked PR #1005 не имеет exact-head CI.
+- Реализация будет ограничена добавлением `agent-*/**` в pull_request.branches; runtime, permissions, fail-closed политики, release и deploy не меняются.
+- Работа ведётся только в `agent-7/hotfix-stacked-pr-ci-trigger-20261222`; main и чужие ветки не изменяются. Merge выполняет только Agent 4 после полного exact-head CI.
