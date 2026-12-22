@@ -297,6 +297,7 @@ def test_auth_audit_events_are_owner_or_admin_only(tmp_path):
 def test_auth_audit_store_requires_explicit_workspace_and_filters_rows(tmp_path):
     database = tmp_path / "audit-workspace-scope.sqlite3"
     app = create_app(str(database))
+    _add_owner_workspace(database)
     auth = app.state.auth_store
     auth.record_audit_event("owner_only_event")
     with sqlite3.connect(database) as connection:
