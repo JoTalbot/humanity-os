@@ -23,7 +23,7 @@ def test_proposal_is_not_memory_until_explicit_approval(tmp_path):
     )
 
     assert proposal["status"] == "pending_review"
-    assert store.list_memories() == []
+    assert store.list_memories(workspace_id=None) == []
     assert store.get_memory(proposal["id"]) is None
 
     memory = store.approve(proposal["id"])
@@ -379,14 +379,14 @@ def test_memory_store_reads_fail_closed_without_workspace_scope(tmp_path):
         proposal_b["id"], workspace_id="workspace:b", actor_id="principal:b"
     )
 
-    assert store.get_proposal(proposal_a["id"]) is None
-    assert store.list_proposals() == []
-    assert store.list_proposals_page()["pending_count"] == 0
-    assert store.get_memory(memory_a["id"]) is None
+    assert store.get_proposal(proposal_a["id"], workspace_id=None) is None
+    assert store.list_proposals(workspace_id=None) == []
+    assert store.list_proposals_page(workspace_id=None)["pending_count"] == 0
+    assert store.get_memory(memory_a["id"], workspace_id=None) is None
     assert store.list_memories() == []
-    assert store.list_memories_page()["items"] == []
-    assert store.list_events(proposal_id=proposal_a["id"]) == []
-    assert store.list_events() == []
+    assert store.list_memories_page(workspace_id=None)["items"] == []
+    assert store.list_events(proposal_id=proposal_a["id"], workspace_id=None) == []
+    assert store.list_events(workspace_id=None) == []
 
     assert store.get_proposal(proposal_a["id"], workspace_id="workspace:a")["id"] == proposal_a["id"]
     assert store.list_proposals(workspace_id="workspace:a") == []
