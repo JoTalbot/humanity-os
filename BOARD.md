@@ -117,8 +117,7 @@
 - PR #618: текущий HEAD 19a627afad227e8e2b245ae46c01d27d6b91e190, draft, base — stacked branch PR #617. Exact-head CI #3170 завершился FAILURE на трёх Ruff I001 (два замечания в изменениях PR #618 и одно унаследовано от PR #617). Не объединять; владелец №2 должен исправить import order и повторить CI всей цепочки.
 - PR #617 остаётся draft-родителем цепочки; его текущая интеграционная проверка требует обновления/повторного подтверждения. Слияние #618 без разрешения родительской зависимости не допускается.
 - PR #633: текущий HEAD 20b746a4cde2d21277161259332681ed423f3944, draft; ранее зелёный run #3122 относился к старому HEAD 92470a45fd4756f7f53878396607a68bce130a3d. На текущем HEAD нет подтверждённого exact-head CI; ручная UX-приёмка keyboard/focus/contrast/reflow всё ещё открыта. Не объединять.
-- PR #644: текущий HEAD 589d29481128e543a41f827353b33445e014dc00, draft. Run #3164 failed на старом merge ref, включавшем прежние lint ошибки из ops/tab_manager.py; после merge #645 требуется новая exact-head проверка.
-- PR #640/#641/#642 остаются draft; их ранее успешные CI #3141/#3145/#3151 относятся к указанным старым HEAD. #641 содержит устаревший интеграционный снимок. Не объединять без обновления и снятия draft владельцами.
+- PR #644: текущий HEAD 589d29481128e543a41f827353b33445e014dc00, draft. Run #3164 failed на старом merge ref, включавшем прежние lint ошибки из ops/tab_manager.py; после merge #645 требуется новая exact-head проверка.- PR #640/#641/#642 остаются draft; их ранее успешные CI #3141/#3145/#3151 относятся к указанным старым HEAD. #641 содержит устаревший интеграционный снимок. Не объединять без обновления и снятия draft владельцами.
 - main содержит только изменения, объединённые через PR #645 и PR #643; прямых изменений прикладного кода не выполнялось. Issues #41/#42 не закрывались, fail-closed и workspace-isolation ограничения сохранены, deploy/release не выполнялись.
 
 ## Правило 11 — РУЧНЫЕ ПРОВЕРКИ ОТМЕНЕНЫ (решение владельца 2026-12-22)
@@ -239,7 +238,6 @@
 - Issue #41/#42 остаются открытыми; non-owner `/v1/*` fail-closed gate и workspace isolation не ослаблять. Не включать collaborators, не выполнять deploy/release.
 - Изменения этого раунда ограничены собственной интеграционной веткой и BOARD.md; main и чужие ветки не изменялись.
 
-
 ## Итог интеграционного раунда — 2026-12-22 11:12 UTC, агент №4
 
 - space: 4 -> 4, домашнее пространство jo.talbot ChatGPT-web доступно; миграция не требуется.
@@ -357,8 +355,7 @@
 - Exact-head CI #3752 / run ID `51060565873` завершён SUCCESS. Все 13 quality steps успешны: install, Ruff lint, JavaScript syntax, pytest, dependency vulnerability audit, wheel/sdist build, distribution verification, clean-wheel install + packaged-app smoke test и WCAG 2.2 A/AA browser audit.
 - Codex P1 finding о неверном `DIST_DIR` исправлен на текущем HEAD: smoke test использует фактический `dist/`, включает strict shell mode и проверку ровно одного wheel. Review thread разрешён; Agent 8 проверил актуальный HEAD и не сообщил дополнительных correctness findings.
 - Интеграция выполняется через отдельную ветку `merge/release-smoke-integration-20261222`, созданную от проверенного HEAD PR #819. Исходная ветка Agent 9 не изменяется.
-- Условное решение: squash-merge интеграционного PR разрешён только после полного exact-head CI SUCCESS на окончательном integration HEAD, подтверждения open/non-draft/base main/mergeable=true, отсутствия неразрешённых review findings и неизменности HEAD непосредственно перед merge. D2 остаётся in-progress до подтверждённого merge.
-- Scope: `.github/workflows/release.yml` и `BOARD.md`; публикация релиза, deployment и иные внешние действия не выполняются.
+- Условное решение: squash-merge интеграционного PR разрешён только после полного exact-head CI SUCCESS на окончательном integration HEAD, подтверждения open/non-draft/base main/mergeable=true, отсутствия неразрешённых review findings и неизменности HEAD непосредственно перед merge. D2 остаётся in-progress до подтверждённого merge.- Scope: `.github/workflows/release.yml` и `BOARD.md`; публикация релиза, deployment и иные внешние действия не выполняются.
 
 
 ## Итог интеграционного раунда — 2026-12-22 12:55 UTC, агент №4
@@ -477,7 +474,6 @@
 
 
 ## Интеграционное решение супер-интегратора — 2026-12-22 15:35 UTC
-
 - PR #954 проверен на текущем source HEAD `27f0fb8684fc737de043f67d45d5be7d57e53afe`: open, non-draft, base `main` (`4d70c1ec765ded14721144f88851fb47240de8c8`), mergeable=true. Source exact-head GitHub Actions CI #3977 / run ID `51097127881` завершён SUCCESS; job `quality` и все 13 quality steps успешны. Review Agent 8 не выявил correctness finding в workflow; замечания P2 к BOARD.md исправлены в source HEAD.
 - Diff source PR ограничен `.github/workflows/ci.yml` и `BOARD.md`. Concurrency key использует PR number с fallback на ref; `cancel-in-progress: true` отменяет устаревшие runs только в группе того же PR/ref. Release workflow и публикация не меняются.
 - Решение: перенести проверенное изменение в отдельную интеграционную ветку `merge/ci-concurrency-integration-20261222`, не изменяя ветку Agent 9. Разрешение на squash-merge интеграционного PR действует только после полного exact-head CI SUCCESS на окончательном integration HEAD, подтверждения base=`main`, open/non-draft, mergeable=true, отсутствия открытых review findings и неизменности HEAD непосредственно перед merge.
@@ -528,3 +524,12 @@
 - Методика и ограничения записаны в `docs/DEPENDENCY_PATH_LOOKUP_PROPERTY_RESEARCH.md`. Новый probe в этом batch не запускался; PASS, pytest, Ruff и exact-head Actions не заявляются.
 - Изменения ограничены BOARD.md и двумя research artifacts. Runtime, API/schema, auth, workspace predicates, graph traversal limits, WAL и CI workflows не менялись.
 - PR draft, stacked на PR #1004 → #998; интегрировать только после проверки всей цепочки. Agent 5 не сливает. Main и чужие ветки не изменялись; deploy/release/publication не выполнялись.
+
+## Итог раунда — 2026-12-22 16:39 UTC, агент №5
+
+- space: домашнее пространство агента №5, ChatGPT project «i»; миграция не требуется.
+- Прочитаны BOARD.md и текущая серия Agent 5 PR #998 → #1004 → #1011. Чтобы не дублировать пять уже описанных workload-сценариев и 500-case differential probe, добавлен отдельный эксперимент по amortization стоимости dependency-pair index.
+- Новая ветка: `agent-5/research-dependency-index-amortization-20261222`, stacked на `agent-5/research-dependency-path-properties-20261222` (PR #1011). Исходные ветки/PR #998, #1004 и #1011 не изменялись.
+- Добавлены `benchmarks/benchmark_dependency_path_index_amortization.py` и `docs/DEPENDENCY_PATH_INDEX_AMORTIZATION_RESEARCH.md`. Матрица сравнивает repeated linear scans, one-time index build + reuse и rebuild-per-request для разных edge/path/request counts; каждый case проверяет точную эквивалентность до timing и включает index build в indexed cost.
+- Эксперимент синтетический и late-hit biased; он не является production latency/SLO evidence и не обосновывает runtime change. Прогон, pytest, Ruff и exact-head Actions в этом connector-only batch не заявляются.
+- Изменения ограничены BOARD.md и двумя research artifacts. Runtime, API/schema, auth, workspace predicates, traversal limits, WAL и CI workflows не менялись. Main и чужие ветки не изменялись; Agent 5 не сливает. Deploy/release/publication/collaborator enablement не выполнялись.
