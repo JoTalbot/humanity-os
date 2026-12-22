@@ -226,6 +226,11 @@ class AgentRuntimeStore:
         actor_kind: str = "system",
         actor_id: str | None = None,
     ) -> None:
+        parent = connection.execute(
+            "SELECT workspace_id FROM agent_runs WHERE id = ?", (run_id,)
+        ).fetchone()
+        if parent is None or parent["workspace_id"] != workspace_id:
+            raise ValueError("Agent event parent is outside the requested workspace")
         event_id = str(uuid4())
         connection.execute(
             """INSERT INTO agent_events(
@@ -424,26 +429,29 @@ class AgentRuntimeStore:
         cursor = connection.execute(
             """UPDATE agent_runs SET status = ?, finished_at = ?,
                result_digest = ?, error_code = ?
-               WHERE id = ? AND status = 'running' AND worker_id = ?
-               AND lease_expires_at > ?""",
+               WHERE id = ? AND workspace_id = ? AND status = 'running'
+               AND worker_id = ? AND lease_expires_at > ?""",
             (
                 status,
                 finished_at,
                 result_digest,
                 error_code,
                 run_id,
+                workspace_id,
                 self.worker_id,
                 finished_at,
             ),
         )
         if cursor.rowcount != 1:
             row = connection.execute(
-                "SELECT status, worker_id, lease_expires_at, error_code "
+                "SELECT status, workspace_id, worker_id, lease_expires_at, error_code "
                 "FROM agent_runs WHERE id = ?",
                 (run_id,),
             ).fetchone()
             if row is None:
                 raise ValueError("Agent run is missing or already finished")
+            if row["workspace_id"] != workspace_id:
+                raise PermissionError("Agent run belongs to a different workspace")
             if row["status"] != "running":
                 if row["status"] == "failed" and row["error_code"] == "interrupted":
                     raise AgentRunLeaseLost(
@@ -468,12 +476,11 @@ class AgentRuntimeStore:
     ) -> list[dict]:
         if not 1 <= limit <= 100:
             raise ValueError("Agent run limit must be between 1 and 100")
+        if workspace_id is None:
+            return []
         self.recover_expired_runs(now=now)
-        sql = "SELECT * FROM agent_runs"
-        params: list[object] = []
-        if workspace_id is not None:
-            sql += " WHERE workspace_id = ?"
-            params.append(workspace_id)
+        sql = "SELECT * FROM agent_runs WHERE workspace_id = ?"
+        params: list[object] = [workspace_id]
         sql += " ORDER BY started_at DESC, id DESC LIMIT ?"
         params.append(limit)
         with self._connect() as connection:
@@ -486,18 +493,20 @@ class AgentRuntimeStore:
     ) -> list[dict]:
         if not 1 <= limit <= 100:
             raise ValueError("Agent event limit must be between 1 and 100")
-        clauses: list[str] = []
-        params: list[object] = []
+        if workspace_id is None:
+            return []
+        clauses = ["e.workspace_id = ?", "r.workspace_id = e.workspace_id"]
+        params: list[object] = [workspace_id]
         if run_id is not None:
-            clauses.append("run_id = ?")
+            clauses.append("e.run_id = ?")
             params.append(run_id)
-        if workspace_id is not None:
-            clauses.append("workspace_id = ?")
-            params.append(workspace_id)
-        sql = "SELECT * FROM agent_events"
-        if clauses:
-            sql += " WHERE " + " AND ".join(clauses)
-        sql += " ORDER BY occurred_at DESC, id DESC LIMIT ?" if run_id is None else " ORDER BY occurred_at, id LIMIT ?"
+        sql = "SELECT e.* FROM agent_events e JOIN agent_runs r ON r.id = e.run_id"
+        sql += " WHERE " + " AND ".join(clauses)
+        sql += (
+            " ORDER BY e.occurred_at DESC, e.id DESC LIMIT ?"
+            if run_id is None
+            else " ORDER BY e.occurred_at, e.id LIMIT ?"
+        )
         params.append(limit)
         with self._connect() as connection:
             rows = connection.execute(sql, params).fetchall()
