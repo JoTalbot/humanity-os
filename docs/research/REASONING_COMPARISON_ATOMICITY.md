@@ -88,3 +88,18 @@ python docs/research/compare_atomic_batch_probe.py
 ```
 
 **Evidence boundary:** this validates SQLite transaction behavior and the proposed all-or-none persistence shape in an isolated schema. It does not import or execute `ReasoningEngine`, `record_resource_authorship`, the production schema, workspace authorization queries, or the HTTP endpoint. It is not proof that the production implementation is atomic. Snapshot consistency remains a separate read-path requirement.
+
+
+## Schema-fidelity follow-up — migration 005 constraints
+
+The first transaction probe used a simplified authorship table. This follow-up aligns the relevant registry shape with production migration 005: `workspaces`, `principals`, `service_identities`, and `resource_authorship` include the production actor-kind and visibility CHECKs, workspace foreign key, actor-existence trigger, and immutable authorship identity trigger. The write helper follows the production human-owner call shape (`actor_kind="human"`, explicit principal/workspace, `visibility="workspace"`).
+
+The expanded probe retains the mid-batch rollback and success checks, and additionally asserts that the run append-only trigger and authorship identity guard reject mutation and that an unknown human principal cannot be recorded.
+
+Run with:
+
+```bash
+python docs/research/compare_atomic_batch_probe.py
+```
+
+**Evidence boundary:** this remains a hand-built SQLite fixture mirroring the relevant migration/helper contract. It does not invoke `_migration_005_resource_authorship`, `record_resource_authorship`, the full production schema, or `ReasoningEngine`; it does not establish runtime atomicity or workspace authorization correctness. The exact production migration and helper remain the source of truth for any future integration test.
