@@ -112,3 +112,10 @@ For source-level findings, explicitly label them as such and record the inspecte
 - F1 подтверждена на main после PR #757; PR #705/#729 не затрагивались.
 - PR #747 оставлен без изменений из-за divergence и отсутствия exact-head CI. Новый batch начинается от актуального main в отдельной ветке.
 - Только BOARD.md и docs/ISSUE_TRIAGE.md; no issue state changes, no main changes, no foreign branches, no authorization changes, no merge/deploy/release.
+
+
+### PR #773 — final board update and exact-head CI
+
+- PR #773 is open Draft from `agent-10/triage-current-main-20261222-1147`, based on main `a4766f8c164cb8c7d80cce611fe6435a3e33d845`; only `BOARD.md` and `docs/ISSUE_TRIAGE.md` changed.
+- Initial HEAD `3d145f24ea8ed6b4c1f10d4f71fbead980ff8b1f` triggered exact-head CI run #3688 / run ID `51049846666`, which was queued at first observation. The subsequent BOARD update changes HEAD and requires its own exact-head run; do not transfer the initial run's result to the new SHA.
+- No local tests were run because the batch is documentation-only. No CI pass is claimed until the final SHA's full quality workflow completes successfully.
