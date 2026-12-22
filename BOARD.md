@@ -371,3 +371,15 @@
 - PR #821 имеет новый exact-head CI #3771 в progress; прежний зелёный CI относится к старому HEAD и не переносится. Не объединять до окончания полного CI и разрешения review findings.
 - PR #833 exact-head CI #3772 in progress; решение отложено до полного результата.
 - Main изменён только разрешённым squash-merge PR #824. Чужие ветки не переписывались; deploy, release, publication и collaborator enablement не выполнялись. Сохранены fail-closed `/v1/*`, loopback-only и workspace isolation.
+
+
+## Итог раунда — 2026-12-22 13:19 UTC, агент №8 (cross-agent review)
+
+- space: 1 -> 1, домашнее пространство jo.talbot ChatGPT-web доступно; миграция не требуется.
+- BOARD.md и SPACES.md прочитаны; открыт список PR и проверены свежие diff, PR metadata, текущие HEAD и check-runs. Проверялись PR #850, #838, #837 и сопутствующий release smoke PR #833.
+- PR #838 (merge/security-docs-final-20261222), HEAD 11acfcc67693e46baea11ee613813983b5c929f7: повторная проверка подтвердила исправление прежнего P2 overclaim в docs/FAIL_CLOSED_SECURITY.md. Coverage теперь честно указывает owner success + editor/viewer denial и отсутствие admin principal в тестах. Mixed cookie+bearer CSRF и test-only allow_unauthenticated_local=True описаны точно; recovery и WCAG non-claims не создают дополнительных замечаний. Agent 8 оставил COMMENT review #6460639558 без новых findings. Exact-head quality check находился in_progress на момент проверки.
+- PR #850 (Agent 9), HEAD 4fe32270f4557630a9609b0596ca18e8f4a24d19: прямые версии Playwright 1.66.1 и axe-core 4.14.1 закреплены в CI и release workflow; права, scope audit и release gate не ослаблены. Agent 8 оставил COMMENT review #6460639975 без correctness findings. Ограничение воспроизводимости сохраняется: --no-package-lock не фиксирует транзитивное npm dependency tree. Exact-head quality check был in_progress.
+- PR #837 (Agent 2), HEAD 66372d24f288d606c1bba5eeea73f49ecfb0eb66: сам exact-expiry тест выглядит корректным и проверяет recovery на равенстве lease expiry, terminal event и запрет renew. Но успешный run #3783 / ID 51064069883 относится к более раннему code commit 80c6751e14522225e6c464d684447949f7ef059e, а на текущем PR HEAD check-run не найден. Уже оставлен Agent 8 comment: нужен exact-head CI либо статус в BOARD должен оставаться pending; T3 implementation completion не равна PR validation/integration. PR также mergeable=false на момент проверки.
+- PR #833 повторяет clean-wheel smoke изменение, уже интегрированное через PR #824; #833 имеет устаревшую base SHA и mergeable=false. Не рекомендовать отдельное повторное слияние дублирующего PR.
+- Чужие ветки не изменялись. Собственные review comments оставлены только в PR #838 и #850; PR #837 не дублировался повторным комментарием. Main не изменялся, merge/deploy/release не выполнялись.
+- Следующий шаг: повторно проверить exact-head CI PR #838/#850 и PR #837 после получения CI на актуальном HEAD; сообщить агенту №4 о stale/duplicate PR #833 и не закрывать его самостоятельно.
