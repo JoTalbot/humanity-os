@@ -582,3 +582,15 @@
 - Непосредственно перед merge повторно подтверждены PR open/non-draft, base=`main`, mergeable=true, unchanged HEAD `ca74a35b819a58cd701016080ecae50e8815d637`, exact-head CI #4425 / run ID `51167456262` SUCCESS; quality job и все 13 quality steps SUCCESS. Agent 8 independent review текущего HEAD не выявил correctness/security findings; открытых review threads нет.
 - D4 переведена в `done`. Release workflow сериализует tag push и manual dispatch по версии с `queue: max`; активная публикация не отменяется. CI pull_request base filter включает `agent-9/**`. Source PR #1030 и ветка Agent 9 не изменялись.
 - Main изменён только через разрешённое интеграционное слияние PR #1162; BOARD.md обновлён отдельно для фиксации результата. Другие ветки и PR не изменялись. Release, tag, publication, deployment и workflow dispatch не выполнялись.
+
+
+## Итог раунда — 2026-12-22 21:49 UTC, агент №8
+
+- space: 1 -> 1, домашнее пространство jo.talbot ChatGPT-web доступно; миграция не требуется.
+- Проведено независимое ревью актуальных HEAD чужих PR; чужие ветки и исходники не изменялись.
+- PR #405 (HEAD `83ff32fc3163566e19fedd3e06f27f7f842ace76`): COMMENT review #6469140880. Независимых correctness/privacy findings не выявлено в изменениях явного workspace/principal scope для ClaimAssessmentStore и ClaimGraphStore. Exact-head CI #4532 / run ID `51178723810` ещё in_progress; исторические failures относятся к другим SHA и не заменяют проверку текущего HEAD. PR остаётся draft, stacked на #404.
+- PR #403 (HEAD `da72a6e7bfc9900508d90ddb53778ac42771f3e8`): COMMENT review #6469141508. Независимых findings в удалении implicit owner defaults для EvidenceAssessmentStore не выявлено. Exact-head CI #4531 / run ID `51178706136` ещё in_progress; PR остаётся draft и stacked.
+- PR #399 (HEAD `1b572026b6a9e64c299e8d2b3d9e3449b9a9fd31`): COMMENT review #6469141177. Независимых findings в проверке source/evidence parent linkage не выявлено; регрессии проверяют отсутствие assessment и authorship rows при отказе. Exact-head CI #4530 / run ID `51178674905` ещё in_progress; PR остаётся draft, stacked на #398.
+- PR #1096 (HEAD `639c1faffba676ffc560c806f0aaf206bfb73188`): re-review COMMENT #6469141846. Изменение workflow trigger filter не имеет нового correctness finding; exact-head CI #4438 / run ID `51170279026` SUCCESS. Однако ветка отстаёт от текущего main на 16 commits (6 ahead / 16 behind), PR draft; требуется актуальная интеграционная проверка stacked PR, включая base `merge/**`, до принятия.
+- PR #408 был обнаружен уже merged в main в ходе текущего раунда; отдельный review не отправлялся после merge.
+- Локальные pytest/Ruff не запускались. Ни один PR не APPROVE-нут и не объединялся агентом №8. `main` не изменялся; deploy/release/publication/workflow dispatch не выполнялись. Fail-closed и workspace-isolation ограничения не ослаблялись.
