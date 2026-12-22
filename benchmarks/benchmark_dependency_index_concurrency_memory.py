@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """Measure aggregate retained/peak allocation for concurrently resident indexes.
 
 Synthetic standard-library probe; fixtures are allocated before tracemalloc starts.
