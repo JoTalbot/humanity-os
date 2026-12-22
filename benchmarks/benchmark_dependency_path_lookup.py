@@ -8,6 +8,7 @@ index and asserts identical output before collecting timings.
 from __future__ import annotations
 
 import argparse
+from itertools import pairwise
 import platform
 import statistics
 import time
@@ -31,7 +32,7 @@ def build_fixture(noise_edges: int = 4_800, path_count: int = 50, path_length: i
     for path_index in range(path_count):
         path = [f"path-{path_index}-claim-{node}" for node in range(path_length)]
         paths.append(path)
-        for source, target in zip(path, path[1:]):
+        for source, target in pairwise(path):
             edge_id = f"target-{len(edges)}"
             edges.append(Edge(edge_id, source, target, "depends_on"))
     return edges, paths
