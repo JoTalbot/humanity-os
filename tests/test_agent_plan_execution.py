@@ -1076,3 +1076,23 @@ def test_claim_step_rejects_noncanonical_worker_identity(tmp_path, worker_id):
             "missing-execution", 0, worker_id=worker_id,
             workspace_id=WORKSPACE, principal_id=OWNER_PRINCIPAL_ID,
         )
+
+@pytest.mark.parametrize("value", [False, 0, "", "2026-12-19T00:00:00Z", object()])
+def test_execution_timestamp_rejects_non_datetime_values(tmp_path, value):
+    store = AgentPlanExecutionStore(tmp_path / "execution.sqlite3")
+    with pytest.raises(TypeError, match="must be a datetime"):
+        store.recover_expired_steps(
+            workspace_id=WORKSPACE,
+            principal_id=OWNER_PRINCIPAL_ID,
+            now=value,
+        )
+
+
+def test_execution_timestamp_rejects_naive_datetime(tmp_path):
+    store = AgentPlanExecutionStore(tmp_path / "execution.sqlite3")
+    with pytest.raises(ValueError, match="timezone"):
+        store.recover_expired_steps(
+            workspace_id=WORKSPACE,
+            principal_id=OWNER_PRINCIPAL_ID,
+            now=datetime(2026, 12, 19),
+        )

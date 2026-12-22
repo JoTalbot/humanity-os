@@ -149,7 +149,9 @@ class AgentPlanExecutionStore:
 
     @staticmethod
     def _now(value: datetime | None = None) -> datetime:
-        result = value or datetime.now(UTC)
+        if value is not None and not isinstance(value, datetime):
+            raise TypeError("Execution timestamp must be a datetime")
+        result = datetime.now(UTC) if value is None else value
         if result.tzinfo is None or result.utcoffset() is None:
             raise ValueError("Execution timestamps must include a timezone")
         return result.astimezone(UTC)
