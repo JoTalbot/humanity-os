@@ -15,7 +15,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, Field
 
 from humanity_os import __version__
-from humanity_os.agent_runtime import AgentRunLeaseLost, AgentRuntime
+from humanity_os.agent_runtime import AgentQuotaExceeded, AgentRunLeaseLost, AgentRuntime
 from humanity_os.answer_context import (
     AnswerContextBuilder,
     AnswerContextRequest,
@@ -1190,6 +1190,8 @@ def create_app(
                 ),
                 idempotency_key=payload.idempotency_key,
             )
+        except AgentQuotaExceeded as exc:
+            raise HTTPException(status_code=429, detail=str(exc)) from exc
         except AgentRunLeaseLost as exc:
             raise HTTPException(
                 status_code=409,

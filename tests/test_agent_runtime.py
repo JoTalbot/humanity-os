@@ -11,7 +11,11 @@ from datetime import UTC, datetime, timedelta
 import pytest
 from fastapi.testclient import TestClient
 
-from humanity_os.agent_runtime import AgentRunLeaseLost, AgentRuntimeStore
+from humanity_os.agent_runtime import (
+    AgentQuotaExceeded,
+    AgentRunLeaseLost,
+    AgentRuntimeStore,
+)
 from humanity_os.app import create_app
 from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID
 from humanity_os.store import KnowledgeStore
@@ -1803,3 +1807,98 @@ def test_curator_proposal_idempotency_receipt_survives_application_restart(tmp_p
     )
     assert len(runs) == 2
     assert all(run["status"] == "completed" for run in runs)
+
+
+def test_agent_workspace_concurrency_quota_is_atomic_and_scoped(tmp_path):
+    store = AgentRuntimeStore(
+        tmp_path / "quota.sqlite3",
+        max_active_runs_per_workspace=1,
+    )
+    store.start_run(
+        "researcher", "documents.search", "a" * 64,
+        workspace_id=OWNER_WORKSPACE_ID, principal_id=None,
+    )
+    with pytest.raises(AgentQuotaExceeded, match="concurrent agent invocation limit"):
+        store.start_run(
+            "researcher", "documents.search", "b" * 64,
+            workspace_id=OWNER_WORKSPACE_ID, principal_id=None,
+        )
+
+    # Quotas are workspace-local; an independent workspace retains its own capacity.
+    other_run = store.start_run(
+        "researcher", "documents.search", "c" * 64,
+        workspace_id="workspace:quota-isolation", principal_id=None,
+    )
+    assert other_run
+
+
+def test_agent_workspace_daily_quota_counts_all_terminal_runs(tmp_path):
+    store = AgentRuntimeStore(
+        tmp_path / "daily-quota.sqlite3",
+        max_runs_per_workspace_per_utc_day=1,
+    )
+    run_id = store.start_run(
+        "researcher", "documents.search", "a" * 64,
+        workspace_id=OWNER_WORKSPACE_ID, principal_id=None,
+    )
+    store.finish_run(
+        run_id, result_digest="d" * 64, workspace_id=OWNER_WORKSPACE_ID,
+    )
+    with pytest.raises(AgentQuotaExceeded, match="daily agent invocation limit"):
+        store.start_run(
+            "researcher", "documents.search", "b" * 64,
+            workspace_id=OWNER_WORKSPACE_ID, principal_id=None,
+        )
+
+
+def test_agent_quota_configuration_rejects_unbounded_values(tmp_path):
+    for invalid in (0, -1, True, 1.5, "4"):
+        with pytest.raises(ValueError, match="positive integer"):
+            AgentRuntimeStore(
+                tmp_path / f"invalid-{invalid!s}.sqlite3",
+                max_active_runs_per_workspace=invalid,
+            )
+
+
+def test_agent_invocation_quota_returns_http_429_without_creating_extra_run(tmp_path):
+    app, client = _client(tmp_path)
+    app.state.agent_runtime.store.max_runs_per_workspace_per_utc_day = 1
+    payload = {
+        "tool_name": "documents.search",
+        "arguments": {"query": "quota"},
+    }
+    first = client.post("/v1/agents/researcher/invoke", json=payload)
+    second = client.post("/v1/agents/researcher/invoke", json=payload)
+
+    assert first.status_code == 201
+    assert second.status_code == 429
+    runs = app.state.agent_runtime.store.list_runs(workspace_id=OWNER_WORKSPACE_ID)
+    assert len(runs) == 1
+    assert runs[0]["status"] == "completed"
+
+
+def test_agent_workspace_concurrency_quota_serializes_competing_workers(tmp_path):
+    store = AgentRuntimeStore(
+        tmp_path / "concurrent-quota.sqlite3",
+        max_active_runs_per_workspace=1,
+    )
+    barrier = threading.Barrier(2)
+
+    def start(index):
+        barrier.wait(timeout=10)
+        try:
+            return store.start_run(
+                "researcher", "documents.search", str(index) * 64,
+                workspace_id=OWNER_WORKSPACE_ID, principal_id=None,
+            )
+        except AgentQuotaExceeded:
+            return "limited"
+
+    with ThreadPoolExecutor(max_workers=2) as executor:
+        outcomes = list(executor.map(start, (1, 2)))
+
+    assert sum(outcome != "limited" for outcome in outcomes) == 1
+    assert outcomes.count("limited") == 1
+    runs = store.list_runs(workspace_id=OWNER_WORKSPACE_ID)
+    assert len(runs) == 1
+    assert runs[0]["status"] == "running"
