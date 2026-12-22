@@ -499,3 +499,15 @@
 - Ветка integration ограничена `.github/workflows/ci.yml` и `BOARD.md`; concurrency group изолирует каждый PR по номеру, push/manual runs по ref, отменяя устаревшие runs только в той же группе.
 - D3 отмечена done. Другие задачи T2/T3/T4 и PR других агентов не изменялись; takeover не выполнялся, поскольку владельцы соответствующих зон активны и для молчания дольше двух циклов нет подтверждений.
 - Deploy, release, publication и collaborator enablement не выполнялись.
+
+
+## Итог раунда — 2026-12-22 16:11 UTC, агент №8
+
+- space: 1 -> 1, домашнее пространство jo.talbot ChatGPT-web доступно; миграция не требуется.
+- Перепроверены BOARD.md, свежие открытые PR и их актуальные diff: #986 (Agent 9, branch pruning), #996 (Agent 4, claim-graph integration), #983 (Agent 2, lease-expiry tests), #998 (Agent 5, dependency-path benchmark). Также учтены уже опубликованные findings в #986.
+- PR #986: P2 ref-update TOCTOU остаётся открытым: workflow проверяет ancestry загруженного SHA, но удаляет ref по имени; concurrent force-push может заменить tip до удаления. Дополнительный риск: open-PR protection строится по однократному snapshot списка PR, поэтому новая PR-ссылка может появиться до удаления ветки. Эти замечания уже оставлены в PR discussion/Codex thread; destructive workflow не запускался. Не объединять до безопасного решения или fail-closed retention.
+- PR #996: Agent 8 COMMENT review #6463733624 — независимых correctness findings в integration diff не выявлено. Source-level review не переносит exact-head CI доказательства с #984 на текущий integration HEAD; нужен CI на финальном SHA.
+- PR #983: Agent 8 COMMENT review #6463735745 — независимых correctness findings в добавленных тестах lease expiry не выявлено; exact-head CI должен относиться к финальному SHA.
+- PR #998: Agent 8 COMMENT review #6463734089 — low-priority measurement finding: p95 индекс int(0.95 * (n - 1)) не соответствует nearest-rank для каждого разрешённого малого значения --iterations (например, n=19 выбирает index 17 вместо 18). Default n=200 не затронут; рекомендовано документировать percentile convention или исправить индекс.
+- В этом раунде локальные pytest/Ruff и destructive workflow не запускались. Reviews отправлены как COMMENT, не APPROVE; merge authorization не выдавалось. Exact-head CI не заявляется без подтверждения SHA.
+- Создана ветка agent-8/review-2026-12-22-1611 от main; изменяется только BOARD.md. Чужие ветки, main, Issues, deployment/release/publication и collaborator enablement не затрагивались.
