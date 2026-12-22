@@ -2,6 +2,7 @@
 
 import pytest
 
+from humanity_os.app import create_app
 from humanity_os.auth import AuthStore
 from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID
 
@@ -27,7 +28,8 @@ def test_session_listing_requires_workspace_and_principal(tmp_path):
 
 
 def test_revoking_other_sessions_audits_the_selected_workspace_not_owner(tmp_path):
-    store = AuthStore(tmp_path / "session-revoke-scope.sqlite3")
+    app = create_app(str(tmp_path / "session-revoke-scope.sqlite3"))
+    store = app.state.auth_store
     current, _ = store.create_session(OWNER_PRINCIPAL_ID)
     other, _ = store.create_session(OWNER_PRINCIPAL_ID)
     selected_workspace = "workspace:session-audit-regression"
