@@ -194,10 +194,11 @@ class AuthStore:
 
         The transaction prevents concurrent requests from racing past the threshold.
         """
-        now = datetime.now(UTC)
-        now_text = now.isoformat()
         with self._connect() as connection:
             connection.execute("BEGIN IMMEDIATE")
+            # Evaluate the rate-limit window after acquiring the write lock.
+            now = datetime.now(UTC)
+            now_text = now.isoformat()
             rows = {
                 key: connection.execute(
                     """SELECT window_started_at, attempts, blocked_until
