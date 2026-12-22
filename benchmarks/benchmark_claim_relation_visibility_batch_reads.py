@@ -29,6 +29,8 @@ EXISTS (
 """
 VISIBILITY_TARGET = VISIBILITY_SOURCE.replace("source.", "target.")
 MAX_BATCH_ROOTS = 200
+MIN_RELATION_LIMIT = 1
+MAX_RELATION_LIMIT = 100
 
 
 def build_database(claim_count: int, relation_count: int, seed: int) -> sqlite3.Connection:
@@ -59,8 +61,6 @@ def build_database(claim_count: int, relation_count: int, seed: int) -> sqlite3.
         workspace = "w0" if index % 2 == 0 else "w1"
         knowledge_id = f"k{index}"
         claim_id = f"c{index}"
-        # Half private rows are authored by alice, half by bob; shared rows
-        # exercise the non-author path without weakening workspace filtering.
         visibility = "private" if index % 4 in (0, 1) else "shared"
         author = "alice" if index % 8 < 4 else "bob"
         db.execute("INSERT INTO knowledge VALUES (?, ?, ?)", (knowledge_id, workspace, visibility))
@@ -84,8 +84,10 @@ def build_database(claim_count: int, relation_count: int, seed: int) -> sqlite3.
 
 
 def validate_request(roots: list[str], per_root_limit: int, *, batched_read: bool) -> None:
-    if per_root_limit < 0:
-        raise ValueError("per-root limit must be non-negative")
+    if not MIN_RELATION_LIMIT <= per_root_limit <= MAX_RELATION_LIMIT:
+        raise ValueError(
+            f"per-root limit must be between {MIN_RELATION_LIMIT} and {MAX_RELATION_LIMIT}"
+        )
     if len(set(roots)) != len(roots):
         raise ValueError("Root claim IDs must be unique")
     if batched_read and len(roots) > MAX_BATCH_ROOTS:
@@ -171,10 +173,11 @@ def run_case(db: sqlite3.Connection, roots: list[str], workspace: str,
 
 
 def verify_edge_cases(db: sqlite3.Connection) -> None:
-    """Check empty/missing roots and boundary inputs before timing."""
+    """Check empty/missing roots and production-compatible limit boundaries."""
     roots = ["c0", "c2", "missing-root"]
+    assert per_root(db, [], "w0", "alice", 1) == batched(db, [], "w0", "alice", 1) == {}
     for principal in ("alice", "bob"):
-        for limit in (0, 3):
+        for limit in (1, 3, MAX_RELATION_LIMIT):
             assert per_root(db, roots, "w0", principal, limit) == batched(
                 db, roots, "w0", principal, limit
             )
@@ -194,18 +197,19 @@ def verify_edge_cases(db: sqlite3.Connection) -> None:
             pass
         else:
             raise AssertionError("duplicate roots must be rejected by both readers")
+        for invalid_limit in (0, -1, MAX_RELATION_LIMIT + 1):
+            try:
+                reader(db, ["c0"], "w0", "alice", invalid_limit)
+            except ValueError:
+                pass
+            else:
+                raise AssertionError("both readers must enforce the production limit range")
     try:
         batched(db, [f"c{i}" for i in range(MAX_BATCH_ROOTS + 1)], "w0", "alice", 5)
     except ValueError:
         pass
     else:
         raise AssertionError("oversized batches must be rejected")
-    try:
-        batched(db, ["c0"], "w0", "alice", -1)
-    except ValueError:
-        pass
-    else:
-        raise AssertionError("negative per-root limits must be rejected")
 
 
 def main() -> None:
@@ -217,19 +221,22 @@ def main() -> None:
     if args.claims < 4 or args.relations < 0 or args.repeats < 1:
         parser.error("--claims must be >= 4, --relations >= 0, and --repeats >= 1")
     db = build_database(args.claims, args.relations, seed=20261222)
-    verify_edge_cases(db)
-    roots = [f"c{index}" for index in range(0, args.claims, 2)]
-    for principal in ("alice", "bob"):
-        for count in (10, 50, 100, 200):
-            selected = roots[:count]
-            if len(selected) != count:
-                continue
-            per_ms, batch_ms = run_case(db, selected, "w0", principal, 100, args.repeats)
-            print(
-                f"principal={principal} roots={count} "
-                f"per_root_p50_ms={per_ms:.3f} batch_p50_ms={batch_ms:.3f} "
-                f"query_count={count}/1"
-            )
+    try:
+        verify_edge_cases(db)
+        roots = [f"c{index}" for index in range(0, args.claims, 2)]
+        for principal in ("alice", "bob"):
+            for count in (10, 50, 100, 200):
+                selected = roots[:count]
+                if len(selected) != count:
+                    continue
+                per_ms, batch_ms = run_case(db, selected, "w0", principal, 100, args.repeats)
+                print(
+                    f"principal={principal} roots={count} "
+                    f"per_root_p50_ms={per_ms:.3f} batch_p50_ms={batch_ms:.3f} "
+                    f"query_count={count}/1"
+                )
+    finally:
+        db.close()
 
 
 if __name__ == "__main__":
