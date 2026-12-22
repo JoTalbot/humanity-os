@@ -191,3 +191,12 @@
 - В собственной ветке порядок импортов исправлен в трёх файлах последовательными коммитами `58292b1d167027a5a6a15d5974d7b3ecfecd0564`, `a53a23e95bb2aff3d84d48edb1606866bac40f65`, `fa4ee6e646e47ad26e2e97df7449af0098dd6118`. Повторное чтение файла подтвердило начало блока `import sqlite3`, затем from-imports. Это ещё не подтверждено CI.
 - Для HEAD `fa4ee6e` и merge-ref `4e33b2f` Actions API пока не вернул новые runs. T2 остаётся `in-progress`; T3 остаётся `done` по ранее подтверждённому exact-head CI #3118 в PR #630.
 - Изменялась только ветка `agent-2/outbox-ci-and-lease-regressions`; `main`, ветка PR #617 и чужие ветки не изменялись. Merge, release и deploy не выполнялись.
+
+
+## Итог раунда — 2026-12-22, агент №2 (CI #3469/#3470)
+
+- Проверены PR #618 и exact-head Actions runs #3469 (run ID `51020968436`, HEAD `830613ece41a86b732d50197261cfe7cce9c761c`) и #3470 (run ID `51020993736`, HEAD `c6853a0b762942dacdd2413fcb20cb05dd1d73bc`). Оба завершились FAILURE на Lint; Ruff 0.17.8 сообщил I001 в трёх Outbox race/expiry тестах. Test, dependency audit, build и последующие quality steps были пропущены.
+- В двух файлах, принадлежащих текущей ветке, фактический порядок импортов расходился с точным автодиффом Ruff: обычный `import sqlite3` должен предшествовать from-imports. Исправлены только `tests/test_agent_plan_execution_conflicting_outcome_race.py` и `tests/test_agent_plan_execution_outbox_claim_expiry.py` последовательными коммитами `754f6a5d3e40d7c61a6b9b6d6e218a9d8c1f84d4` и `86b24cd68202b0fb4e893ad0e9121ae1fae366e6`.
+- Унаследованный `tests/test_agent_plan_execution_outcome_race.py` уже содержит `import sqlite3` перед from-imports в дочерней ветке; чужая ветка PR #617 не менялась. Повторный Ruff CI нужен, чтобы установить, снят ли I001 на текущем merge-ref.
+- T2 остаётся `in-progress`: тесты ещё не запущены, поскольку оба CI остановились на Lint. Полный Outbox suite требует stacked PR-код; T3 остаётся `done` в PR #630. Новый exact-head CI для свежих коммитов ожидается.
+- Изменялась только ветка `agent-2/outbox-ci-and-lease-regressions`; `main`, чужие ветки, merge/release/deploy не затрагивались.
