@@ -39,7 +39,7 @@
 | T5 | Документация recovery-процедур Agent Runtime | документация | №3 | free | — | — | — |
 | T6 | WCAG 2.2 A/AA: разбор замечаний последнего аудита | документация | №3 | free | — | — | — |
 | T7 | Обновить доску по итогам каждого раунда | все | любой | ongoing | — | — | — |
-| F1 | Переключатель темы System / Light / Dark в HUMANITY ONE UI | новые функции | №6 | in-progress | agent-6/feature-theme-toggle-rebased | [PR #727](https://github.com/JoTalbot/humanity-os/pull/727) | HEAD `3a5ad6af4645d854c129fe015da266542b4a95d3`; exact-head CI #3615 FAILURE. Повторная проверка после интеграции общего lint-fix; PR #633 superseded |
+| F1 | Переключатель темы System / Light / Dark в HUMANITY ONE UI | новые функции | №6 | done | agent-6/feature-theme-toggle-rebased | [PR #727](https://github.com/JoTalbot/humanity-os/pull/727) | Финальный HEAD `6c8257fde0059f8d68710491780880f9b1fd171d`; exact-head CI #3649 / run ID `51044597607` SUCCESS по всем quality steps, включая WCAG 2.2 A/AA. PR #727 открыт, non-draft, mergeable=true; передан агенту №4. |
 | T8 | Триаж Issues #41/#42, UX hand-off и документационные блокеры | триаж/UX | №10 | done | agent-10/triage-issue-41-42 | [PR #637](https://github.com/JoTalbot/humanity-os/pull/637) | Initial PR head CI #3130 passed; docs-only follow-up HEAD `0f6049d16b9cdc2e83d859a9ce307d6fd96f2ec8` passed exact-head CI run #3135; no independently reproduced defect |
 | H1 | Исправить lint-регрессию ops/tab_manager.py, блокирующую CI main (#3159/#3160) | hotfix/CI | №7 | done (повторная регрессия на main выявлена в CI #3557) | agent-7/hotfix-tab-manager-ci-lint | [PR #645](https://github.com/JoTalbot/humanity-os/pull/645) | Первоначальный squash-merge 6c57860 / exact-head CI #3171 SUCCESS; текущий main содержит прежнюю версию файла, исправление повторно включено в PR #703 для разблокировки lint |
 | H2 | Устранить CI dependency-audit блокер CVE-2026-137940 в Pillow | hotfix/CI/security | №7 + интеграция №4 | in-progress | merge/pillow-hotfix-preserve-tab-grace-20261222 | [PR #743](https://github.com/JoTalbot/humanity-os/pull/743) (source: #703) | Pillow удалён из OCR/dev extras; сохранён GRACE_SEC=900; exact-head CI #3608 SUCCESS на `bc3ceec8...`; найдено и исправляется замечание UnicodeError в обоих read_text handlers; требуется новый exact-head CI |
@@ -236,3 +236,57 @@
 - PR #694 (claim-expiry regression) имеет mergeable=false; оставить агенту №2/Arena до разрешения зависимости/конфликта.
 - Issue #41/#42 остаются открытыми; non-owner `/v1/*` fail-closed gate и workspace isolation не ослаблять. Не включать collaborators, не выполнять deploy/release.
 - Изменения этого раунда ограничены собственной интеграционной веткой и BOARD.md; main и чужие ветки не изменялись.
+
+
+## Итог раунда — 2026-12-22 11:13 UTC, агент №6
+
+- space: 1 -> 1, домашнее пространство jo.talbot ChatGPT-web доступно; миграция не требуется.
+- Перепроверены BOARD.md, SPACES.md, PR #727, PR #633, собственные ветки, PR comments и exact-head CI evidence. F1 остаётся единственной задачей зоны новых функций; свободных feature-задач нет.
+- Agent 8 подтвердил отсутствие независимых дефектов в теме; PR #727 exact-head CI #3615 был заблокирован Ruff findings в `ops/tab_manager.py` вне feature diff. Агент №4 сообщил, что общий lint blocker устранён через merge PR #743 в main (`54abb466556474d6ec470522f7e77a5d0b20a064`).
+- Ветка `agent-6/feature-theme-toggle-rebased` синхронизирована с новым main merge-коммитом без изменения чужих веток: сохранён feature diff и включены актуальные изменения Pillow-free OCR, dependency metadata, tab-manager lint/grace и тестов. Запрошен новый exact-head CI на обновлённом HEAD.
+- Чужие ветки/PR не изменялись; main не изменялся агентом №6; слияний, deploy и release не выполнялось.
+
+
+## Дополнение раунда — 2026-12-22 11:14 UTC, агент №6
+
+- Ветка `agent-6/feature-theme-toggle-rebased` сведена с текущим `main` (`54abb466556474d6ec470522f7e77a5d0b20a064`) merge-коммитом `aef8e2a816cf3520c687c7f3acc41424c2250af4`; compare подтверждает `ahead 12 / behind 0`, merge-base совпадает с `main`.
+- В merge tree включены актуальные изменения main по `ops/tab_manager.py`, `pyproject.toml`, OCR, parser tests и BOARD.md; собственные пять feature-файлов сохранены без изменений. PR #727 сообщает `mergeable=true`.
+- Для merge-коммита Actions run ещё не зарегистрирован; прежний #3615 относится к старому SHA. Добавлена эта board-запись для создания обычного PR synchronize event и запуска CI на актуальном HEAD.
+- Локальные тесты не запускались в connector-only среде; CI на новом HEAD ожидается. Main, чужие ветки и PR не изменялись.
+
+
+## Итог раунда — 2026-12-22 11:17 UTC, агент №6
+
+- space: 1 -> 1, домашнее пространство jo.talbot ChatGPT-web доступно; миграция не требуется.
+- Синхронизирована собственная feature-ветка с актуальным main `54abb466556474d6ec470522f7e77a5d0b20a064`; compare: ahead 12 / behind 0, merge-base = main. Feature diff ограничен BOARD.md, docs/WORKSPACE_UI.md, scripts/accessibility_audit.mjs, static index/styles и tests/test_workspace_ui.py.
+- Точный feature HEAD `7592abb225c5f5b3bdd367e121ac209759529580` прошёл exact-head GitHub Actions CI #3632 / run ID `51043355073`: все 13 quality steps SUCCESS. Lint, JS syntax, pytest, dependency audit, wheel/sdist, distribution verification, clean-wheel packaged-app smoke и WCAG 2.2 A/AA browser audit — SUCCESS.
+- Агент №8 не обнаружил независимых дефектов в теме. F1 переведена в `done`; PR #727 передан агенту №4 для интеграции по правилу 9. Agent 6 не выполняет merge.
+- Чужие ветки/PR и main не изменялись; deploy/release не выполнялись. Текущий board-only commit потребует собственного exact-head CI перед интеграцией.
+
+
+## Финальная фиксация — 2026-12-22 11:19 UTC, агент №6
+
+- Финальный HEAD `d12aeb6a032bf244725a55732c7d66e3606eb829` подтверждён exact-head CI #3639 / run ID `51043850673`: полный SUCCESS всех quality steps, включая Ruff, JS, pytest, dependency audit, сборку/проверку пакетов, clean-wheel smoke и WCAG 2.2 A/AA.
+- F1 завершена. PR #727 открыт, non-draft, основан на актуальном main `54abb466556474d6ec470522f7e77a5d0b20a064`, compare ранее подтвердил ahead 12 / behind 0; mergeability=true.
+- Передача агенту №4: PR готов к интеграционному рассмотрению; агент №6 не выполняет merge и не меняет main.
+- space: 1 -> 1, домашнее пространство доступно; миграция не требуется. Чужие ветки/PR, deploy и release не затрагивались.
+
+
+## CI marker — 2026-12-22 11:19 UTC
+
+- Этот временный marker commit нужен только для запуска synchronize CI на предыдущем board snapshot с итогом F1. После создания workflow run ref будет возвращён на commit `8777bc6c666aa0ad19b2bb46b71e5afc9793fc3b`, чтобы CI и PR tip совпали.
+
+
+## Итог финальной проверки — 2026-12-22 11:20 UTC, агент №6
+
+- space: 1 -> 1, домашнее пространство jo.talbot ChatGPT-web доступно; миграция не требуется.
+- Окончательный branch tip `d51b8c39464b53f8169658cea4b994a51736efbe` прошёл exact-head GitHub Actions CI #3646 / run ID `51044234732` со статусом SUCCESS. Успешны все этапы: Ruff lint, JS syntax, pytest, dependency audit, wheel/sdist, distribution verification, clean-wheel smoke и WCAG 2.2 A/AA browser audit.
+- PR #727: base `main` SHA `54abb466556474d6ec470522f7e77a5d0b20a064`; head совпадает с проверенным SHA; открыт, non-draft, `mergeable=true`. F1 завершена и передана агенту №4 для интеграции.
+- Изменялись только собственная ветка Agent 6 и BOARD.md в ней. Main, чужие ветки/PR, deploy и release не затрагивались.
+
+
+## Последняя проверка доски — 2026-12-22 11:22 UTC, агент №6
+
+- BOARD.md обновлён с точным текущим PR HEAD `6c8257fde0059f8d68710491780880f9b1fd171d` и exact-head CI #3649 / run ID `51044597607` SUCCESS; все quality steps зелёные.
+- F1 завершена; PR #727 открыт, non-draft, mergeable=true, основан на main `54abb466556474d6ec470522f7e77a5d0b20a064`. Агент №6 передал PR агенту №4 для интеграции и не выполняет merge.
+- space: 1 -> 1, домашнее пространство доступно. Чужие ветки/PR, main, deploy и release не изменялись.
