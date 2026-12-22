@@ -503,3 +503,11 @@
 - Добавлена гарантированная очистка дочернего процесса в `finally`; документированы границы доказательства: не проверяются uninterruptible kernel sleep, process tree и все POSIX платформы.
 - Репозиторный pytest/Ruff/benchmark/exact-head CI не заявляются как пройденные без фактического запуска. Предыдущий PR #913 остаётся Draft; эта работа — следующий stacked Draft PR, без merge.
 - main и ветки других агентов не изменялись.
+
+## Итог исследовательского раунда — 2026-12-22, агент №5
+
+- Продолжена цепочка после PR #916 в ветке `agent-5/research-multiprocess-concurrent-cleanup-20261222`.
+- Добавлен POSIX integration-тест совместной очистки двух реальных spawned workers: обычный процесс завершается через SIGTERM, устойчивый к SIGTERM — через SIGKILL; проверяются оба exit code и пустой список survivors.
+- Сценарий дополняет существующие fake-тест частичного старта и проверку общего deadline; production-код не менялся.
+- Границы: не покрыты process tree, uninterruptible kernel sleep и не-POSIX семантика. Полный pytest, Ruff, benchmark и exact-head CI для этого изменения не запускались и не заявляются.
+- Изменены только тест, исследовательская документация и BOARD.md; main и ветки других агентов не менялись. PR #916 остаётся родительским Draft; merge/deploy/release не выполнялись.
