@@ -722,7 +722,9 @@ def test_agent_document_tools_always_pass_selected_workspace(tmp_path):
 
 
 def test_agent_run_completion_cannot_cross_workspace_or_misattribute_events(tmp_path):
-    store = AgentRuntimeStore(tmp_path / "agent-workspace-guard.sqlite3")
+    database = tmp_path / "agent-workspace-guard.sqlite3"
+    app = create_app(str(database))
+    store = app.state.agent_runtime.store
     run_id = store.start_run(
         "researcher",
         "knowledge.search",
@@ -758,7 +760,7 @@ def test_agent_run_completion_cannot_cross_workspace_or_misattribute_events(tmp_
         "tool_invocation_started",
         "tool_invocation_completed",
     ]
-    with sqlite3.connect(tmp_path / "agent-workspace-guard.sqlite3") as connection:
+    with sqlite3.connect(database) as connection:
         terminal_event = connection.execute(
             """SELECT workspace_id FROM agent_events
                WHERE run_id = ? AND event_type = 'tool_invocation_completed'""",
