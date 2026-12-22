@@ -707,3 +707,12 @@
 
 
 - Follow-up hardening: `ReasoningEngine.list_runs()` теперь также возвращает пустой результат, если legacy `reasoning_runs` ещё не содержит `workspace_id`; не добавляем индекс до гарантированной миграции, чтобы не ломать открытие старых БД. Последующий cleanup commit: `25f04d095d6650ab439b5461db8d2bc995e5cfd1`; test import cleanup: `2bf40f3d1cbfbcd9585bf6c559ec3cb0809dad41`.
+
+
+## Дополнительный security hotfix — agent run recovery
+
+- При проверке последнего Agent 8 review найден P1: `AgentRuntimeStore.list_runs()` вызывал глобальный `recover_expired_runs()` до проверки workspace, что позволяло unscoped read инициировать status/event writes в нескольких workspace.
+- Исправлено в собственной ветке: unscoped `list_runs()` возвращает пустой список до recovery; `recover_expired_runs()` без непустого `workspace_id` теперь no-op; scoped recovery ограничивает SELECT и UPDATE одним workspace. `start_run()` инициирует recovery только в создаваемом workspace; startup больше не запускает глобальное восстановление.
+- Добавлен двух-workspace adversarial regression: unscoped list не меняет ни статусы, ни event history; scoped list восстанавливает только выбранный workspace. Существующие recovery tests переведены на явный scope.
+- Коммиты: `91994a045ecd3a63c8ecdc63d5279a155cde6f41` (scoped recovery), `6012d64e256551e83eda78110a6e90db01959341` и `0b6d8db0200a023eb7a04c64154982096ebb39cb` (regression/style), acceptance documentation — отдельный commit.
+- T4 остаётся in-progress: auth audit actor attribution/write scope и adversarial export/import остаются открытыми. Локальные тесты/Ruff и exact-head CI не запускались/не подтверждены; merge не выполнялся.
