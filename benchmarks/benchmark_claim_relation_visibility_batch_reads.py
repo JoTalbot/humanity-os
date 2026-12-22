@@ -110,7 +110,6 @@ def batched(db: sqlite3.Connection, roots: list[str], workspace: str,
     if not roots:
         return {}
     values = ", ".join("(?, ?)" for _ in roots)
-    root_values = ",".join(value for _ in roots for value in ("?", "?"))
     params: list[object] = []
     for ordinal, root in enumerate(roots):
         params.extend((root, ordinal))
@@ -140,11 +139,6 @@ def batched(db: sqlite3.Connection, roots: list[str], workspace: str,
     for root, payload in db.execute(sql, params):
         output[root].append(payload)
     return output
-
-
-def percentile(values: list[float], fraction: float) -> float:
-    ordered = sorted(values)
-    return ordered[min(len(ordered) - 1, int((len(ordered) - 1) * fraction + 0.999999))]
 
 
 def run_case(db: sqlite3.Connection, roots: list[str], workspace: str,
