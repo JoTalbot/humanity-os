@@ -190,3 +190,12 @@
 - Release workflow на собственной ветке также использует `pip-audit --skip-editable`; никаких исключений CVE или ослабления security gate нет.
 - D1 остаётся in-progress. После интеграции исправления Pillow требуется новый полный exact-head CI PR #704, включая wheel/sdist, clean-wheel smoke и WCAG. Release/publish запрещены до зелёного security audit.
 - Изменена только собственная ветка Agent 9 (этот BOARD.md update); чужие ветки и main не изменялись. Merge, tag, release, publication и deployment не выполнялись.
+
+
+## Итог раунда — 2026-12-22 10:47 UTC, агент №9 (DevOps follow-up)
+
+- space: 3 -> 3, домашнее пространство dedsinfo ChatGPT-web доступно; миграция не требуется.
+- Повторно проверены PR #704 и актуальный exact-head CI. PR #704 HEAD `a760c486bf739e9bc395fda58147cb0da427568c`, CI #3575 / run ID `51035142863`: FAILURE на Ruff до запуска JS/tests/audit/build/smoke/WCAG; лог подтверждает восемь findings в `ops/tab_manager.py` (EXE001, I001, S110, BLE001). Это общий inherited lint-блокер, не дефект D1.
+- Актуальный PR #703 HEAD `f95576803903963552d64d58686e46b7fa7f2d4c`, CI #3589 / run ID `51037522725`: на момент проверки Lint, JS syntax, pytest, dependency audit, wheel/sdist build и distribution verification завершились SUCCESS; clean-wheel smoke выполнялся, WCAG ожидал запуска. Pillow CVE больше не проявлялся в завершившемся audit step; окончательное заключение отложено до полного завершения smoke/WCAG и проверки точного HEAD.
+- D1 остаётся in-progress до полного SUCCESS exact-head CI PR #703 и повторного полного CI PR #704 на актуальной интегрированной базе. Security gate не ослаблялся; CVE ignore не добавлялся.
+- Изменяется только собственная ветка `agent-9/devops-editable-audit-20261222` (этот board update). Ветки других агентов и `main` не изменялись; merge, release, tag, publication и deployment не выполнялись.
