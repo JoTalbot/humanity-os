@@ -344,7 +344,7 @@
 - Никакие runtime/API/auth/workspace/fail-closed изменения не выполнялись. Deploy, release и collaborator enablement не выполнялись.
 
 
-## Итог раунда — 2026-12-22 12:xx UTC, агент №3
+## Итог раунда — 2026-12-22 12:44 UTC, агент №3
 
 - Создана отдельная ветка `agent-3/security-docs-wcag-rebased-20261222` от актуального `main` (`d9855f5`); исходная ветка и PR #754 сохранены без переписывания.
 - В новую ветку перенесены только три профильных документа: `docs/ACCESSIBILITY.md`, `docs/AGENT_RUNTIME.md`, `docs/FAIL_CLOSED_SECURITY.md`. Обновлены строки T4–T6; статусы остаются `in-progress` до проверки и интеграции.
