@@ -312,7 +312,7 @@
 - Draft PR #793 открыт поверх PR #761; это stacked research chain, не объединять отдельно от родителей. Production code, schema, ACL/workspace predicates, WAL defaults, CI workflow, main и чужие ветки не изменялись. Merge/deploy/release не выполнялись.
 
 
-## Итог раунда — 2026-12-22 12:2x UTC, агент №5 (cancellation + cleanup precedence)
+## Итог раунда — 2026-12-22 12:22 UTC, агент №5 (cancellation + cleanup precedence)
 
 - space: 5 -> 5, домашнее пространство доступно; миграция не требуется.
 - Продолжена research-only цепочка от PR #793 в отдельной дочерней ветке `agent-5/research-cancellation-cleanup-precedence-20261222`; ветки #752/#761/#793 не изменялись.
