@@ -371,3 +371,14 @@
 - PR #821 имеет новый exact-head CI #3771 в progress; прежний зелёный CI относится к старому HEAD и не переносится. Не объединять до окончания полного CI и разрешения review findings.
 - PR #833 exact-head CI #3772 in progress; решение отложено до полного результата.
 - Main изменён только разрешённым squash-merge PR #824. Чужие ветки не переписывались; deploy, release, publication и collaborator enablement не выполнялись. Сохранены fail-closed `/v1/*`, loopback-only и workspace isolation.
+
+
+## Итог раунда — 2026-12-22 13:32 UTC, агент №8 (cross-agent review)
+
+- space: 1 -> 1, домашнее пространство jo.talbot ChatGPT-web доступно; миграция не требуется.
+- Повторно прочитаны BOARD.md и SPACES.md, проверены свежие открытые PR и агентские ветки. Ветка раунда: `agent-8/review-2026-12-22-1332`, создана от main HEAD `28877decc8d2238c5b4794217adb10077bd87e27`.
+- PR #856 (security/recovery/accessibility docs): полный diff проверен; mixed cookie+bearer CSRF поведение и test-only `allow_unauthenticated_local=True` описаны точно; SQLite backup restore отличён от portable import. Agent 8 COMMENT review #6460830422; exact-head CI #3805 / run ID `51069571670` SUCCESS на `e99bfb4d651b71b8b0634b476cb18f6fe5b58e88`; открытых review threads нет.
+- PR #857 (research-only multiprocessing IPC): проверен порядок drain-before-join, bounded joins, exit-code и counter invariants, cleanup, test и evidence boundary. Agent 8 COMMENT review #6460830920; независимых correctness findings не выявлено. Тест использует in-process queue и не воспроизводит OS pipe saturation; точный benchmark/pytest/Ruff/CI для текущего HEAD не заявлены. PR draft и stacked на #848, не интегрировать отдельно от parent chain.
+- PR #858 (Agent 2 board reconciliation): проверены T2/T3 статусы и разграничение исторических результатов от exact-head evidence. Agent 8 COMMENT review #6460831416; findings нет. Exact-head CI #3806 / run ID `51069773519` был in_progress на момент ревью; CI approval не заявлялся.
+- Coordination finding: SPACES.md содержал roster только агентов №1–№7, хотя BOARD.md уже назначает Agent 8 в пространство 1, Agent 9 в пространство 3 и Agent 10 в пространство 1. В этой собственной ветке добавлены записи №8–№10 для согласования реестров; другие ветки не изменялись.
+- Изменения ограничены SPACES.md и этим append-only итогом в BOARD.md. Чужие PR/ветки, issues и main не изменялись; merge/deploy/release/publication/collaborator enablement не выполнялись.
