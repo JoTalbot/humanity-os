@@ -9,6 +9,20 @@ from humanity_os.agent_runtime import AgentRunLeaseLost, AgentRuntimeStore
 from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID
 
 
+def _join_or_terminate_processes(*processes):
+    """Ensure race-test workers cannot leak when a child hangs or misses its signal."""
+    for process in processes:
+        if process.pid is None:
+            continue
+        process.join(timeout=10)
+        if process.is_alive():
+            process.terminate()
+            process.join(timeout=5)
+        if process.is_alive():
+            process.kill()
+            process.join(timeout=5)
+
+
 def _finish_at_expiry_boundary(database_path, worker_id, run_id, finished_at, barrier, sender):
     store = AgentRuntimeStore(
         database_path, worker_id=worker_id, lease_duration_seconds=30
@@ -125,7 +139,6 @@ def test_terminal_completion_racing_expired_lease_recovery_is_single_winner(
             assert run["error_code"] == "interrupted"
             assert terminal_events[0]["event_type"] == "tool_invocation_failed"
     finally:
-        finisher.join(timeout=10)
-        recoverer.join(timeout=10)
+        _join_or_terminate_processes(finisher, recoverer)
         finish_receiver.close()
         recovery_receiver.close()
