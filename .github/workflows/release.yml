@@ -70,7 +70,8 @@ jobs:
           ruff check .
           node --check src/humanity_os/static/app.js
           pytest
-          pip-audit
+          # Skip only the editable local project; audit every third-party dependency.
+          pip-audit --skip-editable
       - name: Build and verify distributions
         run: |
           python -m build
