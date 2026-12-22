@@ -3374,3 +3374,99 @@ def test_outbox_outcome_racing_execution_cancellation_is_fenced(tmp_path):
                 workspace_id=WORKSPACE, principal_id=OWNER_PRINCIPAL_ID,
                 now=action_time + timedelta(milliseconds=1),
             )
+
+
+
+def test_outbox_unknown_reconciliation_racing_execution_cancellation_is_audited(tmp_path):
+    database = tmp_path / "outbox-reconcile-cancel-race.sqlite3"
+    plan = _approved_plan(database)
+    store = AgentPlanExecutionStore(database, lease_duration_seconds=10)
+    now = datetime(2026, 12, 19, tzinfo=UTC)
+    execution = store.create_execution(
+        plan["id"], workspace_id=WORKSPACE,
+        principal_id=OWNER_PRINCIPAL_ID, now=now,
+    )
+    step_token = store.claim_step(
+        execution["id"], 0, worker_id="step-worker",
+        workspace_id=WORKSPACE, principal_id=OWNER_PRINCIPAL_ID, now=now,
+    )
+    operation = store.enqueue_external_operation(
+        execution["id"], 0, idempotency_key="reconcile-cancel-race",
+        payload={"kind": "ambiguous-before-reconciliation"},
+        lease_token=step_token, worker_id="step-worker",
+        workspace_id=WORKSPACE, principal_id=OWNER_PRINCIPAL_ID,
+        now=now + timedelta(seconds=1),
+    )
+    claim = store.claim_outbox_operation(
+        worker_id="dispatcher", workspace_id=WORKSPACE,
+        principal_id=OWNER_PRINCIPAL_ID, now=now + timedelta(seconds=2),
+    )
+    store.record_outbox_outcome(
+        operation["id"], claim_token=claim["claim_token"],
+        worker_id="dispatcher", outcome="unknown",
+        workspace_id=WORKSPACE, principal_id=OWNER_PRINCIPAL_ID,
+        now=now + timedelta(seconds=3),
+    )
+
+    barrier = Barrier(2)
+    action_time = now + timedelta(seconds=4)
+
+    def reconcile():
+        barrier.wait()
+        return store.resolve_outbox_unknown(
+            operation["id"], resolution="confirmed_delivered",
+            note="Owner verified delivery from the provider's audit record",
+            workspace_id=WORKSPACE, principal_id=OWNER_PRINCIPAL_ID,
+            now=action_time,
+        )
+
+    def cancel():
+        barrier.wait()
+        return store.cancel_execution(
+            execution["id"], workspace_id=WORKSPACE,
+            principal_id=OWNER_PRINCIPAL_ID, now=action_time,
+        )
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        reconcile_future = pool.submit(reconcile)
+        cancel_future = pool.submit(cancel)
+        reconciled = reconcile_future.result(timeout=10)
+        cancelled = cancel_future.result(timeout=10)
+
+    final_execution = store.get_execution(
+        execution["id"], workspace_id=WORKSPACE,
+        principal_id=OWNER_PRINCIPAL_ID,
+    )
+    final_operation = store.get_outbox_operation(
+        operation["id"], workspace_id=WORKSPACE,
+        principal_id=OWNER_PRINCIPAL_ID,
+    )
+    assert cancelled["status"] == "cancelled"
+    assert final_execution["status"] == "cancelled"
+    assert final_operation["status"] == "delivered"
+    assert reconciled["status"] == "delivered"
+    assert final_operation["claim_token"] is None
+    assert final_operation["claim_worker_id"] is None
+    assert final_operation["claim_expires_at"] is None
+
+    events = final_execution["events"]
+    event_types = [event["event_type"] for event in events]
+    assert event_types.count("outbox_delivery_reconciled") == 1
+    assert event_types.count("execution_cancelled") == 1
+    assert event_types.index("outbox_delivery_unknown") < event_types.index(
+        "outbox_delivery_reconciled"
+    )
+    reconciliation_event = next(
+        event for event in events
+        if event["event_type"] == "outbox_delivery_reconciled"
+    )
+    assert reconciliation_event["details"] == {
+        "operation_id": operation["id"],
+        "resolution": "confirmed_delivered",
+        "status": "delivered",
+        "note": "Owner verified delivery from the provider's audit record",
+    }
+    assert store.claim_outbox_operation(
+        worker_id="dispatcher-after-reconcile", workspace_id=WORKSPACE,
+        principal_id=OWNER_PRINCIPAL_ID, now=action_time + timedelta(seconds=1),
+    ) is None
