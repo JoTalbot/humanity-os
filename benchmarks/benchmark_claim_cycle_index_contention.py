@@ -122,7 +122,6 @@ def run_case(
                     if cycle is not None:
                         connection.rollback()
                         rejected_cycles += 1
-                        local_latencies.append((time.perf_counter() - started) * 1000)
                         continue
                     connection.execute(
                         """INSERT INTO claim_relations
