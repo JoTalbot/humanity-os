@@ -85,7 +85,7 @@ def run_case(
                (id, source_claim_id, target_claim_id, relation, created_at,
                 payload, workspace_id) VALUES (?, ?, ?, ?, ?, ?, ?)""",
             [
-                (f"seed-{i}", f"claim-{i}", f"claim-{i + 1}", "supports",
+                (f"seed-{i}", f"claim-{i}", f"claim-{i + 1}", "depends_on",
                  "2026-01-01T00:00:00", "{}", "workspace:local-owner")
                 for i in range(row_count - 1)
             ],
@@ -97,6 +97,7 @@ def run_case(
         latencies: list[float] = []
         errors: list[str] = []
         result_lock = threading.Lock()
+        cycle_rejections: list[int] = []
 
         def writer(worker_id: int) -> None:
             connection = sqlite3.connect(database, timeout=30)
@@ -105,6 +106,7 @@ def run_case(
             rng = random.Random(seed + worker_id)
             local_latencies: list[float] = []
             local_errors: list[str] = []
+            rejected_cycles = 0
             barrier.wait()
             for sequence in range(transactions):
                 source = rng.randrange(row_count)
@@ -112,11 +114,16 @@ def run_case(
                 started = time.perf_counter()
                 try:
                     connection.execute("BEGIN IMMEDIATE")
-                    connection.execute(
+                    cycle = connection.execute(
                         CYCLE_SQL,
                         (f"claim-{target}", "workspace:local-owner",
                          "workspace:local-owner", f"claim-{source}"),
                     ).fetchone()
+                    if cycle is not None:
+                        connection.rollback()
+                        rejected_cycles += 1
+                        local_latencies.append((time.perf_counter() - started) * 1000)
+                        continue
                     connection.execute(
                         """INSERT INTO claim_relations
                            (id, source_claim_id, target_claim_id, relation,
@@ -139,6 +146,7 @@ def run_case(
             with result_lock:
                 latencies.extend(local_latencies)
                 errors.extend(local_errors)
+                cycle_rejections.append(rejected_cycles)
 
         started = time.perf_counter()
         with concurrent.futures.ThreadPoolExecutor(max_workers=workers) as pool:
@@ -149,6 +157,8 @@ def run_case(
             "workers": workers,
             "transactions": len(latencies),
             "errors": len(errors),
+            "cycle_rejections": sum(cycle_rejections),
+            "accepted_inserts": len(latencies) - sum(cycle_rejections) - len(errors),
             "elapsed_seconds": round(elapsed, 4),
             "throughput_tx_per_second": round(len(latencies) / elapsed, 1),
             "p50_ms": round(statistics.median(latencies), 3),
