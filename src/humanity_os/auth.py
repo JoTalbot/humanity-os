@@ -251,8 +251,9 @@ class AuthStore:
             raise ValueError("Session principal ID must be a non-empty string")
         token = secrets.token_urlsafe(32)
         csrf = secrets.token_urlsafe(32)
-        now = datetime.now(UTC)
         with self._connect() as connection:
+            connection.execute("BEGIN IMMEDIATE")
+            now = datetime.now(UTC)
             principal = connection.execute(
                 "SELECT 1 FROM principals WHERE id = ? AND status = 'active'",
                 (principal_id,),
@@ -313,9 +314,11 @@ class AuthStore:
         """List one principal's active sessions without exposing token digests."""
         if not isinstance(principal_id, str) or not principal_id.strip():
             raise ValueError("Session principal ID must be a non-empty string")
-        now = datetime.now(UTC).isoformat()
         current_digest = self._digest(current_token)
         with self._connect() as connection:
+            # Serialize current-session validation with revocation and expiry cleanup.
+            connection.execute("BEGIN IMMEDIATE")
+            now = datetime.now(UTC).isoformat()
             current = connection.execute(
                 """SELECT 1 FROM auth_sessions
                    WHERE token_hash = ? AND principal_id = ? AND expires_at > ?""",
@@ -348,9 +351,9 @@ class AuthStore:
         if not isinstance(principal_id, str) or not principal_id.strip():
             raise ValueError("Session principal ID must be a non-empty string")
         current_digest = self._digest(current_token)
-        now = datetime.now(UTC).isoformat()
         with self._connect() as connection:
             connection.execute("BEGIN IMMEDIATE")
+            now = datetime.now(UTC).isoformat()
             current = connection.execute(
                 """SELECT 1 FROM auth_sessions
                    WHERE token_hash = ? AND principal_id = ? AND expires_at > ?""",
