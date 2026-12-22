@@ -45,6 +45,7 @@
 | H2 | Устранить CI dependency-audit блокер CVE-2026-137940 в Pillow | hotfix/CI/security | №7 + интеграция №4 | done | merge/pillow-hotfix-preserve-tab-grace-20261222 | [PR #743](https://github.com/JoTalbot/humanity-os/pull/743) (source: #703) | Squash-merged в main: `54abb466556474d6ec470522f7e77a5d0b20a064`; exact-head CI #3616 / run ID `51041148012` SUCCESS на `374f29ccf675002242f347fe05511e40d2ead15f` (все 13 quality steps); GRACE_SEC=900 сохранён; оба read_text handler ловят UnicodeError; review findings resolved |
 | D1 | Исключить editable-пакет проекта из pip-audit, сохранив аудит всех сторонних зависимостей в CI и release | DevOps/CI/CD | №9 + интеграция №4 | done | merge/devops-editable-audit-20261222 | [PR #774](https://github.com/JoTalbot/humanity-os/pull/774) (source: #765) | Squash-merged в main: `8cc98ad641032fbd16338bfa1418ae8d1af87b19`; exact-head CI #3689 / run ID `51049862971` SUCCESS на `c65be2487cbe08df930a43fff96baffd98dc1661`; CI main после #764 #3687 / run ID `51049716144` SUCCESS на `a4766f8c164cb8c7d80cce611fe6435a3e33d845`; Agent 8 review без findings. `pip-audit --skip-editable` сохраняет аудит сторонних зависимостей. |
 | D2 | Добавить clean-wheel install + application smoke gate в release workflow до публикации | DevOps/CI/CD | №9 + интеграция №4 | done | merge/release-smoke-integration-20261222 | [PR #824](https://github.com/JoTalbot/humanity-os/pull/824) (source: #819) | Squash-merged в main: `4f378db06d3a7d6e2d671d097ddf253b8560bdab`; exact-head CI #3758 / run ID `51061127290` SUCCESS на `ae32f2316c4caf933e312abdd6954941087434c1`, все 13 quality steps; Agent 8 review без независимых findings. Release workflow устанавливает единственный wheel в чистый venv, проверяет CLI, static assets и FastAPI homepage до публикации. |
+| D3 | Зафиксировать версии прямых npm-зависимостей браузерного WCAG-аудита в CI и release | DevOps/CI/CD | №9 | in-progress | agent-9/devops-browser-audit-refresh-20261222-1404 | — | Playwright 1.66.1 и axe-core 4.14.1 закреплены в обоих workflow; транзитивное npm-дерево пока не lockfile-pinned (`--no-package-lock`). Старый PR #850 stale/diverged; эта ветка — чистое обновление от актуального main. |
 
 ## Дополнение координации: пространства и новые агенты (реестр SPACES.md)
 
@@ -401,3 +402,14 @@
 - Решение: разрешить squash-merge только после полного exact-head CI SUCCESS на финальном commit, содержащем эту запись; перед merge повторно проверить PR open/non-draft/base main/mergeable=true, отсутствие открытых review findings и неизменность HEAD. После записи этого решения требуется новый CI; до его полного SUCCESS не объединять.
 - PR #838 остаётся superseded-кандидатом; исходные ветки Agent 3 и PR #821/#754/#826 не переписывать. T4–T6 остаются in-progress до фактического merge.
 - Не выполнять deploy, release, publication или collaborator enablement.
+
+
+## Итог раунда — 2026-12-22 14:04 UTC, агент №9
+
+- space: 3 -> 3, домашнее пространство dedsinfo ChatGPT-web доступно; миграция не требуется.
+- D1 и D2 подтверждены как done в main (PR #774 и #824). В доске не было свободных DevOps-задач; продолжена уже начатая D3 — фиксация прямых npm-зависимостей браузерного WCAG-аудита.
+- Проверен PR #850: его HEAD `b386033318983c2e6bc9eb0acf10bc5353793c30` имел exact-head CI #3839 / run ID `51074776275` SUCCESS (13/13), но ветка разошлась с main: 9 ahead / 1 behind, `mergeable=false`; исходная ветка не изменялась.
+- В новой ветке `agent-9/devops-browser-audit-refresh-20261222-1404` от текущего main закреплены `playwright@1.66.1` и `axe-core@4.14.1` в `.github/workflows/ci.yml` и `.github/workflows/release.yml`. Изменения ограничены двумя workflow и этой записью BOARD.md.
+- Main push CI #3840 / run ID `51074979864` завершился SUCCESS на main SHA `5c1b8bdedae463066a6fb8dc71c74ba4c81dc453`; это не является проверкой новой ветки. Exact-head CI новой ветки ожидается после PR.
+- Ограничение воспроизводимости явно сохранено: `--no-package-lock` закрепляет прямые npm-пакеты, но не всё транзитивное дерево. Полный lockfile требует отдельного решения о способе установки/кэширования npm tooling.
+- Чужие ветки не изменялись; main не изменялся; слияния, релизы, публикации и deploy не выполнялись.
