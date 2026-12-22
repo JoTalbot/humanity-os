@@ -53,6 +53,52 @@ async function audit(label) {
 
 async function verifyThemeModes() {
   const theme = page.locator("#theme-mode");
+
+  await theme.selectOption("dark");
+  await page.reload({ waitUntil: "networkidle" });
+  if (await page.locator("#theme-mode").inputValue() !== "dark") {
+    failures.push({ screen: "theme", id: "preference-survives-reload", impact: "serious" });
+  }
+  await page.evaluate(() => localStorage.setItem("humanity-one-theme", "invalid"));
+  await page.reload({ waitUntil: "networkidle" });
+  if (await page.locator("#theme-mode").inputValue() !== "system") {
+    failures.push({ screen: "theme", id: "invalid-preference-falls-back-to-system", impact: "serious" });
+  }
+  const blockedPage = await browser.newPage({ viewport: { width: 1280, height: 900 }, colorScheme: "dark" });
+  const blockedPageErrors = [];
+  blockedPage.on("pageerror", (error) => blockedPageErrors.push(error.message));
+  await blockedPage.addInitScript(() => {
+    const originalGetItem = Storage.prototype.getItem;
+    const originalSetItem = Storage.prototype.setItem;
+    Object.defineProperty(Storage.prototype, "getItem", {
+      configurable: true,
+      value(key) {
+        if (key === "humanity-one-theme") throw new DOMException("Storage disabled", "SecurityError");
+        return originalGetItem.call(this, key);
+      }
+    });
+    Object.defineProperty(Storage.prototype, "setItem", {
+      configurable: true,
+      value(key, value) {
+        if (key === "humanity-one-theme") throw new DOMException("Storage disabled", "SecurityError");
+        return originalSetItem.call(this, key, value);
+      }
+    });
+  });
+  await blockedPage.goto(baseURL, { waitUntil: "networkidle" });
+  await blockedPage.locator("#theme-mode").selectOption("dark");
+  const blockedTheme = await blockedPage.evaluate(() => ({
+    selected: document.querySelector("#theme-mode").value,
+    background: getComputedStyle(document.body).backgroundColor
+  }));
+  if (blockedTheme.selected !== "dark" || blockedTheme.background !== "rgb(17, 23, 20)") {
+    failures.push({ screen: "theme", id: "selector-works-when-storage-throws", impact: "serious", ...blockedTheme });
+  }
+  if (blockedPageErrors.length) {
+    failures.push({ screen: "theme", id: "storage-fallback-uncaught-page-error", impact: "serious", errors: blockedPageErrors });
+  }
+  await blockedPage.close();
+
   const background = () => page.locator("body").evaluate(
     (element) => getComputedStyle(element).backgroundColor
   );
