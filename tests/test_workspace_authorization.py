@@ -2006,3 +2006,66 @@ def test_existing_session_loses_workspace_access_after_membership_suspension_or_
     revoked = client.get("/test/membership-lifecycle-context")
     assert revoked.status_code == 403
     assert revoked.json()["detail"] == "Principal has no active workspace membership"
+
+
+def test_revoked_selected_workspace_is_not_silently_replaced_by_another_membership(tmp_path):
+    database = tmp_path / "revoked-selected-workspace.sqlite3"
+    app = create_app(str(database))
+    owner, _ = _session_client(app, OWNER_PRINCIPAL_ID)
+
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO workspaces(
+                   id, slug, name, kind, privacy_mode, created_by_principal_id, created_at
+               ) VALUES (
+                   'workspace:selected-revocation', 'selected-revocation',
+                   'Selected Revocation', 'personal', 'private', ?,
+                   '2026-12-15T00:00:00+00:00'
+               )""",
+            (OWNER_PRINCIPAL_ID,),
+        )
+        connection.execute(
+            """INSERT INTO workspace_memberships(
+                   id, workspace_id, principal_id, role, status, created_at
+               ) VALUES (
+                   'membership:owner:selected-revocation',
+                   'workspace:selected-revocation', ?, 'owner', 'active',
+                   '2026-12-15T00:00:00+00:00'
+               )""",
+            (OWNER_PRINCIPAL_ID,),
+        )
+
+    async def workspace_context(request: Request):
+        return {"workspace_id": request.state.workspace_id}
+
+    app.add_api_route(
+        "/test/selected-workspace-context", workspace_context, methods=["GET"]
+    )
+    selected_headers = {"X-Humanity-Workspace": "workspace:selected-revocation"}
+    selected = owner.get(
+        "/test/selected-workspace-context", headers=selected_headers
+    )
+    assert selected.status_code == 200
+    assert selected.json() == {"workspace_id": "workspace:selected-revocation"}
+
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """UPDATE workspace_memberships SET status = 'revoked'
+               WHERE workspace_id = 'workspace:selected-revocation'
+                 AND principal_id = ?""",
+            (OWNER_PRINCIPAL_ID,),
+        )
+
+    # A stale explicit selection must fail closed, not fall back to the
+    # principal's still-active owner workspace.
+    stale_selection = owner.get(
+        "/test/selected-workspace-context", headers=selected_headers
+    )
+    assert stale_selection.status_code == 403
+
+    active_selection = owner.get(
+        "/test/selected-workspace-context",
+        headers={"X-Humanity-Workspace": OWNER_WORKSPACE_ID},
+    )
+    assert active_selection.status_code == 200
+    assert active_selection.json() == {"workspace_id": OWNER_WORKSPACE_ID}
