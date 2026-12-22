@@ -64,7 +64,13 @@ def main() -> None:
     with tempfile.TemporaryDirectory() as directory:
         database = Path(directory) / "comparison.sqlite3"
         app = create_app(str(database), allow_unauthenticated_local=True)
-        with TestClient(app, raise_server_exceptions=False) as client:
+        # The app enforces loopback at the ASGI middleware boundary. Starlette's
+        # default TestClient host is "testclient", which is intentionally rejected.
+        with TestClient(
+            app,
+            client=("127.0.0.1", 50000),
+            raise_server_exceptions=False,
+        ) as client:
             roots = [
                 create_root(client, "Comparison A"),
                 create_root(client, "Comparison B"),
