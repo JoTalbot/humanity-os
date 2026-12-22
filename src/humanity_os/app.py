@@ -91,6 +91,80 @@ SESSION_COOKIE = "humanity_session"
 SESSION_MAX_AGE = 12 * 60 * 60
 
 
+# Explicit route policy registry. New API routes stay denied until deliberately
+# classified here; HTTP verbs alone are not authorization policy.
+_WORKSPACE_READ_ROUTES = frozenset({
+    "/v1/decisions", "/v1/decisions/{decision_id}",
+    "/v1/conflicts",
+    "/v1/claims", "/v1/claims/{claim_id}",
+    "/v1/claims/{claim_id}/assessments",
+    "/v1/claim-relations",
+    "/v1/reasoning/runs/{run_id}",
+    "/v1/evidence-assessments",
+    "/v1/memory/proposals", "/v1/memory/proposals/{proposal_id}",
+    "/v1/memories", "/v1/memories/{memory_id}", "/v1/memory/events",
+    "/v1/documents", "/v1/documents/{document_id}",
+    "/v1/documents/{document_id}/source",
+    "/v1/agents", "/v1/agents/tools", "/v1/agents/runs", "/v1/agents/events",
+    "/v1/models/capabilities",
+    "/v1/knowledge", "/v1/knowledge/{record_id}",
+    "/v1/knowledge/{record_id}/revisions",
+})
+_WORKSPACE_CREATE_ROUTES = frozenset({
+    "/v1/decisions", "/v1/conflicts", "/v1/claims", "/v1/claim-relations",
+    "/v1/reasoning/runs", "/v1/reasoning/compare",
+    "/v1/memory/proposals", "/v1/documents", "/v1/documents/file",
+    "/v1/agents/{agent_id}/invoke", "/v1/knowledge",
+})
+_WORKSPACE_READ_POST_ROUTES = frozenset({
+    "/v1/answers/validate", "/v1/answers/context", "/v1/answers",
+    "/v1/models/generate", "/v1/documents/search", "/v1/documents/context",
+    "/v1/documents/answer", "/v1/evidence-independence/analyze",
+})
+_WORKSPACE_UPDATE_ROUTES = frozenset({
+    "/v1/memory/proposals/{proposal_id}/archive",
+    "/v1/memory/proposals/{proposal_id}/restore",
+    "/v1/memories/{memory_id}/archive",
+    "/v1/memories/{memory_id}/restore",
+    "/v1/knowledge/{record_id}",
+})
+_WORKSPACE_DELETE_ROUTES = frozenset({
+    "/v1/documents/{document_id}", "/v1/knowledge/{record_id}",
+})
+_WORKSPACE_SPECIAL_ROUTE_CAPABILITIES = {
+    ("GET", "/v1/workspace/export"): "workspace:manage",
+    ("GET", "/v1/knowledge/export"): "workspace:manage",
+    ("POST", "/v1/conflicts/{conflict_id}/decision"): "conflicts:resolve",
+    ("POST", "/v1/claims/{claim_id}/assessments"): "claims:assess",
+    ("POST", "/v1/evidence-assessments"): "evidence:review",
+    ("POST", "/v1/memory/proposals/{proposal_id}/approve"): "memory:approve",
+    ("POST", "/v1/memory/proposals/{proposal_id}/reject"): "memory:approve",
+    ("POST", "/v1/memories/{memory_id}/archive"): "resources:update",
+    ("POST", "/v1/memories/{memory_id}/restore"): "resources:update",
+    ("POST", "/v1/agents/{agent_id}/invoke"): "agents:invoke",
+}
+
+
+def _workspace_capability_for_route(route_path: str, method: str) -> str | None:
+    """Return a reviewed capability for one exact FastAPI route/method pair."""
+    method = method.upper()
+    special = _WORKSPACE_SPECIAL_ROUTE_CAPABILITIES.get((method, route_path))
+    if special is not None:
+        return special
+    if method in {"GET", "HEAD", "OPTIONS"} and route_path in _WORKSPACE_READ_ROUTES:
+        return "resources:read"
+    if method == "POST" and route_path in _WORKSPACE_READ_POST_ROUTES:
+        return "resources:read"
+    if method == "POST" and route_path in _WORKSPACE_CREATE_ROUTES:
+        return "resources:create"
+    if method in {"PUT", "PATCH"} and route_path in _WORKSPACE_UPDATE_ROUTES:
+        return "resources:update"
+    if method == "DELETE" and route_path in _WORKSPACE_DELETE_ROUTES:
+        return "resources:delete"
+    return None
+
+
+
 class LoginRequest(BaseModel):
     password: str = Field(min_length=1, max_length=1024)
 
@@ -277,6 +351,17 @@ def create_app(
         )
         request.state.workspace_context = workspace_context
 
+        # A local test-mode authentication bypass must never imply an owner workspace.
+        # Every data API requires a real authenticated principal and active workspace.
+        if request.url.path.startswith("/v1/") and (
+            principal_id is None or workspace_context is None
+        ):
+            return JSONResponse(
+                status_code=401,
+                content={"detail": "Authentication required"},
+                headers={"WWW-Authenticate": "Bearer"},
+            )
+
         # The current storage adapters still contain legacy owner-wide query paths.
         # Until every adapter applies workspace and author filters, fail closed for
         # non-owner principals rather than exposing personal-private owner records.
@@ -300,39 +385,30 @@ def create_app(
         elif request.url.path.startswith("/v1/") and workspace_context is not None:
             path = request.url.path
             method = request.method.upper()
-            if path.endswith(("/approve", "/reject")):
-                capability = "memory:approve"
-            elif path in {"/v1/workspace/export", "/v1/knowledge/export"}:
-                capability = "workspace:manage"
-            elif path.endswith(("/archive", "/restore")):
-                capability = "resources:update"
-            elif path.endswith("/decision") and path.startswith("/v1/conflicts/"):
-                capability = "conflicts:resolve"
-            elif path.startswith("/v1/claims/") and path.endswith("/assessments") and method == "POST":
-                capability = "claims:assess"
-            elif path == "/v1/evidence-assessments" and method == "POST":
-                capability = "evidence:review"
-            elif path.startswith("/v1/agents/") and path.endswith("/invoke"):
-                capability = "agents:invoke"
-            elif method in {"GET", "HEAD", "OPTIONS"}:
-                capability = "resources:read"
-            elif method in {"PUT", "PATCH"}:
-                capability = "resources:update"
-            elif method == "DELETE":
-                capability = "resources:delete"
-            elif method == "POST" and path in {
-                "/v1/answers/validate",
-                "/v1/answers/context",
-                "/v1/answers",
-                "/v1/models/generate",
-                "/v1/documents/search",
-                "/v1/documents/context",
-                "/v1/documents/answer",
-                "/v1/evidence-independence/analyze",
-            }:
-                capability = "resources:read"
-            else:
-                capability = "resources:create"
+            # Match a real FastAPI route before assigning permissions. A generic
+            # verb fallback would silently grant new endpoints create access.
+            matched_route = next(
+                (
+                    route
+                    for route in app.router.routes
+                    if getattr(route, "path_regex", None) is not None
+                    and route.path_regex.fullmatch(path) is not None
+                    and method in (getattr(route, "methods", None) or set())
+                ),
+                None,
+            )
+            if matched_route is None:
+                return JSONResponse(
+                    status_code=403,
+                    content={"detail": "No workspace authorization policy for this API route"},
+                )
+            route_path = getattr(matched_route, "path", "")
+            capability = _workspace_capability_for_route(route_path, method)
+            if capability is None:
+                return JSONResponse(
+                    status_code=403,
+                    content={"detail": "No workspace authorization policy for this API route"},
+                )
         else:
             capability = None
 
@@ -1338,10 +1414,12 @@ def create_app(
 
     @app.post("/v1/knowledge", response_model=KnowledgeRecord, status_code=201)
     def create_knowledge(payload: KnowledgeCreate, request: Request) -> KnowledgeRecord:
+        if request.state.principal_id is None or request.state.workspace_id is None:
+            raise HTTPException(status_code=401, detail="Authentication required")
         return store.create(
             KnowledgeRecord(**payload.model_dump()),
-            workspace_id=request.state.workspace_id or OWNER_WORKSPACE_ID,
-            actor_id=request.state.principal_id or OWNER_PRINCIPAL_ID,
+            workspace_id=request.state.workspace_id,
+            actor_id=request.state.principal_id,
             actor_kind="human",
         )
 
@@ -1352,11 +1430,13 @@ def create_app(
         cursor: Annotated[str | None, Query(max_length=512)] = None,
         q: Annotated[str | None, Query(min_length=1, max_length=200)] = None,
     ) -> KnowledgeList:
+        if request.state.principal_id is None or request.state.workspace_id is None:
+            raise HTTPException(status_code=401, detail="Authentication required")
         try:
             records = store.list(
                 limit=limit, cursor=cursor, query=q,
-                workspace_id=request.state.workspace_id or OWNER_WORKSPACE_ID,
-                principal_id=request.state.principal_id or OWNER_PRINCIPAL_ID,
+                workspace_id=request.state.workspace_id,
+                principal_id=request.state.principal_id,
             )
         except ValueError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
@@ -1365,8 +1445,10 @@ def create_app(
 
     @app.get("/v1/workspace/export")
     def export_workspace(request: Request) -> JSONResponse:
+        if request.state.principal_id is None or request.state.workspace_id is None:
+            raise HTTPException(status_code=401, detail="Authentication required")
         document = store.export_workspace(
-            workspace_id=request.state.workspace_id or OWNER_WORKSPACE_ID
+            workspace_id=request.state.workspace_id
         )
         return JSONResponse(
             content=document,
@@ -1378,9 +1460,11 @@ def create_app(
 
     @app.get("/v1/knowledge/export")
     def export_knowledge(request: Request) -> JSONResponse:
+        if request.state.principal_id is None or request.state.workspace_id is None:
+            raise HTTPException(status_code=401, detail="Authentication required")
         records = store.export_all(
-            workspace_id=request.state.workspace_id or OWNER_WORKSPACE_ID,
-            principal_id=request.state.principal_id or OWNER_PRINCIPAL_ID,
+            workspace_id=request.state.workspace_id,
+            principal_id=request.state.principal_id,
         )
         return JSONResponse(
             content={
@@ -1393,9 +1477,11 @@ def create_app(
 
     @app.get("/v1/knowledge/{record_id}", response_model=KnowledgeRecord)
     def get_knowledge(record_id: str, request: Request) -> KnowledgeRecord:
+        if request.state.principal_id is None or request.state.workspace_id is None:
+            raise HTTPException(status_code=401, detail="Authentication required")
         record = store.get(
-            record_id, workspace_id=request.state.workspace_id or OWNER_WORKSPACE_ID,
-            principal_id=request.state.principal_id or OWNER_PRINCIPAL_ID,
+            record_id, workspace_id=request.state.workspace_id,
+            principal_id=request.state.principal_id,
         )
         if record is None:
             raise HTTPException(status_code=404, detail="Knowledge record not found")
@@ -1405,9 +1491,11 @@ def create_app(
     def update_knowledge(
         record_id: str, payload: KnowledgeCreate, request: Request
     ) -> KnowledgeRecord:
+        if request.state.principal_id is None or request.state.workspace_id is None:
+            raise HTTPException(status_code=401, detail="Authentication required")
         existing = store.get(
-            record_id, workspace_id=request.state.workspace_id or OWNER_WORKSPACE_ID,
-            principal_id=request.state.principal_id or OWNER_PRINCIPAL_ID,
+            record_id, workspace_id=request.state.workspace_id,
+            principal_id=request.state.principal_id,
         )
         if existing is None:
             raise HTTPException(status_code=404, detail="Knowledge record not found")
@@ -1416,9 +1504,9 @@ def create_app(
         )
         result = store.update(
             updated, actor="owner" if auth.has_owner() else "system",
-            workspace_id=request.state.workspace_id or OWNER_WORKSPACE_ID,
-            actor_id=request.state.principal_id or OWNER_PRINCIPAL_ID,
-            principal_id=request.state.principal_id or OWNER_PRINCIPAL_ID,
+            workspace_id=request.state.workspace_id,
+            actor_id=request.state.principal_id,
+            principal_id=request.state.principal_id,
         )
         if result is None:
             raise HTTPException(status_code=404, detail="Knowledge record not found")
@@ -1432,11 +1520,13 @@ def create_app(
         record_id: str, request: Request,
         limit: Annotated[int, Query(ge=1, le=100)] = 100,
     ) -> list[KnowledgeRevision]:
+        if request.state.principal_id is None or request.state.workspace_id is None:
+            raise HTTPException(status_code=401, detail="Authentication required")
         revisions = store.list_revisions(
             record_id,
             limit=limit,
-            workspace_id=request.state.workspace_id or OWNER_WORKSPACE_ID,
-            principal_id=request.state.principal_id or OWNER_PRINCIPAL_ID,
+            workspace_id=request.state.workspace_id,
+            principal_id=request.state.principal_id,
         )
         if not revisions:
             raise HTTPException(status_code=404, detail="Knowledge record or revision history not found")
@@ -1444,11 +1534,13 @@ def create_app(
 
     @app.delete("/v1/knowledge/{record_id}", status_code=204)
     def delete_knowledge(record_id: str, request: Request) -> Response:
+        if request.state.principal_id is None or request.state.workspace_id is None:
+            raise HTTPException(status_code=401, detail="Authentication required")
         try:
             deleted = store.delete(
                 record_id,
-                workspace_id=request.state.workspace_id or OWNER_WORKSPACE_ID,
-                principal_id=request.state.principal_id or OWNER_PRINCIPAL_ID,
+                workspace_id=request.state.workspace_id,
+                principal_id=request.state.principal_id,
             )
         except sqlite3.IntegrityError as exc:
             raise HTTPException(

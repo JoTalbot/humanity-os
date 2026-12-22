@@ -1404,3 +1404,36 @@ def test_auth_session_routes_do_not_fall_back_to_owner_principal(tmp_path, monke
     assert listed.json() == {"detail": "Authentication required"}
     assert revoked.status_code == 401
     assert revoked.json() == {"detail": "Authentication required"}
+
+
+def test_knowledge_routes_reject_missing_principal_before_store_access(tmp_path, monkeypatch):
+    app = create_app(
+        str(tmp_path / "knowledge-routes-unscoped.sqlite3"),
+        allow_unauthenticated_local=True,
+    )
+    client = TestClient(app, client=("127.0.0.1", 50000))
+
+    def unexpected_call(*args, **kwargs):
+        raise AssertionError("knowledge storage must not run without a scoped principal")
+
+    for method_name in (
+        "create", "list", "export_workspace", "export_all", "get",
+        "update", "list_revisions", "delete",
+    ):
+        monkeypatch.setattr(app.state.knowledge_store, method_name, unexpected_call)
+
+    payload = {"kind": "observation", "title": "Unscoped", "content": "Must not be stored."}
+    responses = [
+        client.post("/v1/knowledge", json=payload),
+        client.get("/v1/knowledge"),
+        client.get("/v1/workspace/export"),
+        client.get("/v1/knowledge/export"),
+        client.get("/v1/knowledge/knowledge:known"),
+        client.put("/v1/knowledge/knowledge:known", json=payload),
+        client.get("/v1/knowledge/knowledge:known/revisions"),
+        client.delete("/v1/knowledge/knowledge:known"),
+    ]
+    assert [response.status_code for response in responses] == [401] * 8
+    assert [response.json() for response in responses] == [
+        {"detail": "Authentication required"}
+    ] * 8
