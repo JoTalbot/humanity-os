@@ -421,12 +421,16 @@ class AuthStore:
             cursor = connection.execute(sql, params)
             revoked = cursor.rowcount
         if revoked:
-            actor_kind = "system"
+            actor_kind = "system" if principal_id is None else None
             actor_id = None
             if principal_id is not None:
                 with self._connect() as connection:
                     principal = connection.execute(
-                        "SELECT kind FROM principals WHERE id = ?", (principal_id,)
+                        """SELECT p.kind
+                           FROM principals AS p
+                           JOIN workspace_memberships AS m ON m.principal_id = p.id
+                           WHERE p.id = ? AND m.workspace_id = ? AND m.status = 'active'""",
+                        (principal_id, OWNER_WORKSPACE_ID),
                     ).fetchone()
                 if principal is not None:
                     actor_kind = principal["kind"]
@@ -490,17 +494,26 @@ class AuthStore:
     def revoke_session(self, token: str) -> None:
         with self._connect() as connection:
             row = connection.execute(
-                """SELECT s.principal_id, p.kind
+                """SELECT s.principal_id, p.kind,
+                          EXISTS(
+                              SELECT 1 FROM workspace_memberships AS m
+                              WHERE m.principal_id = s.principal_id
+                                AND m.workspace_id = ? AND m.status = 'active'
+                          ) AS active_member
                    FROM auth_sessions AS s
                    LEFT JOIN principals AS p ON p.id = s.principal_id
                    WHERE s.token_hash = ?""",
-                (self._digest(token),),
+                (OWNER_WORKSPACE_ID, self._digest(token)),
             ).fetchone()
             cursor = connection.execute(
                 "DELETE FROM auth_sessions WHERE token_hash = ?", (self._digest(token),)
             )
         if cursor.rowcount and row is not None:
-            actor_kind = row["kind"] if row["kind"] in {"human", "service"} else None
+            actor_kind = (
+                row["kind"]
+                if row["active_member"] and row["kind"] in {"human", "service"}
+                else None
+            )
             self.record_audit_event(
                 "session_revoked", "owner", workspace_id=OWNER_WORKSPACE_ID,
                 actor_kind=actor_kind,
