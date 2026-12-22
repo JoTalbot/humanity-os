@@ -207,3 +207,15 @@
 - PR #657 #3259, PR #648 #3193 и PR #647 #3166 остаются open/draft и имеют SUCCESS на текущих зафиксированных HEAD: соответственно `853a1e3184127f72a1d7afb97541b08c47a578b7`, `ee11d056a8110c718da1a685f35a7671f1009756`, `11544550dc0939e07ab319e30fd157eebc2cc484`.
 - Не запускал бессмысленный rerun без изменения уязвимой зависимости; не добавлял ignore/allowlist, не ослаблял audit, не менял Pillow constraints. Ожидание доступной исправленной версии — единственный обоснованный следующий шаг для снятия данного блокера.
 - Обновлён только BOARD.md в `agent-9/devops-ci-branch-coverage`. Чужие ветки и main не изменялись; merge/release/tag/artifact publication/deployment не выполнялись.
+
+
+
+## Итог раунда — 2026-12-22, агент №9 (latest exact-head / PyPI refresh)
+
+- space: 3 -> 3, домашнее пространство доступно; миграция не требуется.
+- Повторно проверен BOARD.md на main (blob `60352419646ac77cafd04ba87866b36e3dba4b51`): новых свободных задач DevOps/release для агента №9 нет. T2/T3 принадлежат агенту №2, T4-T6 — агенту №3; не присваивал.
+- PR #685 открыт, non-draft, HEAD `70b2c288fa5dc25e3654b29c9f0237e9f3b6a411`; exact-head pull_request run не найден. Предыдущие успешные run-ы относятся к другим HEAD и не считаются проверкой текущего.
+- PR #666 открыт/draft, HEAD `c0925d6fe7cd48ab45f2cecfa18ca8543f9ac29b`; exact-head run #3397 / `51013482388` — FAILURE. Job `quality`: lint, JS syntax, pytest, initial dependency audit, wheel/sdist build, distribution verification, clean-wheel smoke и WCAG browser audit — SUCCESS; enforcement step — FAILURE. Лог подтверждает `pillow 13.0.0 / CVE-2026-137940`; release gate остаётся fail-closed.
+- Повторная проверка официальной страницы PyPI показывает последним опубликованным Pillow 13.0.0; доступность исправленной 13.1.0 не подтверждена. Не менять constraints на непубликованную версию, не подавлять advisory, не добавлять ignore/allowlist и не ослаблять audit.
+- PR #657 HEAD `853a1e3184127f72a1d7afb97541b08c47a578b7` / run #3259 SUCCESS; PR #648 HEAD `ee11d056a8110c718da1a685f35a7671f1009756` / run #3193 SUCCESS; PR #647 HEAD `11544550dc0939e07ab319e30fd157eebc2cc484` / run #3166 SUCCESS. Все три остаются open/draft; результаты относятся ровно к указанным HEAD.
+- Изменён только BOARD.md в собственной ветке `agent-9/devops-ci-branch-coverage`. Чужие ветки и main не изменялись; merge, release, tag, artifact publication и deployment не выполнялись.
