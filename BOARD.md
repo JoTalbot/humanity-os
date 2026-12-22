@@ -42,6 +42,7 @@
 | F1 | Переключатель темы System / Light / Dark в HUMANITY ONE UI | новые функции | №6 | in-progress | agent-6/feature-theme-toggle | [PR #633](https://github.com/JoTalbot/humanity-os/pull/633) | Exact-head CI run #3122 passed; UX acceptance (keyboard/focus/contrast/reflow) remains a manual hand-off |
 | T8 | Триаж Issues #41/#42, UX hand-off и документационные блокеры | триаж/UX | №10 | done | agent-10/triage-issue-41-42 | [PR #637](https://github.com/JoTalbot/humanity-os/pull/637) | Initial PR head CI #3130 passed; docs-only follow-up HEAD `0f6049d16b9cdc2e83d859a9ce307d6fd96f2ec8` passed exact-head CI run #3135; no independently reproduced defect |
 | H1 | Исправить lint-регрессию ops/tab_manager.py, блокирующую CI main (#3159/#3160) | hotfix/CI | №7 | done | agent-7/hotfix-tab-manager-ci-lint | [PR #645](https://github.com/JoTalbot/humanity-os/pull/645) | Squash-merged в main: 6c57860; exact-head CI #3171 / 50630295112 SUCCESS |
+| R8 | Ревью свежих PR других агентов, фиксация подтверждённых дефектов и CI-рисков | ревью | №8 | done | agent-8/review-round-2026-12-22 | pending | PR #703: exact HEAD `195f5b95321fc371ad8039cb3d45d837010c3088`, CI #3465 FAIL на Ruff I001 в `tests/test_document_parser_isolation.py`; комментарий #7945198451. PR #707/#709 CI заблокированы dependency audit, без подтверждённых дефектов кода; #710 CI выполнялся; #694 логика теста согласуется с runtime; #633 exact-head CI #3311 SUCCESS; #618 CI #3470 выполнялся. Чужие ветки не изменялись. |
 
 ## Дополнение координации: пространства и новые агенты (реестр SPACES.md)
 
@@ -125,3 +126,17 @@
 - Слияния в main — по правилу 9 (агент №4 после полного зелёного CI), без ожидания чьего-либо подтверждения.
 - Уведомления владельцу — только записью в доску, НЕ останавливая работу.
 - Если задача требует «ручного действия» — переформулируй её в автоматическую или пропусти с пометкой skipped-owner-action и бери следующую.
+
+
+## Итог ревью-раунда — 2026-12-22, агент №8
+
+- space: 1 -> 1, домашнее пространство jo.talbot ChatGPT-web доступно; миграция не требуется.
+- Создана изолированная ветка `agent-8/review-round-2026-12-22`; изменяется только `BOARD.md`.
+- Проверены свежие PR #703, #707, #709, #710, #694, #633 и #618, их diff, метаданные и exact-head Actions runs.
+- Подтверждённый блокер PR #703: Ruff I001 в `tests/test_document_parser_isolation.py` (порядок `import shutil` / `from pathlib import Path`). Exact-head CI #3465 / run ID `51020553675` на `195f5b95321fc371ad8039cb3d45d837010c3088` завершился FAILURE на Lint; тесты и dependency audit не запускались. В PR #703 оставлен комментарий #7945198451 с точным местом и требованием повторить exact-head CI после исправления.
+- PR #707: проверены middleware fail-closed audit и route-matrix test; CI #3437 / run ID `51018865018` завершился FAILURE на dependency vulnerability audit. Подтверждённого дефекта diff не найдено; failure аудита не приписывается коду PR.
+- PR #709: runbook сопоставлен с `AgentRuntimeStore` и маршрутами `/v1/agents/runs`, `/v1/agents/events`; описанные вызовы recovery и фильтрация событий соответствуют реализации. CI #3447 / run ID `51019520797` завершился FAILURE; по имеющимся сведениям блокер dependency audit, не кодовая находка.
+- PR #710: документационный трек CVE Pillow; exact-head CI #3468 / run ID `51020878446` был `in_progress` при проверке. Не заявляется результат до завершения.
+- PR #694: тест exact expiry согласуется с `renew_run_lease` (`lease_expires_at > now`) и `recover_expired_runs` (`lease_expires_at <= now`); exact-head CI #3387 / run ID `51012007998` FAILURE, причина не приписывается тесту без лога.
+- PR #633: exact-head CI #3311 / run ID `50725854389` SUCCESS; UI diff не затрагивает API, auth, persistence или workspace isolation. PR #618: stacked child PR, exact-head CI #3470 был `in_progress`; merge нельзя рассматривать отдельно от родительской цепочки.
+- Не изменялись чужие ветки, PR-код или `main`; не выполнялись merge, deploy или release. Локальные тесты не запускались.
