@@ -53,6 +53,16 @@ async function audit(label) {
 
 async function verifyThemeModes() {
   const theme = page.locator("#theme-mode");
+  await theme.selectOption("dark");
+  await page.reload({ waitUntil: "networkidle" });
+  if (await page.locator("#theme-mode").inputValue() !== "dark") {
+    failures.push({ screen: "theme", id: "preference-survives-reload", impact: "serious" });
+  }
+  await page.evaluate(() => localStorage.setItem("humanity-one-theme", "invalid"));
+  await page.reload({ waitUntil: "networkidle" });
+  if (await page.locator("#theme-mode").inputValue() !== "system") {
+    failures.push({ screen: "theme", id: "invalid-preference-falls-back-to-system", impact: "serious" });
+  }
   const background = () => page.locator("body").evaluate(
     (element) => getComputedStyle(element).backgroundColor
   );
@@ -138,9 +148,46 @@ async function verifyThemeModes() {
   console.log("Browser theme acceptance passed: System follows OS preference; Light/Dark override it; keyboard focus/selection and 320px mobile reflow checked.");
 }
 
+async function verifyStorageUnavailable() {
+  const storagePage = await browser.newPage({
+    viewport: { width: 1280, height: 900 },
+    colorScheme: "dark"
+  });
+  const pageErrors = [];
+  storagePage.on("pageerror", (error) => pageErrors.push(error.message));
+  try {
+    await storagePage.addInitScript(() => {
+      Object.defineProperty(Storage.prototype, "getItem", {
+        configurable: true,
+        value() { throw new DOMException("Storage blocked", "SecurityError"); }
+      });
+      Object.defineProperty(Storage.prototype, "setItem", {
+        configurable: true,
+        value() { throw new DOMException("Storage blocked", "SecurityError"); }
+      });
+    });
+    await storagePage.goto(baseURL, { waitUntil: "networkidle" });
+    const theme = storagePage.locator("#theme-mode");
+    await theme.selectOption("dark");
+    const result = {
+      selected: await theme.inputValue(),
+      background: await storagePage.locator("body").evaluate(
+        (element) => getComputedStyle(element).backgroundColor
+      ),
+      pageErrors
+    };
+    if (result.selected !== "dark" || result.background !== "rgb(17, 23, 20)" || pageErrors.length) {
+      failures.push({ screen: "theme-storage-unavailable", id: "selector-remains-usable", impact: "serious", ...result });
+    }
+  } finally {
+    await storagePage.close();
+  }
+}
+
 try {
   await page.goto(baseURL, { waitUntil: "networkidle" });
   await verifyThemeModes();
+  await verifyStorageUnavailable();
   await page.addScriptTag({ content: axeSource });
   await audit("login");
   await page.locator("#password").fill(password);
