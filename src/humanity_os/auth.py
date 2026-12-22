@@ -364,13 +364,22 @@ class AuthStore:
         digest = self._digest(token)
         with self._connect() as connection:
             row = connection.execute(
-                """SELECT s.expires_at, s.principal_id
+                """SELECT s.expires_at, s.principal_id, p.status
                    FROM auth_sessions AS s
                    JOIN principals AS p ON p.id = s.principal_id
-                   WHERE s.token_hash = ? AND p.status = 'active'""",
+                   WHERE s.token_hash = ?""",
                 (digest,),
             ).fetchone()
             if row is None:
+                return None
+            if row["status"] != "active":
+                # Suspension/revocation is a permanent session boundary. Delete
+                # every session for this principal so reactivation cannot revive
+                # credentials that were issued before the status change.
+                connection.execute(
+                    "DELETE FROM auth_sessions WHERE principal_id = ?",
+                    (row["principal_id"],),
+                )
                 return None
             if row["expires_at"] <= now:
                 connection.execute("DELETE FROM auth_sessions WHERE token_hash = ?", (digest,))
