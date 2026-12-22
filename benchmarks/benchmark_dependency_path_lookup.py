@@ -12,6 +12,7 @@ import platform
 import statistics
 import time
 from dataclasses import dataclass
+from itertools import pairwise
 
 
 @dataclass(frozen=True)
@@ -31,7 +32,7 @@ def build_fixture(noise_edges: int = 4_800, path_count: int = 50, path_length: i
     for path_index in range(path_count):
         path = [f"path-{path_index}-claim-{node}" for node in range(path_length)]
         paths.append(path)
-        for source, target in zip(path, path[1:]):
+        for source, target in pairwise(path):
             edge_id = f"target-{len(edges)}"
             edges.append(Edge(edge_id, source, target, "depends_on"))
     return edges, paths
@@ -42,7 +43,7 @@ def resolve_with_linear_scan(edges: list[Edge], paths: list[list[str]]):
     resolved = []
     for path in paths:
         relation_ids: list[str] = []
-        for source_id, target_id in zip(path, path[1:]):
+        for source_id, target_id in pairwise(path):
             dependency = next(
                 (
                     edge for edge in edges
@@ -71,7 +72,7 @@ def resolve_with_index(edges: list[Edge], paths: list[list[str]]):
     resolved = []
     for path in paths:
         relation_ids: list[str] = []
-        for source_id, target_id in zip(path, path[1:]):
+        for source_id, target_id in pairwise(path):
             dependency_id = by_pair.get((source_id, target_id))
             if dependency_id is None:
                 break
