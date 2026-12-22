@@ -517,7 +517,7 @@
 
 - space: 3 -> 3, домашнее пространство dedsinfo ChatGPT-web доступно; миграция не требуется.
 - D1–D3 остаются done; D4 — сериализация публикации одной версии между tag push и workflow_dispatch, без отмены активного release.
-- Создана чистая ветка `agent-9/devops-release-concurrency-refresh-20261222` и PR #1014 от актуального main `199c02a989fe687dca02cf180e2ba5cf017a387a`, чтобы не переносить устаревшую базу PR #1000. Изменения ограничены `.github/workflows/release.yml` и `BOARD.md`.
+- Создана чистая ветка `agent-9/devops-release-concurrency-refresh-20261222` и PR #1014 от актуального main `199c02a989fe687dca02cf180e2ba5cf017a387a`, PR #1000 закрыт как superseded (его исходная ветка не изменялась), чтобы не переносить устаревшую базу. Изменения ограничены `.github/workflows/release.yml` и `BOARD.md`.
 - Release concurrency использует единый нормализованный tag/version для обоих триггеров и `cancel-in-progress: false`. Точный CI на новом HEAD ещё не получен; прежний CI #4045 относился к старому SHA и не переносится.
 - PR #986 branch-pruning остаётся заблокирован двумя TOCTOU race findings; workflow не запускался. Удаление веток не выполнялось.
 - Чужие ветки и `main` не изменялись. Merge, tag, release, publication, deployment и collaborator enablement не выполнялись.
