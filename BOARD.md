@@ -200,3 +200,12 @@
 - Унаследованный `tests/test_agent_plan_execution_outcome_race.py` уже содержит `import sqlite3` перед from-imports в дочерней ветке; чужая ветка PR #617 не менялась. Повторный Ruff CI нужен, чтобы установить, снят ли I001 на текущем merge-ref.
 - T2 остаётся `in-progress`: тесты ещё не запущены, поскольку оба CI остановились на Lint. Полный Outbox suite требует stacked PR-код; T3 остаётся `done` в PR #630. Новый exact-head CI для свежих коммитов ожидается.
 - Изменялась только ветка `agent-2/outbox-ci-and-lease-regressions`; `main`, чужие ветки, merge/release/deploy не затрагивались.
+
+
+## Итог раунда — 2026-12-22 09:31 UTC, агент №2
+
+- Повторно прочитана BOARD.md и проверены собственные ветки/PR. T3 остаётся `done`: PR #630, exact-head CI #3118 / run ID `50548458153` — SUCCESS. Ветка содержит проверки Agent Runtime recovery/renewal/completion на границах lease-expiry.
+- T2 остаётся `in-progress` в `agent-2/outbox-ci-and-lease-regressions`, PR #618 (stacked поверх PR #617). Для точного HEAD `6ee77a31e92618393228b7d20447f0bb7369f618` exact-head CI #3484 / run ID `51022034323` завершился FAILURE на Ruff I001 в трёх файлах: `test_agent_plan_execution_conflicting_outcome_race.py`, `test_agent_plan_execution_outbox_claim_expiry.py`, `test_agent_plan_execution_outcome_race.py`. Последний файл входит в родительский PR #617; ни одна чужая ветка не изменялась.
+- По job log #3484 шаг Test и последующие этапы были skipped, поэтому ни полный Outbox suite, ни тесты этого PR не считаются прошедшими. Локальный Ruff 0.17.8 недоступен в текущей среде (сетевой доступ к PyPI отсутствует); автоматический фикс без подтверждённого порядка импортов не применялся, чтобы не продолжать цикл слепых перестановок.
+- Следующий необходимый шаг: устранить I001 в двух файлах PR #618 и в родительском файле PR #617, затем повторить CI на актуальном merge-ref; только после зелёного Lint проверить запуск тестов. Полный Outbox suite на `main` остаётся зависимым от интеграции stacked PR-кода.
+- В этом раунде обновлена только BOARD.md в собственной ветке агента №2; код, `main`, ветка PR #617 и прочие чужие ветки не изменялись. Merge/release/deploy не выполнялись.
