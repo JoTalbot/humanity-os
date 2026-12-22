@@ -31,6 +31,7 @@ jobs:
           import json
           import os
           import subprocess
+          from urllib.parse import urlencode
           from urllib.request import Request, urlopen
 
           repository = os.environ["REPOSITORY"]
@@ -49,11 +50,13 @@ jobs:
               with urlopen(request, timeout=30) as response:
                   return json.loads(response.read())
 
-          def paginated(path):
+          def paginated(path, **query):
               items = []
               page = 1
               while True:
-                  batch = get_json(f"{api}/{path}?per_page=100&page={page}")
+                  params = {"per_page": 100, "page": page, **query}
+                  query_string = urlencode(params)
+                  batch = get_json(f"{api}/{path}?{query_string}")
                   if not isinstance(batch, list):
                       raise SystemExit(f"Unexpected API response for {path}; aborting audit.")
                   items.extend(batch)
@@ -70,7 +73,7 @@ jobs:
           if "main" not in names:
               raise SystemExit("main branch is missing; aborting audit.")
 
-          open_prs = paginated("pulls?state=open")
+          open_prs = paginated("pulls", state="open")
           protected_by_pr = set()
           for pr in open_prs:
               head = pr.get("head") or {}
