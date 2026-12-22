@@ -192,8 +192,6 @@ class AgentRuntimeStore:
                 "CREATE INDEX IF NOT EXISTS idx_agent_events_run "
                 "ON agent_events(run_id, occurred_at, id)"
             )
-        # Old rows have no owner or expiry and are therefore orphaned.
-        self.recover_expired_runs()
 
     def _connect(self) -> sqlite3.Connection:
         current_process_id = os.getpid()
@@ -257,7 +255,7 @@ class AgentRuntimeStore:
         principal_id: str | None = OWNER_PRINCIPAL_ID,
     ) -> str:
         started = self._timestamp(now)
-        self.recover_expired_runs(now=started)
+        self.recover_expired_runs(now=started, workspace_id=workspace_id)
         started_at = started.isoformat()
         lease_expires_at = (
             started + timedelta(seconds=self.lease_duration_seconds)
@@ -346,25 +344,31 @@ class AgentRuntimeStore:
                 )
             yield connection
 
-    def recover_expired_runs(self, *, now: datetime | None = None) -> int:
+    def recover_expired_runs(
+        self, *, now: datetime | None = None, workspace_id: str | None = None
+    ) -> int:
+        # Recovery mutates run state and appends events, so an omitted scope
+        # must be a no-op rather than a global maintenance operation.
+        if not workspace_id:
+            return 0
         recovered_at = self._timestamp(now).isoformat()
         recovered = 0
         with self._connect() as connection:
             connection.execute("BEGIN IMMEDIATE")
             candidates = connection.execute(
                 """SELECT id, workspace_id FROM agent_runs
-                   WHERE status = 'running'
+                   WHERE workspace_id = ? AND status = 'running'
                    AND (lease_expires_at IS NULL OR lease_expires_at <= ?)
                    ORDER BY started_at, id""",
-                (recovered_at,),
+                (workspace_id, recovered_at),
             ).fetchall()
             for row in candidates:
                 cursor = connection.execute(
                     """UPDATE agent_runs SET status = 'failed', finished_at = ?,
                        error_code = 'interrupted'
-                       WHERE id = ? AND status = 'running'
+                       WHERE id = ? AND workspace_id = ? AND status = 'running'
                        AND (lease_expires_at IS NULL OR lease_expires_at <= ?)""",
-                    (recovered_at, row["id"], recovered_at),
+                    (recovered_at, row["id"], workspace_id, recovered_at),
                 )
                 if cursor.rowcount != 1:
                     continue
@@ -468,14 +472,11 @@ class AgentRuntimeStore:
     ) -> list[dict]:
         if not 1 <= limit <= 100:
             raise ValueError("Agent run limit must be between 1 and 100")
-        self.recover_expired_runs(now=now)
-        if workspace_id is None:
+        if not workspace_id:
             return []
-        sql = "SELECT * FROM agent_runs"
-        params: list[object] = []
-        if workspace_id is not None:
-            sql += " WHERE workspace_id = ?"
-            params.append(workspace_id)
+        self.recover_expired_runs(now=now, workspace_id=workspace_id)
+        sql = "SELECT * FROM agent_runs WHERE workspace_id = ?"
+        params: list[object] = [workspace_id]
         sql += " ORDER BY started_at DESC, id DESC LIMIT ?"
         params.append(limit)
         with self._connect() as connection:
