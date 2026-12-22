@@ -24,6 +24,19 @@ The dependency-free harness creates a fresh temporary file-backed database for e
 - A pinned reader is checked for snapshot stability, then released; a final TRUNCATE checkpoint must complete and the expected row count must be present.
 - Three fresh-database repeats are used by default. The busy timeout defaults to 100 ms so blocked modes do not stall the whole matrix.
 
+## Reduced smoke result
+
+A reduced one-repeat smoke matrix was executed with Python's SQLite runtime in this environment: 20 transactions × four 1 KiB rows, 50 ms busy timeout. The control cases without a pinned reader fully checkpointed all 82 reported frames for PASSIVE/FULL/RESTART; TRUNCATE had already reset the WAL and reported 0/0. With the reader pinned:
+
+| Mode | busy | log frames | checkpointed frames | Fully checkpointed |
+|---|---:|---:|---:|:---:|
+| PASSIVE | 0 | 82 | 2 | no |
+| FULL | 1 | 82 | 2 | no |
+| RESTART | 1 | 82 | 2 | no |
+| TRUNCATE | 1 | 82 | 2 | no |
+
+After releasing the reader, the final TRUNCATE completed in every case and the expected 80 rows were present. This demonstrates why PASSIVE's `busy=0` must not be interpreted as a complete checkpoint: in this reduced fixture it copied only 2 of 82 frames. These are smoke observations, not the default three-repeat benchmark results or production performance claims.
+
 ## How to interpret the result
 
 - Do not interpret `busy=0` alone as proof that a PASSIVE checkpoint completed: compare `checkpointed_frames` with `log_frames` as well.
