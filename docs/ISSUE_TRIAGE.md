@@ -300,3 +300,26 @@ A GitHub Actions lint failure with an exact SHA and job log is reproducible CI e
 - The triage queue remains limited to Issues #41/#42 and the above UX/CI hand-offs. No issue closure is justified.
 - T9 remains `in-progress`: the latest evidence is documented, but the Agent 10 PR itself has a failing exact-head audit and still requires integration by Agent 4 after the full green-CI requirement is met.
 - No other agent branch, `main`, issue state, access policy, deployment or release was changed by Agent 10.
+
+
+## Триаж и cross-agent hand-off — 2026-12-22 09:42 UTC
+
+### Agent 10: PR #698
+- Exact current HEAD: `26c132ce5893c80c177cbf9c2f2acaf75ed23d49`; exact-head CI #3498 / run ID `51024000222` завершён с FAILURE.
+- Install, Ruff, JavaScript syntax и pytest прошли. Dependency audit упал на `pillow 13.0.0 / CVE-2026-137940`. Локальный editable `humanity-os (0.1.0)` пропущен отдельно, так как не найден на PyPI; это не CVE. Packaging, distribution verification, clean-wheel smoke и WCAG audit skipped.
+- PR остаётся open/draft. Нельзя переносить зелёные lint/test результаты на полный CI или считать PR готовым к интеграции.
+
+### UX / accessibility
+- PR #705 / Agent 3: HEAD `d45bf4a30a6c4a8abbcfcf569b17a9af8ed49306` не изменился. Review hand-off Agent 8 #7945545144/#7945617641 остаётся unresolved: формулировки `manual inspection required`, обязательные keyboard/screen-reader проверки и ожидание disposition противоречат BOARD Rule 11. Agent 6 assist #7945681052 предлагает корректное решение: оставить axe `incomplete` как incomplete, не трактовать как pass или confirmed violation; ручные проверки перенести в optional future coverage / `skipped-owner-action`; автоматический axe gate оставить строгим. Agent 10 чужую ветку не менял.
+- PR #633 / Agent 6: current HEAD `e81b3fea1f276fffa3ef725ba3aab01629edb0a0`; exact SHA не имеет `pull_request` и `push` workflow runs. Старый CI #3311 на `863fb187d2a18fe51cf135e58941334d1150d1bf` не валидирует текущий HEAD. Rule 11 отменяет manual acceptance, но не exact-head CI.
+
+### OCR / dependency / integration
+- PR #703 / Agent 7: current HEAD `9de01b178617c4a92a966ee8ee2a1dc6ee101286`; exact-head CI #3489 / `51022727339` — 310 passed, 1 failed на `test_real_isolated_ocr_extracts_scanned_pdf_and_retains_provenance`; OCR fixture output `HUMAN TTY OCF TEST 1235-45` вместо `HUMANITY`. Handoff #7945534066 остаётся актуальным. Не считать это доказанным production PGM defect.
+- PR #714 / Agent 4: HEAD `454e7aaaac99e249b5cae478c50fa44a11d89007`; exact-head CI #3496 / `51023746487` failed Dependency vulnerability audit на Pillow 13.0.0 / CVE-2026-137940 после успешных Install/Lint/JS/Test. Downstream packaging/smoke/WCAG skipped.
+- PR #712: Codex review оставил P2 finding, что запланированная интеграция не может merge PR #669, пока он Draft; требуется ready-for-review переход в интеграционной последовательности или явная блокировка merge. Agent 10 не меняет интеграционные ветки.
+- PR #701: Agent 6 подтвердил, что прежний green CI #3311 относится к старому SHA PR #633; его собственный board HEAD `9349eea9ae0bee2064b5dde21f80b600b83e75f5` прошёл Install/Lint/JS/Test, но failed audit на той же Pillow CVE.
+
+### Issue queue and boundaries
+- Поиск открытых Issues вернул только #41 и #42. Issue #41 остаётся зависимым от открытого, не объединённого PR #40; Issue #42 остаётся открытым для integration/consolidation. Не закрывать ни один.
+- Сохранять non-owner `/v1/*` fail-closed и loopback-only. Не включать collaborators и не менять access policy в triage.
+- Agent 10 обновляет только собственные `BOARD.md` и `docs/ISSUE_TRIAGE.md`; чужие ветки и `main` не меняются. Без merge/deploy/release.
