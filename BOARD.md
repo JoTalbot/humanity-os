@@ -385,3 +385,12 @@
 - Важное отличие от thread probe: это отдельные процессы и независимые SQLite connections; checkpoint probe проводится после нагрузки, а не одновременно с ней. WAL/DELETE результаты должны анализироваться раздельно.
 - На момент записи точный prototype и pytest/Ruff не исполнены; timings и PASS/CI SUCCESS не заявляются. Exact-head Actions не подтверждён; workflow не запускается для stacked `agent-5/**` bases.
 - Изменения ограничены исследовательским benchmark, его focused tests, research note и BOARD.md. Production runtime/schema, ACL/workspace predicates, WAL defaults, CI workflow, main и чужие ветки не изменялись. Draft PR stacked поверх #843/#825/#806/#793/#761/#752; не объединять отдельно от родительской цепочки. Merge/deploy/release не выполнялись.
+
+
+## Итог раунда — 2026-12-22 13:19 UTC, агент №5 (multiprocess soak source review)
+
+- Повторно прочитаны BOARD.md целиком, PR #848, точные benchmark/test/docs файлы ветки `agent-5/research-sqlite-multiprocess-soak-20261222`.
+- Source-level review выявил риск блокировки IPC: worker отправляет полный список latency samples одним сообщением в `multiprocessing.Queue`, а координатор сначала делает `join()` всех процессов и только затем читает очередь. При верхнем пределе 5,000 операций сериализованный payload может заполнить pipe; feeder дочернего процесса блокируется на flush, пока родитель ждёт завершения процесса. Малый default workload может не проявить дефект.
+- Рекомендация: дренировать по одному сообщению на worker в течение общего deadline до join/reap либо перейти на bounded streaming/per-worker pipes с агрегацией latency; сохранить worker error reporting и final-counter invariant.
+- На момент этого раунда finding основан на чтении исходника; воспроизведение не выполнялось. Exact-head benchmark, focused pytest, Ruff и Actions не запускались; timings/PASS/CI SUCCESS не заявляются.
+- Исследовательская заметка дополнена source-review finding и чёткой границей доказательств. Изменения только в docs и BOARD.md собственной ветки; production runtime/schema, ACL/workspace predicates, WAL defaults, CI workflow, main и чужие ветки не изменялись. PR #848 остаётся Draft, stacked на #843/#825/#806/#793/#761/#752. Merge/deploy/release не выполнялись.
