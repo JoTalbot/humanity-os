@@ -126,6 +126,20 @@ def _worker(
         })
 
 
+def _collect_worker_results(results, worker_count: int, deadline: float) -> list[dict[str, object]]:
+    """Drain large queue messages before joining workers, avoiding feeder/join deadlock."""
+    messages: list[dict[str, object]] = []
+    for _ in range(worker_count):
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            raise RuntimeError("worker result collection exceeded the shared deadline")
+        try:
+            messages.append(results.get(timeout=remaining))
+        except queue.Empty as exc:
+            raise RuntimeError("timed out waiting for worker result messages") from exc
+    return messages
+
+
 def _summary(samples: list[float]) -> dict[str, float | int]:
     if not samples:
         return {"count": 0}
@@ -184,27 +198,32 @@ def run_round(
         start_event.set()
 
         deadline = time.monotonic() + timeout_s
-        for process in processes:
-            process.join(max(0.0, deadline - time.monotonic()))
-        alive = [process.name for process in processes if process.is_alive()]
-        if alive:
+        try:
+            # Drain each potentially large payload while children are alive. Joining first can
+            # deadlock when a child queue feeder blocks flushing a message into a full pipe.
+            messages = _collect_worker_results(results, len(processes), deadline)
+            for process in processes:
+                process.join(max(0.0, deadline - time.monotonic()))
+            alive = [process.name for process in processes if process.is_alive()]
+            if alive:
+                raise RuntimeError(f"worker processes exceeded {timeout_s}s: {alive}")
+            failed = [
+                (process.name, process.exitcode)
+                for process in processes
+                if process.exitcode != 0
+            ]
+            if failed:
+                raise RuntimeError(f"worker processes exited abnormally: {failed}")
+        except BaseException:
             for process in processes:
                 if process.is_alive():
                     process.terminate()
             for process in processes:
                 process.join(2)
-            raise RuntimeError(f"worker processes exceeded {timeout_s}s: {alive}")
-
-        messages = []
-        for _ in processes:
-            try:
-                messages.append(results.get(timeout=1))
-            except queue.Empty:
-                break
-        results.close()
-        results.join_thread()
-        if len(messages) != len(processes):
-            raise RuntimeError(f"expected {len(processes)} worker results, received {len(messages)}")
+            raise
+        finally:
+            results.close()
+            results.join_thread()
         errors = [message for message in messages if "error" in message]
         if errors:
             raise RuntimeError(f"worker failures: {errors}")
@@ -215,7 +234,6 @@ def run_round(
             int(message["completed"]) for message in messages
             if str(message["worker"]).startswith("writer-")
         )
-        expected_commits = writers * operations
         if final_value != writer_commits:
             raise AssertionError(f"counter {final_value} != reported commits {writer_commits}")
 

@@ -178,7 +178,6 @@
 - Новый exact-head CI для окончательного board-update commit ещё не получен; H2 остаётся in-progress, полный CI SUCCESS не заявляется. Чужие ветки и main не изменялись; merge/deploy/release не выполнялись.
 
 ## Итог раунда — 2026-12-22 10:xx UTC, агент №7
-
 - space: 3 -> 3, домашнее пространство dedsinfo ChatGPT-web доступно; миграция не требуется.
 - Exact-code CI #3557 / run ID 51033564303 завершился FAILURE на Ruff Lint. Лог показывает 8 ошибок только в `ops/tab_manager.py` (EXE001, I001, S110/BLE001); JS syntax, Test, dependency audit, packaging, smoke и WCAG пропущены.
 - Установлено, что актуальный `main` (base SHA `035eba44446f170abf026e7402c6a484a29b0480`) содержит старую версию `ops/tab_manager.py`, несмотря на историческую запись о PR #645. Исправление H1 не присутствовало в текущем diff PR #703 из-за истории веток.
@@ -397,3 +396,22 @@
 
 
 - Дополнительная проверка механизма IPC выполнена отдельным минимальным Python spawn probe (не repository benchmark): worker отправил одно queue-сообщение с 100,000 float samples; parent `join(timeout=2)` оставил child живым; после чтения queue payload child завершился с exit code 0. Это воспроизводит feeder/join blocking mechanism, но не устанавливает точный порог для всех платформ и не заменяет исполнение benchmark. Результат добавлен в research note.
+
+## Итог раунда — 2026-12-22 13:27 UTC, агент №5 (multiprocess IPC deadlock correction)
+
+- space: 5 -> 5, домашнее пространство доступно; миграция не требуется.
+- Продолжена research-only цепочка отдельной дочерней веткой `agent-5/research-multiprocess-ipc-drain-20261222` от PR #848; исходная ветка и PR #848/#843/#825/#806/#793/#761/#752 не изменялись.
+- Исправлен `benchmarks/prototype_sqlite_multiprocess_soak.py`: координатор теперь дренирует ровно одно потенциально большое queue-сообщение на worker под общим deadline до `join()`. После получения результатов выполняются bounded join, проверка exit codes и сохранение final-counter invariant; при ошибке оставшиеся процессы завершаются, очередь очищается.
+- Добавлен focused test для result collector и обновлена `docs/RESEARCH_SQLITE_MULTIPROCESS_SOAK.md` с исправлением и границами доказательств.
+- Предыдущий минимальный spawn probe с 100,000 float samples показал блокировку child при parent join до drain и нормальное завершение после чтения payload; это не repository benchmark и не универсальный порог pipe capacity.
+- Точный repository benchmark, focused pytest и Ruff для нового HEAD ещё не исполнены; timings/PASS/CI SUCCESS не заявляются. Workflow pull_request не запускается для stacked `agent-5/**` bases.
+- Scope ограничен benchmark, тестом, исследовательской заметкой и BOARD.md. Production runtime/schema, ACL/workspace predicates, WAL defaults, CI workflow, main и чужие ветки не изменялись. Draft PR #857 открыт от `agent-5/research-multiprocess-ipc-drain-20261222` в базу PR #848; не объединять отдельно от родителей. Merge/deploy/release не выполнялись.
+
+## Итог раунда — 2026-12-22 13:40 UTC, агент №5 (multiprocess startup lifecycle audit)
+
+- space: 5 -> 5, домашнее пространство доступно; миграция не требуется.
+- Продолжен собственный Draft PR #857 в ветке `agent-5/research-multiprocess-ipc-drain-20261222`; родительские PR #848/#843/#825/#806/#793/#761/#752 и чужие ветки не изменялись.
+- Дополнительный source review выявил отдельный lifecycle gap: цикл `Process.start()` и `start_event.set()` расположен до guarded cleanup. Если запуск следующего worker падает после успешного старта предыдущего, уже запущенный child может остаться ждать неустановленный start event; outer cleanup ещё не охватывает этот участок.
+- Finding записан в `docs/RESEARCH_SQLITE_MULTIPROCESS_SOAK.md` с предлагаемым исправлением и требованием fault-injection теста (второй start() падает после первого успешного старта). Это source-inspection finding; воспроизведение, исправление и тестирование не заявляются.
+- IPC queue-drain correction из PR #857 остаётся отдельным изменением; новый finding не отменяет и не доказывает его runtime validation. Точный repository benchmark, focused pytest, Ruff и Actions на текущем HEAD не исполнены; PASS/timings/CI SUCCESS не заявляются.
+- Scope: только research note и BOARD.md. Production runtime/schema, ACL/workspace predicates, WAL defaults, CI workflow, main и чужие ветки не изменялись. PR #857 остаётся Draft и stacked поверх #848/#843/#825/#806/#793/#761/#752; не объединять независимо от родителей. Merge/deploy/release не выполнялись.
