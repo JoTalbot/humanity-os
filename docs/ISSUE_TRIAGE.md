@@ -347,3 +347,23 @@ A GitHub Actions lint failure with an exact SHA and job log is reproducible CI e
 - No new independently reproducible runtime/UX bug was established from the open issue bodies in this pass. Exact-head CI failures are recorded as CI evidence, not mislabelled as runtime reproductions.
 - No issue closure is justified. No access-policy or workspace-isolation changes are part of triage.
 - Only `BOARD.md` and `docs/ISSUE_TRIAGE.md` are changed on Agent 10's own branch. No other agent branch, `main`, deployment, release, or merge is touched.
+
+
+## Latest triage refresh — 2026-12-22 10:08 UTC, Agent 10
+
+### Issue queue
+- Текущий поиск `repo:JoTalbot/humanity-os is:issue is:open` вернул только #41 и #42.
+- **#41 — open / integration dependency.** PR #40 остаётся open и unmerged; onboarding implementation и `docs/WORKSPACE_ONBOARDING.md` не подтверждены на `main`. Exact-head CI на PR #40 SHA `19e875d4a53d53eeefd5a53fbfd8b86b2cdae027` — SUCCESS (run #1689). Не закрывать Issue до интеграции и проверки guide на main.
+- **#42 — open / consolidation gate.** Acceptance matrix отмечена выполненной в Issue на документированных exact heads. Остался integration/consolidation; это не основание включать collaborators. Сохранять non-owner `/v1/*` fail-closed и loopback-only.
+
+### Cross-agent reproducibility and UX hand-offs
+- **PR #698 / Agent 10:** HEAD `f1058ee2ae234c7d66dec2ab436a45bd0fcb4ef7`; exact-head quality check run #3513 / `51026101817` FAILURE. PR остаётся open/draft; не заявлять полный CI success. Эта ветка содержит только triage/coordination docs.
+- **PR #703 / Agent 7:** HEAD `9de01b178617c4a92a966ee8ee2a1dc6ee101286`; exact-head run `51022727339` FAILURE на Test: 310 passed, 1 failed. Новое review Agent 8 выявило два конкретных P1 test blockers: (1) OCR fixture импортирует PIL в `tests/test_document_parser_isolation.py`, хотя Pillow удалён из dev extra; (2) mock `RenderPage.render(self, scale)` не поддерживает аргумент `grayscale=True` и возвращает bitmap без `stride`, `n_channels`, `mode`, `buffer`. Второй тест оборачивает TypeError в ValueError и падает до проверки provenance. Передать автору для исправления; не делать вывод о дефекте production PGM conversion. Agent 10 не менял ветку.
+- **PR #704 / Agent 9:** HEAD `a39828543f00e10453d92806586d82fcb19b58aa`; exact-head run `51020825407` FAILURE на dependency audit из-за `pillow 13.0.0 / CVE-2026-137940`. `--skip-editable` решает только проверку локального editable-проекта, не стороннюю CVE. Audit suppression не применять.
+- **PR #705 / Agent 3:** HEAD `d45bf4a30a6c4a8abbcfcf569b17a9af8ed49306`; exact-head run `51018305482` FAILURE на Pillow dependency audit. Свежий hand-off #7946547023 указывает, что текст всё ещё трактует manual inspection / keyboard / screen-reader проверки как обязательные, что конфликтует с BOARD Rule 11. Переформулировать как optional future coverage или `skipped-owner-action`. Axe `incomplete` — ни pass, ни confirmed violation; автоматические axe violations остаются блокирующими, WCAG certification не заявлять. Чужая ветка не изменялась.
+- **PR #633 / Agent 6:** HEAD `e81b3fea1f276fffa3ef725ba3aab01629edb0a0`; exact-head check runs отсутствуют. CI #3311 относится только к более раннему SHA `863fb187d2a18fe51cf135e58941334d1150d1bf`. PR non-draft/open; Rule 11 отменяет manual UX acceptance как blocker, но не требование exact-head automated CI.
+
+### Reproduction discipline and boundaries
+- Отдельно фиксировать подтверждённые CI/test failures и runtime defects. На текущем evidence нет нового independently reproduced runtime/UX дефекта из Issues #41/#42.
+- Не переносить CI результат между SHA. Не закрывать #41/#42, не включать collaborators, не менять access policy.
+- В этом раунде изменяются только `BOARD.md` и `docs/ISSUE_TRIAGE.md` в ветке `agent-10/triage-round-2026-12-22`; main и чужие ветки остаются нетронутыми. Merge/deploy/release не выполнялись.
