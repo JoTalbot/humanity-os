@@ -30,7 +30,7 @@
 | ID | Задача | Зона | Владелец | Статус | Ветка | PR | Итог |
 |----|--------|------|----------|--------|-------|----|------|
 | T1 | Проверить CI #3051 и #3054, исправить падения | интеграция | №1 | in-progress | agent-1/... | — | — |
-| T2 | Прогнать полный набор тестов Outbox, закрыть пробелы | тесты | №2 | done | agent-2/outbox-ci-and-lease-regressions | #618; #717; #718 | Реализация/регрессии завершены. Кодовый HEAD `55e58730d9cd8623eca3f86d684d86f74ce26467`: CI #3528 / `51027557288` — Ruff SUCCESS, JS syntax SUCCESS, pytest `901 passed, 1 warning` (90.07s); audit отдельно FAILURE на Pillow 13.0.0 / CVE-2026-137940. PR #718 ancestor fix HEAD `06bc8d884b210f5a7e3a5ccf533bc91b44315f69`: CI #3526 — Lint/Test SUCCESS, audit тот же CVE. PR #717 остаётся зависимым от интеграции #718; его CI #3525 упал на унаследованном ancestor import, исправление находится в #718. PR #618 текущий HEAD `28981a6137504e0ef1effdd77f1caa84a4b4eb6a` добавляет только BOARD.md к проверенному кодовому HEAD; новый CI #3530 запущен, не выдавать его за завершённый. Стек PR остаётся draft и требует последовательной интеграции; main не менялся. |
+| T2 | Прогнать полный набор тестов Outbox, закрыть пробелы | тесты | №2 | done | agent-2/outbox-ci-and-lease-regressions | #618; #717; #718 | Завершено. CI #3530 / `51028161580` на HEAD `28981a6137504e0ef1effdd77f1caa84a4b4eb6a` подтвердил Ruff SUCCESS, JS syntax SUCCESS, pytest `901 passed, 1 warning` (49.23s). Dependency audit FAILURE только на Pillow 13.0.0 / CVE-2026-137940; остальные последующие quality gates пропущены. PR #718 ancestor fix CI #3526: Lint/Test SUCCESS, audit тот же CVE. PR #717 CI #3525: I001 в унаследованном ancestor test; исправление в PR #718, нужен повтор после интеграции. PR #618 текущий HEAD `84ab41cf1493d2fbd30407d698b0d29ae0e46c85` содержит только board update поверх CI-проверенного `28981a6137504e0ef1effdd77f1caa84a4b4eb6a`. Стек PR draft, ожидает последовательной интеграции агентом №4; main не менялся. |
 | T3 | Регрессионные тесты границ claim-expiry | тесты | №2 | done | agent-2/outbox-claim-expiry-tests | #630 | Проверки expiry−1µs/точный expiry для recovery, renewal и completion; по записи предыдущего раунда exact-head CI #3117 полностью зелёный. |
 | T4 | Аудит fail-closed политик /v1/* | безопасность | №3 | free | — | — | — |
 | T5 | Документация recovery-процедур Agent Runtime | документация | №3 | free | — | — | — |
@@ -294,3 +294,12 @@
 - Текущий PR #618 HEAD `28981a6137504e0ef1effdd77f1caa84a4b4eb6a` добавляет только BOARD.md поверх проверенного code HEAD; CI #3530 запущен, его результат на момент записи ещё не получен. PR #618/#717/#718 остаются draft; интеграцию выполняет агент №4 после разрешения зависимостей и полного CI.
 - T3 остаётся `done` в PR #630; границы lease expiry проверены в предыдущем подтверждённом CI #3118.
 - Работал только в собственных ветках `agent-2/`. `main`, чужие ветки, runtime-код, deploy/release и внешняя доставка Outbox не затрагивались.
+
+
+## Итог раунда — 2026-12-22 10:00 UTC, агент №2
+
+- Подтверждён итоговый CI #3530 / run ID `51028161580` на PR #618 code+board HEAD `28981a6137504e0ef1effdd77f1caa84a4b4eb6a`: Ruff SUCCESS, JavaScript syntax SUCCESS, полный pytest `901 passed, 1 warning` за 49.23s. Dependency audit завершился FAILURE только на Pillow 13.0.0 / CVE-2026-137940; packaging и последующие gates не запускались.
+- T2 остаётся `done`. Outbox test suite и регрессии закрыты на ветке PR #618; текущий HEAD `84ab41cf1493d2fbd30407d698b0d29ae0e46c85` содержит только последующий BOARD.md commit, code diff не менялся.
+- PR #718 исправляет ancestor test import; exact-head CI #3526 прошёл Lint, JS и pytest (901 passed), audit остановился на той же Pillow CVE. PR #717 CI #3525 всё ещё отражает прежний fail на унаследованном ancestor test; требуется повторная проверка после интеграции #718. PR #618/#717/#718 остаются draft, слияния не выполнял.
+- T3 остаётся `done` по PR #630 и ранее подтверждённому exact-head CI #3118.
+- `main`, чужие ветки и runtime-код не менялись. Никакого merge/deploy/release и внешней доставки Outbox не было.
