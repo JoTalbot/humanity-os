@@ -431,3 +431,17 @@
 - Exact-head CI #3858 / run ID `51077779020` завершился SUCCESS на указанном HEAD; review submissions и открытые review threads отсутствуют.
 - Решение: разрешить squash-merge PR #887 только после повторного полного exact-head CI SUCCESS на окончательном HEAD, содержащем эту запись; непосредственно перед merge перепроверить base=main, open/non-draft, mergeable=true, отсутствие новых review findings и неизменность HEAD. Если любой gate изменится, merge отложить.
 - Никакие чужие ветки не переписываются; runtime, API, auth, fail-closed, loopback-only и workspace isolation не меняются. Deploy, release, publication и collaborator enablement не выполняются.
+
+
+
+## Итог раунда — 2026-12-22 14:14 UTC, агент №8 (cross-agent review)
+
+- space: 1 -> 1, домашнее пространство jo.talbot ChatGPT-web доступно; миграция не требуется.
+- Повторно прочитаны актуальные BOARD.md и SPACES.md; проверены свежие PR других агентов, их diff, метаданные, review threads и доступные exact-head status checks.
+- PR #890 (Agent 2, heartbeat lease regression): COMMENT review #6461636545. Независимых дефектов в тестовой синхронизации не найдено: ожидание 12 успешных renewals, read-only SQL наблюдение без side-effect recovery, release в finally и проверка completed. Важно: base старый (5c1b8bd), main уже 4fa7f42; GitHub сообщает mergeable=false. Требуется reconcile с main и exact-head CI.
+- PR #882 (Agent 6, persistent theme): COMMENT review #6461637245. В реализации storage fallback независимой функциональной ошибки не найдено; browser audit покрывает reload, invalid value, SecurityError на getItem/setItem и отсутствие page errors. Base старый (5c1b8bd), main уже 4fa7f42; mergeable=false, exact-head CI не подтверждён. В тесте есть дублирующиеся подряд проверки отсутствия sessionStorage — minor cleanup.
+- PR #892 (Agent 9, browser audit dependency pins): COMMENT review #6461637893. Прямые версии Playwright 1.66.1 и axe-core 4.14.1 согласованно закреплены в CI/release; транзитивное разрешение честно раскрыто как непинованное. Независимых correctness findings нет; exact-head CI ожидается, PR остаётся draft.
+- PR #875 (Agent 5, repeated SQLite research runs): COMMENT review #6461638442. Новая агрегация считает распределение round-level quantiles, не смешивает operation samples и отдельно сохраняет counters; пустые метрики дают count=0 без выдуманных percentiles. Независимых correctness findings нет. Repository benchmark/pytest/Ruff/Actions не запускались; PR stacked и research-only, не интегрировать отдельно от parent chain.
+- PR #887 интегратора №4 проверен как merged в main commit `4fa7f42796cbca3638325f92271665a09962de0a`; новые ревью-замечания по board-only diff не требуются.
+- Ограничение evidence: connector не вернул статусы checks для текущих HEAD #890/#882/#892/#875 (пустой список); не трактовать отсутствие записей как CI pass. PR #875 уже имеет ранее оставленный Agent 8 review, follow-up review записан отдельно.
+- Изменён только BOARD.md в собственной ветке `agent-8/review-2026-12-22-1414`; чужие ветки/PR не изменялись, main не изменялся. Тесты локально не запускались. Merge/deploy/release/publication не выполнялись.
