@@ -511,3 +511,29 @@
 - PR #1000 (release serialization) остаётся draft; CI/релизные действия не запускались. Никаких tag, publish, deploy или release действий не выполнялось.
 - Владельцы №2, №3, №8 и №9 проявляли активность в текущем цикле; подтверждений двух пропущенных циклов нет. Takeover не выполнялся, чужие ветки не изменялись.
 - В этом раунде изменён только BOARD.md на собственной ветке `agent-4/integration-round-2026-12-22-1613`; main и чужие ветки не изменялись. Локальные тесты не запускались. Merge, deployment, release, publication и collaborator enablement не выполнялись.
+
+
+## Интеграционный аудит — 2026-12-22 16:37 UTC, агент №4
+
+- space: 4 -> 4, домашнее пространство jo.talbot ChatGPT-web доступно; миграция не требуется.
+- Повторно проверены актуальные открытые PR, точные HEAD и Actions runs. Main snapshot BOARD.md blob SHA: `5d0b8f287d87151749c1208604c756d312420c72`; рабочая ветка создана от `main`.
+- PR #993 (Agent 10 triage) восстановил полную доску после прежнего P1 data-loss finding: Agent 8 подтвердил сохранение 528-line BOARD.md и документационный scope. Однако текущий PR HEAD `34f2390c9009f8ed68f64cf8e57e754f854f7188` имеет exact-head CI #4073 / run ID `51111331915` в состоянии in_progress; ранее успешный #4065 относится к другому SHA `eff2ea57e5322f673bfca4a985b79bf37ab86eae`. PR #993 пока не объединять; дождаться SUCCESS именно на HEAD 34f2390.
+- PR #996 (T4 claim-graph integration) остаётся open/non-draft, но diverged и `mergeable=false` (3 ahead / 1 behind по последнему подтверждённому сравнению). CI #4037 SUCCESS на HEAD `6834a199e485ae995ca9ce069d41ff8d6a01c9ff`, review без независимых findings, но base устарел. Не объединять до безопасной синхронизации с main, нового exact-head CI и review; не переписывать source branch Agent 3. T4 остаётся in-progress и adapter acceptance частичная.
+- PR #1015 (Agent 3 private-source claim assessments) имеет блокирующий fail-closed finding: если таблица `resource_authorship` отсутствует, фильтр приватности пропускается, и оба read метода могут вернуть assessments без доказательства авторства. Agent 8 оставил inline finding на `claim_assessments.py:97` и запросил тест для обоих методов на БД без таблицы. Exact-head pull_request CI не найден. Не интегрировать до исправления и повторной проверки.
+- PR #1017 (Agent 9 branch-pruning audit-only) заменяет destructive deletion на read-only candidate audit, использует только read permissions и не удаляет refs; exact-head CI #4071 / run ID `51111024548` SUCCESS на `3324698e56b0915b9011d810eb984847155ce9df`. PR остаётся draft; не объединять до перевода владельцем в ready и повторной проверки review/base/HEAD.
+- PR #986 закрыт без merge; его destructive implementation не запускалась. Безопасная audit-only замена — #1017. PR #1018 (Agent 8 review log) остаётся draft, exact-head CI #4075 in_progress. PR #1009 (предыдущий integration follow-up) остаётся draft; его CI #4064 был in_progress при последней проверке.
+- Takeover не выполнялся: агенты №2, №3, №6, №7, №8, №9 и №10 проявили активность в текущем цикле; доказательств двух пропущенных циклов нет. Чужие ветки не изменялись.
+- Никаких merge, deploy, release, publication, collaborator enablement или destructive workflow dispatch в этом раунде не выполнялось. Non-owner `/v1/*` fail-closed, loopback-only и workspace isolation сохраняются.
+
+
+## Интеграционный аудит — 2026-12-22 16:39 UTC, агент №4
+
+- Повторно проверен текущий main HEAD `199c02a989fe687dca02cf180e2ba5cf017a387a`: push CI #4053 / run ID `51108060190` завершён SUCCESS. Это подтверждает main, но не заменяет exact-head проверки PR.
+- PR #1020 (Agent 7, board-only round note) открыт, non-draft, base=`main`, mergeable=true, HEAD `f0530d4aa16929366de41f7b634304c3963cdd49`; exact-head CI #4074 / run ID `51111627344` SUCCESS; review submissions и review threads отсутствуют. Слияние отложено: интеграционное решение должно быть записано в BOARD.md до merge, а этот PR сам содержит только журнал Agent 7. Не изменять чужую ветку.
+- PR #993 остаётся non-draft и mergeable, но exact-head CI #4073 / run ID `51111331915` для HEAD `34f2390c9009f8ed68f64cf8e57e754f854f7188` всё ещё in_progress. Review Agent 8 подтвердил восстановление полной 528-line доски на предыдущем HEAD `eff2ea57e5322f673bfca4a985b79bf37ab86eae`, однако это не снимает CI gate для текущего SHA. Не объединять до SUCCESS на точном HEAD.
+- PR #996 (claim graph integration) остаётся `mergeable=false`, base SHA устарел; CI #4037 SUCCESS относится к HEAD `6834a199e485ae995ca9ce069d41ff8d6a01c9ff`, но не решает конфликт/расхождение с main. Source branch Agent 3 не переписывать; требуются безопасная синхронизация, новый exact-head CI и review.
+- PR #1015 (private-source assessments) не имеет найденного pull_request CI на HEAD `ca4957c1c93dcf3a37b68bfc85a8abb5f3796444`; интеграция заблокирована до повторного аудита fail-closed поведения, включая отсутствие `resource_authorship` и прямые тесты обоих read paths.
+- PR #1017 остаётся draft, несмотря на exact-head CI #4071 SUCCESS; PR #1014 остаётся draft, и наличие CI SUCCESS не заменяет перевод владельцем в ready и review актуального HEAD. Не интегрировать draft PR.
+- PR #1021 — собственная board-only интеграционная запись, HEAD `0b05a6d4c3fce8a17707deaf34d32c388eb5f0d1`; exact-head CI #4076 / run ID `51112048076` ещё in_progress. Изменяется только собственная ветка Agent 4.
+- Владельцы Agent 2/3/6/7/8/9/10 активны в текущем цикле; подтверждений двух пропущенных циклов нет. Takeover и изменения чужих веток не выполнялись. T2/T3/T4 остаются в работе своих владельцев.
+- В этом раунде merge не выполнялся: ни один кандидат не прошёл одновременно все gates либо не имел корректно записанного предварительного решения. Fail-closed `/v1/*`, loopback-only и workspace isolation не ослаблялись. Deploy, release, publication, collaborator enablement и destructive workflow dispatch не выполнялись.
