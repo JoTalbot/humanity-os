@@ -39,6 +39,7 @@ def test_workspace_admin_can_suspend_and_reactivate_member_without_reviving_sess
 
     listing = client.get("/auth/principals")
     assert listing.status_code == 200
+    assert listing.json()["can_manage"] is True
     assert any(item["id"] == member_id for item in listing.json()["items"])
 
     suspended = client.post(
@@ -79,8 +80,10 @@ def test_principal_lifecycle_api_requires_members_manage_and_csrf(tmp_path):
     client = TestClient(app, client=("127.0.0.1", 51001))
     client.cookies.set("humanity_session", token)
 
-    denied = client.get("/auth/principals")
-    assert denied.status_code == 403
+    listing = client.get("/auth/principals")
+    assert listing.status_code == 200
+    assert listing.json()["can_manage"] is False
+    assert any(item["id"] == target_id for item in listing.json()["items"])
 
     missing_csrf = client.post(
         "/auth/principals/lifecycle",

@@ -93,7 +93,7 @@ SESSION_MAX_AGE = 12 * 60 * 60
 
 _WORKSPACE_ROUTE_CAPABILITIES = {
     ("GET", "/auth/events"): "workspace:manage",
-    ("GET", "/auth/principals"): "members:manage",
+    ("GET", "/auth/principals"): "workspace:read",
     ("POST", "/auth/principals/lifecycle"): "members:manage",
     ("POST", "/v1/answers/validate"): "resources:read",
     ("POST", "/v1/answers/context"): "resources:read",
@@ -559,10 +559,22 @@ def create_app(
 
 
     @app.get("/auth/principals")
-    def list_auth_principals(request: Request) -> dict[str, list[dict]]:
-        if not request.state.workspace_id:
+    def list_auth_principals(request: Request) -> dict[str, object]:
+        if not request.state.workspace_id or not request.state.principal_id:
             raise HTTPException(status_code=403, detail="Workspace context required")
-        return {"items": auth.list_workspace_principals(request.state.workspace_id)}
+        can_manage = True
+        try:
+            workspace_authorizer.require_capability(
+                request.state.principal_id,
+                request.state.workspace_id,
+                "members:manage",
+            )
+        except WorkspaceAccessDenied:
+            can_manage = False
+        return {
+            "items": auth.list_workspace_principals(request.state.workspace_id),
+            "can_manage": can_manage,
+        }
 
     @app.post("/auth/principals/lifecycle")
     def update_auth_principal_lifecycle(
