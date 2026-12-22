@@ -1,7 +1,9 @@
+import json
 import sqlite3
 from concurrent.futures import ThreadPoolExecutor
 from itertools import pairwise
 from threading import Barrier
+from uuid import uuid4
 
 import pytest
 from fastapi.testclient import TestClient as _TestClient
@@ -718,3 +720,59 @@ def test_reasoning_run_and_compare_require_explicit_workspace_scope(tmp_path):
 
     # An explicitly scoped lookup remains safe without relying on an owner default.
     assert engine.get("missing-run", workspace_id="workspace:isolated") is None
+
+
+def test_reasoning_run_history_requires_workspace_and_uses_stable_scoped_cursor(tmp_path):
+    database = tmp_path / "reasoning-history-scope.sqlite3"
+    application = create_app(str(database))
+    client = TestClient(application)
+    record = _record(client, "Reasoning history scope")
+    claim = _claim(client, record, "History root claim")
+    run_ids = []
+    for _ in range(2):
+        response = client.post("/v1/reasoning/runs", json={
+            "query": "List scoped reasoning history",
+            "root_claim_id": claim["id"],
+        })
+        assert response.status_code == 201
+        run_ids.append(response.json()["id"])
+
+    engine = application.state.reasoning_engine
+    assert engine.list_runs() == []
+    owner_runs = engine.list_runs(workspace_id="workspace:local-owner", limit=1)
+    assert len(owner_runs) == 1
+    assert owner_runs[0].id in run_ids
+    next_page = engine.list_runs(
+        workspace_id="workspace:local-owner",
+        limit=1,
+        before_created_at=owner_runs[0].created_at.isoformat(),
+        before_id=owner_runs[0].id,
+    )
+    assert len(next_page) == 1
+    assert next_page[0].id in set(run_ids) - {owner_runs[0].id}
+
+    foreign_payload = owner_runs[0].model_copy(update={"id": str(uuid4())})
+    with engine._connect() as connection:
+        connection.execute(
+            """INSERT INTO reasoning_runs(id, created_at, payload, workspace_id)
+               VALUES (?, ?, ?, ?)""",
+            (
+                foreign_payload.id,
+                foreign_payload.created_at.isoformat(),
+                foreign_payload.model_dump_json(),
+                "workspace:foreign",
+            ),
+        )
+    assert [item.id for item in engine.list_runs(
+        workspace_id="workspace:local-owner", limit=100
+    )] == run_ids or set(item.id for item in engine.list_runs(
+        workspace_id="workspace:local-owner", limit=100
+    )) == set(run_ids)
+    assert [item.id for item in engine.list_runs(
+        workspace_id="workspace:foreign"
+    )] == [foreign_payload.id]
+    with pytest.raises(ValueError, match="Both reasoning run pagination cursor fields"):
+        engine.list_runs(
+            workspace_id="workspace:local-owner",
+            before_created_at=owner_runs[0].created_at.isoformat(),
+        )
