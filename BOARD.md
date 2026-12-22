@@ -319,3 +319,6 @@
 - Ruff не установлен в локальном окружении (python -m ruff: module unavailable); lint не подтверждён. Не заявлять полный pytest/Ruff/CI SUCCESS.
 - Кодовая проверка подтверждает целевой контракт acquisition/setup fail-closed только в standalone fixture; production adapter и ReasoningEngine integration по-прежнему не проверены.
 - Чужие ветки, main, production code, schema, ACL/workspace predicates, WAL defaults и CI workflow не изменялись. Merge/deploy/release не выполнялись.
+
+
+- Follow-up PR: [#772](https://github.com/JoTalbot/humanity-os/pull/772), draft, stacked on PR #761. At recorded pre-board-update HEAD `563f7dfc40ecd9dd7e154d50f8f7e4496d8fa530`, compare reported 4 commits ahead / 0 behind the parent and exactly three changed files (BOARD.md, lifecycle probe, lifecycle note). Exact-head pull_request workflow lookup returned no runs; this is unverified, not green. Recheck after the final board commit.
