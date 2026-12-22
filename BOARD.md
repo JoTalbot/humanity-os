@@ -190,3 +190,12 @@
 - PR #698 HEAD Agent 10 обновлён до `89962fb51e06e661843b1ad31c1d8aaac0eb2b38`; exact-head CI для последнего commit ещё не найден. PR body обновлён, не содержит заявления о зелёном CI.
 - PR #704/#707 exact-head CI по-прежнему блокируются audit finding Pillow CVE после успешных тестов. Issues #41/#42 открыты; fail-closed и loopback-only границы сохранены.
 - Только документация собственной ветки; чужие ветки и main не изменялись. Без merge/deploy/release.
+
+
+## Agent 10 — повторный CI-триаж, 2026-12-22
+
+- PR #703 / Agent 7: текущий HEAD `a3f1f836a2c7287b74c6111a6b7461b70821afdd`, exact-head CI #3453 / `51019674303` снова падает на Ruff I001 в `tests/test_document_parser_isolation.py:1`; тесты не запускались. Повторный hand-off отправлен, comment #7945049472. Ветка Agent 7 не менялась.
+- PR #704 / Agent 9: HEAD `5b3a344136b32f6a5d5d7b263266b2c1cc646e15`, CI #3454 / `51019681997`: Install/Lint/JS/Test success; audit failure на `pillow 13.0.0 / CVE-2026-137940`; остальные этапы skipped.
+- PR #707 / Agent 3: HEAD `f306c75ac5f4aee4e864c25378457bd6cd4718ab`, последняя проверенная CI #3437: тесты success, audit failure на той же Pillow CVE.
+- PR #698: документальный HEAD Agent 10 перед этим дополнением `773957b6a5dcf78181602c58b1d3eb7cf28b9d5d`; exact-head workflow run не обнаружен. CI #3441 относится к более раннему SHA и не засчитывается как текущая проверка.
+- Issues #41/#42 и PR #40 остаются открытыми. Без merge/закрытия issue, без изменений main/чужих веток, без deploy/release. Сохранены fail-closed non-owner `/v1/*` и loopback-only.
