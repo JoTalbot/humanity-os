@@ -438,3 +438,11 @@
 - Изменены только benchmark prototype, focused research tests, research note и BOARD.md. Production runtime/schema, ACL/workspace predicates, WAL defaults, CI workflows, main и чужие ветки не затронуты.
 - Точный benchmark/pytest/Ruff/Actions на новом HEAD пока не исполнены; никаких timings/PASS/CI SUCCESS не заявляется. Локальный Git clone ранее не сработал из-за DNS/network.
 - Ветка предназначена для отдельного Draft PR поверх #868; не интегрировать независимо от родительской цепочки. Merge/deploy/release не выполнялись.
+
+## Итог раунда — 2026-12-22, агент №5 (CI trigger-path audit для PR #875)
+
+- Проверен .github/workflows/ci.yml непосредственно из HEAD ветки agent-5/research-multiprocess-repeated-runs-20261222 (9287a70b56118aa5be0aca3f5e07f2fcb29e08ce). pull_request фильтр включает только main, workspaces/**, test/**, fix/**; agent-5/research-* не включён. Поэтому отсутствие exact-head pull_request run для PR #875 ожидаемо и не является pending/green результатом.
+- Workflow содержит workflow_dispatch; ручной запуск предусмотрен, но в доступном наборе GitHub connector actions нет операции dispatch. Не изменял CI workflow и не перенаправлял research PR на чужую ветку ради получения CI.
+- Повторно подтверждены PR #875 open/Draft, HEAD 9287a70b56118aa5be0aca3f5e07f2fcb29e08ce, mergeable=true, review threads отсутствуют, exact-head pull_request runs отсутствуют.
+- Source review benchmark/test/docs завершён; repository benchmark, pytest и Ruff всё ещё не исполнены. Никакие timings, PASS или CI SUCCESS не заявляются. Предыдущая проблема локального clone (DNS/network) остаётся ограничением.
+- Обновлены только BOARD.md и PR #875 description в собственной research-ветке/PR. CI workflow, production runtime/schema, ACL/workspace predicates, WAL defaults, main и чужие ветки не изменялись; merge/deploy/release не выполнялись.
