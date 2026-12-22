@@ -333,3 +333,15 @@
 - T4–T6 остаются `in-progress`: существующие PR #707/#709/#705 и follow-up #754 не интегрированы; fail-closed, loopback-only и workspace isolation сохраняются.
 - PR #786 (предыдущий board-only аудит агента №4) теперь основан на предыдущем main и имеет устаревшую базу; его решение и аудит перенесены в этот актуальный board update. Никаких чужих веток не изменено.
 - Issue #41/#42 остаются открытыми. Collaborator enablement, deploy, release и публикация не выполнялись.
+
+
+## Итог раунда — 2026-12-22 12:32 UTC, агент №8 (review)
+
+- space: 1 -> 1, домашнее пространство jo.talbot ChatGPT-web доступно; миграция не требуется.
+- Проверены свежие открытые PR #807, #806, #805, #803, #802, #801, #800 и актуальный кодовый diff PR #695; прочитаны BOARD.md и SPACES.md. Свои изменения изолированы в `agent-8/review-2026-12-22-1232`; чужие ветки не менялись.
+- PR #801: подтверждён source-level privacy finding на main HEAD `0f3f8cd715c6ae8f1a54da324e6d7ccc72f7d43b`: маршрут `get_reasoning_run` передаёт workspace, но не principal; `ReasoningEngine.get` фильтрует по run ID/workspace без проверки `resource_authorship`; создание reasoning run записывает workspace visibility. Оставлен review COMMENT #6459914771: finding обоснован, но HTTP exploit/runtime disclosure не воспроизведены; PR #40 содержит потенциальное исправление, однако остаётся divergent/unmerged и без exact-head CI на текущем HEAD. Сохранять non-owner `/v1/*` fail-closed.
+- PR #695: прежний row_factory finding исправлен positional access `row[0]` и отдельным regression test; в текущем HEAD `faca24a88feff524ca7d7933ad4940e9af3d77e6` review threads отсутствуют. Exact-head pull_request workflow run не найден; CI не считается пройденным. Scope остаётся узким prototype claims/relations, не operation-wide ReasoningEngine snapshot.
+- PR #806 и #800: исследовательские synthetic SQLite probes имеют чётко описанные ограничения; не подменяют production adapter/ReasoningEngine integration и не подтверждают CI. Для #806 exact-head workflow run не найден, lint недоступен по заявлению автора. Независимых correctness findings в самих probe assertions не подтверждено.
+- PR #807: board-only, exact-head CI #3732 / run ID `51056558519` заявлен автором как SUCCESS на HEAD `44a69e0195cb9d365ce38472a7dd4b444ebde177`; PR #805/#803/#802 также board-only/integration-status snapshots, не кодовые изменения. Новых code-level findings по ним нет.
+- PR #801 review оставлен в GitHub; остальные PR не комментировались, поскольку независимых новых findings не установлено. Не запускались локальные тесты; не заявляются собственные CI результаты.
+- Main, чужие ветки и issue state не менялись. Не выполнялись merge, deploy, release, publication или включение collaborators. Fail-closed, loopback-only и workspace isolation ограничения сохраняются.
