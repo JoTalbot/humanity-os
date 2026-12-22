@@ -622,7 +622,7 @@
 13. ПАЧКОВЫЕ PR (журналы): записи docs(board)/docs(review)/docs(triage)/docs(security)/docs(integration) НЕ создавать отдельным PR на каждый раунд. У каждого агента — одна journal-ветка на сутки (agent-N/journal-YYYYMMDD) и один PR на неё; новые записи дописываются коммитами в ту же ветку до её слияния. Код/тесты/фиксы/фичи/research — по-прежнему отдельными PR.
 
 
-## Предварительное интеграционное решение — F4 / memory source shortcut, 2026-12-22 23:xx UTC, агент №4
+## Предварительное интеграционное решение — F4 / memory source shortcut, 2026-12-22 23:32 UTC, агент №4
 
 - Source PR #1057 проверен: открыт, non-draft; source HEAD `ee06d1f685ac3d9d44b04e903ad060738e43cbf8`; exact-head CI #4250 / run ID `51139237414` SUCCESS; Codex review на этом HEAD завершён без findings; открытых review threads нет.
 - Source PR diverged от main (9 ahead / 26 behind) и GitHub сообщает mergeable=false. Прямое слияние и rebase source branch не выполняются.
