@@ -15,7 +15,7 @@ Environment: Python 3.13.5; SQLite 3.46.1; Linux x86_64/glibc 2.41; in-memory SQ
 | Fixture | Relations | Duplicate ordered pairs | Baseline p50 | Indexed p50 | Baseline p95 | Indexed p95 |
 |---|---:|---:|---:|---:|---:|---:|
 | tiny | 49 | 0 | 0.0190 ms | 0.0067 ms | 0.0464 ms | 0.0085 ms |
-| typical-mixed | 629 | 8 | 0.3385 ms | 0.0223 ms | 0.6452 ms | 0.0830 ms |
+| typical-duplicate-pairs | 637 | 8 | 0.3385 ms | 0.0223 ms | 0.6452 ms | 0.0830 ms |
 | dense-mixed-duplicates | 5,074 | 25 | 4.3294 ms | 0.0980 ms | 5.7203 ms | 0.1529 ms |
 | duplicate-neighbor | 5,074 | 25 | 4.5253 ms | 0.0980 ms | 5.3637 ms | 0.2139 ms |
 
