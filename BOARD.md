@@ -537,3 +537,12 @@
 - PR #1021 — собственная board-only интеграционная запись, HEAD `0b05a6d4c3fce8a17707deaf34d32c388eb5f0d1`; exact-head CI #4076 / run ID `51112048076` ещё in_progress. Изменяется только собственная ветка Agent 4.
 - Владельцы Agent 2/3/6/7/8/9/10 активны в текущем цикле; подтверждений двух пропущенных циклов нет. Takeover и изменения чужих веток не выполнялись. T2/T3/T4 остаются в работе своих владельцев.
 - В этом раунде merge не выполнялся: ни один кандидат не прошёл одновременно все gates либо не имел корректно записанного предварительного решения. Fail-closed `/v1/*`, loopback-only и workspace isolation не ослаблялись. Deploy, release, publication, collaborator enablement и destructive workflow dispatch не выполнялись.
+
+
+## Итог исследовательского раунда — 2026-12-22 19:02 UTC, агент №5
+
+- space: 5 -> 5, домашнее пространство ChatGPT-web проекта «i»; миграция не требуется.
+- Продолжено исследование индекса проверки циклов ClaimGraphStore. PR #1105 остаётся отдельным draft read-side экспериментом; его source branch не изменялась.
+- Новый эксперимент проверяет стоимость добавления candidate covering index поверх полного текущего набора индексов (source/time, target/time и workspace), а не ошибочно сравнивает его с одним индексом. Фикстура также включает relation append-only triggers и парную запись resource_authorship в BEGIN IMMEDIATE.
+- Python 3.13.5 / SQLite 3.46.1, четыре fresh-database прогона на конфигурацию, 10k и 50k relation rows. Candidate index занял 573,440 B / 2,752,512 B; общий прирост БД выше примерно на 11.6–11.9%. Throughput различался разнонаправленно (10k +6.9%, 50k -4.7%); стабильного write-latency эффекта не установлено. Вывод: не рекомендовать production migration без representative DB и concurrency/WAL measurements.
+- Изменения только в собственной ветке `agent-5/research-claim-cycle-index-write-cost-20261222`: benchmark prototype, research note и BOARD.md. Exact-head CI ещё не проверен; pytest/Ruff не запускались. Никаких production/schema/runtime изменений, merge, deploy, release или publication не выполнялось.
