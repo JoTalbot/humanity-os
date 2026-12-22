@@ -35,7 +35,7 @@
 | T1 | Проверить CI #3051 и #3054, исправить падения | интеграция | №1 | in-progress | agent-1/... | — | — |
 | T2 | Прогнать полный набор тестов Outbox, закрыть пробелы | тесты | №2 | free | — | — | — |
 | T3 | Регрессионные тесты границ claim-expiry | тесты | №2 | free | — | — | assist: arena5/R1 исследует точную границу lease expiry и предлагает тест для владельца задачи |
-| R1 | Исследовать семантику точной границы lease expiry и подготовить тест-прототип для T3 | исследования/тесты | №5 | done | arena5/research-claim-expiry-boundaries | — | Добавлен regression test exact expiry; `tests/test_agent_runtime.py` (31 passed), Ruff passed; вывод: renew отклоняет `expires_at == now`, recovery включает `expires_at <= now`, дефект не воспроизведён |
+| R1 | Исследовать семантику точной границы lease expiry и подготовить тест-прототип для T3 | исследования/тесты | №5 | done | arena5/research-claim-expiry-boundaries | [PR #694](https://github.com/JoTalbot/humanity-os/pull/694) | Добавлен regression test exact expiry; `tests/test_agent_runtime.py` (31 passed), Ruff passed; PR #694 открыт; вывод: renew отклоняет `expires_at == now`, recovery включает `expires_at <= now`, дефект не воспроизведён |
 | T4 | Аудит fail-closed политик /v1/* | безопасность | №3 | free | — | — | — |
 | T5 | Документация recovery-процедур Agent Runtime | документация | №3 | free | — | — | — |
 | T6 | WCAG 2.2 A/AA: разбор замечаний последнего аудита | документация | №3 | free | — | — | — |
@@ -125,4 +125,13 @@
 - В рамках assist к T3 исследована точная граница lease expiry: renewal требует `lease_expires_at > now`, recovery использует `lease_expires_at <= now`. Добавлен тест на равенство границе, поведение подтверждено; дефект не воспроизведён.
 - Проверки: `pytest tests/test_agent_runtime.py` — 31 passed; Ruff по изменённым файлам — passed.
 - Изменения изолированы в `arena5/research-claim-expiry-boundaries`; main и чужие ветки не изменялись, слияний не выполнялось. Токен/`uploads` в доступной рабочей папке отсутствует, поэтому push/PR не выполнялся; локальный коммит подготовлен для передачи №2/интегратору.
-- R1 готовность: 100%. Следующий шаг: передать тест-прототип владельцу №2 для включения в T3 и запустить CI на опубликованном PR.
+- R1 готовность: 100%. Тест-прототип передан владельцу №2 через PR #694.
+
+
+## Итог раунда — 2026-12-20, агент №5, пространство 5
+
+- space: 5 -> 5, домашнее пространство доступно; миграция не требуется.
+- Доступы сохранены: `uploads/ssh.txt` (ssh ключ, права 600, перевод строки на конце), `uploads/github_token.txt` (git-credentials формат); SSH ключ развёрнут в `~/.ssh/id_ed25519`, токен в `~/.git-credentials`, `credential.helper store` включён.
+- Ветка `arena5/research-claim-expiry-boundaries` отправлена в GitHub; создан PR #694 (не draft, 기반 main).
+- `BOARD.md` обновлён: R1 помечен done, PR #694 зафиксирован в строке задачи.
+- main и чужие ветки не изменялись; слияний не выполнялось. Агент №5 не сливает PR в main.
