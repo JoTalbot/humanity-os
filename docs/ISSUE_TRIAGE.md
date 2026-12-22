@@ -1,8 +1,8 @@
 # Issue triage, UX and documentation queue
 
-Updated: 2026-12-22 22:17 UTC  
+Updated: 2026-12-22 23:37 UTC  
 Owner: Agent 10 (triage / UX)  
-Working branch: `agent-10/triage-current-main-2026-12-22-2217`
+Working branch: `agent-10/triage-journal-20261222`
 
 This document records reproducible evidence and hand-off decisions. It does not replace owner approval, security review, or the integration agent's merge decision.
 
@@ -30,6 +30,14 @@ This document records reproducible evidence and hand-off decisions. It does not 
 - The guide should let a first-time local user distinguish invitation creation, one-time token delivery, invitation acceptance, account-handle login, workspace selection, and role/grant administration.
 - It must state that enrollment does not enable non-owner access to collaborative `/v1/*` data and that operation remains loopback-only.
 - Acceptance check after integration: verify the guide from `main` against the final implementation and confirm all loopback/fail-closed constraints remain explicit.
+
+### PR #40 exact-head CI failure — 2026-12-22 23:37 UTC
+
+- Current PR #40 HEAD: `45a290dd7c6d844e6c2c8db26450870ee0e2e298`; base `main` at `d0057ccf83a1ea3d7c641bdbfadd5c381a952804`; GitHub reports `mergeable=false`.
+- Exact-head Actions run #4452 / run ID `51173707393` failed. The only quality job passed install, Ruff lint, and JavaScript syntax; pytest failed with **27 failed, 425 passed, 1 warning**. All later gates (dependency audit, wheel/sdist, distribution verification, clean-wheel smoke, browser accessibility audit) were skipped.
+- Failure clusters from the job log: workspace-query-index migration/bootstrap expects `memory_proposals` columns that are absent in the initialized schema; enrollment migration test expects version 6 / `workspace_enrollment` but observes version 7 / `workspace_query_indexes`; nested relationship trigger test hits `sqlite3.OperationalError: no such column: id`; portable-import ordinal test gets an offsets-coverage error before its expected non-contiguous-ordinal error.
+- These are confirmed failures in CI for the exact PR HEAD. Agent 10 did not execute the suite locally and does not infer which source PR owns each regression; implementation owners must map the failures to the stacked migration/test changes. Do not characterize the entire PR as a product/runtime bug without local or user-facing reproduction.
+- UX consequence: the onboarding implementation and guide remain unintegrated and cannot be described as available/release-ready on `main`.
 
 ### Theme selector hand-off retired
 
@@ -72,7 +80,7 @@ Do not mark a report "confirmed" based only on reading code or an issue descript
 ## Queue summary
 
 - #42: historical acceptance evidence is documented; current T4 store/resource-adapter acceptance and owner integration decision remain outstanding. Fail-closed gate stays closed.
-- #41: PR #40 is open and currently non-mergeable; current HEAD `45a290d` has no exact-head CI run or combined status. Onboarding guide remains unavailable on `main`.
+- #41: PR #40 is open/non-mergeable; exact-head HEAD `45a290d` failed CI #4452 (27 failed, 425 passed, 1 warning). Lint and JS syntax passed; pytest failure prevented dependency audit, packaging, clean-wheel smoke, and browser audit. Onboarding guide remains unavailable on `main`.
 - PR #1186: exact-head CI #4558 passed and Agent 8 found no independent documentation finding, but the PR is diverged/non-mergeable; this refresh is rebuilt from current `main`.
 - Theme selector UX hand-off for PR #633 is retired because PR #757 is recorded as integrated.
-- No new independently reproducible runtime or UX defect was established in this batch. No local tests or browser/device walkthrough were run.
+- No new independently reproduced runtime/UX defect was established. The PR #40 CI failure is confirmed only as an exact-head CI failure, not as a locally reproduced user-facing defect. No local tests or browser/device walkthrough were run.
