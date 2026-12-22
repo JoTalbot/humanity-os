@@ -52,6 +52,11 @@ class ClaimAssessmentStore:
         actor_id: str | None = OWNER_PRINCIPAL_ID,
     ) -> ClaimAssessment:
         with self._connect() as connection:
+            parent = connection.execute(
+                "SELECT workspace_id FROM claims WHERE id = ?", (assessment.claim_id,)
+            ).fetchone()
+            if parent is None or parent["workspace_id"] != workspace_id:
+                raise ValueError("Claim assessment target is outside the requested workspace")
             connection.execute(
                 """INSERT INTO claim_assessments(
                        id, claim_id, assessed_at, payload, workspace_id
