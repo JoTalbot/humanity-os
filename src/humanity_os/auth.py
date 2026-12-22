@@ -99,15 +99,25 @@ class AuthStore:
     def _digest(value: str) -> str:
         return hashlib.sha256(value.encode("utf-8")).hexdigest()
 
-    def record_audit_event(self, event_type: str, subject: str | None = None) -> None:
+    def record_audit_event(
+        self,
+        event_type: str,
+        subject: str | None = None,
+        *,
+        workspace_id: str | None = OWNER_WORKSPACE_ID,
+    ) -> None:
         if not event_type or len(event_type) > 64:
             raise ValueError("Audit event type must contain 1 to 64 characters")
         if subject is not None and len(subject) > 128:
             raise ValueError("Audit subject must not exceed 128 characters")
+        if workspace_id is None:
+            return
         with self._connect() as connection:
             connection.execute(
-                "INSERT INTO auth_audit_events(occurred_at, event_type, subject) VALUES (?, ?, ?)",
-                (datetime.now(UTC).isoformat(), event_type, subject),
+                """INSERT INTO auth_audit_events(
+                       occurred_at, event_type, subject, workspace_id
+                   ) VALUES (?, ?, ?, ?)""",
+                (datetime.now(UTC).isoformat(), event_type, subject, workspace_id),
             )
 
     def list_audit_events(

@@ -521,3 +521,12 @@ Exact-head validation: commit `04a7f078562345b85c2f8ac3465b4c74faac7fe7`, GitHub
 - Regression coverage verifies omitted-scope owner behavior, explicit second-workspace filtering, and fail-fast no-database-access behavior for explicit null scope.
 - This closes one audit-store scope cell only. It does not complete the broader Issue #42 audit-event, route, or role/status matrix. Non-owner `/v1/*` remains fail-closed; loopback-only operation remains enforced.
 - Exact-head CI has not yet been observed for this change; no test pass is claimed.
+
+
+## Audit-event write workspace scope — 2026-12-15
+
+- `AuthStore.record_audit_event()` now accepts an explicit keyword-only `workspace_id` and writes that workspace ID into the audit row.
+- Omitting the argument preserves the local-owner default for existing owner-only callers.
+- Explicit `workspace_id=None` is a fail-closed no-op before opening SQLite; an unscoped event is never silently attributed to the owner workspace.
+- Regression coverage verifies owner-default writes, explicit second-workspace writes, and no database access for explicit-null writes.
+- This closes one audit-store write-scope cell only. It does not complete the broader Issue #42 matrix or authorize non-owner API access.
