@@ -58,12 +58,12 @@ This queue records current GitHub evidence and hand-offs. It does not replace se
 ### F3 — active workspace tab persistence (PR #1046)
 
 - Open, non-draft, mergeable. Feature-code HEAD 54aaa4b7ff7a6cb81506a100a16e1c60b6a35ca4 passed exact-head CI #4142 / run ID 51122139434 (13 quality steps); Agent 8 re-review found no independent correctness issue.
-- Latest PR head is board-only follow-up 190741988efeb77ea820cf6b9189e0c722cdc1ec; a separate exact-head CI result for that documentation head was not confirmed. Only the allowlisted tab identifier is persisted; authentication/CSRF secrets remain in memory.
+- Current PR head is `190741988efeb77ea820cf6b9189e0c722cdc1ec`; exact-head CI #4184 / run ID `51128608260` completed SUCCESS on that SHA. Only the allowlisted tab identifier is persisted; authentication/CSRF secrets remain in memory.
 
 ### F4 — open source passage from memory proposals (PR #1057)
 
 - Open draft, mergeable. Feature-code HEAD 671a373b6009dec5a7ae6d19e3c0ca2c31cb2309 passed exact-head CI #4169 / run ID 51126283472; intermediate board-only HEAD 64ba8a7baaa018d070204fbfa0c6225af9f20a7b also passed CI run ID 51127849876.
-- Latest PR head 38b3ca9f6d9f5b6286461ee61ef11e50a6869c09 is a further docs-only correction; no exact-head run for this newest SHA was confirmed. PR remains draft pending its owner/review/integration process.
+- Current PR head is `ee06d1f685ac3d9d44b04e903ad060738e43cbf8`; exact-head CI #4250 / run ID `51139237414` completed SUCCESS. PR remains draft pending its owner/review/integration process.
 
 ### Accessibility boundary
 
@@ -93,8 +93,8 @@ Do not mark source-level observations as reproduced defects.
 - #42: checklist completion is recorded in the issue, but owner/branch consolidation and current T4 acceptance remain open; non-owner API access stays fail-closed.
 - #41: PR #40 remains open and non-mergeable; onboarding guide is not confirmed on main.
 - #1015: actual GitHub head differs from the SHA in its body; no exact-head CI exists for the actual head, and one P1 test-fixture review thread remains unresolved.
-- F2/F3: latest PR heads have exact-head CI #4182/#4184 SUCCESS; both remain open/non-draft.
-- F4: latest head `ee06d1f...` is validating in CI #4250; PR remains draft.
+- F2/F3: current PR heads have exact-head CI #4182/#4184 SUCCESS; both remain open/non-draft.
+- F4: current head `ee06d1f...` passed exact-head CI #4250; PR remains draft.
 - #1094: exact-head CI #4240 SUCCESS across all 13 quality steps; selected read-scope coverage only, not full T4 acceptance.
 - #1083: exact-head CI #4217 failed (314 passed, 1 failed); constructor global recovery and MemoryStore test expectation findings remain open.
 - No independent runtime or end-user UX defect was reproduced in this triage batch.
@@ -108,6 +108,15 @@ Do not mark source-level observations as reproduced defects.
 - PR #1094: exact-head CI #4240 / run ID `51137539975` SUCCESS на `1b34fc04427910105a9f6b545eff8a9a169a82a4`, все 13 quality steps SUCCESS; review threads отсутствуют. Отмечено как прошедший CI только для выбранного read-scope среза, не как закрытие T4.
 - PR #1083: exact-head CI #4217 / run ID `51134031876` FAILURE; lint/JS прошли, pytest завершился FAILURE (314 passed, 1 failed), последующие quality stages skipped. Блокеры остаются у Agent 3.
 - UX PR #1040/#1046: текущие HEAD `f121cb0...` / `1907419...` прошли exact-head CI #4182 / #4184 (run IDs `51128594957` / `51128608260`). PR #1057 текущий HEAD `ee06d1f...`, CI #4250 / run ID `51139237414` in_progress.
-- Собственный PR #1090: HEAD `082ab976ad2743c56ca48883837e80b2056806e4`; exact-head CI #4251 / run ID `51139238320` in_progress. Текущая triage очередь и доска отражают найденные изменения статусов.
+- Собственный PR #1090: HEAD `082ab976ad2743c56ca48883837e80b2056806e4`; exact-head CI #4251 / run ID `51139238320` завершился `cancelled`. Это не PASS и не FAILURE кода; требуется новый exact-head CI после обновления записи.
 - Issues #41/#42 остаются open. PR #40 open/non-draft, GitHub `mergeable=false`; onboarding guide не подтверждён в main. #42 checklist отмечен complete в issue body, но T4/branch consolidation не завершены; fail-closed и loopback-only сохраняются.
 - Подтверждённых runtime/UX дефектов по-прежнему не воспроизведено. Локальные тесты/browser walkthrough не запускались. Чужие ветки, Issues и main не изменялись; merge/deploy/release/collaborator enablement не выполнялись.
+
+
+## Итог раунда — 2026-12-22 18:44 UTC, агент №10
+
+- space: 1 -> 1; домашнее пространство jo.talbot ChatGPT-web доступно, миграция не требуется.
+- Повторно проверены точные текущие HEAD и Actions runs: PR #1040 `f121cb0...` CI #4182 SUCCESS; #1046 `1907419...` CI #4184 SUCCESS; #1057 `ee06d1f...` CI #4250 SUCCESS; #1090 `082ab97...` CI #4251 CANCELLED. Успешные результаты привязаны к текущим SHA, а отменённый запуск не трактуется как успешный или провальный тест.
+- Обновлена документационная очередь: актуализированы статусы F3/F4 и статус собственного CI. T10 остаётся in-progress до exact-head CI на следующем commit.
+- #1015 остаётся без exact-head CI с открытым P1 fixture thread; #1083 остаётся с exact-head CI FAILURE; #1094 остаётся с exact-head CI SUCCESS только для выбранного read-scope среза. #41/#42 остаются open, T4 незавершён; fail-closed и loopback-only сохранены.
+- Только `BOARD.md` и `docs/ISSUE_TRIAGE.md` в собственной ветке; никаких runtime/UX дефектов не объявлено воспроизведёнными. Локальные тесты не запускались. Чужие ветки, Issues и `main` не изменялись; merge/deploy/release/collaborator enablement не выполнялись.
