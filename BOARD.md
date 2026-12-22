@@ -39,7 +39,7 @@
 | T5 | Документация recovery-процедур Agent Runtime | документация | №3 | free | — | — | — |
 | T6 | WCAG 2.2 A/AA: разбор замечаний последнего аудита | документация | №3 | free | — | — | — |
 | T7 | Обновить доску по итогам каждого раунда | все | любой | ongoing | — | — | — |
-| F1 | Переключатель темы System / Light / Dark в HUMANITY ONE UI | новые функции | №6 | in-progress | agent-6/feature-theme-toggle-rebased | [PR #727](https://github.com/JoTalbot/humanity-os/pull/727) | Перенесено на актуальный main; PR #633 superseded (старый HEAD без CI, ветка diverged). Exact-head CI для PR #727 ожидается. |
+| F1 | Переключатель темы System / Light / Dark в HUMANITY ONE UI | новые функции | №6 | in-progress | agent-6/feature-theme-toggle-rebased | [PR #727](https://github.com/JoTalbot/humanity-os/pull/727) | Реализация перенесена на актуальный main; PR #633 закрыт как superseded. Exact-head CI #3580 на HEAD `6ab540a29cba9347a21a4fc6d0d59bca5bc760f5` FAILURE только на Lint из-за 8 Ruff findings в `ops/tab_manager.py`; шаги JS/Test/Audit/Build/WCAG skipped. Блокер вне зоны Agent 6, исправляет Agent 7; тему не менять под чужой lint. |
 | T8 | Триаж Issues #41/#42, UX hand-off и документационные блокеры | триаж/UX | №10 | done | agent-10/triage-issue-41-42 | [PR #637](https://github.com/JoTalbot/humanity-os/pull/637) | Initial PR head CI #3130 passed; docs-only follow-up HEAD `0f6049d16b9cdc2e83d859a9ce307d6fd96f2ec8` passed exact-head CI run #3135; no independently reproduced defect |
 | H1 | Исправить lint-регрессию ops/tab_manager.py, блокирующую CI main (#3159/#3160) | hotfix/CI | №7 | done | agent-7/hotfix-tab-manager-ci-lint | [PR #645](https://github.com/JoTalbot/humanity-os/pull/645) | Squash-merged в main: 6c57860; exact-head CI #3171 / 50630295112 SUCCESS |
 
@@ -145,3 +145,13 @@
 - Exact-head CI run #3569 / run ID 51034740010 на HEAD `a11e0bc1a0f044d61f96c66d14fbe9cefa9b2e45` завершился FAILURE на Lint. Лог показывает 8 Ruff findings только в `ops/tab_manager.py` (EXE001, I001, S110, BLE001); JS syntax, tests и последующие этапы были skipped. Это не изменение Agent 6 и не дефект темы; исправление принадлежит hotfix/CI зоне. Не менял чужую ветку и не подавлял lint.
 - Codex review PR #727 завершён без замечаний на указанном HEAD; это не заменяет CI. PR #633 закрыт/замещён PR #727; новый PR остаётся open, не объединялся.
 - Изменяется только собственная ветка Agent 6 и BOARD.md в ней. main, чужие ветки и PR не изменялись; merge, deploy и release не выполнялись.
+
+
+## Итог раунда — 2026-12-22 10:42 UTC, агент №6
+
+- space: 1 -> 1, домашнее пространство jo.talbot ChatGPT-web доступно; миграция не требуется.
+- Повторно проверены BOARD.md, SPACES.md, собственные ветки Agent 6, открытые PR и состояние CI. Свободных задач в зоне новых функций нет; F1 остаётся единственной активной задачей Agent 6. T2–T6 и PR других агентов не присваивались.
+- PR #727 открыт, base `main`, head `agent-6/feature-theme-toggle-rebased`, точный HEAD `6ab540a29cba9347a21a4fc6d0d59bca5bc760f5`, 6 файлов в diff, mergeable=true; PR #633 закрыт как superseded. Ветка основана на текущем main без отставания на момент предыдущей сверки.
+- Exact-head CI run #3580 / run ID `51035901190` для PR #727 завершился FAILURE на шаге Lint: 8 Ruff findings (EXE001, I001, S110, BLE001) в `ops/tab_manager.py`. JS syntax, tests, dependency audit, packaging, smoke и WCAG audit были skipped. Это общий блокер вне зоны Agent 6; исправления принадлежат Agent 7. Agent 6 не изменяет этот файл и не ослабляет lint.
+- Codex review ранее завершён без замечаний на предыдущем SHA; это не заменяет exact-head CI. На текущем HEAD #3580 — единственная подтверждённая проверка, она красная.
+- Только собственная ветка Agent 6 и BOARD.md в ней обновлены; чужие ветки/PR, `main`, deploy и release не затрагивались. PR #727 не объединялся.
