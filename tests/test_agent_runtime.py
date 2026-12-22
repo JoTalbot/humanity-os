@@ -719,3 +719,32 @@ def test_agent_document_tools_always_pass_selected_workspace(tmp_path):
         "search": "workspace:isolated",
         "context": "workspace:isolated",
     }
+
+
+def test_agent_run_is_recovered_at_exact_lease_expiry_boundary(tmp_path):
+    started_at = datetime(2026, 12, 22, 12, 0, tzinfo=UTC)
+    store = AgentRuntimeStore(
+        tmp_path / "exact-expiry.sqlite3",
+        worker_id="worker-owner",
+        lease_duration_seconds=30,
+    )
+    run_id = store.start_run(
+        "researcher",
+        "documents.search",
+        "a" * 64,
+        now=started_at,
+    )
+    exact_expiry = started_at + timedelta(seconds=30)
+
+    assert store.recover_expired_runs(now=exact_expiry) == 1
+
+    recovered = store.list_runs(now=exact_expiry)[0]
+    assert recovered["id"] == run_id
+    assert recovered["status"] == "failed"
+    assert recovered["finished_at"] == exact_expiry.isoformat()
+    assert recovered["error_code"] == "interrupted"
+    assert [
+        event["event_type"] for event in store.list_events(run_id)
+    ] == ["tool_invocation_started", "tool_invocation_failed"]
+    with pytest.raises(AgentRunLeaseLost, match="lease"):
+        store.renew_run_lease(run_id, now=exact_expiry)
