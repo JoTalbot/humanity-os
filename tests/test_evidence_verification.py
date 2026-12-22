@@ -307,13 +307,13 @@ def test_evidence_assessment_reads_enforce_current_knowledge_authorship(tmp_path
         )
 
     store = EvidenceAssessmentStore(database)
-    assert store.list_for_knowledge(record["id"], principal_id=outsider) == []
-    assert store.latest_for_knowledge(record["id"], principal_id=outsider) == []
+    assert store.list_for_knowledge(record["id"], workspace_id="workspace:local-owner", principal_id=outsider) == []
+    assert store.latest_for_knowledge(record["id"], workspace_id="workspace:local-owner", principal_id=outsider) == []
     assert len(store.list_for_knowledge(
-        record["id"], principal_id=OWNER_PRINCIPAL_ID
+        record["id"], workspace_id="workspace:local-owner", principal_id=OWNER_PRINCIPAL_ID
     )) == 1
     assert len(store.latest_for_knowledge(
-        record["id"], principal_id=OWNER_PRINCIPAL_ID
+        record["id"], workspace_id="workspace:local-owner", principal_id=OWNER_PRINCIPAL_ID
     )) == 1
 
 
@@ -342,8 +342,8 @@ def test_evidence_assessment_reads_hide_missing_knowledge_authorship(tmp_path):
         )
 
     store = EvidenceAssessmentStore(database)
-    assert store.list_for_knowledge(record["id"]) == []
-    assert store.latest_for_knowledge(record["id"]) == []
+    assert store.list_for_knowledge(record["id"], workspace_id="workspace:local-owner", principal_id="principal:owner") == []
+    assert store.latest_for_knowledge(record["id"], workspace_id="workspace:local-owner", principal_id="principal:owner") == []
 
 
 
@@ -393,7 +393,7 @@ def test_evidence_assessment_creation_enforces_private_parent_authorship(tmp_pat
     outsider_assessment = EvidenceAssessment(**assessment_data, actor="system")
 
     with pytest.raises(ValueError, match="parent is unavailable"):
-        store.create(outsider_assessment, actor_id=outsider)
+        store.create(outsider_assessment, workspace_id="workspace:local-owner", actor_id=outsider)
 
     with sqlite3.connect(database) as connection:
         assert connection.execute(
@@ -405,7 +405,7 @@ def test_evidence_assessment_creation_enforces_private_parent_authorship(tmp_pat
         ).fetchone()[0] == 0
 
     owner_assessment = EvidenceAssessment(**assessment_data, actor="owner")
-    store.create(owner_assessment, actor_id=OWNER_PRINCIPAL_ID)
+    store.create(owner_assessment, workspace_id="workspace:local-owner", actor_id=OWNER_PRINCIPAL_ID)
 
     with sqlite3.connect(database) as connection:
         authorship = connection.execute(
