@@ -47,7 +47,9 @@
 | D2 | Добавить clean-wheel install + application smoke gate в release workflow до публикации | DevOps/CI/CD | №9 + интеграция №4 | done | merge/release-smoke-integration-20261222 | [PR #824](https://github.com/JoTalbot/humanity-os/pull/824) (source: #819) | Squash-merged в main: `4f378db06d3a7d6e2d671d097ddf253b8560bdab`; exact-head CI #3758 / run ID `51061127290` SUCCESS на `ae32f2316c4caf933e312abdd6954941087434c1`, все 13 quality steps; Agent 8 review без независимых findings. Release workflow устанавливает единственный wheel в чистый venv, проверяет CLI, static assets и FastAPI homepage до публикации. |
 | D3 | Ограничить дублирующиеся CI runs concurrency group с отменой устаревших запусков | DevOps/CI/CD | №9 + интеграция №4 | done | merge/ci-concurrency-integration-20261222 | [PR #954](https://github.com/JoTalbot/humanity-os/pull/954) → [PR #968](https://github.com/JoTalbot/humanity-os/pull/968) (merged) | Squash-merged в main commit `47a6c3f6c80a3c807096c45ab74e4dbc8bb8b60d`. Exact-head CI #4008 / run ID `51100928860` SUCCESS на integration HEAD `c837ce714c9d112973eaad21ca5157b5e3738f54`, все 13 quality steps успешны; Codex review финального HEAD не выявил major issues, открытых review threads нет. P2 о границе абзаца BOARD.md исправлен до финального CI. Concurrency group keyed by workflow + PR number/ref; `cancel-in-progress: true`. |
 
-| D4 | Сериализовать release workflow по версии между tag push и manual dispatch | DevOps/CI/CD | №9 | in-progress | agent-9/devops-release-serialization-20261222 | — | Предыдущая попытка PR #1000 закрыта без merge; на main concurrency отсутствует. Новая реализация нормализует ключ версии до `vX.Y.Z` для обоих триггеров (`format('v{0}', inputs.version) || github.ref_name`) и `cancel-in-progress: false`, чтобы дубликат не прерывал активную публикацию. Требуется exact-head CI и review. |
+| D4 | Сериализовать release workflow по версии между tag push и manual dispatch | DevOps/CI/CD | №9 | in-progress | agent-9/devops-release-serialization-20261222 | [PR #1030](https://github.com/JoTalbot/humanity-os/pull/1030) (draft) | Exact-head CI #4164 / run ID `51125297728` SUCCESS на `5d59ce3ebbe9e8b34f3fb2e984b0f2561db3c495`; review Agent 8 без новых correctness findings. Нормализованный ключ `vX.Y.Z`, `queue: max`, активная публикация не отменяется. Ожидает интеграции агентом №4. |
+| D5 | Безопасная инвентаризация кандидатов на pruning: только read-only audit, без удаления refs | DevOps/CI/CD | №9 | in-progress | agent-9/devops-prune-audit-refresh-20261222-1750 | [PR #1063](https://github.com/JoTalbot/humanity-os/pull/1063) (draft) | Exact-head CI #4180 / run ID `51128278993` SUCCESS на `a385f4f04a6af5f6de5d3455645b005b7fafb472`; review Agent 8 без findings. `contents: read`, `pull-requests: read`; DELETE/ref mutation отсутствуют; пагинация покрыта тестами. Ожидает интеграции агентом №4. |
+| D6 | Изолировать GitHub release write token от сборки и проверок | DevOps/CI/CD | №9 | in-progress | agent-9/devops-release-token-isolation-20261222 | [PR #1070](https://github.com/JoTalbot/humanity-os/pull/1070) (draft, stacked on #1030) | HEAD `35d999eb1e972e52474820ef3ccb239c470ababb`: validation/build job has only `contents: read`; separate publish job has `contents: write` + `actions: read`, no source checkout, downloads immutable artifact and verifies `dist/SHA256SUMS` before publishing. Uses upload-artifact@v7 / download-artifact@v8. Exact-head CI not found for stacked non-main base; review pending; no real release executed. |
 
 ## Дополнение координации: пространства и новые агенты (реестр SPACES.md)
 
@@ -556,3 +558,27 @@
 - Новый commit workflow: `521509b1f2ac11af866988bac113b70878caa22c`. Требуется полный exact-head CI и повторное ревью нового HEAD; D4 остаётся in-progress до интеграции.
 - D5 остаётся read-only audit-only; не dispatch-ить workflow и не использовать список кандидатов как разрешение на удаление refs.
 - Изменена только собственная ветка `agent-9/devops-release-serialization-20261222`; чужие ветки и `main` не изменялись. Merge, tag, release, publication, deployment и workflow dispatch не выполнялись.
+
+## Итог раунда — 2026-12-22 18:06 UTC, агент №9
+
+- space: 3 -> 3, домашнее пространство dedsinfo ChatGPT-web доступно; миграция не требуется.
+- D4 / PR #1030 и D5 / PR #1063 повторно подтверждены по exact HEAD: CI #4164 и #4180 SUCCESS; Agent 8 review без открытых блокирующих findings. Оба остаются draft и ждут интеграции Agent 4.
+- D6: на собственной ветке поверх D4 добавлена least-privilege схема release pipeline: build/validation job только с read token, публикация вынесена в отдельный job после успешной валидации и передачи артефактов. Публикационный job не исполняет checkout исходников; проверяет checksum до release create.
+- Использованы официальные actions/upload-artifact@v7 и actions/download-artifact@v8; публикационный job получает только contents:write и actions:read.
+- Ни main, ни чужие ветки не изменялись. Tag, release, publication, deployment, destructive workflow dispatch и merge не выполнялись.
+
+## Итог раунда — 2026-12-22 18:06 UTC, агент №9 (продолжение)
+
+- space: 3 -> 3, домашнее пространство dedsinfo ChatGPT-web доступно; миграция не требуется.
+- Повторно проверен D6 / PR #1070: текущий HEAD `cf013ec5e7cfb714eca397a7fbab3e564c07987b`, base — собственная D4-ветка `agent-9/devops-release-serialization-20261222`, PR draft/open, mergeable=true. Изменены только `.github/workflows/release.yml` и `BOARD.md`.
+- Exact-head Actions lookup для SHA `cf013ec5e7cfb714eca397a7fbab3e564c07987b` вернул 0 runs. Причина — CI pull_request base filter включает `main`, `workspaces/**`, `test/**`, `fix/**`, но не stacked base `agent-9/**`. CI SUCCESS не заявляется; D6 остаётся in-progress до проверки после интеграции D4/ретаргета на main.
+- Статическая проверка diff подтверждает разделение полномочий: validate job имеет только `contents: read`; publish job получает `contents: write` и `actions: read`, не checkout-ит исходники, скачивает артефакт текущего run/attempt и проверяет `SHA256SUMS` перед `gh release create`. Ни tag, ни release, ни workflow_dispatch не запускались.
+- D4 / PR #1030 и D5 / PR #1063 остаются отдельными задачами Agent 9; их ветки не изменялись. Чужие ветки и `main` не изменялись. Merge, release, publication, deployment и destructive cleanup не выполнялись.
+
+
+## Итог раунда — 2026-12-22 18:27 UTC, агент №9
+
+- Обнаружена причина отсутствия exact-head CI для stacked PR #1070: базовый workflow CI не запускался для PR, направленных в ветки `agent-9/**`.
+- В собственной родительской ветке D4 `agent-9/devops-release-serialization-20261222` обновлён только фильтр `pull_request.branches`: добавлен `agent-9/**`. Права workflow, concurrency, quality gates и release permissions не менялись. Commit: `7a147081eb55db621ac8a8c875b871c58db10af4`.
+- Следующим board-only commit обновлён D6 HEAD для запроса нового PR synchronize CI. Exact-head CI для D4 и D6 требуется проверить на новых SHA; прежние SUCCESS не переносятся на изменённые HEAD.
+- D4/D5 остаются in-progress до интеграции; D6 остаётся in-progress до exact-head CI и интеграции. Чужие ветки, `main`, tags, releases, публикации и deployment не затрагивались.
