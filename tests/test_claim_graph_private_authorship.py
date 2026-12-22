@@ -20,7 +20,7 @@ class TestClient(_TestClient):
         super().__init__(app, **kwargs)
 
 
-def _create_claim(client, title, visibility="workspace"):
+def _create_claim(client, title, visibility="shared"):
     knowledge = client.post("/v1/knowledge", json={
         "kind": "claim",
         "title": title,
@@ -100,3 +100,28 @@ def test_private_knowledge_claims_are_author_only_and_cannot_be_related_by_admin
             "SELECT COUNT(*) FROM claim_relations WHERE id = ?",
             (denied_relation.id,),
         ).fetchone()[0] == 0
+
+    owner_relation = ClaimRelation(
+        source_claim_id=private_claim["id"],
+        target_claim_id=public_claim["id"],
+        relation="supports",
+        rationale="The author may connect their own private claim.",
+        actor="owner",
+    )
+    graph.create_relation(
+        owner_relation,
+        workspace_id="workspace:local-owner",
+        actor_id=owner_id,
+    )
+
+    assert [item.id for item in graph.list_relations(
+        workspace_id="workspace:local-owner", principal_id=owner_id
+    )] == [owner_relation.id]
+    assert graph.list_relations(
+        workspace_id="workspace:local-owner", principal_id=admin_id
+    ) == []
+    assert graph.list_relations(
+        claim_id=private_claim["id"],
+        workspace_id="workspace:local-owner",
+        principal_id=admin_id,
+    ) == []
