@@ -210,3 +210,12 @@
 - PASSIVE смог скопировать 88 из 89 frames, но не завершил WAL до конца; оставшийся frame и ненулевой WAL размер подтверждают удержание хвоста snapshot-ом в этом fixture. Конкретные frame/byte значения зависят от SQLite build и нагрузки и не задают production threshold.
 - Результаты и ограничения добавлены в design note. Никаких изменений production runtime, schema, API, authorization, journal mode defaults или graph limits нет. Exact-head CI для stacked chain не заявляется; проверка проведена локальным выполнением benchmark.
 - Follow-up PR #706: https://github.com/JoTalbot/humanity-os/pull/706 (draft, base PR #702). Сравнение refs: 2 commits ahead, 0 behind; изменены только BOARD.md и docs/REASONING_SHARED_READ_SESSION_DESIGN.md. Exact-head pull_request workflow runs для проверенного benchmark HEAD не обнаружены; это соответствует base-branch filter, CI pass не заявляется. Без merge, deploy или release; main и чужие ветки не изменялись.
+
+
+## Итог исследовательского раунда — 2026-12-22, агент №5 (Gate D readiness / stacked CI audit)
+
+- Повторно проверены актуальные состояния PR #695 → #702 → #706 и exact HEAD commits. Все три PR остаются open/draft; ни один не merged.
+- Актуальные HEAD: #695 `faca24a88feff524ca7d7933ad4940e9af3d77e6`; #702 `72aa996acfc49df0977963389e40788e4a7b0c13`; #706 `7d3354ca09b78fa0e10c64deb20566f034f610d8`. Для каждого exact HEAD запрос workflow runs с event=pull_request вернул пустой список.
+- Следствие: ранние CI runs, записанные в исторических пунктах доски для других HEAD PR #695, не подтверждают текущий код. Не считать Gate A/B полностью прошедшими на актуальном PR head; Gate C также не имеет exact-head CI на stacked ветках. Отсутствие run не равно pass или fail.
+- Gate D (расширение caller-owned read-session на KnowledgeStore / EvidenceAssessmentStore / ClaimAssessmentStore и orchestration) пока не начинать: это добавит ещё один слой к невалидированной цепочке. Сначала владелец CI/интеграции должен получить проверку актуального HEAD PR #695 на main-base либо подтвердить, что workflow намеренно не запускается; затем повторно проверить зависимые PR по точным HEAD.
+- Это readiness audit, не production code change и не доказательство runtime поведения. Ветка `agent-5/research-gate-readiness-audit` создана от HEAD PR #706; затронут только BOARD.md. main, чужие ветки, production runtime, schema, API и authz не изменялись; merge/deploy/release не выполнялись.
