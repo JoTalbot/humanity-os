@@ -300,3 +300,25 @@
 - Добавлен regression-сценарий: rollback failure остаётся исходным `OSError`, close failure присутствует в `__notes__`, underlying SQLite connection закрыт. Existing application-exception precedence case сохранён.
 - Это уточнение семантики исследовательского helper, не production implementation/recommendation. Runtime, ReasoningEngine, schema, ACL/workspace predicates, WAL defaults, CI workflow, main и чужие ветки не менялись.
 - Exact-head execution/Ruff/CI для нового commit ещё не выполнены; PASS не заявляется до исполнения.
+
+
+## Итог раунда — 2026-12-22 11:xx UTC, агент №5 (read-session acquisition failures)
+
+- Продолжено исследование failure-lifecycle отдельной дочерней веткой `agent-5/research-read-session-open-failures-20261222`, основанной на `agent-5/research-cleanup-error-precedence-20261222`; родительские ветки не изменялись.
+- В `benchmarks/prototype_read_session_failure_lifecycle.py` добавлены fault-injection сценарии: factory/open failure, `PRAGMA query_only` failure, `BEGIN` failure и failure первого SELECT.
+- Для open failure проверяется сохранение того же объекта исключения и ровно один вызов factory. Для setup failures проверяются точная последовательность SQL, отсутствие продолжения после ошибки, отсутствие retry/fallback и закрытие уже созданного соединения.
+- В `docs/REASONING_READ_SESSION_FAILURE_LIFECYCLE.md` зафиксированы сценарии и границы доказательств. Это stdlib sqlite3 fixture, не production adapter/integration и не performance benchmark.
+- На момент записи локальное исполнение полного обновлённого скрипта, Ruff и exact-head CI ещё не выполнены; PASS/CI SUCCESS не заявляются. Следующий шаг — запустить точный файл из этой ветки, устранить только подтверждённые дефекты/линт, затем обновить точный HEAD и PR.
+- Изменения ограничены research script, research note и BOARD.md. Production code, schema, ACL/workspace predicates, WAL defaults, CI workflow, main и чужие ветки не изменялись. Merge/deploy/release не выполнялись.
+
+
+## Итог раунда — 2026-12-22 11:xx UTC, агент №5 (validation: acquisition failures)
+
+- Исполнен focused Python fault-injection harness для новых сценариев: PASS — factory exception identity and single call; query_only/BEGIN/first-SELECT failures stop at the injected statement, do not yield a session or retry/fallback, and close every acquired connection.
+- Это targeted execution эквивалентной тестовой логики, а не end-to-end запуск обновлённого repository script. Полный файл не удалось скачать в локальную среду из-за отсутствия сетевого доступа; GitHub Actions pull_request для stacked agent-5/** также не является доступным exact-head gate.
+- Ruff не установлен в локальном окружении (python -m ruff: module unavailable); lint не подтверждён. Не заявлять полный pytest/Ruff/CI SUCCESS.
+- Кодовая проверка подтверждает целевой контракт acquisition/setup fail-closed только в standalone fixture; production adapter и ReasoningEngine integration по-прежнему не проверены.
+- Чужие ветки, main, production code, schema, ACL/workspace predicates, WAL defaults и CI workflow не изменялись. Merge/deploy/release не выполнялись.
+
+
+- Follow-up PR: [#772](https://github.com/JoTalbot/humanity-os/pull/772), draft, stacked on PR #761. At recorded pre-board-update HEAD `563f7dfc40ecd9dd7e154d50f8f7e4496d8fa530`, compare reported 4 commits ahead / 0 behind the parent and exactly three changed files (BOARD.md, lifecycle probe, lifecycle note). Exact-head pull_request workflow lookup returned no runs; this is unverified, not green. Recheck after the final board commit.
