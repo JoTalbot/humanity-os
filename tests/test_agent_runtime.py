@@ -1132,3 +1132,36 @@ def test_agent_recovery_explicit_null_scope_is_a_noop(tmp_path, monkeypatch):
 
     monkeypatch.setattr(store, "_connect", unexpected_database_access)
     assert store.recover_expired_runs(workspace_id=None) == 0
+
+
+
+def test_direct_recovery_defaults_to_owner_workspace_only(tmp_path):
+    store = _agent_store(
+        tmp_path / "workspace.sqlite3", lease_duration_seconds=1
+    )
+    _create_agent_workspace(store, "workspace:member")
+    started = datetime(2026, 1, 1, tzinfo=UTC)
+    owner_run = store.start_run(
+        "researcher", "documents.search", "a" * 64,
+        now=started, workspace_id=OWNER_WORKSPACE_ID, principal_id=None,
+    )
+    member_run = store.start_run(
+        "researcher", "documents.search", "b" * 64,
+        now=started, workspace_id="workspace:member", principal_id=None,
+    )
+
+    # Omitting the scope must preserve the safe owner-workspace default.
+    assert store.recover_expired_runs(
+        now=started + timedelta(seconds=2)
+    ) == 1
+
+    with store._connect() as connection:
+        statuses = {
+            row["id"]: row["status"]
+            for row in connection.execute(
+                "SELECT id, status FROM agent_runs"
+            ).fetchall()
+        }
+
+    assert statuses[owner_run] == "failed"
+    assert statuses[member_run] == "running"
