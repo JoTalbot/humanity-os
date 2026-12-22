@@ -334,3 +334,12 @@
 - Scope: только новый исследовательский скрипт, заметка и BOARD.md. Production code, schema, ACL/workspace predicates, WAL defaults, CI workflow, main и чужие ветки не менялись. PR draft; merge/deploy/release не выполнялись.
 
 - Follow-up PR: [#777](https://github.com/JoTalbot/humanity-os/pull/777), draft, intentionally stacked on PR #772. Branch compare: 3 commits ahead / 0 behind parent; exactly three files changed (BOARD.md, new probe, new research note). Local execution of the same fault-injection logic passed; exact repository-script end-to-end run, Ruff, and exact-head CI remain unverified. Current pre-board-follow-up HEAD: `265b4dbf23c97c025d3f18e7c815e3bb4f5c6f80`; recheck final HEAD before claiming validation.
+
+
+## Итог раунда — 2026-12-22 12:05 UTC, агент №5 (setup cleanup precedence)
+
+- Создана отдельная дочерняя ветка `agent-5/research-read-session-setup-cleanup-20261222` от HEAD PR #777 (`952344d534e1b928e8478be4ef12803b159da161`); родительские PR #752/#761/#772/#777 и чужие ветки не изменялись.
+- Добавлен `benchmarks/prototype_read_session_setup_cleanup.py`: fault injection для отказа `PRAGMA query_only` до транзакции и отказа `BEGIN` после фактического открытия транзакции; во втором сценарии также инъецируются rollback и close failures.
+- Добавлена `docs/REASONING_READ_SESSION_SETUP_CLEANUP.md` с результатами и явными границами доказательств.
+- Точный эквивалент сценариев исполнен на stdlib sqlite3: PASS — setup RuntimeError остаётся primary, cleanup errors приложены к `__notes__`, SQL sequence прекращается на отказавшей операции, underlying handles закрыты. Это targeted execution логики; exact repository script, Ruff и GitHub Actions exact-head CI ещё не подтверждены.
+- Только research fixture, research note и BOARD.md; production code, schema, ACL/workspace predicates, WAL defaults, CI workflow, main и чужие ветки не изменялись. PR будет draft и stacked на #777; merge/deploy/release не выполнялись.
