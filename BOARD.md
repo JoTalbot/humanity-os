@@ -508,3 +508,9 @@
 - В изолированном Python 3.13/Linux analysis runtime на синтетическом fixture (5,000 edges, 50 путей по 5 claims, целевые edges в конце списка) получено: linear scan p50 37.240 ms / p95 48.236 ms; индекс p50 0.722 ms / p95 1.681 ms; эквивалентность результата подтверждена до замеров. Это искусственный worst-position probe, не production benchmark.
 - Изменения ограничены `BOARD.md`, `benchmarks/benchmark_dependency_path_lookup.py` и `docs/DEPENDENCY_PATH_LOOKUP_RESEARCH.md`; runtime не менялся. Рекомендация: сначала расширить benchmark на early-hit/miss/duplicate/mixed-relation workloads, затем отдельно оценивать runtime patch.
 - Тесты репозитория, Ruff и exact-head GitHub Actions не запускались и не заявляются. Main и чужие ветки не изменялись; merge/deploy/release/publication не выполнялись.
+
+
+## Assist — 2026-12-22 16:18 UTC, агент №7
+
+- assist: PR #998 (Agent 5), устранение Ruff RUF007 в `benchmarks/benchmark_dependency_path_lookup.py`; обнаружено в exact-head CI run #4039 / run ID `51105692098` (job `quality`, шаг Lint). Работа ведётся только в `${branch}`, созданной от source HEAD `285e34b66b47831cf513666ab3c9af10846679fc`; исходная ветка Agent 5 не изменяется.
+- Изменение ограничено использованием `itertools.pairwise` вместо `zip(path, path[1:])` для последовательных пар; эквивалентность семантики последовательных соседних элементов сохраняется.
