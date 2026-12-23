@@ -114,6 +114,7 @@ def test_notes_search_keyboard_shortcut_is_discoverable_and_does_not_use_storage
     assert "function handleNotesSearchShortcut(event)" in script
     assert 'document.addEventListener("keydown",handleNotesSearchShortcut)' in script
     assert 'event.key.toLowerCase()!=="k"' in script
+    assert "event.defaultPrevented||event.isComposing||event.repeat" in script
     assert 'target.isContentEditable||/^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName)' in script
     assert "search.focus();" in script and "search.select();" in script
     load_people_access = script.split("async function loadPeopleAccess()", 1)[1].split("async function refreshAll()", 1)[0]
