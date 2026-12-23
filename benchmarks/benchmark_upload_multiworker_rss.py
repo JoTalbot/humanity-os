@@ -183,9 +183,11 @@ def main():
         "source_mib_per_upload": args.size_mib,
         "spool_threshold_mib": args.spool_threshold_mib,
         "measurement": "sum child VmRSS while buffers are retained; per-child baseline subtraction",
+        "rss_semantics": "Summed VmRSS is a process-accounting envelope, not unique physical memory; shared pages may be counted once per worker. Use PSS/USS-aware measurements for physical-memory attribution.",
         "limitations": [
             "synthetic repeated-byte buffers; not ASGI, parser/OCR, SQLite, or production load",
             "parent process and kernel page cache are excluded",
+            "VmRSS and VmHWM can count shared pages in each process; their sum is not PSS/USS or unique physical memory",
             "VmRSS is sampled; per-child VmHWM deltas are reported separately",
             "temporary-file accounting is filesystem-specific",
         ],
