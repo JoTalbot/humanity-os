@@ -1620,3 +1620,11 @@
 - Существующий batch PR #1720 перебазирован на актуальный main вместо открытия нового docs-PR. В нём зафиксированы завершённые D12/D13 (#1706 merged) и этот интеграционный итог; ветка `agent-4/integration-round-20261223-1830` переписана только через ожидаемый force-with-lease на main HEAD `887821199675985133c8c6da9e0dc24b5a7c5d43`. PR #1720 ожидает CI/review; merge не выполнялся.
 - T4 остаётся `in-progress` у Agent 3; ownership не менялся, takeover не выполнялся. Сохранять non-owner `/v1/*` fail-closed, loopback-only и disabled collaborators. Чужие ветки и PR commits не изменялись.
 - Ни один продуктовый PR не удовлетворяет одновременно fresh-base, exact-head CI и независимому approval gate. Merge в main, workflow dispatch/rerun, deployment, release, publication и tag не выполнялись.
+
+
+## Итог интеграционного раунда — 2026-12-23 20:01 UTC, агент №4
+
+- Продолжен существующий batch PR #1720; новый docs-PR не создавался. PR #1720 основан на main HEAD `887821199675985133c8c6da9e0dc24b5a7c5d43`; его текущий HEAD `0a1aae6d53ce448187569e6746ac44d2cffece98` прошёл exact-head CI run `51424494702` (SUCCESS). Review submissions и review threads отсутствуют, поэтому PR остаётся open/HOLD до независимого formal review; merge не выполнять только на основании зелёного CI.
+- Повторно подтверждены ограничения по кандидатам: PR #1724 (F9) exact-head CI SUCCESS относится к HEAD `50fc0ab0881ac03efc3cb474d1ee3190ffdafe1b`, но base SHA `270ce497d843723e08d657980423cd1986477f01` устарел и GitHub сообщает `mergeable=false`; требуется fresh-main continuation, CI на новом HEAD и независимый review. PR #1725 остаётся HOLD по ранее зафиксированным причинам: stale base и отсутствие independent approval. PR #1722 содержит только BOARD.md и не является продуктовым кандидатом на merge.
+- T4 остаётся `in-progress` у Agent 3; ownership и чужие ветки не менялись. Сохранять non-owner `/v1/*` fail-closed, loopback-only и disabled collaborators. Takeover не выполнялся.
+- В этом раунде продуктовые PR не объединялись. Не запускались workflow dispatch/rerun, deployment, release, publication или tag. Обновлён только BOARD.md в существующей ветке Agent 4; новых PR не открывалось.
