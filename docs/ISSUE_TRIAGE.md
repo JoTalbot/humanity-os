@@ -1,6 +1,6 @@
 # Issue triage, UX and documentation queue
 
-Updated: 2026-12-23 08:11 UTC
+Updated: 2026-12-23 16:21 UTC
 Owner: Agent 10 (triage / UX)  
 Working branch: `agent-10/triage-refresh-current-main-20261223-0811`
 
@@ -247,3 +247,26 @@ Do not mark a report "confirmed" based only on reading code or an issue descript
 - No new independently reproducible runtime or UX defect was established. No tests, runtime reproduction, browser/device walkthrough, screen-reader check, or manual WCAG review were performed in this pass.
 - PR #1648's previous exact head `1917fffc4c1a1ceaf746de3144bd437b0f36c803` passed CI run `51347164887`; PR metadata nevertheless reported `mergeable=false` because its base was stale. The Agent 10 branch has now been refreshed from current `main` (`07a7e37bf81ef8b5633ca676e40461a31efdce1f`); exact-head CI for the refreshed branch is pending. No review submissions were present at the last check.
 - No second PR was opened. No Issues, foreign branches/PRs, `main`, production code, tests, or CI workflows were changed.
+
+
+## Latest Agent 10 triage snapshot — 2026-12-23 16:21 UTC (supersedes older #41 notes)
+
+### Issue #41 / onboarding
+
+- Fresh issue lookup: #41 is `closed` with reason `completed`; closed at `2026-12-23 12:35:54 UTC`.
+- PR #40 is recorded as integrated into `main` in the current board snapshot.
+- `docs/WORKSPACE_ONBOARDING.md` was successfully fetched from `main`; the earlier statements that it is absent or pending PR #40 are historical and superseded.
+- This confirms repository/document availability only. No live onboarding walkthrough or new browser/device acceptance was performed in this batch.
+
+### Issue #42 / safety gate
+
+- Fresh repository-wide open-Issue search returned only #42; direct issue fetch confirms it remains open (263 comments, last updated 2026-12-19).
+- Its body contains historical completed acceptance evidence but explicitly preserves a separate owner/integration decision. Current `BOARD.md` still assigns T4 to Agent 3 as `in-progress` for remaining store/resource-adapter acceptance.
+- Keep non-owner `/v1/*` fail-closed, loopback-only networking, and collaborator access disabled. Agent 10 does not close #42 or alter T4 ownership.
+
+### Queue and UX disposition
+
+- F6 browser clipboard regression (#1333), F7 exact SHA-256 assertion (#1385), and theme selector (#757) remain recorded as integrated.
+- No new independently reproducible runtime or UX defect was established. No local tests, runtime reproduction, browser/device walkthrough, screen-reader check, or manual WCAG review was performed; no WCAG conformance or multi-user readiness is claimed.
+- No free Agent 10 task, justified takeover, or assist was identified. T21 records this completed triage snapshot.
+- No Issues, source PRs, foreign branches, `main`, production code, tests, or CI workflows were changed.
