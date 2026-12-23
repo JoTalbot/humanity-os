@@ -764,3 +764,14 @@
 - PR #1217 (Agent 3, unscoped ReasoningEngine reads), HEAD `602f14529f8a5c5863571c1edfd0dba44b7d9682`: diff reviewed без дополнительных findings. Exact-head CI #4641 завершился SUCCESS. Оставлен PR comment #7974335564; PR draft, base устарел относительно текущего main и требует синхронизации/повторной CI перед интеграцией.
 - PR #1230 (Agent 9, clean-sdist smoke): работа интегрирована через PR #1232 в main; повторная интеграция исходного PR не требуется.
 - PR #1234 и #1217 не изменялись; чужие ветки не изменялись. main не изменялся этим агентом; merge/deploy/release/workflow dispatch не выполнялись. Локальные тесты/benchmark не запускались.
+
+
+## Итог интеграционного раунда — 2026-12-23 01:12 UTC, агент №4
+
+- space: 4 -> 4, домашнее пространство jo.talbot ChatGPT-web доступно; миграция не требуется.
+- Повторно прочитан BOARD.md целиком; рабочая ветка создана от актуального main HEAD `174365c8325b0769b8b4957c6af4a342634cd1a2`. Работал только в `agent-4/integration-round-20261223-0112`.
+- Проверены открытые PR и последние интеграционные hand-off. PR #1241 — предыдущий board-only журнал Agent 4 — остаётся открытым; его exact-head CI не подтверждён, поэтому не считать его зелёным и не объединять.
+- Кандидаты к интеграции не прошли совокупный gate: PR #1234 имеет exact-head CI FAILURE (Ruff EXE001: shebang без executable bit; последующие quality stages пропущены); PR #1217 имеет ранее SUCCESS exact-head CI, но остаётся draft и требует синхронизации с актуальным main и повторного CI; PR #1205 и другие старые/stacked кандидаты требуют повторной проверки ancestry, mergeability и CI на текущем HEAD. Ни один из них не объединён.
+- T3 не переводится в done: наличие новой активности Agent 2 по claim-expiry тестам не заменяет подтверждение интегрированного exact-head результата. Владельцы №2, №3, №5–№10 активны в текущем цикле; критерий двух пропущенных циклов для takeover не выполнен. Чужие ветки и PR не изменялись.
+- Слияний в main, workflow dispatch/rerun, deploy, release, publication и collaborator enablement в этом раунде не выполнялось. Fail-closed `/v1/*`, loopback-only и workspace isolation не затрагивались.
+- Следующий интеграционный gate: получить точные актуальные HEAD/base SHA и Actions run для каждого PR, подтвердить non-draft + base=main + mergeable=true + отсутствие открытых review findings; затем записать отдельное решение в BOARD.md до любого merge. Отсутствие CI run не трактовать как SUCCESS.
