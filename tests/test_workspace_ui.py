@@ -111,8 +111,12 @@ def test_notes_search_keyboard_shortcut_is_discoverable_and_does_not_use_storage
     script = client.get("/static/app.js").text
     assert 'aria-keyshortcuts="Control+K Meta+K"' in html
     assert 'id="note-search-shortcut-hint"' in html
+    assert "function handleNotesSearchShortcut(event)" in script
+    assert 'document.addEventListener("keydown",handleNotesSearchShortcut)' in script
     assert 'event.key.toLowerCase()!=="k"' in script
     assert 'target.isContentEditable||/^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName)' in script
-    assert "search.focus();search.select();" in script
+    assert "search.focus();" in script and "search.select();" in script
+    load_people_access = script.split("async function loadPeopleAccess()", 1)[1].split("async function refreshAll()", 1)[0]
+    assert 'document.addEventListener("keydown"' not in load_people_access
     assert "localStorage" not in script
     assert "sessionStorage" not in script
