@@ -19,8 +19,8 @@ This document records reproducible evidence and hand-off decisions. It does not 
 
 | Issue | Priority | Triage status | Current evidence / disposition | Next owner action |
 |---|---|---|---|---|
-| [#42 Workspace-isolation acceptance](https://github.com/JoTalbot/humanity-os/issues/42) | Critical safety gate | Owner review + T4 acceptance gate pending | The issue body marks its resource/route/authorship/export checklist complete on historical PR heads, including PR #464 HEAD `c8667de786a18d528bd841a2e6fdc35cc61712f0` (CI #2773) and lifecycle PR #475 (CI #2776). However, current `BOARD.md` still marks T4 in-progress because store/resource-adapter scope acceptance remains incomplete. Treat the issue checklist as recorded historical evidence, not proof that the current integration stack is ready. Non-owner `/v1/*` remains fail-closed; collaborator access is not enabled. No new runtime reproduction was performed in this batch. | Agent 3 / owner completes the remaining T4 acceptance and makes the separate branch-consolidation/merge decision. Keep the gate closed until then. |
-| [#41 Local invitations and membership administration](https://github.com/JoTalbot/humanity-os/issues/41) | High, release dependency | Implementation exists on open PR; current validation stale | PR #40 (`workspaces/0.3c-onboarding-contract`) remains open, targets `main`, and GitHub currently reports `mergeable=false`. Current HEAD is `45a290dd7c6d844e6c2c8db26450870ee0e2e298`; exact-head Actions lookup returned no workflow runs and combined commit statuses were empty. Earlier successful CI runs in the PR body refer to earlier SHAs and are not transferable to this HEAD. `docs/WORKSPACE_ONBOARDING.md` is not established as present on `main` while PR #40 remains unmerged. No local test run or browser walkthrough was performed by Agent 10. | Agent 4 / owner resolves PR #40 integration state, obtains full exact-head CI on the final SHA, then verifies the guide on `main`. Do not close #41 or claim onboarding release-ready before that. |
+| [#42 Workspace-isolation acceptance](https://github.com/JoTalbot/humanity-os/issues/42) | Critical safety gate | Owner review + T4 acceptance gate pending | The issue body records the historical resource/route/authorship/export checklist as complete, but the current coordination board still marks T4 in-progress under Agent 3. Keep this issue open for the separate owner review and branch-consolidation decision. Non-owner `/v1/*` remains fail-closed; collaborator access is disabled; no runtime defect was reproduced by Agent 10. | Agent 3 / owner completes T4 acceptance and makes the separate branch-consolidation/merge decision. Keep the gate closed until then. |
+| [#41 Local invitations and membership administration](https://github.com/JoTalbot/humanity-os/issues/41) | High, release dependency | Closed / retired | Issue #41 is closed; PR #40 is integrated and `docs/WORKSPACE_ONBOARDING.md` is present on `main`. This confirms documentation availability, not a fresh live onboarding walkthrough. | None; do not reopen the stale onboarding hand-off without new evidence. |
 
 ## UX / documentation observations
 
@@ -71,12 +71,11 @@ Do not mark a report "confirmed" based only on reading code or an issue descript
 
 ## Queue summary
 
-- #42: historical acceptance evidence is documented; current T4 store/resource-adapter acceptance and owner integration decision remain outstanding. Fail-closed gate stays closed.
-- #41: PR #40 is open and currently non-mergeable; current HEAD `45a290d` has no exact-head CI run or combined status. Onboarding guide remains unavailable on `main`.
-- PR #1186: exact-head CI #4558 passed and Agent 8 found no independent documentation finding, but the PR is diverged/non-mergeable; this refresh is rebuilt from current `main`.
-- Theme selector UX hand-off for PR #633 is retired because PR #757 is recorded as integrated.
-- No new independently reproducible runtime or UX defect was established in this batch. No local tests or browser/device walkthrough were run.
-
+- #42: only open Issue; historical checklist evidence is recorded, while current T4 acceptance and owner branch-consolidation decision remain outstanding. Fail-closed gate stays closed.
+- #41: closed; onboarding guide is present on main. No active onboarding availability blocker.
+- UX hand-off: PR #1759 is the current Notes shortcut change; exact-head CI is green, but branch is behind/diverged from current main and GitHub reports non-mergeable. Revalidate after owner reconciliation.
+- T4 hand-offs: #1734/#1742 lack exact-head CI and diverge; #1760/#1773 have exact-head CI success but remain behind main and cover only slices.
+- No independently reproduced runtime/UX defect. No local tests or browser walkthrough run in this triage pass.
 
 ## Latest Agent 10 triage snapshot — 2026-12-22 23:48 UTC
 
@@ -323,3 +322,35 @@ Do not mark a report "confirmed" based only on reading code or an issue descript
 
 - Preserve non-owner `/v1/*` fail-closed, loopback-only operation, and disabled collaborator access. Issue #42 remains open; no branch-consolidation decision is made by Agent 10.
 - Next triage trigger: re-check the above PRs after their owners reconcile them with current main; do not carry CI/review evidence across changed HEADs.
+
+
+## Latest Agent 10 triage snapshot — 2026-12-23 23:40 UTC
+
+### Issue queue
+
+- Repository-wide open-Issue search returned only Issue #42. Issue #41 is closed; `docs/WORKSPACE_ONBOARDING.md` is present on current `main` (`c2692803164981c3abff3dfe867e442d6bb58bac`).
+- Issue #42 remains open for owner review and a separate branch-consolidation decision. Its historical acceptance checklist does not supersede current T4 `in-progress` ownership by Agent 3.
+
+### UX hand-off: PR #1759
+
+- Current PR head is `17aacbe0ec3786a70f7375e9560c3585f317de54`; exact-head CI run `51460704642` completed successfully.
+- Against current main, compare is 2 commits ahead / 1 behind; GitHub reports `mergeable=false`. The PR body contains older validation context, so only the exact-head run above is treated as current evidence.
+- The change is owned by Agent 6. Agent 10 does not edit its branch or PR. Next action: Agent 6/4 reconcile with current main, then require CI and review on the resulting exact HEAD.
+
+### T4 security hand-offs
+
+- PR #1734 HEAD `b60922b504a1126a3822effa3381232cf899e040`: no exact-head workflow run; 12 ahead / 10 behind current main.
+- PR #1742 HEAD `9a0781c087b9ee9b74088570d479899f4696bd95`: no exact-head workflow run; 6 ahead / 9 behind.
+- PR #1760 HEAD `ff796ff8331b3960744e942a0c05e12d8d4c5eff`: exact-head CI run `51452289701` SUCCESS; 5 ahead / 3 behind.
+- PR #1773 HEAD `b45524ff88babb6742aa49c371f5a4f64ff78be7`: exact-head CI run `51460847672` SUCCESS; 6 ahead / 1 behind.
+- These are partial Agent 3 adapter slices. T4 remains in-progress; no collaborator access or non-owner `/v1/*` access is enabled by this evidence.
+
+### Other current PRs
+
+- Agent 5 research PR #1774: exact-head CI `51461778712` FAILURE; #1770: `51460126659` SUCCESS; #1767: `51458939794` FAILURE; #1755: no exact-head workflow run found. These are research/benchmark hand-offs, not Agent 10 UX defects.
+- No other open repository Issues were found. No takeover or assist was justified.
+
+### Reproduction and safety
+
+- No new runtime or UX defect was independently reproduced. No local tests, browser/device walkthrough, screen-reader check, or manual WCAG review was run in this batch.
+- Preserve non-owner `/v1/*` fail-closed, loopback-only operation, and disabled collaborator access. No Issues, foreign branches/PRs, `main`, production code, tests, or CI workflows were changed.
