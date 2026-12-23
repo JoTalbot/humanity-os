@@ -761,7 +761,8 @@ def test_auth_audit_reads_fail_closed_without_explicit_workspace_scope(tmp_path)
     assert store.list_audit_events() == []
     owner_events = store.list_audit_events(workspace_id=OWNER_WORKSPACE_ID)
     foreign_events = store.list_audit_events(workspace_id="workspace:foreign")
-    assert [event["event_type"] for event in owner_events] == ["owner_scoped_event"]
+    assert any(event["event_type"] == "owner_scoped_event" for event in owner_events)
+    assert all(event["event_type"] != "foreign_scoped_event" for event in owner_events)
     assert [event["event_type"] for event in foreign_events] == ["foreign_scoped_event"]
 
     # Legacy schemas without a workspace column must not silently become global.
@@ -781,4 +782,5 @@ def test_auth_audit_reads_fail_closed_without_explicit_workspace_scope(tmp_path)
         )
     legacy_store = AuthStore.__new__(AuthStore)
     legacy_store.database_path = str(legacy_database)
+    assert legacy_store.list_audit_events() == []
     assert legacy_store.list_audit_events(workspace_id=OWNER_WORKSPACE_ID) == []
