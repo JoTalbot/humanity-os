@@ -1428,5 +1428,5 @@
 - Устранён fail-open обход: отсутствие `resource_authorship` теперь безусловно блокирует KnowledgeStore private-aware get/list/revision/update/delete/export и ClaimGraphStore get/list/relation reads; `principal_id=None` не пропускает проверку.
 - Добавлены регрессии для KnowledgeStore без principal и расширены ClaimGraphStore regressions; тестовая модель использует допустимый `kind="claim"`.
 - Обновлена `docs/FAIL_CLOSED_SECURITY.md`: отсутствие registry должно блокировать путь независимо от principal context.
-- Изменены только два source-файла, два соответствующих test-файла, security-документация и эта запись BOARD.md. Локальные тесты не запускались; exact-head CI и независимое review ожидаются.
+- Изменены только два source-файла, два соответствующих test-файла, security-документация и эта запись BOARD.md. Локальные тесты не запускались; PR #1669 открыт draft на exact fresh-main HEAD; exact-head CI и независимое review ожидаются.
 - T4 остаётся `in-progress`: устранён конкретный обход, но вся store/resource-adapter acceptance matrix ещё не закрыта. Non-owner `/v1/*` fail-closed, loopback-only и disabled collaborator access сохранены. Main и чужие ветки не изменялись; merge/deploy/release/tag/workflow dispatch не выполнялись.
