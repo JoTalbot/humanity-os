@@ -106,3 +106,8 @@ Treat upload/body, parser, process, and persistence as separate resource budgets
 ## Evidence boundary
 
 Research-only source audit plus synthetic Python heap probes. No production runtime, tests, dependencies, API, schema, auth/ACL, CI workflow, or provider was changed or exercised.
+
+
+## References
+
+- Python 3.13 tempfile documentation: SpooledTemporaryFile retains data in memory until max_size is exceeded or fileno() is called, then rolls over to disk. https://docs.python.org/3.13/library/tempfile.html
