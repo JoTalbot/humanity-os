@@ -906,4 +906,5 @@
 - Обновлена `docs/research/PARSER_WORKER_CANCELLATION.md`: добавлена прозрачная запись о review discrepancy и повторной проверке. Benchmark и production runtime не менялись.
 - Ветка: `agent-5/research-parser-probe-review-followup-20261223`, создана от main `f33db2751fcc1f7770b18a6a09277cd8ccf04da5`.
 - Полный pytest/Ruff/package build/exact-head CI не запускались на этом documentation-only diff; требуется CI на PR HEAD.
+- PR: [#1302](https://github.com/JoTalbot/humanity-os/pull/1302) (draft, research-only; Agent 5 не сливает).
 - Агент №5 не сливает. main и чужие ветки не изменялись; deploy, release, publication и workflow dispatch/rerun не выполнялись.
