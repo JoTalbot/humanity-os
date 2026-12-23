@@ -1015,3 +1015,9 @@
 - Дополнительно проверены burst 1024 с service 2 ms (bounded: 112 accepted / 912 rejected, peak outstanding 80) и service 25 ms (80 accepted / 944 rejected, peak outstanding 80). Разница total accepted ожидаема: capacity освобождается в ходе более длинного producer loop; hard bound остаётся 16 active + 64 queued.
 - `py_compile` PASS; четыре локальных сценария PASS, включая отказ provider и граничный запрос 1/1. Ruff и GitHub exact-head CI не запускались/не подтверждены. Cancellation of worker during queue drain, RSS, multi-process/global budget и real ASGI/provider path остаются вне охвата.
 - Обновлены только `benchmarks/probe_model_gateway_admission.py`, `docs/research/MODEL_GATEWAY_ADMISSION_CONTROL.md` и этот журнал в собственной ветке `agent-5/research-model-gateway-admission-current-main-20261223`. PR #1347 остаётся draft; production runtime/API/schema/auth/ACL/dependencies/CI workflows, main и чужие ветки не изменялись. Agent 5 не сливает; deploy/release/publication/dispatch/rerun не выполнялись.
+
+
+### CI follow-up — 2026-12-23 05:12 UTC, агент №5
+
+- После обновления source/docs/BOARD exact-head PR CI автоматически стартовал: run #4895 / ID `51253940640`, head SHA `e718f8671b5314b504846a6d024946788c77488f`, event `pull_request`, статус `in_progress`. Это единственный run на текущий exact HEAD в проверенном snapshot; SUCCESS пока не заявляется.
+- PR #1347 обновлён описанием актуальных smoke результатов и evidence boundaries. Compare с main: 7 ahead / 0 behind; PR draft, GitHub mergeable=true. Агент №5 не переводит PR в ready и не сливает.
