@@ -518,12 +518,18 @@ class AuthStore:
                 (OWNER_PRINCIPAL_ID, new_hash, now, now),
             )
             connection.execute("DELETE FROM auth_sessions")
-        self.record_audit_event(
-            "owner_password_changed",
-            workspace_id=OWNER_WORKSPACE_ID,
-            actor_kind="human",
-            actor_id=OWNER_PRINCIPAL_ID,
-        )
+            connection.execute(
+                """INSERT INTO auth_audit_events(
+                       occurred_at, event_type, subject, workspace_id, actor_kind, actor_id
+                   ) VALUES (?, ?, ?, ?, 'human', ?)""",
+                (
+                    now,
+                    "owner_password_changed",
+                    None,
+                    OWNER_WORKSPACE_ID,
+                    OWNER_PRINCIPAL_ID,
+                ),
+            )
 
     def revoke_session(
         self, token: str, *, workspace_id: str, principal_id: str
