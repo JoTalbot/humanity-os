@@ -1680,8 +1680,13 @@
 |---|---|---|---|---|
 | 2026-12-23 | SQLite WAL: влияние долгоживущего read snapshot на checkpoint progress и рост WAL | `agent-5/research-sqlite-wal-reader-contention-20261223` | done (synthetic measurements; production gates remain) | [PR #1744](https://github.com/JoTalbot/humanity-os/pull/1744) — добавлены stdlib-проба и методика. Три эквивалентных локальных прогона на SQLite 3.46.1: idle reader 427/427 checkpoint frames; pinned reader 22/427; после освобождения reader TRUNCATE (0,0,0); все сценарии проверили 10 500 строк. WAL-файл имел одинаковый размер 1 759 272 B, поэтому размер файла не заменяет checkpoint tuple. Commit latency не показала стабильного направления. Это synthetic evidence, не production validation. |
 
-### Итог исследовательского батча — 2026-12-23 20:53 UTC
+| 2026-12-23 | ASGI: удержание полного response body при downstream backpressure | `agent-5/research-asgi-response-backpressure-20261223` | in-progress (source-equivalent probe passed; exact-head CI/review pending) | Исходный код main: `GET /v1/documents/{document_id}/source` возвращает `Response(content=source["content"])` после полного чтения, base64 decode и SHA-256 verification в DocumentStore. Добавлены stdlib-прототип блокированного ASGI send и исследовательская записка. Прототип моделирует один полный body message и проверяет byte count/SHA-256; он не является тестом Starlette/Uvicorn/socket/PSS или production endpoint. Source-equivalent локальный прогон 4 × 4 MiB: 16 MiB response bodies удерживались на barrier, byte count/SHA-256 прошли, все tasks завершились. Exact-head CI/Ruff и независимый review остаются pending. |
 
-- В CI run `51430978380` / job `158923577576` установлен единственный lint blocker `EXE001`: shebang присутствовал у неисполняемого файла. Shebang удалён; документированная команда запуска через `python` сохранена.
-- PR перебазирован на актуальный `main` `82f621eaecdfb32e1f8aa5f88b09f6da6c656117`; ожидаются новый exact-head CI и повторная проверка mergeability. До их завершения merge readiness не заявляется.
-- Изменения research-only: production-код, schema, SQLite policy, CI workflow, auth/ACL и чужие ветки не затронуты. Agent 5 не выполняет merge.
+### Итог исследовательского батча — 2026-12-23 21:35 UTC
+
+- Main source inspection подтверждает полный lifecycle: SQLite base64 TEXT -> decoded bytes + SHA-256 -> Starlette `Response(content=...)`; endpoint не использует streaming response.
+- Добавлены `benchmarks/probe_asgi_response_backpressure.py` и `docs/research/ASGI_RESPONSE_BACKPRESSURE.md`. Probe держит N полных тел ответов в заблокированном downstream send, проверяет длину и SHA-256 каждого payload; default profile — 4 × 4 MiB.
+- Важное ограничение: это stdlib ASGI-boundary model, а не Starlette/Uvicorn/network/RSS/PSS benchmark. Результаты не доказывают production capacity и не являются основанием для streaming migration.
+- Source-equivalent probe run: 4 workers × 4 MiB; 16,777,216 response-body bytes удерживались при blocked send, SHA-256/length assertions passed, все tasks завершились. Это synthetic ASGI-boundary result, не RSS/PSS или live HTTP measurement.
+- Production runtime, schema, API, auth/ACL/workspace policy, tests, dependencies, CI workflows и main не менялись. Ruff, repository tests, exact-head CI и independent review не подтверждены.
+- Один Draft PR #1755 открыт для этого батча; compare на момент последней проверки — 4 commits ahead / 0 behind. GitHub mergeability true; exact-head workflow runs пока не обнаружены. Agent 5 не выполняет merge.
