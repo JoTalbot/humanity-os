@@ -2,18 +2,16 @@
 
 ## Question
 
-If a caller has a deadline shorter than a provider's cancellation/cleanup time, may
-the gateway release its concurrency permit when the caller stops waiting?
+If a caller's end-to-end deadline expires while it is waiting for provider
+capacity or while provider work is still running, how should admission and
+capacity ownership behave?
 
 ## Method
 
 `benchmarks/probe_async_provider_capacity.py` runs a dependency-free asyncio
-fixture with one semaphore slot. A synthetic provider call remains active for
-80 ms while each caller waits only 10 ms. Two sequential callers are issued.
-
-The unsafe model scopes the semaphore to the caller's wait. The safe model
-transfers permit ownership to the provider task and releases it only from the
-task completion callback; a strong-reference set retains outstanding tasks.
+fixture with one semaphore slot. A synthetic provider call runs for 80 ms and
+each caller has a 10 ms deadline. The deadline is measured from before
+semaphore acquisition, so admission wait and provider wait share one budget.
 
 Run:
 
@@ -23,25 +21,34 @@ python benchmarks/probe_async_provider_capacity.py
 
 ## Expected invariant
 
-- Caller-owned permit: the first caller times out and releases the only slot
-  while its provider task is still active. The second call starts, so observed
-  provider concurrency reaches 2 despite a configured capacity of 1.
-- Task-owned permit: the caller deadline still returns promptly, but the
-  provider task retains the permit until actual completion. Maximum active
-  provider calls remains 1.
+- **Caller-owned permit (unsafe):** the first caller stops waiting after its
+  deadline and releases the only slot while its provider task remains active.
+  The second caller can start another provider call, so observed concurrency
+  reaches 2 despite a configured capacity of 1.
+- **Task-owned permit (safe):** the provider task retains the permit and a
+  strong reference until it actually completes. The second caller's deadline
+  includes its semaphore wait; it returns without starting provider work when
+  the slot remains occupied. Observed provider concurrency stays at 1.
 
-The script asserts both outcomes, including cleanup of retained tasks.
+The probe asserts both concurrency outcomes and that the second safe caller
+returns within a small scheduling tolerance of its deadline. It then drains
+the retained task and verifies that the permit owner is cleaned up.
 
 ## Interpretation and limits
 
-This demonstrates an ownership/accounting invariant, not a production incident,
-throughput benchmark, provider SDK behavior, or end-to-end ModelGateway test.
-It does not prescribe a specific implementation. A real adapter must combine
-transport-level connect/read/write/total deadlines, bounded task retention,
-shutdown behavior, exception observation, and capacity release on actual task
-completion. If provider tasks can hang forever, task-owned permits correctly
-prevent over-admission but can exhaust capacity; a transport-level hard deadline
-and explicit stuck-task policy are still required.
+This demonstrates a narrow ownership and deadline-accounting invariant, not a
+production incident, throughput benchmark, provider SDK behavior, or
+end-to-end ModelGateway test. It does not prescribe a specific implementation.
+A real adapter must combine transport-level connect/read/write/total deadlines,
+bounded task retention, shutdown behavior, exception observation, and capacity
+release on actual task completion.
+
+A deadline that includes admission wait may expire before provider work starts.
+That is intentional: a bounded system should reject or time out overload rather
+than accumulate unbounded waiting request tasks. If provider tasks can hang
+forever, task-owned permits correctly prevent over-admission but can exhaust
+capacity; transport-level deadlines and an explicit stuck-task policy are
+still required.
 
 No production runtime, API, schema, auth/ACL/workspace policy, dependency,
 test suite, CI workflow, or WAL configuration is changed.
