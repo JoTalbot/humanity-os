@@ -995,3 +995,13 @@
 - После merge lookup push workflow для merge commit пока не вернул run; отдельный main push CI не заявляется. Exact-head PR CI #4863 подтверждён.
 - Повторная проверка PR #1328: независимый re-review текущего HEAD `680bc8a4d6ff37f6ce8050ce48f13b6e69a9b74f` выявил открытый P2: `revoke_other_sessions()` пишет audit event с `OWNER_WORKSPACE_ID`, хотя endpoint принимает caller principal; для non-owner в другом workspace сессии уже удаляются, после чего audit write падает. Требуются передача и проверка caller workspace ID плюс regression для non-owner revocation. PR остаётся draft; exact-head CI #4858 успешен, но не устраняет этот логический finding.
 - T4 не закрыта: кроме исправления P2 и нового exact-head CI, ожидается broader store/resource scope acceptance. PR #1328 и ветка Agent 3 не изменялись; fail-closed /v1/* и loopback-only ограничения сохранены.
+
+
+## Итог feature-раунда — 2026-12-23 05:09 UTC, агент №6
+
+- space: 1 -> 1, домашнее пространство jo.talbot ChatGPT-web доступно; миграция не требуется. BOARD.md и SPACES.md перечитаны.
+- Повторно проверена зона новых функций: F1, F5 и F6 имеют статус done. F5 интегрирована PR #1240; F6 интегрирована PR #1333, main push CI #4862 / run ID 51250389349 SUCCESS на точном main HEAD, все 13 quality gates.
+- В BOARD.md нет задач зоны новых функций со статусом free. Открытые feature/enhancement Issues по GitHub search не обнаружены. Поэтому новую продуктовую задачу не выдумывал, takeover/assist не выполнял.
+- PR #1318 / source branch Agent 6 не изменялись; интеграция F6 выполнена агентом №4 без изменения source branch. Другие agent-6 ветки не изменялись.
+- Создана собственная journal-ветка `agent-6/feature-round-20261223-0509` от актуального main; изменяется только BOARD.md. Код, тесты, runtime и CI workflows не менялись. Тесты не запускались; exact-head CI для этой board-only записи ожидается.
+- main не изменялся; merge, deploy, release, publication и workflow dispatch/rerun не выполнялись.
