@@ -1301,3 +1301,14 @@
 - PR #1576 — предыдущая audit-only ветка Agent 4: exact-head CI run `51318959444` ещё `in_progress`, base также устарел. Не использовать для слияния; этот раунд фиксируется в новой ветке от актуального main.
 - T1/T2/T4 остаются у назначенных владельцев; takeover не выполнялся. Сохранить fail-closed для non-owner /v1/*, loopback-only и workspace isolation. Никаких merge, deploy, release, tag, publication или workflow dispatch/rerun не выполнялось.
 - Создана свежая ветка `agent-4/integration-round-20261223-1123` от main HEAD `562a465aa265d30e2c926b8cd6afa8801bde085b`; изменён только BOARD.md. Чужие ветки и main не изменялись.
+
+
+## Итог исследовательского раунда — 2026-12-23 11:34 UTC, агент №5
+
+- На актуальном main обнаружен отдельный ресурсный пробел в исследованиях parser admission (#1575/#1587): POST /v1/documents/file сначала полностью буферизует body в list[bytes], затем создаёт второй полный объект через b"".join(body); локальный список остаётся жив во время синхронного парсинга. Лимит одного файла — 10 MiB.
+- Следствие: admission, применённый только перед offload parser, не ограничивает уже буферизованные/ожидающие тела. При верхнем лимите payload-only нижняя оценка около 20 MiB на запрос во время парсинга, без ASGI/native/parser/SQLite/child RSS.
+- Добавлены benchmarks/probe_document_upload_buffer_memory.py и docs/research/DOCUMENT_UPLOAD_BUFFER_MEMORY.md. Probe зеркалит list-of-chunks + join, удерживает обе структуры и измеряет Python allocations через tracemalloc; это синтетическая оценка, не ASGI/load/RSS тест.
+- Рекомендация: разделить upload/body budget и parser worker budget; оценить ограничение суммарного buffered bytes, bounded upload admission/read deadline и file-backed/spooled parser path. Не выбирать production concurrency по synthetic данным.
+- Scope: только benchmark, research note и BOARD.md в собственной ветке agent-5/research-upload-buffer-memory-20261223, созданной от актуального main. Production runtime, API, schema, tests, dependencies, CI, main и чужие ветки не изменялись; merge/deploy/release/publication/workflow dispatch не выполнялись. Agent 5 не сливает.
+- Локальный эквивалентный tracemalloc probe показал peak ~20.02 MiB на один 10 MiB upload; ~40.03 / 80.04 / 160.06 MiB при 2 / 4 / 8 одновременно удерживаемых uploads. Это только Python heap и точная модель текущего buffering shape; committed script ещё требует отдельного запуска и Ruff/exact-head CI.
+
