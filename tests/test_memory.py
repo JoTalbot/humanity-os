@@ -13,6 +13,11 @@ from humanity_os.memory import MemoryStore
 from humanity_os.store import KnowledgeStore
 
 
+def _initialized_document_store(database):
+    create_app(str(database), allow_unauthenticated_local=True)
+    return DocumentStore(database)
+
+
 def test_proposal_is_not_memory_until_explicit_approval(tmp_path):
     database = tmp_path / "workspace.sqlite3"
     store = MemoryStore(database)
@@ -54,7 +59,7 @@ def test_proposal_rejection_never_creates_memory(tmp_path):
 
 def test_memory_source_must_resolve_to_exact_document_chunk(tmp_path):
     database = tmp_path / "workspace.sqlite3"
-    documents = DocumentStore(database)
+    documents = _initialized_document_store(database)
     document = documents.create("source.md", "A source paragraph.")
     chunk = document["chunks"][0]
     memory = MemoryStore(database)
