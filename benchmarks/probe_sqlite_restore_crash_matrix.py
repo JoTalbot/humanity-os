@@ -10,6 +10,7 @@ import multiprocessing
 import os
 import sqlite3
 import tempfile
+from contextlib import closing
 from pathlib import Path
 from typing import Any
 
@@ -25,20 +26,20 @@ CRASH_POINTS = (
 
 
 def _make_database(path: Path, value: str) -> None:
-    with sqlite3.connect(path) as connection:
+    with closing(sqlite3.connect(path)) as connection:
         connection.execute("CREATE TABLE payload (value TEXT NOT NULL)")
         connection.execute("INSERT INTO payload(value) VALUES (?)", (value,))
         connection.commit()
 
 
 def _backup(source: Path, destination: Path) -> None:
-    with sqlite3.connect(source) as source_connection:
-        with sqlite3.connect(destination) as destination_connection:
+    with closing(sqlite3.connect(source)) as source_connection:
+        with closing(sqlite3.connect(destination)) as destination_connection:
             source_connection.backup(destination_connection)
 
 
 def _verify(path: Path) -> str:
-    with sqlite3.connect(path) as connection:
+    with closing(sqlite3.connect(path)) as connection:
         result = connection.execute("PRAGMA integrity_check").fetchone()
         if result is None or result[0] != "ok":
             raise RuntimeError(f"integrity_check failed for {path}: {result!r}")
@@ -50,7 +51,7 @@ def _verify(path: Path) -> str:
 
 def _pause_at(connection: Any, point: str) -> None:
     connection.send(point)
-    if connection.recv() != "terminate":
+    if connection.recv() != "continue":
         raise RuntimeError("unexpected parent response")
 
 
@@ -58,7 +59,6 @@ def _restore_worker(
     database_name: str,
     source_name: str,
     safety_name: str,
-    crash_point: str,
     pipe: Any,
 ) -> None:
     database = Path(database_name)
@@ -85,7 +85,7 @@ def _restore_worker(
             raise RuntimeError("staged content verification failed")
         _pause_at(pipe, "after_staged_verify")
 
-        with sqlite3.connect(database) as connection:
+        with closing(sqlite3.connect(database)) as connection:
             connection.execute("PRAGMA wal_checkpoint(TRUNCATE)")
         _pause_at(pipe, "after_checkpoint")
 
@@ -114,7 +114,7 @@ def _run_case(root: Path, crash_point: str) -> dict[str, str | bool]:
     parent_pipe, child_pipe = context.Pipe()
     worker = context.Process(
         target=_restore_worker,
-        args=(str(database), str(source), str(safety), crash_point, child_pipe),
+        args=(str(database), str(source), str(safety), child_pipe),
     )
     worker.start()
     child_pipe.close()
@@ -128,7 +128,6 @@ def _run_case(root: Path, crash_point: str) -> dict[str, str | bool]:
         point = parent_pipe.recv()
         observed.append(point)
         if point == crash_point:
-            parent_pipe.send("terminate")
             worker.terminate()
             worker.join(5)
             break
