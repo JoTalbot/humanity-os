@@ -611,6 +611,43 @@ def _migration_006_auth_audit_actor_attribution(connection: sqlite3.Connection) 
     return True
 
 
+def _migration_007_resource_authorship_active_actor_guard(
+    connection: sqlite3.Connection,
+) -> bool | None:
+    """Reinstall active-identity guards for databases that already applied migration 005."""
+    exists = connection.execute(
+        "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'resource_authorship'"
+    ).fetchone()
+    if exists is None:
+        return False
+
+    connection.execute("DROP TRIGGER IF EXISTS resource_authorship_actor_valid_insert")
+    connection.execute("DROP TRIGGER IF EXISTS resource_authorship_actor_valid_update")
+    connection.execute(
+        """CREATE TRIGGER resource_authorship_actor_valid_insert
+           BEFORE INSERT ON resource_authorship
+           WHEN (NEW.actor_kind = 'human' AND NOT EXISTS (
+                    SELECT 1 FROM principals WHERE id = NEW.actor_id AND status = 'active'
+                ))
+             OR (NEW.actor_kind = 'service' AND NOT EXISTS (
+                    SELECT 1 FROM service_identities WHERE id = NEW.actor_id AND status = 'active'
+                ))
+           BEGIN SELECT RAISE(ABORT, 'resource author identity does not exist'); END"""
+    )
+    connection.execute(
+        """CREATE TRIGGER resource_authorship_actor_valid_update
+           BEFORE UPDATE OF actor_kind, actor_id ON resource_authorship
+           WHEN (NEW.actor_kind = 'human' AND NOT EXISTS (
+                    SELECT 1 FROM principals WHERE id = NEW.actor_id AND status = 'active'
+                ))
+             OR (NEW.actor_kind = 'service' AND NOT EXISTS (
+                    SELECT 1 FROM service_identities WHERE id = NEW.actor_id AND status = 'active'
+                ))
+           BEGIN SELECT RAISE(ABORT, 'resource author identity does not exist'); END"""
+    )
+    return True
+
+
 _MIGRATIONS = (
     (1, "identity_and_workspace_primitives", _migration_001_identity_workspaces),
     (2, "principal_scoped_credentials", _migration_002_principal_credentials),
@@ -618,6 +655,7 @@ _MIGRATIONS = (
     (4, "workspace_capability_grants", _migration_004_workspace_capability_grants),
     (5, "resource_authorship_registry", _migration_005_resource_authorship),
     (6, "auth_audit_actor_attribution", _migration_006_auth_audit_actor_attribution),
+    (7, "resource_authorship_active_actor_guard", _migration_007_resource_authorship_active_actor_guard),
 )
 
 
