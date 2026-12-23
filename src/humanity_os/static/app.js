@@ -21,6 +21,7 @@ async function api(path,options={}){
 }
 function setSignedIn(signedIn){loginView.classList.toggle("hidden",signedIn);workspaceView.classList.toggle("hidden",!signedIn);logoutButton.classList.toggle("hidden",!signedIn);$("#connection-state").textContent=signedIn?"Session active · local":"Local workspace";}
 function handleNotesSearchShortcut(event){
+ if(event.defaultPrevented||event.isComposing||event.repeat)return;
  if(!csrfToken||workspaceView.classList.contains("hidden"))return;
  if(!(event.ctrlKey||event.metaKey)||event.altKey||event.key.toLowerCase()!=="k")return;
  const target=event.target;
