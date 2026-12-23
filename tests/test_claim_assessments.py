@@ -262,3 +262,27 @@ def test_private_derived_assessments_and_reasoning_runs_are_author_scoped(tmp_pa
     assert reasoning.get(
         run_id, workspace_id=OWNER_WORKSPACE_ID, principal_id=None
     ) is None
+
+def test_claim_assessment_reads_fail_closed_without_authorship_registry(tmp_path):
+    database = tmp_path / "claim-assessment-missing-authorship.sqlite3"
+    client = TestClient(create_app(str(database)))
+    claim = _claim(client)
+    created = client.post(
+        f"/v1/claims/{claim['id']}/assessments",
+        json={"classification": "hypothesis", "rationale": "Private source review."},
+    )
+    assert created.status_code == 201
+
+    store = client.app.state.claim_assessment_store
+    with sqlite3.connect(database) as connection:
+        connection.execute("DROP TABLE resource_authorship")
+
+    assert store.list_for_claim(
+        claim["id"], workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=OWNER_PRINCIPAL_ID,
+    ) == []
+    assert store.latest_for_claims(
+        [claim["id"]], workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=OWNER_PRINCIPAL_ID,
+    ) == []
+
