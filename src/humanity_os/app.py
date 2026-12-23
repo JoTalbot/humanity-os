@@ -388,7 +388,7 @@ def create_app(
                 headers={"WWW-Authenticate": "Bearer"},
             )
 
-        if session_valid and not bearer_valid and request.method not in {"GET", "HEAD", "OPTIONS"}:
+        if session_valid and request.method not in {"GET", "HEAD", "OPTIONS"}:
             csrf = request.headers.get("x-csrf-token", "")
             if not csrf or not auth.validate_csrf(session_token, csrf):
                 return JSONResponse(
