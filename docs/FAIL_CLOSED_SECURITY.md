@@ -64,3 +64,22 @@ For any future change to authentication, workspace resolution, middleware, or ro
 ## Explicit non-claims
 
 This source review and the listed tests do not constitute a penetration test, formal independent security audit, or approval for remote deployment. Password recovery, MFA, general API rate limiting, and safe remote deployment remain separate unfinished controls. Keep the service loopback-only.
+
+
+## Store-level acceptance gap: document resources
+
+The current `DocumentStore` adapter is not yet independently accepted for collaborative/private-author isolation. This is a separate gate from the HTTP non-owner denial and from workspace-only filtering.
+
+Source inspection of `src/humanity_os/documents.py` identifies these remaining requirements:
+
+- The public store methods do not accept a requesting `principal_id`; `workspace_id` alone cannot distinguish two authors' `personal_private` resources inside the same workspace.
+- `get`, `get_source_file`, `get_source_chunk`, `verify_source`, `list`, `search`, `prepare_context`, and `delete` therefore need a consistent author-visibility decision in addition to workspace matching. Every document, chunk, and source join must preserve the same workspace and author boundary.
+- `create` and `create_binary` attempt to write document/chunk/source authorship in the same transaction, but `record_resource_authorship()` currently returns `False` when the registry table is absent. A caller must not treat that no-op as proof that attribution was persisted.
+- Tests must cover two human principals in one workspace, private document and chunk invisibility across authors, source-file and citation/context retrieval, deletion isolation, missing or incomplete authorship metadata, and atomic no-partial-write behavior.
+- Positive owner/local-workspace behavior and portable-import compatibility must remain covered. Any compatibility path must be explicit; it must not turn a missing principal or registry into an unscoped read.
+
+The recent document-store workspace-scope follow-up (PR #1485) addresses omitted/null workspace scope; it does not, by itself, prove same-workspace personal-private author isolation. The recent registry-absence follow-up (PR #1490) targets KnowledgeStore and ClaimGraphStore; it does not establish the DocumentStore contract.
+
+**Current containment:** the non-owner `/v1/*` middleware denial remains mandatory, and the service remains loopback-only. Do not enable collaborator access or describe the adapter as accepted until the author-aware store contract and negative tests pass on an exact reviewed HEAD.
+
+This inventory is a source-level gap report, not a claim that the above tests or production protections have already been implemented.
