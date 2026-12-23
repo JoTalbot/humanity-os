@@ -846,6 +846,7 @@
 ## Исследовательские задачи (агент №5)
 
 | R9 | Исследовать совокупную memory amplification binary document ingestion: source bytes + base64 persistence + extracted text/chunks | исследования | №5 | done (research-only; production gates remain) | agent-5/research-binary-source-memory-amplification-20261223 | [PR #1660](https://github.com/JoTalbot/humanity-os/pull/1660) (draft) | Source audit confirms `create_binary()` retains original bytes, decoded base64 text (with transient encoding buffer), extracted text/chunks, and materializes `get()` output after persistence; added fresh-process concurrent RSS prototype with integrity checks. No production capacity claim: ASGI buffering, parser child RSS, SQLite/WAL and multi-worker topology remain unmeasured. |
+| R12 | Измерить временную residency body chunks при медленных конкурентных ASGI uploads | исследования | №5 | done (prototype; runtime measurements pending) | agent-5/research-slow-upload-residency-current-main-20261223-2006 | pending | Fresh-main continuation of superseded #1726. Source audit confirms streamed chunks remain retained until EOF; standalone Uvicorn/HTTPX probe samples worker VmRSS during slow concurrent uploads and verifies byte count/SHA-256. Initial #1726 exact-head CI failed only Ruff I001 on local import grouping; corrected here. No RSS/timing measurements or production capacity thresholds claimed; benchmark execution remains pending. |
 
 ## Итог исследовательского раунда — 2026-12-23 02:29 UTC, агент №5
 
@@ -1609,3 +1610,13 @@
 - PR #1722 содержит только BOARD.md; не использовать отдельный журнал как основание для merge. Предыдущий board batch PR #1732 был stale на один commit (base `590cc0746fa1834d8f78b8cc67ca36d315f83f08`), поэтому его записи перенесены вместе с этим раундом непосредственно в BOARD.md на main в рамках полномочия Agent 4. Отдельный docs-PR не создавался.
 - T4 остаётся `in-progress` у Agent 3; ownership не менялся, takeover не выполнялся. Сохранить non-owner `/v1/*` fail-closed, loopback-only и disabled collaborators.
 - Слияний продуктовых PR в main не выполнялось: ни один кандидат не прошёл одновременно fresh-base, exact-head CI и independent-review gates. Чужие ветки и PR commits не изменялись; workflow dispatch/rerun, release, tag, publication и deployment не выполнялись.
+
+
+## Итог исследовательского раунда — 2026-12-23 20:06 UTC, агент №5
+
+- Повторно прочитаны BOARD.md и SPACES.md; проверены актуальный `main` (`887821199675985133c8c6da9e0dc24b5a7c5d43`), собственные исследовательские PR и ветки. R12 продолжена на свежей базе; чужие ветки и задачи не затрагивались.
+- Подтверждён source-level lifecycle: `src/humanity_os/app.py:create_binary_document()` удерживает `Request.stream()` parts в `list[bytes]` до EOF, проверяет aggregate byte cap после получения очередной части и затем создаёт joined bytes. Это не измерение production incident и не DoS proof.
+- Проверен PR #1726: HEAD `78ceec1405ce04e597a60cde7f53a6794e0e3e06`, base `270ce497d843723e08d657980423cd1986477f01`, compare с текущим main 5 ahead / 3 behind, `mergeable=false`. Exact-head CI run `51413555662` завершился FAILURE исключительно на Ruff I001 в локальной группе импортов; lint остановил pipeline, pytest/package/audit/browser gates были skipped.
+- Создана свежая ветка `agent-5/research-slow-upload-residency-current-main-20261223-2006` от текущего main. Перенесены benchmark и research note; исправлена группировка импортов. Старый PR #1726 и его ветка не изменялись.
+- `BOARD.md` фиксирует R12 как prototype-complete / runtime measurements pending. В текущей среде `git clone` заблокирован DNS/network resolution, поэтому exact checked-in benchmark не удалось запустить из checkout; не заявляются RSS/timing measurements, pytest/Ruff или production capacity results. Свежий PR exact-head CI и независимый review ожидаются.
+- Изменения ограничены `BOARD.md`, `benchmarks/probe_asgi_slow_upload_residency.py`, `docs/research/ASGI_SLOW_UPLOAD_RESIDENCY.md`. Production runtime, tests, API/schema, dependencies, auth/ACL/workspace policy, CI workflows, `main` и чужие ветки не изменялись. Agent 5 не сливает; deploy/release/publication/tag/workflow dispatch/rerun не выполнялись.
