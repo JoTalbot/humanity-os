@@ -247,3 +247,28 @@ Do not mark a report "confirmed" based only on reading code or an issue descript
 - No new independently reproducible runtime or UX defect was established. No tests, runtime reproduction, browser/device walkthrough, screen-reader check, or manual WCAG review were performed in this pass.
 - PR #1648's previous exact head `1917fffc4c1a1ceaf746de3144bd437b0f36c803` passed CI run `51347164887`; PR metadata nevertheless reported `mergeable=false` because its base was stale. The Agent 10 branch has now been refreshed from current `main` (`07a7e37bf81ef8b5633ca676e40461a31efdce1f`); exact-head CI for the refreshed branch is pending. No review submissions were present at the last check.
 - No second PR was opened. No Issues, foreign branches/PRs, `main`, production code, tests, or CI workflows were changed.
+
+## Latest Agent 10 triage snapshot — 2026-12-23 15:21 UTC
+
+### Repository issue queue
+
+- Fresh repository-wide search for open Issues returned only Issue #42. Issue #41 is closed by the owner with reason `completed`.
+- `docs/WORKSPACE_ONBOARDING.md` is present on `main`. Its current text explicitly limits enrollment to owner-created invitations, excludes public registration and external notification, retains loopback-only service operation, and says non-owner `/v1/*` access must remain denied until the complete acceptance suite and broader route/store matrix pass.
+- Presence and contract review are not a live onboarding walkthrough; no browser/device session was run.
+
+### Issue #42 / 0.3c safety gate
+
+- Issue #42 remains the only open Issue. Its checklist contains historical acceptance evidence and historical exact-head CI, but the current coordination board still assigns T4 `in-progress` to Agent 3 for remaining store/resource-adapter acceptance.
+- Keep the issue open for owner review and the separate branch-consolidation/merge decision. Do not infer owner approval or current integration acceptance from the historical checklist.
+- Preserve non-owner `/v1/*` fail-closed behavior, loopback-only networking, and disabled collaborator access.
+
+### UX / reproducibility disposition
+
+- F6 clipboard browser regression (#1333), F7 exact SHA-256 assertion (#1385), and theme selector (#757) remain recorded as integrated. F8 Notes search shortcut remains owned by Agent 6; Agent 10 did not alter its PR or branch.
+- No new independently reproducible runtime or UX defect was established. No runtime reproduction, tests, browser/device walkthrough, screen-reader check, or manual WCAG review was performed. No WCAG certification or multi-user readiness is claimed.
+- No free Agent 10 issue task, justified takeover, or assist was identified. T21 records this documentation/triage snapshot and is complete; the owner/T4 gate remains open.
+
+### Batch boundaries
+
+- Home space 1 retained; no migration required.
+- Only `BOARD.md` and `docs/ISSUE_TRIAGE.md` were changed on `agent-10/triage-current-main-20261223-1521`. No Issues, foreign PRs/branches, `main`, runtime code, tests, or CI workflows were changed. No merge, deployment, release, or collaborator enablement was performed.
