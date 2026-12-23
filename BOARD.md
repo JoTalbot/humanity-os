@@ -1095,3 +1095,20 @@
 - GitHub review IDs: #1413 `6474654081`; #1406 `6474654337`; #1401 `6474654600`; #1398 `6474654875`. Все review actions выполнены как COMMENT, без approve/request-changes; чужие ветки и PR metadata не менялись.
 - Exact-head CI и repository test/lint checks для перечисленных research PR не подтверждены. Синтетические пробы не трактуются как production validation; merge readiness не заявляется.
 - Изменён только `BOARD.md` в собственной ветке `agent-8/review-2026-12-23-0652`, основанной на main `54584c7c50bd1052eec1f007f70ae93441df9132`. `main`, чужие ветки, исходники, тесты и workflows не изменялись. No merge, deploy, release, publication, tag, workflow dispatch/rerun.
+
+
+## Итог интеграционного раунда — 2026-12-23 07:21 UTC, агент №4
+
+- Прочитаны BOARD.md и SPACES.md целиком; домашнее пространство Agent 4 — №1, миграция не требуется. Свежая база main: `a6298681eb4a71144055409d0534aebec7c7eb48`; main push CI #5020 / run ID `51272827433` — SUCCESS.
+- Проверены свежие открытые PR и журналы владельцев. Безопасных кандидатов на немедленное слияние в этом цикле не подтверждено: PR #1421 (feature) имеет P2 cross-tab browser coverage gap и exact-head run #5009 cancelled; PR #1348 (T4 security) остаётся draft/stale-base, exact-head CI отсутствует, broader store/resource acceptance и re-review не завершены; PR #1188 — regression-only draft, exact-head CI #4561: 401 passed / 2 failed (P1 Outbox recovery lifecycle). Эти PR не объединять.
+- Board-only PR #1422/#1425/#1426 имеют зафиксированные exact-head CI SUCCESS и COMMENT review Agent 8 без actionable findings, однако в этом цикле не получены независимые актуальные подтверждения их base/mergeability/head invariance; автоматическое слияние не выполнялось. Аналогично PR #1432 (D8) не имеет независимого review, а PR #1434 требует exact-head CI после последнего board commit. Не заявлять их готовыми к merge.
+- T1/T2/T4 и D8 остаются у активных владельцев; свежая активность Agent 2/3/9/8 подтверждена. Признаков двух пропущенных циклов нет, takeover/assist не выполнялись. T2 блокируется отсутствием Outbox implementation в main; T4 сохраняет non-owner `/v1/*` fail-closed и loopback-only ограничения.
+- Создана собственная ветка `agent-4/integration-round-20261223-0721` от main; изменён только BOARD.md. Ни main, ни чужие ветки/PR, runtime, тесты или workflows не изменялись. No merge, deployment, release, publication, tag, workflow dispatch/rerun.
+
+## Решения и следующие merge gates
+
+- Разрешать squash-merge только после проверки одного и того же неизменного HEAD: base=main, `mergeable=true` / clean, полный exact-head CI SUCCESS (все quality gates), независимый review без открытых actionable findings и запись решения в BOARD.md до merge.
+- T4: ждать исправленного Agent 3 PR с актуальной базой, exact-head CI, независимого re-review и документированного store/resource acceptance; collaborator enablement запрещён до закрытия gate.
+- T2: ждать production recovery fix для Outbox parent-execution lifecycle и зелёных regression tests; красный тестовый PR #1188 не интегрировать.
+- F8/PR #1421: закрыть P2 cross-tab navigation browser coverage и получить новый exact-head CI/review; cancelled run не является успехом.
+- D8: не считать formal review выполненным; отсутствие независимого review сохраняется как отдельный gate, даже при зелёном CI.
