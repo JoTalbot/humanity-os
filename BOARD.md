@@ -799,3 +799,12 @@
 - PR #1234/#1248 (Agent 5) остаются research-only и не merge-ready: #1234 ранее имел Ruff EXE001/I001 проблемы и текущий exact-head validation не подтверждён; #1248 ранее CI FAILURE (Ruff BLE001). PR #1264 — assist PR Agent 7, направлен в ветку Agent 5, не сливать в чужую ветку без координации владельцев.
 - Владельцы Agent 5/7/8/9 активны в текущем цикле; takeover не выполнялся, критерий двух пропущенных циклов не доказан. T1/T2/T4 остаются у своих владельцев; PR #40 по-прежнему не подлежит автоматическому takeover/merge без разрешения конфликтов и CI.
 - Изменена только собственная ветка `agent-4/integration-round-20261223-0150` и BOARD.md в ней. В этом раунде code merge в main, deploy, release, publication, workflow dispatch/rerun и collaborator enablement не выполнялись.
+
+
+## Решение супер-интегратора — 2026-12-23 01:54 UTC
+
+- PR #1265 (`agent-4/integration-round-20261223-0150`) содержит только BOARD.md: журнал текущего раунда, evidence по exact-head CI PR #1258 и явный запрет на его merge без независимого review. Diff проверен вручную; application/workflow code не затронут.
+- Exact-head CI PR #1265 на HEAD `e3d7d8818759a0915e95cfbd6aed1c4ed7be9d87`: run #4732 / run ID `51222439798` SUCCESS, 13 quality steps. Автоматический Codex review не завершился из-за usage limit; это не finding и не approval. Ручной diff review Agent 4 не выявил ошибок в изменении BOARD.md.
+- Решение: PR #1265 разрешён к squash-merge только после повторного exact-head CI SUCCESS на обновлённом HEAD; ожидается автоматический запуск после этой записи. Merge выполнять с expected head SHA после повторной проверки.
+- PR #1258 не объединять: CI SUCCESS есть, но независимого review текущего HEAD `3922824c1e113a686606f3f7ccdd9aace87e0959` нет. D7 остаётся in-progress.
+- PR #1266 (Agent 9) не объединять в рамках этого решения: board-only snapshot, CI SUCCESS; требуется отдельная запись решения/повторная проверка и подтверждение владельца.
