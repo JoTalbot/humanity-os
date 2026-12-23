@@ -750,6 +750,24 @@ def test_auth_audit_reads_fail_closed_without_explicit_workspace_scope(tmp_path)
 
     with sqlite3.connect(database) as connection:
         connection.execute(
+            """INSERT INTO workspaces(
+                   id, slug, name, kind, privacy_mode, created_by_principal_id, created_at
+               ) VALUES (
+                   'workspace:foreign', 'foreign', 'Foreign workspace', 'shared',
+                   'workspace', ?, '2026-12-23T00:00:00+00:00'
+               )""",
+            (OWNER_PRINCIPAL_ID,),
+        )
+        connection.execute(
+            """INSERT INTO workspace_memberships(
+                   id, workspace_id, principal_id, role, status, created_at
+               ) VALUES (
+                   'membership:foreign-owner', 'workspace:foreign', ?,
+                   'owner', 'active', '2026-12-23T00:00:00+00:00'
+               )""",
+            (OWNER_PRINCIPAL_ID,),
+        )
+        connection.execute(
             """INSERT INTO auth_audit_events(
                    occurred_at, event_type, subject, workspace_id
                ) VALUES (
