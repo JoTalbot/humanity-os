@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """Measure multi-process SQLite WAL writer contention and pinned-reader checkpoint progress.
 
 This standard-library probe uses an isolated temporary database. It is not an
@@ -52,7 +51,7 @@ def reader_worker(db_path: str, reader_id: int, ready: mp.Queue,
         observed = db.execute("SELECT count(*) FROM events").fetchone()[0]
         if observed != initial:
             raise AssertionError(f"pinned snapshot changed: {initial} -> {observed}")
-    except Exception as exc:
+    except (AssertionError, TimeoutError, sqlite3.Error) as exc:
         error = f"{type(exc).__name__}: {exc}"
     finally:
         db.rollback()
