@@ -10,14 +10,13 @@ import argparse
 import json
 import math
 import multiprocessing as mp
-import os
 import platform
-from queue import Empty
 import sqlite3
 import statistics
 import tempfile
 import time
 from pathlib import Path
+from queue import Empty
 
 
 def percentile(values: list[float], fraction: float) -> float:
@@ -142,6 +141,8 @@ def collect_writer_results(writer_procs: list[mp.Process], results: mp.Queue,
                 collected[writer_id]["error"] or "writer exited without terminal IPC record"
             )
     return [collected[writer_id] for writer_id in range(writer_count)]
+
+
 def run_case(root: Path, writers: int, readers: int, threshold: int,
              transactions: int, rows: int, payload_bytes: int,
              checkpoint_interval_ms: int) -> dict:
