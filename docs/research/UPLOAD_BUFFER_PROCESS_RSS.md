@@ -53,7 +53,7 @@ A separate equivalent Python harness was executed in fresh subprocesses (Python 
 
 | Strategy | Observed RSS high-water delta | Rolled files | Temporary file bytes |
 |---|---:|---:|---:|
-| list + join | 8.37 MiB | 0 | 0 |
+| list + join | 8.39 MiB | 0 | 0 |
 | bytearray | 6.04 MiB | 0 | 0 |
 | spooled | 3.35 MiB | 2 | 4 MiB |
 
