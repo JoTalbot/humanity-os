@@ -113,6 +113,7 @@ def test_notes_search_keyboard_shortcut_is_discoverable_and_does_not_use_storage
     assert 'aria-keyshortcuts="Control+K Meta+K"' in html
     assert 'id="note-search-shortcut-hint"' in html
     assert 'event.key.toLowerCase()!=="k"' in script
+    assert "event.ctrlKey||event.metaKey" in script
     assert 'target.isContentEditable||/^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName)' in script
     assert 'search.focus();search.select();' in script
     assert "localStorage" not in script
