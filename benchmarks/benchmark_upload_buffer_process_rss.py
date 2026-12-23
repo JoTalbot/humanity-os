@@ -217,7 +217,10 @@ def main() -> int:
         ))
         return 0
 
-    if min(args.source_mib, args.chunk_kib, args.concurrency, args.spool_threshold_mib, args.repeats) < 1:
+    if min(
+        args.source_mib, args.chunk_kib, args.concurrency,
+        args.spool_threshold_mib, args.repeats,
+    ) < 1:
         parser.error("sizes, concurrency, threshold, and repeats must be positive")
     print(json.dumps(_run_parent(args), indent=2, sort_keys=True))
     return 0
