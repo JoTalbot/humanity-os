@@ -516,7 +516,7 @@ def _migration_005_resource_authorship(connection: sqlite3.Connection) -> bool |
         """CREATE TRIGGER IF NOT EXISTS resource_authorship_actor_valid_insert
            BEFORE INSERT ON resource_authorship
            WHEN (NEW.actor_kind = 'human' AND NOT EXISTS (
-                    SELECT 1 FROM principals WHERE id = NEW.actor_id
+                    SELECT 1 FROM principals WHERE id = NEW.actor_id AND status = 'active'
                 ))
              OR (NEW.actor_kind = 'service' AND NOT EXISTS (
                     SELECT 1 FROM service_identities WHERE id = NEW.actor_id AND status = 'active'
@@ -527,7 +527,7 @@ def _migration_005_resource_authorship(connection: sqlite3.Connection) -> bool |
         """CREATE TRIGGER IF NOT EXISTS resource_authorship_actor_valid_update
            BEFORE UPDATE OF actor_kind, actor_id ON resource_authorship
            WHEN (NEW.actor_kind = 'human' AND NOT EXISTS (
-                    SELECT 1 FROM principals WHERE id = NEW.actor_id
+                    SELECT 1 FROM principals WHERE id = NEW.actor_id AND status = 'active'
                 ))
              OR (NEW.actor_kind = 'service' AND NOT EXISTS (
                     SELECT 1 FROM service_identities WHERE id = NEW.actor_id AND status = 'active'
@@ -573,7 +573,7 @@ def _migration_006_auth_audit_actor_attribution(connection: sqlite3.Connection) 
            BEFORE INSERT ON auth_audit_events
            WHEN (NEW.actor_kind = 'human' AND (
                     NEW.actor_id IS NULL OR NOT EXISTS (
-                        SELECT 1 FROM principals WHERE id = NEW.actor_id
+                        SELECT 1 FROM principals WHERE id = NEW.actor_id AND status = 'active'
                     ) OR NOT EXISTS (
                         SELECT 1 FROM workspace_memberships
                         WHERE workspace_id = NEW.workspace_id
@@ -593,7 +593,7 @@ def _migration_006_auth_audit_actor_attribution(connection: sqlite3.Connection) 
            BEFORE UPDATE OF actor_kind, actor_id ON auth_audit_events
            WHEN (NEW.actor_kind = 'human' AND (
                     NEW.actor_id IS NULL OR NOT EXISTS (
-                        SELECT 1 FROM principals WHERE id = NEW.actor_id
+                        SELECT 1 FROM principals WHERE id = NEW.actor_id AND status = 'active'
                     ) OR NOT EXISTS (
                         SELECT 1 FROM workspace_memberships
                         WHERE workspace_id = NEW.workspace_id
