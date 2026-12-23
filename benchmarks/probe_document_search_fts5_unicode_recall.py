@@ -61,7 +61,7 @@ CASES = [
     ("german_sharp_s_upper", "MAẞE und Maße.", "masse"),
     ("latin_ligature", "The ﬃ ligature appears here.", "ffi"),
     ("greek_sigma_short_fallback", "ΟΣ and ος share casefold behavior.", "οσ"),
-    ("combining_mark_control", "Cafe\\u0301 noir.", "cafe"),
+    ("combining_mark_control", "Cafe\u0301 noir.", "cafe"),
 ]
 
 
