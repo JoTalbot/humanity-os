@@ -746,7 +746,13 @@ def test_auth_audit_reads_fail_closed_without_explicit_workspace_scope(tmp_path)
     database = tmp_path / "audit-read-scope.sqlite3"
     app = create_app(str(database))
     store = app.state.auth_store
-    store.record_audit_event(\n        "owner_scoped_event",\n        "owner",\n        workspace_id=OWNER_WORKSPACE_ID,\n        actor_kind="human",\n        actor_id=OWNER_PRINCIPAL_ID,\n    )
+    store.record_audit_event(
+        "owner_scoped_event",
+        "owner",
+        workspace_id=OWNER_WORKSPACE_ID,
+        actor_kind="human",
+        actor_id=OWNER_PRINCIPAL_ID,
+    )
 
     with sqlite3.connect(database) as connection:
         connection.execute(
