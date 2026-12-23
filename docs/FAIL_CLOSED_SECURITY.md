@@ -21,7 +21,7 @@ The order is security-significant. Do not move route execution, body parsing wit
 - In the default authenticated mode, unknown or missing principal, inactive membership, and ambiguous workspace selection are denied without falling back to the owner workspace. The test-only `allow_unauthenticated_local=True` app-factory mode is an explicit exception: it can allow requests without principal/workspace context and handlers may use owner defaults; it is for isolated automated tests only and must never be enabled in a deployed service (see `docs/LOCAL_DEVELOPMENT.md`).
 - A legacy bearer token is owner-only; it must not be repurposed as a multi-user token.
 - `DocumentStore` read/search/context/provenance operations default to the owner workspace only for legacy owner-local calls. An explicitly missing workspace (`workspace_id=None`) returns no records and never widens a query across workspaces.
-- `DocumentStore.delete` requires an explicit resolved workspace; an explicitly missing workspace performs no deletion or memory-source detachment.
+- `DocumentStore.delete` uses the owner workspace for legacy owner-local calls; an explicitly missing workspace performs no deletion or memory-source detachment.
 - Non-owner `/v1/*` requests remain denied even when the principal has a valid workspace membership or explicit reviewer grant.
 - A capability not present in a role's baseline set is denied unless a separately authorized, auditable grant exists.
 - Cookie-only authenticated state changes without a valid CSRF token are denied. A simultaneously valid bearer token currently exempts the request from CSRF validation, including when a session cookie is also present; do not describe mixed-credential requests as cookie-only.
