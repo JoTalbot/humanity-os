@@ -857,3 +857,34 @@ def test_private_knowledge_store_fails_closed_without_authorship_registry_or_pri
         ).fetchone()
     assert row is not None
     assert "Must remain inaccessible" in row[0]
+
+
+
+def test_revision_history_without_principal_excludes_private_and_orphan_parents(tmp_path):
+    from humanity_os.models import KnowledgeRecord
+    from humanity_os.store import KnowledgeStore
+
+    database = tmp_path / "revision-history-no-principal.sqlite3"
+    create_app(str(database))
+    store = KnowledgeStore(database)
+
+    private_record = KnowledgeRecord(
+        kind="claim", title="Private history", content="Private original", visibility="private"
+    )
+    shared_record = KnowledgeRecord(
+        kind="claim", title="Shared history", content="Shared original", visibility="workspace"
+    )
+    store.create(private_record)
+    store.create(shared_record)
+    store.update(
+        private_record.model_copy(update={"content": "Private revision"}),
+        principal_id=OWNER_PRINCIPAL_ID,
+    )
+    store.update(
+        shared_record.model_copy(update={"content": "Shared revision"}),
+        principal_id=OWNER_PRINCIPAL_ID,
+    )
+
+    assert store.list_revisions(private_record.id, principal_id=None) == []
+    shared_history = store.list_revisions(shared_record.id, principal_id=None)
+    assert [item.revision for item in shared_history] == [2, 1]
