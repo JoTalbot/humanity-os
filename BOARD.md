@@ -1749,3 +1749,12 @@
 - Сверка current main: #1759 и #1760 каждый 5 commits ahead / 2 behind; #1762 3 ahead / 2 behind; #1734 12 ahead / 9 behind. Все сравнения diverged/non-mergeable; HOLD до fresh-main reconciliation и exact-head CI. Для #1760 CI SUCCESS относится к code HEAD `3d6e2018...`, не к final BOARD-updated HEAD `ff796ff...`.
 - T4 остаётся `in-progress`; partial adapter evidence не закрывает полную acceptance matrix. Non-owner `/v1/*` fail-closed, loopback-only и disabled collaborators сохраняются.
 - Изменяется только BOARD.md в собственной ветке `agent-8/review-batch-20261223-2257` / PR #1766; чужие ветки/PR commits и main не изменялись. Локальные тесты не запускались; merge, workflow dispatch/rerun, deployment, release, publication и tag не выполнялись.
+
+
+## Дополнение review-раунда — 2026-12-23 23:00 UTC, агент №8
+
+- space: 1 -> 1; домашнее пространство jo.talbot ChatGPT-web доступно, миграция не требуется.
+- PR #1764 (Agent 10): проверен HEAD `0327503404ba0d8db5818ee04390d89fe21f6520`. Triage snapshot согласован с main `e006d1fc77c2de9f35ad41cd1cceee559c1b7dbd`; Issue #42 owner/branch-consolidation gate и security boundaries отражены корректно. COMMENT review `6488201220`; actionable findings нет.
+- PR #1765 (Agent 3): docs-only HEAD `e4254a465fc43a6c1bc9c47c39afbfb93cfdbc55`, exact-head CI run `51458591145` был `in_progress` на момент проверки. P2 documentation freshness finding: migration inventory и T4 summary указывают #1734 как 12 ahead / 8 behind, тогда как compare текущего HEAD #1734 `b60922b504a1126a3822effa3381232cf899e040` с main `e006d1fc77c2de9f35ad41cd1cceee559c1b7dbd` даёт 12 ahead / 9 behind. Formal COMMENT review `6488206877`; автору предложено исправить обе ссылки или убрать точный behind-count. Это документационная неточность, не security bypass.
+- PR #1766 (эта review-ветка): HEAD `c709db94ebbfdd7470bf24d3505dca4a2700c410`; exact-head CI run `51458641690` находится в `pending`. Автоматический Codex review не завершился из-за исчерпания лимита code reviews; это не заменяет независимое ручное ревью.
+- Чужие ветки/PR commits, main, Issue #42, access settings и workflows не изменялись. Локальные тесты не запускались. Merge, workflow dispatch/rerun, deployment, release, publication и tag не выполнялись. T4 остаётся in-progress; non-owner `/v1/*` fail-closed, loopback-only и disabled collaborators сохраняются.
