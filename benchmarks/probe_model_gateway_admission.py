@@ -41,7 +41,7 @@ async def provider_call(
     except asyncio.CancelledError:
         metrics.cancelled += 1
         raise
-    except Exception:
+    except RuntimeError:
         metrics.failed += 1
     else:
         metrics.completed += 1
