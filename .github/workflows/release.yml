@@ -137,6 +137,43 @@ jobs:
 
           print("Clean-wheel release smoke tests passed.")
           PY
+      - name: Install source distribution in a clean virtual environment and smoke-test packaged app
+        env:
+          DIST_DIR: dist
+          VENV_DIR: ${{ runner.temp }}/humanity-os-release-sdist-venv
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          sdists=("$DIST_DIR"/*.tar.gz)
+          test "${#sdists[@]}" -eq 1
+          python -m venv "$VENV_DIR"
+          "$VENV_DIR/bin/python" -m pip install "${sdists[0]}"
+          "$VENV_DIR/bin/python" -m pip install "httpx>=0.27,<1"
+          "$VENV_DIR/bin/humanity-os" --help
+          "$VENV_DIR/bin/humanity-os-ocr-eval" --help
+          "$VENV_DIR/bin/python" - <<'PY'
+          from pathlib import Path
+          from tempfile import TemporaryDirectory
+
+          from fastapi.testclient import TestClient
+          from humanity_os.app import create_app
+
+          package = Path(__import__("humanity_os").__file__).parent
+          for asset in ("index.html", "app.js", "styles.css"):
+              assert (package / "static" / asset).is_file(), asset
+
+          with TemporaryDirectory() as directory:
+              app = create_app(str(Path(directory) / "release-sdist-smoke.sqlite3"))
+              with TestClient(app, client=("127.0.0.1", 50001)) as client:
+                  page = client.get("/")
+                  assert page.status_code == 200, page.text
+                  assert "HUMANITY" in page.text
+                  for asset in ("app.js", "styles.css"):
+                      response = client.get(f"/static/{asset}")
+                      assert response.status_code == 200, asset
+
+          print("Clean-sdist install, CLI entry points, application and UI asset smoke tests passed.")
+          PY
       - name: Publish GitHub release
         env:
           GH_TOKEN: ${{ github.token }}
