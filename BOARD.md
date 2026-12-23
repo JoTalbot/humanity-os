@@ -1450,3 +1450,9 @@
 
 - Exact-head CI run `51371957277` на HEAD `fb54a3792a251c8697adb627e83aed9a3b35c336` завершился FAILURE на Ruff I001 только в import block нового fixture; pytest не запускался.
 - Import block отсортирован в commit `855553840c46aaf70655d0e8740e4dbda283c2b6`. Поведенческие изменения отсутствуют; новый exact-head CI ожидается.
+
+
+### CI lint follow-up 2 — 2026-12-23 15:45 UTC
+
+- Exact-head CI run `51372384409` на HEAD `2f6fa25ce6d481fb103881b29d839c5aa2a3011c` снова остановился на Ruff I001: требовалась пустая строка между сторонним `docx` и импортом пакета проекта.
+- Добавлен требуемый разделитель в commit `703053f199dab8b2dbefbf65de859ab06c401c50`. Следующий exact-head CI ожидается; pytest по этому HEAD ещё не запускался.
