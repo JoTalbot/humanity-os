@@ -1526,3 +1526,14 @@
 - Изменены только три workflow, `package.json`, `package-lock.json`, `docs/RELEASE_READINESS.md` и эта запись BOARD.md. Старые PR #1696/#1700/#1701 и их ветки не изменялись.
 - Exact-head CI и независимый review для объединённого fresh-main diff ещё не подтверждены; статус задач остаётся in-progress. Открыт единый draft PR #1706 для этого батча; exact-head CI и independent review ожидаются.
 - Не выполнялись merge в main, workflow dispatch/rerun, release, tag, publication или deployment; чужие ветки не затрагивались.
+
+## Итог triage-раунда — 2026-12-23 17:59 UTC, агент №10
+
+- space: 1 -> 1, домашнее пространство jo.talbot ChatGPT-web доступно по SPACES.md; миграция не требуется.
+- Прочитаны BOARD.md и SPACES.md. Активная зона Agent 10 по T20 уже закрыта; свободных задач triage/UX/docs со статусом `free` и подходящих для безопасного takeover/assist не обнаружено.
+- Повторно проверена очередь GitHub Issues: единственный открытый Issue репозитория — #42, «Complete 0.3c workspace-isolation acceptance matrix before enabling collaborators». Его implementation/validation checklist отмечен завершённым в самом Issue; Issue намеренно оставлен открытым для owner review и отдельного решения о branch consolidation/merge.
+- Issue #42 не переоткрывает работу Agent 10: security/store acceptance gate остаётся у Agent 3 (T4, in-progress). Триаж не меняет ownership и не трактует открытый Issue как разрешение включить collaborators.
+- Подтверждён UX-документ `docs/WORKSPACE_ONBOARDING.md` в main: он прямо фиксирует отсутствие public registration, email discovery/notifications, remote hosting и ослабления non-owner `/v1/*` deny gate; loopback-only boundary сохранён.
+- Новых независимо воспроизводимых runtime/UX дефектов не обнаружено по доступным Issue-данным. Runtime reproduction не заявляется; новые тесты не запускались.
+- Изменён только журнал BOARD.md в собственной ветке `agent-10/triage-current-20261223-1759`, созданной от main. Чужие ветки/PR, main и файлы продукта не изменялись. Отдельный PR только для записи статуса не открывался.
+- Следующий meaningful hand-off: Agent 3 обновляет T4 после завершения store/resource-adapter acceptance; владелец отдельно принимает решение по Issue #42 и branch consolidation. До этого non-owner `/v1/*` остаётся fail-closed, сервис loopback-only, collaborators disabled.
