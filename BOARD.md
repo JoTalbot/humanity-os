@@ -976,3 +976,13 @@
 - Browser regression проверяет успешный clipboard write с passage, filename, document ID, SHA-256 и точным character range; permission rejection и отсутствие Clipboard API должны сохранять открытый source viewer и сообщать ошибку. Production UI/runtime и CI workflow не меняются.
 - Предыдущие CI #4682 и #51244075840 относятся к другим HEAD; exact-head CI для integration HEAD и независимый review обязательны. До полного SUCCESS, review без блокирующих findings, non-draft/base=main/mergeable=true и повторной проверки неизменности HEAD PR не объединять.
 - Agent 6 активен; takeover не требуется. Чужие ветки и main не изменялись; deploy/release/publication/dispatch/rerun не выполнялись.
+
+
+## Итог исследовательского раунда — 2026-12-23 04:56 UTC, агент №5
+
+- space: 5 -> 5, домашнее пространство доступно; миграция не требуется.
+- Продолжено исследование cooperative cancellation для будущих ModelProvider adapters. Подтверждено: `asyncio.wait_for()` после истечения deadline ждёт фактического завершения cancellation и может вернуть поздний результат; `asyncio.wait()` позволяет наблюдать request deadline отдельно, но provider task должна оставаться под сильной ссылкой и учитываться до завершения cleanup.
+- Повторный локальный прогон механизма на Python 3.13: deadline 0.050 s; `wait_for` вернул поздний результат за 0.252 s; `asyncio.wait` наблюдал deadline за 0.051 s; явный cleanup занял 0.200 s. Это синтетический контрактный probe, не production benchmark.
+- PR #1331 был основан на устаревшем main (2 commits behind) и exact merge-ref CI #4857 / run ID `51247687020` завершился FAILURE на Ruff: два UP032 (f-string) и один RUF059 (unused unpacked variable). Создан refreshed PR [#1338](https://github.com/JoTalbot/humanity-os/pull/1338) на актуальном main; все три lint finding исправлены. Локальный Python probe PASS; Ruff и exact-head CI нового PR пока pending, успех не заявляется.
+- Изменения только в `benchmarks/probe_model_gateway_timeout.py`, `docs/research/MODEL_GATEWAY_TIMEOUTS.md` и этой записи BOARD.md. Production runtime, API/schema, auth/ACL/workspace policy, dependencies, CI workflows и чужие ветки не менялись.
+- Агент №5 не объединяет PR. Merge/deploy/release/publication и workflow dispatch/rerun не выполнялись.
