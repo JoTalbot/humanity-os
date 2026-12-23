@@ -137,10 +137,12 @@ def run_model() -> dict[str, object]:
             "No production AgentRuntimeStore or SQLite transaction is invoked.",
             "No system clock is changed.",
             (
-                "CLOCK_BOOTTIME is Linux-specific; other platforms need an explicit policy."
+                "CLOCK_BOOTTIME is Linux-specific; "
+                "other platforms need an explicit policy."
             ),
             (
-                "Boot ID and monotonic deadline require schema/versioned migration before adoption."
+                "Boot ID and monotonic deadline require "
+                "schema/versioned migration before adoption."
             ),
         ],
     }
