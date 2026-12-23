@@ -29,3 +29,11 @@ This is a reporting/evidence correctness issue, not evidence of an SQLite snapsh
 ## Decision
 
 Keep the work research-only. Preserve the derived reader evidence and bounded IPC behavior, then require executable stress regression and exact-head quality validation before considering any integration. Do not change production WAL or auto-checkpoint defaults based on these synthetic probes.
+
+## Primary references
+
+- [SQLite Write-Ahead Logging](https://www.sqlite.org/wal.html): WAL readers retain a stable end mark for the lifetime of a read transaction; a checkpoint may stop before frames newer than an active reader's end mark.
+- [SQLite PRAGMA documentation](https://www.sqlite.org/pragma.html#pragma_wal_checkpoint): PASSIVE checkpoints make progress without waiting for readers/writers; the returned tuple exposes log-frame and checkpointed-frame counts separately. Interpret the frame delta directly rather than treating the busy field as a completion indicator.
+- [sqlite3_wal_checkpoint_v2()](https://www.sqlite.org/c3ref/wal_checkpoint_v2.html): API-level definition of checkpoint modes and output frame counters.
+
+These references support the benchmark's measurement interpretation only. They do not establish application-level HUMANITY OS performance or justify changing production checkpoint policy.
