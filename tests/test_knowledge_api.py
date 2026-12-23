@@ -849,3 +849,21 @@ def test_revision_history_without_principal_excludes_private_and_orphan_parents(
     assert store.list_revisions(private_record.id, principal_id=None) == []
     shared_history = store.list_revisions(shared_record.id, principal_id=None)
     assert [item.revision for item in shared_history] == [2, 1]
+
+    # Revision rows are intentionally append-only and have no parent FK.
+    # Model an orphan left by legacy/corrupt data and verify it stays hidden.
+    orphan_id = "knowledge:orphaned-history"
+    with store._connect() as connection:
+        connection.execute(
+            """INSERT INTO knowledge_revisions(
+                   record_id, revision, actor, change_reason, created_at, payload, workspace_id
+               ) VALUES (?, 1, 'system', 'orphan regression', ?, ?, ?)""",
+            (
+                orphan_id,
+                shared_history[0].created_at.isoformat(),
+                shared_history[0].model_dump_json(),
+                OWNER_WORKSPACE_ID,
+            ),
+        )
+
+    assert store.list_revisions(orphan_id, principal_id=None) == []
