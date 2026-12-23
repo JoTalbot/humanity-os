@@ -516,7 +516,10 @@ def _migration_005_resource_authorship(connection: sqlite3.Connection) -> bool |
         """CREATE TRIGGER IF NOT EXISTS resource_authorship_actor_valid_insert
            BEFORE INSERT ON resource_authorship
            WHEN (NEW.actor_kind = 'human' AND NOT EXISTS (
-                    SELECT 1 FROM principals WHERE id = NEW.actor_id AND status = 'active'
+                    SELECT 1 FROM principals AS p
+                    JOIN workspace_memberships AS m ON m.principal_id = p.id
+                    WHERE p.id = NEW.actor_id AND p.status = 'active'
+                      AND m.workspace_id = NEW.workspace_id AND m.status = 'active'
                 ))
              OR (NEW.actor_kind = 'service' AND NOT EXISTS (
                     SELECT 1 FROM service_identities WHERE id = NEW.actor_id AND status = 'active'
@@ -527,7 +530,10 @@ def _migration_005_resource_authorship(connection: sqlite3.Connection) -> bool |
         """CREATE TRIGGER IF NOT EXISTS resource_authorship_actor_valid_update
            BEFORE UPDATE OF actor_kind, actor_id ON resource_authorship
            WHEN (NEW.actor_kind = 'human' AND NOT EXISTS (
-                    SELECT 1 FROM principals WHERE id = NEW.actor_id AND status = 'active'
+                    SELECT 1 FROM principals AS p
+                    JOIN workspace_memberships AS m ON m.principal_id = p.id
+                    WHERE p.id = NEW.actor_id AND p.status = 'active'
+                      AND m.workspace_id = NEW.workspace_id AND m.status = 'active'
                 ))
              OR (NEW.actor_kind = 'service' AND NOT EXISTS (
                     SELECT 1 FROM service_identities WHERE id = NEW.actor_id AND status = 'active'
@@ -627,7 +633,10 @@ def _migration_007_resource_authorship_active_actor_guard(
         """CREATE TRIGGER resource_authorship_actor_valid_insert
            BEFORE INSERT ON resource_authorship
            WHEN (NEW.actor_kind = 'human' AND NOT EXISTS (
-                    SELECT 1 FROM principals WHERE id = NEW.actor_id AND status = 'active'
+                    SELECT 1 FROM principals AS p
+                    JOIN workspace_memberships AS m ON m.principal_id = p.id
+                    WHERE p.id = NEW.actor_id AND p.status = 'active'
+                      AND m.workspace_id = NEW.workspace_id AND m.status = 'active'
                 ))
              OR (NEW.actor_kind = 'service' AND NOT EXISTS (
                     SELECT 1 FROM service_identities WHERE id = NEW.actor_id AND status = 'active'
@@ -638,7 +647,10 @@ def _migration_007_resource_authorship_active_actor_guard(
         """CREATE TRIGGER resource_authorship_actor_valid_update
            BEFORE UPDATE OF actor_kind, actor_id ON resource_authorship
            WHEN (NEW.actor_kind = 'human' AND NOT EXISTS (
-                    SELECT 1 FROM principals WHERE id = NEW.actor_id AND status = 'active'
+                    SELECT 1 FROM principals AS p
+                    JOIN workspace_memberships AS m ON m.principal_id = p.id
+                    WHERE p.id = NEW.actor_id AND p.status = 'active'
+                      AND m.workspace_id = NEW.workspace_id AND m.status = 'active'
                 ))
              OR (NEW.actor_kind = 'service' AND NOT EXISTS (
                     SELECT 1 FROM service_identities WHERE id = NEW.actor_id AND status = 'active'
