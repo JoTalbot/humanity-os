@@ -29,7 +29,7 @@ It checks source length, encoded length, and SHA-256, then reports process high-
 
 - This isolates Python object retention and concurrency, not the full FastAPI/Starlette request-body lifecycle, parser child RSS, SQLite page cache, filesystem cache, OCR, or production worker topology.
 - `ru_maxrss` is a process high-water mark, not a live RSS sampler. Baseline subtraction is approximate and allocator/interpreter/thread overhead is included.
-- Synthetic repeated-byte data compresses poorly in neither this benchmark nor SQLite; the benchmark does not infer database file growth or WAL behavior.
+- Synthetic repeated-byte payloads are not representative of real document entropy; no compression ratio, database file growth, or WAL behavior is inferred.
 - The probe deliberately does not estimate a safe concurrency limit. Deployment worker count, request buffering, parser admission, temp-disk quotas, and cleanup must be measured together before any production policy is chosen.
 
 ## Decision
