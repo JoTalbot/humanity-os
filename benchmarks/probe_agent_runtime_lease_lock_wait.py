@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """Measure lease TTL consumed while AgentRuntimeStore waits for SQLite's writer lock."""
 from __future__ import annotations
 
