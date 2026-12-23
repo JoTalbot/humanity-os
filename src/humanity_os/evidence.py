@@ -55,6 +55,31 @@ class EvidenceAssessmentStore:
         actor_id: str | None = OWNER_PRINCIPAL_ID,
     ) -> EvidenceAssessment:
         with self._connect() as connection:
+            registry = connection.execute(
+                "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'resource_authorship'"
+            ).fetchone()
+            if registry is None:
+                raise PermissionError(
+                    "Cannot create evidence assessments without resource authorship metadata"
+                )
+            parent = connection.execute(
+                """SELECT k.visibility, a.actor_id AS author_id
+                   FROM knowledge k
+                   LEFT JOIN resource_authorship a
+                     ON a.resource_type = 'knowledge' AND a.resource_id = k.id
+                    AND a.workspace_id = k.workspace_id
+                   WHERE k.id = ? AND k.workspace_id = ?""",
+                (assessment.knowledge_id, workspace_id),
+            ).fetchone()
+            if parent is None:
+                raise ValueError(
+                    "Knowledge must belong to the same workspace as its evidence assessment"
+                )
+            private_parent = parent["visibility"] == "private"
+            if private_parent and (
+                actor_id is None or parent["author_id"] != actor_id
+            ):
+                raise PermissionError("Private knowledge assessments are visible only to their author")
             connection.execute(
                 """INSERT INTO evidence_assessments(
                        id, knowledge_id, source_id, assessed_at, payload, workspace_id
@@ -73,34 +98,46 @@ class EvidenceAssessmentStore:
                 workspace_id=workspace_id,
                 actor_kind="human" if actor_id is not None else "system",
                 actor_id=actor_id,
-                visibility="workspace", created_at=assessment.assessed_at.isoformat(),
+                visibility="personal_private" if private_parent else "workspace",
+                created_at=assessment.assessed_at.isoformat(),
             )
         return assessment
 
     def list_for_knowledge(
         self, knowledge_id: str, limit: int = 100, *,
-        workspace_id: str | None = None,
-        principal_id: str | None = None,
+        workspace_id: str = OWNER_WORKSPACE_ID,
+        principal_id: str | None = OWNER_PRINCIPAL_ID,
     ) -> list[EvidenceAssessment]:
         if not 1 <= limit <= 100:
             raise ValueError("Assessment limit must be between 1 and 100")
-        sql = """SELECT e.payload FROM evidence_assessments e
-                   JOIN knowledge k ON k.id = e.knowledge_id AND k.workspace_id = e.workspace_id
-                   WHERE e.knowledge_id = ?"""
+        if workspace_id is None:
+            return []
+        sql = """SELECT payload FROM evidence_assessments
+                   WHERE knowledge_id = ?"""
         params: list[object] = [knowledge_id]
-        if workspace_id is not None:
-            sql += " AND e.workspace_id = ?"
-            params.append(workspace_id)
-        sql += """ AND (k.visibility != 'private' OR EXISTS (
-            SELECT 1 FROM resource_authorship ka
-            WHERE ka.resource_type = 'knowledge' AND ka.resource_id = k.id
-              AND ka.workspace_id = k.workspace_id
-              AND ka.actor_kind = 'human' AND ka.actor_id = ?
-        ))"""
-        params.append(principal_id)
-        sql += " ORDER BY e.assessed_at DESC, e.id DESC LIMIT ?"
-        params.append(limit)
+        sql += " AND workspace_id = ?"
+        params.append(workspace_id)
         with self._connect() as connection:
+            has_authorship = connection.execute(
+                "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'resource_authorship'"
+            ).fetchone() is not None
+            if has_authorship:
+                sql += """ AND EXISTS (
+                    SELECT 1 FROM knowledge k
+                    WHERE k.id = evidence_assessments.knowledge_id
+                      AND k.workspace_id = evidence_assessments.workspace_id
+                      AND (k.visibility != 'private' OR EXISTS (
+                          SELECT 1 FROM resource_authorship a
+                          WHERE a.resource_type = 'knowledge' AND a.resource_id = k.id
+                            AND a.workspace_id = k.workspace_id
+                            AND a.actor_kind = 'human' AND a.actor_id = ?
+                      ))
+                )"""
+                params.append(principal_id)
+            else:
+                sql += " AND 0 = 1"
+            sql += " ORDER BY assessed_at DESC, id DESC LIMIT ?"
+            params.append(limit)
             rows = connection.execute(sql, params).fetchall()
         return [EvidenceAssessment.model_validate_json(row["payload"]) for row in rows]
 
@@ -112,37 +149,48 @@ class EvidenceAssessmentStore:
 
     def latest_for_knowledge(
         self, knowledge_id: str, limit: int = 500, *,
-        workspace_id: str | None = None,
-        principal_id: str | None = None,
+        workspace_id: str = OWNER_WORKSPACE_ID,
+        principal_id: str | None = OWNER_PRINCIPAL_ID,
     ) -> list[EvidenceAssessment]:
-        """Return the latest visible assessment event per source/evidence pair."""
+        """Return the latest assessment event per source/evidence pair."""
         if not 1 <= limit <= 500:
             raise ValueError("Assessment limit must be between 1 and 500")
+        if workspace_id is None:
+            return []
         scope = ""
         params: list[object] = [knowledge_id]
-        if workspace_id is not None:
-            scope += " AND e.workspace_id = ?"
-            params.append(workspace_id)
-        scope += """ AND (k.visibility != 'private' OR EXISTS (
-            SELECT 1 FROM resource_authorship ka
-            WHERE ka.resource_type = 'knowledge' AND ka.resource_id = k.id
-              AND ka.workspace_id = k.workspace_id
-              AND ka.actor_kind = 'human' AND ka.actor_id = ?
-        ))"""
-        params.append(principal_id)
-        params.append(limit)
+        scope = " AND workspace_id = ?"
+        params.append(workspace_id)
         with self._connect() as connection:
+            has_authorship = connection.execute(
+                "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'resource_authorship'"
+            ).fetchone() is not None
+            if has_authorship:
+                scope += """ AND EXISTS (
+                    SELECT 1 FROM knowledge k
+                    WHERE k.id = evidence_assessments.knowledge_id
+                      AND k.workspace_id = evidence_assessments.workspace_id
+                      AND (k.visibility != 'private' OR EXISTS (
+                          SELECT 1 FROM resource_authorship a
+                          WHERE a.resource_type = 'knowledge' AND a.resource_id = k.id
+                            AND a.workspace_id = k.workspace_id
+                            AND a.actor_kind = 'human' AND a.actor_id = ?
+                      ))
+                )"""
+                params.append(principal_id)
+            else:
+                scope += " AND 0 = 1"
+            params.append(limit)
             rows = connection.execute(
-                f"""SELECT e_payload AS payload FROM (
-                       SELECT e.payload AS e_payload, e.assessed_at,
+                f"""SELECT payload FROM (
+                       SELECT payload, assessed_at,
                               ROW_NUMBER() OVER (
-                                  PARTITION BY e.source_id,
-                                      COALESCE(json_extract(e.payload, '$.evidence_id'), '')
-                                  ORDER BY e.assessed_at DESC, e.id DESC
+                                  PARTITION BY source_id,
+                                      COALESCE(json_extract(payload, '$.evidence_id'), '')
+                                  ORDER BY assessed_at DESC, id DESC
                               ) AS position
-                       FROM evidence_assessments e
-                       JOIN knowledge k ON k.id = e.knowledge_id AND k.workspace_id = e.workspace_id
-                       WHERE e.knowledge_id = ?{scope}
+                       FROM evidence_assessments
+                       WHERE knowledge_id = ?{scope}
                    ) WHERE position = 1
                    ORDER BY assessed_at DESC LIMIT ?""",
                 params,

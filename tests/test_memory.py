@@ -207,6 +207,55 @@ def test_memory_export_import_round_trip_and_secret_exclusion(tmp_path):
     ] == ["proposal_approved", "memory_archived"]
 
 
+@pytest.mark.parametrize(
+    "invalid_actor",
+    ["", "   ", "x" * 129, "system"],
+    ids=["empty", "whitespace", "too-long", "system-on-human-event"],
+)
+def test_memory_import_rejects_invalid_event_actor_with_recomputed_digest(
+    tmp_path, invalid_actor
+):
+    source = tmp_path / "source.sqlite3"
+    client = TestClient(
+        create_app(str(source), allow_unauthenticated_local=True),
+        client=("127.0.0.1", 50000),
+    )
+    client.post(
+        "/v1/memory/proposals",
+        json={
+            "title": "Actor validation",
+            "content": "Preserve event actor validation.",
+            "rationale": "Reject malformed portable audit metadata.",
+        },
+    )
+    exported = KnowledgeStore(source).export_workspace()
+    created_event = next(
+        event
+        for event in exported["tables"]["memory_events"]
+        if event["event_type"] == "proposal_created"
+    )
+    created_event["actor"] = invalid_actor
+    unsigned = {key: value for key, value in exported.items() if key != "integrity"}
+    canonical = json.dumps(
+        unsigned, ensure_ascii=False, sort_keys=True, separators=(",", ":")
+    ).encode()
+    exported["integrity"]["canonical_document_sha256"] = hashlib.sha256(
+        canonical
+    ).hexdigest()
+    export_path = tmp_path / "invalid-actor.json"
+    export_path.write_text(json.dumps(exported), encoding="utf-8")
+
+    target = tmp_path / "target.sqlite3"
+    TestClient(
+        create_app(str(target), allow_unauthenticated_local=True),
+        client=("127.0.0.1", 50000),
+    )
+    safety_path = tmp_path / "safety.sqlite3"
+    with pytest.raises(ValueError, match="unsupported type or actor"):
+        KnowledgeStore(target).import_workspace(export_path, safety_path)
+    assert not safety_path.exists()
+
+
 def test_memory_import_rejects_domain_tampering_even_with_recomputed_digest(tmp_path):
     source = tmp_path / "source.sqlite3"
     client = TestClient(
@@ -362,6 +411,91 @@ def test_memory_pagination_rejects_invalid_cursor(tmp_path):
     assert client.get("/v1/memories", params={"cursor": "invalid"}).status_code == 400
 
 
+def test_memory_proposal_items_and_events_keep_private_authorship_scope(tmp_path):
+    from humanity_os.schema import OWNER_PRINCIPAL_ID
+
+    database = tmp_path / "private-memory-authorship.sqlite3"
+    app = create_app(str(database))
+    store = app.state.memory_store
+    other_principal = "principal:memory-private-reader"
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO principals(id, kind, display_name, status, created_at)
+               VALUES (?, 'human', 'Other Memory Reader', 'active',
+                       '2026-12-15T00:00:00+00:00')""",
+            (other_principal,),
+        )
+
+    private_proposal = store.create_proposal(
+        title="Private preference",
+        content="A private memory must remain visible only to its author.",
+        rationale="Authorship boundary regression.",
+    )
+    private_memory = store.approve(private_proposal["id"])
+
+    # System-originated memory is workspace-visible, unlike human personal memory.
+    shared_proposal = store.create_proposal(
+        title="Shared operational note",
+        content="A system note is visible to workspace members.",
+        rationale="Workspace-scoped service observation.",
+        actor="agent:memory-review",
+        actor_id=None,
+        actor_kind="system",
+    )
+    shared_memory = store.approve(shared_proposal["id"], actor_id=None, principal_id=None)
+
+    assert store.get_proposal(
+        private_proposal["id"], principal_id=OWNER_PRINCIPAL_ID
+    ) is not None
+    assert store.get_memory(
+        private_memory["id"], principal_id=OWNER_PRINCIPAL_ID
+    ) is not None
+    assert [event["event_type"] for event in store.list_events(
+        proposal_id=private_proposal["id"], principal_id=OWNER_PRINCIPAL_ID
+    )] == ["proposal_created", "proposal_approved"]
+
+    assert store.get_proposal(
+        private_proposal["id"], principal_id=other_principal
+    ) is None
+    assert store.get_memory(
+        private_memory["id"], principal_id=other_principal
+    ) is None
+    assert store.list_events(
+        proposal_id=private_proposal["id"], principal_id=other_principal
+    ) == []
+    assert store.list_events(
+        memory_id=private_memory["id"], principal_id=other_principal
+    ) == []
+
+    assert store.get_memory(
+        shared_memory["id"], principal_id=other_principal
+    ) is not None
+    assert [event["event_type"] for event in store.list_events(
+        proposal_id=shared_proposal["id"], principal_id=other_principal
+    )] == ["proposal_created", "proposal_approved"]
+
+    # Collection and pagination paths must apply the same author filter as direct reads.
+    owner_proposals = store.list_proposals_page(limit=1, principal_id=OWNER_PRINCIPAL_ID)
+    owner_memories = store.list_memories_page(limit=1, principal_id=OWNER_PRINCIPAL_ID)
+    assert owner_proposals["next_cursor"] is not None
+    assert owner_memories["next_cursor"] is not None
+    assert {item["id"] for item in store.list_proposals(principal_id=other_principal)} == {
+        shared_proposal["id"]
+    }
+    assert {item["id"] for item in store.list_memories(principal_id=other_principal)} == {
+        shared_memory["id"]
+    }
+    assert {
+        event["proposal_id"] for event in store.list_events(principal_id=other_principal)
+    } == {shared_proposal["id"]}
+    with pytest.raises(ValueError, match="Invalid pagination cursor"):
+        store.list_proposals_page(
+            cursor=owner_proposals["next_cursor"], principal_id=other_principal
+        )
+    with pytest.raises(ValueError, match="Invalid pagination cursor"):
+        store.list_memories_page(
+            cursor=owner_memories["next_cursor"], principal_id=other_principal
+        )
 
 def test_memory_workspace_pagination_keeps_rows_counts_and_events_scoped(tmp_path):
     store = MemoryStore(tmp_path / "memory-pagination-workspaces.sqlite3")

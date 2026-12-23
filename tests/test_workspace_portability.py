@@ -710,3 +710,519 @@ def test_authenticated_owner_journey_covers_workspace_and_portability(tmp_path):
 
     assert client.post("/auth/logout", headers=headers).status_code == 204
     assert client.get("/v1/knowledge").status_code == 401
+
+def test_portable_import_rejects_foreign_workspace_scope_injected_into_all_populated_rows(tmp_path):
+    source_db = tmp_path / "foreign-scope-source.sqlite3"
+    source_app = create_app(str(source_db), allow_unauthenticated_local=True)
+    source_client = TestClient(source_app, client=("127.0.0.1", 50000))
+    source_client.post(
+        "/v1/knowledge",
+        json={"kind": "concept", "title": "Portable row", "content": "No scope reassignment"},
+    )
+    source_document = source_client.post(
+        "/v1/documents",
+        json={"filename": "scope.md", "content": "Nested document content"},
+    )
+    assert source_document.status_code == 201
+    proposal = source_client.post(
+        "/v1/memory/proposals",
+        json={
+            "title": "Portable memory",
+            "content": "A portable memory record.",
+            "rationale": "Import scope regression.",
+        },
+    )
+    assert proposal.status_code == 201
+    document = KnowledgeStore(source_db).export_workspace()
+    populated_rows = [
+        row
+        for rows in document["tables"].values()
+        for row in rows
+    ]
+    assert len(populated_rows) >= 5
+    # Portable rows omit local workspace IDs. Re-signing the document must
+    # not make caller-injected scope fields acceptable in any populated table.
+    for row in populated_rows:
+        row["workspace_id"] = "workspace:attacker"
+    unsigned = {key: value for key, value in document.items() if key != "integrity"}
+    canonical = json.dumps(
+        unsigned, ensure_ascii=False, sort_keys=True, separators=(",", ":")
+    ).encode("utf-8")
+    document["integrity"]["canonical_document_sha256"] = hashlib.sha256(
+        canonical
+    ).hexdigest()
+    export_path = tmp_path / "foreign-scope.json"
+    export_path.write_text(json.dumps(document), encoding="utf-8")
+
+    target_db = tmp_path / "foreign-scope-target.sqlite3"
+    target_app = create_app(str(target_db), allow_unauthenticated_local=True)
+    target_client = TestClient(target_app, client=("127.0.0.1", 50000))
+    target_client.post(
+        "/v1/knowledge",
+        json={"kind": "observation", "title": "Preserve target", "content": "Untouched"},
+    )
+    safety_backup = tmp_path / "foreign-scope-safety.sqlite3"
+
+    with pytest.raises(ValueError, match="Invalid row shape"):
+        KnowledgeStore(target_db).import_workspace(export_path, safety_backup)
+
+    assert [record.title for record in KnowledgeStore(target_db).list()] == [
+        "Preserve target"
+    ]
+    assert not safety_backup.exists()
+
+
+def test_portable_import_rejects_references_to_missing_claims_before_replacement(tmp_path):
+    source_db = tmp_path / "broken-relation-source.sqlite3"
+    source_app = create_app(str(source_db), allow_unauthenticated_local=True)
+    source_client = TestClient(source_app, client=("127.0.0.1", 50000))
+
+    claim_ids = []
+    for title in ("Source claim", "Target claim"):
+        knowledge = source_client.post(
+            "/v1/knowledge",
+            json={"kind": "claim", "title": title, "content": f"{title} content."},
+        )
+        assert knowledge.status_code == 201, knowledge.text
+        claim = source_client.post(
+            "/v1/claims",
+            json={"knowledge_id": knowledge.json()["id"], "statement": title},
+        )
+        assert claim.status_code == 201, claim.text
+        claim_ids.append(claim.json()["id"])
+
+    relation = source_client.post("/v1/claim-relations", json={
+        "source_claim_id": claim_ids[0],
+        "target_claim_id": claim_ids[1],
+        "relation": "supports",
+        "rationale": "A relation for foreign-key validation.",
+    })
+    assert relation.status_code == 201, relation.text
+
+    document = KnowledgeStore(source_db).export_workspace()
+    document["tables"]["claim_relations"][0]["target_claim_id"] = "claim:missing-target"
+    unsigned = {key: value for key, value in document.items() if key != "integrity"}
+    canonical = json.dumps(
+        unsigned, ensure_ascii=False, sort_keys=True, separators=(",", ":")
+    ).encode("utf-8")
+    document["integrity"]["canonical_document_sha256"] = hashlib.sha256(
+        canonical
+    ).hexdigest()
+    export_path = tmp_path / "broken-claim-relation.json"
+    export_path.write_text(json.dumps(document), encoding="utf-8")
+
+    target_db = tmp_path / "broken-relation-target.sqlite3"
+    target_app = create_app(str(target_db), allow_unauthenticated_local=True)
+    target_client = TestClient(target_app, client=("127.0.0.1", 50000))
+    preserved = target_client.post(
+        "/v1/knowledge",
+        json={"kind": "observation", "title": "Preserve target", "content": "Untouched."},
+    )
+    assert preserved.status_code == 201
+    safety_backup = tmp_path / "broken-relation-safety.sqlite3"
+
+    with pytest.raises(sqlite3.IntegrityError, match="cross-workspace relationship denied"):
+        KnowledgeStore(target_db).import_workspace(export_path, safety_backup)
+
+    assert [record.title for record in KnowledgeStore(target_db).list()] == [
+        "Preserve target"
+    ]
+    assert not safety_backup.exists()
+
+
+def test_portable_import_rejects_malformed_rows_in_every_exported_table_before_replacement(tmp_path):
+    source_db = tmp_path / "malformed-matrix-source.sqlite3"
+    create_app(str(source_db), allow_unauthenticated_local=True)
+    portable = KnowledgeStore(source_db).export_workspace()
+    table_names = tuple(portable["tables"])
+    assert len(table_names) >= 18
+
+    target_db = tmp_path / "malformed-matrix-target.sqlite3"
+    target_app = create_app(str(target_db), allow_unauthenticated_local=True)
+    target_client = TestClient(target_app, client=("127.0.0.1", 50000))
+    created = target_client.post(
+        "/v1/knowledge",
+        json={
+            "kind": "observation",
+            "title": "Preserve before malformed import",
+            "content": "The active database must remain untouched.",
+        },
+    )
+    assert created.status_code == 201
+    safety_backup = tmp_path / "malformed-matrix-safety.sqlite3"
+
+    for table_name in table_names:
+        candidate = json.loads(json.dumps(portable))
+        candidate["tables"][table_name].append({})
+        unsigned = {key: value for key, value in candidate.items() if key != "integrity"}
+        canonical = json.dumps(
+            unsigned, ensure_ascii=False, sort_keys=True, separators=(",", ":")
+        ).encode("utf-8")
+        candidate["integrity"]["canonical_document_sha256"] = hashlib.sha256(
+            canonical
+        ).hexdigest()
+        export_path = tmp_path / f"malformed-{table_name}.json"
+        export_path.write_text(json.dumps(candidate), encoding="utf-8")
+
+        with pytest.raises((ValueError, TypeError, sqlite3.Error)):
+            KnowledgeStore(target_db).import_workspace(export_path, safety_backup)
+
+        assert KnowledgeStore(target_db).get(created.json()["id"]) is not None, table_name
+        assert not safety_backup.exists(), table_name
+
+@pytest.mark.parametrize(
+    ("locator_update", "case_name"),
+    [
+        ({"start_offset": -1}, "negative-offset"),
+        ({"start_offset": True}, "boolean-start-offset"),
+        ({"end_offset": False}, "boolean-end-offset"),
+        ({"kind": "untrusted_locator"}, "unsupported-kind"),
+        ({"end_offset": 10_000}, "out-of-range"),
+        ({"page": 0}, "zero-page"),
+        ({"page": True}, "boolean-page"),
+        ({"page": 2}, "page-beyond-source"),
+    ],
+)
+def test_import_rejects_adversarial_source_locators_before_target_replacement(
+    tmp_path, monkeypatch, locator_update, case_name
+):
+    from humanity_os import documents as document_module
+    from humanity_os.document_parsers import PARSER_VERSION, ParsedDocument
+
+    source_db = tmp_path / f"locator-source-{case_name}.sqlite3"
+    source_app = create_app(str(source_db), allow_unauthenticated_local=True)
+    source_bytes = b"portable source bytes"
+    extracted_text = "Trusted extracted source text."
+    monkeypatch.setattr(
+        document_module,
+        "parse_document_isolated",
+        lambda filename, data, *, ocr_enabled=False: ParsedDocument(
+            filename=filename,
+            media_type="application/pdf",
+            text=extracted_text,
+            source_sha256=hashlib.sha256(data).hexdigest(),
+            parser="test-parser",
+            parser_version=PARSER_VERSION,
+            page_count=1,
+            source_locators=[{
+                "kind": "pdf_page",
+                "page": 1,
+                "start_offset": 0,
+                "end_offset": len(extracted_text),
+            }],
+        ),
+    )
+    source_app.state.document_store.create_binary(
+        "source.pdf", source_bytes, "application/pdf"
+    )
+    portable = KnowledgeStore(source_db).export_workspace()
+    assert len(portable["tables"]["document_sources"]) == 1
+    source_row = portable["tables"]["document_sources"][0]
+    locators = json.loads(source_row["source_locators_json"])
+    locators[0].update(locator_update)
+    source_row["source_locators_json"] = json.dumps(locators)
+
+    unsigned = {key: value for key, value in portable.items() if key != "integrity"}
+    canonical = json.dumps(
+        unsigned, ensure_ascii=False, sort_keys=True, separators=(",", ":")
+    ).encode("utf-8")
+    portable["integrity"]["canonical_document_sha256"] = hashlib.sha256(
+        canonical
+    ).hexdigest()
+    export_path = tmp_path / f"malformed-locator-{case_name}.json"
+    export_path.write_text(json.dumps(portable), encoding="utf-8")
+
+    target_db = tmp_path / f"locator-target-{case_name}.sqlite3"
+    target_app = create_app(str(target_db), allow_unauthenticated_local=True)
+    target_client = TestClient(target_app, client=("127.0.0.1", 50000))
+    preserved = target_client.post(
+        "/v1/knowledge",
+        json={
+            "kind": "observation",
+            "title": "Preserve target",
+            "content": "Malformed source provenance must not replace this database.",
+        },
+    )
+    assert preserved.status_code == 201
+    safety_backup = tmp_path / f"locator-safety-{case_name}.sqlite3"
+
+    with pytest.raises(ValueError, match="Document source locator"):
+        KnowledgeStore(target_db).import_workspace(export_path, safety_backup)
+
+    assert [item.title for item in KnowledgeStore(target_db).list()] == [
+        "Preserve target"
+    ]
+    assert not safety_backup.exists()
+
+
+@pytest.mark.parametrize(
+    ("locator", "media_type", "case_name"),
+    [
+        (
+            {"kind": "docx_paragraph", "paragraph": True,
+             "start_offset": 0, "end_offset": 4},
+            "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+            "boolean-paragraph-index",
+        ),
+        (
+            {"kind": "docx_paragraph", "paragraph": -1,
+             "start_offset": 0, "end_offset": 4},
+            "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+            "negative-paragraph-index",
+        ),
+        (
+            {"kind": "docx_table_row", "table": True, "row": 0,
+             "cells": [{"cell": 0, "text": "Cell"}],
+             "start_offset": 0, "end_offset": 4},
+            "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+            "boolean-table-index",
+        ),
+        (
+            {"kind": "docx_table_row", "table": 0, "row": 0,
+             "cells": [{"cell": True, "text": "Cell"}],
+             "start_offset": 0, "end_offset": 4},
+            "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+            "boolean-cell-index",
+        ),
+        (
+            {"kind": "docx_table_row", "table": 0, "row": 0,
+             "cells": [{"cell": 0, "text": 7}],
+             "start_offset": 0, "end_offset": 4},
+            "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+            "non-text-cell",
+        ),
+    ],
+)
+def test_import_rejects_malformed_docx_source_locators_before_target_replacement(
+    tmp_path, monkeypatch, locator, media_type, case_name
+):
+    from humanity_os import documents as document_module
+    from humanity_os.document_parsers import PARSER_VERSION, ParsedDocument
+
+    source_db = tmp_path / f"docx-locator-source-{case_name}.sqlite3"
+    source_app = create_app(str(source_db), allow_unauthenticated_local=True)
+    source_bytes = b"portable DOCX source bytes"
+    extracted_text = "Cell"
+    monkeypatch.setattr(
+        document_module,
+        "parse_document_isolated",
+        lambda filename, data, *, ocr_enabled=False: ParsedDocument(
+            filename=filename,
+            media_type=media_type,
+            text=extracted_text,
+            source_sha256=hashlib.sha256(data).hexdigest(),
+            parser="test-parser",
+            parser_version=PARSER_VERSION,
+            source_locators=[locator],
+        ),
+    )
+    source_app.state.document_store.create_binary(
+        "source.docx", source_bytes, media_type
+    )
+    portable = KnowledgeStore(source_db).export_workspace()
+    source_row = portable["tables"]["document_sources"][0]
+    source_row["source_locators_json"] = json.dumps([locator])
+    unsigned = {key: value for key, value in portable.items() if key != "integrity"}
+    canonical = json.dumps(
+        unsigned, ensure_ascii=False, sort_keys=True, separators=(",", ":")
+    ).encode("utf-8")
+    portable["integrity"]["canonical_document_sha256"] = hashlib.sha256(
+        canonical
+    ).hexdigest()
+    export_path = tmp_path / f"malformed-docx-locator-{case_name}.json"
+    export_path.write_text(json.dumps(portable), encoding="utf-8")
+
+    target_db = tmp_path / f"docx-locator-target-{case_name}.sqlite3"
+    target_app = create_app(str(target_db), allow_unauthenticated_local=True)
+    target_client = TestClient(target_app, client=("127.0.0.1", 50000))
+    preserved = target_client.post(
+        "/v1/knowledge",
+        json={
+            "kind": "observation",
+            "title": "Preserve target",
+            "content": "Malformed DOCX provenance must not replace this database.",
+        },
+    )
+    assert preserved.status_code == 201
+    safety_backup = tmp_path / f"docx-locator-safety-{case_name}.sqlite3"
+
+    with pytest.raises(ValueError, match="Document source locator"):
+        KnowledgeStore(target_db).import_workspace(export_path, safety_backup)
+
+    assert KnowledgeStore(target_db).get(preserved.json()["id"]) is not None
+    assert not safety_backup.exists()
+
+
+@pytest.mark.parametrize(
+    ("table_name", "field_name", "value"),
+    [
+        ("documents", "character_count", True),
+        ("documents", "chunk_count", True),
+        ("document_chunks", "ordinal", False),
+        ("document_chunks", "start_offset", False),
+        ("document_chunks", "end_offset", True),
+    ],
+)
+def test_portable_import_rejects_boolean_document_and_chunk_integers_before_replacement(
+    tmp_path, table_name, field_name, value
+):
+    source_db = tmp_path / f"boolean-{table_name}-{field_name}-source.sqlite3"
+    source_client = TestClient(
+        create_app(str(source_db), allow_unauthenticated_local=True),
+        client=("127.0.0.1", 50000),
+    )
+    created = source_client.post(
+        "/v1/documents", json={"filename": "one.txt", "content": "A"}
+    )
+    assert created.status_code == 201, created.text
+
+    portable = KnowledgeStore(source_db).export_workspace()
+    rows = portable["tables"][table_name]
+    assert len(rows) == 1
+    row = rows[0]
+    row[field_name] = value
+    if table_name == "document_chunks":
+        document_id = row["document_id"]
+        row["id"] = hashlib.sha256(
+            f"{document_id}:{row['ordinal']}:{row['start_offset']}:{row['end_offset']}:{row['content_hash']}".encode()
+        ).hexdigest()
+
+    unsigned = {key: item for key, item in portable.items() if key != "integrity"}
+    canonical = json.dumps(
+        unsigned, ensure_ascii=False, sort_keys=True, separators=(",", ":")
+    ).encode("utf-8")
+    portable["integrity"]["canonical_document_sha256"] = hashlib.sha256(
+        canonical
+    ).hexdigest()
+    export_path = tmp_path / f"boolean-{table_name}-{field_name}.json"
+    export_path.write_text(json.dumps(portable), encoding="utf-8")
+
+    target_db = tmp_path / f"boolean-{table_name}-{field_name}-target.sqlite3"
+    target_client = TestClient(
+        create_app(str(target_db), allow_unauthenticated_local=True),
+        client=("127.0.0.1", 50000),
+    )
+    preserved = target_client.post(
+        "/v1/knowledge",
+        json={"kind": "observation", "title": "Preserve", "content": "Keep target data"},
+    )
+    assert preserved.status_code == 201
+    safety_backup = tmp_path / f"boolean-{table_name}-{field_name}-safety.sqlite3"
+
+    with pytest.raises(ValueError):
+        KnowledgeStore(target_db).import_workspace(export_path, safety_backup)
+
+    assert KnowledgeStore(target_db).get(preserved.json()["id"]) is not None
+    assert not safety_backup.exists()
+
+
+def test_portable_import_rejects_noncontiguous_document_chunk_ordinals_before_replacement(tmp_path):
+    source_db = tmp_path / "chunk-sequence-source.sqlite3"
+    source_client = TestClient(
+        create_app(str(source_db), allow_unauthenticated_local=True),
+        client=("127.0.0.1", 50000),
+    )
+    created = source_client.post(
+        "/v1/documents",
+        json={
+            "filename": "multi-chunk.txt",
+            "content": "A stable paragraph for chunk sequence validation. " * 120,
+        },
+    )
+    assert created.status_code == 201, created.text
+
+    portable = KnowledgeStore(source_db).export_workspace()
+    chunks = portable["tables"]["document_chunks"]
+    assert len(chunks) >= 3
+    chunk = chunks[1]
+    chunk["ordinal"] = 9
+    chunk["id"] = hashlib.sha256(
+        f"{chunk['document_id']}:{chunk['ordinal']}:{chunk['start_offset']}:"
+        f"{chunk['end_offset']}:{chunk['content_hash']}".encode()
+    ).hexdigest()
+
+    unsigned = {key: value for key, value in portable.items() if key != "integrity"}
+    canonical = json.dumps(
+        unsigned, ensure_ascii=False, sort_keys=True, separators=(",", ":")
+    ).encode("utf-8")
+    portable["integrity"]["canonical_document_sha256"] = hashlib.sha256(
+        canonical
+    ).hexdigest()
+    export_path = tmp_path / "noncontiguous-chunk-ordinal.json"
+    export_path.write_text(json.dumps(portable), encoding="utf-8")
+
+    target_db = tmp_path / "chunk-sequence-target.sqlite3"
+    target_store = KnowledgeStore(target_db)
+    preserved = target_store.create(
+        KnowledgeRecord(
+            kind="observation",
+            title="Preserve target",
+            content="Existing target data must survive invalid import.",
+        )
+    )
+    safety_backup = tmp_path / "chunk-sequence-safety.sqlite3"
+
+    with pytest.raises(ValueError, match="chunk ordinals are not contiguous"):
+        target_store.import_workspace(export_path, safety_backup)
+
+    assert target_store.get(preserved.id) is not None
+    assert not safety_backup.exists()
+
+
+def test_portable_import_rejects_document_chunk_offset_gaps_before_replacement(tmp_path):
+    source_db = tmp_path / "chunk-gap-source.sqlite3"
+    source_client = TestClient(
+        create_app(str(source_db), allow_unauthenticated_local=True),
+        client=("127.0.0.1", 50000),
+    )
+    created = source_client.post(
+        "/v1/documents",
+        json={
+            "filename": "multi-chunk.txt",
+            "content": "A stable paragraph for chunk sequence validation. " * 120,
+        },
+    )
+    assert created.status_code == 201, created.text
+
+    portable = KnowledgeStore(source_db).export_workspace()
+    chunks = sorted(portable["tables"]["document_chunks"], key=lambda item: item["ordinal"])
+    assert len(chunks) >= 3
+    chunk = chunks[1]
+    document = next(
+        item for item in portable["tables"]["documents"]
+        if item["id"] == chunk["document_id"]
+    )
+    chunk["start_offset"] = chunks[0]["end_offset"] + 1
+    chunk["content"] = document["content"][chunk["start_offset"]:chunk["end_offset"]]
+    chunk["content_hash"] = hashlib.sha256(chunk["content"].encode("utf-8")).hexdigest()
+    chunk["id"] = hashlib.sha256(
+        f"{chunk['document_id']}:{chunk['ordinal']}:{chunk['start_offset']}:"
+        f"{chunk['end_offset']}:{chunk['content_hash']}".encode()
+    ).hexdigest()
+
+    unsigned = {key: value for key, value in portable.items() if key != "integrity"}
+    canonical = json.dumps(
+        unsigned, ensure_ascii=False, sort_keys=True, separators=(",", ":")
+    ).encode("utf-8")
+    portable["integrity"]["canonical_document_sha256"] = hashlib.sha256(
+        canonical
+    ).hexdigest()
+    export_path = tmp_path / "document-chunk-offset-gap.json"
+    export_path.write_text(json.dumps(portable), encoding="utf-8")
+
+    target_db = tmp_path / "chunk-gap-target.sqlite3"
+    target_store = KnowledgeStore(target_db)
+    preserved = target_store.create(
+        KnowledgeRecord(
+            kind="observation",
+            title="Preserve target",
+            content="Existing target data must survive invalid import.",
+        )
+    )
+    safety_backup = tmp_path / "chunk-gap-safety.sqlite3"
+
+    with pytest.raises(ValueError, match="chunk sequence has a gap or invalid overlap"):
+        target_store.import_workspace(export_path, safety_backup)
+
+    assert target_store.get(preserved.id) is not None
+    assert not safety_backup.exists()

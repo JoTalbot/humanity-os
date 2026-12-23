@@ -76,6 +76,28 @@ class ClaimGraphStore:
         actor_id: str | None = OWNER_PRINCIPAL_ID,
     ) -> ClaimNode:
         with self._connect() as connection:
+            registry = connection.execute(
+                "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'resource_authorship'"
+            ).fetchone()
+            if registry is None:
+                raise PermissionError(
+                    "Cannot create claims without resource authorship metadata"
+                )
+            parent = connection.execute(
+                """SELECT k.visibility, a.actor_id AS author_id
+                   FROM knowledge k
+                   LEFT JOIN resource_authorship a
+                     ON a.resource_type = 'knowledge' AND a.resource_id = k.id
+                    AND a.workspace_id = k.workspace_id
+                   WHERE k.id = ? AND k.workspace_id = ?""",
+                (claim.knowledge_id, workspace_id),
+            ).fetchone()
+            if parent is None:
+                raise ValueError("Claim knowledge record must belong to the same workspace")
+            if parent["visibility"] == "private" and (
+                actor_id is None or parent["author_id"] != actor_id
+            ):
+                raise PermissionError("Private knowledge claims are visible only to their author")
             connection.execute(
                 """INSERT INTO claims(id, knowledge_id, created_at, payload, workspace_id)
                    VALUES (?, ?, ?, ?, ?)""",
@@ -92,20 +114,19 @@ class ClaimGraphStore:
         return claim
 
     def get_claim(
-        self, claim_id: str, *, workspace_id: str | None = None,
-        principal_id: str | None = None,
+        self, claim_id: str, *, workspace_id: str = OWNER_WORKSPACE_ID,
+        principal_id: str | None = OWNER_PRINCIPAL_ID,
     ) -> ClaimNode | None:
+        if workspace_id is None:
+            return None
         clauses = ["c.id = ?"]
         params: list[object] = [claim_id]
-        if workspace_id is not None:
-            clauses.append("c.workspace_id = ?")
-            params.append(workspace_id)
+        clauses.append("c.workspace_id = ?")
+        params.append(workspace_id)
         with self._connect() as connection:
             has_authorship = connection.execute(
                 "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'resource_authorship'"
             ).fetchone() is not None
-            if principal_id is not None and not has_authorship:
-                return None
             if has_authorship and principal_id is not None:
                 clauses.append("""EXISTS (
                     SELECT 1 FROM knowledge k
@@ -114,11 +135,14 @@ class ClaimGraphStore:
                           SELECT 1 FROM resource_authorship a
                           WHERE a.resource_type = 'knowledge'
                             AND a.resource_id = k.id
+                            AND a.workspace_id = k.workspace_id
                             AND a.actor_kind = 'human'
                             AND a.actor_id = ?
                       ))
                 )""")
                 params.append(principal_id)
+            else:
+                clauses.append("0 = 1")
             row = connection.execute(
                 "SELECT c.payload FROM claims c WHERE " + " AND ".join(clauses), params
             ).fetchone()
@@ -126,9 +150,11 @@ class ClaimGraphStore:
 
     def list_claims(
         self, knowledge_id: str | None = None, limit: int = 100, *,
-        workspace_id: str | None = None,
-        principal_id: str | None = None,
+        workspace_id: str = OWNER_WORKSPACE_ID,
+        principal_id: str | None = OWNER_PRINCIPAL_ID,
     ) -> list[ClaimNode]:
+        if workspace_id is None:
+            return []
         if not 1 <= limit <= 100:
             raise ValueError("Claim limit must be between 1 and 100")
         clauses: list[str] = []
@@ -136,16 +162,13 @@ class ClaimGraphStore:
         if knowledge_id is not None:
             clauses.append("c.knowledge_id = ?")
             params.append(knowledge_id)
-        if workspace_id is not None:
-            clauses.append("c.workspace_id = ?")
-            params.append(workspace_id)
+        clauses.append("c.workspace_id = ?")
+        params.append(workspace_id)
         sql = "SELECT c.payload FROM claims c"
         with self._connect() as connection:
             has_authorship = connection.execute(
                 "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'resource_authorship'"
             ).fetchone() is not None
-            if principal_id is not None and not has_authorship:
-                return []
             if has_authorship and principal_id is not None:
                 clauses.append("""EXISTS (
                     SELECT 1 FROM knowledge k
@@ -154,11 +177,14 @@ class ClaimGraphStore:
                           SELECT 1 FROM resource_authorship a
                           WHERE a.resource_type = 'knowledge'
                             AND a.resource_id = k.id
+                            AND a.workspace_id = k.workspace_id
                             AND a.actor_kind = 'human'
                             AND a.actor_id = ?
                       ))
                 )""")
                 params.append(principal_id)
+            else:
+                clauses.append("0 = 1")
             if clauses:
                 sql += " WHERE " + " AND ".join(clauses)
             sql += " ORDER BY c.created_at DESC, c.id DESC LIMIT ?"
@@ -171,6 +197,8 @@ class ClaimGraphStore:
         workspace_id: str = OWNER_WORKSPACE_ID,
         actor_id: str | None = OWNER_PRINCIPAL_ID,
     ) -> ClaimRelation:
+        if workspace_id is None:
+            raise PermissionError("An explicit workspace is required to create claim relations")
         source_id, target_id = relation.source_claim_id, relation.target_claim_id
         if relation.relation in {"contradicts", "duplicates"} and target_id < source_id:
             relation = relation.model_copy(
@@ -181,6 +209,48 @@ class ClaimGraphStore:
             # transaction. Otherwise two workers can validate opposite edges
             # against the same pre-insert graph and jointly create a cycle.
             connection.execute("BEGIN IMMEDIATE")
+            scoped_claims = connection.execute(
+                """SELECT COUNT(*) FROM claims
+                   WHERE id IN (?, ?) AND workspace_id = ?""",
+                (source_id, target_id, workspace_id),
+            ).fetchone()[0]
+            if scoped_claims == 0:
+                raise ValueError("Both related claims must belong to the same workspace")
+            has_authorship = connection.execute(
+                "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'resource_authorship'"
+            ).fetchone() is not None
+            if has_authorship:
+                inaccessible = connection.execute(
+                    """SELECT COUNT(*)
+                       FROM claims c
+                       JOIN knowledge k
+                         ON k.id = c.knowledge_id AND k.workspace_id = c.workspace_id
+                       LEFT JOIN resource_authorship a
+                         ON a.resource_type = 'knowledge' AND a.resource_id = k.id
+                        AND a.workspace_id = k.workspace_id
+                       WHERE c.id IN (?, ?) AND c.workspace_id = ?
+                         AND k.visibility = 'private'
+                         AND (a.actor_kind != 'human' OR a.actor_id IS NULL
+                              OR a.actor_id != ?)""",
+                    (source_id, target_id, workspace_id, actor_id),
+                ).fetchone()[0]
+                if inaccessible:
+                    raise PermissionError(
+                        "Private knowledge claims can be related only by their author"
+                    )
+            else:
+                private_endpoints = connection.execute(
+                    """SELECT COUNT(*) FROM claims c
+                       JOIN knowledge k
+                         ON k.id = c.knowledge_id AND k.workspace_id = c.workspace_id
+                       WHERE c.id IN (?, ?) AND c.workspace_id = ?
+                         AND k.visibility = 'private'""",
+                    (source_id, target_id, workspace_id),
+                ).fetchone()[0]
+                if private_endpoints:
+                    raise PermissionError(
+                        "Cannot authorize private claim relations without authorship metadata"
+                    )
             if relation.relation == "depends_on":
                 cycle = connection.execute(
                     """WITH RECURSIVE reachable(claim_id) AS (
@@ -224,9 +294,11 @@ class ClaimGraphStore:
 
     def list_relations(
         self, claim_id: str | None = None, limit: int = 100, *,
-        workspace_id: str | None = None,
-        principal_id: str | None = None,
+        workspace_id: str = OWNER_WORKSPACE_ID,
+        principal_id: str | None = OWNER_PRINCIPAL_ID,
     ) -> list[ClaimRelation]:
+        if workspace_id is None:
+            return []
         if not 1 <= limit <= 100:
             raise ValueError("Claim relation limit must be between 1 and 100")
         clauses: list[str] = []
@@ -234,16 +306,13 @@ class ClaimGraphStore:
         if claim_id is not None:
             clauses.append("(r.source_claim_id = ? OR r.target_claim_id = ?)")
             params.extend((claim_id, claim_id))
-        if workspace_id is not None:
-            clauses.append("r.workspace_id = ?")
-            params.append(workspace_id)
+        clauses.append("r.workspace_id = ?")
+        params.append(workspace_id)
         sql = "SELECT r.payload FROM claim_relations r"
         with self._connect() as connection:
             has_authorship = connection.execute(
                 "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'resource_authorship'"
             ).fetchone() is not None
-            if principal_id is not None and not has_authorship:
-                return []
             if has_authorship and principal_id is not None:
                 visibility = """EXISTS (
                     SELECT 1 FROM knowledge k
@@ -252,6 +321,7 @@ class ClaimGraphStore:
                           SELECT 1 FROM resource_authorship a
                           WHERE a.resource_type = 'knowledge'
                             AND a.resource_id = k.id
+                            AND a.workspace_id = k.workspace_id
                             AND a.actor_kind = 'human'
                             AND a.actor_id = ?
                       ))
@@ -265,6 +335,8 @@ class ClaimGraphStore:
                     " JOIN claims source ON source.id = r.source_claim_id"
                     " JOIN claims target ON target.id = r.target_claim_id"
                 )
+            else:
+                clauses.append("0 = 1")
             if clauses:
                 sql += " WHERE " + " AND ".join(clauses)
             sql += " ORDER BY r.created_at DESC, r.id DESC LIMIT ?"

@@ -4,7 +4,7 @@ import pytest
 from fastapi import Request
 from fastapi.testclient import TestClient
 
-from humanity_os.app import create_app
+from humanity_os.app import _workspace_capability_for_route, create_app
 from humanity_os.models import KnowledgeRecord
 from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID
 from humanity_os.workspaces import (
@@ -259,6 +259,119 @@ def test_api_boundary_fails_closed_for_non_owner_until_store_scoping_is_complete
 
     owner, _ = _session_client(app, OWNER_PRINCIPAL_ID)
     assert owner.get("/v1/knowledge").status_code == 200
+
+
+def test_owner_can_manage_reviewer_capability_grants_over_http(tmp_path):
+    database = tmp_path / "reviewer-grants-http.sqlite3"
+    app = create_app(str(database))
+    _add_member(database, "principal:reviewer-http", "reviewer")
+    _add_member(database, "principal:editor-http", "editor")
+    owner, csrf = _session_client(app, OWNER_PRINCIPAL_ID)
+
+    denied_without_csrf = owner.post(
+        "/auth/members/principal:reviewer-http/capabilities",
+        json={"capability": "memory:approve"},
+    )
+    assert denied_without_csrf.status_code == 403
+
+    granted = owner.post(
+        "/auth/members/principal:reviewer-http/capabilities",
+        json={"capability": "memory:approve"},
+        headers={"X-CSRF-Token": csrf},
+    )
+    assert granted.status_code == 201
+    grant_id = granted.json()["id"]
+    assert granted.json()["capability"] == "memory:approve"
+    listed = owner.get(
+        "/auth/members/principal:reviewer-http/capabilities"
+    ).json()["items"]
+    assert len(listed) == 1
+    assert listed[0]["id"] == grant_id
+    assert listed[0]["capability"] == "memory:approve"
+    assert listed[0]["granted_at"]
+    assert app.state.workspace_authorizer.require_capability(
+        "principal:reviewer-http", OWNER_WORKSPACE_ID, "memory:approve"
+    ).role == "reviewer"
+
+    editor, editor_csrf = _session_client(app, "principal:editor-http")
+    forbidden = editor.post(
+        "/auth/members/principal:reviewer-http/capabilities",
+        json={"capability": "claims:assess"},
+        headers={"X-CSRF-Token": editor_csrf},
+    )
+    assert forbidden.status_code == 403
+
+    revoked = owner.delete(
+        f"/auth/members/principal:reviewer-http/capabilities/{grant_id}",
+        headers={"X-CSRF-Token": csrf},
+    )
+    assert revoked.status_code == 200
+    assert revoked.json() == {"revoked": True}
+    assert owner.get(
+        "/auth/members/principal:reviewer-http/capabilities"
+    ).json()["items"] == []
+    with pytest.raises(WorkspaceAccessDenied):
+        app.state.workspace_authorizer.require_capability(
+            "principal:reviewer-http", OWNER_WORKSPACE_ID, "memory:approve"
+        )
+
+
+def test_reviewer_capability_grants_reject_non_reviewers_and_unknown_capabilities(tmp_path):
+    database = tmp_path / "reviewer-grants-validation.sqlite3"
+    app = create_app(str(database))
+    _add_member(database, "principal:viewer-grants", "viewer")
+    owner, csrf = _session_client(app, OWNER_PRINCIPAL_ID)
+
+    not_reviewer = owner.post(
+        "/auth/members/principal:viewer-grants/capabilities",
+        json={"capability": "memory:approve"},
+        headers={"X-CSRF-Token": csrf},
+    )
+    assert not_reviewer.status_code == 409
+    unknown = owner.post(
+        "/auth/members/principal:viewer-grants/capabilities",
+        json={"capability": "resources:delete"},
+        headers={"X-CSRF-Token": csrf},
+    )
+    assert unknown.status_code == 422
+
+
+def test_reviewer_grants_are_revoked_when_membership_role_changes(tmp_path):
+    database = tmp_path / "reviewer-grants-role-change.sqlite3"
+    app = create_app(str(database))
+    _add_member(database, "principal:reviewer-role-change", "reviewer")
+    owner, csrf = _session_client(app, OWNER_PRINCIPAL_ID)
+    headers = {"X-CSRF-Token": csrf}
+
+    granted = owner.post(
+        "/auth/members/principal:reviewer-role-change/capabilities",
+        json={"capability": "memory:approve"},
+        headers=headers,
+    )
+    assert granted.status_code == 201
+    assert app.state.workspace_authorizer.require_capability(
+        "principal:reviewer-role-change", OWNER_WORKSPACE_ID, "memory:approve"
+    ).role == "reviewer"
+
+    changed = owner.patch(
+        "/auth/members/principal:reviewer-role-change",
+        json={"role": "editor", "status": "active"},
+        headers=headers,
+    )
+    assert changed.status_code == 200
+    restored = owner.patch(
+        "/auth/members/principal:reviewer-role-change",
+        json={"role": "reviewer", "status": "active"},
+        headers=headers,
+    )
+    assert restored.status_code == 200
+    assert owner.get(
+        "/auth/members/principal:reviewer-role-change/capabilities"
+    ).json()["items"] == []
+    with pytest.raises(WorkspaceAccessDenied):
+        app.state.workspace_authorizer.require_capability(
+            "principal:reviewer-role-change", OWNER_WORKSPACE_ID, "memory:approve"
+        )
 
 
 def test_non_owner_cannot_change_local_owner_password(tmp_path):
@@ -594,6 +707,95 @@ def test_document_reads_search_context_and_source_verification_are_workspace_sco
     assert store.get(isolated["id"], workspace_id="workspace:isolated") is not None
 
 
+
+def test_private_document_search_and_chunks_remain_author_scoped(tmp_path):
+    database = tmp_path / "private-document-search.sqlite3"
+    app = create_app(str(database))
+    store = app.state.document_store
+    author = "principal:private-document-author"
+    admin = "principal:private-document-admin"
+    _add_member(database, author, "editor")
+    _add_member(database, admin, "admin")
+
+    private_document = store.create(
+        "private-orbit.txt",
+        "Nebula evidence belongs only to the private document author.",
+        workspace_id=OWNER_WORKSPACE_ID,
+        actor_id=author,
+    )
+    chunk_id = private_document["chunks"][0]["id"]
+
+    for principal_id in (OWNER_PRINCIPAL_ID, admin):
+        assert store.get(
+            private_document["id"], workspace_id=OWNER_WORKSPACE_ID,
+            principal_id=principal_id,
+        ) is None
+        assert store.list(
+            workspace_id=OWNER_WORKSPACE_ID, principal_id=principal_id,
+        ) == []
+        assert store.search(
+            "nebula evidence", workspace_id=OWNER_WORKSPACE_ID,
+            principal_id=principal_id,
+        ) == []
+        assert store.get_source_chunk(
+            private_document["id"], chunk_id,
+            workspace_id=OWNER_WORKSPACE_ID, principal_id=principal_id,
+        ) is None
+        assert store.prepare_context(
+            "nebula evidence", workspace_id=OWNER_WORKSPACE_ID,
+            principal_id=principal_id,
+        )["passages"] == []
+
+    assert store.get(
+        private_document["id"], workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=author,
+    ) is not None
+    assert [item["id"] for item in store.list(
+        workspace_id=OWNER_WORKSPACE_ID, principal_id=author,
+    )] == [private_document["id"]]
+    assert store.search(
+        "nebula evidence", workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=author,
+    )[0]["document_id"] == private_document["id"]
+    assert store.get_source_chunk(
+        private_document["id"], chunk_id,
+        workspace_id=OWNER_WORKSPACE_ID, principal_id=author,
+    ) is not None
+
+
+
+def test_workspace_export_rejects_other_principals_private_resources(tmp_path):
+    database = tmp_path / "private-export.sqlite3"
+    app = create_app(str(database))
+    author = "principal:private-export-author"
+    admin = "principal:private-export-admin"
+    _add_member(database, author, "editor")
+    _add_member(database, admin, "admin")
+    private_document = app.state.document_store.create(
+        "private-export-source.txt",
+        "Private content must not be exported by another principal.",
+        workspace_id=OWNER_WORKSPACE_ID,
+        actor_id=author,
+    )
+
+    author_export = app.state.knowledge_store.export_workspace(
+        OWNER_WORKSPACE_ID, principal_id=author,
+    )
+    assert any(
+        row["id"] == private_document["id"]
+        for row in author_export["tables"]["documents"]
+    )
+
+    for principal_id in (OWNER_PRINCIPAL_ID, admin):
+        with pytest.raises(
+            PermissionError,
+            match="personal-private resources not visible to the requester",
+        ):
+            app.state.knowledge_store.export_workspace(
+                OWNER_WORKSPACE_ID, principal_id=principal_id,
+            )
+
+
 def test_memory_proposals_items_and_events_are_workspace_scoped(tmp_path):
     database = tmp_path / "memory-workspace-scope.sqlite3"
     app = create_app(str(database))
@@ -710,6 +912,954 @@ def test_private_knowledge_hides_all_historical_revisions_even_after_deletion(tm
         record.id, workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID
     )) == 3
 
+
+def test_unregistered_v1_route_has_no_implicit_create_permission(tmp_path):
+    database = tmp_path / "unknown-route-policy.sqlite3"
+    app = create_app(str(database))
+    owner, csrf = _session_client(app, OWNER_PRINCIPAL_ID)
+
+    # A real registered read route continues through the policy matcher.
+    assert owner.get("/v1/knowledge").status_code == 200
+
+    # A future or misspelled route must not inherit resources:create merely
+    # because it uses POST. Supply CSRF so the assertion reaches route policy.
+    response = owner.post(
+        "/v1/future-unreviewed-action",
+        json={"value": "blocked"},
+        headers={"X-CSRF-Token": csrf},
+    )
+    assert response.status_code == 403
+    assert response.json()["detail"] == (
+        "No workspace authorization policy for this API route"
+    )
+
+
+
+def test_route_policy_registry_explicitly_covers_every_v1_endpoint(tmp_path):
+    app = create_app(str(tmp_path / "route-policy-coverage.sqlite3"))
+    registered = {
+        (method, route.path)
+        for route in app.router.routes
+        if getattr(route, "path", "").startswith("/v1/")
+        for method in (getattr(route, "methods", None) or set())
+    }
+
+    assert registered
+    unclassified = sorted(
+        (method, path)
+        for method, path in registered
+        if _workspace_capability_for_route(path, method) is None
+    )
+    assert unclassified == []
+
+    # Unknown future endpoints and unreviewed verbs do not inherit permissions.
+    assert _workspace_capability_for_route("/v1/future-resource", "POST") is None
+    assert _workspace_capability_for_route("/v1/knowledge", "PATCH") is None
+    assert _workspace_capability_for_route("/v1/knowledge", "TRACE") is None
+
+
+def test_route_policy_assigns_narrow_capabilities_to_sensitive_actions():
+    assert _workspace_capability_for_route(
+        "/v1/conflicts/{conflict_id}/decision", "POST"
+    ) == "conflicts:resolve"
+    assert _workspace_capability_for_route(
+        "/v1/claims/{claim_id}/assessments", "POST"
+    ) == "claims:assess"
+    assert _workspace_capability_for_route(
+        "/v1/evidence-assessments", "POST"
+    ) == "evidence:review"
+    assert _workspace_capability_for_route(
+        "/v1/agents/{agent_id}/invoke", "POST"
+    ) == "agents:invoke"
+    assert _workspace_capability_for_route(
+        "/v1/workspace/export", "GET"
+    ) == "workspace:manage"
+    assert _workspace_capability_for_route(
+        "/v1/knowledge", "GET"
+    ) == "resources:read"
+    assert _workspace_capability_for_route(
+        "/v1/knowledge", "POST"
+    ) == "resources:create"
+    assert _workspace_capability_for_route(
+        "/v1/knowledge/{record_id}", "DELETE"
+    ) == "resources:delete"
+
+@pytest.mark.parametrize("role", ["admin", "editor", "reviewer", "viewer"])
+def test_every_non_owner_role_is_denied_at_v1_boundary(tmp_path, role):
+    database = tmp_path / f"non-owner-boundary-{role}.sqlite3"
+    app = create_app(str(database))
+    principal_id = f"principal:{role}-boundary"
+    _add_member(database, principal_id, role)
+    client, csrf = _session_client(app, principal_id)
+
+    # Even roles with broad workspace capabilities cannot cross the transitional
+    # non-owner data boundary before the complete collaborative matrix is enabled.
+    assert client.get("/v1/knowledge").status_code == 403
+    assert client.get("/v1/workspace/export").status_code == 403
+
+    if role == "reviewer":
+        app.state.workspace_authorizer.grant_reviewer_capability(
+            OWNER_WORKSPACE_ID,
+            principal_id,
+            "memory:approve",
+            OWNER_PRINCIPAL_ID,
+        )
+        assert client.post(
+            "/v1/memory/proposals/not-a-real-proposal/approve",
+            headers={"X-CSRF-Token": csrf},
+        ).status_code == 403
+
+    denied_write = client.post(
+        "/v1/documents",
+        json={"filename": f"{role}.txt", "content": "must remain inaccessible"},
+        headers={"X-CSRF-Token": csrf},
+    )
+    assert denied_write.status_code == 403
+    assert app.state.document_store.list() == []
+
+
+def test_every_registered_v1_route_is_blocked_for_all_non_owner_roles(tmp_path):
+    """The temporary data-isolation gate must precede every API handler."""
+    database = tmp_path / "all-routes-non-owner-gate.sqlite3"
+    app = create_app(str(database))
+
+    route_methods = sorted(
+        {
+            (route.path, method)
+            for route in app.router.routes
+            if getattr(route, "path", "").startswith("/v1/")
+            for method in (getattr(route, "methods", None) or set())
+        }
+    )
+    assert route_methods, "the test must cover the registered versioned API"
+
+    for role in ("admin", "editor", "reviewer", "viewer"):
+        principal_id = f"principal:route-gate-{role}"
+        _add_member(database, principal_id, role)
+        client, csrf = _session_client(app, principal_id)
+        if role == "reviewer":
+            app.state.workspace_authorizer.grant_reviewer_capability(
+                OWNER_WORKSPACE_ID,
+                principal_id,
+                "memory:approve",
+                OWNER_PRINCIPAL_ID,
+            )
+
+        # Capture every persisted table after session/grant setup. Requests below
+        # must be rejected by the middleware boundary before handlers can mutate
+        # domain data, audit records, sessions, cursors, or job state.
+        def database_snapshot():
+            with sqlite3.connect(database) as connection:
+                tables = [
+                    row[0]
+                    for row in connection.execute(
+                        """SELECT name FROM sqlite_master
+                           WHERE type = 'table' AND name NOT LIKE 'sqlite_%'
+                           ORDER BY name"""
+                    )
+                ]
+                return {
+                    table: tuple(
+                        connection.execute(
+                            f'SELECT * FROM "{table}" ORDER BY rowid'
+                        ).fetchall()
+                    )
+                    for table in tables
+                }
+
+        def filesystem_snapshot():
+            ignored = {
+                database.name,
+                f"{database.name}-wal",
+                f"{database.name}-shm",
+            }
+            return {
+                item.relative_to(tmp_path).as_posix(): (
+                    "directory" if item.is_dir() else item.read_bytes()
+                )
+                for item in sorted(tmp_path.rglob("*"))
+                if item.name not in ignored
+            }
+
+        before = database_snapshot()
+        files_before = filesystem_snapshot()
+        for route_path, method in route_methods:
+            concrete_path = route_path
+            while "{" in concrete_path and "}" in concrete_path:
+                start = concrete_path.index("{")
+                end = concrete_path.index("}", start)
+                concrete_path = concrete_path[:start] + "probe-id" + concrete_path[end + 1 :]
+            headers = {}
+            if method not in {"GET", "HEAD", "OPTIONS"}:
+                headers["X-CSRF-Token"] = csrf
+            response = client.request(
+                method,
+                concrete_path,
+                headers=headers,
+                json={} if method not in {"GET", "HEAD", "OPTIONS"} else None,
+            )
+            assert response.status_code == 403, (
+                f"{role} unexpectedly reached {method} {route_path}: "
+                f"{response.status_code} {response.text}"
+            )
+
+        after = database_snapshot()
+        assert after == before, (
+            f"{role} denied-route sweep changed persisted state: "
+            f"{sorted(table for table in before if before[table] != after.get(table))}"
+        )
+        files_after = filesystem_snapshot()
+        changed_paths = sorted(
+            path
+            for path in set(files_before) | set(files_after)
+            if files_before.get(path) != files_after.get(path)
+        )
+        assert not changed_paths, (
+            f"{role} denied-route sweep changed filesystem state: {changed_paths}"
+        )
+
+
+
+def test_existing_session_loses_workspace_access_when_membership_is_suspended_or_revoked(tmp_path):
+    database = tmp_path / "membership-session-revocation.sqlite3"
+    app = create_app(str(database))
+    principal_id = "principal:membership-session"
+    _add_member(database, principal_id, "editor")
+
+    async def workspace_context(request: Request):
+        return {
+            "principal_id": request.state.principal_id,
+            "workspace_id": request.state.workspace_id,
+            "workspace_role": request.state.workspace_role,
+        }
+
+    app.add_api_route("/test/membership-session", workspace_context, methods=["GET"])
+    client, _ = _session_client(app, principal_id)
+    assert client.get("/test/membership-session").status_code == 200
+
+    # Membership is resolved on every request, not cached in the browser session.
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """UPDATE workspace_memberships SET status = 'suspended'
+               WHERE principal_id = ? AND workspace_id = ?""",
+            (principal_id, OWNER_WORKSPACE_ID),
+        )
+    suspended = client.get("/test/membership-session")
+    assert suspended.status_code == 403
+
+    # Revocation is terminal and the already-issued session remains unusable.
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """UPDATE workspace_memberships SET status = 'revoked'
+               WHERE principal_id = ? AND workspace_id = ?""",
+            (principal_id, OWNER_WORKSPACE_ID),
+        )
+    revoked = client.get("/test/membership-session")
+    assert revoked.status_code == 403
+
+
+@pytest.mark.parametrize("membership_status", ["suspended", "revoked"])
+def test_inactive_membership_cannot_resolve_workspace_even_with_valid_session(
+    tmp_path, membership_status
+):
+    database = tmp_path / f"membership-{membership_status}.sqlite3"
+    create_app(str(database))
+    principal_id = f"principal:{membership_status}"
+    _add_member(database, principal_id, "admin")
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            "UPDATE workspace_memberships SET status = ? WHERE principal_id = ?",
+            (membership_status, principal_id),
+        )
+
+    authorizer = WorkspaceAuthorizer(database)
+    with pytest.raises(WorkspaceAccessDenied, match="No active membership"):
+        authorizer.resolve_workspace(principal_id, OWNER_WORKSPACE_ID)
+    with pytest.raises(WorkspaceAccessDenied):
+        authorizer.require_capability(
+            principal_id, OWNER_WORKSPACE_ID, "workspace:manage"
+        )
+
+
+def test_suspended_principal_cannot_use_membership_or_admin_capabilities(tmp_path):
+    database = tmp_path / "inactive-principal.sqlite3"
+    create_app(str(database))
+    principal_id = "principal:inactive-admin"
+    _add_member(database, principal_id, "admin")
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            "UPDATE principals SET status = 'suspended' WHERE id = ?",
+            (principal_id,),
+        )
+
+    authorizer = WorkspaceAuthorizer(database)
+    with pytest.raises(WorkspaceAccessDenied, match="missing or inactive"):
+        authorizer.resolve_workspace(principal_id, OWNER_WORKSPACE_ID)
+    with pytest.raises(WorkspaceAccessDenied):
+        authorizer.require_capability(
+            principal_id, OWNER_WORKSPACE_ID, "workspace:manage"
+        )
+
+
+def test_existing_session_for_suspended_principal_cannot_read_or_mutate_v1(tmp_path):
+    database = tmp_path / "suspended-principal-api.sqlite3"
+    app = create_app(str(database))
+    principal_id = "principal:suspended-api"
+    _add_member(database, principal_id, "admin")
+    client, csrf = _session_client(app, principal_id)
+
+    # Suspend after issuing the session to verify request-time principal status.
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            "UPDATE principals SET status = 'suspended' WHERE id = ?",
+            (principal_id,),
+        )
+
+    # Authentication rejects the now-inactive principal before authorization.
+    # Both 401 (invalidated session) and 403 (forbidden principal) are denials,
+    # but the current session middleware deliberately returns 401 here.
+    assert client.get("/v1/knowledge").status_code == 401
+    denied = client.post(
+        "/v1/documents",
+        json={"filename": "suspended.txt", "content": "must not be persisted"},
+        headers={"X-CSRF-Token": csrf},
+    )
+    assert denied.status_code == 401
+    assert app.state.document_store.list() == []
+
+
+def test_admin_baseline_capabilities_are_explicitly_covered(tmp_path):
+    database = tmp_path / "admin-capabilities.sqlite3"
+    create_app(str(database))
+    _add_member(database, "principal:admin-capabilities", "admin")
+    authorizer = WorkspaceAuthorizer(database)
+
+    for capability in (
+        "workspace:read", "workspace:manage", "members:manage",
+        "resources:read", "resources:create", "resources:update",
+        "resources:delete", "agents:invoke", "memory:approve",
+        "conflicts:resolve", "claims:assess", "evidence:review",
+    ):
+        assert authorizer.require_capability(
+            "principal:admin-capabilities", OWNER_WORKSPACE_ID, capability
+        ).role == "admin"
+
+
+def test_owner_api_routes_do_not_resolve_known_foreign_workspace_parent_or_children(tmp_path):
+    database = tmp_path / "foreign-nested-route-scope.sqlite3"
+    app = create_app(str(database))
+    second_workspace = "workspace:route-isolated"
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO workspaces(
+                   id, slug, name, kind, privacy_mode, created_by_principal_id, created_at
+               ) VALUES (?, 'route-isolated', 'Route Isolated', 'personal',
+                   'private', ?, '2026-12-08T00:00:00+00:00')""",
+            (second_workspace, OWNER_PRINCIPAL_ID),
+        )
+        connection.execute(
+            """INSERT INTO workspace_memberships(
+                   id, workspace_id, principal_id, role, status, created_at
+               ) VALUES ('membership:route-isolated', ?, ?, 'owner', 'active',
+                   '2026-12-08T00:00:00+00:00')""",
+            (second_workspace, OWNER_PRINCIPAL_ID),
+        )
+
+    foreign_record = KnowledgeRecord(
+        kind="claim", title="Foreign route record", content="Must not be resolved in owner scope"
+    )
+    app.state.knowledge_store.create(
+        foreign_record, workspace_id=second_workspace, actor_id=OWNER_PRINCIPAL_ID
+    )
+    foreign_document = app.state.document_store.create(
+        "foreign-route.txt", "Foreign document source body.",
+        workspace_id=second_workspace, actor_id=OWNER_PRINCIPAL_ID,
+    )
+    client, csrf = _session_client(app, OWNER_PRINCIPAL_ID)
+    # The fixture now has two memberships, so select the owner workspace explicitly.
+    client.headers.update({"X-Humanity-Workspace": OWNER_WORKSPACE_ID})
+
+    assert client.get(f"/v1/knowledge/{foreign_record.id}").status_code == 404
+    assert client.get(
+        f"/v1/knowledge/{foreign_record.id}/revisions"
+    ).status_code == 404
+    assert client.delete(
+        f"/v1/knowledge/{foreign_record.id}", headers={"X-CSRF-Token": csrf}
+    ).status_code == 404
+    assert client.get(f"/v1/documents/{foreign_document['id']}").status_code == 404
+    assert client.get(
+        f"/v1/documents/{foreign_document['id']}/source"
+    ).status_code == 404
+    assert app.state.knowledge_store.get(
+        foreign_record.id, workspace_id=second_workspace
+    ) is not None
+    assert app.state.document_store.get(
+        foreign_document["id"], workspace_id=second_workspace
+    ) is not None
+
+    foreign_proposal = app.state.memory_store.create_proposal(
+        title="Foreign workspace proposal",
+        content="Foreign workspace memory body.",
+        rationale="Exercise nested memory route isolation.",
+        workspace_id=second_workspace,
+        actor_id=OWNER_PRINCIPAL_ID,
+    )
+    foreign_memory = app.state.memory_store.approve(
+        foreign_proposal["id"], workspace_id=second_workspace,
+        actor_id=OWNER_PRINCIPAL_ID,
+    )
+    assert client.get(
+        f"/v1/memory/proposals/{foreign_proposal['id']}"
+    ).status_code == 404
+    assert client.get(f"/v1/memories/{foreign_memory['id']}").status_code == 404
+    assert client.get(
+        "/v1/memory/events", params={"proposal_id": foreign_proposal["id"]}
+    ).json() == {"items": []}
+    assert client.get(
+        "/v1/memory/events", params={"memory_id": foreign_memory["id"]}
+    ).json() == {"items": []}
+    assert client.post(
+        f"/v1/memories/{foreign_memory['id']}/archive",
+        headers={"X-CSRF-Token": csrf},
+    ).status_code == 404
+    assert app.state.memory_store.get_memory(
+        foreign_memory["id"], workspace_id=second_workspace
+    )["status"] == "active"
+
+    owner_record = KnowledgeRecord(
+        kind="claim", title="Owner export record", content="Owner export marker"
+    )
+    app.state.knowledge_store.create(
+        owner_record, workspace_id=OWNER_WORKSPACE_ID, actor_id=OWNER_PRINCIPAL_ID
+    )
+    owner_export = client.get("/v1/knowledge/export")
+    assert owner_export.status_code == 200
+    assert [item["id"] for item in owner_export.json()["items"]] == [owner_record.id]
+    second_export = client.get(
+        "/v1/knowledge/export", headers={"X-Humanity-Workspace": second_workspace}
+    )
+    assert second_export.status_code == 200
+    assert [item["id"] for item in second_export.json()["items"]] == [foreign_record.id]
+
+def test_owner_claim_routes_do_not_resolve_foreign_workspace_claims_or_assessments(tmp_path):
+    database = tmp_path / "foreign-claim-route-scope.sqlite3"
+    app = create_app(str(database))
+    second_workspace = "workspace:claim-route-isolated"
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO workspaces(
+                   id, slug, name, kind, privacy_mode, created_by_principal_id, created_at
+               ) VALUES (?, 'claim-route-isolated', 'Claim Route Isolated', 'personal',
+                   'private', ?, '2026-12-08T00:00:00+00:00')""",
+            (second_workspace, OWNER_PRINCIPAL_ID),
+        )
+        connection.execute(
+            """INSERT INTO workspace_memberships(
+                   id, workspace_id, principal_id, role, status, created_at
+               ) VALUES ('membership:claim-route-isolated', ?, ?, 'owner', 'active',
+                   '2026-12-08T00:00:00+00:00')""",
+            (second_workspace, OWNER_PRINCIPAL_ID),
+        )
+
+    client, csrf = _session_client(app, OWNER_PRINCIPAL_ID)
+    client.headers.update({
+        "X-Humanity-Workspace": second_workspace,
+        "X-CSRF-Token": csrf,
+    })
+    source = client.post("/v1/knowledge", json={
+        "kind": "claim",
+        "title": "Foreign workspace claim source",
+        "content": "A claim source isolated from the owner workspace.",
+        "sources": [{"id": "foreign-source", "uri": "https://example.org/foreign"}],
+        "evidence": [{
+            "id": "foreign-evidence",
+            "source_id": "foreign-source",
+            "relation": "supports",
+            "excerpt": "Foreign workspace evidence.",
+        }],
+    })
+    assert source.status_code == 201
+    created = client.post("/v1/claims", json={
+        "knowledge_id": source.json()["id"],
+        "statement": "A proposition in the isolated workspace.",
+        "subject": "Isolated subject",
+        "predicate": "has property",
+        "object": "isolated value",
+        "scope": "foreign workspace only",
+        "polarity": "affirmed",
+        "modality": "asserted",
+        "temporal_scope": "2026",
+        "evidence_ids": ["foreign-evidence"],
+    })
+    assert created.status_code == 201
+    foreign_claim_id = created.json()["id"]
+    second_claim_response = client.post("/v1/claims", json={
+        "knowledge_id": source.json()["id"],
+        "statement": "A second proposition in the isolated workspace.",
+        "subject": "Another isolated subject",
+        "predicate": "has property",
+        "object": "another isolated value",
+        "scope": "foreign workspace only",
+        "polarity": "affirmed",
+        "modality": "asserted",
+        "temporal_scope": "2026",
+        "evidence_ids": ["foreign-evidence"],
+    })
+    assert second_claim_response.status_code == 201
+    second_claim_id = second_claim_response.json()["id"]
+    foreign_relation = client.post("/v1/claim-relations", json={
+        "source_claim_id": foreign_claim_id,
+        "target_claim_id": second_claim_id,
+        "relation": "supports",
+        "rationale": "A relation scoped to the isolated workspace.",
+    })
+    assert foreign_relation.status_code == 201
+    foreign_assessment = client.post(
+        f"/v1/claims/{foreign_claim_id}/assessments",
+        json={
+            "classification": "hypothesis",
+            "rationale": "Assessment retained only in the isolated workspace.",
+        },
+    )
+    assert foreign_assessment.status_code == 201
+
+    client.headers["X-Humanity-Workspace"] = OWNER_WORKSPACE_ID
+    assert client.get(f"/v1/claims/{foreign_claim_id}").status_code == 404
+    assert client.get(
+        f"/v1/claims/{foreign_claim_id}/assessments"
+    ).status_code == 404
+    assessment = client.post(
+        f"/v1/claims/{foreign_claim_id}/assessments",
+        json={
+            "classification": "fact",
+            "rationale": "Must not assess a claim owned by another workspace.",
+        },
+    )
+    assert assessment.status_code == 404
+
+    client.headers["X-Humanity-Workspace"] = OWNER_WORKSPACE_ID
+    assert client.get("/v1/claim-relations").json() == []
+
+    client.headers["X-Humanity-Workspace"] = second_workspace
+    assert client.get(f"/v1/claims/{foreign_claim_id}").status_code == 200
+    assert client.get(
+        f"/v1/claims/{foreign_claim_id}/assessments"
+    ).status_code == 200
+    assert client.get("/v1/claim-relations").json()[0]["id"] == foreign_relation.json()["id"]
+
+    client.headers["X-Humanity-Workspace"] = OWNER_WORKSPACE_ID
+    foreign_relation_attempt = client.post("/v1/claim-relations", json={
+        "source_claim_id": foreign_claim_id,
+        "target_claim_id": second_claim_id,
+        "relation": "supports",
+        "rationale": "Cross-workspace relation must be rejected.",
+    })
+    assert foreign_relation_attempt.status_code == 404
+
+    client.headers["X-Humanity-Workspace"] = second_workspace
+    restored_assessments = client.get(
+        f"/v1/claims/{foreign_claim_id}/assessments"
+    ).json()
+    assert [item["id"] for item in restored_assessments] == [foreign_assessment.json()["id"]]
+
+
+
+def test_knowledge_private_authorship_is_not_overridden_by_workspace_owner(tmp_path):
+    database = tmp_path / "owner-private-authorship.sqlite3"
+    app = create_app(str(database))
+    store = app.state.knowledge_store
+    _add_member(database, "principal:private-author", "editor")
+    private_record = KnowledgeRecord(
+        kind="observation",
+        title="Member private note",
+        content="Only its author may read or change this.",
+        visibility="private",
+    )
+    store.create(
+        private_record,
+        workspace_id=OWNER_WORKSPACE_ID,
+        actor_id="principal:private-author",
+    )
+
+    # Workspace ownership and administrative authority do not override authorship.
+    assert store.get(
+        private_record.id,
+        workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=OWNER_PRINCIPAL_ID,
+    ) is None
+    assert private_record.id not in {
+        item.id for item in store.list(
+            workspace_id=OWNER_WORKSPACE_ID,
+            principal_id=OWNER_PRINCIPAL_ID,
+        )
+    }
+    assert store.update(
+        private_record.model_copy(update={"content": "Owner must not change this"}),
+        workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=OWNER_PRINCIPAL_ID,
+    ) is None
+    assert store.delete(
+        private_record.id,
+        workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=OWNER_PRINCIPAL_ID,
+    ) is False
+
+    authored = store.get(
+        private_record.id,
+        workspace_id=OWNER_WORKSPACE_ID,
+        principal_id="principal:private-author",
+    )
+    assert authored is not None
+    assert authored.content == "Only its author may read or change this."
+
+    # Revision history inherits the same personal-private authorship boundary.
+    assert store.list_revisions(
+        private_record.id,
+        workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=OWNER_PRINCIPAL_ID,
+    ) == []
+    author_revisions = store.list_revisions(
+        private_record.id,
+        workspace_id=OWNER_WORKSPACE_ID,
+        principal_id="principal:private-author",
+    )
+    assert [item.revision for item in author_revisions] == [1]
+
+
+def test_knowledge_search_and_cursor_pages_never_cross_workspace(tmp_path):
+    database = tmp_path / "knowledge-cursor-scope.sqlite3"
+    app = create_app(str(database))
+    store = app.state.knowledge_store
+    _add_owner_workspace(database)
+
+    local_records = [
+        KnowledgeRecord(
+            kind="observation",
+            title=f"Local cursor marker {index}",
+            content="shared-pagination-sentinel",
+        )
+        for index in range(2)
+    ]
+    foreign_records = [
+        KnowledgeRecord(
+            kind="observation",
+            title=f"Foreign cursor marker {index}",
+            content="shared-pagination-sentinel",
+        )
+        for index in range(2)
+    ]
+    for record in local_records:
+        store.create(record, workspace_id=OWNER_WORKSPACE_ID)
+    for record in foreign_records:
+        store.create(record, workspace_id="workspace:isolated")
+
+    local_matches = store.list(
+        limit=10,
+        query="shared-pagination-sentinel",
+        workspace_id=OWNER_WORKSPACE_ID,
+    )
+    assert {item.id for item in local_matches} == {
+        item.id for item in local_records
+    }
+    first_page = store.list(limit=1, workspace_id=OWNER_WORKSPACE_ID)
+    assert len(first_page) == 1
+    next_page = store.list(
+        limit=10,
+        cursor=store.encode_cursor(first_page[0], workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID),
+        workspace_id=OWNER_WORKSPACE_ID,
+    )
+    assert {item.id for item in first_page + next_page} == {
+        item.id for item in local_records
+    }
+    assert not ({item.id for item in first_page + next_page} & {
+        item.id for item in foreign_records
+    })
+
+    # Even a cursor anchored to a foreign row cannot return foreign payloads.
+    foreign_cursor = store.encode_cursor(
+        foreign_records[0],
+        workspace_id="workspace:isolated",
+        principal_id=OWNER_PRINCIPAL_ID,
+    )
+    with pytest.raises(ValueError, match="Invalid pagination cursor"):
+        store.list(
+            limit=10,
+            cursor=foreign_cursor,
+            workspace_id=OWNER_WORKSPACE_ID,
+            principal_id=OWNER_PRINCIPAL_ID,
+        )
+
+def test_non_owner_denials_leave_domain_and_audit_state_unchanged(tmp_path):
+    database = tmp_path / "non-owner-denial-side-effects.sqlite3"
+    app = create_app(str(database))
+    principal_id = "principal:side-effect-editor"
+    _add_member(database, principal_id, "editor")
+
+    document = app.state.document_store.create(
+        "protected.txt",
+        "This document must survive denied mutations.",
+        workspace_id=OWNER_WORKSPACE_ID,
+        actor_id=OWNER_PRINCIPAL_ID,
+    )
+    record = KnowledgeRecord(
+        kind="observation",
+        title="Protected knowledge",
+        content="This knowledge must survive denied mutations.",
+    )
+    app.state.knowledge_store.create(
+        record, workspace_id=OWNER_WORKSPACE_ID, actor_id=OWNER_PRINCIPAL_ID
+    )
+    proposal = app.state.memory_store.create_proposal(
+        title="Protected memory proposal",
+        content="This proposal must remain pending.",
+        rationale="It is a side-effect sentinel.",
+        source_document_id=document["id"],
+        source_chunk_id=document["chunks"][0]["id"],
+        workspace_id=OWNER_WORKSPACE_ID,
+        actor_id=OWNER_PRINCIPAL_ID,
+        actor_kind="human",
+    )
+
+    def snapshot():
+        return {
+            "documents": [
+                item["id"] for item in app.state.document_store.list(
+                    workspace_id=OWNER_WORKSPACE_ID,
+                    principal_id=OWNER_PRINCIPAL_ID,
+                )
+            ],
+            "document": app.state.document_store.get(
+                document["id"],
+                workspace_id=OWNER_WORKSPACE_ID,
+                principal_id=OWNER_PRINCIPAL_ID,
+            ),
+            "knowledge": [
+                item.id for item in app.state.knowledge_store.list(
+                    workspace_id=OWNER_WORKSPACE_ID,
+                    principal_id=OWNER_PRINCIPAL_ID,
+                )
+            ],
+            "record": app.state.knowledge_store.get(
+                record.id,
+                workspace_id=OWNER_WORKSPACE_ID,
+                principal_id=OWNER_PRINCIPAL_ID,
+            ),
+            "proposals": [
+                item["id"] for item in app.state.memory_store.list_proposals(
+                    workspace_id=OWNER_WORKSPACE_ID,
+                    principal_id=OWNER_PRINCIPAL_ID,
+                )
+            ],
+            "proposal": app.state.memory_store.get_proposal(
+                proposal["id"],
+                workspace_id=OWNER_WORKSPACE_ID,
+                principal_id=OWNER_PRINCIPAL_ID,
+            ),
+            "audit": app.state.auth_store.list_audit_events(
+                workspace_id=OWNER_WORKSPACE_ID,
+            ),
+        }
+
+    # Session creation is an expected authentication audit event. Establish the
+    # baseline after it so this assertion isolates denied domain mutations.
+    client, csrf = _session_client(app, principal_id)
+    headers = {"X-CSRF-Token": csrf}
+    before = snapshot()
+
+    denied_requests = [
+        ("POST", "/v1/documents", {"filename": "blocked.txt", "content": "must not exist"}),
+        ("DELETE", f"/v1/documents/{document['id']}", {}),
+        ("PUT", f"/v1/knowledge/{record.id}", {
+            "kind": record.kind,
+            "title": record.title,
+            "content": "must not replace protected content",
+        }),
+        ("DELETE", f"/v1/knowledge/{record.id}", {}),
+        ("POST", "/v1/memory/proposals", {
+            "title": "Blocked proposal",
+            "content": "must not be stored",
+            "rationale": "denial side-effect test",
+        }),
+        ("POST", f"/v1/memory/proposals/{proposal['id']}/approve", {}),
+    ]
+    for method, path, payload in denied_requests:
+        response = client.request(
+            method,
+            path,
+            json=payload,
+            headers=headers,
+        )
+        assert response.status_code == 403, (
+            f"{method} {path} unexpectedly reached a handler: "
+            f"{response.status_code} {response.text}"
+        )
+
+    after = snapshot()
+    assert after == before
+    assert app.state.document_store.get(
+        document["id"], workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=OWNER_PRINCIPAL_ID,
+    )["chunks"][0]["content"] == "This document must survive denied mutations."
+    assert app.state.knowledge_store.get(
+        record.id, workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=OWNER_PRINCIPAL_ID,
+    ).content == "This knowledge must survive denied mutations."
+    assert app.state.memory_store.get_proposal(
+        proposal["id"], workspace_id=OWNER_WORKSPACE_ID,
+        principal_id=OWNER_PRINCIPAL_ID,
+    )["status"] == "pending_review"
+
+
+def test_complete_role_capability_matrix_includes_admin_reviewer_and_viewer(tmp_path):
+    from humanity_os.workspaces import ALL_CAPABILITIES
+
+    database = tmp_path / "complete-role-capability-matrix.sqlite3"
+    create_app(str(database))
+    roles = {
+        "owner": set(ALL_CAPABILITIES),
+        "admin": set(ALL_CAPABILITIES),
+        "editor": {
+            "workspace:read", "resources:read", "resources:create",
+            "resources:update", "agents:invoke",
+        },
+        "reviewer": {"workspace:read", "resources:read"},
+        "viewer": {"workspace:read", "resources:read"},
+    }
+    authorizer = WorkspaceAuthorizer(database)
+
+    for role, expected in roles.items():
+        principal_id = f"principal:matrix-{role}"
+        _add_member(database, principal_id, role)
+        granted = set()
+        denied = set()
+        for capability in ALL_CAPABILITIES:
+            try:
+                authorizer.require_capability(
+                    principal_id, OWNER_WORKSPACE_ID, capability
+                )
+            except WorkspaceAccessDenied:
+                denied.add(capability)
+            else:
+                granted.add(capability)
+
+        assert granted == expected, role
+        assert denied == set(ALL_CAPABILITIES) - expected, role
+
+
+def test_existing_session_workspace_switch_rechecks_membership_after_revocation(tmp_path):
+    database = tmp_path / "workspace-switch-revocation.sqlite3"
+    app = create_app(str(database))
+    principal_id = "principal:workspace-switch"
+    second_workspace = "workspace:workspace-switch-second"
+    _add_member(database, principal_id, "editor")
+
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO workspaces(
+                   id, slug, name, kind, privacy_mode, created_by_principal_id, created_at
+               ) VALUES (?, 'workspace-switch-second', 'Second workspace', 'shared',
+                         'workspace', ?, '2026-12-15T00:00:00+00:00')""",
+            (second_workspace, principal_id),
+        )
+        connection.execute(
+            """INSERT INTO workspace_memberships(
+                   id, workspace_id, principal_id, role, status, created_at
+               ) VALUES (?, ?, ?, 'editor', 'active', '2026-12-15T00:00:00+00:00')""",
+            (f"membership:{principal_id}:second", second_workspace, principal_id),
+        )
+
+    async def workspace_context(request: Request):
+        return {
+            "principal_id": request.state.principal_id,
+            "workspace_id": request.state.workspace_id,
+            "workspace_role": request.state.workspace_role,
+        }
+
+    app.add_api_route("/test/workspace-switch", workspace_context, methods=["GET"])
+    client, _ = _session_client(app, principal_id)
+    owner_scope = client.get(
+        "/test/workspace-switch",
+        headers={"X-Humanity-Workspace": OWNER_WORKSPACE_ID},
+    )
+    second_scope = client.get(
+        "/test/workspace-switch",
+        headers={"X-Humanity-Workspace": second_workspace},
+    )
+    assert owner_scope.status_code == 200
+    assert owner_scope.json()["workspace_id"] == OWNER_WORKSPACE_ID
+    assert second_scope.status_code == 200
+    assert second_scope.json()["workspace_id"] == second_workspace
+    unknown_scope = client.get(
+        "/test/workspace-switch",
+        headers={"X-Humanity-Workspace": "workspace:unknown"},
+    )
+    assert unknown_scope.status_code == 403
+
+    # The browser session remains valid, but revoking one membership must
+    # immediately block switching into that workspace without affecting the
+    # principal's still-active membership in the other workspace.
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            "UPDATE workspace_memberships SET status = 'revoked' "
+            "WHERE principal_id = ? AND workspace_id = ?",
+            (principal_id, second_workspace),
+        )
+
+    denied_switch = client.get(
+        "/test/workspace-switch",
+        headers={"X-Humanity-Workspace": second_workspace},
+    )
+    retained_scope = client.get(
+        "/test/workspace-switch",
+        headers={"X-Humanity-Workspace": OWNER_WORKSPACE_ID},
+    )
+    assert denied_switch.status_code == 403
+    assert retained_scope.status_code == 200
+    assert retained_scope.json()["workspace_id"] == OWNER_WORKSPACE_ID
+
+
+def test_api_boundary_denies_requests_without_resolved_workspace_context(tmp_path, monkeypatch):
+    app = create_app(str(tmp_path / "missing-workspace-context.sqlite3"))
+    client, _ = _session_client(app, OWNER_PRINCIPAL_ID)
+    monkeypatch.setattr(
+        app.state.workspace_authorizer,
+        "resolve_workspace",
+        lambda principal_id, workspace_id=None: None,
+    )
+
+    response = client.get("/v1/knowledge")
+
+    assert response.status_code == 403
+    assert response.json()["detail"] == "An active workspace context is required"
+
+def test_explicit_unauthenticated_local_mode_resolves_owner_workspace(tmp_path):
+    database = tmp_path / "unauthenticated-local-workspace.sqlite3"
+    app = create_app(str(database), allow_unauthenticated_local=True)
+    client = TestClient(app, client=("127.0.0.1", 50000))
+
+    response = client.get("/v1/knowledge")
+
+    assert response.status_code == 200, response.text
+    assert response.json()["items"] == []
+
+def test_every_registered_v1_route_method_has_explicit_workspace_capability(tmp_path):
+    """New data routes must remain denied until an explicit policy is added."""
+    app = create_app(str(tmp_path / "workspace-route-policy.sqlite3"))
+    unclassified = []
+
+    for route in app.router.routes:
+        route_path = getattr(route, "path", "")
+        if not route_path.startswith("/v1/"):
+            continue
+        for method in sorted(getattr(route, "methods", None) or set()):
+            if _workspace_capability_for_route(route_path, method) is None:
+                unclassified.append((method, route_path))
+
+    assert unclassified == [], (
+        "Every registered /v1 route/method must be explicitly classified; "
+        "unclassified routes are denied by middleware: "
+        f"{unclassified}"
+    )
 def test_every_registered_v1_route_fails_closed_before_handler_execution(tmp_path):
     database = tmp_path / "all-v1-routes-denied.sqlite3"
     app = create_app(str(database))

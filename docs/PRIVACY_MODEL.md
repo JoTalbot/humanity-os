@@ -37,7 +37,7 @@ The versioned workspace export schema 1.5.0 contains domain records, provenance,
 
 The export's SHA-256 digest detects accidental modification; it is not a signature, encryption, identity proof or authenticity guarantee. Anyone with access to an export can read its included personal content. Store exports encrypted and restrict access.
 
-Portable import validates the version, exact table set, table columns, row shapes, digest, domain payloads and foreign-key integrity in a staging database. It creates a verified safety backup before replacing the active database. Authentication identity and live sessions are reset; configure a new owner password after import.
+Portable import validates the version, exact table set, table columns, row shapes, digest, domain payloads and foreign-key integrity in a staging database. It creates a verified safety backup before replacing the active database. Authentication identity and live sessions are reset; configure a new owner password after import. Portable exports deliberately omit source-local principal IDs and authorship registry rows. An export containing personal-private resources can only be produced by their recorded author; on import, those resources are explicitly transferred to the new local owner and remain personal-private. The importer must not trust or recreate foreign principal IDs from a portable file. This is a local ownership transfer, not identity-preserving account migration.
 
 ## Deletion and retention
 

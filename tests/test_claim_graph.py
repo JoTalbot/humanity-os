@@ -233,6 +233,52 @@ def test_claim_dependency_cycles_are_rejected(tmp_path):
     assert cycle.status_code == 422
 
 
+def test_claim_graph_store_rejects_cross_workspace_parents_and_edges(tmp_path):
+    database = tmp_path / "claim-graph-store-scope.sqlite3"
+    client = TestClient(create_app(str(database)))
+    record = _claim_record(client)
+    first = _create_claim(client, record["id"], "First scoped claim.").json()
+    second = _create_claim(client, record["id"], "Second scoped claim.").json()
+
+    graph = ClaimGraphStore(database)
+    foreign_workspace = "workspace:not-the-parent"
+    claim_node = ClaimNode.model_validate(first)
+    with pytest.raises(ValueError, match="same workspace"):
+        graph.create_claim(
+            claim_node.model_copy(update={"id": "foreign-workspace-claim"}),
+            workspace_id=foreign_workspace,
+        )
+    with pytest.raises(PermissionError, match="only to their author"):
+        graph.create_claim(
+            claim_node.model_copy(update={"id": "foreign-author-claim"}),
+            actor_id="principal:not-the-author",
+        )
+
+    relation = ClaimRelation(
+        source_claim_id=first["id"],
+        target_claim_id=second["id"],
+        relation="supports",
+        rationale="Both endpoints must be scoped to the relation workspace.",
+        actor="system",
+    )
+    with pytest.raises(ValueError, match="same workspace"):
+        graph.create_relation(relation, workspace_id=foreign_workspace)
+
+    assert client.get("/v1/claims").status_code == 200
+    assert client.get("/v1/claim-relations").json() == []
+
+    # Read paths must preserve the same fail-closed workspace boundary.
+    assert graph.get_claim(first["id"], workspace_id=None) is None
+    assert graph.get_claim(first["id"], workspace_id="workspace:unknown") is None
+    owner_claim_ids = {
+        claim.id for claim in graph.list_claims(workspace_id=None)
+    }
+    assert owner_claim_ids == set()
+    assert graph.list_claims(workspace_id="workspace:unknown") == []
+
+    graph.create_relation(relation)
+    assert graph.list_relations(workspace_id=None) == []
+    assert graph.list_relations(workspace_id="workspace:unknown") == []
 
 def test_claim_graph_reads_and_relations_are_isolated_by_workspace(tmp_path):
     database = tmp_path / "claim-graph-workspaces.sqlite3"

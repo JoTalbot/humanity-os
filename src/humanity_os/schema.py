@@ -248,6 +248,12 @@ def _migration_003_domain_workspace_ownership(connection: sqlite3.Connection) ->
         )
         migrated_tables.add(table)
 
+    if "document_chunks" in migrated_tables:
+        connection.execute(
+            "CREATE INDEX IF NOT EXISTS idx_document_chunks_workspace_document "
+            "ON document_chunks(workspace_id, document_id, ordinal)"
+        )
+
     for table in sorted(migrated_tables):
         trigger = f"validate_{table}_workspace_insert"
         connection.execute(
@@ -550,12 +556,82 @@ def _migration_005_resource_authorship(connection: sqlite3.Connection) -> bool |
     return True
 
 
+def _migration_006_workspace_enrollment(connection: sqlite3.Connection) -> None:
+    """Create local invitation and unique account-handle storage."""
+    connection.execute(
+        """CREATE TABLE IF NOT EXISTS principal_handles (
+            handle TEXT PRIMARY KEY COLLATE NOCASE,
+            principal_id TEXT NOT NULL UNIQUE REFERENCES principals(id) ON DELETE CASCADE,
+            created_at TEXT NOT NULL
+        )"""
+    )
+    connection.execute(
+        """CREATE TABLE IF NOT EXISTS workspace_invitations (
+            id TEXT PRIMARY KEY,
+            token_hash TEXT NOT NULL UNIQUE,
+            workspace_id TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+            role TEXT NOT NULL CHECK (role IN ('owner', 'admin', 'editor', 'reviewer', 'viewer')),
+            invited_by_principal_id TEXT NOT NULL REFERENCES principals(id),
+            created_at TEXT NOT NULL,
+            expires_at TEXT NOT NULL,
+            consumed_at TEXT,
+            accepted_by_principal_id TEXT REFERENCES principals(id)
+        )"""
+    )
+    connection.execute(
+        "CREATE INDEX IF NOT EXISTS idx_workspace_invitations_pending "
+        "ON workspace_invitations(workspace_id, expires_at, consumed_at)"
+    )
+
+
+def _migration_007_workspace_query_indexes(connection: sqlite3.Connection) -> None:
+    """Add workspace-leading indexes for the memory lifecycle query paths."""
+    indexes = (
+        (
+            "idx_memory_proposals_workspace_status_created",
+            "memory_proposals",
+            "workspace_id, status, created_at DESC, id DESC",
+        ),
+        (
+            "idx_memory_items_workspace_status_updated",
+            "memory_items",
+            "workspace_id, status, updated_at DESC, id DESC",
+        ),
+        (
+            "idx_memory_events_workspace_time",
+            "memory_events",
+            "workspace_id, occurred_at DESC, id DESC",
+        ),
+    )
+    for index_name, table_name, columns in indexes:
+        table_columns = {
+            row["name"]
+            for row in connection.execute(f'PRAGMA table_info("{table_name}")')
+        }
+        required_columns = {
+            column.removesuffix(" DESC") for column in columns.split(", ")
+        }
+        if not table_columns:
+            continue
+        if not required_columns.issubset(table_columns):
+            raise RuntimeError(
+                f"Cannot create workspace query index {index_name}: "
+                f"{table_name} is missing required columns"
+            )
+        connection.execute(
+            f'CREATE INDEX IF NOT EXISTS "{index_name}" '
+            f'ON "{table_name}"({columns})'
+        )
+
+
 _MIGRATIONS = (
     (1, "identity_and_workspace_primitives", _migration_001_identity_workspaces),
     (2, "principal_scoped_credentials", _migration_002_principal_credentials),
     (3, "domain_workspace_ownership", _migration_003_domain_workspace_ownership),
     (4, "workspace_capability_grants", _migration_004_workspace_capability_grants),
     (5, "resource_authorship_registry", _migration_005_resource_authorship),
+    (6, "workspace_enrollment", _migration_006_workspace_enrollment),
+    (7, "workspace_query_indexes", _migration_007_workspace_query_indexes),
 )
 
 
@@ -582,7 +658,7 @@ def run_schema_migrations(connection: sqlite3.Connection) -> int:
             applied_now = migration(connection)
             if applied_now is False:
                 connection.rollback()
-                break
+                continue
             connection.execute(
                 "INSERT INTO schema_migrations(version, name, applied_at) VALUES (?, ?, ?)",
                 (version, name, datetime.now(UTC).isoformat()),
@@ -596,5 +672,15 @@ def run_schema_migrations(connection: sqlite3.Connection) -> int:
         except Exception:
             connection.rollback()
             raise
-    row = connection.execute("SELECT MAX(version) AS version FROM schema_migrations").fetchone()
-    return int(row["version"] or 0)
+    # Report only the highest contiguous migration version. Independent later
+    # migrations may be applied while an earlier domain-dependent migration waits.
+    current_version = 0
+    for version, name, _ in _MIGRATIONS:
+        applied = connection.execute(
+            "SELECT name FROM schema_migrations WHERE version = ?", (version,)
+        ).fetchone()
+        if applied is None or applied["name"] != name:
+            break
+        current_version = version
+    _migration_007_workspace_query_indexes(connection)
+    return current_version

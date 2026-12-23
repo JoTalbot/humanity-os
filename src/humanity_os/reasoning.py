@@ -300,15 +300,15 @@ class ReasoningEngine:
                     break
 
         evidence: list[EvidenceReference] = []
+        private_source_present = False
         assessment_cache: dict[str, list[EvidenceAssessment]] = {}
-        contains_private_source = False
         for claim in selected.values():
             record = self.knowledge.get(
                 claim.knowledge_id, workspace_id=workspace_id, principal_id=principal_id
             )
             if record is None:
                 continue
-            contains_private_source = contains_private_source or record.visibility == "private"
+            private_source_present = private_source_present or record.visibility == "private"
             source_by_id = {source.id: source for source in record.sources}
             evidence_by_id = {item.id: item for item in record.evidence}
             if record.id not in assessment_cache:
@@ -502,7 +502,7 @@ class ReasoningEngine:
                 workspace_id=workspace_id,
                 actor_kind="human" if principal_id is not None else "system",
                 actor_id=principal_id,
-                visibility="personal_private" if contains_private_source else "workspace",
+                visibility="personal_private" if private_source_present else "workspace",
                 created_at=result.created_at.isoformat(),
             )
         return result
@@ -741,24 +741,31 @@ class ReasoningEngine:
         )
 
     def get(
-        self, run_id: str, *, workspace_id: str | None = None,
-        principal_id: str | None = None,
+        self, run_id: str, *, workspace_id: str = OWNER_WORKSPACE_ID,
+        principal_id: str | None = OWNER_PRINCIPAL_ID,
     ) -> ReasoningRun | None:
-        sql = """SELECT r.payload FROM reasoning_runs r WHERE r.id = ?"""
+        sql = """SELECT payload FROM reasoning_runs WHERE id = ?"""
         params: list[object] = [run_id]
-        if workspace_id is not None:
-            sql += " AND r.workspace_id = ?"
-            params.append(workspace_id)
-        sql += """ AND EXISTS (
-            SELECT 1 FROM resource_authorship a
-            WHERE a.resource_type = 'reasoning_runs' AND a.resource_id = r.id
-              AND a.workspace_id = r.workspace_id
-              AND (a.visibility != 'personal_private' OR (
-                  a.actor_kind = 'human' AND a.actor_id = ?
-              ))
-        )"""
-        params.append(principal_id)
+        workspace_id = OWNER_WORKSPACE_ID if workspace_id is None else workspace_id
+        sql += " AND workspace_id = ?"
+        params.append(workspace_id)
         with self._connect() as connection:
+            has_authorship = connection.execute(
+                "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'resource_authorship'"
+            ).fetchone() is not None
+            if has_authorship:
+                sql += """ AND EXISTS (
+                    SELECT 1 FROM resource_authorship a
+                    WHERE a.resource_type = 'reasoning_runs'
+                      AND a.resource_id = reasoning_runs.id
+                      AND a.workspace_id = reasoning_runs.workspace_id
+                      AND (a.visibility != 'personal_private' OR (
+                          a.actor_kind = 'human' AND a.actor_id = ?
+                      ))
+                )"""
+                params.append(principal_id)
+            else:
+                sql += " AND 0 = 1"
             row = connection.execute(sql, params).fetchone()
         return ReasoningRun.model_validate_json(row["payload"]) if row else None
 

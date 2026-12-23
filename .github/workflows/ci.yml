@@ -6,7 +6,7 @@ on:
   pull_request:
     branches: [main, 'workspaces/**', 'test/**', 'fix/**', 'agent-9/**', 'agent-*/**', 'merge/**']
   push:
-    branches: [main, docs/reconcile-document-intelligence-status]
+    branches: [main, docs/reconcile-document-intelligence-status, 'workspaces/**', 'ci/validate-workspace-integration-branches']
   workflow_dispatch:
 
 permissions:
