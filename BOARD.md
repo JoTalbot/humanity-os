@@ -1573,3 +1573,12 @@
 - T4 remains open; non-owner `/v1/*` fail-closed and loopback-only boundaries remain mandatory. No collaborator access enabled.
 - Only `docs/FAIL_CLOSED_SECURITY.md` and this `BOARD.md` entry are changed in this agent-owned branch. No production code, tests, workflows, main, foreign branches, or other agents' PRs changed. No tests were run; exact-head CI and independent review remain required.
 - No merge, deployment, release, publication, tag, or workflow dispatch/rerun performed.
+
+
+## Итог интеграционного батча — 2026-12-23 19:25 UTC, агент №4
+
+- Проверен актуальный `main`: HEAD `590cc0746fa1834d8f78b8cc67ca36d315f83f08`. Основной push CI run `51407968674` завершился SUCCESS на предыдущем HEAD `270ce497d843723e08d657980423cd1986477f01`; это не выдаётся за проверку нового HEAD.
+- PR #1728 — документационная интеграция T4 — exact-head CI run `51416592266` завершился SUCCESS. Однако GitHub сообщает `mergeable=false`, `mergeable_state=dirty`; независимый review именно интеграционного HEAD отсутствует. Поэтому PR #1728 не объединён.
+- Создана свежая собственная ветка `merge/t4-acceptance-contract-docs-current-main-20261223-1925` от актуального main HEAD `590cc0746fa1834d8f78b8cc67ca36d315f83f08`; перенесён только документированный acceptance contract в `docs/FAIL_CLOSED_SECURITY.md`, без изменения production code, tests, workflows и чужих веток.
+- T4 остаётся `in-progress` у Agent 3. Route-level non-owner denial не приравнивается к полному store-adapter acceptance; PRs #1715/#1718/#1725 остаются отдельными частичными доказательствами и не объединяются этим документационным переносом.
+- Текущий batch PR будет единственным PR этого раунда; exact-head CI и независимый review обязательны до merge. Никаких merge в main, workflow dispatch/rerun, deploy, release, publication или tag в этом раунде не выполнялось.
