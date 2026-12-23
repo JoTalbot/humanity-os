@@ -753,6 +753,13 @@ def test_agent_run_cannot_complete_at_or_after_lease_expiry_before_recovery(
         "tool_invocation_failed",
     ]
 
+    # Re-running recovery must be a no-op: one terminal transition and one event.
+    assert observer.recover_expired_runs(now=attempt_at) == 0
+    assert [event["event_type"] for event in observer.list_events(run_id)] == [
+        "tool_invocation_started",
+        "tool_invocation_failed",
+    ]
+
 
 @pytest.mark.parametrize("lease_duration", [0, -1, float("nan"), float("inf"), -float("inf"), True])
 def test_agent_runtime_rejects_non_finite_or_non_positive_lease_duration(
