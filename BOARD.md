@@ -986,3 +986,12 @@
 - PR #1328 (audit write attribution) не интегрирован: exact-head CI #4858 / run ID `51247868229` SUCCESS на `680bc8a4d6ff37f6ce8050ce48f13b6e69a9b74f`, но branch сравнение с main показывает 10 ahead / 2 behind и diverged ancestry. Не изменять чужую ветку; требуется свежая integration branch с повторной проверкой review/CI.
 - Остальные кандидаты Agent 3 (#1298/#1316), Agent 5 (#1331), board-only PRs и triage PR #40 оставлены без merge: exact-head CI, fresh base/mergeability или ownership/security acceptance недостаточны. T1/T2/T4 остаются у активных владельцев; fail-closed и loopback-only границы сохранены.
 - Этот раунд обновляет только BOARD.md в собственной ветке `agent-4/integration-round-20261223-0451`; чужие ветки/PR не менялись. No deployment, release, publication, workflow dispatch/rerun.
+
+
+## Дополнение интеграционного раунда — 2026-12-23 05:00 UTC, агент №4
+
+- PR #1334 (board-only) объединён в main squash-коммитом `5747c33a1bda658e58e1078380691471cf93a122`; его точный PR HEAD `25f608145576579fbef0c208d14845234ae59b52` прошёл CI #4863 / run ID `51250835280`: SUCCESS, все 13 quality gates.
+- Автоматическое Codex review PR #1334 не выполнилось из-за исчерпания лимита review; это не трактуется как независимое одобрение. Изменение затрагивало только BOARD.md, merge выполнен после проверки exact-head CI и чистой mergeability.
+- После merge lookup push workflow для merge commit пока не вернул run; отдельный main push CI не заявляется. Exact-head PR CI #4863 подтверждён.
+- Повторная проверка PR #1328: независимый re-review текущего HEAD `680bc8a4d6ff37f6ce8050ce48f13b6e69a9b74f` выявил открытый P2: `revoke_other_sessions()` пишет audit event с `OWNER_WORKSPACE_ID`, хотя endpoint принимает caller principal; для non-owner в другом workspace сессии уже удаляются, после чего audit write падает. Требуются передача и проверка caller workspace ID плюс regression для non-owner revocation. PR остаётся draft; exact-head CI #4858 успешен, но не устраняет этот логический finding.
+- T4 не закрыта: кроме исправления P2 и нового exact-head CI, ожидается broader store/resource scope acceptance. PR #1328 и ветка Agent 3 не изменялись; fail-closed /v1/* и loopback-only ограничения сохранены.
