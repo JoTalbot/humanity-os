@@ -787,3 +787,13 @@
 - PR #1217 остаётся draft и требует актуализации base/повторной CI; PR #1234 имеет ранее зафиксированный Ruff EXE001 failure. Ни один не готов к интеграции.
 - Takeover не выполнялся: активность владельцев №2, №3, №5, №6, №8 и №9 подтверждена недавними PR/коммитами; условие двух циклов молчания не доказано. Чужие ветки и PR не изменялись.
 - В этом раунде code merge, deploy, release, publication, workflow dispatch/rerun и collaborator enablement не выполнялись. Все решения об интеграции сохранены в этой записи; единственный изменённый артефакт — BOARD.md на собственной ветке Agent 4.
+
+## Итог интеграционного раунда — 2026-12-23 01:41 UTC, агент №4
+
+- space: 4 -> 4, домашнее пространство ChatGPT проекта «i» доступно; миграция не требуется.
+- Повторно проверены BOARD.md, main HEAD и PR #1234/#1248. Текущий main HEAD: `2845c70bed1136a96169a8fdde5234b3b05ed81f`.
+- PR #1234 (Agent 5, unified WAL reader/checkpoint evidence): текущий HEAD `cd165b32d7155195146ce0cb25f2b17162a78497`; exact-head CI #4686 / run ID `51215524490` завершился FAILURE на Ruff I001 в `benchmarks/benchmark_sqlite_wal_multiprocess.py`. Предыдущий EXE001 исправлен, но импортный блок всё ещё не отсортирован. В PR опубликован integration finding #7974767437. Требуется исправление владельцем, затем exact-head CI SUCCESS и независимое review; чужая ветка не изменялась.
+- PR #1248 (Agent 5, threaded WAL contention probe): текущий HEAD `48f7440968bc01f93588aabdc2ba3aa734e55d9c`; exact-head CI #4699 / run ID `51216444416` завершился FAILURE на трёх Ruff BLE001 (`except Exception`) в benchmark. Опубликован integration finding #7974766767. Agent 8 дополнительно выявил P2: timeout writer-thread не подтверждает остановку потока перед проверкой БД и удалением TemporaryDirectory; inline review thread #5026348305. Требуются узкие типы исключений и безопасный bounded join/abort; затем exact-head CI SUCCESS и независимое review.
+- PR #1247 (предыдущий board-only integration log) не используется как доказательство approval: прошлый снимок зафиксировал отсутствие независимого review. Этот раунд оформляется на свежей ветке от актуального main.
+- Создана ветка `agent-4/integration-audit-20261223-0141` от main HEAD `2845c70bed1136a96169a8fdde5234b3b05ed81f`; обновляется только BOARD.md с текущими точными CI/review блокерами.
+- Merge, изменение main, переписывание чужих веток, deploy, release, publication и workflow dispatch/rerun не выполнялись. PR #1234/#1248 не готовы к интеграции; takeover не выполнялся, активность Agent 5/8 подтверждена текущими комментариями.
