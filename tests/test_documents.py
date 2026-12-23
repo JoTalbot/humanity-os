@@ -1196,3 +1196,56 @@ def test_document_store_reads_and_deletes_fail_closed_without_authorship_registr
             "SELECT COUNT(*) FROM documents WHERE id = ?", (document["id"],)
         ).fetchone()[0]
     assert remaining == 1
+
+
+def test_binary_source_file_read_fails_closed_without_authorship_registry(tmp_path, monkeypatch):
+    from humanity_os import documents
+    from humanity_os.document_parsers import PARSER_VERSION, ParsedDocument
+    from humanity_os.schema import OWNER_PRINCIPAL_ID
+
+    database = tmp_path / "missing-binary-source-authorship.sqlite3"
+    binary = b"%PDF-1.7 retained original bytes"
+    extracted = "[Page 1] Original binary source."
+
+    monkeypatch.setattr(
+        documents,
+        "parse_document_isolated",
+        lambda filename, data, *, ocr_enabled=False: ParsedDocument(
+            filename=filename,
+            media_type="application/pdf",
+            text=extracted,
+            source_sha256=hashlib.sha256(data).hexdigest(),
+            parser="pypdf",
+            parser_version=PARSER_VERSION,
+            page_count=1,
+            source_locators=[{
+                "kind": "pdf_page",
+                "page": 1,
+                "start_offset": 0,
+                "end_offset": len(extracted),
+            }],
+        ),
+    )
+
+    store = DocumentStore(database)
+    document = store.create_binary("original.pdf", binary, "application/pdf")
+    retained = store.get_source_file(document["id"])
+    assert retained is not None
+    assert retained["content"] == binary
+    assert retained["sha256"] == hashlib.sha256(binary).hexdigest()
+
+    with sqlite3.connect(database) as connection:
+        connection.execute("DROP TABLE resource_authorship")
+
+    # This must not fall back to workspace-only access and disclose raw bytes.
+    assert store.get_source_file(
+        document["id"], principal_id=OWNER_PRINCIPAL_ID
+    ) is None
+
+    # Denial is read-only; the original bytes remain stored for recovery/migration.
+    with sqlite3.connect(database) as connection:
+        row = connection.execute(
+            "SELECT source_bytes_base64 FROM document_sources WHERE document_id = ?",
+            (document["id"],),
+        ).fetchone()
+    assert row is not None

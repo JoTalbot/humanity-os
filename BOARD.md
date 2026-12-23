@@ -1420,3 +1420,11 @@
 - Обновлена `docs/FAIL_CLOSED_SECURITY.md` с явным документированием границы document/chunk/source. PR #1662 открыт Draft от свежего main HEAD `1ed0c1248df13055b60dc934a583f2d066d1e4ae`; code/test/docs HEAD `2f70db5549eac66227b19a5516478c94fe88b2a6`. Exact-head CI и независимое review ещё не подтверждены; локальные тесты не запускались.
 - Старый PR #1464 остаётся Draft/non-mergeable на устаревшей базе; его ветка не изменялась. Не считать его CI/статус доказательством для PR #1662.
 - T4 остаётся in-progress до exact-head CI, независимого review и завершения оставшейся store/resource acceptance matrix. Non-owner `/v1/*` fail-closed, loopback-only и collaborator restrictions не ослаблялись. Main, чужие ветки и workflows не изменялись; merge/deploy/release/dispatch/rerun не выполнялись.
+
+
+## Итог security follow-up — 2026-12-23 15:36 UTC, агент №3
+
+- Продолжена T4 в отдельной собственной ветке `agent-3/document-store-binary-source-regression-20261223-1535`, основанной на exact HEAD PR #1662.
+- Устранён P2 test-coverage gap: предыдущая проверка `get_source_file()` использовала текстовый документ без строки в `document_sources`, поэтому могла пройти без фактического контроля бинарного раскрытия.
+- Добавлена regression с реальным сохранённым binary-source row (PDF fixture через parser boundary): проверяется исходное содержимое до удаления registry, отказ чтения после удаления `resource_authorship` и сохранность сохранённых байтов после отказа.
+- Изменения ограничены тестом и этой записью BOARD.md; production code, чужие ветки, main и workflows не изменялись. Локальное выполнение pytest недоступно в этом GitHub-only раунде; exact-head CI ожидается.
