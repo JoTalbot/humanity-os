@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """Synthetic probe: caller deadlines must not release provider capacity early.
 
-This models a provider call that remains active after its caller stops waiting.
-It is not a production SDK benchmark or a ModelGateway integration test.
+The caller deadline includes both admission wait and provider wait. This models
+provider work that remains active after its caller stops waiting. It is not a
+production SDK benchmark or a ModelGateway integration test.
 """
 from __future__ import annotations
 
@@ -29,17 +30,30 @@ async def provider_call(delay: float, observation: Observation) -> None:
 
 
 async def unsafe_caller_owned_slot(
-    semaphore: asyncio.Semaphore, observation: Observation, delay: float, deadline: float
+    semaphore: asyncio.Semaphore,
+    observation: Observation,
+    delay: float,
+    deadline: float,
 ) -> asyncio.Task[None] | None:
-    async with semaphore:
+    """Incorrectly release the permit when the caller's deadline expires."""
+    loop = asyncio.get_running_loop()
+    deadline_at = loop.time() + deadline
+    try:
+        await asyncio.wait_for(semaphore.acquire(), timeout=deadline)
+    except TimeoutError:
+        return None
+
+    try:
         task = asyncio.create_task(provider_call(delay, observation))
-        done, _ = await asyncio.wait({task}, timeout=deadline)
+        remaining = max(0.0, deadline_at - loop.time())
+        done, _ = await asyncio.wait({task}, timeout=remaining)
         if task in done:
             await task
             return None
-        # Returning exits the context and releases the slot while provider_call
-        # is still active. The task is returned only so the probe can clean it up.
+        # The caller returns and releases the permit while provider work lives.
         return task
+    finally:
+        semaphore.release()
 
 
 async def safe_task_owned_slot(
@@ -49,7 +63,15 @@ async def safe_task_owned_slot(
     deadline: float,
     retained: set[asyncio.Task[None]],
 ) -> bool:
-    await semaphore.acquire()
+    """Apply one deadline to admission and provider wait; task owns the permit."""
+    loop = asyncio.get_running_loop()
+    deadline_at = loop.time() + deadline
+    try:
+        await asyncio.wait_for(semaphore.acquire(), timeout=deadline)
+    except TimeoutError:
+        # No provider task was started and no permit was acquired.
+        return False
+
     task = asyncio.create_task(provider_call(delay, observation))
     retained.add(task)
 
@@ -58,16 +80,18 @@ async def safe_task_owned_slot(
         semaphore.release()
 
     task.add_done_callback(release_when_finished)
-    done, _ = await asyncio.wait({task}, timeout=deadline)
+    remaining = max(0.0, deadline_at - loop.time())
+    done, _ = await asyncio.wait({task}, timeout=remaining)
     if task in done:
         await task
         return True
+
     # Caller deadline elapsed. Provider task remains owned, retained, and
     # consumes capacity until its actual completion.
     return False
 
 
-async def run_case(delay: float, deadline: float) -> tuple[int, int]:
+async def run_case(delay: float, deadline: float) -> tuple[int, int, float]:
     unsafe_observation = Observation()
     unsafe_semaphore = asyncio.Semaphore(1)
     first = await unsafe_caller_owned_slot(
@@ -76,42 +100,60 @@ async def run_case(delay: float, deadline: float) -> tuple[int, int]:
     second = await unsafe_caller_owned_slot(
         unsafe_semaphore, unsafe_observation, delay, deadline
     )
-    pending = [task for task in (first, second) if task is not None]
-    if pending:
-        await asyncio.gather(*pending)
+    unsafe_pending = [task for task in (first, second) if task is not None]
+    if unsafe_pending:
+        await asyncio.gather(*unsafe_pending)
 
     safe_observation = Observation()
     safe_semaphore = asyncio.Semaphore(1)
     retained: set[asyncio.Task[None]] = set()
-    await safe_task_owned_slot(
+
+    first_started = asyncio.get_running_loop().time()
+    first_finished = await safe_task_owned_slot(
         safe_semaphore, safe_observation, delay, deadline, retained
     )
-    await safe_task_owned_slot(
+    first_elapsed = asyncio.get_running_loop().time() - first_started
+
+    second_started = asyncio.get_running_loop().time()
+    second_finished = await safe_task_owned_slot(
         safe_semaphore, safe_observation, delay, deadline, retained
     )
-    # Wait for the final provider task and let its completion callback release
-    # the permit and remove the strong reference before asserting cleanup.
+    second_elapsed = asyncio.get_running_loop().time() - second_started
+
+    # The first provider still owns the only permit. The second caller must
+    # return at its own deadline without starting overlapping provider work.
+    if second_finished:
+        raise AssertionError("second caller unexpectedly entered provider work")
+    if second_elapsed > deadline * 1.5 + 0.005:
+        raise AssertionError(
+            f"admission wait exceeded caller deadline: {second_elapsed:.4f}s"
+        )
+    if first_finished:
+        raise AssertionError("provider should outlive the first caller deadline")
+
     if retained:
         await asyncio.gather(*tuple(retained))
     await asyncio.sleep(0)
-    await asyncio.sleep(0)
     assert not retained
-    assert safe_observation.completed == 2
+    assert safe_observation.completed == 1
     assert safe_observation.max_active == 1
-    return unsafe_observation.max_active, safe_observation.max_active
+    assert unsafe_observation.max_active == 2
+    return unsafe_observation.max_active, safe_observation.max_active, second_elapsed
 
 
 async def main(delay: float, deadline: float) -> None:
-    if delay <= deadline or deadline <= 0:
-        raise ValueError("require delay > deadline > 0 to expose the capacity race")
-    unsafe_max, safe_max = await run_case(delay, deadline)
+    if deadline <= 0 or delay <= 2 * deadline:
+        raise ValueError("require provider delay > 2 * caller deadline > 0")
+    unsafe_max, safe_max, second_elapsed = await run_case(delay, deadline)
     print(f"provider_delay_seconds={delay:.6f}")
     print(f"caller_deadline_seconds={deadline:.6f}")
     print(f"unsafe_caller_owned_max_active={unsafe_max}")
     print(f"safe_task_owned_max_active={safe_max}")
+    print(f"second_safe_caller_elapsed_seconds={second_elapsed:.6f}")
     assert unsafe_max == 2
     assert safe_max == 1
-    print("capacity_invariant=PASS")
+    assert second_elapsed <= deadline * 1.5 + 0.005
+    print("capacity_and_deadline_invariants=PASS")
 
 
 if __name__ == "__main__":
