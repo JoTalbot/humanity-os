@@ -1142,7 +1142,7 @@
   - #1464 — review 6475506365: actionable findings не выявлено в просмотренном diff. Проверены fail-closed KnowledgeStore paths и export guard. Exact-head CI и тесты ещё не подтверждены; T4 остаётся in-progress, broader store/resource acceptance и fresh-base integration обязательны.
   - #1465 — review 6475506620: actionable findings не выявлено; test-only heartbeat stabilization. Exact-head CI pending.
   - #1456 — review 6475506889: actionable findings не выявлено в research-only SQLite lease probe; локальный probe описан, но exact-head CI/repository gates pending; compare с main показывает 2 commits behind.
-  - #1454 — review не отправлялся в этом цикле: исследовательская гипотеза по heartbeat configuration просмотрена; causal proof не установлен.
+  - #1454 — review 6475507129: actionable findings не выявлено; исследовательская гипотеза по heartbeat configuration корректно обозначена как неподтверждённая причинность, production change не предлагается.
   - #1366 — review 6475507428: actionable findings не выявлено в CSRF mixed-credentials diff; ветка отстаёт от main (11 commits), exact-head CI не подтверждён.
   - #1413 — review 6475507672: actionable findings не выявлено в research-only Linux process-group probe; ветка отстаёт от main (6 commits), CLI/repository CI не подтверждены.
 - Ранее известный T2 Outbox блокер сохранён: тестовый PR #1188 всё ещё Draft и демонстрирует два ожидаемых lifecycle failure; интеграция реализации в main не подтверждена.
