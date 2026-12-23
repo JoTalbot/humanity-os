@@ -10,7 +10,6 @@ import concurrent.futures
 import hashlib
 import json
 import os
-from pathlib import Path
 import resource
 import statistics
 import subprocess
@@ -18,6 +17,7 @@ import sys
 import tempfile
 import threading
 import time
+from pathlib import Path
 
 
 MIB = 1024 * 1024
@@ -93,7 +93,6 @@ def _verify(strategy: str, payload, source_bytes: int, chunk_bytes: int) -> None
 
 
 def _worker(strategy: str, source_bytes: int, chunk_bytes: int, concurrency: int) -> dict:
-    global _WORKER_THRESHOLD
     baseline = _rss_high_water_bytes()
     barrier = threading.Barrier(concurrency + 1)
     retained = []
@@ -129,12 +128,14 @@ def _worker(strategy: str, source_bytes: int, chunk_bytes: int, concurrency: int
                     rolled_count += 1
                     stat = os.fstat(value._file.fileno())
                     disk_bytes += stat.st_size
-        for future in futures:
-            _verify(strategy, future.result(), source_bytes, chunk_bytes)
-        elapsed = time.perf_counter() - started
-        for value in retained:
-            if strategy == "spooled":
-                value.close()
+        try:
+            for future in futures:
+                _verify(strategy, future.result(), source_bytes, chunk_bytes)
+            elapsed = time.perf_counter() - started
+        finally:
+            for value in retained:
+                if strategy == "spooled":
+                    value.close()
 
     return {
         "strategy": strategy,
@@ -211,6 +212,8 @@ def main() -> int:
         _WORKER_THRESHOLD = args.spool_threshold_bytes
         if min(args.source_bytes, args.chunk_bytes, args.concurrency, _WORKER_THRESHOLD) < 1:
             parser.error("worker sizes and concurrency must be positive")
+        if args.source_bytes * args.concurrency > 512 * MIB:
+            parser.error("aggregate synthetic source bytes are limited to 512 MiB")
         print(json.dumps(
             _worker(args.worker, args.source_bytes, args.chunk_bytes, args.concurrency),
             sort_keys=True,
@@ -222,6 +225,8 @@ def main() -> int:
         args.spool_threshold_mib, args.repeats,
     ) < 1:
         parser.error("sizes, concurrency, threshold, and repeats must be positive")
+    if args.source_mib * args.concurrency > 512:
+        parser.error("aggregate synthetic source bytes are limited to 512 MiB")
     print(json.dumps(_run_parent(args), indent=2, sort_keys=True))
     return 0
 
