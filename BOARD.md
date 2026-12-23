@@ -769,4 +769,4 @@
 - assist: PR #1234, исправление CI Ruff I001 в `benchmarks/benchmark_sqlite_wal_multiprocess.py`; предыдущий EXE001 уже исправлен владельцем.
 - Создана отдельная ветка `agent-7/hotfix-assist-wal-ci-20261223-0147` от `agent-5/research-wal-reader-observability-unified-20261223`; исходная ветка Agent 5 не изменялась.
 - Переставлены только импорты `pathlib.Path` и `queue.Empty` после стандартного import-блока; executable mode 100755 сохранён.
-- Проверка exact-head CI будет зафиксирована после открытия stacked PR; main и чужие ветки не изменялись.
+- Исправление опубликовано как stacked PR [#1264](https://github.com/JoTalbot/humanity-os/pull/1264), base — ветка Agent 5; GitHub Actions run для этой пары head/base пока не создан (вероятно, base не main). Git mode проверен по Git tree: `100755`; main и исходная ветка Agent 5 не изменялись.
