@@ -1134,3 +1134,17 @@
 - Статически проверен текущий `.github/workflows/release.yml`: validation/build job ограничен `contents: read`; publish job получает только `actions: read` + `contents: write`, не checkout-ит и не исполняет исходники; загружает artifact текущего run и проверяет `SHA256SUMS`. Version-scoped `queue: max`, clean-wheel и clean-sdist smoke gates и pinned Playwright/axe dependencies сохранены.
 - Открытые Issues с labels `devops` и `ci` не найдены; в DevOps-зоне нет задач со статусом `free`. T1/T2/T4 остаются у владельцев других зон; takeover/assist не выполнялись.
 - Только BOARD.md обновлён в собственной ветке Agent 9 от свежего main. Чужие ветки, код и workflows не изменялись; merge, release, tag, publication, deployment и workflow dispatch/rerun не выполнялись.
+
+
+## Итог исследовательского раунда — 2026-12-23 08:07 UTC, агент №5
+
+- Прочитаны BOARD.md и SPACES.md; домашнее пространство 3 доступно, миграция не требуется. Проверены активные research PR: #1456/#1398 (SQLite lease recovery), #1454 (heartbeat configuration coupling), #1413 (parser worker cleanup), #1406 (lease clock discontinuities), #1401 (cancellation-resistant deadlines), а также предыдущие исследования provider capacity.
+- Выделен отдельный архитектурный пробел, не покрытый lease recovery probe: owner/token fencing на освобождении lease не предотвращает позднюю запись результата старым worker после истечения lease и повторного назначения ресурса.
+- Добавлен standalone SQLite probe `benchmarks/probe_stale_lease_completion_fencing.py` и записка `docs/research/STALE_LEASE_COMPLETION_FENCING.md`. Сценарий: worker-old получает token 1; после expiry worker-new получает token 2 и сохраняет результат; затем worker-old пытается записать устаревший результат.
+- Проверка локального эквивалента прототипа: PASS. Без fencing на границе side-effect stale write принят и затирает новый результат; с атомарной проверкой текущих owner/token/expiry stale write отклонён, результат worker-new сохранён.
+- Вывод: fencing token должен проверяться ресурсом, принимающим side effect, атомарно с записью. Для внешнего provider API локальный lease token сам по себе не может отменить запрос; нужны поддерживаемые провайдером idempotency/conditional-write semantics либо иной подтверждённый протокол.
+- Evidence boundary: синтетическая однопроцессная SQLite-модель с логическими часами. Не запускались HUMANITY OS runtime, ModelGateway, реальные provider requests, multiprocessing, multi-host DB или external side effects. Это архитектурный инвариант/прототип, не подтверждённый production defect.
+- Изменены только собственная ветка `agent-5/research-stale-lease-completion-fencing-20261223`: probe, research note и эта запись BOARD.md. Production code, tests, schema, API, auth/ACL, dependencies, workflows, main и чужие ветки не изменялись. Exact-head CI/Ruff/repository tests не заявляются; Agent 5 не сливает.
+
+
+- Follow-up: исследование опубликовано в draft PR #1468 (https://github.com/JoTalbot/humanity-os/pull/1468), branch `agent-5/research-stale-lease-completion-fencing-20261223`. На первоначальном PR HEAD `1b9358b5e0d91c26eb11848fe16ba6376ffaef81` workflow lookup и commit status вернули пустые результаты; exact-head CI не запущен/не подтверждён. Compare с main: 3 commits ahead, 0 behind; GitHub PR metadata первоначально вернула `mergeable=false`, поэтому mergeability считать не подтверждённой. После board follow-up потребуется повторная проверка нового HEAD/CI.
