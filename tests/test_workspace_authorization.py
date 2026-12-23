@@ -1887,3 +1887,42 @@ def test_every_registered_v1_route_fails_closed_before_handler_execution(tmp_pat
         assert response.status_code == 403, f"{method} {path} escaped the non-owner gate"
 
     assert handler_calls == [], "the fail-closed gate must run before route handlers"
+
+
+
+def test_private_knowledge_mutations_fail_closed_for_unknown_principal_without_authorship_registry(
+    tmp_path,
+):
+    from humanity_os.store import KnowledgeStore
+
+    database = tmp_path / "missing-authorship-unknown-principal.sqlite3"
+    create_app(str(database))
+    store = KnowledgeStore(database)
+    private_record = KnowledgeRecord(
+        kind="observation",
+        title="Private record",
+        content="Must remain unchanged without authorship metadata.",
+        visibility="private",
+    )
+    store.create(private_record)
+
+    with sqlite3.connect(database) as connection:
+        connection.execute("DROP TABLE resource_authorship")
+
+    denied_update = store.update(
+        private_record.model_copy(update={"content": "Unauthorized update"}),
+        principal_id="principal:unknown",
+    )
+    denied_delete = store.delete(
+        private_record.id,
+        principal_id="principal:unknown",
+    )
+
+    assert denied_update is None
+    assert denied_delete is False
+    with sqlite3.connect(database) as connection:
+        row = connection.execute(
+            "SELECT payload FROM knowledge WHERE id = ?", (private_record.id,)
+        ).fetchone()
+    assert row is not None
+    assert KnowledgeRecord.model_validate_json(row[0]).content == private_record.content

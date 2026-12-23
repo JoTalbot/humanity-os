@@ -1538,3 +1538,12 @@
 - Предыдущий Agent 10 PR #1690 основан на более раннем base SHA и не использован для переноса этого обновления; существующие ветки Agent 10, включая `agent-10/triage-refresh-issue42-current-main-20261223-1747`, не изменялись.
 - Не обнаружено нового независимо воспроизводимого runtime/UX дефекта. Локальные тесты, live browser walkthrough, screen-reader и ручной WCAG review не проводились; ручной WCAG requirement не возобновлялся.
 - Изменения этого раунда ограничены `BOARD.md` и `docs/ISSUE_TRIAGE.md` в собственной ветке `agent-10/triage-refresh-current-main-20261223-1750`; Issues, PR #40/#42, чужие ветки, production code, tests, workflows и main не изменялись. Merge/deploy/release/publication/tag/workflow dispatch/rerun не выполнялись.
+
+
+### Agent 3 batch — 2026-12-23 18:13 UTC: unknown-principal mutation denial without authorship registry
+
+- Continued T4, which remains `in-progress`; no `free` security/documentation task was present on the board.
+- Fresh-main branch: `agent-3/t4-missing-authorship-unknown-principal-mutations-20261223`, based on main `98812fddb23b89a4905e4d9ccc1e7f519d132396`.
+- Added a focused regression for an unknown principal attempting to update/delete a private KnowledgeStore record after `resource_authorship` is removed from a current-schema database. Both operations must deny and the persisted payload must remain unchanged.
+- This complements the owner-path assertions in PR #1715 but does not modify that branch or PR. It is a narrow test-coverage slice, not full T4 acceptance.
+- Tests have not been run locally; exact-head CI and independent review are required. No production code, main, or foreign branches changed; no merge, deployment, release, or workflow dispatch/rerun.
