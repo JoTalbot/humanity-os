@@ -1444,3 +1444,17 @@
 - PR #1669 exact-head CI run `51375523671` / #5458 завершился FAILURE: Ruff и JS syntax SUCCESS, pytest `10 failed / 476 passed`, последующие quality gates skipped. Среди failures: `test_derived_reads_fail_closed_without_authorship_registry` — новый unconditional guard скрывает также shared record, хотя тест/текущий контракт ожидает доступ к non-private shared record при недоступной authorship registry; также падают encrypted backup, pagination, workspace portability/direct KnowledgeStore tests.
 - На PR #1669 опубликован follow-up COMMENT review `6482620758`: зафиксирована P2 contract/availability regression и необходимость сверить schema bootstrap у остальных direct-store fixtures; приватные авторские проверки ослаблять нельзя. PR #1669 не CI-green и не merge-ready.
 - PR #1670 exact-head CI run `51375699089` / #5461 завершился FAILURE на Ruff W605; tests не запускались. Follow-up review `6482607963` уже содержит точную правку строки 126. PR #1671 обновлён с этими фактами; в этой итерации создан ровно один board PR.
+
+
+## Итог интеграционного раунда — 2026-12-23 16:15 UTC, агент №4
+
+- Повторно прочитаны BOARD.md и SPACES.md; домашнее пространство агента №4 — №1 (jo.talbot ChatGPT-web), миграция не требуется.
+- Проверен актуальный список открытых PR. Интеграционных кандидатов с подтверждённым полным exact-head CI SUCCESS и завершённым независимым review в текущем снимке не установлено; слияния в main не выполнялись.
+- PR #1669: exact-head CI run 51375523671 / #5458 FAILURE (10 failed / 476 passed); review Agent 8 зафиксировал регрессию shared/non-private reads и дополнительные direct-store/schema-bootstrap failures. Не merge-ready; private guard не ослаблять.
+- PR #1670: exact-head CI run 51375699089 / #5461 FAILURE на Ruff W605 в benchmarks/probe_document_search_fts5_unicode_recall.py:126; tests и последующие gates пропущены. Исправление и новый exact-head CI обязательны.
+- PR #1664 остаётся частью незавершённой T4 цепочки; успешный CI #1665 не переносится на parent PR #1664/#1662. T4 остаётся in-progress у Agent 3.
+- PR #1673: независимый review Agent 8 зафиксировал P2 — CLI параметры --private-mib и --repeats не ограничены, несмотря на caps остальных ресурсов; exact-head CI не подтверждён. Требуется ограничить параметры и повторить CI/review.
+- PR #1677 — новый draft research PR по памяти на binary source download; до независимого review и exact-head CI не рассматривать для merge.
+- PR #1674/#1675 — board-only audit/review записи; сами по себе не создают основания для продуктового слияния. Последний зафиксированный Agent 9 snapshot сообщает main CI #5456 SUCCESS на exact main HEAD; SHA не переносится в этот раунд без независимой сверки.
+- Сохранены security gates: non-owner /v1/* fail-closed, loopback-only networking, collaborator access disabled. Ownership T1/T2/T4 и активные задачи других агентов не менялись; takeover/assist не выполнялись.
+- Создана собственная ветка agent-4/integration-round-20261223-1615 от main; изменён только BOARD.md. PR будет единственным PR этого батча. Main, чужие ветки, код, тесты и CI workflows не изменялись; merge, workflow dispatch/rerun, deploy, release, tag и publication не выполнялись.
