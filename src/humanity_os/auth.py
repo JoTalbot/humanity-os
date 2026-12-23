@@ -214,7 +214,12 @@ class AuthStore:
                 (OWNER_PRINCIPAL_ID, password_hash, now, now),
             )
             connection.execute("DELETE FROM auth_sessions")
-        self.record_audit_event("owner_password_changed", workspace_id=OWNER_WORKSPACE_ID, actor_kind="human", actor_id=OWNER_PRINCIPAL_ID)
+        self.record_audit_event(
+            "owner_password_changed",
+            workspace_id=OWNER_WORKSPACE_ID,
+            actor_kind="human",
+            actor_id=OWNER_PRINCIPAL_ID,
+        )
 
     def verify_owner_password(self, password: str) -> bool:
         with self._connect() as connection:
@@ -324,7 +329,13 @@ class AuthStore:
             connection.execute(
                 "DELETE FROM auth_sessions WHERE expires_at <= ?", (now.isoformat(),)
             )
-        self.record_audit_event("session_created", principal_id, workspace_id=OWNER_WORKSPACE_ID, actor_kind="human", actor_id=principal_id)
+        self.record_audit_event(
+            "session_created",
+            principal_id,
+            workspace_id=OWNER_WORKSPACE_ID,
+            actor_kind="human",
+            actor_id=principal_id,
+        )
         return token, csrf
 
     def resolve_session_principal(self, token: str) -> str | None:
@@ -397,7 +408,13 @@ class AuthStore:
             cursor = connection.execute(sql, params)
             revoked = cursor.rowcount
         if revoked:
-            self.record_audit_event("other_sessions_revoked", f"count:{revoked}", workspace_id=OWNER_WORKSPACE_ID, actor_kind="human" if principal_id else "system", actor_id=principal_id)
+            self.record_audit_event(
+                "other_sessions_revoked",
+                f"count:{revoked}",
+                workspace_id=OWNER_WORKSPACE_ID,
+                actor_kind="human" if principal_id else "system",
+                actor_id=principal_id,
+            )
         return revoked
 
     def change_owner_password(self, current_password: str, new_password: str) -> None:
