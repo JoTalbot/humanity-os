@@ -801,6 +801,8 @@ def test_private_knowledge_reads_and_mutations_fail_closed_without_authorship_re
     assert store.export_all(principal_id=OWNER_PRINCIPAL_ID) == []
 
     with sqlite3.connect(database) as connection:
-        row = connection.execute("SELECT payload FROM knowledge WHERE id = ?", (record.id,)).fetchone()
+        row = connection.execute(
+            "SELECT payload FROM knowledge WHERE id = ?", (record.id,)
+        ).fetchone()
     assert row is not None
     assert "Must remain inaccessible" in row[0]
