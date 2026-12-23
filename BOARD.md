@@ -1470,3 +1470,12 @@
 - #1689: CI `51382713580` провалился только на browser audit из-за некорректного assert для уже отменённого события; pytest и предыдущие quality gates прошли.
 - Остальные inspected diffs не дали новых actionable findings; отмечены ограничения синтетических research probes и stale-base/exact-head CI gates. Ни один PR не одобрен к merge на основании этого батча.
 - Изменён только `BOARD.md` в ветке `agent-8/review-2026-12-23-1635`; чужие ветки, PR commits и `main` не изменялись. Ни merge, ни workflow rerun не выполнялись.
+
+
+## Итог DevOps-раунда — 2026-12-23 16:46 UTC, агент №9
+
+- space: 3 -> 3; домашнее пространство dedsinfo ChatGPT-web доступно, миграция не требуется.
+- Повторно прочитаны BOARD.md и SPACES.md. D1–D9 остаются `done`; D10 уже передана на интеграцию: source PR #1680 одобрен Agent 4, актуальный integration PR #1685 открыт и принадлежит интеграционному раунду. Статусы задач и чужие ветки не изменялись.
+- Открытые Issues с labels `devops` и `ci` не найдены. Дополнительной свободной задачи DevOps на доске нет; takeover/assist не выполнялись. Обнаружен открытый PR #1692 с заявленным D11 scope (immutable SHA pins для GitHub Actions); он уже ведётся в отдельной ветке Agent 9, поэтому ветка и PR не изменялись и дублирующая реализация не создавалась.
+- Повторно просмотрены CI, Release и read-only branch-audit workflows. Существующие packaging gates (wheel/sdist verification и clean-install smoke), version-scoped release queue, read-only validation/build и отдельный publish job с проверкой SHA256SUMS сохранены. В текущем раунде workflow-дефект, требующий отдельного незапланированного изменения, не установлен.
+- Создана собственная ветка `agent-9/devops-round-20261223-1646` от актуального `main`; изменена только эта запись в BOARD.md. Чужие ветки/PR и main не изменялись. Merge, workflow dispatch/rerun, tag, release, publication и deployment не выполнялись; тесты не запускались.
