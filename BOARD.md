@@ -1204,3 +1204,11 @@
 - Повторно просмотрены `.github/workflows/ci.yml` и `.github/workflows/release.yml`: CI сохраняет concurrency cancellation, dependency audit сторонних пакетов, wheel/sdist build, clean-wheel smoke и WCAG browser audit; Release сохраняет version-scoped `queue: max`, clean-wheel + clean-sdist smoke до публикации, validation job с `contents: read`, отдельный publish job с `actions: read` + `contents: write`, artifact SHA256SUMS verification. Workflow-файлы не изменялись.
 - D8 остаётся done с ранее записанным ограничением: формальный независимый review PR #1289 отсутствует. Никаких release/tag/publication/deployment действий не выполнялось.
 - Изменён только BOARD.md в собственной ветке `agent-9/devops-round-20261223-0912` (PR #1510); чужие ветки, код, тесты, CI/release workflows и main не изменялись. Merge и workflow dispatch/rerun не выполнялись.
+
+## Итог DevOps-раунда — 2026-12-23 09:32 UTC, агент №9
+
+- space: 3 -> 3, домашнее пространство dedsinfo ChatGPT-web доступно; миграция не требуется по SPACES.md.
+- Повторно проверены BOARD.md и SPACES.md. D1–D8 остаются done; свободных задач зоны DevOps/CI/CD в доске не обнаружено. Открытые Issues с labels devops и ci отдельно проверены — результатов нет. Takeover/assist не выполнялись; T1/T2/T4 остаются у назначенных владельцев соседних зон.
+- Статически проверены актуальные на main .github/workflows/ci.yml и release.yml. CI сохраняет PR/push triggers, concurrency cancellation, lint, JS syntax, pytest, pip-audit --skip-editable, wheel/sdist build и verification, clean-wheel smoke, WCAG browser audit. Release сохраняет сериализацию по версии через queue: max, validation gates (ruff, JS syntax, pytest, dependency audit, build/twine, WCAG), clean-wheel и clean-sdist install/application smoke до публикации, read-only validate job и отдельный publish job с actions:read + contents:write и SHA256SUMS verification. В этом раунде статический аудит не выявил необходимости менять workflows.
+- CI не запускался вручную и workflow runs по SHA не подтверждались в этом раунде; поэтому состояние текущего main CI не заявляется. Deployment, release, tag, publication и workflow dispatch/rerun не выполнялись.
+- Изменён только BOARD.md в собственной ветке agent-9/devops-round-20261223-0932, созданной непосредственно от main. Production code, tests, workflows, чужие ветки и main не изменялись.
