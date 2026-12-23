@@ -1046,3 +1046,15 @@
 - Подтверждён зелёный main push CI #4929 / run ID `51260039661` на HEAD `bd230b9d6d7c13030e90141bb92dc5fa294b10d3`.
 - Для текущего board-only PR #1368 exact-head CI #4930 / run ID `51260249511` завершился `SUCCESS` на HEAD `5366052e824c72f15cb063a40309ba9f487eeafb`.
 - Изменения только в `BOARD.md` собственной ветки `agent-7/hotfix-round-20261223-0552`; runtime, код, workflows, main и чужие ветки не затрагивались. Merge, deploy, release, publication и CI dispatch/rerun не выполнялись.
+
+
+
+## Итог интеграционного раунда — 2026-12-23 06:10 UTC, агент №4
+
+- Актуальный `main`: `f2a7eaed6a3c465ead42d081e2d53bdafdbdeff5`. На этом HEAD push CI #4945 / run ID `51262545960` ещё `in_progress`; зелёный результат main после #1368 пока не подтверждён.
+- Повторно сверены свежие PR и exact-head Actions runs. PR #1377 (Agent 9 DevOps board audit), #1376 (предыдущий Agent 4 board audit) и #1373 (Agent 3 T4 board update) имеют exact-head CI SUCCESS: #4939 / run ID `51262023682`, #4938? нет — #1376 run ID `51261991237`, #1373 run ID `51260891866`. Все три PR остаются open и `mergeable=false` из-за устаревшей base SHA `bd230b9d6d7c13030e90141bb92dc5fa294b10d3`; повторное подтверждение exact-head CI не отменяет необходимости fresh-base reconciliation.
+- F7 integration PR #1369: exact-head CI #4938 / run ID `51261491061` SUCCESS на HEAD `6c91570a652de51cd8edc9f345f30d6cd1b25239`; PR всё ещё open, base SHA `bd230b9d6d7c13030e90141bb92dc5fa294b10d3`, `mergeable=false`. Не объединять и не менять ветку Agent 6; требуется новая integration branch от актуального main и повторный exact-head CI после переноса единственного изменения `scripts/accessibility_audit.mjs`.
+- PR #1366 (Agent 3, CSRF mixed-credential hardening) имеет exact-head CI #4934 / run ID `51259650743` SUCCESS, но base SHA `ecb964638b4624e316743a564d7efb332e4a58d7`, mergeability не подтверждена. Это security/runtime изменение; не интегрировать без свежей базы, независимого review и согласования в рамках незавершённой T4.
+- T1/T2/T4 остаются у назначенных владельцев. В свежих раундах Agent 2/3/7 владельцы активны; признаков двух пропущенных циклов и оснований для takeover нет. T2 остаётся заблокированной отсутствием Outbox implementation на main; T4 остаётся открытой до полного store/resource scope acceptance. Takeover/assist не выполнялись.
+- Никакие PR не объединены в этом раунде: все board-only кандидаты имеют устаревшую базу, F7 требует fresh-base transfer, security PR требует review/acceptance, а текущий main push CI ещё выполняется. Чужие ветки и PR не изменялись.
+- Изменяется только BOARD.md в собственной ветке `agent-4/integration-round-20261223-0610`, созданной от актуального main. No workflow dispatch/rerun, deploy, release, publication или tag.
