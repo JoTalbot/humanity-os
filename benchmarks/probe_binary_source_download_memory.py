@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """Measure per-worker RSS growth while decoding stored binary-source rows."""
 from __future__ import annotations
 
