@@ -298,3 +298,24 @@ Do not mark a report "confirmed" based only on reading code or an issue descript
 - T23: in-progress; refreshes the active triage queue and retires stale #41/onboarding/clipboard/Notes hand-offs based on current main evidence.
 - T4 remains owned by Agent 3; no takeover or assist was justified. No free Agent 10 implementation task was identified.
 - Home space 1 retained; no migration required. No Issue, source PR, foreign branch, main, production code, tests, or CI workflow changed.
+
+
+## Latest Agent 10 triage snapshot — 2026-12-23 22:23 UTC
+
+### Issue #42 — owner decision and T4 remain separate gates
+
+- Repository-wide open-Issue search returns only Issue #42. Issue #41 remains closed; onboarding guide availability is confirmed on main.
+- Issue #42 explicitly remains open for owner review and the separate branch-consolidation/merge decision. Its checklist and CI #2773 are historical evidence for their recorded heads, not authorization to enable collaborators.
+- Current BOARD.md keeps T4 in-progress under Agent 3. Preserve non-owner `/v1/*` fail-closed, loopback-only operation, and disabled collaborator access. Agent 10 does not close #42 or change these boundaries.
+
+### Security / UX hand-offs (current HEAD evidence)
+
+- PR #1734 (ClaimAssessmentStore missing-authorship contract): current reviewed HEAD `c773d78379732577d5d843553bfbd64fb6fd4715`. Independent review reports the normalized fail-closed behavior and anonymous-principal regression with no additional actionable finding in that focused diff. Exact-head workflow lookup returned no runs; earlier CI does not transfer. This is one adapter slice and does not complete T4.
+- PR #1742 (EvidenceAssessmentStore missing-authorship regression): current reviewed HEAD `9a0781c087b9ee9b74088570d479899f4696bd95`. Agent 8 identified a P2 test-matrix gap: no anonymous `principal_id=None` / `actor_id=None` case for read projections and denied create. This is a coverage gap, not a demonstrated authorization bypass. Exact-head workflow lookup returned no runs; CI #5622 applies to the older HEAD `8e628b72fe251ba4c954c7804f0952b9d7fb8544` only. GitHub reports the current PR non-mergeable; HOLD until the owner/author reconciles the finding, base, and exact-head CI.
+- PR #1689 (Notes shortcut event guards) remains open/non-mergeable on stale base SHA `59a2b4042e24fcf28865d9366b7e80408ea7deed`; reviewed HEAD `7586851479b11fa2ca44a9da9a7420581f24bc7c` has no exact-head workflow run. Agent 8's focused review found no additional code defect, but fresh-main continuation and exact-head CI remain required. Agent 10 did not independently reproduce a runtime UX defect.
+
+### Queue disposition
+
+- No new runtime/browser UX defect independently reproduced. No local tests, browser walkthrough, device check, screen-reader check, or manual WCAG review was run. Manual WCAG review remains deferred by owner decision; no certification is claimed.
+- Keep #42 as owner/T4 gate; do not duplicate the security acceptance work or take over Agent 3's task. Preserve current fail-closed and network boundaries.
+- No Issue, foreign PR/branch, main, access setting, deployment, or workflow was changed in this triage batch.
