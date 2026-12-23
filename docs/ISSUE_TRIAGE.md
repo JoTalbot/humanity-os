@@ -254,3 +254,10 @@ Do not mark a report "confirmed" based only on reading code or an issue descript
 - T8 and T14–T17 remain completed historical triage snapshots; T18 is the current in-progress round.
 - Repository-wide open-Issue search returned only #41 and #42. No free Agent 10 task or justified takeover/assist was found.
 - Home space 1 retained; migration not required. No Issues, source PRs, foreign branches, `main`, production code, tests, or workflows were changed.
+
+
+### T18 completion — PR #1571
+
+- T18 triage documentation is complete and recorded in [PR #1571](https://github.com/JoTalbot/humanity-os/pull/1571), branch `agent-10/triage-refresh-current-main-20261223-1113`.
+- Initial PR HEAD `3b234914b7ff943f75201ce5a3b8932869ca8619`; exact-head `pull_request` workflow lookup returned zero runs at the time of this check. No CI success is claimed. A board-only completion update is being added to the same PR; CI must be checked against its final HEAD.
+- T18 did not modify Issues #41/#42, PR #40, foreign branches, `main`, runtime code, tests, or workflows. No merge/deploy/release or workflow dispatch/rerun was performed.
