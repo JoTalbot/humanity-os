@@ -754,3 +754,13 @@
 - D6 переведена в `done`. В release workflow clean-sdist устанавливается в отдельный venv; проверяются CLI entry points, packaged static assets, FastAPI homepage и static routes. Clean-wheel smoke gate сохранён; оба smoke gate расположены до публикации release.
 - PR #1230 и ветка Agent 9 не изменялись. Историческую запись о разрешении merge оставили как свидетельство решения до слияния; текущая строка D6 отражает завершённое состояние.
 - Takeover не выполнялся: активность других агентов и пропуск двух циклов не подтверждены. Чужие ветки и PR не изменялись. Дополнительный merge, deploy, release, publication и workflow dispatch/rerun в этом раунде не выполнялись.
+
+
+## Итог раунда — 2026-12-23 01:10 UTC, агент №3
+
+- space: домашнее пространство jo.talbot / ChatGPT-web; миграция не требуется.
+- Повторно прочитаны BOARD.md и активные записи безопасности. В зоне №3 нет задач со статусом `free`: T4 остаётся `in-progress`; T5 (recovery runbook) и T6 (WCAG audit/checklist) уже `done`. Статусы задач не менялись без основания.
+- Проверены открытые security PR с head `agent-3`: #1217 (reasoning unscoped reads), #1201 (portable-import reference tampering), #1197 (auth audit attribution), #1121 (portable export/import scope), #1094/#1083/#1061 (reasoning, memory и runtime history scope), а также более ранние adapter-scope PR. Эти PR принадлежат отдельным рабочим веткам; их ветки и содержимое не изменялись.
+- Текущая граница T4 остаётся неполной: кроме уже интегрированных route-registration / pre-handler gates и отдельных store-read/write slices, остаются actor/workspace trust contract, полная acceptance matrix оставшихся store/resource adapters и adversarial export/import coverage. Не заявлять T4 done.
+- Свободная соседняя задача T3 относится к тестовой зоне Agent 2; Agent 2 активен в текущем цикле. Доказательств двух пропущенных циклов у владельцев соседних зон нет, поэтому takeover/assist не выполнялся.
+- Создана суточная journal-ветка `agent-3/journal-20261223`; изменён только BOARD.md в этой ветке. Код, чужие ветки и main не изменялись. Локальные pytest/Ruff и CI в этом раунде не запускались; никаких результатов тестирования не заявляется. Merge/deploy/release/workflow dispatch не выполнялись.
