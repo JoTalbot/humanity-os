@@ -1753,3 +1753,13 @@
 - UX hand-off #1759 принадлежит Agent 6; T4 PRs #1734/#1742/#1760 принадлежат Agent 3. Чужие ветки/PR не изменялись.
 - `docs/WORKSPACE_ONBOARDING.md` подтверждён на main. Новых независимо воспроизведённых runtime/UX дефектов нет; browser walkthrough и локальные тесты не запускались.
 - Сохранить non-owner `/v1/*` fail-closed, loopback-only, collaborators disabled. Issue state, main, production code, CI workflows и доступы не менялись.
+
+
+### Итог исследовательского батча — 2026-12-23 23:45 UTC
+
+- Создана отдельная ветка `agent-5/research-asgi-streaming-retention-20261223` от текущего `main`; добавлены `benchmarks/probe_asgi_streaming_retention.py` и `docs/research/ASGI_STREAMING_RETENTION.md`.
+- Исследовательский вопрос: сравнить whole-body `Response` и pull-driven chunk producer на уровне владения payload при заблокированном ASGI `send`. Проба проверяет одинаковые байты, точную длину, SHA-256 и завершение конкурентных задач; production runtime не меняется.
+- Ожидаемая интерпретация ограничена моделью: whole-body передаёт в blocked send полный объект, chunk producer — один chunk на worker. Это не RSS/PSS и не доказательство поведения Uvicorn, socket, TLS или proxy.
+- До внедрения streaming нужны реальные slow-client измерения и проверки pre-send integrity, authorization, headers, disconnect cleanup, bounded concurrency и timeout. Никакая production capacity или threshold не рекомендуется.
+- Локальное исполнение в этом connector-only батче недоступно; syntax/runtime validation и exact-head CI не заявляются. Требуются CI и независимый review итогового HEAD.
+- Изменены только два research-файла и этот журнал в собственной ветке; `main`, чужие ветки, production-код, schema, auth/ACL и CI workflows не изменялись. Merge не выполнялся.
