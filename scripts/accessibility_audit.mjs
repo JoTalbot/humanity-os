@@ -143,30 +143,83 @@ async function verifyNotesSearchShortcut() {
   const overview = page.locator("#tab-overview");
   const notes = page.locator("#tab-notes");
   const search = page.locator("#note-search");
+  const shortcuts = [["Control+k", "Ctrl+K"], ["Meta+k", "⌘K"]];
 
-  for (const [shortcut, label] of [["Control+k", "Ctrl+K"], ["Meta+k", "⌘K"]]) {
+  const observeShortcut = async () => {
+    await page.evaluate(() => {
+      window.__lastShortcutEvent = null;
+      window.addEventListener("keydown", event => {
+        if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {
+          window.__lastShortcutEvent = { defaultPrevented: event.defaultPrevented };
+        }
+      }, { once: true });
+    });
+  };
+
+  for (const [shortcut, label] of shortcuts) {
     if (!(await overview.isVisible())) {
       throw new Error(`${label} navigation must start from the Overview tab.`);
     }
+    await search.evaluate(element => { element.value = "select this search text"; });
+    await observeShortcut();
     await page.keyboard.press(shortcut);
-    if (!(await notes.isVisible()) ||
-        !(await search.evaluate(element => document.activeElement === element))) {
-      throw new Error(`${label} did not navigate from Overview to Notes and focus the search field.`);
+    const result = await search.evaluate(element => ({
+      focused: document.activeElement === element,
+      selectionStart: element.selectionStart,
+      selectionEnd: element.selectionEnd,
+      valueLength: element.value.length
+    }));
+    const event = await page.evaluate(() => window.__lastShortcutEvent);
+    if (!(await notes.isVisible()) || !result.focused ||
+        result.selectionStart !== 0 || result.selectionEnd !== result.valueLength ||
+        event?.defaultPrevented !== true) {
+      throw new Error(`${label} must navigate Overview → Notes, focus/select the complete search value, and prevent the browser default; got ${JSON.stringify({ result, event })}.`);
     }
     await page.locator('[data-tab="overview"]').click();
   }
 
-  await page.locator('[data-tab="notes"]').click();
-  await search.fill("shortcut regression");
-  for (const [shortcut, label] of [["Control+k", "Ctrl+K"], ["Meta+k", "⌘K"]]) {
-    await page.keyboard.press(shortcut);
-    if (await search.inputValue() !== "shortcut regression" ||
-        !(await search.evaluate(element => document.activeElement === element))) {
-      throw new Error(`${label} interrupted text entry in an editable field.`);
+  await page.evaluate(() => {
+    const fixture = document.createElement("div");
+    fixture.id = "shortcut-editable-fixtures";
+    fixture.innerHTML = '<input id="shortcut-fixture-input" value="keep input"><textarea id="shortcut-fixture-textarea">keep textarea</textarea><select id="shortcut-fixture-select"><option selected>keep select</option></select>';
+    const editable = document.createElement("div");
+    editable.id = "shortcut-fixture-contenteditable";
+    editable.contentEditable = "true";
+    editable.textContent = "keep editable content";
+    fixture.append(editable);
+    document.querySelector("#tab-overview").append(fixture);
+  });
+
+  for (const [shortcut, label] of shortcuts) {
+    for (const selector of [
+      "#shortcut-fixture-input",
+      "#shortcut-fixture-textarea",
+      "#shortcut-fixture-select",
+      "#shortcut-fixture-contenteditable"
+    ]) {
+      if (!(await overview.isVisible())) {
+        throw new Error(`${label} editable-target guard must be tested from Overview.`);
+      }
+      const target = page.locator(selector);
+      await target.focus();
+      const before = await target.evaluate(element =>
+        "value" in element ? element.value : element.textContent
+      );
+      await observeShortcut();
+      await page.keyboard.press(shortcut);
+      const after = await target.evaluate(element =>
+        "value" in element ? element.value : element.textContent
+      );
+      const stillFocused = await target.evaluate(element => document.activeElement === element);
+      const event = await page.evaluate(() => window.__lastShortcutEvent);
+      if (!(await overview.isVisible()) || !(await notes.isHidden()) ||
+          !stillFocused || before !== after || event?.defaultPrevented !== false) {
+        throw new Error(`${label} must leave editable target ${selector} untouched and must not prevent its key event; got ${JSON.stringify({ before, after, stillFocused, event })}.`);
+      }
     }
   }
-  await search.fill("");
-  console.log("Browser keyboard shortcut regression passed: Ctrl+K and ⌘K navigate Overview → focused Notes search; editable-field input is preserved.");
+  await page.locator("#shortcut-editable-fixtures").evaluate(element => element.remove());
+  console.log("Browser keyboard regression passed: Ctrl+K and ⌘K navigate Overview → selected Notes search; input, textarea, select and contenteditable targets are ignored.");
 }
 
 
