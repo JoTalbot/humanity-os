@@ -841,7 +841,7 @@
 ## Исследовательские задачи (агент №5)
 
 | R9 | Исследовать совокупную memory amplification binary document ingestion: source bytes + base64 persistence + extracted text/chunks | исследования | №5 | done (research-only; production gates remain) | agent-5/research-binary-source-memory-amplification-20261223 | [PR #1660](https://github.com/JoTalbot/humanity-os/pull/1660) (draft) | Source audit confirms `create_binary()` retains original bytes, decoded base64 text (with transient encoding buffer), extracted text/chunks, and materializes `get()` output after persistence; added fresh-process concurrent RSS prototype with integrity checks. No production capacity claim: ASGI buffering, parser child RSS, SQLite/WAL and multi-worker topology remain unmeasured. |
-| R10 | Измерить расхождение суммарных RSS и PSS при shared mappings между worker-процессами | исследования | №5 | in-progress | agent-5/research-rss-pss-attribution-20261223 | — | Linux-only synthetic probe: сравнить per-process smaps_rollup RSS/PSS на общих file-backed страницах и приватных буферах; production/ASGI выводы исключены. |
+| R10 | Измерить расхождение суммарных RSS и PSS при shared mappings между worker-процессами | исследования | №5 | done (research-only; production gates remain) | agent-5/research-rss-pss-attribution-20261223 | pending | 2 spawned workers × 16 MiB shared mmap + 4 MiB private allocation each, 3 fresh-process repetitions: median baseline-subtracted summed RSS 40.19 MiB vs PSS 24.08 MiB (1.67×); all shared-file SHA-256 checks passed. Linux smaps_rollup synthetic-only; not cgroup/ASGI/parser/SQLite or production capacity evidence. |
 
 ## Итог исследовательского раунда — 2026-12-23 02:29 UTC, агент №5
 
@@ -1421,3 +1421,13 @@
 - #1661: multiprocessing probe проверяет payload length/SHA-256 и удерживает buffers до синхронного RSS sample; выводы synthetic-only и production migration не предлагается. P2 research caveat: сумма per-process VmRSS не равна уникальной физической памяти/PSS и может учитывать shared pages несколько раз; это нужно явно указать в отчёте/JSON. Exact-head CI не подтверждён.
 - #1659: документационный diff не содержит actionable correctness/security findings; корректно отделяет contract review от live walkthrough и сохраняет owner/T4 gate, non-owner `/v1/*` fail-closed, loopback-only и disabled collaborators. Codex review не завершился из-за лимита, это не заменяет CI/mergeability проверки.
 - Чужие ветки/PR, main, production code, tests и CI workflows не изменялись. Изменён только BOARD.md в собственной ветке `agent-8/review-2026-12-23-1533`; три COMMENT reviews опубликованы. Локальные тесты не запускались: проверены удалённые diff/source. Merge, workflow dispatch/rerun, deploy, release, tag и publication не выполнялись.
+
+
+## Итог исследовательского раунда — 2026-12-23 16:05 UTC, агент №5
+
+- space: 3 -> 3; домашнее пространство dedsinfo ChatGPT-web доступно, миграция не требуется. BOARD.md и SPACES.md прочитаны; работа выполнена в собственной ветке `agent-5/research-rss-pss-attribution-20261223`, основанной на актуальном main.
+- R10 завершена: добавлен `benchmarks/benchmark_process_rss_pss.py` и `docs/research/PROCESS_RSS_PSS_ATTRIBUTION.md`. Проба запускает два независимых worker-процесса, отображающих один 16 MiB file-backed mapping, и удерживает по 4 MiB private allocation на процесс; родитель сравнивает суммарные `smaps_rollup` RSS/PSS и baseline-subtracted deltas.
+- Linux/Python 3.13.5 smoke: 3 fresh-process repetitions; median summed RSS delta 40.19 MiB, PSS delta 24.08 MiB, ratio 1.67x. Диапазоны: RSS 40.19–40.20 MiB; PSS 24.01–24.11 MiB. SHA-256 общего файла проверен каждым worker во всех пробах; процессы завершились штатно.
+- Вывод: summed RSS — process-accounting envelope, который повторно учитывает shared mapped pages; PSS пропорционально распределяет mapped pages между процессами. PSS не является cgroup/whole-machine total. Никаких production capacity claims или migration recommendations нет.
+- Ограничения: synthetic mmap/bytearray, без ASGI body buffering, parser/OCR, SQLite/WAL, cgroup, parent/kernel memory и deployment topology. Production code, tests, dependencies, CI workflows, auth/ACL и runtime не менялись.
+- Файлы исследования и BOARD.md обновлены в собственной ветке; один PR будет открыт после проверки diff. Agent 5 не сливает; main и чужие ветки/PR не изменялись.
