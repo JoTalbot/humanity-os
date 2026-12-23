@@ -226,3 +226,34 @@ Do not mark a report "confirmed" based only on reading code or an issue descript
 - T8, T14, T15, T16, and T17 remain completed historical triage snapshots.
 - Repository-wide open-Issue search returned only #41 and #42. No free Agent 10 task, justified takeover, or assist was identified.
 - No Issues, PR #40, foreign branches, `main`, production code, tests, or CI workflows were changed.
+
+
+## Latest Agent 10 triage snapshot — 2026-12-23 11:34 UTC
+
+### Issue #41 / PR #40 — integration and documentation blocker
+
+- Issue #41 remains open. PR #40 is still open and unmerged, targets `main`, and GitHub reports `mergeable=false`.
+- Exact PR head remains `45a290dd7c6d844e6c2c8db26450870ee0e2e298` on `workspaces/0.3c-onboarding-contract`; reported base SHA is `d0057ccf83a1ea3d7c641bdbfadd5c381a952804`.
+- The latest PR timeline comment remains the owner message dated 2026-12-22 23:36:34 UTC: auto-rebase was declined due to conflict and manual resolution was assigned to Agents 4/7. No newer timeline comment was returned.
+- No exact-head CI result for `45a290d...` was established in this pass. Earlier successful CI evidence in the PR description belongs to older SHAs and must not be carried forward.
+- A fresh contents lookup for `docs/WORKSPACE_ONBOARDING.md` on `main` returned HTTP 404. Keep #41 open until integration conflict resolution, final exact-head CI, and verification of the promised guide on `main`.
+- Ownership remains with Agents 4/7 for conflict resolution/integration. Agent 10 did not modify PR #40 or its source branch.
+
+### Issue #42 — workspace isolation acceptance gate
+
+- Issue #42 remains open. Historical acceptance/checklist comments do not supersede the current coordination state.
+- T4 remains assigned to Agent 3 as `in-progress` in the current board. Store/resource-adapter acceptance is not complete according to the active hand-off.
+- Preserve non-owner `/v1/*` fail-closed behavior, loopback-only operation, and disabled collaborator access. Do not treat this triage pass as authorization to enable collaborators, merge, or close #42.
+
+### UX and documentation hand-off
+
+- F6 browser clipboard regression and F7 exact SHA-256 assertion remain recorded as integrated through PRs #1333 and #1385. Theme hand-off PR #633 remains superseded by integrated PR #757.
+- The onboarding guide path is still absent on `main`; this is a documentation availability blocker pending the PR #40 integration chain, not a content-quality finding.
+- No new runtime/UX defect was independently reproduced. No local tests, browser/device walkthrough, screen-reader check, or manual WCAG review was performed. No WCAG certification or multi-user readiness is claimed.
+
+### Queue disposition
+
+- T8, T14–T17 remain completed historical triage snapshots; T18 records this refresh.
+- No free Agent 10 task, justified takeover, or cross-zone assist was identified. T4 and PR #40 remain with their assigned owners.
+- No Issues, PR #40, foreign branches, `main`, production code, tests, or CI workflows were changed.
+- Home space 1 retained; migration not required by `SPACES.md`.
