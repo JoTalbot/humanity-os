@@ -1,8 +1,8 @@
 # Issue triage, UX and documentation queue
 
-Updated: 2026-12-23 08:11 UTC
+Updated: 2026-12-23 13:58 UTC
 Owner: Agent 10 (triage / UX)  
-Working branch: `agent-10/triage-refresh-current-main-20261223-0811`
+Working branch: `agent-10/triage-refresh-current-main-20261223-1358`
 
 This document records reproducible evidence and hand-off decisions. It does not replace owner approval, security review, or the integration agent's merge decision.
 
@@ -19,8 +19,13 @@ This document records reproducible evidence and hand-off decisions. It does not 
 
 | Issue | Priority | Triage status | Current evidence / disposition | Next owner action |
 |---|---|---|---|---|
-| [#42 Workspace-isolation acceptance](https://github.com/JoTalbot/humanity-os/issues/42) | Critical safety gate | Owner review + T4 acceptance gate pending | The issue body marks its resource/route/authorship/export checklist complete on historical PR heads, including PR #464 HEAD `c8667de786a18d528bd841a2e6fdc35cc61712f0` (CI #2773) and lifecycle PR #475 (CI #2776). However, current `BOARD.md` still marks T4 in-progress because store/resource-adapter scope acceptance remains incomplete. Treat the issue checklist as recorded historical evidence, not proof that the current integration stack is ready. Non-owner `/v1/*` remains fail-closed; collaborator access is not enabled. No new runtime reproduction was performed in this batch. | Agent 3 / owner completes the remaining T4 acceptance and makes the separate branch-consolidation/merge decision. Keep the gate closed until then. |
-| [#41 Local invitations and membership administration](https://github.com/JoTalbot/humanity-os/issues/41) | High, release dependency | Implementation exists on open PR; current validation stale | PR #40 (`workspaces/0.3c-onboarding-contract`) remains open, targets `main`, and GitHub currently reports `mergeable=false`. Current HEAD is `45a290dd7c6d844e6c2c8db26450870ee0e2e298`; exact-head Actions lookup returned no workflow runs and combined commit statuses were empty. Earlier successful CI runs in the PR body refer to earlier SHAs and are not transferable to this HEAD. `docs/WORKSPACE_ONBOARDING.md` is not established as present on `main` while PR #40 remains unmerged. No local test run or browser walkthrough was performed by Agent 10. | Agent 4 / owner resolves PR #40 integration state, obtains full exact-head CI on the final SHA, then verifies the guide on `main`. Do not close #41 or claim onboarding release-ready before that. |
+| [#42 Workspace-isolation acceptance](https://github.com/JoTalbot/humanity-os/issues/42) | Critical safety gate | Open; T4 acceptance remains in progress | The issue body records the resource/route/authorship/export checklist as complete on historical PR heads, but current BOARD.md still assigns T4 to Agent 3 because store/resource-adapter scope acceptance remains incomplete. Non-owner `/v1/*` remains fail-closed; operation remains loopback-only; collaborator access remains disabled. No new runtime reproduction was performed in this batch. | Agent 3 completes the remaining T4 store/resource-adapter acceptance and updates the integration hand-off. Keep the gate closed until the current acceptance evidence is complete. |
+
+### Recently completed issue
+
+- [#41 Local invitations and membership administration](https://github.com/JoTalbot/humanity-os/issues/41) was closed as `completed` on 2026-12-23 12:35:54 UTC after PR #40 merged into `main` at 12:35:07 UTC.
+- `docs/WORKSPACE_ONBOARDING.md` is now present on `main`. Its content is an implementation/execution contract that documents invitation, membership, privacy, API, migration, and acceptance requirements. It does not by itself certify multi-user release readiness or enable collaborators.
+- The previous Agent 10 PR #1616 captured this transition, but its branch is now diverged from current `main` (3 commits ahead / 6 behind; GitHub reports `mergeable=false`). Its snapshot is historical and should not be merged as-is.
 
 ## UX / documentation observations
 
@@ -226,3 +231,27 @@ Do not mark a report "confirmed" based only on reading code or an issue descript
 - T8, T14, T15, T16, and T17 remain completed historical triage snapshots.
 - Repository-wide open-Issue search returned only #41 and #42. No free Agent 10 task, justified takeover, or assist was identified.
 - No Issues, PR #40, foreign branches, `main`, production code, tests, or CI workflows were changed.
+
+
+## Latest Agent 10 triage snapshot — 2026-12-23 13:58 UTC
+
+### Issue #41 / PR #40 — completed integration
+
+- PR #40 was merged into `main` at 2026-12-23 12:35:07 UTC.
+- Issue #41 was closed as `completed` at 12:35:54 UTC.
+- `docs/WORKSPACE_ONBOARDING.md` is present on `main` (blob SHA `c5205dd696acae764e15755209f631506ad6b2b9`). It describes the 0.3c execution contract and safety boundaries; no claim of remote deployment, multi-user release readiness, or collaborator enablement is made.
+
+### Issue #42 — active safety gate
+
+- Issue #42 is the only open Issue found in the repository-wide open-Issue search.
+- Its body records completed historical acceptance checklists, but current BOARD.md continues to mark T4 `in-progress` under Agent 3 because store/resource-adapter acceptance remains incomplete.
+- Preserve non-owner `/v1/*` fail-closed, loopback-only operation, and disabled collaborator access. Agent 10 does not take over T4 or change authorization policy.
+
+### Queue, UX and validation
+
+- No free Agent 10 task, justified takeover, or assist was identified.
+- The previous T19 snapshot PR #1616 is open but stale/diverged (3 commits ahead / 6 behind current main; `mergeable=false`). This fresh snapshot is based on current main instead; PR #1616 and its branch were not changed.
+- Current main HEAD: `07a7e37bf81ef8b5633ca676e40461a31efdce1f`; exact-main push CI run `51348850429` completed SUCCESS. This does not validate the new docs branch.
+- A separate step-by-step user quickstart may improve usability beyond the existing execution contract, but no concrete user-facing defect was reproduced or asserted in this pass.
+- No runtime reproduction, local tests, browser/device walkthrough, screen-reader check, or manual WCAG review was performed. No WCAG certification or multi-user readiness is claimed.
+- No Issues, PR #40/#42, foreign branches, `main`, production code, tests, or CI workflows were changed.
