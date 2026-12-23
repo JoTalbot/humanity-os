@@ -74,9 +74,9 @@ def _side_effect_holds_write_lock(
 
 
 def _try_reclaim_after_lock(path: str, started: mp.synchronize.Event, result: mp.Queue) -> None:
-    started.set()
     db = connect(path)
     try:
+        started.set()  # Synchronous signal immediately before the lock boundary.
         db.execute("BEGIN IMMEDIATE")
         row = db.execute(
             "SELECT token, expires_at FROM leases WHERE slot='provider'"
