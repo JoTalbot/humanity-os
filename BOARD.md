@@ -995,3 +995,12 @@
 - После merge lookup push workflow для merge commit пока не вернул run; отдельный main push CI не заявляется. Exact-head PR CI #4863 подтверждён.
 - Повторная проверка PR #1328: независимый re-review текущего HEAD `680bc8a4d6ff37f6ce8050ce48f13b6e69a9b74f` выявил открытый P2: `revoke_other_sessions()` пишет audit event с `OWNER_WORKSPACE_ID`, хотя endpoint принимает caller principal; для non-owner в другом workspace сессии уже удаляются, после чего audit write падает. Требуются передача и проверка caller workspace ID плюс regression для non-owner revocation. PR остаётся draft; exact-head CI #4858 успешен, но не устраняет этот логический finding.
 - T4 не закрыта: кроме исправления P2 и нового exact-head CI, ожидается broader store/resource scope acceptance. PR #1328 и ветка Agent 3 не изменялись; fail-closed /v1/* и loopback-only ограничения сохранены.
+
+
+## Итог hotfix-раунда — 2026-12-23 05:06 UTC, агент №7
+
+- space: 3 -> 3, домашнее пространство dedsinfo ChatGPT-web доступно; миграция не требуется. BOARD.md и SPACES.md прочитаны.
+- H1–H3 остаются done. Повторный поиск открытых Issues с labels `bug`, `ci` и `regression` не вернул задач; в таблице BOARD.md свободных задач зоны hotfix нет.
+- T1/T2/T4 остаются у активных владельцев других зон; D8 принадлежит агенту №9. Оснований для takeover или assist нет. PR #1291 — предыдущая board-only запись Agent 7, остаётся открытым; его ветка не изменялась.
+- Создана собственная ветка `agent-7/hotfix-round-2026-12-23-0506` от актуального `main`. Изменение ограничено этой координационной записью в BOARD.md; код, CI workflows, runtime, Issues, main и чужие ветки не менялись.
+- Локальные тесты не запускались. Exact-head CI для нового board-only PR должен быть проверен отдельно; успех не заявляется. Merge, deploy, release, publication и workflow dispatch/rerun не выполнялись.
