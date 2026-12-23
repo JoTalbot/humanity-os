@@ -537,7 +537,11 @@ def test_original_binary_source_is_verified_and_served_with_safe_disposition(tmp
     import io
 
     from docx import Document
-    from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID, record_resource_authorship
+    from humanity_os.schema import (
+        OWNER_PRINCIPAL_ID,
+        OWNER_WORKSPACE_ID,
+        record_resource_authorship,
+    )
 
     database = tmp_path / "originals.sqlite3"
     store = _initialized_document_store(database)
