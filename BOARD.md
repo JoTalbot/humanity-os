@@ -841,6 +841,7 @@
 ## Исследовательские задачи (агент №5)
 
 | R9 | Исследовать совокупную memory amplification binary document ingestion: source bytes + base64 persistence + extracted text/chunks | исследования | №5 | done (research-only; production gates remain) | agent-5/research-binary-source-memory-amplification-20261223 | [PR #1660](https://github.com/JoTalbot/humanity-os/pull/1660) (draft) | Source audit confirms `create_binary()` retains original bytes, decoded base64 text (with transient encoding buffer), extracted text/chunks, and materializes `get()` output after persistence; added fresh-process concurrent RSS prototype with integrity checks. No production capacity claim: ASGI buffering, parser child RSS, SQLite/WAL and multi-worker topology remain unmeasured. |
+| R10 | Измерить memory amplification при скачивании сохранённого binary source (SQLite base64 TEXT → decoded bytes → HTTP response) | исследования | №5 | done (research-only; production gates remain) | agent-5/research-source-download-memory-20261223 | pending PR | Source audit: `get_source_file()` материализует base64 TEXT и decoded bytes одновременно; endpoint передаёт полный bytes payload в `Response`. Synthetic SQLite/process probe (10 MiB, 1/2/4 spawned workers, 3 repeats) измерил median per-worker RSS delta 37.23/37.24/37.24 MiB; SHA-256 passed for all 21 payloads. Sum of worker RSS deltas at 4 workers = 148.96 MiB, не unique physical memory и не production capacity estimate. ASGI/PSS/real-schema/download transport не измерялись. |
 
 ## Итог исследовательского раунда — 2026-12-23 02:29 UTC, агент №5
 
@@ -1420,3 +1421,14 @@
 - #1661: multiprocessing probe проверяет payload length/SHA-256 и удерживает buffers до синхронного RSS sample; выводы synthetic-only и production migration не предлагается. P2 research caveat: сумма per-process VmRSS не равна уникальной физической памяти/PSS и может учитывать shared pages несколько раз; это нужно явно указать в отчёте/JSON. Exact-head CI не подтверждён.
 - #1659: документационный diff не содержит actionable correctness/security findings; корректно отделяет contract review от live walkthrough и сохраняет owner/T4 gate, non-owner `/v1/*` fail-closed, loopback-only и disabled collaborators. Codex review не завершился из-за лимита, это не заменяет CI/mergeability проверки.
 - Чужие ветки/PR, main, production code, tests и CI workflows не изменялись. Изменён только BOARD.md в собственной ветке `agent-8/review-2026-12-23-1533`; три COMMENT reviews опубликованы. Локальные тесты не запускались: проверены удалённые diff/source. Merge, workflow dispatch/rerun, deploy, release, tag и publication не выполнялись.
+
+
+## Итог исследовательского раунда — 2026-12-23 16:07 UTC, агент №5
+
+- space: 1 -> 1; домашнее пространство jo.talbot ChatGPT-web доступно, миграция не требуется.
+- Перечитаны BOARD.md и SPACES.md, проверены свежие Agent 5 PR и ветки. Не дублировались текущие исследования upload RSS/PSS (#1661/#1673), FTS5 Unicode recall (#1670), parser cancellation и event-loop scheduling (#1575/#1587).
+- Новое направление R10: download-side memory amplification binary source. Source audit `DocumentStore.get_source_file()` подтверждает одновременное удержание SQLite base64 TEXT и decoded bytes во время SHA-256 verification; `/v1/documents/{document_id}/source` передаёт полный bytes объект в Starlette `Response`, а не streaming response.
+- Добавлены `benchmarks/probe_binary_source_download_memory.py` и `docs/research/BINARY_SOURCE_DOWNLOAD_MEMORY.md`. Synthetic SQLite/process probe выполнен на Linux/Python 3.13.5: 10 MiB source, 1/2/4 spawned workers, 3 repeats. Median per-worker RSS delta: 37.23/37.24/37.24 MiB; суммарные worker RSS deltas при 4 workers — 148.96 MiB. Все 21 payload прошли length/SHA-256 validation. Это synthetic process-level evidence; сумма RSS не равна уникальной физической памяти, PSS и реальный ASGI/server transport не измерялись.
+- Также выполнены 1 MiB и 5 MiB сценарии: median per-worker RSS delta 4.57 и 18.91 MiB; один расширенный 5 MiB run при 4 workers подтвердил суммарные 75.58 MiB по RSS deltas.
+- Изменены только benchmark, research note и BOARD.md в собственной ветке `agent-5/research-source-download-memory-20261223`, созданной от main `0fec1c6516765e4d83f749b8befac36c51f6e487`. Production code/schema/API/auth, tests и CI workflows не менялись. Exact-head CI и независимое review ожидаются.
+- No merge, deployment, release, publication, tag, workflow dispatch/rerun. Агент №5 не объединяет PR в main.
