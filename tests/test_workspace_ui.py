@@ -116,6 +116,9 @@ def test_notes_search_keyboard_shortcut_is_discoverable_and_ignores_editable_con
     script = client.get("/static/app.js").text
     assert 'aria-keyshortcuts="Control+K Meta+K"' in html
     assert 'id="note-search-shortcut-hint"' in html
+    assert 'id="clear-note-search"' in html
+    assert '$("#clear-note-search").addEventListener("click"' in script
+    assert '$("#note-search").focus();' in script
     assert "function handleNotesSearchShortcut(event)" in script
     assert 'document.addEventListener("keydown",handleNotesSearchShortcut)' in script
     assert 'event.key.toLowerCase()!=="k"' in script
