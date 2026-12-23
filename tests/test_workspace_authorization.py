@@ -1887,3 +1887,42 @@ def test_every_registered_v1_route_fails_closed_before_handler_execution(tmp_pat
         assert response.status_code == 403, f"{method} {path} escaped the non-owner gate"
 
     assert handler_calls == [], "the fail-closed gate must run before route handlers"
+
+
+def test_private_knowledge_fails_closed_when_authorship_registry_is_missing(tmp_path):
+    from humanity_os.store import KnowledgeStore
+
+    database = tmp_path / "missing-authorship-registry.sqlite3"
+    create_app(str(database))
+    store = KnowledgeStore(database)
+    private_record = KnowledgeRecord(
+        kind="observation",
+        title="Private record",
+        content="Must remain inaccessible without authorship metadata.",
+        visibility="private",
+    )
+    store.create(private_record)
+
+    # Simulate a partially damaged/current-schema database. The migration
+    # marker remains, so absence of the registry must not trigger legacy-owner
+    # compatibility behavior for private resources.
+    with sqlite3.connect(database) as connection:
+        connection.execute("DROP TABLE resource_authorship")
+
+    assert store.get(private_record.id, principal_id=OWNER_PRINCIPAL_ID) is None
+    assert store.get(private_record.id, principal_id="principal:unknown") is None
+    assert store.list(principal_id=OWNER_PRINCIPAL_ID) == []
+    assert store.list(principal_id="principal:unknown") == []
+    assert store.update(
+        private_record.model_copy(update={"content": "Unauthorized update"}),
+        principal_id=OWNER_PRINCIPAL_ID,
+    ) is None
+    assert store.delete(private_record.id, principal_id=OWNER_PRINCIPAL_ID) is False
+
+    # The underlying row is untouched: denied reads/writes do not mutate it.
+    with sqlite3.connect(database) as connection:
+        row = connection.execute(
+            "SELECT payload FROM knowledge WHERE id = ?", (private_record.id,)
+        ).fetchone()
+    assert row is not None
+    assert KnowledgeRecord.model_validate_json(row[0]).content == private_record.content
