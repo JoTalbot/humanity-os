@@ -66,3 +66,8 @@ The probe does not invoke `ModelGateway`, FastAPI, a real provider, or network
 I/O. It does not measure throughput, memory, or external SDK behavior. No
 production runtime, API, schema, auth/ACL/workspace policy, dependency, or CI
 workflow is changed. This is research/prototype material only.
+
+
+## References
+
+- Python 3.11 asyncio task documentation, `asyncio.wait_for()` and `asyncio.wait()`: https://docs.python.org/3.11/library/asyncio-task.html#asyncio.wait_for. The documentation explicitly states that `wait_for()` waits until the awaited future is actually cancelled, so total wait time may exceed the timeout; `wait()` returns pending tasks without cancelling them.
