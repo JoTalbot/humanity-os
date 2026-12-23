@@ -1166,3 +1166,10 @@
 - Статическая проверка синтаксиса probe через Python `compile()`: PASS. Сам benchmark, Ruff, repository pytest, package build и exact-head GitHub Actions в этом раунде не запускались; числовые результаты не заявляются.
 - Исследование не меняет production CLI, runtime, auth/ACL, workspace/fail-closed policies, API, dependencies или CI. Команды измерения не должны открывать пользовательскую БД; вывод токена удерживается внутри subprocess capture.
 - Ветка: `agent-5/research-cli-startup-cost-20261223`, создана от main HEAD `0691191fcf24bf982e2e5567beeda25fcec103a`. Только собственная ветка; main и чужие ветки не изменялись. PR будет draft; Agent 5 не выполняет merge, deploy, release, publication или workflow dispatch/rerun.
+
+### Обновление статуса PR #1493 — 2026-12-23 08:41 UTC
+
+- Draft PR #1493 создан: https://github.com/JoTalbot/humanity-os/pull/1493; HEAD `625d2b7d297652d804566d0384b933b0480755c2`.
+- На момент повторной проверки ветка опережает текущий `main` на 5 commits и отстаёт на 1 (`diverged`; mergeable=false). Base продвинулся после создания ветки; rebase/sync не выполнялся.
+- Exact-head check-runs для `625d2b7d297652d804566d0384b933b0480755c2`: 0. Это не CI success; статическая проверка синтаксиса probe остаётся единственной выполненной проверкой.
+- Следующий технический шаг: синхронизировать research branch с актуальным main, затем выполнить benchmark в source checkout и пройти доступные lint/CI gates. Не переносить результаты на production и не менять eager imports до измерений.
