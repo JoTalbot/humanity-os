@@ -521,8 +521,10 @@ class AuthStore:
     def revoke_session(
         self, token: str, *, workspace_id: str, principal_id: str
     ) -> None:
+        """Revoke one session and append its audit event in a single transaction."""
         token_hash = self._digest(token)
         with self._connect() as connection:
+            connection.execute("BEGIN IMMEDIATE")
             row = connection.execute(
                 "SELECT principal_id FROM auth_sessions WHERE token_hash = ?",
                 (token_hash,),
@@ -531,13 +533,27 @@ class AuthStore:
                 return
             if row["principal_id"] != principal_id:
                 raise PermissionError("Session principal does not match the audit actor")
+            membership = connection.execute(
+                """SELECT 1 FROM principals AS p
+                   JOIN workspace_memberships AS m ON m.principal_id = p.id
+                   WHERE p.id = ? AND p.status = 'active'
+                     AND m.workspace_id = ? AND m.status = 'active'""",
+                (principal_id, workspace_id),
+            ).fetchone()
+            if membership is None:
+                raise PermissionError("Active principal membership is required for session revocation")
             connection.execute(
                 "DELETE FROM auth_sessions WHERE token_hash = ?", (token_hash,)
             )
-        self.record_audit_event(
-            "session_revoked",
-            principal_id,
-            workspace_id=workspace_id,
-            actor_kind="human",
-            actor_id=principal_id,
-        )
+            connection.execute(
+                """INSERT INTO auth_audit_events(
+                       occurred_at, event_type, subject, workspace_id, actor_kind, actor_id
+                   ) VALUES (?, ?, ?, ?, 'human', ?)""",
+                (
+                    datetime.now(UTC).isoformat(),
+                    "session_revoked",
+                    principal_id,
+                    workspace_id,
+                    principal_id,
+                ),
+            )
