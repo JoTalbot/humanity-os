@@ -537,6 +537,7 @@ def test_original_binary_source_is_verified_and_served_with_safe_disposition(tmp
     import io
 
     from docx import Document
+    from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID, record_resource_authorship
 
     database = tmp_path / "originals.sqlite3"
     store = _initialized_document_store(database)
@@ -554,6 +555,14 @@ def test_original_binary_source_is_verified_and_served_with_safe_disposition(tmp
                 hashlib.sha256(pdf_bytes).hexdigest(),
                 base64.b64encode(pdf_bytes).decode("ascii"),
             ),
+        )
+        record_resource_authorship(
+            connection,
+            resource_type="document_sources",
+            resource_id=pdf["id"],
+            workspace_id=OWNER_WORKSPACE_ID,
+            actor_kind="human",
+            actor_id=OWNER_PRINCIPAL_ID,
         )
 
     docx_output = io.BytesIO()
