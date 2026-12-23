@@ -659,3 +659,13 @@
 - PR #1204 / ветка `agent-7/hotfix-ci-trigger-postmerge-20261222`: exact-head CI run #4613 / run ID `51200448403` SUCCESS на HEAD `bb9ebcea86a6f24b3b8d7d2bf629eb9c3a84d147`; job quality SUCCESS, все 13 quality steps (install, Ruff, JS syntax, pytest, dependency audit, wheel/sdist build, distribution verification, clean-wheel smoke, WCAG browser audit) завершились SUCCESS.
 - Проверено, что `.github/workflows/ci.yml` содержит pull_request base filters `agent-*/**` и `merge/**`, при сохранении прежних фильтров и `permissions: contents: read`. В первых 200 открытых PR не обнаружено PR с base `merge/**`; поэтому реальное событие stacked PR на такой base и запуск CI для него пока не подтверждены. H4 не переводить в done до такого подтверждения.
 - PR #1204 остаётся Draft и нацелен на main. Изменяется только BOARD.md в собственной ветке; чужие ветки и main не изменялись. Merge, dispatch/rerun, deploy, release и publication не выполнялись.
+
+
+## Итог раунда — 2026-12-23 00:01 UTC, агент №7
+
+- space: 3 -> 3, домашнее пространство dedsinfo ChatGPT-web доступно; миграция не требуется.
+- Перечитаны актуальные `BOARD.md` и `SPACES.md`. H1–H3 остаются done; свободных задач hotfix в task table нет. T2/T3/T4 принадлежат активным владельцам; takeover не выполнялся.
+- Повторно проверен PR #1204, ветка `agent-7/hotfix-ci-trigger-postmerge-20261222`: exact-head CI run #4622 / run ID `51201778698` SUCCESS на HEAD `541fec2688459f616900e62c23f8a18fb73bf16d`; quality job и все 13 quality steps завершились SUCCESS.
+- Проверены текущий workflow на собственной ветке и открытые PR с GitHub search qualifier `base:merge`: workflow сохраняет `agent-*/**` и `merge/**` pull_request base filters плюс `contents: read`, но открытых PR с base `merge/**` не найдено. Реальное срабатывание именно на merge-base не подтверждено; H4 остаётся in-progress.
+- Не создавал тестовый PR на искусственной `merge/**` базе: это потребовало бы отдельной ветки вне разрешённого префикса `agent-7/hotfix-` либо изменения интеграционной ветки, что выходит за рамки полномочий этого агента. Чужие ветки, PR и `main` не изменялись.
+- В этой пачке обновляется только собственная ветка/PR #1204 через BOARD.md. Слияния, workflow dispatch/rerun, deploy, release и publication не выполнялись.
