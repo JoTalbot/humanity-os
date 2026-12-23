@@ -5,7 +5,6 @@ from fastapi.testclient import TestClient as _TestClient
 
 from humanity_os.app import create_app as _create_app
 from humanity_os.claim_graph import ClaimGraphStore
-from humanity_os.models import ClaimNode, ClaimRelation
 from humanity_os.models import ClaimNode, ClaimRelation, KnowledgeRecord
 from humanity_os.schema import OWNER_PRINCIPAL_ID
 from humanity_os.store import KnowledgeStore

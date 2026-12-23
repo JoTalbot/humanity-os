@@ -302,7 +302,6 @@ class ReasoningEngine:
         evidence: list[EvidenceReference] = []
         private_source_present = False
         assessment_cache: dict[str, list[EvidenceAssessment]] = {}
-        contains_private_source = False
         for claim in selected.values():
             record = self.knowledge.get(
                 claim.knowledge_id, workspace_id=workspace_id, principal_id=principal_id
