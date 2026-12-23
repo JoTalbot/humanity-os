@@ -81,6 +81,26 @@ class AuthStore:
                    BEGIN SELECT RAISE(ABORT, 'audit events are append-only'); END"""
             )
             run_schema_migrations(connection)
+            # AuthStore is also constructed before the domain stores in CLI/tests.
+            # Keep its audit table write-capable without waiting for the coordinated
+            # all-store migration pass; that migration later adds the scope guards.
+            audit_columns = {
+                row["name"] for row in connection.execute(
+                    "PRAGMA table_info(auth_audit_events)"
+                )
+            }
+            if "workspace_id" not in audit_columns:
+                connection.execute(
+                    """ALTER TABLE auth_audit_events ADD COLUMN workspace_id TEXT NOT NULL
+                       DEFAULT 'workspace:local-owner'"""
+                )
+            if "actor_kind" not in audit_columns:
+                connection.execute(
+                    """ALTER TABLE auth_audit_events ADD COLUMN actor_kind TEXT NOT NULL
+                       DEFAULT 'system' CHECK (actor_kind IN ('human', 'service', 'system'))"""
+                )
+            if "actor_id" not in audit_columns:
+                connection.execute("ALTER TABLE auth_audit_events ADD COLUMN actor_id TEXT")
 
     @staticmethod
     def _digest(value: str) -> str:
@@ -106,6 +126,22 @@ class AuthStore:
         if actor_kind != "system" and not actor_id:
             raise ValueError("Human and service audit actors require an actor ID")
         with self._connect() as connection:
+            if connection.execute(
+                "SELECT 1 FROM workspaces WHERE id = ?", (workspace_id,)
+            ).fetchone() is None:
+                raise ValueError("Unknown audit workspace")
+            if actor_kind == "human":
+                identity_exists = connection.execute(
+                    "SELECT 1 FROM principals WHERE id = ?", (actor_id,)
+                ).fetchone()
+            elif actor_kind == "service":
+                identity_exists = connection.execute(
+                    "SELECT 1 FROM service_identities WHERE id = ?", (actor_id,)
+                ).fetchone()
+            else:
+                identity_exists = True
+            if identity_exists is None:
+                raise ValueError("Unknown audit actor identity")
             connection.execute(
                 """INSERT INTO auth_audit_events(
                        occurred_at, event_type, subject, workspace_id, actor_kind, actor_id
@@ -137,7 +173,7 @@ class AuthStore:
             if before_id is not None:
                 clauses.append("id < ?")
                 params.append(before_id)
-            sql = "SELECT id, occurred_at, event_type, subject FROM auth_audit_events"
+            sql = "SELECT id, occurred_at, event_type, subject, actor_kind, actor_id FROM auth_audit_events"
             if clauses:
                 sql += " WHERE " + " AND ".join(clauses)
             sql += " ORDER BY id DESC LIMIT ?"
