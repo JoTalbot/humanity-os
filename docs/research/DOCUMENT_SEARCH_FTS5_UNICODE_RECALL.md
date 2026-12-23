@@ -9,7 +9,7 @@ Does an SQLite FTS5 trigram candidate index preserve the observable result set o
 `DocumentStore.search()` when its final Python predicate is retained?
 
 The production predicate extracts up to 12 terms with
-`re.findall(r"[\\w-]{2,}", query.casefold())`, then requires every term to
+`re.findall(r"[\w-]{2,}", query.casefold())`, then requires every term to
 occur as a substring of `chunk.content.casefold()`. A final Python post-filter
 can remove false positives from FTS candidates, but cannot restore a true match
 that the FTS candidate selector omitted.
