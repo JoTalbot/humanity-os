@@ -72,3 +72,16 @@ This source review and the listed tests do not constitute a penetration test, fo
 `AuthStore.list_audit_events()` must fail closed: an omitted workspace scope or a schema without the `workspace_id` column returns no rows. A scoped query must always include an exact workspace predicate before pagination.
 
 The append path is a separate outstanding acceptance item. `record_audit_event()` still accepts no explicit workspace or typed actor identity, so current producers can rely on the migration's local-owner default. This does not prove correct attribution for future multi-principal events. Do not treat the read-side fix as completion of audit-event store acceptance; actor/workspace-aware writes, producer propagation, legacy handling, and secret-exclusion regressions remain required.
+
+
+## Authentication audit write attribution
+
+Every new authentication audit event must include an explicit workspace ID and a typed actor:
+- human and service events require an existing identity ID;
+- system events must have no actor ID;
+- the workspace must already exist;
+- missing attribution is a programming error, not a reason to fall back to a global or implicit write.
+
+The SQLite migration adds actor metadata to legacy audit rows as system with no actor ID, preserving historical events without inventing an author. New writes validate the workspace and actor identity before insertion. Audit rows remain append-only. Login failures and rate-limit events are system-attributed; owner credential and session lifecycle events are human-attributed to the owner principal.
+
+This migration does not enable non-owner API access. The route/store acceptance matrix and the /v1/* non-owner denial gate remain in force.
