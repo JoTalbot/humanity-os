@@ -10,7 +10,7 @@ The HTTP middleware in `src/humanity_os/app.py` applies these checks in order:
 2. **Public-route allowlist:** only the root UI, health endpoint, login endpoint, and static assets bypass normal authentication. Keep this list narrow.
 3. **Authentication:** accept a valid opaque session or configured bearer token using constant-time token comparison. The legacy bearer token maps only to the owner principal and owner workspace; it is not a human identity or a collaborative credential.
 4. **Workspace resolution:** resolve the session principal against an active membership. If the principal has multiple active workspaces, require an explicit workspace selection. Missing/inactive membership and invalid selection are denied.
-5. **CSRF:** mutations authenticated by a cookie session alone (without a valid bearer token on the same request) require a valid `X-CSRF-Token`; safe read methods do not. The current middleware skips CSRF validation whenever a valid bearer token is also present. If both credentials are supplied, the session principal is still selected, but the valid bearer token triggers the CSRF exemption.
+5. **CSRF:** mutations authenticated by a cookie session alone (without a valid bearer token on the same request) require a valid `X-CSRF-Token`; safe read methods do not. A valid cookie session always requires a valid `X-CSRF-Token` for mutating requests, even when a valid bearer token is also present. When both credentials are supplied, the session principal remains selected; the bearer token does not exempt the cookie-authenticated request from CSRF validation.
 6. **Non-owner API gate:** every `/v1/*` request with a non-owner workspace context is rejected with HTTP 403 before route execution. This remains mandatory while the complete resource/store/author scope matrix has not been independently enabled.
 7. **Capability authorization:** owner/workspace requests are checked against the route-derived capability. Role defaults are least-privilege; exceptional reviewer capabilities require explicit owner/admin grants.
 
@@ -22,7 +22,7 @@ The order is security-significant. Do not move route execution, body parsing wit
 - A legacy bearer token is owner-only; it must not be repurposed as a multi-user token.
 - Non-owner `/v1/*` requests remain denied even when the principal has a valid workspace membership or explicit reviewer grant.
 - A capability not present in a role's baseline set is denied unless a separately authorized, auditable grant exists.
-- Cookie-only authenticated state changes without a valid CSRF token are denied. A simultaneously valid bearer token currently exempts the request from CSRF validation, including when a session cookie is also present; do not describe mixed-credential requests as cookie-only.
+- Mutating requests authenticated by a valid cookie session require a valid CSRF token, whether or not a bearer token is also supplied. A bearer token never exempts a cookie-authenticated request from CSRF validation.
 - Non-loopback requests are denied even if the caller knows a valid session or bearer token.
 - Do not weaken the gate to make invitation, membership, or workspace UI appear functional. Enrollment and collaborative data access are separate security decisions.
 
