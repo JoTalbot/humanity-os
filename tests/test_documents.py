@@ -780,17 +780,25 @@ def test_private_knowledge_reads_and_mutations_fail_closed_without_authorship_re
     database = tmp_path / "missing-authorship-registry.sqlite3"
     store = KnowledgeStore(database)
     record = KnowledgeRecord(
-        kind="note",
+        kind="observation",
         title="Private record",
         content="Must remain inaccessible when authorship metadata is missing.",
         visibility="private",
     )
     store.create(record)
 
+    # Without a principal, private records must not be visible or mutable.
+    assert store.get(record.id, principal_id=None) is None
+    assert store.list(principal_id=None) == []
+    assert store.list_revisions(record.id, principal_id=None) == []
+    assert store.delete(record.id, principal_id=None) is False
+    assert store.export_all(principal_id=None) == []
+
     with sqlite3.connect(database) as connection:
         connection.execute("DROP TABLE resource_authorship")
 
     assert store.get(record.id, principal_id=OWNER_PRINCIPAL_ID) is None
+    assert store.get(record.id, principal_id=None) is None
     assert store.list(principal_id=OWNER_PRINCIPAL_ID) == []
     assert store.list_revisions(record.id, principal_id=OWNER_PRINCIPAL_ID) == []
     assert store.update(
