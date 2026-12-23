@@ -1041,3 +1041,12 @@
 - T2 / Outbox: сохраняется in-progress у Agent 2; реализация и полный набор тестов отсутствуют на main по последнему зафиксированному аудиту. T1 также остаётся у своего владельца. Нет подтверждённого takeover по правилу двух пропущенных циклов.
 - PR #40 остаётся open/non-mergeable на HEAD `45a290dd7c6d844e6c2c8db26450870ee0e2e298`; конфликт и exact-head CI не разрешены. Ручной rebase/conflict resolution чужой ветки не выполнялся без актуального подтверждения/передачи владельца.
 - Никакие чужие ветки/PR source, main, production runtime, tests или CI workflows не изменялись. Не выполнялись merge, dispatch/rerun, deploy, release, publication, tag, collaborator enablement или policy relaxation. Следующий gate: получить независимый review PR #1369, затем повторно сверить HEAD/base/mergeability и CI непосредственно перед возможным merge.
+
+
+
+### Уточнение интеграционного раунда — PR #1369, 2026-12-23 06:04 UTC
+
+- Повторный compare ветки `merge/f7-clipboard-digest-current-main-20261223` с `main`: 3 commits ahead / 0 behind; только `BOARD.md` и `scripts/accessibility_audit.mjs`.
+- Свежий PR metadata snapshot #1369: HEAD `6c91570a652de51cd8edc9f345f30d6cd1b25239`, base SHA `bd230b9d6d7c13030e90141bb92dc5fa294b10d3`, open, non-draft, `mergeable=true`. Exact-head CI run #493? / run ID `51261491061` завершился SUCCESS; quality job включает все 13 quality steps. Этот HEAD/CI supersede предыдущую пару SHA `03275b8...` / run #4931, отражённую выше.
+- Повторный список formal reviews и review threads для #1369 пуст. Codex review failed из-за usage limit. Несмотря на зелёный exact-head CI и mergeability, независимый review integration HEAD отсутствует; PR #1369 не объединять до review без blocking findings и финальной проверки неизменности HEAD.
+- Ветка Agent 4 и PR #1376 содержат только BOARD.md journal; PR #1376 exact-head CI ещё не появился на момент проверки. PR #1376 открыт, non-draft, compare 1 ahead / 0 behind, mergeable=true.
