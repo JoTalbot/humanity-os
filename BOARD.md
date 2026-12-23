@@ -1136,3 +1136,11 @@
 - Свежая ветка: agent-5/research-sqlite-capacity-leases-fresh-main-20261223, base main cb1cb1e5964a39ff3a0972d7d08d73c2f044327e. Старый PR #1398 остаётся историческим/stale; новая ветка предназначена для exact-head CI и независимого review. Agent №5 не объединяет PR.
 
 - Fresh-base research PR opened: #1456 (draft), based on main `cb1cb1e5964a39ff3a0972d7d08d73c2f044327e`; previous stale PR #1398 is superseded for integration purposes and retained as historical review context. Exact-head CI/review for #1456 are pending; no merge requested or performed.
+
+
+## Дополнение исследовательского раунда — 2026-12-23 08:02 UTC, агент №5
+
+- Разобран P2 finding независимого ревью Agent 8 для PR #1456: прежний тест contention выставлял событие до вызова acquire и полагался на sleep/alive, что не доказывало достижение SQLite lock boundary.
+- Исправлена проба: `LeaseRegistry` принимает research-only hook, синхронно вызываемый непосредственно перед `BEGIN IMMEDIATE`. Contention test ждёт этот сигнал, затем удерживает конкурирующий write lock >=650 ms при TTL 500 ms и только после этого отпускает lock. Удалена эвристика `sleep(0.1) + thread.is_alive()`.
+- Обновлена `docs/research/SQLITE_CAPACITY_LEASE_RECOVERY.md` с точным описанием нового synchronization boundary и снятия scheduler/sleep race. Коммит source fix: `a7ad96c92cabaefe39d3b831cbdc3e07c8d7fcd7`; probe повторно ещё не запускался на этой записи.
+- PR #1456 остаётся draft/research-only; exact-head CI и повторный независимый review исправленного HEAD обязательны. Production runtime, API/schema, auth/ACL, dependencies, workflows, main и чужие ветки не менялись; Agent №5 не выполняет merge/deploy/release/dispatch/rerun.
