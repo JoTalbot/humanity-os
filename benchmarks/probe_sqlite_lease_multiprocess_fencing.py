@@ -161,7 +161,8 @@ def scenario_side_effect_wins(ctx: mp.context.BaseContext, root: Path) -> None:
     )
     reclaimer.start()
     assert reclaim_started.wait(5)
-    time.sleep(0.65)  # Hold the lock after the contender signals immediately before BEGIN IMMEDIATE.
+    # Hold the lock after the contender signals immediately before BEGIN IMMEDIATE.
+    time.sleep(0.65)
     release.set()
     side_effect.join(5)
     reclaimer.join(5)
