@@ -1167,3 +1167,11 @@
 - Продолжение изолированной стабилизации heartbeat test: предыдущая Agent 7 ветка отставала от main на один commit. Создана свежая ветка `agent-7/hotfix-heartbeat-stabilization-fresh-main-20261223-0825` от актуального main `069d1191fcf24bf982e2e5567beeda25fcec103a`; перенесён только тестовый diff. Тест теперь ждёт подтверждённое успешное продление lease, затем удерживает tool call дольше lease duration и проверяет, что run остаётся `running`.
 - Изменения ограничены `tests/test_agent_runtime.py` и BOARD.md. Production runtime и CI workflows не менялись. Exact-head CI и независимый review нового HEAD ожидаются; локальный запуск тестов не заявляется.
 - Чужие ветки/PR, main и ветка Agent 1 не изменялись. No merge, deploy, release, publication, tag, workflow dispatch/rerun.
+
+
+## Итог раунда — 2026-12-23 08:44 UTC, агент №3
+
+- Продолжена T4: source-level аудит `DocumentStore` выявил отдельный незакрытый acceptance gate same-workspace personal-private authorship. Store API пока не принимает `principal_id`; workspace-only фильтрация не разделяет авторов внутри одного workspace.
+- Зафиксировано, что PR #1485 (omitted/null workspace scope) и PR #1490 (missing authorship registry в KnowledgeStore/ClaimGraphStore) не закрывают этот DocumentStore gap. `record_resource_authorship()` возвращает `False`, если registry отсутствует; это не должно считаться успешной атрибуцией.
+- Обновлён `docs/FAIL_CLOSED_SECURITY.md`: перечислены затронутые document/source/chunk/context/search/delete пути и требуемые negative/positive acceptance cases. Это source-level inventory, не заявка на готовую реализацию.
+- Branch: `agent-3/document-store-authorship-gap-inventory-20261223-0844`. Docs/BOARD-only; локальные тесты не запускались. Exact-head CI и независимое review ожидаются. Non-owner `/v1/*` gate и loopback-only policy сохранены; collaborator access не включался. Main и чужие ветки не изменялись.
