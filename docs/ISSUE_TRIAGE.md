@@ -130,6 +130,15 @@ Do not mark a report "confirmed" based only on reading code or an issue descript
 - Documentation PR: [#1315](https://github.com/JoTalbot/humanity-os/pull/1315), branch `agent-10/triage-pr40-refresh-current-main-20261223-0400`.
 - Exact branch HEAD `b34f807580d377b857f4c1e72894bef86e049808` passed CI run [#4816](https://github.com/JoTalbot/humanity-os/actions/runs/51243066491). The quality job completed all 13 gates: install, Ruff lint, JavaScript syntax, pytest, dependency audit, wheel/sdist build, distribution verification, clean-wheel smoke test, and automated axe browser audit.
 - This is CI evidence for the documentation branch only. It does not validate PR #40's separate HEAD `45a290dd7c6d844e6c2c8db26450870ee0e2e298`, which still has no exact-head workflow evidence in this check.
-- After PR creation, main advanced to `aeb58558233fab84a5909c5fa277ca4e406cb711`; the Agent 10 branch is now 2 commits ahead / 1 behind. No rebase or merge was performed in this triage pass.
+- After PR creation, main advanced to `aeb58558233fab84a5909c5fa277ca4e406cb711`. Subsequent documentation-only follow-ups advanced the Agent 10 branch to 5 commits ahead / 1 behind; latest known HEAD at this snapshot is `9a9f1bf489a461d9a2a27d6ad4bb0a32489e862d`. No rebase or merge was performed.
 - Automated Codex review did not complete because the review usage limit was reached. No submitted review or inline review thread is present; treat review as unavailable, not approval.
 - Issues #41/#42 remain open. The non-owner `/v1/*` fail-closed gate, loopback-only boundary, and no-collaborator-enablement restriction remain unchanged.
+
+
+### Latest documentation-branch validation state — 2026-12-23 04:05 UTC
+
+- The prior exact-head CI success #4816 / run ID `51243066491` applies to HEAD `b34f807580d377b857f4c1e72894bef86e049808` only.
+- Documentation-only follow-up commits were added after that run. Latest known branch HEAD before this note: `9a9f1bf489a461d9a2a27d6ad4bb0a32489e862d`; compare against main `aeb58558233fab84a5909c5fa277ca4e406cb711`: 5 commits ahead / 1 behind.
+- Exact-head workflow lookup for `9a9f1bf489a461d9a2a27d6ad4bb0a32489e862d` returned no runs at the time of checking. Do not claim the earlier CI success covers the later commits.
+- No submitted PR review or inline review thread exists. Automated Codex review could not complete because the usage limit was reached; this is unavailable review evidence, not approval.
+- Issues #41/#42 remain open, PR #40 remains unmerged, and all fail-closed / loopback / collaborator-disabled safety boundaries remain in force.
