@@ -62,6 +62,12 @@ For any future change to authentication, workspace resolution, middleware, or ro
 5. Review route matching for new `/v1/*` endpoints; they must pass through the same middleware.
 6. Keep the non-owner gate in place until every resource, revision, event, export, and relationship store has complete workspace and personal-private author filtering and the project explicitly changes the deployment boundary.
 
+## Resource authorship actor scope
+
+Resource authorship metadata is security-relevant because private-resource visibility depends on trustworthy author attribution. Migration 007 replaces the original registry triggers and requires human authors to be active principals with an active membership in the exact recorded workspace. The database enforces this on both insert and actor/workspace updates; an existing principal without active membership is not sufficient.
+
+Service identities are currently global records with an active/revoked status, not workspace memberships. Their authorship attribution is therefore not evidence of workspace membership. Keep non-owner `/v1/*` access denied until service-to-workspace binding and the complete resource/store scope matrix are independently accepted.
+
 ## Explicit non-claims
 
 This source review and the listed tests do not constitute a penetration test, formal independent security audit, or approval for remote deployment. Password recovery, MFA, general API rate limiting, and safe remote deployment remain separate unfinished controls. Keep the service loopback-only.

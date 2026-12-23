@@ -611,6 +611,54 @@ def _migration_006_auth_audit_actor_attribution(connection: sqlite3.Connection) 
     return True
 
 
+
+def _migration_007_resource_authorship_active_human_membership(
+    connection: sqlite3.Connection,
+) -> bool | None:
+    """Require resource authors to be active members of the recorded workspace."""
+    exists = connection.execute(
+        "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'resource_authorship'"
+    ).fetchone()
+    if exists is None:
+        return False
+
+    # Replace migration 005 triggers on existing databases; IF NOT EXISTS would
+    # otherwise preserve their weaker human-principal-only validation.
+    connection.execute("DROP TRIGGER IF EXISTS resource_authorship_actor_valid_insert")
+    connection.execute("DROP TRIGGER IF EXISTS resource_authorship_actor_valid_update")
+    actor_invalid = """
+        (NEW.actor_kind = 'human' AND (
+            NEW.actor_id IS NULL OR NOT EXISTS (
+                SELECT 1 FROM principals
+                WHERE id = NEW.actor_id AND kind = 'human' AND status = 'active'
+            ) OR NOT EXISTS (
+                SELECT 1 FROM workspace_memberships
+                WHERE workspace_id = NEW.workspace_id
+                  AND principal_id = NEW.actor_id AND status = 'active'
+            )
+        ))
+        OR (NEW.actor_kind = 'service' AND (
+            NEW.actor_id IS NULL OR NOT EXISTS (
+                SELECT 1 FROM service_identities
+                WHERE id = NEW.actor_id AND status = 'active'
+            )
+        ))
+    """
+    connection.execute(
+        f"""CREATE TRIGGER resource_authorship_actor_valid_insert
+            BEFORE INSERT ON resource_authorship
+            WHEN {actor_invalid}
+            BEGIN SELECT RAISE(ABORT, 'resource author must be active in workspace'); END"""
+    )
+    connection.execute(
+        f"""CREATE TRIGGER resource_authorship_actor_valid_update
+            BEFORE UPDATE OF actor_kind, actor_id, workspace_id ON resource_authorship
+            WHEN {actor_invalid}
+            BEGIN SELECT RAISE(ABORT, 'resource author must be active in workspace'); END"""
+    )
+    return True
+
+
 _MIGRATIONS = (
     (1, "identity_and_workspace_primitives", _migration_001_identity_workspaces),
     (2, "principal_scoped_credentials", _migration_002_principal_credentials),
@@ -618,6 +666,7 @@ _MIGRATIONS = (
     (4, "workspace_capability_grants", _migration_004_workspace_capability_grants),
     (5, "resource_authorship_registry", _migration_005_resource_authorship),
     (6, "auth_audit_actor_attribution", _migration_006_auth_audit_actor_attribution),
+    (7, "resource_authorship_active_human_membership", _migration_007_resource_authorship_active_human_membership),
 )
 
 
