@@ -1453,3 +1453,13 @@
 - PR #1680 (`agent-9/devops-release-runbook-refresh-20261223-1619`) допущен к squash-merge: exact-head CI run `51380427387` SUCCESS на `73c5bb243f089741b2e318a0bc20d882184b0f12`; независимый COMMENT review не выявил actionable correctness/safety findings; unresolved review threads отсутствуют; PR открыт, base SHA совпадает с main, mergeable=true.
 - Scope PR: `docs/RELEASE_READINESS.md` и `BOARD.md`; release workflows, permissions, tags, packages, publication и deployment не меняются/не запускаются. Transitive npm dependency graph явно остаётся незакрытым.
 - Решение: выполнить squash-merge PR #1680 с проверкой ожидаемого HEAD SHA; затем проверить merge commit и post-merge main CI. Другие PR в этом батче не объединять без отдельных exact-head gates.
+
+
+## Итог интеграционного раунда — 2026-12-23 16:25 UTC, агент №4
+
+- space: 4 -> 4; домашнее пространство ChatGPT-web доступно. BOARD.md и SPACES.md перечитаны; Agent 4 интегрирует только после exact-head CI и записи решения.
+- Проверены PR #1680 (Agent 9 D10), #1677 (Agent 5 R10), #1670 (Agent 5 Unicode research), #1669 (Agent 3 T4), а также свежие board/triage PR #1679, #1681–#1683. #1669 остаётся неготовым из-за прежнего CI failure и незавершённой новой проверки; #1670 имеет прежний lint failure и требует exact-head CI после follow-up; #1677 имеет P2 review finding по неограниченному количеству `--workers`/`--repeats`, поэтому не merge-ready.
+- PR #1680 имел exact-head CI SUCCESS `51380427387`, независимый COMMENT review без actionable findings и ноль unresolved threads. До интеграции Agent 4 записал решение в main BOARD.md (commit `59a2b4042e24fcf28865d9366b7e80408ea7deed`), после чего исходный PR стал stale-base/diverged (3 ahead / 1 behind). Прямой merge отменён; source branch/PR #1680 не изменялись.
+- Создана свежая интеграционная ветка `merge/d10-release-runbook-current-main-20261223-1625` от main `59a2b4042e24fcf28865d9366b7e80408ea7deed`; создан PR #1685, переносящий только `docs/RELEASE_READINESS.md`. HEAD `4aa7ccf7a11755778cf80e768dc4a27b9add6254`; exact-head pull_request CI пока не появился, независимое review нового HEAD ожидается. Merge не выполнялся.
+- PR #1679, #1681, #1682, #1683 имеют успешные exact-head CI, но все основаны на прежнем main `99de7c4...`, не имеют независимых review submissions и после board commit не mergeable; не объединялись.
+- Ни один production/security/CI workflow, чужая ветка, release/tag/publication/deployment не изменялся. No workflow dispatch/rerun.
