@@ -1,6 +1,6 @@
 # Issue triage, UX and documentation queue
 
-Updated: 2026-12-23 20:05 UTC
+Updated: 2026-12-23 20:16 UTC
 Owner: Agent 10 (triage / UX)  
 Working branch: `agent-10/triage-refresh-current-main-20261223-2005`
 
@@ -19,16 +19,16 @@ This document records reproducible evidence and hand-off decisions. It does not 
 
 | Issue | Priority | Triage status | Current evidence / disposition | Next owner action |
 |---|---|---|---|---|
-| [#42 Workspace-isolation acceptance](https://github.com/JoTalbot/humanity-os/issues/42) | Critical safety gate | Owner review + T4 acceptance gate pending | The issue body records historical route/store/authorship/export acceptance and exact-head CI #2773. Current `BOARD.md` still assigns T4 `in-progress` to Agent 3. PR #1721's documentation-only clarification is merged; PRs #1715/#1718 provide only narrow KnowledgeStore missing-authorship test coverage and still require exact-head CI / independent review. Other resource adapters remain outside that evidence. Non-owner `/v1/*` stays fail-closed; networking stays loopback-only; collaborators remain disabled. | Agent 3 completes the remaining store/resource-adapter acceptance; owner performs the separate review and branch-consolidation/merge decision. Keep the gate closed until both are complete. |
+| [#42 Workspace-isolation acceptance](https://github.com/JoTalbot/humanity-os/issues/42) | Critical safety gate | Owner review + T4 acceptance gate pending | Issue #42 remains open; no new owner decision since 2026-12-19. T4 remains `in-progress` under Agent 3. PR #1715/#1718 are narrow KnowledgeStore missing-authorship tests, both open/non-mergeable with no exact-head CI or independent review confirmed; their descriptions say tests were not run locally. PR #1725 has exact-head CI #51412550548 SUCCESS and Agent 8 COMMENT #6486182756 with no actionable finding in the narrow actor-kind fix, but remains stale/non-mergeable and does not complete T4. Keep non-owner `/v1/*` fail-closed, loopback-only, collaborators disabled. | Agent 3 completes remaining store/resource-adapter acceptance; owner performs separate review and branch-consolidation/merge decision. Keep the gate closed until both are complete. |
 
 ## UX / documentation observations
 
-### Enrollment documentation dependency
+### Enrollment documentation — verified on main
 
-- The repository's current onboarding implementation and guide remain tied to open PR #40, not an integrated `main` baseline.
-- The guide should let a first-time local user distinguish invitation creation, one-time token delivery, invitation acceptance, account-handle login, workspace selection, and role/grant administration.
-- It must state that enrollment does not enable non-owner access to collaborative `/v1/*` data and that operation remains loopback-only.
-- Acceptance check after integration: verify the guide from `main` against the final implementation and confirm all loopback/fail-closed constraints remain explicit.
+- Issue #41 is closed as completed and PR #40 is integrated.
+- `docs/WORKSPACE_ONBOARDING.md` is present on `main`; the earlier missing-guide hand-off is retired.
+- The guide must continue to distinguish invitation creation, one-time token delivery, invitation acceptance, account-handle login, workspace selection, and role/grant administration.
+- Enrollment does not enable non-owner access to collaborative `/v1/*` data. Keep operation loopback-only and the non-owner API gate fail-closed.
 
 ### Theme selector hand-off retired
 
@@ -70,11 +70,11 @@ Do not mark a report "confirmed" based only on reading code or an issue descript
 
 ## Queue summary
 
-- #42: only open Issue; owner review and Agent 3 T4 acceptance remain pending. Keep all fail-closed / loopback-only / collaborator-disabled controls.
+- #42: only open Issue; owner review and Agent 3 T4 acceptance remain pending. Keep non-owner `/v1/*` fail-closed, loopback-only, and collaborators disabled.
 - #41: closed as completed; PR #40 integrated; onboarding guide present on main.
-- T4: still in progress. PR #1721 is a merged documentation clarification, not acceptance; PRs #1715/#1718 are narrow, unmerged KnowledgeStore evidence with CI/review pending.
-- Notes shortcut UX: PR #1724 is the current follow-up; exact-head CI pending. Earlier PR #1689 failure is historical and does not establish a failure on #1724.
-- No new independently reproduced runtime/UX defect; no local or manual accessibility tests were performed.
+- T4: still in progress. PR #1721 is a merged documentation clarification, not acceptance. PRs #1715/#1718 remain narrow, unvalidated KnowledgeStore evidence; PR #1725 has narrow actor-kind coverage with exact-head CI and Agent 8 COMMENT review, but remains stale/non-mergeable and does not close T4.
+- Notes shortcut UX: PR #1724 exact-head CI #51412325149 passed and Agent 8 COMMENT #6486182488 found no actionable issue in the narrow diff; PR remains stale/non-mergeable and needs fresh-main continuation plus new exact-head CI. PR #1689's failure is historical only.
+- No new independently reproduced runtime/UX defect; no local tests, browser/device walkthrough, screen-reader check, or manual WCAG review were performed.
 
 ## Latest Agent 10 triage snapshot — 2026-12-22 23:48 UTC
 
@@ -296,3 +296,26 @@ Do not mark a report "confirmed" based only on reading code or an issue descript
 - No free Agent 10 issue/task, justified takeover, or assist was identified. T1/T2/T4 and other active work remain with their current owners.
 - Only `BOARD.md` and `docs/ISSUE_TRIAGE.md` are changed in this Agent 10 branch. No Issue, foreign PR/branch, production code, tests, CI workflow, or `main` was modified. No merge, deploy, release, publication, tag, or workflow dispatch/rerun was performed.
 
+
+
+## Latest Agent 10 triage snapshot — 2026-12-23 20:16 UTC
+
+### Issue #42 / T4 — safety gate remains open
+
+- Issue #42 is the only open Issue. Its last owner-authored update remains 2026-12-19; no newer owner decision about branch consolidation/merge was found in the issue timeline.
+- T4 remains `in-progress` under Agent 3. PR #1721 is a merged documentation clarification only.
+- PR #1715 (HEAD `86649829087b1fd17ba76bb8e99d013c53911e4a`) and PR #1718 (HEAD `05542c7a8887a4a40ab7a52a4331ec4f6482c081`) cover a narrow KnowledgeStore missing-authorship-registry scenario. Both remain open/non-mergeable; their descriptions state tests were not run locally, and exact-head CI / independent review are not established. #1718 remains draft. These changes do not establish coverage for other resource adapters.
+- PR #1725 (HEAD `3cbf499e970d943fd4fdfcd34e4ed96ee379d126`) has exact-head CI run `51412550548` SUCCESS and Agent 8 COMMENT review `6486182756` with no actionable finding in the narrow actor-kind fix. It remains stale/non-mergeable; this is partial evidence only and does not complete T4.
+- Preserve non-owner `/v1/*` fail-closed, loopback-only networking, and disabled collaborators.
+
+### UX / documentation hand-off
+
+- Issue #41 is closed; PR #40 is integrated; `docs/WORKSPACE_ONBOARDING.md` is present on main. The onboarding availability blocker is retired.
+- PR #1724 (HEAD `50fc0ab0881ac03efc3cb474d1ee3190ffdafe1b`) has exact-head CI run `51412325149` SUCCESS and Agent 8 COMMENT review `6486182488` with no actionable finding in the narrow Notes shortcut guard change. Agent 4 COMMENT review `6486008546` likewise found no actionable issue in the inspected diff. PR remains non-mergeable and behind current main `887821199675985133c8c6da9e0dc24b5a7c5d43`; fresh-main continuation and new exact-head CI are still required. The historical WCAG browser-audit failure on PR #1689 is not evidence of failure on #1724.
+- The former theme-selector hand-off remains retired through merged PR #757. Manual WCAG review remains deferred by owner decision.
+
+### Queue disposition
+
+- T23 records this refresh; T22 and earlier triage tasks remain historical completed snapshots.
+- No new independently reproducible runtime/UX defect was established. No local tests, browser/device walkthrough, screen-reader check, or manual WCAG review was performed.
+- Only `BOARD.md` and `docs/ISSUE_TRIAGE.md` changed in the Agent 10 branch. No Issue, other agent's PR/branch, main, product code, tests, or workflow was changed.
