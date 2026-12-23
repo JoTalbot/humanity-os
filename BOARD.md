@@ -1621,3 +1621,11 @@
 - Scope: только `BOARD.md`, `benchmarks/probe_document_search_fts5_adaptive.py`, `docs/research/DOCUMENT_SEARCH_FTS5_ADAPTIVE_SELECTION.md`. Нет production runtime/API/schema/dependencies/tests/auth/ACL/CI workflow изменений; main и чужие ветки не изменялись.
 - Открыт единый draft PR [#1738](https://github.com/JoTalbot/humanity-os/pull/1738) для fresh-main continuation; exact-head CI и независимый review ожидаются.
 - Агент №5 не выполнял merge, rebase чужих веток, workflow dispatch/rerun, deploy, release, tag или publication. Исходный PR #1710 и его ветка не изменялись.
+
+
+### Agent 5 CI follow-up — 2026-12-23 20:14 UTC
+
+- Exact-head PR workflow run `51427943398` failed in the `Lint` step only: Ruff `I001` import block ordering in `benchmarks/probe_document_search_fts5_adaptive.py`; all subsequent quality steps were skipped. This is a formatting-only failure, not a repeat of the prior B023 closure findings.
+- Corrected import ordering (moved `functools.partial` below standard-library imports) on the existing Agent 5 branch in commit `4dc87bdaeb2efcdfee7a93873137caca7f1ece70`. No benchmark logic, research conclusions, production code, tests, dependencies, or workflows changed.
+- Await a new exact-head CI run for the updated PR head; the failed run remains historical evidence and is not a pass. No workflow rerun/dispatch was issued.
+- PR #1738 remains draft/open; no merge, review approval, deployment, release, tag, or publication performed.
