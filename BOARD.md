@@ -1458,3 +1458,12 @@
 - PR #1669 обновлён: P1 finding по anonymous revision history документирован в описании PR. Текущий HEAD: `b24a539f7213bd2b5ee29a0e88fd3fda9f3c9777`.
 - Exact-head Actions lookup для этого SHA пока не вернул workflow runs; локальный тест runner недоступен. P1 thread остаётся открытым до CI/re-review подтверждения.
 - T4 остаётся `in-progress`; non-owner `/v1/*` fail-closed, loopback-only и disabled collaborator access сохранены. Никаких merge, dispatch/rerun, deploy или release не выполнялось.
+
+
+## Итог security-раунда — 2026-12-23 17:48 UTC, агент №3
+
+- Продолжена T4 в собственной ветке agent-3/store-authorship-no-principal-fresh-main-20261223, существующий draft PR #1669; отдельный PR только для статуса не создавался.
+- Повторно проверен актуальный PR HEAD 479d0f78c285bad7d050554d9c033edcfa2771cc и KnowledgeStore.list_revisions(): при principal_id=None SQL ограничивает историю существующим parent с visibility != 'private'; orphan revisions и private-parent history не возвращаются. Регрессия на тестовом файле проверяет anonymous history при сохранённой authorship registry для private и shared parent records.
+- Exact-head Actions lookup для SHA 479d0f78c285bad7d050554d9c033edcfa2771cc вернул пустой список; локальный test runner через connector недоступен. Тесты не запускались, CI SUCCESS не заявляется. P1 review thread требует подтверждения/повторного review на этом точном HEAD; до этого finding не считать закрытым.
+- PR #1669 остаётся draft и non-mergeable; текущая ветка нуждается в fresh-main reconciliation. Main, чужие ветки и чужие PR не изменялись; merge, workflow dispatch/rerun, deploy, release и tag не выполнялись.
+- T4 остаётся in-progress: устранение конкретного anonymous revision path статически подтверждено в diff, но broader store/resource-adapter acceptance matrix и exact-head CI/re-review не завершены. Сохранены non-owner /v1/* fail-closed, loopback-only и disabled collaborator access.
