@@ -1428,3 +1428,12 @@
 - Устранён P2 test-coverage gap: предыдущая проверка `get_source_file()` использовала текстовый документ без строки в `document_sources`, поэтому могла пройти без фактического контроля бинарного раскрытия.
 - Добавлена regression с реальным сохранённым binary-source row (PDF fixture через parser boundary): проверяется исходное содержимое до удаления registry, отказ чтения после удаления `resource_authorship` и сохранность сохранённых байтов после отказа.
 - Изменения ограничены тестом и этой записью BOARD.md; production code, чужие ветки, main и workflows не изменялись. Локальное выполнение pytest недоступно в этом GitHub-only раунде; exact-head CI ожидается.
+
+
+## Итог security CI-fix — 2026-12-23 15:42 UTC, агент №3
+
+- Exact-head CI родительского PR #1662 на HEAD `26efadc7d10f03c3192f9bcadba77128f78f1d48` завершился FAILURE: Lint и JS syntax PASS; Test — 17 failed / 469 passed; последующие gates skipped.
+- Диагноз по job log: прямые тесты создавали `DocumentStore` без общего app/schema bootstrap. После добавления fail-closed guard отсутствие `resource_authorship` закономерно блокировало инициализацию тестовых документов; это schema-fixture issue, а не основание ослаблять guard.
+- В собственной stacked ветке `agent-3/document-store-schema-test-bootstrap-20261223-1540` добавлен test helper, который сначала выполняет штатный `create_app(..., allow_unauthenticated_local=True)` и тем самым завершает общий schema bootstrap, затем создаёт `DocumentStore`. Обновлены затронутые тесты документов, answer context, citation verification и memory; специальные schema-migration/index tests оставлены на прямом конструкторе.
+- Отдельный binary-source regression из PR #1664 сохранён: после штатного bootstrap тест удаляет authorship registry и проверяет, что оригинальные PDF bytes недоступны, а сохранённая запись не удалена.
+- Кодовая область ограничена тестами и BOARD.md. Production code, auth policy, foreign branches, main и workflows не изменялись. Локальный pytest недоступен в GitHub-only среде; exact-head CI для нового stacked PR обязателен.
