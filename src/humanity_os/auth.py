@@ -446,10 +446,26 @@ class AuthStore:
             connection.execute("DELETE FROM auth_sessions")
         self.record_audit_event("owner_password_changed", workspace_id=OWNER_WORKSPACE_ID, actor_kind="human", actor_id=OWNER_PRINCIPAL_ID)
 
-    def revoke_session(self, token: str) -> None:
+    def revoke_session(
+        self, token: str, *, workspace_id: str, principal_id: str
+    ) -> None:
+        token_hash = self._digest(token)
         with self._connect() as connection:
-            cursor = connection.execute(
-                "DELETE FROM auth_sessions WHERE token_hash = ?", (self._digest(token),)
+            row = connection.execute(
+                "SELECT principal_id FROM auth_sessions WHERE token_hash = ?",
+                (token_hash,),
+            ).fetchone()
+            if row is None:
+                return
+            if row["principal_id"] != principal_id:
+                raise PermissionError("Session principal does not match the audit actor")
+            connection.execute(
+                "DELETE FROM auth_sessions WHERE token_hash = ?", (token_hash,)
             )
-        if cursor.rowcount:
-            self.record_audit_event("session_revoked", "owner", workspace_id=OWNER_WORKSPACE_ID, actor_kind="human", actor_id=OWNER_PRINCIPAL_ID)
+        self.record_audit_event(
+            "session_revoked",
+            principal_id,
+            workspace_id=workspace_id,
+            actor_kind="human",
+            actor_id=principal_id,
+        )
