@@ -129,3 +129,16 @@ def test_answer_context_api_is_authenticated_and_does_not_call_model_gateway(tmp
         "/v1/answers/context",
         json={"query": "source evidence", "unknown": True},
     ).status_code == 422
+
+
+def test_context_explicit_missing_workspace_fails_closed(tmp_path):
+    store = DocumentStore(tmp_path / "workspace.sqlite3")
+    store.create("owner.txt", "Owner-only evidence remains available by default.")
+    builder = AnswerContextBuilder(store)
+    request = AnswerContextRequest(query="owner evidence")
+
+    # Omitted scope is the legacy owner-local path; explicit None is not.
+    assert len(builder.build(request).sources) == 1
+    unscoped = builder.build(request, workspace_id=None)
+    assert unscoped.sources == []
+    assert unscoped.context_characters == 0
