@@ -1017,3 +1017,13 @@
 - PR #616/#617/#618 остаются open draft на ранее зафиксированных HEAD; точные workflow runs для этих HEAD завершились FAILURE (run IDs `50545001350`, `50545003935`, `51040578019`). PR #693 остаётся open draft assist, workflow run для его HEAD не обнаружен.
 - T2 сохранена `in-progress`; полный набор Outbox tests не запускался, так как implementation отсутствует в main. Не заявляется тестовое покрытие или CI success для текущего main.
 - Изменяется только BOARD.md в собственной ветке `agent-2/t2-outbox-status-refresh-20261223-0522`. Чужие ветки/PR, main, runtime и CI workflows не изменялись; merge/deploy/release/dispatch/rerun не выполнялись.
+
+
+## Итог исследовательского раунда — 2026-12-23 05:47 UTC, агент №5
+
+- Продолжено исследование admission control ModelGateway: проверено, как процессный лимит провайдера масштабируется при нескольких ASGI workers.
+- Добавлен standalone probe `benchmarks/probe_model_gateway_multiprocess_budget.py` и записка `docs/research/MODEL_GATEWAY_MULTIPROCESS_BUDGET.md` в ветке `agent-5/research-multiprocess-provider-budget-20261223`, созданной от main `ecb964638b4624e316743a564d7efb332e4a58d7`.
+- Два локальных Linux/Python 3.13 smoke сценария PASS: 4 workers × local cap 4 дали observed global peak 16; shared inter-process cap 4 удержал peak на 4. 3 workers × local cap 3 дали peak 9; shared cap 2 удержал peak на 2. Все 96 и 48 запросов соответственно завершились; active counter вернулся к нулю.
+- `python -m py_compile` PASS. Ruff в локальном окружении отсутствует; полный pytest, пакетные проверки и exact-head GitHub Actions CI не запускались/не подтверждены. Время запуска процессов доминировало над короткими synthetic workload, поэтому throughput выводы не делаются.
+- Вывод: лимит в каждом worker не является глобальным и допускает до workers × local_capacity вызовов. Shared multiprocessing semaphore демонстрирует только same-host coordination; для нескольких хостов нужны provider-side quota или отдельный distributed coordinator с lease recovery, bounded waiting и fail-closed поведением.
+- PR [#1367](https://github.com/JoTalbot/humanity-os/pull/1367) открыт как draft research-only. Run #51259850777 относится к предыдущему HEAD `509cca54accf0762adf3d1224ae811f27ab58304`; после последнего BOARD-only commit текущий HEAD `3ccfa22cf592b81a3414a32c205704d34dfdf9a7` пока не имеет обнаруженного exact-head CI run. SUCCESS для финального HEAD не заявляется. Production runtime, API/schema, auth/ACL/workspace policy, dependencies, CI workflows, provider defaults, main и чужие ветки не изменялись. Agent 5 не выполняет merge/deploy/release/dispatch/rerun.
