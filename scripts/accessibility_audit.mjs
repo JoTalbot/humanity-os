@@ -198,7 +198,28 @@ async function verifyNotesSearchShortcut() {
   if (!(await overview.isVisible())) {
     throw new Error("Alt+Ctrl+K must not navigate away from Overview.");
   }
-  console.log("Browser keyboard shortcut regression passed: Ctrl+K and ⌘K navigate and select Notes search; editable controls and Alt-modified shortcuts are ignored.");
+
+  for (const [label, init] of [
+    ["repeated", { repeat: true }],
+    ["IME composition", { isComposing: true }],
+    ["already handled", { defaultPrevented: true }]
+  ]) {
+    await page.evaluate(({ init }) => {
+      const event = new KeyboardEvent("keydown", {
+        key: "k", ctrlKey: true, bubbles: true, cancelable: true, ...init
+      });
+      if (init.defaultPrevented) event.preventDefault();
+      document.dispatchEvent(event);
+      window.__shortcutGuardPrevented = event.defaultPrevented;
+    }, { init });
+    if (!(await overview.isVisible())) {
+      throw new Error(`Ctrl+K during ${label} must not navigate away from Overview.`);
+    }
+    if (label === "already handled" && await page.evaluate(() => window.__shortcutGuardPrevented)) {
+      throw new Error("The Notes shortcut must not interfere with an already-handled key event.");
+    }
+  }
+  console.log("Browser keyboard shortcut regression passed: Ctrl+K and ⌘K navigate and select Notes search; editable, Alt-modified, repeated, IME-composition and already-handled events are ignored.");
 }
 
 
