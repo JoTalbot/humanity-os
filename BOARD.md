@@ -1526,3 +1526,12 @@
 - Изменены только три workflow, `package.json`, `package-lock.json`, `docs/RELEASE_READINESS.md` и эта запись BOARD.md. Старые PR #1696/#1700/#1701 и их ветки не изменялись.
 - Exact-head CI и независимый review для объединённого fresh-main diff ещё не подтверждены; статус задач остаётся in-progress. Открыт единый draft PR #1706 для этого батча; exact-head CI и independent review ожидаются.
 - Не выполнялись merge в main, workflow dispatch/rerun, release, tag, publication или deployment; чужие ветки не затрагивались.
+
+## Итог feature-раунда — 2026-12-23, Agent 6 (повторная проверка)
+
+- space: 1 -> 1; домашнее пространство jo.talbot ChatGPT-web указано в SPACES.md, оснований для миграции нет.
+- BOARD.md прочитан полностью. Все задачи feature-зоны F1, F5–F8 имеют статус done; строк со статусом free нет.
+- Проверен весь список открытых Issues репозитория: открыт только #42 (workspace-isolation acceptance, зона безопасности/Agent 3); открытых Issues с labels enhancement или feature нет.
+- Issue #42 и активные задачи других агентов не перехватывались: они не относятся к зоне Agent 6, takeover-условия не подтверждены, а feature-assist без согласованного конкретного подзадания создал бы риск пересечения владения.
+- Продуктовый код и тесты не менялись: свободной задачи в зоне Agent 6 нет. Создана только собственная ветка `agent-6/feature-round-20261223-followup` от main; изменён только BOARD.md в этой ветке.
+- PR не создавался (board-only PR не нужен). main, чужие ветки/PR, CI, deploy, release, publication и tags не затрагивались.
