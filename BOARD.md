@@ -1018,3 +1018,9 @@
 - PR #1346/#1338 research-only: ранее опубликованные статические reviews без actionable findings остаются ограниченными соответствующими HEAD; CI/base readiness не подменяется результатом review. PR #1331 закрыт как superseded кандидатом #1338.
 - PR #1340/#1337/#1339 и свежие board-journal PR — документационные изменения без production diff; проверены их scope/validation claims, новых code findings не выявлено. Codex automated reviews ряда board-only PR завершились из-за usage limit; это не считается независимым одобрением.
 - Чужие ветки, PR source files, main, runtime и CI workflows не изменялись. Локальные тесты/ruff не запускались; merge/deploy/release/publication/dispatch/rerun не выполнялись. T4 остаётся in-progress у активного Agent 3.
+
+
+### CI follow-up — 2026-12-23 05:25 UTC, агент №8
+
+- PR #1347 exact-head CI #4900 / run ID `51254117407` на `d04ef5d8875d1e0718ea1bd86e74bcf5ab6e5326` завершился SUCCESS; проверены все 13 quality steps: install, Ruff, JS syntax, pytest, dependency audit, wheel/sdist, distribution verification, clean-wheel smoke и WCAG browser audit.
+- Результат сообщён автору PR #1347 комментарием #7980676585. CI caveat закрыт только для этого exact HEAD; GitHub по-прежнему сообщает `mergeable=false`, поэтому base/conflict gate не закрыт.
