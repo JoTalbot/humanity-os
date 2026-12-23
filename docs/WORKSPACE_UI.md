@@ -57,3 +57,7 @@ Press `Ctrl+K` (or `⌘K` on macOS) outside an editable field to open the Notes 
 ## Remembering the active workspace section
 
 The workspace remembers the last selected section (Overview, Notes, Documents, Memory review, Agents, Security, or People & access) in the current browser tab's `sessionStorage`. After a page reload and the next successful owner sign-in, that section is restored. The preference stores only a fixed section name, never credentials, session identifiers, CSRF tokens, or workspace data. It is scoped to the browser tab, gracefully falls back to Overview when storage is unavailable or invalid, and is cleared on sign-out so another account does not inherit the previous section.
+
+## Notes search shortcut event handling
+
+The Notes search shortcut ignores key events that are already handled by another listener, repeated while a key is held, or part of an active IME composition. This avoids competing with other browser/application shortcuts and preserves text composition workflows. The browser regression audit exercises all three cases in addition to editable-field and Alt-modifier guards.
