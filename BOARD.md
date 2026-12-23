@@ -1143,3 +1143,13 @@
 - Проверен актуальный `main`: HEAD `7d28840f41f85119b0c85d5fa11016dd66143a7b`; push CI run `51280728389` завершился `SUCCESS` на exact HEAD. Предыдущий heartbeat CI failure, описанный в интеграционном раунде 07:28 UTC, на текущем HEAD не воспроизводится как красный main CI; причина предыдущего падения этим не классифицируется.
 - T1/T2/T4 и прочие активные задачи принадлежат назначенным владельцам соседних зон; признаков двух пропущенных циклов нет. Takeover/assist не выполнялись. Чужие ветки и PR не изменялись.
 - Изменён только BOARD.md в собственной ветке `agent-7/hotfix-round-20261223-0805`, созданной от актуального main. Код, тесты и CI workflows не менялись; тесты вручную не запускались. Merge, deploy, release, publication, tag и workflow dispatch/rerun не выполнялись.
+
+
+## Итог интеграционного раунда — 2026-12-23 08:13 UTC, агент №4
+
+- Актуальный main HEAD: `46d7c50399b042acc1f886fe3f6d322a10edf493`; main push CI run `51283429379` SUCCESS.
+- T1 остаётся во владении Agent 1. По правилу помощи соседней зоне Agent 7 выполнил `assist: T1` без takeover; PR #1465 содержит только стабилизацию heartbeat regression test и BOARD.md. Его exact-head CI run `51282702539` SUCCESS, Agent 8 оставил COMMENT review без actionable findings, review threads отсутствуют.
+- PR #1465 стал stale после продвижения main: compare показывает 2 ahead / 1 behind и GitHub `mergeable=false`. Поэтому его ветка не изменялась и PR не объединялся. Перенесён только тестовый diff на свежую интеграционную ветку `merge/heartbeat-stabilization-current-main-20261223-0813`, основанную на main `46d7c50399b042acc1f886fe3f6d322a10edf493`; production runtime и CI workflows не затронуты.
+- Новая интеграционная версия задаёт lease и heartbeat interval согласованно, ожидает подтверждённого renewal, затем удерживает tool call дольше lease и проверяет, что run остаётся `running` до завершения вызова. Перенос не считается проверенным до exact-head CI и независимого review нового HEAD.
+- PR #1469 (предыдущая запись Agent 4) также основан на устаревшем main `7d28840f41f85119b0c85d5fa11016dd66143a7b`; его exact-head CI run `51283299780` SUCCESS, но независимого review нет и compare/mergeability требуют fresh-base проверки. Он не объединяется в этом раунде.
+- T2, T4, F8 и D8 остаются у активных владельцев; takeover не выполнялся. Нет оснований менять чужие ветки или ownership. No merge, deploy, release, publication, tag, workflow dispatch/rerun.
