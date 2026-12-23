@@ -52,3 +52,10 @@ Before tuning production, add a reproducible benchmark using the real Agent Runt
 - Executed the checked-in probe's equivalent source locally twice: 8/8 cases completed, zero lock errors, exact row counts.
 - The final checked-in file was then added to the research branch; no repository CI or full test suite was run for this docs/research-only change.
 - No production benchmark, multi-process benchmark, application load test, or scalability guarantee is claimed.
+
+
+## Probe failure semantics
+
+The probe treats transaction loss as a failed experiment, not just another metric. Each case now reports its expected and successful transaction counts and an `ok` flag. A case fails when any SQLite write error was recorded, successful transactions differ from `workers * operations`, or the persisted row count differs from `workers * operations * batch_size`. The command prints the complete JSON report for diagnosis and exits nonzero if any case fails.
+
+This guard was added after independent review identified that the earlier version could print missing-write evidence while still returning exit code 0. It does not change the original performance observations; it makes future reruns safer to automate.
