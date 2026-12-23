@@ -810,7 +810,7 @@
 - No deploy, release, publication, workflow dispatch/rerun или collaborator enablement. Source PR #1252 и ветка Agent 9 не изменяются.
 
 
-## Итог исследовательского раунда — 2026-12-23 02:0x UTC, агент №5
+## Итог исследовательского раунда — 2026-12-23 02:06 UTC, агент №5
 
 - space: 5 -> 5, домашнее пространство jo.talbot ChatGPT-web доступно; миграция не требуется.
 - На свежей ветке agent-5/research-ipc-failure-detection-20261223 от main HEAD bdf4c55fe48168b6ffcfdc8fe18161c9ddd90bd2 добавлен отдельный прототип benchmarks/probe_multiprocessing_failure_detection.py и заметка docs/research/MULTIPROCESS_FAILURE_DETECTION.md. Исследуется соседний к bounded-queue backpressure вопрос: как родитель обнаруживает producer, завершившийся без terminal sentinel, не ожидая полного timeout.
