@@ -40,6 +40,10 @@ PASS: lease expires after worker death; slot is reclaimed with a higher token
 
 This demonstrates a viable recovery mechanism for a same-host SQLite prototype, unlike a raw semaphore whose permit remains consumed after abrupt process death.
 
+## Contention follow-up
+
+The probe now holds a competing `BEGIN IMMEDIATE` transaction for at least 650 ms before allowing acquisition to proceed. It verifies that the new lease is still unavailable to a second owner immediately afterward. This guards against computing `expires_at` before waiting for SQLite's write lock, which can otherwise create an already-expired lease. All registry write methods now sample wall-clock time only after obtaining the write transaction. Connections are explicitly closed; transaction failures roll back before propagating.
+
 ## Correctness requirements before production use
 
 1. **Lease duration and renewal:** the holder must renew before expiry. Choose TTL and heartbeat interval with explicit scheduling, database-lock, and process-pause margins. A delayed heartbeat can cause a live worker to lose its lease.
