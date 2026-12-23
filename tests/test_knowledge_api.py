@@ -820,3 +820,40 @@ def test_conflict_and_decision_reads_fail_closed_without_workspace_scope(tmp_pat
     assert store.get_conflict(
         conflict_id, workspace_id=OWNER_WORKSPACE_ID
     ).status == "pending_review"
+
+
+def test_private_knowledge_store_fails_closed_without_authorship_registry_or_principal(tmp_path):
+    import sqlite3
+
+    from humanity_os.models import KnowledgeRecord
+    from humanity_os.store import KnowledgeStore
+
+    database = tmp_path / "missing-authorship-no-principal.sqlite3"
+    create_app(str(database))
+    store = KnowledgeStore(database)
+    record = KnowledgeRecord(
+        kind="claim",
+        title="Private record",
+        content="Must remain inaccessible without authorship metadata.",
+        visibility="private",
+    )
+    store.create(record)
+
+    with sqlite3.connect(database) as connection:
+        connection.execute("DROP TABLE resource_authorship")
+
+    assert store.get(record.id, principal_id=None) is None
+    assert store.list(principal_id=None) == []
+    assert store.list_revisions(record.id, principal_id=None) == []
+    assert store.update(
+        record.model_copy(update={"content": "tampered"}), principal_id=None
+    ) is None
+    assert store.delete(record.id, principal_id=None) is False
+    assert store.export_all(principal_id=None) == []
+
+    with sqlite3.connect(database) as connection:
+        row = connection.execute(
+            "SELECT payload FROM knowledge WHERE id = ?", (record.id,)
+        ).fetchone()
+    assert row is not None
+    assert "Must remain inaccessible" in row[0]
