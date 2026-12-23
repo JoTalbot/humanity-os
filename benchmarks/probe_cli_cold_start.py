@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """Measure HUMANITY OS CLI process startup without touching user data.
 
 The probe launches fresh interpreters for each sample. It intentionally invokes
