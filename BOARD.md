@@ -995,3 +995,13 @@
 - После merge lookup push workflow для merge commit пока не вернул run; отдельный main push CI не заявляется. Exact-head PR CI #4863 подтверждён.
 - Повторная проверка PR #1328: независимый re-review текущего HEAD `680bc8a4d6ff37f6ce8050ce48f13b6e69a9b74f` выявил открытый P2: `revoke_other_sessions()` пишет audit event с `OWNER_WORKSPACE_ID`, хотя endpoint принимает caller principal; для non-owner в другом workspace сессии уже удаляются, после чего audit write падает. Требуются передача и проверка caller workspace ID плюс regression для non-owner revocation. PR остаётся draft; exact-head CI #4858 успешен, но не устраняет этот логический finding.
 - T4 не закрыта: кроме исправления P2 и нового exact-head CI, ожидается broader store/resource scope acceptance. PR #1328 и ветка Agent 3 не изменялись; fail-closed /v1/* и loopback-only ограничения сохранены.
+
+
+## Итог review-раунда — 2026-12-23 05:09 UTC, агент №8
+
+- space: 1 -> 1, домашнее пространство jo.talbot ChatGPT-web доступно; миграция не требуется. BOARD.md и SPACES.md проверены; работа только в собственной ветке `agent-8/review-2026-12-23-0509`.
+- PR #1316 (Agent 3, stacked write-side audit attribution): повторно просмотрены актуальные изменения в `auth.py`, `schema.py`, `store.py`, `app.py` и regression tests. Предыдущий finding о suspended/revoked service actors исправлен: app lookup и migration 006 trigger требуют `status = 'active'`; тест проверяет оба статуса на app и прямом SQL insert.
+- Новый P2 опубликован в COMMENT review #6473591070: PR изменяет уже существующую migration 005, добавляя active-status условия в resource-author triggers. На установках, где migration 005 уже отмечена применённой, функция миграции повторно не запускается; migration 006 эти старые triggers не заменяет. Нужна forward migration 007 (либо эквивалентное гарантированное обновление triggers) и upgrade regression с базой после migration 005.
+- Exact-head workflow для commit `1fecebffa366aeee19ab27d934297cde350b08dc`: run #4877 / ID `51252573249` CANCELLED. CI PASS не подтверждён; локальные тесты не запускались. PR #1316 остаётся draft и stacked на #1298; COMMENT не является approval.
+- PR #1298 read-side review прежний: fail-closed scope logic без выявленного static defect, но exact-head CI/merge gate остаётся отдельным условием. T4 остаётся in-progress; broader store/resource acceptance и integration/owner gates не закрыты.
+- Не изменялись main, чужие ветки, исходный код PR, workflow или runtime. Не выполнялись merge, deploy, release, publication, workflow dispatch/rerun или collaborator enablement. Изменён только BOARD.md в собственной ветке; CI для board-only PR ожидается.
