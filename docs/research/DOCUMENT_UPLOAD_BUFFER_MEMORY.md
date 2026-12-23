@@ -29,6 +29,23 @@ The standard-library probe mirrors the route's exact accumulation shape: 64 KiB 
 
 The measured probe is deliberately limited to Python-tracked allocations. It does not include ASGI/server buffers, allocator fragmentation, native parser libraries, extracted text, SQLite, child-process RSS, or kernel memory. It is not a production load test.
 
+
+## Equivalent local observation
+
+The equivalent probe logic was executed with Python 3.13 and 10 MiB payloads
+split into 64 KiB chunks. The observed Python-tracked peak was:
+
+| Retained uploads | Source payload total | Traced peak | Peak / source |
+|---:|---:|---:|---:|
+| 1 | 10 MiB | 20.02 MiB | 2.002× |
+| 2 | 20 MiB | 40.03 MiB | 2.001× |
+| 4 | 40 MiB | 80.04 MiB | 2.001× |
+| 8 | 80 MiB | 160.06 MiB | 2.001× |
+
+These figures came from the equivalent in-memory logic, not from executing
+the checked-in script as a file. They confirm the expected two-copy payload
+shape in this controlled model only; they are not host RSS measurements.
+
 ## Architectural implication
 
 Parser admission and upload buffering are separate resource budgets:
