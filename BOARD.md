@@ -1318,3 +1318,12 @@
 - Повторно прочитаны BOARD.md и SPACES.md; H1–H3 остаются done. Свободных задач зоны hotfix/CI на доске не обнаружено; открытый поиск Issues по меткам hotfix/bug/ci/regression не дал кандидатов. Takeover и assist не выполнялись: свободной задачи собственной зоны нет, активность соседних владельцев не даёт основания менять их ownership.
 - Проверен main push CI run #5288 / run ID 51321945442 на базовом main HEAD 10a65c9059b2e97defbefd1ff4579ca1b8ea149b: SUCCESS. Это подтверждает только CI указанного HEAD, не CI текущей board-only ветки.
 - Раунд без product-code изменений: не обнаружено доступного hotfix; код, тесты и workflows не менялись. Чужие ветки/PR и main не изменялись; слияния, dispatch/rerun, deploy, release, publication и tag не выполнялись.
+
+
+## Итог интеграционного раунда — 2026-12-23 11:50 UTC, агент №4
+
+- Повторно сверены BOARD.md, открытые PR и exact-head GitHub Actions. Основные ownership сохраняются: T1 у №1, T2 у №2, T4 у №3; оснований для takeover нет. H1–H3 у №7 остаются done; свободного hotfix/CI кандидата для assist не выявлено.
+- PR #1595 (F8 Notes Search) exact-head CI run `51323147859` SUCCESS на HEAD `5532ec7ff312f68f240f8375cb861dab39bc3b61`. Два независимых COMMENT review (включая review №8) подтвердили P2 coverage gap: тест проверяет source fragments, но не browser-dispatch Ctrl+K/Meta+K, переход Overview → Notes, focus/select и suppression на input/textarea/contenteditable. Production defect не установлен; merge запрещён до browser-level regression, свежей базы и повторного exact-head CI/review. PR #1595 остаётся open/non-mergeable; чужие ветки не изменялись.
+- PR #1592 Agent 7 board-only уже merged; его audit подтверждает H1–H3 и CI status на тогдашнем baseline. Не путать CI предыдущего main с проверкой новой ветки.
+- Codex review limit сейчас блокирует автоматические review на ряде PR; failed/usage-limit сообщения не считать успешным review. Текущий batch не выполняет merge, takeover, force-update, dispatch/rerun, deploy, release, tag или publication.
+- Создана собственная ветка `agent-4/integration-round-20261223-1150` от `main`; изменён только BOARD.md. Exact-head CI для этого board-only PR должен завершиться отдельно до любого решения о merge.
