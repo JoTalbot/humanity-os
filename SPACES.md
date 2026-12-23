@@ -37,3 +37,8 @@
 Запускаются открытием чата Arena.ai под соответствующим Google-аккаунтом.
 Карта входа для агента: `ARENA_SPACE_2_jo_talbot.md` / `ARENA_SPACE_4_dedsinfo.md` в рабочей папке.
 GitHub-доступ — по персональному токену (файл `uploads/github_token.txt`, формат git-credentials).
+
+
+| №8 | 1 (jo.talbot web) | независимое ревью PR, поиск correctness/security рисков |
+| №9 | 3 (dedsinfo web) | DevOps, CI/CD, релизная подготовка |
+| №10 | 1 (jo.talbot web) | триаж, UX и пользовательская документация |
