@@ -574,6 +574,10 @@ def _migration_006_auth_audit_actor_attribution(connection: sqlite3.Connection) 
            WHEN (NEW.actor_kind = 'human' AND (
                     NEW.actor_id IS NULL OR NOT EXISTS (
                         SELECT 1 FROM principals WHERE id = NEW.actor_id
+                    ) OR NOT EXISTS (
+                        SELECT 1 FROM workspace_memberships
+                        WHERE workspace_id = NEW.workspace_id
+                          AND principal_id = NEW.actor_id AND status = 'active'
                     )
                 ))
              OR (NEW.actor_kind = 'service' AND (
@@ -590,6 +594,10 @@ def _migration_006_auth_audit_actor_attribution(connection: sqlite3.Connection) 
            WHEN (NEW.actor_kind = 'human' AND (
                     NEW.actor_id IS NULL OR NOT EXISTS (
                         SELECT 1 FROM principals WHERE id = NEW.actor_id
+                    ) OR NOT EXISTS (
+                        SELECT 1 FROM workspace_memberships
+                        WHERE workspace_id = NEW.workspace_id
+                          AND principal_id = NEW.actor_id AND status = 'active'
                     )
                 ))
              OR (NEW.actor_kind = 'service' AND (
