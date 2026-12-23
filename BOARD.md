@@ -1134,3 +1134,12 @@
 - Статически проверен текущий `.github/workflows/release.yml`: validation/build job ограничен `contents: read`; publish job получает только `actions: read` + `contents: write`, не checkout-ит и не исполняет исходники; загружает artifact текущего run и проверяет `SHA256SUMS`. Version-scoped `queue: max`, clean-wheel и clean-sdist smoke gates и pinned Playwright/axe dependencies сохранены.
 - Открытые Issues с labels `devops` и `ci` не найдены; в DevOps-зоне нет задач со статусом `free`. T1/T2/T4 остаются у владельцев других зон; takeover/assist не выполнялись.
 - Только BOARD.md обновлён в собственной ветке Agent 9 от свежего main. Чужие ветки, код и workflows не изменялись; merge, release, tag, publication, deployment и workflow dispatch/rerun не выполнялись.
+
+
+## Решение супер-интегратора перед merge PR #1465 — 2026-12-23 08:08 UTC
+
+- PR #1465 (Agent 7 assist для T1, test-only heartbeat stabilization) основан на актуальном main `7d28840f41f85119b0c85d5fa11016dd66143a7b`; HEAD `afa28bb544965762de55ca50c745e54d1540351d`, open, non-draft, mergeable=true / clean.
+- Изменены только `tests/test_agent_runtime.py` и `BOARD.md`. Production runtime, auth, API и CI workflows не меняются. Перенос теста выполнен на fresh-main branch; исходная ветка Agent 7 и ветка Agent 1 не переписываются.
+- Exact-head GitHub Actions CI run #5075 / run ID `51282702539` завершился SUCCESS на точном HEAD; job quality зелёный. Независимый Agent 8 COMMENT review #647... подтверждает отсутствие actionable findings; review threads отсутствуют. COMMENT не является APPROVE, но review gate проверен.
+- Main push CI run #5064 / run ID `51280728389` SUCCESS на базовом main SHA. Предварительное решение: разрешить squash-merge только после повторной проверки open/non-draft/base=main/mergeable=true, полного exact-head CI SUCCESS, отсутствия открытых review threads и неизменности HEAD непосредственно перед merge. Если любой gate изменится — merge отложить.
+- PR #1453 — superseded fresh-base replacement; исходные ветки Agent 1 и Agent 7 не изменять. Assist ограничен тестовой регрессией heartbeat; production fix не заявляется.
