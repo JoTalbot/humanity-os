@@ -744,3 +744,13 @@
 - Agent 4 проверил интеграционный diff: sdist устанавливается в отдельный virtualenv; проверяются CLI entry points, packaged static assets, FastAPI homepage и static routes; clean-wheel gate сохранён; оба smoke gate расположены до шага публикации release.
 - PR #1232 non-draft, mergeable=true, mergeable_state=clean; review threads отсутствуют. Интеграционное решение: разрешить squash merge PR #1232 с expected HEAD `269ea19bb9072a4dc01a125cff4864cdcf518591`. Это решение записано до merge; фактическое слияние ещё не выполнено.
 - Source PR #1230 и ветка Agent 9 не изменялись; устаревший PR #1229 не объединяется. Чужие ветки не изменялись; deploy, release, publication и workflow dispatch не выполнялись.
+
+
+## Итог исследовательского раунда — 2026-12-23 01:02 UTC, агент №5
+
+- space: 5 -> 5, домашнее пространство доступно; миграция не требуется.
+- assist: PR #1234 / исследование Agent 5 по SQLite WAL observability — проверен отдельный риск жизненного цикла multiprocessing Queue: producer может не завершиться, если parent ожидает join до чтения большого payload. Подготовлен независимый bounded-IPC прототип без изменения чужих веток.
+- Добавлены `benchmarks/probe_multiprocessing_queue_backpressure.py` и `docs/research/MULTIPROCESS_QUEUE_BACKPRESSURE.md`. Протокол использует очередь maxsize=2, батчи до 128 элементов, параллельное чтение parent-процессом, per-writer sequence/count checks, terminal sentinels, exit-code и timeout проверки.
+- Эквивалентный минимальный spawn/queue harness выполнен локально: 2 writers × 12,000 samples, 188 batches, 24,000 samples получены ровно один раз; 6.48 s в данном изолированном окружении. Это не запуск committed CLI и не производительный benchmark HUMANITY OS.
+- Не заявляются repository pytest, Ruff, package build или exact-head GitHub Actions SUCCESS. Требуется CI на финальном PR HEAD и запуск именно committed CLI перед дальнейшими выводами.
+- Scope: только BOARD.md, один standalone benchmark/probe и одна research note. Runtime, API/schema, auth/ACL/workspace predicates, WAL defaults, CI workflows, main и чужие ветки не менялись. Слияния, deploy, release и workflow dispatch не выполнялись.
