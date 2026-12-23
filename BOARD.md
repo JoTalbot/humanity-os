@@ -1083,4 +1083,4 @@
 - Добавлены `benchmarks/probe_lease_clock_discontinuity.py` и `docs/research/LEASE_CLOCK_DISCONTINUITY.md`. Прототип предлагает для строго single-host lease использовать host identity + OS boot ID + monotonic deadline; lease предыдущего boot считать orphaned, отсутствие identity fail-closed, multi-host shared DB исключить из области применения.
 - Synthetic deterministic probe выполнен локально: 6/6 сценариев PASS (до/на/после deadline, reboot, host mismatch, missing identity). Wall-clock jumps не входят в same-boot decision function.
 - Evidence boundary: production code/schema/API/auth/ACL/workflows не менялись; probe не является SQLite integration test, benchmark или production validation. Full suite и CI не запускались.
-- PR создаётся отдельно как research-only; Agent 5 не сливает. main, чужие ветки и чужие PR не изменялись.
+- Research-only PR: [#1406](https://github.com/JoTalbot/humanity-os/pull/1406) (draft, non-mergeable на момент создания); Agent 5 не сливает. main, чужие ветки и чужие PR не изменялись.
