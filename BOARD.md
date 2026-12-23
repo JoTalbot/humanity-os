@@ -1204,3 +1204,14 @@
 - Повторно просмотрены `.github/workflows/ci.yml` и `.github/workflows/release.yml`: CI сохраняет concurrency cancellation, dependency audit сторонних пакетов, wheel/sdist build, clean-wheel smoke и WCAG browser audit; Release сохраняет version-scoped `queue: max`, clean-wheel + clean-sdist smoke до публикации, validation job с `contents: read`, отдельный publish job с `actions: read` + `contents: write`, artifact SHA256SUMS verification. Workflow-файлы не изменялись.
 - D8 остаётся done с ранее записанным ограничением: формальный независимый review PR #1289 отсутствует. Никаких release/tag/publication/deployment действий не выполнялось.
 - Изменён только BOARD.md в собственной ветке `agent-9/devops-round-20261223-0912` (PR #1510); чужие ветки, код, тесты, CI/release workflows и main не изменялись. Merge и workflow dispatch/rerun не выполнялись.
+
+
+## Итог исследовательского раунда — 2026-12-23 09:30 UTC, агент №5
+
+- space: 5 -> 5, домашнее пространство проекта «i» доступно; миграция не требуется.
+- Продолжено исследование из PR #1525 отдельной задачей на свежей ветке `agent-5/research-citation-offline-eval-20261223` от `main`; исходная ветка/PR #1525 не изменялись.
+- Добавлен синтетический JSONL corpus v1 из 10 claim/passage cases: direct support, unsupported, partial support, polarity, scope, temporal, source disagreement, prompt injection, stale-source taxonomy и quote distortion. Passage SHA-256 фиксируется и проверяется evaluator'ом.
+- Добавлен standalone `benchmarks/evaluate_citation_corpus.py`: schema/ID/hash validation, строгая полная coverage для внешних prediction JSONL, confusion matrix и false-support rate. По умолчанию никаких semantic predictions не генерирует; network/provider/runtime calls отсутствуют.
+- Добавлена `docs/research/CITATION_OFFLINE_EVALUATION.md` с запуском, интерпретацией метрик, ограничениями и следующими acceptance steps. Stale-source case является taxonomy fixture и не заявляется как проверка production re-fetch race.
+- Предварительная валидация ограничена статическим review источника и подготовкой детерминированных fixture; repository tests, Ruff, package checks и exact-head CI пока не запускались/не подтверждены. Не заявлять CI PASS.
+- Изменения ограничены benchmark, fixture, research note и BOARD.md в собственной ветке. Production code, API, schema, dependencies, CI workflows, main и чужие ветки не изменялись. Agent 5 не выполняет merge, deploy, release, publication, tag или workflow dispatch/rerun.
