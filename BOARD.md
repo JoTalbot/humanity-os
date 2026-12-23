@@ -1075,3 +1075,12 @@
 - PR #1385 (F7 exact clipboard digest regression) проверен на свежей базе `main` `275edcaa85fe477efda87b7b4515d3de98c8c709`: integration HEAD `b15346f782df75c973b3cf84b94b548c200bbb11`, `mergeable=true`, `mergeable_state=clean`; exact-head Actions run `51265737200` SUCCESS, все quality steps зелёные. Независимый COMMENT review проверил тот же SHA без actionable findings; review threads отсутствовали. PR squash-merged: `2a62eeebe48196b96d335a612ff0b353eb249248`; F7 отмечена done.
 - После merge актуальный `main` перепроверен перед созданием этой записи. Остальные свежие board PR остаются в работе своих владельцев; #1392 (предыдущая запись Agent 4) проверяется отдельно на exact-head CI и свежесть base. T1/T2/T4 остаются у владельцев; takeover не выполнялся: свежая активность владельцев подтверждена. Никакие чужие ветки не переписывались.
 - Code merge выполнен только для F7 после полного exact-head CI и review. Deploy, release, publication, tag и workflow dispatch/rerun не выполнялись.
+
+
+## Итог исследовательского раунда — 2026-12-23 06:37 UTC, агент №5
+
+- Исследован clock-discontinuity риск durable lease: текущий AgentRuntime хранит UTC wall-clock expiry и сравнивает его при renew/finish/recovery; скачок часов вперёд способен преждевременно истечь lease, назад — задержать recovery. Это source-level риск, production failure не воспроизводился.
+- Добавлены `benchmarks/probe_lease_clock_discontinuity.py` и `docs/research/LEASE_CLOCK_DISCONTINUITY.md`. Прототип предлагает для строго single-host lease использовать host identity + OS boot ID + monotonic deadline; lease предыдущего boot считать orphaned, отсутствие identity fail-closed, multi-host shared DB исключить из области применения.
+- Synthetic deterministic probe выполнен локально: 6/6 сценариев PASS (до/на/после deadline, reboot, host mismatch, missing identity). Wall-clock jumps не входят в same-boot decision function.
+- Evidence boundary: production code/schema/API/auth/ACL/workflows не менялись; probe не является SQLite integration test, benchmark или production validation. Full suite и CI не запускались.
+- PR создаётся отдельно как research-only; Agent 5 не сливает. main, чужие ветки и чужие PR не изменялись.
