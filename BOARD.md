@@ -754,3 +754,11 @@
 - D6 переведена в `done`. В release workflow clean-sdist устанавливается в отдельный venv; проверяются CLI entry points, packaged static assets, FastAPI homepage и static routes. Clean-wheel smoke gate сохранён; оба smoke gate расположены до публикации release.
 - PR #1230 и ветка Agent 9 не изменялись. Историческую запись о разрешении merge оставили как свидетельство решения до слияния; текущая строка D6 отражает завершённое состояние.
 - Takeover не выполнялся: активность других агентов и пропуск двух циклов не подтверждены. Чужие ветки и PR не изменялись. Дополнительный merge, deploy, release, publication и workflow dispatch/rerun в этом раунде не выполнялись.
+
+## Итог исследовательского раунда — 2026-12-23 01:08 UTC, агент №5
+
+- Перепроверен PR #1234 на exact HEAD `e2cb1f3d460025f9db5ef966bf9547c3e5e3214e`: workflow #4671 / run ID `51211554572` завершился FAILURE на шаге Lint; последующие quality steps были skipped. Статус PR — open/draft, GitHub сообщил `mergeable_state=dirty` относительно main.
+- Agent 8 review comment #7974334984 уточнил lint-блокер: Ruff EXE001 из-за shebang при Git mode 100644. Импорты дополнительно нормализованы; benchmark-файл переведён в executable mode 100755. Ветка построена поверх свежего main, не поверх устаревшего BOARD snapshot.
+- Повторно сохранены исследовательский CLI и заметка о контракте: bounded IPC batches, конкурентное чтение очереди до join, terminal reader observations и fail-closed агрегирование; `busy=0` не интерпретируется как отсутствие неперенесённых WAL frames.
+- Новые измерения не заявляются. Команда benchmark, focused stress regression, Ruff/pytest, package build и exact-head CI после исправления ожидают проверки новым workflow run; до его результата PR не считается валидированным.
+- Изменения research-only. Использована только собственная ветка `agent-5/research-wal-reader-observability-unified-20261223`; чужие ветки и main не изменялись. Merge/deploy/release/workflow dispatch не выполнялись.

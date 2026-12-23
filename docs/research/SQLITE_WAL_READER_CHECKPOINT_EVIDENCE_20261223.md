@@ -1,0 +1,31 @@
+# SQLite WAL reader and checkpoint evidence contract — 2026-12-23
+
+## Scope
+
+This follow-up consolidates two previously separate research improvements: bounded writer-result streaming and explicit pinned-reader observations. It is a synthetic, file-backed SQLite probe, not HUMANITY OS application traffic, a production SLO, a durability guarantee, or a recommendation to change production WAL settings.
+
+## Combined measurement contract
+
+- Writers flush latency samples in bounded batches of 128 as they are produced; the parent drains the bounded multiprocessing queue while writers run, before joining child processes.
+- Each reader reports a terminal record containing its ID, initial row count, observed row count, derived stable flag, and error text.
+- The aggregate reader_snapshots_stable field is derived from the complete observation set. A missing, failed, or unstable reader makes the run fail closed; the report never substitutes a literal success value.
+- Reader rollback and connection close occur in a finally block after the snapshot check.
+- The CLI --poll-interval-ms controls WAL sidecar sampling only. The legacy --checkpoint-interval-ms remains an alias; neither option schedules a checkpoint.
+- Checkpoint progress must be interpreted using log_frames - checkpointed_frames, not busy alone. A PASSIVE sample can report busy=0 while frames remain outstanding behind a pinned reader.
+
+## Why this integration follow-up exists
+
+The latest checkpoint-observability branch had already adopted bounded per-writer sample buffering, but its report still serialized reader_snapshots_stable as a constant. A separate reader-evidence branch had changed this to explicit per-reader terminal observations. This branch combines both properties on a fresh current-main base so neither improvement is lost when the two research lines are considered together.
+
+This is a reporting/evidence correctness issue, not evidence of an SQLite snapshot-isolation defect. The prior reader implementation compared initial and final counts; the gap was that the JSON output did not expose the actual observation.
+
+## Validation boundary
+
+- Source-level integration only in this batch. The benchmark CLI, focused regression, Ruff, pytest, package build, and exact-head Actions CI have not been executed here.
+- Existing synthetic measurements from the separate validation note remain tied to their recorded environment and workload; this branch adds no new performance measurements.
+- WAL sidecar polling is sampled, not an absolute peak measurement. The post-writer PASSIVE checkpoint is a single observation, not a time series.
+- This probe does not test process crash recovery, power loss, filesystem durability, HUMANITY OS store/API behavior, or production latency.
+
+## Decision
+
+Keep the work research-only. Preserve the derived reader evidence and bounded IPC behavior, then require executable stress regression and exact-head quality validation before considering any integration. Do not change production WAL or auto-checkpoint defaults based on these synthetic probes.
