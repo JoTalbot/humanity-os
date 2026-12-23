@@ -55,6 +55,14 @@ def test_resource_authorship_requires_active_membership_in_exact_workspace(tmp_p
             "SELECT actor_id FROM resource_authorship WHERE resource_id = 'member-resource'"
         ).fetchone() == ("principal:member-author",)
 
+        # Changing the author to an identity without membership is rejected.
+        with pytest.raises(sqlite3.IntegrityError, match="resource author identity"):
+            connection.execute(
+                """UPDATE resource_authorship
+                   SET actor_id = 'principal:orphan-author'
+                   WHERE resource_id = 'member-resource'"""
+            )
+
         # Membership in a different workspace is not sufficient.
         connection.execute(
             """INSERT INTO workspaces(
@@ -74,4 +82,12 @@ def test_resource_authorship_requires_active_membership_in_exact_workspace(tmp_p
                        'test', 'cross-workspace-resource', 'workspace:other', 'human',
                        'principal:member-author', 'workspace', '2026-12-23T00:00:00+00:00'
                    )"""
+            )
+
+        # Existing authorship rows cannot be moved to another workspace either.
+        with pytest.raises(sqlite3.IntegrityError, match="resource authorship identity is immutable"):
+            connection.execute(
+                """UPDATE resource_authorship
+                   SET workspace_id = 'workspace:other'
+                   WHERE resource_id = 'member-resource'"""
             )
