@@ -300,6 +300,8 @@ class DocumentStore:
             has_authorship = connection.execute(
                 "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'resource_authorship'"
             ).fetchone() is not None
+            if not has_authorship:
+                return None
             if has_authorship:
                 sql += """ AND EXISTS (
                     SELECT 1 FROM resource_authorship a
@@ -373,6 +375,8 @@ class DocumentStore:
             has_authorship = connection.execute(
                 "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'resource_authorship'"
             ).fetchone() is not None
+            if not has_authorship:
+                return None
             if has_authorship:
                 sql += """ AND EXISTS (
                     SELECT 1 FROM resource_authorship a
@@ -429,6 +433,8 @@ class DocumentStore:
             has_authorship = connection.execute(
                 "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'resource_authorship'"
             ).fetchone() is not None
+            if not has_authorship:
+                return False
             if has_authorship:
                 exists_sql += """ AND EXISTS (
                     SELECT 1 FROM resource_authorship a
@@ -602,6 +608,8 @@ class DocumentStore:
             has_authorship = connection.execute(
                 "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'resource_authorship'"
             ).fetchone() is not None
+            if not has_authorship:
+                return None
             if has_authorship:
                 sql += """ AND EXISTS (
                     SELECT 1 FROM resource_authorship a
@@ -650,6 +658,8 @@ class DocumentStore:
             has_authorship = connection.execute(
                 "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'resource_authorship'"
             ).fetchone() is not None
+            if not has_authorship:
+                return False
             if has_authorship:
                 sql += """ AND EXISTS (
                     SELECT 1 FROM resource_authorship a
@@ -716,6 +726,8 @@ class DocumentStore:
             has_authorship = connection.execute(
                 "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'resource_authorship'"
             ).fetchone() is not None
+            if not has_authorship:
+                return []
         if has_authorship:
             sql += """ AND EXISTS (
                 SELECT 1 FROM resource_authorship a
@@ -755,6 +767,8 @@ class DocumentStore:
             has_authorship = connection.execute(
                 "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'resource_authorship'"
             ).fetchone() is not None
+            if not has_authorship:
+                return []
             if has_authorship:
                 sql += """ AND EXISTS (
                     SELECT 1 FROM resource_authorship a
