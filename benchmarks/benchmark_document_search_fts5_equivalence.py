@@ -15,7 +15,7 @@ import time
 
 
 def terms_for(query: str) -> list[str]:
-    terms = [term for term in re.findall(r"[\\w-]{2,}", query.casefold())][:12]
+    terms = [term for term in re.findall(r"[\w-]{2,}", query.casefold())][:12]
     if not terms:
         raise ValueError("query must contain at least one word")
     return terms
