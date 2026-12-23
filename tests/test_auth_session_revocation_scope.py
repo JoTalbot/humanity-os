@@ -68,3 +68,80 @@ def test_non_owner_session_revocation_uses_selected_workspace_and_is_audited_ato
             workspace_id=OWNER_WORKSPACE_ID,
         )
     assert auth.validate_session(remaining_token)
+
+
+def test_single_session_revocation_rolls_back_when_audit_append_fails(tmp_path):
+    database = tmp_path / "session-revocation-rollback.sqlite3"
+    app = create_app(str(database))
+    auth = app.state.auth_store
+    token, _ = auth.create_session()
+
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """CREATE TRIGGER reject_session_revocation_audit
+               BEFORE INSERT ON auth_audit_events
+               WHEN NEW.event_type = 'session_revoked'
+               BEGIN SELECT RAISE(ABORT, 'forced audit failure'); END"""
+        )
+
+    with pytest.raises(sqlite3.IntegrityError, match="forced audit failure"):
+        auth.revoke_session(
+            token,
+            workspace_id=OWNER_WORKSPACE_ID,
+            principal_id=OWNER_PRINCIPAL_ID,
+        )
+
+    assert auth.validate_session(token)
+    assert not any(
+        event["event_type"] == "session_revoked"
+        for event in auth.list_audit_events(workspace_id=OWNER_WORKSPACE_ID)
+    )
+
+
+def test_non_owner_logout_records_session_revocation_in_selected_workspace(tmp_path):
+    database = tmp_path / "non-owner-logout-scope.sqlite3"
+    app = create_app(str(database))
+    principal_id = "principal:logout-user"
+    workspace_id = "workspace:logout"
+
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO workspaces(
+                   id, slug, name, kind, privacy_mode, created_by_principal_id, created_at
+               ) VALUES (?, 'logout', 'Logout workspace', 'personal', 'private', ?, ?)""",
+            (workspace_id, OWNER_PRINCIPAL_ID, "2026-12-23T00:00:00+00:00"),
+        )
+        connection.execute(
+            """INSERT INTO principals(id, kind, display_name, status, created_at)
+               VALUES (?, 'human', 'Logout user', 'active', ?)""",
+            (principal_id, "2026-12-23T00:00:00+00:00"),
+        )
+        connection.execute(
+            """INSERT INTO workspace_memberships(
+                   id, workspace_id, principal_id, role, status, created_at
+               ) VALUES ('membership:logout-user', ?, ?, 'editor', 'active', ?)""",
+            (workspace_id, principal_id, "2026-12-23T00:00:00+00:00"),
+        )
+
+    auth = app.state.auth_store
+    token, csrf = auth.create_session(principal_id)
+    client = TestClient(app, client=("127.0.0.1", 50001))
+    client.cookies.set("humanity_session", token)
+
+    response = client.post(
+        "/auth/logout",
+        headers={
+            "X-CSRF-Token": csrf,
+            "X-Humanity-Workspace": workspace_id,
+        },
+    )
+
+    assert response.status_code == 204
+    assert not auth.validate_session(token)
+    events = auth.list_audit_events(workspace_id=workspace_id)
+    assert any(
+        event["event_type"] == "session_revoked"
+        and event["actor_kind"] == "human"
+        and event["actor_id"] == principal_id
+        for event in events
+    )
