@@ -9,7 +9,6 @@ import argparse
 import asyncio
 import hashlib
 import json
-import statistics
 import time
 from collections.abc import AsyncIterator
 
@@ -46,7 +45,7 @@ async def run_case(mode: str, concurrency: int, size: int, chunk_size: int) -> d
     digests: list[str] = []
     lengths: list[int] = []
 
-    async def worker(worker_id: int) -> None:
+    async def worker() -> None:
         nonlocal waiting, arrived, retained_at_barrier, peak_retained, completed
         source = whole_body(size, chunk_size) if mode == "whole" else chunked_body(size, chunk_size)
         digest = hashlib.sha256()
@@ -68,7 +67,7 @@ async def run_case(mode: str, concurrency: int, size: int, chunk_size: int) -> d
         lengths.append(length)
         completed += 1
 
-    tasks = [asyncio.create_task(worker(i)) for i in range(concurrency)]
+    tasks = [asyncio.create_task(worker()) for _ in range(concurrency)]
     await asyncio.wait_for(entered.wait(), timeout=10)
     barrier_bytes = retained_at_barrier
     release.set()
