@@ -317,3 +317,53 @@ def test_decisions_and_conflicts_respect_explicit_workspace_scope(tmp_path):
         conflict.id, workspace_id=second_workspace
     ).resolution_note == "Reviewed in the owning workspace."
 
+
+
+def test_evidence_assessments_fail_closed_when_authorship_registry_is_missing(tmp_path):
+    from humanity_os.models import EvidenceAssessment
+
+    database = tmp_path / "evidence-assessment-missing-authorship.sqlite3"
+    app = create_app(str(database), allow_unauthenticated_local=True)
+    client = TestClient(app, client=("127.0.0.1", 50801))
+    source = client.post("/v1/knowledge", json={
+        "kind": "claim",
+        "title": "Evidence assessment parent",
+        "content": "The parent record must remain scoped when authorship metadata is absent.",
+        "sources": [{"id": "source-1", "uri": "https://example.org/source"}],
+        "evidence": [{
+            "id": "evidence-1",
+            "source_id": "source-1",
+            "relation": "supports",
+            "excerpt": "A bounded evidence excerpt.",
+        }],
+    })
+    assert source.status_code == 201, source.text
+    knowledge_id = source.json()["id"]
+    store = EvidenceAssessmentStore(database)
+    assessment = EvidenceAssessment(
+        knowledge_id=knowledge_id,
+        source_id="source-1",
+        evidence_id="evidence-1",
+        stance="supports",
+        status="assessed",
+        method="manual",
+        notes="A review that must not persist without authorship metadata.",
+        actor="owner",
+    )
+
+    with sqlite3.connect(database) as connection:
+        connection.execute("DROP TABLE resource_authorship")
+
+    assert store.list_for_knowledge(
+        knowledge_id, workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID
+    ) == []
+    assert store.latest_for_knowledge(
+        knowledge_id, workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID
+    ) == []
+    with pytest.raises(PermissionError, match="without resource authorship metadata"):
+        store.create(assessment, actor_id=OWNER_PRINCIPAL_ID)
+
+    with sqlite3.connect(database) as connection:
+        assert connection.execute(
+            "SELECT COUNT(*) FROM evidence_assessments WHERE id = ?", (assessment.id,)
+        ).fetchone()[0] == 0
