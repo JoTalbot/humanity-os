@@ -85,3 +85,12 @@ Every new authentication audit event must include an explicit workspace ID and a
 The SQLite migration adds actor metadata to legacy audit rows as system with no actor ID, preserving historical events without inventing an author. New writes validate the workspace and actor identity before insertion; human actors require active workspace membership, and service actors must have `status = 'active'` in both application and database checks. Suspended or revoked service identities cannot author new events. Audit rows remain append-only. Login failures and rate-limit events are system-attributed; owner credential and session lifecycle events are human-attributed when an active workspace membership is unambiguous. Session creation without a unique active membership is recorded as a system event rather than falsely attributing it to an unverified actor. Portable workspace exports use schema version `1.6.0` and include `workspace_id`, `actor_kind`, and `actor_id` for audit events.
 
 This migration does not enable non-owner API access. The route/store acceptance matrix and the /v1/* non-owner denial gate remain in force.
+
+
+## Atomic session revocation and forward migration
+
+Both single-session logout and "revoke other sessions" must validate the caller's active principal/workspace membership before mutation. The session deletion and corresponding `session_revoked` or `other_sessions_revoked` audit append share one SQLite transaction; if attribution validation or the audit insert fails, the deletion is rolled back. The HTTP logout route returns a denial rather than reporting success when the selected workspace is no longer valid.
+
+Migration 007 reinstalls the resource-authorship actor guards with active-identity checks. This is intentionally a forward migration: changing migration 005 alone would not update triggers in databases that had already recorded version 005. Existing installations therefore receive the corrected insert/update triggers when migration 007 is applied.
+
+These changes do not relax the non-owner `/v1/*` denial gate or the loopback-only network boundary.
