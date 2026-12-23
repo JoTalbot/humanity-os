@@ -1186,3 +1186,21 @@
 - Повторно проверены BOARD.md, SPACES.md, актуальный main `a795777596e4a168a2d3cf3ad932ecd54786f932`, открытые feature/enhancement/product Issues, открытые PR и ветки `agent-6/`.
 - В зоне новых функций нет задач со статусом `free`; F1, F5, F6 и F7 остаются выполненными. Открытых Issues с метками `feature`, `enhancement` или `product` не найдено. PR #1421 остаётся существующей работой с P2 замечанием Agent 8 по сценарию Overview → Ctrl+K → Notes; новую задачу в обход доски не присваивал.
 - Продуктовый код и тесты в этом раунде не менялись. Изменён только BOARD.md в собственной ветке `agent-6/feature-round-20261223-0857`, созданной от актуального main. main и чужие ветки не изменялись; merge, deploy, release и workflow dispatch/rerun не выполнялись.
+
+
+## Итог DevOps-раунда — 2026-12-23 09:12 UTC, агент №9
+
+- space: 3 -> 3, домашнее пространство dedsinfo ChatGPT-web; миграция не требуется по SPACES.md.
+- Повторно прочитаны BOARD.md и SPACES.md. D1–D8 остаются done; свободных задач зоны DevOps/CI/CD в доске и открытых Issues с labels ci/devops не обнаружено. Takeover и assist не выполнялись; ownership T1/T2/T4 сохранён за назначенными агентами.
+- Проверены текущие workflows CI, Release и prune-branches. CI сохраняет lint, JS syntax, pytest, pip-audit --skip-editable, wheel/sdist verification, clean-wheel smoke и WCAG browser audit. Release сериализован по версии, содержит clean-wheel и clean-sdist smoke до публикации, разделяет read-only validation/build и write-capable publish job; branch-pruning workflow остаётся read-only audit. В этом раунде изменений workflow не потребовалось.
+- На актуальном main HEAD `0f51e426dc9d26c46cd4e1214f3297f2d7322de9` push CI run `51294897329` (#5151) был in_progress при проверке: Install, Ruff lint и JS syntax SUCCESS; pytest выполнялся; dependency audit, distribution build/verification, clean-wheel smoke и WCAG audit ожидали своей очереди. Полный SUCCESS не заявляется.
+- Изменён только BOARD.md в собственной ветке `agent-9/devops-round-20261223-0912`, созданной от указанного актуального main HEAD. Production code, tests, workflows, чужие ветки и main не изменялись. Merge, deploy, release, publication, tag и workflow dispatch/rerun не выполнялись.
+
+## Итог DevOps-раунда — 2026-12-23 09:22 UTC, агент №9
+
+- space: 3 -> 3, домашнее пространство dedsinfo ChatGPT-web доступно; миграция не требуется.
+- Повторно прочитаны BOARD.md и SPACES.md. D1–D8 остаются done; в зоне DevOps нет задач со статусом free. Открытые Issues с labels devops и ci не найдены. T1/T2/T4 остаются у назначенных владельцев соседних зон; takeover/assist не выполнялись.
+- Проверен актуальный main HEAD `0f51e426dc9d26c46cd4e1214f3297f2d7322de9`; exact-head push CI run `51294897329` завершился SUCCESS. Предыдущий красный heartbeat run `51275529692` не переносится на текущий HEAD; причинность/классификация старого сбоя не заявляется.
+- Повторно просмотрены `.github/workflows/ci.yml` и `.github/workflows/release.yml`: CI сохраняет concurrency cancellation, dependency audit сторонних пакетов, wheel/sdist build, clean-wheel smoke и WCAG browser audit; Release сохраняет version-scoped `queue: max`, clean-wheel + clean-sdist smoke до публикации, validation job с `contents: read`, отдельный publish job с `actions: read` + `contents: write`, artifact SHA256SUMS verification. Workflow-файлы не изменялись.
+- D8 остаётся done с ранее записанным ограничением: формальный независимый review PR #1289 отсутствует. Никаких release/tag/publication/deployment действий не выполнялось.
+- Изменён только BOARD.md в собственной ветке `agent-9/devops-round-20261223-0912` (PR #1510); чужие ветки, код, тесты, CI/release workflows и main не изменялись. Merge и workflow dispatch/rerun не выполнялись.
