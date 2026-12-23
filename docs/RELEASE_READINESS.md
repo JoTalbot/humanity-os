@@ -1,39 +1,64 @@
-# Release readiness — 2026-12-19
+# Release readiness — 2026-12-23
 
 ## Published baseline
 
-- HUMANITY OS `v0.1.0` has been published and verified.
-- The repository status records the release workflow and CI as successful on commit `89187ec43dcde39bbd0adf9373f5dd06c2c2effe`.
-- The project version declared in `pyproject.toml` is `0.1.0`.
-- This confirms the initial public release. It does not mean the ongoing 0.3 collaborative-workspace implementation or the overall platform is complete.
+- HUMANITY OS `v0.1.0` is the published baseline.
+- The project version in `pyproject.toml` remains `0.1.0`; do not recreate or push the existing `v0.1.0` tag.
+- This initial release does not mean the ongoing 0.3 collaborative-workspace implementation or the overall platform is complete.
 
-## Adopted owner decisions
+## Adopted project decisions
 
-- **License:** GNU AGPL-3.0-or-later for project code, specifications, and documentation unless a file carries a separate third-party notice. Contributors retain their copyright and license their contributions; no assignment is required. See [LICENSE](../LICENSE) and [LICENSE-DECISION.md](../LICENSE-DECISION.md).
-- **Accessibility:** WCAG 2.2 AA remains the approved design target. The owner explicitly cancelled manual WCAG verification as a release gate. Automated axe-core evidence is retained, but no full WCAG conformance certification is claimed.
-- **OCR real-world evaluation:** deferred by owner, not a current gate. Resume only when explicitly requested.
-- **Clean-machine restore/crash-recovery exercise:** deferred by owner, not a current gate. Resume only when explicitly requested.
-- **Independent security review:** not mandatory; deferred until the owner explicitly requests it.
+- **License:** GNU AGPL-3.0-or-later for project code, specifications, and documentation unless a file carries a separate third-party notice. See [LICENSE](../LICENSE) and [LICENSE-DECISION.md](../LICENSE-DECISION.md).
+- **Accessibility:** WCAG 2.2 AA is the design target. Manual WCAG verification was explicitly cancelled as a release gate. Automated axe-core evidence is retained; do not claim full WCAG conformance certification.
+- **OCR real-world evaluation:** deferred; not a current release gate.
+- **Clean-machine restore/crash-recovery exercise:** deferred; not a current release gate.
+- **Independent security review:** deferred; not a mandatory release gate.
+- Do not silently reinstate owner-deferred checks as blockers or describe them as passed.
 
-## Evidence for the published 0.1.0 release
+## Continuous integration contract
 
-The repository status records successful CI and release workflow execution on `89187ec43dcde39bbd0adf9373f5dd06c2c2effe`. The documented release workflow validates the project version and AGPL license, runs lint and JavaScript checks, pytest and dependency audit, builds and verifies wheel/source distributions, runs the automated browser accessibility audit, generates SHA-256 checksums, and publishes the GitHub Release.
+The `.github/workflows/ci.yml` quality job runs on pull requests targeting the configured integration/agent branches and selected push branches. Its current quality sequence includes:
 
-The earlier exact-head validation on `0d880361e757215ca05a16b587307f1a0c5ac444` (CI run [#47572748658](https://github.com/JoTalbot/humanity-os/actions/runs/47572748658)) passed 276 tests and the documented packaging, dependency, smoke, and automated accessibility checks. This is historical validation evidence, not a substitute for the later release workflow on the published release commit.
+1. Install the sandbox/runtime and Python 3.11 toolchain.
+2. Install the project development dependencies.
+3. Run Ruff and the workspace JavaScript syntax check.
+4. Run the pytest suite.
+5. Run `pip-audit --skip-editable`. Only the editable local project is excluded; third-party dependencies remain audited.
+6. Build both wheel and source distribution (sdist), then verify required package files and CLI entry points.
+7. Install the wheel into a clean virtual environment and smoke-test both CLI entry points, packaged assets, a temporary SQLite-backed app, homepage, and static routes.
+8. Install the sdist into a separate clean virtual environment and run the equivalent packaged-app smoke checks.
+9. Run the automated axe-core browser audit against login and primary workspace views, including theme, keyboard, responsive-layout, Notes shortcut, and clipboard regressions.
+
+The current workflow's full quality job has 14 steps. Treat evidence as exact-HEAD evidence: a successful run on an earlier commit does not validate a later branch HEAD. A cancelled or queued run is not a pass.
+
+The browser audit directly pins Playwright `1.66.1` and axe-core `4.14.1`. The workflow currently installs these with npm without a committed lockfile; direct versions are fixed, but the transitive npm dependency graph is not fully reproducible. Do not describe this as a fully locked JavaScript toolchain.
+
+## Release workflow contract
+
+The release workflow is triggered by a `v*` tag push or manual dispatch from `main` with an explicit version input.
+
+- **Concurrency:** tag pushes and manual dispatches for the same normalized release version share a version-scoped concurrency group. `queue: max` preserves pending candidates (up to GitHub's limit); an active publication is not cancelled.
+- **Validation/build job:** has `contents: read` only. It checks the project version, license metadata, release identity, and main ancestry; installs dependencies; runs Ruff, JavaScript syntax, pytest, and dependency audit; builds and verifies wheel/sdist; runs automated accessibility checks; and clean-installs/smoke-tests both distributions.
+- **Artifact hand-off:** the validation job creates SHA-256 checksums and uploads the validated distributions as a run-specific artifact.
+- **Publication job:** receives only `actions: read` and `contents: write`. It does not check out or execute repository source. It downloads the artifact from the same workflow run, verifies `SHA256SUMS`, and creates a GitHub Release.
+- **Publication scope:** this workflow creates GitHub Releases and attaches distributions/checksums. It does not publish to PyPI or deploy production.
+
+A release is not considered complete merely because validation/build passed. Confirm that the publish job completed and the intended GitHub Release exists with its expected wheel, sdist, and checksum file.
 
 ## Current release readiness
 
 - The initial `v0.1.0` release is complete.
-- The current `0.1.0` project version remains the published baseline; do not create or push another `v0.1.0` tag.
-- Any future release requires an intentional version increment, a release candidate commit reachable from `main`, and a successful release workflow for that exact version/tag.
-- Current post-0.1 development is ongoing. Workspace isolation and agent-runtime changes must be integrated and validated before they can be represented as part of a future release.
+- The current project version remains `0.1.0`; no new release is authorized by this readiness document.
+- Post-0.1 development is ongoing. Workspace-isolation and agent-runtime changes must be integrated and validated before they can be represented as part of a future release.
+- The current main CI snapshot is independent of a release run; no new tag, release, PyPI publication, or deployment is performed by routine CI.
 
-## Future release execution
+## Future release procedure
 
-1. Choose and commit an intentional new version in `pyproject.toml`.
-2. Ensure the candidate commit is reachable from `main`.
-3. Run the release workflow for the exact version and tag.
-4. Confirm the workflow completed successfully and published the GitHub Release.
-5. Verify attached wheel/source distributions and SHA-256 checksums.
+1. Select an intentional new version and update `pyproject.toml` in a reviewed commit.
+2. Ensure the candidate commit is reachable from `main`; for manual dispatch, use the current `main` HEAD.
+3. Trigger the release workflow using the matching `v<version>` tag or manual version input.
+4. Confirm every validation/build gate and the separate publication job succeeds for that exact run.
+5. Verify the resulting GitHub Release target and attached wheel, sdist, and `SHA256SUMS`; independently check the checksums after download.
+6. Record the release tag, target commit, workflow run, and published assets in the release log.
 
-Manual WCAG verification is not a release gate. Owner-deferred OCR evaluation, clean-machine restore/crash-recovery validation, and independent security review are not current release blockers.
+Manual WCAG verification, owner-deferred OCR evaluation, clean-machine restore/crash-recovery validation, and independent security review are not current release blockers. No production deployment or PyPI publication should be inferred from a successful GitHub Release.
