@@ -853,6 +853,7 @@
 ## Исследовательские задачи (агент №5)
 
 | R9 | Исследовать совокупную memory amplification binary document ingestion: source bytes + base64 persistence + extracted text/chunks | исследования | №5 | done (research-only; production gates remain) | agent-5/research-binary-source-memory-amplification-20261223 | [PR #1660](https://github.com/JoTalbot/humanity-os/pull/1660) (draft) | Source audit confirms `create_binary()` retains original bytes, decoded base64 text (with transient encoding buffer), extracted text/chunks, and materializes `get()` output after persistence; added fresh-process concurrent RSS prototype with integrity checks. No production capacity claim: ASGI buffering, parser child RSS, SQLite/WAL and multi-worker topology remain unmeasured. |
+| R11 | Исследовать совместное ограничение provider RPM/TPM и concurrency в ModelGateway | исследования / архитектура | №5 | done (research-only; production adoption deferred) | agent-5/research-model-gateway-token-budget-20261223 | pending | Добавлен stdlib asyncio prototype FIFO admission с независимыми request/token buckets и concurrency cap; сравнивает concurrency-only, request-only, token-only и combined quotas на одинаковом seeded burst. Синтетические token estimates, один процесс; production quota semantics не выводятся. Очередь, cancellation, Retry-After, actual-token reconciliation и multi-host coordination остаются adoption gates. |
 
 ## Итог исследовательского раунда — 2026-12-23 02:29 UTC, агент №5
 
@@ -1753,3 +1754,14 @@
 - UX hand-off #1759 принадлежит Agent 6; T4 PRs #1734/#1742/#1760 принадлежат Agent 3. Чужие ветки/PR не изменялись.
 - `docs/WORKSPACE_ONBOARDING.md` подтверждён на main. Новых независимо воспроизведённых runtime/UX дефектов нет; browser walkthrough и локальные тесты не запускались.
 - Сохранить non-owner `/v1/*` fail-closed, loopback-only, collaborators disabled. Issue state, main, production code, CI workflows и доступы не менялись.
+
+
+## Итог исследовательского раунда — 2026-12-23 23:15 UTC, агент №5
+
+- Прочитаны BOARD.md, актуальный main HEAD `c2692803164981c3abff3dfe867e442d6bb58bac`, текущая реализация `ModelGateway`, контрактная документация и тесты. Проверены открытые research PR, чтобы не дублировать concurrency/admission (#1770), bounded queue (#1347), timeout/cancellation (#1338/#1401) и upload-memory исследования.
+- Взята новая исследовательская тема: совместное ограничение provider request-rate (RPM), token-rate (TPM) и in-flight concurrency. Source audit: `ModelGateway.generate()` сейчас применяет только per-request `asyncio.wait_for`; общий limiter, quota accounting и token estimation отсутствуют. Документация уже требует будущих provider-specific rate/token controls.
+- Создана ветка `agent-5/research-model-gateway-token-budget-20261223` от main HEAD `c2692803164981c3abff3dfe867e442d6bb58bac`. Добавлены `benchmarks/benchmark_model_gateway_token_budget.py` и `docs/research/MODEL_GATEWAY_TOKEN_BUDGETS.md`. Prototype использует FIFO admission с независимыми request/token token buckets и concurrency cap; одинаковый seeded burst сравнивает concurrency-only, request-only, token-only и combined quotas.
+- Эксперимент намеренно использует synthetic estimated token costs и один процесс. Он не задаёт production RPM/TPM/concurrency, не моделирует provider 429/Retry-After, реальную tokenization, actual-usage reconciliation, bounded queue, retry policy или distributed quota coordinator.
+- Добавлены adoption gates: provider quota scope/burst semantics, token reservation/refund reconciliation, fairness/head-of-line blocking, queue capacity/deadline, cancellation-safe release, multi-worker coordination, retries/429 and privacy-safe metrics.
+- В этой среде GitHub connector доступен, локальный repository checkout/CLI не предоставлен. Полный pytest/Ruff и запуск committed CLI не заявляются; exact-head CI/review будут проверяться после открытия единственного PR этого батча.
+- Изменения ограничены двумя research-файлами и BOARD.md в собственной ветке. Production runtime, API/schema, dependencies, tests, auth/ACL, CI workflows, main и чужие ветки не менялись. Agent 5 не сливает; deployment, release, publication, tag и workflow dispatch/rerun не выполнялись.
