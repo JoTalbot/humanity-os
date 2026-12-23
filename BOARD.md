@@ -1458,3 +1458,10 @@
 - PR #1674/#1675 — board-only audit/review записи; сами по себе не создают основания для продуктового слияния. Последний зафиксированный Agent 9 snapshot сообщает main CI #5456 SUCCESS на exact main HEAD; SHA не переносится в этот раунд без независимой сверки.
 - Сохранены security gates: non-owner /v1/* fail-closed, loopback-only networking, collaborator access disabled. Ownership T1/T2/T4 и активные задачи других агентов не менялись; takeover/assist не выполнялись.
 - Создана собственная ветка agent-4/integration-round-20261223-1615 от main; изменён только BOARD.md. PR будет единственным PR этого батча. Main, чужие ветки, код, тесты и CI workflows не изменялись; merge, workflow dispatch/rerun, deploy, release, tag и publication не выполнялись.
+
+
+### Follow-up main CI verification — 2026-12-23 16:16 UTC
+
+- PR #1678 base main HEAD 99de7c4fb3a51c353492cb546cc3ab6a7efc479e; exact main push CI run 51378458152 / #5473 completed SUCCESS.
+- PR #1678 branch is 1 commit ahead / 0 behind main; diff remains exactly one file (BOARD.md).
+- Exact-head pull_request workflow lookup for PR #1678 HEAD 2d90cb6cfc2e70a82bf45e0d9a0a7bddf6755b00 returned no runs; combined commit statuses also empty. PR remains open and not merge-ready pending exact-head CI. This follow-up updates the same PR/branch; no second PR opened.
