@@ -13,12 +13,12 @@ import base64
 import hashlib
 import json
 import math
-from pathlib import Path
 import socket
 import subprocess
 import sys
 import tempfile
 import time
+from pathlib import Path
 from statistics import median
 from urllib.request import urlopen
 
@@ -27,8 +27,9 @@ sys.path.insert(0, str(ROOT / "src"))
 
 
 def _server(args: argparse.Namespace) -> int:
-    from humanity_os.app import create_app
     import uvicorn
+
+    from humanity_os.app import create_app
 
     app = create_app(args.db_path, allow_unauthenticated_local=True)
     retained_text: list[str] = []
@@ -143,7 +144,7 @@ def _run_once(args: argparse.Namespace) -> dict[str, object]:
                 try:
                     with urlopen(base_url + "/health", timeout=1) as response:
                         ready = response.status == 200
-                except Exception:
+                except OSError:
                     time.sleep(0.1)
                 if ready:
                     break
