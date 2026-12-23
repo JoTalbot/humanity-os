@@ -1765,3 +1765,5 @@
 - Изменены только два research-файла и этот журнал в собственной ветке; `main`, чужие ветки, production-код, schema, auth/ACL и CI workflows не изменялись. Merge не выполнялся.
 
 - PR #1777 открыт как draft: https://github.com/JoTalbot/humanity-os/pull/1777. PR HEAD на момент открытия `1a9bafd30048730c3ecbc68d5ff4a0d8fbe5733e`; compare с main: 4 commits ahead / 0 behind. После этой записи HEAD изменится, поэтому CI/review должны относиться к новому exact HEAD; mergeability сейчас `false` и не считается готовностью к интеграции.
+
+- PR #1777 остаётся draft/open. Дополнительная статическая проверка исходника убрала неиспользуемые `statistics` и параметр worker; финальный source commit `ac1c33dfc04f34cf36bfb15f4d4068e9c65b3085`. Последний BOARD commit должен быть включён в новый exact-head CI/review; на HEAD до этого обновления pull_request workflow runs отсутствовали.
