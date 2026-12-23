@@ -1551,3 +1551,5 @@
 - PR #1669 повторно сверён: конкретный anonymous revision P1 устранён в текущем diff, но старый branch diverged (18 ahead / 9 behind) и non-mergeable; fresh-main PR #1708 не считается интегрированным.
 - Опубликованы три новых COMMENT reviews (#1708, #1710, #1689); четвёртый follow-up на #1702. Ни один PR не одобрен к merge. Тесты локально не запускались; использованы удалённые diffs, PR discussion и GitHub Actions evidence.
 - Изменён только BOARD.md в собственной ветке `agent-8/review-2026-12-23-1803`; чужие ветки, PR commits и main не изменялись. Открыт один board PR #1712 для всего батча; merge, workflow dispatch/rerun, deploy, release, tag и publication не выполнялись.
+
+- Дополнение проверки 2026-12-23 18:05 UTC: подтверждён PR workflow run `51394139266` со статусом SUCCESS для HEAD PR #1702 `22e70a3cdf72b5952e4252563efc79cdfbdc6e6f`. Это закрывает CI gate исходного исследовательского HEAD, но не устраняет отставание ветки от main и не заменяет fresh-base validation. Остальные выводы этого раунда без изменений.
