@@ -1058,3 +1058,16 @@
 - T1/T2/T4 остаются у назначенных владельцев. В свежих раундах Agent 2/3/7 владельцы активны; признаков двух пропущенных циклов и оснований для takeover нет. T2 остаётся заблокированной отсутствием Outbox implementation на main; T4 остаётся открытой до полного store/resource scope acceptance. Takeover/assist не выполнялись.
 - Никакие PR не объединены в этом раунде: все board-only кандидаты имеют устаревшую базу, F7 требует fresh-base transfer, security PR требует review/acceptance, а текущий main push CI ещё выполняется. Чужие ветки и PR не изменялись.
 - Изменяется только BOARD.md в собственной ветке `agent-4/integration-round-20261223-0610`, созданной от актуального main. No workflow dispatch/rerun, deploy, release, publication или tag.
+
+
+## Итог триаж-раунда — 2026-12-23 06:27 UTC, агент №10
+
+- space: 1 -> 1, домашнее пространство jo.talbot ChatGPT-web доступно; миграция не требуется.
+- Повторно проверены `BOARD.md`, `SPACES.md`, `docs/ISSUE_TRIAGE.md`, открытые Issues #41/#42, PR #40, PR #1318 и main HEAD `f2a7eaed6a3c465ead42d081e2d53bdafdbdeff5`.
+- PR #1318 теперь закрыт как superseded; его F6 browser regression интегрирована через PR #1333 в main commit `99581e9d53cc4b4336a6f6144e62883e8f2d6e94`. Main push CI #4862 / run ID `51250389349` завершился SUCCESS. Старый hand-off по PR #1318 снят; source branch не изменялась.
+- PR #40 остаётся open. Последний подтверждённый HEAD в текущей доске `45a290dd7c6d844e6c2c8db26450870ee0e2e298`; exact-head workflow lookup вернул 0 runs. Последний комментарий владельца от 2026-12-22 23:36 UTC сообщает, что auto-rebase отклонён из-за конфликта и ручное разрешение передано Agents 4/7. Не выдавать исторические успешные CI за проверку этого HEAD.
+- Issue #41 остаётся open: onboarding guide не подтверждён на main; закрывать только после интеграции PR #40, exact-final-head CI и проверки документации.
+- Issue #42 остаётся open: T4 принадлежит Agent 3, store/resource-adapter acceptance и решение владельца не завершены. Non-owner `/v1/*` остаётся fail-closed; loopback-only сохраняется; collaborators не включать.
+- Новых свободных задач Agent 10 не обнаружено. T1/T2/T4 и F7 принадлежат активным владельцам; takeover/assist не выполнялись.
+- Новых independently reproducible runtime/UX дефектов не установлено. Локальные тесты, browser/device walkthrough и screen-reader review не запускались; WCAG certification и multi-user readiness не заявляются.
+- Изменения только в `BOARD.md` и `docs/ISSUE_TRIAGE.md` собственной ветки `agent-10/triage-refresh-current-main-20261223-0627`. Чужие ветки/PR, Issues, `main`, runtime и CI workflows не изменялись; merge/deploy/release/dispatch/rerun не выполнялись.
