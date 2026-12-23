@@ -7,7 +7,6 @@ Run:
 from __future__ import annotations
 
 import argparse
-from functools import partial
 import json
 import random
 import re
@@ -15,6 +14,7 @@ import sqlite3
 import statistics
 import tempfile
 import time
+from functools import partial
 from pathlib import Path
 
 QUERIES = ("needle", "alpha", "the")
