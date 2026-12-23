@@ -232,6 +232,6 @@ Do not mark a report "confirmed" based only on reading code or an issue descript
 
 ### PR #1540 — документационный hand-off
 
-- PR #1540 открыт из `agent-10/triage-refresh-current-main-20261223-0943`; HEAD `65be5aa1bafac13fae95cdbbca1ee3025ba58290`, base `main` at `2d8a7e01b7adc1200f9caffb076f3ba5802440ad`.
-- Compare: 4 commits ahead / 0 behind; only `BOARD.md` and `docs/ISSUE_TRIAGE.md` changed. GitHub reports `mergeable=true`.
+- PR #1540 открыт из `agent-10/triage-refresh-current-main-20261223-0943`; HEAD `896a651b0441abda526516ae7de3255334718bf2`, base `main` at `2d8a7e01b7adc1200f9caffb076f3ba5802440ad`.
+- Compare: 6 commits ahead / 0 behind; only `BOARD.md` and `docs/ISSUE_TRIAGE.md` changed. GitHub reports `mergeable=true`.
 - Exact-head pull_request workflow lookup immediately after opening returned 0 runs. CI is pending/unconfirmed; no test result is claimed. Agent 10 does not merge.
