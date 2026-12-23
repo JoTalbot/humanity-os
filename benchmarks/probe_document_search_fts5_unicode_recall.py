@@ -16,7 +16,7 @@ import sys
 
 def query_terms(query: str) -> list[str]:
     """Mirror DocumentStore.search() term extraction exactly."""
-    return [term for term in re.findall(r"[\\w-]{2,}", query.casefold())][:12]
+    return [term for term in re.findall(r"[\w-]{2,}", query.casefold())][:12]
 
 
 def reference_search(connection: sqlite3.Connection, query: str) -> list[int]:
@@ -123,7 +123,7 @@ def main() -> int:
         "python": sys.version.split()[0],
         "sqlite": sqlite3.sqlite_version,
         "tokenizer": "FTS5 trigram, default case-insensitive mode",
-        "semantics": "query.casefold() + [\\w-]{2,} (first 12); "
+        "semantics": "query.casefold() + [\w-]{2,} (first 12); "
                      "all terms must be substrings of content.casefold()",
         "case_count": len(results),
         "mismatch_count": len(mismatches),
