@@ -317,3 +317,109 @@ def test_decisions_and_conflicts_respect_explicit_workspace_scope(tmp_path):
         conflict.id, workspace_id=second_workspace
     ).resolution_note == "Reviewed in the owning workspace."
 
+
+
+def test_private_parent_authorship_must_be_human_not_service_id_collision(tmp_path):
+    import pytest
+
+    from humanity_os.claim_graph import ClaimGraphStore
+    from humanity_os.models import ClaimAssessment, ClaimNode, EvidenceAssessment, KnowledgeRecord
+    from humanity_os.store import KnowledgeStore
+
+    database = tmp_path / "private-parent-actor-kind.sqlite3"
+    app = create_app(str(database))
+    colliding_id = "principal:actor-kind-collision"
+
+    # Actor IDs are namespaced by actor_kind in the registry. A service ID
+    # must never be mistaken for a human author merely because its text
+    # happens to equal an active principal ID.
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO principals(id, kind, display_name, status, created_at)
+               VALUES (?, 'human', 'Non-author admin', 'active', ?)""",
+            (colliding_id, "2026-12-23T00:00:00+00:00"),
+        )
+        connection.execute(
+            """INSERT INTO service_identities(id, name, status, created_at)
+               VALUES (?, 'Background service', 'active', ?)""",
+            (colliding_id, "2026-12-23T00:00:00+00:00"),
+        )
+
+    private_record = KnowledgeRecord(
+        kind="claim",
+        title="Service-authored private source",
+        content="This private source belongs to a service identity, not the colliding human.",
+        visibility="private",
+    )
+    KnowledgeStore(database).create(
+        private_record,
+        workspace_id=OWNER_WORKSPACE_ID,
+        actor_id=colliding_id,
+        actor_kind="service",
+    )
+
+    claim = ClaimNode(
+        knowledge_id=private_record.id,
+        statement="A claim derived from a service-authored private source",
+        actor="system",
+    )
+    # Seed the child row directly so each adapter's parent-author check is
+    # exercised independently of the claim-creation check below.
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO claims(id, knowledge_id, created_at, payload, workspace_id)
+               VALUES (?, ?, ?, ?, ?)""",
+            (
+                claim.id,
+                claim.knowledge_id,
+                claim.created_at.isoformat(),
+                claim.model_dump_json(),
+                OWNER_WORKSPACE_ID,
+            ),
+        )
+
+    with pytest.raises(PermissionError, match="author"):
+        ClaimGraphStore(database).create_claim(
+            ClaimNode(
+                knowledge_id=private_record.id,
+                statement="Non-author must not create another claim",
+                actor="system",
+            ),
+            workspace_id=OWNER_WORKSPACE_ID,
+            actor_id=colliding_id,
+        )
+
+    with pytest.raises(PermissionError, match="author"):
+        ClaimAssessmentStore(database).create(
+            ClaimAssessment(
+                claim_id=claim.id,
+                classification="fact",
+                rationale="Non-author assessment must be denied.",
+                actor="system",
+            ),
+            workspace_id=OWNER_WORKSPACE_ID,
+            actor_id=colliding_id,
+        )
+
+    with pytest.raises(PermissionError, match="author"):
+        EvidenceAssessmentStore(database).create(
+            EvidenceAssessment(
+                knowledge_id=private_record.id,
+                source_id="service-source",
+                stance="supports",
+                status="assessed",
+                method="manual",
+                notes="Non-author evidence assessment must be denied.",
+                actor="system",
+            ),
+            workspace_id=OWNER_WORKSPACE_ID,
+            actor_id=colliding_id,
+        )
+
+    with sqlite3.connect(database) as connection:
+        assert connection.execute(
+            "SELECT COUNT(*) FROM claim_assessments"
+        ).fetchone()[0] == 0
+        assert connection.execute(
+            "SELECT COUNT(*) FROM evidence_assessments"
+        ).fetchone()[0] == 0
