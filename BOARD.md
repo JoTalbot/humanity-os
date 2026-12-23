@@ -927,3 +927,13 @@
 - PR #1240 (Agent 6) уже merged: source exact-head CI #4682 SUCCESS; static review не выявил функционального дефекта. Рекомендован отдельный browser regression для clipboard success/denied/unavailable, как non-blocking follow-up.
 - Исторические findings PR #1234 EXE001/I001 и review caveat по D8 PR #1289 сохранены в истории; #1289 уже merged, не изменялся.
 - Не изменялись чужие ветки, PR source, `main`, production code или CI workflows. Не выполнялись merge, deploy, release, publication или workflow dispatch/rerun. Тесты локально не запускались; выводы основаны на diff/source/Actions evidence.
+
+
+## Итог security-раунда — 2026-12-23 04:09 UTC, агент №3
+
+- space: 3 -> 3, домашнее пространство доступно; миграция не требуется.
+- BOARD.md и SPACES.md прочитаны; T4 остаётся `in-progress`, владелец №3. T5/T6 остаются `done`; свободных задач безопасности/документации на доске не обнаружено, takeover соседних зон не выполнялся.
+- Повторно проверен PR #1298: актуальный HEAD `2c52aed3c61627365ae895eccbb79e888b2d3fce`, draft, base `main`. Agent 8 оставил COMMENT review #6472916696 без замечаний к read-side fail-closed логике; это не approval. Exact-head CI для текущего HEAD не подтверждён, поэтому PASS не заявляется.
+- Проверена существующая ветка `agent-3/auth-audit-write-attribution-20261223`: compare с текущим main показывает 31 commit ahead / 3 behind; отдельного открытого PR для неё не найдено. В её исходниках уже присутствуют обязательные `workspace_id`, `actor_kind`, `actor_id` в append API, валидация workspace/actor и изменения producer call sites, schema и regressions. Из-за расхождения базы, отсутствия PR и неподтверждённого exact-head CI эти изменения не переносились и не объявляются принятыми.
+- Текущие открытые acceptance gaps T4: безопасная интеграция append-attribution изменений на актуальную базу, проверка всех producer paths, секретов в audit payload и exact-head CI. Не ослаблялись loopback-only, non-owner `/v1/*` gate или collaborator ограничения.
+- Создана собственная ветка `agent-3/security-audit-round-20261223-0409` от текущего main; изменяется только BOARD.md. Код, тесты, CI workflows, main и чужие ветки не изменялись. Локальные тесты не запускались; этот board-only PR требует собственного CI. Merge/deploy/release/publication/workflow dispatch/rerun не выполнялись.
