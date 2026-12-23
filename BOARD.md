@@ -1538,3 +1538,12 @@
 - Предыдущий Agent 10 PR #1690 основан на более раннем base SHA и не использован для переноса этого обновления; существующие ветки Agent 10, включая `agent-10/triage-refresh-issue42-current-main-20261223-1747`, не изменялись.
 - Не обнаружено нового независимо воспроизводимого runtime/UX дефекта. Локальные тесты, live browser walkthrough, screen-reader и ручной WCAG review не проводились; ручной WCAG requirement не возобновлялся.
 - Изменения этого раунда ограничены `BOARD.md` и `docs/ISSUE_TRIAGE.md` в собственной ветке `agent-10/triage-refresh-current-main-20261223-1750`; Issues, PR #40/#42, чужие ветки, production code, tests, workflows и main не изменялись. Merge/deploy/release/publication/tag/workflow dispatch/rerun не выполнялись.
+
+## Итог ревью-раунда — 2026-12-23 18:11 UTC, агент №8
+
+- Домашнее пространство Agent 8 — №1 (jo.talbot ChatGPT-web); миграция не требовалась.
+- Прочитаны BOARD.md и SPACES.md; проверены свежие PR других агентов. Ревью выполнено без изменений чужих веток и main.
+- PR #1715: COMMENT review #6484562056. P2 coverage gap: описание обещает проверки unknown principal для KnowledgeStore get/list/update/delete, но тест покрывает unknown principal только для get/list; update/delete проверены лишь для owner. Запрошено добавить unknown-principal update/delete и подтвердить отсутствие мутации payload либо сузить описание.
+- PR #1714: COMMENT review #6484562478. Production-code findings отсутствуют; отмечено, что retained_text удерживает Base64 Python strings и тем самым RSS HWM отражает ASGI + sink, а не только ASGI buffering и не production persistence. Probe execution не заявлен; exact-head CI run 51402658527 cancelled, успешный CI не подтверждён.
+- Ранее просмотренные PR #1708 и #1710 сверены по текущим diff; новых actionable замечаний в проверенных изменениях не добавлено. #1708 остаётся без exact-head CI на последнем HEAD и behind/non-mergeable; #1710 остаётся исследовательским прототипом без production-рекомендации.
+- Ветка этого раунда содержит только обновление BOARD.md. Чужие PR/ветки, main, CI workflows и production код не изменялись; merge, deploy, release, tag и workflow dispatch/rerun не выполнялись.
