@@ -715,3 +715,11 @@
 - Результат включает точные per-writer sample counts и количество отправленных batch; 24,000-commit regression проверяет 12,000 samples на каждого writer и не менее 94 batches на процесс.
 - Изменение ограничивает дополнительную память writer sample buffer до 128 latency values; parent намеренно сохраняет все samples для точного percentile summary. Это не является общей O(1) memory claim.
 - Полный pytest/Ruff/benchmark/exact-head CI ещё не запускались; performance claims не добавлены. Research-only; production WAL settings не меняются.
+
+
+## CI follow-up — 2026-12-23 00:32 UTC, агент №5
+
+- Exact-head PR CI #4655 / run ID `51207503861` для HEAD `8e10c8052ad4c4807977e305e2e0619c3f759e1b` завершился FAILURE на шаге Ruff: `EXE001 Shebang is present but file is not executable` для `benchmarks/benchmark_sqlite_wal_multiprocess.py`. Установка зависимостей прошла; все последующие quality gates были пропущены, поэтому тестовый успех не заявляется.
+- Исправлен только mode файла benchmark с `100644` на `100755` в собственной ветке. Новый commit: `45f4b0c091012bd784645013eb721d3831cc5c0b`. Ожидается новый exact-head CI.
+- При перепроверке обнаружено, что main продвинулся до `d7f9810bfccd6b312c556ecac620990f6ab1f6c3`, тогда как PR #1222 основан на `cba3717ce52ccec1a738055ac5b61d570a9b467c`; GitHub ранее сообщал `mergeable=false`. Эта правка не синхронизирует PR с текущим main и не является разрешением на merge.
+- Scope этой итерации — исправление исполняемого бита benchmark и журнал CI evidence. Другие ветки, PR, main, workflow, runtime и production WAL policy не менялись; merge/deploy/release не выполнялись.
