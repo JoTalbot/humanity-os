@@ -494,12 +494,13 @@ class KnowledgeStore:
             has_authorship = connection.execute(
                 "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'resource_authorship'"
             ).fetchone() is not None
-            if has_authorship and principal_id is not None:
-                clauses.append("""(visibility != 'private' OR EXISTS (
-                    SELECT 1 FROM resource_authorship a
-                    WHERE a.resource_type = 'knowledge' AND a.resource_id = knowledge.id
-                      AND a.actor_kind = 'human' AND a.actor_id = ?))""")
-                params.append(principal_id)
+            if not has_authorship:
+                return None
+            clauses.append("""(visibility != 'private' OR EXISTS (
+                SELECT 1 FROM resource_authorship a
+                WHERE a.resource_type = 'knowledge' AND a.resource_id = knowledge.id
+                  AND a.actor_kind = 'human' AND a.actor_id = ?))""")
+            params.append(principal_id)
             row = connection.execute(
                 "SELECT payload FROM knowledge WHERE " + " AND ".join(clauses), params
             ).fetchone()
@@ -520,12 +521,13 @@ class KnowledgeStore:
             if workspace_id is not None:
                 clauses.append("workspace_id = ?")
                 params.append(workspace_id)
-            if has_authorship and principal_id is not None:
-                clauses.append("""(visibility != 'private' OR EXISTS (
-                    SELECT 1 FROM resource_authorship a
-                    WHERE a.resource_type = 'knowledge' AND a.resource_id = knowledge.id
-                      AND a.actor_kind = 'human' AND a.actor_id = ?))""")
-                params.append(principal_id)
+            if not has_authorship:
+                return []
+            clauses.append("""(visibility != 'private' OR EXISTS (
+                SELECT 1 FROM resource_authorship a
+                WHERE a.resource_type = 'knowledge' AND a.resource_id = knowledge.id
+                  AND a.actor_kind = 'human' AND a.actor_id = ?))""")
+            params.append(principal_id)
             if query:
                 escaped = query.replace("!", "!!").replace("%", "!%").replace("_", "!_")
                 clauses.append("(payload LIKE ? ESCAPE '!')")
@@ -564,12 +566,13 @@ class KnowledgeStore:
             has_authorship = connection.execute(
                 "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'resource_authorship'"
             ).fetchone() is not None
-            if has_authorship and principal_id is not None:
-                clauses.append("""(visibility != 'private' OR EXISTS (
-                    SELECT 1 FROM resource_authorship a
-                    WHERE a.resource_type = 'knowledge' AND a.resource_id = knowledge.id
-                      AND a.actor_kind = 'human' AND a.actor_id = ?))""")
-                params.append(principal_id)
+            if not has_authorship:
+                return None
+            clauses.append("""(visibility != 'private' OR EXISTS (
+                SELECT 1 FROM resource_authorship a
+                WHERE a.resource_type = 'knowledge' AND a.resource_id = knowledge.id
+                  AND a.actor_kind = 'human' AND a.actor_id = ?))""")
+            params.append(principal_id)
             row = connection.execute(
                 "SELECT payload, workspace_id FROM knowledge WHERE " + " AND ".join(clauses), params
             ).fetchone()
@@ -649,42 +652,43 @@ class KnowledgeStore:
             has_authorship = connection.execute(
                 "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'resource_authorship'"
             ).fetchone() is not None
-            if has_authorship and principal_id is not None:
-                sql += """ AND (
-                    (
-                        k.id IS NOT NULL
-                        AND (
-                            k.visibility != 'private'
-                            OR EXISTS (
-                                SELECT 1 FROM resource_authorship a
-                                WHERE a.resource_type = 'knowledge'
-                                  AND a.resource_id = r.record_id
-                                  AND a.actor_kind = 'human' AND a.actor_id = ?
-                            )
+            if not has_authorship:
+                return []
+            sql += """ AND (
+                (
+                    k.id IS NOT NULL
+                    AND (
+                        k.visibility != 'private'
+                        OR EXISTS (
+                            SELECT 1 FROM resource_authorship a
+                            WHERE a.resource_type = 'knowledge'
+                              AND a.resource_id = r.record_id
+                              AND a.actor_kind = 'human' AND a.actor_id = ?
                         )
                     )
-                    OR (
-                        k.id IS NULL
-                        AND (
-                            EXISTS (
-                                SELECT 1 FROM resource_authorship a
-                                WHERE a.resource_type = 'knowledge'
-                                  AND a.resource_id = r.record_id
-                                  AND a.actor_kind = 'human' AND a.actor_id = ?
-                            )
-                            OR EXISTS (
-                                SELECT 1 FROM resource_authorship a
-                                WHERE a.resource_type = 'knowledge_revisions'
-                                  AND a.resource_id = r.record_id || ':' || CAST(r.revision AS TEXT)
-                                  AND (
-                                      a.visibility != 'personal_private'
-                                      OR (a.actor_kind = 'human' AND a.actor_id = ?)
-                                  )
-                            )
+                )
+                OR (
+                    k.id IS NULL
+                    AND (
+                        EXISTS (
+                            SELECT 1 FROM resource_authorship a
+                            WHERE a.resource_type = 'knowledge'
+                              AND a.resource_id = r.record_id
+                              AND a.actor_kind = 'human' AND a.actor_id = ?
+                        )
+                        OR EXISTS (
+                            SELECT 1 FROM resource_authorship a
+                            WHERE a.resource_type = 'knowledge_revisions'
+                              AND a.resource_id = r.record_id || ':' || CAST(r.revision AS TEXT)
+                              AND (
+                                  a.visibility != 'personal_private'
+                                  OR (a.actor_kind = 'human' AND a.actor_id = ?)
+                              )
                         )
                     )
-                )"""
-                params.extend((principal_id, principal_id, principal_id))
+                )
+            )"""
+            params.extend((principal_id, principal_id, principal_id))
             sql += " ORDER BY r.revision DESC LIMIT ?"
             params.append(limit)
             rows = connection.execute(sql, params).fetchall()
@@ -704,12 +708,13 @@ class KnowledgeStore:
             has_authorship = connection.execute(
                 "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'resource_authorship'"
             ).fetchone() is not None
-            if has_authorship and principal_id is not None:
-                clauses.append("""(visibility != 'private' OR EXISTS (
-                    SELECT 1 FROM resource_authorship a
-                    WHERE a.resource_type = 'knowledge' AND a.resource_id = knowledge.id
-                      AND a.actor_kind = 'human' AND a.actor_id = ?))""")
-                params.append(principal_id)
+            if not has_authorship:
+                return False
+            clauses.append("""(visibility != 'private' OR EXISTS (
+                SELECT 1 FROM resource_authorship a
+                WHERE a.resource_type = 'knowledge' AND a.resource_id = knowledge.id
+                  AND a.actor_kind = 'human' AND a.actor_id = ?))""")
+            params.append(principal_id)
             row = connection.execute(
                 "SELECT visibility FROM knowledge WHERE " + " AND ".join(clauses),
                 params,
@@ -893,9 +898,11 @@ class KnowledgeStore:
         Omitting ``workspace_id`` preserves the legacy owner-only export guard;
         authenticated callers pass their resolved workspace explicitly.
         """
-        selected_workspace = workspace_id or OWNER_WORKSPACE_ID
-        selected_principal = principal_id or OWNER_PRINCIPAL_ID
         legacy_owner_only = workspace_id is None
+        if workspace_id is not None and (not workspace_id or not principal_id):
+            raise PermissionError("Workspace export requires an authenticated principal")
+        selected_workspace = OWNER_WORKSPACE_ID if legacy_owner_only else workspace_id
+        selected_principal = OWNER_PRINCIPAL_ID if legacy_owner_only else principal_id
         table_columns = {
             "knowledge": ("id", "visibility", "created_at", "payload"),
             "knowledge_revisions": ("record_id", "revision", "actor", "change_reason", "created_at", "payload"),
@@ -926,10 +933,12 @@ class KnowledgeStore:
                     "SELECT name FROM sqlite_master WHERE type = 'table'"
                 ).fetchall()
             }
-            # A workspace export is an aggregate read. Do not let an Owner/Admin
-            # export another human's personal-private material merely because
-            # they can manage the workspace itself. Until per-resource export
-            # filtering is implemented, reject the whole export fail-closed.
+            # A workspace export is an aggregate read. Its privacy boundary cannot
+            # be evaluated without the authorship registry and an explicit actor.
+            if "resource_authorship" not in available:
+                raise PermissionError("Resource authorship registry is unavailable")
+            # Do not let an Owner/Admin export another human's personal-private
+            # material merely because they can manage the workspace itself.
             if "resource_authorship" in available:
                 foreign_private = connection.execute(
                     """SELECT 1

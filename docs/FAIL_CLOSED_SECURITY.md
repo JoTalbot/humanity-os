@@ -22,6 +22,9 @@ The order is security-significant. Do not move route execution, body parsing wit
 - A legacy bearer token is owner-only; it must not be repurposed as a multi-user token.
 - Non-owner `/v1/*` requests remain denied even when the principal has a valid workspace membership or explicit reviewer grant.
 - A capability not present in a role's baseline set is denied unless a separately authorized, auditable grant exists.
+- Knowledge reads, revisions, updates, and deletes require the `resource_authorship` registry. If that registry is missing, these store operations return no resource / no mutation rather than skipping private-author checks.
+- Personal-private knowledge is never returned or mutated when the caller has no principal ID. Workspace-visible records may still be accessed within the explicitly selected workspace.
+- Workspace export requires the authorship registry and, for explicit workspace requests, an explicit authenticated principal. It must not substitute the owner principal for a missing caller identity.
 - Cookie-only authenticated state changes without a valid CSRF token are denied. A simultaneously valid bearer token currently exempts the request from CSRF validation, including when a session cookie is also present; do not describe mixed-credential requests as cookie-only.
 - Non-loopback requests are denied even if the caller knows a valid session or bearer token.
 - Do not weaken the gate to make invitation, membership, or workspace UI appear functional. Enrollment and collaborative data access are separate security decisions.
