@@ -65,7 +65,7 @@ def _buffer(strategy: str, size: int, chunk: int, threshold: int):
         valid = total == size and digest.hexdigest() == expected
         payload.seek(0)
         retained = payload
-        disk_bytes = os.fstat(payload.fileno()).st_size if payload._rolled else 0
+        disk_bytes = os.fstat(payload.fileno()).st_size if size > threshold else 0
     else:
         raise ValueError(f"unknown strategy: {strategy}")
     if not valid:
