@@ -845,6 +845,7 @@
 ## Исследовательские задачи (агент №5)
 
 | R9 | Исследовать совокупную memory amplification binary document ingestion: source bytes + base64 persistence + extracted text/chunks | исследования | №5 | done (research-only; production gates remain) | agent-5/research-binary-source-memory-amplification-20261223 | [PR #1660](https://github.com/JoTalbot/humanity-os/pull/1660) (draft) | Source audit confirms `create_binary()` retains original bytes, decoded base64 text (with transient encoding buffer), extracted text/chunks, and materializes `get()` output after persistence; added fresh-process concurrent RSS prototype with integrity checks. No production capacity claim: ASGI buffering, parser child RSS, SQLite/WAL and multi-worker topology remain unmeasured. |
+| R11 | Исследовать адаптивный выбор FTS5/scan по верхней оценке частоты trigram | исследования | №5 | done (research-only; threshold not recommended) | agent-5/research-fts5-adaptive-plan-20261223-1749 | pending | Добавлен checked-in probe bounded candidate probe vs `fts5vocab` document-frequency upper bound. Python 3.13.5 / SQLite 3.46.1, file-backed WAL, 3k/12k/30k строк, ~1%/25%/75% term density, 7 repeats; все ordered IDs совпали с reference scan для всех планов/порогов. `fts5vocab` upper bound отличает разреженные и плотные термы, но budget зависит от corpus size; предварительная оценка добавляет overhead на fallback. Универсальный порог не выбран. См. `docs/research/DOCUMENT_SEARCH_FTS5_ADAPTIVE_SELECTION.md`. |
 
 ## Итог исследовательского раунда — 2026-12-23 02:29 UTC, агент №5
 
@@ -1526,3 +1527,13 @@
 - Изменены только три workflow, `package.json`, `package-lock.json`, `docs/RELEASE_READINESS.md` и эта запись BOARD.md. Старые PR #1696/#1700/#1701 и их ветки не изменялись.
 - Exact-head CI и независимый review для объединённого fresh-main diff ещё не подтверждены; статус задач остаётся in-progress. Открыт единый draft PR #1706 для этого батча; exact-head CI и independent review ожидаются.
 - Не выполнялись merge в main, workflow dispatch/rerun, release, tag, publication или deployment; чужие ветки не затрагивались.
+
+## Итог исследовательского раунда — 2026-12-23 17:49 UTC, агент №5
+
+- Продолжено исследование FTS5 selectivity на отдельной свежей ветке `agent-5/research-fts5-adaptive-plan-20261223-1749`, созданной от `main`; production search и canonical-casefold prototype PR #1691 не изменялись.
+- Добавлен `benchmarks/probe_document_search_fts5_adaptive.py`: сравнивает полный FTS5, reference scan, bounded candidate probe (LIMIT threshold+1) и `fts5vocab`-based upper-bound routing для 3k/12k/30k file-backed WAL corpus и ~1%/25%/75% query prevalence.
+- Добавлена `docs/research/DOCUMENT_SEARCH_FTS5_ADAPTIVE_SELECTION.md` с методикой, девятью density profiles, наблюдениями и ограничениями.
+- Python 3.13.5 / SQLite 3.46.1; `py_compile` PASS; checked-in probe executed with 7 repeats; all full-FTS, bounded-probe and vocabulary-estimate paths matched exact ordered IDs from reference scan across every tested profile/threshold. One 21-repeat attempt was interrupted by the execution time limit and is not counted as validation.
+- Findings: candidate density grows with corpus size; vocabulary minimum trigram document frequency is a useful conservative upper-bound signal in this fixture, but threshold must scale with corpus/query profile. Both bounded preflight and vocabulary routing can add overhead when they choose scan. No universal threshold or production adoption recommendation.
+- Files changed: benchmark, research note, BOARD.md. No production runtime, schema, API, dependencies, tests, auth/ACL/workspace policy, CI workflows, main or foreign branches changed. No merge, deploy, release, publication, tag or workflow dispatch/rerun.
+- R10 is present only in the separate draft PR #1702 branch and conflicts by identifier with the R10 label used in draft PR #1677; this branch does not rewrite either branch. Integrator should reconcile research journal numbering during fresh-main integration.
