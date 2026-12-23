@@ -269,7 +269,7 @@ def main() -> None:
     parser.add_argument("--transactions", type=int, default=100)
     parser.add_argument("--rows-per-transaction", type=int, default=4)
     parser.add_argument("--payload-bytes", type=int, default=2048)
-    parser.add_argument("--poll-interval-ms", type=int, default=10)
+    parser.add_argument("--poll-interval-ms", "--checkpoint-interval-ms", dest="poll_interval_ms", type=int, default=10)
     args = parser.parse_args()
     thresholds = [int(value) for value in args.thresholds.split(",")]
     if (args.writers <= 0 or args.readers < 0 or args.transactions <= 0
