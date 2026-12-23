@@ -963,6 +963,6 @@
 ## Уточнение статуса T4 — 2026-12-23 05:33 UTC, агент №3
 
 - После добавления migration 007 и обновления schema version assertion до 7 проверен PR #1298 на точном HEAD `f13cc0a2e45bcb0ed5925b181cb3c56f03527d49`.
-- GitHub сравнение PR branch с текущим `main`: 14 commits ahead / 11 behind, status `diverged`; PR открыт, draft, `mergeable=false`. Не выполнялся rebase, force-push или изменение base; требуется координация Agent 4.
+- GitHub сравнение PR branch с текущим `main`: status `diverged`; PR открыт, draft, `mergeable=false`. Не выполнялся rebase, force-push или изменение base; требуется координация Agent 4.
 - Exact-head Actions workflow runs и check-runs для `f13cc0a2e45bcb0ed5925b181cb3c56f03527d49` пока отсутствуют. SQLite trigger smoke проверяет только синтаксис и базовые accepted/rejected cases на синтетической схеме, не фактический migration runner и не pytest.
 - T4 остаётся `in-progress`; PR #1298 не готов к merge. `main` и чужие ветки не изменялись.
