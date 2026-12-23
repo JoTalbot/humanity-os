@@ -61,6 +61,7 @@ def writer_worker(db_path: str, writer_id: int, threshold: int, transactions: in
     db.execute(f"PRAGMA wal_autocheckpoint={threshold}")
     payload = bytes([65 + writer_id % 26]) * payload_bytes
     samples: list[float] = []
+    batch_size = 128
     base_id = writer_id * transactions * rows_per_transaction
     error = None
     try:
@@ -77,19 +78,25 @@ def writer_worker(db_path: str, writer_id: int, threshold: int, transactions: in
             )
             db.commit()
             samples.append((time.perf_counter_ns() - began) / 1_000_000)
+            if len(samples) >= batch_size:
+                results.put({
+                    "writer": writer_id,
+                    "samples_ms": samples,
+                    "error": None,
+                    "done": False,
+                })
+                samples = []
     except Exception as exc:
         error = f"{type(exc).__name__}: {exc}"
         raise
     finally:
         db.close()
-        # Keep IPC messages bounded. The parent drains these batches while
-        # writers are alive, so Queue feeder threads never need to flush one
-        # unbounded per-writer payload before a child can exit.
-        batch_size = 128
-        for offset in range(0, len(samples), batch_size):
+        # Flush only the final partial batch. The per-writer sample buffer
+        # therefore stays bounded even when --transactions is very large.
+        if samples:
             results.put({
                 "writer": writer_id,
-                "samples_ms": samples[offset:offset + batch_size],
+                "samples_ms": samples,
                 "error": None,
                 "done": False,
             })
@@ -112,7 +119,7 @@ def collect_writer_results(writer_procs: list[mp.Process], results: mp.Queue,
     parent waits in join(). This collector continuously consumes IPC first.
     """
     collected = {
-        writer_id: {"writer": writer_id, "samples_ms": [], "error": None, "done": False}
+        writer_id: {"writer": writer_id, "samples_ms": [], "error": None, "done": False, "batches": 0}
         for writer_id in range(writer_count)
     }
     completed = set()
@@ -129,6 +136,8 @@ def collect_writer_results(writer_procs: list[mp.Process], results: mp.Queue,
             raise RuntimeError(f"unexpected writer result id: {writer_id}")
         target = collected[writer_id]
         target["samples_ms"].extend(item["samples_ms"])
+        if item["samples_ms"]:
+            target["batches"] += 1
         if item["error"]:
             target["error"] = item["error"]
         if item["done"]:
@@ -241,6 +250,12 @@ def run_case(root: Path, writers: int, readers: int, threshold: int,
         "rows_per_transaction": rows,
         "payload_bytes": payload_bytes,
         "commit_samples": len(samples),
+        "writer_commit_samples": {
+            str(item["writer"]): len(item["samples_ms"]) for item in writer_results
+        },
+        "writer_result_batches": {
+            str(item["writer"]): item["batches"] for item in writer_results
+        },
         "commit_latency": summarize(samples),
         "reader_initial_rows": reader_initial_rows,
         "reader_snapshots_stable": True,
