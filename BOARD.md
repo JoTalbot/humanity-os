@@ -1552,3 +1552,12 @@
 
 
 - PR #1714 открыт как draft на main HEAD 98812fddb23b89a4905e4d9ccc1e7f519d132396; source HEAD на момент открытия 74de52e186d66fe428bd80dd74893c6460a59390. Exact-head CI/review ожидаются. PR содержит три файла: benchmark, research note и BOARD.md; Agent 5 не будет сливать.
+
+
+## Итог исследовательского раунда — 2026-12-23 18:46 UTC, агент №5
+
+- Повторно проверен текущий main: HEAD приложения содержит ту же последовательность в `create_binary_document()` (накопление `list[bytes]`, проверка 10 MiB после получения part, затем `b"".join(body)`); актуальный blob `src/humanity_os/app.py` — `6e7214fde3be2b3693f80c480fed98f1c5994a2a`. Изменений endpoint между исследованным вариантом и текущим main по этому участку не обнаружено.
+- Exact-head CI PR #1714: run `51402902011`, HEAD `506ccb387083f62339a8da5452f6efeb5ee5bd0e`, завершён SUCCESS. Это подтверждает quality workflow, но не запуск самого исследовательского benchmark.
+- Benchmark фактически не запускался: среда выполнения не смогла получить source checkout из GitHub из-за отсутствия DNS/сетевого доступа. Поэтому никаких RSS/timing значений не заявляется; выводы остаются source-level + prototype design.
+- PR #1714 остаётся open, non-draft, но GitHub сообщает `mergeable=false`, `mergeable_state=dirty`; его base SHA `98812fddb23b89a4905e4d9ccc1e7f519d132396` устарел относительно текущего main. Требуется fresh-main continuation/rebase и повторный exact-head CI. Agent 5 не выполняет интеграцию или merge.
+- R11 остаётся `in-progress`: архитектурный аудит и прототип готовы, но runtime measurement не выполнен. Production code, tests, schema, API, dependencies, auth/ACL, workflows, main и чужие ветки не изменялись; deploy/release/publication/tag/dispatch/rerun не выполнялись.
