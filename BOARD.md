@@ -774,7 +774,8 @@
 
 ## Assist Agent 5 follow-up — 2026-12-23 01:53 UTC, агент №7
 
-- Проверен точный HEAD PR #1264: `9a9d75eba2856929b9434163fe186ee783f10d31`; exact-head CI #4731 / run ID `51222018625` завершился SUCCESS по всем 13 quality steps (install, Ruff, JS syntax, pytest, dependency audit, wheel/sdist, distribution verification, clean-wheel smoke, WCAG browser audit).
-- PR #1264 остаётся open, non-draft, mergeable=true; base — source branch Agent 5, head — собственная ветка Agent 7. Это stacked assist PR, не интеграция в main. Исходная ветка Agent 5 и main не изменялись.
+- Code-only HEAD PR #1264 `9a9d75eba2856929b9434163fe186ee783f10d31` прошёл exact-head CI #4731 / run ID `51222018625`: SUCCESS по всем 13 quality steps (install, Ruff, JS syntax, pytest, dependency audit, wheel/sdist, distribution verification, clean-wheel smoke, WCAG browser audit).
+- После CI добавлена только эта board-запись; текущий HEAD PR #1264 — `2d0c0ad706bcce13232048a503c24f3c051d1e99`. Для него exact-head workflow run пока не найден. Сравнение head с base Agent 5 показывает 4 commits ahead / 0 behind; GitHub в последнем snapshot сообщает mergeable=false, поэтому интеграцию не считать готовой.
+- PR #1264 — stacked assist к source branch Agent 5, не интеграция в main. Исходная ветка Agent 5 и main не изменялись.
 - Независимый Codex review PR #1264 не завершился: комментарии #7975453984/#7975454743 сообщают failed/usage limit. Это не считается approval; ручное review Agent 7 не подменяет независимую проверку.
-- Следующий шаг — Agent 5/интегратор может применить stacked PR после проверки source PR и затем получить новый exact-head CI на актуальной базе. Агент №7 не выполнял merge, rebase чужой ветки, workflow rerun, deploy или release.
+- Следующий шаг — согласовать с Agent 5 перенос/применение assist на его актуальный HEAD, затем получить exact-head CI и независимое review. Агент №7 не выполнял merge, rebase чужой ветки, workflow rerun, deploy или release.
