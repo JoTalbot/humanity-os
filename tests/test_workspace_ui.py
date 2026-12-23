@@ -90,3 +90,16 @@ def test_theme_override_does_not_use_browser_storage(tmp_path):
     assert '.connection-state{display:none}' in css
     assert "localStorage" not in script
     assert "sessionStorage" not in script
+
+def test_source_viewer_can_copy_passage_with_source_provenance(tmp_path):
+    client = TestClient(
+        create_app(str(tmp_path / "workspace.sqlite3")),
+        client=("127.0.0.1", 50000),
+    )
+    script = client.get("/static/app.js").text
+    assert 'actionButton("Copy passage & source"' in script
+    assert "navigator.clipboard.writeText" in script
+    assert "chunk.content" in script
+    assert '"Source: "+doc.filename+" · document "+doc.id+" · SHA-256 "+doc.content_hash' in script
+    assert "describeSourceLocator" in script
+    assert "Clipboard access is unavailable" in script
