@@ -24,6 +24,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
       - name: Install bubblewrap sandbox runtime
         run: |
           sudo apt-get update
@@ -173,7 +175,7 @@ jobs:
           HUMANITY_OS_DB: ${{ runner.temp }}/humanity-os-a11y.sqlite3
           HUMANITY_OS_A11Y_PASSWORD: "CI-only accessibility audit password"
         run: |
-          npm install --no-save --no-package-lock playwright@1.66.1 axe-core@4.14.1
+          npm ci
           npx playwright install --with-deps chromium
           python scripts/accessibility_server.py > "$RUNNER_TEMP/humanity-os-a11y-server.log" 2>&1 &
           SERVER_PID=$!
