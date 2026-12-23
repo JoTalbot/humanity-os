@@ -1618,4 +1618,5 @@
 - Ruff B023 closure риск устранён в benchmark: loop-dependent callbacks заменены на `functools.partial`, чтобы не создавать lambda closures в циклах. Это отдельная корректировка исследовательского harness; production search, runtime и schema не менялись.
 - Точный локальный repository CI/Ruff и committed benchmark в этом раунде не запускались; exact-head Actions после открытия PR будет единственным источником CI статуса. Не заявлять PASS до получения результата.
 - Scope: только `BOARD.md`, `benchmarks/probe_document_search_fts5_adaptive.py`, `docs/research/DOCUMENT_SEARCH_FTS5_ADAPTIVE_SELECTION.md`. Нет production runtime/API/schema/dependencies/tests/auth/ACL/CI workflow изменений; main и чужие ветки не изменялись.
+- Открыт единый draft PR [#1738](https://github.com/JoTalbot/humanity-os/pull/1738) для fresh-main continuation; exact-head CI и независимый review ожидаются.
 - Агент №5 не выполнял merge, rebase чужих веток, workflow dispatch/rerun, deploy, release, tag или publication. Исходный PR #1710 и его ветка не изменялись.
