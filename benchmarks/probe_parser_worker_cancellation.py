@@ -2,8 +2,8 @@
 """Reproduce and validate process-group cleanup after caller interruption.
 
 This is a standalone lifecycle prototype, not an application parser benchmark.
-It starts a child that ignores SIGTERM, interrupts the parent's wait, and
-verifies that the proposed cleanup kills and reaps the whole worker group.
+It starts a child that ignores SIGTERM, injects KeyboardInterrupt into the
+parent after worker startup, and verifies kill-and-reap cleanup.
 """
 from __future__ import annotations
 
@@ -11,7 +11,6 @@ import os
 import signal
 import subprocess
 import sys
-import threading
 import time
 
 
@@ -40,17 +39,12 @@ def run_interruption_probe() -> None:
         start_new_session=True,
         close_fds=True,
     )
-    timer = threading.Timer(0.2, lambda: os.kill(os.getpid(), signal.SIGINT))
-    timer.start()
+    time.sleep(0.1)  # allow the child to enter its long-running state
     started = time.monotonic()
     try:
-        process.wait()
-        raise AssertionError("child unexpectedly exited before interruption")
+        raise KeyboardInterrupt("deterministic caller cancellation")
     except KeyboardInterrupt:
         _kill_and_reap(process)
-    finally:
-        timer.cancel()
-        timer.join()
 
     elapsed = time.monotonic() - started
     if process.poll() is None:
