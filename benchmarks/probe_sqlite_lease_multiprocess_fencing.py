@@ -20,6 +20,7 @@ def connect(path: str) -> sqlite3.Connection:
 
 
 def initialize(path: str, *, expires_at: float) -> None:
+    Path(path).parent.mkdir(parents=True, exist_ok=True)
     db = connect(path)
     try:
         db.executescript("""
@@ -127,8 +128,9 @@ def _stale_worker_attempt(path: str, reassigned: mp.synchronize.Event, result: m
         lease = db.execute(
             "SELECT owner, token, expires_at FROM leases WHERE slot='provider'"
         ).fetchone()
-        if lease != ("old-worker", 1, 999.0) and (
-            lease is None or lease[0] != "old-worker" or lease[1] != 1 or lease[2] <= 201
+        if (
+            lease is None or lease[0] != "old-worker"
+            or lease[1] != 1 or lease[2] <= 201
         ):
             db.rollback()
             result.put("rejected-stale-owner-or-token")
