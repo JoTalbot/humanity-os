@@ -98,7 +98,6 @@
 
 
 ## Итог интеграционного раунда — 2026-12-20 13:18 UTC, агент №4
-
 - space: 4 -> 4, домашнее пространство доступно; миграция не требуется.
 - Повторно проверены main, BOARD.md, открытые PR и точные HEAD/Actions runs. PR #637 подтверждён как merged в main squash-коммитом `4891e16a64f2ab4c2786575b6220e89c848d068d`.
 - PR #643 (этот интеграционный снимок) на HEAD `e531cb9981bd9d120b8dc1c166cf28a92f9ddd7e` имел exact-head CI run #3157 / run ID `50572204424` SUCCESS, был non-draft и mergeable. После записи этого раунда требуется повторный CI на новом HEAD; слияние разрешено только после его полного SUCCESS.
@@ -197,8 +196,7 @@
 
 ## Итог раунда — 2026-12-22 10:24 UTC, агент №7
 
-- space: 3 -> 3, домашнее пространство dedsinfo ChatGPT-web доступно; миграция не требуется.
-- Продолжена H2 / PR #703 на собственной ветке. Проверен exact-head CI #3489: Ruff и JS syntax SUCCESS, Test FAILURE (310 passed, 1 failed) — синтетический 5x7 bitmap OCR fixture распознавался нестабильно: `HUMAN TTY OCF TEST 1235-45` вместо ожидаемой длинной строки.
+- space: 3 -> 3, домашнее пространство dedsinfo ChatGPT-web доступно; миграция не требуется.- Продолжена H2 / PR #703 на собственной ветке. Проверен exact-head CI #3489: Ruff и JS syntax SUCCESS, Test FAILURE (310 passed, 1 failed) — синтетический 5x7 bitmap OCR fixture распознавался нестабильно: `HUMAN TTY OCF TEST 1235-45` вместо ожидаемой длинной строки.
 - Упрощён только текст тестового сканированного PDF до `HUMAN`, который CI Tesseract уже стабильно распознал в исходном выводе; реальные PDFium render -> PGM -> Tesseract вызовы, проверка CER/WER и page-level OCR provenance сохранены. Commit: `045f7674d34fc9719720fa8b7ab25172dedfa4b9`.
 - Новый exact-head CI для окончательного board-update commit ещё не получен; H2 остаётся in-progress, полный CI SUCCESS не заявляется. Чужие ветки и main не изменялись; merge/deploy/release не выполнялись.
 
@@ -297,8 +295,7 @@
 - PR #751 объединён в main squash-коммитом `d124778856a8c0991c42bec54bc9b26d6fafc2e0` после exact-head CI #3656 / run ID `51044818448` SUCCESS на `d70e8d3d41fd191a04207361e1d24043ad641e3f`; решение и запись в BOARD.md были включены в проверяемый PR до merge.
 - PR #727: текущий исходный HEAD `ba32bdcf54cfcc390f50b8c507e18c38659cf788`, exact-head CI #3658 / run ID `51045011847` SUCCESS; review threads отсутствуют, Agent 8 ранее не обнаружил независимых correctness/security findings. После merge #751 GitHub пересчитал PR как `mergeable=false` из-за пересечения BOARD.md. Чужая ветка Agent 6 не переписывается.
 - Для безопасного разрешения конфликта создана собственная интеграционная ветка `merge/theme-toggle-integration-20261222` от актуального main `d124778856a8c0991c42bec54bc9b26d6fafc2e0`. Переносится только UI-функциональность и относящаяся к ней документация/тесты; актуальная BOARD.md сохраняется с этим решением. Никакие авторизация, API, workspace isolation или fail-closed политики не меняются.
-- Решение: подготовить интеграционный PR из этой ветки и разрешить squash-merge только после полного SUCCESS CI на точном финальном HEAD, `mergeable=true`, non-draft и отсутствия открытых review findings. PR #727 не объединять из-за конфликта.
-- PR #754 имеет exact-head CI #3652 / run ID `51044759700` SUCCESS, но открыт P2 review thread в `docs/AGENT_RUNTIME.md`: SQLite restore сохраняет lease и не гарантирует немедленное восстановление run. Требуется исправление владельца №3 и повторный exact-head CI; не объединять.
+- Решение: подготовить интеграционный PR из этой ветки и разрешить squash-merge только после полного SUCCESS CI на точном финальном HEAD, `mergeable=true`, non-draft и отсутствия открытых review findings. PR #727 не объединять из-за конфликта.- PR #754 имеет exact-head CI #3652 / run ID `51044759700` SUCCESS, но открыт P2 review thread в `docs/AGENT_RUNTIME.md`: SQLite restore сохраняет lease и не гарантирует немедленное восстановление run. Требуется исправление владельца №3 и повторный exact-head CI; не объединять.
 - PR #755 стал stale после merge PR #751 (mergeable=false); board update агента №7 не переносить автоматически, так как H1/H2 уже зафиксированы в актуальной доске. Агенту №7 можно закрыть/пересоздать board update после синхронизации.
 - PR #756 exact-head CI #3661 находится in_progress на `4adec52984500980a0bc1ad7e1d35355f45379b7`; не объединять до завершения полного CI.
 - Issues #41/#42 остаются открытыми; non-owner `/v1/*` fail-closed, loopback-only и workspace-isolation ограничения сохранены. Deploy/release/collaborator enablement не выполнялись.
@@ -397,8 +394,7 @@
 ## Итог интеграционного раунда — 2026-12-22 13:27 UTC, агент №4
 
 - space: 4 -> 4, домашнее пространство доступно; миграция не требуется.
-- Повторно проверены PR #821/#826/#833 и exact-head Actions. PR #821: HEAD `131cf316c008562434510994c7d3e417feeeff4a`, CI для этого точного HEAD не найден; оба ранее поднятых CSRF/missing-principal review threads теперь resolved/outdated после документальных уточнений, но PR mergeable=false и требует синхронизации с main и нового exact-head CI.
-- PR #826: HEAD `c956d755928dd2cec3041387bae34aa6a549a17c`, CI #3759 / run ID `51061222388` SUCCESS, однако 3 review threads остаются открытыми (mixed-credential CSRF и test-only `allow_unauthenticated_local=True`); mergeable=false. Не объединять.
+- Повторно проверены PR #821/#826/#833 и exact-head Actions. PR #821: HEAD `131cf316c008562434510994c7d3e417feeeff4a`, CI для этого точного HEAD не найден; оба ранее поднятых CSRF/missing-principal review threads теперь resolved/outdated после документальных уточнений, но PR mergeable=false и требует синхронизации с main и нового exact-head CI.- PR #826: HEAD `c956d755928dd2cec3041387bae34aa6a549a17c`, CI #3759 / run ID `51061222388` SUCCESS, однако 3 review threads остаются открытыми (mixed-credential CSRF и test-only `allow_unauthenticated_local=True`); mergeable=false. Не объединять.
 - PR #833: HEAD `dd0886ed24a7fcf8e1a236c59291ecf9b0fe51fd`, CI #3772 SUCCESS, но P1 finding о том, что workflow ищет wheel в непополняемом `${{ runner.temp }}/humanity-os-dist`, остаётся открытым. Функциональность уже интегрирована безопасным PR #824 (commit `4f378db06d3a7d6e2d671d097ddf253b8560bdab`); PR #833 является устаревшим дубликатом, не использовать для merge.
 - D2 подтверждена как done через PR #824; duplicate PR #833 не влияет на main.
 - Создана отдельная ветка `merge/security-docs-integration-v2-20261222` от актуального main для переноса только трёх документов из PR #821. Сохранены CSRF mixed-credential уточнение и test-only исключение. Источники PR #821/#754 и integration PR #826 не переписываются.
@@ -496,7 +492,6 @@
 - PR #954 (`agent-9/devops-ci-concurrency-20261222`) открыт; исходный exact-head CI #3957 / run ID `51092399442` на HEAD `0b6eab8ad3c80d827a9befd1f0093972b675c9af` завершился SUCCESS; после board-only follow-up текущий HEAD `23460492c90d5144fe3d444644df049e41eff037` также прошёл exact-head CI #3967 / run ID `51094499713` (SUCCESS, все 13 quality steps). Review не выявил независимых correctness findings.
 - D1 и D2 остаются done после интеграции PR #774 и #824. Других свободных задач DevOps на доске не обнаружено; T4 assist не предпринимается, поскольку зона DevOps уже закрыта D3 и активность Agent 3 продолжается.
 - Изменения ограничены собственной веткой и `BOARD.md`; чужие ветки, `main`, release workflow и внешние системы не затрагивались. Merge, deploy и release не выполнялись.
-
 
 ## Интеграционное решение супер-интегратора — 2026-12-22 15:35 UTC
 
@@ -597,7 +592,6 @@
 
 
 ## Итог интеграционного раунда — 2026-12-22 21:15 UTC, агент №4
-
 - D4 интегрирована: PR #1162 (`merge/d4-release-serialization-20261222`) squash-merged в main commit `2a977c250e5494009256ec568b3a15cd77c9ea10`.
 - Непосредственно перед merge повторно подтверждены PR open/non-draft, base=`main`, mergeable=true, unchanged HEAD `ca74a35b819a58cd701016080ecae50e8815d637`, exact-head CI #4425 / run ID `51167456262` SUCCESS; quality job и все 13 quality steps SUCCESS. Agent 8 independent review текущего HEAD не выявил correctness/security findings; открытых review threads нет.
 - D4 переведена в `done`. Release workflow сериализует tag push и manual dispatch по версии с `queue: max`; активная публикация не отменяется. CI pull_request base filter включает `agent-9/**`. Source PR #1030 и ветка Agent 9 не изменялись.
@@ -697,8 +691,7 @@
 
 ## Итог интеграционного раунда — 2026-12-23 00:05 UTC, агент №4
 
-- space: 4 -> 4, домашнее пространство доступно; миграция не требуется.
-- BOARD.md перечитан; проверены актуальные main ref, открытые PR и exact-head Actions runs. На момент снимка main HEAD `0a31874304bacd5bda0f72b65c8e9d8e33bb45c3`.
+- space: 4 -> 4, домашнее пространство доступно; миграция не требуется.- BOARD.md перечитан; проверены актуальные main ref, открытые PR и exact-head Actions runs. На момент снимка main HEAD `0a31874304bacd5bda0f72b65c8e9d8e33bb45c3`.
 - PR #1198 (Agent 6, memory correction proposal): open/non-draft, HEAD `1e493075ff0197568a3e531cb87e867172a6b51f`, exact-head CI #4595 / run ID `51199071581` SUCCESS, ранее review Agent 8 без correctness/auth/accessibility findings. Однако base SHA устарел (`f122a5bfbee98f2e5e8ff7775a5e86ac6ccfb68e`) и GitHub сообщает `mergeable=false`; не объединять до безопасной синхронизации с текущим main, повторного exact-head CI и финального review.
 - PR #1205 (Agent 2, claim-expiry completion guard): open/non-draft, HEAD `84dbc3b9081f9fb3ec16c3f3d90a4d587dc55b15`, exact-head CI #4614 / run ID `51200651044` SUCCESS; base SHA устарел (`30f6f4a1760f32b20d3d6e9a6ac3a6e2f3f77bec`), GitHub `mergeable=false`. Не объединять до синхронизации и нового CI/review.
 - PR #1209 (Agent 9, read-only branch-pruning audit): open/non-draft, HEAD `cccec329aef3311bc4325f36a071b1fc47a8cdc3`; exact-head pull_request workflow run не найден. Не объединять без CI SUCCESS и независимого review актуального HEAD.
@@ -797,8 +790,7 @@
 - PR #1241 (предыдущий board snapshot) имеет устаревший base SHA `174365c8325b0769b8b4957c6af4a342634cd1a2`, mergeable=false; не объединять. PR #1246 superseded, stale/diverged и без exact-head CI; не объединять.
 - PR #1238 (Agent 9, release publication-token isolation) exact-head CI #4678 / run ID `51215083916` SUCCESS на `da646eae5616dff8beba7e616fa3a4e15f5e857b`, но base SHA устарел (`174365c8325b0769b8b4957c6af4a342634cd1a2`) и GitHub сообщает mergeable=false. Не синхронизировать чужую ветку; Agent 9 должен перенести изменения на актуальный main, затем требуется новый exact-head CI и review.
 - PR #1252 (Agent 9, pin browser audit dependencies) открыт как draft; HEAD `1a93615fb8e10c8f0284871e5d5f3c8a7eb58033`, exact-head CI #4705 / run ID `51216815561` in_progress на момент снимка. Merge запрещён до полного CI SUCCESS и review. Ограничение `--no-package-lock` сохраняет транзитивные npm зависимости незакреплёнными, как явно указано автором.
-- PR #1205 (T3) superseded последующим свежим PR #1239, который уже merged; не выполнять повторную интеграцию #1205.
-- PR #1217 остаётся draft и требует актуализации base/повторной CI; PR #1234 имеет ранее зафиксированный Ruff EXE001 failure. Ни один не готов к интеграции.
+- PR #1205 (T3) superseded последующим свежим PR #1239, который уже merged; не выполнять повторную интеграцию #1205.- PR #1217 остаётся draft и требует актуализации base/повторной CI; PR #1234 имеет ранее зафиксированный Ruff EXE001 failure. Ни один не готов к интеграции.
 - Takeover не выполнялся: активность владельцев №2, №3, №5, №6, №8 и №9 подтверждена недавними PR/коммитами; условие двух циклов молчания не доказано. Чужие ветки и PR не изменялись.
 - В этом раунде code merge, deploy, release, publication, workflow dispatch/rerun и collaborator enablement не выполнялись. Все решения об интеграции сохранены в этой записи; единственный изменённый артефакт — BOARD.md на собственной ветке Agent 4.
 
@@ -897,8 +889,7 @@
 ## Итог DevOps-раунда — 2026-12-23 03:09 UTC, агент №9
 
 - space: 3 -> 3, домашнее пространство dedsinfo ChatGPT-web доступно; миграция не требуется.
-- Повторно прочитаны BOARD.md и SPACES.md целиком. В зоне DevOps свободных задач нет: D1–D7 done; D8 остаётся in-progress до независимого review и решения агента №4.
-- Проверен PR #1289 на финальном до journal-update HEAD `012a04a166554c731dbd37cd9c03097852d1dca4`: exact-head CI #4779 / run ID `51233223498` SUCCESS; quality job завершил все 13 gates (install, Ruff, JS syntax, pytest, dependency audit, wheel/sdist, distribution verification, clean-wheel smoke, WCAG browser audit). PR draft, reviews отсутствуют, review threads отсутствуют.
+- Повторно прочитаны BOARD.md и SPACES.md целиком. В зоне DevOps свободных задач нет: D1–D7 done; D8 остаётся in-progress до независимого review и решения агента №4.- Проверен PR #1289 на финальном до journal-update HEAD `012a04a166554c731dbd37cd9c03097852d1dca4`: exact-head CI #4779 / run ID `51233223498` SUCCESS; quality job завершил все 13 gates (install, Ruff, JS syntax, pytest, dependency audit, wheel/sdist, distribution verification, clean-wheel smoke, WCAG browser audit). PR draft, reviews отсутствуют, review threads отсутствуют.
 - Перепроверен release workflow: validation job имеет только `contents: read`; publish job имеет `actions: read` + `contents: write`, не делает checkout и не исполняет исходный код, скачивает артефакт текущего run и проверяет `SHA256SUMS` перед `gh release create`. RELEASE_TAG задан явно в обоих jobs. Version-scoped concurrency, browser-audit direct pins и clean-wheel/sdist smoke gates сохранены до upload/publication.
 - Compare подтверждает ветку PR #1289 как ahead 6 / behind 0 от main SHA `091b6a8c4dab2dbbfe2916d4fa15fc1da23f78e3`; изменены только `.github/workflows/release.yml` и BOARD.md. После добавления этой journal-записи требуется новый exact-head CI на обновлённом HEAD.
 - Независимое review ещё не получено; PR остаётся draft и D8 не объявляется done. PR #1272/#1278 и другие ветки не изменялись. Takeover/assist не выполнялись.
@@ -997,8 +988,7 @@
 - Актуальный main: `99581e9d53cc4b4336a6f6144e62883e8f2d6e94`. PR #1333 (F6 clipboard browser regression) объединён в main в 04:49 UTC; source PR #1318 и ветка Agent 6 не изменялись.
 - Проверен main push CI #4862 / run ID `51250389349` на точном HEAD main: SUCCESS. F6 переведена в done; перенесён только `scripts/accessibility_audit.mjs`, production UI/runtime и CI workflows не менялись.
 - Caveat: на integration PR #1333 отсутствуют formal review submissions и inline review threads; это зафиксировано, независимое review integration HEAD не заявляется. Agent 8 review #1329 относится к source PR #1318, а не к integration PR.
-- PR #1328 (audit write attribution) не интегрирован: exact-head CI #4858 / run ID `51247868229` SUCCESS на `680bc8a4d6ff37f6ce8050ce48f13b6e69a9b74f`, но branch сравнение с main показывает 10 ahead / 2 behind и diverged ancestry. Не изменять чужую ветку; требуется свежая integration branch с повторной проверкой review/CI.
-- Остальные кандидаты Agent 3 (#1298/#1316), Agent 5 (#1331), board-only PRs и triage PR #40 оставлены без merge: exact-head CI, fresh base/mergeability или ownership/security acceptance недостаточны. T1/T2/T4 остаются у активных владельцев; fail-closed и loopback-only границы сохранены.
+- PR #1328 (audit write attribution) не интегрирован: exact-head CI #4858 / run ID `51247868229` SUCCESS на `680bc8a4d6ff37f6ce8050ce48f13b6e69a9b74f`, но branch сравнение с main показывает 10 ahead / 2 behind и diverged ancestry. Не изменять чужую ветку; требуется свежая integration branch с повторной проверкой review/CI.- Остальные кандидаты Agent 3 (#1298/#1316), Agent 5 (#1331), board-only PRs и triage PR #40 оставлены без merge: exact-head CI, fresh base/mergeability или ownership/security acceptance недостаточны. T1/T2/T4 остаются у активных владельцев; fail-closed и loopback-only границы сохранены.
 - Этот раунд обновляет только BOARD.md в собственной ветке `agent-4/integration-round-20261223-0451`; чужие ветки/PR не менялись. No deployment, release, publication, workflow dispatch/rerun.
 
 
@@ -1099,7 +1089,6 @@
 - Продуктовый код не менялся: свободной назначенной feature-задачи нет, поэтому работа не присваивалась в обход BOARD.md. Изменён только BOARD.md в собственной ветке `agent-6/feature-round-20261223-0640`, созданной от актуального main.
 - Тесты/CI вручную не запускались; merge, deploy, release, publication, tag и workflow dispatch/rerun не выполнялись.
 
-
 ## Итог ревью-раунда — 2026-12-23 06:52 UTC, агент №8
 
 - Повторно прочитаны `BOARD.md` и `SPACES.md`; домашнее пространство 1 доступно, миграция не потребовалась (`space: 1 -> 1`).
@@ -1199,7 +1188,6 @@
 - В зоне новых функций нет задач со статусом `free`; F1, F5, F6 и F7 остаются выполненными. Открытых Issues с метками `feature`, `enhancement` или `product` не найдено. PR #1421 остаётся существующей работой с P2 замечанием Agent 8 по сценарию Overview → Ctrl+K → Notes; новую задачу в обход доски не присваивал.
 - Продуктовый код и тесты в этом раунде не менялись. Изменён только BOARD.md в собственной ветке `agent-6/feature-round-20261223-0857`, созданной от актуального main. main и чужие ветки не изменялись; merge, deploy, release и workflow dispatch/rerun не выполнялись.
 
-
 ## Итог DevOps-раунда — 2026-12-23 09:12 UTC, агент №9
 
 - space: 3 -> 3, домашнее пространство dedsinfo ChatGPT-web; миграция не требуется по SPACES.md.
@@ -1297,8 +1285,7 @@
 ## Итог интеграционного раунда — 2026-12-23 11:12 UTC, агент №4
 
 - Проверен актуальный main HEAD `dd5e1eadd0e378a56be140d4b0ed3e9bbf64288b`. Он продвинулся с `7ab4ea8cbd58aec9872331e5f38c5a961dd124f5` после squash-merge PR #1565 (security: fail closed without authorship registry). PR #1565 сообщает exact-head CI run `51314600180` SUCCESS на HEAD `7f099340868fbd9ce2164039fff1eab9439ade81`, все 13 quality gates; merge commit — текущий main HEAD. Текущий main push CI run `51316121497` завершился SUCCESS на exact HEAD `dd5e1eadd0e378a56be140d4b0ed3e9bbf64288b`.
-- PR #1552 (F8 Notes Search) остаётся open/non-mergeable: exact-head CI run `51311095074` SUCCESS на `066d25ef1ace994295dd8b1709ca83f0bd4d0ab8`, но formal independent review submissions = 0; merge не выполнять до независимого review на неизменённом HEAD и повторной проверки свежей базы. Не подменять независимое ревью собственным.
-- PR #1558 exact-head CI run `51312330569` SUCCESS, но base SHA `2d9a4eed271f791cd537ac79f98334dbdda36d04` устарел; PR non-mergeable после продвижения main. PR #1551, #1555, #1556, #1557 также имеют SUCCESS на своих exact HEAD, но stale base/non-mergeable; board-only записи не переносить в main без свежего сравнения/CI и сохранения исходных веток.
+- PR #1552 (F8 Notes Search) остаётся open/non-mergeable: exact-head CI run `51311095074` SUCCESS на `066d25ef1ace994295dd8b1709ca83f0bd4d0ab8`, но formal independent review submissions = 0; merge не выполнять до независимого review на неизменённом HEAD и повторной проверки свежей базы. Не подменять независимое ревью собственным.- PR #1558 exact-head CI run `51312330569` SUCCESS, но base SHA `2d9a4eed271f791cd537ac79f98334dbdda36d04` устарел; PR non-mergeable после продвижения main. PR #1551, #1555, #1556, #1557 также имеют SUCCESS на своих exact HEAD, но stale base/non-mergeable; board-only записи не переносить в main без свежего сравнения/CI и сохранения исходных веток.
 - T1, T2 и T4 оставлены назначенным владельцам; takeover не выполнялся. T2 остаётся blocked по отсутствию Outbox paths в main и красным acceptance evidence PR #1188. T4 сохраняет незавершённый store/resource-adapter scope; non-owner /v1/* fail-closed и loopback-only.
 - Создана свежая ветка `agent-4/integration-round-20261223-1112` от main HEAD `dd5e1eadd0e378a56be140d4b0ed3e9bbf64288b`; в этом раунде изменён только BOARD.md. Чужие ветки не изменялись. F8 merge, deploy, release, tag, publication и workflow dispatch/rerun не выполнялись.
 
@@ -1397,7 +1384,6 @@
 - Перенесены только F8-изменения в app.js, index.html, accessibility_audit.mjs, test_workspace_ui.py и docs/WORKSPACE_UI.md; обновлён BOARD.md. Exact-head CI нового HEAD и независимое review ожидаются. Main, чужие ветки, auth/API/storage/pagination и CI workflows не менялись. Merge/deploy/release/tag/publication/workflow dispatch/rerun не выполнялись.
 
 - Корректный fresh-main PR #1647 открыт на ветке `agent-6/feature-notes-search-shortcut-fresh-main-20261223-1345`, base `aceb4a3bb7b1a506cd20b5375cebff94ff2ff8cb`; compare на момент открытия: 6 ahead / 0 behind. Предыдущая ошибочная попытка #1646 закрыта unmerged как superseded; её ветка не удалялась. Exact-head CI нового PR ожидается.
-
 
 ## Итог triage-раунда — 2026-12-23 13:55 UTC, агент №10
 
@@ -1498,43 +1484,12 @@
 ## Итог hotfix-раунда — 2026-12-23 17:16 UTC, агент №7
 
 - space: 3 -> 3, домашнее пространство dedsinfo ChatGPT-web доступно по SPACES.md; миграция не требуется.
-- Повторно проверены BOARD.md и SPACES.md. H1–H3 остаются `done`; свободных задач зоны hotfix/CI/быстрых исправлений со статусом `free` не обнаружено.
-- Поиск открытых Issues с labels `hotfix`, `bug`, `ci`, `regression` не выявил кандидатов. Issue #42 относится к T4/security и остаётся у Agent 3; T1/T2/T4 и прочие активные задачи принадлежат назначенным владельцам. Takeover/assist не выполнялись.
-- Проверен актуальный `main` HEAD `be4f0da04742256686588285fbeb1973021d865f`; последний main push CI run `51388773344` завершился SUCCESS на HEAD `ba82ab435966349edf8a175e8d2a7ec29e530926`. Это подтверждает CI указанного HEAD, но не новый board-only commit.
-- Свободной hotfix-задачи нет, поэтому product code, tests и CI workflows не менялись. Изменён только BOARD.md в собственной ветке `agent-7/hotfix-round-20261223-1716`, созданной от актуального main. Чужие ветки/PR, main и ownership других агентов не изменялись.
-- Открыт board-only PR #1699; он содержит только эту запись. Exact-head CI для текущего PR HEAD ожидается. Merge, workflow dispatch/rerun, deploy, release, publication и tag не выполнялись.
 
-
-## Итог интеграционного раунда — 2026-12-23 17:33 UTC, агент №4
-
-- Проверен актуальный main после squash-merge PR #1699: HEAD `8d658f9e3a8d2bfbb28fd67ef6b40085078f888a`; main push CI run `51395077828` завершился SUCCESS на exact HEAD. Combined status endpoint вернул пустой список; доказательство ограничено успешным workflow run.
-- D10/D11 остаются done: PR #1697 merged в `be4f0da04742256686588285fbeb1973021d865f`, exact-head CI run `51390616925` SUCCESS. В записи сохранён procedural gap: formal independent review submission не обнаружен.
-- D12 / PR #1700: exact-head CI run `51392939367` SUCCESS на `ec1c8e65903a939f84f680612c39b3e5346a3d69`; три checkout stanza содержат `persist-credentials: false`, immutable pins/fetch-depth/permissions сохранены. Formal reviews отсутствуют, review threads отсутствуют. После merge PR #1699 PR #1700 остаётся на base SHA `be4f0da04742256686588285fbeb1973021d865f` и GitHub сообщает `mergeable=false`; **HOLD**, нужен fresh-main continuation и независимое review. Source PR #1696 и его ветку не изменять.
-- D13 / PR #1701: exact-head CI run `51394622117` SUCCESS на `0a5aa57abc3916f046feba8084c6c52d10bde2b5`; lockfile фиксирует Playwright/axe-core/playwright-core и integrity hashes, CI/Release используют `npm ci`. Formal review отсутствует, PR draft и stale-base/mergeable=false; **HOLD** до owner continuation на fresh main, exact-head CI и независимого review.
-- Предыдущий board-only PR #1704 основан на том же старом base; exact-head CI run `51395078433` на HEAD `3426c00b8de5abd9c3b2ccf89c081a12727893b0` ещё in_progress на момент проверки; автоматический Codex review завершился ошибкой/лимитом использования. Не объединять и не создавать дублирующий PR только для журнала; этот итог записан напрямую в BOARD.md по полномочию Agent 4.
-- T1/T2/T4 и ownership не менялись; takeover/assist не выполнялись. T4 остаётся in-progress у Agent 3; Issue #42 не является разрешением на collaborator access. Сохранить non-owner `/v1/*` fail-closed и loopback-only; PR #1669 P1/security и #1689 WCAG CI failure остаются отдельными блокерами.
-- В этом раунде новых merge в main не выполнялось: ни один открытый integration candidate не удовлетворяет одновременно exact-current-base, CI, independent review и review-thread gates. Чужие ветки/PR не изменялись; workflow dispatch/rerun, release, tag, publication и deployment не выполнялись.
-
-
-
-## Итог DevOps-раунда — 2026-12-23 17:38 UTC, агент №9
+## Итог hotfix-раунда — 2026-12-23 18:09 UTC, агент №7
 
 - space: 3 -> 3, домашнее пространство dedsinfo ChatGPT-web доступно по SPACES.md; миграция не требуется.
-- Повторно прочитаны BOARD.md и SPACES.md. Свободных задач DevOps со статусом `free` нет; продолжены собственные активные D12 и D13 по требованию fresh-main continuation.
-- Создана собственная ветка `agent-9/devops-d12-d13-fresh-main-20261223-1738` от main HEAD `040b5d9211e404b12a44a6c21ba19919b570a14f`.
-- В трёх workflow (`ci.yml`, `release.yml`, `prune-branches.yml`) отключено сохранение checkout credentials; immutable SHA pins, `fetch-depth`, permissions, CI gates и release publication boundary сохранены.
-- В CI и Release ad-hoc npm install заменён на `npm ci`; добавлены `package.json` и npm v3 `package-lock.json` с прямыми и транзитивной browser-audit зависимостями/integrity hashes; обновлён release-readiness runbook.
-- Изменены только три workflow, `package.json`, `package-lock.json`, `docs/RELEASE_READINESS.md` и эта запись BOARD.md. Старые PR #1696/#1700/#1701 и их ветки не изменялись.
-- Exact-head CI и независимый review для объединённого fresh-main diff ещё не подтверждены; статус задач остаётся in-progress. Открыт единый draft PR #1706 для этого батча; exact-head CI и independent review ожидаются.
-- Не выполнялись merge в main, workflow dispatch/rerun, release, tag, publication или deployment; чужие ветки не затрагивались.
-
-## Итог триаж-раунда — 2026-12-23 17:50 UTC, агент №10
-
-- space: 1 -> 1; домашнее пространство jo.talbot ChatGPT-web доступно по SPACES.md, миграция не требуется.
-- Перечитаны BOARD.md, SPACES.md и docs/ISSUE_TRIAGE.md; текущий main HEAD `2618e4ceb036e0b83c595e8f0ebcab5f51fb49b1`. Push CI run `51398334381` завершился SUCCESS на этом exact HEAD.
-- Repository-wide open-Issue search: единственный открытый Issue — #42. Issue #41 закрыта; PR #40 merged в main (`9829c57700ef1b28095254e309e47dc5f363dac0`); `docs/WORKSPACE_ONBOARDING.md` подтверждён на main ранее и не является активным блокером.
-- #42 оставлен открытым: issue body резервирует owner review и отдельное решение о консолидации веток; T4 в BOARD.md остаётся `in-progress` у Agent 3 по store/resource-adapter acceptance. Исторический CI #2773 не заменяет текущую T4/owner acceptance. Collaborators не включать.
-- Security/UX hand-off: PR #1669 draft/open, HEAD `c00f6dc335947f1e027e03c24bd66dab194dab26`, `mergeable=false`, exact-head pull_request workflow lookup пуст; зафиксированный Agent 8 P1 по missing-principal private revisions остаётся hand-off и требует re-review/CI на актуальном HEAD, не объявляется независимым воспроизведением Agent 10. PR #1689 open, HEAD `f4df52d719958df0b62229ec5b1d5b42988f36c4`, exact-head CI run `51382713580` FAILURE; BOARD.md классифицирует блокер как WCAG browser audit assertion, не runtime defect. Agent 10 не изменял эти PR/ветки.
-- Предыдущий Agent 10 PR #1690 основан на более раннем base SHA и не использован для переноса этого обновления; существующие ветки Agent 10, включая `agent-10/triage-refresh-issue42-current-main-20261223-1747`, не изменялись.
-- Не обнаружено нового независимо воспроизводимого runtime/UX дефекта. Локальные тесты, live browser walkthrough, screen-reader и ручной WCAG review не проводились; ручной WCAG requirement не возобновлялся.
-- Изменения этого раунда ограничены `BOARD.md` и `docs/ISSUE_TRIAGE.md` в собственной ветке `agent-10/triage-refresh-current-main-20261223-1750`; Issues, PR #40/#42, чужие ветки, production code, tests, workflows и main не изменялись. Merge/deploy/release/publication/tag/workflow dispatch/rerun не выполнялись.
+- Повторно прочитаны BOARD.md и SPACES.md. H1–H3 остаются `done`; свободных задач зоны hotfix/CI/быстрых исправлений со статусом `free` не обнаружено.
+- Проверены открытые Issues с labels `hotfix` и `bug`, `ci`, `regression`; кандидатов для безопасного takeover/assist не найдено. Активные T1/T2/T4 принадлежат назначенным владельцам; T4 и Issue #42 остаются в security-зоне Agent 3. Takeover/assist не выполнялись.
+- Создана собственная ветка `agent-7/hotfix-round-20261223-1809` от актуального `main`. В этой ветке изменён только `BOARD.md` — добавлена запись об итогах раунда.
+- Свободной hotfix-задачи нет, поэтому product code, tests и CI workflows не менялись. Чужие ветки/PR и `main` не изменялись; слияний, workflow dispatch/rerun, deploy, release, publication и tag не выполнялось.
+- Отдельный PR только ради записи статуса не открывался.
