@@ -181,10 +181,10 @@ def run_size(row_count: int, repeats: int) -> dict[str, object]:
             full_ids: list[int] = []
             candidate_count = 0
             for _ in range(repeats):
-                (ids, count), elapsed = timed(lambda: full_fts(connection, query))
+                (ids, count), elapsed = timed(lambda query=query: full_fts(connection, query))
                 full_ids, candidate_count = ids, count
                 full_samples.append(elapsed)
-                _scan_ids, scan_elapsed = timed(lambda: reference_scan(connection, query))
+                _scan_ids, scan_elapsed = timed(lambda query=query: reference_scan(connection, query))
                 scan_samples.append(scan_elapsed)
             adaptive_results = {}
             vocab_results = {}
@@ -195,7 +195,7 @@ def run_size(row_count: int, repeats: int) -> dict[str, object]:
                 last_probe_count = 0
                 for _ in range(repeats):
                     (ids, probe_count, decision), elapsed = timed(
-                        lambda: adaptive(connection, query, threshold)
+                        lambda query=query, threshold=threshold: adaptive(connection, query, threshold)
                     )
                     last_ids, last_probe_count = ids, probe_count
                     decisions[decision] += 1
@@ -217,7 +217,7 @@ def run_size(row_count: int, repeats: int) -> dict[str, object]:
                 upper_bound = 0
                 for _ in range(repeats):
                     (ids, estimate, decision), elapsed = timed(
-                        lambda: adaptive_vocab(connection, query, threshold)
+                        lambda query=query, threshold=threshold: adaptive_vocab(connection, query, threshold)
                     )
                     vocab_ids, upper_bound = ids, estimate
                     vocab_decisions["fts" if decision == "fts" else "scan"] += 1
