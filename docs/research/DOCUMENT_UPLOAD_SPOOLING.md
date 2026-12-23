@@ -20,17 +20,17 @@ The standard-library probe compares three strategies for the same deterministic 
 
 Every strategy verifies exact byte count and SHA-256. The probe reports Python-tracked peak allocation and elapsed wall time. It executes one strategy at a time in one process.
 
-## Local observation
+## Executed local observation
 
-Python 3.13, Linux, 10 MiB source, 64 KiB chunks, 1 MiB spool threshold; one execution per strategy:
+The committed script was executed in the local Linux container with Python 3.13, 10 MiB source, 64 KiB chunks, and 1 MiB spool threshold. One run per strategy:
 
 | Strategy | tracemalloc peak | Elapsed | Content |
 |---|---:|---:|---|
-| list + join | 20.02 MiB | 82.95 ms | SHA-256 matched |
-| bytearray + bytes | 20.90 MiB | 16.72 ms | SHA-256 matched |
-| SpooledTemporaryFile | 1.26 MiB | 35.98 ms | SHA-256 matched; exceeded spool threshold |
+| list + join | 20.02 MiB | 73.53 ms | SHA-256 matched |
+| bytearray + bytes | 20.90 MiB | 15.41 ms | SHA-256 matched |
+| SpooledTemporaryFile | 1.26 MiB | 16.88 ms | SHA-256 matched; rolled to disk |
 
-These are single-run exploratory measurements from the local analysis runtime, not statistically stable performance results. The timings are especially sensitive to filesystem cache, temporary-directory placement, allocator state, and runtime noise. The lower Python-heap peak for the spooled strategy is the main observation; it does not represent total process RSS or disk pressure.
+A second 2 MiB smoke run also verified byte counts and matching digests for all three strategies. These are single-run exploratory measurements, not statistically stable performance results. Timings are sensitive to filesystem cache, temporary-directory placement, allocator state, and runtime noise. The lower Python-heap peak for the spooled strategy is the main observation; it does not represent total process RSS or disk pressure.
 
 ## Interpretation
 
@@ -50,6 +50,12 @@ Before considering a production change:
 5. Add ASGI-level concurrent/slow/disconnected upload tests and process-RSS + temporary-disk measurements across supported server worker counts.
 6. Compare representative PDF/DOCX/OCR workloads, not only repeated synthetic bytes.
 
-## Evidence boundary
+## Validation and limitations
 
-This is a synthetic in-process comparison of Python allocation and wall time. It does not exercise FastAPI/ASGI, the real parser, bubblewrap, OCR, SQLite, multi-process server concurrency, or production storage. It does not establish an OOM, a safe concurrency limit, or a production performance improvement. No production code, API, schema, dependencies, tests, auth/ACL, CI workflow, or runtime policy is changed.
+- Committed script: `python -m py_compile` PASS.
+- Default 10 MiB run: PASS; all strategies produced identical SHA-256 and exact byte count.
+- Reduced 2 MiB smoke run: PASS; all strategies produced identical SHA-256 and exact byte count.
+- Ruff is not installed in the local container; no local Ruff result is claimed. Exact-head GitHub Actions remains the authoritative repository lint/package gate.
+- This does not exercise FastAPI/ASGI, the real parser, bubblewrap, OCR, SQLite, multi-process server concurrency, or production storage. It does not establish an OOM, a safe concurrency limit, or a production performance improvement.
+
+No production code, API, schema, dependencies, tests, auth/ACL, CI workflow, or runtime policy is changed.
