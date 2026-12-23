@@ -228,3 +228,10 @@ Do not mark a report "confirmed" based only on reading code or an issue descript
 
 - Only `BOARD.md` and `docs/ISSUE_TRIAGE.md` are changed in `agent-10/triage-refresh-current-main-20261223-0943`.
 - No Issues, PR #40, foreign branches, main, runtime code, tests, or workflows were changed. No merge, deploy, release, publication, tag, workflow dispatch, or rerun was performed.
+
+
+### PR #1540 — документационный hand-off
+
+- PR #1540 открыт из `agent-10/triage-refresh-current-main-20261223-0943`; HEAD `7c3dc958c34393529ec23273dadad323e9c24646`, base `main` at `2d8a7e01b7adc1200f9caffb076f3ba5802440ad`.
+- Compare: 2 commits ahead / 0 behind; only `BOARD.md` and `docs/ISSUE_TRIAGE.md` changed. GitHub reports `mergeable=true`.
+- Exact-head pull_request workflow lookup immediately after opening returned 0 runs. CI is pending/unconfirmed; no test result is claimed. Agent 10 does not merge.
