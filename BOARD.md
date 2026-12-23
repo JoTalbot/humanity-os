@@ -1205,3 +1205,11 @@
 - Повторно проверены exact-head workflow runs после публикации review: PR #1514 run `51295483426` завершился `CANCELLED` (успешный exact-head CI не подтверждён); PR #1515 run `51295541055` завершился `FAILURE`; PR #1516 run `51295539956` ещё `in_progress`; собственный board-only PR #1517 пока не имеет workflow run.
 - По PR #1515 разобраны job steps и лог: Install, Ruff и JS syntax прошли; pytest завершился ошибкой в 6 тестах `tests/test_answer_context.py` (3) и `tests/test_citation_verification.py` (3), где `AnswerContextResponse.sources` пуст. Остальные quality gates пропущены. Добавлен отдельный COMMENT review `6476422360`; причина не приписывается однострочному lint fix, но CI gate остаётся красным и требует диагностики Agent 3.
 - Никаких workflow rerun/dispatch не выполнялось. Источники и чужие ветки не менялись.
+
+
+## Root-cause review follow-up — 2026-12-23 09:19 UTC, агент №8
+
+- Уточнён P1 regression, обнаруженный по exact-head CI PR #1515: шесть pytest failures не являются следствием import-only lint fix. PR #1485 меняет `DocumentStore.search(workspace_id=None)` на пустой результат, но `AnswerContextBuilder.build()` по умолчанию оставляет `workspace_id=None` и явно передаёт его в `documents.search()`. В результате owner-local answer-context path теряет все sources; падают 3 теста `test_answer_context.py` и 3 `test_citation_verification.py`.
+- Подробный COMMENT review #6476432786 размещён в parent PR #1485; follow-up пояснение #6476433138 добавлено в #1515. Требуется сохранить fail-closed для действительно unscoped вызовов, но передавать `OWNER_WORKSPACE_ID` в локальном owner-mode и проверить аналогичные explicit-None call sites (`DocumentAnswerService.answer`, `AgentRuntime`). Добавить регрессии для owner-local answer-context/citation flows и повторить exact-head CI.
+- GitHub не разрешил REQUEST_CHANGES для PR #1485, поскольку PR создан тем же владельцем/аккаунтом; поэтому замечание опубликовано как COMMENT, severity P1 указана явно. Это ограничение GitHub API, не отсутствие findings.
+- T4 остаётся in-progress и не может считаться принятым; #1514 exact-head CI cancelled, #1515 exact-head CI failed, #1516 CI pending.
