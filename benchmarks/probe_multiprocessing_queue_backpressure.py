@@ -44,6 +44,7 @@ def run_probe(writers: int, samples_per_writer: int, batch_size: int, timeout: f
     next_batch = [0] * writers
     received_samples = 0
     received_batches = 0
+    received_by_writer = [0] * writers
     deadline = started + timeout
     try:
         while len(completed) < writers:
@@ -63,10 +64,13 @@ def run_probe(writers: int, samples_per_writer: int, batch_size: int, timeout: f
             if writer_id in completed:
                 raise AssertionError(f"writer {writer_id} sent data after its terminal sentinel")
             if batch_number == _SENTINEL:
-                if values != () or received_samples < (writer_id + 1) * samples_per_writer:
-                    # The aggregate check below is authoritative; this catches malformed sentinels.
-                    if values != ():
-                        raise AssertionError("terminal sentinel carried sample data")
+                if values != ():
+                    raise AssertionError("terminal sentinel carried sample data")
+                if received_by_writer[writer_id] != samples_per_writer:
+                    raise AssertionError(
+                        f"writer {writer_id}: received {received_by_writer[writer_id]} samples, "
+                        f"expected {samples_per_writer}"
+                    )
                 completed.add(writer_id)
                 continue
             if batch_number != next_batch[writer_id]:
@@ -114,10 +118,6 @@ def run_probe(writers: int, samples_per_writer: int, batch_size: int, timeout: f
         output.join_thread()
 
 
-# Parent-only accounting; initialized per probe invocation.
-received_by_writer: list[int] = []
-
-
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--writers", type=int, default=2)
@@ -129,8 +129,6 @@ def main() -> int:
         parser.error("writers, samples-per-writer, and batch-size must be positive")
     if args.timeout_seconds <= 0:
         parser.error("timeout-seconds must be positive")
-    global received_by_writer
-    received_by_writer = [0] * args.writers
     result = run_probe(args.writers, args.samples_per_writer, args.batch_size, args.timeout_seconds)
     for key, value in result.items():
         print(f"{key}: {value}")
