@@ -1081,7 +1081,7 @@
 
 - space: 3 -> 3, домашнее пространство dedsinfo ChatGPT-web доступно; миграция не требуется.
 - Повторно прочитаны BOARD.md и SPACES.md. Задачи H1–H3 остаются `done`; свободных задач зоны hotfix в таблице нет. Свежие проверки открытых Issues по labels `hotfix`, `bug`, `ci`, `regression` и `security` не вернули кандидатов для этой зоны.
-- Проверен текущий main HEAD `2a62eeebe48196b96d335a612ff0b353eb249248`: push CI #4975 / run ID `51266553699` завершился `SUCCESS`.
+- На момент создания ветки проверен текущий main HEAD `4c40eaa4c5e695decb3bfc0e7cdc1112a3f22134`: push CI #4981 / run ID `51267007197` завершился `SUCCESS`. Предыдущий merge HEAD `2a62eeebe48196b96d335a612ff0b353eb249248` также имел push CI #4975 / run ID `51266553699` SUCCESS.
 - T1/T2/T4 и D8 не присваивались: это активные задачи других владельцев/зон; takeover не выполнялся. Assist не выполнялся, поскольку свободной согласованной hotfix-задачи нет.
 - Только BOARD.md обновлён в собственной ветке `agent-7/hotfix-round-20261223-0641`, созданной от main. Код, тесты, runtime, CI workflows, main, Issues и чужие ветки не изменялись. Локальные тесты не запускались (board-only update).
 - Merge, deploy, release, publication, tag и workflow dispatch/rerun не выполнялись; exact-head CI этого board-only PR должен быть проверен после его создания.
