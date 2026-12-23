@@ -145,3 +145,55 @@ def test_non_owner_logout_records_session_revocation_in_selected_workspace(tmp_p
         and event["actor_id"] == principal_id
         for event in events
     )
+
+
+def test_session_creation_rolls_back_when_audit_append_fails(tmp_path):
+    database = tmp_path / "session-creation-rollback.sqlite3"
+    app = create_app(str(database))
+    auth = app.state.auth_store
+
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """CREATE TRIGGER reject_session_creation_audit
+               BEFORE INSERT ON auth_audit_events
+               WHEN NEW.event_type = 'session_created'
+               BEGIN SELECT RAISE(ABORT, 'forced audit failure'); END"""
+        )
+
+    with pytest.raises(sqlite3.IntegrityError, match="forced audit failure"):
+        auth.create_session()
+
+    with sqlite3.connect(database) as connection:
+        assert connection.execute("SELECT COUNT(*) FROM auth_sessions").fetchone()[0] == 0
+        assert connection.execute(
+            "SELECT COUNT(*) FROM auth_audit_events WHERE event_type = 'session_created'"
+        ).fetchone()[0] == 0
+
+
+def test_owner_password_change_rolls_back_when_audit_append_fails(tmp_path):
+    database = tmp_path / "password-change-rollback.sqlite3"
+    app = create_app(str(database))
+    auth = app.state.auth_store
+    old_password = "correct horse battery staple"
+    new_password = "new correct horse battery staple"
+    auth.set_owner_password(old_password)
+    token, _ = auth.create_session()
+
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """CREATE TRIGGER reject_password_change_audit
+               BEFORE INSERT ON auth_audit_events
+               WHEN NEW.event_type = 'owner_password_changed'
+               BEGIN SELECT RAISE(ABORT, 'forced audit failure'); END"""
+        )
+
+    with pytest.raises(sqlite3.IntegrityError, match="forced audit failure"):
+        auth.change_owner_password(old_password, new_password)
+
+    assert auth.verify_owner_password(old_password)
+    assert not auth.verify_owner_password(new_password)
+    assert auth.validate_session(token)
+    with sqlite3.connect(database) as connection:
+        assert connection.execute(
+            "SELECT COUNT(*) FROM auth_audit_events WHERE event_type = 'owner_password_changed'"
+        ).fetchone()[0] == 1
