@@ -65,6 +65,47 @@ def test_auth_audit_writes_reject_unknown_workspace(tmp_path):
         )
 
 
+
+def test_auth_audit_writes_reject_suspended_human_actors(tmp_path):
+    database = tmp_path / "suspended-human-audit.sqlite3"
+    app = create_app(str(database))
+    store = app.state.auth_store
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO principals(id, kind, display_name, status, created_at)
+               VALUES ('principal:suspended-audit', 'human', 'Suspended', 'suspended',
+                       '2026-12-23T00:00:00+00:00')"""
+        )
+        connection.execute(
+            """INSERT INTO workspace_memberships(
+                   id, workspace_id, principal_id, role, status, created_at
+               ) VALUES (
+                   'membership:suspended-audit', ?, 'principal:suspended-audit',
+                   'editor', 'active', '2026-12-23T00:00:00+00:00'
+               )""",
+            (OWNER_WORKSPACE_ID,),
+        )
+
+    with pytest.raises(ValueError, match="Unknown audit actor"):
+        store.record_audit_event(
+            "suspended_human_actor",
+            workspace_id=OWNER_WORKSPACE_ID,
+            actor_kind="human",
+            actor_id="principal:suspended-audit",
+        )
+    with sqlite3.connect(database) as connection:
+        with pytest.raises(sqlite3.IntegrityError, match="invalid audit actor attribution"):
+            connection.execute(
+                """INSERT INTO auth_audit_events(
+                       occurred_at, event_type, subject, workspace_id, actor_kind, actor_id
+                   ) VALUES (
+                       '2026-12-23T00:00:00+00:00', 'suspended_human_actor',
+                       'test', ?, 'human', 'principal:suspended-audit'
+                   )""",
+                (OWNER_WORKSPACE_ID,),
+            )
+
+
 def test_auth_audit_writes_reject_suspended_and_revoked_service_actors(tmp_path):
     database = tmp_path / "inactive-service-audit.sqlite3"
     app = create_app(str(database))
