@@ -101,6 +101,6 @@ def test_source_viewer_can_copy_passage_with_source_provenance(tmp_path):
     assert 'actionButton("Copy passage & source"' in script
     assert "navigator.clipboard.writeText" in script
     assert "chunk.content" in script
-    assert '"Source: "+filename' in script
+    assert '"Source: "+doc.filename+" · document "+doc.id+" · SHA-256 "+doc.content_hash' in script
     assert "describeSourceLocator" in script
     assert "Clipboard access is unavailable" in script
