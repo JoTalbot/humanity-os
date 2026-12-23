@@ -336,12 +336,29 @@ class AuthStore:
             connection.execute(
                 "DELETE FROM auth_sessions WHERE expires_at <= ?", (now.isoformat(),)
             )
+            memberships = connection.execute(
+                """SELECT workspace_id FROM workspace_memberships
+                   WHERE principal_id = ? AND status = 'active'
+                   ORDER BY workspace_id""",
+                (principal_id,),
+            ).fetchall()
+        # A session can exist briefly before middleware rejects a principal with
+        # no membership (or requires explicit selection for multiple memberships).
+        # Do not falsely attribute that event to an unverified human/workspace pair.
+        if len(memberships) == 1:
+            audit_workspace_id = memberships[0]["workspace_id"]
+            audit_actor_kind = "human"
+            audit_actor_id = principal_id
+        else:
+            audit_workspace_id = OWNER_WORKSPACE_ID
+            audit_actor_kind = "system"
+            audit_actor_id = None
         self.record_audit_event(
             "session_created",
             principal_id,
-            workspace_id=OWNER_WORKSPACE_ID,
-            actor_kind="human",
-            actor_id=principal_id,
+            workspace_id=audit_workspace_id,
+            actor_kind=audit_actor_kind,
+            actor_id=audit_actor_id,
         )
         return token, csrf
 
