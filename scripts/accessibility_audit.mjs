@@ -208,9 +208,19 @@ async function verifyNotesSearchShortcut() {
       const event = new KeyboardEvent("keydown", {
         key: "k", ctrlKey: true, bubbles: true, cancelable: true, ...init
       });
-      if (init.defaultPrevented) event.preventDefault();
+      if (init.defaultPrevented) {
+        KeyboardEvent.prototype.preventDefault.call(event);
+      }
+      let preventedDuringDispatch = false;
+      Object.defineProperty(event, "preventDefault", {
+        configurable: true,
+        value: () => {
+          preventedDuringDispatch = true;
+          KeyboardEvent.prototype.preventDefault.call(event);
+        }
+      });
       document.dispatchEvent(event);
-      window.__shortcutGuardPrevented = event.defaultPrevented;
+      window.__shortcutGuardPrevented = preventedDuringDispatch;
     }, { init });
     if (!(await overview.isVisible())) {
       throw new Error(`Ctrl+K during ${label} must not navigate away from Overview.`);
