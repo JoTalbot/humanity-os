@@ -215,6 +215,7 @@ async function verifyRememberedWorkspaceTab() {
   await page.locator("#password").fill(password);
   await page.getByRole("button", { name: "Sign in" }).click();
   await page.locator("#workspace-view").waitFor({ state: "visible" });
+  await page.waitForFunction(() => document.querySelector("#status-message")?.textContent === "Workspace unlocked.");
   await page.addScriptTag({ content: axeSource });
   if (!(await page.locator("#tab-documents").isVisible())) {
     throw new Error("The last selected workspace section was not restored after reload and sign-in.");
@@ -230,6 +231,7 @@ async function verifyRememberedWorkspaceTab() {
   await page.locator("#password").fill(password);
   await page.getByRole("button", { name: "Sign in" }).click();
   await page.locator("#workspace-view").waitFor({ state: "visible" });
+  await page.waitForFunction(() => document.querySelector("#status-message")?.textContent === "Workspace unlocked.");
   if (!(await page.locator("#tab-overview").isVisible())) {
     throw new Error("A new sign-in inherited the previous session's workspace section.");
   }
@@ -256,6 +258,7 @@ async function verifyRememberedWorkspaceTab() {
   await page.locator("#password").fill(password);
   await page.getByRole("button", { name: "Sign in" }).click();
   await page.locator("#workspace-view").waitFor({ state: "visible" });
+  await page.waitForFunction(() => document.querySelector("#status-message")?.textContent === "Workspace unlocked.");
   if (!(await page.locator("#tab-overview").isVisible())) {
     throw new Error("A password-change sign-out retained the previous workspace section.");
   }
@@ -335,6 +338,7 @@ try {
   await page.locator("#password").fill(password);
   await page.getByRole("button", { name: "Sign in" }).click();
   await page.locator("#workspace-view").waitFor({ state: "visible" });
+  await page.waitForFunction(() => document.querySelector("#status-message")?.textContent === "Workspace unlocked.");
   await audit("overview");
   await verifyNotesSearchShortcut();
   await verifyRememberedWorkspaceTab();
