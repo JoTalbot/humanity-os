@@ -140,7 +140,7 @@ class AuthStore:
                 ).fetchone()
             elif actor_kind == "service":
                 identity_exists = connection.execute(
-                    "SELECT 1 FROM service_identities WHERE id = ?", (actor_id,)
+                    "SELECT 1 FROM service_identities WHERE id = ? AND status = 'active'", (actor_id,)
                 ).fetchone()
             else:
                 identity_exists = True
