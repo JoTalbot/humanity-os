@@ -5,7 +5,7 @@ import pytest
 from fastapi.testclient import TestClient as _TestClient
 
 from humanity_os.app import create_app as _create_app
-from humanity_os.schema import OWNER_WORKSPACE_ID
+from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID
 from humanity_os.store import KnowledgeStore
 
 
@@ -820,3 +820,32 @@ def test_conflict_and_decision_reads_fail_closed_without_workspace_scope(tmp_pat
     assert store.get_conflict(
         conflict_id, workspace_id=OWNER_WORKSPACE_ID
     ).status == "pending_review"
+
+
+def test_revision_history_without_principal_excludes_private_and_orphan_parents(tmp_path):
+    from humanity_os.models import KnowledgeRecord
+
+    database = tmp_path / "revision-history-no-principal.sqlite3"
+    create_app(str(database))
+    store = KnowledgeStore(database)
+
+    private_record = KnowledgeRecord(
+        kind="observation", title="Private history", content="Private original", visibility="private"
+    )
+    shared_record = KnowledgeRecord(
+        kind="observation", title="Shared history", content="Shared original", visibility="shared"
+    )
+    store.create(private_record)
+    store.create(shared_record)
+    store.update(
+        private_record.model_copy(update={"content": "Private revision"}),
+        principal_id=OWNER_PRINCIPAL_ID,
+    )
+    store.update(
+        shared_record.model_copy(update={"content": "Shared revision"}),
+        principal_id=OWNER_PRINCIPAL_ID,
+    )
+
+    assert store.list_revisions(private_record.id, principal_id=None) == []
+    shared_history = store.list_revisions(shared_record.id, principal_id=None)
+    assert [item.revision for item in shared_history] == [2, 1]
