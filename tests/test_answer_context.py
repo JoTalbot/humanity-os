@@ -18,8 +18,11 @@ def test_context_is_source_grounded_and_has_deterministic_manifest(tmp_path):
 
     first = builder.build(request)
     second = builder.build(request)
+    unscoped = builder.build(request, workspace_id=None)
 
     assert first.status == "context_only"
+    assert first.sources
+    assert unscoped.sources == []
     assert len(first.sources) == 1
     source = first.sources[0]
     assert source.document_id == document["id"]
