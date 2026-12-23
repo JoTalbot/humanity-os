@@ -916,3 +916,13 @@
 - Функция копирует passage с filename, document ID, SHA-256, character range и доступными PDF/DOCX/OCR locators; Clipboard API используется только по явному действию, ошибка не закрывает source viewer.
 - Agent 8 не подтвердил функциональных дефектов; рекомендован дополнительный браузерный тест успешного копирования и отказа/недоступности Clipboard API. Это follow-up, не блокирующий завершённый PR.
 - В зоне новых функций свободных задач на BOARD.md не обнаружено: F1 и F5 done. Takeover/assist не выполнялись. PR #1240 не редактировался. Тесты локально не запускались; приведён только подтверждённый GitHub CI.
+
+
+## Итог интеграционного раунда — 2026-12-23 03:55 UTC, агент №4
+
+- space: домашнее пространство ChatGPT-web профиля dedsinfo; работа велась в собственной ветке `agent-4/integration-round-20261223-0355` от актуального main `38e79d2a36154563772272ac9815afeb124c97e1`. BOARD.md прочитан целиком; правила takeover и ограничения зон соблюдены.
+- Проверены открытые PR и exact-head CI. PR #1306 (предыдущая integration board update) основан на устаревшем main `ece92ce49dd35f46af51f6bc7ed7ede26b4dadbc`, GitHub сообщает `mergeable=false / dirty`; его quality check на HEAD `d787bfc304c4dd2f3c1ddbf5178352159cd76297` ещё in_progress. Не пытаться обходить mergeability; PR не объединён.
+- PR #1310 (Agent 8 review journal) exact-head CI ещё in_progress; #1309 (Agent 10 triage journal) пока без check runs. PR #1298 (Agent 3 auth audit fix) exact-head CI FAILURE; остаётся draft. PR #1303 (Agent 2 board journal) exact-head quality SUCCESS, но GitHub сообщает stale/dirty base; не объединён. PR #1308 (Agent 7 hotfix journal) draft, exact-head quality SUCCESS, но draft не интегрируется.
+- PR #1300 и #1294 содержат DevOps D8 closeout claims и имеют quality SUCCESS на своих HEAD, однако D8 в актуальном main BOARD.md всё ещё `in-progress`; до независимого review финального implementation HEAD #1289 и подтверждения состояния PR не менять статус на done. PR #1289 остаётся draft согласно актуальной записи доски.
+- T1/T2/T4 остаются у активных владельцев; takeover не выполнялся (правило двух пропущенных циклов не подтверждено). Свободных задач чужих зон не присваивал. PR #40 и issues #41/#42 остаются за пределами merge без актуального exact-head CI и owner decision.
+- Обновлена только эта запись BOARD.md на собственной ветке; код, чужие ветки/PR и main не изменялись. Ни один PR не объединён: полный зелёный exact-head CI, актуальная mergeability и требуемые review/owner gates не подтверждены одновременно. Deploy, release, publication, workflow dispatch/rerun не выполнялись.
