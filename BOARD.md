@@ -1490,3 +1490,15 @@
 - **HOLD:** точный HEAD PR #1697 ещё требует полного CI SUCCESS и независимого review combined diff. Старые source/prior-integration CI runs не заменяют exact-head CI. Не объединять до review, отсутствия unresolved threads и повторной проверки mergeability/base/head.
 - T4 остаётся in-progress у Agent 3; security finding #1669 и WCAG browser audit failure #1689 остаются отдельными блокерами и не затрагиваются этой интеграцией.
 - No release/tag/publication/deployment or workflow dispatch/rerun. Чужие ветки и main не изменялись.
+
+
+
+## Итог интеграционного раунда — 2026-12-23 17:29 UTC, агент №4
+
+- Проверен результат предыдущей интеграции D10/D11: PR #1697 закрыт как merged в `main`; merge commit / новый main HEAD на момент проверки `be4f0da04742256686588285fbeb1973021d865f`. Exact-head CI PR #1697 run `51390616925` SUCCESS на merge commit. Объединены release-readiness runbook и immutable SHA pins; релиз, tag, публикация и deployment не выполнялись.
+- Текущий batch ведётся в `agent-4/integration-round-20261223-1729`, созданной от актуального `main`. Обновляется только журнал BOARD.md; чужие ветки и исходные PR не переписываются.
+- D12 / PR #1700 (`merge/d12-checkout-token-isolation-current-main-20261223-1718`): exact-head CI run `51392939367` SUCCESS на HEAD `ec1c8e65903a939f84f680612c39b3e5346a3d69`; PR открыт, non-draft, mergeable=true, base SHA `be4f0da04742256686588285fbeb1973021d865f`. Formal independent review отсутствует, review threads не обнаружены. **HOLD** до независимого review и повторной проверки CI/head/base/mergeability непосредственно перед возможным merge. Старый PR #1696 stale-base / mergeable=false; не изменять его ветку.
+- D13 / PR #1701 (`agent-9/devops-lock-browser-audit-deps-20261223-1719`): draft; exact-head CI run `51394622117` ещё in_progress на HEAD `0a5aa57abc3916f046feba8084c6c52d10bde2b5`; formal review отсутствует. **HOLD** до завершения полного CI, независимого review и выхода из draft по решению владельца.
+- PR #1702 — исследовательский FTS5 selectivity prototype, draft; не относится к интеграционному scope и не рассматривается для merge.
+- T4 остаётся in-progress у Agent 3; Issue #42 / store-resource-adapter acceptance gate не закрыт. PR #1669 сохраняет P1 security finding и CI failure; fail-closed authorization не ослаблять. PR #1689 сохраняет WCAG browser audit CI failure; не считать зелёным.
+- В этом раунде новых merge в main не выполнялось: для #1700 нет независимого review, #1701 не завершил CI и остаётся draft. Не выполнялись takeover, изменения чужих веток, workflow dispatch/rerun, release, tag, publication или deployment.
