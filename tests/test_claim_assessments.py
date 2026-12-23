@@ -375,19 +375,20 @@ def test_claim_assessments_fail_closed_when_authorship_registry_is_missing(tmp_p
     with sqlite3.connect(database) as connection:
         connection.execute("DROP TABLE resource_authorship")
 
-    for principal_id in (OWNER_PRINCIPAL_ID, "principal:unknown"):
-        with pytest.raises(sqlite3.OperationalError, match="no such table: resource_authorship"):
-            store.list_for_claim(
-                claim["id"], workspace_id=OWNER_WORKSPACE_ID, principal_id=principal_id
-            )
-        with pytest.raises(sqlite3.OperationalError, match="no such table: resource_authorship"):
-            store.latest_for_claims(
-                [claim["id"]], workspace_id=OWNER_WORKSPACE_ID, principal_id=principal_id
-            )
+    for principal_id in (OWNER_PRINCIPAL_ID, "principal:unknown", None):
+        assert store.list_for_claim(
+            claim["id"], workspace_id=OWNER_WORKSPACE_ID, principal_id=principal_id
+        ) == []
+        assert store.latest_for_claims(
+            [claim["id"]], workspace_id=OWNER_WORKSPACE_ID, principal_id=principal_id
+        ) == []
 
-    for actor_id in (OWNER_PRINCIPAL_ID, "principal:unknown"):
-        with pytest.raises(sqlite3.OperationalError, match="no such table: resource_authorship"):
-            store.create(assessment.model_copy(update={"id": f"assessment:{actor_id}"}), actor_id=actor_id)
+    for actor_id in (OWNER_PRINCIPAL_ID, "principal:unknown", None):
+        with pytest.raises(PermissionError, match="without resource authorship metadata"):
+            store.create(
+                assessment.model_copy(update={"id": f"assessment:{actor_id}"}),
+                actor_id=actor_id,
+            )
 
     with sqlite3.connect(database) as connection:
         assert connection.execute("SELECT COUNT(*) FROM claim_assessments").fetchone()[0] == 0
