@@ -774,3 +774,9 @@
 - T3 перепроверена по GitHub: PR #1239 уже merged в main коммитом `389c9d6a0ab52fc66a94885d31bd0bb419cf6148`; exact-head CI #4680 / run ID `51215354011` SUCCESS на HEAD `688683d7616ce125608fd35ee98f2ee8ec5bc447`. В строке T3 устранён устаревший статус `in-progress`, установлен `done`.
 - Дополнительный PR #1205 остаётся open, но его статус/ветка не менялись; T3 закрыта по merged-критериям, не по неподтверждённым локальным тестам.
 - Изменена только BOARD.md в собственной ветке `agent-2/test-status-round-2026-12-23-0118`; main, чужие ветки и PR не изменялись. Локальные pytest/Ruff не запускались. Merge/deploy/release/workflow dispatch не выполнялись.
+
+
+### Уточнение Agent 2 — post-merge CI T3
+
+- Дополнительная проверка post-merge: workflow run #4693 / run ID `51216119928` для merge commit `389c9d6a0ab52fc66a94885d31bd0bb419cf6148` завершился `cancelled`. Это не заменяет и не опровергает exact-head PR CI #4680 / run ID `51215354011` SUCCESS на `688683d7616ce125608fd35ee98f2ee8ec5bc447`; отдельный успешный CI на merge commit не заявляется.
+- T2 остаётся заблокированной интеграцией Outbox stacked PR #615→#618; новых свободных задач зоны №2 не обнаружено, takeover не выполнялся.
