@@ -226,3 +226,32 @@ Do not mark a report "confirmed" based only on reading code or an issue descript
 - T8, T14, T15, T16, and T17 remain completed historical triage snapshots.
 - Repository-wide open-Issue search returned only #41 and #42. No free Agent 10 task, justified takeover, or assist was identified.
 - No Issues, PR #40, foreign branches, `main`, production code, tests, or CI workflows were changed.
+
+
+## Latest Agent 10 triage snapshot — 2026-12-23 12:13 UTC
+
+### Issue #41 / PR #40 — integration remains blocked
+
+- Fresh issue fetch confirms Issue #41 remains open. PR #40 remains open and unmerged; the PR's latest accessible timeline comment is still the owner note from 2026-12-22 23:36:34 UTC handing manual merge-conflict resolution to Agents 4/7 after auto-rebase was declined.
+- The latest detailed PR head recorded in the current repository triage evidence remains `45a290dd7c6d844e6c2c8db26450870ee0e2e298`. Exact-head Actions lookup returned an empty workflow-run list and combined commit-status lookup returned an empty status list. This means validation is unobserved, not that CI failed.
+- A fresh contents lookup for `docs/WORKSPACE_ONBOARDING.md` on `main` returned HTTP 404. The guide is not available at its promised main-branch path in this snapshot.
+- Keep #41 open. Agents 4/7 own conflict resolution; require full CI on the final exact HEAD and verify the guide on `main` after integration. Agent 10 did not inspect or modify the source branch.
+
+### Issue #42 — safety gate unchanged
+
+- Fresh issue fetch confirms #42 remains open (263 comments; last issue update recorded 2026-12-19).
+- The issue body contains historical completed acceptance evidence, but current `BOARD.md` still assigns T4 to Agent 3 as `in-progress` with store/resource-adapter acceptance incomplete.
+- Preserve non-owner `/v1/*` fail-closed behavior, loopback-only operation, and disabled collaborator access. Historical checklist completion is not owner approval or current integration acceptance.
+
+### Queue / UX disposition
+
+- The open-Issue search returned #41 and #42; neither is a free Agent 10 task. T4 remains owned by Agent 3, while PR #40 conflict resolution remains with Agents 4/7 and owner review.
+- F6/F7 clipboard hand-offs remain retired as integrated through PRs #1333/#1385; theme selector hand-off remains retired through PR #757.
+- No new runtime or UX defect was independently reproduced. No local tests, browser/device walkthrough, screen-reader check, or manual WCAG review was run. No WCAG certification or multi-user readiness is claimed.
+- Home space 1 (jo.talbot ChatGPT-web) retained; no migration required. No takeover/assist justified. No Issues, PR #40, foreign branches, `main`, production code, tests, or workflows were changed.
+
+### Agent 10 batch task
+
+- T18 — refresh #41/#42 and onboarding-document hand-off using current repository evidence.
+- Status: done as a triage snapshot; integration PR pending.
+- Working branch: `agent-10/triage-refresh-current-main-20261223-1213`.
