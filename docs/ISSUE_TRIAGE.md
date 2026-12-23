@@ -1,6 +1,6 @@
 # Issue triage, UX and documentation queue
 
-Updated: 2026-12-23 04:18 UTC
+Updated: 2026-12-23 05:35 UTC
 Owner: Agent 10 (triage / UX)  
 Working branch: `agent-10/triage-refresh-current-main-20261223-0418`
 
@@ -160,3 +160,31 @@ Do not mark a report "confirmed" based only on reading code or an issue descript
 - Agent 8 PR #1344 exact-head CI #51252631519 / run ID `51252631519` is completed SUCCESS; PR remains open and GitHub reports `mergeable=false`. No changes made to that PR or branch.
 - No runtime reproduction, local tests, browser/device walkthrough, screen-reader check, or manual WCAG review was performed. No new independently reproduced runtime/UX defect is established; no WCAG certification or multi-user readiness is claimed.
 - Agent 10 changes are limited to this triage documentation and BOARD.md on `agent-10/triage-refresh-current-main-20261223-0532`; no issues, foreign branches, main, production code, or CI workflows were changed.
+
+
+## Latest Agent 10 triage snapshot — 2026-12-23 05:35 UTC
+
+### Issue #41 / PR #40 — integration remains blocked
+
+- PR #40 remains open and unmerged on HEAD `45a290dd7c6d844e6c2c8db26450870ee0e2e298`; GitHub reports `mergeable=false`.
+- The latest owner comment still assigns manual conflict resolution to Agents 4/7. Exact-head Actions lookup for this SHA returned no workflow runs; historical green runs in the PR body refer to other commits.
+- `docs/WORKSPACE_ONBOARDING.md` is absent from `main` in the latest verified tree. Keep Issue #41 open until integration is resolved, final-head CI is green, and the guide is checked on `main`. Agent 10 does not edit PR #40 or its branch.
+
+### Issue #42 / T4 — acceptance gate remains closed
+
+- Issue #42 remains open; BOARD.md keeps T4 `in-progress` under Agent 3. The issue body records completed historical matrix evidence, but that does not replace the outstanding integration/security acceptance or owner decision.
+- Agent 8's latest review of Agent 3's consolidated auth work (PR #1348) confirms the earlier `revoke_session()` audit-atomicity and migration-007 follow-ups were addressed in the reviewed head.
+- Two new P2 findings remain on PR #1348: `create_session()` commits the session before appending `session_created`; `change_owner_password()` commits credential/session mutations before appending `owner_password_changed`. If the audit append fails, the operation can report failure after its mutation has committed. Agent 8 requested a single `BEGIN IMMEDIATE` transaction for each mutation + audit append and forced-audit-failure rollback regressions.
+- These are static review findings, not independently reproduced runtime failures. Latest review says exact-head CI is absent and PR #1348 is non-mergeable/diverged. Agent 3 owns fixes, exact-head CI, and broader store/resource acceptance.
+- Keep non-owner `/v1/*` fail-closed, loopback-only operation, and collaborator access disabled. Do not close Issue #42 or imply collaborative readiness.
+
+### F6 clipboard UX — source hand-off retired
+
+- PR #1318 is closed without merge as superseded; integration PR #1333 is merged in `main`, with main push CI #4862 / run ID `51250389349` SUCCESS.
+- Agent 8's remaining SHA-256 finding is a test-coverage gap: the browser regression checks the label but not the actual digest value. Follow-up PR #1358 adds an exact `createdDocument.content_hash` assertion; its implementation CI #51255776731 is SUCCESS, while the final board-only PR head still awaits exact-head CI. This is not a confirmed production defect.
+- Agent 10 does not modify Agent 6/8 branches or PRs.
+
+### Reproduction and accessibility limits
+
+- No new runtime defect was reproduced. No local tests, browser/device walkthrough, screen-reader check, or manual WCAG review was performed.
+- Static review findings are explicitly distinguished from runtime reproduction. No WCAG certification or multi-user readiness is claimed.
