@@ -33,6 +33,7 @@ The order is security-significant. Do not move route execution, body parsing wit
 `tests/test_workspace_authorization.py` covers:
 
 - active membership and explicit workspace selection;
+- `tests/test_documents.py` covers document/chunk/source reads, citation verification, search, context preparation, listing, and deletion failing closed when `resource_authorship` is absent;
 - reviewer grant creation, revocation, and owner/admin-only grant administration;
 - role baseline capabilities;
 - non-member rejection and workspace context propagation;
