@@ -26,14 +26,14 @@ def _rss_bytes() -> int:
 def _download_worker(database_path: str, barrier, result_queue) -> None:
     before = _rss_bytes()
     connection = sqlite3.connect(database_path)
-    encoded, expected_digest = connection.execute(
-        "SELECT payload_base64, source_sha256 FROM source_payload"
+    encoded, expected_digest, expected_bytes = connection.execute(
+        "SELECT payload_base64, source_sha256, source_bytes FROM source_payload"
     ).fetchone()
     content = base64.b64decode(encoded, validate=True)
     actual_digest = hashlib.sha256(content).hexdigest()
     after = _rss_bytes()
     result_queue.put({
-        "ok": actual_digest == expected_digest,
+        "ok": len(content) == expected_bytes and actual_digest == expected_digest,
         "bytes": len(content),
         "rss_before": before,
         "rss_after": after,
@@ -98,10 +98,10 @@ def main() -> int:
         with sqlite3.connect(database_path) as connection:
             connection.execute(
                 "CREATE TABLE source_payload "
-                "(payload_base64 TEXT NOT NULL, source_sha256 TEXT NOT NULL)"
+                "(payload_base64 TEXT NOT NULL, source_sha256 TEXT NOT NULL, source_bytes INTEGER NOT NULL)"
             )
             connection.execute(
-                "INSERT INTO source_payload VALUES (?, ?)", (encoded, digest)
+                "INSERT INTO source_payload VALUES (?, ?, ?)", (encoded, digest, size)
             )
         del payload, encoded
 
