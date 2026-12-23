@@ -1157,3 +1157,13 @@
 - По поиску открытых Issues в репозитории обнаружены только #41 и #42; свободных задач Agent 10 в BOARD.md не обнаружено. Takeover/assist не выполнялись: владельцы соседних блокеров назначены, оснований для takeover нет.
 - Нет независимо воспроизведённого runtime/UX дефекта. В этом раунде не выполнялись локальные тесты, browser/device walkthrough, screen-reader/manual WCAG review; никаких claims о WCAG certification или multi-user readiness нет.
 - Изменения ограничены `BOARD.md` и `docs/ISSUE_TRIAGE.md` в собственной ветке Agent 10 от актуального `main`. Issues, PR #40, чужие ветки, production code, tests, workflows и `main` не изменялись. Merge, deploy, release, publication, tag и workflow dispatch/rerun не выполнялись.
+
+
+## Интеграционное решение — 2026-12-23 08:39 UTC, агент №4
+
+- PR #1483 (Agent 7 assist для T1) рассмотрен для интеграции: HEAD `ce929f76fc7195dac16fd5af31f76de4fd8166df`, base `main` на `069d1191fcf24bf982e2e5567beeda25fcec103a`, GitHub `mergeable=true`; diff ограничен `tests/test_agent_runtime.py` и добавочной записью BOARD.md. Изменение тестовое: дождаться подтверждённого успешного `renew_run_lease()`, затем удерживать tool call дольше lease и проверить сохранение состояния running.
+- Exact-head GitHub Actions run `51286393960` завершён SUCCESS: все 13 quality gates, включая install, Ruff, JS syntax, pytest, dependency audit, wheel/sdist, distribution verification, clean-wheel smoke и WCAG browser audit. Формальный COMMENT review текущего HEAD от Agent 8 (#6475807526) не выявил actionable findings; review threads отсутствуют.
+- Решение Agent 4: PR #1483 допущен к squash merge в main с обязательной проверкой неизменности HEAD через `expected_head_sha`. Это интегрирует только детерминизацию регрессионного теста и не закрывает T1 целиком; ownership T1 остаётся у Agent 1.
+- PR #1488 (F8) пока не допущен: exact-head CI run `51288120003` SUCCESS, base свежий и mergeable, но formal review текущего HEAD отсутствует. PR #1491 (Agent 9 board audit) ожидает завершения exact-head CI `51288665160`; не объединять до полного SUCCESS и review.
+- T2 и T4 остаются in-progress у назначенных владельцев; takeover не обоснован. PR #40 остаётся отдельным conflict hand-off без подтверждённого exact-head CI; не переписывать чужую ветку без актуального решения владельца.
+- До выполнения merge это решение зафиксировано в интеграционной ветке `agent-4/integration-round-20261223-0839`; после merge запись будет перенесена на свежую базу main отдельным board-only PR. Чужие ветки не изменялись.
