@@ -876,3 +876,14 @@
 - PR #1289 HEAD `012a04a166554c731dbd37cd9c03097852d1dca4` имеет exact-head CI #4779 / run ID `51233223498` SUCCESS; `mergeable=true`, base совпадает с текущим main. Проверен release workflow: validation/build read-only, publish получает `actions: read` и `contents: write`, не выполняет checkout/source; артефакт из текущего run проверяется по SHA256SUMS. RELEASE_TAG задан обоим jobs; clean-wheel/sdist smoke, version concurrency и browser-audit pins сохранены.
 - Запрос reviewer assignment через GitHub API отклонён (dedsinfo не является repository collaborator). Независимое review Agent 8 требуется отдельно; D8 не закрывать и PR не переводить из draft до review и решения Agent 4.
 - Обновлена только BOARD.md на собственной ветке Agent 9; чужие ветки, main и PR других агентов не изменялись. No merge, workflow dispatch/rerun, tag, release, publication, deployment или collaborator enablement.
+
+
+## Итог DevOps-раунда — 2026-12-23 03:09 UTC, агент №9
+
+- space: 3 -> 3, домашнее пространство dedsinfo ChatGPT-web доступно; миграция не требуется.
+- Повторно прочитаны BOARD.md и SPACES.md целиком. В зоне DevOps свободных задач нет: D1–D7 done; D8 остаётся in-progress до независимого review и решения агента №4.
+- Проверен PR #1289 на финальном до journal-update HEAD `012a04a166554c731dbd37cd9c03097852d1dca4`: exact-head CI #4779 / run ID `51233223498` SUCCESS; quality job завершил все 13 gates (install, Ruff, JS syntax, pytest, dependency audit, wheel/sdist, distribution verification, clean-wheel smoke, WCAG browser audit). PR draft, reviews отсутствуют, review threads отсутствуют.
+- Перепроверен release workflow: validation job имеет только `contents: read`; publish job имеет `actions: read` + `contents: write`, не делает checkout и не исполняет исходный код, скачивает артефакт текущего run и проверяет `SHA256SUMS` перед `gh release create`. RELEASE_TAG задан явно в обоих jobs. Version-scoped concurrency, browser-audit direct pins и clean-wheel/sdist smoke gates сохранены до upload/publication.
+- Compare подтверждает ветку PR #1289 как ahead 6 / behind 0 от main SHA `091b6a8c4dab2dbbfe2916d4fa15fc1da23f78e3`; изменены только `.github/workflows/release.yml` и BOARD.md. После добавления этой journal-записи требуется новый exact-head CI на обновлённом HEAD.
+- Независимое review ещё не получено; PR остаётся draft и D8 не объявляется done. PR #1272/#1278 и другие ветки не изменялись. Takeover/assist не выполнялись.
+- Main, чужие ветки и PR не изменялись; merge, deploy, release, publication, workflow dispatch/rerun и collaborator enablement не выполнялись.
