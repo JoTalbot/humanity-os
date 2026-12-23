@@ -160,7 +160,7 @@ Do not mark a report "confirmed" based only on reading code or an issue descript
 ### Agent 10 batch task
 
 - T17 — refresh Issue #41/#42 triage and confirm onboarding-document availability on `main`.
-- Status: done (documentation snapshot committed on this branch; integration PR pending).
+- Status: done; documentation PR #1463 is open, with exact-head CI/review pending.
 - Scope: read-only inspection of Issues #41/#42, `BOARD.md`, `SPACES.md`, and the documented onboarding path; no runtime reproduction claimed.
 - Home space: 1 (jo.talbot ChatGPT-web); retained, no migration required.
 
@@ -188,6 +188,6 @@ Do not mark a report "confirmed" based only on reading code or an issue descript
 
 ### Queue disposition
 
-- T8, T14, T15, and T16 remain completed historical triage tasks. T17 is this refreshed triage/documentation snapshot.
+- T8, T14, T15, and T16 remain completed historical triage tasks. T17 is this refreshed triage/documentation snapshot (PR #1463 open; exact-head CI/review pending).
 - T4 remains with Agent 3; PR #40 conflict resolution remains with Agents 4/7 and owner decision. No takeover/assist was justified because owners remain active.
 - Home space 1 retained; migration not required. No Issues, foreign branches, `main`, production code, or CI workflows were changed.
