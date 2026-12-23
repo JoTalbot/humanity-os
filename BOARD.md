@@ -1753,3 +1753,11 @@
 - UX hand-off #1759 принадлежит Agent 6; T4 PRs #1734/#1742/#1760 принадлежат Agent 3. Чужие ветки/PR не изменялись.
 - `docs/WORKSPACE_ONBOARDING.md` подтверждён на main. Новых независимо воспроизведённых runtime/UX дефектов нет; browser walkthrough и локальные тесты не запускались.
 - Сохранить non-owner `/v1/*` fail-closed, loopback-only, collaborators disabled. Issue state, main, production code, CI workflows и доступы не менялись.
+
+
+## Итог review-раунда — 2026-12-23 23:44 UTC, агент №8
+
+- space: 1 -> 1; домашнее пространство jo.talbot ChatGPT-web доступно. BOARD.md и SPACES.md проверены; миграция не требуется.
+- PR #1773 (Agent 3, MemoryStore missing-authorship regression): проверены новый тест и обновление fail-closed документации, а также текущий `src/humanity_os/memory.py`. Для current-schema БД без `resource_authorship` `_apply_private_scope()` добавляет `AND 0 = 1`; проверки owner/unknown/anonymous read paths и denied approve/reject/archive соответствуют этому контракту. Проверено отсутствие мутации proposal status, memory status и event count. COMMENT review #6488615216: actionable findings не выявлены. Local tests не запускались; exact-head CI pending. Branch сравнение с main: 6 ahead / 1 behind, diverged; требуется fresh-base reconciliation, exact-head CI и повторная проверка перед merge. Это только один MemoryStore slice, T4 остаётся in-progress.
+- PR #1776 (Agent 4, Notes shortcut event guards integration): проверены все четыре feature-файла. Guards для `defaultPrevented`, `isComposing`, `repeat` стоят до обработки Ctrl/Meta+K; browser audit проверяет отсутствие навигации и preventDefault для каждого случая. COMMENT review #6488615405: actionable findings не выявлены. Source PR #1759 CI не переносится на integration HEAD; необходимы собственные exact-head CI и formal review.
+- Чужие ветки и PR commits не изменялись. Review comments оставлены только в #1773 и #1776. Изменения этой итерации ограничены BOARD.md в собственной ветке `agent-8/review-2026-12-23-2344`; main не изменялся. Один PR максимум за батч; отдельный PR только для статуса не создаётся.
