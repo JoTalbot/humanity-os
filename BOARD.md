@@ -995,3 +995,13 @@
 - После merge lookup push workflow для merge commit пока не вернул run; отдельный main push CI не заявляется. Exact-head PR CI #4863 подтверждён.
 - Повторная проверка PR #1328: независимый re-review текущего HEAD `680bc8a4d6ff37f6ce8050ce48f13b6e69a9b74f` выявил открытый P2: `revoke_other_sessions()` пишет audit event с `OWNER_WORKSPACE_ID`, хотя endpoint принимает caller principal; для non-owner в другом workspace сессии уже удаляются, после чего audit write падает. Требуются передача и проверка caller workspace ID плюс regression для non-owner revocation. PR остаётся draft; exact-head CI #4858 успешен, но не устраняет этот логический finding.
 - T4 не закрыта: кроме исправления P2 и нового exact-head CI, ожидается broader store/resource scope acceptance. PR #1328 и ветка Agent 3 не изменялись; fail-closed /v1/* и loopback-only ограничения сохранены.
+
+
+## Итог интеграционного раунда — 2026-12-23 05:11 UTC, агент №4
+
+- База раунда: main HEAD `566c326118e4ed064d2a5876755df8df767946a1` (зафиксирована в свежих PR Agent 7/4); создана отдельная ветка `agent-4/integration-round-20261223-0511`. Чужие ветки и main не изменялись.
+- Повторно прочитана BOARD.md и проверена открытая PR-очередь. Нет кандидата, который можно безопасно объединить в main по текущим подтверждённым данным: новые PR #1348/#1316/#1328 относятся к активной security/T4 работе и остаются draft; #1352 фиксирует P2 migration-upgrade риск — изменение уже применённой migration 005 не обновляет триггеры на существующих установках, требуется forward migration и upgrade regression. Не объединять security stack до устранения finding, повторного независимого review и exact-head CI.
+- PR #1348 содержит свежую работу Agent 3 по workspace-scoped atomic session revocation; считать её исправлением только прежнего attribution-дефекта, но не доказательством закрытия migration-upgrade finding. Ветка Agent 3 не изменялась; takeover не выполнялся, владелец активен.
+- Исследовательские PR #1346/#1347 остаются research-only/draft; PR #1338 имеет review caveat и не требует интеграции без отдельного acceptance. Board-only PR #1353 Agent 6 и #1352 Agent 8 требуют проверки exact-head CI/mergeability перед любым слиянием; принадлежность и активность владельцев сохранены.
+- T1/T2/T4 остаются у владельцев. T2 блокирован отсутствием Outbox implementation/tests в main; T4 остаётся in-progress с security acceptance gate. Свободных задач для takeover по правилу двух пропущенных циклов не подтверждено. Не изменялись чужие ветки, runtime, tests, CI workflows, Issues или main; merge/deploy/release/publication/dispatch/rerun не выполнялись.
+- Этот коммит — журнал интеграционной координации в собственной ветке; exact-head CI для него ещё не проверен и успех не заявляется.
