@@ -30,9 +30,9 @@ Environment: Linux, Python 3.13.5; 2 worker processes; 2 in-flight uploads per w
 
 | Strategy | Median aggregate worker RSS delta | Maximum | Temporary disk | Integrity |
 |---|---:|---:|---:|---|
-| list + join | 63.91 MiB | 63.96 MiB | 0 | 4/4 per sample verified |
-| bytearray + bytes | 48.17 MiB | 48.31 MiB | 0 | 4/4 per sample verified |
-| spooled | 2.44 MiB | 2.51 MiB | 32 MiB | 4/4 per sample verified |
+| list + join | 64.04 MiB | 64.04 MiB | 0 | 4/4 per sample verified |
+| bytearray + bytes | 48.23 MiB | 48.38 MiB | 0 | 4/4 per sample verified |
+| spooled | 2.35 MiB | 2.51 MiB | 32 MiB | 4/4 per sample verified |
 
 The same command completed all three repetitions for each strategy. `python -m py_compile benchmarks/benchmark_upload_multiworker_rss.py` passed. The results are exploratory samples, not stable capacity limits.
 
