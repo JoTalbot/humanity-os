@@ -14,12 +14,12 @@ def bootstrap_schema_for_standalone_document_store_contracts(request, monkeypatc
     its authorship registry; the dedicated registry tests exercise that case.
     """
     modules = {
-        "tests.test_documents",
-        "tests.test_answer_context",
-        "tests.test_citation_verification",
-        "tests.test_memory",
+        "test_documents",
+        "test_answer_context",
+        "test_citation_verification",
+        "test_memory",
     }
-    if request.module.__name__ not in modules:
+    if request.module.__name__.rsplit(".", 1)[-1] not in modules:
         return
 
     from humanity_os import documents
