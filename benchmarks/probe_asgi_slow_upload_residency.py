@@ -11,10 +11,10 @@ import argparse
 import asyncio
 import hashlib
 import json
-import os
 import socket
 import subprocess
 import sys
+import tempfile
 import time
 from pathlib import Path
 
@@ -22,17 +22,17 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
 
-def _server(args: argparse.Namespace) -> int:
+def _server(port: int, db_path: str) -> int:
     import uvicorn
     from humanity_os.app import create_app
 
-    app = create_app(args.db_path, allow_unauthenticated_local=True)
+    app = create_app(db_path, allow_unauthenticated_local=True)
 
     def capture(filename: str, data: bytes, declared_media_type: str, **kwargs: object) -> dict[str, object]:
         return {"accepted_bytes": len(data), "sha256": hashlib.sha256(data).hexdigest()}
 
     app.state.document_store.create_binary = capture
-    uvicorn.run(app, host="127.0.0.1", port=args.port, log_level="error", access_log=False)
+    uvicorn.run(app, host="127.0.0.1", port=port, log_level="error", access_log=False)
     return 0
 
 
@@ -49,8 +49,20 @@ def _free_port() -> int:
         return int(sock.getsockname()[1])
 
 
-async def _run_clients(url: str, size: int, concurrency: int, chunk_size: int, delay: float) -> list[dict[str, object]]:
+async def _measure(pid: int, url: str, size: int, concurrency: int, chunk_size: int, delay: float) -> dict[str, object]:
     import httpx
+
+    baseline = _rss_kib(pid)
+    samples: list[int] = []
+    stop = asyncio.Event()
+
+    async def sample() -> None:
+        while not stop.is_set():
+            try:
+                samples.append(_rss_kib(pid))
+            except FileNotFoundError:
+                return
+            await asyncio.sleep(0.01)
 
     async def send(client: httpx.AsyncClient, index: int) -> dict[str, object]:
         byte = bytes([65 + index % 26])
@@ -78,20 +90,32 @@ async def _run_clients(url: str, size: int, concurrency: int, chunk_size: int, d
         return {"status": response.status_code, "bytes": size}
 
     limits = httpx.Limits(max_connections=concurrency, max_keepalive_connections=concurrency)
-    async with httpx.AsyncClient(base_url=url, timeout=180, limits=limits) as client:
-        return await asyncio.gather(*(send(client, i) for i in range(concurrency)))
-
-
-async def _sample(pid: int, stop: asyncio.Event, samples: list[int]) -> None:
-    while not stop.is_set():
-        try:
-            samples.append(_rss_kib(pid))
-        except FileNotFoundError:
-            return
-        await asyncio.sleep(0.01)
+    sampler = asyncio.create_task(sample())
+    started = time.monotonic()
+    try:
+        async with httpx.AsyncClient(base_url=url, timeout=180, limits=limits) as client:
+            results = await asyncio.gather(*(send(client, i) for i in range(concurrency)))
+        elapsed = time.monotonic() - started
+    finally:
+        stop.set()
+        await sampler
+    peak = max(samples, default=baseline)
+    return {
+        "baseline_rss_kib": baseline, "peak_rss_kib": peak,
+        "peak_delta_kib": max(0, peak - baseline), "sample_count": len(samples),
+        "elapsed_seconds": round(elapsed, 3), "completed": len(results), "results": results,
+    }
 
 
 def main() -> int:
+    if len(sys.argv) > 1 and sys.argv[1] == "--server":
+        server_parser = argparse.ArgumentParser()
+        server_parser.add_argument("--server", action="store_true")
+        server_parser.add_argument("--port", type=int, required=True)
+        server_parser.add_argument("--db-path", required=True)
+        server_args = server_parser.parse_args()
+        return _server(server_args.port, server_args.db_path)
+
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--size-mib", type=int, default=4)
     parser.add_argument("--concurrency", type=int, default=4)
@@ -102,20 +126,12 @@ def main() -> int:
         parser.error("sizes/concurrency/chunk must be positive and delay non-negative")
 
     port = _free_port()
-    db_path = str(ROOT / ".slow-upload-probe.sqlite3")
-    child_args = [sys.executable, __file__, "--server", "--port", str(port), "--db-path", db_path]
-    # The server-only parser is intentionally handled before the public CLI.
-    if "--server" in sys.argv:
-        server_parser = argparse.ArgumentParser()
-        server_parser.add_argument("--server", action="store_true")
-        server_parser.add_argument("--port", type=int, required=True)
-        server_parser.add_argument("--db-path", required=True)
-        return _server(server_parser.parse_args())
-
-    with __import__("tempfile").TemporaryDirectory(prefix="humanity-slow-upload-") as tmp:
+    with tempfile.TemporaryDirectory(prefix="humanity-slow-upload-") as tmp:
         db_path = str(Path(tmp) / "probe.sqlite3")
-        child_args = [sys.executable, __file__, "--server", "--port", str(port), "--db-path", db_path]
-        child = subprocess.Popen(child_args, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
+        child = subprocess.Popen(
+            [sys.executable, __file__, "--server", "--port", str(port), "--db-path", db_path],
+            stdout=subprocess.DEVNULL, stderr=subprocess.PIPE,
+        )
         try:
             deadline = time.monotonic() + 15
             while time.monotonic() < deadline:
@@ -129,27 +145,14 @@ def main() -> int:
             else:
                 raise TimeoutError("Uvicorn server did not become ready")
 
-            baseline = _rss_kib(child.pid)
-            samples: list[int] = []
-            stop = asyncio.Event()
-            sampler = asyncio.create_task(_sample(child.pid, stop, samples))
-            started = time.monotonic()
-            results = asyncio.run(_run_clients(
-                f"http://127.0.0.1:{port}", args.size_mib * 1024 * 1024,
+            result = asyncio.run(_measure(
+                child.pid, f"http://127.0.0.1:{port}", args.size_mib * 1024 * 1024,
                 args.concurrency, args.chunk_kib * 1024, args.delay_ms / 1000,
             ))
-            elapsed = time.monotonic() - started
-            stop.set()
-            asyncio.run(asyncio.sleep(0))
-            sampler.cancel()
-            peak = max(samples, default=baseline)
             print(json.dumps({
-                "server_pid": child.pid, "baseline_rss_kib": baseline,
-                "peak_rss_kib": peak, "peak_delta_kib": max(0, peak - baseline),
-                "sample_count": len(samples), "elapsed_seconds": round(elapsed, 3),
+                "server_pid": child.pid, **result,
                 "size_mib_per_upload": args.size_mib, "concurrency": args.concurrency,
                 "chunk_kib": args.chunk_kib, "delay_ms": args.delay_ms,
-                "completed": len(results), "results": results,
                 "interpretation": "synthetic single-process Uvicorn observation; not a deployment capacity estimate",
             }, sort_keys=True))
             return 0
