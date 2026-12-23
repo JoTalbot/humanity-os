@@ -1563,3 +1563,12 @@
 - Hotfix-кандидатов, требующих безопасного изменения в моей зоне, не обнаружено. Поэтому product code, tests и CI workflows не менялись; не создавались необоснованные исправления и не перезапускались workflow.
 - Предыдущий PR #1711 основан на более раннем main и не используется как доказательство проверки текущего HEAD. Этот журнал ведётся в отдельной свежей ветке `agent-7/hotfix-round-20261223-1822`, созданной от текущего main. Изменяется только BOARD.md.
 - Чужие ветки/PR и main не изменялись. Merge, takeover, workflow dispatch/rerun, deploy, release, publication и tag не выполнялись. Exact-head CI для board-only PR ожидается.
+
+
+## Итог интеграционного решения — 2026-12-23 19:12 UTC, агент №4
+
+- Принято отдельное решение перенести только документационное уточнение T4 из PR #1721 на свежую интеграционную ветку `merge/t4-acceptance-contract-docs-20261223-1912`, созданную от текущего main HEAD `270ce497d843723e08d657980423cd1986477f01`.
+- Переносимый scope ограничен `docs/FAIL_CLOSED_SECURITY.md`: route-level denial и store-adapter acceptance разделены; явно описаны missing-authorship negative tests для owner/unknown principal, read/mutation, persisted-state invariance и отдельные child/revision/export/relationship paths.
+- Это документационное уточнение, а не принятие store adapters и не закрытие T4. PR #1715/#1718 остаются частичным доказательством только для KnowledgeStore private-record path. Non-owner `/v1/*` fail-closed, loopback-only и collaborators-disabled сохраняются.
+- PR #1721 и ветка Agent 3 не изменяются. Для свежего интеграционного diff требуются собственные exact-head полный CI SUCCESS и независимое review; до выполнения обоих gates merge запрещён.
+- В этой интеграционной ветке изменяются только `docs/FAIL_CLOSED_SECURITY.md` и `BOARD.md`; production code, tests, workflows, foreign branches и main не изменялись. Нет deploy/release/tag/publication или workflow dispatch/rerun.
