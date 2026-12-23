@@ -1,0 +1,48 @@
+import sqlite3
+
+import pytest
+
+from humanity_os.auth import AuthStore
+from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID
+
+
+def test_auth_audit_writes_require_workspace_and_typed_actor(tmp_path):
+    database = tmp_path / "audit-attribution.sqlite3"
+    store = AuthStore(database)
+    store.set_owner_password("correct horse battery staple")
+
+    with sqlite3.connect(database) as connection:
+        row = connection.execute(
+            """SELECT workspace_id, actor_kind, actor_id
+               FROM auth_audit_events
+               WHERE event_type = 'owner_password_changed'"""
+        ).fetchone()
+
+    assert row == (OWNER_WORKSPACE_ID, "human", OWNER_PRINCIPAL_ID)
+    with pytest.raises(TypeError):
+        store.record_audit_event("missing_scope")
+    with pytest.raises(ValueError, match="Unknown audit actor"):
+        store.record_audit_event(
+            "unknown_actor",
+            workspace_id=OWNER_WORKSPACE_ID,
+            actor_kind="human",
+            actor_id="principal:missing",
+        )
+    with pytest.raises(ValueError, match="System audit actors"):
+        store.record_audit_event(
+            "invalid_system_actor",
+            workspace_id=OWNER_WORKSPACE_ID,
+            actor_kind="system",
+            actor_id=OWNER_PRINCIPAL_ID,
+        )
+
+
+def test_auth_audit_writes_reject_unknown_workspace(tmp_path):
+    store = AuthStore(tmp_path / "audit-workspace.sqlite3")
+    with pytest.raises(ValueError, match="Unknown audit workspace"):
+        store.record_audit_event(
+            "unknown_workspace",
+            workspace_id="workspace:missing",
+            actor_kind="system",
+            actor_id=None,
+        )
