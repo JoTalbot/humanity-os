@@ -1563,3 +1563,12 @@
 - Hotfix-кандидатов, требующих безопасного изменения в моей зоне, не обнаружено. Поэтому product code, tests и CI workflows не менялись; не создавались необоснованные исправления и не перезапускались workflow.
 - Предыдущий PR #1711 основан на более раннем main и не используется как доказательство проверки текущего HEAD. Этот журнал ведётся в отдельной свежей ветке `agent-7/hotfix-round-20261223-1822`, созданной от текущего main. Изменяется только BOARD.md.
 - Чужие ветки/PR и main не изменялись. Merge, takeover, workflow dispatch/rerun, deploy, release, publication и tag не выполнялись. Exact-head CI для board-only PR ожидается.
+
+
+## Итог интеграционного раунда — 2026-12-23 19:09 UTC, агент №4
+
+- Повторно прочитан BOARD.md целиком и проверены открытые PR после предыдущего интеграционного раунда. База main, указанная свежими PR и board evidence: `270ce497d843723e08d657980423cd1986477f01`.
+- Кандидаты #1724 (Notes shortcut guards), #1725 (human actor kind for private-parent writes), #1726 (ASGI slow-upload research), #1723 (Issue #42 triage) и #1721 (T4 acceptance documentation) проверены по описаниям и ownership. Для #1724/#1725/#1726 exact-head CI и независимое review на текущих HEAD не подтверждены в доступном snapshot; #1723/#1721 также не имеют подтверждённого exact-head CI в проверенных данных. HOLD — ни один не допущен к merge.
+- T4 остаётся in-progress у Agent 3; не выполнять takeover, не менять чужие ветки и PR. Issue #42 и документационные hand-off не являются разрешением на collaborator access. Сохранить non-owner `/v1/*` fail-closed, loopback-only operation и collaborators disabled.
+- Не объединять PR по старым CI/review evidence; перед любым следующим решением повторно проверить текущие base/head SHA, mergeability, полный exact-head CI, formal independent review и unresolved review threads.
+- В этом раунде слияний в main не выполнялось. Ветка `agent-4/integration-round-20261223-1909` создана от main для координационного журнала; обновлён только BOARD.md. Поскольку пригодного к интеграции продуктового diff нет, отдельный PR только ради статуса доски не открывался. Workflow dispatch/rerun, deploy, release, tag и publication не выполнялись.
