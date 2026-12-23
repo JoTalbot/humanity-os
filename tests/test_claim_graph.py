@@ -353,9 +353,15 @@ def test_claim_graph_reads_fail_closed_without_authorship_registry(tmp_path):
     )
     graph.create_relation(relation)
 
+    # No principal may see claims or relations backed by private knowledge.
+    assert graph.get_claim(first.id, principal_id=None) is None
+    assert graph.list_claims(principal_id=None) == []
+    assert graph.list_relations(principal_id=None) == []
+
     with sqlite3.connect(database) as connection:
         connection.execute("DROP TABLE resource_authorship")
 
     assert graph.get_claim(first.id, principal_id=OWNER_PRINCIPAL_ID) is None
+    assert graph.get_claim(first.id, principal_id=None) is None
     assert graph.list_claims(principal_id=OWNER_PRINCIPAL_ID) == []
     assert graph.list_relations(principal_id=OWNER_PRINCIPAL_ID) == []
