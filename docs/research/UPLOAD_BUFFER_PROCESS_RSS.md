@@ -45,3 +45,16 @@ The benchmark is intended to close one evidence gap: process RSS observations ca
 A production decision still requires an ASGI-level test with bounded upload admission acquired before body consumption, slow-client/deadline behavior, cancellation, parser-worker admission held until worker completion, process-group cleanup, file-backed parser compatibility, aggregate temporary-disk quotas, and atomic source persistence. Multi-worker deployments also need an explicit global budget; a process-local semaphore is not a service-wide cap.
 
 No production implementation change is proposed by this benchmark.
+
+
+## Preliminary local smoke evidence
+
+A separate equivalent Python harness was executed in fresh subprocesses (Python 3.13), with 2 MiB per request, 64 KiB chunks, concurrency 2, and a 1 MiB spool threshold. Length and SHA-256 checks passed for all three strategies.
+
+| Strategy | Observed RSS high-water delta | Rolled files | Temporary file bytes |
+|---|---:|---:|---:|
+| list + join | 8.37 MiB | 0 | 0 |
+| bytearray | 6.04 MiB | 0 | 0 |
+| spooled | 3.35 MiB | 2 | 4 MiB |
+
+These are single-sample smoke observations from the equivalent harness, not results from the checked-in CLI benchmark. They only show that the measurement concept and integrity checks work in this environment. Do not use them as stable comparative performance data or production capacity estimates. The checked-in script still requires exact-head CI and its own execution.
