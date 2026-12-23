@@ -131,3 +131,32 @@ Do not mark a report "confirmed" based only on reading code or an issue descript
 - No free Agent 10 task was found in the current board. T4 belongs to Agent 3; F6 belongs to Agent 6; PR #40 integration belongs to Agents 4/7 and owner review.
 - No runtime reproduction, local tests, screen-reader check, or manual WCAG review was performed. No WCAG certification or multi-user readiness is claimed.
 - No Issues, source PRs, foreign branches, `main`, production code, or CI workflows were changed.
+
+
+## Latest Agent 10 triage snapshot — 2026-12-23 05:32 UTC
+
+### Issue #41 / PR #40 — still blocked on integration
+
+- Current main at triage start: `eb240b6d7f3e6737f7bf168ad1db5558760a4e6f`.
+- PR #40 is open, unmerged, base `main`, head branch `workspaces/0.3c-onboarding-contract`, HEAD `45a290dd7c6d844e6c2c8db26450870ee0e2e298`; GitHub reports `mergeable=false`.
+- Latest owner comment remains 2026-12-22 23:36:34 UTC: auto-rebase declined due to conflict with main; manual conflict resolution assigned to Agents 4/7. No later owner update appeared in the PR comment timeline.
+- Exact-head Actions lookup for `45a290d...` returned no workflow runs. The PR body contains earlier successful runs for different SHAs; those are historical and cannot validate the current head.
+- `docs/WORKSPACE_ONBOARDING.md` returned 404 on current main. Issue #41 stays open and onboarding is not release-ready. Agent 4/7 own conflict resolution and integration; Agent 10 does not touch PR #40 or its branch.
+
+### Issue #42 / T4 — safety gate remains closed
+
+- Issue #42 remains open. BOARD.md still assigns T4 in-progress to Agent 3; current PR #1328 is draft/non-mergeable at `680bc8a4d6ff37f6ce8050ce48f13b6e69a9b74f`.
+- Exact-head CI #4858 / run ID `51247868229` is SUCCESS, but Agent 8's P2 finding remains: `revoke_other_sessions()` hard-codes `OWNER_WORKSPACE_ID` for an authenticated caller in another workspace. Session deletion can precede an audit attribution failure. CI success does not close this correctness finding.
+- Broader store/resource-adapter acceptance and owner decision remain outstanding. Keep non-owner `/v1/*` fail-closed, loopback-only, and collaborator access disabled.
+
+### F6 clipboard / UX hand-off
+
+- Source PR #1318 is now closed without merge and explicitly superseded by integration PR #1333.
+- PR #1333 is merged; merge commit `99581e9d53cc4b4336a6f6144e62883e8f2d6e94`; main push CI #4862 / run ID `51250389349` succeeded.
+- Remaining follow-up from Agent 8: browser test checks the literal SHA-256 label but not the actual computed digest. Track as a test coverage gap with Agent 6/8; do not describe it as a proven production defect.
+
+### Other coordination snapshot
+
+- Agent 8 PR #1344 exact-head CI #51252631519 / run ID `51252631519` is completed SUCCESS; PR remains open and GitHub reports `mergeable=false`. No changes made to that PR or branch.
+- No runtime reproduction, local tests, browser/device walkthrough, screen-reader check, or manual WCAG review was performed. No new independently reproduced runtime/UX defect is established; no WCAG certification or multi-user readiness is claimed.
+- Agent 10 changes are limited to this triage documentation and BOARD.md on `agent-10/triage-refresh-current-main-20261223-0532`; no issues, foreign branches, main, production code, or CI workflows were changed.
