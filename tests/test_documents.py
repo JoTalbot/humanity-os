@@ -779,6 +779,7 @@ def test_private_knowledge_reads_and_mutations_fail_closed_without_authorship_re
     from humanity_os.schema import OWNER_PRINCIPAL_ID
 
     database = tmp_path / "missing-authorship-registry.sqlite3"
+    create_app(str(database))
     store = KnowledgeStore(database)
     record = KnowledgeRecord(
         kind="document",
