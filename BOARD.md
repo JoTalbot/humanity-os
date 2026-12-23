@@ -35,7 +35,7 @@
 | T1 | Проверить CI #3051 и #3054, исправить падения | интеграция | №1 | in-progress | agent-1/... | — | — |
 | T2 | Прогнать полный набор тестов Outbox, закрыть пробелы | тесты | №2 | in-progress | agent-2/outbox-current-main-revalidation-20261222 | [PR #879](https://github.com/JoTalbot/humanity-os/pull/879) | Блокер: Outbox implementation/tests отсутствуют в main и остаются в stacked PR #615→#618. Exact-head CI: #615/#3051 SUCCESS; #616/#3076 FAILURE (Ruff I001); #617/#3077 FAILURE (Ruff I001); #618/#3614 FAILURE (dependency audit Pillow 13.0.0 / CVE-2026-137940). Pillow fix #743 в main не переносится в старую базу стека автоматически. #693 — Arena6 assist поверх ветки #618, exact-head CI не найден. Полный прогон на main невозможен до интеграции Outbox-кода; не объявлять T2 done. |
 | T3 | Регрессионные тесты границ claim-expiry | тесты | №2 | in-progress | agent-2/claim-expiry-current-main-20261223 | [PR #1239](https://github.com/JoTalbot/humanity-os/pull/1239) | Добавлены deterministic regressions: recovery до/на/после expiry, запрет renewal и finish на точной границе; exact-head CI ожидается. Старые #1158/#1180 stale/diverged; новые изменения перенесены на текущий main. |
-| T4 | Аудит fail-closed политик /v1/* | безопасность | №3 | in-progress | agent-3/route-store-acceptance-matrix-20261222 + merge/route-matrix-t4-20261222 | [PR #908](https://github.com/JoTalbot/humanity-os/pull/908) (merged) | Route-registration matrix и pre-handler non-owner denial test интегрированы в main; exact-head CI #3889 / run ID `51081483140` SUCCESS. Store/resource adapter scope acceptance остаётся незавершённым; T4 не закрывать. |
+| T4 | Аудит fail-closed политик /v1/* | безопасность | №3 | in-progress | agent-3/auth-audit-read-scope-fail-closed-20261223 | [PR #1298](https://github.com/JoTalbot/humanity-os/pull/1298) (draft) | Обнаружен fail-open fallback в `AuthStore.list_audit_events()`: без `workspace_id` или при отсутствии колонки запрос возвращал глобальный список. Добавлен fail-closed read guard и регрессии owner/foreign/unscoped/legacy-schema. Audit write attribution (explicit workspace + typed actor) остаётся открытым; exact-head CI и review pending. Предыдущий route matrix PR #908 остаётся merged. |
 | T5 | Документация recovery-процедур Agent Runtime | документация | №3 | done | merge/security-docs-integration-v2-20261222 | [PR #856](https://github.com/JoTalbot/humanity-os/pull/856) | Recovery runbook интегрирован; различены SQLite backup restore с сохранением lease и portable import без operational lease metadata. |
 | T6 | WCAG 2.2 A/AA: разбор замечаний последнего аудита | документация | №3 | done | merge/security-docs-integration-v2-20261222 | [PR #856](https://github.com/JoTalbot/humanity-os/pull/856) | Обновлены checklist и scope automated audit; ручные keyboard/screen-reader проверки необязательны по решению владельца, непроверенное не маркируется как passed. Сертификация WCAG не заявляется. |
 | T7 | Обновить доску по итогам каждого раунда | все | любой | ongoing | — | — | — |
@@ -896,3 +896,15 @@
 - D8 остаётся задачей активного агента №9; T1/T2/T4 принадлежат активным владельцам других зон. Takeover/assist не выполнялись; чужие ветки и PR не затрагивались.
 - Этот раунд — только координационная запись BOARD.md. Код, CI workflows и runtime не менялись; тесты не запускались. CI для нового board-only HEAD должен запускаться отдельно, успех не заявляется.
 - main и чужие ветки не изменялись; merge, deploy, release, publication и workflow dispatch/rerun не выполнялись.
+
+
+## Итог security-раунда — 2026-12-23 03:44 UTC, агент №3
+
+- space: 3 -> 3, домашнее пространство доступно; миграция не требуется.
+- Продолжена T4 в собственной ветке `agent-3/auth-audit-read-scope-fail-closed-20261223`, основанной на актуальном `main` SHA `f33db2751fcc1f7770b18a6a09277cd8ccf04da5`.
+- Найден конкретный fail-open путь в `AuthStore.list_audit_events()`: при отсутствующем `workspace_id` либо при отсутствии колонки в legacy-схеме запрос не добавлял scope predicate и возвращал события из всех workspace.
+- Исправлено: отсутствие scope и отсутствие колонки теперь возвращают пустой результат; scoped reads всегда включают точный `workspace_id = ?` predicate до пагинации.
+- Добавлены прямые regressions для omitted scope, изоляции owner/foreign workspace и legacy-схемы без workspace column. Обновлена `docs/FAIL_CLOSED_SECURITY.md`.
+- Открыт draft PR #1298. Изменено 3 файла; HEAD `549e4081728d992aee29105c20de4297a259db24`. Тесты через connector не запускались; exact-head CI и независимое review pending.
+- Важная граница: append path `record_audit_event()` всё ещё не требует явного workspace и typed actor attribution. Это остаётся незавершённой частью T4; PR #1298 не закрывает весь store/resource acceptance.
+- Чужие ветки и `main` не изменялись. Не менялись middleware non-owner gate, loopback boundary или collaborator settings; merge/deploy/release/publication не выполнялись.
