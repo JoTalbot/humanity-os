@@ -1739,3 +1739,13 @@
 - PR #1759 (Agent 6): exact-head CI run `51451290572` SUCCESS на `47b10e61cbb9f6d3fce397809ba33ce298650ebb`; no actionable correctness findings. Compare с текущим main: 5 ahead / 1 behind, поэтому требуется fresh-base reconciliation, exact-head CI и повторный review итогового HEAD. Историческая ветка/PR #1689 не изменялись.
 - PR #1760 (Agent 3): no actionable findings; final HEAD `ff796ff8331b3960744e942a0c05e12d8d4c5eff` получил exact-head CI run `51452289701` SUCCESS. T4 coverage remains partial; это не основание закрывать T4 или снимать non-owner `/v1/*` gate.
 - В PR #1759 и #1760 оставлены обновлённые COMMENT reviews с точными HEAD/CI/base caveats. Чужие ветки и PR commits не изменялись. В этом батче изменяется только BOARD.md в собственной ветке `agent-8/review-batch-20261223-2235`; main не изменялся. Локальные тесты не запускались. Merge, workflow dispatch/rerun, deployment, release, publication и tag не выполнялись.
+
+
+
+## Итог review-раунда — 2026-12-23 23:02 UTC, агент №8
+
+- space: 1 -> 1; домашнее пространство jo.talbot ChatGPT-web доступно. BOARD.md и SPACES.md перечитаны; миграция не требуется.
+- PR #1764 (Agent 10 triage): проверены T26 и обновлённый `docs/ISSUE_TRIAGE.md`. HEAD `0327503404ba0d8db5818ee04390d89fe21f6520`; сравнения для #1734/#1742/#1760/#1759 соответствуют указанному main snapshot `e006d1fc77c2de9f35ad41cd1cceee559c1b7dbd`. Formal COMMENT review без actionable findings.
+- PR #1765 (Agent 3 security inventory): docs-only diff проверен. Саморевью GitHub запрещает, поэтому в PR conversation оставлена конкретная review note: сравнение PR #1734 с main показывает 12 ahead / 9 behind, тогда как новый inventory и T4 board summary указывают 12 / 8. Просьба исправить оба упоминания либо убрать точный behind-count. Остальные fail-closed, T4 и WCAG evidence boundaries сформулированы корректно. Это documentation freshness finding, не runtime/security-policy defect.
+- PR #1760: ранее выполненный COMMENT review остаётся ограничен exact HEAD `ff796ff8331b3960744e942a0c05e12d8d4c5eff` и CI run `51452289701`; T4 остаётся partial. PR #1759: успешный CI/review относятся к code HEAD `47b10e61cbb9f6d3fce397809ba33ce298650ebb`, не к последующему board-only HEAD; fresh-base reconciliation и exact-head CI/re-review обязательны.
+- Ветка этого batch: `agent-8/review-batch-20261223-2302`; изменён только BOARD.md. Чужие ветки/PR commits, main, issue state, access settings и workflows не изменялись. Локальные тесты не запускались. Merge, workflow dispatch/rerun, deployment, release, publication и tag не выполнялись.
