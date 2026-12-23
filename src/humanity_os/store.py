@@ -898,10 +898,10 @@ class KnowledgeStore:
         Omitting ``workspace_id`` preserves the legacy owner-only export guard;
         authenticated callers pass their resolved workspace explicitly.
         """
-        selected_workspace = workspace_id or OWNER_WORKSPACE_ID
         legacy_owner_only = workspace_id is None
-        if workspace_id is not None and principal_id is None:
+        if workspace_id is not None and (not workspace_id or not principal_id):
             raise PermissionError("Workspace export requires an authenticated principal")
+        selected_workspace = OWNER_WORKSPACE_ID if legacy_owner_only else workspace_id
         selected_principal = OWNER_PRINCIPAL_ID if legacy_owner_only else principal_id
         table_columns = {
             "knowledge": ("id", "visibility", "created_at", "payload"),
