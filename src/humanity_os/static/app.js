@@ -226,7 +226,8 @@ async function loadMembers(){
   return card;
  });
 }
-async function loadPeopleAccess(){try{await Promise.all([loadInvitations(),loadMembers()]);}catch(error){if(/Authentication required/i.test(error.message)){csrfToken=null;setSignedIn(false);}notify(error.message,true);}}
+async function loadPeopleAccess(){try{await Promise.all([loadInvitations(),loadMembers()]);}catch(error){if(/Authentication required/i.test(error.message)){csrfToken=null;document.addEventListener("keydown",event=>{if(!(event.ctrlKey||event.metaKey)||event.altKey||event.key.toLowerCase()!=="k")return;if(workspaceView.classList.contains("hidden"))return;const target=event.target;const editing=target instanceof HTMLElement&&(target.isContentEditable||/^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName));if(editing)return;event.preventDefault();const search=$("#note-search");if($("#tab-notes").classList.contains("hidden"))document.querySelector('[data-tab="notes"]').click();search.focus();search.select();});
+setSignedIn(false);}notify(error.message,true);}}
 
 async function refreshAll(){try{await Promise.all([loadNotes(),loadDocuments(),loadMemory(),loadModelCapabilities(),loadAgents(),loadSecurity()]);}catch(error){if(/Authentication required/i.test(error.message)){csrfToken=null;setSignedIn(false);}notify(error.message,true);}}
 const invitationToken=new URLSearchParams(window.location.search).get("invite");
