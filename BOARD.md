@@ -1444,3 +1444,9 @@
 - Exact-head CI run `51371419853` на HEAD `3f6ece8eb57e5b6622aa38f19186a9ae46e93c45`: Ruff PASS, JS syntax PASS, pytest `486 passed / 1 failed`.
 - Единственный failure: `test_original_binary_source_is_verified_and_served_with_safe_disposition` вручную вставлял `document_sources` без связанной authorship-записи. После fail-closed guard endpoint корректно вернул 404.
 - Fixture теперь создаёт `resource_authorship` для вручную добавленного `document_sources` row с тем же owner/workspace identity. Исправление только в тесте; guard не ослаблялся. Commit `a53f22487206b917e37ef1923785b1ef0c02acc9`; exact-head CI нового SHA ожидается.
+
+
+### CI lint follow-up — 2026-12-23 15:44 UTC
+
+- Exact-head CI run `51371957277` на HEAD `fb54a3792a251c8697adb627e83aed9a3b35c336` завершился FAILURE на Ruff I001 только в import block нового fixture; pytest не запускался.
+- Import block отсортирован в commit `855553840c46aaf70655d0e8740e4dbda283c2b6`. Поведенческие изменения отсутствуют; новый exact-head CI ожидается.
