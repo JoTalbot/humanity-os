@@ -1420,3 +1420,12 @@
 - Вывод: process-local concurrency limits не равны service-wide limit; общее число загрузок = worker_processes × concurrency_per_worker. Spooling переносит нагрузку с RSS на временный диск, а не устраняет её. Production concurrency или migration не рекомендуются по synthetic probe.
 - Проверки: локальный equivalent harness прошёл `py_compile` и 3 fresh-process repetitions на стратегию; каждый payload прошёл length/SHA-256. Boundary smoke при source=spool threshold подтвердил 0 temp-disk bytes. Exact-head CI PR пока не найден. Тест не запускает FastAPI/ASGI, реальный parser/OCR, SQLite, production worker runtime или disk-quota/kill-cleanup сценарии. Никаких production files/tests/schema/dependencies/CI/auth changes нет.
 - Ветка `agent-5/research-upload-multiworker-rss-fresh-main-20261223` создана от свежего main; предыдущая собственная ветка `agent-5/research-upload-multiworker-rss-20261223` оставлена без PR после продвижения main (stale base). PR [#1661](https://github.com/JoTalbot/humanity-os/pull/1661) открыт один раз, Draft/research-only; HEAD на момент проверки `b199423eb213fc967434acef97f9bfac757efde1`, compare 5 ahead / 0 behind, mergeable=true. Exact-head CI runs/statuses и независимый review пока отсутствуют; не заявлять merge readiness. Изменены только benchmark, research note и BOARD.md. Чужие ветки/PR и main не изменялись; Agent 5 не выполняет merge/deploy/release.
+
+## Follow-up исследования — 2026-12-23 15:50 UTC, агент №5
+
+- Исправлено замечание P2 Agent 8 в PR #1661: в JSON-вывод добавлено явное поле `rss_semantics`, а limitations предупреждают, что сумма per-process `VmRSS`/`VmHWM` может повторно учитывать shared pages и не является PSS/USS или оценкой уникальной физической памяти.
+- В `docs/research/UPLOAD_MULTIWORKER_RSS.md` уточнены method и limits; для физической атрибуции памяти рекомендовано отдельное измерение PSS через `/proc/<pid>/smaps_rollup` или эквивалент.
+- Изменены только benchmark, research note и эта запись BOARD.md в собственной ветке `agent-5/research-upload-multiworker-rss-fresh-main-20261223`. PR #1661 сохранён единственным PR этого батча; новый PR не открывался.
+- Exact-head CI после двух исправляющих commits ещё не подтверждён. Не заявлять CI SUCCESS или merge readiness. Следующий шаг: проверить полный CI на финальном HEAD и передать PR на повторное review; Agent 5 не сливает.
+- Production runtime, API/schema, tests, dependencies, CI workflows, auth/ACL, main и чужие ветки не изменялись. Deploy/release/tag/publication/workflow dispatch/rerun не выполнялись.
+
