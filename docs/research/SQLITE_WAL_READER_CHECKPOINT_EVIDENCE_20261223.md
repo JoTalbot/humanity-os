@@ -37,3 +37,13 @@ Keep the work research-only. Preserve the derived reader evidence and bounded IP
 - [sqlite3_wal_checkpoint_v2()](https://www.sqlite.org/c3ref/wal_checkpoint_v2.html): API-level definition of checkpoint modes and output frame counters.
 
 These references support the benchmark's measurement interpretation only. They do not establish application-level HUMANITY OS performance or justify changing production checkpoint policy.
+
+## Local mechanism reproduction (not the benchmark CLI)
+
+A separate standard-library Python reproduction was run to validate the two mechanisms independently of the repository benchmark script:
+
+- Pinned-reader case: the reader opened a snapshot at 1 row; a second connection committed 250 additional rows; the pinned reader still observed 1 row. The concurrent `PASSIVE` checkpoint returned `(busy=0, log_frames=4, checkpointed_frames=3)`; after the reader rolled back, another PASSIVE checkpoint returned `(0, 4, 4)`. This confirms that the frame delta, not `busy` alone, captures incomplete progress in this scenario.
+- Bounded IPC case: 3 forked producers each emitted 40 batches of 128 samples through a queue with `maxsize=2`; the parent drained while workers ran. All 15,360 samples and all three terminal records arrived; all workers exited with code 0.
+- Environment: Python 3.13.5, SQLite 3.46.1, Linux x86_64, multiprocessing start method `fork`.
+
+This is a focused mechanism reproduction, not execution of `benchmark_sqlite_wal_multiprocess.py`, not the repository's full stress matrix, and not a production workload. The exact benchmark CLI and CI remain pending.
