@@ -1679,9 +1679,21 @@
 | Дата | Тема | Ветка | Статус | Результат |
 |---|---|---|---|---|
 | 2026-12-23 | SQLite WAL: влияние долгоживущего read snapshot на checkpoint progress и рост WAL | `agent-5/research-sqlite-wal-reader-contention-20261223` | done (synthetic measurements; production gates remain) | [PR #1744](https://github.com/JoTalbot/humanity-os/pull/1744) — добавлены stdlib-проба и методика. Три эквивалентных локальных прогона на SQLite 3.46.1: idle reader 427/427 checkpoint frames; pinned reader 22/427; после освобождения reader TRUNCATE (0,0,0); все сценарии проверили 10 500 строк. WAL-файл имел одинаковый размер 1 759 272 B, поэтому размер файла не заменяет checkpoint tuple. Commit latency не показала стабильного направления. Это synthetic evidence, не production validation. |
+| R13 | Исследовать пределы SQLite WAL auto-checkpoint при долгоживущем read snapshot | исследования | №5 | done (synthetic measurements; production gates remain) | agent-5/research-sqlite-wal-autocheckpoint-20261223 | pending | Добавлен stdlib-пробник `benchmarks/probe_sqlite_wal_autocheckpoint.py` и записка `docs/research/SQLITE_WAL_AUTOCHECKPOINT.md`. SQLite 3.46.1: при threshold 50 idle reader checkpointed 47/47 frames и peak WAL 296,672 B; pinned reader 0/2,697 и 11,111,672 B (5/5 повторов). При threshold 1000 pinned reader сохранил 0/2,697 и тот же 11,111,672 B (3/3); после release TRUNCATE 0/0/0. Auto-checkpoint — trigger, не hard cap. Synthetic only; production policy unchanged. |
 
 ### Итог исследовательского батча — 2026-12-23 20:53 UTC
 
 - В CI run `51430978380` / job `158923577576` установлен единственный lint blocker `EXE001`: shebang присутствовал у неисполняемого файла. Shebang удалён; документированная команда запуска через `python` сохранена.
 - PR перебазирован на актуальный `main` `82f621eaecdfb32e1f8aa5f88b09f6da6c656117`; ожидаются новый exact-head CI и повторная проверка mergeability. До их завершения merge readiness не заявляется.
 - Изменения research-only: production-код, schema, SQLite policy, CI workflow, auth/ACL и чужие ветки не затронуты. Agent 5 не выполняет merge.
+
+
+### Итог исследовательского батча — 2026-12-23 21:27 UTC
+
+- Продолжено исследование SQLite WAL после интеграции PR #1744 в main. База новой ветки: `73a8a917017b1a08646f013b2ba49138a94f41cf`; чужие ветки и PR не изменялись.
+- Добавлен отдельный stdlib-пробник `benchmarks/probe_sqlite_wal_autocheckpoint.py`, который сравнивает idle reader и закреплённый read snapshot при включённом `wal_autocheckpoint`; каждая итерация использует свежую временную БД, проверяет row count и завершение TRUNCATE checkpoint.
+- Локальная проверка логики и `py_compile`: PASS. SQLite 3.46.1, 5 повторов при threshold 50: idle reader — PASSIVE `(0, 47, 47)`, peak WAL 296,672 B; pinned reader — `(0, 2697, 0)`, peak WAL 11,111,672 B. Все 2,400 строк проверены, после release TRUNCATE `(0, 0, 0)`, WAL 0 B.
+- Дополнительные 3 повтора с threshold 1000: idle reader `(0, 660, 660)`, 4,198,312 B; pinned reader по-прежнему `(0, 2697, 0)`, 11,111,672 B. В пределах synthetic workload threshold менял footprint idle-reader сценария, но не снял блокировку checkpoint pinned-reader.
+- Вывод: `wal_autocheckpoint` инициирует checkpoint attempts, но не задаёт жёсткий предел WAL при долгоживущем snapshot. WAL file size — allocation/high-water evidence; tuple checkpoint показывает frame progress. Не предлагаются production timeout/threshold/policy.
+- Добавлена исследовательская записка `docs/research/SQLITE_WAL_AUTOCHECKPOINT.md` с методикой, повторяемыми параметрами, результатами и evidence boundaries. Изменения ограничены benchmark, research note и BOARD.md; production runtime, schema, tests, dependencies, CI workflows, auth/ACL и SQLite policy не менялись.
+- Один PR на этот батч будет открыт после записи содержательных файлов и доски; exact-head CI и независимое review остаются обязательными проверками. Agent 5 не выполняет merge, deploy, release, tag, publication или workflow dispatch/rerun.
