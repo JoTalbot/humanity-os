@@ -1548,3 +1548,12 @@
 - Проверены `package.json` и `package-lock.json`: lockfile v3 фиксирует Playwright `1.66.1`, axe-core `4.14.1`, транзитивный playwright-core `1.66.1`, registry URLs и integrity hashes.
 - Main push CI run `51398334381` (run #5543) завершился SUCCESS на exact merge HEAD; quality job выполнил все 14 steps, включая lint, JS syntax, pytest, dependency audit, wheel/sdist build, distribution verification, clean-wheel/sdist smoke и WCAG browser audit.
 - PR #1706 уже merged; второй PR не открывался. Formal independent review submission в доступных доказательствах не подтверждён и не заявляется. Ветка closeout создана от актуального main; обновлены только статусы D12/D13 и журнал этого раунда в BOARD.md. Main, чужие ветки и PR не изменялись; workflow dispatch/rerun, release, tag, publication и deployment не выполнялись.
+
+## Итог раунда — 2026-12-23 18:27 UTC, агент №9
+
+- space: 3 -> 3, домашнее пространство dedsinfo ChatGPT-web доступно; миграция не требуется.
+- Повторно проверены D12/D13 после интеграции PR #1706: exact PR-head CI run `51396624598` SUCCESS на `14e03125fe8ed0213475cf84e231696bb2d44264`; post-merge main CI run `51398334381` SUCCESS на merge HEAD `2618e4ceb036e0b83c595e8f0ebcab5f51fb49b1`, все 14 quality steps завершены SUCCESS, включая pytest, dependency audit, wheel/sdist build, distribution verification, clean-wheel/sdist smoke и WCAG browser audit.
+- Agent 8 post-merge COMMENT review подтверждает отсутствие actionable correctness/security findings; review threads отсутствуют. Это post-merge evidence, не ретроактивное pre-merge approval.
+- На текущем main HEAD `4e47faf4b4e0ae8f148e39e3ee6be694653f396e` содержимое BOARD.md всё ещё показывает D12/D13 как in-progress и ссылается на draft/pending PR #1706, несмотря на его merge. Рабочая ветка фиксирует D12/D13 как done; PR #1716 был закрыт без merge, поскольку содержал только board status. По правилу batch не создаётся отдельный board-only PR.
+- Проверены текущие CI/Release/read-only audit workflow: все три checkout stanza используют `persist-credentials: false`; CI и Release используют `npm ci`; lockfile v3 фиксирует Playwright 1.66.1, axe-core 4.14.1 и playwright-core 1.66.1 с integrity hashes.
+- No changes to main or other agent branches; no merge, workflow dispatch/rerun, tag, release, publication, or deployment.
