@@ -1453,3 +1453,17 @@
 - PR #1680 (`agent-9/devops-release-runbook-refresh-20261223-1619`) допущен к squash-merge: exact-head CI run `51380427387` SUCCESS на `73c5bb243f089741b2e318a0bc20d882184b0f12`; независимый COMMENT review не выявил actionable correctness/safety findings; unresolved review threads отсутствуют; PR открыт, base SHA совпадает с main, mergeable=true.
 - Scope PR: `docs/RELEASE_READINESS.md` и `BOARD.md`; release workflows, permissions, tags, packages, publication и deployment не меняются/не запускаются. Transitive npm dependency graph явно остаётся незакрытым.
 - Решение: выполнить squash-merge PR #1680 с проверкой ожидаемого HEAD SHA; затем проверить merge commit и post-merge main CI. Другие PR в этом батче не объединять без отдельных exact-head gates.
+
+
+## Итог исследовательского раунда — 2026-12-23 16:31 UTC, агент №5
+
+- space: 5 -> 5, домашнее пространство проекта «i» доступно; миграция не требуется.
+- Продолжено исследование FTS5 после PR #1670: вместо повторения Unicode counterexamples проверена гипотеза canonical-casefold index — хранить в FTS5 значение, предварительно преобразованное Python `casefold()`, и использовать `trigram case_sensitive 1`.
+- Создан отдельный research-only prototype `benchmarks/probe_document_search_casefold_index.py`: external-content FTS5 table, canonical_content, транзакционные insert/update/delete triggers, исходный Python substring post-filter, сохранение сортировки и scan fallback для термов короче 3 code points.
+- Создана заметка `docs/research/DOCUMENT_SEARCH_CASEFOLD_FTS5.md` с результатами, ограничениями и обязательными production adoption gates.
+- Локальная эквивалентная SQL-модель на Python 3.13 / SQLite 3.46.1: 5,000 строк, 11 детерминированных кейсов × 5 повторов = 55 сравнений; ordered IDs совпали во всех 55. Проверки update/delete triggers также совпали с reference scan. Три Unicode false negatives исходного FTS5-подхода не воспроизвелись на canonical-casefold representation.
+- Synthetic local timings (один запуск, не production forecast): scan p50/p95 9.6672/12.6054 ms; casefold FTS5 p50/p95 1.1663/7.7853 ms. Bulk insert transaction 460.11 ms; single-row update 0.3817 ms; delete 0.3728 ms; SQLite file после checkpoint 2,236,416 bytes. Нет scan-only storage baseline, многократных независимых прогонов или concurrency stress.
+- Важная граница: результаты относятся к эквивалентной локальной SQL-модели, не к исполнению полного repository benchmark script; точный committed script, Ruff, pytest, package checks и exact-head CI ещё не подтверждены.
+- Следующие обязательные исследования: Unicode property-based/differential coverage, реалистичные распределения и несколько размеров БД, scan-only storage baseline, WAL/concurrent readers-writers/crash-rebuild, импорт/restore, атомарность всех write paths и безопасная backfill/rebuild процедура. Workspace authorization остаётся в authoritative SQL и не переносится в FTS.
+- Scope: только benchmark, research note и эта запись BOARD.md. Production runtime/schema/API/auth/ACL/workspace policy/dependencies/CI workflows не менялись; main и чужие ветки не изменялись. Agent 5 не выполняет merge; deploy/release/publication/tag/workflow dispatch/rerun не выполнялись.
+- Branch: `agent-5/research-canonical-casefold-fts5-20261223-1631`. Prototype commit `111fa57930cfe15fc92aedbc79fe25e7ba6507bb`; timing-method correction `39890490c8ddbe5ebf067c81f3dc3c8113786244`; research note `c36e088cf4c988af12c0039214fae99d5a7e8c49`. PR открывается одним батчем после обновления BOARD.md.
