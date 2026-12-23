@@ -97,7 +97,10 @@ def test_knowledge_store_fails_closed_when_authorship_registry_is_missing(tmp_pa
         )
 
 
-def test_workspace_export_does_not_infer_owner_for_missing_principal(tmp_path):
+@pytest.mark.parametrize("principal_id", [None, ""])
+def test_workspace_export_does_not_infer_owner_for_missing_principal(
+    tmp_path, principal_id
+):
     _, store, _ = _private_record(tmp_path)
     with pytest.raises(PermissionError, match="authenticated principal"):
-        store.export_workspace(OWNER_WORKSPACE_ID, principal_id=None)
+        store.export_workspace(OWNER_WORKSPACE_ID, principal_id=principal_id)
