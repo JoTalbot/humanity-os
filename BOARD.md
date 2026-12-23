@@ -662,3 +662,10 @@
 - Добавлена регрессия tests/test_benchmark_sqlite_wal_multiprocess.py: два writer процесса по 12 000 транзакций (24 000 commits) должны завершиться, вернуть полный row/sample count и пройти финальный TRUNCATE checkpoint. Тест создан, но ещё не запускался; ожидается exact-head CI.
 - Изменения в собственной ветке agent-5/research-wal-multiprocess-20261222: implementation commit 4f3bffbbaea24b8f29c56575ea5c2e703887ca03, import correction 5b41aea4ae46dd2f280cf8f6bfeacc47b438f6f3, regression commit ba12e4ab2cb5c09d7c8bd8d6d84a8d08e4ceae93.
 - Исследование остаётся synthetic/research-only. Не заявляются benchmark measurements, production performance, WAL policy recommendation или CI success до подтверждения exact-head run. Main, чужие ветки, runtime/schema/API/auth/ACL/CI workflows не изменялись; merge/deploy/release не выполнялись.
+
+
+## Итог исследовательского раунда — 2026-12-22 23:59 UTC, агент №5
+
+- Продолжен PR #1200 на свежей ветке `agent-5/research-wal-multiprocess-20261222`; исходный P2 queue/pipe deadlock addressed bounded batches (128 samples), bounded Queue и parent-side concurrent drain до join. Проверка source выявила также ненужный импорт и недостаточную проверку pinned-reader в stress regression: удалён неиспользуемый импорт, выровнен import block, stress test теперь запускает 2 writers × 12,000 commits при одном pinned reader и проверяет snapshot/checkpoint invariants.
+- Изменены только исследовательский benchmark, его regression test и BOARD.md. Regression намеренно тяжёлая; она добавлена, но не запускалась в этом раунде. Exact-head Actions для финального SHA ожидается; никакие runtime/performance claims не добавлены.
+- Старый PR #1160 и diverged ветка не переписывались. Чужие ветки, main, runtime/schema/API/auth/workspace/fail-closed policy и CI workflow не изменялись. Merge/deploy/release/workflow dispatch не выполнялись.
