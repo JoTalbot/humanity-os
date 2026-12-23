@@ -38,8 +38,10 @@ The measured peak exactly respected each configured cap. Under this synthetic wo
 
 ## Architectural implications
 
-- A semaphore is a simple concurrency bound, not a complete admission-control policy. It does not bound the number of waiting tasks, enforce per-workspace fairness, or provide overload rejection.
-- A process-local semaphore does not coordinate multiple worker processes or hosts. A deployment-wide quota requires a shared coordinator or provider-side enforcement.
+- A semaphore is a simple concurrency bound, not a complete admission-control policy. It does not bound the number of waiting tasks, enforce per-workspace fairness, or provide overload rejection. This benchmark uses `asyncio.gather()` to schedule all request tasks up front, so it deliberately measures active-work limiting, not bounded ingress or memory use.
+- A process-local semaphore does not coordinate multiple worker processes or hosts. `asyncio` synchronization primitives are not thread-safe; a deployment-wide quota requires a shared coordinator or provider-side enforcement.
+- `asyncio.gather()` propagates the first exception by default but does not cancel its other submitted awaitables. A production worker pool should explicitly define sibling-task failure and shutdown behavior; structured task ownership such as `TaskGroup` may be a better fit than an untracked task fan-out.
+
 - A concurrency cap must be selected against provider quotas, timeout budgets, expected service-time distribution, worker count, and observed queue depth. The benchmark's synthetic values cannot determine a production cap.
 - If callers can wait indefinitely to acquire a slot, a request timeout that starts only after admission may not bound total caller latency. Any future design must define whether the deadline includes queue wait, and must test cancellation and slot release.
 - A production design should separately consider bounded queue capacity, explicit overload responses, per-tenant fairness, cancellation-safe permit release, and observability for active, waiting, rejected, and timed-out requests.
@@ -47,3 +49,8 @@ The measured peak exactly respected each configured cap. Under this synthetic wo
 ## Limitations and safety
 
 This is a deterministic-workload microbenchmark using `asyncio.sleep`, not a model-provider load test. It does not model network variability, token streaming, provider rate limits, retries, multiple processes, CPU/memory pressure, or real request arrival patterns. It does not justify changing `ModelGateway`, API contracts, provider configuration, timeout semantics, or production defaults. No production SLO or safe concurrency value is proposed.
+
+## References
+
+- [Python 3.13 asyncio synchronization primitives](https://docs.python.org/3.13/library/asyncio-sync.html): semaphore acquisition, release, and non-thread-safe behavior.
+- [Python 3.13 coroutines and tasks](https://docs.python.org/3.13/library/asyncio-task.html): `gather()` failure behavior, task cancellation, `TaskGroup`, and timeout semantics.
