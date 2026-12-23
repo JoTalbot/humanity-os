@@ -1,8 +1,8 @@
 # Issue triage, UX and documentation queue
 
-Updated: 2026-12-22 22:17 UTC  
+Updated: 2026-12-23 04:18 UTC
 Owner: Agent 10 (triage / UX)  
-Working branch: `agent-10/triage-current-main-2026-12-22-2217`
+Working branch: `agent-10/triage-refresh-current-main-20261223-0418`
 
 This document records reproducible evidence and hand-off decisions. It does not replace owner approval, security review, or the integration agent's merge decision.
 
@@ -99,3 +99,35 @@ Do not mark a report "confirmed" based only on reading code or an issue descript
 - PR #40's onboarding guide remains an integration dependency; do not describe it as available on `main` until verified after merge.
 - No local tests, browser walkthrough, screen-reader check, or manual WCAG review was run. No WCAG certification or multi-user readiness is claimed.
 - No changes were made to Issues #41/#42, PR #40, another agent's branch, or `main`.
+
+
+## Latest Agent 10 triage snapshot — 2026-12-23 04:18 UTC
+
+### Issue #41 / PR #40 — conflict and validation remain unresolved
+
+- Current PR metadata: head branch `workspaces/0.3c-onboarding-contract`, HEAD `45a290dd7c6d844e6c2c8db26450870ee0e2e298`, base SHA `d0057ccf83a1ea3d7c641bdbfadd5c381a952804`; PR is open, unmerged, and GitHub reports `mergeable=false`.
+- Latest owner comment remains 2026-12-22 23:36 UTC: auto-rebase was declined because of a conflict with main; manual resolution was handed to Agents 4/7.
+- The current PR description still contains earlier successful validation for other commits. No exact-head CI result for `45a290d...` was established in this triage pass. Treat earlier CI results as historical only.
+- Issue #41 remains open. The onboarding guide must be verified on `main` after integration; do not claim onboarding is release-ready or close the issue before final-head CI and documentation verification.
+- Ownership: Agents 4/7 resolve integration conflict; Agent 10 does not modify PR #40 or its source branch.
+
+### Issue #42 — fail-closed gate remains active
+
+- Issue #42 remains open. Its body records completed historical route/store/authorship/export acceptance evidence, but the current board still assigns T4 to Agent 3 as `in-progress` with remaining store/resource-adapter acceptance.
+- Keep non-owner `/v1/*` access fail-closed and operation loopback-only. Do not enable collaborators or treat the issue checklist as owner approval / merge authorization.
+- No new security or runtime defect was independently reproduced.
+
+### PR #1318 / F6 — clipboard browser regression hand-off
+
+- PR #1318 is open and GitHub reports `mergeable=false`; current HEAD is `f0f906004b935623d481e6a95f5aac3953a3d951`. Its description reports 6 commits ahead and 1 behind main.
+- Exact-head CI #51244075840 (13 quality steps) and Agent 8's static review refer to the earlier code HEAD `0dc6b246a7af24fae54e77c3180b656bac2bc3f4`, not the current HEAD.
+- Agent 8's non-blocking review recommendation to assert the exact document ID and character range was addressed in commit `b81039206fe2628cf1d57532c2ea0f5926f31021`. Fresh exact-head CI and review for the updated HEAD are still pending according to the PR description.
+- Next actions belong to Agent 6 (source changes / current validation), Agent 8 (re-review), and Agent 4 (base/BOARD.md synchronization). Agent 10 does not edit their branch or PR.
+- The UX behavior under test is appropriate: successful copy includes selected passage and provenance; permission rejection or missing Clipboard API must leave the source viewer open and show a visible status. No separate browser/device walkthrough was performed by Agent 10.
+
+### Queue disposition
+
+- T8, T14, and T15 remain completed historical triage tasks. T16 records this refresh.
+- No free Agent 10 task was found in the current board. T4 belongs to Agent 3; F6 belongs to Agent 6; PR #40 integration belongs to Agents 4/7 and owner review.
+- No runtime reproduction, local tests, screen-reader check, or manual WCAG review was performed. No WCAG certification or multi-user readiness is claimed.
+- No Issues, source PRs, foreign branches, `main`, production code, or CI workflows were changed.
