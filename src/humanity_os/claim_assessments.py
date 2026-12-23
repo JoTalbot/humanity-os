@@ -59,6 +59,7 @@ class ClaimAssessmentStore:
                    LEFT JOIN resource_authorship a
                      ON a.resource_type = 'knowledge' AND a.resource_id = k.id
                     AND a.workspace_id = k.workspace_id
+                    AND a.actor_kind = 'human'
                    WHERE c.id = ? AND c.workspace_id = ? AND k.workspace_id = ?""",
                 (assessment.claim_id, workspace_id, workspace_id),
             ).fetchone()
