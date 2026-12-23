@@ -152,11 +152,11 @@ class ClaimAssessmentStore:
         params.append(principal_id)
         with self._connect() as connection:
             rows = connection.execute(
-                f"""SELECT assessment_payload AS payload FROM (
-                        SELECT a.payload AS assessment_payload, a.claim_id,
+                f"""SELECT payload FROM (
+                        SELECT payload, claim_id,
                                ROW_NUMBER() OVER (
-                                   PARTITION BY a.claim_id
-                                   ORDER BY a.assessed_at DESC, a.id DESC
+                                   PARTITION BY claim_id
+                                   ORDER BY assessed_at DESC, id DESC
                                ) AS position
                         FROM claim_assessments
                         WHERE claim_id IN ({placeholders}){scope}{visibility}

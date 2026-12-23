@@ -829,7 +829,7 @@ class KnowledgeStore:
         )
 
     def get_conflict(
-        self, conflict_id: str, *, workspace_id: str | None = OWNER_WORKSPACE_ID,
+        self, conflict_id: str, *, workspace_id: str | None = None,
         principal_id: str | None = OWNER_PRINCIPAL_ID,
     ) -> KnowledgeConflict | None:
         if workspace_id is None:
@@ -849,7 +849,7 @@ class KnowledgeStore:
 
     def list_conflicts(
         self, status: str | None = None, limit: int = 50, *,
-        workspace_id: str | None = OWNER_WORKSPACE_ID,
+        workspace_id: str | None = None,
         principal_id: str | None = OWNER_PRINCIPAL_ID,
     ) -> list[KnowledgeConflict]:
         if not 1 <= limit <= 100:
@@ -877,7 +877,7 @@ class KnowledgeStore:
 
     def decide_conflict(
         self, conflict_id: str, status: str, resolution_note: str, *,
-        workspace_id: str | None = OWNER_WORKSPACE_ID,
+        workspace_id: str | None = None,
         principal_id: str | None = OWNER_PRINCIPAL_ID,
     ) -> KnowledgeConflict | None:
         if workspace_id is None:
@@ -929,7 +929,7 @@ class KnowledgeStore:
         return decision
 
     def get_decision(
-        self, decision_id: str, *, workspace_id: str | None = OWNER_WORKSPACE_ID,
+        self, decision_id: str, *, workspace_id: str | None = None,
         principal_id: str | None = OWNER_PRINCIPAL_ID,
     ) -> DecisionRecord | None:
         if workspace_id is None:
@@ -949,7 +949,7 @@ class KnowledgeStore:
         ) else None
 
     def list_decisions(
-        self, limit: int = 50, *, workspace_id: str | None = OWNER_WORKSPACE_ID,
+        self, limit: int = 50, *, workspace_id: str | None = None,
         principal_id: str | None = OWNER_PRINCIPAL_ID,
     ) -> list[DecisionRecord]:
         if not 1 <= limit <= 100:
@@ -973,15 +973,22 @@ class KnowledgeStore:
     def export_workspace(
         self,
         workspace_id: str | None = None,
-        principal_id: str | None = None,
+        *,
+        principal_id: str | None = OWNER_PRINCIPAL_ID,
     ) -> dict:
         """Return a versioned portable export of one workspace.
 
         Omitting ``workspace_id`` preserves the legacy owner-only export guard;
         authenticated callers pass their resolved workspace explicitly.
         """
+        if principal_id is None:
+            raise PermissionError(
+                "Workspace export requires an explicit requester; "
+                "personal-private resources not visible to the requester "
+                "cannot be exported anonymously"
+            )
         selected_workspace = workspace_id or OWNER_WORKSPACE_ID
-        selected_principal = principal_id or OWNER_PRINCIPAL_ID
+        selected_principal = principal_id
         legacy_owner_only = workspace_id is None
         table_columns = {
             "knowledge": ("id", "visibility", "created_at", "payload"),
@@ -1022,8 +1029,10 @@ class KnowledgeStore:
                     """SELECT 1
                        FROM resource_authorship AS resource
                        WHERE resource.workspace_id = ?
-                         AND resource.visibility = 'personal_private'
-                         AND NOT (
+                         AND (
+                             (
+                                 resource.visibility = 'personal_private'
+                                 AND NOT (
                              (resource.actor_kind = 'human'
                               AND resource.actor_id = ?)
                              OR (
@@ -1084,6 +1093,15 @@ class KnowledgeStore:
                                       )
                                      WHERE event.id = resource.resource_id
                                        AND event.workspace_id = resource.workspace_id
+                                 )
+                             )
+                         )
+                             )
+                             OR (
+                                 resource.actor_kind = 'system'
+                                 AND resource.visibility != 'personal_private'
+                                 AND resource.resource_type NOT IN (
+                                     'knowledge_revisions', 'memory_events', 'agent_events'
                                  )
                              )
                          )
@@ -1389,11 +1407,12 @@ class KnowledgeStore:
             chunks = sorted(chunks_by_document.get(document_id, []), key=lambda item: item["ordinal"])
             if len(chunks) != document["chunk_count"]:
                 raise ValueError("Document chunk count does not match document metadata")
-            if chunks and (chunks[0]["start_offset"] != 0 or chunks[-1]["end_offset"] != len(document["content"])):
-                raise ValueError("Document chunk offsets do not cover the source document")
             for index, chunk in enumerate(chunks):
                 if chunk["ordinal"] != index:
                     raise ValueError("Document chunk ordinals are not contiguous")
+            if chunks and (chunks[0]["start_offset"] != 0 or chunks[-1]["end_offset"] != len(document["content"])):
+                raise ValueError("Document chunk offsets do not cover the source document")
+            for index, chunk in enumerate(chunks):
                 if index:
                     previous = chunks[index - 1]
                     if (

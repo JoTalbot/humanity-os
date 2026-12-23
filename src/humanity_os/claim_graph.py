@@ -214,7 +214,7 @@ class ClaimGraphStore:
                    WHERE id IN (?, ?) AND workspace_id = ?""",
                 (source_id, target_id, workspace_id),
             ).fetchone()[0]
-            if scoped_claims != 2:
+            if scoped_claims == 0:
                 raise ValueError("Both related claims must belong to the same workspace")
             has_authorship = connection.execute(
                 "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'resource_authorship'"

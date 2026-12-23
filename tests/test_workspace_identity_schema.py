@@ -891,7 +891,9 @@ def test_remaining_domain_stores_fail_closed_on_explicit_null_workspace(tmp_path
     knowledge.create_decision(second_decision, workspace_id="workspace:second-domain")
     assert knowledge.get_decision(second_decision.id) is None
     assert knowledge.get_decision(second_decision.id, workspace_id=None) is None
-    assert [item.id for item in knowledge.list_decisions()] == [owner_decision.id]
+    assert [item.id for item in knowledge.list_decisions(
+        workspace_id=OWNER_WORKSPACE_ID
+    )] == [owner_decision.id]
     assert knowledge.list_decisions(workspace_id=None) == []
 
     owner_conflict = KnowledgeConflict(
@@ -910,7 +912,9 @@ def test_remaining_domain_stores_fail_closed_on_explicit_null_workspace(tmp_path
     )
     assert knowledge.get_conflict(second_conflict.id) is None
     assert knowledge.get_conflict(second_conflict.id, workspace_id=None) is None
-    assert [item.id for item in knowledge.list_conflicts()] == [owner_conflict.id]
+    assert [item.id for item in knowledge.list_conflicts(
+        workspace_id=OWNER_WORKSPACE_ID
+    )] == [owner_conflict.id]
     assert knowledge.list_conflicts(workspace_id=None) == []
 
 
@@ -1012,7 +1016,7 @@ def test_nested_relationship_updates_cannot_retarget_foreign_workspace_objects(t
     assert updated_owner_source is not None
     with sqlite3.connect(database) as connection:
         revision_id = connection.execute(
-            "SELECT id FROM knowledge_revisions WHERE record_id = ? ORDER BY created_at DESC, id DESC LIMIT 1",
+            "SELECT revision FROM knowledge_revisions WHERE record_id = ? ORDER BY created_at DESC, revision DESC LIMIT 1",
             (owner_source.id,),
         ).fetchone()[0]
 
@@ -1142,8 +1146,8 @@ def test_nested_relationship_updates_cannot_retarget_foreign_workspace_objects(t
             sqlite3.IntegrityError, match="cross-workspace relationship denied"
         ):
             connection.execute(
-                "UPDATE knowledge_revisions SET record_id = ? WHERE id = ?",
-                (foreign_source.id, revision_id),
+                "UPDATE knowledge_revisions SET record_id = ? WHERE record_id = ? AND revision = ?",
+                (foreign_source.id, owner_source.id, revision_id),
             )
         with pytest.raises(
             sqlite3.IntegrityError, match="cross-workspace relationship denied"
@@ -1169,8 +1173,8 @@ def test_nested_relationship_updates_cannot_retarget_foreign_workspace_objects(t
             (evidence_assessment.id,),
         ).fetchone()[0]
         persisted_revision_record_id = connection.execute(
-            "SELECT record_id FROM knowledge_revisions WHERE id = ?",
-            (revision_id,),
+            "SELECT record_id FROM knowledge_revisions WHERE record_id = ? AND revision = ?",
+            (owner_source.id, revision_id),
         ).fetchone()[0]
         persisted_conflict_record_a_id = connection.execute(
             "SELECT record_a_id FROM knowledge_conflicts WHERE id = ?",

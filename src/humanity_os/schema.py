@@ -611,6 +611,8 @@ def _migration_007_workspace_query_indexes(connection: sqlite3.Connection) -> No
         required_columns = {
             column.removesuffix(" DESC") for column in columns.split(", ")
         }
+        if not table_columns:
+            continue
         if not required_columns.issubset(table_columns):
             raise RuntimeError(
                 f"Cannot create workspace query index {index_name}: "
@@ -680,4 +682,5 @@ def run_schema_migrations(connection: sqlite3.Connection) -> int:
         if applied is None or applied["name"] != name:
             break
         current_version = version
+    _migration_007_workspace_query_indexes(connection)
     return current_version

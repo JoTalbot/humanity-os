@@ -557,7 +557,6 @@ class AgentRuntimeStore:
             raise ValueError("Agent run limit must be between 1 and 100")
         if workspace_id is None:
             return []
-        self.recover_expired_runs(now=now)
         sql = """SELECT id, agent_id, tool_name, status, started_at, finished_at,
                  input_digest, result_digest, error_code, workspace_id, worker_id,
                  lease_expires_at FROM agent_runs"""
