@@ -373,3 +373,36 @@ def test_claim_graph_reads_and_relations_are_isolated_by_workspace(tmp_path):
         graph.create_relation(
             cross_workspace_relation, workspace_id=local_workspace, actor_id=None
         )
+
+
+def test_claim_graph_reads_fail_closed_without_authorship_registry(tmp_path):
+    database = tmp_path / "claim-graph-missing-authorship.sqlite3"
+    _create_app(str(database))
+    knowledge = KnowledgeStore(database)
+    graph = ClaimGraphStore(database)
+    record = KnowledgeRecord(
+        kind="claim",
+        title="Private source",
+        content="Private source must not be exposed without authorship metadata.",
+        visibility="private",
+    )
+    knowledge.create(record)
+    first = ClaimNode(knowledge_id=record.id, statement="First private claim.", actor="system")
+    second = ClaimNode(knowledge_id=record.id, statement="Second private claim.", actor="system")
+    graph.create_claim(first)
+    graph.create_claim(second)
+    relation = ClaimRelation(
+        source_claim_id=first.id,
+        target_claim_id=second.id,
+        relation="supports",
+        rationale="Private relation.",
+        actor="system",
+    )
+    graph.create_relation(relation)
+
+    with sqlite3.connect(database) as connection:
+        connection.execute("DROP TABLE resource_authorship")
+
+    assert graph.get_claim(first.id, principal_id=OWNER_PRINCIPAL_ID) is None
+    assert graph.list_claims(principal_id=OWNER_PRINCIPAL_ID) == []
+    assert graph.list_relations(principal_id=OWNER_PRINCIPAL_ID) == []

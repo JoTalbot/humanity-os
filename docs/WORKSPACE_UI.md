@@ -1,15 +1,10 @@
 # HUMANITY ONE Local Workspace UI
 
 ## Delivery
-
 The FastAPI application serves a responsive single-page interface at `/` and static assets under `/static/`. The interface uses the existing API and does not bypass its authorization boundary.
 
 ## Included workflows
-
-- Owner password login and invited-account handle login/logout using principal-bound HTTP-only session cookies.
-- One-time invitation acceptance and account creation in the local browser UI.
-- Owner-only People & Access controls for invitations, membership roles/status, and explicit Reviewer capability grants.
-- Active-membership workspace listing and explicit workspace selection when the account belongs to multiple workspaces.
+- Owner password login and logout using the existing HTTP-only session cookie.
 - Knowledge note creation, listing, lexical search, editing, and deletion from the Notes workspace.
 - Immutable revision history browsing for each knowledge record; edits preserve prior snapshots and expose revision number, actor, timestamp, and change reason.
 - Bounded TXT/Markdown document ingestion and source-chunk search.
@@ -21,7 +16,6 @@ The FastAPI application serves a responsive single-page interface at `/` and sta
 - Responsive layouts for desktop and mobile, semantic headings/labels, keyboard focus indicators, live status announcements and reduced-motion handling.
 
 ## Session and privacy behavior
-
 The raw CSRF token returned by login is kept only in JavaScript memory. It is not written to localStorage, sessionStorage, cookies, URLs, or logs. Reloading the page clears the in-memory token; the owner signs in again to obtain a fresh CSRF token. The browser sends same-origin requests with credentials and no-store cache behavior.
 
 The HTML, CSS and JavaScript are served by the local application. No remote fonts, CDNs, analytics, telemetry, or third-party scripts are loaded. The UI displays Markdown/document text as textContent and does not render untrusted HTML. Source passages and locator labels are created as text nodes; opening a citation fetches the current document record and selects the exact chunk ID, with offsets and parser locators shown alongside it.
@@ -31,41 +25,27 @@ The root page and static assets are exempt from API authentication only so the o
 Session management is available only through an authenticated browser session, not a bearer token. The API returns session timestamps and a current-session flag, never raw session tokens, token hashes, or CSRF hashes. Password rotation verifies the current password, updates the credential atomically, revokes every session, and requires a fresh login. Mutating browser requests remain protected by the existing CSRF middleware.
 
 ## Accessibility target
-
 The interface must conform to WCAG 2.2 AA. Current implementation includes semantic headings and labels, keyboard focus indicators, live status announcements, reduced-motion handling, responsive layouts, and text-only rendering of untrusted source content. These are implementation measures, not proof of conformance. Track the complete automated, keyboard-only, screen-reader, contrast, reflow, focus, and target-size verification in [ACCESSIBILITY.md](ACCESSIBILITY.md).
 
 ## Limitations
-
-This is an initial interface, not a complete product UI. The indexed source viewer is chunk/locator based; original PDF viewing uses the browser's built-in viewer and DOCX is downloaded, with no custom page thumbnails or annotation. Account recovery, MFA, ownership transfer, offline service worker, advanced rich-text editor and a formal WCAG conformance audit are not implemented. Non-owner accounts can enroll and authenticate, but collaborative `/v1/*` data access remains fail-closed until the complete workspace and personal-private data-isolation matrix is validated. Keep the application loopback-only. Knowledge pagination is available in the Notes workspace. Browser security still depends on the local machine and operator. Do not expose the API or UI to a LAN or public internet.
-
+This is an initial interface, not a complete product UI. The indexed source viewer is chunk/locator based; original PDF viewing uses the browser's built-in viewer and DOCX is downloaded, with no custom page thumbnails or annotation. Account recovery, MFA, multi-user roles, offline service worker, advanced rich-text editor and a formal WCAG conformance audit are not implemented. Knowledge pagination is available in the Notes workspace. Browser security still depends on the local machine and operator. Do not expose the API or UI to a LAN or public internet.
 
 ## Knowledge list pagination
-
 The Notes workspace requests 30 knowledge records per page and follows the API-provided opaque `next_cursor`. Previous-page navigation reuses the cursor stack held only in the current page session; changing the search query resets pagination. The UI does not fetch all records eagerly or synthesize cursors. The page indicator reports the current page, while the count is explicitly limited to records shown on that page.
 
-
 ## Knowledge record editing and history
-
 The Notes list exposes Edit, History, and Delete actions per record. Editing uses the existing authenticated `PUT /v1/knowledge/{id}` API and creates an immutable revision; the form exposes the record kind, title, content, and visibility. The History panel reads the API revision snapshots in descending order and renders snapshot content as text, not HTML. Deletion requires browser confirmation and clearly warns that the record and its revision history are removed together.
 
-
 ## Memory review filters
-
 The proposal queue can be filtered by pending, approved, or rejected status. Only pending proposals expose approve/reject actions. The memory library can be filtered between active and archived items; archive/restore remains an explicit owner action. These filters call the existing status-filtered API endpoints and do not change lifecycle state by themselves.
 
-
-
 ## Memory workflow pagination
-
 Memory proposals and the approved memory library use server-side keyset pagination with 30 records per page. Each status filter has an independent cursor stack; changing a filter resets only that list to its first page. The API returns an opaque next cursor and does not expose offset-based browsing or load the complete memory store into the browser.
 
-
 ## Color theme
-
-The top-bar theme selector offers System, Light, and Dark modes. System follows the operating system preference; Light and Dark override it immediately for the current page. The selection is intentionally not persisted, and the control does not access browser storage or interact with authentication/CSRF state.
+The top-bar theme selector offers System, Light, and Dark modes. System follows the operating system preference; Light and Dark override it immediately. The selected preference is persisted locally under the non-sensitive key `humanity-one-theme`, so it survives page reloads. If browser storage is unavailable or denied, the selector continues to work for the current page and persistence is skipped. No credentials, session identifiers, CSRF tokens, or workspace data are stored in browser storage.
 
 The CI Playwright browser audit verifies computed page colors for System under both operating-system color preferences, verifies that explicit Light and Dark choices override the operating-system preference in both directions, and exercises the native selector with keyboard navigation and visible focus. This is a functional regression check for the theme control, not a complete manual accessibility assessment.
 
 ## Copying source passages
-
 Each indexed source passage can be copied together with its source filename, stable document ID, SHA-256 content hash, exact character range, and available PDF/DOCX/OCR locator details. The document ID and content hash distinguish same-named files and re-imported or replaced sources. Copying is an explicit user action and uses the browser Clipboard API; if clipboard access is unavailable or denied, the workspace reports the failure and leaves the source viewer usable.
