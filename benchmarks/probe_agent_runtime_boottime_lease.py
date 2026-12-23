@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """Deterministic model probe for same-host, suspend-aware Agent Runtime leases.
 
 This does not alter the host clock or access the production database. It compares
@@ -8,6 +7,7 @@ persisted UTC-wall-clock expiry with a boot-scoped CLOCK_BOOTTIME deadline.
 from __future__ import annotations
 
 import json
+import sys
 import time
 from dataclasses import dataclass
 from pathlib import Path
@@ -94,7 +94,9 @@ def run_model() -> dict[str, object]:
         },
         "same_boot_process_restart": {
             "boottime_live": boottime_lease_live(lease, same_boot_restart),
-            "expected": "persisted deadline remains comparable across same-boot processes",
+            "expected": (
+                "persisted deadline remains comparable across same-boot processes"
+            ),
         },
         "host_reboot": {
             "boottime_live": boottime_lease_live(lease, reboot),
@@ -102,7 +104,9 @@ def run_model() -> dict[str, object]:
         },
         "suspend_time_elapsed": {
             "boottime_live": boottime_lease_live(lease, suspend_elapsed),
-            "expected": "CLOCK_BOOTTIME includes suspend; TTL elapses while host sleeps",
+            "expected": (
+                "CLOCK_BOOTTIME includes suspend; TTL elapses while host sleeps"
+            ),
         },
     }
 
@@ -124,7 +128,7 @@ def run_model() -> dict[str, object]:
         "ttl_seconds": 60,
         "scenarios": scenarios,
         "host_clock": {
-            "platform": __import__("sys").platform,
+            "platform": sys.platform,
             "clock_boottime_available": clock_available,
             "clock_boottime_now_ns": live_clock,
             "boot_id_available": Path("/proc/sys/kernel/random/boot_id").is_file(),
