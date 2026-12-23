@@ -86,7 +86,7 @@ def run_probe(
                         writer_latencies.append(time.perf_counter() - started)
                         first_commit.set()
                         time.sleep(writer_delay)
-            except Exception as error:  # surfaced to the parent after join
+            except Exception as error:  # noqa: BLE001 - surface thread failures to the parent
                 writer_errors.append(f"{type(error).__name__}: {error}")
                 first_commit.set()
             finally:
