@@ -17,6 +17,7 @@ import sys
 import tempfile
 import threading
 import time
+from contextlib import ExitStack
 from pathlib import Path
 
 
@@ -42,7 +43,7 @@ def _parts(source_bytes: int, chunk_bytes: int):
         yield b"x" * min(chunk_bytes, source_bytes - offset)
 
 
-def _build(strategy: str, source_bytes: int, chunk_bytes: int):
+def _build(strategy: str, source_bytes: int, chunk_bytes: int, stack: ExitStack):
     if strategy == "list-join":
         chunks = list(_parts(source_bytes, chunk_bytes))
         return chunks, b"".join(chunks)
@@ -52,7 +53,9 @@ def _build(strategy: str, source_bytes: int, chunk_bytes: int):
             payload.extend(part)
         return payload
     if strategy == "spooled":
-        payload = tempfile.SpooledTemporaryFile(max_size=_WORKER_THRESHOLD, mode="w+b")
+        payload = stack.enter_context(
+            tempfile.SpooledTemporaryFile(max_size=_WORKER_THRESHOLD, mode="w+b")
+        )
         for part in _parts(source_bytes, chunk_bytes):
             payload.write(part)
         payload.seek(0)
@@ -98,9 +101,9 @@ def _worker(strategy: str, source_bytes: int, chunk_bytes: int, concurrency: int
     retained = []
     errors = []
 
-    def build_one():
+    def build_one(stack: ExitStack):
         try:
-            value = _build(strategy, source_bytes, chunk_bytes)
+            value = _build(strategy, source_bytes, chunk_bytes, stack)
             retained.append(value)
             barrier.wait(timeout=30)
             return value
@@ -113,29 +116,27 @@ def _worker(strategy: str, source_bytes: int, chunk_bytes: int, concurrency: int
             raise
 
     started = time.perf_counter()
-    with concurrent.futures.ThreadPoolExecutor(max_workers=concurrency) as pool:
-        futures = [pool.submit(build_one) for _ in range(concurrency)]
-        try:
-            barrier.wait(timeout=30)
-        except threading.BrokenBarrierError as exc:
-            raise RuntimeError(f"buffer builders did not reach the hold barrier: {errors}") from exc
-        peak = _rss_high_water_bytes()
-        rolled_count = 0
-        disk_bytes = 0
-        if strategy == "spooled":
-            for value in retained:
-                if getattr(value, "_rolled", False):
-                    rolled_count += 1
-                    stat = os.fstat(value._file.fileno())
-                    disk_bytes += stat.st_size
-        try:
+    with ExitStack() as stack:
+        with concurrent.futures.ThreadPoolExecutor(max_workers=concurrency) as pool:
+            futures = [pool.submit(build_one, stack) for _ in range(concurrency)]
+            try:
+                barrier.wait(timeout=30)
+            except threading.BrokenBarrierError as exc:
+                raise RuntimeError(
+                    f"buffer builders did not reach the hold barrier: {errors}"
+                ) from exc
+            peak = _rss_high_water_bytes()
+            rolled_count = 0
+            disk_bytes = 0
+            if strategy == "spooled":
+                for value in retained:
+                    if getattr(value, "_rolled", False):
+                        rolled_count += 1
+                        stat = os.fstat(value._file.fileno())
+                        disk_bytes += stat.st_size
             for future in futures:
                 _verify(strategy, future.result(), source_bytes, chunk_bytes)
             elapsed = time.perf_counter() - started
-        finally:
-            for value in retained:
-                if strategy == "spooled":
-                    value.close()
 
     return {
         "strategy": strategy,
