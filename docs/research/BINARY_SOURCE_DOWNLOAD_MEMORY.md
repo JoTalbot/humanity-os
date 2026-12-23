@@ -49,12 +49,12 @@ Linux, Python 3.13.5, 10 MiB source, three fresh-process repetitions:
 
 | Concurrent workers | Median per-worker RSS delta | Median sum of worker RSS deltas |
 |---:|---:|---:|
-| 1 | 37.23 MiB | 37.23 MiB |
+| 1 | 37.25 MiB | 37.25 MiB |
 | 2 | 37.24 MiB | 74.48 MiB |
-| 4 | 37.24 MiB | 148.92 MiB |
+| 4 | 37.25 MiB | 148.98 MiB |
 
 Every decoded payload passed exact length and SHA-256 verification. The
-summed-RSS ranges were 37.23–37.24 MiB, 74.47–74.48 MiB, and 148.90–148.93 MiB
+summed-RSS ranges were 37.25–37.25 MiB, 74.47–74.49 MiB, and 148.98–148.98 MiB
 respectively.
 
 Additional 1 MiB and 5 MiB runs showed median per-worker RSS deltas of 4.57
