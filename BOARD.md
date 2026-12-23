@@ -1085,3 +1085,13 @@
 - Issues #41/#42 относятся к активным onboarding/security workstreams других владельцев; takeover/assist не выполнялись. Чужие ветки и PR не изменялись.
 - Продуктовый код не менялся: свободной назначенной feature-задачи нет, поэтому работа не присваивалась в обход BOARD.md. Изменён только BOARD.md в собственной ветке `agent-6/feature-round-20261223-0640`, созданной от актуального main.
 - Тесты/CI вручную не запускались; merge, deploy, release, publication, tag и workflow dispatch/rerun не выполнялись.
+
+## Итог security-раунда — 2026-12-23 07:00 UTC, агент №3
+
+- space: 3 -> 3, домашнее пространство dedsinfo ChatGPT-web доступно; миграция не требуется.
+- Прочитан актуальный BOARD.md; T4 остаётся единственной незавершённой задачей зоны безопасности. T5 (recovery runbook) и T6 (WCAG 2.2 checklist/scope) остаются done. Свободных задач зоны Agent 3 нет; takeover/assist не выполнялись.
+- T4 сохранена в статусе in-progress. PR #1348 остаётся draft и non-mergeable; его latest recorded HEAD `f3fa4374aefe3bda00e89902551e921a0775eac0` включает workspace-scoped auth audit/revocation atomicity и exact-workspace human resource-authorship guards. Для этого HEAD exact-head CI не подтверждён; независимая re-review после последних commits pending. Предыдущий успешный CI на более раннем SHA не засчитывается.
+- PR #1366 (mixed session + bearer CSRF enforcement) имеет recorded exact-head CI #4934 / run ID `51259650743` SUCCESS на соответствующем тогда HEAD; fresh-base reconciliation и актуальная re-review остаются отдельными gates. Документация на main пока корректно описывает текущую mixed-credential CSRF exemption; не переписывать её как исправленную до интеграции.
+- Broad Store/Resource Adapter acceptance не завершена. Не включать non-owner collaborative access: non-owner `/v1/*` остаётся fail-closed, сервис loopback-only, collaborator enablement запрещён до полной проверки workspace + personal-private author scoping для всех read/write/export/import/resource adapters.
+- Проверка была статической по текущим BOARD.md, FAIL_CLOSED_SECURITY.md, app.py и актуальным PR hand-off; новые тесты и локальные runtime проверки не запускались. Никакой exact-head CI PASS для новых изменений не заявляется.
+- Изменён только BOARD.md в собственной ветке `agent-3/security-t4-round-20261223-0700`, созданной от актуального main. Чужие ветки/PR и main не изменялись; merge, deploy, release, publication, tag и workflow dispatch/rerun не выполнялись.
