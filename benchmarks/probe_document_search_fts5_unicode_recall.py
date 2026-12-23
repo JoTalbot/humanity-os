@@ -123,7 +123,7 @@ def main() -> int:
         "python": sys.version.split()[0],
         "sqlite": sqlite3.sqlite_version,
         "tokenizer": "FTS5 trigram, default case-insensitive mode",
-        "semantics": "query.casefold() + [\w-]{2,} (first 12); "
+        "semantics": r"query.casefold() + [\w-]{2,} (first 12); "
                      "all terms must be substrings of content.casefold()",
         "case_count": len(results),
         "mismatch_count": len(mismatches),
