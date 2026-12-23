@@ -2,7 +2,8 @@ import sqlite3
 
 import pytest
 
-from humanity_os.app import create_app\nfrom humanity_os.auth import AuthStore
+from humanity_os.app import create_app
+from humanity_os.auth import AuthStore
 from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID
 
 
