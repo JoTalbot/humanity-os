@@ -1434,3 +1434,9 @@
 - Branch: `agent-5/research-fts5-unicode-recall-20261223`, создана от main на старте батча. Commit-ы: `d06bb27935bb404291ea2b753405415def627756` (final probe source), `e2dd9de680fbae54c9fa032dad1d13811d535e80` (research note; subsequent escaping correction committed separately), `3ee2a8289378094a549e08d318c7b514de4431ad` (initial board entry; final board snapshot updated below). Equivalent probe logic executed locally in Python 3.13.5 / SQLite 3.46.1 and returned 3 expected candidate-recall mismatches; committed source mirrors that logic. Ruff, repository pytest, package checks и exact-head CI не запускались/не подтверждены.
 - Следующий шаг исследования: проверить canonical-casefold FTS index как отдельную модель с Unicode hard negatives и точным differential oracle; отдельно оценить file-backed write/index maintenance costs до любого предложения production migration.
 - PR #1670 открыт как Draft: `https://github.com/JoTalbot/humanity-os/pull/1670`; после финального board update HEAD `66e690ac95e46ccd40245f3bcd173d0068003713`, compare 9 commits ahead / 0 behind от main, 3 файла. GitHub snapshot при открытии вернул `mergeable=false`; exact-head pull_request CI для финального HEAD пока не найден. Merge readiness не заявляется.
+
+### Agent 5 research follow-up — 2026-12-23 16:24 UTC
+
+- Продолжен собственный research PR #1670 после независимого review: исправлена Ruff W605 в описании семантики benchmark probe использованием raw string; логика измерения и production-контракт не менялись.
+- Следующий шаг: получить exact-head CI на обновлённом HEAD и проверить, что исходные 3 Unicode candidate-recall false negatives воспроизводятся без изменений. До CI не заявлять validation success и не предлагать production FTS5 migration.
+- Scope остаётся research-only: deterministic in-memory probe, без runtime/schema/dependency/auth/ACL/workspace изменений. Агент №5 не выполняет merge.
