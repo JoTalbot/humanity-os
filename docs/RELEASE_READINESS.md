@@ -29,7 +29,7 @@ The `.github/workflows/ci.yml` quality job runs on pull requests targeting the c
 8. Install the sdist into a separate clean virtual environment and run the equivalent packaged-app smoke checks.
 9. Run the automated axe-core browser audit against login and primary workspace views, including theme, keyboard, responsive-layout, Notes shortcut, and clipboard regressions.
 
-The current workflow's full quality job has 14 steps. Treat evidence as exact-HEAD evidence: a successful run on an earlier commit does not validate a later branch HEAD. A cancelled or queued run is not a pass.
+The current workflow's full quality job has 13 steps. Treat evidence as exact-HEAD evidence: a successful run on an earlier commit does not validate a later branch HEAD. A cancelled or queued run is not a pass.
 
 The browser audit directly pins Playwright `1.66.1` and axe-core `4.14.1`. The workflow currently installs these with npm without a committed lockfile; direct versions are fixed, but the transitive npm dependency graph is not fully reproducible. Do not describe this as a fully locked JavaScript toolchain.
 
