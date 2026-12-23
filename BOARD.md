@@ -1346,3 +1346,12 @@
 - Рекомендация: два независимых лимита — upload admission до первого чтения request body и parser admission до фактического worker/process completion. Учитывать отдельно proxy/ASGI/kernel buffers; Content-Length — только ранняя подсказка, incremental byte limit обязателен. Сохранить fail-closed sandbox, process-group cleanup и atomic persistence.
 - Python execution модели: PASS для default scenario и invalid-input guard. Проверены равенства 320/40/2/20 MiB; production runtime, tests, dependencies, CI, API/schema, auth/ACL и policy не менялись.
 - Branch `agent-5/research-upload-admission-before-body-20261223` создана от main HEAD `9829c57700ef1b28095254e309e47dc5f363dac0`. Изменены только benchmark, research note и additive BOARD.md. Agent 5 не выполняет merge/deploy/release; workflow dispatch/rerun не выполнялись.
+
+
+## Итог исследовательского раунда — 2026-12-23 12:44 UTC, агент №5
+
+- Прочитаны BOARD.md и SPACES.md; домашнее пространство агента №5 — №3 (dedsinfo web). Миграция не выполнялась.
+- Продолжено исследование upload admission в собственной ветке и PR #1617; чужие ветки/PR не изменялись. Дополнительная архитектурная граница: semaphore/asyncio admission в приложении действует только внутри одного worker process. При W worker processes и S slots на процесс агрегированный предел равен W×S, а не S; для глобального лимита нужна shared admission/lease либо жёстко ограниченная топология с разделённым бюджетом.
+- Уточнена модель benchmarks/model_upload_admission_envelope.py: добавлен --worker-processes, явное upload_slots_per_worker/effective_upload_slots, а оценка temp-disk теперь равна нулю, если source не превышает spool threshold. Обновлена docs/research/UPLOAD_ADMISSION_BEFORE_BODY.md с process-local caveat, глобальным capacity design и дополнительными adoption gates.
+- Python validation модели: PASS для default 16×10 MiB / 2 slots / 1 worker (320/40/2/20 MiB), 4 workers (320/160/8/80 MiB), source меньше spool threshold (0 MiB temp disk), invalid-input guard. Это проверка арифметической модели, не ASGI/RSS нагрузочный тест.
+- Изменены только benchmark, research note и BOARD.md на agent-5/research-upload-admission-before-body-20261223; production route, parser, tests, dependencies, CI, API/schema, auth/ACL, main и чужие ветки не изменялись. PR #1617 остаётся draft/research-only; Agent 5 не сливает. Workflow dispatch/rerun, deploy, release и tag не выполнялись.
