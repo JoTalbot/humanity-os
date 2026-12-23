@@ -102,3 +102,30 @@ def test_bearer_authentication_cannot_manage_browser_sessions(tmp_path):
         json={"current_password": CURRENT_PASSWORD, "new_password": NEW_PASSWORD},
         headers=headers,
     ).status_code == 403
+
+
+def test_cookie_session_requires_csrf_even_with_valid_bearer_token(tmp_path):
+    database = tmp_path / "mixed-credentials.sqlite3"
+    AuthStore(database).set_owner_password(CURRENT_PASSWORD)
+    token = "m" * 40
+    app = create_app(str(database), api_token=token)
+    client = TestClient(app, client=("127.0.0.1", 50000))
+    login = client.post("/auth/login", json={"password": CURRENT_PASSWORD})
+    assert login.status_code == 200
+    session_token = client.cookies.get("humanity_session")
+    assert app.state.auth_store.validate_session(session_token) is True
+
+    headers = {"Authorization": "Bearer " + token}
+    payload = {"current_password": CURRENT_PASSWORD, "new_password": NEW_PASSWORD}
+
+    denied = client.post("/auth/password", json=payload, headers=headers)
+    assert denied.status_code == 403
+    assert "CSRF" in denied.json()["detail"]
+    assert app.state.auth_store.validate_session(session_token) is True
+    assert app.state.auth_store.verify_owner_password(CURRENT_PASSWORD) is True
+
+    headers["X-CSRF-Token"] = login.json()["csrf_token"]
+    accepted = client.post("/auth/password", json=payload, headers=headers)
+    assert accepted.status_code == 200
+    assert app.state.auth_store.validate_session(session_token) is False
+    assert app.state.auth_store.verify_owner_password(NEW_PASSWORD) is True
