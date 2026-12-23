@@ -50,6 +50,10 @@ The 24,000-transaction benchmark command completed successfully in an isolated e
 - No full repository pytest, Ruff, package build, or GitHub Actions exact-head CI success is claimed in this validation note.
 - PR #1200 remains the implementation PR and is still draft; its branch is 16 commits ahead / 4 behind current main at the inspected snapshot. This validation report is based on a fresh branch from current main and does not rebase or rewrite PR #1200.
 
+## CLI naming and regression contract
+
+The sidecar observation cadence is exposed as `--poll-interval-ms`. The previous `--checkpoint-interval-ms` spelling remains an alias for compatibility; neither option initiates a checkpoint. The stress regression asserts that a pinned reader leaves PASSIVE checkpoint frames outstanding, even when the checkpoint reports `busy=0`, and that after reader release a successful TRUNCATE checkpoint reports zero log frames.
+
 ## Decision
 
 Keep this work as research-only. Do not change production WAL or auto-checkpoint defaults based on this synthetic sample. Preserve the checkpoint-progress distinction (`busy` vs. remaining frames) in future benchmark interpretation.
