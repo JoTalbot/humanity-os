@@ -419,12 +419,31 @@ class AuthStore:
         ]
 
     def revoke_other_sessions(
-        self, current_token: str, *, principal_id: str | None = OWNER_PRINCIPAL_ID
+        self,
+        current_token: str,
+        *,
+        principal_id: str | None = OWNER_PRINCIPAL_ID,
+        workspace_id: str = OWNER_WORKSPACE_ID,
     ) -> int:
-        """Revoke every active session for this principal except the current one."""
+        """Revoke this principal's other sessions and audit the change atomically."""
         current_digest = self._digest(current_token)
+        actor_kind = "human" if principal_id is not None else "system"
         with self._connect() as connection:
             connection.execute("BEGIN IMMEDIATE")
+            if connection.execute(
+                "SELECT 1 FROM workspaces WHERE id = ?", (workspace_id,)
+            ).fetchone() is None:
+                raise ValueError("Unknown audit workspace")
+            if principal_id is not None:
+                membership = connection.execute(
+                    """SELECT 1 FROM principals AS p
+                       JOIN workspace_memberships AS m ON m.principal_id = p.id
+                       WHERE p.id = ? AND p.status = 'active'
+                         AND m.workspace_id = ? AND m.status = 'active'""",
+                    (principal_id, workspace_id),
+                ).fetchone()
+                if membership is None:
+                    raise PermissionError("Active principal membership is required for session revocation")
             sql = "DELETE FROM auth_sessions WHERE token_hash != ?"
             params: list[object] = [current_digest]
             if principal_id is not None:
@@ -432,14 +451,20 @@ class AuthStore:
                 params.append(principal_id)
             cursor = connection.execute(sql, params)
             revoked = cursor.rowcount
-        if revoked:
-            self.record_audit_event(
-                "other_sessions_revoked",
-                f"count:{revoked}",
-                workspace_id=OWNER_WORKSPACE_ID,
-                actor_kind="human" if principal_id else "system",
-                actor_id=principal_id,
-            )
+            if revoked:
+                connection.execute(
+                    """INSERT INTO auth_audit_events(
+                           occurred_at, event_type, subject, workspace_id, actor_kind, actor_id
+                       ) VALUES (?, ?, ?, ?, ?, ?)""",
+                    (
+                        datetime.now(UTC).isoformat(),
+                        "other_sessions_revoked",
+                        f"count:{revoked}",
+                        workspace_id,
+                        actor_kind,
+                        principal_id,
+                    ),
+                )
         return revoked
 
     def change_owner_password(self, current_password: str, new_password: str) -> None:
