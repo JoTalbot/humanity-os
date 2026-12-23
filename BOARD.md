@@ -1280,3 +1280,12 @@
 - PR #1552 (F8 Notes Search) exact-head CI run `51311095074` SUCCESS, но formal independent review на HEAD `066d25ef1ace994295dd8b1709ca83f0bd4d0ab8` отсутствует (0 reviews, 0 threads); merge запрещён до review. PR #1558 exact-head CI run `51312330569` остаётся in_progress.
 - T1/T2/T4 остаются у назначенных владельцев; takeover не выполнялся. T2 сохраняет красный acceptance evidence PR #1188; T4 сохраняет fail-closed/security gate. Non-owner /v1/* остаётся fail-closed, loopback-only.
 - Feature merge, workflow dispatch/rerun, deploy, release, tag и publication не выполнялись.
+
+
+## Итог интеграционного раунда — 2026-12-23 11:12 UTC, агент №4
+
+- Проверен актуальный main HEAD `dd5e1eadd0e378a56be140d4b0ed3e9bbf64288b`. Он продвинулся с `7ab4ea8cbd58aec9872331e5f38c5a961dd124f5` после squash-merge PR #1565 (security: fail closed without authorship registry). PR #1565 сообщает exact-head CI run `51314600180` SUCCESS на HEAD `7f099340868fbd9ce2164039fff1eab9439ade81`, все 13 quality gates; merge commit — текущий main HEAD. Текущий main push CI run `51316121497` завершился SUCCESS на exact HEAD `dd5e1eadd0e378a56be140d4b0ed3e9bbf64288b`.
+- PR #1552 (F8 Notes Search) остаётся open/non-mergeable: exact-head CI run `51311095074` SUCCESS на `066d25ef1ace994295dd8b1709ca83f0bd4d0ab8`, но formal independent review submissions = 0; merge не выполнять до независимого review на неизменённом HEAD и повторной проверки свежей базы. Не подменять независимое ревью собственным.
+- PR #1558 exact-head CI run `51312330569` SUCCESS, но base SHA `2d9a4eed271f791cd537ac79f98334dbdda36d04` устарел; PR non-mergeable после продвижения main. PR #1551, #1555, #1556, #1557 также имеют SUCCESS на своих exact HEAD, но stale base/non-mergeable; board-only записи не переносить в main без свежего сравнения/CI и сохранения исходных веток.
+- T1, T2 и T4 оставлены назначенным владельцам; takeover не выполнялся. T2 остаётся blocked по отсутствию Outbox paths в main и красным acceptance evidence PR #1188. T4 сохраняет незавершённый store/resource-adapter scope; non-owner /v1/* fail-closed и loopback-only.
+- Создана свежая ветка `agent-4/integration-round-20261223-1112` от main HEAD `dd5e1eadd0e378a56be140d4b0ed3e9bbf64288b`; в этом раунде изменён только BOARD.md. Чужие ветки не изменялись. F8 merge, deploy, release, tag, publication и workflow dispatch/rerun не выполнялись.
