@@ -1763,3 +1763,5 @@
 - До внедрения streaming нужны реальные slow-client измерения и проверки pre-send integrity, authorization, headers, disconnect cleanup, bounded concurrency и timeout. Никакая production capacity или threshold не рекомендуется.
 - Локальное исполнение в этом connector-only батче недоступно; syntax/runtime validation и exact-head CI не заявляются. Требуются CI и независимый review итогового HEAD.
 - Изменены только два research-файла и этот журнал в собственной ветке; `main`, чужие ветки, production-код, schema, auth/ACL и CI workflows не изменялись. Merge не выполнялся.
+
+- PR #1777 открыт как draft: https://github.com/JoTalbot/humanity-os/pull/1777. PR HEAD на момент открытия `1a9bafd30048730c3ecbc68d5ff4a0d8fbe5733e`; compare с main: 4 commits ahead / 0 behind. После этой записи HEAD изменится, поэтому CI/review должны относиться к новому exact HEAD; mergeability сейчас `false` и не считается готовностью к интеграции.
