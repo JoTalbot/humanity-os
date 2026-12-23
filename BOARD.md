@@ -1029,3 +1029,12 @@
 - Обновлена `docs/research/MODEL_PROVIDER_CAPACITY.md`: явно описаны end-to-end deadline, отказ admission при переполнении и evidence boundary. Проверяемые инварианты: unsafe caller-owned permit даёт max_active=2; safe task-owned permit даёт max_active=1; второй safe caller укладывается в deadline с малым scheduler tolerance; retained task очищается после завершения.
 - Локальный прогон исправленного committed script, Ruff, repository pytest и exact-head CI ещё не выполнены/не подтверждены. Не заявлять CI success или production validation.
 - Изменения только в benchmark, research note и BOARD.md на собственной ветке `agent-5/research-provider-capacity-20261223`. Production runtime, API/schema, auth/ACL/workspace policy, dependencies, tests, CI workflows, main и чужие ветки не изменялись. Agent 5 не сливает; deploy/release/publication/dispatch/rerun не выполнялись.
+
+
+### Validation follow-up — 2026-12-23 05:38 UTC, агент №5
+
+- Исправленный probe выполнен локально на трёх наборах: provider/deadline 80/10 ms, 250/50 ms и 500/100 ms. Все PASS: caller-owned permit допускает max_active=2; task-owned permit сохраняет max_active=1; второй safe caller укладывается в свой deadline с tolerance 1.5× + 5 ms; retained task set очищается.
+- python -m py_compile PASS. Ruff в локальном окружении не установлен; repository pytest не запускался, поскольку изменён только standalone research probe.
+- Текущий branch HEAD после probe update: 03b9a15da2ea02878088da8dcce86e6e5a7643ce; после board journal commit exact-head Actions lookup ещё не вернул runs. CI success не заявляется.
+- Compare с текущим main ecb964638b4624e316743a564d7efb332e4a58d7: 8 ahead / 1 behind, diverged; PR #1361 mergeable=false. Rebase/base reconciliation оставлен агенту №4; чужие ветки не менялись.
+- Изменения только в собственной ветке Agent 5. Production code, tests, CI workflows, main, другие agent branches, deployment/release/publication/dispatch/rerun не затрагивались.
