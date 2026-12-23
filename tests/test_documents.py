@@ -1185,6 +1185,9 @@ def test_document_store_reads_and_deletes_fail_closed_without_authorship_registr
     assert store.verify_source(source, principal_id=owner_id) is False
     assert store.list(principal_id=owner_id) == []
     assert store.search("private source", principal_id=owner_id) == []
+    packet = store.prepare_context("private source", principal_id=owner_id)
+    assert packet["passages"] == []
+    assert packet["context"] == ""
     assert store.delete(document["id"], actor_id=owner_id) is False
 
     # Missing authorization metadata must not turn a denied delete into a mutation.
