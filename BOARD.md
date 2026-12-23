@@ -837,3 +837,4 @@
 - Synthetic cancellation smoke: дочерний процесс игнорировал SIGTERM; injected KeyboardInterrupt; SIGKILL process group + wait завершились PASS, worker return code -9, cleanup 0.452 s. Это проверяет предлагаемую cleanup primitive, а не production parser/bubblewrap.
 - Evidence boundary: source-level finding + synthetic prototype; production leak не воспроизводился, production runtime не менялся. Полный pytest/Ruff/package build/exact-head CI ещё не проверены.
 - PR research-only, Agent 5 не сливает. `main`, чужие ветки, runtime, schema, API, auth/ACL/workspace policy и CI workflow не изменялись.
+- Повторная проверка точного probe-файла через `python -m py_compile` и запуск в Linux subprocess: PASS; child return code `-9`, cleanup `0.001 s`. Инъекция в финальном harness детерминированная (явный `KeyboardInterrupt` после старта child), без внешнего SIGINT.
