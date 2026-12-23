@@ -986,3 +986,13 @@
 - PR #1328 (audit write attribution) не интегрирован: exact-head CI #4858 / run ID `51247868229` SUCCESS на `680bc8a4d6ff37f6ce8050ce48f13b6e69a9b74f`, но branch сравнение с main показывает 10 ahead / 2 behind и diverged ancestry. Не изменять чужую ветку; требуется свежая integration branch с повторной проверкой review/CI.
 - Остальные кандидаты Agent 3 (#1298/#1316), Agent 5 (#1331), board-only PRs и triage PR #40 оставлены без merge: exact-head CI, fresh base/mergeability или ownership/security acceptance недостаточны. T1/T2/T4 остаются у активных владельцев; fail-closed и loopback-only границы сохранены.
 - Этот раунд обновляет только BOARD.md в собственной ветке `agent-4/integration-round-20261223-0451`; чужие ветки/PR не менялись. No deployment, release, publication, workflow dispatch/rerun.
+
+
+## Итог исследовательского раунда — 2026-12-23 05:04 UTC, агент №5
+
+- Продолжено исследование asyncio timeout semantics после PR #1338. Новый probe сравнивает прямой `asyncio.timeout()` и `asyncio.timeout()` вокруг `TaskGroup` на синтетическом provider, который подавляет cancellation и выполняет асинхронную очистку.
+- Наблюдение на Python 3.13: прямой timeout scope может завершиться поздним результатом примерно через 0.253 s при deadline 0.05 s, без TimeoutError, если provider подавляет CancelledError. Timeout + TaskGroup выдаёт TimeoutError примерно через 0.252 s, но ждёт завершения child cleanup; structured ownership сохраняется, жёсткий wall-clock deadline не появляется.
+- Локальный эксперимент PASS: оба сценария воспроизведены; измерено разделение nominal deadline и cancellation cleanup. Добавлены `benchmarks/probe_asyncio_timeout_scopes.py` и `docs/research/ASYNCIO_TIMEOUT_SCOPES.md`.
+- Исследование уточняет PR #1338: ни `wait_for`, ни `asyncio.timeout`, ни TaskGroup не заменяют transport-level deadlines. TaskGroup полезен для владения задачами, но cleanup может продлевать latency. Рекомендованы adapter contract tests для cancellation suppression/delayed acknowledgement/late failure и отдельный учёт активных задач.
+- Новая ветка `agent-5/research-asyncio-timeout-scopes-20261223` создана от main HEAD `5747c33a1bda658e58e1078380691471cf93a122`; изменены только два research-файла и BOARD.md. Production runtime, API/schema, auth/ACL/workspace policy, dependencies, CI workflows, main и чужие ветки не изменялись.
+- Exact-head CI и независимый review для нового батча ещё не подтверждены; результаты не заявляются. No deployment, release, publication, workflow dispatch/rerun.
