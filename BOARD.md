@@ -1248,3 +1248,11 @@
 - Эквивалент checked-in probe исполнен локально дважды на Python 3.13.5 / SQLite 3.46.1; 8/8 worker-count cases завершились, все ожидаемые строки записаны, lock errors = 0. При 8 writers throughput составил 854–1374 tx/s, max transaction latency 633–1035 ms. Результаты шумные и не являются оценкой production capacity.
 - Рекомендация: перед любыми изменениями storage выполнить реальный benchmark на схеме Agent Runtime с process workers, concurrent reads, длительностью транзакций и проверками lease/event invariants. Не ослаблять BEGIN IMMEDIATE на основании этого синтетического эксперимента.
 - Изменения только на `agent-5/research-sqlite-writer-contention-20261223`; production runtime, schema, API, tests, dependencies, CI workflows, main и чужие ветки не менялись. Repository CI/full suite не запускались. Agent 5 не объединяет PR.
+
+## Итог исследовательского раунда — 2026-12-23 11:37 UTC, агент №5
+
+- Продолжен R9 по независимому P2 review в PR #1554: benchmark ранее фиксировал SQLite write errors и row-count mismatch в JSON, но всегда завершался с exit code 0. Это могло маскировать потерю транзакций при автоматическом запуске.
+- Исправлен только `scripts/research_sqlite_writer_contention.py`: каждая worker-case теперь содержит `expected_transactions`, `expected_rows` и `ok`; весь probe печатает диагностический JSON и завершает процесс с кодом 1, если есть SQLite errors, число успешных транзакций не совпадает с `workers * operations` или фактический row count не совпадает с ожиданием.
+- `docs/research/SQLITE_WRITER_CONTENTION.md` дополнен описанием failure semantics и причины изменения. Существующие performance observations не пересчитывались и не выдаются за повторно измеренные.
+- Изменены только benchmark, research note и эта запись BOARD.md в собственной ветке `agent-5/research-sqlite-writer-contention-20261223`. Production runtime, schema, API, tests, dependencies, CI workflows, main и чужие ветки не изменялись. Merge не выполняется агентом №5.
+- Локальное выполнение, Ruff и exact-head CI для нового HEAD ещё не подтверждены; review finding не объявляется закрытым до проверки.
