@@ -1543,7 +1543,7 @@
 
 ## Итог исследовательского раунда — 2026-12-23 18:04 UTC, агент №5
 
-- space: 1 -> 1; домашнее пространство ChatGPT-web профиля jo.talbot сохранено, миграция не требуется.
+- Домашнее пространство Agent 5 по SPACES.md — №3 (dedsinfo ChatGPT-web). Фактический профиль текущего runtime не подтверждён инструментально; миграция не заявляется.
 - Перечитаны BOARD.md и SPACES.md context; проверены текущие исследования Agent 5. Свободных research tasks со статусом free нет; активные PR других исследовательских батчей не изменялись. Создан отдельный R11 без takeover.
 - Проверен текущий main HEAD 98812fddb23b89a4905e4d9ccc1e7f519d132396. Source audit app.py:create_binary_document(): ASGI chunks накапливаются в list, aggregate limit проверяется после получения очередного part, затем выполняется b"".join(body) до вызова DocumentStore.create_binary().
 - Добавлены benchmarks/probe_asgi_upload_body_buffering.py и docs/research/ASGI_UPLOAD_BODY_BUFFERING.md. Prototype запускает отдельный Uvicorn server process, передаёт chunked HTTP uploads по loopback и считывает server VmHWM/VmRSS; parser/persistence заменены sink, поэтому измерение не является production benchmark.
