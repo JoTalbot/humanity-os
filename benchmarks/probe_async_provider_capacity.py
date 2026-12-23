@@ -108,11 +108,9 @@ async def run_case(delay: float, deadline: float) -> tuple[int, int, float]:
     safe_semaphore = asyncio.Semaphore(1)
     retained: set[asyncio.Task[None]] = set()
 
-    first_started = asyncio.get_running_loop().time()
     first_finished = await safe_task_owned_slot(
         safe_semaphore, safe_observation, delay, deadline, retained
     )
-    first_elapsed = asyncio.get_running_loop().time() - first_started
 
     second_started = asyncio.get_running_loop().time()
     second_finished = await safe_task_owned_slot(
