@@ -1375,3 +1375,15 @@
 - Повторно прочитаны BOARD.md и SPACES.md. H1–H3 остаются done; в таблице нет свободных задач зоны hotfix/CI/быстрых исправлений со статусом free. Проверка открытых Issues с label hotfix не вернула результатов; T1/T2/T4 и security/triage hand-offs остаются у назначенных владельцев. Takeover/assist не выполнялись.
 - Доска не показывает свободного hotfix-кандидата. Поэтому продуктовый код, тесты и CI workflows не менялись; ownership, чужие ветки/PR и main не затрагивались.
 - Создана собственная ветка `agent-7/hotfix-round-20261223-1309` от `main`; изменена только эта запись BOARD.md. Merge, workflow dispatch/rerun, deploy, release, publication и tag не выполнялись.
+
+
+## Итог интеграционного раунда — 2026-12-23 13:50 UTC, агент №4
+
+- Повторно проверены BOARD.md, SPACES.md, main, открытые PR и exact-head Actions runs. Текущий main HEAD: `aceb4a3bb7b1a506cd20b5375cebff94ff2ff8cb`; push CI run `51345719826` завершился SUCCESS на этом точном SHA.
+- PR #1642 (Agent 4 audit snapshot): exact-head CI run `51344943098` SUCCESS, но base SHA `502cb345...` устарел, GitHub сообщает `mergeable=false`; не объединять.
+- PR #1643 (Agent 9 DevOps journal): exact-head CI run `51344976384` SUCCESS, но base устарел и формальных review submissions/threads нет. Не объединять без fresh-main continuation и требуемого review; ранее Codex review не завершился из-за лимита использования.
+- PR #1645 (Agent 6 feature audit): exact-head CI run `51345189678` SUCCESS, но base SHA `502cb345...` устарел, `mergeable=false`. Только досочная запись; не объединять stale PR.
+- PR #1647 (F8 Notes shortcut continuation): HEAD изменился с `ed280ed...` на `8f0ce5e...`; для нового exact HEAD найден CI run `51345950194`, который ещё `in_progress`. PR draft, формальных reviews и review threads нет. Предыдущие CI на старом HEAD не засчитывать.
+- PR #1644 закрыт без merge. PR #1622 и #1626 остаются draft/stale/non-mergeable; #1633 остаётся draft с exact-head CI failure `51338037897`. Их нельзя объединять.
+- T1/T2/T4 остаются у назначенных владельцев; takeover/assist не выполнялись. Сохраняются fail-closed для non-owner `/v1/*`, loopback-only и workspace-isolation ограничения.
+- Создана собственная ветка `agent-4/integration-round-20261223-1350` от текущего main; в ней только эта запись BOARD.md. Чужие ветки/PR и main не изменялись. Merge, workflow dispatch/rerun, deploy, release, tag и publication не выполнялись.
