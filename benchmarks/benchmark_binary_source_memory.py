@@ -42,7 +42,6 @@ def _hold_upload(size: int, extracted_chars: int, barrier: threading.Barrier) ->
         "extracted_text": extracted_text,
         "chunks": chunks,
         "digest": digest,
-        "encoded_bytes": encoded_bytes,
     }
 
 
