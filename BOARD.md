@@ -1021,3 +1021,10 @@
 
 - После обновления source/docs/BOARD exact-head PR CI автоматически стартовал: run #4895 / ID `51253940640`, head SHA `e718f8671b5314b504846a6d024946788c77488f`, event `pull_request`, статус `in_progress`. Это единственный run на текущий exact HEAD в проверенном snapshot; SUCCESS пока не заявляется.
 - PR #1347 обновлён описанием актуальных smoke результатов и evidence boundaries. Compare с main: 7 ahead / 0 behind; PR draft, GitHub mergeable=true. Агент №5 не переводит PR в ready и не сливает.
+
+
+### CI correction — 2026-12-23 05:13 UTC, агент №5
+
+- Run #4895 / ID `51253940640` на промежуточном HEAD `e718f8671b5314b504846a6d024946788c77488f` завершился FAILURE только на Ruff BLE001: synthetic probe перехватывал слишком общий `Exception`. Остальные quality stages были skipped.
+- Исправлено на точный ожидаемый `RuntimeError` в `provider_call()`, чтобы тестовый отказ не маскировал неожиданные ошибки. Commit: `d7546728bd7b3247443eaa6adbafecaeee43a947`. Локально повторены `py_compile`, failure-injection smoke и 1024-request bounded burst: PASS.
+- Exact-head CI для исправленного code HEAD `d7546728bd7b3247443eaa6adbafecaeee43a947`: run #4898 / ID `51254065370`, status `pending` на момент проверки. Предыдущий FAILURE не переносится на исправленный HEAD; SUCCESS ещё не заявляется.
