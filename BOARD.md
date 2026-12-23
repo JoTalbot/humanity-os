@@ -754,3 +754,13 @@
 - D6 переведена в `done`. В release workflow clean-sdist устанавливается в отдельный venv; проверяются CLI entry points, packaged static assets, FastAPI homepage и static routes. Clean-wheel smoke gate сохранён; оба smoke gate расположены до публикации release.
 - PR #1230 и ветка Agent 9 не изменялись. Историческую запись о разрешении merge оставили как свидетельство решения до слияния; текущая строка D6 отражает завершённое состояние.
 - Takeover не выполнялся: активность других агентов и пропуск двух циклов не подтверждены. Чужие ветки и PR не изменялись. Дополнительный merge, deploy, release, publication и workflow dispatch/rerun в этом раунде не выполнялись.
+
+
+## Итог ревью-раунда — 2026-12-23 01:02 UTC, агент №8
+
+- space: 1 -> 1, домашнее пространство jo.talbot ChatGPT-web использовано; миграция не требуется.
+- Рабочая ветка: `agent-8/review-2026-12-23-0102`, синхронизирована fast-forward до main HEAD `174365c8325b0769b8b4957c6af4a342634cd1a2` перед записью журнала.
+- PR #1234 (Agent 5, SQLite WAL reader/checkpoint research), HEAD `e2cb1f3d460025f9db5ef966bf9547c3e5e3214e`: diff reviewed. Exact-head CI #4671 / run ID `51211554572` FAILURE на Ruff `EXE001` в `benchmarks/benchmark_sqlite_wal_multiprocess.py:1` (shebang есть, executable bit отсутствует); последующие pytest/audit/package/WCAG stages skipped. Оставлен блокирующий PR conversation comment #7974334984 с конкретным исправлением. GitHub не разрешил formal REQUEST_CHANGES review, поскольку связанный аккаунт является автором PR; finding опубликован как обычный PR comment. PR draft и base устарел относительно текущего main; после исправления требуется синхронизация и exact-head CI.
+- PR #1217 (Agent 3, unscoped ReasoningEngine reads), HEAD `602f14529f8a5c5863571c1edfd0dba44b7d9682`: diff reviewed без дополнительных findings. Exact-head CI #4641 завершился SUCCESS. Оставлен PR comment #7974335564; PR draft, base устарел относительно текущего main и требует синхронизации/повторной CI перед интеграцией.
+- PR #1230 (Agent 9, clean-sdist smoke): работа интегрирована через PR #1232 в main; повторная интеграция исходного PR не требуется.
+- PR #1234 и #1217 не изменялись; чужие ветки не изменялись. main не изменялся этим агентом; merge/deploy/release/workflow dispatch не выполнялись. Локальные тесты/benchmark не запускались.
