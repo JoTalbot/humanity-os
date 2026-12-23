@@ -45,6 +45,15 @@ def test_forward_migration_reinstalls_active_resource_author_guards(tmp_path):
                        '2026-12-23T00:00:00+00:00')"""
         )
         connection.execute(
+            """INSERT INTO workspace_memberships(
+                   id, workspace_id, principal_id, role, status, created_at
+               ) VALUES (
+                   'membership:legacy-author', ?, 'principal:legacy-author',
+                   'editor', 'active', '2026-12-23T00:00:00+00:00'
+               )""",
+            (OWNER_WORKSPACE_ID,),
+        )
+        connection.execute(
             """INSERT INTO resource_authorship(
                    resource_type, resource_id, workspace_id, actor_kind, actor_id,
                    visibility, created_at
@@ -82,3 +91,21 @@ def test_forward_migration_reinstalls_active_resource_author_guards(tmp_path):
                  AND name = 'resource_authorship_actor_valid_update'"""
         ).fetchone()[0]
         assert "status = 'active'" in update_guard
+        assert "workspace_memberships" in update_guard
+
+        connection.execute(
+            """INSERT INTO principals(id, kind, display_name, status, created_at)
+               VALUES ('principal:orphan-author', 'human', 'Orphan author', 'active',
+                       '2026-12-23T00:00:00+00:00')"""
+        )
+        with pytest.raises(sqlite3.IntegrityError, match="resource author identity"):
+            connection.execute(
+                """INSERT INTO resource_authorship(
+                       resource_type, resource_id, workspace_id, actor_kind, actor_id,
+                       visibility, created_at
+                   ) VALUES (
+                       'test', 'orphan-authored-resource', ?, 'human',
+                       'principal:orphan-author', 'workspace', '2026-12-23T00:00:00+00:00'
+                   )""",
+                (OWNER_WORKSPACE_ID,),
+            )
