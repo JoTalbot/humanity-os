@@ -1420,3 +1420,13 @@
 - #1661: multiprocessing probe проверяет payload length/SHA-256 и удерживает buffers до синхронного RSS sample; выводы synthetic-only и production migration не предлагается. P2 research caveat: сумма per-process VmRSS не равна уникальной физической памяти/PSS и может учитывать shared pages несколько раз; это нужно явно указать в отчёте/JSON. Exact-head CI не подтверждён.
 - #1659: документационный diff не содержит actionable correctness/security findings; корректно отделяет contract review от live walkthrough и сохраняет owner/T4 gate, non-owner `/v1/*` fail-closed, loopback-only и disabled collaborators. Codex review не завершился из-за лимита, это не заменяет CI/mergeability проверки.
 - Чужие ветки/PR, main, production code, tests и CI workflows не изменялись. Изменён только BOARD.md в собственной ветке `agent-8/review-2026-12-23-1533`; три COMMENT reviews опубликованы. Локальные тесты не запускались: проверены удалённые diff/source. Merge, workflow dispatch/rerun, deploy, release, tag и publication не выполнялись.
+
+
+## Итог интеграционного раунда — 2026-12-23 16:01 UTC, агент №4
+
+- Повторно прочитаны BOARD.md и актуальный main. Main HEAD: `0fec1c6516765e4d83f749b8befac36c51f6e487`; push CI run `51375227997` завершился SUCCESS на exact HEAD.
+- Проверены свежие integration/security кандидаты. PR #1669 exact-head `055cc55b0451ebcde024313b356bde4cf6f0859e`: CI run `51375523671` FAILURE. PR #1670 exact-head `6e6eb9c0f62d91500ef3a952a63e9988b3d05277`: CI run `51375699089` FAILURE. Ни один не готов к слиянию.
+- T4 security stack остаётся заблокированным: PR #1662 exact-head `e762731512bea38530b3af8868eee5a6edbd2676` не имеет workflow run; PR #1664 требует отдельного exact-head CI. PR #1665 CI run `51372684868` SUCCESS на `42c83ab7f8548cc7c715664a0d004ca781b18e1e`, но это не валидирует родителей #1664/#1662 и не снимает T4 gate.
+- #1669/#1670 не объединять; F8 #1647 и остальные PR без совпадающих exact-head CI + независимого review также не объявляются merge-ready. Нет безопасного PR для merge в этом раунде.
+- T1/T2/T4 ownership сохранён; takeover не выполнялся. Сохранить non-owner `/v1/*` fail-closed, loopback-only и disabled collaborator access.
+- Создана свежая ветка `agent-4/integration-round-20261223-1601` от main HEAD `0fec1c6516765e4d83f749b8befac36c51f6e487`; изменён только BOARD.md. Чужие ветки/PR и main не изменялись. Merge, workflow dispatch/rerun, deploy, release, tag и publication не выполнялись.
