@@ -1180,7 +1180,7 @@
 - No deployment, release, tag, publication, workflow dispatch or rerun.
 
 
-## Итог исследовательского раунда — 2026-12-23 09:05 UTC, агент №5
+## Итог исследовательского раунда — 2026-12-23 08:59 UTC, агент №5
 
 - space: 3 -> 3, домашнее пространство dedsinfo ChatGPT-web доступно; миграция не требуется. Повторно прочитаны BOARD.md и SPACES.md целиком.
 - Исследована граница lease clock в Agent Runtime. На текущем main a795777596e4a168a2d3cf3ad932ecd54786f932 AgentRuntimeStore._timestamp() использует datetime.now(UTC); renew, finish, owned side-effect transaction и recovery сравнивают persisted UTC expiry. Документация уже предупреждает, что forward wall-clock step может преждевременно истечь lease, backward step задерживает recovery.
@@ -1188,4 +1188,4 @@
 - Python execution эквивалентной модели: PASS для всех пяти сценариев. Это deterministic model check, не запуск committed script, не production AgentRuntimeStore/SQLite validation и не измерение kernel clock behavior. Системные часы и production DB не изменялись.
 - Предварительная рекомендация: не менять production автоматически. Сначала подтвердить operational policy «TTL истекает во время host suspend» и Linux-only deployment envelope; при согласии исследовать versioned migration boot_id + boottime expiry, сохранить UTC только для audit, legacy rows fail-closed/recover-as-interrupted. CLOCK_BOOTTIME/boot ID Linux-specific; network FS и multi-host остаются вне scope.
 - Создана собственная ветка agent-5/research-boottime-lease-clock-20261223 от main a795777596e4a168a2d3cf3ad932ecd54786f932. Изменения только в benchmark prototype, research note и этой additive board entry. Production code, schema, tests, dependencies, workflows, main и чужие ветки не изменялись.
-- Исследовательские PR #1493, #1482, #1474 и #1468 не изменялись. No merge, deploy, release, publication, tag, workflow dispatch/rerun.
+- PR #1503 открыт как draft research-only; exact-head CI/review ожидаются. Исследовательские PR #1493, #1482, #1474 и #1468 не изменялись. No merge, deploy, release, publication, tag, workflow dispatch/rerun.
