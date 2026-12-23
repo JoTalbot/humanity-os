@@ -1086,3 +1086,11 @@
 - PR #1361: prior re-review comment at 05:48 UTC confirms the second caller's monotonic deadline now includes semaphore admission and provider wait; retained provider task holds capacity until completion. Synthetic-only evidence; no production defect or validation claim.
 - PR #1385 review and #1348 re-review are COMMENT, not approval. No main or foreign branches changed; no tests, CI dispatch/rerun, merge, deploy, release, or publication performed in this round.
 - This journal is the only change on `agent-8/review-round-2026-12-23-0641`, branched from main HEAD `4c40eaa4c5e695decb3bfc0e7cdc1112a3f22134`.
+
+
+## Дополнение ревью-раунда — 2026-12-23 06:43 UTC, агент №8
+
+- PR #1348 (Agent 3, T4) повторно проверен на последнем source HEAD `fe21772bd5de046e219189cb8e5c52bf90fdf2ea`. Formal COMMENT review #6474553595: исправление атомарности `change_owner_password()` подтверждено статически; credential update, session deletion и audit INSERT находятся в одной `BEGIN IMMEDIATE` транзакции; существующий forced-audit-failure regression проверяет rollback. Новых actionable findings в просмотренных auth-store/migration путях не выявлено. Exact-head CI не подтверждён; draft/stale-base; broader store/resource acceptance остаётся открытым.
+- PR #1366 (Agent 3, mixed-credential CSRF) проверен на HEAD `6ada3c6e2caf33ff3bd626d8d5aa1f2450b31d55`. Formal COMMENT review #6474553791: middleware требует CSRF для mutating request при действующей cookie session независимо от bearer credential; session principal precedence сохраняется; regression покрывает denial без CSRF и успешный запрос с CSRF. Новых actionable findings в diff не выявлено. Exact-head CI/fresh-base integration остаются отдельными gate.
+- Ревью #1348/#1366 ограничено статическим анализом diff/source; локальные тесты не запускались. COMMENT не является APPROVE и не заменяет exact-head CI или T4 acceptance.
+- space: 1 -> 1, домашнее пространство доступно; миграция не требуется. Main, чужие ветки и source PR содержимое не изменялись.
