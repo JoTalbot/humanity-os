@@ -906,7 +906,7 @@ class KnowledgeStore:
             "claim_relations": ("id", "source_claim_id", "target_claim_id", "relation", "created_at", "payload"),
             "reasoning_runs": ("id", "created_at", "payload"),
             "claim_assessments": ("id", "claim_id", "assessed_at", "payload"),
-            "auth_audit_events": ("id", "occurred_at", "event_type", "subject"),
+            "auth_audit_events": ("id", "occurred_at", "event_type", "subject", "workspace_id", "actor_kind", "actor_id"),
             "documents": ("id", "filename", "media_type", "content_hash", "character_count", "chunk_count", "status", "created_at", "content"),
             "document_chunks": ("id", "document_id", "ordinal", "start_offset", "end_offset", "content_hash", "content"),
             "document_sources": ("document_id", "source_sha256", "media_type", "parser", "parser_version", "page_count", "source_bytes_base64", "source_locators_json"),
@@ -1069,7 +1069,7 @@ class KnowledgeStore:
 
         document = {
             "format": "humanity-os-workspace",
-            "schema_version": "1.5.0",
+            "schema_version": "1.6.0",
             "exported_at": datetime.now(UTC).isoformat(),
             "data_policy": {
                 "included": "workspace domain records, document provenance, explicit memory lifecycle, immutable history, and security audit metadata",
@@ -1124,7 +1124,7 @@ class KnowledgeStore:
         if not isinstance(document, dict) or document.get("format") != "humanity-os-workspace":
             raise ValueError("Unsupported workspace export format")
         schema_version = document.get("schema_version")
-        if schema_version not in {"1.0.0", "1.1.0", "1.2.0", "1.3.0", "1.4.0", "1.5.0"}:
+        if schema_version not in {"1.0.0", "1.1.0", "1.2.0", "1.3.0", "1.4.0", "1.5.0", "1.6.0"}:
             raise ValueError("Unsupported workspace export schema version")
         integrity = document.get("integrity")
         if not isinstance(integrity, dict) or integrity.get("algorithm") != "sha256":
@@ -1153,13 +1153,13 @@ class KnowledgeStore:
             "claim_assessments",
             "auth_audit_events",
         )
-        if schema_version in {"1.1.0", "1.2.0", "1.3.0", "1.4.0", "1.5.0"}:
+        if schema_version in {"1.1.0", "1.2.0", "1.3.0", "1.4.0", "1.5.0", "1.6.0"}:
             table_names = (*table_names, "documents", "document_chunks")
-        if schema_version in {"1.2.0", "1.3.0", "1.4.0", "1.5.0"}:
+        if schema_version in {"1.2.0", "1.3.0", "1.4.0", "1.5.0", "1.6.0"}:
             table_names = (*table_names, "memory_proposals", "memory_items", "memory_events")
-        if schema_version in {"1.3.0", "1.4.0", "1.5.0"}:
+        if schema_version in {"1.3.0", "1.4.0", "1.5.0", "1.6.0"}:
             table_names = (*table_names, "agent_runs", "agent_events")
-        if schema_version in {"1.4.0", "1.5.0"}:
+        if schema_version in {"1.4.0", "1.5.0", "1.6.0"}:
             table_names = (*table_names, "document_sources")
         if not isinstance(tables, dict) or set(tables) != set(table_names):
             raise ValueError(f"Workspace export table set does not match schema {schema_version}")

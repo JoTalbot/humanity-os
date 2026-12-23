@@ -467,7 +467,13 @@ def create_app(
         buckets = ("owner", ip_bucket)
         retry_after = auth.consume_login_attempts(buckets)
         if retry_after:
-            auth.record_audit_event("login_rate_limited", "owner")
+            auth.record_audit_event(
+                "login_rate_limited",
+                "owner",
+                workspace_id=OWNER_WORKSPACE_ID,
+                actor_kind="system",
+                actor_id=None,
+            )
             raise HTTPException(
                 status_code=429,
                 detail="Too many login attempts; try again later",
@@ -475,12 +481,24 @@ def create_app(
             )
 
         if not auth.verify_owner_password(payload.password):
-            auth.record_audit_event("login_failed", ip_bucket)
+            auth.record_audit_event(
+                "login_failed",
+                ip_bucket,
+                workspace_id=OWNER_WORKSPACE_ID,
+                actor_kind="system",
+                actor_id=None,
+            )
             raise HTTPException(status_code=401, detail="Invalid credentials")
 
         for bucket in buckets:
             auth.clear_login_failures(bucket)
-        auth.record_audit_event("login_succeeded", "owner")
+        auth.record_audit_event(
+            "login_succeeded",
+            "owner",
+            workspace_id=OWNER_WORKSPACE_ID,
+            actor_kind="human",
+            actor_id=OWNER_PRINCIPAL_ID,
+        )
         session_token, csrf_token = auth.create_session()
         response.set_cookie(
             SESSION_COOKIE,
@@ -551,7 +569,11 @@ def create_app(
     def logout(request: Request, response: Response) -> Response:
         session_token = request.cookies.get(SESSION_COOKIE)
         if session_token:
-            auth.revoke_session(session_token)
+            auth.revoke_session(
+                session_token,
+                workspace_id=request.state.workspace_id or OWNER_WORKSPACE_ID,
+                principal_id=request.state.principal_id or OWNER_PRINCIPAL_ID,
+            )
         response.delete_cookie(SESSION_COOKIE, path="/", httponly=True, samesite="strict")
         response.status_code = 204
         return response
