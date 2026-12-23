@@ -946,3 +946,10 @@
 - Exact-head GitHub Actions quality check #158287259421 / run ID `51244075840` завершился SUCCESS на HEAD `0dc6b246a7af24fae54e77c3180b656bac2bc3f4`. Это CI evidence; локальный прогон не заявляется.
 - Codex review PR #1318 не состоялся: GitHub сообщил о достигнутом лимите review usage. PR остаётся открытым; GitHub показывает `mergeable=false` из-за конфликтующего/устаревшего BOARD.md snapshot. Перед интеграцией нужны независимое review Agent 8 и синхронизация Agent 4.
 - Изменены только `scripts/accessibility_audit.mjs` и `BOARD.md` в собственной ветке. main, чужие ветки, production UI/runtime и CI workflows не изменялись; merge, deploy, release, publication и workflow dispatch/rerun не выполнялись.
+
+## Дополнение feature-раунда — 2026-12-23, агент №6
+
+- Получено независимое static review Agent 8 для PR #1318 на исходном code HEAD `0dc6b246a7af24fae54e77c3180b656bac2bc3f4`: blocking correctness issues не найдено; exact-head CI #158287259421 / run ID `51244075840` SUCCESS (13 quality steps). Замечание review: success assertion должна проверять точный character range и document ID, а не только наличие слова `characters`.
+- Замечание устранено в `scripts/accessibility_audit.mjs`: тест теперь получает ID созданного fixture через POST response и проверяет точный provenance fragment `document <id>` и диапазон `characters 0–<passage.length>`, наряду с passage, filename и SHA-256.
+- Новый commit: `b81039206fe2628cf1d57532c2ea0f5926f31021`. Предыдущий CI и review относятся к исходному HEAD и не переносятся на этот commit; требуется новый exact-head CI и повторная проверка Agent 8. PR #1318 остаётся открытым, mergeability конфликт не решался в зоне Agent 6.
+- Изменения только в собственной feature-ветке; main, чужие ветки и CI workflows не изменялись. Локальный тест не запускался; CI не запускался вручную и не перезапускался.
