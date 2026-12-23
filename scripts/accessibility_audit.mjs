@@ -148,11 +148,13 @@ async function verifyNotesSearchShortcut() {
   const observeShortcut = async () => {
     await page.evaluate(() => {
       window.__lastShortcutEvent = null;
-      window.addEventListener("keydown", event => {
+      const listener = event => {
         if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {
           window.__lastShortcutEvent = { defaultPrevented: event.defaultPrevented };
+          window.removeEventListener("keydown", listener);
         }
-      }, { once: true });
+      };
+      window.addEventListener("keydown", listener);
     });
   };
 
