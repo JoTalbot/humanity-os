@@ -537,6 +537,7 @@ def test_original_binary_source_is_verified_and_served_with_safe_disposition(tmp
     import io
 
     from docx import Document
+
     from humanity_os.schema import (
         OWNER_PRINCIPAL_ID,
         OWNER_WORKSPACE_ID,
