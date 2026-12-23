@@ -22,13 +22,14 @@ concurrency:
 permissions:
   contents: read
 
+env:
+  RELEASE_TAG: ${{ inputs.version && format('v{0}', inputs.version) || github.ref_name }}
+
 jobs:
-  validate-and-publish:
+  validate:
     runs-on: ubuntu-latest
-    env:
-      RELEASE_TAG: ${{ inputs.version && format('v{0}', inputs.version) || github.ref_name }}
     permissions:
-      contents: write
+      contents: read
     steps:
       - name: Check out tagged source
         uses: actions/checkout@v7
@@ -40,7 +41,6 @@ jobs:
           python-version: "3.11"
       - name: Validate release identity, license and main ancestry
         env:
-          RELEASE_TAG: ${{ inputs.version && format('v{0}', inputs.version) || github.ref_name }}
           RELEASE_EVENT: ${{ github.event_name }}
           RELEASE_REF: ${{ github.ref }}
         run: |
@@ -83,7 +83,7 @@ jobs:
         run: |
           python -m build
           python -m twine check dist/*
-          sha256sum dist/* > SHA256SUMS
+          (cd dist && sha256sum * > SHA256SUMS)
       - name: WCAG 2.2 A/AA browser audit
         env:
           HUMANITY_OS_DB: ${{ runner.temp }}/humanity-os-a11y.sqlite3
@@ -174,8 +174,32 @@ jobs:
 
           print("Clean-sdist install, CLI entry points, application and UI asset smoke tests passed.")
           PY
+      - name: Upload validated release distributions
+        uses: actions/upload-artifact@v7
+        with:
+          name: release-${{ github.run_id }}-${{ github.run_attempt }}
+          path: dist/
+          if-no-files-found: error
+          retention-days: 7
+
+  publish:
+    needs: validate
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      - name: Download validated release distributions
+        uses: actions/download-artifact@v8
+        with:
+          name: release-${{ github.run_id }}-${{ github.run_attempt }}
+          path: dist
       - name: Publish GitHub release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "$RELEASE_TAG" dist/* SHA256SUMS --generate-notes --target "$GITHUB_SHA"
+          set -euo pipefail
+          test -n "$RELEASE_TAG"
+          test -f dist/SHA256SUMS
+          (cd dist && sha256sum --check SHA256SUMS)
+          gh release create "$RELEASE_TAG" dist/* --generate-notes --target "$GITHUB_SHA"
