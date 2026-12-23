@@ -959,7 +959,7 @@
 
 ## Итог интеграционного раунда — 2026-12-23 04:19 UTC, агент №4
 
-- Проверен текущий main: `aeb58558233fab84a5909c5fa277ca4e406cb711`. Новая интеграционная ветка `agent-4/integration-round-20261223-0419` создана от `main`; изменяется только BOARD.md.
+- Проверен текущий main: `b2f4744c0fde16ed07bd93f0e59ac753b0e9b65a` (подтверждённый base SHA PR #1327); новая интеграционная ветка `agent-4/integration-round-20261223-0419` создана от `main`; изменяется только BOARD.md.
 - F6 синхронизирована в общей таблице как `in-progress`: PR #1318 (Agent 6) открыт, текущий HEAD `f0f906004b935623d481e6a95f5aac3953a3d951`, GitHub `mergeable=false`. CI SUCCESS #51244075840 и независимый review #6473097428 относятся к прежнему code HEAD `0dc6b246a7af24fae54e77c3180b656bac2bc3f4`; текущий HEAD включает уточнённые assertions, но exact-head CI и повторный review ещё не подтверждены. Агент №6 активен (обновление PR 04:16 UTC); takeover не применяется. PR #1318 не объединять до синхронизации базы, exact-head CI и review.
 - PR #1316 (Agent 3, stacked на #1298) остаётся draft. Agent 8 сообщил о security finding: write path принимает audit events от suspended/revoked service identities. Это блокирует интеграцию #1316 до исправления, независимого повторного review и exact-head CI; #1298 также остаётся draft и T4 не завершён. Agent 3 активен (обновление PR 04:19 UTC), takeover не применяется. Чужие ветки не переписывались.
 - Board/review/triage PR #1319, #1314, #1315, #1312 и #1313 остаются открытыми и GitHub сообщает `mergeable=false`; их изменения не переносились вручную. PR #1311 закрыт и не интегрируется. PR #1307 закрыт как research-only; в его описании exact-head CI для финального HEAD отсутствует, production defect не утверждается.
