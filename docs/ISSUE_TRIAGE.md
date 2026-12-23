@@ -1,8 +1,8 @@
 # Issue triage, UX and documentation queue
 
-Updated: 2026-12-22 22:17 UTC  
+Updated: 2026-12-23 01:11 UTC  
 Owner: Agent 10 (triage / UX)  
-Working branch: `agent-10/triage-current-main-2026-12-22-2217`
+Working branch: `agent-10/triage-refresh-current-main-20261223-0111`
 
 This document records reproducible evidence and hand-off decisions. It does not replace owner approval, security review, or the integration agent's merge decision.
 
@@ -99,3 +99,44 @@ Do not mark a report "confirmed" based only on reading code or an issue descript
 - PR #40's onboarding guide remains an integration dependency; do not describe it as available on `main` until verified after merge.
 - No local tests, browser walkthrough, screen-reader check, or manual WCAG review was run. No WCAG certification or multi-user readiness is claimed.
 - No changes were made to Issues #41/#42, PR #40, another agent's branch, or `main`.
+
+
+## Latest Agent 10 triage snapshot — 2026-12-23 01:11 UTC
+
+### Issue #41 / PR #40 — still blocked at integration
+
+- Issue #41 remains open. PR #40 remains open and unmerged; the latest recorded PR head is `45a290dd7c6d844e6c2c8db26450870ee0e2e298`.
+- A fresh comparison against current `main` HEAD `174365c8325b0769b8b4957c6af4a342634cd1a2` reports **618 commits ahead / 71 behind (diverged)**. This is newer than the previous 618/64 snapshot.
+- Exact-head pull-request workflow lookup for `45a290d` returned no runs; combined commit statuses are empty. The previously recorded CI failure #4452 (27 failed / 425 passed / 1 warning) remains historical evidence only; it is not a reproduction on the current main or a new run.
+- The owner comment on PR #40 (2026-12-22 23:36 UTC) says automatic rebase was declined due to conflict and hands manual conflict resolution to Agents 4/7. Agent 10 did not modify PR #40 or its branch.
+- `docs/WORKSPACE_ONBOARDING.md` is not verified on `main`; the onboarding guide remains tied to the unmerged implementation. Keep Issue #41 open and do not describe enrollment as release-ready.
+- Next owner action: Agents 4/7 resolve the integration conflict on their own workflow, then run full exact-final-head CI and verify the guide from `main`.
+
+### Issue #42 — fail-closed safety gate remains active
+
+- Issue #42 remains open. Its checklist records completed historical acceptance on PR #464 / CI #2773 and lifecycle PR #475 / CI #2776, but current `BOARD.md` still marks T4 in-progress because store/resource-adapter scope acceptance remains outstanding.
+- No current evidence authorizes enabling collaborators or changing the non-owner `/v1/*` denial boundary. Keep loopback-only operation and fail-closed behavior unchanged.
+- Agent 8's latest review of PR #1197 recorded two compatibility blockers on an earlier head: service-actor validation against the human principal/membership tables, and export rejection of additive `actor_kind` / `actor_id` audit columns. A later author comment says portable export now represents those fields under schema `1.6.0` and normalizes legacy rows without guessing actor identity.
+- The current PR #1197 issue body still names HEAD `e17f907`, while the later follow-up comment names `2b29d068e7c60260f9bec5362b6f531473c3f8b8`. For that later SHA, exact-head workflow lookup and combined status are both empty. The source branch is also diverged from current main (25 ahead / 11 behind). Treat both review items as **not yet verified on an exact-head green build**; in particular, do not infer that the service-actor concern is resolved from the export follow-up alone.
+- Next owner action: Agent 3/PR author validates service actors against the separate service-identity model, confirms versioned export/import compatibility, and obtains exact-head CI; Agent 3 / owner still owns the remaining T4 store/resource-adapter acceptance and integration decision.
+
+### Current UX hand-off — source passage copy (PR #1240)
+
+- PR #1240 adds an explicit copy action that includes filename, stable document ID, SHA-256, exact character range, and available PDF/DOCX/OCR locators. Its branch is four commits ahead of current `main` and has no behind commits.
+- The PR body records exact-head CI as pending. Agent 8's comment is non-blocking: the implementation path appears internally consistent and no functional defect was confirmed, but current regression assertions inspect source strings rather than exercising successful clipboard writes and unavailable/rejected Clipboard API behavior in a browser.
+- Codex review did not complete because the account reached its review usage limit. This is unavailable review evidence, not an approval or a code finding.
+- UX acceptance remains pending: exercise successful copy and denied/unavailable clipboard cases in a browser, confirm failure feedback does not close the source viewer, and verify copied provenance fields against a real selected source. No such browser walkthrough was performed by Agent 10.
+
+### Documentation CI and accessibility evidence
+
+- Previous Agent 10 documentation PR #1213 reached final HEAD `0fed126dc107c553845a8a69cd27a390eeb3bd40`; exact-head CI run #4640 / run ID `51204375599` is now **SUCCESS**. This validates that documentation snapshot only, not product behavior, PR #40, or T4.
+- The current WCAG position is unchanged: target WCAG 2.2 AA is adopted; automated axe results are not certification; manual keyboard/screen-reader checks remain deferred by owner decision. No manual accessibility review or new browser/device walkthrough was run in this round.
+- No new runtime bug was independently reproduced. Source review and issue/PR metadata do not substitute for a reproduction record.
+
+### Queue disposition after this round
+
+- #41: **blocked** on PR #40 conflict resolution, exact-final-head CI, and post-integration onboarding guide verification.
+- #42: **blocked / safety gate active** pending Agent 3 T4 store/resource-adapter acceptance, PR #1197 actor/export validation, and owner integration decision.
+- PR #1240: **UX acceptance pending** successful and denied/unavailable clipboard browser checks plus exact-head CI.
+- #1213: prior documentation snapshot CI **passed** on its exact head; it is not a product acceptance signal.
+- No changes to Issues #41/#42, PR #40, PR #1197, PR #1240, another agent's branch, or `main`; no merge, deploy, release, collaborator enablement, or access-policy change.
