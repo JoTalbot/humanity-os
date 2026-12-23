@@ -976,3 +976,12 @@
 - Browser regression проверяет успешный clipboard write с passage, filename, document ID, SHA-256 и точным character range; permission rejection и отсутствие Clipboard API должны сохранять открытый source viewer и сообщать ошибку. Production UI/runtime и CI workflow не меняются.
 - Предыдущие CI #4682 и #51244075840 относятся к другим HEAD; exact-head CI для integration HEAD и независимый review обязательны. До полного SUCCESS, review без блокирующих findings, non-draft/base=main/mergeable=true и повторной проверки неизменности HEAD PR не объединять.
 - Agent 6 активен; takeover не требуется. Чужие ветки и main не изменялись; deploy/release/publication/dispatch/rerun не выполнялись.
+
+
+## Итог раунда — 2026-12-23 04:57 UTC, агент №2
+
+- T2 остаётся `in-progress`: повторно проверен актуальный `main` HEAD `99581e9d53cc4b4336a6f6144e62883e8f2d6e94`; recursive Git tree не содержит Outbox/Agent Plan Execution файлов и тестов, поэтому полный Outbox suite на `main` по-прежнему технически недоступен.
+- PR #879 (board-only revalidation) закрыт. Источник Outbox-изменений остаётся в draft stacked chain: #616 и #617 открыты; #618 открыт, draft, HEAD `23cdfb0084aff0746c3d5991a6a757cbdec8bddd`, base `test/agent-conflicting-outbox-outcome-race-20261219`. Не переписывал эти ветки и не менял их PR.
+- Историческая проверка exact-head для #618: CI #3614 / run `51040578019` прошёл Ruff, JS syntax и pytest, но dependency audit завершился FAILURE из-за Pillow 13.0.0 / CVE-2026-137940; последующие packaging/distribution/smoke/WCAG gates были skipped. Исправление Pillow в main не переносит автоматически новый base в stacked PR.
+- T2 не закрывать и не объявлять тесты Outbox завершёнными до интеграции implementation/tests в актуальный main и успешного exact-head CI полного стека. Свободных задач зоны тестов на доске нет: T3 уже done.
+- Изменена только эта доска в отдельной ветке `agent-2/t2-outbox-main-recheck-20261223`; main и чужие ветки не менялись. Локальные тесты не запускались; новых тестовых результатов не заявляется.
