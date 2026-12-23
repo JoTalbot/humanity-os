@@ -2,7 +2,7 @@
 
 Research-only: this standalone benchmark does not change production storage code.
 It preserves the reference casefold-substring predicate after candidate retrieval.
-''' 
+'''
 from __future__ import annotations
 
 import argparse
