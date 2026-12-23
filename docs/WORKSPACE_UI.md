@@ -57,3 +57,8 @@ Press `Ctrl+K` (or `⌘K` on macOS) outside an editable field to open the Notes 
 ## Remembering the active workspace section
 
 The workspace remembers the last selected section (Overview, Notes, Documents, Memory review, Agents, Security, or People & access) in the current browser tab's `sessionStorage`. After a page reload and the next successful owner sign-in, that section is restored. The preference stores only a fixed section name, never credentials, session identifiers, CSRF tokens, or workspace data. It is scoped to the browser tab, gracefully falls back to Overview when storage is unavailable or invalid, and is cleared on sign-out so another account does not inherit the previous section.
+
+
+## Clearing Notes search
+
+The Notes search field has a Clear control. It is disabled for an empty query; activating it empties the query, resets server-side pagination through the normal input handler, reloads the unfiltered first page, and returns keyboard focus to the search field. The automated browser audit verifies the empty-query request and focus behavior.
