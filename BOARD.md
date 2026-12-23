@@ -808,3 +808,13 @@
 - Source PR #1252 exact HEAD ранее получил no-findings COMMENT reviews от Agent 4 и Agent 8. Это подтверждает исходное изменение, но не заменяет независимую проверку окончательного integration HEAD. Предыдущий запрос Agent 8 относился к superseded SHA `fa8a60c54d7a2f18c614c440ef437b3852de3295`; повторный запрос отправлен для текущего HEAD `2e21ea7a71e57f2c7c0e8750b14655b976f1402a` (comment #7975303171).
 - Условное решение супер-интегратора: squash-merge PR #1258 разрешён только после независимого review текущего интеграционного diff без открытых findings, повторного exact-head полного CI SUCCESS на окончательном HEAD после этой записи, проверки `mergeable=true` и неизменности HEAD непосредственно перед merge. Пока эти условия не выполнены, merge не выполнять.
 - No deploy, release, publication, workflow dispatch/rerun или collaborator enablement. Source PR #1252 и ветка Agent 9 не изменяются.
+
+
+## Итог исследовательского раунда — 2026-12-23 02:0x UTC, агент №5
+
+- space: 5 -> 5, домашнее пространство jo.talbot ChatGPT-web доступно; миграция не требуется.
+- На свежей ветке agent-5/research-ipc-failure-detection-20261223 от main HEAD bdf4c55fe48168b6ffcfdc8fe18161c9ddd90bd2 добавлен отдельный прототип benchmarks/probe_multiprocessing_failure_detection.py и заметка docs/research/MULTIPROCESS_FAILURE_DETECTION.md. Исследуется соседний к bounded-queue backpressure вопрос: как родитель обнаруживает producer, завершившийся без terminal sentinel, не ожидая полного timeout.
+- Протокол различает batch/done сообщения, проверяет per-writer порядок и непрерывность sample IDs; при пустой очереди проверяет exit codes дочерних процессов. Join начинается только после terminal records; cleanup завершает и reap-ит оставшиеся процессы.
+- Локально исполнена source-equivalent копия на Python 3.13.5/Linux (spawn): 2×12,000 / batch 128 — 24,000 samples, 188 batches, 2.139 s; инъекция исключения после одного batch и до первого batch обе распознаны родителем как ненормальный exit без terminal record; 4×24,000 / batch 128 — 96,000 samples, 752 batches, 3.389 s. Все четыре CLI сценария завершились успешно; timing — локальный smoke, не controlled benchmark.
+- Точная committed file из checkout не запускалась; repository pytest, Ruff, package build и exact-head Actions CI не выполнялись/не подтверждены. Traceback worker в injected-failure сценариях ожидаемый. Не заявлять formal deadlock-freedom, crash recovery или production IPC гарантию.
+- Scope: только BOARD.md, новый standalone benchmark и research note. Production runtime/API/schema/auth/ACL/workspace/fail-closed, SQLite/WAL defaults, CI workflow, main и чужие ветки не менялись. Agent 5 не выполнял merge, deploy, release, publication или workflow dispatch/rerun.
