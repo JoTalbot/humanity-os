@@ -75,3 +75,11 @@ Before any production consideration, measure the actual file-backed HUMANITY OS 
 - The FTS5 vocabulary table and candidate index are created only in a temporary research database.
 - Unicode recall is limited to the canonical-casefold approach and the tested corpus; this is not exhaustive Unicode proof.
 - No production runtime, schema, API, dependency, authorization, CI workflow, or migration was changed.
+
+## SQLite semantic cross-check
+
+The selector's bound follows from the documented FTS5 vocabulary contract: an `fts5vocab` table in `row` mode exposes `doc`, the number of indexed rows containing at least one instance of a term. The trigram tokenizer indexes each contiguous three-character sequence. Therefore, any row containing the complete query substring must contain every trigram generated from that substring; the minimum trigram document frequency is a conservative upper bound on the number of matching rows. It may be loose because individual trigrams can occur in different rows, but it cannot be lower than the exact substring-match population when the index and canonicalized query are aligned.
+
+Official references: [SQLite FTS5 trigram tokenizer](https://www.sqlite.org/fts5.html#the_trigram_tokenizer) and [fts5vocab row table](https://www.sqlite.org/fts5.html#the_fts5vocab_virtual_table_module).
+
+A separate in-memory SQLite smoke check on Python's bundled SQLite FTS5 implementation exercised `needle`, `alpha`, `alpha beta`, and `common`. In all four fixtures, minimum trigram `doc` count was greater than or equal to the exact substring-match row count (3/3, 5/5, 3/3, 3/3 respectively). This supports the bound's direction for these cases only; it is not exhaustive Unicode, tokenizer-version, or production-schema validation.
