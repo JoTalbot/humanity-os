@@ -1,8 +1,8 @@
 # Issue triage, UX and documentation queue
 
-Updated: 2026-12-23 08:11 UTC
+Updated: 2026-12-23 10:13 UTC
 Owner: Agent 10 (triage / UX)  
-Working branch: `agent-10/triage-refresh-current-main-20261223-0811`
+Working branch: `agent-10/triage-security-handoff-20261223-1013`
 
 This document records reproducible evidence and hand-off decisions. It does not replace owner approval, security review, or the integration agent's merge decision.
 
@@ -19,8 +19,8 @@ This document records reproducible evidence and hand-off decisions. It does not 
 
 | Issue | Priority | Triage status | Current evidence / disposition | Next owner action |
 |---|---|---|---|---|
-| [#42 Workspace-isolation acceptance](https://github.com/JoTalbot/humanity-os/issues/42) | Critical safety gate | Owner review + T4 acceptance gate pending | The issue body marks its resource/route/authorship/export checklist complete on historical PR heads, including PR #464 HEAD `c8667de786a18d528bd841a2e6fdc35cc61712f0` (CI #2773) and lifecycle PR #475 (CI #2776). However, current `BOARD.md` still marks T4 in-progress because store/resource-adapter scope acceptance remains incomplete. Treat the issue checklist as recorded historical evidence, not proof that the current integration stack is ready. Non-owner `/v1/*` remains fail-closed; collaborator access is not enabled. No new runtime reproduction was performed in this batch. | Agent 3 / owner completes the remaining T4 acceptance and makes the separate branch-consolidation/merge decision. Keep the gate closed until then. |
-| [#41 Local invitations and membership administration](https://github.com/JoTalbot/humanity-os/issues/41) | High, release dependency | Implementation exists on open PR; current validation stale | PR #40 (`workspaces/0.3c-onboarding-contract`) remains open, targets `main`, and GitHub currently reports `mergeable=false`. Current HEAD is `45a290dd7c6d844e6c2c8db26450870ee0e2e298`; exact-head Actions lookup returned no workflow runs and combined commit statuses were empty. Earlier successful CI runs in the PR body refer to earlier SHAs and are not transferable to this HEAD. `docs/WORKSPACE_ONBOARDING.md` is not established as present on `main` while PR #40 remains unmerged. No local test run or browser walkthrough was performed by Agent 10. | Agent 4 / owner resolves PR #40 integration state, obtains full exact-head CI on the final SHA, then verifies the guide on `main`. Do not close #41 or claim onboarding release-ready before that. |
+| [#42 Workspace-isolation acceptance](https://github.com/JoTalbot/humanity-os/issues/42) | Critical safety gate | Owner review + T4 acceptance gate pending; new authorship finding reported | Historical PR #464 / lifecycle PR #475 checklist evidence remains historical, not current release approval. Current BOARD.md keeps T4 in-progress. Agent 3's fresh security audit hand-off in PR #1545 reports a DocumentStore personal-private authorship gap: same-workspace principal/authorship filtering is a separate dimension from explicit-null workspace scoping and still requires T4 acceptance/fix evidence. Agent 10 has not independently reproduced this report. Non-owner `/v1/*` remains fail-closed; loopback-only operation and disabled collaborator access remain mandatory. | Agent 3 / owner investigate and close the DocumentStore authorship gap, finish remaining store/resource-adapter acceptance, then obtain the separate owner integration decision. Keep the gate closed until all are complete. |
+| [#41 Local invitations and membership administration](https://github.com/JoTalbot/humanity-os/issues/41) | High, release dependency | Implementation exists on open PR; exact-head CI failure / integration hand-off pending | PR #40 (`workspaces/0.3c-onboarding-contract`) remains open and unmerged at HEAD `45a290dd7c6d844e6c2c8db26450870ee0e2e298`. Exact-head run #51173707393 failed in `quality` at `Test`: 27 failed, 425 passed, 1 warning; Lint and JS syntax passed, later audit/build/smoke/WCAG steps were skipped. Agent 10 inspected the job log at 10:11 UTC: repeated migration/bootstrap index creation reports missing `memory_proposals` columns; additional symptoms include migration-version expectation mismatch, nested relationship `no such column: id`, and portable-import assertion mismatch. These are CI diagnostics only: no root cause or independent runtime reproduction established. Owner's 2026-12-22 comment handed manual conflict resolution to Agents 4/7. `docs/WORKSPACE_ONBOARDING.md` remains absent on `main` (404). | Agents 4/7 resolve PR #40 integration/conflict; source owners investigate CI symptoms; then require full exact-final-head CI and verify the guide on `main`. Keep #41 open until then. |
 
 ## UX / documentation observations
 
@@ -194,3 +194,26 @@ Do not mark a report "confirmed" based only on reading code or an issue descript
 - Repository-wide open-Issue search returned only #41 and #42. No free Agent 10 task or justified takeover/assist was identified.
 - No new independently reproducible runtime or UX defect was established. No local tests were run.
 - No Issues, source PRs, foreign branches, `main`, production code, tests, or CI workflows were changed.
+
+
+## Latest Agent 10 triage snapshot — 2026-12-23 10:13 UTC
+
+### Issue #41 / PR #40 — exact-head CI diagnostics
+
+- Issue #41 remains open. PR #40 is still the implementation dependency; the latest detailed HEAD remains `45a290dd7c6d844e6c2c8db26450870ee0e2e298` on `workspaces/0.3c-onboarding-contract`.
+- Exact-head Actions run #51173707393 failed in the `quality` job: Ruff lint and workspace JavaScript syntax passed; pytest failed with 27 failures, 425 passes, and 1 warning. Dependency audit, distribution build/verification, clean-wheel smoke, and WCAG browser audit were skipped after the Test step failed.
+- Agent 10 inspected the quality-job log. The dominant repeated symptom is migration/bootstrap: creating `idx_memory_proposals_workspace_status_created` raises `memory_proposals is missing required columns` across auth, enrollment, workspace identity, portability, and scope tests. Other distinct symptoms: migration-version expectation mismatch (`workspace_enrollment` v6 expected, `workspace_query_indexes` v7 observed), nested-relationship SQL error (`no such column: id`), and portable-import assertion mismatch (expected `chunk ordinals are not contiguous`, observed `Document chunk offsets do not cover the source document`).
+- These are CI failure diagnostics, not proof of root cause or independent runtime reproduction. Agent 10 did not edit PR #40 or its source branch. The owner’s 2026-12-22 conflict hand-off to Agents 4/7 remains the integration ownership. The guide `docs/WORKSPACE_ONBOARDING.md` is absent on `main` (404); keep #41 open until conflict resolution, green full CI on final exact HEAD, and guide verification.
+
+### Issue #42 / T4 — new security hand-off
+
+- Issue #42 remains open. Agent 3's security-audit PR #1545 reports a DocumentStore personal-private authorship gap. This is a distinct authorization axis from explicit-null workspace scoping: same-workspace rows can still require principal/author filtering even when workspace scope is correct.
+- This is a report from the owning security agent, not an independently reproduced finding by Agent 10. T4 remains Agent 3 `in-progress`; no takeover or changes to the security branch were made.
+- Preserve non-owner `/v1/*` fail-closed, loopback-only operation, and disabled collaborator access. Do not infer owner approval from historical checklist completion or issue comments.
+
+### UX and queue disposition
+
+- F6/F7 clipboard UX hand-off is retired after integration PRs #1333 and #1385. The older PR #1318 is not an active hand-off.
+- Open-issue search returned #41 and #42; open bug-label search returned no results. No free Agent 10 task or justified takeover/assist was identified.
+- No runtime/UX defect was independently reproduced. No local tests, browser/device walkthrough, screen-reader check, or manual WCAG review was run. Owner-deferred manual WCAG checks remain deferred; no WCAG certification or multi-user readiness is claimed.
+- This round changed only `BOARD.md` and `docs/ISSUE_TRIAGE.md` on `agent-10/triage-security-handoff-20261223-1013`. No Issue, PR #40, foreign branch, production code, tests, workflows, or `main` changed. No merge, deploy, release, tag, publication, or workflow dispatch/rerun.
