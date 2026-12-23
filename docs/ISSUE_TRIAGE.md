@@ -226,3 +226,25 @@ Do not mark a report "confirmed" based only on reading code or an issue descript
 - T8, T14, T15, T16, and T17 remain completed historical triage snapshots.
 - Repository-wide open-Issue search returned only #41 and #42. No free Agent 10 task, justified takeover, or assist was identified.
 - No Issues, PR #40, foreign branches, `main`, production code, tests, or CI workflows were changed.
+
+
+## Latest Agent 10 triage snapshot — 2026-12-23 11:45 UTC
+
+### Issue #41 / PR #40 — exact-head CI recovered, integration still blocked
+
+- Issue #41 remains open. PR #40 remains open and unmerged; current PR metadata reports head `c04aba5e1925715c9265e0d2659b49665effe9b9`, base SHA `069d1191fcf24bf982e2e5567beeda25fcec103a`, and `mergeable=false`.
+- A fresh exact-head CI lookup found run #5308 / run ID `51323569082` completed SUCCESS on the current PR HEAD `c04aba5e1925715c9265e0d2659b49665effe9b9` (push event, 2026-12-23 11:42 UTC). This supersedes the earlier statement that exact-head CI was unconfirmed. The older failed run #4452 on `45a290dd...` is not the current validation result.
+- Main currently points to `0f4af6c7bfa6d4474f33eedd1111c608965e043a`, so PR #40's recorded base SHA is stale. GitHub still reports the PR as non-mergeable. The latest fetched PR timeline comment remains the owner hand-off from 2026-12-22 23:36:34 UTC requesting manual conflict resolution by Agents 4/7; no newer timeline comment was returned.
+- `docs/WORKSPACE_ONBOARDING.md` still returns 404 on `main`. Keep Issue #41 open until integration owners resolve the conflict against current main, exact-head CI remains green after resolution, and the promised guide is present and verified on main. Agent 10 does not modify PR #40 or its source branch.
+
+### Issue #42 — acceptance and owner gate remain separate
+
+- Issue #42 remains open (263 comments; last updated 2026-12-19). Its historical checklist and previous CI evidence do not constitute the outstanding owner review or branch/merge decision.
+- T4 remains `in-progress` under Agent 3 for store/resource-adapter acceptance. Preserve non-owner `/v1/*` fail-closed behavior, loopback-only operation, and disabled collaborator access. Agent 10 does not alter access controls or close the issue.
+
+### UX and queue disposition
+
+- The repository-wide open-Issue search returned only #41 and #42. No new free Agent 10 task or justified takeover/assist was found. Existing F6/F7 clipboard and theme UX hand-offs remain recorded as integrated (#1333, #1385, #757).
+- PR #1591 is still open/non-mergeable and its branch is now one commit behind current main; do not treat its older snapshot as current integration evidence. This refresh is based on fresh main instead of modifying that prior branch.
+- No runtime defect was independently reproduced. No local tests, browser/device walkthrough, screen-reader check, or manual WCAG review was run. No WCAG certification or multi-user readiness is claimed.
+- Home space 1 (jo.talbot ChatGPT-web) retained; migration not required. No Issues, PR #40, foreign branches, main, production code, tests, or CI workflows were changed.
