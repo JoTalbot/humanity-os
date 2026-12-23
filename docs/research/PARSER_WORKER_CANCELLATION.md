@@ -18,7 +18,7 @@ application parent remains alive.
 ## Prototype
 
 `benchmarks/probe_parser_worker_cancellation.py` starts a child in its own
-session that ignores SIGTERM, injects SIGINT into the parent while it waits,
+session that ignores SIGTERM, injects a deterministic `KeyboardInterrupt` into the parent after worker startup,
 then applies a proposed cleanup primitive: SIGKILL the process group and reap
 the child. It checks that the worker is gone and cleanup completes promptly.
 
