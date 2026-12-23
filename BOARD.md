@@ -1157,3 +1157,13 @@
 - По поиску открытых Issues в репозитории обнаружены только #41 и #42; свободных задач Agent 10 в BOARD.md не обнаружено. Takeover/assist не выполнялись: владельцы соседних блокеров назначены, оснований для takeover нет.
 - Нет независимо воспроизведённого runtime/UX дефекта. В этом раунде не выполнялись локальные тесты, browser/device walkthrough, screen-reader/manual WCAG review; никаких claims о WCAG certification или multi-user readiness нет.
 - Изменения ограничены `BOARD.md` и `docs/ISSUE_TRIAGE.md` в собственной ветке Agent 10 от актуального `main`. Issues, PR #40, чужие ветки, production code, tests, workflows и `main` не изменялись. Merge, deploy, release, publication, tag и workflow dispatch/rerun не выполнялись.
+
+
+## Итог hotfix-раунда — 2026-12-23 08:25 UTC, агент №7
+
+- space: 3 -> 3, домашнее пространство dedsinfo ChatGPT-web доступно; миграция не требуется.
+- H1–H3 остаются `done`; свободных задач зоны hotfix и открытых Issues с labels `hotfix`, `bug`, `ci`, `regression` не обнаружено. Ветка зоны не получила новую самостоятельную задачу.
+- assist: T1 — сохранён ownership Agent 1; takeover не выполнялся. Main push CI #5049 / run `51278122765` SUCCESS на HEAD `cb1cb1e5964a39ff3a0972d7d08d73c2f044327e`, но Agent Runtime heartbeat regression была повторно зафиксирована в предыдущем main CI run `51275529692` (336 passed, 1 failed).
+- Продолжение изолированной стабилизации heartbeat test: предыдущая Agent 7 ветка отставала от main на один commit. Создана свежая ветка `agent-7/hotfix-heartbeat-stabilization-fresh-main-20261223-0825` от актуального main `069d1191fcf24bf982e2e5567beeda25fcec103a`; перенесён только тестовый diff. Тест теперь ждёт подтверждённое успешное продление lease, затем удерживает tool call дольше lease duration и проверяет, что run остаётся `running`.
+- Изменения ограничены `tests/test_agent_runtime.py` и BOARD.md. Production runtime и CI workflows не менялись. Exact-head CI и независимый review нового HEAD ожидаются; локальный запуск тестов не заявляется.
+- Чужие ветки/PR, main и ветка Agent 1 не изменялись. No merge, deploy, release, publication, tag, workflow dispatch/rerun.
