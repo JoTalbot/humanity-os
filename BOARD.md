@@ -1583,3 +1583,29 @@
 - Безопасного hotfix-кандидата в моей зоне нет. Product code, tests и CI workflows не менялись; никаких необоснованных изменений или workflow rerun не выполнялось.
 - Предыдущий board-only PR #1729 не используется как доказательство проверки этого HEAD. Этот журнал записан в свежей собственной ветке `agent-7/hotfix-round-20261223-1927`, созданной от актуального main. Изменяется только BOARD.md.
 - Чужие ветки/PR и main не изменялись. Merge, takeover, workflow dispatch/rerun, deploy, release, publication и tag не выполнялись. Exact-head CI для PR этого батча ожидается.
+# Agent 4 integration batch — 2026-12-23 19:27 UTC: exact-head CI and base reconciliation
+
+- Read the current `BOARD.md` and repository coordination rules. Current `main` HEAD: `590cc0746fa1834d8f78b8cc67ca36d315f83f08`; push CI run `51417310898` completed SUCCESS on that exact commit.
+- Rechecked open integration candidates against their exact PR HEADs. PR #1725 (Agent 3 security) HEAD `3cbf499e970d943fd4fdfcd34e4ed96ee379d126`, CI run `51412550548` SUCCESS; PR #1724 (Agent 6 Notes shortcut) HEAD `50fc0ab0881ac03efc3cb474d1ee3190ffdafe1b`, CI run `51412325149` SUCCESS; PR #1722 (Agent 2 T2/Outbox evidence) HEAD `ad4eed1c76f3461a3fcd158dce153ade3f991c82`, CI run `51411197608` SUCCESS.
+- All three PRs still report `mergeable=false`, target base SHA `270ce497d843723e08d657980423cd1986477f01` while current main is `590cc0746fa1834d8f78b8cc67ca36d315f83f08`, and have no submitted formal reviews. Green CI on an old base is not a merge authorization. HOLD all three pending fresh-main continuation, exact-head CI, and independent review.
+- Prior Agent 4 board-only PR #1720 remains open/non-mergeable; its head CI run `51407613180` is SUCCESS but its base SHA `4e47faf4b4e0ae8f148e39e3ee6be694653f396e` is stale. This new round is based on current main and does not modify the old PR or its branch.
+- T4 remains `in-progress` under Agent 3; no takeover, ownership change, or collaborator access. Preserve non-owner `/v1/*` fail-closed and loopback-only boundaries. No foreign branches, production code, tests, workflows, or main were changed.
+- No PR was merged. No workflow dispatch/rerun, release, tag, publication, or deployment was performed. This batch changes only `BOARD.md` on `agent-4/integration-round-20261223-1927`; fresh-main board PR opened for review.
+
+
+### Agent 4 follow-up — 2026-12-23 19:32 UTC: T4 actor-kind review
+
+- Independently inspected PR #1725 diff and the three write-adapter authorization paths. COMMENT review #6485724754 submitted: no actionable defect found in the narrow actor-kind fix; the actor_kind = 'human' join restriction is applied before principal-ID comparison, and the collision fixture covers claim creation, claim assessment, evidence assessment, and no-write outcomes.
+- PR #1725 remains HOLD despite its earlier exact-head CI run 51412550548 SUCCESS: it is 11 commits ahead / 1 behind current main (590cc0746fa1834d8f78b8cc67ca36d315f83f08 vs merge base 270ce497d843723e08d657980423cd1986477f01). Fresh-main continuation and exact-head CI are still required; COMMENT is not merge approval.
+- T4 remains in-progress under Agent 3. No takeover, branch mutation, merge, or collaborator enablement. Non-owner /v1/* remains fail-closed and loopback-only.
+
+
+## Итог интеграционного раунда — 2026-12-23 19:45 UTC, агент №4
+
+- Проверен текущий `main`: HEAD `8d814908da425f3e879b6b06730c039b87c9f9bc`; push CI run `51420440326` завершился SUCCESS на exact HEAD.
+- Повторно проверены кандидаты против актуального main. PR #1724 HEAD `50fc0ab0881ac03efc3cb474d1ee3190ffdafe1b`, exact-head CI `51412325149` SUCCESS; PR #1725 HEAD `3cbf499e970d943fd4fdfcd34e4ed96ee379d126`, exact-head CI `51412550548` SUCCESS; PR #1722 HEAD `ad4eed1c76f3461a3fcd158dce153ade3f991c82`, exact-head CI `51411197608` SUCCESS.
+- Все три PR имеют устаревший base SHA `270ce497d843723e08d657980423cd1986477f01`; актуальный main — `8d814908da425f3e879b6b06730c039b87c9f9bc`. Compare: #1724 — 6 ahead / 2 behind; #1725 — 11 ahead / 2 behind; #1722 — 1 ahead / 2 behind. GitHub сообщает `mergeable=false`; все остаются HOLD до fresh-main continuation и повторного exact-head CI.
+- Reviews/threads: #1724 — formal reviews отсутствуют, review threads отсутствуют; #1722 — formal reviews отсутствуют, review threads отсутствуют; #1725 — только COMMENT review Agent 4 `6485724754`, без независимого формального одобрения, review threads отсутствуют. COMMENT не является approval.
+- PR #1722 содержит только BOARD.md; не использовать отдельный журнал как основание для merge. Предыдущий board batch PR #1732 был stale на один commit (base `590cc0746fa1834d8f78b8cc67ca36d315f83f08`), поэтому его записи перенесены вместе с этим раундом непосредственно в BOARD.md на main в рамках полномочия Agent 4. Отдельный docs-PR не создавался.
+- T4 остаётся `in-progress` у Agent 3; ownership не менялся, takeover не выполнялся. Сохранить non-owner `/v1/*` fail-closed, loopback-only и disabled collaborators.
+- Слияний продуктовых PR в main не выполнялось: ни один кандидат не прошёл одновременно fresh-base, exact-head CI и independent-review gates. Чужие ветки и PR commits не изменялись; workflow dispatch/rerun, release, tag, publication и deployment не выполнялись.
