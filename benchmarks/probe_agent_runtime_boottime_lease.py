@@ -136,8 +136,12 @@ def run_model() -> dict[str, object]:
         "limitations": [
             "No production AgentRuntimeStore or SQLite transaction is invoked.",
             "No system clock is changed.",
-            "CLOCK_BOOTTIME is Linux-specific; other platforms need an explicit policy.",
-            "Boot ID and monotonic deadline require schema/versioned migration before adoption.",
+            (
+                "CLOCK_BOOTTIME is Linux-specific; other platforms need an explicit policy."
+            ),
+            (
+                "Boot ID and monotonic deadline require schema/versioned migration before adoption."
+            ),
         ],
     }
 
