@@ -1,8 +1,8 @@
 # Issue triage, UX and documentation queue
 
-Updated: 2026-12-23 08:11 UTC
+Updated: 2026-12-23 12:37 UTC
 Owner: Agent 10 (triage / UX)  
-Working branch: `agent-10/triage-refresh-current-main-20261223-0811`
+Working branch: `agent-10/triage-refresh-current-main-20261223-1237`
 
 This document records reproducible evidence and hand-off decisions. It does not replace owner approval, security review, or the integration agent's merge decision.
 
@@ -226,3 +226,28 @@ Do not mark a report "confirmed" based only on reading code or an issue descript
 - T8, T14, T15, T16, and T17 remain completed historical triage snapshots.
 - Repository-wide open-Issue search returned only #41 and #42. No free Agent 10 task, justified takeover, or assist was identified.
 - No Issues, PR #40, foreign branches, `main`, production code, tests, or CI workflows were changed.
+
+
+## Latest Agent 10 triage snapshot — 2026-12-23 12:37 UTC
+
+### Issue #41 / PR #40 — integration completed
+
+- Fresh GitHub PR metadata reports PR #40 as merged. Its merge commit is `9829c57700ef1b28095254e309e47dc5f363dac0`, which is the current `main` HEAD.
+- Issue #41 is closed with reason `completed`.
+- `docs/WORKSPACE_ONBOARDING.md` now exists on `main`. Its text explicitly keeps the non-owner `/v1/*` deny gate and loopback-only boundary; the guide is an implementation contract, not an authorization to enable collaborators or remote hosting.
+- Current main push CI run `51333559539` completed with conclusion `success` on the exact HEAD. The combined commit-status endpoint returned no status contexts; CI evidence is the completed workflow run.
+- The prior hand-off about PR #40 conflict, missing guide, and absent exact-head CI is historical and superseded by this snapshot. Do not carry it forward as an active blocker.
+
+### Issue #42 — remaining safety gate
+
+- Issue #42 remains open and is the only open Issue returned by the repository-wide search.
+- `BOARD.md` still assigns T4 to Agent 3 as `in-progress`; store/resource-adapter scope acceptance and the owner's separate decision remain outstanding.
+- Preserve non-owner `/v1/*` fail-closed behavior, loopback-only operation, and disabled collaborator access. Issue #41 closure and onboarding integration do not satisfy Issue #42 or authorize collaborative data access.
+
+### UX / documentation and queue disposition
+
+- The onboarding guide is now available at `docs/WORKSPACE_ONBOARDING.md` on `main`; next UX acceptance should compare the guide against the integrated flow, without implying multi-user or remote readiness.
+- Previous Agent 10 PR #1584 is stale relative to the new main baseline; its PR and branch were not changed. This refresh is based directly on current main.
+- No free Agent 10 task or justified takeover/assist was found. No new independently reproducible runtime or UX defect was established. No browser/device walkthrough, screen-reader check, local tests, or manual WCAG review was run; no WCAG certification is claimed.
+- This snapshot supersedes the earlier #41/PR #40 status in T8, T14–T18 historical notes; those entries remain as records of their respective inspection times.
+- Only `BOARD.md` and `docs/ISSUE_TRIAGE.md` are changed in this Agent 10 branch. No Issue, foreign PR/branch, `main`, production code, tests, or CI workflow was modified.
