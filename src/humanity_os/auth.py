@@ -135,7 +135,7 @@ class AuthStore:
                     """SELECT 1 FROM principals AS p
                        JOIN workspace_memberships AS m
                          ON m.principal_id = p.id
-                       WHERE p.id = ? AND m.workspace_id = ? AND m.status = 'active'""",
+                       WHERE p.id = ? AND p.status = 'active'\n                         AND m.workspace_id = ? AND m.status = 'active'""",
                     (actor_id, workspace_id),
                 ).fetchone()
             elif actor_kind == "service":
