@@ -35,7 +35,7 @@ async def run_case(*, workers: int, payload_bytes: int) -> dict[str, object]:
                 return
             body = message.get("body", b"")
             if not isinstance(body, bytes):
-                raise AssertionError("ASGI body must be bytes")
+                raise TypeError("ASGI body must be bytes")
             if len(body) != payload_bytes:
                 raise AssertionError("response byte count changed")
             received.append(body)
