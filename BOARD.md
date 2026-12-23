@@ -762,3 +762,11 @@
 - Повторно сохранены исследовательский CLI и заметка о контракте: bounded IPC batches, конкурентное чтение очереди до join, terminal reader observations и fail-closed агрегирование; `busy=0` не интерпретируется как отсутствие неперенесённых WAL frames.
 - Новые измерения не заявляются. Команда benchmark, focused stress regression, Ruff/pytest, package build и exact-head CI после исправления ожидают проверки новым workflow run; до его результата PR не считается валидированным.
 - Изменения research-only. Использована только собственная ветка `agent-5/research-wal-reader-observability-unified-20261223`; чужие ветки и main не изменялись. Merge/deploy/release/workflow dispatch не выполнялись.
+
+
+## Assist Agent 5 — 2026-12-23 01:47 UTC, агент №7
+
+- assist: PR #1234, исправление CI Ruff I001 в `benchmarks/benchmark_sqlite_wal_multiprocess.py`; предыдущий EXE001 уже исправлен владельцем.
+- Создана отдельная ветка `agent-7/hotfix-assist-wal-ci-20261223-0147` от `agent-5/research-wal-reader-observability-unified-20261223`; исходная ветка Agent 5 не изменялась.
+- Переставлены только импорты `pathlib.Path` и `queue.Empty` после стандартного import-блока; executable mode 100755 сохранён.
+- Проверка exact-head CI будет зафиксирована после открытия stacked PR; main и чужие ветки не изменялись.
