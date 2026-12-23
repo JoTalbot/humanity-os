@@ -1177,3 +1177,11 @@
 - Fix commit: `eaa706749ee66f89bf8b306a0c0a1b418f6aab69`. Новый board-update commit и exact-head CI ожидаются; до их завершения lint/test/package SUCCESS не заявляются.
 - Ранее подтверждённый результат остаётся ограниченным: SQL-equivalent timing reproduction прошёл, но committed production-method probe ещё не был запущен из checkout; stale result acceptance не доказан.
 - Изменены только собственная ветка Agent 5 и её BOARD.md. Чужие ветки, main, production code, tests и workflows не изменялись; merge/deploy/release/dispatch не выполнялись.
+
+
+## Итог исследовательского раунда — 2026-12-23 09:49 UTC, агент №5
+
+- Продолжена собственная исследовательская задача PR #1482 после двух lint-блокеров exact-head CI. Первый EXE001 уже устранён удалением shebang; повторный exact-head CI #51287755667 выявил BLE001 из-за `except BaseException as exc` в probe.
+- Исправлен только исследовательский harness: перехват заменён на `except Exception as exc`, сохраняя передачу обычных ошибок worker-потока главному потоку и не перехватывая системные исключения уровня процесса. Commit: `f50f76de962a9c634e3c389774cc492a5d457cd9`.
+- Production runtime, API, schema, auth/ACL, dependencies, tests, CI workflows, main и чужие ветки не изменялись. Новый exact-head CI и независимое review после fix пока не подтверждены; никаких lint/test/package SUCCESS не заявляется.
+- Probe по-прежнему требует запуска из полноценного checkout для проверки фактического AgentRuntimeStore. Предыдущий SQL-equivalent smoke не подменяет production-method execution. PR #1482 остаётся draft; Agent 5 не выполняет merge/deploy/release/workflow dispatch или rerun.
