@@ -9,7 +9,6 @@ import argparse
 import base64
 import hashlib
 import json
-import os
 import resource
 import subprocess
 import sys
