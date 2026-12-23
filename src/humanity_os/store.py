@@ -724,7 +724,9 @@ class KnowledgeStore:
                 )"""
                 params.extend((principal_id, principal_id, principal_id))
             else:
-                sql += " AND 0 = 1"
+                # Without a principal, expose history only for an existing
+                # non-private parent. This also excludes orphan revisions.
+                sql += " AND k.id IS NOT NULL AND k.visibility != 'private'"
             sql += " ORDER BY r.revision DESC LIMIT ?"
             params.append(limit)
             rows = connection.execute(sql, params).fetchall()
