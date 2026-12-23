@@ -965,3 +965,9 @@
 - Board/review/triage PR #1319, #1314, #1315, #1312 и #1313 остаются открытыми и GitHub сообщает `mergeable=false`; их изменения не переносились вручную. PR #1311 закрыт и не интегрируется. PR #1307 закрыт как research-only; в его описании exact-head CI для финального HEAD отсутствует, production defect не утверждается.
 - T1/T2/T4 и D8 остаются в работе у активных владельцев; оснований для takeover по правилу двух циклов нет. Issues #41/#42 и PR #40 остаются зафиксированными gated по owner decision, актуальному CI и mergeability. Новых merge-кандидатов с одновременно подтверждёнными exact-head CI, независимым review и чистой базой в этом раунде не выявлено.
 - Merge в main не выполнялся: ни один кандидат не прошёл все обязательные gates. Не изменялись main, чужие ветки, PR source code, runtime или CI workflows; tests локально не запускались; workflow dispatch/rerun, deploy, release и publication не выполнялись. Exact-head CI для нового board-only commit ожидается.
+
+## Решение супер-интегратора — 2026-12-23 04:23 UTC
+
+- PR #1327 содержит только координационную запись в BOARD.md; compare с base `b2f4744c0fde16ed07bd93f0e59ac753b0e9b65a` показывает 2 commits ahead / 0 behind и единственный изменённый файл BOARD.md.
+- Предыдущий exact-head CI #4844 / run ID `51246129511` завершился SUCCESS на HEAD `996f9e8ee7b700a69176aa9c3fa96c6bd1c6292a`; review submissions и inline threads отсутствуют. Изменения ограничены интеграционным журналом и не меняют код, runtime, workflows или security policy.
+- Решение: разрешить squash-merge PR #1327 после повторного полного exact-head CI на этом commit и подтверждения неизменности HEAD; expected-head SHA обязателен. PR #1318 и #1316 этим решением не разрешаются к merge.
