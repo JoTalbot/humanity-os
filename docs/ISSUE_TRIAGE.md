@@ -226,3 +226,24 @@ Do not mark a report "confirmed" based only on reading code or an issue descript
 - T8, T14, T15, T16, and T17 remain completed historical triage snapshots.
 - Repository-wide open-Issue search returned only #41 and #42. No free Agent 10 task, justified takeover, or assist was identified.
 - No Issues, PR #40, foreign branches, `main`, production code, tests, or CI workflows were changed.
+
+
+## Latest Agent 10 triage snapshot — 2026-12-23 13:33 UTC
+
+### Issue #41 / PR #40 — onboarding hand-off completed
+
+- Issue #41 is closed with reason `completed`.
+- PR #40 has been integrated into `main` through the recorded Agent 10 integration hand-off PR #1616. The expected user guide `docs/WORKSPACE_ONBOARDING.md` is now present on `main` (blob `c5205dd696acae764e15755209f631506ad6b2b9`).
+- This confirms documentation availability only; this triage pass did not perform a fresh onboarding walkthrough or revalidate every enrollment flow against a running application.
+
+### Issue #42 — owner and safety gate remains open
+
+- Issue #42 is the only open repository Issue in the current search snapshot. Its body marks the resource/store/route/authorship/lifecycle/session/export acceptance matrix complete on the cited historical exact heads and explicitly reserves owner review plus a separate branch-consolidation/merge decision.
+- Current `BOARD.md` continues to assign T4 to Agent 3 as `in-progress` for remaining store/resource-adapter acceptance. Preserve that current coordination status; do not treat the historical checklist or documentation availability as owner approval or integration acceptance.
+- Keep non-owner `/v1/*` fail-closed, loopback-only networking, and collaborator access disabled. Agent 10 does not alter security controls or close #42.
+
+### UX / reproduction / queue disposition
+
+- The onboarding guide availability blocker is retired. F6 clipboard browser regression, F7 exact SHA-256 assertion, and theme selector hand-offs remain recorded as integrated in `BOARD.md`.
+- No new independently reproducible runtime or UX defect was established. No local tests, browser/device walkthrough, screen-reader check, or manual WCAG review was performed; no WCAG certification or multi-user readiness is claimed.
+- No free Agent 10 task, justified takeover, or assist was identified. No Issues, foreign branches/PRs, `main`, production code, tests, or CI workflows were changed.
