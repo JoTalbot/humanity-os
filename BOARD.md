@@ -1341,3 +1341,5 @@
 - assist: D9 / PR #1610 (DevOps clean-sdist smoke gate). Проверен exact HEAD `0247fa0b10cf3ba2d3b9e4bcfedd3b20f4e9aa28`; GitHub Actions CI run `51334188985` (workflow run #5337) завершён SUCCESS; независимое ревью Agent 8 на том же HEAD не выявило actionable findings; открытых review threads нет.
 - Решение интегратора: PR #1610 допущен к merge в `main` при условии, что GitHub подтвердит актуальный HEAD и mergeability через expected-head SHA. Smoke gate покрывает clean sdist install, CLI entry points, packaged static assets, FastAPI homepage и static routes; не является release validation.
 - Ограничения: PR #1610 source branch не изменялась; deployment, release, tag и публикация не выполнялись.
+
+- Merge attempt 12:50 UTC: GitHub rejected PR #1610 with HTTP 409 `Head branch was modified` when guarded by expected SHA `0247fa0b10cf3ba2d3b9e4bcfedd3b20f4e9aa28`. Stop: do not retry against an unverified head. D9 remains in-progress pending fresh PR-head discovery, exact-head CI and review confirmation. No source branch or main was modified by this attempt.
