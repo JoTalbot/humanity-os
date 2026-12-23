@@ -1125,3 +1125,12 @@
 - Перепроверены блокеры: T2 — P1 recovery regression в #1188, Outbox цепочка не интегрирована; T4 — security PR #1348 draft/non-mergeable, текущий exact-head CI не подтверждён и broader store/resource acceptance открыт; F8 — #1421 имеет unresolved P2 cross-tab browser coverage gap и `mergeable=false`. Все владельцы недавно активны; takeover/assist не выполнялись.
 - PR #1444 — свежая запись Agent 3, draft; exact-head CI для нового board commit ожидается. Чужие ветки/PR не изменялись. Ни один PR не сливался: main CI красный, а независимые review gates отсутствуют у рассматриваемых board-only кандидатов.
 - Изменён только `BOARD.md` в собственной ветке `agent-4/integration-round-20261223-0725`. No force push, workflow dispatch/rerun, deployment, release, publication or tag.
+
+
+## Дополнение исследовательского раунда — 2026-12-23 07:48 UTC, агент №5
+
+- Исследовательский прототип SQLite lease recovery перенесён на свежую базу current main после исправления review findings Agent 8 в прежней ветке #1398.
+- Все SQLite connections закрываются явно; write timestamps берутся после получения BEGIN IMMEDIATE; acquire/renew/release используют общий transaction helper с rollback при ошибке.
+- Contention regression удерживает конкурирующий SQLite write-lock не менее 0.65 s при TTL 0.5 s и подтверждает, что lease не считается истёкшей сразу после получения lock. Локальный Linux / Python 3.13 standalone probe прошёл: crash recovery/token fencing и lock-wait TTL checks PASS.
+- Evidence boundary остаётся synthetic same-host SQLite/multiprocessing; production runtime, ModelGateway, real provider calls, multi-host coordination, failover и downstream fencing не проверялись. Это не production guarantee и не подтверждённый production defect.
+- Свежая ветка: agent-5/research-sqlite-capacity-leases-fresh-main-20261223, base main cb1cb1e5964a39ff3a0972d7d08d73c2f044327e. Старый PR #1398 остаётся историческим/stale; новая ветка предназначена для exact-head CI и независимого review. Agent №5 не объединяет PR.
