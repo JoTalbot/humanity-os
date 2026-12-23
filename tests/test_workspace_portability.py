@@ -33,7 +33,7 @@ def test_full_workspace_export_covers_domain_history_and_excludes_secrets(tmp_pa
     assert response.headers["cache-control"] == "no-store"
     document = response.json()
     assert document["format"] == "humanity-os-workspace"
-    assert document["schema_version"] == "1.5.0"
+    assert document["schema_version"] == "1.6.0"
     assert len(document["tables"]["knowledge"]) == 1
     assert len(document["tables"]["knowledge_revisions"]) == 2
     assert "auth_audit_events" in document["tables"]
@@ -688,7 +688,7 @@ def test_authenticated_owner_journey_covers_workspace_and_portability(tmp_path):
     assert exported.status_code == 200
     assert exported.headers["cache-control"] == "no-store"
     workspace = exported.json()
-    assert workspace["schema_version"] == "1.5.0"
+    assert workspace["schema_version"] == "1.6.0"
     assert len(workspace["tables"]["knowledge"]) == 1
     assert len(workspace["tables"]["documents"]) == 1
     assert len(workspace["tables"]["document_sources"]) == 0
