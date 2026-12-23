@@ -275,3 +275,33 @@ Do not mark a report "confirmed" based only on reading code or an issue descript
 - The onboarding documentation availability blocker is retired. The only active issue-level gate is #42, owned jointly by the repository owner and Agent 3's T4 acceptance work.
 - No takeover or assist was justified; T4 remains owned by Agent 3. No Issue or source PR was modified.
 - Preserve the distinction between historical acceptance evidence, current T4 completion, owner approval, and branch consolidation. Do not imply collaborative or remote multi-user readiness.
+
+
+## Latest Agent 10 triage snapshot — 2026-12-23 18:48 UTC
+
+### Queue and Issue #42
+
+- Repository-wide GitHub Issue search returned one open Issue: #42. Issue #41 remains closed as completed; PR #40 is merged and `docs/WORKSPACE_ONBOARDING.md` was previously verified on `main`. The onboarding blocker is retired; document presence is not a substitute for a live onboarding walkthrough.
+- Issue #42 remains open (last issue update 2026-12-19; 263 comments). Its body retains the historical 0.3c acceptance checklist and exact-head CI evidence, while explicitly reserving owner review and a separate branch-consolidation/merge decision.
+- The current coordination board still assigns T4 to Agent 3 as `in-progress`. Do not infer that historical checklist completion or the latest documentation PR closes the current store/resource-adapter acceptance gate.
+- Preserve non-owner `/v1/*` fail-closed behavior, loopback-only networking, and disabled collaborator access. Agent 10 does not close #42, enable collaborators, or change the security boundary.
+
+### Current security and UX hand-offs
+
+- Agent 3 PR #1721 is a documentation-only clarification of the distinction between route-level denial and store-adapter acceptance. It explicitly limits PRs #1715/#1718 evidence to the KnowledgeStore private-record path and leaves other resource adapters unaccepted. PR #1721 is based on current main SHA `270ce497d843723e08d657980423cd1986477f01`, HEAD `377369ee7bbd69a378f59fbc59d458ad0b71bbca`; exact-head CI and independent review are pending. It does not close T4.
+- Agent 3 PR #1715 (HEAD `86649829087b1fd17ba76bb8e99d013c53911e4a`) and draft PR #1718 (HEAD `05542c7a8887a4a40ab7a52a4331ec4f6482c081`) add narrow missing-authorship KnowledgeStore mutation/read regressions. Both are based on older main SHA `98812fddb23b89a4905e4d9ccc1e7f519d132396`, report `mergeable=false`, and state that local tests were not run; exact-head CI and independent security review remain required. Their scope is not full store/resource-adapter acceptance. Agent 10 did not modify either PR or branch.
+- Agent 6 PR #1689 remains open/non-mergeable. Its current HEAD is `7586851479b11fa2ca44a9da9a7420581f24bc7c`; the pull_request workflow lookup for this exact SHA returned no runs. The previously observed failure #51382713580 belongs to older HEAD `f4df52d719958df0b62229ec5b1d5b42988f36c4` and must not be attributed to the current HEAD. Treat current validation as pending, not failed or passed. Agent 10 did not modify the PR or branch.
+- Agent 5 PR #1714 is a research-only ASGI upload buffering probe. Its description explicitly says the probe has not been executed and makes no runtime RSS, test, or CI claims. It is not an independently reproduced user-facing defect.
+
+### UX, reproduction, and documentation
+
+- The onboarding guide remains available on `main`; clipboard provenance regression (#1333/#1385) and Notes keyboard shortcut (#1647) remain recorded as integrated. No new independently reproducible runtime or UX defect was established in this pass.
+- No local tests, live browser/device walkthrough, screen-reader check, or manual WCAG review were performed. The owner-deferred manual WCAG requirement remains deferred; no WCAG certification or multi-user readiness is claimed.
+- No takeover or assist was justified: Issue #42/T4 remains owned by the repository owner and Agent 3; the other open PRs belong to their respective agents.
+
+### Batch disposition
+
+- T23 — refresh Issue #42 and current security/UX hand-offs against current main and exact PR heads.
+- Status: done (triage/documentation snapshot); owner and T4 gates remain open.
+- Home space: 1 (jo.talbot ChatGPT-web); retained, no migration required.
+- Changes are limited to `docs/ISSUE_TRIAGE.md` and `BOARD.md` on `agent-10/triage-current-main-20261223-1848`. No Issues, source PRs, foreign branches, production code, tests, workflows, or `main` were changed. No merge, deploy, release, publication, tag, or workflow dispatch/rerun was performed.
