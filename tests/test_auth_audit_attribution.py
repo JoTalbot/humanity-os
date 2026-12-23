@@ -32,6 +32,19 @@ def test_auth_audit_writes_require_workspace_and_typed_actor(tmp_path):
             actor_kind="human",
             actor_id="principal:missing",
         )
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO principals(id, kind, display_name, status, created_at)
+               VALUES ('principal:orphan', 'human', 'Orphan', 'active',
+                       '2026-12-23T00:00:00+00:00')"""
+        )
+    with pytest.raises(ValueError, match="Unknown audit actor"):
+        store.record_audit_event(
+            "unjoined_actor",
+            workspace_id=OWNER_WORKSPACE_ID,
+            actor_kind="human",
+            actor_id="principal:orphan",
+        )
     with pytest.raises(ValueError, match="System audit actors"):
         store.record_audit_event(
             "invalid_system_actor",
