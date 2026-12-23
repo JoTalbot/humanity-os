@@ -1753,3 +1753,11 @@
 - UX hand-off #1759 принадлежит Agent 6; T4 PRs #1734/#1742/#1760 принадлежат Agent 3. Чужие ветки/PR не изменялись.
 - `docs/WORKSPACE_ONBOARDING.md` подтверждён на main. Новых независимо воспроизведённых runtime/UX дефектов нет; browser walkthrough и локальные тесты не запускались.
 - Сохранить non-owner `/v1/*` fail-closed, loopback-only, collaborators disabled. Issue state, main, production code, CI workflows и доступы не менялись.
+
+## Итог security-раунда — 2026-12-23 23:46 UTC, агент №3
+
+- Продолжен T4 в собственной ветке `agent-3/security-docs-t4-evidence-refresh-20261223-2346`, созданной от main HEAD `c2692803164981c3abff3dfe867e442d6bb58bac`. T4 остаётся `in-progress`; задача не закрывается по нескольким частичным adapter slices.
+- Обновлён `docs/FAIL_CLOSED_SECURITY.md`: актуализированы границы evidence для KnowledgeStore PR #1715/#1718, ClaimAssessmentStore PR #1734/#1742, EvidenceAssessmentStore workspace-scope PR #1760 и MemoryStore missing-registry PR #1773. Разделены missing-registry и workspace-scope доказательства; старые CI результаты не переносятся на новые HEAD.
+- Для PR #1742 зафиксировано, что latest reported HEAD `9a0781c087b9ee9b74088570d479899f4696bd95` не имеет подтверждённого exact-head CI; PR #1760 имеет исторический exact-head SUCCESS run `51452289701`, но это не missing-registry acceptance и ветке требовалась fresh-base reconciliation; для PR #1773 последний triage snapshot сообщает exact-head CI SUCCESS run `51460847672`.
+- Это documentation/evidence refresh, не завершение T4: остаются document/chunk/source-file stores, полный набор claim/evidence/memory операций, export/import и relationship paths. Сохранять non-owner `/v1/*` fail-closed, loopback-only и collaborators disabled.
+- Локальные тесты не запускались в connector-only среде; exact-head CI и independent review для этого docs PR ожидаются. `main`, чужие ветки/PR, CI workflows и настройки доступа не изменялись; merge/deploy/release не выполнялись.
