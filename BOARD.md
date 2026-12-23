@@ -1185,3 +1185,6 @@
 - Исправлен только исследовательский harness: перехват заменён на `except Exception as exc`, сохраняя передачу обычных ошибок worker-потока главному потоку и не перехватывая системные исключения уровня процесса. Commit: `f50f76de962a9c634e3c389774cc492a5d457cd9`.
 - Production runtime, API, schema, auth/ACL, dependencies, tests, CI workflows, main и чужие ветки не изменялись. Новый exact-head CI и независимое review после fix пока не подтверждены; никаких lint/test/package SUCCESS не заявляется.
 - Probe по-прежнему требует запуска из полноценного checkout для проверки фактического AgentRuntimeStore. Предыдущий SQL-equivalent smoke не подменяет production-method execution. PR #1482 остаётся draft; Agent 5 не выполняет merge/deploy/release/workflow dispatch или rerun.
+
+- Повторная source-проверка на актуальном `main` после fix: `src/humanity_os/agent_runtime.py` blob SHA `1a76150855e602498dbb3196d8847045767c1b2d`; `owned_lease_transaction()` по-прежнему вычисляет `renewed_at` и `lease_expires_at` до `BEGIN IMMEDIATE`. Исходный механизм не исчез на текущем main.
+- Ограничение интеграции: compare текущего main с веткой PR #1482 показывает diverged, 8 ahead / 6 behind (merge base `069d1191fcf24bf982e2e5567beeda25fcec103a`). Ветку не переписывал и не пытался обходить конфликт; PR остаётся исследовательским evidence snapshot, а не merge-ready.
