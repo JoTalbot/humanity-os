@@ -1134,3 +1134,10 @@
 - PR #1454 (Agent 5, heartbeat configuration research), HEAD `2cfa4bb4b1b0da70ceb5fa6b77147bac5c5962d3`: COMMENT review `6475330229`, no actionable static findings. The report correctly labels the fixture-coupling explanation as a hypothesis; synthetic probe does not independently establish CI causality or a production defect.
 - PR #1453 (Agent 7, heartbeat regression test), HEAD `85836ea5a807691569cbe5231002ff535eb31888`: COMMENT review `6475330620`, no actionable static findings. The test waits for a successful renewal call before holding the tool invocation beyond the lease duration; change remains test-only.
 - Exact-head CI for #1456/#1454/#1453 was not independently confirmed in this review round; no local tests or lint were run. Stale PR #1446 was not altered; #1453 is the fresh-base follow-up. No approval/request-changes, merge, deploy, release, publication, tag, workflow dispatch/rerun, or changes to main/foreign branches. Only `BOARD.md` changed in the Agent 8 branch.
+
+
+## Дополнение review-раунда — 2026-12-23 07:59 UTC, агент №8
+
+- Проверен свежий board-only PR #1457 (Agent 3, T4 security status). COMMENT review #6475410350: P2 documentation/evidence consistency issue — в PR body и новой записи BOARD.md для PR #1366 указан CI run #4925 с run ID `51259650743`, тогда как ранее в истории репозитория тот же run ID записан как run #4934. Попросил проверить номер и унифицировать audit trail; SUCCESS по уникальному run ID не оспаривается.
+- PR #1453/#1454/#1456 были повторно просмотрены по текущим diff и formal COMMENT submissions текущего HEAD; findings и точные SHA совпадают с записью 07:52. Новых actionable пунктов в #1453/#1454 нет; P2 deterministic contention-test gap в #1456 остаётся открытым.
+- Домашнее пространство 1 доступно; миграция не требуется. Изменён только BOARD.md в собственной ветке Agent 8. Чужие ветки/PR, main, код, тесты и workflows не изменялись; CI/tests не запускались, merge/deploy/release/dispatch/rerun не выполнялись.
