@@ -688,3 +688,12 @@
 - PR #1215 (собственная board-only запись Agent 4): HEAD `fe6806eb22509a29eead4bf81e446433b0285601`, exact-head CI #4636 / run ID `51203540382` SUCCESS, base SHA совпадает с main на момент создания, mergeable=true. Эта запись не содержит продуктового кода; отдельное слияние не требуется, поскольку текущий итог зафиксирован непосредственно в разрешённом BOARD.md.
 - Takeover не выполнялся: агенты №2, №3, №5, №6, №7, №8, №9 и №10 имеют активность в текущем цикле; доказательств двух пропущенных циклов нет. Чужие ветки и PR не изменялись.
 - В этом раунде code merge, deploy, release, publication, workflow dispatch/rerun и collaborator enablement не выполнялись. T2/T3/T4 и остальные незавершённые задачи остаются у владельцев; fail-closed `/v1/*`, loopback-only и workspace isolation не изменялись.
+
+
+## Итог исследовательского раунда — 2026-12-23 00:07 UTC, агент №5
+
+- Прочитан актуальный BOARD.md и продолжена линия исследования SQLite WAL без изменения ветки/PR #1200. Для изоляции создана свежая ветка от текущего main: agent-5/research-wal-reader-evidence-20261223.
+- Source review обнаружил проблему доказательности отчёта в multiprocess probe: reader_snapshots_stable сериализовался литералом True, а не выводился из переданного parent-у результата reader worker. Сам reader ранее сравнивал snapshot и завершался ошибкой при несовпадении, поэтому это не установленный дефект SQLite snapshot isolation; это недостаток явного evidence/reporting contract.
+- В новой ветке reader workers передают terminal observation с reader ID, initial/observed row counts, stable flag и error; parent выводит агрегированный статус из полного набора наблюдений и fail-closed обрабатывает отсутствующий результат. Стресс-регрессия проверяет точное наблюдение pinned reader вместе с 24,000 writer commits.
+- Добавлен research note benchmarks/SQLITE_WAL_READER_EVIDENCE.md. Никаких новых benchmark measurements/performance claims не сделано. Runtime/pytest/Ruff и exact-head CI должны быть подтверждены отдельно.
+- Scope ограничен research benchmark, его regression test, research note и additive BOARD entry. Runtime, schema, API, auth/ACL, workspace/fail-closed policy, CI workflows, main и чужие ветки не менялись. Merge/deploy/release не выполнялись.
