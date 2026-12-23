@@ -11,6 +11,7 @@ Run:
 from __future__ import annotations
 
 import argparse
+from collections.abc import Callable
 import json
 import re
 import sqlite3
@@ -79,7 +80,7 @@ def percentile(samples: list[float], fraction: float) -> float:
     return ordered[index]
 
 
-def timed(callable_) -> tuple[object, float]:
+def timed(callable_: Callable[[], object]) -> tuple[object, float]:
     started = time.perf_counter()
     result = callable_()
     return result, (time.perf_counter() - started) * 1000
@@ -110,7 +111,7 @@ def create_schema(connection: sqlite3.Connection) -> None:
                 chunks_casefold_fts, rowid, canonical_content
             ) VALUES ('delete', old.id, old.canonical_content);
         END;
-        CREATE TRIGGER chunks_au AFTER UPDATE OF content, canonical_content ON chunks BEGIN
+        CREATE TRIGGER chunks_au AFTER UPDATE OF content, canonical_content\n        ON chunks BEGIN
             INSERT INTO chunks_casefold_fts(
                 chunks_casefold_fts, rowid, canonical_content
             ) VALUES ('delete', old.id, old.canonical_content);
@@ -197,7 +198,7 @@ def run_probe(row_count: int, repeats: int) -> dict[str, object]:
         database_bytes = database.stat().st_size
         connection.close()
 
-        mismatches = [item for item in comparisons if not item["equivalent_ordered_ids"]]
+        mismatches = [\n            item for item in comparisons if not item["equivalent_ordered_ids"]\n        ]
         return {
             "python": __import__("sys").version.split()[0],
             "sqlite": sqlite3.sqlite_version,
@@ -229,9 +230,9 @@ def run_probe(row_count: int, repeats: int) -> dict[str, object]:
             },
             "limits": [
                 "Synthetic deterministic corpus and local temporary file only.",
-                "Single writer; no concurrent reader/writer or crash-recovery measurement.",
-                "Bulk insert timing includes Python fixture generation.",
-                "No production schema migration, trigger integration, or authorization test.",
+                "Single writer; no concurrent reader/writer or crash recovery.",
+                "Bulk insert timing excludes Python fixture generation.",
+                "No production schema migration, trigger integration, or auth test.",
             ],
         }
 
