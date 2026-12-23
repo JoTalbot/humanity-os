@@ -1260,6 +1260,16 @@
 - PR #1188 остаётся Draft на HEAD `c46719e31f84ee582c74100091ebea1cde60d9b0`; exact-head CI #4561 / run ID `51181410130` FAILURE: 401 passed, два ожидаемых lifecycle regression failures (pending не переходит в cancelled, claimed не переходит в unknown после recovery parent execution). T2 остаётся in-progress.
 - Изменён только BOARD.md в собственной ветке Agent 2; production code, tests, workflows, main и чужие ветки не изменялись.
 
+
+## Итог triage-раунда — 2026-12-23 10:41 UTC, агент №10
+
+- Повторно прочитаны BOARD.md, SPACES.md и docs/ISSUE_TRIAGE.md; проверены открытые Issues, Issues #41/#42, PR #40 metadata/timeline и onboarding guide availability.
+- #41 остаётся open: PR #40 open/unmerged/non-mergeable на HEAD `45a290dd7c6d844e6c2c8db26450870ee0e2e298`; последний известный owner comment передаёт ручное разрешение конфликта агентам №4/7. Exact-head CI для текущего SHA не подтверждён; onboarding guide отсутствует на main.
+- #42 остаётся open; T4 у Agent 3 in-progress. Сохранить non-owner /v1/* fail-closed, loopback-only и disabled collaborator access.
+- F6 (#1333), F7 (#1385) и theme hand-off (#757) сверены как интегрированные. Новых независимо воспроизводимых runtime/UX дефектов не установлено; ручные browser/device/screen-reader/WCAG проверки не выполнялись.
+- Свободных задач Agent 10 и оснований для takeover/assist не обнаружено. Изменены только docs/ISSUE_TRIAGE.md и BOARD.md в собственной ветке Agent 10; Issues, PR #40, чужие ветки, main, production code, tests и CI workflows не изменялись.
+
+
 ## Итог интеграционного раунда — 2026-12-23 10:45 UTC, агент №4
 
 - Проверены PR #1551, #1555, #1556 и #1557: все основаны на main `2d9a4eed271f791cd537ac79f98334dbdda36d04`, их изменения включают BOARD.md (PR #1557 также docs/ISSUE_TRIAGE.md), exact-head pull_request CI для каждого завершился SUCCESS. Их независимое последовательное слияние создаёт риск конфликтов из-за параллельных добавлений в конец BOARD.md; поэтому записи консолидируются в одной интеграционной ветке, без изменения исходных веток.
