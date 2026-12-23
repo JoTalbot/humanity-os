@@ -730,3 +730,73 @@ def test_derived_reads_fail_closed_without_authorship_registry(tmp_path):
         run.id, workspace_id=OWNER_WORKSPACE_ID,
         principal_id=OWNER_PRINCIPAL_ID,
     ) is None
+
+
+
+def test_evidence_assessments_fail_closed_when_authorship_registry_is_missing(tmp_path):
+    database = tmp_path / "missing-evidence-authorship.sqlite3"
+    app = create_app(str(database), allow_unauthenticated_local=True)
+    client = TestClient(app, client=("127.0.0.1", 50610))
+    knowledge = client.post("/v1/knowledge", json={
+        "kind": "claim",
+        "title": "Private evidence source",
+        "content": "Evidence assessment rows must not survive missing authorship proof.",
+        "visibility": "private",
+        "sources": [{"id": "source", "uri": "https://example.org/private-evidence"}],
+        "evidence": [{
+            "id": "evidence", "source_id": "source",
+            "relation": "supports", "excerpt": "Private evidence excerpt.",
+        }],
+    })
+    assert knowledge.status_code == 201, knowledge.text
+    assessment_response = client.post("/v1/evidence-assessments", json={
+        "knowledge_id": knowledge.json()["id"],
+        "source_id": "source",
+        "evidence_id": "evidence",
+        "stance": "supports",
+        "status": "assessed",
+        "method": "manual",
+        "notes": "Existing private assessment.",
+    })
+    assert assessment_response.status_code == 201, assessment_response.text
+
+    store = EvidenceAssessmentStore(database)
+    assessment = EvidenceAssessment(
+        knowledge_id=knowledge.json()["id"],
+        source_id="source",
+        evidence_id="evidence",
+        stance="supports",
+        status="assessed",
+        method="manual",
+        notes="Must not persist without authorship metadata.",
+        actor="owner",
+    )
+    unknown_principal = "principal:unknown-evidence-reader"
+    with sqlite3.connect(database) as connection:
+        before = connection.execute(
+            "SELECT COUNT(*) FROM evidence_assessments"
+        ).fetchone()[0]
+        connection.execute("DROP TABLE resource_authorship")
+
+    for principal_id in (OWNER_PRINCIPAL_ID, unknown_principal, None):
+        assert store.list_for_knowledge(
+            knowledge.json()["id"],
+            workspace_id=OWNER_WORKSPACE_ID,
+            principal_id=principal_id,
+        ) == []
+        assert store.latest_for_knowledge(
+            knowledge.json()["id"],
+            workspace_id=OWNER_WORKSPACE_ID,
+            principal_id=principal_id,
+        ) == []
+        with pytest.raises(PermissionError, match="resource authorship metadata"):
+            store.create(
+                assessment.model_copy(update={"id": f"assessment:{principal_id}"}),
+                workspace_id=OWNER_WORKSPACE_ID,
+                actor_id=principal_id,
+            )
+
+    with sqlite3.connect(database) as connection:
+        assert connection.execute(
+            "SELECT COUNT(*) FROM evidence_assessments"
+        ).fetchone()[0] == before
