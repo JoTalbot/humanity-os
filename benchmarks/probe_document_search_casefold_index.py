@@ -111,7 +111,8 @@ def create_schema(connection: sqlite3.Connection) -> None:
                 chunks_casefold_fts, rowid, canonical_content
             ) VALUES ('delete', old.id, old.canonical_content);
         END;
-        CREATE TRIGGER chunks_au AFTER UPDATE OF content, canonical_content\n        ON chunks BEGIN
+        CREATE TRIGGER chunks_au AFTER UPDATE OF content, canonical_content
+        ON chunks BEGIN
             INSERT INTO chunks_casefold_fts(
                 chunks_casefold_fts, rowid, canonical_content
             ) VALUES ('delete', old.id, old.canonical_content);
@@ -198,7 +199,9 @@ def run_probe(row_count: int, repeats: int) -> dict[str, object]:
         database_bytes = database.stat().st_size
         connection.close()
 
-        mismatches = [\n            item for item in comparisons if not item["equivalent_ordered_ids"]\n        ]
+        mismatches = [
+            item for item in comparisons if not item["equivalent_ordered_ids"]
+        ]
         return {
             "python": __import__("sys").version.split()[0],
             "sqlite": sqlite3.sqlite_version,
