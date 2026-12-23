@@ -52,7 +52,7 @@ async function openDocumentSource(documentId,selectedChunkId=null){
    const passage=element("pre","source-passage",chunk.content);
    passage.tabIndex=0;
    card.append(passage);
-   card.append(actionButton("Copy passage & source",()=>copySourcePassage(chunk,doc.filename,matches)));
+   card.append(actionButton("Copy passage & source",()=>copySourcePassage(chunk,doc,matches)));
    return card;
   });
   viewer.classList.remove("hidden");
@@ -63,8 +63,8 @@ async function openDocumentSource(documentId,selectedChunkId=null){
   }
  }catch(error){notify(error.message,true);}
 }
-async function copySourcePassage(chunk,filename,locators){
- const sourceDetails="Source: "+filename+" · characters "+chunk.start_offset+"–"+chunk.end_offset;
+async function copySourcePassage(chunk,doc,locators){
+ const sourceDetails="Source: "+doc.filename+" · document "+doc.id+" · SHA-256 "+doc.content_hash+" · characters "+chunk.start_offset+"–"+chunk.end_offset;
  const locatorDetails=locators.length?" · "+locators.map(describeSourceLocator).join(" · "):"";
  try{
   if(!navigator.clipboard||typeof navigator.clipboard.writeText!=="function")throw new Error("Clipboard access is unavailable in this browser context.");
