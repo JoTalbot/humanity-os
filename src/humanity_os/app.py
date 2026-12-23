@@ -541,6 +541,7 @@ def create_app(
         return {"revoked": auth.revoke_other_sessions(
             current_token,
             principal_id=request.state.principal_id or OWNER_PRINCIPAL_ID,
+            workspace_id=request.state.workspace_id or OWNER_WORKSPACE_ID,
         )}
 
     @app.post("/auth/password")
