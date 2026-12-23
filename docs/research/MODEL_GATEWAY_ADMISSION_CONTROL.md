@@ -49,8 +49,15 @@ requests, 16 provider slots, 64 waiting queue slots, 25 ms simulated service:
 | Strategy | Accepted | Rejected | Peak provider calls | Peak waiters | Peak queue | Mean accepted latency | p95 accepted latency | Wall time |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
 | Unbounded | 1024 | 0 | 1024 | 0 | 0 | 51.44 ms | 92.07 ms | 118.39 ms |
-| Semaphore | 1024 | 0 | 16 | 992 | 0 | 832.29 ms | 1562.33 ms | 1645.18 ms |
+| Semaphore | 1024 | 0 | 16 | 1008 | 0 | 832.29 ms | 1562.33 ms | 1645.18 ms |
 | Bounded admission | 80 | 944 | 16 | 0 | 64 | 77.16 ms | 128.17 ms | 129.71 ms |
+
+The semaphore waiter count was corrected in a follow-up audit: active tasks are
+removed from the `waiting` counter immediately after acquiring the semaphore,
+so `waiting` already represents blocked tasks only. Subtracting `concurrency`
+a second time undercounted the peak by 16. The corrected 1024-request / 16-slot
+scenario reports 1008 waiting tasks; this correction changes the queue metric,
+not the provider-concurrency or latency measurements.
 
 A failure-injection smoke used 257 requests, concurrency 8, queue capacity 16,
 1 ms simulated service, and `--fail-every 7`. The bounded strategy admitted
