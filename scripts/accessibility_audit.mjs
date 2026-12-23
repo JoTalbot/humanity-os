@@ -202,6 +202,71 @@ async function verifyNotesSearchShortcut() {
 }
 
 
+async function verifyRememberedWorkspaceTab() {
+  await page.locator('[data-tab="documents"]').click();
+  await page.locator("#tab-documents").waitFor({ state: "visible" });
+  const savedTab = await page.evaluate(() => sessionStorage.getItem("humanity-one-active-tab"));
+  if (savedTab !== "documents") {
+    throw new Error("Selecting Documents did not save the active section in tab-scoped UI state.");
+  }
+
+  await page.reload({ waitUntil: "networkidle" });
+  await page.locator("#login-view").waitFor({ state: "visible" });
+  await page.locator("#password").fill(password);
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await page.locator("#workspace-view").waitFor({ state: "visible" });
+  await page.waitForFunction(() => document.querySelector("#status-message")?.textContent === "Workspace unlocked.");
+  await page.addScriptTag({ content: axeSource });
+  if (!(await page.locator("#tab-documents").isVisible())) {
+    throw new Error("The last selected workspace section was not restored after reload and sign-in.");
+  }
+
+  await page.getByRole("button", { name: "Sign out" }).click();
+  await page.locator("#login-view").waitFor({ state: "visible" });
+  const clearedTab = await page.evaluate(() => sessionStorage.getItem("humanity-one-active-tab"));
+  if (clearedTab !== null) {
+    throw new Error("Sign-out did not clear the remembered workspace section.");
+  }
+
+  await page.locator("#password").fill(password);
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await page.locator("#workspace-view").waitFor({ state: "visible" });
+  await page.waitForFunction(() => document.querySelector("#status-message")?.textContent === "Workspace unlocked.");
+  if (!(await page.locator("#tab-overview").isVisible())) {
+    throw new Error("A new sign-in inherited the previous session's workspace section.");
+  }
+
+  await page.locator('[data-tab="documents"]').click();
+  await page.locator("#tab-documents").waitFor({ state: "visible" });
+  await page.locator('[data-tab="security"]').click();
+  await page.locator("#tab-security").waitFor({ state: "visible" });
+  await page.route("**/auth/password", route => route.fulfill({
+    status: 200,
+    contentType: "application/json",
+    body: "{}",
+  }));
+  await page.locator("#current-password").fill(password);
+  await page.locator("#new-password").fill("HumanityOsBrowserAudit!2026");
+  await page.locator("#confirm-new-password").fill("HumanityOsBrowserAudit!2026");
+  await page.locator("#password-change-form button[type='submit']").click();
+  await page.locator("#login-view").waitFor({ state: "visible" });
+  const afterPasswordChange = await page.evaluate(() => sessionStorage.getItem("humanity-one-active-tab"));
+  if (afterPasswordChange !== null) {
+    throw new Error("Password-change sign-out did not clear the remembered workspace section.");
+  }
+  await page.unroute("**/auth/password");
+  await page.locator("#password").fill(password);
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await page.locator("#workspace-view").waitFor({ state: "visible" });
+  await page.waitForFunction(() => document.querySelector("#status-message")?.textContent === "Workspace unlocked.");
+  if (!(await page.locator("#tab-overview").isVisible())) {
+    throw new Error("A password-change sign-out retained the previous workspace section.");
+  }
+  await page.addScriptTag({ content: axeSource });
+  console.log("Browser workspace-tab regression passed: reload restore, explicit sign-out, and password-change cleanup.");
+}
+
+
 async function verifySourceClipboard() {
   const filename = "clipboard-regression-fixture.txt";
   const passage = "Clipboard regression source passage with traceable provenance.";
@@ -273,8 +338,11 @@ try {
   await page.locator("#password").fill(password);
   await page.getByRole("button", { name: "Sign in" }).click();
   await page.locator("#workspace-view").waitFor({ state: "visible" });
+  await page.waitForFunction(() => document.querySelector("#status-message")?.textContent === "Workspace unlocked.");
   await audit("overview");
   await verifyNotesSearchShortcut();
+  await verifyRememberedWorkspaceTab();
+  await audit("overview");
   await audit("notes");
 
   for (const [tab, label] of [

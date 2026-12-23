@@ -53,3 +53,7 @@ Each indexed source passage can be copied together with its source filename, sta
 ## Notes search keyboard shortcut
 
 Press `Ctrl+K` (or `⌘K` on macOS) outside an editable field to open the Notes tab and focus the note search input. The shortcut does not intercept key presses while an input, textarea, select, or content-editable element has focus. It uses no browser storage and does not affect authentication, CSRF state, or server-side pagination.
+
+## Remembering the active workspace section
+
+The workspace remembers the last selected section (Overview, Notes, Documents, Memory review, Agents, Security, or People & access) in the current browser tab's `sessionStorage`. After a page reload and the next successful owner sign-in, that section is restored. The preference stores only a fixed section name, never credentials, session identifiers, CSRF tokens, or workspace data. It is scoped to the browser tab, gracefully falls back to Overview when storage is unavailable or invalid, and is cleared on sign-out so another account does not inherit the previous section.

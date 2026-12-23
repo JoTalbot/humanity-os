@@ -50,7 +50,12 @@ def test_workspace_ui_contains_no_remote_assets_or_persistent_token_storage(tmp_
     script = client.get("/static/app.js").text
     assert "https://" not in html
     assert "localStorage" not in script
-    assert "sessionStorage" not in script
+    assert 'const rememberedTabStorageKey="humanity-one-active-tab"' in script
+    assert "sessionStorage.setItem(rememberedTabStorageKey,tab)" in script
+    assert "sessionStorage.getItem(rememberedTabStorageKey)" in script
+    assert "sessionStorage.removeItem(rememberedTabStorageKey)" in script
+    assert 'sessionStorage.setItem("csrfToken"' not in script
+    assert 'sessionStorage.setItem("session"' not in script
     assert "credentials:" in script and '"same-origin"' in script
     assert "X-CSRF-Token" in script
     assert 'api("/v1/memory/proposals"' in script
@@ -102,7 +107,7 @@ def test_source_viewer_can_copy_passage_with_source_provenance(tmp_path):
     assert "describeSourceLocator" in script
     assert "Clipboard access is unavailable" in script
 
-def test_notes_search_keyboard_shortcut_is_discoverable_and_does_not_use_storage(tmp_path):
+def test_notes_search_keyboard_shortcut_is_discoverable_and_ignores_editable_controls(tmp_path):
     client = TestClient(
         create_app(str(tmp_path / "workspace.sqlite3")),
         client=("127.0.0.1", 50000),
@@ -119,4 +124,20 @@ def test_notes_search_keyboard_shortcut_is_discoverable_and_does_not_use_storage
     load_people_access = script.split("async function loadPeopleAccess()", 1)[1].split("async function refreshAll()", 1)[0]
     assert 'document.addEventListener("keydown"' not in load_people_access
     assert "localStorage" not in script
-    assert "sessionStorage" not in script
+
+
+def test_workspace_tab_preference_is_session_scoped_and_cleared_on_signout(tmp_path):
+    client = TestClient(
+        create_app(str(tmp_path / "workspace.sqlite3")),
+        client=("127.0.0.1", 50000),
+    )
+    script = client.get("/static/app.js").text
+    assert 'const rememberedTabStorageKey="humanity-one-active-tab"' in script
+    assert 'const workspaceTabNames=new Set(["overview","notes","documents","memory","agents","security","members"])' in script
+    assert "function readRememberedWorkspaceTab()" in script
+    assert 'workspaceTabNames.has(tab)?tab:"overview"' in script
+    assert 'function clearRememberedWorkspaceTab()' in script
+    assert "clearRememberedWorkspaceTab();" in script
+    assert 'setActiveWorkspaceTab(rememberedTab,{persist:false,loadContent:false})' in script
+    assert "localStorage" not in script
+    assert "csrfToken" not in script.split("function readRememberedWorkspaceTab()", 1)[1].split("function clearRememberedWorkspaceTab()", 1)[0]
