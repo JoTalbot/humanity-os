@@ -31,7 +31,7 @@ The `.github/workflows/ci.yml` quality job runs on pull requests targeting the c
 
 The current workflow's full quality job has 13 steps. Treat evidence as exact-HEAD evidence: a successful run on an earlier commit does not validate a later branch HEAD. A cancelled or queued run is not a pass.
 
-The browser audit directly pins Playwright `1.66.1` and axe-core `4.14.1`. The workflow currently installs these with npm without a committed lockfile; direct versions are fixed, but the transitive npm dependency graph is not fully reproducible. Do not describe this as a fully locked JavaScript toolchain.
+The browser audit pins Playwright `1.66.1` and axe-core `4.14.1` in the committed `package.json` and npm v3 `package-lock.json`. Both CI and Release use `npm ci`, so the transitive `playwright-core` dependency and package integrity hashes are installed from the committed lockfile. Update the manifest and lockfile together when intentionally changing browser-audit tooling.
 
 ## Release workflow contract
 
