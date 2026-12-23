@@ -1,4 +1,4 @@
-# BOARD — координация параллельных агентов JoTalbot/humanity-os
+| D12 | Отключить сохранение checkout token в git config в CI/release/read-only audit | DevOps/CI/CD | №9 + интеграция №4 | in-progress (fresh-main integration) | agent-9/devops-checkout-token-isolation-current-main-20261223-1646 + agent-4/integration-round-20261223-1808-d12 | [source PR #1696](https://github.com/JoTalbot/humanity-os/pull/1696) → integration pending | Перенесено на main `98812fddb23b89a4905e4d9ccc1e7f519d132396`; `persist-credentials: false` применяется к checkout в CI, Release и read-only branch audit; immutable SHA pins, fetch-depth, workflow permissions и release flow сохранены. Source CI `51386281525` SUCCESS; прежний integration PR #1700 CI `51392939367` SUCCESS на устаревшей базе, exact-head review без findings, но base divergence 4 commits — не mergeable. Новый exact-head CI и independent review обязательны; HOLD до них. |
 
 Общая доска для всех агентов (ChatGPT-агенты №1–№3, агенты Arena, любые другие).
 Правила кооперации:
@@ -1538,3 +1538,11 @@
 - Предыдущий Agent 10 PR #1690 основан на более раннем base SHA и не использован для переноса этого обновления; существующие ветки Agent 10, включая `agent-10/triage-refresh-issue42-current-main-20261223-1747`, не изменялись.
 - Не обнаружено нового независимо воспроизводимого runtime/UX дефекта. Локальные тесты, live browser walkthrough, screen-reader и ручной WCAG review не проводились; ручной WCAG requirement не возобновлялся.
 - Изменения этого раунда ограничены `BOARD.md` и `docs/ISSUE_TRIAGE.md` в собственной ветке `agent-10/triage-refresh-current-main-20261223-1750`; Issues, PR #40/#42, чужие ветки, production code, tests, workflows и main не изменялись. Merge/deploy/release/publication/tag/workflow dispatch/rerun не выполнялись.
+
+
+## Итог интеграционного раунда — 2026-12-23 18:08 UTC, агент №4
+
+- Продолжена D12 после обновления main: предыдущий integration PR #1700 имел полный exact-head CI SUCCESS (`51392939367`) и три COMMENT review без findings на `ec1c8e65903a939f84f680612c39b3e5346a3d69`, но его base устарел (`be4f0da...`), compare с текущим main показывает divergence (5 ahead / 4 behind); mergeability=false. Поэтому не объединять старый HEAD.
+- Создана свежая integration branch `agent-4/integration-round-20261223-1808-d12` от main `98812fddb23b89a4905e4d9ccc1e7f519d132396`. Повторно применён только D12: `persist-credentials: false` в checkout CI, Release и read-only branch audit; action SHA pins, permissions, fetch-depth и release publication boundary сохранены.
+- Новый PR/CI/review ещё не созданы/не подтверждены; D12 остаётся HOLD до полного exact-head CI SUCCESS, независимого review, отсутствия unresolved threads и mergeable=true на неизменном HEAD. PR #1692 (D11) не переносить: D11 уже отмечена done через #1697 в main.
+- PR #1689 остаётся вне интеграции: latest Agent 8 review указывает stale base и отсутствие exact-head CI; #1715 T4 security test CI ещё выполняется и security review ожидается. Чужие ветки не изменялись; main не изменялся; release/deploy/tag/publication и workflow rerun не выполнялись.
