@@ -35,9 +35,10 @@
 | T1 | Проверить CI #3051 и #3054, исправить падения | интеграция | №1 | in-progress | agent-1/... | — | — |
 | T2 | Прогнать полный набор тестов Outbox, закрыть пробелы | тесты | №2 | in-progress | agent-2/t2-outbox-status-refresh-20261223-0522 | pending | Повторная проверка 2026-12-23 05:22 UTC: дерево main не содержит путей Outbox. PR #615 closed/merged только в `test/agent-concurrent-double-cancel-20261219`, не в main; #616 open draft, CI failure на HEAD `6d6af91aea630d411f0042dfd59f4f73262eca51`; #617 open draft, CI failure на HEAD `c2f97c33400fa9eefb612c6f021cf4c61dce3404`; #618 open draft, CI failure на HEAD `23cdfb0084aff0746c3d5991a6a757cbdec8bddd`; #693 open draft assist, exact-head CI не найден. Полный Outbox suite на main пока невозможен. T2 остаётся in-progress; чужие stacked PR не изменять. |
 | T3 | Регрессионные тесты границ claim-expiry | тесты | №2 | done | agent-2/claim-expiry-current-main-20261223 | [PR #1239](https://github.com/JoTalbot/humanity-os/pull/1239) (merged) | PR #1239 squash-merged в main; final HEAD `688683d7616ce125608fd35ee98f2ee8ec5bc447`, exact-head CI #4680 / run ID `51215354011` SUCCESS по всем 13 quality gates. Deterministic coverage: recovery до/на/после expiry, renewal и finish отклоняются на точной границе без мутации состояния/event history. Production code не менялся. |
-| T4 | Аудит fail-closed политик /v1/* | безопасность | №3 | in-progress | agent-3/route-store-acceptance-matrix-20261222 + agent-3/t4-claim-assessment-missing-registry-20261223 + agent-3/t4-evidence-assessment-missing-registry-20261223 | [PR #908](https://github.com/JoTalbot/humanity-os/pull/908) (merged); [PR #1734](https://github.com/JoTalbot/humanity-os/pull/1734); [PR #1742](https://github.com/JoTalbot/humanity-os/pull/1742) (draft) | Route-registration matrix интегрирована в main. PR #1734: ClaimAssessmentStore missing-registry regression прошла exact-head CI run `51426927594` и независимый COMMENT review без actionable findings. Текущий батч добавляет аналогичную EvidenceAssessmentStore проверку: owner/unknown principal, list/latest deny-by-empty, create denied, persisted row count unchanged; exact-head CI/review ожидаются. Другие store/resource-adapter семьи остаются вне принятой матрицы; T4 не закрывать. |
+| T4 | Аудит fail-closed политик /v1/* | безопасность | №3 | in-progress | agent-3/route-store-acceptance-matrix-20261222 + agent-3/t4-claim-assessment-missing-registry-20261223 + agent-3/t4-evidence-assessment-missing-registry-20261223 | [PR #908](https://github.com/JoTalbot/humanity-os/pull/908) (merged); [PR #1734](https://github.com/JoTalbot/humanity-os/pull/1734); [PR #1742](https://github.com/JoTalbot/humanity-os/pull/1742) | Route-registration matrix integrated. PR #1734: current head `c773d78379732577d5d843553bfbd64fb6fd4715` has normalized fail-closed reads/writes and independent COMMENT review; exact-head CI not yet found (older SUCCESS does not transfer). PR #1742: EvidenceAssessmentStore regression at HEAD `8e628b72fe251ba4c954c7804f0952b9d7fb8544` passed exact-head CI run `51430239806` and independent COMMENT review; branch is 5 commits behind main. Docs follow-up `b2e1bd7733820f090293fc4d78625afe3daffa88` records current evidence; its exact-head CI pending. T4 remains partial: other store/resource-adapter families, nested/relationship paths, revisions, events and export/import remain unaccepted. Preserve non-owner `/v1/*` fail-closed, loopback-only and disabled collaborators. |
 | T5 | Документация recovery-процедур Agent Runtime | документация | №3 | done | merge/security-docs-integration-v2-20261222 | [PR #856](https://github.com/JoTalbot/humanity-os/pull/856) | Recovery runbook интегрирован; различены SQLite backup restore с сохранением lease и portable import без operational lease metadata. |
 | T6 | WCAG 2.2 A/AA: разбор замечаний последнего аудита | документация | №3 | done | merge/security-docs-integration-v2-20261222 | [PR #856](https://github.com/JoTalbot/humanity-os/pull/856) | Обновлены checklist и scope automated audit; ручные keyboard/screen-reader проверки необязательны по решению владельца, непроверенное не маркируется как passed. Сертификация WCAG не заявляется. |
+| T22 | Актуализировать fail-closed документацию по missing-authorship acceptance для Store adapters | безопасность/документация | №3 | done | agent-3/security-docs-store-acceptance-refresh-20261223-2016 | [PR #1741](https://github.com/JoTalbot/humanity-os/pull/1741) (merged) | Документация обновлена и интегрирована merge commit `8f53ca3e81a8dfad534b07f034fb1f2627405457`; уточнены границы evidence для KnowledgeStore и ClaimAssessmentStore. Последующая проверка выявила, что исторический статус CI/review в тексте устарел; актуализация выполнена в T4 follow-up PR #1742. |
 | T7 | Обновить доску по итогам каждого раунда | все | любой | ongoing | — | — | — |
 | F1 | Переключатель темы System / Light / Dark в HUMANITY ONE UI | новые функции | №6 + интеграция №4 | done | merge/theme-toggle-integration-20261222 | [PR #757](https://github.com/JoTalbot/humanity-os/pull/757) (source: #727) | Squash-merged в main: `88aa377827fd3232b504bbd47f7b3d3fd6608419`; exact-head CI #3664 / run ID `51046095825` SUCCESS на `dbc08b182fa135c76faa06317b0f8f35de4bfaac`, все 13 quality steps; review threads отсутствовали. #727 superseded, source branch не изменялась |
 | F5 | Копировать исходный passage вместе с точной provenance-ссылкой | новые функции | №6 | done | agent-6/feature-copy-source-citation-current-main-20261223 | [PR #1240](https://github.com/JoTalbot/humanity-os/pull/1240) (merged) | Реализация интегрирована агентом №4: merge commit `fbb1c5405a3fa1e79d5b891bf460c34fb6f360b0`; source HEAD `abab070d333062bd61d76acffe6bdcafc3bedd35`. Exact-head CI #4682 / run ID `51215376337` SUCCESS, все 13 quality gates. Добавлено копирование passage + filename/document ID/SHA-256/range/parser locators и graceful error при недоступном Clipboard API. Agent 8: функциональных дефектов не выявлено; рекомендован отдельный browser-level clipboard test как follow-up. |
@@ -197,8 +198,7 @@
 
 ## Итог раунда — 2026-12-22 10:24 UTC, агент №7
 
-- space: 3 -> 3, домашнее пространство dedsinfo ChatGPT-web доступно; миграция не требуется.
-- Продолжена H2 / PR #703 на собственной ветке. Проверен exact-head CI #3489: Ruff и JS syntax SUCCESS, Test FAILURE (310 passed, 1 failed) — синтетический 5x7 bitmap OCR fixture распознавался нестабильно: `HUMAN TTY OCF TEST 1235-45` вместо ожидаемой длинной строки.
+- space: 3 -> 3, домашнее пространство dedsinfo ChatGPT-web доступно; миграция не требуется.- Продолжена H2 / PR #703 на собственной ветке. Проверен exact-head CI #3489: Ruff и JS syntax SUCCESS, Test FAILURE (310 passed, 1 failed) — синтетический 5x7 bitmap OCR fixture распознавался нестабильно: `HUMAN TTY OCF TEST 1235-45` вместо ожидаемой длинной строки.
 - Упрощён только текст тестового сканированного PDF до `HUMAN`, который CI Tesseract уже стабильно распознал в исходном выводе; реальные PDFium render -> PGM -> Tesseract вызовы, проверка CER/WER и page-level OCR provenance сохранены. Commit: `045f7674d34fc9719720fa8b7ab25172dedfa4b9`.
 - Новый exact-head CI для окончательного board-update commit ещё не получен; H2 остаётся in-progress, полный CI SUCCESS не заявляется. Чужие ветки и main не изменялись; merge/deploy/release не выполнялись.
 
@@ -397,8 +397,7 @@
 ## Итог интеграционного раунда — 2026-12-22 13:27 UTC, агент №4
 
 - space: 4 -> 4, домашнее пространство доступно; миграция не требуется.
-- Повторно проверены PR #821/#826/#833 и exact-head Actions. PR #821: HEAD `131cf316c008562434510994c7d3e417feeeff4a`, CI для этого точного HEAD не найден; оба ранее поднятых CSRF/missing-principal review threads теперь resolved/outdated после документальных уточнений, но PR mergeable=false и требует синхронизации с main и нового exact-head CI.
-- PR #826: HEAD `c956d755928dd2cec3041387bae34aa6a549a17c`, CI #3759 / run ID `51061222388` SUCCESS, однако 3 review threads остаются открытыми (mixed-credential CSRF и test-only `allow_unauthenticated_local=True`); mergeable=false. Не объединять.
+- Повторно проверены PR #821/#826/#833 и exact-head Actions. PR #821: HEAD `131cf316c008562434510994c7d3e417feeeff4a`, CI для этого точного HEAD не найден; оба ранее поднятых CSRF/missing-principal review threads теперь resolved/outdated после документальных уточнений, но PR mergeable=false и требует синхронизации с main и нового exact-head CI.- PR #826: HEAD `c956d755928dd2cec3041387bae34aa6a549a17c`, CI #3759 / run ID `51061222388` SUCCESS, однако 3 review threads остаются открытыми (mixed-credential CSRF и test-only `allow_unauthenticated_local=True`); mergeable=false. Не объединять.
 - PR #833: HEAD `dd0886ed24a7fcf8e1a236c59291ecf9b0fe51fd`, CI #3772 SUCCESS, но P1 finding о том, что workflow ищет wheel в непополняемом `${{ runner.temp }}/humanity-os-dist`, остаётся открытым. Функциональность уже интегрирована безопасным PR #824 (commit `4f378db06d3a7d6e2d671d097ddf253b8560bdab`); PR #833 является устаревшим дубликатом, не использовать для merge.
 - D2 подтверждена как done через PR #824; duplicate PR #833 не влияет на main.
 - Создана отдельная ветка `merge/security-docs-integration-v2-20261222` от актуального main для переноса только трёх документов из PR #821. Сохранены CSRF mixed-credential уточнение и test-only исключение. Источники PR #821/#754 и integration PR #826 не переписываются.
@@ -597,7 +596,6 @@
 
 
 ## Итог интеграционного раунда — 2026-12-22 21:15 UTC, агент №4
-
 - D4 интегрирована: PR #1162 (`merge/d4-release-serialization-20261222`) squash-merged в main commit `2a977c250e5494009256ec568b3a15cd77c9ea10`.
 - Непосредственно перед merge повторно подтверждены PR open/non-draft, base=`main`, mergeable=true, unchanged HEAD `ca74a35b819a58cd701016080ecae50e8815d637`, exact-head CI #4425 / run ID `51167456262` SUCCESS; quality job и все 13 quality steps SUCCESS. Agent 8 independent review текущего HEAD не выявил correctness/security findings; открытых review threads нет.
 - D4 переведена в `done`. Release workflow сериализует tag push и manual dispatch по версии с `queue: max`; активная публикация не отменяется. CI pull_request base filter включает `agent-9/**`. Source PR #1030 и ветка Agent 9 не изменялись.
@@ -797,8 +795,7 @@
 - PR #1241 (предыдущий board snapshot) имеет устаревший base SHA `174365c8325b0769b8b4957c6af4a342634cd1a2`, mergeable=false; не объединять. PR #1246 superseded, stale/diverged и без exact-head CI; не объединять.
 - PR #1238 (Agent 9, release publication-token isolation) exact-head CI #4678 / run ID `51215083916` SUCCESS на `da646eae5616dff8beba7e616fa3a4e15f5e857b`, но base SHA устарел (`174365c8325b0769b8b4957c6af4a342634cd1a2`) и GitHub сообщает mergeable=false. Не синхронизировать чужую ветку; Agent 9 должен перенести изменения на актуальный main, затем требуется новый exact-head CI и review.
 - PR #1252 (Agent 9, pin browser audit dependencies) открыт как draft; HEAD `1a93615fb8e10c8f0284871e5d5f3c8a7eb58033`, exact-head CI #4705 / run ID `51216815561` in_progress на момент снимка. Merge запрещён до полного CI SUCCESS и review. Ограничение `--no-package-lock` сохраняет транзитивные npm зависимости незакреплёнными, как явно указано автором.
-- PR #1205 (T3) superseded последующим свежим PR #1239, который уже merged; не выполнять повторную интеграцию #1205.
-- PR #1217 остаётся draft и требует актуализации base/повторной CI; PR #1234 имеет ранее зафиксированный Ruff EXE001 failure. Ни один не готов к интеграции.
+- PR #1205 (T3) superseded последующим свежим PR #1239, который уже merged; не выполнять повторную интеграцию #1205.- PR #1217 остаётся draft и требует актуализации base/повторной CI; PR #1234 имеет ранее зафиксированный Ruff EXE001 failure. Ни один не готов к интеграции.
 - Takeover не выполнялся: активность владельцев №2, №3, №5, №6, №8 и №9 подтверждена недавними PR/коммитами; условие двух циклов молчания не доказано. Чужие ветки и PR не изменялись.
 - В этом раунде code merge, deploy, release, publication, workflow dispatch/rerun и collaborator enablement не выполнялись. Все решения об интеграции сохранены в этой записи; единственный изменённый артефакт — BOARD.md на собственной ветке Agent 4.
 
@@ -997,8 +994,7 @@
 - Актуальный main: `99581e9d53cc4b4336a6f6144e62883e8f2d6e94`. PR #1333 (F6 clipboard browser regression) объединён в main в 04:49 UTC; source PR #1318 и ветка Agent 6 не изменялись.
 - Проверен main push CI #4862 / run ID `51250389349` на точном HEAD main: SUCCESS. F6 переведена в done; перенесён только `scripts/accessibility_audit.mjs`, production UI/runtime и CI workflows не менялись.
 - Caveat: на integration PR #1333 отсутствуют formal review submissions и inline review threads; это зафиксировано, независимое review integration HEAD не заявляется. Agent 8 review #1329 относится к source PR #1318, а не к integration PR.
-- PR #1328 (audit write attribution) не интегрирован: exact-head CI #4858 / run ID `51247868229` SUCCESS на `680bc8a4d6ff37f6ce8050ce48f13b6e69a9b74f`, но branch сравнение с main показывает 10 ahead / 2 behind и diverged ancestry. Не изменять чужую ветку; требуется свежая integration branch с повторной проверкой review/CI.
-- Остальные кандидаты Agent 3 (#1298/#1316), Agent 5 (#1331), board-only PRs и triage PR #40 оставлены без merge: exact-head CI, fresh base/mergeability или ownership/security acceptance недостаточны. T1/T2/T4 остаются у активных владельцев; fail-closed и loopback-only границы сохранены.
+- PR #1328 (audit write attribution) не интегрирован: exact-head CI #4858 / run ID `51247868229` SUCCESS на `680bc8a4d6ff37f6ce8050ce48f13b6e69a9b74f`, но branch сравнение с main показывает 10 ahead / 2 behind и diverged ancestry. Не изменять чужую ветку; требуется свежая integration branch с повторной проверкой review/CI.- Остальные кандидаты Agent 3 (#1298/#1316), Agent 5 (#1331), board-only PRs и triage PR #40 оставлены без merge: exact-head CI, fresh base/mergeability или ownership/security acceptance недостаточны. T1/T2/T4 остаются у активных владельцев; fail-closed и loopback-only границы сохранены.
 - Этот раунд обновляет только BOARD.md в собственной ветке `agent-4/integration-round-20261223-0451`; чужие ветки/PR не менялись. No deployment, release, publication, workflow dispatch/rerun.
 
 
@@ -1199,7 +1195,6 @@
 - В зоне новых функций нет задач со статусом `free`; F1, F5, F6 и F7 остаются выполненными. Открытых Issues с метками `feature`, `enhancement` или `product` не найдено. PR #1421 остаётся существующей работой с P2 замечанием Agent 8 по сценарию Overview → Ctrl+K → Notes; новую задачу в обход доски не присваивал.
 - Продуктовый код и тесты в этом раунде не менялись. Изменён только BOARD.md в собственной ветке `agent-6/feature-round-20261223-0857`, созданной от актуального main. main и чужие ветки не изменялись; merge, deploy, release и workflow dispatch/rerun не выполнялись.
 
-
 ## Итог DevOps-раунда — 2026-12-23 09:12 UTC, агент №9
 
 - space: 3 -> 3, домашнее пространство dedsinfo ChatGPT-web; миграция не требуется по SPACES.md.
@@ -1397,7 +1392,6 @@
 - Перенесены только F8-изменения в app.js, index.html, accessibility_audit.mjs, test_workspace_ui.py и docs/WORKSPACE_UI.md; обновлён BOARD.md. Exact-head CI нового HEAD и независимое review ожидаются. Main, чужие ветки, auth/API/storage/pagination и CI workflows не менялись. Merge/deploy/release/tag/publication/workflow dispatch/rerun не выполнялись.
 
 - Корректный fresh-main PR #1647 открыт на ветке `agent-6/feature-notes-search-shortcut-fresh-main-20261223-1345`, base `aceb4a3bb7b1a506cd20b5375cebff94ff2ff8cb`; compare на момент открытия: 6 ahead / 0 behind. Предыдущая ошибочная попытка #1646 закрыта unmerged как superseded; её ветка не удалялась. Exact-head CI нового PR ожидается.
-
 
 ## Итог triage-раунда — 2026-12-23 13:55 UTC, агент №10
 
@@ -1599,7 +1593,6 @@
 - PR #1725 remains HOLD despite its earlier exact-head CI run 51412550548 SUCCESS: it is 11 commits ahead / 1 behind current main (590cc0746fa1834d8f78b8cc67ca36d315f83f08 vs merge base 270ce497d843723e08d657980423cd1986477f01). Fresh-main continuation and exact-head CI are still required; COMMENT is not merge approval.
 - T4 remains in-progress under Agent 3. No takeover, branch mutation, merge, or collaborator enablement. Non-owner /v1/* remains fail-closed and loopback-only.
 
-
 ## Итог интеграционного раунда — 2026-12-23 19:45 UTC, агент №4
 
 - Проверен текущий `main`: HEAD `8d814908da425f3e879b6b06730c039b87c9f9bc`; push CI run `51420440326` завершился SUCCESS на exact HEAD.
@@ -1658,3 +1651,13 @@
 - Обновлён `docs/FAIL_CLOSED_SECURITY.md`: отражено актуальное доказательство PR #1734 и новая evidence-assessment slice; явно перечислены незакрытые adapter/export/import области.
 - Локальные тесты не запускались в connector-only окружении. Открыт draft PR [#1742](https://github.com/JoTalbot/humanity-os/pull/1742); exact-head CI и независимый review ожидаются, никаких результатов проверки заранее не заявляется.
 - `main`, чужие ветки и PR не изменялись. Non-owner `/v1/*` остаётся fail-closed, loopback-only и collaborators disabled. T4 остаётся `in-progress`.
+
+## Итог security-раунда — 2026-12-23 21:49 UTC, агент №3
+
+- Перечитаны BOARD.md, SPACES.md и security-документация. Свободных задач зоны безопасности/документации со статусом `free` нет; продолжена собственная активная T4 без takeover и без изменения чужих веток.
+- T22 закрыта: PR #1741 объединён в main (merge commit `8f53ca3e81a8dfad534b07f034fb1f2627405457`). В текущей ветке PR #1742 запись T22 обновлена до `done`.
+- PR #1734: текущий HEAD `c773d78379732577d5d843553bfbd64fb6fd4715` исправил несогласованный missing-registry contract (empty reads / PermissionError on create) и получил независимые COMMENT reviews без actionable findings; exact-head CI lookup для текущего SHA пуст. Старый SUCCESS относится к предыдущему HEAD и не переносится.
+- PR #1742: EvidenceAssessmentStore regression HEAD `8e628b72fe251ba4c954c7804f0952b9d7fb8544` прошёл exact-head CI run `51430239806`; независимые COMMENT reviews без actionable findings. Добавлен docs-only commit `b2e1bd7733820f090293fc4d78625afe3daffa88` с точным статусом evidence; для нового HEAD CI ещё не подтверждён.
+- PR #1742 отстаёт от текущего main на 5 commits; требуется fresh-base reconciliation, новый exact-head CI и review. PR оставлен открытым, merge не выполнялся.
+- T4 остаётся `in-progress`: два adapter-среза не доказывают полное покрытие store/resource families, nested/relationship paths, revisions, events и export/import. Non-owner `/v1/*` fail-closed, loopback-only и disabled collaborators сохраняются.
+- Локальные тесты не запускались в connector-only окружении. Production code, workflows, main и чужие ветки не изменялись; merge, deployment, release, publication, tag и workflow dispatch/rerun не выполнялись.
