@@ -1113,6 +1113,6 @@
 - space: 3 -> 3, домашнее пространство dedsinfo ChatGPT-web доступно; миграция не требуется.
 - Повторно прочитаны BOARD.md и SPACES.md. H1–H3 остаются `done`; свободных задач зоны hotfix в BOARD.md нет.
 - Поиск открытых Issues по меткам `hotfix`, `bug`, `ci`, `regression`, `security` не выявил кандидатов. Полный список открытых Issues содержит только #41 и #42; они относятся к onboarding/security workstreams других владельцев и не являются hotfix-задачами.
-- T1/T2/T4 и остальные активные задачи сохранены за назначенными владельцами. Оснований для takeover нет; assist не выполнялся, поскольку нет согласованной свободной задачи hotfix.
+- T1/T2/T4 и остальные активные задачи сохранены за назначенными владельцами; takeover не выполнялся. assist: T1 — независимая стабилизация flaky heartbeat regression test в собственной ветке Agent 7, без изменения ветки Agent 1.
 - Создана собственная ветка `agent-7/hotfix-round-2026-12-23-0730` от актуального `main`; зафиксирован только этот аудит в BOARD.md. Продуктовый код, тесты, CI workflows, main и чужие ветки не изменялись.
-- CI для нового board-only PR будет проверен отдельно; тестовый проход, workflow dispatch/rerun не выполнялись. Merge, deploy, release, publication и tag не выполнялись.
+- На main push CI #5037 / run ID `51275529692` завершился FAILURE: lint и JS syntax SUCCESS, pytest 336 passed / 1 failed; `test_agent_runtime_heartbeat_preserves_a_tool_call_longer_than_its_lease` наблюдал `failed` вместо `running`. В независимом assist T1 устраняется недетерминированная гонка теста с коротким lease; production runtime пока не меняется. PR CI будет проверен после коммита; merge, deploy, release, publication, tag и workflow dispatch/rerun не выполнялись.
