@@ -52,4 +52,4 @@ Each indexed source passage can be copied together with its source filename, sta
 
 ## Notes search keyboard shortcut
 
-Press `Ctrl+K` (or `⌘K` on macOS) outside an editable field to open the Notes tab and focus the note search input. The shortcut does not intercept key presses while an input, textarea, select, or content-editable element has focus. It uses no browser storage and does not affect authentication, CSRF state, or server-side pagination.
+Press `Ctrl+K` (or `⌘K` on macOS) outside an editable field to open the Notes tab and focus the note search input. The shortcut does not intercept key presses while an input, textarea, select, or content-editable element has focus, when the key event is already prevented, during IME composition, or for repeated keydown events while the shortcut is held. It uses no browser storage and does not affect authentication, CSRF state, or server-side pagination.

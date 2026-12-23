@@ -198,7 +198,42 @@ async function verifyNotesSearchShortcut() {
   if (!(await overview.isVisible())) {
     throw new Error("Alt+Ctrl+K must not navigate away from Overview.");
   }
-  console.log("Browser keyboard shortcut regression passed: Ctrl+K and ⌘K navigate and select Notes search; editable controls and Alt-modified shortcuts are ignored.");
+  for (const [label, init] of [
+    ["repeated", { repeat: true }],
+    ["IME composition", { isComposing: true }],
+    ["already handled", { defaultPrevented: true }]
+  ]) {
+    const result = await page.evaluate(({ init }) => {
+      const event = new KeyboardEvent("keydown", {
+        key: "k", ctrlKey: true, bubbles: true, cancelable: true,
+        ...Object.fromEntries(Object.entries(init).filter(([key]) => key !== "defaultPrevented"))
+      });
+      if (init.defaultPrevented) {
+        Object.defineProperty(event, "defaultPrevented", {
+          configurable: true,
+          value: true
+        });
+      }
+      let preventDefaultCalls = 0;
+      const originalPreventDefault = event.preventDefault.bind(event);
+      Object.defineProperty(event, "preventDefault", {
+        configurable: true,
+        value: () => {
+          preventDefaultCalls += 1;
+          originalPreventDefault();
+        }
+      });
+      document.dispatchEvent(event);
+      return { preventDefaultCalls, defaultPrevented: event.defaultPrevented };
+    }, { init });
+    if (!(await overview.isVisible())) {
+      throw new Error(`Ctrl+K during ${label} must not navigate away from Overview.`);
+    }
+    if (result.preventDefaultCalls !== 0 || (label === "already handled" && !result.defaultPrevented)) {
+      throw new Error(`The Notes shortcut interfered with ${label} key events: ${JSON.stringify(result)}.`);
+    }
+  }
+  console.log("Browser keyboard shortcut regression passed: Ctrl+K and ⌘K navigate and select Notes search; editable, Alt-modified, repeated, IME-composition and already-handled events are ignored.");
 }
 
 
