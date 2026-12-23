@@ -144,23 +144,29 @@ async function verifyNotesSearchShortcut() {
   const notes = page.locator("#tab-notes");
   const search = page.locator("#note-search");
 
-  if (!(await overview.isVisible())) {
-    throw new Error("Keyboard shortcut navigation must start from the Overview tab.");
-  }
-  await page.keyboard.press("Control+k");
-  if (!(await notes.isVisible()) ||
-      !(await search.evaluate(element => document.activeElement === element))) {
-    throw new Error("Ctrl+K did not navigate from Overview to Notes and focus the search field.");
+  for (const [shortcut, label] of [["Control+k", "Ctrl+K"], ["Meta+k", "⌘K"]]) {
+    if (!(await overview.isVisible())) {
+      throw new Error(`${label} navigation must start from the Overview tab.`);
+    }
+    await page.keyboard.press(shortcut);
+    if (!(await notes.isVisible()) ||
+        !(await search.evaluate(element => document.activeElement === element))) {
+      throw new Error(`${label} did not navigate from Overview to Notes and focus the search field.`);
+    }
+    await page.locator('[data-tab="overview"]').click();
   }
 
+  await page.locator('[data-tab="notes"]').click();
   await search.fill("shortcut regression");
-  await page.keyboard.press("Control+k");
-  if (await search.inputValue() !== "shortcut regression" ||
-      !(await search.evaluate(element => document.activeElement === element))) {
-    throw new Error("Ctrl+K interrupted text entry in an editable field.");
+  for (const [shortcut, label] of [["Control+k", "Ctrl+K"], ["Meta+k", "⌘K"]]) {
+    await page.keyboard.press(shortcut);
+    if (await search.inputValue() !== "shortcut regression" ||
+        !(await search.evaluate(element => document.activeElement === element))) {
+      throw new Error(`${label} interrupted text entry in an editable field.`);
+    }
   }
   await search.fill("");
-  console.log("Browser keyboard shortcut regression passed: Overview → Ctrl+K → focused Notes search; editable-field input is preserved.");
+  console.log("Browser keyboard shortcut regression passed: Ctrl+K and ⌘K navigate Overview → focused Notes search; editable-field input is preserved.");
 }
 
 
