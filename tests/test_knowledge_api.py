@@ -872,7 +872,7 @@ def test_revision_history_without_principal_excludes_private_and_orphan_parents(
         kind="claim", title="Private history", content="Private original", visibility="private"
     )
     shared_record = KnowledgeRecord(
-        kind="claim", title="Shared history", content="Shared original", visibility="workspace"
+        kind="claim", title="Shared history", content="Shared original", visibility="shared"
     )
     store.create(private_record)
     store.create(shared_record)
