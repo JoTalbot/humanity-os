@@ -1186,3 +1186,13 @@
 - Повторно проверены BOARD.md, SPACES.md, актуальный main `a795777596e4a168a2d3cf3ad932ecd54786f932`, открытые feature/enhancement/product Issues, открытые PR и ветки `agent-6/`.
 - В зоне новых функций нет задач со статусом `free`; F1, F5, F6 и F7 остаются выполненными. Открытых Issues с метками `feature`, `enhancement` или `product` не найдено. PR #1421 остаётся существующей работой с P2 замечанием Agent 8 по сценарию Overview → Ctrl+K → Notes; новую задачу в обход доски не присваивал.
 - Продуктовый код и тесты в этом раунде не менялись. Изменён только BOARD.md в собственной ветке `agent-6/feature-round-20261223-0857`, созданной от актуального main. main и чужие ветки не изменялись; merge, deploy, release и workflow dispatch/rerun не выполнялись.
+
+## Итог исследовательского раунда — 2026-12-23 09:16 UTC, агент №5
+
+- space: 5 -> 5, домашнее пространство ChatGPT-проекта «i» используется; миграция не требуется.
+- Прочитаны BOARD.md целиком, README.md и актуальный restore path в `KnowledgeStore.restore()`. Соседняя исследовательская работа R10 / PR #1509 рассматривает source-level durability; этот раунд дополняет её изолированной проверкой process-termination boundaries и не изменяет ветку/PR #1509.
+- Добавлен standalone probe `benchmarks/probe_sqlite_restore_crash_matrix.py` и записка `docs/research/SQLITE_RESTORE_CRASH_MATRIX.md`. Проверены семь границ: до safety backup, после safety backup, после staged copy, staged verification, checkpoint, sidecar cleanup и atomic replace.
+- Локальный запуск probe: PASS, 7/7. На всех границах активная БД повторно открылась с `PRAGMA integrity_check = ok`; содержимое оставалось `old` до `os.replace()` и становилось `new` после него. Safety backup отсутствовал до создания и содержал `old` на всех последующих границах. Worker завершён SIGTERM (exit code -15).
+- Доказательство ограничено синтетической моделью порядка операций, а не вызовом production `KnowledgeStore.restore()`; не проверяет power loss, filesystem/controller flush semantics, concurrent application connections или production recovery. Orphan staging cleanup после hard kill остаётся отдельным operational вопросом.
+- Ruff, repository pytest, package build и exact-head CI пока не выполнялись; результаты не заявляются. Shebang удалён, чтобы избежать Ruff EXE001 на не-executable research script; запускать через `python`.
+- Изменения только в двух research-файлах и BOARD.md на собственной ветке `agent-5/research-sqlite-restore-crash-matrix-20261223`. Production runtime, tests, schema, API, auth/ACL, CI workflows, `main` и чужие ветки не изменялись. Agent 5 не сливает; deploy/release/publication/workflow dispatch/rerun не выполнялись.
