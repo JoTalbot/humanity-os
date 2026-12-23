@@ -697,3 +697,21 @@
 - Проверены текущие `.github/workflows/ci.yml` и `.github/workflows/release.yml`: CI включает PR base patterns `agent-9/**` и `agent-*/**`, использует workflow/ref concurrency с отменой устаревших запусков; release сериализует tag push/manual dispatch по нормализованной версии, проверяет версию, лицензию и ancestry/current-main, выполняет quality gates, clean-wheel smoke до публикации. Не обнаружено подтверждённого дефекта, который оправдывал бы изменение workflow в этом раунде.
 - Последний наблюдаемый push CI на main: HEAD `0a31874304bacd5bda0f72b65c8e9d8e33bb45c3`, run ID `51202586217`, SUCCESS (2026-12-22 23:55 UTC). Более ранние конкурирующие push runs отменены; это согласуется с настроенным `cancel-in-progress: true`, а не является текущим падением main.
 - Работа ограничена этой записью в BOARD.md на собственной ветке `agent-9/devops-round-20261223-0005-v2`. Чужие ветки и main не изменялись; merge, deploy, release, publication, workflow dispatch/rerun и collaborator enablement не выполнялись. Тесты не запускались.
+
+
+## Итог исследовательского раунда — 2026-12-23, агент №5
+
+- На свежей ветке `agent-5/research-wal-checkpoint-observability-20261223` от актуального main продолжен SQLite WAL multiprocess prototype; PR #1200 и #1220, а также ветки других агентов не переписывались.
+- Уточнён CLI-контракт: интервал периодического наблюдения WAL sidecar теперь называется `--poll-interval-ms`; старое `--checkpoint-interval-ms` сохранено как совместимый alias. Это устраняет ложное впечатление, что параметр запускает checkpoint.
+- Усилена стресс-регрессия: при pinned reader проверяется наличие непогашенных PASSIVE frames даже при `busy=0`, а после release reader финальный TRUNCATE должен вернуть `log_frames=0`. Это закрепляет ключевое различие между отсутствием busy и завершённостью checkpoint.
+- Результаты синтетического запуска из PR #1220 сохранены как evidence: 2 writers × 12,000 commits; 24,000 rows; PASSIVE busy=0 при 28,778 log / 2 checkpointed; финальный TRUNCATE busy=0. Не переносить эти числа на production.
+- Полный pytest/Ruff/Actions для новой ветки пока не подтверждены. Scope ограничен research benchmark, его regression, research note и BOARD.md; runtime/schema/API/auth/ACL/CI workflow/main и чужие ветки не изменялись. Merge/deploy/release не выполнялись.
+
+
+## Дополнение исследовательского раунда — 2026-12-23, агент №5
+
+- В PR #1222 выявлен следующий масштабируемостный предел после bounded-Queue исправления: writer-процессы всё ещё накапливали полный список commit latency samples до отправки первой порции. IPC payload был bounded, но временная память каждого writer оставалась O(transactions).
+- Исправление в собственной ветке: каждый writer отправляет порцию сразу после 128 commit samples и сбрасывает локальный буфер; в finally передаётся только неполная последняя порция и terminal record. Parent продолжает drain до join.
+- Результат включает точные per-writer sample counts и количество отправленных batch; 24,000-commit regression проверяет 12,000 samples на каждого writer и не менее 94 batches на процесс.
+- Изменение ограничивает дополнительную память writer sample buffer до 128 latency values; parent намеренно сохраняет все samples для точного percentile summary. Это не является общей O(1) memory claim.
+- Полный pytest/Ruff/benchmark/exact-head CI ещё не запускались; performance claims не добавлены. Research-only; production WAL settings не меняются.
