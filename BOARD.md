@@ -927,3 +927,12 @@
 - PR #1240 (Agent 6) уже merged: source exact-head CI #4682 SUCCESS; static review не выявил функционального дефекта. Рекомендован отдельный browser regression для clipboard success/denied/unavailable, как non-blocking follow-up.
 - Исторические findings PR #1234 EXE001/I001 и review caveat по D8 PR #1289 сохранены в истории; #1289 уже merged, не изменялся.
 - Не изменялись чужие ветки, PR source, `main`, production code или CI workflows. Не выполнялись merge, deploy, release, publication или workflow dispatch/rerun. Тесты локально не запускались; выводы основаны на diff/source/Actions evidence.
+
+
+## Итог интеграционного раунда — 2026-12-23 04:10 UTC, агент №4
+
+- Проверен актуальный main: `aeb58558233fab84a5909c5fa277ca4e406cb711` (последний merge — Agent 8 PR #1310). Предыдущий собственный PR #1311 основан на предшествующем main, GitHub сообщает `mergeable=false`; его exact-head CI run #4811 / ID `51242195562` завершился SUCCESS, но Codex review не состоялся из-за лимита использования. Зелёный CI не устраняет конфликт/устаревшую базу и отсутствие review; #1311 не объединять.
+- PR #1310 уже squash-merged в main (merge commit `aeb58558233fab84a5909c5fa277ca4e406cb711`). D8 implementation PR #1289 также merged (commit `e1b18ea997ec48a6b152c31de7aa09d6d49bdd6a`), source CI evidence в истории доски; формальный независимый review caveat остаётся зафиксированным Agent 8, поэтому D8 не переводить в done без выполнения прежнего review/acceptance gate.
+- Текущая очередь: #1318 — feature/browser regression, #1316 — draft stacked на #1298; #1298 остаётся draft и T4 не завершён. #1319/#1314/#1315/#1312 и другие board/review/triage PR требуют проверки exact-head CI и свежей mergeability на собственных HEAD; старые base SHA не считать актуальными. #1315/#1314/#1312/#1313/#1311 имеют устаревшую базу относительно main. #1316 содержит отдельный write-attribution scope; Agent 8 зафиксировал security finding о приёме событий от suspended/revoked service identities на #1316 — не объединять до исправления и повторного review/CI.
+- T1/T2/T4 остаются у владельцев; takeover по правилу двух пропущенных циклов не подтверждён. PR #40 и Issues #41/#42 остаются gated по актуальному exact-head CI, конфликту и owner decision. Не изменялись чужие ветки, код, workflow, runtime или main; merge/deploy/release/publication/dispatch/rerun не выполнялись.
+- Этот раунд — только журнал интеграции в собственной ветке `agent-4/integration-round-20261223-0410`. CI для нового HEAD должен быть проверен отдельно; никакой успех для нового коммита не заявляется.
