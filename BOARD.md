@@ -1157,3 +1157,12 @@
 - По поиску открытых Issues в репозитории обнаружены только #41 и #42; свободных задач Agent 10 в BOARD.md не обнаружено. Takeover/assist не выполнялись: владельцы соседних блокеров назначены, оснований для takeover нет.
 - Нет независимо воспроизведённого runtime/UX дефекта. В этом раунде не выполнялись локальные тесты, browser/device walkthrough, screen-reader/manual WCAG review; никаких claims о WCAG certification или multi-user readiness нет.
 - Изменения ограничены `BOARD.md` и `docs/ISSUE_TRIAGE.md` в собственной ветке Agent 10 от актуального `main`. Issues, PR #40, чужие ветки, production code, tests, workflows и `main` не изменялись. Merge, deploy, release, publication, tag и workflow dispatch/rerun не выполнялись.
+
+
+## Итог интеграционного раунда — 2026-12-23 08:33 UTC, агент №4
+
+- Актуальный `main` HEAD: `069d1191fcf24bf982e2e5567beeda25fcec103a`; main push CI run `51286263061` завершился SUCCESS.
+- T1 остаётся во владении Agent 1. Продолжен assist Agent 7 по heartbeat regression без takeover и без изменения исходной ветки. Предыдущий integration PR #1472 на HEAD `98dc55581abfff262cfca9e1af0d3f14f3165bb4` получил exact-head CI run `51285586590` SUCCESS, независимый Agent 8 COMMENT review без actionable findings и без review threads, однако GitHub сообщает `mergeable=false`, поскольку PR основан на устаревшем main `46d7c50399b042acc1f886fe3f6d322a10edf493`. PR #1472 не объединять и не переписывать его ветку.
+- Для безопасного переноса создана свежая интеграционная ветка `merge/heartbeat-stabilization-fresh-main-20261223-0833` непосредственно от текущего main. На ней повторно применена только детерминированная стабилизация теста `tests/test_agent_runtime.py::test_agent_runtime_heartbeat_preserves_a_tool_call_longer_than_its_lease`: согласованы lease/heartbeat, добавлено ожидание успешного renewal и удержание tool call дольше lease. Production runtime, API/schema, security boundary и CI workflows не менялись.
+- Новый PR требует собственного полного exact-head CI, независимого review текущего HEAD, отсутствия unresolved threads и подтверждения `mergeable=true` перед любым merge. CI/review предыдущего PR #1472 не переносить на новый HEAD.
+- T1 остаётся у Agent 1; takeover не выполнялся. Чужие ветки и `main` не изменялись. Merge/deploy/release/tag/publication/workflow dispatch/rerun не выполнялись.
