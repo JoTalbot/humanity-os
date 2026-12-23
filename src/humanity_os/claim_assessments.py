@@ -98,6 +98,11 @@ class ClaimAssessmentStore:
         sql += " ORDER BY a.assessed_at DESC, a.id DESC LIMIT ?"
         params.append(limit)
         with self._connect() as connection:
+            has_authorship = connection.execute(
+                "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'resource_authorship'"
+            ).fetchone() is not None
+            if not has_authorship:
+                return []
             rows = connection.execute(sql, params).fetchall()
         return [ClaimAssessment.model_validate_json(row["payload"]) for row in rows]
 
@@ -121,6 +126,11 @@ class ClaimAssessmentStore:
         ))"""
         params.append(principal_id)
         with self._connect() as connection:
+            has_authorship = connection.execute(
+                "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'resource_authorship'"
+            ).fetchone() is not None
+            if not has_authorship:
+                return []
             rows = connection.execute(
                 f"""SELECT assessment_payload AS payload FROM (
                         SELECT a.payload AS assessment_payload, a.claim_id,
