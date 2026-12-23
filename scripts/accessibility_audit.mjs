@@ -138,6 +138,67 @@ async function verifyThemeModes() {
   console.log("Browser theme acceptance passed: System follows OS preference; Light/Dark override it; keyboard focus/selection and 320px mobile reflow checked.");
 }
 
+
+async function verifySourceClipboard() {
+  const filename = "clipboard-regression-fixture.txt";
+  const passage = "Clipboard regression source passage with traceable provenance.";
+  await page.locator("#document-filename").fill(filename);
+  await page.locator("#document-content").fill(passage);
+  const createResponsePromise = page.waitForResponse(response =>
+    response.url().includes("/v1/documents") && response.request().method() === "POST"
+  );
+  await page.locator("#document-form button[type='submit']").click();
+  const createdDocument = await (await createResponsePromise).json();
+  if (!createdDocument.id) throw new Error("Clipboard fixture document was not created with an ID.");
+  const expectedRange = `characters 0–${passage.length}`;
+  const documentCard = page.locator("#documents-list article").filter({ hasText: filename });
+  await documentCard.waitFor({ state: "visible" });
+  await documentCard.getByRole("button", { name: "Open source" }).click();
+  const sourceViewer = page.locator("#document-source-view");
+  await sourceViewer.waitFor({ state: "visible" });
+  const copyButton = sourceViewer.getByRole("button", { name: "Copy passage & source" });
+
+  await page.evaluate(() => {
+    Object.defineProperty(navigator, "clipboard", {
+      configurable: true,
+      value: { writeText: async (value) => { window.__clipboardPayload = value; } }
+    });
+  });
+  await copyButton.click();
+  const copied = await page.evaluate(() => window.__clipboardPayload);
+  if (!copied || !copied.includes(passage) || !copied.includes(filename) ||
+      !copied.includes(`document ${createdDocument.id}`) ||
+      !copied.includes("SHA-256") || !copied.includes(expectedRange)) {
+    throw new Error("Clipboard success did not preserve passage and source provenance.");
+  }
+  if (!(await page.locator("#status-message").innerText()).includes("Source passage and citation copied.")) {
+    throw new Error("Clipboard success status was not announced.");
+  }
+
+  await page.evaluate(() => {
+    Object.defineProperty(navigator, "clipboard", {
+      configurable: true,
+      value: { writeText: async () => { throw new Error("Clipboard permission denied by test."); } }
+    });
+  });
+  await copyButton.click();
+  const deniedStatus = await page.locator("#status-message").innerText();
+  if (!deniedStatus.includes("Clipboard permission denied by test.") || !(await sourceViewer.isVisible())) {
+    throw new Error("Clipboard permission denial did not preserve the open source viewer.");
+  }
+
+  await page.evaluate(() => {
+    Object.defineProperty(navigator, "clipboard", { configurable: true, value: undefined });
+  });
+  await copyButton.click();
+  const unavailableStatus = await page.locator("#status-message").innerText();
+  if (!unavailableStatus.includes("Clipboard access is unavailable in this browser context.") ||
+      !(await sourceViewer.isVisible())) {
+    throw new Error("Unavailable Clipboard API did not preserve the open source viewer.");
+  }
+  console.log("Browser clipboard regression passed: provenance copy, permission denial and unavailable API.");
+}
+
 try {
   await page.goto(baseURL, { waitUntil: "networkidle" });
   await verifyThemeModes();
@@ -158,6 +219,7 @@ try {
     await page.locator(`[data-tab="${tab}"]`).click();
     await page.locator(`#tab-${tab}`).waitFor({ state: "visible" });
     await audit(label);
+    if (tab === "documents") await verifySourceClipboard();
   }
 
   await page.keyboard.press("Tab");
