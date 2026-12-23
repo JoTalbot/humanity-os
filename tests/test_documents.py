@@ -12,6 +12,11 @@ from humanity_os.documents import CHUNK_SIZE, DocumentStore
 from humanity_os.store import KnowledgeStore
 
 
+def _initialized_document_store(database):
+    create_app(str(database), allow_unauthenticated_local=True)
+    return DocumentStore(database)
+
+
 @pytest.fixture(autouse=True)
 def use_in_process_parser_for_document_store_contract_tests(monkeypatch):
     """Keep persistence tests independent of host bubblewrap availability.
@@ -30,7 +35,7 @@ def use_in_process_parser_for_document_store_contract_tests(monkeypatch):
 
 def test_text_document_is_chunked_with_exact_source_offsets(tmp_path):
     database = tmp_path / "workspace.sqlite3"
-    store = DocumentStore(database)
+    store = _initialized_document_store(database)
     content = ("A paragraph about local knowledge.\n" * 100).strip()
     document = store.create("notes.md", content)
 
@@ -48,7 +53,7 @@ def test_text_document_is_chunked_with_exact_source_offsets(tmp_path):
 
 
 def test_document_input_is_allowlisted_bounded_and_deduplicated(tmp_path):
-    store = DocumentStore(tmp_path / "workspace.sqlite3")
+    store = _initialized_document_store(tmp_path / "workspace.sqlite3")
     with pytest.raises(ValueError, match="Only"):
         store.create("payload.pdf", "not a supported parser")
     with pytest.raises(ValueError, match="NUL"):
@@ -63,7 +68,7 @@ def test_document_input_is_allowlisted_bounded_and_deduplicated(tmp_path):
 
 
 def test_source_aware_search_returns_document_and_chunk_references(tmp_path):
-    store = DocumentStore(tmp_path / "workspace.sqlite3")
+    store = _initialized_document_store(tmp_path / "workspace.sqlite3")
     document = store.create("research.txt", "Quantum systems preserve source provenance.")
     results = store.search("quantum provenance")
 
@@ -75,7 +80,7 @@ def test_source_aware_search_returns_document_and_chunk_references(tmp_path):
 
 
 def test_source_aware_search_casefolds_ukrainian_text(tmp_path):
-    store = DocumentStore(tmp_path / "workspace.sqlite3")
+    store = _initialized_document_store(tmp_path / "workspace.sqlite3")
     document = store.create("ukraine.txt", "КИЇВ зберігає джерела знань.")
     results = store.search("київ джерела")
     assert len(results) == 1
@@ -83,7 +88,7 @@ def test_source_aware_search_casefolds_ukrainian_text(tmp_path):
 
 
 def test_context_packet_is_bounded_and_preserves_exact_citations(tmp_path):
-    store = DocumentStore(tmp_path / "workspace.sqlite3")
+    store = _initialized_document_store(tmp_path / "workspace.sqlite3")
     content = "Context evidence. " * 120
     document = store.create("context.txt", content)
     packet = store.prepare_context("context evidence", passage_limit=1, max_context_chars=512)
@@ -103,7 +108,7 @@ def test_context_packet_is_bounded_and_preserves_exact_citations(tmp_path):
 
 
 def test_context_packet_supports_unicode_and_empty_results(tmp_path):
-    store = DocumentStore(tmp_path / "workspace.sqlite3")
+    store = _initialized_document_store(tmp_path / "workspace.sqlite3")
     store.create("ukrainian.md", "Кропивницький — локальне джерело знань.")
     packet = store.prepare_context("кропивницький знань")
     assert len(packet["passages"]) == 1
@@ -276,7 +281,7 @@ def test_workspace_export_and_import_round_trip_document_content(tmp_path):
     target_app = create_app(str(target), allow_unauthenticated_local=True)
     TestClient(target_app, client=("127.0.0.1", 50000))
     KnowledgeStore(target).import_workspace(export_path, tmp_path / "safety.sqlite3")
-    imported = DocumentStore(target).get(created["id"])
+    imported = _initialized_document_store(target).get(created["id"])
     assert imported["content_hash"] == created["content_hash"]
     assert imported["chunks"][0]["content"] == "A locally stored source document."
 
@@ -365,7 +370,7 @@ def test_binary_docx_upload_retains_original_and_round_trips_workspace(tmp_path)
         client=("127.0.0.1", 50000),
     )
     KnowledgeStore(target).import_workspace(export_path, tmp_path / "binary-safety.sqlite3")
-    imported = DocumentStore(target).get(document["id"])
+    imported = _initialized_document_store(target).get(document["id"])
     assert imported["source"]["source_sha256"] == document["source"]["source_sha256"]
     with sqlite3.connect(target) as connection:
         retained = connection.execute(
@@ -410,7 +415,7 @@ def test_binary_duplicate_failure_is_atomic(tmp_path):
     source.add_paragraph("Atomic binary ingestion duplicate.")
     source.save(output)
     binary = output.getvalue()
-    store = DocumentStore(tmp_path / "atomic.sqlite3")
+    store = _initialized_document_store(tmp_path / "atomic.sqlite3")
     media_type = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
     store.create_binary("first.docx", binary, media_type)
     with pytest.raises(ValueError, match="identical content"):
@@ -466,7 +471,7 @@ def test_schema_1_4_binary_export_import_defaults_missing_locators(tmp_path):
     source_doc.save(output)
     binary = output.getvalue()
     source_db = tmp_path / "legacy-source.sqlite3"
-    store = DocumentStore(source_db)
+    store = _initialized_document_store(source_db)
     media_type = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
     created = store.create_binary("legacy.docx", binary, media_type)
     exported = KnowledgeStore(source_db).export_workspace()
@@ -482,9 +487,9 @@ def test_schema_1_4_binary_export_import_defaults_missing_locators(tmp_path):
     export_path.write_text(json.dumps(exported), encoding="utf-8")
 
     target = tmp_path / "legacy-target.sqlite3"
-    DocumentStore(target)
+    _initialized_document_store(target)
     KnowledgeStore(target).import_workspace(export_path, tmp_path / "legacy-safety.sqlite3")
-    imported = DocumentStore(target).get(created["id"])
+    imported = _initialized_document_store(target).get(created["id"])
     assert imported["source"]["source_locators"] == []
     assert base64.b64decode(exported["tables"]["document_sources"][0]["source_bytes_base64"]) == binary
 
@@ -496,7 +501,7 @@ def test_binary_parser_runtime_failure_leaves_database_empty(tmp_path, monkeypat
         raise RuntimeError("sandbox unavailable")
 
     monkeypatch.setattr(documents, "parse_document_isolated", fail_closed)
-    store = DocumentStore(tmp_path / "parser-failure.sqlite3")
+    store = _initialized_document_store(tmp_path / "parser-failure.sqlite3")
     with pytest.raises(RuntimeError, match="sandbox unavailable"):
         store.create_binary("source.pdf", b"%PDF-1.7", "application/pdf")
     with store._connect() as connection:
@@ -533,8 +538,14 @@ def test_original_binary_source_is_verified_and_served_with_safe_disposition(tmp
 
     from docx import Document
 
+    from humanity_os.schema import (
+        OWNER_PRINCIPAL_ID,
+        OWNER_WORKSPACE_ID,
+        record_resource_authorship,
+    )
+
     database = tmp_path / "originals.sqlite3"
-    store = DocumentStore(database)
+    store = _initialized_document_store(database)
     pdf_bytes = b"%PDF-1.7\\nsource fixture"
     pdf = store.create("source.txt", "PDF source fixture")
     with store._connect() as connection:
@@ -549,6 +560,14 @@ def test_original_binary_source_is_verified_and_served_with_safe_disposition(tmp
                 hashlib.sha256(pdf_bytes).hexdigest(),
                 base64.b64encode(pdf_bytes).decode("ascii"),
             ),
+        )
+        record_resource_authorship(
+            connection,
+            resource_type="document_sources",
+            resource_id=pdf["id"],
+            workspace_id=OWNER_WORKSPACE_ID,
+            actor_kind="human",
+            actor_id=OWNER_PRINCIPAL_ID,
         )
 
     docx_output = io.BytesIO()
@@ -595,7 +614,7 @@ def test_document_delete_removes_text_chunks_and_original_binary(tmp_path):
     from docx import Document
 
     database = tmp_path / "delete-document.sqlite3"
-    store = DocumentStore(database)
+    store = _initialized_document_store(database)
     output = io.BytesIO()
     word = Document()
     word.add_paragraph("Delete this original document.")
@@ -844,7 +863,7 @@ def test_document_reads_and_original_source_are_personal_private_to_the_author(t
             (other_principal,),
         )
 
-    store = DocumentStore(database)
+    store = _initialized_document_store(database)
     original_bytes = b"author-private original source"
     document = store.create(
         "private-source.txt",
@@ -925,7 +944,7 @@ def test_private_chunk_authorship_is_enforced_on_get_search_and_citations(tmp_pa
 
     database = tmp_path / "private-document-chunk.sqlite3"
     create_app(str(database), allow_unauthenticated_local=True)
-    store = DocumentStore(database)
+    store = _initialized_document_store(database)
     document = store.create(
         "mixed-visibility.txt",
         "A shared document containing a private source passage.",
@@ -1164,7 +1183,7 @@ def test_private_knowledge_reads_and_mutations_fail_closed_without_authorship_re
 
 def test_document_store_reads_and_deletes_fail_closed_without_authorship_registry(tmp_path):
     database = tmp_path / "missing-document-authorship.sqlite3"
-    store = DocumentStore(database)
+    store = _initialized_document_store(database)
     document = store.create(
         "private-notes.txt", "A private source passage for fail-closed checks."
     )
@@ -1227,7 +1246,7 @@ def test_binary_source_file_read_fails_closed_without_authorship_registry(tmp_pa
         ),
     )
 
-    store = DocumentStore(database)
+    store = _initialized_document_store(database)
     document = store.create_binary("original.pdf", binary, "application/pdf")
     retained = store.get_source_file(document["id"])
     assert retained is not None

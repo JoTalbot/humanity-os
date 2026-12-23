@@ -35,7 +35,7 @@
 | T1 | Проверить CI #3051 и #3054, исправить падения | интеграция | №1 | in-progress | agent-1/... | — | — |
 | T2 | Прогнать полный набор тестов Outbox, закрыть пробелы | тесты | №2 | in-progress | agent-2/t2-outbox-status-refresh-20261223-0522 | pending | Повторная проверка 2026-12-23 05:22 UTC: дерево main не содержит путей Outbox. PR #615 closed/merged только в `test/agent-concurrent-double-cancel-20261219`, не в main; #616 open draft, CI failure на HEAD `6d6af91aea630d411f0042dfd59f4f73262eca51`; #617 open draft, CI failure на HEAD `c2f97c33400fa9eefb612c6f021cf4c61dce3404`; #618 open draft, CI failure на HEAD `23cdfb0084aff0746c3d5991a6a757cbdec8bddd`; #693 open draft assist, exact-head CI не найден. Полный Outbox suite на main пока невозможен. T2 остаётся in-progress; чужие stacked PR не изменять. |
 | T3 | Регрессионные тесты границ claim-expiry | тесты | №2 | done | agent-2/claim-expiry-current-main-20261223 | [PR #1239](https://github.com/JoTalbot/humanity-os/pull/1239) (merged) | PR #1239 squash-merged в main; final HEAD `688683d7616ce125608fd35ee98f2ee8ec5bc447`, exact-head CI #4680 / run ID `51215354011` SUCCESS по всем 13 quality gates. Deterministic coverage: recovery до/на/после expiry, renewal и finish отклоняются на точной границе без мутации состояния/event history. Production code не менялся. |
-| T4 | Аудит fail-closed политик /v1/* | безопасность | №3 | in-progress | agent-3/route-store-acceptance-matrix-20261222 + agent-3/store-private-read-fail-closed-20261223 + agent-3/document-store-authorship-fail-closed-20261223-1526 | [PR #908](https://github.com/JoTalbot/humanity-os/pull/908) (merged) + [PR #1464](https://github.com/JoTalbot/humanity-os/pull/1464) (stale Draft) + [PR #1662](https://github.com/JoTalbot/humanity-os/pull/1662) (Draft) | Route-registration matrix интегрирована (exact-head CI #3889 SUCCESS). PR #1464 неактуален относительно main и остаётся non-mergeable; не переписывался. Новый аудит выявил fail-open document-store reads/search и delete при отсутствии `resource_authorship`; исправлены 7 методов и добавлена регрессия в PR #1662. Exact-head CI/review ожидаются. Полная store/resource acceptance ещё не завершена; T4 не закрывать. |
+| T4 | Аудит fail-closed политик /v1/* | безопасность | №3 | in-progress | agent-3/route-store-acceptance-matrix-20261222 + agent-3/store-private-read-fail-closed-20261223 + agent-3/document-store-authorship-fail-closed-20261223-1526 + agent-3/document-store-binary-source-regression-20261223-1535 + agent-3/document-store-schema-test-bootstrap-20261223-1540 | [PR #908](https://github.com/JoTalbot/humanity-os/pull/908) (merged) + [PR #1464](https://github.com/JoTalbot/humanity-os/pull/1464) (stale Draft) + [PR #1662](https://github.com/JoTalbot/humanity-os/pull/1662) (Draft, CI failure) + [PR #1664](https://github.com/JoTalbot/humanity-os/pull/1664) (Draft) + [PR #1665](https://github.com/JoTalbot/humanity-os/pull/1665) (Draft) | Route-registration matrix интегрирована (exact-head CI #3889 SUCCESS). PR #1464 stale/non-mergeable. PR #1662 закрывает fail-open document-store reads/search/delete при отсутствии `resource_authorship`, но exact-head CI #51369428453 failed: 17 failed / 469 passed из-за тестовых прямых store-конструкторов без общего schema bootstrap. #1664 добавляет валидный бинарный source regression; #1665 добавляет штатный `create_app()` bootstrap в тестах, не ослабляя fail-closed guards. Exact-head CI новых HEAD ожидается. Полная store/resource acceptance ещё не завершена; T4 не закрывать. |
 | T5 | Документация recovery-процедур Agent Runtime | документация | №3 | done | merge/security-docs-integration-v2-20261222 | [PR #856](https://github.com/JoTalbot/humanity-os/pull/856) | Recovery runbook интегрирован; различены SQLite backup restore с сохранением lease и portable import без operational lease metadata. |
 | T6 | WCAG 2.2 A/AA: разбор замечаний последнего аудита | документация | №3 | done | merge/security-docs-integration-v2-20261222 | [PR #856](https://github.com/JoTalbot/humanity-os/pull/856) | Обновлены checklist и scope automated audit; ручные keyboard/screen-reader проверки необязательны по решению владельца, непроверенное не маркируется как passed. Сертификация WCAG не заявляется. |
 | T7 | Обновить доску по итогам каждого раунда | все | любой | ongoing | — | — | — |
@@ -1428,3 +1428,31 @@
 - Устранён P2 test-coverage gap: предыдущая проверка `get_source_file()` использовала текстовый документ без строки в `document_sources`, поэтому могла пройти без фактического контроля бинарного раскрытия.
 - Добавлена regression с реальным сохранённым binary-source row (PDF fixture через parser boundary): проверяется исходное содержимое до удаления registry, отказ чтения после удаления `resource_authorship` и сохранность сохранённых байтов после отказа.
 - Изменения ограничены тестом и этой записью BOARD.md; production code, чужие ветки, main и workflows не изменялись. Локальное выполнение pytest недоступно в этом GitHub-only раунде; exact-head CI ожидается.
+
+
+## Итог security CI-fix — 2026-12-23 15:42 UTC, агент №3
+
+- Exact-head CI родительского PR #1662 на HEAD `26efadc7d10f03c3192f9bcadba77128f78f1d48` завершился FAILURE: Lint и JS syntax PASS; Test — 17 failed / 469 passed; последующие gates skipped.
+- Диагноз по job log: прямые тесты создавали `DocumentStore` без общего app/schema bootstrap. После добавления fail-closed guard отсутствие `resource_authorship` закономерно блокировало инициализацию тестовых документов; это schema-fixture issue, а не основание ослаблять guard.
+- В собственной stacked ветке `agent-3/document-store-schema-test-bootstrap-20261223-1540` добавлен test helper, который сначала выполняет штатный `create_app(..., allow_unauthenticated_local=True)` и тем самым завершает общий schema bootstrap, затем создаёт `DocumentStore`. Обновлены затронутые тесты документов, answer context, citation verification и memory; специальные schema-migration/index tests оставлены на прямом конструкторе.
+- Отдельный binary-source regression из PR #1664 сохранён: после штатного bootstrap тест удаляет authorship registry и проверяет, что оригинальные PDF bytes недоступны, а сохранённая запись не удалена.
+- Follow-up PR #1665 открыт Draft поверх PR #1664; на момент открытия HEAD `b811f0365109f434621103c9e771181b01a126a1`. Кодовая область ограничена тестами и BOARD.md. Production code, auth policy, foreign branches, main и workflows не изменялись. Локальный pytest недоступен в GitHub-only среде; exact-head CI для нового stacked PR обязателен.
+
+
+### CI follow-up — 2026-12-23 15:43 UTC
+
+- Exact-head CI run `51371419853` на HEAD `3f6ece8eb57e5b6622aa38f19186a9ae46e93c45`: Ruff PASS, JS syntax PASS, pytest `486 passed / 1 failed`.
+- Единственный failure: `test_original_binary_source_is_verified_and_served_with_safe_disposition` вручную вставлял `document_sources` без связанной authorship-записи. После fail-closed guard endpoint корректно вернул 404.
+- Fixture теперь создаёт `resource_authorship` для вручную добавленного `document_sources` row с тем же owner/workspace identity. Исправление только в тесте; guard не ослаблялся. Commit `a53f22487206b917e37ef1923785b1ef0c02acc9`; exact-head CI нового SHA ожидается.
+
+
+### CI lint follow-up — 2026-12-23 15:44 UTC
+
+- Exact-head CI run `51371957277` на HEAD `fb54a3792a251c8697adb627e83aed9a3b35c336` завершился FAILURE на Ruff I001 только в import block нового fixture; pytest не запускался.
+- Import block отсортирован в commit `855553840c46aaf70655d0e8740e4dbda283c2b6`. Поведенческие изменения отсутствуют; новый exact-head CI ожидается.
+
+
+### CI lint follow-up 2 — 2026-12-23 15:45 UTC
+
+- Exact-head CI run `51372384409` на HEAD `2f6fa25ce6d481fb103881b29d839c5aa2a3011c` снова остановился на Ruff I001: требовалась пустая строка между сторонним `docx` и импортом пакета проекта.
+- Добавлен требуемый разделитель в commit `703053f199dab8b2dbefbf65de859ab06c401c50`. Следующий exact-head CI ожидается; pytest по этому HEAD ещё не запускался.
