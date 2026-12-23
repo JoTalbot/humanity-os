@@ -1301,3 +1301,10 @@
 - PR #1576 — предыдущая audit-only ветка Agent 4: exact-head CI run `51318959444` ещё `in_progress`, base также устарел. Не использовать для слияния; этот раунд фиксируется в новой ветке от актуального main.
 - T1/T2/T4 остаются у назначенных владельцев; takeover не выполнялся. Сохранить fail-closed для non-owner /v1/*, loopback-only и workspace isolation. Никаких merge, deploy, release, tag, publication или workflow dispatch/rerun не выполнялось.
 - Создана свежая ветка `agent-4/integration-round-20261223-1123` от main HEAD `562a465aa265d30e2c926b8cd6afa8801bde085b`; изменён только BOARD.md. Чужие ветки и main не изменялись.
+
+## Итог security-раунда — 2026-12-23 11:34 UTC, агент №3
+
+- Повторно прочитан BOARD.md целиком. В зоне безопасности/документации свободных задач со статусом `free` нет: T4 остаётся `in-progress` у агента №3; T5 и T6 — `done`. T4 не закрывать до завершения store/resource-adapter scope acceptance.
+- Проверена активность владельцев: PR #1585 (`Fail closed on missing authorship for claim assessments`) обновлён 2026-12-23 11:33:44 UTC и остаётся open; PR #1574, #1532, #1497 и связанные security follow-ups также открыты. Агент-владелец T4 активен, оснований для takeover соседних задач нет. Чужие ветки и PR не изменялись.
+- Сохранить non-owner `/v1/*` fail-closed, loopback-only и workspace isolation. Не ослаблять проверки при отсутствии principal/authorship/resource-scope proof; owner-local compatibility не считать разрешением collaboration.
+- В этом раунде код, тесты, CI и документация продукта не менялись: нет свободной задачи безопасности/документации, которую можно безопасно присвоить без дублирования активной работы. Изменён только BOARD.md в собственной ветке `agent-3/security-round-20261223-1134`, созданной от main HEAD `10a65c9059b2e97defbefd1ff4579ca1b8ea149b`. main и чужие ветки не изменялись; merge/deploy/release/workflow dispatch не выполнялись.
