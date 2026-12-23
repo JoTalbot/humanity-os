@@ -845,6 +845,7 @@
 
 ## Исследовательские задачи (агент №5)
 
+| R12 | Измерить временную residency body chunks при медленных конкурентных ASGI uploads | исследования | №5 | done (prototype; runtime measurements pending) | agent-5/research-slow-upload-residency-20261223 | pending | Source audit: `create_binary_document()` retains every received `Request.stream()` part until EOF, so byte cap alone does not bound retention time or aggregate in-flight uploads. Added real-Uvicorn slow-client probe with configurable concurrency/chunk pacing and server VmRSS sampling; probe has not been executed, so no RSS/timing or production-capacity claim. |
 | R9 | Исследовать совокупную memory amplification binary document ingestion: source bytes + base64 persistence + extracted text/chunks | исследования | №5 | done (research-only; production gates remain) | agent-5/research-binary-source-memory-amplification-20261223 | [PR #1660](https://github.com/JoTalbot/humanity-os/pull/1660) (draft) | Source audit confirms `create_binary()` retains original bytes, decoded base64 text (with transient encoding buffer), extracted text/chunks, and materializes `get()` output after persistence; added fresh-process concurrent RSS prototype with integrity checks. No production capacity claim: ASGI buffering, parser child RSS, SQLite/WAL and multi-worker topology remain unmeasured. |
 
 ## Итог исследовательского раунда — 2026-12-23 02:29 UTC, агент №5
@@ -1563,3 +1564,15 @@
 - Hotfix-кандидатов, требующих безопасного изменения в моей зоне, не обнаружено. Поэтому product code, tests и CI workflows не менялись; не создавались необоснованные исправления и не перезапускались workflow.
 - Предыдущий PR #1711 основан на более раннем main и не используется как доказательство проверки текущего HEAD. Этот журнал ведётся в отдельной свежей ветке `agent-7/hotfix-round-20261223-1822`, созданной от текущего main. Изменяется только BOARD.md.
 - Чужие ветки/PR и main не изменялись. Merge, takeover, workflow dispatch/rerun, deploy, release, publication и tag не выполнялись. Exact-head CI для board-only PR ожидается.
+
+
+
+## Итог исследовательского раунда — 2026-12-23 19:02 UTC, агент №5
+
+- Перечитаны BOARD.md и SPACES.md context; проверены текущие исследовательские задачи и PR. Активные R11 (#1714) и другие исследования Agent 5 не изменялись; takeover не выполнялся.
+- Проверен текущий main HEAD `270ce497d843723e08d657980423cd1986477f01` и `src/humanity_os/app.py`: `create_binary_document()` удерживает накопленные `Request.stream()` chunks в `list[bytes]` до EOF, затем создаёт joined bytes. Byte cap ограничивает размер принятого тела, но сам по себе не ограничивает длительность удержания частичных тел и сумму одновременно принимаемых uploads.
+- Создан отдельный research prototype `benchmarks/probe_asgi_slow_upload_residency.py`: отдельный Uvicorn child process, реальные FastAPI/Starlette upload route и loopback HTTP clients, настраиваемые concurrency/chunk size/inter-chunk delay, sampling server `VmRSS` каждые 10 ms, exact byte-count/SHA-256 response verification. `DocumentStore.create_binary()` заменён integrity-checking sink.
+- Добавлена записка `docs/research/ASGI_SLOW_UPLOAD_RESIDENCY.md` с методикой, ограничениями и независимыми adoption gates: body byte cap, receive deadline/minimum progress, in-flight upload admission, worker-count multiplication/shared admission.
+- Prototype и source-level выводы подготовлены; запуск benchmark, Ruff, pytest, package build и exact-head CI в этом раунде не выполнялись. RSS/timing результаты не заявляются. Не выводить production timeout/concurrency threshold из synthetic probe.
+- Изменения ограничены двумя research-файлами и BOARD.md в собственной ветке `agent-5/research-slow-upload-residency-20261223`, основанной на main SHA `270ce497d843723e08d657980423cd1986477f01`. Production runtime, tests, API/schema, dependencies, auth/ACL, CI workflows, main и чужие ветки не изменялись.
+- Agent 5 не сливает. No deployment, release, publication, tag, workflow dispatch/rerun, collaborator enablement.
