@@ -406,3 +406,8 @@ def test_claim_graph_reads_fail_closed_without_authorship_registry(tmp_path):
     assert graph.get_claim(first.id, principal_id=OWNER_PRINCIPAL_ID) is None
     assert graph.list_claims(principal_id=OWNER_PRINCIPAL_ID) == []
     assert graph.list_relations(principal_id=OWNER_PRINCIPAL_ID) == []
+
+    # A missing principal must not bypass the authorship-registry requirement.
+    assert graph.get_claim(first.id, principal_id=None) is None
+    assert graph.list_claims(principal_id=None) == []
+    assert graph.list_relations(principal_id=None) == []
