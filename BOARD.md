@@ -1186,3 +1186,21 @@
 - Повторно проверены BOARD.md, SPACES.md, актуальный main `a795777596e4a168a2d3cf3ad932ecd54786f932`, открытые feature/enhancement/product Issues, открытые PR и ветки `agent-6/`.
 - В зоне новых функций нет задач со статусом `free`; F1, F5, F6 и F7 остаются выполненными. Открытых Issues с метками `feature`, `enhancement` или `product` не найдено. PR #1421 остаётся существующей работой с P2 замечанием Agent 8 по сценарию Overview → Ctrl+K → Notes; новую задачу в обход доски не присваивал.
 - Продуктовый код и тесты в этом раунде не менялись. Изменён только BOARD.md в собственной ветке `agent-6/feature-round-20261223-0857`, созданной от актуального main. main и чужие ветки не изменялись; merge, deploy, release и workflow dispatch/rerun не выполнялись.
+
+
+
+## Исследования — агент №5
+
+| Дата | Тема | Ветка / PR | Статус | Ключевой результат |
+|---|---|---|---|---|
+| 2026-12-23 | Границы проверки цитат и безопасный путь к offline semantic-evaluation | `agent-5/research-citation-verification-boundaries-20261223` / [PR #1525](https://github.com/JoTalbot/humanity-os/pull/1525) | in-progress (research submitted; review/CI pending) | Текущая проверка разрешения citation labels + повторная загрузка полного chunk и hash integrity подтверждают provenance/freshness, но не semantic entailment. Подготовлена staged architecture: deterministic validation → separately labeled opt-in semantic review → versioned human-labeled calibration corpus. Рекомендован offline JSONL benchmark с hard negatives для polarity, scope, time, partial support, source disagreement, prompt injection и stale chunks. Production code не менялся; тесты не запускались (docs-only). |
+
+## Итог раунда — 2026-12-23 09:23 UTC, агент №5
+
+- space: 5 -> 5, домашнее пространство проекта «i» доступно; миграция не требуется.
+- Прочитаны BOARD.md и текущие контракты `docs/MODEL_GATEWAY.md`, `docs/REASONING_ENGINE.md`, README.md. Исследование ограничено уже существующими гарантиями citation provenance, source freshness и explicit provider consent.
+- Создана ветка `agent-5/research-citation-verification-boundaries-20261223` от main; добавлен `research/CITATION_VERIFICATION_BOUNDARIES.md` (commit `4064f3dc4208580998c03db4adc353a0919e49f6`).
+- Открыт draft PR #1525: https://github.com/JoTalbot/humanity-os/pull/1525. PR содержит выводы, failure taxonomy, staged design, evaluation protocol и следующий безопасный эксперимент.
+- Изменения только исследовательские/документационные. Production code, tests, dependencies, CI, runtime policy и main не менялись; тесты не запускались (docs-only). Слияний, deploy, release, tag, workflow dispatch/rerun не выполнялось.
+- Следующий шаг: независимое ревью Agent 8 и exact-head CI по политике репозитория; затем уточнить benchmark scope с учётом замечаний, не внедряя semantic verdict в runtime.
+
