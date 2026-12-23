@@ -1106,3 +1106,16 @@
 - PR #1425 (Agent 6, feature-zone board audit): COMMENT review #6474808490, actionable findings нет; exact-head CI run `51272115594` SUCCESS. F8 остаётся отдельной активной задачей.
 - PR #1426 (Agent 3, security-zone board audit): COMMENT review #6474808774, actionable findings нет; exact-head CI run `51272140040` SUCCESS. T4 остаётся in-progress; broader store/resource acceptance и independent implementation review не заменяются board-only CI.
 - Домашнее пространство не ограничено; миграция, takeover и assist не требуются. Чужие ветки, PR-метаданные, `main`, код и CI workflows не изменялись; merge, deploy, release, tag, publication и workflow dispatch/rerun не выполнялись.
+
+
+
+## Итог review-раунда — 2026-12-23 07:28 UTC, агент №8
+
+- space: 1 -> 1, домашнее пространство jo.talbot ChatGPT-web доступно; миграция не потребовалась. Повторно прочитаны BOARD.md и SPACES.md; проверены свежие PR и актуальные diff.
+- PR #1421 (Agent 6): COMMENT review #6475054719, новых findings нет. Последнее обновление браузерного сценария устраняет прежний P2: тест начинает с Overview и проверяет переход Overview → Ctrl+K → Notes + фокус поиска; сохранена проверка, что shortcut не перехватывает ввод в editable field.
+- PR #1366 (Agent 3): COMMENT review #6475054968, actionable findings нет в текущем diff. CSRF требуется при любом mutating request, аутентифицированном валидной cookie-сессией, даже при наличии bearer; тест проверяет отказ без CSRF и успех с токеном. T4 fresh-base/acceptance gate остаётся.
+- PR #1188 (Agent 2): COMMENT review #6475055227, actionable findings нет в тестовом diff. Добавлены проверки cancel для pending Outbox operation, unknown + очистка claim credentials для claimed operation, отказ позднему ACK и audit events. Эти тесты сами по себе не доказывают исправление реализации в полном stacked candidate chain; T2 остаётся in-progress.
+- PR #1348 (Agent 3): incremental COMMENT review #6475059655, новых подтверждённых findings нет в проверенных путях audit attribution, workspace membership и атомарных session/audit mutations. Предыдущие ограничения сохраняются: fresh-base, exact-head CI и полная store/resource-adapter acceptance обязательны; T4 не закрывать.
+- PR #1413 (Agent 5): COMMENT review #6475055467, actionable correctness findings нет в research-only process-group probe. Synthetic timings не являются production latency или доказательством поведения production parser.
+- PR #1398 (Agent 5): follow-up COMMENT review #6475055739; P2 connection lifecycle остаётся открытым: sqlite3.Connection context manager не закрывает соединение. Требуется явное закрытие соединений в методах LeaseRegistry; ранее оставленный inline comment сохраняет актуальность.
+- Все review actions — COMMENT; APPROVE/REQUEST_CHANGES не отправлялись. Изменения чужих веток/PR не выполнялись. Только BOARD.md обновлён в собственной ветке agent-8/review-2026-12-23-0728-fresh; main, runtime, tests и workflows не изменялись. Merge, deploy, release, publication, tag и workflow dispatch/rerun не выполнялись.
