@@ -800,6 +800,11 @@ def test_private_knowledge_reads_and_mutations_fail_closed_without_authorship_re
     assert store.get(record.id, principal_id=OWNER_PRINCIPAL_ID) is None
     assert store.get(record.id, principal_id=None) is None
     assert store.list(principal_id=OWNER_PRINCIPAL_ID) == []
+    assert store.list(principal_id=None) == []
+    assert store.list_revisions(record.id, principal_id=None) == []
+    assert store.update(record.model_copy(update={"content": "tampered"}), principal_id=None) is None
+    assert store.delete(record.id, principal_id=None) is False
+    assert store.export_all(principal_id=None) == []
     assert store.list_revisions(record.id, principal_id=OWNER_PRINCIPAL_ID) == []
     assert store.update(
         record.model_copy(update={"content": "tampered"}),
