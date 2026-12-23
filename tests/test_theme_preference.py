@@ -20,4 +20,7 @@ def test_theme_preference_is_persisted_without_storing_session_data(tmp_path):
     assert "csrfToken" not in inline_script
     assert "password" not in inline_script
     assert "localStorage" not in app_script
-    assert "sessionStorage" not in app_script
+    assert 'const rememberedTabStorageKey="humanity-one-active-tab"' in app_script
+    tab_storage = app_script.split("const rememberedTabStorageKey=", 1)[1].split("document.querySelectorAll(\"[data-tab]", 1)[0]
+    assert "sessionStorage" in tab_storage
+    assert "csrfToken" not in tab_storage and "password" not in tab_storage

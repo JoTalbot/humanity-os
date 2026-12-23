@@ -288,6 +288,9 @@ async function routeAuthenticatedSession(session){
  $("#member-access-view").classList.add("hidden");
  setSignedIn(true);
  await refreshAll();
+ const rememberedTab=readRememberedWorkspaceTab();
+ setActiveWorkspaceTab(rememberedTab,{persist:false,loadContent:false});
+ if(rememberedTab==="members")await loadPeopleAccess();
  notify("Workspace unlocked.");
 }
 $("#login-form").addEventListener("submit",async event=>{
@@ -324,8 +327,8 @@ $("#workspace-select-form").addEventListener("submit",async event=>{
  try{const session=await api("/auth/session");await routeAuthenticatedSession(session);}
  catch(error){selectedWorkspaceId=null;notify(error.message,true);}
 });
-$("#member-access-signout").addEventListener("click",async()=>{try{await api("/auth/logout",{method:"POST"});csrfToken=null;selectedWorkspaceId=null;$("#member-access-view").classList.add("hidden");$("#workspace-select-view").classList.add("hidden");setSignedIn(false);notify("Signed out.");}catch(error){notify(error.message,true);}});
-logoutButton.addEventListener("click",async()=>{try{await api("/auth/logout",{method:"POST"});csrfToken=null;selectedWorkspaceId=null;$("#workspace-select-view").classList.add("hidden");$("#member-access-view").classList.add("hidden");setSignedIn(false);notify("Signed out.");}catch(error){notify(error.message,true);}});
+$("#member-access-signout").addEventListener("click",async()=>{try{await api("/auth/logout",{method:"POST"});csrfToken=null;selectedWorkspaceId=null;clearRememberedWorkspaceTab();$("#member-access-view").classList.add("hidden");$("#workspace-select-view").classList.add("hidden");setSignedIn(false);notify("Signed out.");}catch(error){notify(error.message,true);}});
+logoutButton.addEventListener("click",async()=>{try{await api("/auth/logout",{method:"POST"});csrfToken=null;selectedWorkspaceId=null;clearRememberedWorkspaceTab();$("#workspace-select-view").classList.add("hidden");$("#member-access-view").classList.add("hidden");setSignedIn(false);notify("Signed out.");}catch(error){notify(error.message,true);}});
 $("#note-form").addEventListener("submit",async event=>{event.preventDefault();try{await api("/v1/knowledge",{method:"POST",body:JSON.stringify({kind:"observation",title:$("#note-title").value,content:$("#note-content").value,visibility:"private"})});$("#note-form").reset();notify("Note saved.");await loadNotes();}catch(error){notify(error.message,true);}});
 $("#note-edit-form").addEventListener("submit",async event=>{event.preventDefault();const id=$("#note-edit-id").value;try{await api("/v1/knowledge/"+encodeURIComponent(id),{method:"PUT",body:JSON.stringify({kind:$("#note-edit-kind").value,title:$("#note-edit-title").value,content:$("#note-edit-content").value,visibility:$("#note-edit-visibility").value})});$("#note-editor").classList.add("hidden");notify("Knowledge record updated. A new immutable revision was recorded.");await loadNotes();}catch(error){notify(error.message,true);}});
 $("#note-edit-cancel").addEventListener("click",()=>$("#note-editor").classList.add("hidden"));
@@ -393,9 +396,31 @@ $("#password-change-form").addEventListener("submit",async event=>{
  if(next!==$("#confirm-new-password").value){notify("The new passwords do not match.",true);return;}
  try{
   await api("/auth/password",{method:"POST",body:JSON.stringify({current_password:$("#current-password").value,new_password:next})});
-  csrfToken=null;$("#password-change-form").reset();setSignedIn(false);notify("Password changed. All sessions were revoked. Sign in with the new password.");
+  csrfToken=null;clearRememberedWorkspaceTab();$("#password-change-form").reset();setSignedIn(false);notify("Password changed. All sessions were revoked. Sign in with the new password.");
  }catch(error){notify(error.message,true);}
 });
-document.querySelectorAll("[data-tab],[data-open-tab]").forEach(button=>button.addEventListener("click",()=>{const tab=button.dataset.tab||button.dataset.openTab;document.querySelectorAll(".tab").forEach(item=>{const active=item.dataset.tab===tab;item.classList.toggle("active",active);if(active)item.setAttribute("aria-current","page");else item.removeAttribute("aria-current");});document.querySelectorAll(".tab-panel").forEach(panel=>panel.classList.toggle("hidden",panel.id!=="tab-"+tab));if(tab==="memory")loadMemory().catch(error=>notify(error.message,true));if(tab==="agents"){loadAgents().catch(error=>notify(error.message,true));}if(tab==="documents")loadDocuments().catch(error=>notify(error.message,true));if(tab==="notes")loadNotes().catch(error=>notify(error.message,true));if(tab==="security")loadSecurity().catch(error=>notify(error.message,true));if(tab==="members")loadPeopleAccess();}));
+const rememberedTabStorageKey="humanity-one-active-tab";
+const workspaceTabNames=new Set(["overview","notes","documents","memory","agents","security","members"]);
+function readRememberedWorkspaceTab(){
+ try{const tab=sessionStorage.getItem(rememberedTabStorageKey);return workspaceTabNames.has(tab)?tab:"overview";}
+ catch{return "overview";}
+}
+function clearRememberedWorkspaceTab(){
+ try{sessionStorage.removeItem(rememberedTabStorageKey);}catch{}
+}
+function setActiveWorkspaceTab(tab,{persist=true,loadContent=true}={}){
+ if(!workspaceTabNames.has(tab))return;
+ document.querySelectorAll(".tab").forEach(item=>{const active=item.dataset.tab===tab;item.classList.toggle("active",active);if(active)item.setAttribute("aria-current","page");else item.removeAttribute("aria-current");});
+ document.querySelectorAll(".tab-panel").forEach(panel=>panel.classList.toggle("hidden",panel.id!=="tab-"+tab));
+ if(persist){try{sessionStorage.setItem(rememberedTabStorageKey,tab);}catch{}}
+ if(!loadContent)return;
+ if(tab==="memory")loadMemory().catch(error=>notify(error.message,true));
+ if(tab==="agents")loadAgents().catch(error=>notify(error.message,true));
+ if(tab==="documents")loadDocuments().catch(error=>notify(error.message,true));
+ if(tab==="notes")loadNotes().catch(error=>notify(error.message,true));
+ if(tab==="security")loadSecurity().catch(error=>notify(error.message,true));
+ if(tab==="members")loadPeopleAccess();
+}
+document.querySelectorAll("[data-tab],[data-open-tab]").forEach(button=>button.addEventListener("click",()=>setActiveWorkspaceTab(button.dataset.tab||button.dataset.openTab)));
 setSignedIn(false);
 })();
