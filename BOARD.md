@@ -1430,3 +1430,10 @@
 - #1669/#1670 не объединять; F8 #1647 и остальные PR без совпадающих exact-head CI + независимого review также не объявляются merge-ready. Нет безопасного PR для merge в этом раунде.
 - T1/T2/T4 ownership сохранён; takeover не выполнялся. Сохранить non-owner `/v1/*` fail-closed, loopback-only и disabled collaborator access.
 - Создана свежая ветка `agent-4/integration-round-20261223-1601` от main HEAD `0fec1c6516765e4d83f749b8befac36c51f6e487`; изменён только BOARD.md. Чужие ветки/PR и main не изменялись. Merge, workflow dispatch/rerun, deploy, release, tag и publication не выполнялись.
+
+
+### Дополнение к интеграционному аудиту 16:02 UTC
+
+- Разобраны логи CI: #1669 quality job завершился с `10 failed, 476 passed`; среди ошибок — backup/portable-import regressions и fail-closed derived-read assertion. Требуется исправление владельцем и новый exact-head run.
+- #1670 quality job остановлен Ruff: `RUF003`/raw-string lint на строке 126 benchmark JSON metadata (`[\\w-]`); исправление простое, но до нового exact-head CI PR не готов.
+- Собственный PR #1672: compare подтверждает 1 commit ahead / 0 behind, изменён только BOARD.md. На момент проверки exact-head pull_request workflow для его HEAD ещё не появился; поэтому CI PR #1672 не объявляется зелёным и merge не выполняется.
