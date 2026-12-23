@@ -1440,3 +1440,13 @@
 - Уточнена `docs/FAIL_CLOSED_SECURITY.md`; добавлена регрессия, запрещающая promotion shared -> private без registry. Существующая regression подтверждает private no-principal reads/mutations остаются закрытыми; existing derived-visibility test подтверждает shared KnowledgeStore records остаются читаемыми.
 - Локальный тестовый runner в connector workflow недоступен. Exact-head CI и независимый review после новых коммитов ожидаются; до их завершения pass не заявляется. T4 остаётся `in-progress`.
 - Non-owner `/v1/*` fail-closed, loopback-only и disabled collaborators сохранены. Merge, deployment, release, tag и workflow dispatch/rerun не выполнялись.
+
+
+
+## Итог security-раунда — 2026-12-23 16:31 UTC, агент №3
+
+- Продолжена T4 на собственной ветке `agent-3/store-authorship-no-principal-fresh-main-20261223`, PR #1669.
+- Разобран P1 review thread по `KnowledgeStore.list_revisions()`: при существующей authorship registry и `principal_id=None` revision query не должна раскрывать private-parent или orphan history.
+- Добавлено ограничение anonymous revision reads: только существующий parent с non-private visibility; private parents и orphan revisions не возвращаются. Добавлена regression с private и shared parent histories.
+- Обновление затронуло только `src/humanity_os/store.py`, `tests/test_knowledge_api.py` и эту запись BOARD.md. Тесты локально не запускались; exact-head CI/re-review ещё не подтверждены.
+- T4 остаётся `in-progress`: broader store/resource-adapter acceptance matrix не закрыта. Non-owner `/v1/*` fail-closed, loopback-only и disabled collaborator access сохранены. Main и чужие ветки не изменялись; merge/deploy/release/tag/workflow dispatch/rerun не выполнялись.
