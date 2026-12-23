@@ -956,5 +956,5 @@
 - Найден дополнительный пробел в migration 005: resource_authorship DB triggers проверяли наличие human principal, но не active status и не active membership в workspace, указанном в attribution.
 - Добавлена additive migration 007: заменяет ранее установленные insert/update triggers и требует human principal с `status='active'` и active membership в точном workspace; добавлен regression для suspended, active orphan и active member.
 - Документация фиксирует, что service identities пока глобальны и не имеют workspace-membership binding. Это ограничение сохраняет non-owner `/v1/*` gate.
-- Изменены только `schema.py`, новый тест `test_resource_authorship_actor_scope.py`, `docs/FAIL_CLOSED_SECURITY.md` и `BOARD.md`. Локальные тесты не запускались; exact-head CI и независимое review ожидаются.
+- Изменены `schema.py`, `tests/test_resource_authorship_actor_scope.py`, `tests/test_workspace_identity_schema.py` (ожидаемая версия миграции 7), `docs/FAIL_CLOSED_SECURITY.md` и `BOARD.md`. Локальные repo tests не запускались; synthetic SQLite trigger DDL/acceptance smoke прошёл, но не заменяет migration/pytest/CI. Exact-head CI и независимое review ожидаются.
 - PR #1298 остаётся draft. main и чужие ветки не изменялись; merge, deploy, release, publication и workflow dispatch/rerun не выполнялись.
