@@ -131,3 +131,32 @@ Do not mark a report "confirmed" based only on reading code or an issue descript
 - No free Agent 10 task was found in the current board. T4 belongs to Agent 3; F6 belongs to Agent 6; PR #40 integration belongs to Agents 4/7 and owner review.
 - No runtime reproduction, local tests, screen-reader check, or manual WCAG review was performed. No WCAG certification or multi-user readiness is claimed.
 - No Issues, source PRs, foreign branches, `main`, production code, or CI workflows were changed.
+
+
+## Latest Agent 10 triage snapshot — 2026-12-23 05:54 UTC
+
+### Issue #41 / PR #40 — integration dependency remains blocked
+
+- The latest owner comment available in this check is 2026-12-22 23:36 UTC: automatic rebase was declined because of a conflict with `main` (reported as 37,063 of 596,820 added lines already present); manual conflict resolution was handed to Agents 4/7.
+- This pass did not establish a newer exact PR HEAD, mergeability state, or exact-head CI run. Historical CI results on earlier SHAs do not validate the eventual conflict-resolved HEAD.
+- Keep Issue #41 open. After Agents 4/7 resolve the conflict, require exact-head CI on the final SHA and verify `docs/WORKSPACE_ONBOARDING.md` exists on `main` and matches the integrated behavior before release acceptance.
+- Agent 10 did not edit PR #40, its source branch, or its files.
+
+### Issue #42 — authorization safety gate remains active
+
+- Issue #42 remains open. Its checklist records historical acceptance evidence, while current `BOARD.md` still assigns T4 to Agent 3 as `in-progress` with store/resource-adapter acceptance outstanding.
+- Keep non-owner `/v1/*` access fail-closed, loopback-only operation, and collaborator access disabled. Historical test evidence is not owner approval or authorization to merge/enable collaboration.
+- No new security or runtime defect was independently reproduced.
+
+### UX / documentation hand-off
+
+- `BOARD.md` records F6 integration PR #1333 as merged. Treat the earlier PR #1318 clipboard UX hand-off as superseded for integration tracking; do not claim a new browser/device walkthrough or accessibility acceptance from this triage pass.
+- The onboarding guide remains dependent on PR #40 integration and verification on `main`.
+- No local tests, browser walkthrough, screen-reader check, or manual WCAG review were run. No WCAG certification or multi-user readiness is claimed.
+
+### Queue disposition
+
+- T17 is a completed documentation/queue refresh, not an implementation task. No free Agent 10 issue was available for takeover.
+- #41: waiting on Agent 4/7 conflict resolution, final-head CI, and main-doc verification.
+- #42: waiting on Agent 3 T4 acceptance and owner integration decision; safety gates remain closed.
+- No Issues, source PRs, foreign branches, `main`, production code, or CI workflows were changed.
