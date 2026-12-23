@@ -516,10 +516,10 @@ def _migration_005_resource_authorship(connection: sqlite3.Connection) -> bool |
         """CREATE TRIGGER IF NOT EXISTS resource_authorship_actor_valid_insert
            BEFORE INSERT ON resource_authorship
            WHEN (NEW.actor_kind = 'human' AND NOT EXISTS (
-                    SELECT 1 FROM principals WHERE id = NEW.actor_id
+                    SELECT 1 FROM principals WHERE id = NEW.actor_id AND status = 'active'
                 ))
              OR (NEW.actor_kind = 'service' AND NOT EXISTS (
-                    SELECT 1 FROM service_identities WHERE id = NEW.actor_id
+                    SELECT 1 FROM service_identities WHERE id = NEW.actor_id AND status = 'active'
                 ))
            BEGIN SELECT RAISE(ABORT, 'resource author identity does not exist'); END"""
     )
@@ -527,10 +527,10 @@ def _migration_005_resource_authorship(connection: sqlite3.Connection) -> bool |
         """CREATE TRIGGER IF NOT EXISTS resource_authorship_actor_valid_update
            BEFORE UPDATE OF actor_kind, actor_id ON resource_authorship
            WHEN (NEW.actor_kind = 'human' AND NOT EXISTS (
-                    SELECT 1 FROM principals WHERE id = NEW.actor_id
+                    SELECT 1 FROM principals WHERE id = NEW.actor_id AND status = 'active'
                 ))
              OR (NEW.actor_kind = 'service' AND NOT EXISTS (
-                    SELECT 1 FROM service_identities WHERE id = NEW.actor_id
+                    SELECT 1 FROM service_identities WHERE id = NEW.actor_id AND status = 'active'
                 ))
            BEGIN SELECT RAISE(ABORT, 'resource author identity does not exist'); END"""
     )
@@ -550,12 +550,74 @@ def _migration_005_resource_authorship(connection: sqlite3.Connection) -> bool |
     return True
 
 
+
+def _migration_006_auth_audit_actor_attribution(connection: sqlite3.Connection) -> bool | None:
+    """Add explicit workspace and typed actor attribution to auth audit events."""
+    exists = connection.execute(
+        "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'auth_audit_events'"
+    ).fetchone()
+    if exists is None:
+        return False
+    columns = {
+        row["name"] for row in connection.execute("PRAGMA table_info(auth_audit_events)")
+    }
+    if "actor_kind" not in columns:
+        connection.execute(
+            """ALTER TABLE auth_audit_events ADD COLUMN actor_kind TEXT NOT NULL
+               DEFAULT 'system' CHECK (actor_kind IN ('human', 'service', 'system'))"""
+        )
+    if "actor_id" not in columns:
+        connection.execute("ALTER TABLE auth_audit_events ADD COLUMN actor_id TEXT")
+    connection.execute(
+        """CREATE TRIGGER IF NOT EXISTS auth_audit_events_actor_valid_insert
+           BEFORE INSERT ON auth_audit_events
+           WHEN (NEW.actor_kind = 'human' AND (
+                    NEW.actor_id IS NULL OR NOT EXISTS (
+                        SELECT 1 FROM principals WHERE id = NEW.actor_id AND status = 'active'
+                    ) OR NOT EXISTS (
+                        SELECT 1 FROM workspace_memberships
+                        WHERE workspace_id = NEW.workspace_id
+                          AND principal_id = NEW.actor_id AND status = 'active'
+                    )
+                ))
+             OR (NEW.actor_kind = 'service' AND (
+                    NEW.actor_id IS NULL OR NOT EXISTS (
+                        SELECT 1 FROM service_identities WHERE id = NEW.actor_id AND status = 'active'
+                    )
+                ))
+             OR (NEW.actor_kind = 'system' AND NEW.actor_id IS NOT NULL)
+           BEGIN SELECT RAISE(ABORT, 'invalid audit actor attribution'); END"""
+    )
+    connection.execute(
+        """CREATE TRIGGER IF NOT EXISTS auth_audit_events_actor_valid_update
+           BEFORE UPDATE OF actor_kind, actor_id ON auth_audit_events
+           WHEN (NEW.actor_kind = 'human' AND (
+                    NEW.actor_id IS NULL OR NOT EXISTS (
+                        SELECT 1 FROM principals WHERE id = NEW.actor_id AND status = 'active'
+                    ) OR NOT EXISTS (
+                        SELECT 1 FROM workspace_memberships
+                        WHERE workspace_id = NEW.workspace_id
+                          AND principal_id = NEW.actor_id AND status = 'active'
+                    )
+                ))
+             OR (NEW.actor_kind = 'service' AND (
+                    NEW.actor_id IS NULL OR NOT EXISTS (
+                        SELECT 1 FROM service_identities WHERE id = NEW.actor_id AND status = 'active'
+                    )
+                ))
+             OR (NEW.actor_kind = 'system' AND NEW.actor_id IS NOT NULL)
+           BEGIN SELECT RAISE(ABORT, 'invalid audit actor attribution'); END"""
+    )
+    return True
+
+
 _MIGRATIONS = (
     (1, "identity_and_workspace_primitives", _migration_001_identity_workspaces),
     (2, "principal_scoped_credentials", _migration_002_principal_credentials),
     (3, "domain_workspace_ownership", _migration_003_domain_workspace_ownership),
     (4, "workspace_capability_grants", _migration_004_workspace_capability_grants),
     (5, "resource_authorship_registry", _migration_005_resource_authorship),
+    (6, "auth_audit_actor_attribution", _migration_006_auth_audit_actor_attribution),
 )
 
 

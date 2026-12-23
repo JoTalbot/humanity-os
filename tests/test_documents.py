@@ -265,7 +265,7 @@ def test_workspace_export_and_import_round_trip_document_content(tmp_path):
     ).json()
 
     exported = KnowledgeStore(source).export_workspace()
-    assert exported["schema_version"] == "1.5.0"
+    assert exported["schema_version"] == "1.6.0"
     assert len(exported["tables"]["documents"]) == 1
     assert len(exported["tables"]["document_chunks"]) == 1
     export_path = tmp_path / "workspace.json"
@@ -348,7 +348,7 @@ def test_binary_docx_upload_retains_original_and_round_trips_workspace(tmp_path)
     assert "Binary source provenance survives export." in document["chunks"][0]["content"]
 
     exported = KnowledgeStore(database).export_workspace()
-    assert exported["schema_version"] == "1.5.0"
+    assert exported["schema_version"] == "1.6.0"
     assert len(exported["tables"]["document_sources"]) == 1
     source_row = exported["tables"]["document_sources"][0]
     assert base64.b64decode(source_row["source_bytes_base64"]) == binary
