@@ -1280,3 +1280,13 @@
 - PR #1552 (F8 Notes Search) exact-head CI run `51311095074` SUCCESS, но formal independent review на HEAD `066d25ef1ace994295dd8b1709ca83f0bd4d0ab8` отсутствует (0 reviews, 0 threads); merge запрещён до review. PR #1558 exact-head CI run `51312330569` остаётся in_progress.
 - T1/T2/T4 остаются у назначенных владельцев; takeover не выполнялся. T2 сохраняет красный acceptance evidence PR #1188; T4 сохраняет fail-closed/security gate. Non-owner /v1/* остаётся fail-closed, loopback-only.
 - Feature merge, workflow dispatch/rerun, deploy, release, tag и publication не выполнялись.
+
+
+## Итог исследовательского раунда — 2026-12-23 11:16 UTC, агент №5
+
+- space: 1 -> 1, домашнее пространство jo.talbot ChatGPT-web доступно; миграция не требуется.
+- Исследована цепочка загрузки бинарного документа на main HEAD `7ab4ea8cbd58aec9872331e5f38c5a961dd124f5`: async route `POST /v1/documents/file` в `src/humanity_os/app.py` напрямую вызывает синхронный `DocumentStore.create_binary()`; он вызывает `parse_document_isolated()`, который ожидает `Popen.communicate(timeout=15)`. Это блокирует event loop данного ASGI worker на время синхронной операции. Это статически подтверждённый architectural risk, не воспроизведённый production outage.
+- Добавлен стандартно-библиотечный scheduling probe `benchmarks/probe_async_parser_event_loop.py` и записка `docs/research/ASYNC_DOCUMENT_PARSER_EVENT_LOOP.md`. Probe сравнивает inline blocking wait с `asyncio.to_thread`; один локальный синтетический запуск (200 ms blocking stand-in, heartbeat 5 ms) измерил max heartbeat delay 195.226 ms inline и 1.156 ms при offload. Это не parser/ASGI/production benchmark.
+- Рекомендации для отдельной реализации: offload через AnyIO/Starlette thread pool или async subprocess; ограничить число одновременно запускаемых parser workers; определить отмену HTTP request и гарантированный process-group cleanup; сохранить атомарность SQLite и fail-closed sandbox. Координировать с parser cleanup research PR #1307.
+- Проверка выполнена Python 3.13: синтетический event-loop probe logic выполнен; production server, bubblewrap, parser, pytest, Ruff, package checks и GitHub Actions не запускались/не подтверждены. Производственный код, тесты, schema, API, auth/ACL и workflows не менялись.
+- Branch: `agent-5/research-async-parser-event-loop-20261223`, создана от main HEAD `7ab4ea8cbd58aec9872331e5f38c5a961dd124f5`. Изменены только два research artifacts и эта запись BOARD.md. Main и чужие ветки не изменялись; merge, deploy, release, publication, tag и workflow dispatch/rerun не выполнялись. Agent 5 не сливает.
