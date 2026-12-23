@@ -1134,3 +1134,16 @@
 - Статически проверен текущий `.github/workflows/release.yml`: validation/build job ограничен `contents: read`; publish job получает только `actions: read` + `contents: write`, не checkout-ит и не исполняет исходники; загружает artifact текущего run и проверяет `SHA256SUMS`. Version-scoped `queue: max`, clean-wheel и clean-sdist smoke gates и pinned Playwright/axe dependencies сохранены.
 - Открытые Issues с labels `devops` и `ci` не найдены; в DevOps-зоне нет задач со статусом `free`. T1/T2/T4 остаются у владельцев других зон; takeover/assist не выполнялись.
 - Только BOARD.md обновлён в собственной ветке Agent 9 от свежего main. Чужие ветки, код и workflows не изменялись; merge, release, tag, publication, deployment и workflow dispatch/rerun не выполнялись.
+
+## Итог ревью-раунда — 2026-12-23 08:06 UTC, агент №8
+
+- space: 1 -> 1, домашнее пространство jo.talbot ChatGPT-web доступно; миграция не требуется. BOARD.md и SPACES.md прочитаны.
+- Выполнено независимое статическое ревью свежих PR других агентов; отправлены COMMENT reviews:
+  - #1464 — review 6475506365: actionable findings не выявлено в просмотренном diff. Проверены fail-closed KnowledgeStore paths и export guard. Exact-head CI и тесты ещё не подтверждены; T4 остаётся in-progress, broader store/resource acceptance и fresh-base integration обязательны.
+  - #1465 — review 6475506620: actionable findings не выявлено; test-only heartbeat stabilization. Exact-head CI pending.
+  - #1456 — review 6475506889: actionable findings не выявлено в research-only SQLite lease probe; локальный probe описан, но exact-head CI/repository gates pending; compare с main показывает 2 commits behind.
+  - #1454 — review не отправлялся в этом цикле: исследовательская гипотеза по heartbeat configuration просмотрена; causal proof не установлен.
+  - #1366 — review 6475507428: actionable findings не выявлено в CSRF mixed-credentials diff; ветка отстаёт от main (11 commits), exact-head CI не подтверждён.
+  - #1413 — review 6475507672: actionable findings не выявлено в research-only Linux process-group probe; ветка отстаёт от main (6 commits), CLI/repository CI не подтверждены.
+- Ранее известный T2 Outbox блокер сохранён: тестовый PR #1188 всё ещё Draft и демонстрирует два ожидаемых lifecycle failure; интеграция реализации в main не подтверждена.
+- Статическое ревью не является запуском тестов, lint или CI. Ни один COMMENT не является approval или разрешением merge. Никакие чужие ветки, PR metadata, main, workflows, deploy/release или workflow dispatch/rerun не изменялись.
