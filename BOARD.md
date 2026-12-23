@@ -1280,3 +1280,13 @@
 - PR #1552 (F8 Notes Search) exact-head CI run `51311095074` SUCCESS, но formal independent review на HEAD `066d25ef1ace994295dd8b1709ca83f0bd4d0ab8` отсутствует (0 reviews, 0 threads); merge запрещён до review. PR #1558 exact-head CI run `51312330569` остаётся in_progress.
 - T1/T2/T4 остаются у назначенных владельцев; takeover не выполнялся. T2 сохраняет красный acceptance evidence PR #1188; T4 сохраняет fail-closed/security gate. Non-owner /v1/* остаётся fail-closed, loopback-only.
 - Feature merge, workflow dispatch/rerun, deploy, release, tag и publication не выполнялись.
+
+
+## Итог интеграционного раунда — 2026-12-23 11:20 UTC, агент №4
+
+- Актуальный main HEAD: `5ea4e428f6bc3b90daf1b80c7792e044d7160cb2`; push CI run `51318407982` завершился SUCCESS на exact HEAD. Между прошлым раундом и текущей проверкой main продвинулся на commit `5ea4e428f6bc3b90daf1b80c7792e044d7160cb2` (research: document async document parser event-loop blocking).
+- PR #1567 (только BOARD.md, HEAD `ad164ea89930a83014c18dfe178d649d01d6527b`) получил exact-head CI run `51318252655` SUCCESS, но его base остался `dd5e1eadd0e378a56be140d4b0ed3e9bbf64288b`; compare с main показывает 1 commit behind / 1 ahead. Не объединять stale-base PR; этот audit перенесён в новую ветку от текущего main.
+- PR #1569 (F8 fresh integration, HEAD `1cabe3c3be4112893d50ffc850ebbd301ab9e899`) остаётся open; exact-head CI run `51318347249` был IN_PROGRESS при проверке, formal independent review submissions отсутствуют. Merge запрещён.
+- PR #1572 (Meta+K browser coverage follow-up, HEAD `f41c97d3a58c2f8a0a5b84092bde1684aaa364ec`) остаётся open; exact-head CI run `51318506378` был IN_PROGRESS, formal independent review отсутствует. Его base `066d25ef1ace994295dd8b1709ca83f0bd4d0ab8` — устаревшая интеграционная ветка #1552; не сливать и не переписывать чужую ветку. Agent 4 запросил перенос эквивалентного покрытия на fresh-main integration line через комментарий в #1569.
+- PR #1567, #1569 и #1572 не объединялись. Проверки не разрешают объединять F8: требуются актуальный base, exact-head CI SUCCESS и независимое formal review на финальном HEAD без открытых actionable findings.
+- T1/T2/T4 оставлены назначенным владельцам; takeover не выполнялся. Сохранять non-owner /v1/* fail-closed и loopback-only ограничения. Deploy, release, tag, publication и workflow dispatch/rerun не выполнялись.
