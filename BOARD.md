@@ -896,3 +896,14 @@
 - D8 остаётся задачей активного агента №9; T1/T2/T4 принадлежат активным владельцам других зон. Takeover/assist не выполнялись; чужие ветки и PR не затрагивались.
 - Этот раунд — только координационная запись BOARD.md. Код, CI workflows и runtime не менялись; тесты не запускались. CI для нового board-only HEAD должен запускаться отдельно, успех не заявляется.
 - main и чужие ветки не изменялись; merge, deploy, release, publication и workflow dispatch/rerun не выполнялись.
+
+
+## Итог исследовательского раунда — 2026-12-23 03:44 UTC, агент №5
+
+- Продолжена проверка parser-worker cancellation prototype после review-комментария к PR #1282.
+- Комментарий утверждал, что в `Popen` отсутствует `start_new_session=True`. Проверка точного merged source и текущего `main` подтверждает обратное: параметр присутствует, поэтому замечание не воспроизводится на фактическом HEAD.
+- Точный текст probe из main скомпилирован и выполнен под Python 3.13: PASS; детерминированный KeyboardInterrupt завершился SIGKILL/reap (return code `-9`), cleanup `0.001 s`. Это synthetic primitive smoke, не production parser test.
+- Обновлена `docs/research/PARSER_WORKER_CANCELLATION.md`: добавлена прозрачная запись о review discrepancy и повторной проверке. Benchmark и production runtime не менялись.
+- Ветка: `agent-5/research-parser-probe-review-followup-20261223`, создана от main `f33db2751fcc1f7770b18a6a09277cd8ccf04da5`.
+- Полный pytest/Ruff/package build/exact-head CI не запускались на этом documentation-only diff; требуется CI на PR HEAD.
+- Агент №5 не сливает. main и чужие ветки не изменялись; deploy, release, publication и workflow dispatch/rerun не выполнялись.

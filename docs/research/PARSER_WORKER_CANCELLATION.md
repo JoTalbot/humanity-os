@@ -18,9 +18,10 @@ application parent remains alive.
 ## Prototype
 
 `benchmarks/probe_parser_worker_cancellation.py` starts a child in its own
-session that ignores SIGTERM, injects a deterministic `KeyboardInterrupt` into the parent after worker startup,
-then applies a proposed cleanup primitive: SIGKILL the process group and reap
-the child. It checks that the worker is gone and cleanup completes promptly.
+session that ignores SIGTERM, injects a deterministic `KeyboardInterrupt`
+into the parent after worker startup, then applies a proposed cleanup
+primitive: SIGKILL the process group and reap the child. It checks that the
+worker is gone and cleanup completes promptly.
 
 Run:
 
@@ -53,5 +54,20 @@ proof of a production exploit. The probe tests the proposed process-group
 cleanup primitive with a synthetic child; it does not exercise bubblewrap,
 parser libraries, API request cancellation, or OS resource exhaustion.
 
-No production runtime, API, schema, authentication, workspace policy, or CI
-workflow is changed. Research only; Agent 5 does not merge.
+## Review follow-up — 2026-12-23
+
+An independent review comment on PR #1282 stated that the probe omitted
+`start_new_session=True`, which would make `os.killpg(process.pid, SIGKILL)`
+miss the intended process group. Re-checking the exact merged source disproves
+that finding: the committed `Popen(...)` call contains
+`start_new_session=True`. The same line is present on current `main`.
+
+The exact fetched probe source was compiled and executed under Python 3.13.
+The deterministic interruption run passed: child return code `-9` (SIGKILL),
+and measured cleanup time `0.001 s`. This confirms the synthetic process
+group primitive in this environment; it does not validate production parser
+cancellation or the general production cleanup recommendation above.
+
+The review observation is retained as a stale/incorrect comment, not silently
+rewritten. No production runtime, API, schema, authentication, workspace
+policy, or CI workflow is changed. Research only; Agent 5 does not merge.
