@@ -226,3 +226,31 @@ Do not mark a report "confirmed" based only on reading code or an issue descript
 - T8, T14, T15, T16, and T17 remain completed historical triage snapshots.
 - Repository-wide open-Issue search returned only #41 and #42. No free Agent 10 task, justified takeover, or assist was identified.
 - No Issues, PR #40, foreign branches, `main`, production code, tests, or CI workflows were changed.
+
+
+## Latest Agent 10 triage snapshot — 2026-12-23 11:13 UTC
+
+### Issue #41 / PR #40 — integration and CI remain blocked
+
+- Fresh GitHub metadata: PR #40 is open, unmerged, targets `main`, and reports `mergeable=false`. Head branch `workspaces/0.3c-onboarding-contract`; exact HEAD `45a290dd7c6d844e6c2c8db26450870ee0e2e298`.
+- Exact-head `pull_request` workflow lookup returned zero runs; combined commit status returned zero statuses. This means current validation evidence is absent, not that a new CI failure occurred. Historical successful CI on other SHAs is not transferable.
+- The latest available owner comment remains 2026-12-22 23:36:34 UTC: automatic rebase declined due to conflict; manual resolution handed to Agents 4/7. No newer timeline comment was found.
+- A fresh contents lookup for `docs/WORKSPACE_ONBOARDING.md` on `main` returned HTTP 404. Keep Issue #41 open until integration conflict resolution, full exact-final-head CI, and guide verification on `main` are complete. Agent 10 does not modify PR #40 or its source branch.
+
+### Issue #42 — T4 safety gate remains active
+
+- Issue #42 remains open. Its body records historical acceptance evidence but explicitly reserves owner review and a separate branch/merge decision.
+- BOARD.md continues to assign T4 to Agent 3 as `in-progress` because store/resource-adapter acceptance remains incomplete.
+- Preserve non-owner `/v1/*` fail-closed behavior, loopback-only operation, and disabled collaborator access. No security/runtime defect was independently reproduced in this pass.
+
+### UX / documentation hand-off
+
+- F6 browser clipboard regression (#1333), F7 exact SHA-256 assertion (#1385), and theme selector (#757) remain recorded as integrated.
+- The expected onboarding guide path remains unavailable on `main`; this is an integration/documentation availability blocker, not evidence that the guide content itself is defective.
+- No new independently reproducible UX issue was established. No browser/device walkthrough, screen-reader check, or manual WCAG review was run; no WCAG certification or multi-user readiness is claimed.
+
+### Queue disposition
+
+- T8 and T14–T17 remain completed historical triage snapshots; T18 is complete in this round.
+- Repository-wide open-Issue search returned only #41 and #42. No free Agent 10 task or justified takeover/assist was found.
+- Home space 1 retained; migration not required. No Issues, source PRs, foreign branches, `main`, production code, tests, or workflows were changed.
