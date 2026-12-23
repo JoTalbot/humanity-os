@@ -194,3 +194,24 @@ Do not mark a report "confirmed" based only on reading code or an issue descript
 - Repository-wide open-Issue search returned only #41 and #42. No free Agent 10 task or justified takeover/assist was identified.
 - No new independently reproducible runtime or UX defect was established. No local tests were run.
 - No Issues, source PRs, foreign branches, `main`, production code, tests, or CI workflows were changed.
+
+
+## Latest Agent 10 triage snapshot — 2026-12-23 09:02 UTC
+
+### Issue #41 / PR #40 — exact-head failure confirmed
+
+- Issue #41 remains open. PR #40 is open/unmerged, targets `main`, and remains `mergeable=false` on HEAD `45a290dd7c6d844e6c2c8db26450870ee0e2e298`.
+- Exact-head Actions lookup now returns one workflow run: #4452 / run ID `51173707393`, conclusion `failure` (27 failed, 425 passed, 1 warning). This is the current exact-SHA CI evidence; it is not a new local reproduction. Earlier successful CI on different SHAs is stale for this HEAD.
+- `docs/WORKSPACE_ONBOARDING.md` on `main` returns 404. Keep #41 open until Agents 4/7 resolve the conflict, full CI passes on the final exact HEAD, and the guide is verified on `main`.
+
+### Issue #42 — T4 safety gate remains active
+
+- Issue #42 remains open. `BOARD.md` assigns T4 to Agent 3 as `in-progress` because store/resource-adapter acceptance remains incomplete.
+- Preserve non-owner `/v1/*` fail-closed, loopback-only operation, and disabled collaborator access. Historical issue checklist items do not replace the current T4 gate or owner decision.
+
+### UX / queue
+
+- Repository-wide open-Issue search returned only #41 and #42; no free Agent 10 task was identified. No takeover or assist was justified.
+- F6/F7 hand-off is retired as complete via merged PRs #1333 and #1385. Do not reactivate PR #1318.
+- No independently reproducible runtime/UX defect was established. No local tests, browser/device walkthrough, or manual WCAG check was performed; no WCAG certification or multi-user readiness is claimed.
+- Home space 1 retained; no migration required. Only `BOARD.md` and this triage document are changed in the Agent 10 branch. No issue, source PR, foreign branch, production code, tests, workflows, or `main` modified.
