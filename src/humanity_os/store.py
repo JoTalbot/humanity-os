@@ -516,6 +516,8 @@ class KnowledgeStore:
             has_authorship = connection.execute(
                 "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'resource_authorship'"
             ).fetchone() is not None
+            if not has_authorship:
+                return None
             if has_authorship and principal_id is not None:
                 clauses.append("""(visibility != 'private' OR EXISTS (
                     SELECT 1 FROM resource_authorship a
@@ -545,6 +547,8 @@ class KnowledgeStore:
             has_authorship = connection.execute(
                 "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'resource_authorship'"
             ).fetchone() is not None
+            if not has_authorship:
+                return []
             clauses.append("workspace_id = ?")
             params.append(workspace_id)
             if has_authorship and principal_id is not None:
@@ -598,6 +602,8 @@ class KnowledgeStore:
             has_authorship = connection.execute(
                 "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'resource_authorship'"
             ).fetchone() is not None
+            if not has_authorship:
+                return None
             if has_authorship and principal_id is not None:
                 clauses.append("""(visibility != 'private' OR EXISTS (
                     SELECT 1 FROM resource_authorship a
@@ -687,6 +693,8 @@ class KnowledgeStore:
             has_authorship = connection.execute(
                 "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'resource_authorship'"
             ).fetchone() is not None
+            if not has_authorship:
+                return []
             if has_authorship and principal_id is not None:
                 sql += """ AND (
                     (
@@ -743,6 +751,8 @@ class KnowledgeStore:
             has_authorship = connection.execute(
                 "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'resource_authorship'"
             ).fetchone() is not None
+            if not has_authorship:
+                return False
             if has_authorship and principal_id is not None:
                 clauses.append("""(visibility != 'private' OR EXISTS (
                     SELECT 1 FROM resource_authorship a
@@ -1695,6 +1705,8 @@ class KnowledgeStore:
             has_authorship = connection.execute(
                 "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'resource_authorship'"
             ).fetchone() is not None
+            if not has_authorship:
+                return []
             if has_authorship and principal_id is not None:
                 clauses.append("""(visibility != 'private' OR EXISTS (
                     SELECT 1 FROM resource_authorship a
