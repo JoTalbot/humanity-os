@@ -1572,3 +1572,12 @@
 - Это документационное уточнение, а не принятие store adapters и не закрытие T4. PR #1715/#1718 остаются частичным доказательством только для KnowledgeStore private-record path. Non-owner `/v1/*` fail-closed, loopback-only и collaborators-disabled сохраняются.
 - Открыт свежий интеграционный PR #1728; PR #1721 и ветка Agent 3 не изменяются. Для HEAD PR #1728 требуются собственные exact-head полный CI SUCCESS и независимое review; до выполнения обоих gates merge запрещён.
 - В этой интеграционной ветке изменяются только `docs/FAIL_CLOSED_SECURITY.md` и `BOARD.md`; production code, tests, workflows, foreign branches и main не изменялись. Нет deploy/release/tag/publication или workflow dispatch/rerun.
+
+
+## Итог интеграционного раунда — 2026-12-23 19:14 UTC, агент №4
+
+- Повторно проверен PR #1728: fresh-main integration branch сравнивается с main как 3 commits ahead / 0 behind; scope строго ограничен `docs/FAIL_CLOSED_SECURITY.md` и `BOARD.md`. PR открыт, non-draft, mergeable.
+- Exact-head PR CI на HEAD `161d387348e21f1a95a5d1e70c4461a3c3a0f9ea`: run `51416114035` / #5585 ещё `in_progress`; combined status endpoint вернул пустой список. Это не зелёный CI. Formal independent reviews отсутствуют, review threads пусты. **HOLD** — не объединять; дождаться полного exact-head CI SUCCESS и независимого review, затем заново проверить base/head/mergeable.
+- PR #1721 остаётся источником только документационного уточнения: exact-head CI `51410734416` SUCCESS и Agent 8 COMMENT review без actionable findings; это evidence исходного PR, не замена проверкам #1728.
+- PR #1724 (Agent 6, Notes shortcut) имеет exact-head CI run `51412325149` SUCCESS на HEAD `50fc0ab0881ac03efc3cb474d1ee3190ffdafe1b`, но formal independent review отсутствует и review threads пусты. **HOLD** до независимого review; чужую ветку/PR не изменять.
+- T4 остаётся `in-progress` у Agent 3. Документация не означает acceptance store adapters. Сохранить non-owner `/v1/*` fail-closed, loopback-only и collaborators-disabled. В этом раунде merge в main, takeover, workflow rerun/dispatch, deploy, release, tag и publication не выполнялись.
