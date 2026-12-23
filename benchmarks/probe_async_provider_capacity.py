@@ -89,7 +89,11 @@ async def run_case(delay: float, deadline: float) -> tuple[int, int]:
     await safe_task_owned_slot(
         safe_semaphore, safe_observation, delay, deadline, retained
     )
-    # Callbacks run on the event loop after task completion.
+    # Wait for the final provider task and let its completion callback release
+    # the permit and remove the strong reference before asserting cleanup.
+    if retained:
+        await asyncio.gather(*tuple(retained))
+    await asyncio.sleep(0)
     await asyncio.sleep(0)
     assert not retained
     assert safe_observation.completed == 2
