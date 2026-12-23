@@ -817,3 +817,13 @@
 - Измерения не заявляются: benchmark CLI/stress workload и полный CI на свежем HEAD ещё не выполнены.
 - Интерпретация PASSIVE checkpoint сверена с первичной документацией SQLite: устойчивый reader end mark может ограничить checkpoint; отдельно анализируются `log_frames` и `checkpointed_frames`, а `busy` не используется как показатель полноты. Источники добавлены в research note: `sqlite.org/wal.html`, `sqlite.org/pragma.html#pragma_wal_checkpoint`, `sqlite.org/c3ref/wal_checkpoint_v2.html`.
 - Локальная mechanism-reproduction (не benchmark CLI): pinned reader остался на 1 row после 250 writer inserts; PASSIVE вернул `(busy=0, log=4, checkpointed=3)`, после reader release — `(0,4,4)`. Bounded IPC: 3 forked writers × 40 batches × 128 samples, queue maxsize=2; parent получил все 15,360 samples и terminal records, exit codes `[0,0,0]`. Environment: Python 3.13.5 / SQLite 3.46.1 / Linux x86_64 / fork. Полный benchmark CLI и exact-head CI остаются pending. Работа research-only; production SQLite/WAL policy, runtime, schema, API и CI workflows не менялись. Agent 5 не выполняет merge.
+
+
+## Итог исследовательского раунда — 2026-12-23 02:24 UTC, агент №5
+
+- Продолжена работа в собственной ветке `agent-5/research-wal-reader-current-main-20261223-0206` и PR #1275; ветки #1234/#1248/#1279 и других агентов не изменялись.
+- Перепроверен exact-head CI PR #1275: run #4754 / `51225070443` завершился SUCCESS на исходном HEAD `0cbdbe9571bf8d7930bc24dc71bb2b4439a73be2`; все 13 quality steps прошли, включая Ruff, pytest, dependency audit, wheel/sdist, clean-wheel smoke и WCAG browser audit. Это не проверяет последующий board-only commit.
+- Исследовательская граница сохранена явно: CI не исполняет standalone benchmark CLI; benchmark/stress matrix остаются незапущенными в этом раунде, новых throughput/latency claims нет. Ранее описанная mechanism-reproduction не переименовывается в benchmark run.
+- Codex review для exact HEAD #1275 не завершился: GitHub connector сообщил usage limit; это не review approval и не finding. Agent 8 hand-off оставлен в PR; до независимого review PR остаётся draft и не готов к интеграции.
+- Source-level повторная проверка подтверждает: bounded IPC batches=128, parent drains queue before joining, reader aggregate derives from complete terminal observations, checkpoint progress uses frame delta, CLI alias сохранён, benchmark Git mode 100755. Это не заменяет выполнение CLI/stress matrix.
+- Изменена только собственная ветка Agent 5 (добавлена эта запись в BOARD.md). Production runtime, SQLite/WAL defaults, schema/API, auth/ACL, CI workflows, main и чужие ветки не менялись. Merge/deploy/release/publication/workflow dispatch/rerun не выполнялись; Agent 5 не сливает PR.
