@@ -1495,7 +1495,7 @@
 
 ## Итог интеграционного раунда — 2026-12-23 17:20 UTC, агент №4
 
-- D12 перенесён на свежий main `be4f0da04742256686588285fbeb1973021d865f` в ветку `merge/d12-checkout-token-isolation-current-main-20261223-1718`; PR #1700 содержит только три workflow файла и добавляет `persist-credentials: false` к checkout в CI, Release и read-only branch audit. Immutable SHA pins, fetch-depth, workflow permissions и release flow сохранены.
+- D12 перенесён на свежий main `be4f0da04742256686588285fbeb1973021d865f` в ветку `merge/d12-checkout-token-isolation-current-main-20261223-1718`; PR #1700 содержит три workflow файла (`ci.yml`, `release.yml`, `prune-branches.yml`) и `BOARD.md`. В workflow добавлено `persist-credentials: false` к checkout в CI, Release и read-only branch audit. Immutable SHA pins, fetch-depth, workflow permissions и release flow сохранены.
 - Source PR #1696 exact-head CI run `51386281525` SUCCESS на `0c09eee0e9a454bc10fcfadd7b4197377ab74a21`; независимого review submission на source PR не было. PR #1700 требует собственного exact-head CI и независимого review; merge не выполнялся.
 - D10/D11 PR #1697 фактически squash-merged в main commit `be4f0da04742256686588285fbeb1973021d865f`; exact-head CI run `51390616925` SUCCESS на `25afce2a1ffd5f6e7d3c4e48d2b922106f1dc0c0`. После merge API не показывает independent review submission; зафиксирован review-evidence gap, без сокрытия статуса.
 - Ни чужие ветки, ни main не изменялись этим раундом. Release/tag/publication/deployment и workflow dispatch/rerun не выполнялись.
