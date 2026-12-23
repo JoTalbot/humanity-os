@@ -139,6 +139,37 @@ async function verifyThemeModes() {
 }
 
 
+async function verifyNotesSearchShortcut() {
+  const overview = page.locator("#tab-overview");
+  const notes = page.locator("#tab-notes");
+  const search = page.locator("#note-search");
+
+  for (const [shortcut, label] of [["Control+k", "Ctrl+K"], ["Meta+k", "⌘K"]]) {
+    if (!(await overview.isVisible())) {
+      throw new Error(`${label} navigation must start from the Overview tab.`);
+    }
+    await page.keyboard.press(shortcut);
+    if (!(await notes.isVisible()) ||
+        !(await search.evaluate(element => document.activeElement === element))) {
+      throw new Error(`${label} did not navigate from Overview to Notes and focus the search field.`);
+    }
+    await page.locator('[data-tab="overview"]').click();
+  }
+
+  await page.locator('[data-tab="notes"]').click();
+  await search.fill("shortcut regression");
+  for (const [shortcut, label] of [["Control+k", "Ctrl+K"], ["Meta+k", "⌘K"]]) {
+    await page.keyboard.press(shortcut);
+    if (await search.inputValue() !== "shortcut regression" ||
+        !(await search.evaluate(element => document.activeElement === element))) {
+      throw new Error(`${label} interrupted text entry in an editable field.`);
+    }
+  }
+  await search.fill("");
+  console.log("Browser keyboard shortcut regression passed: Ctrl+K and ⌘K navigate Overview → focused Notes search; editable-field input is preserved.");
+}
+
+
 async function verifySourceClipboard() {
   const filename = "clipboard-regression-fixture.txt";
   const passage = "Clipboard regression source passage with traceable provenance.";
@@ -211,6 +242,8 @@ try {
   await page.getByRole("button", { name: "Unlock workspace" }).click();
   await page.locator("#workspace-view").waitFor({ state: "visible" });
   await audit("overview");
+  await verifyNotesSearchShortcut();
+  await audit("notes");
 
   for (const [tab, label] of [
     ["notes", "notes"],
