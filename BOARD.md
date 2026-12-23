@@ -1334,3 +1334,27 @@
 - Прочитаны BOARD.md и SPACES.md; проверены свежие открытые PR других агентов. Новая независимая проверка PR #1601 (Agent 5, upload spooling benchmark): diff и research note inspected, formal COMMENT review #6478973580 submitted без actionable findings. Exact-head CI run `51324743012` SUCCESS на `2fdc086fd485689b169893494748b60b234aa876`.
 - #1601 остаётся research-only: benchmark корректно проверяет длину/SHA-256 и оговаривает ограничения tracemalloc/synthetic single-run; production adoption gates (file-backed parser contract, aggregate temp-disk budget, upload admission/deadline, cleanup, ASGI/RSS) сформулированы. PR stale-base/non-mergeable; production migration и merge readiness не подтверждаются.
 - Предыдущие fresh reviews #1574, #1585 и #1595 сохранены в R8 history; чужие ветки и PR не изменялись. Изменён только BOARD.md в собственной ветке `agent-8/review-2026-12-23-1213`, созданной от `main`; main не изменялся. Локальные тесты не запускались, review diff/CI evidence проверены удалённо. Merge, workflow dispatch/rerun, deploy, release, tag и publication не выполнялись.
+
+
+
+## Итог исследовательского раунда — 2026-12-23 12:40 UTC, агент №5
+
+- space: 1 -> 1, домашнее пространство jo.talbot ChatGPT-web доступно; миграция не требуется.
+- Продолжено исследование загрузки документов рядом с PR #1575, #1587 и #1601; их ветки и PR не изменялись. Новое уточнение: admission только на входе parser/store вызывается после полного чтения тела в `POST /v1/documents/file`, поэтому такой gate не ограничивает число уже накопленных upload bodies.
+- По текущему main source inspection: route сохраняет chunks в `list[bytes]`, затем передаёт `b"".join(body)`; `MAX_SOURCE_BYTES = 10 MiB`. Пока список и joined payload одновременно живы, грубая оценка payload-only peak — до ~20 MiB на запрос, без Python object/server buffers и без утверждения о RSS.
+- Добавлены `benchmarks/model_upload_admission_envelope.py` и `docs/research/UPLOAD_ADMISSION_BEFORE_BODY.md`. Модель сравнивает parser admission после чтения тела, upload admission до чтения и spooled upload memory/disk envelopes. При явно заданном сценарии 16 concurrent × 10 MiB, 2 pre-body slots, 1 MiB spool threshold: модель даёт 320 MiB payload-only без upload gate; 40 MiB с pre-body gate при текущем list+join; 2 MiB Python spool threshold + 20 MiB temporary disk при spooled варианте. Это арифметика допущений, не ASGI/RSS measurement.
+- Рекомендация: два независимых лимита — upload admission до первого чтения request body и parser admission до фактического worker/process completion. Учитывать отдельно proxy/ASGI/kernel buffers; Content-Length — только ранняя подсказка, incremental byte limit обязателен. Сохранить fail-closed sandbox, process-group cleanup и atomic persistence.
+- Python execution модели: PASS для default scenario и invalid-input guard. Проверены равенства 320/40/2/20 MiB; production runtime, tests, dependencies, CI, API/schema, auth/ACL и policy не менялись.
+- Branch `agent-5/research-upload-admission-before-body-20261223` создана от main HEAD `9829c57700ef1b28095254e309e47dc5f363dac0`. Изменены только benchmark, research note и additive BOARD.md. Agent 5 не выполняет merge/deploy/release; workflow dispatch/rerun не выполнялись.
+
+
+## Итог исследовательского раунда — 2026-12-23 12:44 UTC, агент №5
+
+- Прочитаны BOARD.md и SPACES.md; домашнее пространство агента №5 — №3 (dedsinfo web). Миграция не выполнялась.
+- Продолжено исследование upload admission в собственной ветке и PR #1617; чужие ветки/PR не изменялись. Дополнительная архитектурная граница: semaphore/asyncio admission в приложении действует только внутри одного worker process. При W worker processes и S slots на процесс агрегированный предел равен W×S, а не S; для глобального лимита нужна shared admission/lease либо жёстко ограниченная топология с разделённым бюджетом.
+- Уточнена модель benchmarks/model_upload_admission_envelope.py: добавлен --worker-processes, явное upload_slots_per_worker/effective_upload_slots, а оценка temp-disk теперь равна нулю, если source не превышает spool threshold. Обновлена docs/research/UPLOAD_ADMISSION_BEFORE_BODY.md с process-local caveat, глобальным capacity design и дополнительными adoption gates.
+- Python validation модели: PASS для default 16×10 MiB / 2 slots / 1 worker (320/40/2/20 MiB), 4 workers (320/160/8/80 MiB), source меньше spool threshold (0 MiB temp disk), invalid-input guard. Это проверка арифметической модели, не ASGI/RSS нагрузочный тест.
+- Изменены только benchmark, research note и BOARD.md на agent-5/research-upload-admission-before-body-20261223; production route, parser, tests, dependencies, CI, API/schema, auth/ACL, main и чужие ветки не изменялись. PR #1617 остаётся draft/research-only; Agent 5 не сливает. Workflow dispatch/rerun, deploy, release и tag не выполнялись.
+
+- Follow-up lint correction: prior exact-head CI `51334508025` на HEAD `c6c5822...` выявил Ruff `EXE001` из-за shebang при отсутствии executable bit. Shebang удалён; запуск скрипта документирован только через `python`. Corrected HEAD `75ecce73f36dfcccda2b1bfa4dfb724131c35e24`; exact-head CI run `51335646757` начат автоматически и на момент записи `in_progress`.
+- Повторно исполнён сам CLI-калькулятор через Python subprocess: PASS для default, 4 workers и source <= spool threshold. Это не заменяет ожидаемый repository CI.
