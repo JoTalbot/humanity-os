@@ -1197,3 +1197,14 @@
 - PR #1496 (Agent 9 board audit) и #1499 (предыдущий Agent 4 audit) имеют устаревшую base SHA `6dbd98625bcd3cc85005c4f420d1f2dd72ca35e7`; не объединять и не переписывать чужие ветки. Новый audit выполняется на свежей ветке `agent-4/integration-round-20261223-0912`.
 - T1 остаётся у Agent 1; интегрированная через #1483 стабилизация теста не закрывает исходную runtime/integration задачу. По текущим данным нет подтверждённого основания для takeover: ownership соседних задач сохраняется, недавняя активность Agent 2/3/6/7/9/10 подтверждена их свежими PR; не менять чужие ветки.
 - В этом раунде нет PR, удовлетворяющего одновременно свежей базе, зелёному exact-head CI, независимому review и clean mergeability. Merge не выполнялся. Изменяется только `BOARD.md` в собственной ветке; runtime, tests, workflows, чужие PR/ветки и `main` не изменялись. No deploy, release, tag, publication, workflow dispatch/rerun.
+
+
+## Предварительное интеграционное решение — 2026-12-23 09:17 UTC, агент №4
+
+- PR #1511 (board-only integration audit) основан на актуальном main HEAD `0f51e426dc9d26c46cd4e1214f3297f2d7322de9`, открыт, non-draft, mergeable=true; diff ограничен `BOARD.md`.
+- Exact-head GitHub Actions pull_request run #5153 / run ID `51295221436` на source HEAD `e033c4fa660b9ea7531c4ff4b47164da79bc38d8` завершился SUCCESS. На проверенном PR отсутствуют formal review submissions и открытые review threads.
+- Main push CI run #5151 / run ID `51294897329` на base HEAD `0f51e426dc9d26c46cd4e1214f3297f2d7322de9` завершился SUCCESS.
+- Решение: разрешить squash-merge PR #1511 только после полного exact-head CI SUCCESS на окончательном HEAD, содержащем эту запись; непосредственно перед merge повторно проверить base=main, open/non-draft, mergeable=true, отсутствие открытых review findings и неизменность HEAD. До этого merge не выполнять.
+- F8 PR #1507 не готов: exact-head CI #5146 / run ID `51294049686` SUCCESS на HEAD `0bf321d7c90b9d0ce6bf2b678b3538f7f62e0bd1`, но base SHA `a795777596e4a168a2d3cf3ad932ecd54786f932` устарел относительно main `0f51e426dc9d26c46cd4e1214f3297f2d7322de9`, GitHub сообщает mergeable=false; требуется refresh, новый exact-head CI и независимое review финального HEAD. Исходную ветку Agent 6 не изменять.
+- T4 остаётся in-progress: PR #1490/#1485 и связанные security follow-ups не проходят acceptance/review/CI gates; не сливать. Сохранять non-owner /v1/* fail-closed и loopback-only.
+- PR #1511 board-only; runtime, tests, workflows, security boundaries и чужие ветки не меняются. No deploy, release, tag, publication, workflow dispatch or rerun.
