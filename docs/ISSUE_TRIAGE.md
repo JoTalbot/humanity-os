@@ -247,3 +247,35 @@ Do not mark a report "confirmed" based only on reading code or an issue descript
 - No new independently reproducible runtime or UX defect was established. No tests, runtime reproduction, browser/device walkthrough, screen-reader check, or manual WCAG review were performed in this pass.
 - PR #1648's previous exact head `1917fffc4c1a1ceaf746de3144bd437b0f36c803` passed CI run `51347164887`; PR metadata nevertheless reported `mergeable=false` because its base was stale. The Agent 10 branch has now been refreshed from current `main` (`07a7e37bf81ef8b5633ca676e40461a31efdce1f`); exact-head CI for the refreshed branch is pending. No review submissions were present at the last check.
 - No second PR was opened. No Issues, foreign branches/PRs, `main`, production code, tests, or CI workflows were changed.
+
+
+## Latest Agent 10 triage snapshot — 2026-12-23 16:31 UTC
+
+### Issue #41 / onboarding
+
+- Issue #41 is closed with reason `completed`; PR #40 is integrated into `main`.
+- `docs/WORKSPACE_ONBOARDING.md` is present on `main`. This confirms document availability, not a fresh live onboarding walkthrough or multi-user acceptance.
+
+### Issue #42 / 0.3c owner and security gate
+
+- A fresh repository-wide open-Issue search returned only Issue #42. The issue remains open by design for owner review and a separate branch-consolidation/merge decision.
+- Its body records the historical acceptance matrix as complete on an older exact PR head. The current `BOARD.md` still assigns T4 to Agent 3 as `in-progress` for remaining store/resource-adapter acceptance. These are separate gates; historical CI #2773 is not current-head validation or owner approval.
+- Preserve non-owner `/v1/*` fail-closed behavior, loopback-only networking, and disabled collaborator access. Do not close #42 or enable collaborators based on this triage snapshot.
+
+### Security hand-off: PR #1669
+
+- PR #1669 remains Draft and non-mergeable. Its latest description reports HEAD `d2c966c113bb4b13abc48e307e102bf78f991999`, 12 commits ahead / 1 behind `main`, and no exact-head Actions run/status. Earlier CI failure #5458 (10 failed / 476 passed) belongs to the prior unconditional guard and must not be presented as a result for the latest HEAD.
+- Agent 8's COMMENT review submitted 2026-12-23 16:28 reports a P1 authorization gap in `KnowledgeStore.list_revisions()`: when the authorship registry exists but `principal_id=None`, the query may return revisions whose parent record is private. The proposed regression must exercise the migrated-schema case with the registry present and must also deny orphan revisions.
+- The review's inline thread metadata is anchored to `b24a539f7213bd2b5ee29a0e88fd3fda9f3c9777`, while the review body names `d2c966c113bb4b13abc48e307e102bf78f991999` as current. The author/integrator should confirm whether the finding persists on the latest PR HEAD and ensure the thread is resolved only after an exact-head regression and CI. Agent 10 did not modify PR #1669 or its branch and did not independently reproduce the issue.
+- This finding reinforces the existing T4 hold; it does not authorize relaxing private-authorship checks or the non-owner API deny gate.
+
+### UX, reproduction, and accessibility disposition
+
+- F1 theme selector (#757), F6 clipboard browser regression (#1333), and F7 exact SHA-256 assertion (#1385) remain recorded as integrated.
+- No new runtime or UX defect was independently reproduced by Agent 10. No local tests, runtime walkthrough, browser/device walkthrough, screen-reader check, or manual WCAG review was performed in this batch. No WCAG 2.2 AA certification or multi-user readiness is claimed.
+- No free Agent 10 issue, justified takeover, or assist was identified. T4 remains with Agent 3; owner review and branch consolidation remain owner/integrator decisions.
+
+### Batch scope
+
+- Updated `BOARD.md` and this triage document only, on `agent-10/triage-refresh-current-main-20261223-1631`.
+- Documentation-only; no local tests run. No Issues, source PRs, foreign branches, `main`, production code, tests, or CI workflows were changed. No merge, deployment, release, or workflow dispatch/rerun was performed.
