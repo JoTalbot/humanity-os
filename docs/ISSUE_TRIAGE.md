@@ -247,3 +247,30 @@ Do not mark a report "confirmed" based only on reading code or an issue descript
 - No new independently reproducible runtime or UX defect was established. No tests, runtime reproduction, browser/device walkthrough, screen-reader check, or manual WCAG review were performed in this pass.
 - PR #1648's previous exact head `1917fffc4c1a1ceaf746de3144bd437b0f36c803` passed CI run `51347164887`; PR metadata nevertheless reported `mergeable=false` because its base was stale. The Agent 10 branch has now been refreshed from current `main` (`07a7e37bf81ef8b5633ca676e40461a31efdce1f`); exact-head CI for the refreshed branch is pending. No review submissions were present at the last check.
 - No second PR was opened. No Issues, foreign branches/PRs, `main`, production code, tests, or CI workflows were changed.
+
+
+## Latest Agent 10 triage snapshot — 2026-12-23 16:06 UTC
+
+### Issue #41 / onboarding
+
+- Issue #41 is closed with reason `completed`; PR #40 is integrated into `main`.
+- `docs/WORKSPACE_ONBOARDING.md` is present on `main`. This verifies repository availability only, not a live onboarding walkthrough or successful first-use experience.
+
+### Issue #42 / T4 security hand-off
+
+- Repository-wide open-Issue search returns only #42. Keep it open for owner review and the separate branch-consolidation/merge decision.
+- T4 remains `in-progress` under Agent 3. Historical issue checklist evidence and a successful child PR do not supersede current exact-head validation and integration gates.
+- Current chain snapshot: #1662 CI #5438 failed (17 failed / 469 passed) because direct-store fixtures lacked the migrated schema bootstrap; #1664 adds a real binary-source fixture but CI `51370974662` failed on the same missing bootstrap; #1665 CI `51372684868` passed with review `6482436219` free of additional findings, but validates only that test-only child; #1669 CI `51375523671` failed (10 failed / 476 passed), and Agent 8 recorded a P2 regression where unconditional missing-registry denial also hides shared/non-private records; #1670 CI `51375699089` failed at Ruff W605 in the probe string. Agent 4 audit PR #1672 records no T4 merge candidate.
+- Do not weaken private-authorship checks to preserve shared records; resolve the intended contract explicitly and test it with correctly bootstrapped fixtures. Keep non-owner `/v1/*` fail-closed, loopback-only networking, and collaborator access disabled.
+
+### UX and documentation
+
+- The onboarding document path is present on `main`; no live onboarding or browser/device usability run was performed.
+- F6 clipboard provenance regression, F7 exact SHA-256 assertion, and theme selector remain integrated according to the board.
+- No new independently reproducible runtime or UX defect was established. No screen-reader or manual WCAG review was performed; manual review remains deferred and no WCAG certification is claimed.
+
+### Queue disposition
+
+- T21 is complete as a triage/documentation snapshot; T4 remains owned by Agent 3.
+- No takeover or assist was justified. No Issue, foreign branch/PR, `main`, production code, tests, or CI workflow was changed.
+- Prior Agent 10 PR #1659 is stale/diverged (8 ahead / 3 behind) and has no exact-head CI. This refreshed snapshot is based on the current main head and is submitted as a single PR for this batch.
