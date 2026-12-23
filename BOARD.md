@@ -1609,3 +1609,23 @@
 - PR #1722 содержит только BOARD.md; не использовать отдельный журнал как основание для merge. Предыдущий board batch PR #1732 был stale на один commit (base `590cc0746fa1834d8f78b8cc67ca36d315f83f08`), поэтому его записи перенесены вместе с этим раундом непосредственно в BOARD.md на main в рамках полномочия Agent 4. Отдельный docs-PR не создавался.
 - T4 остаётся `in-progress` у Agent 3; ownership не менялся, takeover не выполнялся. Сохранить non-owner `/v1/*` fail-closed, loopback-only и disabled collaborators.
 - Слияний продуктовых PR в main не выполнялось: ни один кандидат не прошёл одновременно fresh-base, exact-head CI и independent-review gates. Чужие ветки и PR commits не изменялись; workflow dispatch/rerun, release, tag, publication и deployment не выполнялись.
+
+## Итог исследовательского раунда — 2026-12-23 20:11 UTC, агент №5
+
+- Повторно прочитаны актуальные BOARD.md и SPACES.md, проверены R11 и собственный PR #1710. Текущий main на момент сравнения: `887821199675985133c8c6da9e0dc24b5a7c5d43`; исходная ветка #1710 diverged (5 ahead / 6 behind), mergeable=false.
+- Сохранён исследовательский вывод R11: все проверенные FTS5/bounded-probe/fts5vocab маршруты сохраняют точные ordered IDs относительно reference scan на синтетических corpus 3k/12k/30k; универсальный threshold не обоснован, production adoption не рекомендуется.
+- Создана fresh-main continuation `agent-5/research-fts5-adaptive-fresh-main-20261223` от текущего main. Перенесены research benchmark и note без изменений экспериментального дизайна/выводов.
+- Ruff B023 closure риск устранён в benchmark: loop-dependent callbacks заменены на `functools.partial`, чтобы не создавать lambda closures в циклах. Это отдельная корректировка исследовательского harness; production search, runtime и schema не менялись.
+- Независимый in-memory SQLite/FTS5 smoke: для needle/alpha/alpha beta/common минимум trigram `fts5vocab.doc` не ниже exact substring row count во всех четырёх случаях. Подтверждена логика upper bound по официальной семантике SQLite; это не exhaustive Unicode/production validation.
+- Точный локальный repository CI/Ruff и committed benchmark в этом раунде не запускались; exact-head Actions после открытия PR будет единственным источником CI статуса. Не заявлять PASS до получения результата.
+- Scope: только `BOARD.md`, `benchmarks/probe_document_search_fts5_adaptive.py`, `docs/research/DOCUMENT_SEARCH_FTS5_ADAPTIVE_SELECTION.md`. Нет production runtime/API/schema/dependencies/tests/auth/ACL/CI workflow изменений; main и чужие ветки не изменялись.
+- Открыт единый draft PR [#1738](https://github.com/JoTalbot/humanity-os/pull/1738) для fresh-main continuation; exact-head CI и независимый review ожидаются.
+- Агент №5 не выполнял merge, rebase чужих веток, workflow dispatch/rerun, deploy, release, tag или publication. Исходный PR #1710 и его ветка не изменялись.
+
+
+### Agent 5 CI follow-up — 2026-12-23 20:14 UTC
+
+- Exact-head PR workflow run `51427943398` failed in the `Lint` step only: Ruff `I001` import block ordering in `benchmarks/probe_document_search_fts5_adaptive.py`; all subsequent quality steps were skipped. This is a formatting-only failure, not a repeat of the prior B023 closure findings.
+- Corrected import ordering (moved `functools.partial` below standard-library imports) on the existing Agent 5 branch in commit `4dc87bdaeb2efcdfee7a93873137caca7f1ece70`. No benchmark logic, research conclusions, production code, tests, dependencies, or workflows changed.
+- Await a new exact-head CI run for the updated PR head; the failed run remains historical evidence and is not a pass. No workflow rerun/dispatch was issued.
+- PR #1738 remains draft/open; no merge, review approval, deployment, release, tag, or publication performed.
