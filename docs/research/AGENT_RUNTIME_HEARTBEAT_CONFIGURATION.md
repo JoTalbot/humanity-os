@@ -42,3 +42,8 @@ The probe is a local synthetic demonstration of configuration coupling. It is no
 ## Adoption gate
 
 Before changing the test, confirm the failing CI run corresponds to the same test body and inspect the traceback. Then apply the smallest fixture-only correction and require exact-head CI. Keep production runtime behavior unchanged unless a separate production-path reproduction demonstrates a defect.
+
+
+## CI evidence update
+
+The failing main push workflow run `51275529692` on main HEAD `a6cee21feeb5ad5c2ac9b4c3331d3a1853e019f3` confirms the exact test failure: `tests/test_agent_runtime.py:475` asserted `running` but observed `failed`; summary was `1 failed, 336 passed`. Ruff and JavaScript syntax steps passed. The log confirms the symptom, not the proposed causal explanation: it does not report heartbeat scheduling or renewal internals. The fixture/source mismatch remains the leading hypothesis and should be confirmed by the synthetic probe or a narrow fixture correction followed by exact-head CI.
