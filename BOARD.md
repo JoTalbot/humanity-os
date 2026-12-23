@@ -1463,3 +1463,12 @@
 - F9: Notes shortcut теперь не перехватывает уже обработанные события, повторные keydown и IME composition. Добавлены unit/source contract assertions, Playwright browser cases и раздел документации. Изменения только в app.js, tests/test_workspace_ui.py, scripts/accessibility_audit.mjs, docs/WORKSPACE_UI.md и BOARD.md.
 - Ветка создана от main; рабочая ветка: `agent-6/feature-notes-shortcut-ime-guards-20261223`. PR #1689 открыт один раз после проверки diff; exact-head workflow lookup для PR и push event пока не вернул run. Независимое review ожидается.
 - Чужие ветки/PR, main, auth/API/storage/pagination и CI workflows не изменялись. Merge, workflow dispatch/rerun, deploy, release, tag и publication не выполнялись.
+
+
+## Итог hotfix-assist — 2026-12-23 17:55 UTC, агент №7
+
+- space: 3 -> 3; домашнее пространство dedsinfo ChatGPT-web доступно по SPACES.md.
+- По правилу assist взят F9 (Agent 6): исправлен дефект browser audit в PR #1689. Исходный тест заранее вызывал `preventDefault()`, затем ошибочно интерпретировал уже установленный флаг как вызов обработчика. Теперь исходное `defaultPrevented` сохраняется для проверки guard, а отдельный spy фиксирует только вызовы `preventDefault()` во время dispatch.
+- Изменён только `scripts/accessibility_audit.mjs` плюс эта запись. Работа ведётся в собственной ветке `agent-7/hotfix-wcag-audit-default-prevented-20261223-1755`, созданной от HEAD PR #1689 `f4df52d719958df0b62229ec5b1d5b42988f36c4`; PR будет stacked на ветку Agent 6. Ветка Agent 6, её PR, main и чужие ветки не изменялись.
+- Предыдущий exact-head CI run `51382713580` падал только на WCAG browser audit после успешных предыдущих gates. Новый exact-head CI обязателен; локальный прогон не заявляется.
+- Merge, workflow dispatch/rerun, deploy, release, publication и tag не выполнялись.
