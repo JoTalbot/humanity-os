@@ -100,6 +100,19 @@ class DocumentStore:
         return connection
 
     @staticmethod
+    def _has_authorship_registry(connection: sqlite3.Connection) -> bool:
+        return connection.execute(
+            "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'resource_authorship'"
+        ).fetchone() is not None
+
+    @staticmethod
+    def _require_authorship_registry(connection: sqlite3.Connection) -> None:
+        if not DocumentStore._has_authorship_registry(connection):
+            raise PermissionError(
+                "Document operations require the resource authorship registry"
+            )
+
+    @staticmethod
     def _normalize(filename: str, content: str) -> tuple[str, str, str]:
         safe_name = Path(filename.replace("\\", "/")).name.strip()
         suffix = Path(safe_name).suffix.lower()
@@ -162,6 +175,7 @@ class DocumentStore:
             )
         try:
             with self._connect() as connection:
+                self._require_authorship_registry(connection)
                 connection.execute(
                     """INSERT INTO documents(
                         id, filename, media_type, content_hash, character_count,
@@ -213,6 +227,8 @@ class DocumentStore:
         """Atomically parse, persist, and retain a bounded original PDF/DOCX."""
         if not isinstance(data, bytes) or not data or len(data) > MAX_SOURCE_BYTES:
             raise ValueError("Source file must contain 1 byte to 10 MiB")
+        with self._connect() as connection:
+            self._require_authorship_registry(connection)
         parsed = parse_document_isolated(filename, data, ocr_enabled=ocr_enabled)
         if declared_media_type.split(";", 1)[0].strip().lower() != parsed.media_type:
             raise ValueError("Content-Type does not match the detected document format")
@@ -292,6 +308,8 @@ class DocumentStore:
         if workspace_id is None:
             return None
         with self._connect() as connection:
+            if not self._has_authorship_registry(connection):
+                return None
             sql = """SELECT id, filename, media_type, content_hash, character_count,
                             chunk_count, status, created_at FROM documents WHERE id = ?"""
             params: list[object] = [document_id]
@@ -370,9 +388,9 @@ class DocumentStore:
         sql += " AND d.workspace_id = ?"
         params.append(workspace_id)
         with self._connect() as connection:
-            has_authorship = connection.execute(
-                "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'resource_authorship'"
-            ).fetchone() is not None
+            has_authorship = self._has_authorship_registry(connection)
+            if not has_authorship:
+                return None
             if has_authorship:
                 sql += """ AND EXISTS (
                     SELECT 1 FROM resource_authorship a
@@ -426,9 +444,9 @@ class DocumentStore:
             exists_params: list[object] = [document_id]
             exists_sql += " AND workspace_id = ?"
             exists_params.append(workspace_id)
-            has_authorship = connection.execute(
-                "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'resource_authorship'"
-            ).fetchone() is not None
+            has_authorship = self._has_authorship_registry(connection)
+            if not has_authorship:
+                return False
             if has_authorship:
                 exists_sql += """ AND EXISTS (
                     SELECT 1 FROM resource_authorship a
@@ -599,9 +617,9 @@ class DocumentStore:
         sql += " AND d.workspace_id = ? AND c.workspace_id = ?"
         params.extend((workspace_id, workspace_id))
         with self._connect() as connection:
-            has_authorship = connection.execute(
-                "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'resource_authorship'"
-            ).fetchone() is not None
+            has_authorship = self._has_authorship_registry(connection)
+            if not has_authorship:
+                return None
             if has_authorship:
                 sql += """ AND EXISTS (
                     SELECT 1 FROM resource_authorship a
@@ -647,9 +665,9 @@ class DocumentStore:
         sql += " AND d.workspace_id = ? AND c.workspace_id = ?"
         params.extend((workspace_id, workspace_id))
         with self._connect() as connection:
-            has_authorship = connection.execute(
-                "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'resource_authorship'"
-            ).fetchone() is not None
+            has_authorship = self._has_authorship_registry(connection)
+            if not has_authorship:
+                return False
             if has_authorship:
                 sql += """ AND EXISTS (
                     SELECT 1 FROM resource_authorship a
@@ -713,9 +731,9 @@ class DocumentStore:
         sql += " WHERE workspace_id = ?"
         params.append(workspace_id)
         with self._connect() as connection:
-            has_authorship = connection.execute(
-                "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'resource_authorship'"
-            ).fetchone() is not None
+            has_authorship = self._has_authorship_registry(connection)
+            if not has_authorship:
+                return []
         if has_authorship:
             sql += """ AND EXISTS (
                 SELECT 1 FROM resource_authorship a
@@ -752,9 +770,9 @@ class DocumentStore:
             params: list[object] = []
             sql += " WHERE d.workspace_id = ? AND c.workspace_id = ?"
             params.extend((workspace_id, workspace_id))
-            has_authorship = connection.execute(
-                "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'resource_authorship'"
-            ).fetchone() is not None
+            has_authorship = self._has_authorship_registry(connection)
+            if not has_authorship:
+                return []
             if has_authorship:
                 sql += """ AND EXISTS (
                     SELECT 1 FROM resource_authorship a
