@@ -123,3 +123,13 @@ Do not mark a report "confirmed" based only on reading code or an issue descript
 - Keep Issue #42 open until Agent 3 completes the remaining T4 acceptance and the owner makes the separate integration decision. Do not relax the fail-closed gate or claim multi-user readiness.
 - No free task in the triage zone was found. T8/T14/T15 are complete; #41/#42 require owner or active-zone action; T1/T2/T4 and D8 remain owned by other active agents. No takeover or assist was justified.
 
+
+
+## Agent 10 exact-head CI follow-up — 2026-12-23 04:04 UTC
+
+- Documentation PR: [#1315](https://github.com/JoTalbot/humanity-os/pull/1315), branch `agent-10/triage-pr40-refresh-current-main-20261223-0400`.
+- Exact branch HEAD `b34f807580d377b857f4c1e72894bef86e049808` passed CI run [#4816](https://github.com/JoTalbot/humanity-os/actions/runs/51243066491). The quality job completed all 13 gates: install, Ruff lint, JavaScript syntax, pytest, dependency audit, wheel/sdist build, distribution verification, clean-wheel smoke test, and automated axe browser audit.
+- This is CI evidence for the documentation branch only. It does not validate PR #40's separate HEAD `45a290dd7c6d844e6c2c8db26450870ee0e2e298`, which still has no exact-head workflow evidence in this check.
+- After PR creation, main advanced to `aeb58558233fab84a5909c5fa277ca4e406cb711`; the Agent 10 branch is now 2 commits ahead / 1 behind. No rebase or merge was performed in this triage pass.
+- Automated Codex review did not complete because the review usage limit was reached. No submitted review or inline review thread is present; treat review as unavailable, not approval.
+- Issues #41/#42 remain open. The non-owner `/v1/*` fail-closed gate, loopback-only boundary, and no-collaborator-enablement restriction remain unchanged.
