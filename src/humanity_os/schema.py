@@ -519,7 +519,7 @@ def _migration_005_resource_authorship(connection: sqlite3.Connection) -> bool |
                     SELECT 1 FROM principals WHERE id = NEW.actor_id
                 ))
              OR (NEW.actor_kind = 'service' AND NOT EXISTS (
-                    SELECT 1 FROM service_identities WHERE id = NEW.actor_id
+                    SELECT 1 FROM service_identities WHERE id = NEW.actor_id AND status = 'active'
                 ))
            BEGIN SELECT RAISE(ABORT, 'resource author identity does not exist'); END"""
     )
@@ -530,7 +530,7 @@ def _migration_005_resource_authorship(connection: sqlite3.Connection) -> bool |
                     SELECT 1 FROM principals WHERE id = NEW.actor_id
                 ))
              OR (NEW.actor_kind = 'service' AND NOT EXISTS (
-                    SELECT 1 FROM service_identities WHERE id = NEW.actor_id
+                    SELECT 1 FROM service_identities WHERE id = NEW.actor_id AND status = 'active'
                 ))
            BEGIN SELECT RAISE(ABORT, 'resource author identity does not exist'); END"""
     )
@@ -582,7 +582,7 @@ def _migration_006_auth_audit_actor_attribution(connection: sqlite3.Connection) 
                 ))
              OR (NEW.actor_kind = 'service' AND (
                     NEW.actor_id IS NULL OR NOT EXISTS (
-                        SELECT 1 FROM service_identities WHERE id = NEW.actor_id
+                        SELECT 1 FROM service_identities WHERE id = NEW.actor_id AND status = 'active'
                     )
                 ))
              OR (NEW.actor_kind = 'system' AND NEW.actor_id IS NOT NULL)
@@ -602,7 +602,7 @@ def _migration_006_auth_audit_actor_attribution(connection: sqlite3.Connection) 
                 ))
              OR (NEW.actor_kind = 'service' AND (
                     NEW.actor_id IS NULL OR NOT EXISTS (
-                        SELECT 1 FROM service_identities WHERE id = NEW.actor_id
+                        SELECT 1 FROM service_identities WHERE id = NEW.actor_id AND status = 'active'
                     )
                 ))
              OR (NEW.actor_kind = 'system' AND NEW.actor_id IS NOT NULL)
