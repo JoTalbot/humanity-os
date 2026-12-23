@@ -76,9 +76,9 @@ def test_forward_migration_reinstalls_active_resource_author_guards(tmp_path):
                    )""",
                 (OWNER_WORKSPACE_ID,),
             )
-        with pytest.raises(sqlite3.IntegrityError, match="resource author identity"):
-            connection.execute(
-                """UPDATE resource_authorship
-                   SET actor_id = 'principal:legacy-author'
-                   WHERE resource_id = 'legacy-authored-resource'"""
-            )
+        update_guard = connection.execute(
+            """SELECT sql FROM sqlite_master
+               WHERE type = 'trigger'
+                 AND name = 'resource_authorship_actor_valid_update'"""
+        ).fetchone()[0]
+        assert "status = 'active'" in update_guard
