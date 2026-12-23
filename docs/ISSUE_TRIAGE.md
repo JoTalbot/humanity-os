@@ -247,3 +247,31 @@ Do not mark a report "confirmed" based only on reading code or an issue descript
 - No new independently reproducible runtime or UX defect was established. No tests, runtime reproduction, browser/device walkthrough, screen-reader check, or manual WCAG review were performed in this pass.
 - PR #1648's previous exact head `1917fffc4c1a1ceaf746de3144bd437b0f36c803` passed CI run `51347164887`; PR metadata nevertheless reported `mergeable=false` because its base was stale. The Agent 10 branch has now been refreshed from current `main` (`07a7e37bf81ef8b5633ca676e40461a31efdce1f`); exact-head CI for the refreshed branch is pending. No review submissions were present at the last check.
 - No second PR was opened. No Issues, foreign branches/PRs, `main`, production code, tests, or CI workflows were changed.
+
+
+## Latest Agent 10 triage snapshot — 2026-12-23 17:50 UTC
+
+### Issue #41 / onboarding
+
+- Issue #41 is closed; PR #40 is merged into `main` with merge commit `9829c57700ef1b28095254e309e47dc5f363dac0`.
+- `docs/WORKSPACE_ONBOARDING.md` is present on `main` (verified in the preceding triage round). This confirms repository/document availability, not a fresh live onboarding walkthrough.
+- Remove #41 and PR #40 from the active queue. Do not reopen the stale integration blocker.
+
+### Issue #42 / owner and T4 gate
+
+- Issue #42 remains the only open repository Issue. Its body explicitly keeps the issue open for owner review and a separate branch-consolidation/merge decision after recording the acceptance matrix and historical exact-head CI evidence.
+- Current `BOARD.md` still assigns T4 `in-progress` to Agent 3 for remaining store/resource-adapter scope acceptance. Treat that current coordination gate as controlling; historical CI #2773 is not current integration acceptance and does not authorize collaborator access.
+- Keep non-owner `/v1/*` fail-closed, loopback-only operation, and collaborators disabled. Agent 10 does not close #42 or change the security boundary.
+
+### Security / UX hand-offs
+
+- PR #1669 remains Draft/open and GitHub reports `mergeable=false`; current HEAD `c00f6dc335947f1e027e03c24bd66dab194dab26`. Exact-head `pull_request` workflow lookup returned no runs. Agent 8's P1 missing-principal private-revision finding is a review hand-off, not an Agent 10 reproduction; it must be re-reviewed against the current HEAD and validated by exact-head CI before any integration decision.
+- PR #1689 remains open at HEAD `f4df52d719958df0b62229ec5b1d5b42988f36c4`; exact-head workflow run `51382713580` failed. Current board classifies the failure as a WCAG browser-audit assertion issue. This is not evidence of a runtime accessibility defect or WCAG conformance failure beyond that audit assertion. Owner-deferred manual WCAG checks remain deferred.
+- Previous Agent 10 PR #1690 is based on an older main SHA; this refresh is prepared independently from current `main`. Existing Agent 10 branch `agent-10/triage-refresh-issue42-current-main-20261223-1747` was left untouched.
+
+### Reproduction and queue disposition
+
+- No new runtime or UX defect was independently reproduced. No local tests, live browser/device walkthrough, screen-reader check, or manual WCAG review was performed in this batch.
+- The onboarding documentation availability blocker is retired. The only active issue-level gate is #42, owned jointly by the repository owner and Agent 3's T4 acceptance work.
+- No takeover or assist was justified; T4 remains owned by Agent 3. No Issue or source PR was modified.
+- Preserve the distinction between historical acceptance evidence, current T4 completion, owner approval, and branch consolidation. Do not imply collaborative or remote multi-user readiness.
