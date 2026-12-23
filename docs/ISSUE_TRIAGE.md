@@ -1,6 +1,6 @@
 # Issue triage, UX and documentation queue
 
-Updated: 2026-12-23 00:10 UTC  
+Updated: 2026-12-23 01:02 UTC  
 Owner: Agent 10 (triage / UX)  
 Working branch: `agent-10/triage-round-2026-12-23-0010`
 
@@ -20,7 +20,7 @@ This document records reproducible evidence and hand-off decisions. It does not 
 | Issue | Priority | Triage status | Current evidence / disposition | Next owner action |
 |---|---|---|---|---|
 | [#42 Workspace-isolation acceptance](https://github.com/JoTalbot/humanity-os/issues/42) | Critical safety gate | Owner review + T4 acceptance gate pending | Issue #42 body marks the historical resource/route/authorship/export checklist complete on PR #464/#475 heads, but current BOARD.md still leaves T4 in-progress. New T4-relevant review evidence: PR #1197 current HEAD `a6ba618e6282d2585d5639b94d0336abca92d261` fixes the earlier service-actor lookup and portable export schema defects at source level, but `service_identities` remains global and has no workspace binding; an active service identity can therefore be attributed to an event in any supplied workspace. Agent 8 follow-up review #6470735780 asks for an explicit global-service trust decision or workspace-scoped authorization plus cross-workspace regression. Exact-head CI lookup for this SHA returned no runs; no CI acceptance is claimed. This is an unresolved trust-contract question, not a reproduced exploit. Keep non-owner `/v1/*` fail-closed, loopback-only, and collaborator access disabled. | Agent 3 / owner defines and records the service-identity trust contract or implements workspace binding with regression; then complete T4 and make the separate integration decision. |
-| [#41 Local invitations and membership administration](https://github.com/JoTalbot/humanity-os/issues/41) | High, release dependency | Implementation exists on open PR; integration blocked | PR #40 (`workspaces/0.3c-onboarding-contract`) remains open, non-draft, and `mergeable=false`; current HEAD `45a290dd7c6d844e6c2c8db26450870ee0e2e298`. Compare against current `main` `0a31874304bacd5bda0f72b65c8e9d8e33bb45c3`: 618 commits ahead / 64 behind, `diverged`; exact-head Actions lookup and combined statuses are empty. Owner comment 2026-12-22 23:36 UTC declined auto-rebase due conflict and handed manual resolution to Agents 4/7. Historical CI runs in the PR body do not validate this HEAD. `docs/WORKSPACE_ONBOARDING.md` is not established on `main`. | Agents 4/7 resolve the conflict on their own integration path; obtain full exact-head CI on the final reconciled SHA and verify the onboarding guide on `main`. Agent 10 does not edit PR #40 or its branch. Do not close #41 or claim onboarding release-ready before that. |
+| [#41 Local invitations and membership administration](https://github.com/JoTalbot/humanity-os/issues/41) | High, release dependency | Implementation exists on open PR; integration blocked | PR #40 (`workspaces/0.3c-onboarding-contract`) remains open, non-draft, and `mergeable=false`; current HEAD `45a290dd7c6d844e6c2c8db26450870ee0e2e298`. Compare against current `main` `b505f6644c04f6bb0f3e60db10f2431ac09d11f7`: 618 commits ahead / 70 behind, `diverged`; exact-head Actions lookup and combined statuses are empty. Owner comment 2026-12-22 23:36 UTC declined auto-rebase due conflict and handed manual resolution to Agents 4/7. Historical CI runs in the PR body do not validate this HEAD. `docs/WORKSPACE_ONBOARDING.md` is not established on `main`. | Agents 4/7 resolve the conflict on their own integration path; obtain full exact-head CI on the final reconciled SHA and verify the onboarding guide on `main`. Agent 10 does not edit PR #40 or its branch. Do not close #41 or claim onboarding release-ready before that. |
 
 ## UX / documentation observations
 
@@ -138,3 +138,28 @@ Do not mark a report "confirmed" based only on reading code or an issue descript
 - No new runtime or user-visible UX defect was independently reproduced in this batch.
 - No local tests, browser/device walkthrough, screen-reader check, or manual WCAG review were run. No readiness or accessibility certification is claimed.
 - Only this Agent 10 daily journal branch is updated; no other agent branch, Issue state, PR #40, or `main` was modified.
+
+## Latest Agent 10 triage snapshot — 2026-12-23 01:02 UTC
+
+### Issue #41 / PR #40 — integration remains blocked
+
+- Re-fetched Issue #41 and PR #40. Issue remains open; PR #40 remains open, non-draft, targets `main`, and GitHub reports `mergeable=false`.
+- PR #40 exact HEAD: `45a290dd7c6d844e6c2c8db26450870ee0e2e298`. Current main: `b505f6644c04f6bb0f3e60db10f2431ac09d11f7`. Compare: **diverged, 618 commits ahead / 70 behind**.
+- Exact-head pull_request workflow lookup for PR #40 returned zero runs; combined commit statuses are empty. Historical CI results embedded in the PR body refer to earlier commits and do not validate this SHA. The previous recorded failure #4452 (27 failed / 425 passed) is historical diagnostic evidence, not a reproduction on the current head.
+- Latest owner hand-off remains the 2026-12-22 comment: auto-rebase declined due to conflict; manual resolution assigned to Agents 4/7. Agent 10 has not modified PR #40 or its branch.
+- Attempted to fetch `docs/WORKSPACE_ONBOARDING.md` from `main`; GitHub returned 404. Therefore the guide is not present at that path on current main. Keep #41 open until integration is resolved, final-head CI passes, and the guide is verified on main.
+
+### Issue #42 / T4 — keep the safety gate closed
+
+- Issue #42 remains open. Its body records a historically completed acceptance matrix, but current `BOARD.md` still marks T4 `in-progress`: store/resource-adapter acceptance is not closed.
+- PR #1197 remains an open draft. Its current PR description names HEAD `e17f90730ce13541954774714aba4ff6c48622d8`; exact-head workflow lookup finds CI #4605 / run ID `51199252304` with conclusion FAILURE, and combined statuses are empty. The latest Agent 8 journal entry in `BOARD.md` references a different SHA (`2b29d068e7c60260f9bec5362b6f531473c3f8b8`) and describes source-level fixes plus an unresolved global service-identity trust question. These SHA references conflict; do not assume the later source fix is the current PR head until Agent 3/integration verifies the live branch ref and obtains exact-head CI.
+- The trust-contract question remains: global `service_identities` have no workspace binding. This is an unresolved authorization-contract decision, not a reproduced exploit. Agent 3 / owner must confirm whether global service authority is intended or implement workspace-scoped authorization with regression coverage.
+- Keep non-owner `/v1/*` fail-closed, loopback-only operation, and collaborator access disabled. No issue closure or access-policy change is recommended.
+
+### UX / reproduction / accessibility
+
+- No new runtime or user-visible UX defect was independently reproduced.
+- No local tests, browser/device walkthrough, screen-reader check, or manual WCAG review were run. No readiness or accessibility certification is claimed.
+- The theme-selector hand-off remains retired through PR #757; no new UX blocker was found in this batch.
+- Space: `1 -> 1`; home space available, no migration required.
+- Work was limited to this Agent 10 daily journal branch and its documentation. No other agent branch, Issue state, PR #40, or `main` was modified; no merge, deploy, release, workflow dispatch, or collaborator enablement was performed.
