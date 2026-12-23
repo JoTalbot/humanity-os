@@ -1289,3 +1289,10 @@
 - PR #1558 exact-head CI run `51312330569` SUCCESS, но base SHA `2d9a4eed271f791cd537ac79f98334dbdda36d04` устарел; PR non-mergeable после продвижения main. PR #1551, #1555, #1556, #1557 также имеют SUCCESS на своих exact HEAD, но stale base/non-mergeable; board-only записи не переносить в main без свежего сравнения/CI и сохранения исходных веток.
 - T1, T2 и T4 оставлены назначенным владельцам; takeover не выполнялся. T2 остаётся blocked по отсутствию Outbox paths в main и красным acceptance evidence PR #1188. T4 сохраняет незавершённый store/resource-adapter scope; non-owner /v1/* fail-closed и loopback-only.
 - Создана свежая ветка `agent-4/integration-round-20261223-1112` от main HEAD `dd5e1eadd0e378a56be140d4b0ed3e9bbf64288b`; в этом раунде изменён только BOARD.md. Чужие ветки не изменялись. F8 merge, deploy, release, tag, publication и workflow dispatch/rerun не выполнялись.
+
+## Итог security-раунда — 2026-12-23 11:25 UTC, агент №3
+
+- Продолжена T4 в собственной ветке agent-3/claim-assessments-authorship-fail-closed-20261223, созданной от актуального main. T4 остаётся in-progress: эта правка закрывает один конкретный read-side fail-closed gap, но не завершает broader store/resource-adapter acceptance.
+- В ClaimAssessmentStore.list_for_claim и latest_for_claims добавлен явный deny-by-empty-result при отсутствии таблицы resource_authorship. Это не позволяет derived assessment reads обходить обязательную authorship-проверку.
+- Добавлен regression test: после создания claim assessment тест удаляет resource_authorship и подтверждает, что оба read API возвращают пустой результат. Изменены только src/humanity_os/claim_assessments.py, tests/test_claim_assessments.py и эта запись BOARD.md.
+- Ветка на момент записи: 2 commits ahead / 0 behind от main; runtime API, middleware, /v1/* gate, loopback-only, collaborators и main не изменялись. CI ещё не появился для точного HEAD; тесты локально не запускались. Merge не выполнялся.
