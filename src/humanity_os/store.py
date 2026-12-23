@@ -1157,9 +1157,9 @@ class KnowledgeStore:
             table_names = (*table_names, "documents", "document_chunks")
         if schema_version in {"1.2.0", "1.3.0", "1.4.0", "1.5.0", "1.6.0"}:
             table_names = (*table_names, "memory_proposals", "memory_items", "memory_events")
-        if schema_version in {"1.3.0", "1.4.0", "1.5.0"}:
+        if schema_version in {"1.3.0", "1.4.0", "1.5.0", "1.6.0"}:
             table_names = (*table_names, "agent_runs", "agent_events")
-        if schema_version in {"1.4.0", "1.5.0"}:
+        if schema_version in {"1.4.0", "1.5.0", "1.6.0"}:
             table_names = (*table_names, "document_sources")
         if not isinstance(tables, dict) or set(tables) != set(table_names):
             raise ValueError(f"Workspace export table set does not match schema {schema_version}")
