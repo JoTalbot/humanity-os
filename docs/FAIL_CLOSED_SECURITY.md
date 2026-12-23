@@ -21,6 +21,7 @@ The order is security-significant. Do not move route execution, body parsing wit
 - In the default authenticated mode, unknown or missing principal, inactive membership, and ambiguous workspace selection are denied without falling back to the owner workspace. The test-only `allow_unauthenticated_local=True` app-factory mode is an explicit exception: it can allow requests without principal/workspace context and handlers may use owner defaults; it is for isolated automated tests only and must never be enabled in a deployed service (see `docs/LOCAL_DEVELOPMENT.md`).
 - A legacy bearer token is owner-only; it must not be repurposed as a multi-user token.
 - Knowledge and claim-graph reads, revision reads, exports, updates, and deletes that rely on private-resource authorship metadata must fail closed when the `resource_authorship` registry is absent; missing schema metadata is not permission to bypass private-author filtering.
+- Document reads, search/context retrieval, original-source and citation verification, and deletion must return no resource (or a no-op) when `resource_authorship` is absent. Document creation must be rejected before parsing or persistence so no unattributed document, chunk, or original source can be written.
 - Non-owner `/v1/*` requests remain denied even when the principal has a valid workspace membership or explicit reviewer grant.
 - A capability not present in a role's baseline set is denied unless a separately authorized, auditable grant exists.
 - Cookie-only authenticated state changes without a valid CSRF token are denied. A simultaneously valid bearer token currently exempts the request from CSRF validation, including when a session cookie is also present; do not describe mixed-credential requests as cookie-only.
@@ -60,7 +61,7 @@ For any future change to authentication, workspace resolution, middleware, or ro
 3. Cover both cookie-session and bearer-token paths where relevant.
 4. Verify loopback rejection and CSRF behavior remain intact.
 5. Review route matching for new `/v1/*` endpoints; they must pass through the same middleware.
-6. Keep the non-owner gate in place until every resource, revision, event, export, and relationship store has complete workspace and personal-private author filtering and the project explicitly changes the deployment boundary.
+6. Keep the non-owner gate in place until every resource, revision, event, export, and relationship store (including document, chunk, and original-source adapters) has complete workspace and personal-private author filtering and the project explicitly changes the deployment boundary.
 
 ## Explicit non-claims
 
