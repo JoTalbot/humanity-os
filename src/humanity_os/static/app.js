@@ -20,6 +20,19 @@ async function api(path,options={}){
  return data;
 }
 function setSignedIn(signedIn){loginView.classList.toggle("hidden",signedIn);workspaceView.classList.toggle("hidden",!signedIn);logoutButton.classList.toggle("hidden",!signedIn);$("#connection-state").textContent=signedIn?"Session active · local":"Local workspace";}
+function handleNotesSearchShortcut(event){
+ if(!csrfToken||workspaceView.classList.contains("hidden"))return;
+ if(!(event.ctrlKey||event.metaKey)||event.altKey||event.key.toLowerCase()!=="k")return;
+ const target=event.target;
+ const editing=target instanceof HTMLElement&&(target.isContentEditable||/^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName));
+ if(editing)return;
+ event.preventDefault();
+ const search=$("#note-search");
+ if($("#tab-notes").classList.contains("hidden"))document.querySelector('[data-tab="notes"]').click();
+ search.focus();
+ search.select();
+}
+document.addEventListener("keydown",handleNotesSearchShortcut);
 function element(tag,className,text){const node=document.createElement(tag);if(className)node.className=className;if(text!==undefined)node.textContent=text;return node;}
 function itemCard(title,copy,meta){const card=element("article","item");card.append(element("h4","item-title",title||"Untitled"));if(copy)card.append(element("p","item-copy",copy));if(meta)card.append(element("div","item-meta",meta));return card;}
 function actionButton(label,action,danger=false){const button=element("button","button "+(danger?"button-danger":"button-secondary"),label);button.type="button";button.addEventListener("click",action);return button;}
@@ -226,8 +239,7 @@ async function loadMembers(){
   return card;
  });
 }
-async function loadPeopleAccess(){try{await Promise.all([loadInvitations(),loadMembers()]);}catch(error){if(/Authentication required/i.test(error.message)){csrfToken=null;document.addEventListener("keydown",event=>{if(!(event.ctrlKey||event.metaKey)||event.altKey||event.key.toLowerCase()!=="k")return;if(workspaceView.classList.contains("hidden"))return;const target=event.target;const editing=target instanceof HTMLElement&&(target.isContentEditable||/^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName));if(editing)return;event.preventDefault();const search=$("#note-search");if($("#tab-notes").classList.contains("hidden"))document.querySelector('[data-tab="notes"]').click();search.focus();search.select();});
-setSignedIn(false);}notify(error.message,true);}}
+async function loadPeopleAccess(){try{await Promise.all([loadInvitations(),loadMembers()]);}catch(error){if(/Authentication required/i.test(error.message)){csrfToken=null;setSignedIn(false);}notify(error.message,true);}}
 
 async function refreshAll(){try{await Promise.all([loadNotes(),loadDocuments(),loadMemory(),loadModelCapabilities(),loadAgents(),loadSecurity()]);}catch(error){if(/Authentication required/i.test(error.message)){csrfToken=null;setSignedIn(false);}notify(error.message,true);}}
 const invitationToken=new URLSearchParams(window.location.search).get("invite");
