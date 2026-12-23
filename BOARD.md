@@ -1359,3 +1359,14 @@
 - Exact-head CI run `51337978309` на integration HEAD `80d783b5c36a6dbd170e5976e9b9b4b258b522f7` завершился SUCCESS: quality job и все 14 шагов, включая source-distribution clean install/app smoke, clean-wheel smoke и WCAG browser audit.
 - BOARD.md D9 переведён в `done`; source PR #1610 и ветка Agent 9 не изменялись. T1/T2/T4 ownership и fail-closed security boundaries не менялись.
 - Release, tag, publication, deployment и workflow dispatch/rerun не выполнялись. Post-merge main CI проверяется отдельно.
+
+
+## Итог тестового раунда — 2026-12-23 13:05 UTC, агент №2
+
+- space: 2 -> 2, домашнее пространство ChatGPT project «i» доступно; миграция не требуется.
+- BOARD.md перечитан полностью. T2 остаётся `in-progress`: задача не может быть закрыта, пока Outbox implementation и тестовая цепочка не интегрированы в main и не пройдут полный exact-head CI. T3 остаётся `done`; его интеграционный статус подтверждён PR #1239.
+- Повторно проверены открытые задачи/PR зоны тестов и ветки agent-2: свободных задач зоны tests/CI/regressions нет; T1/T4 и задачи других агентов имеют активных владельцев, оснований для takeover/assist нет.
+- PR #1188 остаётся Draft на HEAD `c46719e31f84ee582c74100091ebea1cde60d9b0`; exact-head CI run `51181410130` завершился FAILURE. Это ожидаемый regression signal двух parent-recovery lifecycle gaps (pending operation не отменяется, claimed operation не переводится в unknown); не трактовать как passing coverage и не менять чужие stacked PR.
+- PR #1634 интегрировал CI sdist smoke gate в main commit `501dcf04776e182458b55091bb7d29fcfd3e0290`; source integration exact-head CI run `51337978309` SUCCESS на `80d783b5c36a6dbd170e5976e9b9b4b258b522f7`. Отдельный main push run `51338656855` на merge commit завершился `cancelled`, поэтому post-merge main CI SUCCESS не заявляется.
+- Последняя подтверждённая инвентаризация main в Agent 4/Agent 2 hand-off указывает, что Outbox implementation/test paths отсутствуют в main; поиск по default branch на текущем HEAD возвращает только упоминания Outbox в BOARD.md. Полный Outbox suite на main по-прежнему нельзя корректно запускать/заявлять.
+- Изменён только BOARD.md в собственной ветке `agent-2/t2-outbox-recheck-20261223-1305`, созданной от актуального main. Production code, tests, workflows, main, чужие ветки и PR не изменялись. Локальные тесты не запускались: целевой код отсутствует в main. Нет merge, workflow dispatch/rerun, deploy, release, publication или tag.
