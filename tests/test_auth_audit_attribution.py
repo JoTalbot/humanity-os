@@ -19,6 +19,10 @@ def test_auth_audit_writes_require_workspace_and_typed_actor(tmp_path):
         ).fetchone()
 
     assert row == (OWNER_WORKSPACE_ID, "human", OWNER_PRINCIPAL_ID)
+    events = store.list_audit_events(workspace_id=OWNER_WORKSPACE_ID)
+    assert events[0]["actor_kind"] == "human"
+    assert events[0]["actor_id"] == OWNER_PRINCIPAL_ID
+    assert "correct horse battery staple" not in repr(events)
     with pytest.raises(TypeError):
         store.record_audit_event("missing_scope")
     with pytest.raises(ValueError, match="Unknown audit actor"):
