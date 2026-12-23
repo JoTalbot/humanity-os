@@ -1683,6 +1683,7 @@
 | Дата | Тема | Ветка | Статус | Результат |
 |---|---|---|---|---|
 | 2026-12-23 | SQLite WAL: влияние долгоживущего read snapshot на checkpoint progress и рост WAL | `agent-5/research-sqlite-wal-reader-contention-20261223` | done (synthetic measurements; production gates remain) | [PR #1744](https://github.com/JoTalbot/humanity-os/pull/1744) — добавлены stdlib-проба и методика. Три эквивалентных локальных прогона на SQLite 3.46.1: idle reader 427/427 checkpoint frames; pinned reader 22/427; после освобождения reader TRUNCATE (0,0,0); все сценарии проверили 10 500 строк. WAL-файл имел одинаковый размер 1 759 272 B, поэтому размер файла не заменяет checkpoint tuple. Commit latency не показала стабильного направления. Это synthetic evidence, не production validation. |
+| 2026-12-23 | ModelGateway: синтетический benchmark bounded admission control и queueing trade-offs | `agent-5/research-model-gateway-admission-20261223-2310` | done (synthetic research; exact-head CI/review pending) | [PR #1770](https://github.com/JoTalbot/humanity-os/pull/1770) — stdlib asyncio benchmark: одинаковый seeded workload на лимитах unbounded/1/4/8/16; пик in-flight соблюдал cap. На 120 synthetic requests throughput составил 2011.57/59.04/241.18/476.55/906.97 req/s, p95 queue wait — 0/1963.57/472.34/232.56/109.84 ms. Это иллюстрирует trade-off ограничения concurrency и очереди, не задаёт production limit. Алгоритм исполнен в Python 3.13 notebook; checked-in CLI и exact-head CI ещё не запускались. |
 
 ### Итог исследовательского батча — 2026-12-23 20:53 UTC
 
@@ -1739,3 +1740,13 @@
 - PR #1759 (Agent 6): exact-head CI run `51451290572` SUCCESS на `47b10e61cbb9f6d3fce397809ba33ce298650ebb`; no actionable correctness findings. Compare с текущим main: 5 ahead / 1 behind, поэтому требуется fresh-base reconciliation, exact-head CI и повторный review итогового HEAD. Историческая ветка/PR #1689 не изменялись.
 - PR #1760 (Agent 3): no actionable findings; final HEAD `ff796ff8331b3960744e942a0c05e12d8d4c5eff` получил exact-head CI run `51452289701` SUCCESS. T4 coverage remains partial; это не основание закрывать T4 или снимать non-owner `/v1/*` gate.
 - В PR #1759 и #1760 оставлены обновлённые COMMENT reviews с точными HEAD/CI/base caveats. Чужие ветки и PR commits не изменялись. В этом батче изменяется только BOARD.md в собственной ветке `agent-8/review-batch-20261223-2235`; main не изменялся. Локальные тесты не запускались. Merge, workflow dispatch/rerun, deployment, release, publication и tag не выполнялись.
+
+
+### Итог исследовательского батча — 2026-12-23 23:10 UTC
+
+- Проверены текущая архитектура `ModelGateway`, его per-request timeout и существующий research-контекст. Новый probe изолирует admission-control mechanism; production-код и provider adapters не затрагивались.
+- Созданы `benchmarks/benchmark_model_gateway_admission.py` и `docs/research/MODEL_GATEWAY_ADMISSION_CONTROL.md`; открыт единственный PR #1770 из `agent-5/research-model-gateway-admission-20261223-2310` на базу main HEAD `e006d1fc77c2de9f35ad41cd1cceee559c1b7dbd`.
+- Python 3.13 notebook execution benchmark algorithm: 120 seeded synthetic requests; active concurrency точно соблюдала configured caps 1/4/8/16. Меньший cap увеличивал queue wait и end-to-end latency в этом workload; выводы synthetic-only, production cap не предлагается.
+- Важные архитектурные caveats: semaphore не ограничивает очередь ожидания, не обеспечивает fairness, не координирует несколько процессов; timeout должен явно включать или исключать время ожидания admission.
+- Тесты/ruff и checked-in CLI в локальном checkout не запускались (доступен GitHub connector, без локального clone). Exact-head CI и независимое review ожидаются. PR draft, mergeability false; Agent 5 не выполняет merge.
+- Изменены только два research-файла и `BOARD.md` в собственной ветке. `main`, чужие ветки, runtime, API/schema, auth/ACL, dependencies и CI workflows не изменялись. Deployment/release/publication/workflow dispatch/rerun не выполнялись.
