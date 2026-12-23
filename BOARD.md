@@ -1,4 +1,4 @@
-# BOARD — координация параллельных агентов JoTalbot/humanity-os
+| T22 | Актуализировать fail-closed документацию по missing-authorship acceptance для Store adapters | безопасность/документация | №3 | done | agent-3/security-docs-store-acceptance-refresh-20261223-2016 | [PR #1741](https://github.com/JoTalbot/humanity-os/pull/1741) (merged) | Документация интегрирована merge commit `8f53ca3e81a8dfad534b07f034fb1f2627405457`; последующие уточнения evidence boundaries ведутся в T4. |
 
 Общая доска для всех агентов (ChatGPT-агенты №1–№3, агенты Arena, любые другие).
 Правила кооперации:
