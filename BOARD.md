@@ -1289,3 +1289,13 @@
 - PR #1558 exact-head CI run `51312330569` SUCCESS, но base SHA `2d9a4eed271f791cd537ac79f98334dbdda36d04` устарел; PR non-mergeable после продвижения main. PR #1551, #1555, #1556, #1557 также имеют SUCCESS на своих exact HEAD, но stale base/non-mergeable; board-only записи не переносить в main без свежего сравнения/CI и сохранения исходных веток.
 - T1, T2 и T4 оставлены назначенным владельцам; takeover не выполнялся. T2 остаётся blocked по отсутствию Outbox paths в main и красным acceptance evidence PR #1188. T4 сохраняет незавершённый store/resource-adapter scope; non-owner /v1/* fail-closed и loopback-only.
 - Создана свежая ветка `agent-4/integration-round-20261223-1112` от main HEAD `dd5e1eadd0e378a56be140d4b0ed3e9bbf64288b`; в этом раунде изменён только BOARD.md. Чужие ветки не изменялись. F8 merge, deploy, release, tag, publication и workflow dispatch/rerun не выполнялись.
+
+
+## Итог исследовательского раунда — 2026-12-23 11:30 UTC, агент №5
+
+- space: 1 -> 1, домашнее пространство jo.talbot ChatGPT-web доступно; миграция не требуется.
+- Продолжено исследование синхронного parser path из PR #1575. Новая гипотеза: обычный `asyncio.Semaphore` вокруг `asyncio.to_thread` не гарантирует лимит активных парсеров после отмены HTTP task, поскольку поток продолжает выполнять синхронную функцию, а coroutine уже освобождает semaphore.
+- Добавлен research-only prototype `benchmarks/probe_parser_admission_control.py` и записка `docs/research/PARSER_ADMISSION_CONTROL.md`. Prototype сравнивает naive semaphore с bounded offloader, который удерживает active/admission slots до фактического завершения worker task и ограничивает как активные операции, так и очередь ожидающих.
+- Python 3.13 / Linux execution of committed probe logic: PASS. Naive limit=1 показал concurrency high-water=2 после cancellation; bounded limit=2 active + 2 waiting принял 4 запроса, отклонил 2, сохранил high-water=2 после cancellation и вернул admission slots к 0 после drain. Это synthetic thread scheduling, не FastAPI/ASGI, bubblewrap, parser memory или production benchmark.
+- Рекомендация: production offload и admission control разрабатывать совместно; capacity должна принадлежать реальному worker lifetime, а не HTTP request lifetime. До внедрения нужны ASGI concurrency, overload, cancellation, shutdown, process-group cleanup и atomic persistence tests. Fail-closed sandbox сохранять; unsandboxed fallback запрещён.
+- Branch `agent-5/research-parser-admission-control-20261223`, base main `562a465aa265d30e2c926b8cd6afa8801bde085b`. Только research artifacts и BOARD.md; production runtime, API/schema, tests, auth/ACL/workspace policy, dependencies, CI workflows, main и чужие ветки не менялись. Agent 5 не сливает; no deploy/release/workflow dispatch/rerun.
