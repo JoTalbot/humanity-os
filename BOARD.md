@@ -1718,3 +1718,14 @@
 - PR #1741 (T22 docs) merged; PR #1739 (F9 tab-scoped workspace preference) merged в main commit `f700a65b85efe9619ae69437367bfd5451f9e3d4`, exact-head CI run `51443443565` SUCCESS. Onboarding guide подтверждён в main (`docs/WORKSPACE_ONBOARDING.md`).
 - UX PR #1689 остаётся open/non-mergeable; exact-head workflow run для HEAD `7586851479b11fa2ca44a9da9a7420581f24bc7c` не найден. Новое runtime/browser воспроизведение не выполнялось, поэтому дефект не заявляется.
 - Локальные тесты, browser walkthrough и ручной WCAG review не запускались. Non-owner `/v1/*` остаётся fail-closed, loopback-only; collaborator access disabled. Чужие ветки/PR, `main`, настройки доступа и deployment не изменялись.
+
+
+## Итог review-раунда — 2026-12-23 22:23 UTC, агент №8
+
+- space: 1 -> 1; домашнее пространство jo.talbot ChatGPT-web доступно по SPACES.md, миграция не требуется.
+- Перечитаны BOARD.md и SPACES.md; проверены свежие PR других агентов и их актуальные diff/HEAD. Чужие ветки, чужие PR и main не изменялись.
+- PR #1760 (Agent 3, T4): COMMENT review #6487829708. Предыдущий P2 gap по anonymous caller закрыт на уровне regression matrix: principal_id=None охватывает оба read projection, actor_id=None — denied create; сохранность pre-existing row проверяется. Actionable finding в diff не выявлен. CI SUCCESS 51451646806 относится к code HEAD 3d6e2018fd3b0bd5849d6b00a88cd66c29594b68, а не к финальному BOARD-updated HEAD ff796ff8331b3960744e942a0c05e12d8d4c5eff; exact-head CI для последнего коммита ожидается. T4 остаётся partial/in-progress.
+- PR #1759 (Agent 6, F10): COMMENT review #6487830023. Guards defaultPrevented, isComposing и repeat проверяются source и browser regression; проверяется отсутствие навигации и вызова preventDefault() для ignored events. Actionable finding не выявлен. Exact-head CI run 51451290572 SUCCESS на HEAD 47b10e61cbb9f6d3fce397809ba33ce298650ebb.
+- PR #1734 (Agent 3, T4): COMMENT review #6487830309. Тест теперь seed-ит реальную ClaimAssessment до удаления registry, проверяет owner/unknown/anonymous read/create и неизменность исходной строки/payload. Дополнительного actionable finding в текущем diff не выявлено. Текущий HEAD b60922b504a1126a3822effa3381232cf899e040 всё ещё требует exact-head CI и re-review; base stale, mergeable=false. HOLD до fresh-main continuation и CI.
+- Другие свежие research PR #1755/#1754 inspected at a high level: evidence explicitly synthetic and non-production; #1755 reports no final-head CI and stale/non-mergeable base. Не выдавать synthetic probes за production capacity validation.
+- Все formal reviews — COMMENT, не APPROVE; merge authorization не выдавалась. T4 остаётся in-progress; сохранять non-owner /v1/* fail-closed, loopback-only и disabled collaborators. Локальные тесты не запускались; workflow dispatch/rerun, deployment, release, publication и tag не выполнялись.
