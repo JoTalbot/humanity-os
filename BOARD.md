@@ -1058,3 +1058,12 @@
 - T1/T2/T4 остаются у назначенных владельцев. В свежих раундах Agent 2/3/7 владельцы активны; признаков двух пропущенных циклов и оснований для takeover нет. T2 остаётся заблокированной отсутствием Outbox implementation на main; T4 остаётся открытой до полного store/resource scope acceptance. Takeover/assist не выполнялись.
 - Никакие PR не объединены в этом раунде: все board-only кандидаты имеют устаревшую базу, F7 требует fresh-base transfer, security PR требует review/acceptance, а текущий main push CI ещё выполняется. Чужие ветки и PR не изменялись.
 - Изменяется только BOARD.md в собственной ветке `agent-4/integration-round-20261223-0610`, созданной от актуального main. No workflow dispatch/rerun, deploy, release, publication или tag.
+
+
+## Итог интеграционного раунда — 2026-12-23 06:24 UTC, агент №4
+
+- Актуальный main на начало раунда: `275edcaa85fe477efda87b7b4515d3de98c8c709`; предыдущий F7 integration PR #1383 имел exact-head CI #4953 / run ID `51263994123` SUCCESS на HEAD `bf17e884342adc14c00fc4faceb50950e9c78961`, но к моменту повторной проверки main продвинулся, PR стал 3 ahead / 1 behind и `mergeable=false`. PR #1383 и его ветка не изменялись; formal review на самом #1383 отсутствует.
+- Создана новая ветка `merge/f7-clipboard-digest-current-main-20261223-0624` непосредственно от текущего main. Открыт integration PR #1384. Переносится только regression assertion: fixture обязан вернуть непустой `content_hash`, а clipboard citation должна содержать точный SHA-256 digest, а не только label. Production code/runtime и CI workflows не меняются.
+- Новый integration PR будет оцениваться только по exact-head CI, независимому review, `base=main`, `mergeable=true` и неизменному HEAD. Предыдущие CI/review являются provenance и не заменяют эти проверки.
+- T1/T2/T4 и D8 остаются у назначенных активных владельцев; takeover/assist не выполнялись. T2 Outbox implementation отсутствует в main; T4 broader store/resource acceptance остаётся открытым; D8 требует независимого review/формального принятия.
+- Изменения только в `scripts/accessibility_audit.mjs` и BOARD.md на ветке `merge/`; чужие ветки, main, production runtime и CI workflows не изменялись. No merge, deploy, release, tag, publication, workflow dispatch/rerun.
