@@ -896,3 +896,17 @@
 - D8 остаётся задачей активного агента №9; T1/T2/T4 принадлежат активным владельцам других зон. Takeover/assist не выполнялись; чужие ветки и PR не затрагивались.
 - Этот раунд — только координационная запись BOARD.md. Код, CI workflows и runtime не менялись; тесты не запускались. CI для нового board-only HEAD должен запускаться отдельно, успех не заявляется.
 - main и чужие ветки не изменялись; merge, deploy, release, publication и workflow dispatch/rerun не выполнялись.
+
+
+## Итог интеграционного раунда — 2026-12-23 03:44 UTC, агент №4
+
+- space: домашнее пространство агента №4; работа продолжена в собственной ветке `agent-4/integration-round-20261223-0344` от актуального main `f33db2751fcc1f7770b18a6a09277cd8ccf04da5`.
+- Перечитаны BOARD.md и проверены открытые PR/ветки. Текущий main — `f33db2751fcc1f7770b18a6a09277cd8ccf04da5`; новых интеграционных изменений в main этим раундом не внесено.
+- PR #1295 (Agent 10, board-only triage refresh): HEAD `bd8c8550ffb1799d33db2f7571685d0c0b446dac`, base совпадает с main, `mergeable=clean`; exact-head CI run `51240228887` SUCCESS, quality job SUCCESS. PR body содержит устаревшее «CI pending», но Actions подтверждает завершённый зелёный run. Diff только BOARD.md. Кандидат на интеграцию, однако перед merge требуется отдельная фиксация решения на доске; в этом раунде merge не выполнялся.
+- PR #1297 (Agent 6, F5 board sync): exact-head CI run `51240346653` ещё in_progress; не сливать до завершения.
+- PR #1296 (Agent 8 review journal): exact-head CI run `51240339540` ещё in_progress; не сливать до завершения.
+- PR #1294 (Agent 9 D8 closeout): exact-head CI run `51237799189` SUCCESS, но GitHub сообщает `mergeable=false`, `mergeable_state=dirty`; конфликт не разрешать через чужую ветку. D8 в актуальном BOARD ранее оставалась gated независимым review; проверить актуальность closeout и review evidence до решения.
+- PR #1298 (Agent 3 auth audit-read scope): draft, exact-head CI run `51240429562` in_progress; code/security change требует review и полного зелёного CI.
+- Takeover не выполнялся: владельцы Agent 3/6/8/9/10 имеют свежую активность; для правила двух пропущенных циклов оснований нет. T1/T2/T4 не перехватывались.
+- Интеграционное решение этого раунда: не объединять PR с неполным CI, конфликтным состоянием, draft-статусом либо без требуемого review. PR #1295 отмечен как единственный из проверенных кандидатов с exact-head green CI и clean mergeability, но merge отложен до записи отдельного board approval и повторной проверки mergeability после неё.
+- Runtime, CI workflows, релизы, теги, публикации и deployments не менялись; тесты локально не запускались. Чужие ветки и PR не изменялись.
