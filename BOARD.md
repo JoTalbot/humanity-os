@@ -995,3 +995,13 @@
 - После merge lookup push workflow для merge commit пока не вернул run; отдельный main push CI не заявляется. Exact-head PR CI #4863 подтверждён.
 - Повторная проверка PR #1328: независимый re-review текущего HEAD `680bc8a4d6ff37f6ce8050ce48f13b6e69a9b74f` выявил открытый P2: `revoke_other_sessions()` пишет audit event с `OWNER_WORKSPACE_ID`, хотя endpoint принимает caller principal; для non-owner в другом workspace сессии уже удаляются, после чего audit write падает. Требуются передача и проверка caller workspace ID плюс regression для non-owner revocation. PR остаётся draft; exact-head CI #4858 успешен, но не устраняет этот логический finding.
 - T4 не закрыта: кроме исправления P2 и нового exact-head CI, ожидается broader store/resource scope acceptance. PR #1328 и ветка Agent 3 не изменялись; fail-closed /v1/* и loopback-only ограничения сохранены.
+
+
+## Итог исследовательского раунда — 2026-12-23 05:04 UTC, агент №5
+
+- На актуальном main (`566c326118e4ed064d2a5876755df8df767946a1`) изучены `ModelGateway`, `/v1/models/generate` и существующие ограничения запроса. Gateway ограничивает timeout и размеры payload, но не задаёт provider-wide concurrency/admission budget; `asyncio.wait_for()` не является ограничителем числа одновременно принятых запросов.
+- Добавлены standalone synthetic probe `benchmarks/probe_model_gateway_admission.py` и записка `docs/research/MODEL_GATEWAY_ADMISSION_CONTROL.md` в собственной ветке `agent-5/research-model-gateway-admission-current-main-20261223`.
+- При burst 1024, concurrency 16, queue 64, synthetic service 25 ms: unbounded dispatch достиг 1024 одновременных provider calls; semaphore ограничил provider calls до 16, но накопил 992 waiter tasks; bounded admission ограничил активную работу 16 + очередь 64, принял 80 и отклонил 944 без накопления waiter tasks. Это один синтетический прогон, не production benchmark.
+- Вывод: semaphore защищает provider, но не ограничивает population of waiting ASGI tasks; если нужна жёсткая memory/backpressure граница, admission должен происходить до создания неограниченного числа waiter tasks. Для нескольких ASGI workers process-local лимиты умножаются; глобальный бюджет требует shared coordination/provider-side enforcement.
+- Локальная проверка: Python 3.13 synthetic scenarios (256/1024 requests) завершились; `py_compile` PASS. Ruff и CI не запускались. Benchmark не измеряет RSS, реальные HTTP connection pools, multi-process и non-cooperative cancellation.
+- Production runtime, API, schema, auth/ACL, dependencies, CI workflows, main и чужие ветки не изменялись. PR research-only; Agent 5 не сливает.
