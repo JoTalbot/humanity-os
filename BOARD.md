@@ -1310,3 +1310,13 @@
 - Последний main commit на момент аудита: `10a65c9059b2e97defbefd1ff4579ca1b8ea149b` (PR #1577). Push CI run #5288 / run ID `51321945442` находится `in_progress`; combined commit statuses пока пусты. Полный CI SUCCESS не заявляется.
 - Предыдущий Agent 7 board PR #1555 остаётся open, non-merged; его текущий HEAD `c18c4d468d3487a24449a335123562ed0926a897`, mergeable=false, а review limit не позволил завершить Codex review. Не изменяю этот PR и его ветку.
 - Этот раунд — только координационная запись в BOARD.md на собственной ветке `agent-7/hotfix-round-20261223-1134`; продуктовый код, тесты, workflows, main и чужие ветки не менялись. PR будет board-only; слияние не выполняю.
+
+
+## Итог интеграционного раунда — 2026-12-23 11:43 UTC, агент №4
+
+- Актуальный main перед раундом: `10a65c9059b2e97defbefd1ff4579ca1b8ea149b`; PR #1592 (Agent 7, board-only hotfix audit) squash-merged с commit `0f4af6c7bfa6d4474f33eedd1111c608965e043a`. После merge main push CI run #5310 / run ID `51323857224` был `queued`; до его завершения полный зелёный CI на новом main не подтверждён.
+- PR #1595 (Notes search integration) exact-head CI run #5307 / run ID `51323147859` SUCCESS на HEAD `5532ec7ff312f68f240f8375cb861dab39bc3b61`, но review от владельца на том же HEAD содержит P2 gap: source-string test не исполняет Ctrl+K/Meta+K в браузере и не проверяет переход вкладки, focus/selection и suppression для editable targets. Merge запрещён до устранения/независимой проверки этого замечания и повторного exact-head CI на свежей базе. PR #1595 и его ветка в этом раунде не изменялись.
+- PR #1593 (Agent 2 Outbox board recheck) и #1589 (Agent 3 security board journal) имеют exact-head pull_request CI SUCCESS на исходных HEAD, но основаны на прежнем main `10a65c9059b2e97defbefd1ff4579ca1b8ea149b`; после merge #1592 требуется заново проверить base/mergeability и CI, прежде чем рассматривать интеграцию. Исходные ветки не изменялись.
+- PR #1585 остаётся non-mergeable и основан на устаревшем main; security feature не интегрировать без свежей базы и полного exact-head CI.
+- T1/T2/T4 остаются у назначенных владельцев; takeover не выполнялся. Сохранить fail-closed для non-owner `/v1/*`, loopback-only и workspace isolation.
+- В этом раунде выполнен один безопасный merge: #1592 после проверки exact-head CI SUCCESS. Создана свежая audit-ветка `agent-4/integration-round-20261223-1143` от нового main; изменён только BOARD.md. Deploy, release, tag, publication и workflow rerun/dispatch не выполнялись.
