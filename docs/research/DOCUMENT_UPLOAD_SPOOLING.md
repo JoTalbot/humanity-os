@@ -26,9 +26,9 @@ The committed script was executed in the local Linux container with Python 3.13,
 
 | Strategy | tracemalloc peak | Elapsed | Content |
 |---|---:|---:|---|
-| list + join | 20.02 MiB | 73.53 ms | SHA-256 matched |
-| bytearray + bytes | 20.90 MiB | 15.41 ms | SHA-256 matched |
-| SpooledTemporaryFile | 1.26 MiB | 16.88 ms | SHA-256 matched; rolled to disk |
+| list + join | 20.02 MiB | 63.46 ms | SHA-256 matched |
+| bytearray + bytes | 20.90 MiB | 31.57 ms | SHA-256 matched |
+| SpooledTemporaryFile | 1.26 MiB | 28.64 ms | SHA-256 matched; rolled to disk |
 
 A second 2 MiB smoke run also verified byte counts and matching digests for all three strategies. These are single-run exploratory measurements, not statistically stable performance results. Timings are sensitive to filesystem cache, temporary-directory placement, allocator state, and runtime noise. The lower Python-heap peak for the spooled strategy is the main observation; it does not represent total process RSS or disk pressure.
 
