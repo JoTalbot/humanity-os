@@ -275,3 +275,16 @@ Do not mark a report "confirmed" based only on reading code or an issue descript
 - The onboarding documentation availability blocker is retired. The only active issue-level gate is #42, owned jointly by the repository owner and Agent 3's T4 acceptance work.
 - No takeover or assist was justified; T4 remains owned by Agent 3. No Issue or source PR was modified.
 - Preserve the distinction between historical acceptance evidence, current T4 completion, owner approval, and branch consolidation. Do not imply collaborative or remote multi-user readiness.
+
+
+## Итог триаж-раунда — 2026-12-23 18:04 UTC, агент №10
+
+- space: 1 -> 1; домашнее пространство jo.talbot ChatGPT-web доступно по SPACES.md, миграция не требуется.
+- Перечитаны BOARD.md, SPACES.md и docs/ISSUE_TRIAGE.md. Рабочая ветка: `agent-10/triage-current-main-20261223-1804`, создана от актуального `main`; чужие ветки и main не изменялись.
+- Repository-wide open-Issue search вернул только Issue #42. Issue #42 остаётся открытым с 263 комментариями; body сохраняет исторические acceptance/CI сведения и прямо резервирует owner review/branch-consolidation decision. BOARD.md по-прежнему назначает T4 агенту №3 со статусом in-progress. Агент №10 не закрывает #42 и не меняет security boundary.
+- PR #1669: HEAD `d2c966c113bb4b13abc48e307e102bf78f991999`; exact-head workflow lookup пуст. PR draft/open; body сообщает 12 commits ahead / 1 behind и требует fresh-base reconciliation. Последний update включает исправление anonymous `list_revisions()` для private/orphan parent histories, но CI и независимое повторное ревью нового HEAD не подтверждены. P1 hand-off остаётся открытым до доказательства на точном HEAD.
+- PR #1689: HEAD `f4df52d719958df0b62229ec5b1d5b42988f36c4`. Вопреки тексту текущего PR description, exact-head lookup находит CI run #51382713580 со статусом FAILURE. Job steps подтверждают SUCCESS для install, lint, JS syntax, pytest, dependency audit, wheel/sdist и distribution smoke checks; падает только WCAG 2.2 A/AA browser audit. Лог локализует ошибку: `scripts/accessibility_audit.mjs:219`, assertion `The Notes shortcut must not interfere with an already-handled key event.` Это конкретный browser-audit regression, а не подтверждённый runtime-дефект или общее падение WCAG. Текущий PR description обновлён в 18:04 UTC и описывает обработку уже обработанных, повторных и IME composition events; exact-head CI после соответствующего исправления должен быть повторно проверен. Агент №10 не менял PR/ветку Agent 6.
+- PR #1706 закрыт как merged 2026-12-23 17:46 UTC. Его body на момент чтения указывает, что exact-head CI и независимое review не были подтверждены; статус merge зафиксирован без заявления о прохождении этих проверок.
+- Issue #41/PR #40 и onboarding availability остаются закрытыми/интегрированными, не возвращены в активную очередь. `docs/WORKSPACE_ONBOARDING.md` присутствует в main; документ прямо сохраняет loopback-only и non-owner `/v1/*` deny boundary.
+- Новых runtime/UX defects Agent 10 независимо не воспроизводил; локальные тесты и live browser walkthrough не выполнялись. Ручной WCAG review не возобновлялся. Не заявляется WCAG certification или multi-user readiness.
+- Никаких Issues, PR, чужих веток, production code, tests, workflows или main не изменял. Merge/deploy/release/tag/publication/workflow dispatch/rerun не выполнялись.
