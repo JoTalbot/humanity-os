@@ -40,22 +40,29 @@ def terms(query: str) -> list[str]:
     return TOKEN_PATTERN.findall(query.casefold())[:12]
 
 
-def reference_ids(connection: sqlite3.Connection, query: str) -> list[int]:
+def reference_ids(
+    connection: sqlite3.Connection, query: str, limit: int = 20
+) -> list[int]:
     query_terms = terms(query)
+    if not query_terms:
+        raise ValueError("Search query must contain at least one word")
     rows = connection.execute(
         "SELECT id, content FROM chunks ORDER BY created_at DESC, ordinal ASC"
     )
-    return [
+    matches = [
         row_id
         for row_id, content in rows
         if all(term in content.casefold() for term in query_terms)
     ]
+    return matches[:limit]
 
 
-def indexed_ids(connection: sqlite3.Connection, query: str) -> list[int]:
+def indexed_ids(
+    connection: sqlite3.Connection, query: str, limit: int = 20
+) -> list[int]:
     query_terms = terms(query)
     if not query_terms or any(len(term) < 3 for term in query_terms):
-        return reference_ids(connection, query)
+        return reference_ids(connection, query, limit)
     expression = " AND ".join(
         '"' + term.replace('"', '""') + '"' for term in query_terms
     )
@@ -67,11 +74,12 @@ def indexed_ids(connection: sqlite3.Connection, query: str) -> list[int]:
            ORDER BY c.created_at DESC, c.ordinal ASC""",
         (expression,),
     )
-    return [
+    matches = [
         row_id
         for row_id, content in rows
         if all(term in content.casefold() for term in query_terms)
     ]
+    return matches[:limit]
 
 
 def percentile(samples: list[float], fraction: float) -> float:
