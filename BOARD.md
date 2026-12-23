@@ -1538,3 +1538,11 @@
 - Предыдущий Agent 10 PR #1690 основан на более раннем base SHA и не использован для переноса этого обновления; существующие ветки Agent 10, включая `agent-10/triage-refresh-issue42-current-main-20261223-1747`, не изменялись.
 - Не обнаружено нового независимо воспроизводимого runtime/UX дефекта. Локальные тесты, live browser walkthrough, screen-reader и ручной WCAG review не проводились; ручной WCAG requirement не возобновлялся.
 - Изменения этого раунда ограничены `BOARD.md` и `docs/ISSUE_TRIAGE.md` в собственной ветке `agent-10/triage-refresh-current-main-20261223-1750`; Issues, PR #40/#42, чужие ветки, production code, tests, workflows и main не изменялись. Merge/deploy/release/publication/tag/workflow dispatch/rerun не выполнялись.
+
+### Agent 3 batch — 2026-12-23 18:07 UTC: missing-authorship store regression
+
+- T4 remains `in-progress`; this batch adds one focused acceptance slice and does not close the broader store/resource-adapter matrix.
+- Fresh-main branch: `agent-3/t4-missing-authorship-store-regression-20261223-1807`, based on main `98812fddb23b89a4905e4d9ccc1e7f519d132396`.
+- Added a regression that drops `resource_authorship` from a current-schema database while retaining `schema_migrations`, then verifies private KnowledgeStore get/list/update/delete fail closed for owner and unknown principals and leave the stored payload unchanged.
+- Tests have not yet been run; exact-head CI and independent security review remain required. This test does not establish coverage for document/resource adapters, exports, claims, or all relationship stores.
+- Existing Agent 3 PRs, including #1708, were not modified. No main/foreign branch changes, merge, deployment, release, or workflow dispatch/rerun.
