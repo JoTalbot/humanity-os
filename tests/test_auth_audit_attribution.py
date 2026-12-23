@@ -94,17 +94,18 @@ def test_auth_audit_writes_reject_suspended_human_actors(tmp_path):
             actor_kind="human",
             actor_id="principal:suspended-audit",
         )
-    with sqlite3.connect(database) as connection:
-        with pytest.raises(sqlite3.IntegrityError, match="invalid audit actor attribution"):
-            connection.execute(
-                """INSERT INTO auth_audit_events(
-                       occurred_at, event_type, subject, workspace_id, actor_kind, actor_id
-                   ) VALUES (
-                       '2026-12-23T00:00:00+00:00', 'suspended_human_actor',
-                       'test', ?, 'human', 'principal:suspended-audit'
-                   )""",
-                (OWNER_WORKSPACE_ID,),
-            )
+    with sqlite3.connect(database) as connection, pytest.raises(
+        sqlite3.IntegrityError, match="invalid audit actor attribution"
+    ):
+        connection.execute(
+            """INSERT INTO auth_audit_events(
+                   occurred_at, event_type, subject, workspace_id, actor_kind, actor_id
+               ) VALUES (
+                   '2026-12-23T00:00:00+00:00', 'suspended_human_actor',
+                   'test', ?, 'human', 'principal:suspended-audit'
+               )""",
+            (OWNER_WORKSPACE_ID,),
+        )
 
 
 def test_auth_audit_writes_reject_suspended_and_revoked_service_actors(tmp_path):
@@ -129,14 +130,15 @@ def test_auth_audit_writes_reject_suspended_and_revoked_service_actors(tmp_path)
                 actor_kind="service",
                 actor_id=service_id,
             )
-        with sqlite3.connect(database) as connection:
-            with pytest.raises(sqlite3.IntegrityError, match="invalid audit actor attribution"):
-                connection.execute(
-                    """INSERT INTO auth_audit_events(
-                           occurred_at, event_type, subject, workspace_id, actor_kind, actor_id
-                       ) VALUES (
-                           '2026-12-23T00:00:00+00:00', 'inactive_service_actor',
-                           'test', ?, 'service', ?
-                       )""",
-                    (OWNER_WORKSPACE_ID, service_id),
-                )
+        with sqlite3.connect(database) as connection, pytest.raises(
+            sqlite3.IntegrityError, match="invalid audit actor attribution"
+        ):
+            connection.execute(
+                """INSERT INTO auth_audit_events(
+                       occurred_at, event_type, subject, workspace_id, actor_kind, actor_id
+                   ) VALUES (
+                       '2026-12-23T00:00:00+00:00', 'inactive_service_actor',
+                       'test', ?, 'service', ?
+                   )""",
+                (OWNER_WORKSPACE_ID, service_id),
+            )
