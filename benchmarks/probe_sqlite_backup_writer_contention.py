@@ -12,6 +12,7 @@ import statistics
 import tempfile
 import threading
 import time
+from contextlib import closing
 from pathlib import Path
 
 
@@ -25,7 +26,7 @@ def percentile(values: list[float], fraction: float) -> float:
 
 def create_database(path: Path, seed_rows: int, payload_bytes: int) -> None:
     payload = "s" * payload_bytes
-    with sqlite3.connect(path, timeout=30) as connection:
+    with closing(sqlite3.connect(path, timeout=30)) as connection, connection:
         connection.execute("PRAGMA journal_mode=WAL")
         connection.execute("PRAGMA synchronous=NORMAL")
         connection.execute(
@@ -67,7 +68,7 @@ def run_probe(
 
         def writer() -> None:
             try:
-                with sqlite3.connect(source_path, timeout=30) as connection:
+                with closing(sqlite3.connect(source_path, timeout=30)) as connection:
                     connection.execute("PRAGMA foreign_keys=ON")
                     connection.execute("PRAGMA busy_timeout=30000")
                     for batch_id in range(1, writer_batches + 1):
@@ -96,8 +97,8 @@ def run_probe(
             raise TimeoutError("writer did not complete its first transaction")
 
         backup_started = time.perf_counter()
-        with sqlite3.connect(source_path, timeout=30) as source, sqlite3.connect(
-            backup_path, timeout=30
+        with closing(sqlite3.connect(source_path, timeout=30)) as source, closing(
+            sqlite3.connect(backup_path, timeout=30)
         ) as target:
             source.execute("PRAGMA busy_timeout=30000")
             source.backup(target, pages=pages_per_step, sleep=backup_sleep)
@@ -130,7 +131,7 @@ def run_probe(
         if len(snapshot_counts) != len(snapshot_batches):
             raise AssertionError("snapshot contains records without a corresponding batch marker")
 
-        with sqlite3.connect(source_path) as final:
+        with closing(sqlite3.connect(source_path)) as final:
             final_rows = final.execute("SELECT COUNT(*) FROM records").fetchone()[0]
             final_batches = final.execute("SELECT COUNT(*) FROM batches").fetchone()[0]
             page_count = final.execute("PRAGMA page_count").fetchone()[0]
