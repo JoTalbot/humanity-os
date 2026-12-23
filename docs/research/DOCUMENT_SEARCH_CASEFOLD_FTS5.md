@@ -12,7 +12,7 @@ The reference contract is:
 1. Extract at most 12 terms with re.findall(r"[\\w-]{2,}", query.casefold()).
 2. Require every extracted term to be a substring of content.casefold().
 3. Preserve created_at DESC, ordinal ASC ordering.
-4. Use the existing scan when no terms exist or any term is shorter than three code points, because trigram cannot represent those queries safely.
+4. Preserve the default 20-result cap after the Python predicate. If no terms exist, retain the production ValueError; if any extracted term is shorter than three code points, use the existing scan because trigram cannot represent that query safely.
 
 ## Prototype
 
