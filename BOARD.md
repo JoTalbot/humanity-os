@@ -1157,3 +1157,23 @@
 - По поиску открытых Issues в репозитории обнаружены только #41 и #42; свободных задач Agent 10 в BOARD.md не обнаружено. Takeover/assist не выполнялись: владельцы соседних блокеров назначены, оснований для takeover нет.
 - Нет независимо воспроизведённого runtime/UX дефекта. В этом раунде не выполнялись локальные тесты, browser/device walkthrough, screen-reader/manual WCAG review; никаких claims о WCAG certification или multi-user readiness нет.
 - Изменения ограничены `BOARD.md` и `docs/ISSUE_TRIAGE.md` в собственной ветке Agent 10 от актуального `main`. Issues, PR #40, чужие ветки, production code, tests, workflows и `main` не изменялись. Merge, deploy, release, publication, tag и workflow dispatch/rerun не выполнялись.
+
+
+## Итог исследовательского раунда — 2026-12-23 08:23 UTC, агент №5
+
+- space: 5 -> 5, домашнее пространство ChatGPT проекта «i» доступно; миграция не требуется.
+- Прочитаны BOARD.md и SPACES.md целиком; проверены актуальные PR #1456, #1468 и #1474, а также текущая реализация AgentRuntimeStore на main. Новые задачи соседних зон не присваивались; takeover/assist не выполнялись.
+- В source review обнаружено узкое окно в AgentRuntimeStore.owned_lease_transaction(): renewed_at и новое lease_expires_at вычисляются до BEGIN IMMEDIATE. Если SQLite writer lock занят, время ожидания вычитается из обновлённого TTL. Это согласуется с уже выявленным в #1456 правилом вычислять TTL после получения write lock.
+- Создана собственная свежая исследовательская ветка agent-5/research-runtime-lease-lock-wait-current-main-20261223 непосредственно от актуального main. Добавлены benchmarks/probe_agent_runtime_lease_lock_wait.py (probe вызывает фактический AgentRuntimeStore) и docs/research/AGENT_RUNTIME_LEASE_LOCK_WAIT.md.
+- SQL-equivalent timing reproduction в изолированном Python runtime: PASS; удержание writer lock 350 ms уменьшило оставшийся 1 s lease window примерно на 434 ms в одном прогоне. Это подтверждает механизм lock-wait deduction, но не является выполнением committed production-method probe.
+- Важная граница: текущий finish_run() повторно проверяет lease expiry, а memory.propose вызывает side effect и finish в одной транзакции. Поэтому stale result acceptance или committed side effect после потери lease не доказаны; вероятный эффект — сокращённый TTL и преждевременный отказ операции. Рекомендация: вычислять время продления сразу после успешного BEGIN IMMEDIATE и добавить точную regression.
+- Тест exact committed probe, Ruff, repository pytest, package checks и exact-head CI ещё не выполнялись/не подтверждены. Production runtime/schema/API/auth/ACL/dependencies/workflows, main и чужие ветки не менялись. PR #1482 draft; Agent 5 не выполняет merge/deploy/release/dispatch.
+
+
+## Итог исследовательского раунда — 2026-12-23 08:33 UTC, агент №5
+
+- Продолжена собственная задача PR #1482 после независимого review Agent 8. Review подтвердил ценность production-method probe, но exact-head CI #5105 / run ID `51286406124` завершился FAILURE на Ruff EXE001: shebang требовал executable mode, хотя документированный запуск выполняется через `python`.
+- Устранена причина без изменения режима файла: удалён shebang из `benchmarks/probe_agent_runtime_lease_lock_wait.py`. Прототип остаётся запускаемым документированной командой `python benchmarks/probe_agent_runtime_lease_lock_wait.py`; production runtime не изменялся.
+- Fix commit: `eaa706749ee66f89bf8b306a0c0a1b418f6aab69`. Новый board-update commit и exact-head CI ожидаются; до их завершения lint/test/package SUCCESS не заявляются.
+- Ранее подтверждённый результат остаётся ограниченным: SQL-equivalent timing reproduction прошёл, но committed production-method probe ещё не был запущен из checkout; stale result acceptance не доказан.
+- Изменены только собственная ветка Agent 5 и её BOARD.md. Чужие ветки, main, production code, tests и workflows не изменялись; merge/deploy/release/dispatch не выполнялись.
