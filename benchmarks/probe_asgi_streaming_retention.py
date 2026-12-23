@@ -24,7 +24,9 @@ async def whole_body(size: int, chunk_size: int) -> AsyncIterator[bytes]:
     # Deliberately materialize the complete body before the first ASGI send.
     parts = [payload_chunk(i, min(chunk_size, size - i * chunk_size))
              for i in range((size + chunk_size - 1) // chunk_size)]
-    yield b"".join(parts)
+    body = b"".join(parts)
+    del parts
+    yield body
 
 
 async def chunked_body(size: int, chunk_size: int) -> AsyncIterator[bytes]:
@@ -37,6 +39,7 @@ async def run_case(mode: str, concurrency: int, size: int, chunk_size: int) -> d
     entered = asyncio.Event()
     release = asyncio.Event()
     waiting = 0
+    arrived = 0
     retained_at_barrier = 0
     peak_retained = 0
     completed = 0
@@ -44,7 +47,7 @@ async def run_case(mode: str, concurrency: int, size: int, chunk_size: int) -> d
     lengths: list[int] = []
 
     async def worker(worker_id: int) -> None:
-        nonlocal waiting, retained_at_barrier, peak_retained, completed
+        nonlocal waiting, arrived, retained_at_barrier, peak_retained, completed
         source = whole_body(size, chunk_size) if mode == "whole" else chunked_body(size, chunk_size)
         digest = hashlib.sha256()
         length = 0
@@ -56,7 +59,8 @@ async def run_case(mode: str, concurrency: int, size: int, chunk_size: int) -> d
             peak_retained = max(peak_retained, waiting)
             if not entered.is_set():
                 retained_at_barrier += len(chunk)
-                if len(digests) + 1 == concurrency:
+                arrived += 1
+                if arrived == concurrency:
                     entered.set()
             await release.wait()
             waiting -= len(chunk)
