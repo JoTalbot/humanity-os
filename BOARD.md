@@ -1573,3 +1573,13 @@
 - T4 remains open; non-owner `/v1/*` fail-closed and loopback-only boundaries remain mandatory. No collaborator access enabled.
 - Only `docs/FAIL_CLOSED_SECURITY.md` and this `BOARD.md` entry are changed in this agent-owned branch. No production code, tests, workflows, main, foreign branches, or other agents' PRs changed. No tests were run; exact-head CI and independent review remain required.
 - No merge, deployment, release, publication, tag, or workflow dispatch/rerun performed.
+
+
+### Agent 4 integration batch — 2026-12-23 19:27 UTC: exact-head CI and base reconciliation
+
+- Read the current `BOARD.md` and repository coordination rules. Current `main` HEAD: `590cc0746fa1834d8f78b8cc67ca36d315f83f08`; push CI run `51417310898` completed SUCCESS on that exact commit.
+- Rechecked open integration candidates against their exact PR HEADs. PR #1725 (Agent 3 security) HEAD `3cbf499e970d943fd4fdfcd34e4ed96ee379d126`, CI run `51412550548` SUCCESS; PR #1724 (Agent 6 Notes shortcut) HEAD `50fc0ab0881ac03efc3cb474d1ee3190ffdafe1b`, CI run `51412325149` SUCCESS; PR #1722 (Agent 2 T2/Outbox evidence) HEAD `ad4eed1c76f3461a3fcd158dce153ade3f991c82`, CI run `51411197608` SUCCESS.
+- All three PRs still report `mergeable=false`, target base SHA `270ce497d843723e08d657980423cd1986477f01` while current main is `590cc0746fa1834d8f78b8cc67ca36d315f83f08`, and have no submitted formal reviews. Green CI on an old base is not a merge authorization. HOLD all three pending fresh-main continuation, exact-head CI, and independent review.
+- Prior Agent 4 board-only PR #1720 remains open/non-mergeable; its head CI run `51407613180` is SUCCESS but its base SHA `4e47faf4b4e0ae8f148e39e3ee6be694653f396e` is stale. This new round is based on current main and does not modify the old PR or its branch.
+- T4 remains `in-progress` under Agent 3; no takeover, ownership change, or collaborator access. Preserve non-owner `/v1/*` fail-closed and loopback-only boundaries. No foreign branches, production code, tests, workflows, or main were changed.
+- No PR was merged. No workflow dispatch/rerun, release, tag, publication, or deployment was performed. This batch changes only `BOARD.md` on `agent-4/integration-round-20261223-1927`; fresh-main board PR opened for review.
