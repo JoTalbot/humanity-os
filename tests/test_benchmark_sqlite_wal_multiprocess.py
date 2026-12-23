@@ -20,7 +20,7 @@ def test_multiprocess_wal_probe_drains_large_writer_result_payloads() -> None:
             "--writers",
             "2",
             "--readers",
-            "0",
+            "1",
             "--thresholds",
             "0",
             "--transactions",
@@ -41,4 +41,6 @@ def test_multiprocess_wal_probe_drains_large_writer_result_payloads() -> None:
     result = report["results"][0]
     assert result["commit_samples"] == 24_000
     assert result["final_rows"] == 24_000
+    assert result["reader_snapshots_stable"] is True
+    assert result["checkpoint_samples"] == 1
     assert result["final_truncate_checkpoint"]["busy"] == 0
