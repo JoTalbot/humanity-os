@@ -27,7 +27,7 @@ def envelope(
     current_body_peak = 2 * max_source_bytes
     unbounded_pre_parser_gate = concurrent_requests * current_body_peak
     admitted_body_peak = min(concurrent_requests, upload_slots) * current_body_peak
-    spooled_heap_peak = min(concurrent_requests, upload_slots) * spool_threshold_bytes
+    spooled_heap_peak = min(concurrent_requests, upload_slots) * min(spool_threshold_bytes, max_source_bytes)
     spooled_disk_peak = min(concurrent_requests, upload_slots) * max_source_bytes
 
     return {
