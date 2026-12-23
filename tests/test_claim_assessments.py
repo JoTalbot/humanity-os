@@ -259,6 +259,8 @@ def test_private_derived_assessments_and_reasoning_runs_are_author_scoped(tmp_pa
     assert reasoning.get(
         run_id, workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID
     ) is not None
+    # Direct store callers must not turn an omitted workspace into a global read.
+    assert reasoning.get(run_id, principal_id=OWNER_PRINCIPAL_ID) is None
     assert reasoning.get(
         run_id, workspace_id=OWNER_WORKSPACE_ID, principal_id=None
     ) is None

@@ -744,6 +744,10 @@ class ReasoningEngine:
         self, run_id: str, *, workspace_id: str | None = None,
         principal_id: str | None = None,
     ) -> ReasoningRun | None:
+        # A missing workspace is not a request for a global history scan.
+        # Keep direct store reads aligned with the authenticated HTTP boundary.
+        if workspace_id is None:
+            return None
         sql = """SELECT r.payload FROM reasoning_runs r WHERE r.id = ?"""
         params: list[object] = [run_id]
         if workspace_id is not None:
