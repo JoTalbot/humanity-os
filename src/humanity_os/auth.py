@@ -222,12 +222,15 @@ class AuthStore:
                 (OWNER_PRINCIPAL_ID, password_hash, now, now),
             )
             connection.execute("DELETE FROM auth_sessions")
-        self.record_audit_event(
-            "owner_password_changed",
-            workspace_id=OWNER_WORKSPACE_ID,
-            actor_kind="human",
-            actor_id=OWNER_PRINCIPAL_ID,
-        )
+            connection.execute(
+                """INSERT INTO auth_audit_events(
+                       occurred_at, event_type, subject, workspace_id, actor_kind, actor_id
+                   ) VALUES (?, ?, ?, ?, ?, ?)""",
+                (
+                    now, "owner_password_changed", None, OWNER_WORKSPACE_ID,
+                    "human", OWNER_PRINCIPAL_ID,
+                ),
+            )
 
     def verify_owner_password(self, password: str) -> bool:
         with self._connect() as connection:
@@ -316,12 +319,31 @@ class AuthStore:
         csrf = secrets.token_urlsafe(32)
         now = datetime.now(UTC)
         with self._connect() as connection:
+            connection.execute("BEGIN IMMEDIATE")
             principal = connection.execute(
                 "SELECT 1 FROM principals WHERE id = ? AND status = 'active'",
                 (principal_id,),
             ).fetchone()
             if principal is None:
                 raise PermissionError("An active principal is required to create a session")
+            memberships = connection.execute(
+                """SELECT workspace_id FROM workspace_memberships
+                   WHERE principal_id = ? AND status = 'active'
+                   ORDER BY workspace_id""",
+                (principal_id,),
+            ).fetchall()
+            # A session can exist briefly before middleware rejects a principal
+            # with no membership (or requires explicit selection for several).
+            # Keep the audit attribution conservative, but commit both writes
+            # together so a failed audit append cannot leave an orphaned session.
+            if len(memberships) == 1:
+                audit_workspace_id = memberships[0]["workspace_id"]
+                audit_actor_kind = "human"
+                audit_actor_id = principal_id
+            else:
+                audit_workspace_id = OWNER_WORKSPACE_ID
+                audit_actor_kind = "system"
+                audit_actor_id = None
             connection.execute(
                 """INSERT INTO auth_sessions(
                        token_hash, csrf_hash, created_at, expires_at, principal_id
@@ -337,30 +359,15 @@ class AuthStore:
             connection.execute(
                 "DELETE FROM auth_sessions WHERE expires_at <= ?", (now.isoformat(),)
             )
-            memberships = connection.execute(
-                """SELECT workspace_id FROM workspace_memberships
-                   WHERE principal_id = ? AND status = 'active'
-                   ORDER BY workspace_id""",
-                (principal_id,),
-            ).fetchall()
-        # A session can exist briefly before middleware rejects a principal with
-        # no membership (or requires explicit selection for multiple memberships).
-        # Do not falsely attribute that event to an unverified human/workspace pair.
-        if len(memberships) == 1:
-            audit_workspace_id = memberships[0]["workspace_id"]
-            audit_actor_kind = "human"
-            audit_actor_id = principal_id
-        else:
-            audit_workspace_id = OWNER_WORKSPACE_ID
-            audit_actor_kind = "system"
-            audit_actor_id = None
-        self.record_audit_event(
-            "session_created",
-            principal_id,
-            workspace_id=audit_workspace_id,
-            actor_kind=audit_actor_kind,
-            actor_id=audit_actor_id,
-        )
+            connection.execute(
+                """INSERT INTO auth_audit_events(
+                       occurred_at, event_type, subject, workspace_id, actor_kind, actor_id
+                   ) VALUES (?, ?, ?, ?, ?, ?)""",
+                (
+                    now.isoformat(), "session_created", principal_id,
+                    audit_workspace_id, audit_actor_kind, audit_actor_id,
+                ),
+            )
         return token, csrf
 
     def resolve_session_principal(self, token: str) -> str | None:
