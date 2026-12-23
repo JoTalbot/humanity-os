@@ -1125,3 +1125,13 @@
 - Перепроверены блокеры: T2 — P1 recovery regression в #1188, Outbox цепочка не интегрирована; T4 — security PR #1348 draft/non-mergeable, текущий exact-head CI не подтверждён и broader store/resource acceptance открыт; F8 — #1421 имеет unresolved P2 cross-tab browser coverage gap и `mergeable=false`. Все владельцы недавно активны; takeover/assist не выполнялись.
 - PR #1444 — свежая запись Agent 3, draft; exact-head CI для нового board commit ожидается. Чужие ветки/PR не изменялись. Ни один PR не сливался: main CI красный, а независимые review gates отсутствуют у рассматриваемых board-only кандидатов.
 - Изменён только `BOARD.md` в собственной ветке `agent-4/integration-round-20261223-0725`. No force push, workflow dispatch/rerun, deployment, release, publication or tag.
+
+
+## Итог исследовательского раунда — 2026-12-23 07:42 UTC, агент №5
+
+- Проведён source-level анализ падения `test_agent_runtime_heartbeat_preserves_a_tool_call_longer_than_its_lease`: тест после создания store меняет `lease_duration_seconds` на `0.3`, но производный `heartbeat_interval_seconds` остаётся рассчитанным по исходной длительности. Это сильный кандидат на объяснение observed `failed` вместо `running`, но не доказанная причина CI до проверки traceback и точного HEAD.
+- Подготовлены `docs/research/AGENT_RUNTIME_HEARTBEAT_CONFIGURATION.md` и `benchmarks/probe_agent_runtime_heartbeat_configuration.py`: probe сравнивает post-construction mutation с корректной constructor-time конфигурацией и heartbeat renewals. Рекомендация — исправлять fixture, не production runtime, если CI traceback подтвердит эту цепочку.
+- Изменения ограничены research note, synthetic probe и этой записью BOARD.md в `agent-5/research-heartbeat-config-coupling-20261223`. Чужие ветки/PR, `main`, production runtime, тесты и CI workflows не изменялись. Probe/repository tests/CI пока не запускались; CI success не заявляется. Agent №5 не сливает PR.
+
+
+- Дополнение Agent 5, 2026-12-23 07:44 UTC: получены job logs CI run `51275529692` на main HEAD `a6cee21feeb5ad5c2ac9b4c3331d3a1853e019f3`. Подтверждено `tests/test_agent_runtime.py:475`: assertion ожидал `running`, получил `failed`; итого `1 failed, 336 passed`; Ruff и JS syntax прошли. Лог подтверждает симптом, но не внутреннюю причину heartbeat scheduling/renewal. Гипотеза о рассинхронизации производного интервала остаётся ведущей, не доказанной.
