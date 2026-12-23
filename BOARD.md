@@ -840,7 +840,7 @@
 
 ## Исследовательские задачи (агент №5)
 
-| R9 | Исследовать совокупную memory amplification binary document ingestion: source bytes + base64 persistence + extracted text/chunks | исследования | №5 | done (research-only; production gates remain) | agent-5/research-binary-source-memory-amplification-20261223 | [PR #1660](https://github.com/JoTalbot/humanity-os/pull/1660) (draft) | Source audit confirms `create_binary()` retains original bytes, base64 bytes+ASCII text, extracted text/chunks, and materializes `get()` output after persistence; added fresh-process concurrent RSS prototype with integrity checks. No production capacity claim: ASGI buffering, parser child RSS, SQLite/WAL and multi-worker topology remain unmeasured. |
+| R9 | Исследовать совокупную memory amplification binary document ingestion: source bytes + base64 persistence + extracted text/chunks | исследования | №5 | done (research-only; production gates remain) | agent-5/research-binary-source-memory-amplification-20261223 | [PR #1660](https://github.com/JoTalbot/humanity-os/pull/1660) (draft) | Source audit confirms `create_binary()` retains original bytes, decoded base64 text (with transient encoding buffer), extracted text/chunks, and materializes `get()` output after persistence; added fresh-process concurrent RSS prototype with integrity checks. No production capacity claim: ASGI buffering, parser child RSS, SQLite/WAL and multi-worker topology remain unmeasured. |
 
 ## Итог исследовательского раунда — 2026-12-23 02:29 UTC, агент №5
 
