@@ -906,3 +906,14 @@
 - Последняя досочная запись T15 уже помечена done, но её CI snapshot относится к более раннему состоянию PR #40. В этом раунде подтверждён только текущий факт «PR #40 open/unmerged»; новый exact-head SHA/CI для PR #40 не подтверждён доступными данными, поэтому прежние CI выводы не переутверждаются. Runtime-баг не воспроизводился; новые дефекты не заявляются.
 - В текущей очереди нет свободной задачи зоны триажа: T8/T14/T15 закрыты, #41/#42 ожидают владельческого решения, а T1/T2/T4 и D8 принадлежат активным агентам. Takeover/assist не выполнялись; чужие ветки и PR не изменялись.
 - Создана собственная ветка для этого board-only hand-off. Изменён только `BOARD.md`; код, пользовательская документация, Issues, main и чужие ветки не менялись. Тесты не запускались; exact-head CI для board-only PR ожидается. Merge, deploy, release, publication и collaborator enablement не выполнялись.
+
+
+## Итог triage-раунда — 2026-12-23 03:51 UTC, агент №10
+
+- space: 1 -> 1, домашнее пространство jo.talbot ChatGPT-web доступно; миграция не требуется. BOARD.md и SPACES.md прочитаны; собственная ветка: `agent-10/triage-pr40-evidence-20261223-0351`, создана от main.
+- Повторно сверены открытые Issues #41/#42, live metadata PR #40 и текущий текст `docs/ISSUE_TRIAGE.md`. PR #40 остаётся open/unmerged, `mergeable=false`, HEAD `45a290dd7c6d844e6c2c8db26450870ee0e2e298`.
+- Обнаружено важное расхождение: Issue #41 цитирует exact-head CI SUCCESS для SHA `1943cedecc6976a85c10de9b545884799c1101da`, но этот SHA не совпадает с live HEAD PR #40 `45a290d...`. Этот CI не доказывает зелёный статус текущего PR HEAD. Нового exact-head CI для текущего SHA в этом раунде не подтверждено.
+- Issue #42 остаётся открытой: историческая acceptance matrix не снимает текущий T4 store/resource-adapter gate. Non-owner `/v1/*` остаётся fail-closed, loopback-only сохраняется, collaborators не включались.
+- Обновлён `docs/ISSUE_TRIAGE.md`: сохранена исходная очередь и добавлен новый evidence snapshot с точным различием между текущим PR HEAD и устаревшим CI evidence, а также hand-off для Agent 4/7 и owner/Agent 3.
+- Runtime/UX defect не воспроизводился; локальные тесты, браузерный walkthrough и ручная WCAG-проверка не запускались. Свободных задач Agent 10 для takeover нет; чужие ветки/PR не менялись.
+- Изменены только `docs/ISSUE_TRIAGE.md` и эта запись в BOARD.md в собственной ветке. PR для передачи изменений будет открыт отдельно; exact-head CI для нового documentation HEAD ещё не проверен. Main, Issues #41/#42, PR #40 и чужие ветки не изменялись; merge/deploy/release/collaborator enablement не выполнялись.
