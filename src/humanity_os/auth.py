@@ -173,7 +173,10 @@ class AuthStore:
             if before_id is not None:
                 clauses.append("id < ?")
                 params.append(before_id)
-            sql = "SELECT id, occurred_at, event_type, subject, actor_kind, actor_id FROM auth_audit_events"
+            sql = (
+                "SELECT id, occurred_at, event_type, subject, actor_kind, actor_id "
+                "FROM auth_audit_events"
+            )
             if clauses:
                 sql += " WHERE " + " AND ".join(clauses)
             sql += " ORDER BY id DESC LIMIT ?"
@@ -461,7 +464,12 @@ class AuthStore:
                 (OWNER_PRINCIPAL_ID, new_hash, now, now),
             )
             connection.execute("DELETE FROM auth_sessions")
-        self.record_audit_event("owner_password_changed", workspace_id=OWNER_WORKSPACE_ID, actor_kind="human", actor_id=OWNER_PRINCIPAL_ID)
+        self.record_audit_event(
+            "owner_password_changed",
+            workspace_id=OWNER_WORKSPACE_ID,
+            actor_kind="human",
+            actor_id=OWNER_PRINCIPAL_ID,
+        )
 
     def revoke_session(
         self, token: str, *, workspace_id: str, principal_id: str
