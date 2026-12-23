@@ -1,28 +1,20 @@
 #!/usr/bin/env python3
-"""Measure event-loop heartbeat delay for inline vs thread-offloaded subprocess waits.
+"""Measure event-loop heartbeat delay around a synthetic blocking wait.
 
-This is a standard-library-only scheduling probe. It does not import the app,
-start FastAPI, invoke bubblewrap, parse documents, or measure production latency.
+This standard-library-only probe isolates asyncio scheduling behavior. It does
+not import FastAPI, start an ASGI server, invoke bubblewrap, or parse documents.
 """
 from __future__ import annotations
 
 import argparse
 import asyncio
 import json
-import subprocess
-import sys
 import time
 
 
-def blocking_worker_wait(seconds: float) -> None:
-    """Stand in for Popen.communicate(timeout=...) in the parser call path."""
-    subprocess.run(
-        [sys.executable, "-c", "import time; time.sleep(float(__import__('sys').argv[1]))", str(seconds)],
-        check=True,
-        stdin=subprocess.DEVNULL,
-        stdout=subprocess.DEVNULL,
-        stderr=subprocess.DEVNULL,
-    )
+def blocking_wait(seconds: float) -> None:
+    """Stand in for the synchronous wait inside Popen.communicate()."""
+    time.sleep(seconds)
 
 
 async def measure(*, offload: bool, seconds: float, interval: float) -> dict[str, float | str]:
@@ -42,20 +34,18 @@ async def measure(*, offload: bool, seconds: float, interval: float) -> dict[str
     await asyncio.sleep(0)
     started = time.perf_counter()
     if offload:
-        await asyncio.to_thread(blocking_worker_wait, seconds)
+        await asyncio.to_thread(blocking_wait, seconds)
     else:
-        blocking_worker_wait(seconds)
+        blocking_wait(seconds)
     elapsed = time.perf_counter() - started
     await task
+    ordered = sorted(delays)
+    p95_index = min(len(ordered) - 1, int(len(ordered) * 0.95))
     return {
         "mode": "thread_offloaded" if offload else "inline_blocking",
         "operation_seconds": round(elapsed, 6),
         "max_heartbeat_delay_seconds": round(max(delays, default=0.0), 6),
-        "p95_heartbeat_delay_seconds": round(
-            sorted(delays)[min(len(delays) - 1, int(len(delays) * 0.95))]
-            if delays else 0.0,
-            6,
-        ),
+        "p95_heartbeat_delay_seconds": round(ordered[p95_index] if ordered else 0.0, 6),
     }
 
 
