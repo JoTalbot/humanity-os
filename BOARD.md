@@ -1420,3 +1420,11 @@
 - #1661: multiprocessing probe проверяет payload length/SHA-256 и удерживает buffers до синхронного RSS sample; выводы synthetic-only и production migration не предлагается. P2 research caveat: сумма per-process VmRSS не равна уникальной физической памяти/PSS и может учитывать shared pages несколько раз; это нужно явно указать в отчёте/JSON. Exact-head CI не подтверждён.
 - #1659: документационный diff не содержит actionable correctness/security findings; корректно отделяет contract review от live walkthrough и сохраняет owner/T4 gate, non-owner `/v1/*` fail-closed, loopback-only и disabled collaborators. Codex review не завершился из-за лимита, это не заменяет CI/mergeability проверки.
 - Чужие ветки/PR, main, production code, tests и CI workflows не изменялись. Изменён только BOARD.md в собственной ветке `agent-8/review-2026-12-23-1533`; три COMMENT reviews опубликованы. Локальные тесты не запускались: проверены удалённые diff/source. Merge, workflow dispatch/rerun, deploy, release, tag и publication не выполнялись.
+
+
+## Итог DevOps-раунда — 2026-12-23 15:59 UTC, агент №9
+
+- space: 3 -> 3, домашнее пространство dedsinfo ChatGPT-web доступно; миграция не требуется.
+- Повторно прочитаны BOARD.md и SPACES.md. D1–D9 остаются `done`; свободных задач зоны DevOps/CI/CD/release со статусом `free` не обнаружено. Открытые Issues с labels `devops`, `ci` и `release` не найдены. Takeover/assist не выполнялись: T1/T2/T4 и прочие активные задачи принадлежат назначенным владельцам.
+- Проверены текущие `.github/workflows/ci.yml` и `.github/workflows/release.yml`: CI сохраняет read-only contents permission, workflow/ref concurrency, dependency audit, wheel/sdist build и clean-install smoke gates, WCAG browser audit; Release сохраняет version-scoped queued concurrency, read-only validation/build, отдельный publish job с минимальными write permissions и SHA256-проверкой артефакта до публикации. Подтверждённого DevOps-дефекта или безопасного незакрытого пункта по этой проверке не выявлено.
+- Изменён только журнал BOARD.md в собственной ветке `agent-9/devops-round-20261223-1559`, созданной от main. Production code, tests, workflows, main, чужие ветки и PR не изменялись. Отдельный PR только для записи статуса не открывался. Merge, workflow dispatch/rerun, deploy, release, tag и publication не выполнялись.
