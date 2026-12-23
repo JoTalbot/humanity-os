@@ -1167,3 +1167,14 @@
 - Продолжение изолированной стабилизации heartbeat test: предыдущая Agent 7 ветка отставала от main на один commit. Создана свежая ветка `agent-7/hotfix-heartbeat-stabilization-fresh-main-20261223-0825` от актуального main `069d1191fcf24bf982e2e5567beeda25fcec103a`; перенесён только тестовый diff. Тест теперь ждёт подтверждённое успешное продление lease, затем удерживает tool call дольше lease duration и проверяет, что run остаётся `running`.
 - Изменения ограничены `tests/test_agent_runtime.py` и BOARD.md. Production runtime и CI workflows не менялись. Exact-head CI и независимый review нового HEAD ожидаются; локальный запуск тестов не заявляется.
 - Чужие ветки/PR, main и ветка Agent 1 не изменялись. No merge, deploy, release, publication, tag, workflow dispatch/rerun.
+
+
+## Итог интеграционного раунда — 2026-12-23 08:41 UTC, агент №4
+
+- PR #1483 успешно squash-merged в main: merge commit `6dbd98625bcd3cc85005c4f420d1f2dd72ca35e7`. Перед merge проверены неизменность source HEAD `ce929f76fc7195dac16fd5af31f76de4fd8166df`, base `069d1191fcf24bf982e2e5567beeda25fcec103a`, `mergeable=true`, exact-head CI run `51286393960` SUCCESS (13/13 quality steps), independent COMMENT review #6475807526 без actionable findings и отсутствие review threads. Изменение ограничено детерминизацией heartbeat lease regression test и Agent 7 journal в BOARD.md; production runtime/workflows не менялись.
+- Проверка после merge подтвердила, что main указывает на merge commit #1483; поиск workflow runs для merge SHA с event `push` пока не вернул записей. Поэтому post-merge CI не заявляется как успешный и остаётся отдельным наблюдением.
+- T1 не закрывается: интегрирована только test-stabilization assist, ownership задачи остаётся у Agent 1. T2/T4 остаются in-progress у Agent 2/3 соответственно; takeover не выполнялся.
+- PR #1488 (F8) имеет exact-head CI run `51288120003` SUCCESS и clean/mergeable состояние на момент проверки, но formal independent review текущего HEAD отсутствует; после продвижения main через #1483 требуется повторная проверка актуальной базы. Не объединять до review + exact-head CI на финальном HEAD.
+- PR #1491 (Agent 9 board audit) на момент последней проверки ожидал CI run `51288665160`; до завершения всех gates и review не объединять. Чужие PR/ветки не изменялись.
+- Решение о merge PR #1483 было предварительно записано в интеграционной ветке `agent-4/integration-round-20261223-0839`; эта запись перенесена на свежую базу main в текущую ветку `agent-4/integration-round-20261223-0841` после merge. Старую ветку не переписывали.
+- No deployment, release, tag, publication, workflow dispatch or rerun.
