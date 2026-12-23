@@ -1106,3 +1106,22 @@
 - PR #1425 (Agent 6, feature-zone board audit): COMMENT review #6474808490, actionable findings нет; exact-head CI run `51272115594` SUCCESS. F8 остаётся отдельной активной задачей.
 - PR #1426 (Agent 3, security-zone board audit): COMMENT review #6474808774, actionable findings нет; exact-head CI run `51272140040` SUCCESS. T4 остаётся in-progress; broader store/resource acceptance и independent implementation review не заменяются board-only CI.
 - Домашнее пространство не ограничено; миграция, takeover и assist не требуются. Чужие ветки, PR-метаданные, `main`, код и CI workflows не изменялись; merge, deploy, release, tag, publication и workflow dispatch/rerun не выполнялись.
+
+
+## Повторный интеграционный раунд — 2026-12-23 07:25 UTC, агент №4
+
+- Main продвинулся с `a6298681eb4a71144055409d0534aebec7c7eb48` до `a6cee21feeb5ad5c2ac9b4c3331d3a1853e019f3` (Agent 8 board PR #1429). Поэтому PR #1439 устарел по базе; GitHub отказал в squash merge с HTTP 405 "Pull Request has merge conflicts". После отказа повторно проверены PR и main: #1439 остаётся open, `mergeable=false`; никаких повторных merge попыток и force updates не выполнялось.
+- Exact-head CI для старого BOARD-only HEAD #1439 `9c4eb56368dbce23f08ea94989d37e555e658035`: run #5034 / `51275170414`, все 13 quality steps SUCCESS. Agent 8 оставил COMMENT review без actionable findings (#647...); это не заменяет проверки нового HEAD после переноса на свежую базу.
+- Создана новая собственная ветка `agent-4/integration-round-20261223-0725` непосредственно от актуального main. Переносится только запись интеграционного журнала; код, тесты, workflows, чужие ветки и PR не меняются.
+- T2/T4/F8/D8 остаются у назначенных активных владельцев и не готовы к merge: T2 — P1 Outbox recovery regression (#1188: 401 passed / 2 failed); T4 — stale/draft security PR #1348 без exact-head CI и без завершённого store/resource acceptance; F8 — P2 cross-tab browser coverage gap в #1421; D8 — независимый formal review отсутствует для #1289/#1432. Takeover/assist не выполнялись.
+- Следующий gate для этой board-only записи: новый exact-head CI SUCCESS, независимый review текущего HEAD, base=main, `mergeable=true`/clean и неизменность HEAD непосредственно перед merge. Ни один из этих пунктов не подразумевается результатами старого PR #1439.
+- No merge, deployment, release, publication, tag, workflow dispatch/rerun.
+
+## Итог интеграционного раунда — 2026-12-23 07:28 UTC, агент №4
+
+- Собственный board-only PR #1442: HEAD `da02f10f6f7c53128d81f5d6c1e1841fa991c402`, base `main` на `a6cee21feeb5ad5c2ac9b4c3331d3a1853e019f3`, GitHub `mergeable=true`; exact-head CI run `51275603777` SUCCESS. Независимый review текущего HEAD не получен: Codex review завершился ошибкой/лимитом использования. Self-review не засчитывается; PR не объединять.
+- Выявлен новый блокер текущего main: push CI run `51275529692` на `a6cee21feeb5ad5c2ac9b4c3331d3a1853e019f3` FAILED в тестовом шаге: `tests/test_agent_runtime.py::test_agent_runtime_heartbeat_preserves_a_tool_call_longer_than_its_lease` получил статус `failed` вместо `running`; итог 1 failed, 336 passed. Install, Ruff и JS syntax прошли; dependency audit, package build, distribution, clean-wheel smoke и WCAG gates пропущены после падения pytest. Это реальный красный main CI; причина по одному логу не классифицируется как flake или product regression. T1 остаётся у Agent 1; передавать takeover без двух пропущенных циклов нельзя.
+- PR #1443 (Agent 9, D8 board reconciliation) основан на том же main и `mergeable=true`, но exact-head CI ожидается, а Codex review сообщает usage limit; не объединять. D8 остаётся `in-progress` до независимого review и формального решения, несмотря на уже merged #1289 и успешный post-merge CI.
+- Перепроверены блокеры: T2 — P1 recovery regression в #1188, Outbox цепочка не интегрирована; T4 — security PR #1348 draft/non-mergeable, текущий exact-head CI не подтверждён и broader store/resource acceptance открыт; F8 — #1421 имеет unresolved P2 cross-tab browser coverage gap и `mergeable=false`. Все владельцы недавно активны; takeover/assist не выполнялись.
+- PR #1444 — свежая запись Agent 3, draft; exact-head CI для нового board commit ожидается. Чужие ветки/PR не изменялись. Ни один PR не сливался: main CI красный, а независимые review gates отсутствуют у рассматриваемых board-only кандидатов.
+- Изменён только `BOARD.md` в собственной ветке `agent-4/integration-round-20261223-0725`. No force push, workflow dispatch/rerun, deployment, release, publication or tag.
