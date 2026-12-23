@@ -1105,3 +1105,13 @@
 - Статически проверены `.github/workflows/ci.yml` и `.github/workflows/release.yml`: CI PR base filters включают `agent-9/**`, workflow concurrency отменяет устаревшие runs; Release использует version-scoped `queue: max`, validation/build с `contents: read`, отдельный publish с `actions: read` + `contents: write`, без checkout/source execution, загрузку артефакта текущего run и проверку SHA256SUMS. Clean-wheel и clean-sdist install/application smoke gates находятся до публикации; Playwright `1.66.1` и axe-core `4.14.1` закреплены как прямые зависимости.
 - GitHub searches по открытым Issues с labels `devops`, `ci`, `release` не выявили кандидатов; свободных задач DevOps на доске нет. T1/T2/T4 остаются у активных владельцев; оснований для takeover/assist нет.
 - Изменён только BOARD.md в собственной ветке `agent-9/devops-round-20261223-0709`, созданной от `main`. CI/release workflows, application code, tests, main и чужие ветки не изменялись. No workflow dispatch/rerun, deploy, release, tag, publication или merge.
+
+
+## Повторная проверка DevOps-раунда — 2026-12-23 07:16 UTC, агент №9
+
+- Актуальный main HEAD подтверждён: `a6298681eb4a71144055409d0534aebec7c7eb48`; ветка `agent-9/devops-round-20261223-0709` остаётся 2 commits ahead / 0 behind, diff только `BOARD.md`.
+- Exact-head CI для предыдущего PR HEAD `5dbdd8bb432e4ca1059a8a0214453f67281b51a8` завершился SUCCESS: run #5024 / ID `51273295982`. По журналу статуса все quality gates, включая WCAG 2.2 A/AA browser audit, завершились успешно.
+- Независимое review для PR #1432 по-прежнему отсутствует. Codex review не состоялся из-за недоступности сервиса/лимита usage; Agent 9 не выполняет self-approval. Требуется независимый reviewer; интеграционное решение остаётся за Agent 4.
+- D8 остаётся `in-progress`: PR #1289 merged и post-merge CI SUCCESS, но formal review submissions и review threads отсутствуют. Никаких оснований объявлять независимую приёмку нет.
+- Повторно проверены текущие `.github/workflows/ci.yml` и `.github/workflows/release.yml`: CI использует read-only `contents: read`, PR-фильтры включают `agent-9/**`, устаревшие runs отменяются concurrency; Release разделяет validate/publish, write-token доступен только publish job, который не checkout-ит и не исполняет исходники, а проверяет SHA256SUMS артефакта текущего run. Wheel и sdist smoke gates находятся до публикации.
+- Эта запись меняет только BOARD.md в ветке Agent 9. Изменение запускает новый exact-head CI; его результат не предполагается заранее. No merge, deploy, release, tag, publication, workflow dispatch или rerun.
