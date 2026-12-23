@@ -52,6 +52,13 @@ class ClaimAssessmentStore:
         actor_id: str | None = OWNER_PRINCIPAL_ID,
     ) -> ClaimAssessment:
         with self._connect() as connection:
+            registry = connection.execute(
+                "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'resource_authorship'"
+            ).fetchone()
+            if registry is None:
+                raise PermissionError(
+                    "Cannot create claim assessments without resource authorship metadata"
+                )
             parent = connection.execute(
                 """SELECT k.visibility, a.actor_id AS author_id
                    FROM claims c
@@ -121,6 +128,11 @@ class ClaimAssessmentStore:
         sql += " ORDER BY assessed_at DESC, id DESC LIMIT ?"
         params.append(limit)
         with self._connect() as connection:
+            registry = connection.execute(
+                "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'resource_authorship'"
+            ).fetchone()
+            if registry is None:
+                return []
             rows = connection.execute(sql, params).fetchall()
         return [ClaimAssessment.model_validate_json(row["payload"]) for row in rows]
 
@@ -151,6 +163,11 @@ class ClaimAssessmentStore:
             )"""
         params.append(principal_id)
         with self._connect() as connection:
+            registry = connection.execute(
+                "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'resource_authorship'"
+            ).fetchone()
+            if registry is None:
+                return []
             rows = connection.execute(
                 f"""SELECT payload FROM (
                         SELECT payload, claim_id,
