@@ -65,3 +65,17 @@ For any future change to authentication, workspace resolution, middleware, or ro
 ## Explicit non-claims
 
 This source review and the listed tests do not constitute a penetration test, formal independent security audit, or approval for remote deployment. Password recovery, MFA, general API rate limiting, and safe remote deployment remain separate unfinished controls. Keep the service loopback-only.
+
+## Store-adapter acceptance status
+
+The route-level non-owner gate and store-level authorization are separate controls. Passing the route matrix does not prove that a store adapter independently scopes every operation, and a successful owner-path test does not prove that missing authorship metadata is handled safely.
+
+For the current T4 acceptance work:
+
+- Treat a missing `resource_authorship` registry in a database that still has current-schema migration markers as an integrity failure, not as a legacy database eligible for owner fallback.
+- For every private-resource adapter, verify reads and mutations independently. At minimum, cover get/list plus update/delete where those operations exist; assert denied mutations leave the persisted record unchanged.
+- Include both the owner principal and an unknown principal in negative tests. A missing principal or authorship row must not be interpreted as ownership.
+- Exercise parent/child and relationship paths separately. A denial on a parent lookup does not prove that a child-ID, revision, export, or relationship query cannot expose the same private material.
+- Keep the non-owner `/v1/*` gate enabled until the complete per-resource matrix is accepted. Do not infer adapter coverage from route-level 403 tests.
+
+The focused missing-registry regression currently under review in PRs #1715 and #1718 covers the `KnowledgeStore` private-record path only, with separate owner and unknown-principal mutation assertions. These PRs are partial evidence, not proof for document stores, chunks, claims, evidence, memory, exports/imports, or all relationship adapters. Do not mark those adapters accepted until their own tests and exact-head CI evidence exist. The PRs are not merged by this documentation update.
