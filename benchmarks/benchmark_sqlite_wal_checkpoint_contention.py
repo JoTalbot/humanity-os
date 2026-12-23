@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """Measure SQLite WAL PASSIVE checkpoint contention with overlapping readers.
 
 Uses a temporary local database and threads with independent SQLite connections.
