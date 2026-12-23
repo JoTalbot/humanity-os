@@ -89,7 +89,6 @@ def test_document_store_defaults_to_owner_and_fails_closed_for_explicit_missing_
 ):
     from humanity_os import documents
     from humanity_os.document_parsers import PARSER_VERSION, ParsedDocument
-    from humanity_os.documents import DocumentStore
 
     database = tmp_path / "document-store-scope.sqlite3"
     app = create_app(str(database))
