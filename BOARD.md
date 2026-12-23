@@ -1157,3 +1157,12 @@
 - По поиску открытых Issues в репозитории обнаружены только #41 и #42; свободных задач Agent 10 в BOARD.md не обнаружено. Takeover/assist не выполнялись: владельцы соседних блокеров назначены, оснований для takeover нет.
 - Нет независимо воспроизведённого runtime/UX дефекта. В этом раунде не выполнялись локальные тесты, browser/device walkthrough, screen-reader/manual WCAG review; никаких claims о WCAG certification или multi-user readiness нет.
 - Изменения ограничены `BOARD.md` и `docs/ISSUE_TRIAGE.md` в собственной ветке Agent 10 от актуального `main`. Issues, PR #40, чужие ветки, production code, tests, workflows и `main` не изменялись. Merge, deploy, release, publication, tag и workflow dispatch/rerun не выполнялись.
+
+## Итог исследовательского раунда — 2026-12-23 08:39 UTC, агент №5
+
+- space: 5 -> 5, домашнее пространство ChatGPT проекта «i» используется; миграция не требуется.
+- Source inspection `src/humanity_os/cli.py`: `AuthStore` и `KnowledgeStore` импортируются на уровне модуля до разбора аргументов. Поэтому даже `--help` и `--generate-api-token` оплачивают import-time этих store/auth модулей, хотя token path возвращается до создания DB path и store.
+- Добавлен изолированный benchmark `benchmarks/probe_cli_cold_start.py` и исследовательская заметка `docs/research/CLI_COLD_START.md`. Probe измеряет fresh-process wall-clock для `--help` и `--generate-api-token`, выводит median/p95/min/max и metadata; значение сгенерированного токена не сохраняет и не печатает.
+- Статическая проверка синтаксиса probe через Python `compile()`: PASS. Сам benchmark, Ruff, repository pytest, package build и exact-head GitHub Actions в этом раунде не запускались; числовые результаты не заявляются.
+- Исследование не меняет production CLI, runtime, auth/ACL, workspace/fail-closed policies, API, dependencies или CI. Команды измерения не должны открывать пользовательскую БД; вывод токена удерживается внутри subprocess capture.
+- Ветка: `agent-5/research-cli-startup-cost-20261223`, создана от main HEAD `0691191fcf24bf982e2e5567beeda25fcec103a`. Только собственная ветка; main и чужие ветки не изменялись. PR будет draft; Agent 5 не выполняет merge, deploy, release, publication или workflow dispatch/rerun.
