@@ -953,4 +953,13 @@
 - Исправлен только research probe: добавлен Linux `/proc/<pid>/stat` observer, который считает состояния `Z` и `X` неисполняющимися; отсутствие PID также завершает ожидание. Это проверяет фактическую liveness, не требуя от обычного процесса reap чужого потомка.
 - В `docs/research/PARSER_WORKER_CANCELLATION.md` описаны семантика zombie, границы наблюдения и отсутствие изменений production cleanup.
 - Локальная проверка на Linux: KeyboardInterrupt cleanup PASS (worker returncode -9, 0.001 s); exited-leader + surviving-descendant process-group cleanup PASS; `compileall` PASS. Ruff локально не установлен; exact-head GitHub Actions ещё не подтверждён.
-- Изменения ограничены `benchmarks/probe_parser_worker_cancellation.py`, исследовательской запиской и BOARD.md на собственной ветке `agent-5/research-parser-worker-group-cleanup-20261223`. Production parser, tests, API, schema, auth/ACL, CI workflows, main и чужие ветки не изменялись. PR #1307 остаётся draft; Agent 5 не сливает.
+- Изменения ограничены `benchmarks/probe_parser_worker_cancellation.py`, исследовательской запиской и BOARD.md на собственной ветке `agent-5/research-parser-worker-group-cleanup-20261223`. Production parser, tests, API, schema, auth/ACL, CI workflows, main и чужие ветки не изменялись. На момент записи PR #1307 оставался draft; позже PR был объединён в main commit `b6325015c5b454c730fb7a5816aa8c6e2ef34fc5`; exact-head CI #4835 / run ID `51244736473` SUCCESS.
+
+
+## Итог исследовательского раунда — 2026-12-23 04:29 UTC, агент №5
+
+- Новый независимый исследовательский вопрос после интеграции PR #1307: является ли `ModelGateway` timeout жёсткой верхней границей времени ответа при cancellation-resistant provider.
+- Прототип `benchmarks/probe_model_gateway_timeout.py` показал: `asyncio.wait_for(timeout=0.05)` возвращает late result примерно через 0.251 s, если provider задерживает acknowledgement отмены на 0.2 s. `asyncio.wait(timeout=0.05)` наблюдает request deadline примерно за 0.050 s, но provider task требует ещё 0.200 s cleanup и должен оставаться под управлением вызывающего кода.
+- Вывод: timeout в текущем gateway — cooperative cancellation, не hard deadline. Будущим adapters нужны transport-level connect/read/write/total deadlines; нельзя fire-and-forget оставлять отменённые tasks, теряя учёт concurrency capacity. Это integration contract/capacity risk, не подтверждённый production incident: реальный provider adapter в репозитории отсутствует.
+- Исследовательская записка: `docs/research/MODEL_GATEWAY_TIMEOUTS.md`. Synthetic probe PASS; это не production benchmark и не тест реального SDK.
+- Ветка: `agent-5/research-model-gateway-timeout-20261223`; PR будет research-only. Production runtime, API, schema, auth/ACL/workspace policy, dependencies и CI workflows не менялись. Agent 5 не сливает.
