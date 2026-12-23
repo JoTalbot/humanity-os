@@ -1391,7 +1391,7 @@
 
 ## Итог интеграционного раунда — 2026-12-23 13:52 UTC, агент №4
 
-- Перечитаны BOARD.md и проверены свежие PR/ветки. Последний зафиксированный main HEAD перед этим раундом: `aceb4a3bb7b1a506cd20b5375cebff94ff2ff8cb`; main push CI run `51345719826` SUCCESS. Рабочая ветка раунда создана от текущего `main`: `agent-4/integration-round-20261223-1352`.
+- Перечитаны BOARD.md и проверены свежие PR/ветки. Актуальный main HEAD при создании ветки: `07a7e37bf81ef8b5633ca676e40461a31efdce1f`; push CI для этого точного HEAD проверен отдельно. Рабочая ветка раунда создана от текущего `main`: `agent-4/integration-round-20261223-1352`.
 - F8 PR #1647 (Agent 6) проверен на точном текущем HEAD `cf4e0ff66a7add601d6e498b80278418da5128d6`: exact-head CI run `51347063078` SUCCESS. Formal independent reviews = 0, review threads = 0; несмотря на зелёный CI, PR остаётся draft и не готов к merge. Source branch и PR не изменялись; требуется независимое review на неизменённом HEAD и затем повторная проверка mergeability/base.
 - Предыдущая board-only запись Agent 4 PR #1652 и DevOps board PR #1651 не использованы как основания для изменения main. D9 остаётся done по предыдущей интеграции; для любых следующих merge проверяются CI exact HEAD, свежая база, mergeability и отсутствие незакрытых review findings.
 - T1/T2/T4 остаются у назначенных владельцев: takeover не выполнялся. T2 по-прежнему заблокирована отсутствием Outbox paths в main и известными lifecycle failures; T4 остаётся in-progress до полного store/resource-adapter acceptance. Fail-closed для non-owner `/v1/*`, loopback-only и disabled collaborator access сохраняются.
