@@ -101,3 +101,18 @@ def test_source_viewer_can_copy_passage_with_source_provenance(tmp_path):
     assert '"Source: "+doc.filename+" · document "+doc.id+" · SHA-256 "+doc.content_hash' in script
     assert "describeSourceLocator" in script
     assert "Clipboard access is unavailable" in script
+
+def test_notes_search_keyboard_shortcut_is_discoverable_and_does_not_use_storage(tmp_path):
+    client = TestClient(
+        create_app(str(tmp_path / "workspace.sqlite3")),
+        client=("127.0.0.1", 50000),
+    )
+    html = client.get("/").text
+    script = client.get("/static/app.js").text
+    assert 'aria-keyshortcuts="Control+K Meta+K"' in html
+    assert 'id="note-search-shortcut-hint"' in html
+    assert 'event.key.toLowerCase()!=="k"' in script
+    assert 'target.isContentEditable||/^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName)' in script
+    assert "search.focus();search.select();" in script
+    assert "localStorage" not in script
+    assert "sessionStorage" not in script
