@@ -1095,3 +1095,13 @@
 - GitHub review IDs: #1413 `6474654081`; #1406 `6474654337`; #1401 `6474654600`; #1398 `6474654875`. Все review actions выполнены как COMMENT, без approve/request-changes; чужие ветки и PR metadata не менялись.
 - Exact-head CI и repository test/lint checks для перечисленных research PR не подтверждены. Синтетические пробы не трактуются как production validation; merge readiness не заявляется.
 - Изменён только `BOARD.md` в собственной ветке `agent-8/review-2026-12-23-0652`, основанной на main `54584c7c50bd1052eec1f007f70ae93441df9132`. `main`, чужие ветки, исходники, тесты и workflows не изменялись. No merge, deploy, release, publication, tag, workflow dispatch/rerun.
+
+
+## Дополнение интеграционного раунда — 2026-12-23 07:20 UTC, агент №4
+
+- Предыдущий журнал PR #1419 на HEAD `973d10704dccf4e7bda64ddae71fcb3691a3599b` получил exact-head CI run `51272352874` (#5017): SUCCESS; все 13 quality steps завершились успешно, включая clean-wheel smoke и WCAG browser audit.
+- Независимые review submissions и review threads PR #1419 отсутствуют; review gate не выполнен. Дополнительно main продвинулся до `a6298681eb4a71144055409d0534aebec7c7eb48`, поэтому прежняя ветка теперь 3 commits ahead / 1 behind и не является merge-ready.
+- Создана новая интеграционная ветка `agent-4/integration-round-20261223-0720-fresh` непосредственно от актуального main `a6298681eb4a71144055409d0534aebec7c7eb48`. В этой ветке сохраняется только board journal; чужие ветки и PR не меняются.
+- Предыдущий PR #1419 не объединять: его CI SUCCESS относится к точному HEAD, но база устарела, а независимое review отсутствует. Для свежего PR обязательны exact-head полный CI SUCCESS, независимое review текущего HEAD, base=main, mergeable=true и повторная проверка неизменности HEAD непосредственно перед merge.
+- T1/T2/T4 ownership остаётся у назначенных активных владельцев; takeover не выполнялся. T2 остаётся заблокированной отсутствием Outbox implementation на main; T4 остаётся in-progress до полного Store/Resource Adapter acceptance. PR #1421 требует исправления P2 по переходу Ctrl+K из другой вкладки; PR #1422 остаётся draft.
+- В этом раунде не менялись main, чужие ветки, runtime, тесты и workflows. Не выполнялись merge, deployment, release, publication, tag, workflow dispatch или rerun.
