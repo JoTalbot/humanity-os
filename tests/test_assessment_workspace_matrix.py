@@ -332,7 +332,7 @@ def test_private_parent_authorship_must_be_human_not_service_id_collision(tmp_pa
     from humanity_os.store import KnowledgeStore
 
     database = tmp_path / "private-parent-actor-kind.sqlite3"
-    app = create_app(str(database))
+    create_app(str(database))
     colliding_id = "principal:actor-kind-collision"
 
     # Actor IDs are namespaced by actor_kind in the registry. A service ID
@@ -425,6 +425,9 @@ def test_private_parent_authorship_must_be_human_not_service_id_collision(tmp_pa
         )
 
     with sqlite3.connect(database) as connection:
+        assert connection.execute(
+            "SELECT COUNT(*) FROM claims"
+        ).fetchone()[0] == 1
         assert connection.execute(
             "SELECT COUNT(*) FROM claim_assessments"
         ).fetchone()[0] == 0
