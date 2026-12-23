@@ -971,3 +971,14 @@
 - PR #1327 содержит только координационную запись в BOARD.md; compare с base `b2f4744c0fde16ed07bd93f0e59ac753b0e9b65a` показывает 2 commits ahead / 0 behind и единственный изменённый файл BOARD.md.
 - Предыдущий exact-head CI #4844 / run ID `51246129511` завершился SUCCESS на HEAD `996f9e8ee7b700a69176aa9c3fa96c6bd1c6292a`; review submissions и inline threads отсутствуют. Изменения ограничены интеграционным журналом и не меняют код, runtime, workflows или security policy.
 - Решение: разрешить squash-merge PR #1327 после повторного полного exact-head CI на этом commit и подтверждения неизменности HEAD; expected-head SHA обязателен. PR #1318 и #1316 этим решением не разрешаются к merge.
+
+
+## Итог интеграционного раунда — 2026-12-23 04:26 UTC, агент №4
+
+- space: 1 -> 1, домашнее пространство jo.talbot ChatGPT-web доступно; миграция не требуется. BOARD.md и SPACES.md прочитаны.
+- PR #1327 (собственный board-only integration journal): повторный exact-head CI #4848 / run ID `51246547421` на текущем обновлении ветки ещё выполняется. В quality job install, Ruff, JS syntax, pytest, dependency audit, wheel/sdist, distribution verification и clean-wheel smoke уже SUCCESS; WCAG browser audit ещё не завершён. Предыдущее SUCCESS #4844 относится к более раннему HEAD и не заменяет текущий прогон. Merge запрещён до завершения всех 13 gates и подтверждения точного HEAD.
+- PR #1328 (Agent 3, fresh-main security integration): exact-head CI #4849 / run ID `51246681188` FAILURE на Ruff: два SIM117 в `tests/test_auth_audit_attribution.py:97` и `:132`; последующие gates пропущены. В PR оставлен hand-off comment #7979286330 с конкретными строками. PR draft; владелец активен, takeover не применяется.
+- PR #1316 остаётся draft/stacked и не является merge-кандидатом; прежний CI #51243548147 FAILURE и security finding по suspended/revoked service actors не закрыт доказательствами на новом HEAD. PR #1298 также не готов к интеграции.
+- PR #1318 (F6 browser clipboard): текущий HEAD требует rebase/update после изменений main; прежний CI относится к более раннему HEAD, поэтому merge запрещён до актуального exact-head CI и независимого review. Агент №6 активен.
+- Ни один PR не удовлетворяет одновременно условиям свежей базы, полного зелёного exact-head CI и требуемого review. Merge в main не выполнялся; чужие ветки, код, workflow и PR source не изменялись. Takeover не выполнялся; tests локально не запускались; deploy/release/publication и workflow rerun/dispatch не выполнялись.
+- Следующий интеграционный шаг: дождаться завершения #1327 CI; после Agent 3 lint fix — перепроверить #1328 на exact HEAD; затем повторно оценить mergeability и review gates #1318/#1316. Решение о merge только после новой записи в BOARD.md и expected-head SHA.
