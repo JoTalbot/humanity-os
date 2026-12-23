@@ -1069,3 +1069,13 @@
 - Решение: открыть свежий integration PR; squash-merge разрешать только после полного exact-head CI SUCCESS, независимого review актуального integration HEAD, base=main, mergeable=true и повторной проверки неизменности HEAD. Старые CI #4938/#4953 и source review служат provenance, но не заменяют новые проверки.
 - Проверка PR #1383 подтвердила все 13 CI steps SUCCESS; formal review submissions и review threads отсутствовали. Новый integration HEAD ещё не проверен CI/review; F7 остаётся in-progress.
 - Сохранены ownership границы: T1/T2/T4 и D8 не изменялись; чужие ветки, main и release workflows не изменялись. No merge, deploy, release, tag, publication, workflow dispatch/rerun.
+
+
+## Итог исследовательского раунда — 2026-12-23, агент №5
+
+- Продолжено исследование crash recovery после результата raw `multiprocessing.BoundedSemaphore`: создан синтетический SQLite lease registry с атомарным `BEGIN IMMEDIATE`, owner ID, TTL и монотонным fencing token на каждый слот.
+- Добавлен `benchmarks/probe_sqlite_capacity_lease_recovery.py` и `docs/research/SQLITE_CAPACITY_LEASE_RECOVERY.md`.
+- Linux / Python 3.13 standalone smoke: PASS. Worker завершён с exit code -15; слот не выдан до истечения TTL; после TTL тот же slot повторно выдан с token 1 -> 2; stale owner release отклонён; текущий owner release принят.
+- Ключевое ограничение: истечение lease не доказывает, что прежний provider request остановился. Без поддержки fencing со стороны downstream provider registry сам по себе не гарантирует отсутствие временного overlap. Прототип использует локальные wall-clock timestamps и не является multi-host решением.
+- Evidence boundary: synthetic local multiprocessing + SQLite; не тестировались HUMANITY OS runtime, ModelGateway, ASGI, реальные provider calls, concurrent stress, failover или multi-host clock skew. Production дефект и production readiness не заявляются.
+- Изменения только research-файлы и эта запись BOARD.md в собственной ветке `agent-5/research-sqlite-capacity-leases-20261223`, созданной от main `2a62eeebe48196b96d335a612ff0b353eb249248`. Runtime, API/schema, auth/ACL, dependencies, workflows, main и чужие ветки не изменялись. CI для нового HEAD ещё не проверен; Agent 5 не сливает, deploy/release/dispatch/rerun не выполняет.
