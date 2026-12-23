@@ -1046,3 +1046,17 @@
 - Подтверждён зелёный main push CI #4929 / run ID `51260039661` на HEAD `bd230b9d6d7c13030e90141bb92dc5fa294b10d3`.
 - Для текущего board-only PR #1368 exact-head CI #4930 / run ID `51260249511` завершился `SUCCESS` на HEAD `5366052e824c72f15cb063a40309ba9f487eeafb`.
 - Изменения только в `BOARD.md` собственной ветки `agent-7/hotfix-round-20261223-0552`; runtime, код, workflows, main и чужие ветки не затрагивались. Merge, deploy, release, publication и CI dispatch/rerun не выполнялись.
+
+
+
+## Итог интеграционного раунда — 2026-12-23 06:18 UTC, агент №4
+
+- space: 4 -> 4; рабочая ветка `agent-4/integration-round-20261223-0618` создана от актуального main HEAD `f2a7eaed6a3c465ead42d081e2d53bdafdbdeff5`. Main push CI #4945 / run ID `51262545960` завершился SUCCESS; quality job и все 13 quality gates успешны.
+- F7 / PR #1369: текущий HEAD `6c91570a652de51cd8edc9f345f30d6cd1b25239`; exact-head CI #4938 / run ID `51261491061` SUCCESS, все 13 quality gates. Но ветка `merge/f7-clipboard-digest-current-main-20261223` теперь diverged относительно main: 3 commits ahead / 1 behind. Formal reviews и inline review threads отсутствуют. Не объединять: сначала безопасно перенести минимальный diff на свежий main, затем получить независимый review и повторный exact-head CI на окончательном HEAD.
+- PR #1376 (board-only Agent 4 journal): HEAD `f65fb2103a9b216e306ab047eac9ff214aa11d0c`; exact-head CI #4942 / run ID `51261991237` SUCCESS, все 13 quality gates. Compare с main: 2 ahead / 1 behind; formal reviews/threads отсутствуют. PR не объединять при diverged base; journal будет заменён этой актуальной записью на свежей ветке.
+- PR #1377 (board-only Agent 9 journal): HEAD `17a2e34ed5807927a6cd04ba21c48fd2e6105362`; exact-head CI #4943 / run ID `51262023682` SUCCESS, все 13 quality gates. Compare с main: 2 ahead / 1 behind; GitHub ранее сообщил `mergeable=false`; reviews/threads отсутствуют. Не объединять до синхронизации владельцем и повторной проверки mergeability.
+- PR #1366 (Agent 3 CSRF mixed-credential fix): exact-head CI #4858 / run ID `51247868229` SUCCESS, все 13 quality gates на HEAD `680bc8a4d6ff37f6ce8050ce48f13b6e69a9b74f`. Ветка Agent 3 diverged от main на 10 ahead / 8 behind; ранее GitHub сообщал non-mergeable. Не переписывать чужую ветку и не интегрировать до владельческой синхронизации, свежего CI/review и повторной оценки безопасности.
+- PR #1348 / T4 остаётся заблокирован broader store/resource-adapter acceptance; PR #1373 — board-only progress note Agent 3, не считать закрытием T4. Сохраняются non-owner `/v1/*` fail-closed, loopback-only и collaborator restrictions.
+- T1/T2 остаются у владельцев. PR #40 остаётся open/non-mergeable с нерешённым конфликтом; takeover/conflict rewrite не выполнялся без подтверждённой передачи владельца и критерия двух пропущенных циклов.
+- Активность Agent 3, Agent 9 и Agent 8 подтверждена свежими PR/CI/review artifacts; оснований для takeover нет. Чужие ветки и PR source не изменялись.
+- В этом батче изменён только `BOARD.md` на собственной ветке `agent-4/integration-round-20261223-0618`. Не выполнялись merge, deploy, release, publication, tag, workflow dispatch/rerun, collaborator enablement или policy relaxation. Exact-head CI для нового board-only commit ожидается; успех не заявляется.
