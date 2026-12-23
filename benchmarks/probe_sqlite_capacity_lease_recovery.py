@@ -9,15 +9,23 @@ import sqlite3
 import tempfile
 import threading
 import time
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from contextlib import closing, contextmanager
 from pathlib import Path
 
 
 class LeaseRegistry:
-    def __init__(self, path: str, capacity: int, lease_seconds: float = 0.5) -> None:
+    def __init__(
+        self,
+        path: str,
+        capacity: int,
+        lease_seconds: float = 0.5,
+        *,
+        before_begin_immediate: Callable[[], None] | None = None,
+    ) -> None:
         self.path = path
         self.lease_seconds = lease_seconds
+        self.before_begin_immediate = before_begin_immediate
         with closing(self._connect()) as db:
             db.execute(
                 "CREATE TABLE IF NOT EXISTS slots "
@@ -43,6 +51,8 @@ class LeaseRegistry:
         """Serialize a write and measure lease time only after the lock is held."""
         db = self._connect()
         try:
+            if self.before_begin_immediate is not None:
+                self.before_begin_immediate()
             db.execute("BEGIN IMMEDIATE")
             now = time.time()
             yield db, now
@@ -105,15 +115,19 @@ def hold_lease(path: str, acquired: mp.synchronize.Event, output: mp.Queue) -> N
 
 
 def verify_lock_wait_preserves_full_ttl(db_path: str) -> None:
-    registry = LeaseRegistry(db_path, capacity=1, lease_seconds=0.5)
+    begin_attempted = threading.Event()
+    registry = LeaseRegistry(
+        db_path,
+        capacity=1,
+        lease_seconds=0.5,
+        before_begin_immediate=begin_attempted.set,
+    )
     lock_holder = sqlite3.connect(db_path, timeout=5.0, isolation_level=None)
     lock_holder.execute("BEGIN IMMEDIATE")
-    started = threading.Event()
     acquired: list[tuple[int, int] | None] = []
     errors: list[BaseException] = []
 
     def acquire_while_locked() -> None:
-        started.set()
         try:
             acquired.append(registry.acquire("lock-wait-owner"))
         except BaseException as exc:
@@ -122,11 +136,10 @@ def verify_lock_wait_preserves_full_ttl(db_path: str) -> None:
     thread = threading.Thread(target=acquire_while_locked, daemon=True)
     try:
         thread.start()
-        if not started.wait(2):
-            raise RuntimeError("contending acquire thread did not start")
-        time.sleep(0.1)
-        if not thread.is_alive():
-            raise AssertionError("acquire unexpectedly completed while BEGIN IMMEDIATE was held")
+        if not begin_attempted.wait(2):
+            raise RuntimeError("acquire did not reach the BEGIN IMMEDIATE boundary")
+        # The hook runs synchronously in the contender immediately before its
+        # blocking SQLite call, eliminating the former scheduler/sleep race.
         time.sleep(0.65)
         lock_holder.execute("COMMIT")
         thread.join(5)
