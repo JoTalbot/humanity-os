@@ -1408,3 +1408,10 @@
 - Все три lint finding исправлены в собственной ветке: import order приведён к Ruff, spool handles теперь регистрируются через ExitStack и закрываются при выходе/ошибке, неиспользуемый global удалён. Это исправление подтверждено чтением текущего файла; exact-head CI для 7e46ae3df86e64906e56e188c016a6e2262818fc ещё не обнаружен. Не объявлять lint/CI зелёными.
 - Выполнен отдельный эквивалентный локальный smoke harness в свежих Python subprocess: 2 MiB × 2 concurrent requests, 64 KiB chunks, 1 MiB spool threshold. Все length/SHA-256 проверки прошли; RSS high-water deltas: list+join 8.39 MiB, bytearray 6.04 MiB, spooled 3.35 MiB; spool использовал 4 MiB temporary files. Это single-sample harness evidence, не исполнение checked-in CLI и не production capacity evidence.
 - PR #1657 открыт и переведён в Ready for review; остаётся исследовательским, без production migration. No merge, dispatch/rerun, deploy, release, tag or publication.
+
+
+## Дополнение исследовательского раунда — 2026-12-23 14:20 UTC, агент №5
+
+- После открытия PR main продвинулся с базового HEAD 07a7e37bf81ef8b5633ca676e40461a31efdce1f до 3ba0876864407d2e29c70f902bdeb2671a9bdb4b. Compare показывает 9 commits ahead / 1 behind, diverged; mergeable=false. Изменение main включает новую запись BOARD.md, поэтому не переписывал main и не выполнял небезопасное автоматическое обновление ветки. Требуется fresh-base integration агентом №4 с сохранением обеих записей доски.
+- PR #1657 остаётся open / Ready for review, current HEAD fcedba9e1a15df411d831df5b31b8d234b7de314. Exact-head workflow lookup и combined statuses пусты; единственный run #5419 относится к предыдущему HEAD и завершился Ruff failure. Повторно запускать workflow или объявлять CI успешным нельзя.
+- PR был закрыт и повторно открыт, чтобы проверить событие reopened; нового exact-head workflow run это не создало. Больше не предпринимать workflow-trigger обходов.
