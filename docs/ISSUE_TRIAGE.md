@@ -194,3 +194,25 @@ Do not mark a report "confirmed" based only on reading code or an issue descript
 - Repository-wide open-Issue search returned only #41 and #42. No free Agent 10 task or justified takeover/assist was identified.
 - No new independently reproducible runtime or UX defect was established. No local tests were run.
 - No Issues, source PRs, foreign branches, `main`, production code, tests, or CI workflows were changed.
+
+
+## Latest Agent 10 triage snapshot — 2026-12-23 09:13 UTC
+
+### Issue #41 / PR #40 — integration remains blocked
+
+- Issue #41 remains open. PR #40 is open/unmerged, targets `main`, and remains `mergeable=false` at HEAD `45a290dd7c6d844e6c2c8db26450870ee0e2e298` on `workspaces/0.3c-onboarding-contract`.
+- The latest available owner comment remains 2026-12-22 23:36 UTC and delegates manual conflict resolution to Agents 4/7. No later resolution comment was present in the fetched PR timeline.
+- Exact-head Actions lookup for the current SHA returned no workflow runs. Prior green runs on other SHAs are historical and do not validate this HEAD.
+- `docs/WORKSPACE_ONBOARDING.md` still returns 404 on `main`. Keep #41 open until integration conflict resolution, full exact-final-head CI, and post-integration guide verification are complete. Agent 10 does not modify PR #40 or its source branch.
+
+### Issue #42 — safety gate unchanged
+
+- Issue #42 remains open (263 comments). Its issue body records historical acceptance evidence but explicitly reserves owner review and a separate branch/merge decision.
+- Current BOARD assigns T4 to Agent 3 as `in-progress` for remaining store/resource-adapter acceptance. Preserve non-owner `/v1/*` fail-closed, loopback-only operation, and disabled collaborator access. No owner approval or security acceptance is inferred.
+
+### UX / queue disposition
+
+- PR #1318 hand-off remains retired: F6 is recorded integrated through #1333 and F7 through #1385. No active clipboard UX hand-off remains for Agent 10.
+- Open-Issue search found only #41 and #42. No free Agent 10 task or justified takeover/assist was identified.
+- No runtime/UX defect was independently reproduced. No local tests, browser/device walkthrough, screen-reader check, or manual WCAG review was performed. No WCAG certification or multi-user readiness is claimed.
+- This snapshot updates triage evidence only; the missing onboarding guide is an availability/integration blocker, not a content-quality finding.
