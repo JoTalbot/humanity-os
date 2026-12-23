@@ -7,7 +7,10 @@ from __future__ import annotations
 import multiprocessing as mp
 import sqlite3
 import tempfile
+import threading
 import time
+from collections.abc import Iterator
+from contextlib import closing, contextmanager
 from pathlib import Path
 
 
@@ -15,7 +18,7 @@ class LeaseRegistry:
     def __init__(self, path: str, capacity: int, lease_seconds: float = 0.5) -> None:
         self.path = path
         self.lease_seconds = lease_seconds
-        with self._connect() as db:
+        with closing(self._connect()) as db:
             db.execute(
                 "CREATE TABLE IF NOT EXISTS slots "
                 "(slot INTEGER PRIMARY KEY, generation INTEGER NOT NULL DEFAULT 0)"
@@ -35,10 +38,24 @@ class LeaseRegistry:
         db.execute("PRAGMA busy_timeout=5000")
         return db
 
-    def acquire(self, owner: str) -> tuple[int, int] | None:
-        now = time.time()
-        with self._connect() as db:
+    @contextmanager
+    def _write_transaction(self) -> Iterator[tuple[sqlite3.Connection, float]]:
+        """Serialize a write and measure lease time only after the lock is held."""
+        db = self._connect()
+        try:
             db.execute("BEGIN IMMEDIATE")
+            now = time.time()
+            yield db, now
+            db.execute("COMMIT")
+        except BaseException:
+            if db.in_transaction:
+                db.execute("ROLLBACK")
+            raise
+        finally:
+            db.close()
+
+    def acquire(self, owner: str) -> tuple[int, int] | None:
+        with self._write_transaction() as (db, now):
             db.execute("DELETE FROM leases WHERE expires_at <= ?", (now,))
             row = db.execute(
                 "SELECT s.slot, s.generation FROM slots AS s "
@@ -46,7 +63,6 @@ class LeaseRegistry:
                 "WHERE l.slot IS NULL ORDER BY s.slot LIMIT 1"
             ).fetchone()
             if row is None:
-                db.execute("COMMIT")
                 return None
             slot, generation = row
             token = generation + 1
@@ -55,13 +71,11 @@ class LeaseRegistry:
                 "INSERT INTO leases(slot, owner, token, expires_at) VALUES (?, ?, ?, ?)",
                 (slot, owner, token, now + self.lease_seconds),
             )
-            db.execute("COMMIT")
             return int(slot), int(token)
 
     def renew(self, owner: str, lease: tuple[int, int]) -> bool:
         slot, token = lease
-        now = time.time()
-        with self._connect() as db:
+        with self._write_transaction() as (db, now):
             cursor = db.execute(
                 "UPDATE leases SET expires_at = ? "
                 "WHERE slot = ? AND owner = ? AND token = ? AND expires_at > ?",
@@ -71,8 +85,7 @@ class LeaseRegistry:
 
     def release(self, owner: str, lease: tuple[int, int]) -> bool:
         slot, token = lease
-        now = time.time()
-        with self._connect() as db:
+        with self._write_transaction() as (db, now):
             cursor = db.execute(
                 "DELETE FROM leases "
                 "WHERE slot = ? AND owner = ? AND token = ? AND expires_at > ?",
@@ -89,6 +102,54 @@ def hold_lease(path: str, acquired: mp.synchronize.Event, output: mp.Queue) -> N
     acquired.set()
     while True:
         time.sleep(1)
+
+
+def verify_lock_wait_preserves_full_ttl(db_path: str) -> None:
+    registry = LeaseRegistry(db_path, capacity=1, lease_seconds=0.5)
+    lock_holder = sqlite3.connect(db_path, timeout=5.0, isolation_level=None)
+    lock_holder.execute("BEGIN IMMEDIATE")
+    started = threading.Event()
+    acquired: list[tuple[int, int] | None] = []
+    errors: list[BaseException] = []
+
+    def acquire_while_locked() -> None:
+        started.set()
+        try:
+            acquired.append(registry.acquire("lock-wait-owner"))
+        except BaseException as exc:
+            errors.append(exc)
+
+    thread = threading.Thread(target=acquire_while_locked, daemon=True)
+    try:
+        thread.start()
+        if not started.wait(2):
+            raise RuntimeError("contending acquire thread did not start")
+        time.sleep(0.1)
+        if not thread.is_alive():
+            raise AssertionError("acquire unexpectedly completed while BEGIN IMMEDIATE was held")
+        time.sleep(0.65)
+        lock_holder.execute("COMMIT")
+        thread.join(5)
+        if thread.is_alive():
+            raise RuntimeError("contending acquire did not finish after lock release")
+        if errors:
+            raise RuntimeError("contending acquire failed") from errors[0]
+        if len(acquired) != 1 or acquired[0] is None:
+            raise AssertionError("contending acquire did not obtain a lease")
+
+        replacement = registry.acquire("must-not-steal-lock-wait-lease")
+        if replacement is not None:
+            raise AssertionError("lock wait consumed the new lease TTL before it was created")
+        if not registry.release("lock-wait-owner", acquired[0]):
+            raise AssertionError("lock-wait owner could not release its lease")
+        print("lock_wait_seconds>=0.65; immediate_reassignment=False")
+        print("PASS: lease TTL starts after the write lock is acquired")
+    finally:
+        if lock_holder.in_transaction:
+            lock_holder.execute("ROLLBACK")
+        lock_holder.close()
+        if thread.is_alive():
+            thread.join(5)
 
 
 def main() -> None:
@@ -142,6 +203,8 @@ def main() -> None:
                 worker.join(5)
             output.close()
             output.join_thread()
+
+        verify_lock_wait_preserves_full_ttl(db_path)
 
 
 if __name__ == "__main__":
