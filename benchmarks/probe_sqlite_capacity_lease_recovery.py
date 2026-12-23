@@ -5,7 +5,6 @@ Research-only: does not import HUMANITY OS or contact a provider.
 from __future__ import annotations
 
 import multiprocessing as mp
-import os
 import sqlite3
 import tempfile
 import time
