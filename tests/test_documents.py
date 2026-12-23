@@ -770,3 +770,37 @@ def test_binary_document_source_api_is_scoped_to_selected_workspace(tmp_path, mo
     assert source.status_code == 200
     assert source.content == binary
     assert source.headers["cache-control"] == "no-store"
+
+def test_private_knowledge_reads_and_mutations_fail_closed_without_authorship_registry(tmp_path):
+    import sqlite3
+
+    from humanity_os.models import KnowledgeRecord
+    from humanity_os.schema import OWNER_PRINCIPAL_ID
+
+    database = tmp_path / "missing-authorship-registry.sqlite3"
+    store = KnowledgeStore(database)
+    record = KnowledgeRecord(
+        kind="note",
+        title="Private record",
+        content="Must remain inaccessible when authorship metadata is missing.",
+        visibility="private",
+    )
+    store.create(record)
+
+    with sqlite3.connect(database) as connection:
+        connection.execute("DROP TABLE resource_authorship")
+
+    assert store.get(record.id, principal_id=OWNER_PRINCIPAL_ID) is None
+    assert store.list(principal_id=OWNER_PRINCIPAL_ID) == []
+    assert store.list_revisions(record.id, principal_id=OWNER_PRINCIPAL_ID) == []
+    assert store.update(
+        record.model_copy(update={"content": "tampered"}),
+        principal_id=OWNER_PRINCIPAL_ID,
+    ) is None
+    assert store.delete(record.id, principal_id=OWNER_PRINCIPAL_ID) is False
+    assert store.export_all(principal_id=OWNER_PRINCIPAL_ID) == []
+
+    with sqlite3.connect(database) as connection:
+        row = connection.execute("SELECT payload FROM knowledge WHERE id = ?", (record.id,)).fetchone()
+    assert row is not None
+    assert "Must remain inaccessible" in row[0]
