@@ -682,8 +682,16 @@ def test_derived_reads_fail_closed_without_authorship_registry(tmp_path):
     with sqlite3.connect(database) as connection:
         connection.execute("DROP TABLE resource_authorship")
     assert knowledge.get(private_record["id"]) is None
-    assert knowledge.get(shared_record["id"]) is not None
+    shared_after_registry_removal = knowledge.get(shared_record["id"])
+    assert shared_after_registry_removal is not None
     assert knowledge.list(principal_id=OWNER_PRINCIPAL_ID)
+    # Without authorship metadata, a shared record cannot be promoted to
+    # personal-private because no author can be recorded for the new state.
+    assert knowledge.update(
+        shared_after_registry_removal.model_copy(update={"visibility": "private"}),
+        principal_id=None,
+    ) is None
+    assert knowledge.get(shared_record["id"]) is not None
     assert graph.get_claim(private_claim["id"]) is None
     assert graph.list_claims() == []
     assert graph.list_relations() == []
