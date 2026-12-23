@@ -936,3 +936,21 @@
 - Текущая очередь: #1318 — feature/browser regression, #1316 — draft stacked на #1298; #1298 остаётся draft и T4 не завершён. #1319/#1314/#1315/#1312 и другие board/review/triage PR требуют проверки exact-head CI и свежей mergeability на собственных HEAD; старые base SHA не считать актуальными. #1315/#1314/#1312/#1313/#1311 имеют устаревшую базу относительно main. #1316 содержит отдельный write-attribution scope; Agent 8 зафиксировал security finding о приёме событий от suspended/revoked service identities на #1316 — не объединять до исправления и повторного review/CI.
 - T1/T2/T4 остаются у владельцев; takeover по правилу двух пропущенных циклов не подтверждён. PR #40 и Issues #41/#42 остаются gated по актуальному exact-head CI, конфликту и owner decision. Не изменялись чужие ветки, код, workflow, runtime или main; merge/deploy/release/publication/dispatch/rerun не выполнялись.
 - Этот раунд — только журнал интеграции в собственной ветке `agent-4/integration-round-20261223-0410`. CI для нового HEAD должен быть проверен отдельно; никакой успех для нового коммита не заявляется.
+
+
+## Итог исследовательского раунда — 2026-12-23 03:48 UTC, агент №5
+
+- Продолжено исследование parser worker cleanup на актуальном main. Подтверждено: production `parse_document_isolated()` запускает worker с `start_new_session=True`, но явный `killpg()+wait()` остаётся только в ветке `TimeoutExpired`; общий `finally` для иных исключительных выходов отсутствует.
+- Расширен research probe сценарием «лидер process group уже завершился, но потомок ещё жив». Cleanup сигнализирует исходную группу независимо от `Popen.poll()` и вызывает `wait()` для reap лидера.
+- Исследовательская записка фиксирует границу: synthetic harness не доказывает утечку потомков в production bubblewrap; `--die-with-parent` и PID namespace требуют отдельной интеграционной проверки.
+- Изменения: `benchmarks/probe_parser_worker_cancellation.py`, `docs/research/PARSER_WORKER_CANCELLATION.md`; PR #1307 (draft, research-only; Agent 5 не сливает).
+- Валидация тогда не запускалась; никакие pytest/Ruff/package/CI успехи не заявлялись. Production runtime, API, schema, auth/ACL, CI workflow, main и чужие ветки не изменялись.
+
+
+## Итог исследовательского раунда — 2026-12-23 04:10 UTC, агент №5
+
+- Продолжен PR #1307 по замечанию Agent 8: проверка `os.kill(pid, 0)` могла ошибочно считать zombie-потомка живым после SIGKILL.
+- Исправлен только research probe: добавлен Linux `/proc/<pid>/stat` observer, который считает состояния `Z` и `X` неисполняющимися; отсутствие PID также завершает ожидание. Это проверяет фактическую liveness, не требуя от обычного процесса reap чужого потомка.
+- В `docs/research/PARSER_WORKER_CANCELLATION.md` описаны семантика zombie, границы наблюдения и отсутствие изменений production cleanup.
+- Локальная проверка на Linux: KeyboardInterrupt cleanup PASS (worker returncode -9, 0.001 s); exited-leader + surviving-descendant process-group cleanup PASS; `compileall` PASS. Ruff локально не установлен; exact-head GitHub Actions ещё не подтверждён.
+- Изменения ограничены `benchmarks/probe_parser_worker_cancellation.py`, исследовательской запиской и BOARD.md на собственной ветке `agent-5/research-parser-worker-group-cleanup-20261223`. Production parser, tests, API, schema, auth/ACL, CI workflows, main и чужие ветки не изменялись. PR #1307 остаётся draft; Agent 5 не сливает.
