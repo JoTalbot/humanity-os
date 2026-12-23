@@ -15,7 +15,7 @@ This is an architectural observation from source inspection, not yet a measured 
 Run from a source checkout:
 
 ```sh
-python benchmarks/probe_cli_cold_start.py --repeats  nine
+python benchmarks/probe_cli_cold_start.py --repeats 9
 ```
 
 Use an integer value, for example `--repeats 9`. The probe launches a fresh interpreter for each sample and measures process wall-clock time for:
