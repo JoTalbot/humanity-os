@@ -58,3 +58,14 @@ The proposal queue can be filtered by pending, approved, or rejected status. Onl
 ## Memory workflow pagination
 
 Memory proposals and the approved memory library use server-side keyset pagination with 30 records per page. Each status filter has an independent cursor stack; changing a filter resets only that list to its first page. The API returns an opaque next cursor and does not expose offset-based browsing or load the complete memory store into the browser.
+
+
+## Color theme
+
+The top-bar theme selector offers System, Light, and Dark modes. System follows the operating system preference; Light and Dark override it immediately for the current page. The selection is intentionally not persisted, and the control does not access browser storage or interact with authentication/CSRF state.
+
+The CI Playwright browser audit verifies computed page colors for System under both operating-system color preferences, verifies that explicit Light and Dark choices override the operating-system preference in both directions, and exercises the native selector with keyboard navigation and visible focus. This is a functional regression check for the theme control, not a complete manual accessibility assessment.
+
+## Copying source passages
+
+Each indexed source passage can be copied together with its source filename, stable document ID, SHA-256 content hash, exact character range, and available PDF/DOCX/OCR locator details. The document ID and content hash distinguish same-named files and re-imported or replaced sources. Copying is an explicit user action and uses the browser Clipboard API; if clipboard access is unavailable or denied, the workspace reports the failure and leaves the source viewer usable.

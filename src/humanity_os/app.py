@@ -165,6 +165,50 @@ def _workspace_capability_for_route(route_path: str, method: str) -> str | None:
 
 
 
+def _workspace_capability_for_request(path: str, method: str) -> str | None:
+    """Return the workspace capability required by an authenticated API route."""
+    method = method.upper()
+    if path == "/auth/events":
+        return "workspace:manage"
+    if not path.startswith("/v1/"):
+        return None
+    if path.endswith(("/approve", "/reject")):
+        return "memory:approve"
+    if path in {"/v1/workspace/export", "/v1/knowledge/export"}:
+        return "workspace:manage"
+    if path.endswith(("/archive", "/restore")):
+        return "resources:update"
+    if path.endswith("/decision") and path.startswith("/v1/conflicts/"):
+        return "conflicts:resolve"
+    if path.startswith("/v1/claims/") and path.endswith("/assessments") and method == "POST":
+        return "claims:assess"
+    if path == "/v1/evidence-assessments" and method == "POST":
+        return "evidence:review"
+    if path.startswith("/v1/agents/") and path.endswith("/invoke"):
+        return "agents:invoke"
+    if method in {"GET", "HEAD", "OPTIONS"}:
+        return "resources:read"
+    if method in {"PUT", "PATCH"}:
+        return "resources:update"
+    if method == "DELETE":
+        return "resources:delete"
+    if method == "POST" and path in {
+        "/v1/answers/validate",
+        "/v1/answers/context",
+        "/v1/answers",
+        "/v1/models/generate",
+        "/v1/documents/search",
+        "/v1/documents/context",
+        "/v1/documents/answer",
+        "/v1/evidence-independence/analyze",
+    }:
+        return "resources:read"
+    if method == "POST":
+        return "resources:create"
+    return None
+
+
+
 class LoginRequest(BaseModel):
     password: str = Field(min_length=1, max_length=1024)
 
@@ -1401,14 +1445,11 @@ def create_app(
     def export_workspace(request: Request) -> JSONResponse:
         try:
             document = store.export_workspace(
-                workspace_id=request.state.workspace_id,
-                principal_id=request.state.principal_id,
+                workspace_id=request.state.workspace_id or OWNER_WORKSPACE_ID,
+                principal_id=request.state.principal_id or OWNER_PRINCIPAL_ID,
             )
         except PermissionError as exc:
-            raise HTTPException(
-                status_code=403,
-                detail="Workspace export is unavailable under the current privacy policy",
-            ) from exc
+            raise HTTPException(status_code=403, detail=str(exc)) from exc
         return JSONResponse(
             content=document,
             headers={

@@ -1032,3 +1032,93 @@ def test_document_chunk_workspace_index_is_created(tmp_path):
         }
 
     assert "idx_document_chunks_workspace_document" in indexes
+
+
+def test_binary_document_source_api_is_scoped_to_selected_workspace(tmp_path, monkeypatch):
+    import sqlite3
+
+    from humanity_os import documents
+    from humanity_os.document_parsers import PARSER_VERSION, ParsedDocument
+    from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID
+
+    database = tmp_path / "binary-source-workspace.sqlite3"
+    app = create_app(str(database))
+    foreign_workspace = "workspace:binary-source-foreign"
+    created_at = "2026-12-16T00:00:00+00:00"
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO workspaces(
+                   id, slug, name, kind, privacy_mode, created_by_principal_id, created_at
+               ) VALUES (?, 'binary-source-foreign', 'Binary Source Foreign', 'personal',
+                         'private', ?, ?)""",
+            (foreign_workspace, OWNER_PRINCIPAL_ID, created_at),
+        )
+        connection.execute(
+            """INSERT INTO workspace_memberships(
+                   id, workspace_id, principal_id, role, status, created_at
+               ) VALUES (?, ?, ?, 'owner', 'active', ?)""",
+            (
+                "membership:owner:binary-source-foreign",
+                foreign_workspace,
+                OWNER_PRINCIPAL_ID,
+                created_at,
+            ),
+        )
+
+    binary = b"%PDF-1.7 workspace-isolated-original"
+    extracted = "[Page 1]\\nForeign workspace source."
+    monkeypatch.setattr(
+        documents,
+        "parse_document_isolated",
+        lambda filename, data, *, ocr_enabled=False: ParsedDocument(
+            filename=filename,
+            media_type="application/pdf",
+            text=extracted,
+            source_sha256=hashlib.sha256(data).hexdigest(),
+            parser="pypdf",
+            parser_version=PARSER_VERSION,
+            page_count=1,
+            source_locators=[{
+                "kind": "pdf_page",
+                "page": 1,
+                "start_offset": 0,
+                "end_offset": len(extracted),
+            }],
+        ),
+    )
+
+    session_token, csrf_token = app.state.auth_store.create_session(OWNER_PRINCIPAL_ID)
+    client = TestClient(app, client=("127.0.0.1", 50000))
+    client.cookies.set("humanity_session", session_token)
+    upload = client.post(
+        "/v1/documents/file",
+        params={"filename": "foreign-source.pdf"},
+        content=binary,
+        headers={
+            "Content-Type": "application/pdf",
+            "X-CSRF-Token": csrf_token,
+            "X-Humanity-Workspace": foreign_workspace,
+        },
+    )
+    assert upload.status_code == 201, upload.text
+    document_id = upload.json()["id"]
+
+    local_headers = {"X-Humanity-Workspace": OWNER_WORKSPACE_ID}
+    assert client.get(
+        f"/v1/documents/{document_id}", headers=local_headers
+    ).status_code == 404
+    assert client.get(
+        f"/v1/documents/{document_id}/source", headers=local_headers
+    ).status_code == 404
+
+    foreign_headers = {"X-Humanity-Workspace": foreign_workspace}
+    visible = client.get(
+        f"/v1/documents/{document_id}", headers=foreign_headers
+    )
+    assert visible.status_code == 200
+    source = client.get(
+        f"/v1/documents/{document_id}/source", headers=foreign_headers
+    )
+    assert source.status_code == 200
+    assert source.content == binary
+    assert source.headers["cache-control"] == "no-store"

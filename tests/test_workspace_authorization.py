@@ -1860,3 +1860,30 @@ def test_every_registered_v1_route_method_has_explicit_workspace_capability(tmp_
         "unclassified routes are denied by middleware: "
         f"{unclassified}"
     )
+def test_every_registered_v1_route_fails_closed_before_handler_execution(tmp_path):
+    database = tmp_path / "all-v1-routes-denied.sqlite3"
+    app = create_app(str(database))
+    _add_member(database, "principal:route-matrix-viewer", "viewer")
+    client, csrf = _session_client(app, "principal:route-matrix-viewer")
+    handler_calls = []
+
+    async def probe_handler():
+        handler_calls.append("called")
+        return {"unexpected": "handler executed"}
+
+    app.add_api_route("/v1/__fail_closed_probe", probe_handler, methods=["GET", "POST"])
+
+    route_methods = {
+        (route.path, method)
+        for route in app.routes
+        if getattr(route, "path", "").startswith("/v1/")
+        for method in (getattr(route, "methods", None) or set())
+    }
+    assert route_methods, "the route matrix must cover the registered /v1 API"
+
+    for path, method in sorted(route_methods):
+        headers = {"X-CSRF-Token": csrf} if method not in {"GET", "HEAD", "OPTIONS"} else {}
+        response = client.request(method, path, headers=headers)
+        assert response.status_code == 403, f"{method} {path} escaped the non-owner gate"
+
+    assert handler_calls == [], "the fail-closed gate must run before route handlers"

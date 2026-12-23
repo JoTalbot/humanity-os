@@ -88,6 +88,26 @@ def _recognize_page(image: bytes) -> tuple[str, float]:
     return " ".join(words), round(sum(confidences) / len(confidences), 2)
 
 
+def _bitmap_to_pgm(bitmap) -> bytes:
+    """Encode a bounded PDFium grayscale bitmap as binary PGM for Tesseract."""
+    width = bitmap.width
+    height = bitmap.height
+    stride = bitmap.stride
+    if (
+        width <= 0 or height <= 0 or width * height > MAX_OCR_PIXELS_PER_PAGE
+        or stride < width or bitmap.n_channels != 1 or bitmap.mode != "L"
+    ):
+        raise ValueError("Rendered OCR bitmap must be a bounded grayscale image")
+
+    buffer = bytes(bitmap.buffer)
+    if len(buffer) < stride * height:
+        raise ValueError("Rendered OCR bitmap buffer is truncated")
+    pixels = b"".join(
+        buffer[row * stride:row * stride + width] for row in range(height)
+    )
+    return f"P5\n{width} {height}\n255\n".encode("ascii") + pixels
+
+
 def parse_pdf_with_ocr(filename: str, data: bytes) -> ParsedDocument:
     """Extract native PDF text and OCR only pages with no usable text."""
     if not data.startswith(b"%PDF-"):
@@ -131,12 +151,9 @@ def parse_pdf_with_ocr(filename: str, data: bytes) -> ParsedDocument:
                 )
                 if estimated_pixels > MAX_OCR_PIXELS_PER_PAGE:
                     raise ValueError("Rendered OCR page exceeds the 8-megapixel limit")
-                bitmap = image_page.render(scale=OCR_DPI_SCALE)
-                if bitmap.width * bitmap.height > MAX_OCR_PIXELS_PER_PAGE:
-                    raise ValueError("Rendered OCR page exceeds the 8-megapixel limit")
-                image = io.BytesIO()
-                bitmap.to_pil().save(image, format="PNG")
-                page_text, ocr_confidence = _recognize_page(image.getvalue())
+                bitmap = image_page.render(scale=OCR_DPI_SCALE, grayscale=True)
+                image = _bitmap_to_pgm(bitmap)
+                page_text, ocr_confidence = _recognize_page(image)
             page_text = "\n".join(
                 line.rstrip() for line in page_text.replace("\r", "\n").split("\n")
             ).strip()

@@ -6,6 +6,7 @@ from fastapi.testclient import TestClient as _TestClient
 from humanity_os.app import create_app as _create_app
 from humanity_os.claim_assessments import ClaimAssessmentStore
 from humanity_os.models import ClaimAssessment
+from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID
 from humanity_os.store import KnowledgeStore
 
 
@@ -284,3 +285,75 @@ def test_private_claim_assessments_remain_author_scoped_across_history_and_lates
         assert connection.execute(
             "SELECT COUNT(*) FROM claim_assessments WHERE id = ?", (denied.id,)
         ).fetchone()[0] == 0
+def test_private_derived_assessments_and_reasoning_runs_are_author_scoped(tmp_path):
+    database = tmp_path / "private-derived-assessments.sqlite3"
+    application = create_app(str(database))
+    client = TestClient(application)
+    reader_id = "principal:second-reader"
+
+    record = client.post("/v1/knowledge", json={
+        "kind": "claim",
+        "title": "Private source record",
+        "content": "Private source material must not leak through derived assessments.",
+        "sources": [{"id": "source-1", "uri": "https://example.org/private"}],
+        "evidence": [{
+            "id": "evidence-1", "source_id": "source-1",
+            "relation": "supports", "excerpt": "Private evidence excerpt.",
+        }],
+    })
+    assert record.status_code == 201
+    knowledge_id = record.json()["id"]
+
+    claim_response = client.post("/v1/claims", json={
+        "knowledge_id": knowledge_id, "statement": "A private proposition",
+        "evidence_ids": ["evidence-1"],
+    })
+    assert claim_response.status_code == 201
+    claim_id = claim_response.json()["id"]
+
+    assert client.post(
+        f"/v1/claims/{claim_id}/assessments",
+        json={"classification": "hypothesis", "rationale": "Private source review."},
+    ).status_code == 201
+    assert client.post("/v1/evidence-assessments", json={
+        "knowledge_id": knowledge_id, "source_id": "source-1",
+        "evidence_id": "evidence-1", "stance": "supports",
+        "status": "assessed", "method": "manual", "notes": "Private assessment.",
+    }).status_code == 201
+
+    run_response = client.post("/v1/reasoning/runs", json={
+        "query": "Review private proposition", "root_claim_id": claim_id,
+    })
+    assert run_response.status_code == 201
+    run_id = run_response.json()["id"]
+
+    claims = application.state.claim_assessment_store
+    evidence = application.state.evidence_assessment_store
+    reasoning = application.state.reasoning_engine
+    assert claims.list_for_claim(
+        claim_id, workspace_id=OWNER_WORKSPACE_ID, principal_id=reader_id
+    ) == []
+    assert claims.latest_for_claims(
+        [claim_id], workspace_id=OWNER_WORKSPACE_ID, principal_id=reader_id
+    ) == []
+    assert evidence.list_for_knowledge(
+        knowledge_id, workspace_id=OWNER_WORKSPACE_ID, principal_id=reader_id
+    ) == []
+    assert evidence.latest_for_knowledge(
+        knowledge_id, workspace_id=OWNER_WORKSPACE_ID, principal_id=reader_id
+    ) == []
+    assert len(claims.list_for_claim(
+        claim_id, workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID
+    )) == 1
+    assert len(evidence.list_for_knowledge(
+        knowledge_id, workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID
+    )) == 1
+    assert reasoning.get(
+        run_id, workspace_id=OWNER_WORKSPACE_ID, principal_id=reader_id
+    ) is None
+    assert reasoning.get(
+        run_id, workspace_id=OWNER_WORKSPACE_ID, principal_id=OWNER_PRINCIPAL_ID
+    ) is not None
+    assert reasoning.get(
+        run_id, workspace_id=OWNER_WORKSPACE_ID, principal_id=None
+    ) is None

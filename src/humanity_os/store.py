@@ -832,6 +832,8 @@ class KnowledgeStore:
         self, conflict_id: str, *, workspace_id: str | None = OWNER_WORKSPACE_ID,
         principal_id: str | None = OWNER_PRINCIPAL_ID,
     ) -> KnowledgeConflict | None:
+        if workspace_id is None:
+            return None
         with self._connect() as connection:
             row = connection.execute(
                 "SELECT payload FROM knowledge_conflicts WHERE id = ? AND workspace_id = ?",
@@ -852,6 +854,8 @@ class KnowledgeStore:
     ) -> list[KnowledgeConflict]:
         if not 1 <= limit <= 100:
             raise ValueError("Conflict limit must be between 1 and 100")
+        if workspace_id is None:
+            return []
         clauses: list[str] = []
         params: list[object] = []
         if status is not None:
@@ -876,6 +880,8 @@ class KnowledgeStore:
         workspace_id: str | None = OWNER_WORKSPACE_ID,
         principal_id: str | None = OWNER_PRINCIPAL_ID,
     ) -> KnowledgeConflict | None:
+        if workspace_id is None:
+            return None
         existing = self.get_conflict(
             conflict_id, workspace_id=workspace_id, principal_id=principal_id
         )
@@ -926,6 +932,8 @@ class KnowledgeStore:
         self, decision_id: str, *, workspace_id: str | None = OWNER_WORKSPACE_ID,
         principal_id: str | None = OWNER_PRINCIPAL_ID,
     ) -> DecisionRecord | None:
+        if workspace_id is None:
+            return None
         sql = "SELECT payload FROM decisions WHERE id = ?"
         params: list[object] = [decision_id]
         sql += " AND workspace_id = ?"
@@ -946,6 +954,8 @@ class KnowledgeStore:
     ) -> list[DecisionRecord]:
         if not 1 <= limit <= 100:
             raise ValueError("Decision limit must be between 1 and 100")
+        if workspace_id is None:
+            return []
         sql = "SELECT payload FROM decisions"
         params: list[object] = []
         sql += " WHERE workspace_id = ?"
@@ -963,8 +973,7 @@ class KnowledgeStore:
     def export_workspace(
         self,
         workspace_id: str | None = None,
-        *,
-        principal_id: str | None = OWNER_PRINCIPAL_ID,
+        principal_id: str | None = None,
     ) -> dict:
         """Return a versioned portable export of one workspace.
 
@@ -972,6 +981,7 @@ class KnowledgeStore:
         authenticated callers pass their resolved workspace explicitly.
         """
         selected_workspace = workspace_id or OWNER_WORKSPACE_ID
+        selected_principal = principal_id or OWNER_PRINCIPAL_ID
         legacy_owner_only = workspace_id is None
         table_columns = {
             "knowledge": ("id", "visibility", "created_at", "payload"),
@@ -1003,30 +1013,94 @@ class KnowledgeStore:
                     "SELECT name FROM sqlite_master WHERE type = 'table'"
                 ).fetchall()
             }
-            has_authorship = "resource_authorship" in available
-            if not has_authorship and "workspaces" in available:
-                raise PermissionError(
-                    "Workspace export requires complete resource authorship metadata"
-                )
-            if has_authorship:
-                private_authorship = connection.execute(
-                    """SELECT resource_type FROM resource_authorship
-                       WHERE workspace_id = ? AND visibility = 'personal_private'
-                         AND (
-                             (actor_kind IN ('human', 'service') AND actor_id IS NOT ?)
+            # A workspace export is an aggregate read. Do not let an Owner/Admin
+            # export another human's personal-private material merely because
+            # they can manage the workspace itself. Until per-resource export
+            # filtering is implemented, reject the whole export fail-closed.
+            if "resource_authorship" in available:
+                foreign_private = connection.execute(
+                    """SELECT 1
+                       FROM resource_authorship AS resource
+                       WHERE resource.workspace_id = ?
+                         AND resource.visibility = 'personal_private'
+                         AND NOT (
+                             (resource.actor_kind = 'human'
+                              AND resource.actor_id = ?)
                              OR (
-                                 actor_kind = 'system'
-                                 AND resource_type NOT IN (
-                                     'knowledge_revisions', 'memory_events', 'agent_events'
+                                 resource.actor_kind = 'system'
+                                 AND resource.resource_type = 'knowledge_revisions'
+                                 AND EXISTS (
+                                     SELECT 1
+                                     FROM knowledge_revisions AS revision
+                                     JOIN resource_authorship AS parent
+                                       ON parent.resource_type = 'knowledge'
+                                      AND parent.resource_id = revision.record_id
+                                      AND parent.workspace_id = resource.workspace_id
+                                     WHERE resource.resource_id =
+                                           revision.record_id || ':' ||
+                                           CAST(revision.revision AS TEXT)
+                                       AND parent.actor_kind = 'human'
+                                       AND parent.actor_id = ?
+                                       AND parent.visibility = 'personal_private'
+                                 )
+                             )
+                             OR (
+                                 resource.actor_kind = 'system'
+                                 AND resource.resource_type = 'agent_events'
+                                 AND EXISTS (
+                                     SELECT 1
+                                     FROM agent_events AS event
+                                     JOIN agent_runs AS run
+                                       ON run.id = event.run_id
+                                      AND run.workspace_id = event.workspace_id
+                                     JOIN resource_authorship AS parent
+                                       ON parent.resource_type = 'agent_runs'
+                                      AND parent.resource_id = run.id
+                                      AND parent.workspace_id = run.workspace_id
+                                     WHERE event.id = resource.resource_id
+                                       AND event.workspace_id = resource.workspace_id
+                                       AND parent.actor_kind = 'human'
+                                       AND parent.actor_id = ?
+                                       AND parent.visibility = 'personal_private'
+                                 )
+                             )
+                             OR (
+                                 resource.actor_kind = 'system'
+                                 AND resource.resource_type = 'memory_events'
+                                 AND EXISTS (
+                                     SELECT 1
+                                     FROM memory_events AS event
+                                     JOIN resource_authorship AS parent
+                                       ON parent.workspace_id = event.workspace_id
+                                      AND parent.actor_kind = 'human'
+                                      AND parent.actor_id = ?
+                                      AND parent.visibility = 'personal_private'
+                                      AND (
+                                          (parent.resource_type = 'memory_items'
+                                           AND parent.resource_id = event.memory_id)
+                                          OR
+                                          (parent.resource_type = 'memory_proposals'
+                                           AND parent.resource_id = event.proposal_id)
+                                      )
+                                     WHERE event.id = resource.resource_id
+                                       AND event.workspace_id = resource.workspace_id
                                  )
                              )
                          )
                        LIMIT 1""",
-                    (selected_workspace, principal_id),
+                    (
+                        selected_workspace,
+                        selected_principal,
+                        selected_principal,
+                        selected_principal,
+                        selected_principal,
+                    ),
                 ).fetchone()
-                if private_authorship is not None:
+                if foreign_private is not None:
                     raise PermissionError(
-                        "Workspace export contains personal-private resources not visible to the requester"
+                        "Workspace export contains personal-private resources "
+                        "authored by another principal; personal-private resources "
+                        "not visible to the requester"
                     )
             for table, columns in table_columns.items():
                 if table not in available:
@@ -1036,35 +1110,10 @@ class KnowledgeStore:
                     row["name"]
                     for row in connection.execute(f'PRAGMA table_info("{table}")').fetchall()
                 }
-                if "workspace_id" not in actual_columns and "workspaces" in available:
-                    raise PermissionError(
-                        f"Workspace export cannot verify the scope of {table}"
-                    )
-                if has_authorship and table != "auth_audit_events":
-                    resource_id_expression = (
-                        'r."record_id" || \':\' || CAST(r."revision" AS TEXT)'
-                        if table == "knowledge_revisions"
-                        else 'r."document_id"'
-                        if table == "document_sources"
-                        else 'r."id"'
-                    )
-                    missing_authorship = connection.execute(
-                        f'''SELECT 1
-                            FROM "{table}" AS r
-                            LEFT JOIN resource_authorship AS a
-                              ON a.resource_type = ?
-                             AND a.resource_id = {resource_id_expression}
-                             AND a.workspace_id = r.workspace_id
-                            WHERE r.workspace_id = ? AND a.resource_id IS NULL
-                            LIMIT 1''',
-                        (table, selected_workspace),
-                    ).fetchone()
-                    if missing_authorship is not None:
-                        raise PermissionError(
-                            "Workspace export cannot verify resource authorship"
-                        )
                 operational_columns = (
-                    {"worker_id", "lease_expires_at"} if table == "agent_runs" else set()
+                    {"worker_id", "lease_expires_at", "initiating_principal_id"}
+                    if table == "agent_runs"
+                    else {"initiating_principal_id"} if table == "agent_events" else set()
                 )
                 allowed_columns = set(columns) | operational_columns | {"workspace_id"}
                 if (
@@ -1579,7 +1628,10 @@ class KnowledgeStore:
                     ]
                     columns = [
                         column for column in columns
-                        if column not in {"workspace_id", "worker_id", "lease_expires_at"}
+                        if column not in {
+                            "workspace_id", "worker_id", "lease_expires_at",
+                            "initiating_principal_id",
+                        }
                     ]
                     if not columns:
                         raise ValueError(f"Workspace schema is missing table: {table}")

@@ -302,6 +302,7 @@ class ReasoningEngine:
         evidence: list[EvidenceReference] = []
         private_source_present = False
         assessment_cache: dict[str, list[EvidenceAssessment]] = {}
+        contains_private_source = False
         for claim in selected.values():
             record = self.knowledge.get(
                 claim.knowledge_id, workspace_id=workspace_id, principal_id=principal_id
@@ -744,7 +745,7 @@ class ReasoningEngine:
         self, run_id: str, *, workspace_id: str = OWNER_WORKSPACE_ID,
         principal_id: str | None = OWNER_PRINCIPAL_ID,
     ) -> ReasoningRun | None:
-        sql = "SELECT payload FROM reasoning_runs WHERE id = ?"
+        sql = """SELECT r.payload FROM reasoning_runs r WHERE r.id = ?"""
         params: list[object] = [run_id]
         workspace_id = OWNER_WORKSPACE_ID if workspace_id is None else workspace_id
         sql += " AND workspace_id = ?"

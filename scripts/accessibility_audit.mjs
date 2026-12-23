@@ -7,44 +7,204 @@ if (!password) throw new Error("HUMANITY_OS_A11Y_PASSWORD is required");
 
 const axeSource = await readFile("node_modules/axe-core/axe.min.js", "utf8");
 const browser = await chromium.launch({ headless: true });
-const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+const page = await browser.newPage({
+  viewport: { width: 1280, height: 900 },
+  colorScheme: "dark"
+});
 const failures = [];
 
 async function audit(label) {
-  await page.locator("#status-message").evaluate((element) => {
-    element.style.transition = "none";
-    element.style.opacity = "1";
-  });
-  const result = await page.evaluate(async () => {
-    const report = await axe.run(document, {
-      runOnly: {
-        type: "tag",
-        values: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]
-      }
+  const theme = page.locator("#theme-mode");
+  for (const mode of ["light", "dark"]) {
+    await theme.selectOption(mode);
+    await page.locator("#status-message").evaluate((element) => {
+      element.style.transition = "none";
+      element.style.opacity = "1";
     });
+    const result = await page.evaluate(async () => {
+      const report = await axe.run(document, {
+        runOnly: {
+          type: "tag",
+          values: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]
+        }
+      });
+      return {
+        violations: report.violations.map((violation) => ({
+          id: violation.id,
+          impact: violation.impact,
+          description: violation.description,
+          nodes: violation.nodes.map((node) => ({
+            target: node.target,
+            summary: node.failureSummary
+          }))
+        })),
+        passes: report.passes.length,
+        incomplete: report.incomplete.map((item) => item.id)
+      };
+    });
+    const screen = `${label}-${mode}`;
+    console.log(JSON.stringify({ screen, passes: result.passes, incomplete: result.incomplete }));
+    for (const violation of result.violations) {
+      failures.push({ screen, ...violation });
+      console.error(JSON.stringify({ screen, ...violation }));
+    }
+  }
+}
+
+async function verifyThemeModes() {
+  const theme = page.locator("#theme-mode");
+  const background = () => page.locator("body").evaluate(
+    (element) => getComputedStyle(element).backgroundColor
+  );
+  const expectBackground = async (expected, mode, preference) => {
+    const actual = await background();
+    if (actual !== expected) {
+      failures.push({
+        screen: "theme",
+        id: "computed-theme-background",
+        impact: "serious",
+        mode,
+        preference,
+        expected,
+        actual
+      });
+    }
+  };
+
+  await page.emulateMedia({ colorScheme: "dark" });
+  await theme.selectOption("system");
+  await expectBackground("rgb(17, 23, 20)", "system", "dark");
+  await theme.focus();
+  const focusStyle = await theme.evaluate((element) => {
+    const style = getComputedStyle(element);
     return {
-      violations: report.violations.map((violation) => ({
-        id: violation.id,
-        impact: violation.impact,
-        description: violation.description,
-        nodes: violation.nodes.map((node) => ({
-          target: node.target,
-          summary: node.failureSummary
-        }))
-      })),
-      passes: report.passes.length,
-      incomplete: report.incomplete.map((item) => item.id)
+      focused: document.activeElement === element,
+      outlineStyle: style.outlineStyle,
+      outlineWidth: style.outlineWidth
     };
   });
-  console.log(JSON.stringify({ screen: label, passes: result.passes, incomplete: result.incomplete }));
-  for (const violation of result.violations) {
-    failures.push({ screen: label, ...violation });
-    console.error(JSON.stringify({ screen: label, ...violation }));
+  if (!focusStyle.focused || focusStyle.outlineStyle === "none" || focusStyle.outlineWidth === "0px") {
+    failures.push({ screen: "theme", id: "keyboard-focus", impact: "serious", ...focusStyle });
   }
+
+  await page.keyboard.press("ArrowDown");
+  if (await theme.inputValue() !== "light") {
+    failures.push({ screen: "theme", id: "keyboard-select-light", impact: "serious" });
+  }
+  await expectBackground("rgb(244, 245, 242)", "light", "dark");
+
+  await page.keyboard.press("ArrowDown");
+  if (await theme.inputValue() !== "dark") {
+    failures.push({ screen: "theme", id: "keyboard-select-dark", impact: "serious" });
+  }
+  await expectBackground("rgb(17, 23, 20)", "dark", "dark");
+
+  await page.keyboard.press("Home");
+  if (await theme.inputValue() !== "system") {
+    failures.push({ screen: "theme", id: "keyboard-return-system", impact: "serious" });
+  }
+  await page.emulateMedia({ colorScheme: "light" });
+  await expectBackground("rgb(244, 245, 242)", "system", "light");
+
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("ArrowDown");
+  if (await theme.inputValue() !== "dark") {
+    failures.push({ screen: "theme", id: "keyboard-dark-overrides-light-os", impact: "serious" });
+  }
+  await expectBackground("rgb(17, 23, 20)", "dark", "light");
+
+  await theme.selectOption("system");
+  await page.setViewportSize({ width: 320, height: 740 });
+  const mobileLayout = await page.evaluate(() => {
+    const control = document.querySelector("#theme-mode");
+    const rect = control.getBoundingClientRect();
+    return {
+      viewportWidth: document.documentElement.clientWidth,
+      documentWidth: document.documentElement.scrollWidth,
+      controlLeft: rect.left,
+      controlRight: rect.right,
+      controlVisible: rect.width > 0 && rect.height > 0
+    };
+  });
+  if (
+    mobileLayout.documentWidth > mobileLayout.viewportWidth ||
+    mobileLayout.controlLeft < 0 ||
+    mobileLayout.controlRight > mobileLayout.viewportWidth ||
+    !mobileLayout.controlVisible
+  ) {
+    failures.push({ screen: "theme-mobile", id: "theme-control-reflow", impact: "serious", ...mobileLayout });
+  }
+  await page.setViewportSize({ width: 1280, height: 900 });
+  console.log("Browser theme acceptance passed: System follows OS preference; Light/Dark override it; keyboard focus/selection and 320px mobile reflow checked.");
+}
+
+
+async function verifySourceClipboard() {
+  const filename = "clipboard-regression-fixture.txt";
+  const passage = "Clipboard regression source passage with traceable provenance.";
+  await page.locator("#document-filename").fill(filename);
+  await page.locator("#document-content").fill(passage);
+  const createResponsePromise = page.waitForResponse(response =>
+    response.url().includes("/v1/documents") && response.request().method() === "POST"
+  );
+  await page.locator("#document-form button[type='submit']").click();
+  const createdDocument = await (await createResponsePromise).json();
+  if (!createdDocument.id) throw new Error("Clipboard fixture document was not created with an ID.");
+  const expectedRange = `characters 0–${passage.length}`;
+  const documentCard = page.locator("#documents-list article").filter({ hasText: filename });
+  await documentCard.waitFor({ state: "visible" });
+  await documentCard.getByRole("button", { name: "Open source" }).click();
+  const sourceViewer = page.locator("#document-source-view");
+  await sourceViewer.waitFor({ state: "visible" });
+  const copyButton = sourceViewer.getByRole("button", { name: "Copy passage & source" });
+
+  await page.evaluate(() => {
+    Object.defineProperty(navigator, "clipboard", {
+      configurable: true,
+      value: { writeText: async (value) => { window.__clipboardPayload = value; } }
+    });
+  });
+  await copyButton.click();
+  const copied = await page.evaluate(() => window.__clipboardPayload);
+  if (!createdDocument.content_hash) {
+    throw new Error("Clipboard fixture document did not return its SHA-256 content hash.");
+  }
+  if (!copied || !copied.includes(passage) || !copied.includes(filename) ||
+      !copied.includes(`document ${createdDocument.id}`) ||
+      !copied.includes(`SHA-256 ${createdDocument.content_hash}`) || !copied.includes(expectedRange)) {
+    throw new Error("Clipboard success did not preserve passage and source provenance.");
+  }
+  if (!(await page.locator("#status-message").innerText()).includes("Source passage and citation copied.")) {
+    throw new Error("Clipboard success status was not announced.");
+  }
+
+  await page.evaluate(() => {
+    Object.defineProperty(navigator, "clipboard", {
+      configurable: true,
+      value: { writeText: async () => { throw new Error("Clipboard permission denied by test."); } }
+    });
+  });
+  await copyButton.click();
+  const deniedStatus = await page.locator("#status-message").innerText();
+  if (!deniedStatus.includes("Clipboard permission denied by test.") || !(await sourceViewer.isVisible())) {
+    throw new Error("Clipboard permission denial did not preserve the open source viewer.");
+  }
+
+  await page.evaluate(() => {
+    Object.defineProperty(navigator, "clipboard", { configurable: true, value: undefined });
+  });
+  await copyButton.click();
+  const unavailableStatus = await page.locator("#status-message").innerText();
+  if (!unavailableStatus.includes("Clipboard access is unavailable in this browser context.") ||
+      !(await sourceViewer.isVisible())) {
+    throw new Error("Unavailable Clipboard API did not preserve the open source viewer.");
+  }
+  console.log("Browser clipboard regression passed: provenance copy, permission denial and unavailable API.");
 }
 
 try {
   await page.goto(baseURL, { waitUntil: "networkidle" });
+  await verifyThemeModes();
   await page.addScriptTag({ content: axeSource });
   await audit("login");
   await page.locator("#password").fill(password);
@@ -63,6 +223,7 @@ try {
     await page.locator(`[data-tab="${tab}"]`).click();
     await page.locator(`#tab-${tab}`).waitFor({ state: "visible" });
     await audit(label);
+    if (tab === "documents") await verifySourceClipboard();
   }
 
   await page.keyboard.press("Tab");

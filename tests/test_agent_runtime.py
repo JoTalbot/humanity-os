@@ -287,6 +287,78 @@ def test_forked_process_does_not_reuse_parent_worker_identity(tmp_path):
         parent.finish_run(run_id, result_digest="d" * 64)
 
 
+@pytest.mark.parametrize(
+    ("offset", "expected_recovered"),
+    [
+        (timedelta(microseconds=-1), 0),
+        (timedelta(0), 1),
+        (timedelta(microseconds=1), 1),
+    ],
+)
+def test_lease_recovery_uses_inclusive_expiry_boundary(
+    tmp_path, offset, expected_recovered
+):
+    started_at = datetime(2026, 12, 22, 12, 0, tzinfo=UTC)
+    store = AgentRuntimeStore(
+        tmp_path / "lease-boundary.sqlite3",
+        worker_id="worker-a",
+        lease_duration_seconds=30,
+    )
+    run_id = store.start_run(
+        "researcher",
+        "documents.search",
+        "a" * 64,
+        now=started_at,
+    )
+
+    expiry = started_at + timedelta(seconds=30)
+    recovery_at = expiry + offset
+
+    assert store.recover_expired_runs(now=recovery_at) == expected_recovered
+    run = store.list_runs(now=recovery_at)[0]
+    if expected_recovered:
+        assert run["status"] == "failed"
+        assert run["error_code"] == "interrupted"
+        assert run["finished_at"] == recovery_at.isoformat()
+        assert [event["event_type"] for event in store.list_events(run_id)] == [
+            "tool_invocation_started",
+            "tool_invocation_failed",
+        ]
+    else:
+        assert run["status"] == "running"
+        assert [event["event_type"] for event in store.list_events(run_id)] == [
+            "tool_invocation_started"
+        ]
+
+
+def test_lease_renewal_and_finish_reject_exact_expiry(tmp_path):
+    started_at = datetime(2026, 12, 22, 12, 0, tzinfo=UTC)
+    expiry = started_at + timedelta(seconds=30)
+    store = AgentRuntimeStore(
+        tmp_path / "lease-mutation-boundary.sqlite3",
+        worker_id="worker-a",
+        lease_duration_seconds=30,
+    )
+    run_id = store.start_run(
+        "researcher",
+        "documents.search",
+        "a" * 64,
+        now=started_at,
+    )
+
+    with pytest.raises(AgentRunLeaseLost, match="lease"):
+        store.renew_run_lease(run_id, now=expiry)
+    with pytest.raises(AgentRunLeaseLost, match="lease"):
+        store.finish_run(run_id, result_digest="b" * 64, now=expiry)
+
+    run = store.list_runs(now=expiry - timedelta(microseconds=1))[0]
+    assert run["status"] == "running"
+    assert run["lease_expires_at"] == expiry.isoformat()
+    assert [event["event_type"] for event in store.list_events(run_id)] == [
+        "tool_invocation_started"
+    ]
+
+
 def test_agent_run_lease_can_be_renewed_before_expiry(tmp_path):
     started_at = datetime.now(UTC)
     store = AgentRuntimeStore(
@@ -361,6 +433,16 @@ def test_legacy_running_rows_without_lease_columns_are_migrated_and_recovered(tm
     run = migrated.list_runs()[0]
     assert "worker_id" in run
     assert "lease_expires_at" in run
+    assert "initiating_principal_id" not in run
+    with sqlite3.connect(database) as connection:
+        run_columns = {
+            row[1] for row in connection.execute("PRAGMA table_info(agent_runs)")
+        }
+        event_columns = {
+            row[1] for row in connection.execute("PRAGMA table_info(agent_events)")
+        }
+    assert "initiating_principal_id" in run_columns
+    assert "initiating_principal_id" in event_columns
     assert run["status"] == "failed"
     assert run["error_code"] == "interrupted"
 
@@ -463,6 +545,61 @@ def test_imported_running_agent_run_is_recovered_without_a_live_owner_lease(tmp_
         event["event_type"]
         for event in app.state.agent_runtime.store.list_events(run_id)
     ] == ["tool_invocation_started", "tool_invocation_failed"]
+
+
+def test_agent_run_initiator_is_retained_on_completion_and_recovery_events(tmp_path):
+    database = tmp_path / "agent-initiator.sqlite3"
+    store = AgentRuntimeStore(database, worker_id="worker-a", lease_duration_seconds=30)
+
+    completed_id = store.start_run("researcher", "documents.search", "a" * 64)
+    store.finish_run(completed_id, result_digest="b" * 64)
+
+    recovered_at = datetime.now(UTC)
+    interrupted_id = store.start_run(
+        "researcher",
+        "documents.search",
+        "c" * 64,
+        now=recovered_at - timedelta(seconds=60),
+    )
+    assert store.recover_expired_runs(now=recovered_at) == 1
+
+    with sqlite3.connect(database) as connection:
+        connection.row_factory = sqlite3.Row
+        completed = connection.execute(
+            """SELECT initiating_principal_id FROM agent_events
+               WHERE run_id = ? ORDER BY occurred_at DESC LIMIT 1""",
+            (completed_id,),
+        ).fetchone()
+        recovered = connection.execute(
+            """SELECT initiating_principal_id FROM agent_events
+               WHERE run_id = ? AND event_type = 'tool_invocation_failed'""",
+            (interrupted_id,),
+        ).fetchone()
+
+    assert completed["initiating_principal_id"] == OWNER_PRINCIPAL_ID
+    assert recovered["initiating_principal_id"] == OWNER_PRINCIPAL_ID
+
+    assert "initiating_principal_id" not in store.list_runs()[0]
+    assert all(
+        "initiating_principal_id" not in event
+        for event in store.list_events(run_id=completed_id)
+    )
+
+
+def test_agent_initiator_metadata_is_excluded_from_portable_workspace_export(tmp_path):
+    database = tmp_path / "agent-portable-initiator.sqlite3"
+    app = create_app(str(database), allow_unauthenticated_local=True)
+    run_id = app.state.agent_runtime.store.start_run(
+        "researcher", "documents.search", "a" * 64
+    )
+    exported = KnowledgeStore(database).export_workspace()
+
+    assert exported["tables"]["agent_runs"][0]["id"] == run_id
+    assert "initiating_principal_id" not in exported["tables"]["agent_runs"][0]
+    assert all(
+        "initiating_principal_id" not in event
+        for event in exported["tables"]["agent_events"]
+    )
 
 
 def test_agent_events_are_bounded_and_run_completion_is_single_use(tmp_path):
@@ -1164,3 +1301,20 @@ def test_agent_run_listing_rejects_explicitly_unscoped_workspace(tmp_path):
     assert store.list_events(run_id=run, workspace_id=None) == []
     assert len(store.list_runs()) == 1
     assert len(store.list_events(run_id=run)) == 1
+
+def test_start_run_rejects_explicit_null_workspace_before_side_effects(tmp_path, monkeypatch):
+    store = AgentRuntimeStore(tmp_path / "workspace.sqlite3")
+
+    def unexpected_side_effect(*args, **kwargs):
+        raise AssertionError("workspace validation must happen before recovery or SQLite")
+
+    monkeypatch.setattr(store, "recover_expired_runs", unexpected_side_effect)
+    monkeypatch.setattr(store, "_connect", unexpected_side_effect)
+
+    with pytest.raises(ValueError, match="workspace"):
+        store.start_run(
+            "researcher",
+            "documents.search",
+            "a" * 64,
+            workspace_id=None,
+        )

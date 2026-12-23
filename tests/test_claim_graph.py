@@ -6,6 +6,8 @@ from fastapi.testclient import TestClient as _TestClient
 from humanity_os.app import create_app as _create_app
 from humanity_os.claim_graph import ClaimGraphStore
 from humanity_os.models import ClaimNode, ClaimRelation
+from humanity_os.models import ClaimNode, ClaimRelation, KnowledgeRecord
+from humanity_os.schema import OWNER_PRINCIPAL_ID
 from humanity_os.store import KnowledgeStore
 
 
@@ -278,3 +280,97 @@ def test_claim_graph_store_rejects_cross_workspace_parents_and_edges(tmp_path):
     graph.create_relation(relation)
     assert graph.list_relations(workspace_id=None) == []
     assert graph.list_relations(workspace_id="workspace:unknown") == []
+
+def test_claim_graph_reads_and_relations_are_isolated_by_workspace(tmp_path):
+    database = tmp_path / "claim-graph-workspaces.sqlite3"
+    create_app(str(database))
+    local_workspace = "workspace:claim-local"
+    foreign_workspace = "workspace:claim-foreign"
+    with sqlite3.connect(database) as connection:
+        for workspace_id, slug, name in (
+            (local_workspace, "claim-local", "Claim Local"),
+            (foreign_workspace, "claim-foreign", "Claim Foreign"),
+        ):
+            connection.execute(
+                """INSERT INTO workspaces(
+                       id, slug, name, kind, privacy_mode, created_by_principal_id, created_at
+                   ) VALUES (?, ?, ?, 'personal', 'private', ?, '2026-12-16T00:00:00+00:00')""",
+                (workspace_id, slug, name, OWNER_PRINCIPAL_ID),
+            )
+    knowledge = KnowledgeStore(database)
+    graph = ClaimGraphStore(database)
+
+    local_record = KnowledgeRecord(
+        kind="claim", title="Local source", content="Local workspace proposition.",
+        visibility="public",
+    )
+    foreign_record = KnowledgeRecord(
+        kind="claim", title="Foreign source", content="Foreign workspace proposition.",
+        visibility="public",
+    )
+    knowledge.create(
+        local_record, workspace_id=local_workspace, actor_id=None, actor_kind="system"
+    )
+    knowledge.create(
+        foreign_record, workspace_id=foreign_workspace, actor_id=None, actor_kind="system"
+    )
+
+    local_claim = ClaimNode(
+        knowledge_id=local_record.id, statement="Local claim.", actor="system"
+    )
+    foreign_claim = ClaimNode(
+        knowledge_id=foreign_record.id, statement="Foreign claim.", actor="system"
+    )
+    graph.create_claim(local_claim, workspace_id=local_workspace, actor_id=None)
+    graph.create_claim(foreign_claim, workspace_id=foreign_workspace, actor_id=None)
+
+    # Create a second foreign claim so the relation has valid same-workspace endpoints.
+    second_foreign_claim = ClaimNode(
+        knowledge_id=foreign_record.id, statement="Second foreign claim.", actor="system"
+    )
+    graph.create_claim(
+        second_foreign_claim, workspace_id=foreign_workspace, actor_id=None
+    )
+    foreign_relation = ClaimRelation(
+        source_claim_id=foreign_claim.id,
+        target_claim_id=second_foreign_claim.id,
+        relation="supports",
+        rationale="Foreign-workspace relation.",
+        actor="system",
+    )
+    graph.create_relation(
+        foreign_relation, workspace_id=foreign_workspace, actor_id=None
+    )
+
+    assert graph.get_claim(
+        foreign_claim.id, workspace_id=local_workspace
+    ) is None
+    assert graph.list_claims(
+        knowledge_id=foreign_record.id, workspace_id=local_workspace
+    ) == []
+    assert graph.list_relations(
+        claim_id=foreign_claim.id, workspace_id=local_workspace
+    ) == []
+    assert graph.list_relations(workspace_id=local_workspace) == []
+    assert graph.get_claim(
+        foreign_claim.id, workspace_id="workspace:unknown"
+    ) is None
+
+    assert graph.get_claim(
+        foreign_claim.id, workspace_id=foreign_workspace
+    ) == foreign_claim
+    assert [item.id for item in graph.list_relations(
+        claim_id=foreign_claim.id, workspace_id=foreign_workspace
+    )] == [foreign_relation.id]
+
+    cross_workspace_relation = ClaimRelation(
+        source_claim_id=local_claim.id,
+        target_claim_id=foreign_claim.id,
+        relation="supports",
+        rationale="Must not connect claims from different workspaces.",
+        actor="system",
+    )
+    with pytest.raises(sqlite3.IntegrityError):
+        graph.create_relation(
+            cross_workspace_relation, workspace_id=local_workspace, actor_id=None
+        )
