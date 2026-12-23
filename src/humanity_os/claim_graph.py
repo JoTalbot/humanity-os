@@ -104,9 +104,9 @@ class ClaimGraphStore:
             has_authorship = connection.execute(
                 "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'resource_authorship'"
             ).fetchone() is not None
-            if principal_id is not None and not has_authorship:
+            if not has_authorship:
                 return None
-            if has_authorship and principal_id is not None:
+            if has_authorship:
                 clauses.append("""EXISTS (
                     SELECT 1 FROM knowledge k
                     WHERE k.id = c.knowledge_id AND k.workspace_id = c.workspace_id
@@ -144,9 +144,9 @@ class ClaimGraphStore:
             has_authorship = connection.execute(
                 "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'resource_authorship'"
             ).fetchone() is not None
-            if principal_id is not None and not has_authorship:
+            if not has_authorship:
                 return []
-            if has_authorship and principal_id is not None:
+            if has_authorship:
                 clauses.append("""EXISTS (
                     SELECT 1 FROM knowledge k
                     WHERE k.id = c.knowledge_id AND k.workspace_id = c.workspace_id
@@ -242,9 +242,9 @@ class ClaimGraphStore:
             has_authorship = connection.execute(
                 "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'resource_authorship'"
             ).fetchone() is not None
-            if principal_id is not None and not has_authorship:
+            if not has_authorship:
                 return []
-            if has_authorship and principal_id is not None:
+            if has_authorship:
                 visibility = """EXISTS (
                     SELECT 1 FROM knowledge k
                     WHERE k.id = c.knowledge_id AND k.workspace_id = c.workspace_id

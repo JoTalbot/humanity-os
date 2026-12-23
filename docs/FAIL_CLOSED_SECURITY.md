@@ -22,6 +22,7 @@ The order is security-significant. Do not move route execution, body parsing wit
 - A legacy bearer token is owner-only; it must not be repurposed as a multi-user token.
 - Non-owner `/v1/*` requests remain denied even when the principal has a valid workspace membership or explicit reviewer grant.
 - Knowledge and claim-graph reads, revision reads, exports, updates, and deletes that rely on private-resource authorship metadata must fail closed when the `resource_authorship` registry is absent; missing schema metadata is not permission to bypass private-author filtering.
+- Knowledge and claim-graph private-resource reads must also fail closed when `principal_id` is absent: workspace-visible records may remain visible only when the authorship registry exists, while private records require a matching human author. A missing registry denies the affected private-aware operation regardless of principal presence.
 - A capability not present in a role's baseline set is denied unless a separately authorized, auditable grant exists.
 - Cookie-only authenticated state changes without a valid CSRF token are denied. A simultaneously valid bearer token currently exempts the request from CSRF validation, including when a session cookie is also present; do not describe mixed-credential requests as cookie-only.
 - Non-loopback requests are denied even if the caller knows a valid session or bearer token.
