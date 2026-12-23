@@ -5,7 +5,7 @@ import pytest
 from fastapi.testclient import TestClient as _TestClient
 
 from humanity_os.app import create_app as _create_app
-from humanity_os.schema import OWNER_WORKSPACE_ID
+from humanity_os.schema import OWNER_PRINCIPAL_ID, OWNER_WORKSPACE_ID
 from humanity_os.store import KnowledgeStore
 
 
@@ -320,7 +320,7 @@ def test_auth_audit_events_are_recorded_and_append_only(tmp_path):
     assert client.post("/auth/logout", headers={"X-CSRF-Token": csrf}).status_code == 204
     assert any(
         event["event_type"] == "session_revoked"
-        for event in app.state.auth_store.list_audit_events()
+        for event in app.state.auth_store.list_audit_events(workspace_id=OWNER_WORKSPACE_ID)
     )
 
 
@@ -328,14 +328,20 @@ def test_auth_audit_event_pagination_is_bounded(tmp_path):
     app = create_app(str(tmp_path / "owner.sqlite3"))
     auth = app.state.auth_store
     for index in range(5):
-        auth.record_audit_event("test_event", f"item-{index}")
-    first = auth.list_audit_events(limit=2)
+        auth.record_audit_event(
+            "test_event",
+            f"item-{index}",
+            workspace_id=OWNER_WORKSPACE_ID,
+            actor_kind="human",
+            actor_id=OWNER_PRINCIPAL_ID,
+        )
+    first = auth.list_audit_events(limit=2, workspace_id=OWNER_WORKSPACE_ID)
     assert len(first) == 2
-    second = auth.list_audit_events(limit=2, before_id=first[-1]["id"])
+    second = auth.list_audit_events(limit=2, before_id=first[-1]["id"], workspace_id=OWNER_WORKSPACE_ID)
     assert len(second) == 2
     assert first[0]["id"] > second[0]["id"]
     with pytest.raises(ValueError, match="between 1 and 100"):
-        auth.list_audit_events(limit=101)
+        auth.list_audit_events(limit=101, workspace_id=OWNER_WORKSPACE_ID)
 
 
 def test_knowledge_provenance_sources_and_evidence_round_trip(tmp_path):

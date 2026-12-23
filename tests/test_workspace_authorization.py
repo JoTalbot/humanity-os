@@ -737,3 +737,68 @@ def test_every_registered_v1_route_fails_closed_before_handler_execution(tmp_pat
         assert response.status_code == 403, f"{method} {path} escaped the non-owner gate"
 
     assert handler_calls == [], "the fail-closed gate must run before route handlers"
+
+
+
+def test_auth_audit_reads_fail_closed_without_explicit_workspace_scope(tmp_path):
+    from humanity_os.auth import AuthStore
+
+    database = tmp_path / "audit-read-scope.sqlite3"
+    app = create_app(str(database))
+    store = app.state.auth_store
+    store.record_audit_event(\n        "owner_scoped_event",\n        "owner",\n        workspace_id=OWNER_WORKSPACE_ID,\n        actor_kind="human",\n        actor_id=OWNER_PRINCIPAL_ID,\n    )
+
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO workspaces(
+                   id, slug, name, kind, privacy_mode, created_by_principal_id, created_at
+               ) VALUES (
+                   'workspace:foreign', 'foreign', 'Foreign workspace', 'shared',
+                   'workspace', ?, '2026-12-23T00:00:00+00:00'
+               )""",
+            (OWNER_PRINCIPAL_ID,),
+        )
+        connection.execute(
+            """INSERT INTO workspace_memberships(
+                   id, workspace_id, principal_id, role, status, created_at
+               ) VALUES (
+                   'membership:foreign-owner', 'workspace:foreign', ?,
+                   'owner', 'active', '2026-12-23T00:00:00+00:00'
+               )""",
+            (OWNER_PRINCIPAL_ID,),
+        )
+        connection.execute(
+            """INSERT INTO auth_audit_events(
+                   occurred_at, event_type, subject, workspace_id
+               ) VALUES (
+                   '2026-12-23T00:00:00+00:00', 'foreign_scoped_event',
+                   'foreign', 'workspace:foreign'
+               )"""
+        )
+
+    assert store.list_audit_events() == []
+    owner_events = store.list_audit_events(workspace_id=OWNER_WORKSPACE_ID)
+    foreign_events = store.list_audit_events(workspace_id="workspace:foreign")
+    assert any(event["event_type"] == "owner_scoped_event" for event in owner_events)
+    assert all(event["event_type"] != "foreign_scoped_event" for event in owner_events)
+    assert [event["event_type"] for event in foreign_events] == ["foreign_scoped_event"]
+
+    # Legacy schemas without a workspace column must not silently become global.
+    legacy_database = tmp_path / "audit-legacy.sqlite3"
+    with sqlite3.connect(legacy_database) as connection:
+        connection.execute(
+            """CREATE TABLE auth_audit_events (
+                   id INTEGER PRIMARY KEY,
+                   occurred_at TEXT NOT NULL,
+                   event_type TEXT NOT NULL,
+                   subject TEXT
+               )"""
+        )
+        connection.execute(
+            """INSERT INTO auth_audit_events(occurred_at, event_type, subject)
+               VALUES ('2026-12-23T00:00:00+00:00', 'legacy_event', 'legacy')"""
+        )
+    legacy_store = AuthStore.__new__(AuthStore)
+    legacy_store.database_path = str(legacy_database)
+    assert legacy_store.list_audit_events() == []
+    assert legacy_store.list_audit_events(workspace_id=OWNER_WORKSPACE_ID) == []
