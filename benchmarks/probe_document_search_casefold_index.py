@@ -11,13 +11,13 @@ Run:
 from __future__ import annotations
 
 import argparse
-from collections.abc import Callable
 import json
 import re
 import sqlite3
 import statistics
 import tempfile
 import time
+from collections.abc import Callable
 from pathlib import Path
 
 TOKEN_PATTERN = re.compile(r"[\w-]{2,}")
