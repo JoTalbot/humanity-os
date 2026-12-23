@@ -516,8 +516,6 @@ class KnowledgeStore:
             has_authorship = connection.execute(
                 "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'resource_authorship'"
             ).fetchone() is not None
-            if not has_authorship:
-                return None
             if has_authorship and principal_id is not None:
                 clauses.append("""(visibility != 'private' OR EXISTS (
                     SELECT 1 FROM resource_authorship a
@@ -525,11 +523,9 @@ class KnowledgeStore:
                       AND a.actor_kind = 'human' AND a.actor_id = ?))""")
                 params.append(principal_id)
             else:
-                has_schema_migrations = connection.execute(
-                    "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'schema_migrations'"
-                ).fetchone() is not None
-                if has_schema_migrations or principal_id != OWNER_PRINCIPAL_ID:
-                    clauses.append("visibility != 'private'")
+                # Without author metadata, shared records remain readable but
+                # private records must never fall back to an implicit owner.
+                clauses.append("visibility != 'private'")
             row = connection.execute(
                 "SELECT payload FROM knowledge WHERE " + " AND ".join(clauses), params
             ).fetchone()
@@ -547,8 +543,6 @@ class KnowledgeStore:
             has_authorship = connection.execute(
                 "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'resource_authorship'"
             ).fetchone() is not None
-            if not has_authorship:
-                return []
             clauses.append("workspace_id = ?")
             params.append(workspace_id)
             if has_authorship and principal_id is not None:
@@ -558,11 +552,9 @@ class KnowledgeStore:
                       AND a.actor_kind = 'human' AND a.actor_id = ?))""")
                 params.append(principal_id)
             else:
-                has_schema_migrations = connection.execute(
-                    "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'schema_migrations'"
-                ).fetchone() is not None
-                if has_schema_migrations or principal_id != OWNER_PRINCIPAL_ID:
-                    clauses.append("visibility != 'private'")
+                # Without author metadata, shared records remain readable but
+                # private records must never fall back to an implicit owner.
+                clauses.append("visibility != 'private'")
             if query:
                 escaped = query.replace("!", "!!").replace("%", "!%").replace("_", "!_")
                 clauses.append("(payload LIKE ? ESCAPE '!')")
@@ -602,7 +594,7 @@ class KnowledgeStore:
             has_authorship = connection.execute(
                 "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'resource_authorship'"
             ).fetchone() is not None
-            if not has_authorship:
+            if not has_authorship and record.visibility == "private":
                 return None
             if has_authorship and principal_id is not None:
                 clauses.append("""(visibility != 'private' OR EXISTS (
@@ -611,11 +603,9 @@ class KnowledgeStore:
                       AND a.actor_kind = 'human' AND a.actor_id = ?))""")
                 params.append(principal_id)
             else:
-                has_schema_migrations = connection.execute(
-                    "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'schema_migrations'"
-                ).fetchone() is not None
-                if has_schema_migrations or principal_id != OWNER_PRINCIPAL_ID:
-                    clauses.append("visibility != 'private'")
+                # Without author metadata, shared records remain readable but
+                # private records must never fall back to an implicit owner.
+                clauses.append("visibility != 'private'")
             row = connection.execute(
                 "SELECT payload, workspace_id FROM knowledge WHERE " + " AND ".join(clauses), params
             ).fetchone()
@@ -694,8 +684,8 @@ class KnowledgeStore:
                 "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'resource_authorship'"
             ).fetchone() is not None
             if not has_authorship:
-                return []
-            if has_authorship and principal_id is not None:
+                sql += " AND k.id IS NOT NULL AND k.visibility != 'private'"
+            elif principal_id is not None:
                 sql += """ AND (
                     (
                         k.id IS NOT NULL
@@ -751,8 +741,6 @@ class KnowledgeStore:
             has_authorship = connection.execute(
                 "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'resource_authorship'"
             ).fetchone() is not None
-            if not has_authorship:
-                return False
             if has_authorship and principal_id is not None:
                 clauses.append("""(visibility != 'private' OR EXISTS (
                     SELECT 1 FROM resource_authorship a
@@ -760,11 +748,9 @@ class KnowledgeStore:
                       AND a.actor_kind = 'human' AND a.actor_id = ?))""")
                 params.append(principal_id)
             else:
-                has_schema_migrations = connection.execute(
-                    "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'schema_migrations'"
-                ).fetchone() is not None
-                if has_schema_migrations or principal_id != OWNER_PRINCIPAL_ID:
-                    clauses.append("visibility != 'private'")
+                # Without author metadata, shared records remain readable but
+                # private records must never fall back to an implicit owner.
+                clauses.append("visibility != 'private'")
             row = connection.execute(
                 "SELECT visibility FROM knowledge WHERE " + " AND ".join(clauses),
                 params,
@@ -1705,8 +1691,6 @@ class KnowledgeStore:
             has_authorship = connection.execute(
                 "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'resource_authorship'"
             ).fetchone() is not None
-            if not has_authorship:
-                return []
             if has_authorship and principal_id is not None:
                 clauses.append("""(visibility != 'private' OR EXISTS (
                     SELECT 1 FROM resource_authorship a
@@ -1714,11 +1698,9 @@ class KnowledgeStore:
                       AND a.actor_kind = 'human' AND a.actor_id = ?))""")
                 params.append(principal_id)
             else:
-                has_schema_migrations = connection.execute(
-                    "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'schema_migrations'"
-                ).fetchone() is not None
-                if has_schema_migrations or principal_id != OWNER_PRINCIPAL_ID:
-                    clauses.append("visibility != 'private'")
+                # Without author metadata, shared records remain readable but
+                # private records must never fall back to an implicit owner.
+                clauses.append("visibility != 'private'")
             if clauses:
                 sql += " WHERE " + " AND ".join(clauses)
             sql += " ORDER BY created_at DESC, id DESC"
