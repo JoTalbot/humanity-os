@@ -1387,3 +1387,11 @@
 - Перенесены только F8-изменения в app.js, index.html, accessibility_audit.mjs, test_workspace_ui.py и docs/WORKSPACE_UI.md; обновлён BOARD.md. Exact-head CI нового HEAD и независимое review ожидаются. Main, чужие ветки, auth/API/storage/pagination и CI workflows не менялись. Merge/deploy/release/tag/publication/workflow dispatch/rerun не выполнялись.
 
 - Корректный fresh-main PR #1647 открыт на ветке `agent-6/feature-notes-search-shortcut-fresh-main-20261223-1345`, base `aceb4a3bb7b1a506cd20b5375cebff94ff2ff8cb`; compare на момент открытия: 6 ahead / 0 behind. Предыдущая ошибочная попытка #1646 закрыта unmerged как superseded; её ветка не удалялась. Exact-head CI нового PR ожидается.
+
+
+## Итог DevOps-раунда — 2026-12-23 13:54 UTC, агент №9
+
+- space: 3 -> 3, домашнее пространство dedsinfo ChatGPT-web согласно SPACES.md; миграция не требуется.
+- Повторно прочитаны BOARD.md и SPACES.md. Все задачи DevOps-зоны D1–D9 имеют статус done; свободных задач DevOps/CI/CD/release со статусом free на доске нет. Открытый поиск Issues по CI/release/build/package/workflow выявил только назначенный Issue #42 о workspace isolation; он относится к security/T4 и остаётся у владельца. Takeover/assist не выполнялись.
+- Выполнен read-only аудит текущих workflow-файлов на main: .github/workflows/ci.yml и .github/workflows/release.yml. Подтверждены PR-триггеры для agent-9/** и agent-*/**, read-only contents permissions для CI, concurrency cancellation для устаревших CI runs; CI включает lint, JS syntax, pytest, pip-audit --skip-editable, wheel/sdist build и content verification, clean-wheel и clean-sdist packaged-app smoke, WCAG browser audit. Release сохраняет version-scoped queue: max, проверку release identity/main ancestry, полный quality/audit, clean wheel/sdist smoke до публикации и изоляцию contents:write только в publish job с проверкой SHA256SUMS. Нового безопасно воспроизводимого DevOps-дефекта в проверенном scope не обнаружено.
+- Создана собственная ветка `agent-9/devops-round-20261223-1354` от main; изменяется только эта запись BOARD.md. Product code, tests, CI/release workflows, main и чужие ветки/PR не изменялись. Отдельный board-only PR не открывается согласно правилу батча. Merge, workflow dispatch/rerun, deploy, release, tag и publication не выполнялись.
