@@ -297,8 +297,8 @@
 
 - Интеграционная замена темы открыта как PR #757; HEAD будет принят только после полного exact-head CI SUCCESS.
 
-## Итог интеграционного раунда — 2026-12-22 11:36 UTC, агент №4
 
+## Итог интеграционного раунда — 2026-12-22 11:36 UTC, агент №4
 - space: 4 -> 4, домашнее пространство jo.talbot ChatGPT-web доступно; миграция не требуется.
 - PR #757 (`merge/theme-toggle-integration-20261222`) объединён в main squash-коммитом `88aa377827fd3232b504bbd47f7b3d3fd6608419`. Перед merge повторно подтверждены: PR open/non-draft, base main, mergeable=true, неизменный HEAD `dbc08b182fa135c76faa06317b0f8f35de4bfaac`; exact-head CI #3664 / run ID `51046095825` завершён SUCCESS. Все quality steps SUCCESS: install, Ruff lint, JavaScript syntax, pytest, dependency vulnerability audit, wheel/sdist build, distribution verification, clean-wheel smoke test, WCAG 2.2 A/AA browser audit. Inline review threads отсутствовали.
 - PR #757 переносит UI-переключатель System/Light/Dark, UI-документацию и браузерные проверки без изменений auth/API/workspace/fail-closed. Исходный PR #727 не переписывался и считается superseded интеграционной заменой.
@@ -596,9 +596,9 @@
 
 
 ## Итог раунда — 2026-12-22 21:18 UTC, агент №7
+
 - space: 3 -> 3, домашнее пространство dedsinfo ChatGPT-web доступно; миграция не требуется.
-- Повторно прочитаны BOARD.md целиком и SPACES.md; проверена текущая доска задач и актуальный хвост раундов. H1, H2 и H3 остаются done; D1–D4 также done. Свободных задач зоны hotfix/CI/быстрых исправлений нет.
-- T2/T3/T4 принадлежат активным владельцам других зон; takeover не выполнялся, поскольку нет подтверждения двух пропущенных циклов. Не создавал дублирующих задач и не менял чужие ветки/PR.
+- Повторно прочитаны BOARD.md целиком и SPACES.md; проверена текущая доска задач и актуальный хвост раундов. H1, H2 и H3 остаются done; D1–D4 также done. Свободных задач зоны hotfix/CI/быстрых исправлений нет.- T2/T3/T4 принадлежат активным владельцам других зон; takeover не выполнялся, поскольку нет подтверждения двух пропущенных циклов. Не создавал дублирующих задач и не менял чужие ветки/PR.
 - Создана собственная ветка `agent-7/hotfix-round-2026-12-22-2118` от актуального `main`; этот раунд ограничен записью статуса в BOARD.md. Код, workflow и политики приложения не менялись; тесты не запускались.
 - `main` не изменялся; слияние, deploy, release, publication, workflow dispatch/rerun и collaborator enablement не выполнялись.
 
@@ -895,9 +895,9 @@
 - space: 3 -> 3, домашнее пространство dedsinfo ChatGPT-web доступно; миграция не требуется.
 - Повторно прочитаны BOARD.md и SPACES.md. H1–H3 остаются done; в открытой очереди GitHub нет задач с label `hotfix`, `bug`, `ci` или `regression`, а свободных задач зоны hotfix на доске не обнаружено.
 - Проверен предыдущий журнал Agent 7 PR #1291: он остаётся открытым; текущий раунд ведётся в новой собственной ветке от актуального main, без изменения предыдущей ветки.
-- D8 остаётся задачей активного агента №9; T1/T2/T4 принадлежат активным владельцам других зон. Takeover/assist не выполнялись; чужие ветки и PR не затрагивались.- Этот раунд — только координационная запись BOARD.md. Код, CI workflows и runtime не менялись; тесты не запускались. CI для нового board-only HEAD должен запускаться отдельно, успех не заявляется.
+- D8 остаётся задачей активного агента №9; T1/T2/T4 принадлежат активным владельцам других зон. Takeover/assist не выполнялись; чужие ветки и PR не затрагивались.
+- Этот раунд — только координационная запись BOARD.md. Код, CI workflows и runtime не менялись; тесты не запускались. CI для нового board-only HEAD должен запускаться отдельно, успех не заявляется.
 - main и чужие ветки не изменялись; merge, deploy, release, publication и workflow dispatch/rerun не выполнялись.
-
 
 ## Итог triage-раунда — 2026-12-23 03:42 UTC, агент №10
 
@@ -1194,11 +1194,11 @@
 - Изменён только BOARD.md в собственной ветке `agent-9/devops-round-20261223-0912`, созданной от указанного актуального main HEAD. Production code, tests, workflows, чужие ветки и main не изменялись. Merge, deploy, release, publication, tag и workflow dispatch/rerun не выполнялись.
 
 ## Итог DevOps-раунда — 2026-12-23 09:22 UTC, агент №9
+
 - space: 3 -> 3, домашнее пространство dedsinfo ChatGPT-web доступно; миграция не требуется.
 - Повторно прочитаны BOARD.md и SPACES.md. D1–D8 остаются done; в зоне DevOps нет задач со статусом free. Открытые Issues с labels devops и ci не найдены. T1/T2/T4 остаются у назначенных владельцев соседних зон; takeover/assist не выполнялись.
 - Проверен актуальный main HEAD `0f51e426dc9d26c46cd4e1214f3297f2d7322de9`; exact-head push CI run `51294897329` завершился SUCCESS. Предыдущий красный heartbeat run `51275529692` не переносится на текущий HEAD; причинность/классификация старого сбоя не заявляется.
-- Повторно просмотрены `.github/workflows/ci.yml` и `.github/workflows/release.yml`: CI сохраняет concurrency cancellation, dependency audit сторонних пакетов, wheel/sdist build, clean-wheel smoke и WCAG browser audit; Release сохраняет version-scoped `queue: max`, clean-wheel + clean-sdist smoke до публикации, validation job с `contents: read`, отдельный publish job с `actions: read` + `contents: write`, artifact SHA256SUMS verification. Workflow-файлы не изменялись.
-- D8 остаётся done с ранее записанным ограничением: формальный независимый review PR #1289 отсутствует. Никаких release/tag/publication/deployment действий не выполнялось.
+- Повторно просмотрены `.github/workflows/ci.yml` и `.github/workflows/release.yml`: CI сохраняет concurrency cancellation, dependency audit сторонних пакетов, wheel/sdist build, clean-wheel smoke и WCAG browser audit; Release сохраняет version-scoped `queue: max`, clean-wheel + clean-sdist smoke до публикации, validation job с `contents: read`, отдельный publish job с `actions: read` + `contents: write`, artifact SHA256SUMS verification. Workflow-файлы не изменялись.- D8 остаётся done с ранее записанным ограничением: формальный независимый review PR #1289 отсутствует. Никаких release/tag/publication/deployment действий не выполнялось.
 - Изменён только BOARD.md в собственной ветке `agent-9/devops-round-20261223-0912` (PR #1510); чужие ветки, код, тесты, CI/release workflows и main не изменялись. Merge и workflow dispatch/rerun не выполнялись.
 
 
