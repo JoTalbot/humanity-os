@@ -1165,7 +1165,9 @@ def test_private_knowledge_reads_and_mutations_fail_closed_without_authorship_re
 def test_document_store_reads_and_deletes_fail_closed_without_authorship_registry(tmp_path):
     database = tmp_path / "missing-document-authorship.sqlite3"
     store = DocumentStore(database)
-    document = store.create("private-notes.txt", "A private source passage for fail-closed checks.")
+    document = store.create(
+        "private-notes.txt", "A private source passage for fail-closed checks."
+    )
     chunk = document["chunks"][0]
     source = store.get_source_chunk(document["id"], chunk["id"])
     assert source is not None
@@ -1174,13 +1176,16 @@ def test_document_store_reads_and_deletes_fail_closed_without_authorship_registr
     with sqlite3.connect(database) as connection:
         connection.execute("DROP TABLE resource_authorship")
 
-    assert store.get(document["id"], principal_id="principal:local-owner") is None
-    assert store.get_source_file(document["id"], principal_id="principal:local-owner") is None
-    assert store.get_source_chunk(document["id"], chunk["id"], principal_id="principal:local-owner") is None
-    assert store.verify_source(source, principal_id="principal:local-owner") is False
-    assert store.list(principal_id="principal:local-owner") == []
-    assert store.search("private source", principal_id="principal:local-owner") == []
-    assert store.delete(document["id"], actor_id="principal:local-owner") is False
+    owner_id = "principal:local-owner"
+    assert store.get(document["id"], principal_id=owner_id) is None
+    assert store.get_source_file(document["id"], principal_id=owner_id) is None
+    assert store.get_source_chunk(
+        document["id"], chunk["id"], principal_id=owner_id
+    ) is None
+    assert store.verify_source(source, principal_id=owner_id) is False
+    assert store.list(principal_id=owner_id) == []
+    assert store.search("private source", principal_id=owner_id) == []
+    assert store.delete(document["id"], actor_id=owner_id) is False
 
     # Missing authorization metadata must not turn a denied delete into a mutation.
     with sqlite3.connect(database) as connection:
