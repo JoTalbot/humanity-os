@@ -315,9 +315,10 @@ class DocumentStore:
             params: list[object] = [document_id]
             sql += " AND workspace_id = ?"
             params.append(workspace_id)
-            has_authorship = connection.execute(
-                "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'resource_authorship'"
-            ).fetchone() is not None
+            # The registry was checked on this same connection above. Keep the
+            # predicate mandatory; if the schema changes mid-operation, SQL must fail
+            # rather than silently dropping author filtering.
+            has_authorship = True
             if has_authorship:
                 sql += """ AND EXISTS (
                     SELECT 1 FROM resource_authorship a
