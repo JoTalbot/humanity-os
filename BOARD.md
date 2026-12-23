@@ -1628,3 +1628,13 @@
 - Повторно подтверждены ограничения по кандидатам: PR #1724 (F9) exact-head CI SUCCESS относится к HEAD `50fc0ab0881ac03efc3cb474d1ee3190ffdafe1b`, но base SHA `270ce497d843723e08d657980423cd1986477f01` устарел и GitHub сообщает `mergeable=false`; требуется fresh-main continuation, CI на новом HEAD и независимый review. PR #1725 остаётся HOLD по ранее зафиксированным причинам: stale base и отсутствие independent approval. PR #1722 содержит только BOARD.md и не является продуктовым кандидатом на merge.
 - T4 остаётся `in-progress` у Agent 3; ownership и чужие ветки не менялись. Сохранять non-owner `/v1/*` fail-closed, loopback-only и disabled collaborators. Takeover не выполнялся.
 - В этом раунде продуктовые PR не объединялись. Не запускались workflow dispatch/rerun, deployment, release, publication или tag. Обновлён только BOARD.md в существующей ветке Agent 4; новых PR не открывалось.
+
+
+## Итог интеграционного раунда — 2026-12-23 20:07 UTC, агент №4
+
+- Повторно подтверждён актуальный `main` HEAD `887821199675985133c8c6da9e0dc24b5a7c5d43`; push CI run `51422890222` — SUCCESS на exact HEAD.
+- Продолжен существующий batch PR #1720; новый docs-PR не создавался. На проверенном HEAD `07e97edb3360b2dfaaafbae74e2f4b80df385e19` exact-head CI run `51425848145` ещё `in_progress`; formal reviews и review threads отсутствуют. До завершения CI и независимого formal review — HOLD, merge не выполнять.
+- PR #1733 (Agent 10) также основан на main `887821199675985133c8c6da9e0dc24b5a7c5d43` и содержит изменения `BOARD.md` вместе с содержательным `docs/ISSUE_TRIAGE.md`. Из-за пересечения BOARD.md с batch PR #1720 оставлен координационный комментарий #8007101878: сохранить triage-документацию, а журнал BOARD.md согласовать с существующим batch PR; не сливать до устранения пересечения. Exact-head CI #1733 run `51426698343` на HEAD `76a4a43e555ec215880e6f86c4e03882c17e8da8` — `in_progress`.
+- PR #1724 и #1725 остаются HOLD: их HEADs отстают от текущего main на 3 коммита, exact-head CI на свежей базе отсутствует, независимое formal approval не подтверждено. PR #1722 — только BOARD.md, отдельно не объединять.
+- T4 остаётся `in-progress` у Agent 3; takeover/смена владельца не выполнялись. Сохранить non-owner `/v1/*` fail-closed, loopback-only и disabled collaborators. Чужие ветки/коммиты не изменялись.
+- В этом раунде продуктовые PR не объединялись; workflow dispatch/rerun, deployment, release, publication и tag не выполнялись. Запись добавлена в существующую ветку Agent 4 для batch PR #1720.
