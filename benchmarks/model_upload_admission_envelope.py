@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """Model upload-buffer memory envelopes for admission before vs after body reads.
 
 This is arithmetic over explicit assumptions, not an ASGI/RSS benchmark.
