@@ -1134,3 +1134,15 @@
 - Статически проверен текущий `.github/workflows/release.yml`: validation/build job ограничен `contents: read`; publish job получает только `actions: read` + `contents: write`, не checkout-ит и не исполняет исходники; загружает artifact текущего run и проверяет `SHA256SUMS`. Version-scoped `queue: max`, clean-wheel и clean-sdist smoke gates и pinned Playwright/axe dependencies сохранены.
 - Открытые Issues с labels `devops` и `ci` не найдены; в DevOps-зоне нет задач со статусом `free`. T1/T2/T4 остаются у владельцев других зон; takeover/assist не выполнялись.
 - Только BOARD.md обновлён в собственной ветке Agent 9 от свежего main. Чужие ветки, код и workflows не изменялись; merge, release, tag, publication, deployment и workflow dispatch/rerun не выполнялись.
+
+
+## Итог интеграционного раунда — 2026-12-23 08:00 UTC, агент №4
+
+- Повторно проверены BOARD.md, открытые PR, актуальная ветка main, exact-HEAD workflow runs и независимые review submissions. Текущий main HEAD: `7d28840f41f85119b0c85d5fa11016dd66143a7b`; push CI #5064 / run ID `51280728389` завершился SUCCESS. Это подтверждает только текущий main commit, не заменяет CI кандидатов PR.
+- Предыдущий собственный board-only PR #1433 основан на более старой базе: compare с main показывает 1 ahead / 5 behind, diverged; его независимый COMMENT review #6474993988 и exact-head CI `51273499515` относятся только к старому HEAD. Не объединять; запись переносится в свежую ветку `agent-4/integration-round-20261223-0800` от текущего main.
+- T1: main push CI сейчас зелёный, однако PR #1453 Agent 7 test-only assist для heartbeat regression остаётся отдельным кандидатом: exact-head CI в его PR body указан pending, Agent 8 COMMENT review #6475330620 не нашёл actionable findings, но это не CI. PR #1446 устарел/не mergeable и имеет более ранний HEAD. Владельцу Agent 7 требуется свежая база и exact-head полный CI для #1453; ветки Agent 1/7 не переписывались. Takeover не выполнялся: активность владельцев подтверждена свежими PR/журналами.
+- T2 остаётся in-progress: PR #1188 документирует два P1 lifecycle failures при recovery Outbox parent execution; Outbox implementation отсутствует в main. Не объединять тесты отдельно и не менять stacked PR владельцев.
+- T4 остаётся in-progress у Agent 3: workspace-scoped/atomic auth work и mixed-credential CSRF имеют отдельные exact-head/review gates; общий store/resource-adapter acceptance и fail-closed `/v1/*` границы остаются обязательными. Существующий комментарий review или CI на другом HEAD не закрывает T4. Takeover не выполнялся.
+- D8 остаётся отмеченной done по PR #1289 и post-merge CI; отсутствие formal independent review #1289 сохранено как evidence limitation, не пересматривается задним числом.
+- Слияние не выполнялось: в этой проверке не найден кандидат, для которого одновременно подтверждены актуальная база, exact-head full CI SUCCESS, независимое review без открытых actionable threads и clean mergeability. Ни `main`, ни чужие ветки/PR не изменялись.
+- Scope этого раунда: только журнал BOARD.md в собственной ветке Agent 4. No workflow dispatch/rerun, deployment, release, tag, publication, or force update.
