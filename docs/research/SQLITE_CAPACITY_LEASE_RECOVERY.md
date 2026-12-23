@@ -42,7 +42,7 @@ This demonstrates a viable recovery mechanism for a same-host SQLite prototype, 
 
 ## Contention follow-up
 
-The probe now holds a competing `BEGIN IMMEDIATE` transaction for at least 650 ms before allowing acquisition to proceed. It verifies that the new lease is still unavailable to a second owner immediately afterward. This guards against computing `expires_at` before waiting for SQLite's write lock, which can otherwise create an already-expired lease. All registry write methods now sample wall-clock time only after obtaining the write transaction. Connections are explicitly closed; transaction failures roll back before propagating.
+The probe now holds a competing `BEGIN IMMEDIATE` transaction while the contender reaches an instrumented hook immediately before its own blocking `BEGIN IMMEDIATE` call. Only after that synchronization event does the test hold the lock for at least 650 ms before allowing acquisition to proceed. It verifies that the new lease is still unavailable to a second owner immediately afterward. This removes the prior scheduler/sleep race in which the contender could start late and miss the contention window. This guards against computing `expires_at` before waiting for SQLite's write lock, which can otherwise create an already-expired lease. All registry write methods now sample wall-clock time only after obtaining the write transaction. Connections are explicitly closed; transaction failures roll back before propagating.
 
 ## Correctness requirements before production use
 
