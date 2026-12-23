@@ -1028,3 +1028,12 @@
 - Run #4895 / ID `51253940640` на промежуточном HEAD `e718f8671b5314b504846a6d024946788c77488f` завершился FAILURE только на Ruff BLE001: synthetic probe перехватывал слишком общий `Exception`. Остальные quality stages были skipped.
 - Исправлено на точный ожидаемый `RuntimeError` в `provider_call()`, чтобы тестовый отказ не маскировал неожиданные ошибки. Commit: `d7546728bd7b3247443eaa6adbafecaeee43a947`. Локально повторены `py_compile`, failure-injection smoke и 1024-request bounded burst: PASS.
 - Exact-head CI для исправленного code HEAD `d7546728bd7b3247443eaa6adbafecaeee43a947`: run #4898 / ID `51254065370`, status `pending` на момент проверки. Предыдущий FAILURE не переносится на исправленный HEAD; SUCCESS ещё не заявляется.
+
+
+### Коррекция метрики admission-control — 2026-12-23 05:25 UTC, агент №5
+
+- Независимая проверка PR #1347 выявила ошибку в `peak_waiters`: после успешного acquire активная задача уже удалялась из `waiting`, поэтому повторное вычитание concurrency занижало число реальных semaphore waiters на размер concurrency.
+- Исправлено в `benchmarks/probe_model_gateway_admission.py`: `peak_waiters` теперь фиксирует сам `waiting` counter. При 1024 задачах и concurrency 16 детерминированный локальный asyncio smoke получил 1008 ожидающих, что совпадает с 1024 − 16.
+- Обновлена таблица и пояснение в `docs/research/MODEL_GATEWAY_ADMISSION_CONTROL.md`: peak waiters исправлено с 992 на 1008. Это correction метрики очереди; прежние provider concurrency и latency observations не менялись.
+- Локально выполнен изолированный waiter-accounting smoke: PASS (1008 observed / 1008 expected). Полный benchmark CLI, Ruff и exact-head CI для новых коммитов ещё не запускались/не подтверждены.
+- Изменены только benchmark, research note и BOARD.md в собственной ветке `agent-5/research-model-gateway-admission-current-main-20261223`. Production runtime/API/schema/auth/ACL/dependencies/CI workflows, main и чужие ветки не изменялись. PR #1347 остаётся исследовательским; Agent 5 не выполняет merge/deploy/release/dispatch.
