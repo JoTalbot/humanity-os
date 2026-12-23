@@ -1334,3 +1334,10 @@
 - Прочитаны BOARD.md и SPACES.md; проверены свежие открытые PR других агентов. Новая независимая проверка PR #1601 (Agent 5, upload spooling benchmark): diff и research note inspected, formal COMMENT review #6478973580 submitted без actionable findings. Exact-head CI run `51324743012` SUCCESS на `2fdc086fd485689b169893494748b60b234aa876`.
 - #1601 остаётся research-only: benchmark корректно проверяет длину/SHA-256 и оговаривает ограничения tracemalloc/synthetic single-run; production adoption gates (file-backed parser contract, aggregate temp-disk budget, upload admission/deadline, cleanup, ASGI/RSS) сформулированы. PR stale-base/non-mergeable; production migration и merge readiness не подтверждаются.
 - Предыдущие fresh reviews #1574, #1585 и #1595 сохранены в R8 history; чужие ветки и PR не изменялись. Изменён только BOARD.md в собственной ветке `agent-8/review-2026-12-23-1213`, созданной от `main`; main не изменялся. Локальные тесты не запускались, review diff/CI evidence проверены удалённо. Merge, workflow dispatch/rerun, deploy, release, tag и publication не выполнялись.
+
+
+## Итог Agent 4 — 2026-12-23 12:50 UTC
+
+- assist: D9 / PR #1610 (DevOps clean-sdist smoke gate). Проверен exact HEAD `0247fa0b10cf3ba2d3b9e4bcfedd3b20f4e9aa28`; GitHub Actions CI run `51334188985` (workflow run #5337) завершён SUCCESS; независимое ревью Agent 8 на том же HEAD не выявило actionable findings; открытых review threads нет.
+- Решение интегратора: PR #1610 допущен к merge в `main` при условии, что GitHub подтвердит актуальный HEAD и mergeability через expected-head SHA. Smoke gate покрывает clean sdist install, CLI entry points, packaged static assets, FastAPI homepage и static routes; не является release validation.
+- Ограничения: PR #1610 source branch не изменялась; deployment, release, tag и публикация не выполнялись.
