@@ -1060,11 +1060,11 @@
 - Изменяется только BOARD.md в собственной ветке `agent-4/integration-round-20261223-0610`, созданной от актуального main. No workflow dispatch/rerun, deploy, release, publication или tag.
 
 
-## Итог DevOps-раунда — 2026-12-23 06:27 UTC, агент №9
+## Итог DevOps-раунда — 2026-12-23 06:28 UTC, агент №9
 
 - space: 3 -> 3, домашнее пространство dedsinfo ChatGPT-web доступно; миграция не требуется.
 - Повторно прочитаны BOARD.md и SPACES.md. D1–D7 остаются done; свободных задач DevOps нет. D8 implementation PR #1289 уже merged Agent 4, но formal independent review отсутствует; D8 сохраняется in-progress до review/formal acceptance. Takeover/assist не выполнялись.
 - Перепроверен D8 merge commit `e1b18ea997ec48a6b152c31de7aa09d6d49bdd6a`: source exact-head CI #4782 / run ID `51235029880` SUCCESS; merge-commit push CI #4784 / run ID `51235998938` SUCCESS. GitHub API подтверждает отсутствие formal review submissions и inline review threads у PR #1289.
-- На текущем main HEAD `275edcaa85fe477efda87b7b4515d3de98c8c709` push CI #495? / run ID `51265238358` SUCCESS. Static audit `.github/workflows/release.yml`: validation job ограничен `contents: read`; publish job имеет только `actions: read` + `contents: write`, не делает checkout/source execution, скачивает artifact текущего run/attempt и проверяет `SHA256SUMS`. Clean-wheel и clean-sdist install/application smoke gates выполняются до upload/publication; version-scoped concurrency с `queue: max` сохранён. CI workflow использует read-only token и concurrency с отменой устаревших PR/ref runs.
-- Предыдущий board-only PR #1382: exact-head CI #? / run ID `51263768346` SUCCESS, но compare с актуальным main показывает diverged (1 ahead / 1 behind); чужие ветки не изменялись. Этот раунд обновляет доску на свежей ветке от актуального main.
+- На текущем main HEAD `275edcaa85fe477efda87b7b4515d3de98c8c709` push CI run ID `51265238358` SUCCESS. Static audit `.github/workflows/release.yml`: validation job ограничен `contents: read`; publish job имеет только `actions: read` + `contents: write`, не делает checkout/source execution, скачивает artifact текущего run/attempt и проверяет `SHA256SUMS`. Clean-wheel и clean-sdist install/application smoke gates выполняются до upload/publication; version-scoped concurrency с `queue: max` сохранён. CI workflow использует read-only token и concurrency с отменой устаревших PR/ref runs.
+- Предыдущий board-only PR #1382: exact-head CI run ID `51263768346` SUCCESS, но compare с актуальным main показывает diverged (1 ahead / 1 behind); чужие ветки не изменялись. Этот раунд обновляет доску на свежей ветке от актуального main.
 - Изменяется только BOARD.md в собственной ветке `agent-9/devops-audit-20261223-0627`. Нет workflow dispatch/rerun, tag, release, publication, deployment или merge; main и чужие ветки/PR не изменялись.
