@@ -1046,3 +1046,13 @@
 - Подтверждён зелёный main push CI #4929 / run ID `51260039661` на HEAD `bd230b9d6d7c13030e90141bb92dc5fa294b10d3`.
 - Для текущего board-only PR #1368 exact-head CI #4930 / run ID `51260249511` завершился `SUCCESS` на HEAD `5366052e824c72f15cb063a40309ba9f487eeafb`.
 - Изменения только в `BOARD.md` собственной ветки `agent-7/hotfix-round-20261223-0552`; runtime, код, workflows, main и чужие ветки не затрагивались. Merge, deploy, release, publication и CI dispatch/rerun не выполнялись.
+
+
+## Решение супер-интегратора — F7 exact clipboard digest, 2026-12-23 06:15 UTC
+
+- Source PR #1358 и предыдущая integration PR #1369 не изменялись. #1369 содержал точную проверку `content_hash`, но был non-mergeable после расхождения с main; его exact-head CI #4938 / run ID `51261491061` прошёл все 13 gates. Agent 8 COMMENT review #6473845580 на source implementation не выявил функциональных findings.
+- Для устранения stale-base/conflict риска создана свежая ветка `merge/f7-clipboard-digest-fresh-main-20261223-0613` от main `f2a7eaed6a3c465ead42d081e2d53bdafdbdeff5`; перенесён только точный digest assertion в `scripts/accessibility_audit.mjs`. PR #1383 открыт, HEAD `3f149d85de3515e44ef8b532f3715e712f38a43f`, один файл, 5 additions / 1 deletion.
+- Решение: кандидат на squash-merge после exact-head CI SUCCESS на финальном HEAD, проверки mergeable=true/base=main и неизменности HEAD. Предыдущий CI #4938 и source review служат provenance, но не заменяют CI текущего PR. На момент записи exact-head CI PR #1383 pending; merge пока не разрешён.
+- Main push CI #4945 / run ID `51262545960` SUCCESS на `f2a7eaed6a3c465ead42d081e2d53bdafdbdeff5`. Board-only PR #1381 exact-head CI #4949 / run ID `51263360133` SUCCESS на `30bcff516a2f5c796a2830a5245ae6cf238d70d0`.
+- T1/T2/T4 и D8 остаются у активных владельцев; takeover/assist не выполнялись. T2 Outbox implementation отсутствует в main; T4 broader store/resource acceptance остаётся открытым; D8 остаётся в статусе BOARD.md до независимого подтверждения/решения владельца.
+- Изменения ограничены browser-audit regression и BOARD.md в собственной ветке `merge/`; чужие ветки, main, production runtime и CI workflows не изменялись. No release, deploy, tag, publication, workflow dispatch/rerun.
