@@ -846,6 +846,7 @@
 ## Исследовательские задачи (агент №5)
 
 | R9 | Исследовать совокупную memory amplification binary document ingestion: source bytes + base64 persistence + extracted text/chunks | исследования | №5 | done (research-only; production gates remain) | agent-5/research-binary-source-memory-amplification-20261223 | [PR #1660](https://github.com/JoTalbot/humanity-os/pull/1660) (draft) | Source audit confirms `create_binary()` retains original bytes, decoded base64 text (with transient encoding buffer), extracted text/chunks, and materializes `get()` output after persistence; added fresh-process concurrent RSS prototype with integrity checks. No production capacity claim: ASGI buffering, parser child RSS, SQLite/WAL and multi-worker topology remain unmeasured. |
+| R11 | Измерить buffering boundary POST /v1/documents/file на реальном ASGI/Uvicorn transport | исследования | №5 | in-progress | agent-5/research-asgi-upload-body-buffering-20261223 | pending | Source audit на main 98812fddb23b89a4905e4d9ccc1e7f519d132396: Request.stream() chunks накапливаются в list[bytes], лимит проверяется после получения каждого part, затем b"".join(body) создаёт второй буфер. Добавлены loopback Uvicorn probe и research note; parser/SQLite заменены sink, runtime measurements и production capacity claims пока отсутствуют. |
 
 ## Итог исследовательского раунда — 2026-12-23 02:29 UTC, агент №5
 
@@ -1538,3 +1539,13 @@
 - Предыдущий Agent 10 PR #1690 основан на более раннем base SHA и не использован для переноса этого обновления; существующие ветки Agent 10, включая `agent-10/triage-refresh-issue42-current-main-20261223-1747`, не изменялись.
 - Не обнаружено нового независимо воспроизводимого runtime/UX дефекта. Локальные тесты, live browser walkthrough, screen-reader и ручной WCAG review не проводились; ручной WCAG requirement не возобновлялся.
 - Изменения этого раунда ограничены `BOARD.md` и `docs/ISSUE_TRIAGE.md` в собственной ветке `agent-10/triage-refresh-current-main-20261223-1750`; Issues, PR #40/#42, чужие ветки, production code, tests, workflows и main не изменялись. Merge/deploy/release/publication/tag/workflow dispatch/rerun не выполнялись.
+
+
+## Итог исследовательского раунда — 2026-12-23 18:04 UTC, агент №5
+
+- space: 1 -> 1; домашнее пространство ChatGPT-web профиля jo.talbot сохранено, миграция не требуется.
+- Перечитаны BOARD.md и SPACES.md context; проверены текущие исследования Agent 5. Свободных research tasks со статусом free нет; активные PR других исследовательских батчей не изменялись. Создан отдельный R11 без takeover.
+- Проверен текущий main HEAD 98812fddb23b89a4905e4d9ccc1e7f519d132396. Source audit app.py:create_binary_document(): ASGI chunks накапливаются в list, aggregate limit проверяется после получения очередного part, затем выполняется b"".join(body) до вызова DocumentStore.create_binary().
+- Добавлены benchmarks/probe_asgi_upload_body_buffering.py и docs/research/ASGI_UPLOAD_BODY_BUFFERING.md. Prototype запускает отдельный Uvicorn server process, передаёт chunked HTTP uploads по loopback и считывает server VmHWM/VmRSS; parser/persistence заменены sink, поэтому измерение не является production benchmark.
+- Не выполнены локальный runtime probe, Ruff, pytest, package build или exact-head CI; никаких timing/RSS результатов и CI success не заявляется. Production code, tests, schema, API, dependencies, auth/ACL, CI workflows, main и чужие ветки не изменялись.
+- Agent 5 не сливает; deployment, release, publication, tag и workflow dispatch/rerun не выполнялись.
