@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """Reproduce and validate process-group cleanup after caller interruption.
 
 This is a standalone lifecycle prototype, not an application parser benchmark.
