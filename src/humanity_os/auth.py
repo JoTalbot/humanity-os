@@ -132,7 +132,11 @@ class AuthStore:
                 raise ValueError("Unknown audit workspace")
             if actor_kind == "human":
                 identity_exists = connection.execute(
-                    "SELECT 1 FROM principals WHERE id = ?", (actor_id,)
+                    """SELECT 1 FROM principals AS p
+                       JOIN workspace_memberships AS m
+                         ON m.principal_id = p.id
+                       WHERE p.id = ? AND m.workspace_id = ? AND m.status = 'active'""",
+                    (actor_id, workspace_id),
                 ).fetchone()
             elif actor_kind == "service":
                 identity_exists = connection.execute(
