@@ -174,12 +174,14 @@ def main() -> int:
     parser.add_argument("--batch-size", type=int, default=100)
     parser.add_argument("--payload-bytes", type=int, default=1024)
     parser.add_argument("--seed-rows", type=int, default=8000)
-    parser.add_argument("--pages-per-step", type=int, default=128)
+    parser.add_argument("--pages-per-step", type=int, default=-1)
     parser.add_argument("--backup-sleep", type=float, default=0.001)
     parser.add_argument("--writer-delay", type=float, default=0.01)
     args = parser.parse_args()
-    if min(args.writer_batches, args.batch_size, args.payload_bytes, args.seed_rows, args.pages_per_step) < 1:
-        parser.error("integer workload parameters must be positive")
+    if min(args.writer_batches, args.batch_size, args.payload_bytes, args.seed_rows) < 1:
+        parser.error("workload integer parameters must be positive")
+    if args.pages_per_step == 0 or args.pages_per_step < -1:
+        parser.error("--pages-per-step must be -1 (single step) or a positive page count")
     if args.backup_sleep < 0 or args.writer_delay < 0:
         parser.error("sleep/delay parameters must be non-negative")
     result = run_probe(
