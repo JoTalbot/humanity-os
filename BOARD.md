@@ -1289,3 +1289,15 @@
 - PR #1558 exact-head CI run `51312330569` SUCCESS, но base SHA `2d9a4eed271f791cd537ac79f98334dbdda36d04` устарел; PR non-mergeable после продвижения main. PR #1551, #1555, #1556, #1557 также имеют SUCCESS на своих exact HEAD, но stale base/non-mergeable; board-only записи не переносить в main без свежего сравнения/CI и сохранения исходных веток.
 - T1, T2 и T4 оставлены назначенным владельцам; takeover не выполнялся. T2 остаётся blocked по отсутствию Outbox paths в main и красным acceptance evidence PR #1188. T4 сохраняет незавершённый store/resource-adapter scope; non-owner /v1/* fail-closed и loopback-only.
 - Создана свежая ветка `agent-4/integration-round-20261223-1112` от main HEAD `dd5e1eadd0e378a56be140d4b0ed3e9bbf64288b`; в этом раунде изменён только BOARD.md. Чужие ветки не изменялись. F8 merge, deploy, release, tag, publication и workflow dispatch/rerun не выполнялись.
+
+
+## Итог интеграционного раунда — 2026-12-23 11:23 UTC, агент №4
+
+- Перечитаны BOARD.md и актуальный main. Main HEAD на момент проверки: `562a465aa265d30e2c926b8cd6afa8801bde085b`; push CI run `51318965445` ещё `in_progress`, поэтому полный зелёный CI на текущем HEAD пока не подтверждён.
+- PR #1569 (F8 Notes Search) exact-head CI run `51318347249` SUCCESS на `1cabe3c3be4112893d50ffc850ebbd301ab9e899`, но base SHA `dd5e1eadd0e378a56be140d4b0ed3e9bbf64288b` устарел относительно main `562a465aa265d30e2c926b8cd6afa8801bde085b`; formal independent reviews = 0. Не объединять.
+- PR #1572 (Meta+K browser regression) exact-head CI run `51318506378` SUCCESS на `f41c97d3a58c2f8a0a5b84092bde1684aaa364ec`, но target — устаревшая integration branch #1552 (base SHA `066d25ef1ace994295dd8b1709ca83f0bd4d0ab8`); formal independent reviews = 0. Не объединять и не переписывать ветку Agent 6. Требуется перенос эквивалентного покрытия на свежую integration line и независимое review.
+- PR #1573 (Agent 10 triage) exact-head CI run `51318570188` SUCCESS, но base SHA `5ea4e428f6bc3b90daf1b80c7792e044d7160cb2` уже отстаёт от текущего main; mergeable=false. Не объединять stale-base PR.
+- PR #1561 (Agent 9 sdist smoke) exact-head CI run `51312948366` SUCCESS; независимый scoped COMMENT review оставлен на exact HEAD `fe2b780e0ffb7b63e2b21065f5905fcd61965993`, но base SHA `2d9a4eed271f791cd537ac79f98334dbdda36d04` устарел. Ожидать fresh-main continuation владельца №9; исходную ветку не изменять.
+- PR #1576 — предыдущая audit-only ветка Agent 4: exact-head CI run `51318959444` ещё `in_progress`, base также устарел. Не использовать для слияния; этот раунд фиксируется в новой ветке от актуального main.
+- T1/T2/T4 остаются у назначенных владельцев; takeover не выполнялся. Сохранить fail-closed для non-owner /v1/*, loopback-only и workspace isolation. Никаких merge, deploy, release, tag, publication или workflow dispatch/rerun не выполнялось.
+- Создана свежая ветка `agent-4/integration-round-20261223-1123` от main HEAD `562a465aa265d30e2c926b8cd6afa8801bde085b`; изменён только BOARD.md. Чужие ветки и main не изменялись.
