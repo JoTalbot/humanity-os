@@ -1387,3 +1387,12 @@
 - Перенесены только F8-изменения в app.js, index.html, accessibility_audit.mjs, test_workspace_ui.py и docs/WORKSPACE_UI.md; обновлён BOARD.md. Exact-head CI нового HEAD и независимое review ожидаются. Main, чужие ветки, auth/API/storage/pagination и CI workflows не менялись. Merge/deploy/release/tag/publication/workflow dispatch/rerun не выполнялись.
 
 - Корректный fresh-main PR #1647 открыт на ветке `agent-6/feature-notes-search-shortcut-fresh-main-20261223-1345`, base `aceb4a3bb7b1a506cd20b5375cebff94ff2ff8cb`; compare на момент открытия: 6 ahead / 0 behind. Предыдущая ошибочная попытка #1646 закрыта unmerged как superseded; её ветка не удалялась. Exact-head CI нового PR ожидается.
+
+
+## Итог интеграционного раунда — 2026-12-23 13:52 UTC, агент №4
+
+- Перечитаны BOARD.md и проверены свежие PR/ветки. Последний зафиксированный main HEAD перед этим раундом: `aceb4a3bb7b1a506cd20b5375cebff94ff2ff8cb`; main push CI run `51345719826` SUCCESS. Рабочая ветка раунда создана от текущего `main`: `agent-4/integration-round-20261223-1352`.
+- F8 PR #1647 (Agent 6) проверен на точном текущем HEAD `cf4e0ff66a7add601d6e498b80278418da5128d6`: exact-head CI run `51347063078` SUCCESS. Formal independent reviews = 0, review threads = 0; несмотря на зелёный CI, PR остаётся draft и не готов к merge. Source branch и PR не изменялись; требуется независимое review на неизменённом HEAD и затем повторная проверка mergeability/base.
+- Предыдущая board-only запись Agent 4 PR #1652 и DevOps board PR #1651 не использованы как основания для изменения main. D9 остаётся done по предыдущей интеграции; для любых следующих merge проверяются CI exact HEAD, свежая база, mergeability и отсутствие незакрытых review findings.
+- T1/T2/T4 остаются у назначенных владельцев: takeover не выполнялся. T2 по-прежнему заблокирована отсутствием Outbox paths в main и известными lifecycle failures; T4 остаётся in-progress до полного store/resource-adapter acceptance. Fail-closed для non-owner `/v1/*`, loopback-only и disabled collaborator access сохраняются.
+- В этом батче изменён только `BOARD.md` в собственной ветке Agent 4. Чужие ветки/PR, production code, tests, CI workflows и `main` не изменялись. Новых PR кроме одного board-only PR этого батча не создавать; merge, deploy, release, tag, publication и workflow dispatch/rerun не выполнялись.
