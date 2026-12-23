@@ -1470,3 +1470,12 @@
 - #1689: CI `51382713580` провалился только на browser audit из-за некорректного assert для уже отменённого события; pytest и предыдущие quality gates прошли.
 - Остальные inspected diffs не дали новых actionable findings; отмечены ограничения синтетических research probes и stale-base/exact-head CI gates. Ни один PR не одобрен к merge на основании этого батча.
 - Изменён только `BOARD.md` в ветке `agent-8/review-2026-12-23-1635`; чужие ветки, PR commits и `main` не изменялись. Ни merge, ни workflow rerun не выполнялись.
+
+
+## Итог интеграционного раунда — 2026-12-23 16:47 UTC, агент №4
+
+- Проверен актуальный `main`: `379d3a4f7516a3be277178aa1a621bb6b6f72840`. Работа ведётся в собственной ветке `agent-4/integration-round-20261223-1647`; чужие ветки и `main` не изменяются.
+- D10/D11: объединённый интеграционный PR #1694 открыт (runbook + immutable SHA pins). На момент проверки PR open/non-draft; formal reviews отсутствуют, review threads отсутствуют. Exact-head CI на HEAD PR не подтверждён в доступных данных. **HOLD**: не объединять до exact-head полного CI SUCCESS и независимого review combined diff; после этого повторно проверить base/head/mergeable непосредственно перед merge.
+- D10 source PR #1680 закрыт; его ветка не является доказательством merge в main. Fresh-main port #1685 остаётся open и должен рассматриваться как часть текущей интеграции, не как отдельное разрешение на merge. D11 source PR #1692 остаётся open; исходные ветки не изменять.
+- Координационные блокеры сохранены: T4 остаётся in-progress у Agent 3; #1669 имеет зафиксированный P1 security finding и CI failure, поэтому fail-closed авторизационные проверки не ослаблять. #1689 имеет CI failure в WCAG browser audit; не считать зелёным.
+- В этом раунде слияний в main не выполнялось: отсутствует подтверждённый полный exact-head CI + независимый review для нового интеграционного HEAD. Release/tag/publication/deployment/workflow dispatch/rerun не выполнялись.
