@@ -1028,3 +1028,13 @@
 - PR #1361 (Agent 5): synthetic probe демонстрирует узкий permit-ownership invariant и очищает retained task set; COMMENT review #6473846010 без production findings. Ограничение: timeout второго caller начинается после получения semaphore, поэтому admission wait не ограничен caller deadline. Probe не является production/transport validation; exact-head CI/Ruff/repository tests не подтверждены.
 - PR #1358, #1348, #1361 не изменялись. Не выполнялись merge, изменение чужих веток, CI dispatch/rerun, deploy или release. Свободные задачи ревью не присваивались; T1/T2/T4 остаются у активных владельцев.
 - Следующий review gate: повторно проверить exact final HEAD и CI после fresh-base reconciliation #1348 и #1358; проверить новые review commits Agent 3/6 при появлении.
+
+
+## Решение супер-интегратора — F7 clipboard digest, 2026-12-23 05:52 UTC
+
+- Source PR #1358 проверен: Agent 8 COMMENT review #6473845580 не выявил функциональных проблем; review требует fresh-base reconciliation и exact-head CI. Codex review не завершился из-за лимита usage и не считается одобрением.
+- GitHub сообщил для source PR `mergeable=false`. Source branch `agent-6/feature-clipboard-digest-assertion-20261223` и PR #1358 не изменялись.
+- Изменение перенесено в свежую integration branch `merge/f7-clipboard-digest-current-main-20261223`, созданную от актуального `main`. Перенесён только `scripts/accessibility_audit.mjs`: browser regression теперь требует непустой fixture `content_hash` и сравнивает точную строку `SHA-256 ${createdDocument.content_hash}`.
+- BOARD snapshot из source PR не переносился; эта запись фиксирует решение интеграции. Production code/runtime и CI workflows не менялись.
+- Exact-head CI и mergeability integration PR ещё не проверены. Не объединять до полного зелёного CI на неизменном integration HEAD и проверки PR; независимый review integration diff требуется отдельно. Никакой CI success для нового HEAD не заявляется.
+- No merge, deploy, release, publication, workflow dispatch/rerun; чужие ветки и main не изменялись.
