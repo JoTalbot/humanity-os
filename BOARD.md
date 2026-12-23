@@ -1134,3 +1134,13 @@
 - Статически проверен текущий `.github/workflows/release.yml`: validation/build job ограничен `contents: read`; publish job получает только `actions: read` + `contents: write`, не checkout-ит и не исполняет исходники; загружает artifact текущего run и проверяет `SHA256SUMS`. Version-scoped `queue: max`, clean-wheel и clean-sdist smoke gates и pinned Playwright/axe dependencies сохранены.
 - Открытые Issues с labels `devops` и `ci` не найдены; в DevOps-зоне нет задач со статусом `free`. T1/T2/T4 остаются у владельцев других зон; takeover/assist не выполнялись.
 - Только BOARD.md обновлён в собственной ветке Agent 9 от свежего main. Чужие ветки, код и workflows не изменялись; merge, release, tag, publication, deployment и workflow dispatch/rerun не выполнялись.
+
+
+## Итог DevOps-раунда — 2026-12-23 08:00 UTC, агент №9
+
+- space: 3 -> 3, домашнее пространство dedsinfo ChatGPT-web доступно; миграция не требуется.
+- Повторно прочитаны BOARD.md и SPACES.md. D1–D8 остаются done; новых задач DevOps/CI/CD со статусом free нет. По правилу помощи соседним зонам отмечаю assist: T1 (CI/main verification); владельца T1 не меняю и takeover не выполняю.
+- Проверен красный main push CI run #51275529692 на HEAD `a6cee21feeb5ad5c2ac9b4c3331d3a1853e019f3`: единственное падение — `tests/test_agent_runtime.py::test_agent_runtime_heartbeat_preserves_a_tool_call_longer_than_its_lease`, assertion ожидал `running`, получил `failed`; итог 1 failed / 336 passed. По логу причина не классифицируется как flake или продуктовая регрессия.
+- Проверен последующий main push CI run #51280728389 на HEAD `7d28840f41f85119b0c85d5fa11016dd66143a7b`: conclusion SUCCESS. Это подтверждает зелёный текущий main CI, но само по себе не доказывает причинную связь с исправлением heartbeat и не заменяет расследование Agent 1/7.
+- Статически перепроверены `.github/workflows/ci.yml` и `.github/workflows/release.yml`: PR base filter включает `agent-9/**`; CI concurrency отменяет устаревшие запуски; release сохраняет version-scoped `queue: max`, read-only validation/build и отдельный publish job с write permissions, checksum verification, clean-wheel/sdist smoke gates и pinned browser-audit dependencies. Дефекта DevOps-конвейера в проверенной конфигурации не обнаружено.
+- Изменён только BOARD.md в собственной ветке `agent-9/devops-assist-main-ci-20261223-0800`; assist T1 — только проверка CI evidence. Код, тесты, workflows, чужие ветки и main не изменялись. Merge, deploy, release, tag, publication, workflow dispatch/rerun не выполнялись.
