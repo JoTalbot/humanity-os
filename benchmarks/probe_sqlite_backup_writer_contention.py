@@ -53,6 +53,7 @@ def run_probe(
     seed_rows: int,
     pages_per_step: int,
     backup_sleep: float,
+    writer_delay: float,
 ) -> dict[str, object]:
     with tempfile.TemporaryDirectory(prefix="humanity-os-backup-probe-") as temporary:
         root = Path(temporary)
@@ -84,7 +85,7 @@ def run_probe(
                             )
                         writer_latencies.append(time.perf_counter() - started)
                         first_commit.set()
-                        time.sleep(0.001)
+                        time.sleep(writer_delay)
             except Exception as error:  # surfaced to the parent after join
                 writer_errors.append(f"{type(error).__name__}: {error}")
                 first_commit.set()
@@ -148,6 +149,7 @@ def run_probe(
             "payload_bytes": payload_bytes,
             "pages_per_backup_step": pages_per_step,
             "backup_sleep_seconds": backup_sleep,
+            "writer_delay_seconds": writer_delay,
             "database_size_bytes_estimate": page_count * page_size,
             "backup_seconds": round(backup_seconds, 6),
             "snapshot_rows": snapshot_rows,
@@ -167,17 +169,18 @@ def run_probe(
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--writer-batches", type=int, default=40)
+    parser.add_argument("--writer-batches", type=int, default=200)
     parser.add_argument("--batch-size", type=int, default=100)
     parser.add_argument("--payload-bytes", type=int, default=1024)
-    parser.add_argument("--seed-rows", type=int, default=4000)
+    parser.add_argument("--seed-rows", type=int, default=8000)
     parser.add_argument("--pages-per-step", type=int, default=128)
     parser.add_argument("--backup-sleep", type=float, default=0.001)
+    parser.add_argument("--writer-delay", type=float, default=0.005)
     args = parser.parse_args()
     if min(args.writer_batches, args.batch_size, args.payload_bytes, args.seed_rows, args.pages_per_step) < 1:
         parser.error("integer workload parameters must be positive")
-    if args.backup_sleep < 0:
-        parser.error("--backup-sleep must be non-negative")
+    if args.backup_sleep < 0 or args.writer_delay < 0:
+        parser.error("sleep/delay parameters must be non-negative")
     result = run_probe(
         writer_batches=args.writer_batches,
         batch_size=args.batch_size,
@@ -185,6 +188,7 @@ def main() -> int:
         seed_rows=args.seed_rows,
         pages_per_step=args.pages_per_step,
         backup_sleep=args.backup_sleep,
+        writer_delay=args.writer_delay,
     )
     print(json.dumps(result, indent=2, sort_keys=True))
     return 0
