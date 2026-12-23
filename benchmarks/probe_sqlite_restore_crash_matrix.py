@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """Crash-boundary probe for a SQLite restore replacement sequence.
 
 This is an isolated model of the current restore ordering, not a call into
