@@ -32,6 +32,10 @@ it at a named boundary and then reopens the database independently.
 Every present database is checked with `PRAGMA integrity_check` and its
 payload is read after the child has exited.
 
+## Local evidence
+
+Executed the committed probe logic in the available Linux/Python environment. All seven forced process-termination boundaries passed. At each boundary the active database reopened with `PRAGMA integrity_check = ok`; the active payload remained `old` through sidecar cleanup and became `new` only after replacement. The safety backup was absent before it was created and contained the `old` payload at every later boundary. The child exited from SIGTERM (exit code -15). These are single-environment synthetic process-kill observations, not power-loss evidence.
+
 ## Interpretation
 
 The probe models the ordering visible in `KnowledgeStore.restore()`: verify
