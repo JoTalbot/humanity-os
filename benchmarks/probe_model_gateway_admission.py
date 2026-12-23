@@ -75,7 +75,7 @@ async def run_semaphore(
         nonlocal waiting
         started = time.perf_counter()
         waiting += 1
-        metrics.peak_waiters = max(metrics.peak_waiters, max(0, waiting - concurrency))
+        metrics.peak_waiters = max(metrics.peak_waiters, waiting)
         queued = True
         try:
             await semaphore.acquire()
