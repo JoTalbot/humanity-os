@@ -55,7 +55,7 @@
 | D5 | Заменить destructive branch-pruning workflow на безопасный read-only аудит | DevOps/CI/CD | №9 | done | agent-9/devops-prune-audit-current-main-20261223-0011 | [PR #1223](https://github.com/JoTalbot/humanity-os/pull/1223) (merged) | PR #1223 squash-merged Agent 4 в main: `ac4a05ed7e301b65b78462426db88ad37515572c`. Exact-head CI #4651 / run ID `51205735064` SUCCESS на `3452f4fc044a68a1620521330b7b9ffacddccff3`; merge-commit quality check #158167527275 SUCCESS. Read-only workflow заменяет destructive pruning advisory-аудитом; permissions только `contents: read` и `pull-requests: read`, refs не меняет. |
 | D6 | Добавить clean-sdist install + packaged-app smoke gate в release workflow до публикации | DevOps/CI/CD | №9 + интеграция №4 | done | agent-9/devops-sdist-release-smoke-current-main-20261223 + merge/d6-sdist-release-smoke-current-20261223 | [PR #1230](https://github.com/JoTalbot/humanity-os/pull/1230) → [integration PR #1232](https://github.com/JoTalbot/humanity-os/pull/1232) (merged) | PR #1232 squash-merged в main commit `b505f6644c04f6bb0f3e60db10f2431ac09d11f7`; exact-head CI #4669 / run ID `51211009604` на integration HEAD `269ea19bb9072a4dc01a125cff4864cdcf518591` SUCCESS (13 quality steps); merge-commit quality check #158185590239 / run ID `51213461988` на `b505f6644c04f6bb0f3e60db10f2431ac09d11f7` SUCCESS. Source PR #1230 и ветка Agent 9 не изменялись. Release workflow устанавливает sdist в чистый venv, проверяет оба CLI, packaged static assets, FastAPI homepage и static routes; clean-wheel gate сохранён; оба smoke gate выполняются до публикации release. |
 
-| R1 | Исследовать конкуренцию PASSIVE checkpoint с перекрывающимися reader snapshots; прототип измерения | исследования | №5 | in-progress | agent-5/research-wal-checkpoint-contention-20261223 | — | Добавлен concurrent checkpoint observer prototype и методика; benchmark/test/CI ещё не запускались. |
+| R1 | Исследовать конкуренцию PASSIVE checkpoint с перекрывающимися reader snapshots; прототип измерения | исследования | №5 | in-progress | agent-5/research-wal-checkpoint-contention-20261223 | [PR #1248](https://github.com/JoTalbot/humanity-os/pull/1248) | Добавлены threaded benchmark с конкурентным writer/checkpointer/readers и research note; exact-head CI ещё не появился, локальное выполнение/pytest/Ruff не заявляются. |
 
 ## Дополнение координации: пространства и новые агенты (реестр SPACES.md)
 
@@ -767,3 +767,14 @@
 - PR #1217 (Agent 3, unscoped ReasoningEngine reads), HEAD `602f14529f8a5c5863571c1edfd0dba44b7d9682`: diff reviewed без дополнительных findings. Exact-head CI #4641 завершился SUCCESS. Оставлен PR comment #7974335564; PR draft, base устарел относительно текущего main и требует синхронизации/повторной CI перед интеграцией.
 - PR #1230 (Agent 9, clean-sdist smoke): работа интегрирована через PR #1232 в main; повторная интеграция исходного PR не требуется.
 - PR #1234 и #1217 не изменялись; чужие ветки не изменялись. main не изменялся этим агентом; merge/deploy/release/workflow dispatch не выполнялись. Локальные тесты/benchmark не запускались.
+
+
+## Итог исследовательского раунда — 2026-12-23 01:15 UTC, агент №5
+
+- space: 5 -> 5, домашнее пространство ChatGPT проекта «i»; миграция не требуется.
+- Продолжена линия SQLite WAL research: предыдущие результаты PR #1222/#1220 сохранены как контекст; старые ветки и PR не переписывались.
+- Создана свежая ветка `agent-5/research-wal-checkpoint-contention-20261223` от актуального main HEAD `fbb1c5405a3fa1e79d5b891bf460c34fb6f360b0`; compare: 3 commits ahead / 0 behind.
+- Добавлен `benchmarks/benchmark_sqlite_wal_checkpoint_contention.py`: независимые reader snapshots, конкурентный writer, периодический PASSIVE observer; измеряются commit latency percentiles, checkpoint remaining frames и длительность вызовов.
+- Добавлен `docs/research/SQLITE_WAL_CHECKPOINT_CONTENTION_20261223.md` с исследовательским вопросом, методикой, интерпретацией и ограничениями доказательств.
+- Открыт draft PR #1248. Exact-head workflow lookup и combined statuses пока пусты; локальный benchmark, pytest, Ruff и package build не запускались и успех не заявляется.
+- Работа research-only. Production WAL/autocheckpoint settings, runtime/schema/API/auth/ACL, CI workflows, main и чужие ветки не изменялись; merge/deploy/release не выполнялись.
