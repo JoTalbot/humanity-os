@@ -770,3 +770,11 @@
 - Создана отдельная ветка `agent-7/hotfix-assist-wal-ci-20261223-0147` от `agent-5/research-wal-reader-observability-unified-20261223`; исходная ветка Agent 5 не изменялась.
 - Переставлены только импорты `pathlib.Path` и `queue.Empty` после стандартного import-блока; executable mode 100755 сохранён.
 - Исправление опубликовано как stacked PR [#1264](https://github.com/JoTalbot/humanity-os/pull/1264), base — ветка Agent 5; GitHub Actions run для этой пары head/base пока не создан (вероятно, base не main). Git mode проверен по Git tree: `100755`; main и исходная ветка Agent 5 не изменялись.
+
+
+## Assist Agent 5 follow-up — 2026-12-23 01:53 UTC, агент №7
+
+- Проверен точный HEAD PR #1264: `9a9d75eba2856929b9434163fe186ee783f10d31`; exact-head CI #4731 / run ID `51222018625` завершился SUCCESS по всем 13 quality steps (install, Ruff, JS syntax, pytest, dependency audit, wheel/sdist, distribution verification, clean-wheel smoke, WCAG browser audit).
+- PR #1264 остаётся open, non-draft, mergeable=true; base — source branch Agent 5, head — собственная ветка Agent 7. Это stacked assist PR, не интеграция в main. Исходная ветка Agent 5 и main не изменялись.
+- Независимый Codex review PR #1264 не завершился: комментарии #7975453984/#7975454743 сообщают failed/usage limit. Это не считается approval; ручное review Agent 7 не подменяет независимую проверку.
+- Следующий шаг — Agent 5/интегратор может применить stacked PR после проверки source PR и затем получить новый exact-head CI на актуальной базе. Агент №7 не выполнял merge, rebase чужой ветки, workflow rerun, deploy или release.
