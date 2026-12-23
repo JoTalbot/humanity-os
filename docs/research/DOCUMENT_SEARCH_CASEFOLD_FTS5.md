@@ -36,17 +36,17 @@ On the same 5,000-row temporary file-backed database, 55 paired search measureme
 
 | Measurement | Reference scan | Casefold FTS5 |
 |---|---:|---:|
-| p50 search latency | 9.6672 ms | 1.1663 ms |
-| p95 search latency | 12.6054 ms | 7.7853 ms |
+| p50 search latency | 9.7751 ms | 1.1282 ms |
+| p95 search latency | 12.8290 ms | 9.2048 ms |
 
 Write observations for this run:
 
-- Bulk insert transaction: 460.11 ms.
-- Single-row update with FTS trigger: 0.3817 ms.
-- Single-row delete with FTS trigger: 0.3728 ms.
+- Bulk insert transaction: 463.411 ms.
+- Single-row update with FTS trigger: 2.1927 ms.
+- Single-row delete with FTS trigger: 0.3029 ms.
 - SQLite file after checkpoint: 2,236,416 bytes.
 
-These are one synthetic local run, not a controlled benchmark, production forecast, or SLO. The bulk insert measurement excludes Python fixture construction and includes index maintenance. The file size includes the base table, canonical text column, and FTS index; no scan-only baseline was measured.
+These are one synthetic local run, not a controlled benchmark, production forecast, or SLO. The bulk insert measurement excludes Python fixture construction and includes index maintenance. All search comparisons apply the production default 20-result cap after the final Python predicate. The file size includes the base table, canonical text column, and FTS index; no scan-only baseline was measured.
 
 ## What this establishes and what it does not
 
