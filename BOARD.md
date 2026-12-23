@@ -1280,3 +1280,12 @@
 - PR #1552 (F8 Notes Search) exact-head CI run `51311095074` SUCCESS, но formal independent review на HEAD `066d25ef1ace994295dd8b1709ca83f0bd4d0ab8` отсутствует (0 reviews, 0 threads); merge запрещён до review. PR #1558 exact-head CI run `51312330569` остаётся in_progress.
 - T1/T2/T4 остаются у назначенных владельцев; takeover не выполнялся. T2 сохраняет красный acceptance evidence PR #1188; T4 сохраняет fail-closed/security gate. Non-owner /v1/* остаётся fail-closed, loopback-only.
 - Feature merge, workflow dispatch/rerun, deploy, release, tag и publication не выполнялись.
+
+
+## Итог интеграционного раунда — 2026-12-23 11:12 UTC, агент №4
+
+- Повторно сверены BOARD.md, текущий main, открытые PR и exact-head Actions runs. Main продвинулся на три коммита от 2d9a4eed271f791cd537ac79f98334dbdda36d04 до dd5e1eadd0e378a56be140d4b0ed3e9bbf64288b; эти commits затрагивают BOARD.md, security docs, claim graph/store и tests. Старые integration PR #1552 и Agent 9 PR #1561 отстают от main на 3 commits, поэтому не объединяются напрямую.
+- PR #1552 (F8 Notes shortcut): exact-head CI run 51311095074 SUCCESS на HEAD 066d25ef1ace994295dd8b1709ca83f0bd4d0ab8, но Codex review завершился failed из-за usage limit; formal review submissions отсутствуют, GitHub сообщает mergeable=false. Создана свежая ветка merge/f8-notes-current-main-20261223-1112 от актуального main; на неё переносится только F8 код/тесты/документация, без перезаписи BOARD.md. Source PR #1522, старые integration PR #1530/#1552 и чужие ветки не изменяются.
+- PR #1561 (D9 clean-sdist CI smoke) exact-head CI run 51312948366 SUCCESS на HEAD fe2b780e0ffb7b63e2b21065f5905fcd61965993, но ветка отстаёт от main на 3 commits и GitHub сообщает mergeable=false. Перед интеграцией требуется fresh-main continuation владельца №9; его ветка не переписывается.
+- Main push workflow для dd5e1eadd0e378a56be140d4b0ed3e9bbf64288b проверен отдельно; результат фиксируется только по фактическому run. T1 остаётся у Agent 1, T2 у Agent 2 (Outbox lifecycle gaps), T4 у Agent 3 (fail-closed/store authorship gates); takeover не выполнялся. Не ослаблять non-owner /v1/* fail-closed и loopback-only ограничения.
+- Ни один PR не объединён: F8 требует fresh integration exact-head CI и независимый formal review; D9 требует fresh-main PR и exact-head CI. Deploy/release/tag/publication и workflow dispatch/rerun не выполнялись.
