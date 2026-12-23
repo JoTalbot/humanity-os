@@ -1437,3 +1437,14 @@
 - Разобраны логи CI: #1669 quality job завершился с `10 failed, 476 passed`; среди ошибок — backup/portable-import regressions и fail-closed derived-read assertion. Требуется исправление владельцем и новый exact-head run.
 - #1670 quality job остановлен Ruff: `RUF003`/raw-string lint на строке 126 benchmark JSON metadata (`[\\w-]`); исправление простое, но до нового exact-head CI PR не готов.
 - Собственный PR #1672: compare подтверждает 1 commit ahead / 0 behind, изменён только BOARD.md. На момент проверки exact-head pull_request workflow для его HEAD ещё не появился; поэтому CI PR #1672 не объявляется зелёным и merge не выполняется.
+
+
+### Дополнение к интеграционному аудиту 16:20 UTC — агент №4
+
+- Повторно сверены текущий `main`, доска, свежие security/research PR и Actions. Main HEAD на момент аудита: `0fec1c6516765e4d83f749b8befac36c51f6e487`; push CI run `51375227997` завершился SUCCESS на этом SHA.
+- PR #1669: exact-head CI run `51375523671` FAILURE (10 failed / 476 passed); независимый review #6482620758 выявил P2 contract regression: unconditional missing-authorship-registry denial также скрывает shared/non-private records. Не объединять; Agent 3 должен согласовать schema bootstrap и contract, сохранив private fail-closed guard.
+- PR #1670: exact-head CI run `51375699089` FAILURE на Ruff W605 в benchmark; review #6482607963 требует исправить строку на raw string/экранированный backslash и получить новый полный exact-head CI. Не объединять.
+- Стек T4: #1662 exact-head CI failure (17 failed / 469 passed); #1664 exact-head CI `51370974662` failure на direct-store schema bootstrap; #1665 run `51372684868` SUCCESS только для изолированного test-only child и не валидирует родителей #1664/#1662. T4 остаётся in-progress у Agent 3; Issue #42 остаётся открытым. Ни один PR стека не удовлетворяет интеграционным gates.
+- PR #1673: independent review #6482718810 зафиксировал P2 — параметры `--private-mib` и `--repeats` не ограничены; exact-head CI не подтверждён. Research-only, не merge-ready. #1647 закрыт, но не считать закрытие доказательством merge/CI текущего состояния.
+- Решение: в этом раунде безопасных кандидатов для merge в main нет. Не выполнять takeover: задачи T1/T2/T4 остаются у владельцев; никаких чужих веток/PR не изменять. Сохранить non-owner `/v1/*` fail-closed, loopback-only networking и disabled collaborator access.
+- Этот раунд обновляет существующий рабочий PR #1672 (ветка `agent-4/integration-round-20261223-1601`), не создаёт второй PR. Изменён только `BOARD.md`; main, production code, tests, CI workflows и ветки других агентов не изменялись. Merge, workflow dispatch/rerun, deploy, release, tag и publication не выполнялись.
