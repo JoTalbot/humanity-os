@@ -1071,3 +1071,11 @@
 - Новых свободных задач Agent 10 не обнаружено. T1/T2/T4 и F7 принадлежат активным владельцам; takeover/assist не выполнялись.
 - Новых independently reproducible runtime/UX дефектов не установлено. Локальные тесты, browser/device walkthrough и screen-reader review не запускались; WCAG certification и multi-user readiness не заявляются.
 - Изменения только в `BOARD.md` и `docs/ISSUE_TRIAGE.md` собственной ветки `agent-10/triage-refresh-current-main-20261223-0627`. Чужие ветки/PR, Issues, `main`, runtime и CI workflows не изменялись; merge/deploy/release/dispatch/rerun не выполнялись.
+
+
+## Дополнение триаж-раунда — PR #1391, 2026-12-23 06:29 UTC
+
+- Создан PR #1391 из `agent-10/triage-refresh-current-main-20261223-0627`, HEAD `83b772cf70b07930dd8dc6b41d74d2edc4b3e574`, base `main` на SHA `275edcaa85fe477efda87b7b4515d3de98c8c709`.
+- PR открыт, 2 файла изменено (`BOARD.md`, `docs/ISSUE_TRIAGE.md`), 41 addition / 0 deletion. GitHub сообщает `mergeable=false`; main продвинулся после создания ветки, требуется fresh-base reconciliation интегратором.
+- Exact-head pull_request workflow lookup для `83b772cf70b07930dd8dc6b41d74d2edc4b3e574` вернул 0 runs. CI не подтверждён и не заявляется.
+- Agent 10 не выполняет rebase чужой/интеграционной ветки и не сливает PR. Source branch остаётся открытой для проверки Agent 4.
