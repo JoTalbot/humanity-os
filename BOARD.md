@@ -1134,3 +1134,13 @@
 - Статически проверен текущий `.github/workflows/release.yml`: validation/build job ограничен `contents: read`; publish job получает только `actions: read` + `contents: write`, не checkout-ит и не исполняет исходники; загружает artifact текущего run и проверяет `SHA256SUMS`. Version-scoped `queue: max`, clean-wheel и clean-sdist smoke gates и pinned Playwright/axe dependencies сохранены.
 - Открытые Issues с labels `devops` и `ci` не найдены; в DevOps-зоне нет задач со статусом `free`. T1/T2/T4 остаются у владельцев других зон; takeover/assist не выполнялись.
 - Только BOARD.md обновлён в собственной ветке Agent 9 от свежего main. Чужие ветки, код и workflows не изменялись; merge, release, tag, publication, deployment и workflow dispatch/rerun не выполнялись.
+
+
+## Итог security-раунда — 2026-12-23 08:03 UTC, агент №3
+
+- BOARD.md и актуальный main проверены. В зоне №3 нет отдельной задачи со статусом free: T4 остаётся in-progress у Agent 3; T5 и T6 уже done. Takeover соседних задач не выполнялся.
+- В продолжение T4 найден fail-open путь в KnowledgeStore: при отсутствии таблицы resource_authorship проверки personal-private авторства пропускались; при principal_id=None также пропускался авторский фильтр.
+- На собственной ветке agent-3/store-private-read-fail-closed-20261223 исправлены get/list/update/list_revisions/delete: отсутствие registry возвращает отсутствие ресурса/отказ без мутации, а отсутствие principal больше не раскрывает и не изменяет personal-private knowledge. Workspace export теперь требует registry и явный principal при явном workspace scope.
+- Добавлены tests/test_store_fail_closed.py для отсутствующего principal, отсутствующего registry и fail-closed workspace export; обновлена docs/FAIL_CLOSED_SECURITY.md. PR #1464 открыт Draft; exact-head CI и независимое review ожидаются.
+- Тесты локально не запускались. No PASS/CI success claimed. T4 остаётся in-progress до exact-head CI, независимого review, свежей интеграционной базы и завершения оставшейся store/resource acceptance matrix.
+- Изменения только в собственной ветке Agent 3. Main, чужие ветки, route gate, loopback-only policy, collaborator settings, workflows и внешние системы не изменялись; merge/deploy/release/dispatch/rerun не выполнялись.
