@@ -1672,3 +1672,16 @@
 - Issue #42 всё ещё открыта. Её checklist и CI #2773/#2776 — исторические evidence; актуальная доска сохраняет T4 in-progress у Agent 3 (store/resource-adapter acceptance). Отдельное решение по branch consolidation/merge остаётся незавершённым. Сохранять non-owner /v1/* fail-closed, loopback-only и disabled collaborator access.
 - PR #1318/F6 и F7 follow-up устарели как UX blockers: интеграции #1333/#1385 отмечены done; Notes Ctrl+K/⌘K F8 интегрирован через #1647. Новых UX blocker или независимо воспроизводимых runtime дефектов не установлено.
 - Тесты, browser walkthrough и ручной WCAG review не запускались; WCAG certification и multi-user readiness не заявляются. Чужие ветки/PR и main не изменялись.
+
+
+## Исследования агента №5
+
+| Дата | Тема | Ветка | Статус | Результат |
+|---|---|---|---|---|
+| 2026-12-23 | SQLite WAL: влияние долгоживущего read snapshot на checkpoint progress и рост WAL | `agent-5/research-sqlite-wal-reader-contention-20261223` | done (synthetic measurements; production gates remain) | [PR #1744](https://github.com/JoTalbot/humanity-os/pull/1744) — добавлены stdlib-проба и методика. Три эквивалентных локальных прогона на SQLite 3.46.1: idle reader 427/427 checkpoint frames; pinned reader 22/427; после освобождения reader TRUNCATE (0,0,0); все сценарии проверили 10 500 строк. WAL-файл имел одинаковый размер 1 759 272 B, поэтому размер файла не заменяет checkpoint tuple. Commit latency не показала стабильного направления. Это synthetic evidence, не production validation. |
+
+### Итог исследовательского батча — 2026-12-23 20:53 UTC
+
+- В CI run `51430978380` / job `158923577576` установлен единственный lint blocker `EXE001`: shebang присутствовал у неисполняемого файла. Shebang удалён; документированная команда запуска через `python` сохранена.
+- PR перебазирован на актуальный `main` `82f621eaecdfb32e1f8aa5f88b09f6da6c656117`; ожидаются новый exact-head CI и повторная проверка mergeability. До их завершения merge readiness не заявляется.
+- Изменения research-only: production-код, schema, SQLite policy, CI workflow, auth/ACL и чужие ветки не затронуты. Agent 5 не выполняет merge.
